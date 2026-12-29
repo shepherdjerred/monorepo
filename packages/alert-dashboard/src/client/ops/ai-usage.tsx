@@ -1,12 +1,10 @@
 import {
-  ButtonLink,
   Section as SectionBlock,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
 import { findSection } from "@shepherdjerred/ops-model/assemble.ts";
 import { METRIC_IDS } from "@shepherdjerred/ops-model/metric-ids.ts";
 import type { SnapshotResponse } from "@shepherdjerred/ops-model/snapshot.ts";
-import { RouterLink } from "@shepherdjerred/console-client";
 
 import { QuotaPanel } from "./ai-quota-table.tsx";
 import {
@@ -14,27 +12,23 @@ import {
   ProviderApiSpendPanel,
 } from "./ai-api-spend.tsx";
 import { ToolSpendPanel } from "./ai-tool-spend.tsx";
-import {
-  MetricStrip,
-  PageHeading,
-  RangePicker,
-  WithSnapshot,
-} from "./ops-ui.tsx";
+import { MetricStrip, SnapshotBlock } from "./ops-ui.tsx";
 import { SignalList } from "./signal-list.tsx";
 import { SeriesChart } from "#client/charts/series-chart.tsx";
-import { useRange } from "#client/charts/use-range.ts";
+import type { SeriesRange } from "#shared/ops-schema";
 
 /**
  * In reading order: the verdict and why, spend beside the other headline
  * numbers, every quota window beside what each tool used, the trends, and
  * last the signals that are neither a quota window nor a tool's usage.
  */
-function AiBody({
+function AiUsageBody({
   snapshot,
+  range,
 }: {
   readonly snapshot: SnapshotResponse;
+  readonly range: SeriesRange;
 }): React.JSX.Element {
-  const [range, setRange] = useRange("30d");
   const section = findSection(snapshot, "ai");
   const quotas = section.signals.filter(
     (signal) => signal.kind === "quota-window",
@@ -56,21 +50,10 @@ function AiBody({
   );
   return (
     <>
-      <PageHeading title="AI usage & spend">
-        <ButtonLink render={<RouterLink href="/llm" />}>
-          Open LLM Console
-        </ButtonLink>
-        <ButtonLink render={<RouterLink href="/llm/traces" />}>
-          Explore LLM traces
-        </ButtonLink>
-        <ButtonLink render={<RouterLink href="/agents" />}>
-          Open Agents Fleet
-        </ButtonLink>
-        <div className="page-status">
-          <StatusGlyph severity={section.severity} />
-          {section.severity === "ok" ? null : <p>{section.summary}</p>}
-        </div>
-      </PageHeading>
+      <div className="page-status">
+        <StatusGlyph severity={section.severity} />
+        {section.severity === "ok" ? null : <p>{section.summary}</p>}
+      </div>
       <div className="ai-row">
         <ProviderApiSpendPanel section={section} />
         {tiles.length === 0 ? null : <MetricStrip metrics={tiles} />}
@@ -79,10 +62,7 @@ function AiBody({
         <QuotaPanel signals={quotas} generatedAt={snapshot.generatedAt} />
         <ToolSpendPanel signals={tools} />
       </div>
-      <SectionBlock
-        title="Usage over time"
-        actions={<RangePicker value={range} onChange={setRange} />}
-      >
+      <SectionBlock title="Usage over time">
         <div className="chart-grid">
           <SeriesChart preset="ai-cost-by-source" range={range} syncKey="ai" />
           <SeriesChart preset="ai-tokens-by-tool" range={range} syncKey="ai" />
@@ -116,10 +96,15 @@ function AiBody({
   );
 }
 
-export function AiPage(): React.JSX.Element {
+/** What providers and tools report themselves, whether or not Hub's gateway saw it. */
+export function AiUsage({
+  range,
+}: {
+  readonly range: SeriesRange;
+}): React.JSX.Element {
   return (
-    <WithSnapshot title="AI">
-      {(snapshot) => <AiBody snapshot={snapshot} />}
-    </WithSnapshot>
+    <SnapshotBlock title="AI usage">
+      {(snapshot) => <AiUsageBody snapshot={snapshot} range={range} />}
+    </SnapshotBlock>
   );
 }

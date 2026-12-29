@@ -390,12 +390,12 @@ test("service detail joins signals, the change timeline, and drill-down links", 
   await expect(page.getByText("No service")).toBeVisible();
 });
 
-test("AI page shows quota windows, provider usage, and charts", async ({
+test("Spend shows reported quota windows, provider usage, and charts", async ({
   page,
 }) => {
   await page.goto("/ai?range=24h");
-  await expect(page).toHaveTitle("AI · Hub");
-  await expect(page.getByRole("meter")).toHaveCount(4);
+  await expect(page).toHaveTitle("Spend & Credits · LLM Console · Hub");
+  await expect(page.locator(".llm-reported [role=meter]")).toHaveCount(4);
   await expect(
     page.getByRole("meter", { name: "Claude 7d Weekly quota used" }),
   ).toHaveAttribute("aria-valuenow", "84");
@@ -407,11 +407,11 @@ test("AI page shows quota windows, provider usage, and charts", async ({
     "aria-label",
     /claude-code/u,
   );
-  await page.getByRole("radio", { name: "7d" }).click();
-  await expect(page).toHaveURL(/range=7d/u);
+  await page.getByTitle("Last 30 days").click();
+  await expect(page).toHaveURL(/range=30d/u);
 });
 
-test("AI page explains its status, groups quota by provider and ranks tools", async ({
+test("Spend explains the reported status, groups quota by provider and ranks tools", async ({
   page,
 }) => {
   await page.goto("/ai");

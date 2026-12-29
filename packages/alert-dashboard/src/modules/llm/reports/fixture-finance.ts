@@ -73,6 +73,28 @@ function add(
   return total;
 }
 
+function instant(day: Temporal.PlainDate): string {
+  return day.toZonedDateTime("UTC").toInstant().toString();
+}
+
+/** The gateway writes this month's plan credit itself. */
+function monthlyGrant(plan: Plan | null, until: string): Grant[] {
+  if (plan === null || plan.included_api_credit_usd === 0) return [];
+  const start = Temporal.PlainDate.from(until).with({ day: 1 });
+  const months = plan.credit_rollover ? plan.credit_ttl_months : 1;
+  return [
+    {
+      id: "44444444-4444-4444-8444-444444444400",
+      provider: plan.provider,
+      grant_type: "monthly_subscription",
+      amount_usd: plan.included_api_credit_usd,
+      granted_at: instant(start),
+      expires_at: months === null ? null : instant(start.add({ months })),
+      note: "",
+    },
+  ];
+}
+
 function providerPosition(
   provider: string,
   events: readonly FixtureEvent[],
@@ -91,10 +113,11 @@ function providerPosition(
   // Groq never reports a bill, so its cash position rests on the gateway alone.
   const billed = provider === "groq" ? null : gateway * 1.03;
   const cost = billed ?? gateway;
-  const grants = ledger.grants.filter((g) => g.provider === provider);
-  const available =
-    (plan?.included_api_credit_usd ?? 0) +
-    grants.reduce((total, grant) => total + grant.amount_usd, 0);
+  const grants = [
+    ...monthlyGrant(plan, span.until),
+    ...ledger.grants.filter((g) => g.provider === provider),
+  ];
+  const available = grants.reduce((sum, grant) => sum + grant.amount_usd, 0);
   const applied = Math.min(available, cost);
   const fee = ((plan?.monthly_fee_usd ?? 0) * span.days) / (365.25 / 12);
   const today = events.filter((e) => e.created_at.startsWith(span.until));

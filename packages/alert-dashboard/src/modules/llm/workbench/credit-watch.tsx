@@ -10,13 +10,33 @@ import { formatTokens } from "./format.ts";
 import { ReportBlock } from "./report-block.tsx";
 import type { Range } from "./search.ts";
 
-export function hasCredit(position: ProviderPosition): boolean {
+function hasCredit(position: ProviderPosition): boolean {
   return position.included_credit_available_usd > 0;
 }
 
 /** Used-up credit is not a fault: later use is paid in cash. */
-export function creditSeverity(position: ProviderPosition): "ok" | "warning" {
+function creditSeverity(position: ProviderPosition): "ok" | "warning" {
   return position.included_credit_remaining_usd > 0 ? "ok" : "warning";
+}
+
+export function CreditMeter({
+  position,
+}: {
+  readonly position: ProviderPosition;
+}): React.JSX.Element {
+  return hasCredit(position) ? (
+    <Meter
+      block
+      label="Credit used"
+      value={position.included_credit_applied_usd}
+      max={position.included_credit_available_usd}
+      format={formatUsd}
+      severity={creditSeverity(position)}
+      detail={`${formatUsd(position.included_credit_remaining_usd)} left`}
+    />
+  ) : (
+    <span className="llm-muted">No live credit</span>
+  );
 }
 
 /** Token counts are the provider's own, so they can trail today's use. */

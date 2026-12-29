@@ -6,7 +6,7 @@ type TracePricing = Pick<
   "cost_usd" | "cost_basis" | "input_tokens" | "output_tokens"
 >;
 
-export function hasUnpricedLegacyUsage(
+function hasUnpricedLegacyUsage(
   costUsd: number,
   inputTokens: number,
   outputTokens: number,

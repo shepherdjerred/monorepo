@@ -5,16 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { mountModules } from "#server/platform/module";
 import type { HubProxyUpstreamConfig } from "#server/platform/upstream-proxy";
-import { systemClock } from "#shared/time";
 
 import { createFixtureLlmServerModule } from "./fixtures.ts";
 import { FIXTURE_LLM_TRACE_IDS } from "./fixtures-tempo.ts";
 import {
   CreateVirtualKeyResponseSchema,
-  DailySpendRowSchema,
   ModelAliasSchema,
   QuotaSnapshotSchema,
-  SpendSummaryRowSchema,
   ToggleKeyResponseSchema,
   TraceArchiveRowSchema,
   TracePayloadHydrationSchema,
@@ -653,7 +650,7 @@ describe("LLM Gateway Hub trace payload hydration", () => {
 });
 
 describe("LLM Gateway dev fixture server module", () => {
-  it("seeds subscriptions, keys, traces, hydrated payloads, and spend rows", async () => {
+  it("seeds subscriptions, keys, traces, and hydrated payloads", async () => {
     const app = new Hono();
     mountModules(app, [createFixtureLlmServerModule()]);
 
@@ -696,25 +693,6 @@ describe("LLM Gateway dev fixture server module", () => {
     expect(hydrated.source).toBe("both");
     expect(hydrated.archive_object?.["requestHeaders"]).toEqual(
       expect.objectContaining({ authorization: "[REDACTED]" }),
-    );
-
-    const spendRes = await reqJson(app, "/api/llm/spend");
-    expect(
-      SpendSummaryRowSchema.array().parse(spendRes.body).length,
-    ).toBeGreaterThan(0);
-
-    const until = systemClock.now().toString();
-    const since = systemClock.now().subtract({ hours: 96 }).toString();
-    const window = `since=${since}&until=${until}`;
-    const dailyRes = await reqJson(app, `/api/llm/spend/daily?${window}`);
-    const daily = DailySpendRowSchema.array().parse(dailyRes.body);
-    const allTracesRes = await reqJson(
-      app,
-      `/api/llm/traces?limit=1000&${window}`,
-    );
-    expect(new Set(daily.map((row) => row.day)).size).toBeGreaterThan(1);
-    expect(daily.reduce((sum, row) => sum + row.request_count, 0)).toBe(
-      TraceArchiveRowSchema.array().parse(allTracesRes.body).length,
     );
   });
 

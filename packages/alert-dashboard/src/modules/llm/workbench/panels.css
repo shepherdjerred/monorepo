@@ -265,6 +265,68 @@
     color: var(--ui-muted);
     font-size: var(--ui-text-xs);
   }
+  .llm-card[data-selected] {
+    background: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+  }
+  .llm-card h3 .llm-row-btn {
+    color: var(--ui-ink);
+    font-weight: inherit;
+  }
+
+  /* Spend: the credit ledger beside the page. */
+  .llm-ledger {
+    display: grid;
+    gap: var(--ui-space-2);
+  }
+  .llm-ledger > :is(header, ul, form) {
+    padding-inline: var(--ui-gutter);
+  }
+  .llm-ledger > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .llm-ledger h3 {
+    margin: 0;
+    font-size: var(--ui-text-sm);
+    font-weight: var(--ui-weight-strong);
+  }
+  .llm-ledger > ul {
+    margin: 0;
+    padding-block: 0;
+    list-style: none;
+  }
+  .llm-ledger li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    padding-block: var(--ui-space-2);
+    border-block-start: 1px solid var(--ui-line-soft);
+    font-size: var(--ui-text-sm);
+  }
+  .llm-ledger li > div {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .llm-ledger li small {
+    color: var(--ui-muted);
+    font-size: var(--ui-text-xs);
+  }
+  .llm-form {
+    display: grid;
+    gap: var(--ui-space-3);
+  }
+  /* The ops blocks inside follow this name, as they do on their own pages. */
+  .llm-reported {
+    container: content / inline-size;
+  }
+  .llm-reported .page-status {
+    padding: 10px var(--ui-gutter);
+  }
+  .llm-rollup .llm-entity[data-name] {
+    inline-size: clamp(6.5rem, 20cqi, 20rem);
+  }
   .llm-attention {
     display: grid;
     margin: 0;

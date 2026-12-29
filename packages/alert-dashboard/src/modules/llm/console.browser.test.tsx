@@ -61,6 +61,8 @@ const PAGES = [
     path: `/llm/traces?selected=session:${SESSION}`,
     ready: "Earlier context, sent again",
   },
+  { path: "/llm/spend", ready: "Provider API usage" },
+  { path: "/llm/spend?selected=credit:xai", ready: "Monthly plan credit" },
 ] as const;
 
 describe("LLM Console pages", () => {
@@ -126,6 +128,62 @@ describe("filters", () => {
 });
 
 describe("a gateway that lacks a report", () => {
+  it("shows no money on Spend, yet keeps what providers reported", async () => {
+    const { container } = await mount(
+      "/llm/spend",
+      notAvailable(["/finance", "/facets", "/spend"]),
+    );
+    await vi.waitFor(() => {
+      for (const report of ["Cash position", "Spend rollup", "Daily tokens"]) {
+        expect(container.textContent).toContain(`${report}: not available yet`);
+      }
+      expect(container.textContent).toContain("Provider API usage");
+    });
+    expect(container.textContent).not.toContain("$0.00");
+  });
+
+  it("takes no figure from a gateway that cannot group spend yet", async () => {
+    const older = {
+      provider: "openai",
+      billing_mode: "api",
+      request_count: 7,
+      unpriced_request_count: 0,
+    };
+    const { container } = await mount("/llm/spend", {
+      intercept: ({ path }) => {
+        if (path.startsWith("/spend/daily")) {
+          return Response.json([
+            {
+              ...older,
+              day: "2026-12-16",
+              cost_usd: 4321,
+              input_tokens: 1,
+              output_tokens: 1,
+            },
+          ]);
+        }
+        return path.startsWith("/spend")
+          ? Response.json([
+              {
+                ...older,
+                caller: "example-app",
+                total_cost_usd: 4321,
+                total_input_tokens: 1,
+                total_output_tokens: 1,
+              },
+            ])
+          : null;
+      },
+    });
+    await vi.waitFor(() => {
+      for (const report of ["Spend rollup", "Daily tokens"]) {
+        expect(container.textContent).toContain(`${report}: not available yet`);
+      }
+    });
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/4,?321|example-app/u);
+  });
+
   it("names each missing report and keeps the rest of the page", async () => {
     const { container } = await mount(
       "/llm",
@@ -210,6 +268,132 @@ describe("the page header", () => {
     });
     await vi.waitFor(() => {
       expect(gatewayStatus(container)).toBe("Global kill-switch active");
+    });
+  });
+});
+
+describe("the credit ledger", () => {
+  it("opens from a provider's card and saves an edited plan", async () => {
+    const { calls, location } = await mount("/llm/spend");
+    await userEvent.click(
+      page
+        .getByRole("article")
+        .getByRole("button", { name: "OpenAI", exact: true }),
+    );
+    await vi.waitFor(() => {
+      expect(location()).toContain("selected=credit");
+    });
+    await userEvent.click(page.getByRole("button", { name: "Edit plan" }));
+    const day = page.getByRole("textbox", { name: "Renews on day" });
+    await userEvent.fill(day, "31");
+    await userEvent.click(page.getByRole("button", { name: "Save plan" }));
+    await expect
+      .element(page.getByText("Enter a day from 1 to 28.").first())
+      .toBeVisible();
+    await expectNoAxeViolations();
+    const writes = () => calls.filter(({ method }) => method === "PATCH");
+    expect(writes()).toEqual([]);
+
+    await userEvent.fill(day, "14");
+    await userEvent.click(page.getByRole("button", { name: "Save plan" }));
+    await vi.waitFor(() => {
+      expect(writes()).toHaveLength(1);
+      expect(writes()[0]).toMatchObject({ path: "/finance/plans/openai" });
+      expect(writes()[0]?.body).toContain('"billing_cycle_day":14');
+    });
+    await expect
+      .element(page.getByRole("button", { name: "Edit plan" }))
+      .toBeVisible();
+  });
+
+  it("saves once either of two conflicting days is corrected", async () => {
+    const { calls } = await mount("/llm/spend?selected=credit:groq");
+    await userEvent.click(page.getByRole("button", { name: "Add credit" }));
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Amount (USD)" }),
+      "5",
+    );
+    await userEvent.fill(page.getByLabelText("Added on (UTC)"), "2026-12-10");
+    await userEvent.fill(
+      page.getByLabelText("Expires after (UTC)"),
+      "2026-12-05",
+    );
+    await userEvent.click(page.getByRole("button", { name: "Add credit" }));
+    await expect
+      .element(page.getByText(/^Credit cannot expire/u).first())
+      .toBeVisible();
+    await userEvent.fill(page.getByLabelText("Added on (UTC)"), "2026-12-01");
+    await userEvent.click(page.getByRole("button", { name: "Add credit" }));
+    await vi.waitFor(() => {
+      expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
+    });
+  });
+
+  it("reads the credits again when a new one gets no answer", async () => {
+    const { calls } = await mount("/llm/spend?selected=credit:groq", {
+      intercept: ({ method }) =>
+        method === "POST" ? new Response("", { status: 504 }) : null,
+    });
+    const reads = () =>
+      calls.filter(({ path }) => path.startsWith("/finance/summary")).length;
+    await userEvent.click(page.getByRole("button", { name: "Add credit" }));
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Amount (USD)" }),
+      "12.5",
+    );
+    const before = reads();
+    await userEvent.click(page.getByRole("button", { name: "Add credit" }));
+    await expect
+      .element(page.getByRole("alert").getByText(/may have been made/u))
+      .toBeVisible();
+    await vi.waitFor(() => {
+      expect(reads()).toBeGreaterThan(before);
+    });
+    expect(calls.filter(({ method }) => method === "POST")).toHaveLength(1);
+  });
+
+  it("adds credit, and deletes it only after a yes", async () => {
+    const { calls } = await mount("/llm/spend?selected=credit:groq");
+    await userEvent.click(page.getByRole("button", { name: "Add credit" }));
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Amount (USD)" }),
+      "12.5",
+    );
+    await userEvent.click(page.getByRole("button", { name: "Add credit" }));
+    await expect.element(page.getByText(/left of \$12\.50/u)).toBeVisible();
+
+    const deletes = () => calls.filter(({ method }) => method === "DELETE");
+    await userEvent.click(page.getByRole("button", { name: "Delete" }));
+    const dialog = page.getByRole("dialog");
+    await expect.element(dialog).toBeVisible();
+    expect(deletes()).toEqual([]);
+    await userEvent.click(
+      dialog.getByRole("button", { name: "Delete credit" }),
+    );
+    await vi.waitFor(() => {
+      expect(deletes()).toHaveLength(1);
+      expect(document.body.textContent).toContain("No credit in these days.");
+    });
+  });
+});
+
+describe("the spend rollup", () => {
+  it("groups by another dimension and narrows the page to one row", async () => {
+    const { calls, location } = await mount("/llm/spend");
+    await userEvent.click(page.getByRole("radio", { name: "Model" }));
+    await vi.waitFor(() => {
+      expect(location()).toContain("groupBy=model");
+      expect(calls.some(({ path }) => path.includes("group_by=model"))).toBe(
+        true,
+      );
+    });
+    await userEvent.click(
+      page
+        .getByRole("table", { name: "Spend rollup" })
+        .getByRole("button", { name: "gpt-5.4-mini" }),
+    );
+    await vi.waitFor(() => {
+      expect(location()).toContain("model=gpt-5.4-mini");
     });
   });
 });

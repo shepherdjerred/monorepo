@@ -2,7 +2,6 @@ import { State } from "@shepherdjerred/console-ui";
 import { createElement } from "react";
 import {
   ActivityIcon,
-  BotIcon,
   BoxesIcon,
   CalendarRangeIcon,
   CpuIcon,
@@ -76,7 +75,6 @@ export const coreModule: ClientModule = {
     { label: "Flow", icon: GitPullRequestIcon, path: "flow" },
     { label: "Renovate", icon: RefreshCwIcon, path: "renovate" },
     { label: "Product", icon: TrendingUpIcon, path: "product" },
-    { label: "AI", icon: BotIcon, path: "ai" },
     { label: "Maintenance", icon: WrenchIcon, path: "maintenance" },
     { label: "Review", icon: CalendarRangeIcon, path: "review" },
     {

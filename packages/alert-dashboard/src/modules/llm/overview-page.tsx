@@ -84,7 +84,10 @@ export function LlmOverviewPage(): React.JSX.Element {
       }
     >
       <SliceStrip filters={filters} />
-      <SpendCadence filters={filters} />
+      <SpendCadence
+        filters={filters}
+        actions={<RouterLink href="/llm/spend">Spend</RouterLink>}
+      />
       <CreditRunway range={filters.range} />
       <QuotaPanel />
       <Attention filters={filters} />

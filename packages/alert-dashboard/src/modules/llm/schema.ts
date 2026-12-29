@@ -302,31 +302,6 @@ export const TraceArchiveRowSchema = z.object({
 });
 export type TraceArchiveRow = z.infer<typeof TraceArchiveRowSchema>;
 
-export const SpendSummaryRowSchema = z.object({
-  caller: z.string(),
-  provider: z.string(),
-  billing_mode: BillingModeSchema,
-  total_cost_usd: z.number(),
-  total_input_tokens: z.number().int(),
-  total_output_tokens: z.number().int(),
-  request_count: z.number().int(),
-  unpriced_request_count: z.number().int().nonnegative().optional(),
-});
-export type SpendSummaryRow = z.infer<typeof SpendSummaryRowSchema>;
-
-/** One UTC day of gateway spend for a provider and billing mode (`GET /admin/v1/spend/daily`). */
-export const DailySpendRowSchema = z.object({
-  day: z.iso.date(),
-  provider: z.string(),
-  billing_mode: BillingModeSchema,
-  cost_usd: z.number(),
-  input_tokens: z.number().int(),
-  output_tokens: z.number().int(),
-  request_count: z.number().int(),
-  unpriced_request_count: z.number().int().nonnegative().optional(),
-});
-export type DailySpendRow = z.infer<typeof DailySpendRowSchema>;
-
 const TracePayloadHydrationSourceSchema = z.enum([
   "archive",
   "tempo",
@@ -367,17 +342,6 @@ export const TracesQuerySchema = z.object({
   until: IsoDateTimeSchema.optional(),
   cursor: z.string().trim().min(1).max(512).optional(),
 });
-
-export const SpendQuerySchema = z.object({
-  since: IsoDateTimeSchema.optional(),
-});
-export type SpendQuery = z.infer<typeof SpendQuerySchema>;
-
-export const DailySpendQuerySchema = z.object({
-  since: IsoDateTimeSchema.optional(),
-  until: IsoDateTimeSchema.optional(),
-});
-export type DailySpendQuery = z.infer<typeof DailySpendQuerySchema>;
 
 export const ArchiveKeyQuerySchema = z
   .string()

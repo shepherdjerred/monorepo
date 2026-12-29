@@ -175,7 +175,11 @@ const renovateRoute = createRoute({
   component: routePage(Page.RenovatePage),
 });
 const productRoute = rangeRoute("/product", Page.ProductPage);
-const aiRoute = rangeRoute("/ai", Page.AiPage);
+// The LLM Console's Spend page absorbed AI; its URL still resolves.
+const aiRoute = createRoute({
+  ...route("/ai"),
+  component: movedTo("/llm/spend"),
+});
 const maintenanceRoute = rangeRoute("/maintenance", Page.MaintenancePage);
 const reviewRoute = createRoute({
   ...route("/review"),

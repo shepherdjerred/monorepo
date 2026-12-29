@@ -40,9 +40,6 @@ test("the sidebar lists every page under its group", async ({ page }) => {
           - link "Product":
             - /url: /product
         - listitem:
-          - link "AI":
-            - /url: /ai
-        - listitem:
           - link "Maintenance":
             - /url: /maintenance
         - listitem:

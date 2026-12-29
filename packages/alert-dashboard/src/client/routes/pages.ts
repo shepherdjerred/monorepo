@@ -63,10 +63,6 @@ export const MaintenancePage = queryComponent(
     return { default: module.MaintenancePage };
   },
 );
-export const AiPage = queryComponent("hub:AiPage", async () => {
-  const module = await import("#client/ops/ai-page.tsx");
-  return { default: module.AiPage };
-});
 export const ReviewPage = queryComponent("hub:ReviewPage", async () => {
   const module = await import("#client/ops/review-page.tsx");
   return { default: module.ReviewPage };
