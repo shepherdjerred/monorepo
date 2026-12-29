@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, onTestFinished, vi } from "vitest";
 import {
   ensureDockerHubAccess,
   ensurePrivateDockerHubRepositories,
@@ -83,6 +83,123 @@ test.each([
           : response(),
     ),
   ).rejects.toThrow("shepherdjerred/artifacts is not confirmed private");
+});
+
+function stubReadDelays() {
+  const pause = vi.spyOn(Bun, "sleep").mockResolvedValue(undefined);
+  onTestFinished(() => pause.mockRestore());
+  return pause;
+}
+
+const exchange = () =>
+  Response.json({ access_token: "publisher-access-fixture" });
+
+test("retries just the private repository read after a transport error and a gateway failure", async () => {
+  const pause = stubReadDelays();
+  const calls: string[] = [];
+  await ensurePrivateDockerHubRepositories(
+    ["artifacts"],
+    publisher,
+    async (url, init) => {
+      calls.push(new URL(url).pathname);
+      if (init?.method === "POST") return exchange();
+      if (calls.length === 2)
+        throw Object.assign(new Error("connection interrupted"), {
+          code: "ConnectionClosed",
+        });
+      if (calls.length === 3) return new Response(null, { status: 502 });
+      return Response.json({
+        namespace: "shepherdjerred",
+        name: "artifacts",
+        is_private: true,
+      });
+    },
+  );
+  const path = "/v2/namespaces/shepherdjerred/repositories/artifacts";
+  expect(calls).toEqual(["/v2/auth/token", path, path, path]);
+  expect(pause.mock.calls).toEqual([[1000], [2000]]);
+});
+
+test.each([
+  [401, false],
+  [403, false],
+  [429, false],
+  [503, true],
+] as const)(
+  "stops private metadata retries on status %i (Retry-After %s)",
+  async (status, wait) => {
+    const pause = stubReadDelays();
+    const read = vi.fn(
+      async () =>
+        new Response(null, {
+          status,
+          headers: wait ? { "Retry-After": "60" } : {},
+        }),
+    );
+    await expect(
+      ensurePrivateDockerHubRepositories(
+        ["artifacts"],
+        publisher,
+        async (_url, init) => (init?.method === "POST" ? exchange() : read()),
+      ),
+    ).rejects.toThrow(`preflight returned HTTP ${String(status)}`);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(pause).not.toHaveBeenCalled();
+  },
+);
+
+test("keeps the private check mandatory after a temporary preflight failure", async () => {
+  const pause = stubReadDelays();
+  let calls = 0;
+  await expect(
+    ensurePrivateDockerHubRepositories(
+      ["artifacts"],
+      publisher,
+      async (_url, init) => {
+        if (init?.method === "POST") return exchange();
+        calls += 1;
+        if (calls === 1) return new Response(null, { status: 503 });
+        return Response.json({
+          namespace: "shepherdjerred",
+          name: "artifacts",
+          is_private: false,
+        });
+      },
+    ),
+  ).rejects.toThrow("is not confirmed private");
+  expect(pause.mock.calls).toEqual([[1000]]);
+});
+
+test("never repeats publisher authentication or logs the underlying error", async () => {
+  const pause = stubReadDelays();
+  const login = vi.fn(async () => {
+    throw Object.assign(new Error("private fixture"), { code: "Timeout" });
+  });
+  await expect(
+    ensurePrivateDockerHubRepositories(["artifacts"], publisher, login),
+  ).rejects.toThrow(/^Docker Hub repository preflight request failed$/u);
+  expect(login).toHaveBeenCalledTimes(1);
+  expect(pause).not.toHaveBeenCalled();
+});
+
+test("bounds private metadata retries and reports only the last status", async () => {
+  const pause = stubReadDelays();
+  let calls = 0;
+  await expect(
+    ensurePrivateDockerHubRepositories(
+      ["artifacts"],
+      publisher,
+      async (_url, init) => {
+        if (init?.method === "POST") return exchange();
+        calls += 1;
+        return new Response("private fixture", {
+          status: calls < 3 ? 502 : 504,
+        });
+      },
+    ),
+  ).rejects.toThrow(/^Docker Hub repository preflight returned HTTP 504$/u);
+  expect(calls).toBe(3);
+  expect(pause.mock.calls).toEqual([[1000], [2000]]);
 });
 
 test("accepts a private image only when anonymous manifest access is denied", async () => {

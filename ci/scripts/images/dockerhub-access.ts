@@ -1,6 +1,8 @@
 import policy from "../../../packages/version-catalog/src/image-registry.json" with { type: "json" };
 import { dockerHubCredentials } from "../../../scripts/lib/dockerhub-credentials.ts";
 import { asRecord } from "../../../scripts/lib/json.ts";
+import { retryRegistryRead } from "./bake-retry.ts";
+import { hasTransientErrorCode } from "../../../scripts/lib/transient.ts";
 import { TransientError } from "../../../scripts/lib/transient-error.ts";
 
 export type RegistryAccessVerifier = (
@@ -19,21 +21,51 @@ class AccessPolicyError extends Error {}
 
 const dockerHub = "https://hub.docker.com";
 
+async function retryMetadata(response: Response | null): Promise<boolean> {
+  if (response === null) return true;
+  if (
+    ![500, 502, 503, 504].includes(response.status) ||
+    response.headers.has("Retry-After")
+  )
+    return false;
+  try {
+    await response.body?.cancel();
+  } catch {
+    // Discarding a failed response can also fail after a network disconnect.
+  }
+  return true;
+}
+
 async function hubJson(
   path: string,
   init: RequestInit,
   fetcher: Fetcher,
 ): Promise<Record<string, unknown> | null> {
-  let response: Response;
-  try {
-    response = await fetcher(new URL(path, dockerHub), {
-      ...init,
-      redirect: "error",
-      signal: AbortSignal.timeout(20_000),
-    });
-  } catch {
+  const read = async () => {
+    try {
+      return await fetcher(new URL(path, dockerHub), {
+        ...init,
+        redirect: "error",
+        signal: AbortSignal.timeout(20_000),
+      });
+    } catch (error) {
+      if (
+        hasTransientErrorCode(error) ||
+        (error instanceof Error && error.name === "TimeoutError")
+      )
+        return null;
+      throw new TransientError(
+        "Docker Hub repository preflight request failed",
+      );
+    }
+  };
+  // Never repeat the token exchange. Stop on a refusal or a server-directed wait.
+  const response =
+    init.method === "GET"
+      ? await retryRegistryRead(read, retryMetadata)
+      : await read();
+  if (response === null)
     throw new TransientError("Docker Hub repository preflight request failed");
-  }
   if (response.status === 404) return null;
   if (!response.ok) {
     const message = `Docker Hub repository preflight returned HTTP ${String(response.status)}`;
@@ -91,7 +123,7 @@ export async function ensurePrivateDockerHubRepositories(
     const repository = `${policy.namespace}/${name}`;
     const metadata = await hubJson(
       `/v2/namespaces/${policy.namespace}/repositories/${name}`,
-      { headers: { Authorization: `Bearer ${token}` } },
+      { method: "GET", headers: { Authorization: `Bearer ${token}` } },
       fetcher,
     );
     if (

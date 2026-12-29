@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi, onTestFinished } from "vitest";
 
 import {
   EXIT_TRANSIENT,
@@ -100,7 +100,7 @@ describe("isTransientError", () => {
 
   test("recognizes an explicit TransientError regardless of message", () => {
     // The caller already classified this as transient even if its diagnostic
-    // does not match the general pattern; the brand must make runMain retry it.
+    // does not match the general pattern; the brand must make runMain report it as transient.
     expect(
       isTransientError(new TransientError("context deadline exceeded")),
     ).toBe(true);
@@ -142,6 +142,19 @@ describe("runMain", () => {
       completed = true;
     }, throwExit);
     expect(completed).toBe(true);
+  });
+
+  test("a transient exit distinguishes a failure without promising another attempt", async () => {
+    const report = vi.spyOn(console, "error").mockImplementation(vi.fn());
+    onTestFinished(() => report.mockRestore());
+    await expect(
+      runMain(async () => {
+        throw new TransientError("offline");
+      }, throwExit),
+    ).rejects.toEqual(new ExitSignal(EXIT_TRANSIENT));
+    expect(report).toHaveBeenLastCalledWith(
+      "Transient failure (exit 34). Only steps configured to retry will run again.",
+    );
   });
 
   const classifiedFailures: [Error, number][] = [

@@ -11,6 +11,23 @@ export function bakeFailureIsTransient(log: string): boolean {
   return transient.test(log.split("\n").slice(-120).join("\n"));
 }
 
+/** Only for idempotent metadata reads. Check the last response again at the caller. */
+export async function retryRegistryRead<T>(
+  read: () => Promise<T>,
+  retryable: (result: T) => boolean | Promise<boolean>,
+): Promise<T> {
+  let result = await read();
+  for (const delay of [1000, 2000]) {
+    if (!(await retryable(result))) break;
+    console.warn(
+      `Transient registry read failure, retrying in ${String(delay)}ms`,
+    );
+    await Bun.sleep(delay);
+    result = await read();
+  }
+  return result;
+}
+
 async function defaultDelay(delayMs: number): Promise<void> {
   await Bun.sleep(delayMs);
 }
@@ -18,8 +35,8 @@ async function defaultDelay(delayMs: number): Promise<void> {
 /**
  * Retry only transport-class BuildKit failures. Deterministic solve failures
  * return immediately with their original status. Exhausted transient failures
- * return the pipeline's declared transient status so the CI wrapper can retry the
- * whole job after a daemon rollout or network interruption.
+ * return the pipeline's declared transient status. The images job does
+ * not automatically repeat the entire publish step.
  */
 export async function retryTransientBuildx(
   run: () => Promise<BuildxCommandResult>,
