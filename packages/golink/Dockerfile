@@ -35,45 +35,31 @@ FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 # console-ui and console-client export TypeScript source the client build
-# bundles; they are devDependencies, so the runtime image never needs them. The
-# server resolves typed references with ops-model, so the runtime does need it.
-COPY --parents tsconfig.base.json packages/golink packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/oxlint-config packages/loaded packages/homelab/src/platform-model.json ./
-RUN cd packages/golink && bun run generate && bun run build
+# bundles; they are devDependencies, so the runtime image never needs them.
+COPY --parents tsconfig.base.json packages/golink packages/console-ui packages/console-client packages/console-server packages/ops-model packages/config packages/feature-flags packages/bugsink-config packages/oxlint-config packages/loaded packages/prisma-migrator packages/homelab/src/platform-model.json ./
+RUN cd packages/golink && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/golink packages/golink/src/server/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/golink'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/golink /app/packages/golink
-COPY --parents packages/config packages/console-server packages/feature-flags packages/bugsink-config packages/ops-model packages/homelab/src/platform-model.json ./
-# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-RUN cd packages/golink && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/golink
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/golink /usr/local/bin/golink
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/golink/dist/client/ /usr/share/golink/client/
+COPY --from=build /app/packages/golink/prisma/migrations/ /usr/share/golink/prisma/migrations/
+COPY --from=build /app/packages/homelab/src/platform-model.json /usr/share/golink/platform-model.json
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-# The Prisma CLI runs at container start (migrations); keep its update-check
-# telemetry (checkpoint.prisma.io) off so it never attempts denied egress.
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    GOLINK_CLIENT_ROOT=/usr/share/golink/client \
+    GOLINK_MIGRATIONS_DIR=/usr/share/golink/prisma/migrations \
+    GOLINK_PLATFORM_MODEL_PATH=/usr/share/golink/platform-model.json
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7352
 USER 1000:1000
-CMD ["bun", "src/server/index.ts"]
+CMD ["/usr/local/bin/golink"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=golink
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bunx --no-install prisma --version && \
-    bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/golink --smoke
 
 FROM runtime AS image

@@ -149,17 +149,14 @@ describe("createGolinkChart", () => {
     }
 
     expect(migrateContainer.command).toEqual([
-      "bunx",
-      "--no-install",
-      "prisma",
-      "migrate",
-      "deploy",
+      "/usr/local/bin/golink",
+      "--migrate",
     ]);
     expect(handoverContainer.name).toBe("tailscale-handover");
     expect(handoverContainer.image).toBe(PINNED_GOLINK_IMAGE);
     expect(handoverContainer.command).toEqual([
-      "bun",
-      "src/server/handover-tailscale.ts",
+      "/usr/local/bin/golink",
+      "--handover-tailscale",
     ]);
     expect(handoverContainer.env).toEqual(
       expect.arrayContaining([
@@ -181,7 +178,7 @@ describe("createGolinkChart", () => {
       ]),
     );
 
-    expect(serverContainer.command).toEqual(["bun", "src/server/index.ts"]);
+    expect(serverContainer.command).toBeUndefined();
     expect(serverContainer.env).toContainEqual({
       name: "BUGSINK_DSN",
       value:

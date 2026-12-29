@@ -1,0 +1,31 @@
+{
+  "name": "@shepherdjerred/prisma-migrator",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/migrate.ts"
+  },
+  "scripts": {
+    "build": "bun build src/migrate.ts --target bun --outdir dist",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
+    "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@shepherdjerred/test-postgres": "workspace:*",
+    "@types/bun": "1.5.0",
+    "@types/pg": "8.23.1",
+    "@vitest/coverage-istanbul": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

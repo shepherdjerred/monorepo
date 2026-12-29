@@ -316,6 +316,10 @@
       "lines": 86.1,
       "functions": 100
     },
+    "@shepherdjerred/prisma-migrator": {
+      "lines": 24.2,
+      "functions": 33.3
+    },
     "@shepherdjerred/release-tools": {
       "lines": 93.5,
       "functions": 88.8

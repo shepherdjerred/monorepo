@@ -115,6 +115,7 @@ hold only scoped invariants that agents must keep in context.
 | [ops-clients](ops-clients/)                       | Zod-validated upstream clients for the ops snapshot collector                               |
 | [ops-model](ops-model/)                           | Ops snapshot contract, severity policy, and the service catalog                             |
 | [otel-rust](otel-rust/)                           | OTLP request tracing for first-party Rust services                                          |
+| [prisma-migrator](prisma-migrator/)               | Lightweight PostgreSQL migration runner compatible with Prisma `_prisma_migrations` for AOT |
 | [bugsink-config](bugsink-config/)                 | Browser-safe Bugsink data collection policy shared by application clients                   |
 | [text](text/)                                     | Grapheme-safe truncation and chunking for user-facing text                                  |
 | [script-kit](script-kit/)                         | Self-contained Temporal replay and commit-message script helpers                            |

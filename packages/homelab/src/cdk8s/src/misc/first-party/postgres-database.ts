@@ -96,11 +96,15 @@ export function prismaMigrateInitContainer(options: {
   readonly image: string;
   readonly securityContext: ContainerProps["securityContext"];
   readonly dbEnv: Readonly<Record<string, EnvValue>>;
+  readonly command?: readonly string[];
 }) {
   return {
     name: "prisma-migrate",
     image: options.image,
-    command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
+    command:
+      options.command === undefined
+        ? ["bunx", "--no-install", "prisma", "migrate", "deploy"]
+        : [...options.command],
     securityContext: options.securityContext,
     resources: {
       cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },

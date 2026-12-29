@@ -215,6 +215,7 @@
     "packages/native-release",
     "packages/pr-fleet-controller",
     "packages/pr-fleet-controller/packages/web",
+    "packages/prisma-migrator",
     "packages/release-tools",
     "packages/resume",
     "packages/scout-for-lol",
