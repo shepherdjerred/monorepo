@@ -130,7 +130,11 @@ function buildCustomRuleSettings(
     "custom-rules/no-type-guards": "error",
     "custom-rules/no-function-overloads": "error",
     // Always on — code organization & naming
-    "custom-rules/no-re-exports": "error",
+    // Probation aliases and `export *` in entry points are counted by `bun run lint-ratchet`.
+    "custom-rules/no-re-exports": [
+      "error",
+      { aliases: false, allowExportAll: true },
+    ],
     "custom-rules/no-parent-imports": "error",
     "custom-rules/no-relative-packages": "error",
     "custom-rules/naming-convention": "error",

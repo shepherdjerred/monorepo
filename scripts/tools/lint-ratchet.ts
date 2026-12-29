@@ -52,6 +52,7 @@ export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";
  * counted rather than removed. The preset still errors on both in `.astro`.
  */
 const NON_TEST_PROBATION_RULES: readonly string[] = [
+  "custom-rules/no-re-exports",
   "custom-rules/no-render-phase-updates",
   "custom-rules/no-use-effect",
   "jsx-a11y/media-has-caption",
@@ -252,6 +253,66 @@ export type LintRatchetOptions = {
   lintTargets?: readonly string[];
 };
 
+async function validateManifestSourceEntryPoints(
+  file: string,
+  pkgDir: string,
+  text: string,
+): Promise<string[]> {
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return [];
+  }
+  const entries = new Map<string, unknown>(Object.entries(parsed)).get(
+    "sourceEntryPoints",
+  );
+  if (entries === undefined) return [];
+  if (!Array.isArray(entries)) {
+    return [`${file}: sourceEntryPoints must be an array of paths`];
+  }
+  const errors: string[] = [];
+  for (const entry of entries) {
+    if (typeof entry !== "string" || entry.length === 0) {
+      errors.push(`${file}: sourceEntryPoints contains a non-string entry`);
+    } else if (entry.includes("*")) {
+      errors.push(
+        `${file}: sourceEntryPoints entry "${entry}" must not contain globs`,
+      );
+    } else if (!(await Bun.file(path.resolve(pkgDir, entry)).exists())) {
+      errors.push(`${file}: sourceEntryPoints entry "${entry}" does not exist`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * Validate every tracked `package.json`'s `sourceEntryPoints` entries exist and
+ * contain no globs. Throws on any invalid or missing entry.
+ */
+export async function validateSourceEntryPoints(
+  repoRoot: string,
+  tracked: ReadonlySet<string>,
+): Promise<void> {
+  const errors: string[] = [];
+  for (const file of tracked) {
+    if (file !== "package.json" && !file.endsWith("/package.json")) continue;
+    const absManifest = path.join(repoRoot, file);
+    const text = await Bun.file(absManifest).text();
+    if (!text.includes("sourceEntryPoints")) continue;
+    errors.push(
+      ...(await validateManifestSourceEntryPoints(
+        file,
+        path.dirname(absManifest),
+        text,
+      )),
+    );
+  }
+  if (errors.length > 0) {
+    throw new Error(
+      `lint-ratchet: invalid sourceEntryPoints:\n${errors.join("\n")}`,
+    );
+  }
+}
+
 /** Check or update the lint ratchet; returns the process exit code. */
 export async function runLintRatchet(
   options: LintRatchetOptions,
@@ -264,6 +325,8 @@ export async function runLintRatchet(
       `lint-ratchet: ${pluginPath} is missing; run \`bunx turbo run build --filter=@shepherdjerred/oxlint-config\``,
     );
   }
+  const tracked = await trackedFiles(repoRoot);
+  await validateSourceEntryPoints(repoRoot, tracked);
   const scope = argv.includes("--all")
     ? undefined
     : await resolveChangeScope({
@@ -288,7 +351,7 @@ export async function runLintRatchet(
         cwd: repoRoot,
         pluginPath,
         lintTargets: options.lintTargets ?? CAP_LINT_TARGETS,
-        tracked: await trackedFiles(repoRoot),
+        tracked,
       });
       for (const line of describeCounts(current)) {
         log(line);

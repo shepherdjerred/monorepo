@@ -5,12 +5,4 @@ export default recommended({
   rules: {
     "custom-rules/no-parent-imports": "off",
   },
-  overrides: [
-    {
-      files: ["src/index.ts"],
-      rules: {
-        "custom-rules/no-re-exports": "off",
-      },
-    },
-  ],
 });

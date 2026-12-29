@@ -11,6 +11,9 @@
       "import": "./dist/index.js"
     }
   },
+  "sourceEntryPoints": [
+    "src/index.ts"
+  ],
   "bin": {
     "helm-types": "dist/cli.js"
   },

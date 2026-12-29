@@ -22,6 +22,9 @@
       "import": "./dist/index.js"
     }
   },
+  "sourceEntryPoints": [
+    "src/index.ts"
+  ],
   "bin": {
     "ha-codegen": "./dist/codegen/cli.js"
   },

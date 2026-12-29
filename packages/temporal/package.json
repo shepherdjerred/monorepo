@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "sourceEntryPoints": [
+    "src/workflows/index.ts"
+  ],
   "imports": {
     "#architecture": "./architecture.config.ts",
     "#architecture/*": "./architecture/*",

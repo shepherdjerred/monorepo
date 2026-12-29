@@ -1256,16 +1256,11 @@
       "rule nsExports off": "legacy: unreviewed",
       "rule nsTypes off": "legacy: unreviewed"
     },
-    "packages/agent-identity/oxlint.config.ts": {
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
-    },
     "packages/agents/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ src/router.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/server.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/shared/contract.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
     },
     "packages/alert-dashboard/oxlint.config.ts": {
@@ -1308,9 +1303,7 @@
       "ignore dist/**": "legacy: unreviewed",
       "ignore examples/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "ignore vitest.config.mts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
-      "off unicorn/prefer-export-from @ src/index.ts": "legacy: unreviewed"
+      "ignore vitest.config.mts": "legacy: unreviewed"
     },
     "packages/better-skill-capped/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
@@ -1329,21 +1322,10 @@
     },
     "packages/code-review/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+      "off custom-rules/no-parent-imports @ *": "legacy: unreviewed"
     },
     "packages/console-audit/oxlint.config.ts": {
       "off typescript/consistent-type-definitions @ src/views.ts": "legacy: unreviewed"
-    },
-    "packages/console-client/oxlint.config.ts": {
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/testing.tsx": "legacy: unreviewed"
-    },
-    "packages/console-server/oxlint.config.ts": {
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
-    },
-    "packages/console-ui/oxlint.config.ts": {
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
     },
     "packages/cooklang-for-obsidian/oxlint.config.ts": {
       "off regexp/no-misleading-capturing-group @ src/cook-parser.ts": "legacy: unreviewed",
@@ -1385,9 +1367,6 @@
     "packages/discord-plays-mario-kart/packages/backend/oxlint.config.ts": {
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed"
     },
-    "packages/discord-plays-mario-kart/packages/common/oxlint.config.ts": {
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
-    },
     "packages/discord-plays-pokemon/oxlint.config.ts": {
       "ignore packages/**": "the nested backend, common and frontend workspaces lint themselves with their own configs (#6525)",
       "off no-console @ scripts/**/*.ts": "legacy: unreviewed"
@@ -1397,9 +1376,6 @@
     },
     "packages/discord-plays-pokemon/packages/backend/oxlint.config.ts": {
       "options max-lines [{\"max\":700,\"skipBlankLines\":false,\"skipComments\":true}] @ scripts/goal-benchmark-worker.ts": "legacy: unreviewed"
-    },
-    "packages/discord-plays-pokemon/packages/common/oxlint.config.ts": {
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
     },
     "packages/docs/wiki/oxlint.config.ts": {
       "ignore .astro/**": "legacy: unreviewed",
@@ -1638,7 +1614,6 @@
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ src/**/*.ts": "legacy: unreviewed",
       "off custom-rules/no-parent-imports @ test/**/*.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
       "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
       "off custom-rules/require-ts-extensions @ test/**/*.ts": "legacy: unreviewed"
     },
@@ -1687,7 +1662,6 @@
     },
     "packages/homelab/src/helm-types/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
       "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed"
     },
@@ -1738,9 +1712,6 @@
       "off complexity @ src/oxlint-run.ts": "legacy: unreviewed",
       "off complexity @ src/rules/*.ts": "legacy: unreviewed",
       "off complexity @ src/zod-types.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/rules/index.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/rules/plugin.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ src/**/*.ts": "legacy: unreviewed",
       "off custom-rules/require-ts-extensions @ oxlint.config.ts": "legacy: unreviewed",
@@ -1976,7 +1947,6 @@
       "off custom-rules/no-re-exports @ packages/backend/src/voice/index.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ packages/data/scripts/pipeline/context.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off custom-rules/no-re-exports @ packages/data/scripts/update-data-dragon-schemas.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
-      "off custom-rules/no-re-exports @ packages/data/src/index.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ packages/data/src/model/arena/index.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ packages/data/src/model/competitions/competition.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ packages/data/src/model/core/discord.ts": "legacy: unreviewed",
@@ -1984,9 +1954,6 @@
       "off custom-rules/no-re-exports @ packages/data/src/model/index.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ packages/data/src/model/matches/match-id.ts": "legacy: unreviewed",
       "off custom-rules/no-re-exports @ packages/data/src/model/riot/league-account.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/report/src/browser.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/report/src/index.ts": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ packages/temporal/src/index.ts": "legacy: unreviewed",
       "off custom-rules/no-type-assertions @ packages/data/scripts/pipeline/combos.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off custom-rules/no-type-assertions @ packages/data/scripts/pipeline/draft.ts": "A2-5a (AI-1834) shrink-only intake: 1 diagnostic; burn-down in A2-5b/A2-5c (AI-1712)",
       "off custom-rules/no-type-assertions @ packages/data/scripts/pipeline/fill.ts": "A2-5a (AI-1834) shrink-only intake: 2 diagnostics; burn-down in A2-5b/A2-5c (AI-1712)",
@@ -2269,12 +2236,8 @@
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed"
     },
-    "packages/voice-assistant/oxlint.config.ts": {
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
-    },
     "packages/webring/oxlint.config.ts": {
-      "ignore **/example/**": "legacy: unreviewed",
-      "off custom-rules/no-re-exports @ src/index.ts": "legacy: unreviewed"
+      "ignore **/example/**": "legacy: unreviewed"
     },
     "pyrightconfig.json": {
       "exclude **/node_modules": "not repository Python: sandbox code, dependencies, agent worktrees, the virtualenv",

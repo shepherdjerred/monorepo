@@ -769,7 +769,6 @@
     "packages/oxlint-config/src/astro-lint.ts~4": 4,
     "packages/oxlint-config/src/astro-shadow.ts": 4,
     "packages/oxlint-config/src/rules/no-function-overloads.ts": 4,
-    "packages/oxlint-config/src/rules/no-re-exports.ts": 4,
     "packages/oxlint-config/src/zod-types.ts": 6,
     "packages/oxlint-config/src/zod-types.ts~2": 5,
     "packages/oxlint-config/src/zod-types.ts~3": 5,
