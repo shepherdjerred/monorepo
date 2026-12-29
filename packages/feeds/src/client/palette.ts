@@ -8,23 +8,33 @@ import {
   StarIcon,
 } from "lucide-react";
 import type { PaletteSections } from "@shepherdjerred/console-ui";
-import type {
-  CategorySummary,
-  FeedHealthItem,
-} from "@shepherdjerred/feeds/shared/contract.ts";
 import { routeTitle, type Route } from "./model.ts";
+
+type PaletteCategory = {
+  readonly id: number;
+  readonly label: string;
+  readonly unreadCount: number;
+};
+
+type PaletteFeed = {
+  readonly id: number;
+  readonly title: string;
+  readonly category: string;
+  readonly displayUrl: string;
+  readonly unreadCount: number;
+};
 
 export function pageDocumentTitle(
   route: Route | undefined,
-  feeds?: readonly Pick<FeedHealthItem, "id" | "title">[],
+  feeds?: readonly Pick<PaletteFeed, "id" | "title">[],
 ): string {
   if (route === undefined) return "Not found · Feeds";
   return `${routeTitle(route, feeds)} · Feeds`;
 }
 
 export function buildFeedsPaletteSections(options: {
-  readonly categories: readonly CategorySummary[];
-  readonly feeds: readonly FeedHealthItem[];
+  readonly categories: readonly PaletteCategory[];
+  readonly feeds: readonly PaletteFeed[];
   readonly onNavigate: (href: string) => void;
 }): PaletteSections<undefined> {
   const { categories, feeds, onNavigate } = options;
