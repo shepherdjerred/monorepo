@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   MergePriorityReceiptSchema,
   type MergePriorityRequest,
+  type MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
 import type { MergeTrainConfig } from "@shepherdjerred/ops-model/merge-train.ts";
 import type { SQL } from "bun";
@@ -65,18 +66,43 @@ export async function readPriority(sql: SQL, requestId: string) {
   return MergePriorityReceiptSchema.parse({ ...receipt, requestId });
 }
 
-/** Only regular admission may change FIFO order. A request cannot follow
+/** Keep any viable FIFO prefix. Only look past a non-fitting stack when a
+ * second full window is waiting and the spare would otherwise stay idle. */
+function initialSpareCandidates(
+  waiting: readonly MergeStatus[],
+  batchLimit: number,
+  prLimit: number,
+) {
+  const selected: MergeStatus[] = [];
+  let prs = 0;
+  const skipped: string[] = [];
+  for (const batch of waiting) {
+    if (prs + batch.members.length > prLimit) {
+      if (prs >= 2 || waiting.length < 2 * batchLimit) break;
+      skipped.push(batch.id);
+      continue;
+    }
+    selected.push(batch);
+    prs += batch.members.length;
+    if (selected.length === batchLimit || (skipped.length > 0 && prs >= 2))
+      break;
+  }
+  return { eligible: selected, skipped, promoted: [] };
+}
+
+/** Only regular admission can use operator priority. A request cannot follow
  * a requeue, an attempt change, a reordered stack, or any changed head. */
 export async function admissionOrder(
   sql: SQL,
   limits: {
     batchLimit: number;
     prLimit: number;
-    freshOnly: boolean;
+    spare: "initial" | "split" | undefined;
     trainFirst: boolean;
   },
 ) {
-  const { batchLimit, prLimit, freshOnly, trainFirst } = limits;
+  const { batchLimit, prLimit, spare, trainFirst } = limits;
+  const freshOnly = spare !== undefined;
   const rows = await sql<unknown[]>`
     WITH waiting AS (
       SELECT * FROM merge_queue
@@ -111,9 +137,11 @@ export async function admissionOrder(
                         FROM waiting ORDER BY position LIMIT 1)
     )
     ORDER BY p.requested_at NULLS LAST, q.position
-    LIMIT ${batchLimit}`;
+    LIMIT ${spare === "initial" ? 2 * batchLimit : batchLimit}`;
   const eligible = rows.map((row) => fromRow(row).status);
+  if (spare === "initial")
+    return initialSpareCandidates(eligible, batchLimit, prLimit);
   const promotion = z.object({ promoted: z.boolean() });
   const promoted = eligible.filter((_, i) => promotion.parse(rows[i]).promoted);
-  return { eligible, promoted };
+  return { eligible, promoted, skipped: [] };
 }

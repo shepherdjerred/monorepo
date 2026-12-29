@@ -290,15 +290,21 @@ function describeAdmission(
   slot: SpareSlot | undefined,
   count: { batches: number; prs: number },
   baseSha: string,
-  promoted: readonly MergeStatus[],
+  order: { promoted: readonly MergeStatus[]; skipped: readonly string[] },
 ): string {
   const base = baseSha.slice(0, 10);
+  const { promoted, skipped } = order;
   if (promoted.length > 0)
     return `Operator priority for ${promoted.map((b) => b.id).join(", ")} in ${String(count.batches)} batches onto ${base}`;
   if (slot === undefined)
     return `Coalesced ${String(count.batches)} batch(es) onto ${base}`;
-  if (slot.kind === "initial")
-    return `Admitted ${String(count.prs)} first-time PRs alongside ${slot.waitingId} onto ${base}`;
+  if (slot.kind === "initial") {
+    const gap =
+      skipped.length === 0
+        ? ""
+        : `. Kept ${skipped.join(", ")} queued to avoid splitting stacks.`;
+    return `Admitted ${String(count.prs)} first-time PRs alongside ${slot.waitingId} onto ${base}${gap}`;
+  }
   return `Admitted ${String(count.batches)} first-time batch(es) alongside a split onto ${base}`;
 }
 
@@ -337,15 +343,15 @@ export async function maybeCoalesceTrain(
   // Only regular groups can honor time-limited operator requests.
   const { batchLimit, prLimit, spareSlot } = trainLimits(config, admission);
   const freshOnly = spareSlot !== undefined;
-  const { eligible, promoted } = await admissionOrder(sql, {
+  const order = await admissionOrder(sql, {
     batchLimit,
     prLimit,
-    freshOnly,
+    spare: spareSlot?.kind,
     trainFirst: config.trainFirst,
   });
-  if (eligible.length === 0) return null;
+  if (order.eligible.length === 0) return null;
   const { selected, cappedByPrLimit } = selectBatchesForTrain(
-    eligible,
+    order.eligible,
     prLimit,
   );
   const prs = selected.reduce((n, b) => n + b.members.length, 0);
@@ -356,8 +362,8 @@ export async function maybeCoalesceTrain(
       AND snapshot->>'trainId' IS NULL
       AND state IN ('queued', 'checking', 'ready')`;
   const totalWaiting = z.object({ cnt: z.int() }).parse(waitingCountRow).cnt;
-  // Take what is ready now. Waiting to fill a group would delay the other half.
-  const capped = freshOnly || cappedByPrLimit || selected.length >= batchLimit;
+  // Spares never wait. shouldHoldCoalesce already checks the regular batch limit.
+  const capped = freshOnly || cappedByPrLimit;
   if (shouldHoldCoalesce(selected, totalWaiting, config, capped)) {
     return null;
   }
@@ -377,7 +383,7 @@ export async function maybeCoalesceTrain(
         spareSlot,
         { batches: members.length, prs },
         baseSha,
-        promoted,
+        order,
       ),
     },
     deps.persistBatch,
