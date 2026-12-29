@@ -13,7 +13,9 @@ type Target = {
 export type CandidateReaders = {
   readonly getManifestDigest: (image: string) => Promise<string>;
   readonly verifyRegistryAccess: RegistryAccessVerifier;
-  readonly verifySourceLabel: (image: string) => Promise<void>;
+  readonly getApplicationFingerprint: (
+    image: string,
+  ) => Promise<string | undefined>;
   readonly getRuntimeFingerprint: (
     image: string,
   ) => Promise<string | undefined>;
@@ -31,9 +33,11 @@ async function inspect(
   const candidate = `${image}@${digest}`;
   await readers.verifyRegistryAccess(name, digest);
   const applicationImage = applicationImageTargets.has(name);
-  if (applicationImage) await readers.verifySourceLabel(candidate);
+  const candidateFingerprint = applicationImage
+    ? await readers.getApplicationFingerprint(candidate)
+    : await readers.getRuntimeFingerprint(candidate);
   const outcome = await runtimeOutcome(
-    { image, candidate, original },
+    { image, candidate, original, candidateFingerprint },
     readers.getRuntimeFingerprint,
   );
   return {

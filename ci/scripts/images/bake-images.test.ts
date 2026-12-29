@@ -16,7 +16,7 @@ import { publicationTargets } from "./prune-unaffected-targets.ts";
 import { lastSuccessfulImageReleaseCommit } from "./live-version-catalog.ts";
 import { writeFallbackReport } from "./image-selection-report.ts";
 import {
-  assertImageSourceLabel,
+  applicationCandidateFingerprint,
   CI_IMAGE_IGNORED_ENV_PREFIXES,
   EXACT_SMOKE_HARNESS,
   exactSmokeHarnessChanged,
@@ -178,21 +178,28 @@ async function imageExecutor(): Promise<BuildxCommandResult> {
   );
 }
 
-async function validSourceLabelExecutor(): Promise<BuildxCommandResult> {
-  return commandResult(
-    0,
-    JSON.stringify({
+const candidateMetadata = {
+  architecture: "amd64",
+  os: "linux",
+  rootfs: { type: "layers", diff_ids: ["sha256:one"] },
+  config: {
+    Labels: {
       "org.opencontainers.image.source":
         "https://github.com/shepherdjerred/monorepo",
-    }),
-  );
+    },
+  },
+};
+async function validSourceLabelExecutor(): Promise<BuildxCommandResult> {
+  return commandResult(0, JSON.stringify(candidateMetadata));
 }
-
 async function wrongSourceLabelExecutor(): Promise<BuildxCommandResult> {
   return commandResult(
     0,
     JSON.stringify({
-      "org.opencontainers.image.source": "https://github.com/other/repo",
+      ...candidateMetadata,
+      config: {
+        Labels: { "org.opencontainers.image.source": "another-source" },
+      },
     }),
   );
 }
@@ -296,7 +303,7 @@ test("runs the default application candidate smoke check", async () => {
         expect(commands).toEqual([]);
       },
       verifyRegistryAccess: () => Promise.resolve(),
-      verifySourceLabel: () => Promise.resolve(),
+      getApplicationFingerprint: async () => "new",
       getRuntimeFingerprint: async () => "new",
       writeDeliveryMetadata: () => Promise.resolve(),
       writeText: () => Promise.resolve(),
@@ -677,25 +684,25 @@ test("requires the effective candidate OCI source label", async () => {
   const sleep = stubInspectBackoff();
   const image = `docker.io/shepherdjerred/example@sha256:${"a".repeat(64)}`;
   await expect(
-    assertImageSourceLabel(image, validSourceLabelExecutor),
-  ).resolves.toBeUndefined();
+    applicationCandidateFingerprint(image, validSourceLabelExecutor),
+  ).resolves.toBe(runtimeFingerprintFromImage(candidateMetadata));
   await expect(
-    assertImageSourceLabel(image, wrongSourceLabelExecutor),
+    applicationCandidateFingerprint(image, wrongSourceLabelExecutor),
   ).rejects.toThrow("must carry org.opencontainers.image.source");
   await expect(
-    assertImageSourceLabel(image, async () => commandResult(0, "{")),
+    applicationCandidateFingerprint(image, async () => commandResult(0, "{")),
   ).rejects.toBeInstanceOf(TransientError);
   await expect(
-    assertImageSourceLabel(image, transientInspectExecutor),
+    applicationCandidateFingerprint(image, transientInspectExecutor),
   ).rejects.toBeInstanceOf(TransientError);
   await expect(
-    assertImageSourceLabel(image, manifestUnknownInspectExecutor),
+    applicationCandidateFingerprint(image, manifestUnknownInspectExecutor),
   ).rejects.toBeInstanceOf(TransientError);
   await expect(
-    assertImageSourceLabel(image, httpNotFoundInspectExecutor),
+    applicationCandidateFingerprint(image, httpNotFoundInspectExecutor),
   ).rejects.toBeInstanceOf(TransientError);
   await expect(
-    assertImageSourceLabel(
+    applicationCandidateFingerprint(
       "docker.io/shepherdjerred/example:missing",
       httpNotFoundInspectExecutor,
     ),
@@ -921,18 +928,19 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags c
       verifyRegistryAccess: async (target, reference) => {
         events.push(`public:${target}:${reference}`);
       },
-      verifySourceLabel: async (image) => {
-        events.push(`source:${image}`);
+      getApplicationFingerprint: async (image) => {
+        expect(image.endsWith(digest)).toBe(true);
+        events.push(`application-fingerprint:${image}`);
+        return image.includes("scout-for-lol") ? "same" : "new";
       },
       getRuntimeFingerprint: async (image) => {
+        expect(image.endsWith(pinned)).toBe(true);
         events.push(`fingerprint:${image}`);
         if (image.includes("scout-for-lol")) {
           return "same";
         }
-        if (image.includes("starlight-karma-bot") && image.endsWith(pinned)) {
-          return;
-        }
-        return image.endsWith(pinned) ? "old" : "new";
+        if (image.includes("starlight-karma-bot")) return;
+        return "old";
       },
       smokeCandidate: async (target, candidate) => {
         events.push(`smoke:${target}:${candidate}`);
@@ -979,8 +987,7 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags c
     expect(events.filter((event) => event.includes(name))).toEqual([
       `resolve:${repository}:candidate-commit-42`,
       `public:${name}:${digest}`,
-      `source:${candidate}`,
-      `fingerprint:${candidate}`,
+      `application-fingerprint:${candidate}`,
       `fingerprint:${repository}@${pinned}`,
       ...(name === "scout-for-lol" ? [] : [`smoke:${name}:${candidate}`]),
     ]);
@@ -1041,8 +1048,9 @@ test("keeps an exact candidate fingerprint propagation miss transient", async ()
         verifyRegistryAccess: async () => {
           events.push("public");
         },
-        verifySourceLabel: async () => {
+        getApplicationFingerprint: async () => {
           events.push("source");
+          return missingFingerprint;
         },
         smokeCandidate: async () => {
           events.push("smoke");
@@ -1082,8 +1090,9 @@ test("keeps upstream provenance for infrastructure images", async () => {
       verifyRegistryAccess: async () => {
         events.push("public");
       },
-      verifySourceLabel: async (image) => {
+      getApplicationFingerprint: async (image) => {
         sourceChecks.push(image);
+        return "same";
       },
       getRuntimeFingerprint: async () => "same",
       writeDeliveryMetadata: async () => {
@@ -1131,7 +1140,7 @@ test("retains every qualified original when no selected candidate changed conten
       getManifestDigest: async () => digest,
       verifyPrivateRepositories: () => Promise.resolve(),
       verifyRegistryAccess: () => Promise.resolve(),
-      verifySourceLabel: () => Promise.resolve(),
+      getApplicationFingerprint: async () => "same",
       smokeCandidate: async (target) => {
         smoked.push(target);
       },
@@ -1201,10 +1210,10 @@ test("a changed exact-smoke harness boots every retained application original", 
       getManifestDigest: async () => digest,
       verifyPrivateRepositories: () => Promise.resolve(),
       verifyRegistryAccess: () => Promise.resolve(),
-      verifySourceLabel: () => Promise.resolve(),
       // streambot changed; scout and redlib rebuilt byte-identical runtimes.
-      getRuntimeFingerprint: async (image) =>
+      getApplicationFingerprint: async (image) =>
         image.includes("streambot") && image.endsWith(digest) ? "new" : "same",
+      getRuntimeFingerprint: async () => "same",
       smokeCandidate: async (target, image) => {
         smoked.push(`${target}:${image}`);
       },

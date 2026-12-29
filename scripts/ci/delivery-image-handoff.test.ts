@@ -200,9 +200,10 @@ async function publishCandidate(
         expect(digest).toBe(candidateDigest);
         verified.push("registry");
       },
-      verifySourceLabel: async (image) => {
+      getApplicationFingerprint: async (image) => {
         expect(image).toBe(reference);
         verified.push("source");
+        return await fingerprint(image);
       },
       smokeCandidate: async (target, image) => {
         expect(target).toBe("arcade");

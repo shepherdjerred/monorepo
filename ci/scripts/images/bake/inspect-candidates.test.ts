@@ -29,7 +29,7 @@ function inspectThree(
         return `sha256:${"b".repeat(64)}`;
       },
       verifyRegistryAccess: read,
-      verifySourceLabel: () => Promise.resolve(),
+      getApplicationFingerprint: async () => "new",
       getRuntimeFingerprint: async () => "new",
       smokeCandidate: async (name) => {
         events.push(`smoke:${name}`);
@@ -44,6 +44,114 @@ function inspectThree(
     },
   );
 }
+
+const digest = `sha256:${"c".repeat(64)}`;
+const image = "docker.io/shepherdjerred/streambot";
+const candidate = `${image}@${digest}`;
+const source = "org.opencontainers.image.source";
+const labels = { [source]: "https://github.com/shepherdjerred/monorepo" };
+const metadata = {
+  architecture: "amd64",
+  os: "linux",
+  rootfs: { type: "layers", diff_ids: [] },
+  config: { Labels: labels },
+};
+const throughRead = [
+  "push",
+  `${image}:candidate-commit-42`,
+  ["access", "streambot", digest],
+  [
+    "docker",
+    "buildx",
+    "imagetools",
+    "inspect",
+    candidate,
+    "--format",
+    "{{json .Image}}",
+  ],
+];
+
+function pushApplication(events: unknown[], response: unknown) {
+  return pushImages(
+    {
+      targets: ["streambot"],
+      commit: "commit",
+      buildNumber: "42",
+      contractHash: "contract",
+    },
+    {
+      environment: {},
+      executor: async (command) => {
+        const push = command.includes("--push");
+        events.push(push ? "push" : command);
+        return {
+          exitCode: 0,
+          stdout: push ? "" : JSON.stringify(response),
+          stderr: "",
+        };
+      },
+      readRetainableImages: async () => new Map(),
+      verifyPrivateRepositories: () => Promise.resolve(),
+      getManifestDigest: async (tag) => {
+        events.push(tag);
+        return digest;
+      },
+      verifyRegistryAccess: async (name, reference) => {
+        events.push(["access", name, reference]);
+      },
+      smokeCandidate: async (name, reference) => {
+        events.push(["smoke", name, reference]);
+      },
+      writeDeliveryMetadata: async (digests) => {
+        events.push(digests);
+      },
+      writeText: async () => {
+        events.push("outcomes");
+      },
+    },
+  );
+}
+
+test("uses one exact-digest read for source and runtime before smoke and receipt", async () => {
+  const events: unknown[] = [];
+  await pushApplication(events, metadata);
+  expect(events).toEqual([
+    ...throughRead,
+    ["smoke", "streambot", candidate],
+    { "shepherdjerred/streambot": digest },
+    "outcomes",
+  ]);
+});
+
+test.each([
+  {
+    reason: "wrong source",
+    response: {
+      ...metadata,
+      config: { Labels: { [source]: "another-source" } },
+    },
+    error: "must carry org.opencontainers.image.source",
+  },
+  {
+    reason: "only a top-level label",
+    response: { ...metadata, config: {}, Labels: labels },
+    error: /source|labels/iu,
+  },
+  {
+    reason: "missing source",
+    response: { ...metadata, config: { Labels: {} } },
+    error: /source/iu,
+  },
+  {
+    reason: "invalid runtime",
+    response: { ...metadata, rootfs: null },
+    error: /rootfs/u,
+  },
+])("blocks smoke and receipt with $reason", async ({ response, error }) => {
+  const events: unknown[] = [];
+  await expect(pushApplication(events, response)).rejects.toThrow(error);
+  expect(events).toEqual(throughRead);
+});
 
 test("bounds inspection and exact smoke together, then publishes in target order", async () => {
   const events: string[] = [];

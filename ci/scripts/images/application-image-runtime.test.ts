@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
-  assertImageSourceLabel,
+  applicationCandidateFingerprint,
   imageRuntimeFingerprint,
   type ImageCommandExecutor,
 } from "./application-image-runtime.ts";
@@ -59,7 +59,7 @@ test("stops retrying image inspection on a rate limit and keeps the last error",
       stderr: "",
     })
     .mockResolvedValue(failure("429 Too Many Requests"));
-  await expect(assertImageSourceLabel(image, inspect)).rejects.toThrow(
+  await expect(applicationCandidateFingerprint(image, inspect)).rejects.toThrow(
     "429 Too Many Requests",
   );
   expect(inspect).toHaveBeenCalledTimes(2);
@@ -79,9 +79,9 @@ test.each([
     const inspect = vi
       .fn<ImageCommandExecutor>()
       .mockResolvedValue(failure(detail));
-    await expect(assertImageSourceLabel(image, inspect)).rejects.toThrow(
-      detail,
-    );
+    await expect(
+      applicationCandidateFingerprint(image, inspect),
+    ).rejects.toThrow(detail);
     expect(inspect).toHaveBeenCalledTimes(1);
     expect(Bun.sleep).not.toHaveBeenCalled();
   },
