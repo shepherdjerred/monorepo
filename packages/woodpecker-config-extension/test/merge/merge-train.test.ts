@@ -408,6 +408,53 @@ function workflowData(
   return configs.find((item) => item.name === `.woodpecker/${key}.yaml`)?.data;
 }
 
+const APP_AUDITS = ["scout-design-audit-app-1", "scout-design-audit-app-2"];
+const SITE_AUDITS = ["scout-design-audit-public", "scout-design-audit-docs"];
+
+function expectResources(
+  configs: Parameters<typeof workflowData>[0],
+  key: string,
+  cpu: number,
+  gib: number,
+) {
+  const requests = {
+    cpu: Number.isInteger(cpu) ? String(cpu) : `${String(cpu * 1000)}m`,
+    memory: `${String(gib)}Gi`,
+    "ephemeral-storage": "2Gi",
+  };
+  const limits =
+    key === "verify"
+      ? { cpu: "12", memory: "24Gi", "ephemeral-storage": "40Gi" }
+      : { cpu: "8", memory: "12Gi", "ephemeral-storage": "20Gi" };
+  expect(parse(workflowData(configs, key) ?? ""), key).toMatchObject({
+    steps: [
+      { backend_options: { kubernetes: { resources: { requests, limits } } } },
+    ],
+  });
+  return { cpu, gib };
+}
+
+function expectStandardAudits(configs: Parameters<typeof workflowData>[0]) {
+  expectResources(configs, "verify", 7, 20);
+  for (const key of APP_AUDITS) expectResources(configs, key, 1.75, 4);
+  for (const key of SITE_AUDITS) expectResources(configs, key, 1.5, 4);
+}
+
+function expectTwoTrainsFit(configs: Parameters<typeof workflowData>[0]) {
+  const verify = expectResources(configs, "verify", 6, 17);
+  const group = [
+    verify,
+    ...APP_AUDITS.map((key) => expectResources(configs, key, 1.5, 3)),
+    ...SITE_AUDITS.map((key) => expectResources(configs, key, 1.25, 4)),
+  ];
+  const cpu = 2 * group.reduce((n, pod) => n + pod.cpu, 0);
+  const gib = 2 * group.reduce((n, pod) => n + pod.gib, 0);
+  expect(cpu).toBeLessThanOrEqual(23);
+  expect(gib).toBeLessThanOrEqual(62);
+  expect(Math.floor(23 / verify.cpu)).toBe(3);
+  expect(Math.floor(62 / verify.gib)).toBe(3);
+}
+
 function expectRoutedLabels(
   workflowYaml: string | undefined,
   pool: string,
@@ -786,6 +833,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
 
   test("unapproved Renovate member PR downgrades train to credentialless without ci-complete, and still rejects later untrusted member", async () => {
     const unapproved = createGitHubMock({
+      changedFiles: ["package.json"],
       pulls: [
         { number: 6101, headSha: PR1_SHA, author: "renovate[bot]" },
         { number: 6102, headSha: PR2_SHA, author: "shepherdjerred" },
@@ -793,6 +841,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
     });
     const { app } = createTrainApp(unapproved, { sourceCache: true });
     const configs = await signedTrainConfigs(app);
+    expectResources(configs, "verify", 7, 20);
     expect(configs.map((entry) => entry.name)).not.toContain(
       ".woodpecker/ci-complete.yaml",
     );
@@ -843,6 +892,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
       },
     ]) {
       const github = createGitHubMock({
+        changedFiles: ["package.json"],
         pulls: [
           member,
           { number: 6102, headSha: PR2_SHA, author: "shepherdjerred" },
@@ -850,6 +900,7 @@ describe("Woodpecker merge-train cache and trust isolation", () => {
       });
       const { app } = createTrainApp(github, { sourceCache: true });
       const configs = await signedTrainConfigs(app);
+      expectStandardAudits(configs);
       const verify = configs.find(
         (entry) => entry.name === ".woodpecker/verify.yaml",
       );
@@ -893,6 +944,31 @@ async function signedPrRequest(overrides: Record<string, unknown> = {}) {
     ...overrides,
   });
 }
+
+function signedTrainForPath(path: string) {
+  return signedTrainConfigs(
+    createTrainApp(createGitHubMock({ changedFiles: [path] })).app,
+  );
+}
+
+test("keeps the standard requests for partial Scout audits and leaf trains", async () => {
+  const sites = await signedTrainForPath(
+    "packages/astro-opengraph-images/src/index.ts",
+  );
+  expectPairedSites(sites);
+  expectResources(sites, "verify", 7, 20);
+  for (const key of SITE_AUDITS) expectResources(sites, key, 1.5, 4);
+  for (const key of APP_AUDITS)
+    expect(workflowData(sites, key)).toBeUndefined();
+  const app = await signedTrainForPath(
+    "packages/scout-for-lol/packages/app/src/index.ts",
+  );
+  expectResources(app, "verify", 7, 20);
+  for (const key of APP_AUDITS) expectResources(app, key, 1.75, 4);
+  for (const key of SITE_AUDITS) expect(workflowData(app, key)).toBeUndefined();
+  const leaf = await signedTrainForPath("packages/orange/src/index.ts");
+  expectResources(leaf, "verify", 4, 10);
+});
 
 describe("Merge-Train-First PR skip mode", () => {
   test.each([
@@ -975,6 +1051,7 @@ describe("Merge-Train-First PR skip mode", () => {
     expect(response.status).toBe(200);
     const { configs } = ConfigResponseSchema.parse(await response.json());
     const names = configs.map((entry) => entry.name);
+    expectStandardAudits(configs);
     expect(names).toContain(".woodpecker/verify.yaml");
     expect(workflowData(configs, "verify")).not.toContain(
       "CI_VERIFY_FAIL_FAST",
@@ -1035,6 +1112,7 @@ describe("Merge-Train-First PR skip mode", () => {
       expectRoutedLabels(workflowData(configs, key), "main", "ci-main", key);
     }
     expectPairedSites(configs);
+    expectTwoTrainsFit(configs);
     const complete = workflowData(configs, "ci-complete");
     expectRoutedLabels(complete, "completion", "ci-main", "ci-complete");
     expect(parse(complete ?? "")).toMatchObject({ skip_clone: true });

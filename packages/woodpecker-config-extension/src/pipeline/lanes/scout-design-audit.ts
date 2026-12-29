@@ -8,7 +8,7 @@ import {
   TEST_ENGINE_INGEST_ENVIRONMENT,
   TEST_ENGINE_INGEST_TOKEN,
 } from "#src/pipeline/test-engine-ingest.ts";
-import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
+import { BROWSER_TIER, TURBO_VERIFY_TIER } from "#src/pipeline/tiers.ts";
 
 /**
  * The Scout design audit (`@scout-for-lol/design-audit`): axe, rendered
@@ -172,16 +172,54 @@ function goldenCommands(
   });
 }
 
+// Two trusted trains can fill the 23 CPU / 62 GiB compute queue with these
+// ten jobs. The request for Verify still limits full verifiers to three.
+// Each app worker peaked below 2.5 GiB across 98 samples. Keep the larger
+// site reservation for the combined public/docs shards.
+const APP_REQUEST = { cpuRequest: "1500m", memoryRequest: "3Gi" };
+const SITE_REQUEST = { cpuRequest: "1250m", memoryRequest: "4Gi" };
+const TRAIN_REQUESTS = new Map<
+  string,
+  Pick<ResourceTier, "cpuRequest" | "memoryRequest">
+>([
+  ["verify", { cpuRequest: "6", memoryRequest: "17Gi" }],
+  ["scout-design-audit-app-1", APP_REQUEST],
+  ["scout-design-audit-app-2", APP_REQUEST],
+  ["scout-design-audit-public", SITE_REQUEST],
+  ["scout-design-audit-docs", SITE_REQUEST],
+]);
+
+/** Size a full verification and all four golden shards as a group. */
+function sizeTrainAudits(steps: CiStep[]): CiStep[] {
+  const selected = new Map(steps.map((step) => [step.key, step.resources]));
+  const verify = selected.get("verify");
+  if (
+    verify?.cpuRequest !== TURBO_VERIFY_TIER.cpuRequest ||
+    verify.memoryRequest !== TURBO_VERIFY_TIER.memoryRequest
+  )
+    return steps;
+  for (const key of TRAIN_REQUESTS.keys()) {
+    if (!selected.has(key)) return steps;
+  }
+  return steps.map((step) => {
+    const requests = TRAIN_REQUESTS.get(step.key);
+    return requests === undefined
+      ? step
+      : { ...step, resources: { ...step.resources, ...requests } };
+  });
+}
+
 /** Repartition only after selection. A single site still runs in full.
- * Keep job keys, resources and completion dependencies on the original steps. */
-export function balanceScoutSiteAudits(steps: CiStep[]): CiStep[] {
+ * Keep the original job keys and completion dependencies. Only a full train
+ * with both sites and both app shards needs the paired resource requests. */
+export function balanceTrainAudits(steps: CiStep[]): CiStep[] {
   const publicSite = steps.find(
     (step) => step.key === "scout-design-audit-public",
   );
   const docs = steps.find((step) => step.key === "scout-design-audit-docs");
   if (publicSite === undefined || docs === undefined) return steps;
 
-  return steps.map((step) => {
+  const balanced = steps.map((step) => {
     if (step !== publicSite && step !== docs) return step;
     const shard = step === publicSite ? 1 : 2;
     return {
@@ -190,6 +228,7 @@ export function balanceScoutSiteAudits(steps: CiStep[]): CiStep[] {
       commands: goldenCommands("public,docs", 2, shard),
     };
   });
+  return sizeTrainAudits(balanced);
 }
 
 /**

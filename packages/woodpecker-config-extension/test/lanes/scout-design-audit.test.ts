@@ -4,11 +4,11 @@ import { buildPipelineSteps } from "#src/pipeline/steps.ts";
 import { selectSteps } from "#src/pipeline/select.ts";
 import {
   SCOUT_DESIGN_AUDIT_NIGHTLY_KEY,
-  balanceScoutSiteAudits,
+  balanceTrainAudits,
   scoutDesignAuditNightlyStep,
   scoutDesignAuditPullRequestSteps,
 } from "#src/pipeline/lanes/scout-design-audit.ts";
-import { BROWSER_TIER } from "#src/pipeline/tiers.ts";
+import { BROWSER_TIER, TURBO_VERIFY_LEAF_TIER } from "#src/pipeline/tiers.ts";
 import { TEST_IMAGES } from "#test-identity";
 
 const SCOUT = "packages/scout-for-lol/packages";
@@ -225,13 +225,46 @@ describe("combined Scout site checks", () => {
       "scout-design-audit-docs",
     ]) {
       const selected = steps.filter((step) => step.key !== omitted);
-      expect(balanceScoutSiteAudits(selected)).toEqual(selected);
+      expect(balanceTrainAudits(selected)).toEqual(selected);
     }
+  });
+
+  test("resizes only the complete group and preserves all limits and storage", () => {
+    const full = buildPipelineSteps({ images: TEST_IMAGES, changedBase: "x" });
+    const resized = balanceTrainAudits(full);
+    const needed = new Set(["verify", ...steps.map(({ key }) => key)]);
+    const changed = resized.filter(
+      (step, index) => step.resources !== full[index]?.resources,
+    );
+    expect(new Set(changed.map(({ key }) => key))).toEqual(needed);
+    for (const step of changed) {
+      const original = full.find(({ key }) => key === step.key);
+      const { cpuRequest, memoryRequest } = step.resources;
+      expect(step.resources).toEqual({
+        ...original?.resources,
+        cpuRequest,
+        memoryRequest,
+      });
+    }
+    for (const omitted of needed) {
+      const partial = full.filter(({ key }) => key !== omitted);
+      expect(balanceTrainAudits(partial).map((step) => step.resources)).toEqual(
+        partial.map((step) => step.resources),
+      );
+    }
+    const leaf = buildPipelineSteps({
+      images: TEST_IMAGES,
+      changedBase: "x",
+      verifyResources: TURBO_VERIFY_LEAF_TIER,
+    });
+    expect(balanceTrainAudits(leaf).map((step) => step.resources)).toEqual(
+      leaf.map((step) => step.resources),
+    );
   });
 
   test("pairing site jobs preserves every status, resource and grant", () => {
     const selected = [...steps].reverse();
-    const paired = balanceScoutSiteAudits(selected);
+    const paired = balanceTrainAudits(selected);
     const stable = (step: (typeof selected)[number]) => ({
       ...step,
       label: undefined,
