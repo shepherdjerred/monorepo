@@ -78,7 +78,7 @@ describe("ConfigSchema goal config", () => {
     const parsed = ConfigSchema.parse(validConfigWithoutGoal());
     expect(parsed.game.goal).toEqual({
       enabled: false,
-      model: "gpt-6.1-sol",
+      model: "gpt-6.2-sol",
       reasoning_effort: "medium",
       runtime_directory: ".",
       screenshot_dir: "goal-screenshots",

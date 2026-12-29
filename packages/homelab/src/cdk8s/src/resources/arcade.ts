@@ -211,7 +211,7 @@ max_clients = 4
 
 [emeraldGoal]
 enabled = true
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 `,
     },
   });
