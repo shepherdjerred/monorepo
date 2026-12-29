@@ -67,10 +67,13 @@ test("only native open members in git-spice order, without historical closed row
     ["one", { name: "one", prNumber: 99, mergedPrs: [], baseName: "main" }],
     ["two", { name: "two", prNumber: 100, mergedPrs: [], baseName: "one" }],
   ]);
-  const result = await resolveMembers(100, true, io.read, (native) => {
-    validateSpiceStack(native, branches);
-    expect(() => validateSpiceStack(native, new Map())).toThrow("differs");
-    return Promise.resolve();
+  const result = await resolveMembers(100, true, io.read, {
+    stack: (native) => {
+      validateSpiceStack(native, branches);
+      expect(() => validateSpiceStack(native, new Map())).toThrow("differs");
+      return Promise.resolve();
+    },
+    single: () => Promise.reject(new Error("Inspected a stack as a single PR")),
   });
   expect(result).toEqual(work.members);
   await expect(resolveMembers(99, true, io.read)).rejects.toThrow("top");

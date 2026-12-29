@@ -15,7 +15,7 @@ import {
 import { parseTimeout } from "#lib/ci/arguments.ts";
 import { waitForMerge, type MergeClient } from "#lib/merge/client.ts";
 import { recordPrOwnershipLinks } from "#lib/agent/pr-link.ts";
-import type { submitMembers } from "#lib/git-spice/merge-stack.ts";
+import type { SubmitMembers } from "#lib/git-spice/merge-stack.ts";
 import type { refreshMembers } from "#lib/git-spice/merge-refresh.ts";
 
 export class MergeUsageError extends Error {}
@@ -235,7 +235,7 @@ type Runtime = {
     "submit" | "status" | "list" | "mutate" | "timing"
   > &
     Partial<Pick<MergeClient, "trains" | "prioritize">>;
-  members: typeof submitMembers;
+  members: SubmitMembers;
   refresh?: typeof refreshMembers;
   signal: AbortSignal;
   accepted?: (item: MergeStatus) => void;

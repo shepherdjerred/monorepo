@@ -14,13 +14,12 @@ import {
 import {
   gitExecutable,
   readSpiceBranches,
+  safeOrigin,
   type SpiceBranchMetadata,
 } from "./spice-state.ts";
 import { runGitSpice } from "./run.ts";
 
 const sha = z.string().regex(/^[a-f0-9]{40}$/u);
-const safeOrigin =
-  /^(?:git@github\.com:|ssh:\/\/git@github\.com\/|https:\/\/github\.com\/)shepherdjerred\/monorepo(?:\.git)?$/u;
 const repo = z.object({
   trunk: z.literal("main"),
   remote: z.literal("origin"),
