@@ -4323,7 +4323,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-anthropic/prod/1",
-      "configurationRevisionId": "tofu-anthropic/prod/8"
+      "configurationRevisionId": "tofu-anthropic/prod/9"
     },
     {
       "id": "tofu-anthropic-federation/prod",
@@ -4332,7 +4332,7 @@
       "approvalPolicy": "none",
       "automatic": false,
       "recipeRevisionId": "tofu-anthropic-federation/prod/1",
-      "configurationRevisionId": "tofu-anthropic-federation/prod/3"
+      "configurationRevisionId": "tofu-anthropic-federation/prod/4"
     },
     {
       "id": "tofu-apple/prod",
@@ -4458,7 +4458,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-openai/prod/1",
-      "configurationRevisionId": "tofu-openai/prod/20"
+      "configurationRevisionId": "tofu-openai/prod/21"
     },
     {
       "id": "tofu-seaweedfs/prod",

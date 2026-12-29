@@ -45,7 +45,7 @@ export const LLM_GATEWAY_ACTIVE = true;
  */
 const CA_VAULT_ITEM_ID = "7kw3hhk64c5dwsmzgb2yf6usbi";
 
-const ANTHROPIC_VAULT_ITEM_ID = "m2xw5xzzb7ftfg3pgudagdfvje";
+const ANTHROPIC_VAULT_ITEM_ID = "2c3nainwkqofvd2s2dkg5xmpje";
 const OPENAI_VAULT_ITEM_ID = "3fb4jqdzw2mhnqx63xs6wc5pga";
 const GROQ_VAULT_ITEM_ID = "uaem4aeb4divtzkgtn3azu2wna";
 const LLM_GATEWAY_CA_MOUNT_PATH = "/etc/llm-gateway/ca";
