@@ -44,6 +44,7 @@ export function createMediaApplicationNetworkPolicies(
         database.egress,
         flags,
         telemetry,
+        errorsEgress(),
         externalHttpsEgressRule(),
         kubernetesApiEgressRule(),
         // Login verifies the user's own library access against the existing Plex service.

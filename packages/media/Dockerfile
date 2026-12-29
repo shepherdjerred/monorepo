@@ -27,7 +27,11 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/media'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/media packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
+ARG VERSION=dev
+ARG VITE_ERRORS_DSN=""
+ENV VITE_RELEASE=${VERSION}
+ENV VITE_ERRORS_DSN=${VITE_ERRORS_DSN}
+COPY --parents tsconfig.base.json packages/media packages/bugsink-config packages/config packages/feature-flags packages/oxlint-config packages/loaded ./
 RUN cd packages/media && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -46,6 +50,8 @@ COPY --parents packages/config packages/feature-flags packages/console-server/sr
 WORKDIR /app/packages/media
 RUN bunx --no-install --trust prisma generate \
     && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
+ARG VERSION=dev
+ENV VERSION=${VERSION}
 ENV NODE_ENV=production HOME=/tmp
 # The Prisma CLI runs at container start (migrations); keep its update-check
 # telemetry (checkpoint.prisma.io) off so it never attempts denied egress.

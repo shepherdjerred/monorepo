@@ -3,6 +3,7 @@ import { tailnetService } from "homelab/src/platform-model.ts";
 import { ApiObject, type Chart, JsonPatch, Size } from "cdk8s";
 import { Cpu, DeploymentStrategy, EnvValue, type ISecret } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { errorsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { requireFirstPartyImage } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
@@ -97,6 +98,10 @@ export function createMediaApi(
         envVariables: {
           ...database,
           ...mediaFeatureFlagEnvironment(),
+          ...errorsEnv({
+            projectId: 54,
+            publicKey: "145790dfbb54ec5fb0e4ec8ff4cc65ad",
+          }),
           ...Object.fromEntries(
             [
               "MEDIA_CREDENTIAL_KEY",

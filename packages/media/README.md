@@ -1201,7 +1201,7 @@ middleware: Hono's `secureHeaders` defaults, `X-Frame-Options: DENY`, and this
 Content-Security-Policy.
 
 ```text
-default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://logging.sjer.red; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
 ```
 
 | Directive                                         | What the client does that needs it                                             |
@@ -1210,7 +1210,7 @@ default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-sr
 | `script-src 'self'`                               | The module script and its chunks under `/assets`. No inline script, no `eval`. |
 | `style-src 'self'`                                | The one stylesheet. No `<style>` element and no `style` attribute.             |
 | `img-src 'self'`, `font-src 'self'`               | The bundled fonts, artwork, and the icons. No `data:` or `blob:` URL.          |
-| `connect-src 'self'`                              | `fetch` to `/api`, uploads included.                                           |
+| `connect-src 'self' https://logging.sjer.red`     | `fetch` to `/api` (uploads included) and browser error envelopes to Errors.    |
 | `manifest-src 'self'`                             | `/manifest.webmanifest` (see [Installable web app](#installable-web-app)).     |
 | `form-action 'self'`                              | Forms submit through script; left alone, they would post to Media.             |
 | `base-uri 'none'`, `object-src 'none'`            | Nothing; no `<base>` and no plugin content.                                    |

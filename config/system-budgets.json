@@ -522,16 +522,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 154778,
-        "modules": 1114,
-        "transitivePairs": 65608,
-        "edgesPerModule": 5.03,
-        "exports": 3619,
+        "sourceLines": 154879,
+        "modules": 1116,
+        "transitivePairs": 65616,
+        "edgesPerModule": 5.02,
+        "exports": 3626,
         "entryPoints": 18,
         "versionedIds": 310,
-        "workspaceDeps": 9
+        "workspaceDeps": 10
       },
-      "reason": "Requirements: SJ-266/SJ-267 (single-tab Plex OAuth handoff with ?plex_login stripping, 1500ms auto-poll, two-tab race recovery, and crisp inline <svg> login artwork), public-internet hardening (bounded-Map auth rate limiting on /auth/plex/start and /poll, PlexLogin expiresAt index/pruning/cap, /metrics isolation onto internal METRICS_PORT=7354, HSTS), AI-1206/SJ-265 (Calendar cached library-access denial propagation, ?status=available + includeOwned=false fix, undated Season 0 specials exclusion, past-vs-upcoming Agenda dividers), AI-1446 (EasyPrivacy /api/v1/activity rename), and queued-command title polling guard. Existing modules reused throughout (client/login.tsx, client/calendar/reads.ts, client/calendar/agenda.tsx, server/http/service-routes.ts, infrastructure/auth-store.ts); only server/http/rate-limit.ts was added because no shared monorepo Hono auth rate-limiter package exists (packages/analytics's rate-limit.ts is ingest-specific). Deleted in exchange: retired superseded JS calendar projector projectCanonicalMovieReleases/projectSingleMovie (domain/calendar/release-dates.ts), retired dead Bazarr subtitle translator translateSubtitlePolicy + SubtitleSourceProfileSchema (domain/subtitle-policy.ts, shared/subtitle-policy.ts), retired unused formatMovieEditionName (automation/files/library-path.ts), and removed unused OperationResultSchema and CAPACITY_INTERVAL_MS."
+      "reason": "Phase 3 Errors coverage (AI-2400) wires Media server and browser reporting to first-party Errors by reusing shared @shepherdjerred/bugsink-config (workspaceDeps 9 -> 10) instead of duplicating envelope/scrubber logic; explicitly authorized by Jerred in the Errors stragglers plan. Prior wave deletions: retired superseded JS calendar projector projectCanonicalMovieReleases/projectSingleMovie, dead Bazarr subtitle translator translateSubtitlePolicy + SubtitleSourceProfileSchema, unused formatMovieEditionName, OperationResultSchema, and CAPACITY_INTERVAL_MS."
     },
     "packages/merge": {
       "mode": "growing",
