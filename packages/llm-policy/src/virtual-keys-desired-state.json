@@ -841,10 +841,6 @@
     {
       "name": "storm-brain",
       "reason": "Disabled, and replaced by storm-brain-v2. Remove in the key cleanup."
-    },
-    {
-      "name": "whisperbridge",
-      "reason": "WhisperBridge is no longer in this repository. Remove once its Deployment is gone and no traffic uses this key."
     }
   ]
 }
