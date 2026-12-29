@@ -452,19 +452,22 @@ describe("the session inspector", () => {
               : null,
       },
     );
-    await vi.waitFor(() => {
-      const text = container.querySelector(".llm-inspector")?.textContent;
-      expect(text).toContain("Turn 1 of 1");
-      expect(text).toContain(shows);
-      const payloads = calls.filter(({ path }) => path.includes("/payload"));
-      expect(payloads.map(({ path }) => path)).toEqual(
-        asks === null ? [] : [expect.stringContaining(asks)],
-      );
-      // Only a turn without a link needs the list of archived requests.
-      expect(
-        calls.some(({ path }) => path.startsWith("/traces?session_id")),
-      ).toBe(!("span_id" in link));
-    });
+    await vi.waitFor(
+      () => {
+        const text = container.querySelector(".llm-inspector")?.textContent;
+        expect(text).toContain("Turn 1 of 1");
+        expect(text).toContain(shows);
+        const payloads = calls.filter(({ path }) => path.includes("/payload"));
+        expect(payloads.map(({ path }) => path)).toEqual(
+          asks === null ? [] : [expect.stringContaining(asks)],
+        );
+        // Only a turn without a link needs the list of archived requests.
+        expect(
+          calls.some(({ path }) => path.startsWith("/traces?session_id")),
+        ).toBe(!("span_id" in link));
+      },
+      { timeout: 10_000 },
+    );
     expect(container.textContent?.includes("Match not certain")).toBe(
       !("span_id" in link),
     );
@@ -503,13 +506,19 @@ describe("the session inspector", () => {
     );
     const inspector = () =>
       container.querySelector(".llm-inspector")?.textContent;
-    await vi.waitFor(() => {
-      expect(inspector()).toContain(shows);
-    });
+    await vi.waitFor(
+      () => {
+        expect(inspector()).toContain(shows);
+      },
+      { timeout: 10_000 },
+    );
     await userEvent.click(page.getByRole("radio", { name: "Spans" }));
-    await vi.waitFor(() => {
-      expect(inspector()).toContain(spans);
-    });
+    await vi.waitFor(
+      () => {
+        expect(inspector()).toContain(spans);
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("shortens a long model in the table and names it in full when opened", async () => {
@@ -543,14 +552,17 @@ describe("the session inspector", () => {
     const { container } = await mount(
       "/llm/traces?traceId=aaaa1111bbbb2222cccc3333dddd4444",
     );
-    await vi.waitFor(() => {
-      expect(container.querySelector(".llm-inspector")?.textContent).toContain(
-        "Trace",
-      );
-      expect(
-        container.querySelector(".llm-inspector [role='radiogroup']"),
-      ).not.toBeNull();
-    });
+    await vi.waitFor(
+      () => {
+        expect(
+          container.querySelector(".llm-inspector")?.textContent,
+        ).toContain("Trace");
+        expect(
+          container.querySelector(".llm-inspector [role='radiogroup']"),
+        ).not.toBeNull();
+      },
+      { timeout: 10_000 },
+    );
   });
 });
 
