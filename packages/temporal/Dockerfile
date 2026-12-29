@@ -122,7 +122,7 @@ COPY --parents \
   packages/agent-identity packages/bugsink-config \
   packages/code-review \
   packages/config packages/discord-user-gateway \
-  packages/feature-flags \
+  packages/feature-flags packages/home-assistant \
   packages/llm-models packages/llm-policy \
   packages/ops-clients \
   packages/ops-model \

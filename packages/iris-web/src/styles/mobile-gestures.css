@@ -1,0 +1,302 @@
+/* Native CSS scroll-snap mobile navigation drawer & swipe-to-reveal topic rows */
+
+/* 1. Scroll-snap navigation drawer (<dialog class="iris-mobile-drawer">) */
+@property --drawer-backdrop {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+dialog.iris-mobile-drawer {
+  --drawer-width: min(20em, 84dvw, 100dvw - 44px);
+  --drawer-backdrop: 0;
+}
+
+dialog.iris-mobile-drawer:modal {
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+  overscroll-behavior: contain;
+}
+
+dialog.iris-mobile-drawer::backdrop {
+  background: #000;
+  opacity: calc(var(--drawer-backdrop) * 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.iris-mobile-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .iris-mobile-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.iris-mobile-drawer-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.iris-mobile-drawer-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  background: var(--bg-sidebar);
+  overflow: hidden;
+  scroll-snap-align: start;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+}
+
+.iris-mobile-drawer-sheet:focus {
+  outline: none;
+}
+
+.iris-mobile-drawer-sheet > .iris-sidebar {
+  position: static;
+  inset: auto;
+  transform: none;
+  transition: none;
+  width: 100%;
+  height: 100%;
+  flex: 1 1 auto;
+  box-shadow: none;
+  border-right: 0;
+  z-index: auto;
+}
+
+@supports (animation-timeline: scroll()) and (scroll-initial-target: nearest) {
+  dialog.iris-mobile-drawer {
+    timeline-scope: --iris-drawer-fade;
+    animation: iris-fade-drawer-backdrop linear both;
+    animation-timeline: --iris-drawer-fade;
+  }
+
+  .iris-mobile-drawer-scroller {
+    scroll-timeline: --iris-drawer-fade x;
+  }
+
+  @keyframes iris-fade-drawer-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
+}
+
+.iris-drawer-close-btn {
+  display: none;
+}
+
+.iris-mobile-drawer-sheet .iris-drawer-close-btn {
+  display: inline-flex;
+}
+
+.iris-drawer-edge-zone {
+  position: fixed;
+  inset-block: calc(56px + env(safe-area-inset-top, 0px))
+    calc(96px + env(safe-area-inset-bottom, 0px));
+  inset-inline-start: 0;
+  width: 18px;
+  z-index: 15;
+  touch-action: pan-y;
+}
+
+/* 2. Swipe-to-reveal sidebar topic rows */
+.iris-swipe-reveal {
+  display: grid;
+  grid-template-columns: 100% max-content;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: auto;
+  overscroll-behavior: chain;
+  border-radius: var(--radius-sm);
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .iris-swipe-reveal {
+    scroll-behavior: smooth;
+  }
+}
+
+.iris-swipe-reveal-content {
+  scroll-snap-align: start;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  background: var(--bg-sidebar);
+}
+
+.iris-swipe-reveal-content > .iris-nav-link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.iris-swipe-reveal-trigger {
+  flex: 0 0 auto;
+  min-width: 36px;
+  min-height: 40px;
+  color: var(--fg-muted);
+}
+
+.iris-swipe-reveal-panel {
+  scroll-snap-align: end;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding-inline-start: 4px;
+}
+
+.iris-swipe-action-btn {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 0.55rem;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 0.66rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.iris-swipe-action-btn:active {
+  filter: brightness(0.94);
+}
+
+.iris-swipe-action-pin {
+  background: var(--bg-active);
+  color: var(--fg-primary);
+}
+
+.iris-swipe-action-archive {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.iris-swipe-action-more {
+  background: var(--bg-subtle);
+  color: var(--fg-secondary);
+}
+
+/* 3. Follow-finger bottom-sheet drag & spring-back */
+.iris-sheet-grabber-bar {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  align-items: center;
+}
+
+.iris-workbench-mobile-dialog .iris-sheet-grabber-bar {
+  display: flex;
+}
+
+[data-dragging="true"] .iris-sheet-grabber-bar {
+  cursor: grabbing;
+}
+
+dialog.iris-mobile-sheet:modal:where(:not([data-closing])),
+dialog.iris-workbench-mobile-dialog:modal:where(:not([data-closing])) {
+  transform: translateY(var(--sheet-drag-y, 0px));
+}
+
+dialog.iris-mobile-sheet:modal:where(:not([data-closing]))::backdrop,
+dialog.iris-workbench-mobile-dialog:modal:where(
+    :not([data-closing])
+  )::backdrop {
+  opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.75);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.iris-mobile-sheet:modal:where(:not([data-closing])),
+  dialog.iris-workbench-mobile-dialog:modal:where(:not([data-closing])) {
+    transition-property: transform, opacity, display, overlay;
+    transition-duration: 280ms, 180ms, 280ms, 280ms;
+    transition-timing-function:
+      cubic-bezier(0.22, 1, 0.36, 1), ease-out, ease, ease;
+    transition-timing-function:
+      linear(0, 0.45 18%, 1.05 42%, 0.99 68%, 1), ease-out, ease, ease;
+    transition-behavior: allow-discrete;
+  }
+
+  dialog.iris-mobile-sheet:modal:where(:not([data-closing]))::backdrop,
+  dialog.iris-workbench-mobile-dialog:modal:where(
+      :not([data-closing])
+    )::backdrop {
+    transition-property: opacity, display, overlay;
+    transition-duration: 220ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+dialog.iris-mobile-sheet:modal[data-dragging="true"],
+dialog.iris-workbench-mobile-dialog:modal[data-dragging="true"] {
+  will-change: transform;
+  transition: none !important;
+}
+
+dialog.iris-mobile-sheet[data-dragging="true"]::backdrop,
+dialog.iris-workbench-mobile-dialog[data-dragging="true"]::backdrop {
+  transition: none !important;
+}
+
+@media (max-width: 640px) {
+  .iris-menu-pop[popover] .iris-sheet-grabber-bar {
+    min-block-size: 28px;
+    margin: -0.35rem -0.65rem 0.2rem;
+    padding: 0.55rem 0.65rem 0.4rem;
+    pointer-events: auto;
+  }
+
+  .iris-menu-pop:not(.iris-workspace-menu-pop)[popover],
+  dialog.iris-lightbox-dialog:modal {
+    transform: translateY(var(--sheet-drag-y, 0px));
+  }
+
+  .iris-menu-pop:not(.iris-workspace-menu-pop)[popover]::backdrop,
+  dialog.iris-lightbox-dialog::backdrop {
+    opacity: calc(1 - var(--sheet-drag-progress, 0) * 0.75);
+  }
+
+  .iris-menu-pop[popover][data-dragging="true"],
+  dialog.iris-lightbox-dialog:modal[data-dragging="true"] {
+    will-change: transform;
+    transition: none !important;
+  }
+
+  .iris-menu-pop[popover][data-dragging="true"]::backdrop,
+  dialog.iris-lightbox-dialog[data-dragging="true"]::backdrop {
+    transition: none !important;
+  }
+}

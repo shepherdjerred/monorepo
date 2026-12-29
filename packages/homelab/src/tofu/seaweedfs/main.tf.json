@@ -39,11 +39,14 @@
     ]
   },
   "removed": [
+    {
+      "from": "aws_s3_bucket.agent_chat_sessions",
+      "lifecycle": { "destroy": false }
+    },
     { "from": "aws_s3_bucket.brim_sessions", "lifecycle": { "destroy": false } }
   ],
   "resource": {
     "aws_s3_bucket": {
-      "agent_chat_sessions": { "bucket": "agent-chat-sessions" },
       "apple_sdks": {
         "bucket": "apple-sdks",
         "lifecycle": { "prevent_destroy": true }

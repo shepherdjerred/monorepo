@@ -1280,14 +1280,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/temporal/src/activities/agent/agent-task-evidence-collectors.ts|packages/temporal/src/shared/agent/agent-task-evidence.ts": {
-      "clones": 1,
-      "tokens": 68
-    },
-    "packages/temporal/src/activities/agent/agent-task-report-delivery.test.ts|packages/temporal/src/workflows/agent-task.test.ts": {
-      "clones": 1,
-      "tokens": 90
-    },
     "packages/temporal/src/activities/delivery/model/worker-retirement.test.ts|packages/temporal/src/activities/delivery/workers/read-only-stage-failure.test.ts": {
       "clones": 1,
       "tokens": 67
@@ -1380,25 +1372,9 @@
       "clones": 1,
       "tokens": 67
     },
-    "packages/temporal/src/config/christmas-tree.test.ts|packages/temporal/src/config/imessage.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
     "packages/temporal/src/config/christmas-tree.test.ts|packages/temporal/src/config/mail.test.ts": {
       "clones": 1,
       "tokens": 66
-    },
-    "packages/temporal/src/config/christmas-tree.test.ts|packages/temporal/src/config/photon.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
-    "packages/temporal/src/event-bridge/agent-chat-api.test.ts|packages/temporal/src/event-bridge/agent-chat-api.test.ts": {
-      "clones": 2,
-      "tokens": 135
-    },
-    "packages/temporal/src/event-bridge/agent-task-api.ts|packages/temporal/src/event-bridge/xcode-cloud-webhook.ts": {
-      "clones": 1,
-      "tokens": 65
     },
     "packages/temporal/src/event-bridge/sleep-webhook.ts|packages/temporal/src/event-bridge/xcode-cloud-webhook.ts": {
       "clones": 1,
@@ -1407,14 +1383,6 @@
     "packages/temporal/src/lib/agent-runner/codex-launcher-helper.test.ts|packages/toolkit/test/discord/auth.test.ts": {
       "clones": 1,
       "tokens": 71
-    },
-    "packages/temporal/src/lib/agent-runner/codex.test.ts|packages/temporal/src/lib/agent-runner/codex.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
-    "packages/temporal/src/lib/agent-workdir.ts|scripts/lib/test-git.ts": {
-      "clones": 1,
-      "tokens": 66
     },
     "packages/temporal/src/lib/delivery/alert-dashboard/prune.test.ts|packages/temporal/src/lib/delivery/arcade/prune.test.ts": {
       "clones": 1,
@@ -1436,10 +1404,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/temporal/src/shared/agent/agent-task-evidence.test.ts|packages/temporal/src/shared/agent/agent-task-evidence.test.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
     "packages/temporal/src/shared/ci-maintenance.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
       "clones": 3,
       "tokens": 400
@@ -1447,10 +1411,6 @@
     "packages/temporal/src/shared/ci/code-review.ts|packages/temporal/src/shared/schemas.ts": {
       "clones": 1,
       "tokens": 68
-    },
-    "packages/temporal/src/workflows/agent-chat.test.ts|packages/temporal/src/workflows/http-agent-chat.test.ts": {
-      "clones": 1,
-      "tokens": 65
     },
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-bounded-stalls.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
       "clones": 3,

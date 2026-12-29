@@ -1,3 +1,5 @@
+import { z } from "zod/v4";
+
 /**
  * Replace every occurrence of every secret in `tokens` with `***`.
  *
@@ -20,4 +22,23 @@ export function redactSecrets(
     result = result.replaceAll(token, "***");
   }
   return result;
+}
+
+/** Recursively redact every string leaf inside a JSON-like payload. */
+export function redactPayloadStrings(
+  value: unknown,
+  redact: (value: string) => string,
+): unknown {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) {
+    return value.map((entry) => redactPayloadStrings(entry, redact));
+  }
+  const record = z.record(z.string(), z.unknown()).safeParse(value);
+  if (!record.success) return value;
+  return Object.fromEntries(
+    Object.entries(record.data).map(([key, entry]) => [
+      key,
+      redactPayloadStrings(entry, redact),
+    ]),
+  );
 }

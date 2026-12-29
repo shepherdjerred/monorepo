@@ -1,6 +1,5 @@
 import type { Frame, Locator, Page } from "patchright-core";
 import sharp from "sharp";
-import { refLabels } from "./report-redaction.ts";
 import type {
   ActionInput,
   ActionResult,
@@ -23,6 +22,8 @@ import {
 import { applyIdpiGuard } from "#security/idpi.ts";
 import { sanitizeUrl } from "#security/policy.ts";
 import { addNodeMetadata } from "./node-metadata.ts";
+import { refLabels } from "./report-redaction.ts";
+import { redactAriaInputsInYaml, scrubLockedText } from "./secret-state.ts";
 import {
   BrowserIdpiBlockedError,
   BrowserNotFoundError,
@@ -80,6 +81,7 @@ async function readRawAria(
 
 export async function buildTabSnapshot(options: {
   readonly adapter: BrowserEngineAdapter;
+  readonly session: ManagedSession;
   readonly tab: ManagedTab;
   readonly input: SnapshotInput;
   readonly idpiMode: IdpiBlockMode;
@@ -87,18 +89,21 @@ export async function buildTabSnapshot(options: {
   readonly onWarning: (url: string, detail: string) => void;
   readonly onBlocked: (url: string, detail: string) => void;
 }): Promise<SnapshotResult> {
-  const { tab, input } = options;
+  const { session, tab, input } = options;
   // Both snapshot kinds name elements e1, e2, ...; only the latest one counts.
   tab.accessibility = null;
-  const rawAriaYaml = await readRawAria(tab, input);
+  const rawAriaYaml = redactAriaInputsInYaml(
+    session,
+    await readRawAria(tab, input),
+  );
   const parsed = parseAiAriaSnapshot(rawAriaYaml, {
     interactive: input.interactive,
   });
   tab.refLabels = refLabels(parsed.nodes);
-  const url = activeTarget(tab).url();
+  const url = scrubLockedText(session, activeTarget(tab).url());
   let title: string;
   try {
-    title = await tab.page.title();
+    title = scrubLockedText(session, await tab.page.title());
   } catch {
     title = "";
   }
@@ -129,7 +134,7 @@ export async function buildTabSnapshot(options: {
   }
 
   const nodes =
-    input.nodeMetadata === true
+    input.nodeMetadata === true && !session.secretState.secretLocked
       ? await addNodeMetadata(options.adapter, activeTarget(tab), parsed.nodes)
       : [...parsed.nodes];
   return {

@@ -33,4 +33,6 @@ and carry no feedback. Load `tailscale-helper` only to operate Tailscale itself.
 ## PR demos
 
 A PR's `## Demo` still uses `toolkit pr asset [PR] <path...> --markdown`: GitHub
-cannot reach the tailnet, so it needs a public, embeddable URL.
+cannot reach the tailnet, so it needs a public, embeddable URL. Because
+`public.sjer.red` is world-readable, upload only synthetic/non-sensitive media
+and keep live personal-data demos on tailnet-only `toolkit artifacts`.

@@ -1,0 +1,496 @@
+/* Native Platform Motion: View Transitions, Anchor Tabs, Details, Scroll Fades, Sticky TopBar, Toasts & Shortcuts */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-group(.iris-chat-row),
+::view-transition-group(iris-sidebar),
+::view-transition-group(iris-topbar),
+::view-transition-group(iris-composer-dock) {
+  animation-duration: 210ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-group(.iris-chat-row) {
+  animation-duration: 240ms;
+}
+::view-transition-group(iris-lightbox-hero) {
+  animation-duration: 280ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: clip;
+  border-radius: 12px;
+}
+::view-transition-old(iris-lightbox-hero),
+::view-transition-new(iris-lightbox-hero) {
+  height: 100%;
+  object-fit: contain;
+}
+/* Suppress competing @starting-style / top-layer transitions during hero View Transition */
+dialog.iris-lightbox-dialog[data-vt-hero="true"],
+dialog.iris-lightbox-dialog[data-vt-hero="true"][open] {
+  transition: none;
+  transform: none;
+  @starting-style {
+    opacity: 1;
+    transform: none;
+  }
+  &::backdrop {
+    transition: none;
+    @starting-style {
+      opacity: 1;
+    }
+  }
+}
+html:active-view-transition-type(forward) {
+  --vt-x: 18px;
+}
+html:active-view-transition-type(backward) {
+  --vt-x: -18px;
+}
+html:active-view-transition-type(forward, backward, route-fade) {
+  &::view-transition-old(root) {
+    animation: iris-vt-out 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  &::view-transition-new(root) {
+    animation: iris-vt-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .iris-topbar {
+    view-transition-name: iris-topbar;
+  }
+  .iris-composer-dock {
+    view-transition-name: iris-composer-dock;
+  }
+  @media (min-width: 821px) {
+    .iris-sidebar {
+      view-transition-name: iris-sidebar;
+    }
+  }
+}
+::view-transition-old(iris-sidebar),
+::view-transition-old(iris-topbar),
+::view-transition-old(iris-composer-dock) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-new(iris-sidebar),
+::view-transition-new(iris-topbar),
+::view-transition-new(iris-composer-dock) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(iris-composer-dock):only-child {
+  opacity: 1;
+  animation: iris-vt-out 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+::view-transition-new(iris-composer-dock):only-child {
+  animation: iris-vt-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html:active-view-transition-type(workbench-toggle) {
+  .iris-workbench-pane {
+    view-transition-name: iris-workbench;
+  }
+  &::view-transition-group(iris-workbench) {
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+html:active-view-transition-type(sources-toggle) {
+  .iris-source-drawer {
+    view-transition-name: iris-source-drawer;
+  }
+  &::view-transition-group(iris-source-drawer) {
+    animation-duration: 210ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+html:active-view-transition-type(tab-switch)::view-transition-group(root) {
+  animation-duration: 180ms;
+}
+html:active-view-transition-type(theme-fade) {
+  &::view-transition-old(root),
+  &::view-transition-new(root) {
+    animation-duration: 220ms;
+    animation-timing-function: ease-out;
+  }
+}
+.iris-chat-vt-item {
+  view-transition-class: iris-chat-row;
+}
+::view-transition-new(.iris-chat-row):only-child {
+  animation: iris-vt-in 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+::view-transition-old(.iris-chat-row):only-child {
+  animation: iris-vt-out 170ms ease-in both;
+}
+@keyframes iris-vt-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--vt-x, 0px) * -1));
+  }
+}
+@keyframes iris-vt-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--vt-x, 0px));
+  }
+}
+@supports (position-anchor: --iris-active-tab) {
+  :is(.iris-context-tabs, .iris-view-tabs) {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --iris-active-tab;
+    & > :is([aria-selected="true"], [aria-pressed="true"]) {
+      anchor-name: --iris-active-tab;
+    }
+    &:has(> :is([aria-selected="true"], [aria-pressed="true"]))::before {
+      content: "";
+      position: absolute;
+      position-anchor: --iris-active-tab;
+      pointer-events: none;
+      inset-inline: anchor(self-start) anchor(self-end);
+    }
+  }
+  .iris-context-tabs {
+    & > [aria-selected="true"] {
+      background: transparent;
+      box-shadow: none;
+    }
+    &::before {
+      z-index: -1;
+      inset-block: anchor(self-start) anchor(self-end);
+      border-radius: 9px;
+      background: var(--bg-surface);
+      box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
+      @media (forced-colors: active) {
+        border: 2px solid Highlight;
+      }
+    }
+  }
+  .iris-view-tabs {
+    & > .iris-surface-tab[role="tab"][aria-selected="true"]::after {
+      content: none;
+    }
+    &::before {
+      z-index: 1;
+      inset-block: calc(anchor(self-end) - 2px) anchor(self-end);
+      border-radius: 999px;
+      background: var(--accent);
+      @media (forced-colors: active) {
+        background: Highlight;
+      }
+    }
+  }
+}
+details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+details:not([open])::details-content {
+  block-size: 0;
+}
+@property --edge-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --edge-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll(self inline)) and (mask-clip: no-clip) {
+  :is(.iris-filter-chips-scroll, .iris-brain-doc-pills) {
+    --d: right;
+    --s: 0;
+    --e: 100%;
+    scroll-padding-inline: 1.75rem;
+    mask:
+      linear-gradient(#000, #000) no-clip subtract,
+      linear-gradient(to var(--d), #000, #0000) var(--s) 0 /
+        var(--edge-fade-start) 100% no-repeat no-clip,
+      linear-gradient(to var(--d), #0000, #000) var(--e) 0 /
+        var(--edge-fade-end) 100% no-repeat no-clip;
+    animation:
+      iris-efs linear both,
+      iris-efe linear both;
+    animation-timeline: scroll(self inline);
+    animation-range:
+      0 1.75rem,
+      calc(100% - 1.75rem) 100%;
+    &:dir(rtl) {
+      --d: left;
+      --s: 100%;
+      --e: 0;
+    }
+  }
+}
+@keyframes iris-efs {
+  to {
+    --edge-fade-start: 1.75rem;
+  }
+}
+@keyframes iris-efe {
+  from {
+    --edge-fade-end: 1.75rem;
+  }
+}
+.iris-topbar-sticky {
+  position: sticky;
+  top: 0;
+  container-type: scroll-state;
+  container-name: iris-topbar;
+  z-index: 20;
+  & > .iris-topbar {
+    border-bottom: 1px solid transparent;
+    transition: 180ms ease;
+    transition-property: border-color, box-shadow;
+  }
+}
+@container iris-topbar scroll-state(stuck: top) {
+  .iris-topbar {
+    border-bottom-color: var(--border-strong);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  }
+}
+:is(.iris-toast-stack, .iris-hint-tooltip)[popover] {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: var(--pop-dur, 150ms);
+  transition-timing-function: var(--pop-ease, ease-out);
+  transition-behavior: allow-discrete;
+  &:is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+    opacity: 1;
+    @starting-style {
+      opacity: 0;
+    }
+  }
+}
+:is(.iris-toast-stack[popover], .iris-shortcuts-list, .iris-toast-close) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iris-toast-stack[popover] {
+  --pop-off: translateY(10px);
+  position: fixed;
+  inset: auto 1.25rem 1.25rem auto;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  max-inline-size: min(380px, calc(100vw - 2rem));
+  pointer-events: none;
+  &:is(:popover-open, .\:popover-open) {
+    --pop-dur: 300ms;
+    --pop-ease: linear(0, 0.34 12%, 0.8 28%, 1.03 52%, 1);
+    display: flex;
+    flex-flow: column;
+    align-items: var(--toast-align, flex-end);
+    gap: 0.5rem;
+  }
+  @media (max-width: 640px) {
+    --pop-off: translateY(-10px);
+    --toast-align: center;
+    inset: calc(0.65rem + env(safe-area-inset-top, 0px)) 0.75rem auto;
+    margin-inline: auto;
+    inline-size: min(420px, calc(100vw - 1.5rem));
+  }
+}
+:is(.iris-toast-pill, .iris-hint-tooltip[popover]) {
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-popover);
+}
+.iris-toast-pill {
+  pointer-events: auto;
+  gap: 0.55rem;
+  max-inline-size: 100%;
+  padding: 0.56rem 0.6rem 0.56rem 0.88rem;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font: 400 0.84rem/1.4 var(--font-sans);
+  transition: var(--pop-dur, 300ms) var(--pop-ease, ease-out);
+  transition-property: opacity, transform;
+  transition-behavior: allow-discrete;
+  @starting-style {
+    opacity: 0;
+  }
+  & > .iris-toast-message {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+:is(.iris-toast-pill[data-tone="danger"], .iris-timeline-failed-chip) {
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, transparent);
+  background: color-mix(in srgb, var(--danger) 9%, var(--bg-surface));
+  color: var(--danger);
+}
+:is(.iris-toast-undo, .iris-toast-close) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  min-block-size: max(28px, var(--target-size));
+  cursor: pointer;
+}
+.iris-toast-undo {
+  padding: 0.22rem 0.62rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 0.8rem var(--font-sans);
+  white-space: nowrap;
+  &:hover {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+}
+.iris-toast-close {
+  inline-size: max(28px, var(--target-size));
+  background: transparent;
+  &:hover {
+    background: var(--bg-hover);
+    color: var(--fg-primary);
+  }
+}
+.iris-hint-tooltip[popover] {
+  --pop-off: translateY(-3px) scale(0.97);
+  --pop-dur: 130ms;
+  max-inline-size: min(260px, 86vw);
+  padding: 0.28rem 0.58rem;
+  border-color: color-mix(in srgb, var(--bg-canvas) 14%, transparent);
+  border-radius: 8px;
+  background: var(--fg-primary);
+  color: var(--bg-canvas);
+  font: 500 0.74rem/1.35 var(--font-sans);
+  @supports (position-area: block-end) {
+    inset: auto;
+    margin: 0.35rem 0 0;
+    position-area: block-end;
+    position-try-fallbacks: flip-block;
+  }
+}
+:is(.iris-palette-section-header, .iris-shortcuts-group-title) {
+  margin: 0 0 0.3rem;
+  font: 600 0.68rem var(--font-sans);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.iris-palette-section-header {
+  margin: 0;
+  padding: 0.48rem 0.7rem 0.22rem;
+  border-top: 1px solid var(--border);
+  &:first-child {
+    padding-top: 0.22rem;
+    border: 0;
+  }
+}
+:is(.iris-toast-pill, .iris-palette-kbd-footer),
+:is(.iris-shortcut-row, .iris-shortcuts-row) {
+  display: flex;
+  align-items: center;
+}
+:is(.iris-toast-close, .iris-palette-kbd-footer, .iris-shortcuts-then) {
+  font-size: 0.72rem;
+  color: var(--fg-muted);
+}
+.iris-palette-kbd-footer {
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+  padding: 0.48rem 0.9rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  flex: none;
+  @media (pointer: coarse), (max-width: 640px) {
+    display: none;
+  }
+}
+:is(.iris-palette-kbd-footer > span, .iris-shortcuts-keys),
+:is(.iris-shortcuts-key-part, .iris-timeline-failed-chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+}
+dialog.iris-shortcuts-dialog:modal {
+  width: min(92vw, 620px);
+}
+:is(.iris-shortcuts-grid, .iris-shortcuts-body) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 0.9rem 1.35rem;
+}
+:is(.iris-shortcut-row, .iris-shortcuts-row) {
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.36rem 0;
+  font-size: 0.84rem;
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+  }
+}
+.iris-kbd {
+  min-inline-size: 1.35em;
+  justify-content: center;
+  box-shadow: 0 1px 0 var(--border-strong);
+}
+.iris-timeline-failed-chip {
+  padding: 0.05rem 0.46rem;
+  border-radius: 999px;
+  font: 550 0.72rem/1.35 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-latest="false"],
+  .iris-message-item:not(:last-of-type, [data-latest="true"]) {
+    & .iris-message-actions {
+      opacity: 0;
+      transition: opacity 150ms ease;
+    }
+    &:is(:hover, :focus-within, :has([aria-expanded="true"]))
+      .iris-message-actions {
+      opacity: 1;
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+  :is(.iris-context-tabs, .iris-view-tabs)::before {
+    transition: inset 290ms linear(0, 0.34 12%, 0.79 27%, 1.02 52%, 1);
+  }
+  details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 240ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+  :is(.iris-toast-stack, .iris-hint-tooltip)[popover] {
+    transform: var(--pop-off);
+    &:is(:popover-open, .\:popover-open):where(:not([data-closing])) {
+      transform: none;
+      @starting-style {
+        transform: var(--pop-off);
+      }
+    }
+  }
+  .iris-toast-pill {
+    @starting-style {
+      transform: var(--pop-off);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  :is(.iris-toast-stack, .iris-hint-tooltip)[popover],
+  .iris-toast-pill {
+    transition-duration: 100ms;
+  }
+}

@@ -1,13 +1,12 @@
 import { rm } from "node:fs/promises";
 import { restoreProviderWorkspace } from "./provider-workspace.ts";
-import { restoreCodexSubscriptionParentMode } from "./codex-home.ts";
+import { restoreCodexHomeParentMode } from "./codex-home.ts";
 import type { ProviderHomeParentMode } from "./provider-home.ts";
 
 export async function cleanupCodexRun(input: {
   workdir: string;
-  subscriptionAuthPath: string | undefined;
-  subscriptionHome?: string | undefined;
-  subscriptionParentMode?: ProviderHomeParentMode | undefined;
+  persistentCodexHome?: string | undefined;
+  persistentParentMode?: ProviderHomeParentMode | undefined;
   providerWrapperDirectory: string | undefined;
   providerHomeDirectory?: string | undefined;
   parser: { finish: () => void };
@@ -18,16 +17,11 @@ export async function cleanupCodexRun(input: {
   const operations = [
     () => restoreProviderWorkspace(input.workdir),
     async () => {
-      if (input.subscriptionHome !== undefined) {
-        await restoreProviderWorkspace(input.subscriptionHome);
+      if (input.persistentCodexHome !== undefined) {
+        await restoreProviderWorkspace(input.persistentCodexHome);
       }
     },
-    () => restoreCodexSubscriptionParentMode(input.subscriptionParentMode),
-    async () => {
-      if (input.subscriptionAuthPath !== undefined) {
-        await rm(input.subscriptionAuthPath, { force: true });
-      }
-    },
+    () => restoreCodexHomeParentMode(input.persistentParentMode),
     async () => {
       if (input.providerHomeDirectory !== undefined) {
         await rm(input.providerHomeDirectory, { recursive: true, force: true });

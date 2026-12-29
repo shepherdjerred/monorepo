@@ -26,7 +26,6 @@ const ROLE_TO_TASK_QUEUE: Readonly<Record<string, string>> = {
   "etcd-backup": "etcd-backup",
   streambot: "streambot",
   promotion: "storm-promotion",
-  agent: "agent-task",
   "discord-archive": "discord-archive",
   "glitter-context": "glitter-context",
 };

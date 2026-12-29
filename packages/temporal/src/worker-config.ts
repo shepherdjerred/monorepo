@@ -1,11 +1,5 @@
 import {
-  agentActivities,
-  agentChatDispatchWorkerActivities,
-  agentChatReceiptWorkerActivities,
   codeReviewWorkerActivities,
-  agentChatDeliveryActivities,
-  agentChatIngressActivities,
-  photonAgentChatActivities,
   glitterContextWorkerActivities,
   discordArchiveWorkerActivities,
   homeActivities,
@@ -65,8 +59,6 @@ import { deliverSupportGitHubReply } from "#activities/support/github-delivery.t
 export type QueueWorkerRole =
   | "streambot"
   | "support-github"
-  | "agent"
-  | "control"
   | "delivery"
   | "delivery-platform"
   | "delivery-workflows"
@@ -170,27 +162,6 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
       ...libraryScanFileActivities,
       ...linkCheckFileActivities,
     },
-    maxConcurrentActivityTaskExecutions: 4,
-  },
-  {
-    kind: "activity",
-    role: "control",
-    taskQueue: TASK_QUEUES.AGENT_CHAT_INGRESS,
-    activities: agentChatIngressActivities,
-    maxConcurrentActivityTaskExecutions: 4,
-  },
-  {
-    kind: "activity",
-    role: "control",
-    taskQueue: TASK_QUEUES.AGENT_CHAT_DELIVERY,
-    activities: agentChatDeliveryActivities,
-    maxConcurrentActivityTaskExecutions: 4,
-  },
-  {
-    kind: "activity",
-    role: "control",
-    taskQueue: TASK_QUEUES.AGENT_CHAT_PHOTON,
-    activities: photonAgentChatActivities,
     maxConcurrentActivityTaskExecutions: 4,
   },
   {
@@ -301,30 +272,9 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
   },
   {
     kind: "activity",
-    role: "repo",
-    taskQueue: TASK_QUEUES.AGENT_CHAT_DISPATCH,
-    activities: agentChatDispatchWorkerActivities,
-    maxConcurrentActivityTaskExecutions: 1,
-  },
-  {
-    kind: "activity",
-    role: "repo",
-    taskQueue: TASK_QUEUES.AGENT_CHAT_RECEIPTS,
-    activities: agentChatReceiptWorkerActivities,
-    maxConcurrentActivityTaskExecutions: 1,
-  },
-  {
-    kind: "activity",
     role: "scout",
     taskQueue: TASK_QUEUES.SCOUT,
     activities: scoutActivities,
-    maxConcurrentActivityTaskExecutions: 1,
-  },
-  {
-    kind: "activity",
-    role: "agent",
-    taskQueue: TASK_QUEUES.AGENT_TASK,
-    activities: agentActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

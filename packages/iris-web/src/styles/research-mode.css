@@ -1,0 +1,243 @@
+/* FreeHand Research Mode: Composer Pill & Editorial Workbench Panel */
+
+.iris-research-pill {
+  gap: 0.32rem;
+  min-block-size: 28px;
+  padding: 0 0.58rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+  &.is-active,
+  &:not([data-value="off"]) {
+    background: color-mix(in oklab, var(--accent) 13%, var(--bg-surface));
+    border-color: color-mix(in oklab, var(--accent) 42%, var(--border-strong));
+    color: var(--accent);
+    font-weight: 560;
+    &:hover {
+      background: color-mix(in oklab, var(--accent) 20%, var(--bg-surface));
+    }
+  }
+}
+.iris-research-pill-icon,
+.iris-research-model-tag {
+  flex: 0 0 auto;
+}
+.iris-research-pill-label,
+.iris-research-file-link > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iris-menu-item-copy,
+.iris-research-wb,
+.iris-research-worker-list,
+.iris-research-worker-card {
+  display: flex;
+  flex-direction: column;
+}
+.iris-menu-item-copy {
+  gap: 0.08rem;
+  min-inline-size: 0;
+}
+.iris-menu-item-desc {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--fg-muted);
+  line-height: 1.3;
+}
+.iris-research-wb {
+  gap: 0.7rem;
+  min-block-size: 0;
+}
+.iris-run-research-chip {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  min-block-size: 24px;
+  padding: 0.14rem 0.56rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+  color: var(--fg-secondary);
+  font: 500 0.74rem/1.25 var(--font-sans);
+  cursor: pointer;
+  transition: 110ms ease;
+  &:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+    color: var(--fg-primary);
+  }
+  &[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: color-mix(in oklab, var(--accent) 34%, transparent);
+    color: var(--accent);
+  }
+}
+.iris-run-tray-progress:indeterminate {
+  --tray-dur: 1.6s;
+  --tray-dir: normal;
+  --tray-anim: iris-tray-indet var(--tray-dur) infinite linear var(--tray-dir);
+  &:dir(rtl) {
+    --tray-dir: reverse;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    --tray-dur: 10s;
+  }
+}
+@keyframes iris-tray-indet {
+  from {
+    inline-size: 32%;
+    margin-right: auto;
+    translate: -100%;
+  }
+  to {
+    inline-size: 32%;
+    margin-right: auto;
+    translate: 100cqi;
+  }
+}
+.iris-research-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+  padding: 0.48rem 0.72rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+  font: 450 0.79rem/1.35 var(--font-sans);
+  color: var(--fg-secondary);
+}
+.iris-research-summary-primary {
+  font-weight: 600;
+  color: var(--fg-primary);
+}
+.iris-research-actions,
+.iris-research-worker-title-row,
+.iris-research-worker-meta,
+.iris-research-worker-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-inline-size: 0;
+}
+.iris-research-worker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0.5rem;
+}
+.iris-research-worker-card {
+  gap: 0.36rem;
+  padding: 0.68rem 0.78rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+}
+.iris-research-worker-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+.iris-research-worker-label {
+  font-size: 0.85rem;
+  font-weight: 560;
+  color: var(--fg-primary);
+  overflow-wrap: anywhere;
+}
+.iris-research-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.72rem;
+  font-weight: 560;
+  flex: 0 0 auto;
+  &[data-status="running"] {
+    color: var(--accent);
+  }
+  &[data-status="done"] {
+    color: var(--success);
+  }
+  &[data-status="error"] {
+    color: var(--danger);
+  }
+}
+.iris-research-status-dot {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+.iris-research-model-tag {
+  font-family: var(--font-mono);
+  font-size: 0.71rem;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.iris-research-worker-meta {
+  font-size: 0.76rem;
+  color: var(--fg-muted);
+}
+.iris-research-worker-error {
+  padding: 0.4rem 0.58rem;
+  font-size: 0.77rem;
+}
+.iris-research-file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  max-inline-size: 100%;
+  padding: 0.14rem 0.36rem;
+  margin-inline-start: -0.36rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-muted);
+  font: 400 0.73rem/1.3 var(--font-mono);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background 110ms ease,
+    color 110ms ease;
+  &:hover {
+    background: var(--bg-hover);
+    color: var(--fg-primary);
+  }
+}
+@media (max-width: 640px) {
+  .iris-composer-box[data-mobile-composer="true"][data-expanded="false"]
+    .iris-research-pill {
+    display: none;
+  }
+  .iris-research-pill {
+    min-block-size: 36px;
+    max-inline-size: 136px;
+    padding: 0 0.5rem;
+    font-size: 0.76rem;
+  }
+}
+@media (forced-colors: active) {
+  .iris-research-pill,
+  .iris-run-research-chip,
+  .iris-research-summary,
+  .iris-research-worker-card {
+    border: 1px solid CanvasText;
+  }
+  .iris-research-pill.is-active,
+  .iris-research-pill:not([data-value="off"]),
+  .iris-run-research-chip[aria-pressed="true"] {
+    border: 2px solid Highlight;
+    color: Highlight;
+  }
+  .iris-research-file-link {
+    color: LinkText;
+  }
+}

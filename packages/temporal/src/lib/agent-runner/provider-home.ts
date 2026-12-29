@@ -1,10 +1,6 @@
 import { chmod, mkdir, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import {
-  prepareProviderWorkspace,
-  restoreProviderWorkspace,
-} from "./provider-workspace.ts";
 
 export type ProviderHomeParentMode = {
   directories: readonly { directory: string; mode: number }[];
@@ -65,55 +61,5 @@ export async function restoreProviderHomeParentMode(
     for (const directory of state.directories) {
       await chmod(directory.directory, directory.mode);
     }
-  }
-}
-
-export async function prepareIsolatedProviderHome(
-  home: string | undefined,
-  providerUid: number | undefined,
-): Promise<
-  | {
-      directory: string;
-      parentMode: ProviderHomeParentMode | undefined;
-    }
-  | undefined
-> {
-  if (providerUid === undefined) return undefined;
-  if (
-    home === undefined ||
-    !path.isAbsolute(home) ||
-    path.resolve(home) === path.parse(home).root ||
-    path.resolve(home) === os.homedir()
-  ) {
-    throw new Error(
-      "Provider uid isolation requires an explicit isolated HOME",
-    );
-  }
-  const parentMode = await prepareProviderHomeParent(home, providerUid);
-  try {
-    await mkdir(home, { recursive: true, mode: 0o700 });
-    await prepareProviderWorkspace(home, providerUid);
-    return { directory: home, parentMode };
-  } catch (error: unknown) {
-    const failures: unknown[] = [];
-    for (const operation of [
-      () => restoreProviderWorkspace(home),
-      () => restoreProviderHomeParentMode(parentMode),
-    ]) {
-      try {
-        await operation();
-      } catch (restoreError: unknown) {
-        failures.push(restoreError);
-      }
-    }
-    if (failures.length > 0)
-      throw new AggregateError(
-        failures,
-        "Provider home preparation rollback failed",
-        {
-          cause: error,
-        },
-      );
-    throw error;
   }
 }

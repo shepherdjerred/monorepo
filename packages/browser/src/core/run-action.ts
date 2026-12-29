@@ -4,7 +4,12 @@ import {
   isCheckedAction,
   runCheckedAction,
 } from "./accessibility/checked-action.ts";
-import { executeTabAction } from "./tab-actions.ts";
+import {
+  assertSafeLockedAction,
+  scrubActionResult,
+  scrubLockedText,
+} from "./secret-state.ts";
+import { activeTarget, executeTabAction } from "./tab-actions.ts";
 import { createManagedTab } from "./tabs.ts";
 import type { ManagedSession, ManagedTab } from "./types.ts";
 
@@ -19,18 +24,30 @@ export async function runAction(options: {
 }): Promise<ActionResult> {
   const { adapter, tab, session, tabs, input } = options;
   try {
-    if (!isCheckedAction(tab, input)) {
-      return await executeTabAction(adapter, tab, session, input);
-    }
-    return await runCheckedAction({
-      tab,
+    await assertSafeLockedAction({
+      adapter,
+      target: activeTarget(tab),
+      session,
       input,
-      sessionHumanize: session.humanize,
-      adoptPage: (page) => createManagedTab({ session, page, tabs }).id,
     });
+    const result = isCheckedAction(tab, input)
+      ? await runCheckedAction({
+          tab,
+          input,
+          sessionHumanize: session.humanize,
+          adoptPage: (page) => createManagedTab({ session, page, tabs }).id,
+        })
+      : await executeTabAction(adapter, tab, session, input);
+    return scrubActionResult(session, result);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    options.onError(tab.page.url(), `${input.kind} failed: ${reason}`);
+    const reason = scrubLockedText(
+      session,
+      error instanceof Error ? error.message : String(error),
+    );
+    options.onError(
+      scrubLockedText(session, tab.page.url()),
+      `${input.kind} failed: ${reason}`,
+    );
     throw error;
   }
 }

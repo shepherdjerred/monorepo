@@ -1,3 +1,4 @@
+import { HA_CREDENTIALS } from "#lib/ha/credential-specs.ts";
 import { LLM_GATEWAY_CREDENTIALS } from "#lib/llm/credential-specs.ts";
 import { PINTEREST_CREDENTIALS } from "#lib/pinterest/credential-specs.ts";
 import { AGENT_SHARE_CREDENTIALS } from "#lib/s3/credential-specs.ts";
@@ -43,6 +44,10 @@ const GRAFANA_API_TOKEN_ITEM = "Grafana API token";
 // breaks op:// path parsing; keep the item ID until the item is renamed.
 const CLOUDFLARE_CLI_OP_ITEM = "vp4l6tpe2cly6q4w5aremgvnbe";
 const TEMPORAL_EXTERNAL_AUTH_ITEM = "temporal-external-auth";
+
+function opCred(description: string, ref: string): CredentialSpec {
+  return { description, source: { kind: "op", ref } };
+}
 
 export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
   MC_BRIDGE_TOKEN: {
@@ -360,49 +365,29 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/${TEMPORAL_EXTERNAL_AUTH_ITEM}/api-token`,
     },
   },
-  GSC_SERVICE_ACCOUNT_JSON: {
-    description:
-      "Google Search Console read-only service account JSON key (minted by the google OpenTofu stack)",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/toolkit-google-web-insights/credentials/GSC_SERVICE_ACCOUNT_JSON`,
-    },
-  },
-  GOOGLE_WEB_INSIGHTS_API_KEY: {
-    description:
-      "Restricted GCP API key for PageSpeed Insights and CrUX APIs (minted by the google OpenTofu stack)",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/toolkit-google-web-insights/credentials/GOOGLE_WEB_INSIGHTS_API_KEY`,
-    },
-  },
-  BING_WEBMASTER_API_KEY: {
-    description: "Bing Webmaster Tools API key",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/BING_WEBMASTER_API_KEY`,
-    },
-  },
-  INDEXNOW_KEY: {
-    description: "IndexNow site verification key",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
-    },
-  },
-  TURBO_TOKEN: {
-    description: "Homelab ci-cache Turborepo remote cache bearer token",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_TOKEN`,
-    },
-  },
-  TURBO_REMOTE_CACHE_SIGNATURE_KEY: {
-    description:
-      "Homelab ci-cache Turborepo trusted artifact HMAC-SHA256 signing key",
-    source: {
-      kind: "op",
-      ref: `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED`,
-    },
-  },
+  ...HA_CREDENTIALS,
+  GSC_SERVICE_ACCOUNT_JSON: opCred(
+    "Google Search Console read-only service account JSON key (minted by the google OpenTofu stack)",
+    `${HOMELAB_VAULT_REF}/toolkit-google-web-insights/credentials/GSC_SERVICE_ACCOUNT_JSON`,
+  ),
+  GOOGLE_WEB_INSIGHTS_API_KEY: opCred(
+    "Restricted GCP API key for PageSpeed Insights and CrUX APIs (minted by the google OpenTofu stack)",
+    `${HOMELAB_VAULT_REF}/toolkit-google-web-insights/credentials/GOOGLE_WEB_INSIGHTS_API_KEY`,
+  ),
+  BING_WEBMASTER_API_KEY: opCred(
+    "Bing Webmaster Tools API key",
+    `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/BING_WEBMASTER_API_KEY`,
+  ),
+  INDEXNOW_KEY: opCred(
+    "IndexNow site verification key",
+    `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
+  ),
+  TURBO_TOKEN: opCred(
+    "Homelab ci-cache Turborepo remote cache bearer token",
+    `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_TOKEN`,
+  ),
+  TURBO_REMOTE_CACHE_SIGNATURE_KEY: opCred(
+    "Homelab ci-cache Turborepo trusted artifact HMAC-SHA256 signing key",
+    `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_REMOTE_CACHE_SIGNATURE_KEY_TRUSTED`,
+  ),
 };

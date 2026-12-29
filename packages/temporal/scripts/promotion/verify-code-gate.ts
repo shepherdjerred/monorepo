@@ -27,7 +27,6 @@ const server = Bun.serve({
 });
 try {
   const config = codexScopedPermissions({
-    auth: { kind: "openai-api-key", apiKey: "fixture-only" },
     sandboxPolicy: {
       sandboxMode: "workspace-write",
       networkAccessEnabled: true,

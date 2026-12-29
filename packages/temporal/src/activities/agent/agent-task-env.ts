@@ -3,10 +3,10 @@ import {
   gatewayChildEnv,
   takenGatewayKeys,
 } from "@shepherdjerred/llm-runtime/credentials";
-import type { AgentTaskProvider } from "#shared/agent/agent-task.ts";
 import {
   isProviderCredentialKey,
   PROVIDER_CREDENTIAL_ENV_VARS,
+  type AgentTaskProvider,
 } from "#shared/agent/provider-credentials.ts";
 import { z } from "zod/v4";
 
@@ -168,41 +168,6 @@ export type AgentTaskSecretTokenState = {
   mountedTokens: string[];
   refresh: () => Promise<void>;
 };
-
-export class AgentTaskSecretRedactionError extends Error {
-  constructor(cause: unknown) {
-    super("agent-task secret redaction refresh failed", { cause });
-    this.name = "AgentTaskSecretRedactionError";
-  }
-}
-
-export class AgentTaskSecretRedactionController {
-  readonly abortController = new AbortController();
-  failure: AgentTaskSecretRedactionError | undefined;
-
-  constructor(private readonly onFailure: () => void) {}
-
-  record(cause: unknown): void {
-    if (this.failure !== undefined) {
-      return;
-    }
-    this.failure = new AgentTaskSecretRedactionError(cause);
-    this.onFailure();
-    this.abortController.abort(this.failure);
-  }
-
-  async refreshBeforeOutput(
-    state: AgentTaskSecretTokenState,
-  ): Promise<boolean> {
-    try {
-      await state.refresh();
-      return this.failure === undefined;
-    } catch (error: unknown) {
-      this.record(error);
-      return false;
-    }
-  }
-}
 
 export async function createAgentTaskSecretTokenState(
   githubAppToken: string | undefined,

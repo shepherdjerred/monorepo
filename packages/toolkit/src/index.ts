@@ -32,7 +32,7 @@ import { printUsage } from "./usage.ts";
 const TOOLKIT_VERSION = "0.1.0";
 
 const LAZY_CREDENTIAL_COMMANDS = new Set(
-  "check ci merge deploy pr gsc pinterest bing edge perf insights monarch finance".split(
+  "check ci merge deploy pr gsc pinterest bing edge perf insights monarch finance ha".split(
     " ",
   ),
 );

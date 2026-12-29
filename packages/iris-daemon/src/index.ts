@@ -1,0 +1,88 @@
+import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
+import { PhotonBridge } from "#src/channels/photon/photon-bridge.ts";
+import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
+import { MAX_IMPORT_UPLOAD_BYTES } from "#src/import/import-routes.ts";
+import { ApprovalBroker } from "#src/node/approval-broker.ts";
+import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
+import { createIrisApp } from "#src/server/app.ts";
+import { startKvmProxyServer } from "#src/server/kvm-proxy.ts";
+import { FileSqliteSessionStore } from "#src/store/session-store.ts";
+
+async function main(): Promise<void> {
+  const config = await loadDaemonConfig();
+  await ensureIrisDirectories(config);
+
+  const store = new FileSqliteSessionStore(config);
+  await store.initialize();
+
+  const target = new LocalJobsSeatbeltTarget(config);
+  const runner = new FreeHandGatewayRunner({ config, store, target });
+  const broker = new ApprovalBroker({
+    config,
+    store,
+    getActiveMessageId: (sessionId) =>
+      runner.getActiveRunInfo(sessionId)?.messageId,
+    executeDelegate: async (req) => {
+      const outcome = await runner.runDelegated({
+        sessionId: req.sessionId,
+        prompt: req.prompt,
+        ...(req.modelId === undefined ? {} : { modelId: req.modelId }),
+        maxSteps: req.maxSteps,
+        depth: req.depth,
+        ...(req.outFile === undefined ? {} : { outFile: req.outFile }),
+        ...(req.label === undefined ? {} : { label: req.label }),
+        webSearch: req.webSearch,
+      });
+      return {
+        ok: outcome.ok,
+        exitCode: outcome.ok ? 0 : 1,
+        stdout: outcome.text,
+        ...(outcome.error === undefined ? {} : { error: outcome.error }),
+      };
+    },
+  });
+  await broker.start();
+
+  const photonBridge = new PhotonBridge({ config, store, runner, broker });
+  photonBridge.start();
+
+  const app = createIrisApp({
+    config,
+    store,
+    runner,
+    broker,
+    getPhotonStatus: () => photonBridge.getStatus(),
+  });
+
+  const server = Bun.serve({
+    hostname: config.host,
+    port: config.port,
+    idleTimeout: 0,
+    maxRequestBodySize: MAX_IMPORT_UPLOAD_BYTES + 4 * 1024 * 1024,
+    fetch: app.fetch,
+  });
+
+  const kvmProxy = startKvmProxyServer(config);
+
+  process.stderr.write(
+    `iris-daemon listening on http://${config.host}:${String(server.port)} (home=${config.irisHome}${kvmProxy === null ? "" : `, kvmProxy=:${String(kvmProxy.port)}`}, photon=${photonBridge.getStatus().state})\n`,
+  );
+
+  const shutdown = async () => {
+    await photonBridge.stop();
+    await broker.stop();
+    if (kvmProxy !== null) await kvmProxy.stop(true);
+    await server.stop(true);
+    store.close();
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => {
+    void shutdown();
+  });
+  process.on("SIGTERM", () => {
+    void shutdown();
+  });
+}
+
+await main();

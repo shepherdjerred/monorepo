@@ -83,7 +83,7 @@ export function createPrometheusNetworkPolicies(chart: Chart): void {
                   {
                     key: "component",
                     operator: "In",
-                    values: ["agent-worker", "infra-worker", "delivery-worker"],
+                    values: ["infra-worker", "delivery-worker"],
                   },
                 ],
               },

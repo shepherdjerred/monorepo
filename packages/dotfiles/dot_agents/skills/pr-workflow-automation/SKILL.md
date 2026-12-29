@@ -59,6 +59,9 @@ that it works:
   `duckdb -markdown` table, `uplot` chart, or `mermaid`/`mmdc` diagram.
 - Test counts stay in `Verification`. Only purely mechanical chores write
   `None — <reason>`.
+- Public PR assets (`toolkit pr asset` → `public.sjer.red`) are world-readable:
+  upload only synthetic/non-sensitive data; keep live personal-data demos on
+  tailnet-only `toolkit artifacts`.
 
 ## PR fleet
 

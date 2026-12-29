@@ -19,22 +19,7 @@ describe("central Temporal execution metadata", () => {
       "repo",
     );
     expect(executionDomainForTaskQueue(TASK_QUEUES.SCOUT)).toBe("scout");
-    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_TASK)).toBe("agent");
-    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_DISPATCH)).toBe(
-      "agent",
-    );
-    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_RECEIPTS)).toBe(
-      "agent",
-    );
-    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_PHOTON)).toBe(
-      "platform",
-    );
-    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_INGRESS)).toBe(
-      "platform",
-    );
-    expect(executionDomainForTaskQueue(TASK_QUEUES.AGENT_CHAT_DELIVERY)).toBe(
-      "platform",
-    );
+    expect(executionDomainForTaskQueue(TASK_QUEUES.PROMOTION)).toBe("agent");
     expect(executionDomainForTaskQueue(TASK_QUEUES.DISCORD_ARCHIVE)).toBe(
       "glitter",
     );
@@ -84,15 +69,6 @@ describe("central Temporal execution metadata", () => {
           TASK_QUEUES.WORKFLOWS,
         ),
       ).toBe("infra");
-      expect(
-        executionDomainForWorkflow("agentTaskWorkflow", TASK_QUEUES.WORKFLOWS),
-      ).toBe("agent");
-      expect(
-        executionDomainForWorkflow(
-          "httpAgentChatWorkflow",
-          TASK_QUEUES.WORKFLOWS,
-        ),
-      ).toBe("agent");
       expect(
         executionDomainForWorkflow(
           "runRenovateProposalCanary",

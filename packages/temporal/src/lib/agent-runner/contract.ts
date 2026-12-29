@@ -40,10 +40,7 @@ export type LinuxSandboxHelper = z.infer<typeof LinuxSandboxHelperSchema>;
  * Codex authentication is explicit. Deployed automation authenticates to the
  * in-cluster LLM gateway with a virtual key, attributed to the job it runs for;
  * a worker without gateway configuration (local development) uses the owning
- * OpenAI project's API key. Durable chats pass the complete short-lived
- * ChatGPT subscription auth document. The adapter passes its access token to
- * the official App Server over private stdin with ephemeral credential storage.
- * It never writes subscription credentials into the provider's session home.
+ * OpenAI project's API key.
  */
 export type CodexAgentTurnAuth =
   | {
@@ -58,22 +55,10 @@ export type CodexAgentTurnAuth =
   | {
       readonly kind: "openai-api-key";
       readonly apiKey: string;
-    }
-  | {
-      readonly kind: "chatgpt-subscription";
-      readonly authJson: string;
     };
 
-/** API-billed Codex credentials: everything but the ChatGPT subscription. */
-export type CodexApiAuth = Exclude<
-  CodexAgentTurnAuth,
-  { readonly kind: "chatgpt-subscription" }
->;
-
-export type ClaudeAgentTurnAuth = {
-  readonly kind: "claude-subscription";
-  readonly oauthToken: string;
-};
+/** API-billed Codex credentials. */
+export type CodexApiAuth = CodexAgentTurnAuth;
 
 /** A single observed provider event, surfaced to the caller's `onEvent`. */
 export type AgentTurnEvent = {
@@ -126,26 +111,6 @@ export type RunCodexAgentTurnInput = AgentTurnCommonInput & {
   /** Return a diagnostic to reject a provider event, or undefined to allow it. */
   readonly eventViolation?: (event: ThreadEvent) => string | undefined;
 };
-
-export const ClaudePermissionPolicySchema = z.enum([
-  "plan",
-  "acceptEdits",
-  "bypassPermissions",
-]);
-export type ClaudePermissionPolicy = z.infer<
-  typeof ClaudePermissionPolicySchema
->;
-
-export type RunClaudeAgentTurnInput = AgentTurnCommonInput & {
-  readonly auth: ClaudeAgentTurnAuth;
-  readonly permissionPolicy: ClaudePermissionPolicy;
-  /** Original checkpoint's cwd; mandatory when resuming cwd-indexed Claude state. */
-  readonly resumeWorkspacePath?: string;
-};
-
-export type RunAgentTurnInput =
-  | ({ readonly provider: "codex" } & RunCodexAgentTurnInput)
-  | ({ readonly provider: "claude" } & RunClaudeAgentTurnInput);
 
 export type AgentTurnUsage = {
   readonly inputTokens: number;

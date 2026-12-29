@@ -124,8 +124,10 @@ each push restarts review/conflict checks and evicts an in-flight queue entry.
 Upload `Demo` media with `toolkit pr asset [PR] <path...> --markdown` (omitting
 `PR` infers the open PR) and embed it in `## Demo` before marking ready (`.cast`
 renders as an inline GIF; a dir with `index.html` uploads as a static demo site;
-test counts stay in `## Verification`). Use stacked git-spice PRs only when each
-branch is independently landable.
+test counts stay in `## Verification`). `public.sjer.red` is world-readable —
+upload only synthetic/non-sensitive media (`references/demo-evidence.md`); keep
+live personal-data demos on tailnet `toolkit artifacts`. Use stacked git-spice
+PRs only when each branch is independently landable.
 
 ## Merge when authorized
 

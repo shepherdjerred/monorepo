@@ -393,10 +393,6 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
     nonWeb("pr-bot.sjer.red", "GitHub webhook receiver for Temporal worker"),
     nonWeb("seerr.sjer.red", "Third-party Seerr media request portal"),
     nonWeb("t.sjer.red", "First-party analytics ingestion endpoint"),
-    nonWeb(
-      "temporal-agent-tasks.sjer.red",
-      "Temporal agent-tasks webhook endpoint",
-    ),
     nonWeb("temporal-sleep.sjer.red", "Temporal sleep webhook endpoint"),
     nonWeb(
       "woodpecker.sjer.red",

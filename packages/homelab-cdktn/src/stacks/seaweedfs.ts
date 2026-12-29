@@ -304,11 +304,12 @@ export class SeaweedfsStack extends HomelabStack {
     // regression debugging.
     const llmArchive = this.consumed({ env: "LLM_ARCHIVE_S3_BUCKET" });
 
-    // Durable provider resume state for Temporal agent chats. Unlike the
-    // request archive, these objects have no age-based lifecycle: an idle
-    // chat must remain resumable until its catalog record is explicitly
-    // retired.
-    this.bucket("agent-chat-sessions");
+    // Temporal durable agent chats were retired (Iris Phase 5). Stop managing
+    // the bucket here without destroying it in-band (retained non-expiring
+    // objects would fail destroy with BucketNotEmpty); an operator
+    // decommissions the bucket and its objects out-of-band. No-op if the
+    // resource was never in state.
+    forget(this, "aws_s3_bucket.agent_chat_sessions");
 
     // Brim encrypted transcript archive was retired after llm-gateway
     // superseded Brim's archive. Stop managing the bucket here without

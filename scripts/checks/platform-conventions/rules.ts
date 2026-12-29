@@ -286,10 +286,6 @@ export const NON_ANALYTICS_PUBLIC_HOSTS: ReadonlyMap<string, string> = new Map([
   ["seerr.sjer.red", "Upstream Seerr media request app"],
   ["support.better-skill-capped.com", "Anonymous support feedback form"],
   ["t.sjer.red", "First-party Analytics ingest endpoint (API only)"],
-  [
-    "temporal-agent-tasks.sjer.red",
-    "Temporal agent-task HTTP ingress (API only)",
-  ],
   ["temporal-sleep.sjer.red", "Temporal sleep webhook ingress (API only)"],
   ["woodpecker.sjer.red", "Upstream Woodpecker CI server"],
   [

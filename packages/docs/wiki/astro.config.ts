@@ -108,10 +108,6 @@ export default defineConfig({
       pagefind: true,
       sidebar: [
         {
-          items: [{ autogenerate: { directory: "tutorials" } }],
-          label: "Tutorials",
-        },
-        {
           items: [{ autogenerate: { directory: "how-to" } }],
           label: "How-to guides",
         },

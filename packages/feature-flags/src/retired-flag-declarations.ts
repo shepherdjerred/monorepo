@@ -381,4 +381,36 @@ export const retiredFlagDeclarations = [
     namespace: "the-storm",
     key: "the-storm-rwfbots-bonding-enabled",
   },
+  // Temporal durable agent chats and Photon iMessage ingress were retired in
+  // Iris Phase 5; temporal is a prod-only active deployment.
+  {
+    environment: "prod",
+    namespace: "temporal",
+    key: "temporal-agent-chat-discord-claude-default-model",
+  },
+  {
+    environment: "prod",
+    namespace: "temporal",
+    key: "temporal-agent-chat-discord-codex-default-model",
+  },
+  {
+    environment: "prod",
+    namespace: "temporal",
+    key: "temporal-agent-chat-imessage-claude-model",
+  },
+  {
+    environment: "prod",
+    namespace: "temporal",
+    key: "temporal-agent-chat-imessage-codex-model",
+  },
+  {
+    environment: "prod",
+    namespace: "temporal",
+    key: "temporal-agent-chat-photon-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "temporal",
+    key: "temporal-agent-chat-photon-owners",
+  },
 ] as const;

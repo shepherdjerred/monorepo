@@ -86,6 +86,9 @@ tokens by hand. Outside toolkit, wrap homelab-vault `op run`/`op read` calls wit
 signed out while access works: probe with the exact read, and separate
 authentication from authorization.
 
+This repository is **public**: never commit personal PII, real financial/health/chat
+records, or private assistant skills/prompts; tests and examples must use synthetic fixtures (`@example.com`, `555` numbers, fake IDs).
+
 ## Homelab ownership and delivery
 
 Infrastructure source lives under `packages/homelab`. Change repo-owned IaC and
@@ -163,7 +166,9 @@ PR bases into a chain. git-spice may register its stacks with GitHub.
 The primary commit includes `Why`, `What`, and `Verification` (including live
 checks not run); the PR body adds `Demo` from the complete branch diff. Upload
 its media with `toolkit pr asset [PR] <file|dir...> --markdown`, because GitHub
-cannot reach the tailnet. Stage explicit paths only.
+cannot reach the tailnet — `public.sjer.red` is world-readable, so upload only
+synthetic/non-sensitive media and keep live personal-data demos on tailnet-only
+`toolkit artifacts`. Stage explicit paths only.
 
 Automated review covers P0-P2 correctness, architecture, process, and secret
 hygiene. Resolve the provider finding before pushing its fix, so the review gate

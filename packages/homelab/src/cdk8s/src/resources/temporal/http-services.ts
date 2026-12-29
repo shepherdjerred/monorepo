@@ -39,36 +39,6 @@ export function createTemporalWorkerGithubWebhookService(
   });
 }
 
-export function createAgentTaskApiService(
-  chart: Chart,
-  selector: IPodSelector,
-) {
-  const agentTaskService = new Service(
-    chart,
-    "temporal-worker-agent-task-service",
-    {
-      metadata: {
-        name: "temporal-worker-agent-tasks",
-        labels: { app: "temporal-worker-agent-tasks" },
-      },
-      selector,
-      ports: [{ name: "agent-tasks", port: 9467, targetPort: 9467 }],
-    },
-  );
-
-  createCloudflareTunnelBinding(chart, "temporal-worker-agent-task-cf-tunnel", {
-    name: "temporal-temporal-worker-agent-task-cf-tunnel",
-    serviceName: agentTaskService.name,
-    port: 9467,
-    // POST-only receiver — see the gh-webhook probe comment above. The Hono
-    // server exposes GET /healthz -> 200, so the public probe checks the
-    // origin end-to-end through Cloudflare rather than stopping at the edge.
-    probeModule: "tcp_connect",
-    publicProbeModule: "http_2xx",
-    publicProbePath: "/healthz",
-  });
-}
-
 export function createSleepWebhookService(
   chart: Chart,
   selector: IPodSelector,

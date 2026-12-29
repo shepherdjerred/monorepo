@@ -15,7 +15,6 @@ export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "etcd-backup-worker",
   "central-workflows-candidate",
   "streambot-worker",
-  "agent-worker",
   "promotion-worker",
   "renovate-proposal-worker",
   "merge-worker",

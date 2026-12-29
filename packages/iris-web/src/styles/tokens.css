@@ -1,0 +1,464 @@
+:root {
+  --bg-canvas-light: #faf9f5;
+  --bg-sidebar-light: #f4f2ec;
+  --bg-surface-light: #ffffff;
+  --bg-subtle-light: #efece4;
+  --bg-hover-light: rgb(31 30 28 / 0.045);
+  --bg-active-light: rgb(31 30 28 / 0.08);
+  --bg-code-light: #f2efe7;
+  --fg-primary-light: #1f1e1c;
+  --fg-secondary-light: #55524b;
+  --fg-muted-light: #69655d;
+  --accent-light: #a64b2a;
+  --accent-soft-light: rgb(166 75 42 / 0.1);
+  --accent-fg-light: #ffffff;
+  --danger-light: #b91c1c;
+  --success-light: #15803d;
+  --warn-light: #a16207;
+  --warn-fg-light: #ffffff;
+  --viz-active-fg-light: #ffffff;
+  --tok-comment-light: #635e54;
+  --tok-kw-light: #872e5c;
+  --tok-fn-light: #20539c;
+  --tok-str-light: #256638;
+  --tok-num-light: #8a4b08;
+  --tok-type-light: #116466;
+  --tok-prop-light: #9c3f21;
+  --tok-punct-light: #524d44;
+  --scrollbar-thumb-light: #807b72;
+  --scrollbar-track-light: #efece4;
+  --border-light: rgb(31 30 28 / 0.085);
+  --border-strong-light: rgb(31 30 28 / 0.14);
+  --shadow-composer-light:
+    0 2px 10px rgb(31 30 28 / 0.04), 0 10px 28px rgb(31 30 28 / 0.055);
+  --shadow-popover-light:
+    0 12px 32px rgb(31 30 28 / 0.13), 0 1px 3px rgb(31 30 28 / 0.06);
+  --iris-viz-blue-light: #1d4ed8;
+  --iris-viz-blue-soft-light: #dbeafe;
+  --iris-viz-emerald-light: #047857;
+  --iris-viz-emerald-soft-light: #d1fae5;
+  --iris-viz-amber-light: #b45309;
+  --iris-viz-amber-soft-light: #fef3c7;
+  --iris-viz-rose-light: #be123c;
+  --iris-viz-rose-soft-light: #ffe4e6;
+  --iris-viz-violet-light: #6d28d9;
+  --iris-viz-violet-soft-light: #ede9fe;
+  --iris-viz-cyan-light: #0e7490;
+  --iris-viz-cyan-soft-light: #cffafe;
+  --iris-viz-slate-light: #475569;
+  --iris-viz-slate-soft-light: #e2e8f0;
+
+  --bg-canvas-dark: #191816;
+  --bg-sidebar-dark: #141311;
+  --bg-surface-dark: #22201d;
+  --bg-subtle-dark: #2a2824;
+  --bg-hover-dark: rgb(243 241 236 / 0.06);
+  --bg-active-dark: rgb(243 241 236 / 0.11);
+  --bg-code-dark: #1d1b18;
+  --fg-primary-dark: #f3f1ec;
+  --fg-secondary-dark: #bbb7ae;
+  --fg-muted-dark: #a39e93;
+  --accent-dark: #e08a66;
+  --accent-soft-dark: rgb(224 138 102 / 0.16);
+  --accent-fg-dark: #191816;
+  --danger-dark: #f87171;
+  --success-dark: #4ade80;
+  --warn-dark: #fbbf24;
+  --warn-fg-dark: #191816;
+  --viz-active-fg-dark: #191816;
+  --tok-comment-dark: #9e988c;
+  --tok-kw-dark: #e599be;
+  --tok-fn-dark: #8cb9f8;
+  --tok-str-dark: #8cd49c;
+  --tok-num-dark: #e8b86b;
+  --tok-type-dark: #6cd2cc;
+  --tok-prop-dark: #e89472;
+  --tok-punct-dark: #b8b2a6;
+  --scrollbar-thumb-dark: #7d776d;
+  --scrollbar-track-dark: #22201d;
+  --border-dark: rgb(243 241 236 / 0.09);
+  --border-strong-dark: rgb(243 241 236 / 0.17);
+  --shadow-composer-dark:
+    0 4px 18px rgb(0 0 0 / 0.34), 0 1px 3px rgb(0 0 0 / 0.28);
+  --shadow-popover-dark:
+    0 14px 36px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.3);
+  --iris-viz-blue-dark: #60a5fa;
+  --iris-viz-blue-soft-dark: #172554;
+  --iris-viz-emerald-dark: #34d399;
+  --iris-viz-emerald-soft-dark: #064e3b;
+  --iris-viz-amber-dark: #fbbf24;
+  --iris-viz-amber-soft-dark: #451a03;
+  --iris-viz-rose-dark: #fb7185;
+  --iris-viz-rose-soft-dark: #4c0519;
+  --iris-viz-violet-dark: #a78bfa;
+  --iris-viz-violet-soft-dark: #2e1065;
+  --iris-viz-cyan-dark: #22d3ee;
+  --iris-viz-cyan-soft-dark: #164e63;
+  --iris-viz-slate-dark: #94a3b8;
+  --iris-viz-slate-soft-dark: #1e293b;
+
+  --bg-canvas: var(--bg-canvas-light);
+  --bg-sidebar: var(--bg-sidebar-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-subtle: var(--bg-subtle-light);
+  --bg-hover: var(--bg-hover-light);
+  --bg-active: var(--bg-active-light);
+  --bg-code: var(--bg-code-light);
+  --fg-primary: var(--fg-primary-light);
+  --fg-secondary: var(--fg-secondary-light);
+  --fg-muted: var(--fg-muted-light);
+  --accent: var(--accent-light);
+  --accent-soft: var(--accent-soft-light);
+  --accent-fg: var(--accent-fg-light);
+  --danger: var(--danger-light);
+  --success: var(--success-light);
+  --warn: var(--warn-light);
+  --warn-fg: var(--warn-fg-light);
+  --viz-active-fg: var(--viz-active-fg-light);
+  --tok-comment: var(--tok-comment-light);
+  --tok-kw: var(--tok-kw-light);
+  --tok-fn: var(--tok-fn-light);
+  --tok-str: var(--tok-str-light);
+  --tok-num: var(--tok-num-light);
+  --tok-type: var(--tok-type-light);
+  --tok-prop: var(--tok-prop-light);
+  --tok-punct: var(--tok-punct-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  --border: var(--border-light);
+  --border-strong: var(--border-strong-light);
+  --shadow-composer: var(--shadow-composer-light);
+  --shadow-popover: var(--shadow-popover-light);
+  --iris-viz-blue: var(--iris-viz-blue-light);
+  --iris-viz-blue-soft: var(--iris-viz-blue-soft-light);
+  --iris-viz-emerald: var(--iris-viz-emerald-light);
+  --iris-viz-emerald-soft: var(--iris-viz-emerald-soft-light);
+  --iris-viz-amber: var(--iris-viz-amber-light);
+  --iris-viz-amber-soft: var(--iris-viz-amber-soft-light);
+  --iris-viz-rose: var(--iris-viz-rose-light);
+  --iris-viz-rose-soft: var(--iris-viz-rose-soft-light);
+  --iris-viz-violet: var(--iris-viz-violet-light);
+  --iris-viz-violet-soft: var(--iris-viz-violet-soft-light);
+  --iris-viz-cyan: var(--iris-viz-cyan-light);
+  --iris-viz-cyan-soft: var(--iris-viz-cyan-soft-light);
+  --iris-viz-slate: var(--iris-viz-slate-light);
+  --iris-viz-slate-soft: var(--iris-viz-slate-soft-light);
+
+  --target-size: 24px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 20px;
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui,
+    sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-mono:
+    "Berkeley Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
+
+  interpolate-size: allow-keywords;
+  color-scheme: light dark;
+
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: var(--bg-canvas-dark);
+    --bg-sidebar: var(--bg-sidebar-dark);
+    --bg-surface: var(--bg-surface-dark);
+    --bg-subtle: var(--bg-subtle-dark);
+    --bg-hover: var(--bg-hover-dark);
+    --bg-active: var(--bg-active-dark);
+    --bg-code: var(--bg-code-dark);
+    --fg-primary: var(--fg-primary-dark);
+    --fg-secondary: var(--fg-secondary-dark);
+    --fg-muted: var(--fg-muted-dark);
+    --accent: var(--accent-dark);
+    --accent-soft: var(--accent-soft-dark);
+    --accent-fg: var(--accent-fg-dark);
+    --danger: var(--danger-dark);
+    --success: var(--success-dark);
+    --warn: var(--warn-dark);
+    --warn-fg: var(--warn-fg-dark);
+    --viz-active-fg: var(--viz-active-fg-dark);
+    --tok-comment: var(--tok-comment-dark);
+    --tok-kw: var(--tok-kw-dark);
+    --tok-fn: var(--tok-fn-dark);
+    --tok-str: var(--tok-str-dark);
+    --tok-num: var(--tok-num-dark);
+    --tok-type: var(--tok-type-dark);
+    --tok-prop: var(--tok-prop-dark);
+    --tok-punct: var(--tok-punct-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+    --border: var(--border-dark);
+    --border-strong: var(--border-strong-dark);
+    --shadow-composer: var(--shadow-composer-dark);
+    --shadow-popover: var(--shadow-popover-dark);
+    --iris-viz-blue: var(--iris-viz-blue-dark);
+    --iris-viz-blue-soft: var(--iris-viz-blue-soft-dark);
+    --iris-viz-emerald: var(--iris-viz-emerald-dark);
+    --iris-viz-emerald-soft: var(--iris-viz-emerald-soft-dark);
+    --iris-viz-amber: var(--iris-viz-amber-dark);
+    --iris-viz-amber-soft: var(--iris-viz-amber-soft-dark);
+    --iris-viz-rose: var(--iris-viz-rose-dark);
+    --iris-viz-rose-soft: var(--iris-viz-rose-soft-dark);
+    --iris-viz-violet: var(--iris-viz-violet-dark);
+    --iris-viz-violet-soft: var(--iris-viz-violet-soft-dark);
+    --iris-viz-cyan: var(--iris-viz-cyan-dark);
+    --iris-viz-cyan-soft: var(--iris-viz-cyan-soft-dark);
+    --iris-viz-slate: var(--iris-viz-slate-dark);
+    --iris-viz-slate-soft: var(--iris-viz-slate-soft-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(var(--bg-canvas-light), var(--bg-canvas-dark));
+    --bg-sidebar: light-dark(var(--bg-sidebar-light), var(--bg-sidebar-dark));
+    --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-subtle: light-dark(var(--bg-subtle-light), var(--bg-subtle-dark));
+    --bg-hover: light-dark(var(--bg-hover-light), var(--bg-hover-dark));
+    --bg-active: light-dark(var(--bg-active-light), var(--bg-active-dark));
+    --bg-code: light-dark(var(--bg-code-light), var(--bg-code-dark));
+    --fg-primary: light-dark(var(--fg-primary-light), var(--fg-primary-dark));
+    --fg-secondary: light-dark(
+      var(--fg-secondary-light),
+      var(--fg-secondary-dark)
+    );
+    --fg-muted: light-dark(var(--fg-muted-light), var(--fg-muted-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-soft: light-dark(
+      var(--accent-soft-light),
+      var(--accent-soft-dark)
+    );
+    --accent-fg: light-dark(var(--accent-fg-light), var(--accent-fg-dark));
+    --danger: light-dark(var(--danger-light), var(--danger-dark));
+    --success: light-dark(var(--success-light), var(--success-dark));
+    --warn: light-dark(var(--warn-light), var(--warn-dark));
+    --warn-fg: light-dark(var(--warn-fg-light), var(--warn-fg-dark));
+    --viz-active-fg: light-dark(
+      var(--viz-active-fg-light),
+      var(--viz-active-fg-dark)
+    );
+    --tok-comment: light-dark(
+      var(--tok-comment-light),
+      var(--tok-comment-dark)
+    );
+    --tok-kw: light-dark(var(--tok-kw-light), var(--tok-kw-dark));
+    --tok-fn: light-dark(var(--tok-fn-light), var(--tok-fn-dark));
+    --tok-str: light-dark(var(--tok-str-light), var(--tok-str-dark));
+    --tok-num: light-dark(var(--tok-num-light), var(--tok-num-dark));
+    --tok-type: light-dark(var(--tok-type-light), var(--tok-type-dark));
+    --tok-prop: light-dark(var(--tok-prop-light), var(--tok-prop-dark));
+    --tok-punct: light-dark(var(--tok-punct-light), var(--tok-punct-dark));
+    --scrollbar-thumb: light-dark(
+      var(--scrollbar-thumb-light),
+      var(--scrollbar-thumb-dark)
+    );
+    --scrollbar-track: light-dark(
+      var(--scrollbar-track-light),
+      var(--scrollbar-track-dark)
+    );
+    --border: light-dark(var(--border-light), var(--border-dark));
+    --border-strong: light-dark(
+      var(--border-strong-light),
+      var(--border-strong-dark)
+    );
+    --iris-viz-blue: light-dark(
+      var(--iris-viz-blue-light),
+      var(--iris-viz-blue-dark)
+    );
+    --iris-viz-blue-soft: light-dark(
+      var(--iris-viz-blue-soft-light),
+      var(--iris-viz-blue-soft-dark)
+    );
+    --iris-viz-emerald: light-dark(
+      var(--iris-viz-emerald-light),
+      var(--iris-viz-emerald-dark)
+    );
+    --iris-viz-emerald-soft: light-dark(
+      var(--iris-viz-emerald-soft-light),
+      var(--iris-viz-emerald-soft-dark)
+    );
+    --iris-viz-amber: light-dark(
+      var(--iris-viz-amber-light),
+      var(--iris-viz-amber-dark)
+    );
+    --iris-viz-amber-soft: light-dark(
+      var(--iris-viz-amber-soft-light),
+      var(--iris-viz-amber-soft-dark)
+    );
+    --iris-viz-rose: light-dark(
+      var(--iris-viz-rose-light),
+      var(--iris-viz-rose-dark)
+    );
+    --iris-viz-rose-soft: light-dark(
+      var(--iris-viz-rose-soft-light),
+      var(--iris-viz-rose-soft-dark)
+    );
+    --iris-viz-violet: light-dark(
+      var(--iris-viz-violet-light),
+      var(--iris-viz-violet-dark)
+    );
+    --iris-viz-violet-soft: light-dark(
+      var(--iris-viz-violet-soft-light),
+      var(--iris-viz-violet-soft-dark)
+    );
+    --iris-viz-cyan: light-dark(
+      var(--iris-viz-cyan-light),
+      var(--iris-viz-cyan-dark)
+    );
+    --iris-viz-cyan-soft: light-dark(
+      var(--iris-viz-cyan-soft-light),
+      var(--iris-viz-cyan-soft-dark)
+    );
+    --iris-viz-slate: light-dark(
+      var(--iris-viz-slate-light),
+      var(--iris-viz-slate-dark)
+    );
+    --iris-viz-slate-soft: light-dark(
+      var(--iris-viz-slate-soft-light),
+      var(--iris-viz-slate-soft-dark)
+    );
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+    --shadow-composer: var(--shadow-composer-dark);
+    --shadow-popover: var(--shadow-popover-dark);
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+    --shadow-composer: var(--shadow-composer-light);
+    --shadow-popover: var(--shadow-popover-light);
+  }
+
+  @media (forced-colors: active) {
+    --warn-fg: MarkText;
+    --viz-active-fg: HighlightText;
+    --iris-viz-blue: LinkText;
+    --iris-viz-emerald: Highlight;
+    --iris-viz-amber: Mark;
+    --iris-viz-rose: LinkText;
+    --iris-viz-violet: Highlight;
+    --iris-viz-cyan: LinkText;
+    --iris-viz-slate: GrayText;
+    --iris-viz-blue-soft: Canvas;
+    --iris-viz-emerald-soft: Canvas;
+    --iris-viz-amber-soft: Canvas;
+    --iris-viz-rose-soft: Canvas;
+    --iris-viz-violet-soft: Canvas;
+    --iris-viz-cyan-soft: Canvas;
+    --iris-viz-slate-soft: Canvas;
+  }
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, var(--bg-canvas));
+  color: var(--fg-primary);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--fg-primary);
+  background: var(--bg-canvas);
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+code,
+pre,
+kbd,
+samp {
+  font-family: var(--font-mono);
+}
+
+:where(
+  button,
+  select,
+  textarea,
+  input:not([type="checkbox"], [type="radio"]),
+  [role="button"],
+  nav a,
+  label:has(input[type="checkbox"], input[type="radio"])
+) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+
+:where(
+  a:any-link,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex="0"]
+):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  inline-size: 1px !important;
+  block-size: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 0.9rem;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+}

@@ -38,11 +38,7 @@ describe("Temporal Errors routing", () => {
       expect(source.match(/"name":"ERRORS_DSN"/g)).toHaveLength(1);
       expect(source.match(/"name":"BUGSINK_DSN"/g)).toHaveLength(1);
     }
-    for (const component of [
-      "agent-worker",
-      "promotion-worker",
-      "renovate-proposal-worker",
-    ]) {
+    for (const component of ["promotion-worker", "renovate-proposal-worker"]) {
       const deployment = resources.find(
         (r) =>
           r.kind === "Deployment" &&

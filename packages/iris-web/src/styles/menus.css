@@ -1,0 +1,444 @@
+/* Sidebar search, custom popovers & context menus (modern-web-guidance: menu + context-menu) */
+
+.iris-sidebar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.2rem;
+}
+
+.iris-search-icon {
+  position: absolute;
+  inset-inline-start: 0.62rem;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.iris-sidebar-search-input {
+  width: 100%;
+  padding: 0.36rem 0.6rem 0.36rem 1.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--bg-hover);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease;
+}
+
+.iris-sidebar-search-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.iris-sidebar-search-input:focus {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  outline: none;
+}
+
+.iris-nav-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.iris-nav-group {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.iris-nav-empty {
+  margin: 0.2rem 0.62rem 0.45rem;
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.iris-archived-section {
+  margin-top: 0.35rem;
+}
+
+.iris-archived-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.iris-archived-summary::-webkit-details-marker {
+  display: none;
+}
+
+.iris-menu-anchor {
+  position: fixed;
+  inline-size: 0;
+  block-size: 0;
+  pointer-events: none;
+}
+
+.iris-topbar-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.28rem 0.5rem;
+  margin-inline-start: -0.5rem;
+  border-radius: var(--radius-sm);
+  cursor: default;
+  transition: background 110ms ease;
+}
+
+.iris-topbar-title-group:hover {
+  background: var(--bg-hover);
+}
+
+.iris-nav-item[data-context-open="true"] .iris-nav-link,
+.iris-sidebar-row[data-context-open="true"] .iris-sidebar-nav-btn {
+  background: var(--bg-active);
+  color: var(--fg-primary);
+}
+
+.iris-menu-pop[popover] {
+  margin: 0;
+  padding: 0.32rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  box-shadow: var(--shadow-popover);
+  min-inline-size: 180px;
+  max-block-size: min(56dvh, 360px);
+  overflow-y: auto;
+}
+
+@supports (position-area: block-end) {
+  .iris-menu-pop[popover] {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-block flip-inline;
+    inset: auto;
+  }
+
+  .iris-menu-pop-up[popover] {
+    position-area: block-start span-inline-start;
+    margin-block-end: 6px;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  .iris-menu-pop[popover] {
+    position: fixed;
+    inset: auto;
+  }
+}
+
+.iris-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  --menu-icon-size: 1rem;
+}
+
+.iris-menu-group-label {
+  padding: 0.32rem 0.6rem 0.18rem;
+  font-size: 0.7rem;
+  font-weight: 550;
+  color: var(--fg-muted);
+}
+
+.iris-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.42rem 0.6rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.83rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iris-menu-item:hover,
+.iris-menu-item:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+
+.iris-menu-item-danger {
+  color: var(--danger);
+}
+
+.iris-menu-item-radio::before {
+  content: "";
+  flex: 0 0 auto;
+  inline-size: var(--menu-icon-size);
+  font-size: 0.82rem;
+  color: var(--accent);
+}
+
+.iris-menu-item-radio[aria-checked="true"]::before {
+  content: "✓" / "";
+}
+
+.iris-menu-item-radio[aria-checked="true"] {
+  font-weight: 550;
+}
+
+.iris-menu-sep {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0.22rem 0.3rem;
+}
+
+.iris-more-menu-pop {
+  min-width: 248px;
+}
+
+.iris-telemetry-card {
+  padding: 0.5rem 0.6rem 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.iris-telemetry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.iris-telemetry-model {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--fg-primary);
+  letter-spacing: -0.01em;
+}
+
+.iris-telemetry-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.iris-telemetry-effort {
+  font-size: 0.68rem;
+  font-weight: 550;
+  text-transform: capitalize;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--fg-secondary);
+}
+
+.iris-telemetry-warn {
+  background: color-mix(in srgb, var(--warn) 18%, var(--bg-subtle));
+  color: var(--warn);
+}
+
+.iris-telemetry-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem 0.6rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.iris-telemetry-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+
+.iris-telemetry-stat dt {
+  font-size: 0.65rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--fg-muted);
+}
+
+.iris-telemetry-stat dd {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.78rem;
+  font-weight: 550;
+  color: var(--fg-primary);
+  line-height: 1.25;
+}
+
+.iris-telemetry-sub {
+  font-size: 0.67rem;
+  font-weight: 450;
+  color: var(--fg-muted);
+}
+
+.iris-picker-trigger {
+  gap: 0.3rem;
+  height: 28px;
+  padding: 0 0.55rem;
+}
+
+.iris-picker-trigger-muted {
+  color: var(--fg-muted);
+  font-weight: 450;
+}
+
+/* Sleek Command Palette / Quick Switcher */
+dialog.iris-palette-dialog:modal {
+  width: min(92vw, 560px);
+  max-height: min(72dvh, 520px);
+  margin-top: min(12dvh, 96px);
+  border-radius: 16px;
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.22);
+}
+
+.iris-palette-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: min(72dvh, 520px);
+}
+
+.iris-palette-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.iris-palette-search-icon {
+  color: var(--fg-muted);
+  flex: 0 0 auto;
+}
+
+.iris-palette-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.94rem;
+  outline: none;
+}
+
+.iris-palette-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.iris-palette-input:focus-visible {
+  outline: none;
+}
+
+.iris-palette-esc {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--fg-muted);
+  border-radius: 6px;
+  padding: 0.14rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  cursor: pointer;
+  min-block-size: 24px;
+}
+
+.iris-palette-esc:hover {
+  color: var(--fg-primary);
+  background: var(--bg-hover);
+}
+
+.iris-palette-results {
+  overflow-y: auto;
+  padding: 0.4rem;
+}
+
+.iris-palette-empty {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--fg-muted);
+}
+
+.iris-palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.iris-palette-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.52rem 0.7rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.iris-palette-item[data-active="true"],
+.iris-palette-item:hover {
+  background: var(--bg-hover);
+}
+
+.iris-palette-item-main {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.iris-palette-item-icon {
+  color: var(--fg-muted);
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.iris-palette-item-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.iris-palette-item-hint {
+  font-size: 0.74rem;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}

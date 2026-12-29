@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "vitest";
 import {
   createCodexProviderHome,
-  prepareCodexSubscriptionHome,
+  preparePersistentCodexHome,
 } from "./codex-home.ts";
 
 test("creates a traversable lifecycle parent and provider-owned Codex home", async () => {
@@ -27,18 +27,18 @@ test("creates a traversable lifecycle parent and provider-owned Codex home", asy
   }
 });
 
-test("subscription home and restored session directories are writable without an auth file", async () => {
+test("persistent Codex home and restored session directories are writable without an auth file", async () => {
   const uid = process.getuid?.();
   if (uid === undefined)
     throw new Error("Provider home test requires a Unix uid");
   const directory = await mkdtemp(
-    path.join(os.tmpdir(), "codex-subscription-home-test-"),
+    path.join(os.tmpdir(), "codex-persistent-home-test-"),
   );
   try {
     const home = path.join(directory, "codex-home");
     await mkdir(path.join(home, "sessions"), { recursive: true });
     await chmod(directory, 0o600);
-    const parentMode = await prepareCodexSubscriptionHome(home, uid);
+    const parentMode = await preparePersistentCodexHome(home, uid);
     const [directoryStat, homeStat, sessionStat] = await Promise.all([
       stat(directory),
       stat(home),

@@ -12,6 +12,8 @@ const EXEMPT: Readonly<Record<string, string>> = {
     "The browser audit (check 5) imports console-ui's test helpers; it has no console client of its own to scan.",
   "@shepherdjerred/console-client":
     "Imports console-ui's browserTestConfig helper in vitest.browser.config.ts only; it is a shared router/query library with no console app.",
+  "@shepherdjerred/iris-web":
+    "Imports console-ui's styles/fonts.css only for shared Fontsource and Berkeley Mono typography; it is the Iris personal assistant PWA with its own design system, not an ops console.",
   "@shepherdjerred/ops-model":
     "Reads tokens.json only, so its email palette test can match the console colours; it has no browser client.",
   "@shepherdjerred/streambot":

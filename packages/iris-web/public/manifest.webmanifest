@@ -1,0 +1,60 @@
+{
+  "id": "/",
+  "name": "Iris — Personal Assistant",
+  "short_name": "Iris",
+  "description": "Personal AI assistant with live workbench, library, and agent brain",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf6",
+  "theme_color": "#fbfaf6",
+  "shortcuts": [
+    {
+      "name": "Iris Home",
+      "short_name": "Home",
+      "url": "/"
+    },
+    {
+      "name": "Library",
+      "short_name": "Library",
+      "url": "/library"
+    },
+    {
+      "name": "Agent Brain",
+      "short_name": "Brain",
+      "url": "/brain"
+    }
+  ],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

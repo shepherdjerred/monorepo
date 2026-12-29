@@ -6,7 +6,6 @@ import { createRenovateVerification } from "@shepherdjerred/homelab/cdk8s/src/re
 import { createTemporalEtcdBackupWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/etcd-backup-worker.ts";
 import { createTemporalWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker.ts";
 import { createStreambotWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/streambot-worker.ts";
-import { createTemporalAgentWorkerNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/agent-worker-network-policy.ts";
 import { createTemporalWorkerNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker-network-policies.ts";
 import { createSupportGitHubWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/support/github-worker.ts";
 import { SUPPORT_GITHUB_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/support/github-credentials.ts";
@@ -31,7 +30,6 @@ export function createTemporalWorkersChart(
   });
   createRenovateVerification(chart);
   createMergeWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
-  createTemporalAgentWorkerNetworkPolicy(chart);
   createStreambotWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
   if (supportGitHubActive)
     createSupportGitHubWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);

@@ -207,7 +207,6 @@ describe("flagValueSchemas", () => {
     ["scout-client-minimum-version", "1.0", ""],
     ["temporal-email-sender", "Deps <deps@>", ""],
     ["explore-guild-allowlist", "123,abc", ""],
-    ["temporal-agent-chat-photon-owners", "a,,b", ""],
     ["delivery-artifact-retention-mode", "purge", ""],
     ["delivery-artifact-retention-max-deletes", "2001", ""],
     ["delivery-artifact-retention-max-delete-bytes", "0", ""],
@@ -381,12 +380,6 @@ describe("model-id routes", () => {
     "scout-report-ai-model": TOOLS_LANGUAGE,
     "storm-brain-model": STRUCTURED_LANGUAGE,
     "storm-brain-decisions-model": DECISIONS,
-    "temporal-agent-chat-discord-claude-default-model": {
-      kind: "claudeAgentSdk",
-    },
-    "temporal-agent-chat-imessage-claude-model": { kind: "claudeAgentSdk" },
-    "temporal-agent-chat-discord-codex-default-model": { kind: "codexSdk" },
-    "temporal-agent-chat-imessage-codex-model": { kind: "codexSdk" },
   };
 
   test("each model-id key carries its consumer's route in the generated JSON Schema", () => {

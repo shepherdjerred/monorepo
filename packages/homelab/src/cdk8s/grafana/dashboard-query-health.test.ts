@@ -186,7 +186,7 @@ describe("dashboard query health", () => {
     expect(dashboardJson).toContain(
       String.raw`count(up{namespace=\"temporal\"`,
     );
-    expect(dashboardJson).toContain(") < 9 or min(up{");
+    expect(dashboardJson).toContain(") < 8 or min(up{");
   });
 
   test("AI provider health renders zero while provider issues are quiet", () => {

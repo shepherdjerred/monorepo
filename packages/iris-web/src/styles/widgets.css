@@ -1,0 +1,499 @@
+.iris-ui-widget-shell,
+.iris-ui-card,
+.iris-ui-card-header,
+.iris-ui-card-body,
+.iris-ui-stack,
+.iris-ui-metric,
+.iris-ui-field,
+.iris-approval-dock-copy,
+.iris-vault-strip,
+.iris-approval-card,
+.iris-ui-kv-list,
+.iris-ui-timeline,
+.iris-ui-timeline-body {
+  display: flex;
+  flex-direction: column;
+}
+.iris-ui-widget-shell {
+  position: relative;
+  margin: 0.9rem 0;
+  gap: 0.55rem;
+  &:is(:hover, :focus-within, [data-streaming="true"]) .iris-ui-widget-toolbar {
+    opacity: 1;
+  }
+}
+.iris-ui-widget-toolbar {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.55rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  opacity: 0.35;
+  transition: opacity 0.16s ease;
+}
+.iris-ui-util-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--bg-surface) 88%, transparent);
+  color: var(--fg-secondary);
+  cursor: pointer;
+}
+.iris-ui-util-btn:hover,
+.iris-ui-util-active {
+  background: var(--bg-subtle);
+  color: var(--fg-primary);
+  border-color: var(--border-strong);
+}
+.iris-ui-streaming-pill {
+  font-size: 0.72rem;
+  font-weight: 550;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.iris-ui-widget-surface,
+.iris-approval-dock {
+  width: 100%;
+}
+.iris-ui-widget-loading,
+.iris-ui-widget-fallback {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  color: var(--fg-secondary);
+  font-size: 0.86rem;
+}
+.iris-ui-fallback-note {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+.iris-ui-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  padding: 1rem 1.15rem;
+  gap: 0.8rem;
+}
+.iris-ui-card-frameless {
+  border: 0;
+  background: transparent;
+  padding: 0.25rem 0;
+}
+.iris-ui-card-header {
+  gap: 0.15rem;
+  padding-right: 5.5rem;
+}
+.iris-ui-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.iris-ui-card-subtitle {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--fg-secondary);
+}
+.iris-ui-card-body,
+.iris-ui-stack {
+  gap: 0.7rem;
+}
+.iris-ui-box-subtle {
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.75rem 0.9rem;
+}
+.iris-ui-box-elevated {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 0.8rem 0.95rem;
+}
+.iris-ui-row,
+.iris-approval-dock-inner,
+.iris-approval-dock-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.iris-ui-row {
+  gap: 0.65rem;
+}
+.iris-ui-grid {
+  display: grid;
+  gap: 0.7rem;
+}
+.iris-ui-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0.2rem 0;
+}
+.iris-ui-heading {
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+.iris-ui-text {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.iris-ui-tone-muted {
+  color: var(--fg-muted);
+  font-size: 0.83rem;
+}
+.iris-ui-tone-secondary {
+  color: var(--fg-secondary);
+}
+.iris-ui-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 550;
+  background: var(--bg-subtle);
+  color: var(--fg-secondary);
+}
+.iris-ui-metric {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  gap: 0.15rem;
+}
+.iris-ui-metric-label {
+  font-size: 0.76rem;
+  color: var(--fg-muted);
+}
+.iris-ui-metric-value {
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+.iris-ui-metric-delta {
+  font-size: 0.78rem;
+  color: var(--fg-secondary);
+}
+.iris-ui-field {
+  gap: 0.3rem;
+  font-size: 0.86rem;
+}
+.iris-ui-field-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.iris-ui-input,
+.iris-ui-select {
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  color: var(--fg-primary);
+  font: inherit;
+}
+.iris-ui-btn {
+  display: inline-flex;
+  place-items: center;
+  padding: 0.4rem 0.82rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+.iris-ui-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.iris-ui-btn-danger {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: transparent;
+}
+.iris-ui-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.88rem;
+}
+.iris-ui-callout {
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--accent);
+  background: var(--bg-sidebar);
+  font-size: 0.88rem;
+}
+.iris-ui-source-pre {
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-code);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.77rem;
+}
+.iris-approval-dock-inner {
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-composer);
+}
+.iris-approval-dock-copy {
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.iris-approval-dock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+.iris-approval-dock-summary {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--fg-primary);
+  overflow-wrap: anywhere;
+}
+.iris-approval-dock-actions {
+  gap: 0.45rem;
+}
+.iris-vault-strip {
+  gap: 0.55rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-sidebar);
+}
+.iris-approval-card {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 0.85rem;
+  gap: 0.55rem;
+  background: var(--bg-canvas);
+}
+.iris-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+.iris-empty-state {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--fg-secondary);
+  & h2 {
+    margin: 0 0 0.4rem;
+    color: var(--fg-primary);
+    font-size: 1.2rem;
+  }
+}
+.iris-select-compact {
+  padding: 0.3rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  max-inline-size: 16rem;
+}
+
+/* Catalog KeyValueList & Timeline */
+.iris-ui-kv-list {
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+.iris-ui-kv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  & dt {
+    color: var(--fg-muted);
+    font-weight: 500;
+  }
+  & dd {
+    margin: 0;
+    color: var(--fg-primary);
+    font-weight: 500;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+}
+.iris-ui-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0.65rem;
+}
+.iris-ui-timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr);
+  gap: 0.2rem 0.85rem;
+  padding-inline-start: 1rem;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+  }
+  &::before {
+    inset-inline-start: 0.2rem;
+    inset-block: 0.42rem -0.65rem;
+    inline-size: 1.5px;
+    background: var(--border-strong);
+  }
+  &:last-child::before {
+    display: none;
+  }
+  &::after {
+    inset-inline-start: 0;
+    inset-block-start: 0.36rem;
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+}
+.iris-ui-timeline-time {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.1rem;
+}
+.iris-ui-timeline-body {
+  gap: 0.14rem;
+  min-width: 0;
+  font-size: 0.85rem;
+  & strong {
+    font-weight: 600;
+    color: var(--fg-primary);
+  }
+  & p {
+    margin: 0;
+    color: var(--fg-secondary);
+    line-height: 1.48;
+  }
+}
+
+/* Branded animated customizable <select> (modern-web-guidance: base-select) */
+.iris-native-select,
+.iris-native-select::picker(select) {
+  appearance: base-select;
+}
+.iris-native-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.34rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+  &:hover {
+    background: var(--bg-hover);
+  }
+  & > button {
+    all: unset;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  &::picker-icon {
+    color: var(--fg-muted);
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  &:open::picker-icon {
+    transform: rotate(180deg);
+  }
+  & option {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.4rem 0.58rem;
+    border-radius: var(--radius-sm);
+    color: var(--fg-primary);
+    cursor: pointer;
+    &:hover {
+      background: var(--bg-hover);
+    }
+    &:checked {
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--fg-primary);
+    }
+    &::checkmark {
+      color: var(--accent);
+      font-weight: 600;
+    }
+  }
+}
+.iris-native-select::picker(select) {
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+  padding: 0.28rem;
+  margin-block: 0.25rem;
+  min-inline-size: anchor-size(width);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+.iris-native-select:open::picker(select) {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+@starting-style {
+  .iris-native-select:open::picker(select) {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .iris-native-select::picker(select) {
+    transition:
+      display 180ms,
+      overlay 180ms,
+      opacity 180ms ease,
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition-behavior: allow-discrete;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iris-native-select::picker(select),
+  .iris-native-select::picker-icon {
+    transition: none;
+  }
+}

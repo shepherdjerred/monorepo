@@ -336,19 +336,6 @@ for `.cmd` files and still bypasses the proxy. As with any batch shim, cmd.exe
 treats an unquoted `&`, `|`, `<`, or `>` in an argument as an operator, so quote
 prompts.
 
-## Hermes Light
-
-`install-hermes-light` (`~/.local/bin/install-hermes-light.cmd`, invoking
-[`../dotfiles/bin/executable_install_hermes_light.ts`](../dotfiles/bin/executable_install_hermes_light.ts))
-builds the remote-only `Hermes Light` thin client (`HERMES_DESKTOP_VARIANT=light`)
-from the pinned `NousResearch/hermes-agent` release into
-`%LOCALAPPDATA%\hermes-light-src`, verifies `install-stamp.json` has
-`"payload": "light"`, installs it into `%LOCALAPPDATA%\Programs\Hermes Light`,
-and updates the Start Menu shortcut (`Hermes Light.lnk`). Connection settings
-stay in `%APPDATA%\Hermes\connection.json` and
-`%LOCALAPPDATA%\Hermes\gateway-connections.json`, pointing at
-`https://jobs.tailnet-1a49.ts.net`.
-
 ## CLI shims, Temporal profile, and Agent Reporter
 
 `~/.local/bin` ships Windows shims so coding agents and shells match the

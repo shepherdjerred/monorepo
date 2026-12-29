@@ -3,7 +3,7 @@ import { gatewayBudgetExceededIn } from "./gateway-denial.ts";
 import { gatewayAttributionHeaders, resolveGatewayOrThrow } from "./gateway.ts";
 import type { ProviderCredentials, RuntimeFetch } from "./types.ts";
 
-export const DEFAULT_AUDIO_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
+export const DEFAULT_AUDIO_TRANSCRIPTION_MODEL = "gpt-transcribe";
 
 const TranscriptionResponseSchema = z.object({
   text: z.string(),

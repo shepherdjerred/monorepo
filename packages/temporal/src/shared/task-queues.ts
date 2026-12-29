@@ -58,25 +58,10 @@ export const TASK_QUEUES = {
   FINANCE: "finance",
   /** etcd snapshots, isolated with the only Talos backup credential. */
   ETCD_BACKUP: "etcd-backup",
-  /** Scheduled chat waiters, isolated from unrelated repository automation. */
-  AGENT_CHAT_DISPATCH: "agent-chat-dispatch",
-  /** Run-pinned chat updates; separate from dispatchers awaiting their receipts. */
-  AGENT_CHAT_RECEIPTS: "agent-chat-receipts",
-  /** Durable Discord command execution and bot-token message delivery. */
-  AGENT_CHAT_INGRESS: "agent-chat-ingress",
-  /** Latency-sensitive Discord delivery, isolated from long command waits. */
-  AGENT_CHAT_DELIVERY: "agent-chat-delivery",
-  /** Signed Photon chat preparation and single-attempt response delivery. */
-  AGENT_CHAT_PHOTON: "agent-chat-photon",
   /** Scout beta activity worker, co-located with its database and Discord bot. */
   SCOUT_BETA: "scout-beta",
   /** Scout production activity worker, co-located with its database and Discord bot. */
   SCOUT_PROD: "scout-prod",
-  /**
-   * Delayed and recurring report-only agent tasks. Kept separate so
-   * long-running Claude/Codex SDK sessions do not block HA/event cron work.
-   */
-  AGENT_TASK: "agent-task",
   /**
    * Rate-limited multi-guild Discord archive capture. One activity at a time is a safety
    * invariant for multi-year backfills and steady-state overlap.
@@ -121,14 +106,8 @@ export const TaskQueueSchema = z.enum([
   TASK_QUEUES.MONARCH,
   TASK_QUEUES.FINANCE,
   TASK_QUEUES.ETCD_BACKUP,
-  TASK_QUEUES.AGENT_CHAT_DISPATCH,
-  TASK_QUEUES.AGENT_CHAT_RECEIPTS,
-  TASK_QUEUES.AGENT_CHAT_INGRESS,
-  TASK_QUEUES.AGENT_CHAT_DELIVERY,
-  TASK_QUEUES.AGENT_CHAT_PHOTON,
   TASK_QUEUES.SCOUT_BETA,
   TASK_QUEUES.SCOUT_PROD,
-  TASK_QUEUES.AGENT_TASK,
   TASK_QUEUES.DISCORD_ARCHIVE,
   TASK_QUEUES.GLITTER_CONTEXT,
 ]);

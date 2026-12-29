@@ -18,16 +18,10 @@ import {
 import { syncHueSyncAdaptiveLighting } from "./hue-lighting.ts";
 import { startGithubWebhook, type WebhookHandle } from "./github-webhook.ts";
 import {
-  startAgentTaskApi,
-  type AgentTaskApiHandle,
-} from "./agent-task-api.ts";
-import {
   startXcodeCloudWebhook,
   type XcodeCloudWebhookHandle,
 } from "./xcode-cloud-webhook.ts";
 import { startSleepWebhook, type SleepWebhookHandle } from "./sleep-webhook.ts";
-import type { AgentChatDiscordHandle } from "./agent-chat-discord-bot.ts";
-import { startAgentChatDiscordSupervisor } from "./agent-chat-discord-supervisor.ts";
 import { trackEventBridgeConnection } from "./connection-health.ts";
 import { haEventBridgeConnected } from "#observability/metrics.ts";
 
@@ -45,9 +39,6 @@ export function startHttpServers(client: Client): EventBridgeHandle {
     webhook = startGithubWebhook(client);
   }
 
-  const agentTaskApi: AgentTaskApiHandle = startAgentTaskApi(client);
-  const agentChatDiscord: AgentChatDiscordHandle =
-    startAgentChatDiscordSupervisor(client);
   let sleepWebhook: SleepWebhookHandle | undefined;
   if ((Bun.env["SLEEP_WEBHOOK_TOKEN"] ?? "") === "") {
     console.warn("SLEEP_WEBHOOK_TOKEN not set; skipping sleep webhook server");
@@ -71,8 +62,6 @@ export function startHttpServers(client: Client): EventBridgeHandle {
       if (webhook !== undefined) {
         await webhook.close();
       }
-      await agentTaskApi.close();
-      await agentChatDiscord.close();
       if (sleepWebhook !== undefined) {
         await sleepWebhook.close();
       }

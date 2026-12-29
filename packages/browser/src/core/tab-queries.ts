@@ -11,10 +11,16 @@ import type {
 } from "#contract/schemas.ts";
 import { truncateSnapshotText } from "#engine/snapshot.ts";
 import { applyIdpiGuard } from "#security/idpi.ts";
+import {
+  scrubConsoleEntries,
+  scrubErrorEntries,
+  scrubLockedText,
+} from "./secret-state.ts";
 import { activeTarget } from "./tab-actions.ts";
 import {
   BrowserIdpiBlockedError,
   BrowserOperationError,
+  type ManagedSession,
   type ManagedTab,
 } from "./types.ts";
 
@@ -37,6 +43,7 @@ export async function waitOnTab(
 }
 
 export async function readTabText(options: {
+  readonly session: ManagedSession;
   readonly tab: ManagedTab;
   readonly maxChars: number;
   readonly idpiMode: IdpiBlockMode;
@@ -50,24 +57,27 @@ export async function readTabText(options: {
   truncated: boolean;
 }> {
   const target = activeTarget(options.tab);
-  const raw =
-    (await target.locator("body").textContent({ timeout: 15_000 })) ?? "";
+  const raw = scrubLockedText(
+    options.session,
+    (await target.locator("body").textContent({ timeout: 15_000 })) ?? "",
+  );
+  const targetUrl = scrubLockedText(options.session, target.url());
   const truncated = truncateSnapshotText(raw.trim(), options.maxChars);
   const guarded = applyIdpiGuard({
     content: truncated.text,
-    url: target.url(),
+    url: targetUrl,
     tabId: options.tab.id,
     mode: options.idpiMode,
     extraTrustedDomains: options.extraTrustedDomains,
   });
   if (guarded.blocked) {
     const reason = guarded.blockReason ?? "snapshot blocked by IDPI scanner";
-    options.onBlocked(target.url(), reason);
+    options.onBlocked(targetUrl, reason);
     throw new BrowserIdpiBlockedError(reason);
   }
   return {
     text: guarded.wrappedContent,
-    url: target.url(),
+    url: targetUrl,
     untrustedContent: guarded.untrustedContent,
     boundaryNonce: guarded.boundaryNonce,
     truncated: truncated.truncated,
@@ -173,19 +183,21 @@ export function filterTabNetwork(
 }
 
 export function readTabConsole(
+  session: ManagedSession,
   tab: ManagedTab,
   clear: boolean,
 ): ConsoleEntry[] {
-  const out = [...tab.consoleLog];
+  const out = scrubConsoleEntries(session, tab.consoleLog);
   if (clear) tab.consoleLog.length = 0;
   return out;
 }
 
 export function readTabErrors(
+  session: ManagedSession,
   tab: ManagedTab,
   clear: boolean,
 ): PageErrorEntry[] {
-  const out = [...tab.pageErrors];
+  const out = scrubErrorEntries(session, tab.pageErrors);
   if (clear) tab.pageErrors.length = 0;
   return out;
 }

@@ -36,7 +36,16 @@ Library/LaunchAgents/com.jerred.chatgpt.plist
 Library/Application Support/Cursor/User/settings.json
 .config/herdr-app/mods/my-status/icons/kimi.svg
 Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist
+Library/LaunchAgents/com.jerred.chrome-hermes.plist
+Library/LaunchAgents/ai.hermes.gateway.plist
+Library/LaunchAgents/com.hermes.dashboard.plist
 .hermes/scripts/export-metrics.py
+bin/install-hermes-light
+bin/install_hermes_light.ts
+bin/hermes_light_core.ts
+bin/sign_hermes_apple_data.ts
+HEARTBEAT.md
+PROACTIVE_PREFERENCES.md
 .agents/skills/bugsink-helper
 .agents/skills/figma-use
 .agents/skills/zellij-helper

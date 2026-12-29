@@ -20,6 +20,8 @@ skill and the guide disagree, follow the guide.
 | The file must be world-readable, and he asked for it      | `toolkit share public <path...>`             |
 | A PR's `Demo` section (GitHub cannot reach the tailnet)   | `toolkit pr asset [PR] <path...> --markdown` |
 
+`toolkit pr asset` publishes to world-readable `public.sjer.red` — upload only
+synthetic/non-sensitive media; keep live personal-data demos on `toolkit artifacts`.
 Do not use Taildrop, `tailscale serve`, or `toolkit expose` to show Jerred work.
 
 ## The review loop

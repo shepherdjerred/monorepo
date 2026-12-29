@@ -20,7 +20,7 @@
   // pythonVersion above, so a newer library name is not caught.
   "executionEnvironments": [
     {
-      "root": "packages/dotfiles/private_dot_hermes/bin",
+      "root": "packages/iris-daemon/personal-data",
       "pythonVersion": "3.9"
     }
   ],

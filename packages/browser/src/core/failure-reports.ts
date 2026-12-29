@@ -16,6 +16,7 @@ import {
 import { reportText, reportUrl } from "./report-redaction.ts";
 import { captureReportScreenshot } from "./report-screenshot.ts";
 import { ReportStore } from "./report-store.ts";
+import { assertNotSecretLocked } from "./secret-state.ts";
 import {
   BrowserNotFoundError,
   BrowserOperationError,
@@ -163,7 +164,13 @@ export class FailureReports {
     typed: readonly (string | undefined)[] = [],
   ): void {
     const failuresInARow = recordStep(owned.tab, step, false);
-    if (!this.options.enabled || isRoutine(error, failuresInARow)) return;
+    if (
+      !this.options.enabled ||
+      owned.session.secretState.secretLocked ||
+      isRoutine(error, failuresInARow)
+    ) {
+      return;
+    }
     const message = error instanceof Error ? error.message : String(error);
     const reason = `${step}: ${withoutTypedText(message, typed)}`;
     if (this.isRepeat(owned.tab, reason)) return;
@@ -213,6 +220,7 @@ export class FailureReports {
   ): Promise<string | null> {
     assertScopeCapability(scope, "browse", this.options.capabilityOverrides);
     const owned = this.options.getOwnedTab(scope, input.tabId);
+    assertNotSecretLocked(owned.session, "createReport");
     if (!this.options.enabled) return null;
     return await this.save(owned, "caller", input.reason);
   }

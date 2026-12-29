@@ -61,7 +61,6 @@ const ENDPOINT = "https://seaweedfs-s3.tailnet-1a49.ts.net";
 
 /** Resource name to bucket name, for every bucket in the stack's state. */
 const BUCKETS = {
-  agent_chat_sessions: "agent-chat-sessions",
   apple_sdks: "apple-sdks",
   artifacts_blobs: "artifacts-blobs",
   better_skill_capped: "better-skill-capped",
@@ -327,6 +326,10 @@ describe("seaweedfs", () => {
       { id: "ci-handoff", to: "aws_s3_bucket.ci_handoff" },
     ]);
     expect(stack.removed).toEqual([
+      {
+        from: "aws_s3_bucket.agent_chat_sessions",
+        lifecycle: { destroy: false },
+      },
       {
         from: "aws_s3_bucket.brim_sessions",
         lifecycle: { destroy: false },

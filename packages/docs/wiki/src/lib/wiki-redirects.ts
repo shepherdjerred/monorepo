@@ -26,7 +26,6 @@ export const wikiRedirects = {
   "/streambot-voice": "/explanation/streambot-voice/",
   "/tasks-for-obsidian": "/explanation/tasks-for-obsidian/",
   "/temporal": "/explanation/temporal/overview/",
-  "/temporal/agent-tasks": "/explanation/temporal/agent-task-boundary/",
   "/temporal/events": "/explanation/temporal/event-surfaces/",
   "/temporal/schedules": "/reference/temporal-schedules/",
   "/temporal/workflows": "/reference/temporal-workflows/",

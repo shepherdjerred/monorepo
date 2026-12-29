@@ -4,6 +4,8 @@ import {
 } from "@shepherdjerred/llm-policy/workloads";
 import { OPENAI_WORKLOAD_CREDENTIALS } from "./openai-workload-credentials.ts";
 
+export type AgentTaskProvider = "codex" | "claude";
+
 // Direct inference keys, provider or LLM gateway virtual key. No agent may
 // inherit one from the worker; a runner passes its own explicitly.
 export const DIRECT_PROVIDER_CREDENTIAL_KEYS = [

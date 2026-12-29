@@ -19,6 +19,7 @@ import {
   BrowserPolicyError,
   isTemporaryProfileName,
 } from "#security/policy.ts";
+import { createSecretSessionState } from "./secret-state.ts";
 import { bestEffort, type ManagedSession, type ManagedTab } from "./types.ts";
 
 export function assertScopeOwnsSession(
@@ -85,6 +86,7 @@ export function buildEphemeralSessionRecord(options: {
     tempProfileDir: options.launched.tempProfileDir,
     recordVideoDir: options.recordVideoDir ?? null,
     tabIds: new Set<string>(),
+    secretState: createSecretSessionState(),
     createdAt: new Date(now).toISOString(),
     lastActiveAt: now,
     ttlMs: (options.input.ttlSeconds ?? DEFAULT_SESSION_TTL_SECONDS) * 1000,
@@ -227,6 +229,7 @@ export async function launchPersistentProfileSession(options: {
     tempProfileDir: null,
     recordVideoDir: null,
     tabIds: new Set<string>(),
+    secretState: createSecretSessionState(),
     createdAt: new Date(now).toISOString(),
     lastActiveAt: now,
     ttlMs: DEFAULT_PROFILE_IDLE_TTL_SECONDS * 1000,
