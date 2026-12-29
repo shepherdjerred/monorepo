@@ -12,17 +12,16 @@ import {
   mapMessageReceipt,
   mapMessageSummary,
   parseMessageProtocol,
-  parseMessageStatus,
   parseRecipientsJson,
   type MessageRow,
 } from "./schema.ts";
 import {
+  cancelSqliteMessage,
   queryMailOverview,
   queryMessageDetail,
   queryMessageList,
   queryStatusCounts,
-  type ListMessagesFilter,
-  type RelayOverviewMetadata,
+  retrySqliteMessage,
 } from "./store-queries.ts";
 import {
   MAIL_DEFAULT_PRUNE_LIMIT,
@@ -30,12 +29,16 @@ import {
   MAIL_MS_PER_DAY,
   normalizeIdempotencyKey,
   resolveAttemptTransition,
+  type CancelMessageOptions,
+  type CancelMessageResult,
   type ClaimedMessage,
   type EnqueueMessageInput,
   type EnqueueMessageResult,
+  type ListMessagesFilter,
   type MailRepository,
   type MailStoreOpenOptions,
   type RecordAttemptInput,
+  type RelayOverviewMetadata,
   type RetryMessageResult,
 } from "./store-types.ts";
 
@@ -361,34 +364,14 @@ export class MailStore implements MailRepository {
     id: string,
     nowIso = new Date().toISOString(),
   ): RetryMessageResult {
-    const runTx = this.#db.transaction((): RetryMessageResult => {
-      const existing = this.#db
-        .query<MessageRow, [string]>("SELECT * FROM messages WHERE id = ?")
-        .get(id);
-      if (existing === null) {
-        return { kind: "not_found" };
-      }
+    return retrySqliteMessage(this.#db, id, nowIso);
+  }
 
-      const status = parseMessageStatus(existing.status);
-      if (status !== "failed" && status !== "retrying") {
-        return { kind: "invalid_status", status };
-      }
-
-      this.#db.run(
-        `UPDATE messages
-         SET status = 'queued', next_attempt_at = ?, claimed_at = NULL,
-             failed_at = NULL, updated_at = ?
-         WHERE id = ?`,
-        [nowIso, nowIso, id],
-      );
-
-      const detail = queryMessageDetail(this.#db, id);
-      return detail === null
-        ? { kind: "not_found" }
-        : { kind: "ok", message: detail };
-    });
-
-    return runTx();
+  cancelMessage(
+    id: string,
+    options?: CancelMessageOptions,
+  ): CancelMessageResult {
+    return cancelSqliteMessage(this.#db, id, options);
   }
 
   getReceipt(clientId: string, id: string): MessageReceiptResponse | null {

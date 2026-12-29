@@ -3,6 +3,8 @@ import {
   type ConsoleTRPCContext,
 } from "@shepherdjerred/console-server";
 import {
+  AdminCancelInputSchema,
+  AdminCancelResponseSchema,
   AdminMessageDetailSchema,
   AdminMessagesInputSchema,
   AdminMessagesResponseSchema,
@@ -12,6 +14,7 @@ import {
 } from "@shepherdjerred/mail/shared/contract.ts";
 import { TRPCError } from "@trpc/server";
 import {
+  cancelAdminMessage,
   listFilter,
   readAdminOverview,
   retryAdminMessage,
@@ -23,6 +26,27 @@ export type AdminContext = ConsoleTRPCContext & {
 };
 
 const { router, publicProcedure } = createConsoleTRPC<AdminContext>();
+
+type AdminMutationOutcome<TResponse> =
+  | { readonly kind: "ok"; readonly response: TResponse }
+  | { readonly kind: "not_found"; readonly error: string }
+  | { readonly kind: "conflict"; readonly error: string };
+
+function unwrapMutationOutcome<TResponse>(
+  outcome: AdminMutationOutcome<TResponse>,
+): TResponse {
+  switch (outcome.kind) {
+    case "ok": {
+      return outcome.response;
+    }
+    case "not_found": {
+      throw new TRPCError({ code: "NOT_FOUND", message: outcome.error });
+    }
+    case "conflict": {
+      throw new TRPCError({ code: "CONFLICT", message: outcome.error });
+    }
+  }
+}
 
 /**
  * The operator console's API on `:7370`. The procedures keep the REST admin
@@ -57,20 +81,17 @@ export const adminRouter = router({
     retry: publicProcedure
       .input(MessageIdInputSchema)
       .output(AdminRetryResponseSchema)
-      .mutation(async ({ ctx, input }) => {
-        const outcome = await retryAdminMessage(ctx.admin, input.id);
-        switch (outcome.kind) {
-          case "ok": {
-            return outcome.response;
-          }
-          case "not_found": {
-            throw new TRPCError({ code: "NOT_FOUND", message: outcome.error });
-          }
-          case "conflict": {
-            throw new TRPCError({ code: "CONFLICT", message: outcome.error });
-          }
-        }
-      }),
+      .mutation(async ({ ctx, input }) =>
+        unwrapMutationOutcome(await retryAdminMessage(ctx.admin, input.id)),
+      ),
+    cancel: publicProcedure
+      .input(AdminCancelInputSchema)
+      .output(AdminCancelResponseSchema)
+      .mutation(async ({ ctx, input }) =>
+        unwrapMutationOutcome(
+          await cancelAdminMessage(ctx.admin, input.id, input.reason),
+        ),
+      ),
   }),
 });
 

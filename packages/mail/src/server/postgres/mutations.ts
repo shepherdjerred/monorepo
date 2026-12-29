@@ -6,8 +6,10 @@ import {
   parseRecipientsJson,
 } from "@shepherdjerred/mail/server/schema.ts";
 import {
+  formatCancelError,
   normalizeIdempotencyKey,
   resolveAttemptTransition,
+  type CancelMessageResult,
   type ClaimedMessage,
   type EnqueueMessageInput,
   type EnqueueMessageResult,
@@ -228,6 +230,46 @@ export async function retryPostgresMessage(
         updatedAt: nowIso,
       },
     });
+
+    const detail = await queryPostgresMessageDetail(tx, id);
+    return detail === null
+      ? { kind: "not_found" }
+      : { kind: "ok", message: detail };
+  }, WRITE_TRANSACTION);
+}
+
+export async function cancelPostgresMessage(
+  prisma: PrismaClient,
+  id: string,
+  nowIso: string,
+  reason?: string,
+): Promise<CancelMessageResult> {
+  const errorText = formatCancelError(reason);
+  return await prisma.$transaction(async (tx) => {
+    const updated = await tx.message.updateMany({
+      where: {
+        id,
+        status: { in: ["queued", "retrying"] },
+      },
+      data: {
+        status: "failed",
+        claimedAt: null,
+        failedAt: nowIso,
+        lastError: errorText,
+        updatedAt: nowIso,
+      },
+    });
+
+    if (updated.count === 0) {
+      const existing = await tx.message.findUnique({ where: { id } });
+      if (existing === null) {
+        return { kind: "not_found" };
+      }
+      return {
+        kind: "invalid_status",
+        status: parseMessageStatus(existing.status),
+      };
+    }
 
     const detail = await queryPostgresMessageDetail(tx, id);
     return detail === null

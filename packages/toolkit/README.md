@@ -523,6 +523,24 @@ max 1000 rows, default 250) against `resolved_events`, `public_sites`,
 `persons`, `daily_site_rollups`, `pinterest_entities`, and
 `pinterest_daily_metrics` (never raw `events` or `sites`).
 
+## Mail
+
+`toolkit mail` inspects and operates the first-party `@shepherdjerred/mail`
+outbox over its tailnet admin tRPC API (`/trpc`, credentialless over Tailscale
+ingress). The service URL resolves from `--url`, then `MAIL_URL`, defaulting to
+`https://mail.tailnet-1a49.ts.net`.
+
+```bash
+toolkit mail list [--status <queued|sending|retrying|sent|failed|active|all>] [--client <id>] [--tag <tag>] [--q <text>] [--limit <1-200>] [--offset <N>] [--json]
+toolkit mail show <MESSAGE_ID> [--json]
+toolkit mail retry <MESSAGE_ID> [--json]
+toolkit mail cancel <MESSAGE_ID> [--reason <text>] [--json]
+```
+
+Every subcommand accepts `--url` and `--json`. `retry` re-queues a `failed` or
+`retrying` message; `cancel` transitions a `queued` or `retrying` message to
+`failed` with an operator cancellation note.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,

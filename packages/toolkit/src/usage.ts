@@ -58,6 +58,7 @@ Monorepo workflows:
   screenshot <PKG> [ROUTE]     Start a site and capture a browser screenshot
   screenshot-server <PKG>      Start a site without browser credentials
   alerts <list|show>           Query the durable alert ledger
+  mail <list|show|retry|cancel> Inspect, retry, or cancel Mail outbox messages
   ops summary [--needs-me]     Summarize the homelab ops snapshot
   scout ops <ACTION>           Operate Scout's durable pipeline without a browser
   promotion <ACTION> [TARGET]  Operate The Storm promotion agents and posting history

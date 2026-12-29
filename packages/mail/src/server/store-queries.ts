@@ -14,19 +14,16 @@ import {
   type DeliveryAttemptRow,
   type MessageRow,
 } from "./schema.ts";
+import {
+  formatCancelError,
+  type CancelMessageOptions,
+  type CancelMessageResult,
+  type ListMessagesFilter,
+  type RelayOverviewMetadata,
+  type RetryMessageResult,
+} from "./store-types.ts";
 
 const MS_PER_DAY = 86_400_000;
-
-export type ListMessagesFilter = {
-  readonly status?: MessageStatus | "active" | "all";
-  readonly clientId?: string;
-  readonly tag?: string;
-  readonly q?: string;
-  readonly limit?: number;
-  readonly offset?: number;
-};
-
-export type RelayOverviewMetadata = AdminOverviewResponse["relay"];
 
 function buildWhereClause(filter: ListMessagesFilter): {
   readonly whereSql: string;
@@ -232,4 +229,68 @@ export function queryMessageDetail(
     )
     .all(id);
   return mapMessageDetail(row, attempts);
+}
+
+export function retrySqliteMessage(
+  db: Database,
+  id: string,
+  nowIso: string,
+): RetryMessageResult {
+  return db.transaction((): RetryMessageResult => {
+    const existing = db
+      .query<MessageRow, [string]>("SELECT * FROM messages WHERE id = ?")
+      .get(id);
+    if (existing === null) {
+      return { kind: "not_found" };
+    }
+    const status = parseMessageStatus(existing.status);
+    if (status !== "failed" && status !== "retrying") {
+      return { kind: "invalid_status", status };
+    }
+    db.run(
+      `UPDATE messages
+       SET status = 'queued', next_attempt_at = ?, claimed_at = NULL,
+           failed_at = NULL, updated_at = ?
+       WHERE id = ?`,
+      [nowIso, nowIso, id],
+    );
+    const detail = queryMessageDetail(db, id);
+    return detail === null
+      ? { kind: "not_found" }
+      : { kind: "ok", message: detail };
+  })();
+}
+
+export function cancelSqliteMessage(
+  db: Database,
+  id: string,
+  options?: CancelMessageOptions,
+): CancelMessageResult {
+  const nowIso = options?.nowIso ?? new Date().toISOString();
+  const errorText = formatCancelError(options?.reason);
+  return db.transaction((): CancelMessageResult => {
+    const result = db.run(
+      `UPDATE messages
+       SET status = 'failed', claimed_at = NULL, failed_at = ?,
+           last_error = ?, updated_at = ?
+       WHERE id = ? AND status IN ('queued', 'retrying')`,
+      [nowIso, errorText, nowIso, id],
+    );
+    if (result.changes === 0) {
+      const existing = db
+        .query<MessageRow, [string]>("SELECT * FROM messages WHERE id = ?")
+        .get(id);
+      if (existing === null) {
+        return { kind: "not_found" };
+      }
+      return {
+        kind: "invalid_status",
+        status: parseMessageStatus(existing.status),
+      };
+    }
+    const detail = queryMessageDetail(db, id);
+    return detail === null
+      ? { kind: "not_found" }
+      : { kind: "ok", message: detail };
+  })();
 }

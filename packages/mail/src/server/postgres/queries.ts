@@ -6,12 +6,12 @@ import {
   type MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import { parseMessageStatus } from "@shepherdjerred/mail/server/schema.ts";
+import { assembleMailOverview } from "@shepherdjerred/mail/server/store-queries.ts";
 import {
-  assembleMailOverview,
+  MAIL_MS_PER_DAY,
   type ListMessagesFilter,
   type RelayOverviewMetadata,
-} from "@shepherdjerred/mail/server/store-queries.ts";
-import { MAIL_MS_PER_DAY } from "@shepherdjerred/mail/server/store-types.ts";
+} from "@shepherdjerred/mail/server/store-types.ts";
 import {
   empty,
   join,

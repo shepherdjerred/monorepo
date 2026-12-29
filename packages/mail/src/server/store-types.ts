@@ -8,10 +8,17 @@ import type {
   MessageReceiptResponse,
   MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
-import type {
-  ListMessagesFilter,
-  RelayOverviewMetadata,
-} from "./store-queries.ts";
+
+export type ListMessagesFilter = {
+  readonly status?: MessageStatus | "active" | "all";
+  readonly clientId?: string;
+  readonly tag?: string;
+  readonly q?: string;
+  readonly limit?: number;
+  readonly offset?: number;
+};
+
+export type RelayOverviewMetadata = AdminOverviewResponse["relay"];
 
 export type MaybePromise<T> = T | Promise<T>;
 
@@ -73,6 +80,13 @@ export type RetryMessageResult =
   | { readonly kind: "not_found" }
   | { readonly kind: "invalid_status"; readonly status: MessageStatus };
 
+export type CancelMessageOptions = {
+  readonly nowIso?: string;
+  readonly reason?: string;
+};
+
+export type CancelMessageResult = RetryMessageResult;
+
 /**
  * Shared storage contract for Mail's outbox and delivery-attempt ledger,
  * satisfied by both the PostgreSQL store (`PostgresMailStore`) and the
@@ -109,6 +123,10 @@ export type MailRepository = {
     id: string,
     nowIso?: string,
   ) => MaybePromise<RetryMessageResult>;
+  readonly cancelMessage: (
+    id: string,
+    options?: CancelMessageOptions,
+  ) => MaybePromise<CancelMessageResult>;
   readonly getReceipt: (
     clientId: string,
     id: string,
@@ -135,6 +153,13 @@ export function normalizeIdempotencyKey(
   key: string | null | undefined,
 ): string | null {
   return key !== undefined && key !== null && key.length > 0 ? key : null;
+}
+
+export function formatCancelError(reason?: string): string {
+  const trimmed = reason?.trim();
+  return trimmed !== undefined && trimmed.length > 0
+    ? `Cancelled by operator: ${trimmed}`
+    : "Cancelled by operator";
 }
 
 export function resolveAttemptTransition(

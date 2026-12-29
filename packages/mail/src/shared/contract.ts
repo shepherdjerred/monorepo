@@ -163,6 +163,11 @@ export const AdminRetryResponseSchema = z.object({
 });
 export type AdminRetryResponse = z.infer<typeof AdminRetryResponseSchema>;
 
+export const AdminCancelResponseSchema = z.object({
+  message: AdminMessageDetailSchema,
+});
+export type AdminCancelResponse = z.infer<typeof AdminCancelResponseSchema>;
+
 export const AdminStatusFilterSchema = z.union([
   MessageStatusSchema,
   z.literal("active"),
@@ -189,6 +194,13 @@ export type AdminMessagesInput = z.input<typeof AdminMessagesInputSchema>;
 
 /** One stored message, by its outbox id. */
 export const MessageIdInputSchema = z.object({ id: z.string().min(1) });
+
+/** `messages.cancel`: cancel a queued or retrying message with an optional reason. */
+export const AdminCancelInputSchema = z.object({
+  id: z.string().min(1),
+  reason: OptionalTextSchema,
+});
+export type AdminCancelInput = z.input<typeof AdminCancelInputSchema>;
 
 export const KNOWN_MAIL_CLIENTS: Readonly<Record<string, string>> = {
   "alert-dashboard": "Hub",

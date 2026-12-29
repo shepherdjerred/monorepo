@@ -82,6 +82,10 @@ export const SUBCOMMAND_HANDLERS = new Map<
     "alerts",
     () => import("./handlers/alerts.ts").then((m) => m.handleAlertsCommand),
   ],
+  [
+    "mail",
+    () => import("./handlers/mail/index.ts").then((m) => m.handleMailCommand),
+  ],
   ["ops", () => import("./handlers/ops.ts").then((m) => m.handleOpsCommand)],
   [
     "scout",
