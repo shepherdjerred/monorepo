@@ -383,6 +383,12 @@ state is an error.
 
 ## Development
 
+Temporal's unit and workflow tests use Media source through Turbo's
+`build:library` task. The task follows Prisma generation and shared sources.
+Edits confined to the Dockerfile, client entry, client sources or Vite config
+still invalidate the Media build. The system sandbox serves `dist/`, so its
+runtime checks must keep the full build dependency.
+
 Run dependency installation and generation from the repository root:
 
 ```sh

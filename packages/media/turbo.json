@@ -2,6 +2,20 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // Temporal's CI groups use Media source and generated clients. The
+    // system sandbox serves dist/ and keeps the full build on its own path.
+    "build:library": {
+      "dependsOn": ["generate", "^build"]
+    },
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!Dockerfile",
+        "!src/client/**",
+        "!index.html",
+        "!vite.config.ts"
+      ]
+    },
     // The system e2e harness imports the version catalog, so the tasks that
     // see e2e/ hash it (the version-catalog build hash leaves it out).
     "typecheck": {
