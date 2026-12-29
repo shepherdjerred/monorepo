@@ -367,6 +367,12 @@ export async function selectPlaywrightTargets(
   const reasons = new Map<string, string[]>();
   for (const target of PLAYWRIGHT_TARGETS) {
     addWorkspaceClosureReasons(target, changedPaths, packages, reasons);
+    if (
+      changedPaths.includes("scripts/lib/e2e/e2e-port.ts") &&
+      playwrightTasks(target).includes("test:e2e")
+    ) {
+      addReason(reasons, target.package, "shared Playwright port resolver");
+    }
     if (scoutInstall !== undefined && SCOUT_TARGETS.has(target.package)) {
       addReason(
         reasons,
@@ -374,29 +380,24 @@ export async function selectPlaywrightTargets(
         `Scout install dependency: ${scoutInstall}`,
       );
     }
+    const context = { target, changedPaths, reasons };
     addConfiguredInputReasons({
-      target,
-      changedPaths,
+      ...context,
       targetPackages: SCOUT_TARGETS,
       inputs: SCOUT_TARGET_INPUTS,
       label: "shared Scout input",
-      reasons,
     });
     addConfiguredInputReasons({
-      target,
-      changedPaths,
+      ...context,
       targetPackages: SITE_ARTIFACT_TARGETS,
       inputs: SITE_ARTIFACT_INPUTS,
       label: "site artifact input",
-      reasons,
     });
     addConfiguredInputReasons({
-      target,
-      changedPaths,
+      ...context,
       targetPackages: new Set(["sjer.red"]),
       inputs: SJER_RED_INPUTS,
       label: "sjer.red build input",
-      reasons,
     });
   }
 

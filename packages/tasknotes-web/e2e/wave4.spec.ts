@@ -146,6 +146,8 @@ test("inline add, collapsible subtasks, Date Picker, multi-select bulk bar, and 
     args: { title: subTitle, project_id: "", parent_id: parentId },
   });
 
+  // Keep the completion and the Completed log on the same civil day.
+  await page.clock.setFixedTime(new Date("2030-06-15T12:00:00Z"));
   await signIn(page, "/inbox");
 
   // Stripped markdown preview & subtask progress 0/1 & deadline badge

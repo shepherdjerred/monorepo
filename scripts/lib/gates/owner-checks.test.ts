@@ -124,6 +124,46 @@ describe("Artifacts keyboard checks", () => {
   });
 });
 
+test("the Mail owner checks outbox paging once for relevant changes", () => {
+  const mail = {
+    name: "@shepherdjerred/mail",
+    directory: "packages/mail",
+    scripts: new Set(["test:browser", "test:browser:outbox"]),
+  };
+  const outbox = `${mail.name}#test:browser:outbox`;
+  const client = `${mail.directory}/src/client`;
+  const files = [
+    `${client}/outbox-page.tsx`,
+    `${client}/outbox-table.tsx`,
+    `${client}/outbox-paging.ts`,
+    `${client}/outbox-search.ts`,
+    `${client}/shell.tsx`,
+    `${client}/router.tsx`,
+    `${client}/router.browser.test.tsx`,
+    `${mail.directory}/vitest.browser.config.ts`,
+  ];
+  for (const file of files) {
+    expect(ownerChecks([file], [mail]), file).toEqual([outbox]);
+  }
+  expect(isOwnerBrowserTask(outbox)).toBe(true);
+  expect(ownerChecks(files, [mail])).toEqual([outbox]);
+  expect(
+    ownerChecks(files, [{ ...mail, scripts: new Set(["test:browser"]) }]),
+  ).toEqual([]);
+  expect(ownerChecks(files, [])).toEqual([]);
+  expect(
+    ownerChecks(
+      [
+        `${client}/outbox-paging.test.ts`,
+        `${client}/outbox.d.ts`,
+        `${mail.directory}/src/server/router.ts`,
+        "packages/mailbox/src/client/outbox-table.tsx",
+      ],
+      [mail],
+    ),
+  ).toEqual([]);
+});
+
 describe("Hub Home and Flags Review", () => {
   const hub = {
     name: "@shepherdjerred/alert-dashboard",

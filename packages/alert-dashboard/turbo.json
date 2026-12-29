@@ -53,7 +53,7 @@
     "test:e2e": {
       "dependsOn": ["build", "^build", "^generate"],
       "cache": true,
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/config/analytics-sites.json"],
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/config/analytics-sites.json"],
       "env": [
         "CI",
         "CI_PLAYWRIGHT_IMAGE",

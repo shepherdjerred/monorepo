@@ -213,11 +213,17 @@
       // generate had already run).
       "dependsOn": ["^build", "^generate", "generate"]
     },
+    // A browser fixture can start a second workspace from source. Follow
+    // its dependency graph without launching any additional build commands.
+    "browser:inputs": {
+      "dependsOn": ["^browser:inputs"]
+    },
     // Browser-driven e2e (Playwright). Not in the default `test` chain and
     // uncached by default. Deterministic browser suites opt in from their
     // package configs with the browser image and CI behavior in their hash.
     "test:e2e": {
       "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/lib/e2e/e2e-port.ts"],
       "cache": false
     },
     // Vitest browser mode (`*.browser.test.*` in real Chromium). Runs in the
@@ -229,6 +235,12 @@
         "PLAYWRIGHT_BROWSERS_PATH"
       ],
       "cache": false
+    },
+    // A submitting Mail owner checks pagination with the local Chromium.
+    "@shepherdjerred/mail#test:browser:outbox": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     // Container image build (docker buildx --load, tag <name>:dev). BuildKit's
     // layer cache is the cache layer here, not turbo — a turbo "hit" that skips

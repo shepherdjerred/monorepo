@@ -11,6 +11,22 @@ const cdk = "packages/homelab/src/cdk8s";
 const snapshot = "src/testing/first-party-snapshots.test.ts";
 const rendered = `${cdk}/${snapshot}`;
 
+test("checks the AI guard when reviewed provider paths change", () => {
+  const guard = "scripts/checks/check-ai-architecture";
+  const check = `${guard}.test.ts`;
+  const wiring = "scripts/checks/ai/provider-credential-wiring.ts";
+  for (const file of [
+    check,
+    `${guard}.ts`,
+    wiring,
+    "scripts/checks/ai/provider-endpoint-paths.ts",
+  ]) {
+    expect(contractTestsFor([file]), file).toEqual([check]);
+  }
+  expect(contractTestsFor([wiring, check])).toEqual([check]);
+  expect(contractTestsFor(["scripts/checks/ai/other.ts"])).toEqual([]);
+});
+
 test("checks only the cluster inventory for monitoring resource definitions", () => {
   const root = `${cdk}/src/resources/monitoring`;
   const inventory = `${cdk}/src/cluster-baseline.test.ts`;

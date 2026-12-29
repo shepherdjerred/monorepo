@@ -310,6 +310,62 @@ function hashes(root: string, selection?: string[]) {
   );
 }
 
+test("browser reuse follows the server source, port helper and browser image", async () => {
+  const root = await fixture();
+  try {
+    for (const name of [
+      "media",
+      "delivery",
+      "tasknotes-web",
+      "tasknotes-server",
+    ]) {
+      for (const file of ["package.json", "turbo.json"]) {
+        const relative = `packages/${name}/${file}`;
+        await Bun.write(
+          path.join(root, relative),
+          Bun.file(path.join(repository, relative)),
+        );
+      }
+    }
+    const web = "@shepherdjerred/tasknotes-web#test:e2e";
+    const e2e = [
+      web,
+      "@shepherdjerred/media#test:e2e",
+      "@shepherdjerred/delivery#test:e2e",
+    ];
+    const browser = "@shepherdjerred/delivery#test:browser";
+    await using ci = await verifyToolchain(repository);
+    const snapshot = (image: string) => {
+      const config = {
+        ...ci,
+        environment: { ...ci.environment, CI_PLAYWRIGHT_IMAGE: image },
+      };
+      const output = turbo(root, "dry", config, [...e2e, browser]);
+      const { tasks } = Summary.parse(JSON.parse(output));
+      return Object.fromEntries(tasks.map((task) => [task.taskId, task.hash]));
+    };
+    const before = snapshot("first");
+    const second = snapshot("second");
+    for (const task of [...e2e, browser]) {
+      expect(before[task], task).toBeDefined();
+      expect(second[task], task).not.toBe(before[task]);
+    }
+    await Bun.write(path.join(root, "scripts/lib/e2e/e2e-port.ts"), "changed");
+    const port = snapshot("first");
+    for (const task of e2e) expect(port[task], task).not.toBe(before[task]);
+    expect(port[browser]).toBe(before[browser]);
+    await Bun.write(
+      path.join(root, "packages/tasknotes-server/src/index.ts"),
+      "changed",
+    );
+    const server = snapshot("first");
+    expect(server[web]).not.toBe(port[web]);
+    expect(server["tasknotes-server#build"]).toBeUndefined();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 30_000);
+
 const temporalGroups = [
   "unit-activities",
   "unit-core",

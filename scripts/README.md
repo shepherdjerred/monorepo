@@ -262,7 +262,17 @@ Flags client TypeScript or CSS, the Review browser file and the browser
 configuration select the seven Review cases. Run
 `bunx turbo run test:browser:review --filter=@shepherdjerred/flags`
 to check the count, responsive layout, links and filters.
-Both checks use local fixtures. Main keeps its full affected suites.
+
+Mail client TypeScript, the router browser test and the browser configuration
+select the five outbox paging cases. Run
+`bunx turbo run test:browser:outbox --filter=@shepherdjerred/mail`
+to check navigation, filters and full pages. These browser checks use local
+fixtures. Main keeps its full affected suites.
+
+Changes to the AI architecture check, its tests or its provider wiring and
+endpoint lists select `scripts/checks/check-ai-architecture.test.ts` at
+submission and in the train. The cases exercise both required restrictions
+and permitted provider integrations.
 
 Changes to `packages/feature-flags/src/deployments.ts` run two tests.
 `deployments.test.ts` checks the deployment count, ID order, unique selectors
