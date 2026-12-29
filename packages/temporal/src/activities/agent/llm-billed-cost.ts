@@ -1,5 +1,6 @@
 import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
+import { readGoogleBilling } from "@shepherdjerred/ops-clients/google-billing/daily-cost.ts";
 import { Gauge } from "prom-client";
 import { ingestBilling, reviewBalances } from "./billing/gateway-ledger.ts";
 import {
@@ -16,11 +17,12 @@ import {
   fetchOpenAiProjectCaps,
 } from "#shared/llm-billing/openai.ts";
 import { fetchAnthropicBilling } from "#shared/llm-billing/anthropic.ts";
-import { readGoogleBilling } from "#shared/llm-billing/google.ts";
-import type {
-  BilledInputSplitRow,
-  BilledDailyCost,
-  LlmBillingSnapshot,
+import {
+  DAY_SECONDS,
+  utcMidnightSeconds,
+  type BilledInputSplitRow,
+  type BilledDailyCost,
+  type LlmBillingSnapshot,
 } from "#shared/llm-billing/shared.ts";
 
 // Separate from llm_billed_tokens, because these tokens are already part of its
@@ -205,7 +207,14 @@ export const llmBilledCostActivities = {
             cancellationSignal: signal,
           }),
         ),
-        readGoogleBilling(Bun.env, now, lookbackDays ?? 31, signal),
+        readGoogleBilling(
+          Bun.env,
+          new Date(
+            (utcMidnightSeconds(now) - (lookbackDays ?? 31) * DAY_SECONDS) *
+              1000,
+          ),
+          signal,
+        ),
       ]);
 
     const errors = publishProjectCaps(projectCapResult);

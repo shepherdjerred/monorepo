@@ -5,11 +5,6 @@ import {
 } from "@shepherdjerred/ops-clients/web-insights/gsc-auth.ts";
 import { z } from "zod";
 import { DAILY_GOOGLE_COST_SQL_PARTS } from "./google-query.ts";
-import {
-  DAY_SECONDS,
-  utcMidnightSeconds,
-  type BilledDailyCost,
-} from "./shared.ts";
 
 const GoogleBillingBootstrapSchema = z.object({
   GOOGLE_LLM_BILLING_EXPORT_TABLE: z
@@ -37,10 +32,9 @@ const QueryResponseSchema = z.object({
 
 export async function readGoogleBilling(
   env: Readonly<Record<string, string | undefined>>,
-  now: Date,
-  lookbackDays: number,
+  start: Date,
   signal: AbortSignal,
-): Promise<BilledDailyCost[]> {
+) {
   const configured =
     env["GOOGLE_LLM_BILLING_EXPORT_TABLE"] !== undefined ||
     env["GOOGLE_LLM_BILLING_PROJECT"] !== undefined ||
@@ -69,9 +63,6 @@ export async function readGoogleBilling(
       fetch,
     ),
   });
-  const start = new Date(
-    (utcMidnightSeconds(now) - lookbackDays * DAY_SECONDS) * 1000,
-  ).toISOString();
   const response = await fetch(
     `https://bigquery.googleapis.com/bigquery/v2/projects/${jobProject}/queries`,
     {
@@ -92,7 +83,7 @@ export async function readGoogleBilling(
           {
             name: "start",
             parameterType: { type: "TIMESTAMP" },
-            parameterValue: { value: start },
+            parameterValue: { value: start.toISOString() },
           },
           {
             name: "project",
@@ -117,8 +108,8 @@ export async function readGoogleBilling(
     day: day.v,
     account_id: project,
     account_name: project,
-    account_status: "active",
+    account_status: "active" as const,
     billed_usd: amount.v,
-    is_complete: false,
+    is_complete: false as const,
   }));
 }

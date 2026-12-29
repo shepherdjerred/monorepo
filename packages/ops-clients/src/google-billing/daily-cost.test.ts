@@ -1,10 +1,10 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { generateEphemeralRsaKeyPair } from "@shepherdjerred/ops-clients/test-support/web-insights.ts";
-import { readGoogleBilling } from "./google.ts";
+import { readGoogleBilling } from "./daily-cost.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const now = new Date("2026-12-28T18:00:00Z");
+const start = new Date("2026-10-27T00:00:00Z");
 const bootstrap = {
   GOOGLE_LLM_BILLING_EXPORT_TABLE: "test-project.billing.cloud_export",
   GOOGLE_LLM_BILLING_PROJECT: "gemini-project",
@@ -40,8 +40,7 @@ test("scopes provider cost to the Gemini project and records it as provisional",
   await expect(
     readGoogleBilling(
       await configuredBootstrap(),
-      now,
-      62,
+      start,
       new AbortController().signal,
     ),
   ).resolves.toEqual([
@@ -65,21 +64,20 @@ test("scopes provider cost to the Gemini project and records it as provisional",
 
 test("keeps unconfigured sources absent and rejects partial bootstrap or incomplete pages", async () => {
   const signal = new AbortController().signal;
-  await expect(readGoogleBilling({}, now, 62, signal)).resolves.toEqual([]);
+  await expect(readGoogleBilling({}, start, signal)).resolves.toEqual([]);
   await expect(
     readGoogleBilling(
       {
         GOOGLE_LLM_BILLING_EXPORT_TABLE:
           bootstrap.GOOGLE_LLM_BILLING_EXPORT_TABLE,
       },
-      now,
-      62,
+      start,
       signal,
     ),
   ).rejects.toThrow("Incomplete Google Cloud Billing export bootstrap");
   mockGoogleFetch(Response.json({ jobComplete: false }));
   await expect(
-    readGoogleBilling(await configuredBootstrap(), now, 62, signal),
+    readGoogleBilling(await configuredBootstrap(), start, signal),
   ).rejects.toThrow(
     "BigQuery did not return a complete USD billing export page",
   );
