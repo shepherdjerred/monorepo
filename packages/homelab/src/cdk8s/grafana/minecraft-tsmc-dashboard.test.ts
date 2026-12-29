@@ -121,6 +121,7 @@ describe("TSMC game health dashboard", () => {
 
   test("computes slow tick shares and selects pressure for the scheduled node", async () => {
     const tickShares = panels.find(({ title }) => title === "Slow ticks (5m)");
+    expect(tickShares?.fieldConfig?.defaults["unit"]).toBe("percentunit");
     const nodePressure = panels.find(
       ({ title }) => title === "Node CPU and I/O pressure",
     );
