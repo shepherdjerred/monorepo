@@ -22,8 +22,8 @@ function renderingInputs(options: IntegrationOptions) {
   });
 }
 
-/** Both builds use the same checkout and template. Only raw PNGs cross the
- * boundary. Each build still checks the URL and verifies its own compression. */
+/** Only a single release pair can exchange records. Bind every byte,
+ * including the proof of the original pixels, to the complete render input. */
 export function releaseCards(
   directory: string | undefined,
   flavor: string | undefined,
@@ -33,9 +33,9 @@ export function releaseCards(
     throw new Error("Invalid Scout release card scratch directory or flavor");
   const resources = new WeakMap<IntegrationOptions, string>();
   return {
-    renderPng: async (
+    getOrDraw: async (
       details: PageDetails,
-      draw: () => Promise<Uint8Array>,
+      draw: () => Promise<Buffer>,
       options: IntegrationOptions,
     ) => {
       const inputs = resources.get(options) ?? renderingInputs(options);
@@ -46,11 +46,11 @@ export function releaseCards(
         .digest("hex");
       const file = path.join(directory, key);
       if (flavor === "prod") {
-        const png = await draw();
-        await writeFile(file, Buffer.concat([digest(png, key), png]), {
+        const record = await draw();
+        await writeFile(file, Buffer.concat([digest(record, key), record]), {
           flag: "wx",
         });
-        return png;
+        return { record, reused: false };
       }
       // A beta-only page or changed input has no production rendering.
       const saved = await readFile(file).catch((error: unknown) => {
@@ -62,11 +62,14 @@ export function releaseCards(
           return;
         throw error;
       });
-      if (saved === undefined) return draw();
-      const png = saved.subarray(32);
-      if (png.length === 0 || !saved.subarray(0, 32).equals(digest(png, key)))
+      if (saved === undefined) return { record: await draw(), reused: false };
+      const record = saved.subarray(32);
+      if (
+        record.length === 0 ||
+        !saved.subarray(0, 32).equals(digest(record, key))
+      )
         throw new Error(`Corrupt Scout release card for ${details.image}`);
-      return png;
+      return { record, reused: true };
     },
   };
 }
