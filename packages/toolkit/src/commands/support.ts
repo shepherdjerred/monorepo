@@ -15,12 +15,11 @@ import {
   supportApiError,
   supportBaseUrl,
   supportClient,
+  withSupportReviewPage,
   withSupportReviewUrl,
 } from "@shepherdjerred/ops-clients/support/client.ts";
-import { optionalEnv } from "#lib/config.ts";
-import { resolveCredentialValues } from "#lib/credentials.ts";
+import { optionalEnv, requireEnv } from "#lib/config.ts";
 
-const SUPPORT_AGENT_TOKEN = "SUPPORT_AGENT_TOKEN";
 const WRITE_OPTIONS = ["expected-revision", "request-id"];
 const COMMAND_OPTIONS = {
   whoami: [],
@@ -91,19 +90,11 @@ function integer(value: string | undefined): number | undefined {
   return /^\d+$/u.test(value) ? Number(value) : Number.NaN;
 }
 
-function checkPositionals(command: Command, positionals: string[]): void {
-  const count =
-    command === "list" || command === "whoami"
-      ? 0
-      : command === "suggest-link"
-        ? 2
-        : 1;
-  if (positionals.length !== count) {
-    throw new Error(
-      "Unexpected positional arguments. See toolkit support --help.",
-    );
-  }
-}
+const POSITIONAL_COUNTS: Partial<Record<Command, number>> = {
+  list: 0,
+  whoami: 0,
+  "suggest-link": 2,
+};
 
 async function readFile(
   file: string | undefined,
@@ -191,7 +182,11 @@ async function prepareSupportCall(
   args: SupportArgs,
 ): Promise<PreparedCall> {
   const { values, positionals } = args;
-  checkPositionals(command, positionals);
+  if (positionals.length !== (POSITIONAL_COUNTS[command] ?? 1)) {
+    throw new Error(
+      "Unexpected positional arguments. See toolkit support --help.",
+    );
+  }
   const id = positionals[0];
   switch (command) {
     case "whoami":
@@ -208,15 +203,8 @@ async function prepareSupportCall(
       });
       return {
         write: false,
-        call: async (client, baseUrl) => {
-          const page = await client.list.query(input);
-          return {
-            ...page,
-            items: page.items.map((item) =>
-              withSupportReviewUrl(item, baseUrl),
-            ),
-          };
-        },
+        call: async (client, baseUrl) =>
+          withSupportReviewPage(await client.list.query(input), baseUrl),
       };
     }
     case "view": {
@@ -264,27 +252,10 @@ watch <SUP-ID> --once              Read one page of case events with --cursor <l
 All case changes require --expected-revision, --request-id, and a native
 agent or runner identity. All commands accept --json and --url.`;
 
-async function supportAgentToken(baseUrl: string): Promise<string> {
-  const configured = optionalEnv(SUPPORT_AGENT_TOKEN);
-  if (configured !== undefined) return configured;
-  if (baseUrl !== supportBaseUrl()) {
-    throw new Error(`Set ${SUPPORT_AGENT_TOKEN} for a custom Support URL.`);
-  }
-  const credentials = await resolveCredentialValues([
-    SUPPORT_AGENT_TOKEN,
-  ]).catch(() => {
-    throw new Error("Could not load the Support agent credential.");
-  });
-  const token = credentials[SUPPORT_AGENT_TOKEN];
-  if (token === undefined || token.length === 0) {
-    throw new Error("The broker returned no Support agent credential.");
-  }
-  return token;
-}
-
 export async function handleSupportCommand(
   command: string | undefined,
   args: string[],
+  resolveCredentials: (names: readonly string[]) => Promise<void>,
 ): Promise<void> {
   if (
     command === undefined ||
@@ -304,10 +275,12 @@ export async function handleSupportCommand(
   const baseUrl = supportBaseUrl(
     parsed.values.url ?? optionalEnv("SUPPORT_URL"),
   );
+  if (baseUrl === supportBaseUrl())
+    await resolveCredentials(["SUPPORT_AGENT_TOKEN"]);
   const client = supportClient({
     baseUrl,
     write,
-    token: await supportAgentToken(baseUrl),
+    token: requireEnv("SUPPORT_AGENT_TOKEN", "Support agent API credential"),
     env: Bun.env,
   });
   try {

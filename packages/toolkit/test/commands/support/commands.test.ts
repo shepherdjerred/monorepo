@@ -89,9 +89,7 @@ describe("toolkit support", () => {
     try {
       const result = await run(["whoami", "--json"], server.url, false, null);
       expect(result.code).toBe(1);
-      expect(result.stderr).toContain(
-        "Set SUPPORT_AGENT_TOKEN for a custom Support URL.",
-      );
+      expect(result.stderr).toContain("SUPPORT_AGENT_TOKEN");
       expect(requested).toBe(false);
     } finally {
       await server.stop(true);
