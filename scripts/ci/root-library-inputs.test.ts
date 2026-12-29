@@ -391,7 +391,7 @@ const toolkitConsumers = [
 
 async function checkConsoleInputs(
   root: string,
-  pkg: "artifacts" | "errors" | "media",
+  pkg: "artifacts" | "errors" | "flags" | "media",
   snapshot: () => ReturnType<typeof hashes>,
   baseline: ReturnType<typeof hashes>,
 ) {
@@ -401,11 +401,18 @@ async function checkConsoleInputs(
     "index.html",
     "vite.config.ts",
   ];
+  if (pkg === "flags") isolated.push("src/client/styles.css");
   const id = `@shepherdjerred/${pkg}#`;
-  const browser = pkg === "errors" ? "test:browser" : "test:e2e";
+  const browser =
+    pkg === "errors" || pkg === "flags" ? "test:browser" : "test:e2e";
   const local = ["build", "test:ci", browser].map((task) => `${id}${task}`);
   const library = [`${id}generate`, `${id}build:library`, ...temporalTests];
   if (pkg !== "media") library.push(...toolkitConsumers);
+  if (pkg === "flags")
+    library.push(
+      "@shepherdjerred/alert-dashboard#build",
+      "@shepherdjerred/experiments#build",
+    );
   // The runtime sandbox serves Media's built client.
   if (pkg === "media") local.push(temporalRuntime);
   const keys = [...local, ...library];
@@ -413,7 +420,7 @@ async function checkConsoleInputs(
   let before = baseline;
   for (const file of [
     ...isolated,
-    "src/shared/contract.ts",
+    pkg === "flags" ? "src/trpc-contract.ts" : "src/shared/contract.ts",
     "prisma/schema.prisma",
   ]) {
     const relative = `packages/${pkg}/${file}`;
@@ -431,13 +438,16 @@ async function checkConsoleInputs(
   return before;
 }
 
-test("Artifacts, Delivery, Errors and Media keep source consumers warm only for changes outside their libraries", async () => {
+test("Artifacts, Delivery, Errors, Flags and Media keep source consumers warm only for changes outside their libraries", async () => {
   const root = await fixture();
   try {
     for (const pkg of [
+      "alert-dashboard",
       "artifacts",
       "delivery",
       "errors",
+      "experiments",
+      "flags",
       "media",
       "mc-harness",
       "toolkit",
@@ -465,6 +475,7 @@ test("Artifacts, Delivery, Errors and Media keep source consumers warm only for 
         "test:ci",
         "@shepherdjerred/artifacts#test:e2e",
         "@shepherdjerred/errors#test:browser",
+        "@shepherdjerred/flags#test:browser",
         "@shepherdjerred/media#test:e2e",
         temporalRuntime,
       ]);
@@ -498,6 +509,7 @@ test("Artifacts, Delivery, Errors and Media keep source consumers warm only for 
     }
     before = await checkConsoleInputs(root, "artifacts", snapshot, before);
     before = await checkConsoleInputs(root, "errors", snapshot, before);
+    before = await checkConsoleInputs(root, "flags", snapshot, before);
     await checkConsoleInputs(root, "media", snapshot, before);
   } finally {
     await rm(root, { recursive: true, force: true });

@@ -13,11 +13,26 @@
     "build": {
       "inputs": ["$TURBO_EXTENDS$", "!src/flag-usage.generated.json"]
     },
-    // `generate` runs `prisma generate` (reads prisma/schema.prisma and
-    // prisma.config.ts, writes generated/**); dependents order after it
-    // (^generate), so keep the usage index excluded like build.
+    // Temporal and Toolkit import server code and the tRPC contract.
+    // Keep those sources on the Prisma edge, which both ^generate and
+    // build:library follow. The full Vite build still tracks the client.
+    "build:library": {
+      "dependsOn": ["generate", "^build"]
+    },
     "generate": {
-      "inputs": ["$TURBO_EXTENDS$", "!src/flag-usage.generated.json"]
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/flag-usage.generated.json",
+        "!src/client/**",
+        "!index.html",
+        "!vite.config.ts",
+        "!Dockerfile"
+      ]
+    },
+    "test:browser:review": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     }
   }
 }
