@@ -83,6 +83,15 @@ test("HTTP errors carry OpenAI's message", () => {
   expect(() => parseNaming(500, null)).toThrow("OpenAI 500");
 });
 
+test("a naming 429 generates a valid branch and matching title locally", () => {
+  const name = parseNaming(429, {
+    error: { message: "budget exceeded: monthly budget hard limit reached" },
+  });
+  expect(name.branch).toMatch(/^worktree-[0-9a-f]{8}$/);
+  expect(branchName(name.branch)).toBe(name.branch);
+  expect(name.title).toBe(`Worktree ${name.branch.slice("worktree-".length)}`);
+});
+
 test("refusals, incomplete replies and malformed output are errors", () => {
   expect(() =>
     parseNaming(200, {

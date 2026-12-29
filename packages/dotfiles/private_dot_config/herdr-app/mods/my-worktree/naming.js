@@ -122,9 +122,14 @@ export async function freeBranch(base, taken) {
 
 /**
  * `{ branch, title }` from a Responses API reply (status and parsed body).
- * Throws an Error whose message is fit for the dialog.
+ * Names the worktree locally when the gateway rate-limits naming.
+ * Other errors carry a message fit for the dialog.
  */
 export function parseNaming(status, body) {
+  if (status === 429) {
+    const suffix = crypto.randomUUID().slice(0, 8);
+    return { branch: `worktree-${suffix}`, title: `Worktree ${suffix}` };
+  }
   if (status < 200 || status >= 300) {
     const detail = body?.error?.message;
     throw new Error(
