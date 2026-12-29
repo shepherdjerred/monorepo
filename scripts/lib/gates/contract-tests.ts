@@ -1,8 +1,5 @@
-import { lstat, mkdtemp, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { runAllowExit } from "../run.ts";
 
 const PLAYWRIGHT_PINS = "ci/scripts/images/update-ci-image-pin.test.ts";
 const CI_REPORTING = "scripts/ci/ci-reporting.test.ts";
@@ -55,6 +52,28 @@ const PIN_TESTS = new Set([
 
 export const TOOLCHAIN_TEST = "scripts/ci/verify/toolchain.test.ts";
 const CDK = "packages/homelab/src/cdk8s";
+// Keep task IDs stable across the integrated tree, main and train prefixes.
+// Only register resource entrypoints with a matching chart contract.
+const RESOURCE_CHARTS = [
+  "agents",
+  "analytics",
+  "antispam",
+  "artifacts",
+  "browser/index",
+  "charts",
+  "ci-cache",
+  "errors",
+  "experiments",
+  "feeds",
+  "finance/index",
+  "flags",
+  "llm-gateway",
+  "mail",
+  "mailbox/index",
+  "storm-account",
+  "storm-stats",
+  "test-engine",
+];
 const SCOUT_BACKEND = "packages/scout-for-lol/packages/backend";
 const OPS_MODEL = "packages/ops-model";
 const CATALOG_DOCUMENT = `${OPS_MODEL}/catalog-document.json`;
@@ -68,6 +87,11 @@ const IMAGE_OWNERSHIP_INPUTS = [
 export const CHART_TESTS: ReadonlySet<string> = new Set([
   `${CDK}/src/cluster-baseline.test.ts`,
   `${CDK}/src/catalog/catalog-inventory.test.ts`,
+]);
+const ACTIVATION_TESTS = new Set([
+  `${CDK}/src/platform-model/rendered-on-both-sides.test.ts`,
+  `${CDK}/src/fleet-policy/fleet-policy.test.ts`,
+  `${CDK}/src/backup-policy/pvc-backup-policy.test.ts`,
 ]);
 
 function affectsChartInventories(file: string): boolean {
@@ -239,9 +263,24 @@ const SUITES: readonly Suite[] = [
     cwd: CDK,
     groups: [
       { tests: CHART_TESTS, affected: affectsChartInventories },
+      {
+        tests: ACTIVATION_TESTS,
+        // The activator writes an ordinary environment for every service kind.
+        affected: (file) =>
+          ACTIVATION_TESTS.has(file) ||
+          /^packages\/delivery\/registrations\/ordinary\/[^/]+\/environment\.json$/u.test(
+            file,
+          ),
+      },
       fileContract(
         `${CDK}/src/resources/flags/feature-flag-environments.test.ts`,
         DEPLOYMENTS,
+      ),
+      ...RESOURCE_CHARTS.map((chart) =>
+        fileContract(
+          `${CDK}/src/cdk8s-charts/${chart}.test.ts`,
+          `${CDK}/src/resources/${chart.replace(/\/index$/u, "")}/index.ts`,
+        ),
       ),
       fileContract(
         `${CDK}/src/resources/delivery/ordinary-registrations.test.ts`,
@@ -328,6 +367,17 @@ export function contractFix(taskId: string): string | undefined {
   return `cd ${suite.cwd} && bun ${command(suite, [taskId]).join(" ")}`;
 }
 
+/** Preserve one command per affected workspace and one verdict per file. */
+export function* contractRuns(tasks: readonly string[]) {
+  for (const suite of SUITES) {
+    const files = suite.groups.flatMap(({ tests }) =>
+      [...tests].filter((file) => tasks.includes(file)),
+    );
+    if (files.length > 0)
+      yield { cwd: suite.cwd, files, args: command(suite, files) };
+  }
+}
+
 const Report = z.object({
   testResults: z.array(
     z.object({
@@ -337,69 +387,26 @@ const Report = z.object({
   ),
 });
 
-/** One process per affected workspace, one verdict per selected file. */
-export async function failedContractTests(
-  tree: string,
-  base: string,
-  tasks: readonly string[],
-): Promise<string[]> {
-  const failures: string[] = [];
-  for (const suite of SUITES) {
-    const files = suite.groups.flatMap(({ tests }) =>
-      [...tests].filter((file) => tasks.includes(file)),
-    );
-    if (files.length > 0) {
-      failures.push(...(await runSuite(tree, base, suite, files)));
-    }
-  }
-  return failures;
-}
-
-async function runSuite(
-  tree: string,
-  base: string,
-  suite: Suite,
+export function contractFailures(
+  root: string,
   files: readonly string[],
-): Promise<string[]> {
-  const root = await realpath(tree);
-  for (const file of files) {
-    const info = await lstat(path.join(root, file));
-    if (!info.isFile()) throw new Error(`Expected a regular file for ${file}`);
+  report: unknown,
+  exitCode: number,
+): string[] {
+  const { testResults } = Report.parse(report);
+  const pending = new Map(files.map((file) => [path.join(root, file), file]));
+  const failed: string[] = [];
+  for (const { name, status } of testResults) {
+    const key = path.normalize(name);
+    const file = pending.get(key);
+    if (file === undefined)
+      throw new Error(`Unexpected Vitest result for ${name}`);
+    pending.delete(key);
+    if (status === "failed") failed.push(file);
   }
-  const directory = await mkdtemp(path.join(tmpdir(), "gates-contracts-"));
-  const report = path.join(directory, "results.json");
-  try {
-    const { exitCode } = await runAllowExit(
-      [
-        process.execPath,
-        ...command(suite, files),
-        "--reporter=default",
-        "--reporter=json",
-        `--outputFile.json=${report}`,
-      ],
-      {
-        cwd: path.join(root, suite.cwd),
-        // In CI mode Vitest fails on a missing snapshot instead of creating it.
-        env: { CI: "true", CI_CHANGED_BASE: base },
-      },
+  if (pending.size > 0 || (exitCode === 0) !== (failed.length === 0))
+    throw new Error(
+      "Vitest did not report a matching result for every contract test",
     );
-    const { testResults } = Report.parse(await Bun.file(report).json());
-    const pending = new Map(files.map((file) => [path.join(root, file), file]));
-    const failed: string[] = [];
-    for (const { name, status } of testResults) {
-      const key = path.normalize(name);
-      const file = pending.get(key);
-      if (file === undefined)
-        throw new Error(`Unexpected Vitest result for ${name}`);
-      pending.delete(key);
-      if (status === "failed") failed.push(file);
-    }
-    if (pending.size > 0 || (exitCode === 0) !== (failed.length === 0))
-      throw new Error(
-        "Vitest did not report a matching result for every contract test",
-      );
-    return failed;
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+  return failed;
 }

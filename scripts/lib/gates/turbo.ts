@@ -1,6 +1,7 @@
 /** Installs and runs Turbo tasks in the scratch checkout. */
 
-import { lstat, readdir, rm } from "node:fs/promises";
+import { lstat, mkdtemp, readdir, realpath, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import {
@@ -11,7 +12,11 @@ import {
 import { KNOWN_READS_FILE } from "../../checks/turbo/undeclared-readers.ts";
 import { rootCheckEnvironment } from "../../ci/root-check-inputs.ts";
 import { run, runAllowExit } from "../run.ts";
-import { CONTRACT_TESTS, failedContractTests } from "./contract-tests.ts";
+import {
+  CONTRACT_TESTS,
+  contractFailures,
+  contractRuns,
+} from "./contract-tests.ts";
 import { fileLinter, fileLintFailures } from "./file-lint.ts";
 
 const SummarySchema = z.object({
@@ -339,4 +344,50 @@ export async function runTasks(
   failed.push(...(await unusedFileFailures(tree, tasks)));
   failed.push(...(await failedContractTests(tree, base, tasks)));
   return failed;
+}
+
+/** Only selected suites need the scratch checkout and a Vitest report. */
+export async function failedContractTests(
+  tree: string,
+  base: string,
+  tasks: readonly string[],
+): Promise<string[]> {
+  const failures: string[] = [];
+  for (const { cwd, files, args } of contractRuns(tasks)) {
+    const root = await realpath(tree);
+    for (const file of files) {
+      const info = await lstat(path.join(root, file));
+      if (!info.isFile())
+        throw new Error(`Expected a regular file for ${file}`);
+    }
+    const directory = await mkdtemp(path.join(tmpdir(), "gates-contracts-"));
+    const report = path.join(directory, "results.json");
+    try {
+      const { exitCode } = await runAllowExit(
+        [
+          process.execPath,
+          ...args,
+          "--reporter=default",
+          "--reporter=json",
+          `--outputFile.json=${report}`,
+        ],
+        {
+          cwd: path.join(root, cwd),
+          // In CI mode Vitest fails on a missing snapshot instead of creating it.
+          env: { CI: "true", CI_CHANGED_BASE: base },
+        },
+      );
+      failures.push(
+        ...contractFailures(
+          root,
+          files,
+          await Bun.file(report).json(),
+          exitCode,
+        ),
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+  return failures;
 }

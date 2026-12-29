@@ -193,10 +193,21 @@ check that the update rules still match the catalog and that exceptions for
 unmanaged versions are explicit. These tests share the image tests' runner
 when a change affects both.
 
+When a CDK8s resource entrypoint (`src/resources/<name>/index.ts`) changes,
+the gate runs its registered chart test in the same CDK8s process. Add the
+chart name or `<name>/index` to `RESOURCE_CHARTS` in
+`scripts/lib/gates/contract-tests.ts` to pair the entrypoint with the
+corresponding test under `src/cdk8s-charts`.
+
 Changes to CDK8s chart setup, Argo applications, the cluster baseline,
 catalog sources or v2 registrations run the cluster and catalog inventory
 tests in the integrated checkout. They compare the rendered resources
 and Delivery revisions with their committed inventories.
+
+When `toolkit service activate` writes an ordinary Delivery registration's
+`environment.json`, the same CDK8s run checks the rendered platform model,
+fleet policies and PVC backups. Fix missing tailnet declarations, network
+access or backup coverage in the activation change.
 
 Changes to `services.json` in ops-model, the image registry or
 `scripts/checks/service-registration-exemptions.json` run both image ownership
