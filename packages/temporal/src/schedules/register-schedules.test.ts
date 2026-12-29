@@ -10,6 +10,7 @@ import {
 import { LanePriorWorkflowInputSchema } from "#activities/lane-prior-refresh.ts";
 import { ChampionMetaWorkflowInputSchema } from "#activities/scout/champion-meta-refresh.ts";
 import { DYNAMIC_AGENT_TASK_MEMO_KEY } from "#shared/agent/agent-task-identifiers.ts";
+import { CLIMATE_SCHEDULES } from "./climate-schedule-definitions.ts";
 import {
   DELETED_SCHEDULE_IDS,
   DELETED_SCHEDULES,
@@ -958,18 +959,20 @@ describe("home clock", () => {
     ["climate-sleep-setback", "0 0 * * *"],
     ["climate-day-start", "0 7 * * *"],
     ["climate-wake-reassert", "0 8 * * *"],
+    ["climate-office-start", "0 12 * * *", ["office"]],
     ["vacuum-9am", "0 8 * * *"],
     ["vacuum-12pm", "0 11 * * *"],
     ["vacuum-5pm", "0 16 * * *"],
     ["homelab-audit-daily", "30 5 * * *"],
     ["deps-summary-weekly", "0 8 * * 1"],
-  ])("%s uses cron %s in Los Angeles", (id, expression) => {
+  ] as const)("%s uses cron %s in Los Angeles", (...[id, expression, args]) => {
     const schedule = findScheduleById(id);
     expect(schedule.timing).toEqual({
       kind: "cron",
       expression,
       timezone: "America/Los_Angeles",
     });
+    if (args !== undefined) expect(schedule.args).toEqual(args);
   });
 });
 
@@ -984,13 +987,10 @@ describe("catchup window policy", () => {
     "good-morning-weekend-preheat",
     "good-morning-weekend-wake",
     "good-morning-weekend-up",
-    "climate-sleep-setback",
-    "climate-day-start",
-    "climate-wake-reassert",
+    ...CLIMATE_SCHEDULES.map(({ id }) => id),
   ])("time-of-day home schedule %s gets the tight 5-minute window", (id) => {
-    expect(buildSchedulePolicies(findScheduleById(id)).catchupWindow).toBe(
-      "5 minutes",
-    );
+    const policies = buildSchedulePolicies(findScheduleById(id));
+    expect(policies.catchupWindow).toBe("5 minutes");
   });
 
   test.each([

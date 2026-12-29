@@ -10,11 +10,12 @@ function occupiedHeatSchedule(
   id: string,
   expression: string,
   memo: string,
+  room?: "office",
 ): ScheduleSourceDefinition {
   return {
     id,
     workflowType: "applyClimateSchedule",
-    args: [],
+    args: room === undefined ? [] : [room],
     timing: {
       kind: "cron",
       expression,
@@ -28,12 +29,12 @@ function occupiedHeatSchedule(
   };
 }
 
-/** Midnight setback, 07:00 day start, and 08:00 re-assert. Every day. */
+/** Midnight setback, 07:00 day start, 08:00 re-assert, and noon office start. */
 export const CLIMATE_SCHEDULES: readonly ScheduleSourceDefinition[] = [
   occupiedHeatSchedule(
     "climate-sleep-setback",
     "0 0 * * *",
-    "Occupied heat setback at midnight: bedroom 18°C, living-room heat off",
+    "Occupied heat setback at midnight: bedroom 19°C, living-room and office heat off",
   ),
   occupiedHeatSchedule(
     "climate-day-start",
@@ -44,5 +45,11 @@ export const CLIMATE_SCHEDULES: readonly ScheduleSourceDefinition[] = [
     "climate-wake-reassert",
     "0 8 * * *",
     "Occupied heat re-assert at 08:00 if midnight or 07:00 was skipped",
+  ),
+  occupiedHeatSchedule(
+    "climate-office-start",
+    "0 12 * * *",
+    "Occupied office heat at noon: office to 23°C when home",
+    "office",
   ),
 ];

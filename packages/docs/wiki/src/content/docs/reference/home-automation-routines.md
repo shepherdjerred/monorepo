@@ -32,7 +32,7 @@ state cancels a pending hold and preserves an active incident.
 | `welcome-home`             | any arrival                             | 90 s               | first arrival to empty house for the greeting | greeting, dock running vacuums, adaptive living-room lights, entry lights after sunset, seasonal music |
 | `leaving-home`             | last departure                          | 90 s               | house must be empty                           | notification, pause playing media players, all lights off with per-light verification, vacuum run      |
 | `reconcile-lock`           | every presence edge                     | rolling 90 s       | reads live occupancy                          | deadbolt, only when current ≠ desired                                                                  |
-| `reconcile-climate`        | every presence edge                     | rolling 90 s       | reads live occupancy                          | bedroom and living-room heat for the current clock                                                     |
+| `reconcile-climate`        | every presence edge                     | rolling 90 s       | reads live occupancy                          | bedroom, living-room, and office heat for the current clock                                            |
 | `reconcile-christmas-tree` | presence edge or tree light `on -> off` | 90 s / 2 s (`off`) | reads live occupancy + feature flag           | keeps `light.festavia_string_lights_1` on 24/7 with shuffled Hue scenes when home                      |
 
 "Away" depends on the routine. Source:
@@ -107,34 +107,39 @@ has no weather integration.
 
 ## Occupied heat
 
-`climate.bedroom` and `climate.living_room` only. Office, guest room, guest
-bath, and the bathroom floor stay on their own routines. Source:
-[`climate-policy.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/workflows/ha/climate-policy.ts).
+The occupied heat schedule controls `climate.bedroom`, `climate.living_room`, and
+`climate.office`. Guest room, guest bath, and the main bathroom floor stay on
+their own controls. See [`climate-policy.ts`](https://github.com/shepherdjerred/monorepo/blob/main/packages/temporal/src/workflows/ha/climate-policy.ts).
 
-| Clock, Jerred home | Bedroom    | Living room |
-| ------------------ | ---------- | ----------- |
-| 00:00–07:00        | 18 °C heat | heat off    |
-| 07:00–24:00        | 21 °C heat | 21 °C heat  |
+Setpoints apply when Jerred is home. Times are Pacific.
 
-| Condition                     | Both rooms      |
-| ----------------------------- | --------------- |
-| Jerred confirmed away         | heat off        |
-| Mode is `cool`                | left as-is      |
-| Already at the phase setpoint | no service call |
+| Time        | Bedroom    | Living room | Office     |
+| ----------- | ---------- | ----------- | ---------- |
+| 00:00–07:00 | 19 °C heat | heat off    | heat off   |
+| 07:00–12:00 | 21 °C heat | 21 °C heat  | heat off   |
+| 12:00–24:00 | 21 °C heat | 21 °C heat  | 23 °C heat |
 
-A warm room on a warm day is not switched into heat. Outdoor temperature is
-Open-Meteo at `zone.home`. If that read fails, a unit already in `heat` still
-follows the clock. A unit that is off enters heat only when the room is below
-the phase setpoint.
+| Condition                             | Action                      |
+| ------------------------------------- | --------------------------- |
+| Jerred confirmed away                 | heat off in all three rooms |
+| Mode is `cool`                        | leave mode as-is            |
+| Already in heat at the phase setpoint | no service call             |
+
+Bedroom and living-room units enter heat when the room is below its setpoint
+or the outdoor temperature is at or below 18 °C. A unit in heat follows the
+clock even if the outdoor reading from Open-Meteo at `zone.home` is unavailable.
+The office thermostat uses the scheduled setpoint regardless of outdoor temperature.
 
 | Schedule id             | Time  | Workflow               |
 | ----------------------- | ----- | ---------------------- |
 | `climate-sleep-setback` | 00:00 | `applyClimateSchedule` |
 | `climate-day-start`     | 07:00 | `applyClimateSchedule` |
 | `climate-wake-reassert` | 08:00 | `applyClimateSchedule` |
+| `climate-office-start`  | 12:00 | `applyClimateSchedule` |
 
 `climate-wake-reassert` repeats the 07:00 decision when midnight or the day
-start was skipped. Presence edges use `reconcile-climate` in the table above.
+start was skipped. The noon schedule updates the office alone. Presence edges
+use `reconcile-climate` in the table above.
 
 ## Vacuum
 

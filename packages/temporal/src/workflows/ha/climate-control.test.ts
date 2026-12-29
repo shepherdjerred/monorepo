@@ -5,15 +5,9 @@ import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import type { OutcomeRecord } from "#activities/outcome.ts";
 import { OUTDOOR_WEATHER_UNAVAILABLE_ERROR_TYPE } from "#shared/infra/ha-errors.ts";
-import { isConfirmedAway } from "#shared/infra/presence.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { applyClimateSchedule } from "./apply-climate-schedule.ts";
-import {
-  climatePhase,
-  desiredClimateCommand,
-  losAngelesHour,
-  type ClimateRoom,
-} from "./climate-policy.ts";
+import { losAngelesHour } from "./climate-policy.ts";
 import { reconcileClimate } from "./reconcile-climate.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
@@ -39,7 +33,9 @@ type Scenario = {
   weatherFailure: ApplicationFailure | undefined;
   bedroom: RoomFixture;
   livingRoom: RoomFixture;
+  office: RoomFixture;
   zoneAttributes: Record<string, unknown>;
+  entityReads: string[];
   serviceCalls: ServiceCall[];
   outcomes: OutcomeRecord[];
 };
@@ -62,7 +58,9 @@ function scenario(overrides: Partial<Scenario> = {}): Scenario {
     weatherFailure: undefined,
     bedroom: { mode: "off", currentC: 19 },
     livingRoom: { mode: "off", currentC: 18.5 },
+    office: { mode: "off", targetC: 15, currentC: 24 },
     zoneAttributes: { latitude: 47.6, longitude: -122.3 },
+    entityReads: [],
     serviceCalls: [],
     outcomes: [],
     ...overrides,
@@ -89,6 +87,7 @@ function climateAttributes(room: RoomFixture): Record<string, unknown> {
 function activities(world: Scenario) {
   return {
     getEntityState: (entityId: string): Promise<EntityState> => {
+      world.entityReads.push(entityId);
       switch (entityId) {
         case "person.jerred":
           return Promise.resolve(entityState(entityId, world.jerred));
@@ -114,6 +113,14 @@ function activities(world: Scenario) {
               climateAttributes(world.livingRoom),
             ),
           );
+        case "climate.office":
+          return Promise.resolve(
+            entityState(
+              entityId,
+              world.office.mode,
+              climateAttributes(world.office),
+            ),
+          );
         default:
           throw new Error(`Unexpected entity read: ${entityId}`);
       }
@@ -137,11 +144,12 @@ function activities(world: Scenario) {
   };
 }
 
-async function run<T>(
+async function run(
   world: Scenario,
-  workflow: () => Promise<T>,
+  workflow: typeof applyClimateSchedule,
   workflowId: string,
-): Promise<T> {
+  ...args: Parameters<typeof applyClimateSchedule>
+): Promise<void> {
   const worker = await Worker.create({
     connection: testEnv.nativeConnection,
     taskQueue: TASK_QUEUE,
@@ -154,56 +162,9 @@ async function run<T>(
     testEnv.client.workflow.execute(workflow, {
       taskQueue: TASK_QUEUE,
       workflowId,
+      args,
     }),
   );
-}
-
-function roomState(room: RoomFixture) {
-  return {
-    mode: room.mode,
-    targetC: room.targetC,
-    currentC: room.currentC,
-  };
-}
-
-async function expectedCalls(world: Scenario): Promise<ServiceCall[]> {
-  const phase = climatePhase(
-    losAngelesHour(new Date(await testEnv.currentTimeMs())),
-  );
-  const occupied = world.jerred === "home";
-  const everyoneConfirmedAway = isConfirmedAway(world.jerred);
-  const calls: ServiceCall[] = [];
-  for (const [room, entityId, fixture] of [
-    ["bedroom", "climate.bedroom", world.bedroom],
-    ["living_room", "climate.living_room", world.livingRoom],
-  ] as const) {
-    const command = desiredClimateCommand({
-      room: room satisfies ClimateRoom,
-      phase,
-      occupied,
-      everyoneConfirmedAway,
-      outdoorC: world.weatherFailure === undefined ? world.outdoorC : undefined,
-      roomState: roomState(fixture),
-    });
-    if (command.kind === "heat") {
-      calls.push({
-        domain: "climate",
-        service: "set_temperature",
-        data: {
-          entity_id: entityId,
-          temperature: command.temperatureC,
-          hvac_mode: "heat",
-        },
-      });
-    } else if (command.kind === "turn_off") {
-      calls.push({
-        domain: "climate",
-        service: "turn_off",
-        data: { entity_id: entityId },
-      });
-    }
-  }
-  return calls;
 }
 
 async function advanceToHour(hour: number): Promise<void> {
@@ -215,58 +176,60 @@ async function advanceToHour(hour: number): Promise<void> {
 
 describe("applyClimateSchedule", () => {
   test(
-    "applies the decision for the current Los Angeles phase",
+    "keeps the office off before noon even when Jerred is home",
     async () => {
-      const world = scenario();
-      const expected = await expectedCalls(world);
+      await advanceToHour(11);
+      const world = scenario({
+        bedroom: { mode: "heat", targetC: 21, currentC: 21 },
+        livingRoom: { mode: "heat", targetC: 21, currentC: 21 },
+      });
       await run(
         world,
         applyClimateSchedule,
         `climate-schedule-${crypto.randomUUID()}`,
       );
-      expect(world.serviceCalls).toEqual(expected);
-      expect(world.outcomes[0]?.outcome).toBe(
-        expected.length === 0 ? "skipped" : "executed",
-      );
+      expect(world.serviceCalls).toEqual([]);
+      expect(world.outcomes[0]?.outcome).toBe("skipped");
     },
     WORKFLOW_TEST_TIMEOUT_MS,
   );
 
   test(
-    "heats to the day setpoint at 15:00 and sets back at 02:00",
+    "reconciles only the office at noon even when the other rooms are cold",
     async () => {
-      await advanceToHour(15);
+      await advanceToHour(12);
       const day = scenario();
       await run(
         day,
         applyClimateSchedule,
-        `climate-day-${crypto.randomUUID()}`,
+        `climate-noon-${crypto.randomUUID()}`,
+        "office",
       );
+      expect(day.entityReads).toEqual(["person.jerred", "climate.office"]);
       expect(day.serviceCalls).toEqual([
         {
           domain: "climate",
           service: "set_temperature",
           data: {
-            entity_id: "climate.bedroom",
-            temperature: 21,
-            hvac_mode: "heat",
-          },
-        },
-        {
-          domain: "climate",
-          service: "set_temperature",
-          data: {
-            entity_id: "climate.living_room",
-            temperature: 21,
+            entity_id: "climate.office",
+            temperature: 23,
             hvac_mode: "heat",
           },
         },
       ]);
+      expect(day.outcomes[0]?.outcome).toBe("executed");
+    },
+    WORKFLOW_TEST_TIMEOUT_MS,
+  );
 
-      await advanceToHour(2);
+  test(
+    "shuts off office and living room heat and sets the bedroom to 19°C at midnight",
+    async () => {
+      await advanceToHour(0);
       const night = scenario({
         bedroom: { mode: "heat", targetC: 21, currentC: 21 },
         livingRoom: { mode: "heat", targetC: 21, currentC: 21 },
+        office: { mode: "heat", targetC: 23, currentC: 23 },
       });
       await run(
         night,
@@ -279,7 +242,7 @@ describe("applyClimateSchedule", () => {
           service: "set_temperature",
           data: {
             entity_id: "climate.bedroom",
-            temperature: 18,
+            temperature: 19,
             hvac_mode: "heat",
           },
         },
@@ -287,6 +250,11 @@ describe("applyClimateSchedule", () => {
           domain: "climate",
           service: "turn_off",
           data: { entity_id: "climate.living_room" },
+        },
+        {
+          domain: "climate",
+          service: "turn_off",
+          data: { entity_id: "climate.office" },
         },
       ]);
     },
@@ -299,6 +267,7 @@ describe("applyClimateSchedule", () => {
       await advanceToHour(15);
       const cooling = scenario({
         bedroom: { mode: "cool", targetC: 24, currentC: 22 },
+        office: { mode: "heat", targetC: 23, currentC: 23 },
         weatherFailure: ApplicationFailure.retryable(
           "Open-Meteo request failed: timed out",
           OUTDOOR_WEATHER_UNAVAILABLE_ERROR_TYPE,
@@ -336,6 +305,7 @@ describe("reconcileClimate", () => {
         shuxin: "home",
         bedroom: { mode: "heat", targetC: 21, currentC: 21 },
         livingRoom: { mode: "heat", targetC: 21, currentC: 21 },
+        office: { mode: "heat", targetC: 23, currentC: 23 },
       });
       await run(
         world,
@@ -352,6 +322,11 @@ describe("reconcileClimate", () => {
           domain: "climate",
           service: "turn_off",
           data: { entity_id: "climate.living_room" },
+        },
+        {
+          domain: "climate",
+          service: "turn_off",
+          data: { entity_id: "climate.office" },
         },
       ]);
     },

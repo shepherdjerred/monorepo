@@ -18,6 +18,7 @@ import {
   climatePhase,
   desiredClimateCommand,
   losAngelesHour,
+  SLEEP_SETPOINT_C,
   type ClimateRoom,
   type RoomClimateState,
 } from "./climate-policy.ts";
@@ -35,15 +36,22 @@ const weatherActivities = proxyActivities<WeatherActivities>({
 
 const BEDROOM = "climate.bedroom" as const;
 const LIVING_ROOM = "climate.living_room" as const;
+const OFFICE = "climate.office" as const;
 const HOME_ZONE = "zone.home" as const;
 
-const ROOMS = [
+const OCCUPIED_HEAT_OFFICE_PATCH = "occupied-heat-office-and-bedroom-setback";
+
+type ClimateEntityId = typeof BEDROOM | typeof LIVING_ROOM | typeof OFFICE;
+
+const ORIGINAL_ROOMS = [
   { room: "bedroom", entityId: BEDROOM },
   { room: "living_room", entityId: LIVING_ROOM },
 ] as const satisfies readonly {
   readonly room: ClimateRoom;
-  readonly entityId: typeof BEDROOM | typeof LIVING_ROOM;
+  readonly entityId: ClimateEntityId;
 }[];
+const OFFICE_ROOMS = [{ room: "office", entityId: OFFICE }] as const;
+const ROOMS = [...ORIGINAL_ROOMS, ...OFFICE_ROOMS] as const;
 
 const HomeZoneAttributes = z.object({
   latitude: z.number(),
@@ -126,7 +134,7 @@ async function readOutdoorC(): Promise<number | undefined> {
 }
 
 async function applyRoom(
-  entityId: typeof BEDROOM | typeof LIVING_ROOM,
+  entityId: ClimateEntityId,
   command: ReturnType<typeof desiredClimateCommand>,
 ): Promise<boolean> {
   if (command.kind === "noop") return false;
@@ -142,8 +150,10 @@ async function applyRoom(
   return true;
 }
 
-/** Read live presence, weather, and both rooms, then apply the phase policy. */
-export async function applyHomeClimate(): Promise<void> {
+/** Read live presence, weather, and room state, then apply the phase policy. */
+export async function applyHomeClimate(
+  scheduledRoom?: "office",
+): Promise<void> {
   const phase = climatePhase(losAngelesHour(new Date()));
   const people = await Promise.all(
     householdResidents(patched(HOUSEHOLD_JERRED_ONLY_PATCH)).map((person) =>
@@ -154,30 +164,37 @@ export async function applyHomeClimate(): Promise<void> {
   const everyoneConfirmedAway = people.every((person) =>
     isConfirmedAway(person.state),
   );
-  const outdoorC = await readOutdoorC();
+  const officeOnly = scheduledRoom === "office";
+  const outdoorC = officeOnly ? undefined : await readOutdoorC();
+  const includesOffice = officeOnly || patched(OCCUPIED_HEAT_OFFICE_PATCH);
+  const rooms = officeOnly
+    ? OFFICE_ROOMS
+    : includesOffice
+      ? ROOMS
+      : ORIGINAL_ROOMS;
+  const bedroomSleepSetpointC = includesOffice ? SLEEP_SETPOINT_C : 18;
 
   let applied = false;
-  for (const { room, entityId } of ROOMS) {
+  for (const { room, entityId } of rooms) {
     const state = await getEntityState(entityId);
-    const command = desiredClimateCommand({
-      room,
-      phase,
-      occupied,
-      everyoneConfirmedAway,
-      outdoorC,
-      roomState: roomState(state.state, state.attributes, entityId),
-    });
+    const command = desiredClimateCommand(
+      {
+        room,
+        phase,
+        occupied,
+        everyoneConfirmedAway,
+        outdoorC,
+        roomState: roomState(state.state, state.attributes, entityId),
+      },
+      bedroomSleepSetpointC,
+    );
     applied = (await applyRoom(entityId, command)) || applied;
   }
 
+  const reason = applied ? "applied" : "noop";
+  const weatherUnavailable = !officeOnly && outdoorC === undefined;
   await setOutcome(
     applied ? "executed" : "skipped",
-    !applied && outdoorC === undefined
-      ? "noop-weather-unavailable"
-      : applied && outdoorC === undefined
-        ? "applied-weather-unavailable"
-        : applied
-          ? "applied"
-          : "noop",
+    weatherUnavailable ? `${reason}-weather-unavailable` : reason,
   );
 }
