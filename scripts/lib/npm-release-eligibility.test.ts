@@ -13,6 +13,7 @@ import {
 } from "./npm-release-eligibility.ts";
 import {
   fetchNpmPackageTags,
+  fetchReleaseTarget,
   openReleaseHistory,
 } from "../release/release-history.ts";
 
@@ -355,6 +356,21 @@ describe("historical release regressions", () => {
         .split("\n")
         .filter((line) => line.startsWith("?"));
       expect(missingBlobs.length).toBeGreaterThan(0);
+      // Resolve the release branch in the scratch repository only. A missing
+      // ref must fail even when the package's release tags are present.
+      await fixtureGit(
+        origin,
+        "update-ref",
+        "refs/heads/release-target",
+        "HEAD",
+      );
+      const tip = await Bun.$`git -C ${origin} rev-parse HEAD`.text();
+      await expect(
+        fetchReleaseTarget(history.path, {}, "release-target"),
+      ).resolves.toBe(tip.trim());
+      await expect(
+        fetchReleaseTarget(history.path, {}, "missing-target"),
+      ).rejects.toThrow("Could not resolve origin/missing-target");
       // The same decision (the package.json reads fetch their blobs lazily) as reading the origin directly.
       const viaHistory = await classifyPackageReleaseRange(
         history.path,
