@@ -2,6 +2,7 @@ import {
   type PrometheusRuleSpecGroups,
   PrometheusRuleSpecGroupsRulesExpr,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
+import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
 
 const expr = (query: string) =>
   PrometheusRuleSpecGroupsRulesExpr.fromString(query);
@@ -109,8 +110,9 @@ export function getBackblazeCostRuleGroups(): PrometheusRuleSpecGroups[] {
           for: "30m",
           labels: { severity: "warning", category: "storage" },
           annotations: {
-            summary:
+            summary: escapePrometheusTemplate(
               "Backblaze bucket {{ $labels.bucket }} lost substantial stored data",
+            ),
             description:
               "Stored bytes fell by over 100 GB and 20% in one day. Confirm backup coverage and check lifecycle or deletion activity.",
           },
