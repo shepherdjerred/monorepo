@@ -5,6 +5,7 @@ import { z } from "zod";
 import { runAllowExit } from "../run.ts";
 
 const PLAYWRIGHT_PINS = "ci/scripts/images/update-ci-image-pin.test.ts";
+const CI_REPORTING = "scripts/ci/ci-reporting.test.ts";
 
 // Only changes to selector policy or Dockerfile inputs need the live contracts.
 // In particular, changing a dependency in bun.lock does not select these tests.
@@ -106,7 +107,13 @@ const SUITES: readonly Suite[] = [
     cwd: "scripts",
     groups: [
       { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
-      fileContract("scripts/ci/ci-reporting.test.ts", `${CDK}/turbo.json`),
+      {
+        tests: new Set([CI_REPORTING]),
+        affected: (file) =>
+          file === CI_REPORTING ||
+          file === `${CDK}/turbo.json` ||
+          (file.startsWith("packages/") && file.endsWith("/ci-tests.json")),
+      },
       fileContract(
         TOOLCHAIN_TEST,
         "package.json",

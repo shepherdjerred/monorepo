@@ -103,7 +103,8 @@ export function rootScriptsInputsChanged(
       path === "renovate.json" ||
       path === "package.json" ||
       path.endsWith("/package.json") ||
-      (path.startsWith("packages/") && path.endsWith("/turbo.json")) ||
+      (path.startsWith("packages/") &&
+        (path.endsWith("/turbo.json") || path.endsWith("/ci-tests.json"))) ||
       ROOT_SCRIPTS_EXTERNAL_INPUTS.some((input) =>
         input.endsWith("/") ? path.startsWith(input) : path === input,
       ),

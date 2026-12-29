@@ -90,7 +90,6 @@
     {
       "reader": "@shepherdjerred/root-scripts",
       "inputs": [
-        "packages/**/ci-tests.json",
         "packages/**/Dockerfile",
         "packages/**/prisma/schema.prisma",
         "packages/**/src/**"

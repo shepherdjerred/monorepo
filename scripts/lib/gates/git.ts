@@ -1,5 +1,6 @@
 /** The commits gates judge: what is being pushed, merged with origin/main. */
 
+import path from "node:path";
 import { run, runAllowExit, type RunOptions } from "../run.ts";
 
 export async function gitText(
@@ -55,4 +56,129 @@ export async function subjectOf(
     "gates: merged with main",
   ]);
   return { commit, base: main, merged: true };
+}
+
+function source(file: string, include: (file: string) => boolean): boolean {
+  return (
+    /^[\w./-]+\.tsx?$/u.test(file) &&
+    !file
+      .split("/")
+      .some((part) => part === "" || part === "." || part === "..") &&
+    include(file)
+  );
+}
+
+async function deletedImports(tree: string, base: string, paths: string[]) {
+  const args = [
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-renames",
+    "--no-color",
+    "--diff-filter=MD",
+    base,
+    "HEAD",
+    "--",
+    ...paths,
+  ];
+  const diff = (...flags: string[]) =>
+    gitText(tree, ["--literal-pathspecs", "diff", ...flags, ...args]);
+  const stats = await diff("--numstat");
+  let lines = 0;
+  for (const row of stats.split("\n")) {
+    const [added, removed] = row.split("\t");
+    if (removed !== undefined && removed !== "-")
+      lines += Number(added) + Number(removed);
+  }
+  if (lines === 0 || lines > 4096) return new Set<string>();
+  return removedPaths(await diff("-U0", "--src-prefix=a/", "--dst-prefix=b/"));
+}
+
+function removedPaths(patch: string) {
+  const candidates = new Set<string>();
+  const retained = new Set<string>();
+  let directory: string | undefined;
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("diff --git ")) {
+      const file = /^diff --git a\/([\w./-]+) b\//u.exec(line)?.[1];
+      directory = file === undefined ? undefined : path.posix.dirname(file);
+    }
+    if (directory === undefined || !/^[+-]/u.test(line)) continue;
+    const specifier =
+      /\b(?:from\s+|import\s*(?:\(\s*)?)["'](\.\.?\/[\w./-]+\.tsx?)["']/u.exec(
+        line,
+      )?.[1];
+    if (specifier !== undefined)
+      (line.startsWith("-") ? candidates : retained).add(
+        path.posix.join(directory, specifier),
+      );
+  }
+  for (const file of retained) candidates.delete(file);
+  return candidates;
+}
+
+/** Select Knip input only. A missing literal reference does not prove a file is unused. */
+export async function removedImportTargets(
+  tree: string,
+  base: string,
+  files: readonly string[],
+  {
+    workspaces,
+    include,
+  }: {
+    workspaces: readonly { readonly directory: string }[];
+    include: (file: string) => boolean;
+  },
+): Promise<{ directory: string; file: string }[]> {
+  const paths = files.filter((file) => source(file, include));
+  // Large rewrites stay with full CI. Bound patch size and workspace scans.
+  if (paths.length === 0 || paths.length > 64) return [];
+  const changed = new Set(files);
+  const candidates = [...(await deletedImports(tree, base, paths))].filter(
+    (file) => source(file, include) && !changed.has(file),
+  );
+  if (candidates.length === 0 || candidates.length > 4) return [];
+  const entries = await gitText(tree, [
+    "--literal-pathspecs",
+    "ls-tree",
+    "-z",
+    "HEAD",
+    "--",
+    ...candidates,
+  ]);
+  const nearest = [...workspaces].sort(
+    (a, b) => b.directory.length - a.directory.length,
+  );
+  const targets = [];
+  for (const entry of entries.split("\0")) {
+    const file = /^100(?:644|755) blob [0-9a-f]+\t([\w./-]+)$/u.exec(
+      entry,
+    )?.[1];
+    if (file === undefined) continue;
+    const directory = nearest.find((w) =>
+      file.startsWith(w.directory + "/"),
+    )?.directory;
+    if (directory === undefined) continue;
+    // A basename collision just leaves the decision to full CI.
+    const result = await runAllowExit(
+      [
+        "git",
+        "--literal-pathspecs",
+        "grep",
+        "--quiet",
+        "--threads=1",
+        "--no-textconv",
+        "-F",
+        "-e",
+        "/" + path.posix.basename(file),
+        "HEAD",
+        "--",
+        directory,
+      ],
+      { cwd: tree },
+    );
+    if (result.exitCode === 1) targets.push({ directory, file });
+    else if (result.exitCode !== 0)
+      throw new Error("git grep failed: " + result.stderr.trim());
+  }
+  return targets;
 }

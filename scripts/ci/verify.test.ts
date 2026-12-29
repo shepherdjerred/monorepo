@@ -197,15 +197,20 @@ describe("affected verification filters", () => {
   test.each([
     "packages/homelab/src/cdk8s/turbo.json",
     "packages/foo/turbo.json",
-  ])("selects root scripts for workspace Turbo config %s", async (path) => {
-    expect(
-      await affectedVerifyFilters(
-        { CI_CHANGED_BASE: "abc123" },
-        () => Promise.resolve(0),
-        () => Promise.resolve([path]),
-      ),
-    ).toContain("--filter=@shepherdjerred/root-scripts");
-  });
+    "packages/media/ci-tests.json",
+    "packages/scout-for-lol/packages/backend/ci-tests.json",
+  ])(
+    "selects root scripts for workspace task or test config %s",
+    async (path) => {
+      expect(
+        await affectedVerifyFilters(
+          { CI_CHANGED_BASE: "abc123" },
+          () => Promise.resolve(0),
+          () => Promise.resolve([path]),
+        ),
+      ).toContain("--filter=@shepherdjerred/root-scripts");
+    },
+  );
 
   test.each([
     "packages/discord-plays-pokemon/Dockerfile",
@@ -369,6 +374,18 @@ describe("what check-undeclared-readers takes from Turbo and verify", () => {
     ["@shepherdjerred/root-scripts", "packages/temporal/Dockerfile", true],
     ["@shepherdjerred/root-scripts", "packages/media/turbo.json", true],
     ["@shepherdjerred/toolkit", "packages/media/turbo.json", false],
+    ["@shepherdjerred/root-scripts", "packages/media/ci-tests.json", true],
+    ["@shepherdjerred/toolkit", "packages/media/ci-tests.json", false],
+    [
+      "@shepherdjerred/root-scripts",
+      "packages/media/ci-tests.schema.json",
+      false,
+    ],
+    [
+      "@shepherdjerred/root-scripts",
+      "fixtures/packages/a/ci-tests.json",
+      false,
+    ],
     ["@shepherdjerred/toolkit", "vitest.config.ts", true],
     ["homelab", ".golangci.yml", true],
     ["@shepherdjerred/toolkit", ".golangci.yml", false],
