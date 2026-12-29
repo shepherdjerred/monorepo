@@ -7,7 +7,7 @@ import {
 } from "./first-party-consoles.ts";
 import {
   alertExpression,
-  runPromtoolFixture,
+  expectPromtoolFixturePass,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
 const groups = getFirstPartyConsoleRuleGroups();
@@ -65,7 +65,7 @@ test("evaluates availability and database readiness alerts healthy, down, and ab
   const securityPg = alertExpression(rules, "SecurityPostgreSQLNotReady");
   const mergePg = alertExpression(rules, "MergePostgreSQLNotReady");
 
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -129,7 +129,7 @@ test("evaluates HTTP 5xx and CI cache error alerts quiet below threshold and fir
 
   expect(CONSOLE_5XX_THRESHOLD).toBe(5);
 
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -205,7 +205,7 @@ test("evaluates code-review and renovate automation alerts", async () => {
   expect(CODE_REVIEW_FAILURE_THRESHOLD).toBe(3);
   expect(CODE_REVIEW_COOLDOWN_THRESHOLD).toBe(3);
 
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
