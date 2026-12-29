@@ -22,14 +22,10 @@
   }
 
   .ar-sheet-tabs {
+    display: grid;
+    grid-template-columns: max-content;
     overflow-x: auto;
     min-inline-size: 0;
-    white-space: nowrap;
-  }
-
-  .ar-sheet-tabs .ui-tabs {
-    flex-wrap: nowrap;
-    inline-size: max-content;
   }
 
   .ar-sheet-scroll {
