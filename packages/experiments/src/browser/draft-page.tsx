@@ -8,25 +8,72 @@ import {
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import type { SubmitEvent } from "react";
+import { useState, type SubmitEvent, type SyntheticEvent } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useNavigate } from "@tanstack/react-router";
 
-import type { Experiment } from "@shepherdjerred/experiments/contract";
+import type {
+  Experiment,
+  ExperimentPlan,
+} from "@shepherdjerred/experiments/contract";
 import {
   experimentListQuery,
   useExperimentMutation,
   useExperimentsApi,
 } from "./api.ts";
 import { PlanFields, TextInput, fieldText, readPlan } from "./fields.tsx";
+import { formDrafts } from "./form-drafts.tsx";
 import {
   EXPERIMENTS_PATH,
+  PLAN_FIELDS,
   ExperimentLoadError,
   ExperimentRefreshWarning,
   FormError,
   experimentPath,
   experimentRef,
 } from "./presentation.tsx";
+
+function draftBaseline(experiment?: Experiment): Record<string, string> {
+  const baseline: Record<string, string> = {
+    title: experiment?.title ?? "",
+    owner: experiment?.owner ?? "",
+    reviewDate: experiment?.reviewDate ?? "",
+  };
+  for (const { name } of PLAN_FIELDS) {
+    baseline[name] = experiment?.plan[name] ?? "";
+  }
+  return baseline;
+}
+
+function mergePlanDraft(
+  plan: ExperimentPlan | undefined,
+  draft: Readonly<Record<string, string>> | undefined,
+): ExperimentPlan | undefined {
+  if (draft === undefined) return plan;
+  const pick = (field: keyof ExperimentPlan): string =>
+    draft[field] ?? plan?.[field] ?? "";
+  return {
+    change: pick("change"),
+    hypothesis: pick("hypothesis"),
+    scope: pick("scope"),
+    successCriteria: pick("successCriteria"),
+    measurementMethod: pick("measurementMethod"),
+    baseline: pick("baseline"),
+    guardrails: pick("guardrails"),
+  };
+}
+
+function draftDefaults(
+  experiment: Experiment | undefined,
+  draft: Readonly<Record<string, string>> | undefined,
+) {
+  return {
+    title: draft?.["title"] ?? experiment?.title,
+    owner: draft?.["owner"] ?? experiment?.owner,
+    reviewDate: draft?.["reviewDate"] ?? experiment?.reviewDate ?? "",
+    plan: mergePlanDraft(experiment?.plan, draft),
+  };
+}
 
 export function DraftForm({
   api,
@@ -41,6 +88,26 @@ export function DraftForm({
 }) {
   const navigate = useNavigate();
   const mutation = useExperimentMutation(api);
+  const draftKey = formDrafts.draftKey(experiment?.id);
+  const baseline = draftBaseline(experiment);
+  const [restoredDraft, setRestoredDraft] = useState<
+    Readonly<Record<string, string>> | undefined
+  >(() => formDrafts.read(draftKey));
+  const [resetCount, setResetCount] = useState(0);
+
+  function persistDraft(event: SyntheticEvent<HTMLFormElement>): void {
+    formDrafts.write(
+      draftKey,
+      formDrafts.fromFormData(new FormData(event.currentTarget)),
+      baseline,
+    );
+  }
+
+  function discardDraft(): void {
+    formDrafts.clear(draftKey);
+    setRestoredDraft(undefined);
+    setResetCount((count) => count + 1);
+  }
 
   function save(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -59,6 +126,7 @@ export function DraftForm({
         },
         {
           onSuccess: (record) => {
+            formDrafts.clear(draftKey);
             void navigate({
               href: experimentPath(experimentRef(record)),
               replace: true,
@@ -79,6 +147,7 @@ export function DraftForm({
         },
         {
           onSuccess: () => {
+            formDrafts.clear(draftKey);
             onSaved?.();
           },
         },
@@ -86,36 +155,44 @@ export function DraftForm({
     }
   }
 
+  const defaults = draftDefaults(experiment, restoredDraft);
+
   return (
     <form
+      key={resetCount}
       className="experiments-form"
+      onInput={persistDraft}
+      onChange={persistDraft}
       onSubmit={save}
       aria-label="Experiment draft"
     >
+      {restoredDraft !== undefined && (
+        <formDrafts.Banner onDiscard={discardDraft} />
+      )}
       <FormError error={mutation.error} />
       <TextInput
         label="Title"
         name="title"
         required
         maxLength={200}
-        defaultValue={experiment?.title}
+        defaultValue={defaults.title}
       />
       <TextInput
         label="Owner"
         name="owner"
         required
         maxLength={200}
-        defaultValue={experiment?.owner}
+        defaultValue={defaults.owner}
       />
       <TextInput
         label="Review date"
         name="reviewDate"
         type="date"
         hint="The review queue uses Pacific Time."
-        defaultValue={experiment?.reviewDate ?? ""}
+        defaultValue={defaults.reviewDate}
       />
       <PlanFields
-        {...(experiment === undefined ? {} : { plan: experiment.plan })}
+        {...(defaults.plan === undefined ? {} : { plan: defaults.plan })}
       />
       <FormActions
         submit={experiment === undefined ? "Save draft" : "Save changes"}

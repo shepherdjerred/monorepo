@@ -7,8 +7,10 @@ import {
 import {
   ConsoleCommandPalette,
   ConsoleShell,
+  ShortcutSheet,
   SidebarGroup,
   SidebarItem,
+  ToastProvider,
   createCommandPaletteStore,
   createThemeStore,
   type PaletteSections,
@@ -29,7 +31,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import { FlaskConicalIcon, PlusIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { z } from "zod";
 import { EXPERIMENTS_API_PATH } from "@shepherdjerred/experiments/contract";
 import { ExperimentDetailPage } from "./detail-page.tsx";
@@ -37,6 +39,7 @@ import { NewExperimentPage } from "./draft-page.tsx";
 import { ExperimentsListPage } from "./list-page.tsx";
 import { EXPERIMENTS_PATH } from "./presentation.tsx";
 import { experimentsListSearch } from "./search.ts";
+import { experimentShortcuts } from "./shortcuts.ts";
 
 const DetailParams = z.object({ id: z.string() });
 const theme = createThemeStore();
@@ -66,6 +69,32 @@ function experimentsNav(onNavigate?: () => void) {
 export function StandaloneExperimentsShell(): React.JSX.Element {
   const railStatus = useHubRailStatus();
   const onNavigate = useConsolePaletteNavigate();
+  const [shortcutRegistry] = useState(experimentShortcuts.createRegistry);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  const openShortcuts = useCallback((): void => {
+    setShortcutsOpen(true);
+  }, []);
+
+  const triggerSearch = useCallback((): void => {
+    if (!experimentShortcuts.focusSearch()) {
+      onNavigate(EXPERIMENTS_PATH);
+    }
+  }, [onNavigate]);
+
+  // React 19 ref cleanup callback registers global shortcuts without `useEffect`.
+  const shortcutsRef = useCallback(
+    (node: HTMLSpanElement | null) => {
+      if (node === null) return;
+      return experimentShortcuts.register(shortcutRegistry, {
+        navigate: onNavigate,
+        focusSearch: triggerSearch,
+        openShortcuts,
+      });
+    },
+    [shortcutRegistry, onNavigate, triggerSearch, openShortcuts],
+  );
+
   const localSections = useMemo<PaletteSections<undefined>>(
     () => [
       {
@@ -97,7 +126,8 @@ export function StandaloneExperimentsShell(): React.JSX.Element {
     [onNavigate],
   );
   return (
-    <>
+    <ToastProvider>
+      <span ref={shortcutsRef} hidden />
       <ConsoleCommandPalette
         store={paletteStore}
         currentAppId="experiments"
@@ -105,8 +135,14 @@ export function StandaloneExperimentsShell(): React.JSX.Element {
         theme={theme}
         localSections={localSections}
         fetchSearch={hubFederatedSearch}
+        onOpenShortcuts={openShortcuts}
         onNavigate={onNavigate}
         label={PALETTE_LABEL}
+      />
+      <ShortcutSheet
+        registry={shortcutRegistry}
+        open={shortcutsOpen}
+        onOpenChange={setShortcutsOpen}
       />
       <ConsoleShell
         app={{ label: "Experiments", mark: "Ex" }}
@@ -121,7 +157,7 @@ export function StandaloneExperimentsShell(): React.JSX.Element {
       >
         <Outlet />
       </ConsoleShell>
-    </>
+    </ToastProvider>
   );
 }
 

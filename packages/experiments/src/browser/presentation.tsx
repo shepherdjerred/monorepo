@@ -40,15 +40,21 @@ export function experimentPath(id: string): string {
   return `${EXPERIMENTS_PATH}/${encodeURIComponent(id)}`;
 }
 
+export function experimentStatusLabel(item: ExperimentSummary): string {
+  if (item.isDue) return "Review due";
+  if (item.decision !== null) return DECISIONS[item.decision];
+  if (item.status === "discarded") return "Discarded";
+  return item.status === "draft" ? "Draft" : "Running";
+}
+
 export function ExperimentStatus({
   item,
 }: {
   readonly item: ExperimentSummary;
 }) {
-  if (item.isDue) return <Chip severity="warning">Review due</Chip>;
-  if (item.decision !== null) return <Chip>{DECISIONS[item.decision]}</Chip>;
-  if (item.status === "discarded") return <Chip>Discarded</Chip>;
-  return <Chip>{item.status === "draft" ? "Draft" : "Running"}</Chip>;
+  const label = experimentStatusLabel(item);
+  if (item.isDue) return <Chip severity="warning">{label}</Chip>;
+  return <Chip>{label}</Chip>;
 }
 
 const calendarDate = new Intl.DateTimeFormat("en-US", {
