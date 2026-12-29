@@ -95,6 +95,33 @@ describe("formatToolkitVersion", () => {
 });
 
 describe("warnIfInstalledBinaryStale", () => {
+  test("launch helpers never probe Git, while interactive commands still do", () => {
+    const probes: string[] = [];
+    const runGit: GitSyncRunner = (args) => {
+      probes.push(args.join(" "));
+      return { exitCode: 1, stdout: "" };
+    };
+    for (const args of [
+      ["agent", "identity-hook", "codex", "--local-only"],
+      ["agent", "identity-hook", "claude-code", "--local-only"],
+      ["agent", "resume-report", "--pid", "101"],
+      ["llm", "proxy", "env", "codex", "--format", "json"],
+    ]) {
+      warnIfInstalledBinaryStale({}, { args, stamp: STAMP, runGit });
+    }
+    expect(probes).toEqual([]);
+    for (const args of [
+      ["agent", "list"],
+      ["llm", "proxy", "status"],
+    ]) {
+      warnIfInstalledBinaryStale({}, { args, stamp: STAMP, runGit });
+    }
+    expect(probes).toEqual([
+      "rev-parse --show-toplevel",
+      "rev-parse --show-toplevel",
+    ]);
+  });
+
   test("is a no-op when uncompiled, when TOOLKIT_NO_STALE_WARNING=1, or outside the monorepo", () => {
     const warnings: string[] = [];
     warnIfInstalledBinaryStale(

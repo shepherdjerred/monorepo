@@ -242,7 +242,7 @@ async function main(): Promise<void> {
     process.exit(code);
   }
 
-  warnIfInstalledBinaryStale();
+  warnIfInstalledBinaryStale(Bun.env, { args });
   await dispatchBuiltinCommand(command, args);
 }
 

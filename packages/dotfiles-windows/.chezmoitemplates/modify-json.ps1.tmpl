@@ -119,7 +119,27 @@ if ([string]::IsNullOrWhiteSpace($raw)) {
         exit 1
     }
     $data = $parsed.AsObject()
-    if ((Test-JsonSatisfied -Current $data -Desired $desired) -and -not (Test-HasRemovedKey -Current $data -Paths $removePaths)) {
+    $changed = $false
+    {{- with get . "legacyHerdr" }}
+    # Only the retired multiplexer used HERDR_PANE_ID. Its PowerShell hook
+    # does nothing in herdr-core. Preserve user hooks and Codex trust indices.
+    $legacy = 'powershell -NoProfile -ExecutionPolicy Bypass -File "' + $env:USERPROFILE + '\{{ . }}\herdr-agent-state.ps1" session'
+    $groups = $data['hooks']?['SessionStart']
+    if ($groups -is [System.Text.Json.Nodes.JsonArray]) {
+        for ($i = $groups.Count - 1; $i -ge 0; $i--) {
+            $actions = $groups[$i]['hooks']
+            if ($actions -isnot [System.Text.Json.Nodes.JsonArray] -or $actions.Count -ne 1) { continue }
+            if ([string]$actions[0]['type'] -ne 'command' -or [string]$actions[0]['command'] -ne $legacy) { continue }
+            {{- if eq . ".codex" }}
+            $actions.Clear()
+            {{- else }}
+            $groups.RemoveAt($i)
+            {{- end }}
+            $changed = $true
+        }
+    }
+    {{- end }}
+    if (-not $changed -and (Test-JsonSatisfied -Current $data -Desired $desired) -and -not (Test-HasRemovedKey -Current $data -Paths $removePaths)) {
         [Console]::Out.Write($raw)
         exit 0
     }

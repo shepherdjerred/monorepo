@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 
@@ -10,10 +10,9 @@ const windows = process.platform === "win32";
 if (windows) {
   vi.setConfig({ testTimeout: 30_000 });
 }
-const source = path.resolve(
-  import.meta.dir,
-  windows ? "../../../dotfiles-windows" : "../..",
-);
+const dotfiles = path.resolve(import.meta.dirname, "../..");
+const windowsSource = path.resolve(dotfiles, "../dotfiles-windows");
+const source = windows ? windowsSource : dotfiles;
 let directory = "";
 
 beforeAll(async () => {
@@ -277,7 +276,7 @@ test("the Claude policy pins Opus 5.6 effort and keeps other models' effort", as
     })
     .parse(
       await Bun.file(
-        path.join(import.meta.dir, "../../agent-policy/agent-preferences.json"),
+        path.join(dotfiles, "agent-policy/agent-preferences.json"),
       ).json(),
     );
   const { modelSettings } = policy.claude.json.set;
@@ -350,7 +349,7 @@ test("Codex merges defaults into new and existing homes without replacing app or
     })
     .parse(
       await Bun.file(
-        path.join(import.meta.dir, "../../agent-policy/agent-preferences.json"),
+        path.join(dotfiles, "agent-policy/agent-preferences.json"),
       ).json(),
     );
   const template = await Bun.file(
@@ -441,33 +440,49 @@ trusted_hash = "preserve"
   }
 }, 30_000);
 
-test("Windows Claude settings generate both the local identity and Herdr state hooks", async () => {
-  const windowsSource = path.resolve(
-    import.meta.dir,
-    "../../../dotfiles-windows",
-  );
-  const template = await Bun.file(
-    path.join(
-      windowsSource,
-      "private_dot_claude/modify_settings.json.ps1.tmpl",
-    ),
-  ).arrayBuffer();
-  const rendered = Bun.spawnSync(
-    ["chezmoi", "--source", windowsSource, "execute-template"],
-    {
-      stdin: new Uint8Array(template),
-      stdout: "pipe",
-      stderr: "pipe",
-      windowsHide: true,
-    },
-  );
-  expect(rendered.exitCode, new TextDecoder().decode(rendered.stderr)).toBe(0);
-  const modifier = new TextDecoder().decode(rendered.stdout);
-  expect(modifier).toContain(
-    "toolkit agent identity-hook claude-code --local-only",
-  );
-  expect(modifier).toContain("herdr-agent-state.ps1");
-});
+test.each([
+  [
+    "claude-code",
+    "private_dot_claude/modify_settings.json.ps1.tmpl",
+    String.raw`.claude\hooks`,
+  ],
+  ["codex", "private_dot_codex/modify_hooks.json.ps1.tmpl", ".codex"],
+])(
+  "Windows %s retires only the legacy Herdr hook",
+  async (harness, file, folder) => {
+    const template = await Bun.file(path.join(windowsSource, file)).text();
+    const modifier = renderChezmoiTemplate(
+      ["--source", windowsSource, "execute-template"],
+      template,
+    );
+    const command = `toolkit agent identity-hook ${harness} --local-only`;
+    expect(modifier).toContain(command);
+    expect(modifier).not.toMatch(/"command":"powershell .*herdr-agent-state/u);
+    if (!windows) return;
+    const legacyPath = path.join(homedir(), folder, "herdr-agent-state.ps1");
+    const legacy = `powershell -NoProfile -ExecutionPolicy Bypass -File "${legacyPath}" session`;
+    const managed = { hooks: [{ command, type: "command", timeout: 3 }] };
+    const other = { hooks: [{ command: "custom", type: "command" }] };
+    const input = JSON.stringify({
+      hooks: {
+        SessionStart: [
+          { hooks: [{ command: legacy, type: "command", timeout: 10 }] },
+          managed,
+          other,
+        ],
+      },
+    });
+    const result = await runScript("json", modifier, input);
+    expect(result.status, result.error).toBe(0);
+    expect(JSON.parse(result.output)).toHaveProperty(
+      "hooks.SessionStart",
+      harness === "codex" ? [{ hooks: [] }, managed, other] : [managed, other],
+    );
+    const again = await runScript("json", modifier, result.output);
+    expect(again.status, again.error).toBe(0);
+    expect(again.output).toBe(result.output);
+  },
+);
 
 test("Claude settings pin the default model and effort without touching other models", async () => {
   const template = await Bun.file(
@@ -509,14 +524,10 @@ test("Claude settings pin the default model and effort without touching other mo
 });
 
 test("Windows installs the shared ci-driver subagent unchanged", async () => {
-  const windowsSource = path.resolve(
-    import.meta.dir,
-    "../../../dotfiles-windows",
-  );
   const agent = "private_dot_claude/agents/ci-driver.md";
   const [template, shared] = await Promise.all([
     Bun.file(path.join(windowsSource, `${agent}.tmpl`)).text(),
-    Bun.file(path.resolve(import.meta.dir, "../..", agent)).text(),
+    Bun.file(path.resolve(dotfiles, agent)).text(),
   ]);
   expect(
     renderChezmoiTemplate(
@@ -527,10 +538,6 @@ test("Windows installs the shared ci-driver subagent unchanged", async () => {
 });
 
 test("Windows Antigravity statusLine invokes the AOT binary directly when destDir has no spaces", async () => {
-  const windowsSource = path.resolve(
-    import.meta.dir,
-    "../../../dotfiles-windows",
-  );
   const template = await Bun.file(
     path.join(
       windowsSource,

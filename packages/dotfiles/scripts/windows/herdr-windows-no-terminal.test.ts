@@ -25,15 +25,22 @@ test("Herdr mods never launch background Windows processes with Start-Process -W
 
 test("Herdr mods set CreateNoWindow and UseShellExecute = $false on ProcessStartInfo launches", async () => {
   const files = listModJsFiles();
-  let checked = 0;
+  const checked: string[] = [];
   for (const file of files) {
     const content = await Bun.file(path.join(modsDir, file)).text();
     if (!content.includes("ProcessStartInfo")) continue;
-    checked += 1;
+    checked.push(file);
     expect(content, file).toContain("UseShellExecute = $false");
     expect(content, file).toContain("CreateNoWindow = $true");
   }
-  expect(checked).toBeGreaterThanOrEqual(3);
+  expect(checked).toEqual(
+    expect.arrayContaining(["my-spaces/main.js", "my-takeover/main.js"]),
+  );
+  const worktree = await Bun.file(
+    path.join(modsDir, "my-worktree/worker.js"),
+  ).text();
+  expect(worktree).toContain("detached: true");
+  expect(worktree).toContain("windowsHide: true");
 });
 
 test("Herdr mods pass windowsHide: true on any inline Bun.spawn / Bun.spawnSync snippet", async () => {
