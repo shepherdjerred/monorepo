@@ -14,7 +14,9 @@ const pool = (metric: string, zpool: string, values: string) => ({
   values,
 });
 
-async function runPromtool(tests: Record<string, unknown>[]): Promise<void> {
+async function expectPromtoolPass(
+  tests: Record<string, unknown>[],
+): Promise<void> {
   const groups = [
     ...getZfsMaintenanceRuleGroups(),
     ...getZfsAdvancedRuleGroups(),
@@ -29,7 +31,7 @@ async function runPromtool(tests: Record<string, unknown>[]): Promise<void> {
 
 test("the RAM workspace pool is exempt from the scrub-overdue alert that still covers durable pools", async () => {
   // Neither pool has completed a scrub in over nine days, and neither is scrubbing.
-  await runPromtool([
+  await expectPromtoolPass([
     {
       input_series: ["zfspv-pool-nvme", "zfspv-pool-ram"].flatMap((zpool) => [
         pool(
@@ -60,7 +62,7 @@ test("the RAM workspace pool is exempt from the scrub-overdue alert that still c
 
 test("the RAM workspace pool is exempt from the pool capacity alerts that still cover durable pools", async () => {
   // Both pools are about 95% full for 40 minutes.
-  await runPromtool([
+  await expectPromtoolPass([
     {
       input_series: [
         pool(

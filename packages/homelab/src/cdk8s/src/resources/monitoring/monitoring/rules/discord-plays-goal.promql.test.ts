@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getDiscordPlaysGoalRuleGroups } from "./discord-plays-goal.ts";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./platform/promtool-fixture.ts";
 
 function series(metric: string, value: number, namespace = "arcade") {
   return {
@@ -18,7 +18,7 @@ test("goal stream alerts ignore other live Arcade broadcasts", async () => {
   expect(alert.annotations?.["summary"]).toBeDefined();
   expect(alert.annotations?.["description"]).toBeDefined();
   expect(alert.annotations?.["message"]).toBeUndefined();
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -69,7 +69,7 @@ test("stuck-goal alert checks an individual goal age instead of overlapping acti
     .find((rule) => rule?.alert === "PokemonGoalStuck");
   if (alert === undefined) throw new Error("Missing stuck-goal alert");
   expect(alert.for).toBeUndefined();
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       { age: 20 * 60, active: 2, expected: [] },

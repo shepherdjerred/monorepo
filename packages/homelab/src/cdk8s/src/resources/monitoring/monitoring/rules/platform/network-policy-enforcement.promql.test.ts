@@ -5,7 +5,7 @@ import {
   ENFORCER_RESTARTED_EXPR,
   getNetworkPolicyEnforcementRuleGroups,
 } from "./network-policy-enforcement.ts";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./promtool-fixture.ts";
 
 const DESIRED = {
   series:
@@ -67,7 +67,7 @@ test("every rule carries a severity and an explanation", () => {
 });
 
 test("the enforcer alert is silent without the container and fires on a missing or stopped one", async () => {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       // Today: flannel runs alone and the enforcer container does not exist.
@@ -138,7 +138,7 @@ test("a restart fires with the node, and a steady count does not", async () => {
       },
     ],
   });
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       restartCase("0x40", []),
@@ -156,7 +156,7 @@ function policy(namespace: string, name: string) {
 }
 
 test("the break-glass alert matches only break-glass policies", async () => {
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {

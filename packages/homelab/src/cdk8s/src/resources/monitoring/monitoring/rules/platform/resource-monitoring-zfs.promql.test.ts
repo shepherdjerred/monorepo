@@ -1,6 +1,6 @@
 import { describe, it } from "vitest";
 import { getZfsPvcRuleGroup } from "./resource-monitoring-zfs.ts";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./promtool-fixture.ts";
 
 function zfsPvcAlert(alert: string): string {
   const rule = (getZfsPvcRuleGroup().rules ?? []).find(
@@ -94,7 +94,7 @@ describe("ZfsPVCStorageHigh", () => {
     const expected = [
       { labels: alertLabels(LIVE_VOLUME, LIVE_NAMESPACE), value: 0.8 },
     ];
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [series, rolling].map((input) => ({
         interval: "1m",

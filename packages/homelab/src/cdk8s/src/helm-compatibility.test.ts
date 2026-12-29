@@ -301,18 +301,15 @@ describe("Helm Compatibility - Annotations and Labels", () => {
         }
       }
 
-      if (violations.length > 0) {
-        console.warn(
-          [
-            "Warning: Found potentially deprecated Kubernetes annotations:",
-            ...violations.map(
-              (v) => `  - ${v.file}: ${v.resource} uses "${v.annotation}"`,
-            ),
-            "",
-            "Consider using newer alternatives if available.",
-          ].join("\n"),
-        );
-      }
+      expect(
+        violations,
+        [
+          "Found deprecated/reserved Kubernetes annotations:",
+          ...violations.map(
+            (v) => `  - ${v.file}: ${v.resource} uses "${v.annotation}"`,
+          ),
+        ].join("\n"),
+      ).toEqual([]);
     });
   });
 });

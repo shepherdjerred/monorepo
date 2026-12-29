@@ -1,6 +1,9 @@
 import { test } from "vitest";
 import { PROD_NODE_HOSTNAME } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
-import { alertExpression, runPromtoolFixture } from "./promtool-fixture.ts";
+import {
+  alertExpression,
+  expectPromtoolFixturePass,
+} from "./promtool-fixture.ts";
 import { getProductionResourceMonitoringRuleGroups } from "./resource-monitoring-production.ts";
 
 test("ProductionNodeOomKillsHigh fires on a bad day, not on a few kills", async () => {
@@ -11,7 +14,7 @@ test("ProductionNodeOomKillsHigh fires on a bad day, not on a few kills", async 
     "ProductionNodeOomKillsHigh",
   );
   const node = `node="${PROD_NODE_HOSTNAME}"`;
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1h",
     // Kills per day: the quiet and bad ends of the week to 2026-12-25.
     tests: [

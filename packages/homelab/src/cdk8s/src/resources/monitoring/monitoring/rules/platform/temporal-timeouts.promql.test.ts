@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getTemporalRuleGroups } from "./temporal.ts";
-import { runPromtoolFixture } from "./promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./promtool-fixture.ts";
 
 test("sticky fallback stays quiet while Activity timeouts and Workflow starvation alert", async () => {
   const rules = new Map(
@@ -14,7 +14,7 @@ test("sticky fallback stays quiet while Activity timeouts and Workflow starvatio
   if (typeof activity !== "string" || typeof workflow !== "string") {
     throw new TypeError("Missing Temporal timeout rule expressions");
   }
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { getErrorsRuleGroups } from "./errors.ts";
 import {
   alertExpression,
-  runPromtoolFixture,
+  expectPromtoolFixturePass,
 } from "./platform/promtool-fixture.ts";
 
 const rules = getErrorsRuleGroups().flatMap((group) => group.rules ?? []);
@@ -26,7 +26,7 @@ const outcome = (status: string, values: string) => ({
 
 test("a spike needs many events and far more than the project usually has", async () => {
   const expr = alertExpression(rules, "ErrorsEventSpike");
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "5m",
     tests: [
       {
@@ -62,7 +62,7 @@ test("a spike needs many events and far more than the project usually has", asyn
 
 test("one failed request alerts, and restarts and readiness checks do not", async () => {
   const expr = alertExpression(rules, "ErrorsRequestsFailing");
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -104,7 +104,7 @@ test("one failed request alerts, and restarts and readiness checks do not", asyn
 
 test("refused events alert by reason once they are more than a stray few", async () => {
   const expr = alertExpression(rules, "ErrorsEventsRefused");
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {

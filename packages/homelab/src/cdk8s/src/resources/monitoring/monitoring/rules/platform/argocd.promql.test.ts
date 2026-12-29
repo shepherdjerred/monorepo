@@ -1,6 +1,9 @@
 import { test } from "vitest";
 import { getArgoCDRuleGroups } from "./argocd.ts";
-import { alertExpression, runPromtoolFixture } from "./promtool-fixture.ts";
+import {
+  alertExpression,
+  expectPromtoolFixturePass,
+} from "./promtool-fixture.ts";
 
 const DRIFT_HOURS = 15 * 24;
 
@@ -9,7 +12,7 @@ test("ArgoAppNotSynced survives label changes and ignores apps that synced", asy
     getArgoCDRuleGroups().flatMap((group) => group.rules ?? []),
     "ArgoAppNotSynced",
   );
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1h",
     tests: [
       {

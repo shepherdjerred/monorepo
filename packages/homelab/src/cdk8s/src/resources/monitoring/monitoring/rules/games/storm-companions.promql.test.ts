@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { getStormCompanionRuleGroups } from "./storm-companions.ts";
 import {
   alertExpression,
-  runPromtoolFixture,
+  expectPromtoolFixturePass,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 
 const rules = getStormCompanionRuleGroups().flatMap(
@@ -51,7 +51,7 @@ describe("storm companion alerts", () => {
   });
 
   test("a restart loop fires, a single restart and other namespaces do not", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -79,7 +79,7 @@ describe("storm companion alerts", () => {
   });
 
   test("throttling fires above a quarter of CPU periods", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

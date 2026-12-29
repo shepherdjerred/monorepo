@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { getStreambotRuleGroups } from "./streambot.ts";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./platform/promtool-fixture.ts";
 
 const rules = getStreambotRuleGroups().flatMap((group) => group.rules ?? []);
 
@@ -44,7 +44,7 @@ describe("Streambot pipeline alert activity matching", () => {
     if (typeof expression !== "string") {
       throw new TypeError(`Missing expression for ${entry.alert}`);
     }
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "15s",
       tests: [2, 0].map((active) => ({
         interval: "15s",
@@ -88,7 +88,7 @@ describe("Streambot pipeline alert activity matching", () => {
     expect(requireRule("StreambotPlaybackBehindSchedule").for).toBe("1m");
     expect(requireRule("StreambotExternalBufferHeavy").for).toBe("5m");
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "15s",
       tests: [
         {
@@ -175,7 +175,7 @@ describe("Streambot memory and queue alerts", () => {
       },
     ];
 
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         // Active stream with 300 MiB external and 400 MiB heap (0.75 > 0.5): fires.
@@ -328,7 +328,7 @@ describe("Streambot web remote alerts", () => {
   test("StreambotWebServerErrors needs both a 5% ratio and 50 requests", async () => {
     expect(requireRule("StreambotWebServerErrors").for).toBe("5m");
     const ok = requests('status_class="2xx",code="ok"', "0+10x30");
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         // One failure per minute against ten successes: 9% of 165 requests.
@@ -392,7 +392,7 @@ describe("Streambot web remote alerts", () => {
         { series: `${metric}_count{${labels}}`, values: slow },
       ];
     };
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         // 40 starts, every one between 20 and 30 seconds.
@@ -424,7 +424,7 @@ describe("Streambot web remote alerts", () => {
     expect(requireRule("StreambotMusicSearchProviderFailing").for).toBe("10m");
     const calls = providerCalls;
     const alert = "StreambotMusicSearchProviderFailing";
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         firing(

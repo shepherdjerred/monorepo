@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { runPromtoolFixture } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import { getMediaRuleGroups } from "./automation.ts";
 
 function requireMediaExpression(alert: string): string {
@@ -35,7 +35,7 @@ test("watch alerts distinguish stale evidence from fresh and unneeded observatio
       expected: [],
     },
   ];
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: cases.map((entry) => ({
       name: entry.name,
@@ -61,7 +61,7 @@ test("reconciliation alerts collapse pod rollouts to namespace", async () => {
   const expression = requireMediaExpression(
     "MediaOperationsNeedReconciliation",
   );
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -98,7 +98,7 @@ test("lost-interest hold alert fires past 14 days, collapses rollouts, and stays
   expect(expression).toContain("media_playback_lost_interest_hold_seconds");
   const fourteenDays = 14 * 86_400;
   const fifteenDays = 15 * 86_400;
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -227,7 +227,7 @@ test("page alerts fire on repeated failures, slow reads, and refused reads, not 
       value: 3,
     },
   ];
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: cases.map((entry, index) => ({
       name: `case ${String(index)}`,

@@ -71,7 +71,7 @@ function writerRules() {
   return { recording, alerts };
 }
 
-async function runPromtool(
+async function expectPromtoolPass(
   prefix: string,
   rules: unknown[],
   tests: Record<string, unknown>,
@@ -109,7 +109,7 @@ test("CI pool writes are attributed to the writer that owns each dataset", async
     () => `0+${String(GB)}x3 _x30`,
   ).join(" ");
 
-  await runPromtool(
+  await expectPromtoolPass(
     "nvme-ci-pool-writers-",
     [{ record: recording.record, expr: recording.expr.value }],
     {
@@ -184,7 +184,7 @@ test("a node-exporter restart mid-window does not lose the first half of a datas
   const before = `${String(5000 * GB)}+${String(GB)}x${String(restartStep - 1)}`;
   const after = `_x${String(restartStep)} ${String(5000 * GB + restartStep * GB)}+${String(GB)}x${String(SAMPLES - 1 - restartStep)}`;
 
-  await runPromtool(
+  await expectPromtoolPass(
     "nvme-ci-pool-writers-restart-",
     [{ record: recording.record, expr: recording.expr.value }],
     {
@@ -246,7 +246,7 @@ test("each CI pool writer alerts when it stays over its regression threshold for
     caches: 71,
     other: 900,
   };
-  await runPromtool(
+  await expectPromtoolPass(
     "nvme-ci-pool-writer-alerts-",
     alerts.map((rule) => ({
       alert: rule.alert,

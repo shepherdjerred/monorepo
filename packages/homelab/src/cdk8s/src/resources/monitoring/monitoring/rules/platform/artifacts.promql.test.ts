@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import { getArtifactsRuleGroups } from "./artifacts.ts";
-import { alertExpression, runPromtoolFixture } from "./promtool-fixture.ts";
+import {
+  alertExpression,
+  expectPromtoolFixturePass,
+} from "./promtool-fixture.ts";
 
 const GIB = 1024 * 1024 * 1024;
 
@@ -31,7 +34,7 @@ test("evaluates every artifacts alert healthy and failing", async () => {
     expect(rule.annotations?.["description"]).toMatch(/\S/u);
   }
 
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {

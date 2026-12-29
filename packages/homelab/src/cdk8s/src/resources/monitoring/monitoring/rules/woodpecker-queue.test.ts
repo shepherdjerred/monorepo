@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/woodpecker.ts";
 import { CI_KUBE_STATE_METRICS_VALUES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/grafana-values.ts";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./platform/promtool-fixture.ts";
 import {
   CI_AGENT_CONFIGURED_SLOTS_METRIC,
   CI_AGENT_MAX_WORKFLOWS_KSM_LABEL,
@@ -135,7 +135,7 @@ describe("Woodpecker agent slot alerts", () => {
   });
 
   it("pages when a running pool agent is not connected, never for a busy or resized fleet", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -256,7 +256,7 @@ const BUILT_IN_REPLICAS_MISMATCH = `(
 describe("Woodpecker agent pods that are down", () => {
   it("are covered by the built-in KubeDeploymentReplicasMismatch, including a one-replica pool", async () => {
     const ksm = `job="kube-state-metrics",${deployment("maintenance")}`;
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {
@@ -297,7 +297,7 @@ describe("Woodpecker agent slot label contract alert", () => {
   // total silently drops agents; this alert makes that loud, and stays quiet
   // before the label has ever been exported.
   it("pages when a running agent has no readable slot label, and not before the first export", async () => {
-    await runPromtoolFixture({
+    await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
         {

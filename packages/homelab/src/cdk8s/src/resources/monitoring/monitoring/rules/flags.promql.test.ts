@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getFlagsRuleGroups } from "./flags.ts";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./platform/promtool-fixture.ts";
 import { LIVE_FLAG_STATES_QUERY } from "@shepherdjerred/homelab/cdk8s/grafana/feature-flags-dashboard.ts";
 
 function ruleExpressions() {
@@ -67,7 +67,7 @@ test("replacement observer OFF wins over old ON and stale observations disappear
     expect(flagRule.annotations?.["description"]).toMatch(/\S/u);
     expect(flagRule.annotations?.["message"]).toBeUndefined();
   }
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -170,7 +170,7 @@ test("replacement observer OFF wins over old ON and stale observations disappear
 
 test("ignores retained workflow pods exporting feature_flag_inventory_expected", async () => {
   const { stale } = ruleExpressions();
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -229,7 +229,7 @@ test("reports pending flags from live workers only", async () => {
   expect(pending?.for).toBe("2h");
   const expr = pending?.expr.value;
   if (typeof expr !== "string") throw new TypeError("Missing pending alert");
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
@@ -265,7 +265,7 @@ test("reports pending flags from live workers only", async () => {
 
 test("FeatureFlagExceptionReviewOverdue fires only for implementing and rollout_gated statuses", async () => {
   const { overdue } = ruleExpressions();
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {

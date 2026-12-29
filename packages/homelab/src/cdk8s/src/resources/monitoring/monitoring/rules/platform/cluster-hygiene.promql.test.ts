@@ -1,6 +1,9 @@
 import { expect, test } from "vitest";
 import { getClusterHygieneRuleGroups } from "./cluster-hygiene.ts";
-import { alertExpression, runPromtoolFixture } from "./promtool-fixture.ts";
+import {
+  alertExpression,
+  expectPromtoolFixturePass,
+} from "./promtool-fixture.ts";
 
 function clusterHygieneRule(alert: string) {
   const rule = getClusterHygieneRuleGroups()
@@ -27,7 +30,7 @@ test("Alloy unwind alerts fire on a full table, not on the normal plateau", asyn
     expect(entry.annotations?.["message"]).toBeUndefined();
   }
   const labels = 'namespace="alloy",pod="alloy-a"';
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       // 96.5% is where a busy production node settles; 16,383 is one entry
@@ -80,7 +83,7 @@ test("ContainerOutOfMemory fires for a memory kill and clears after three hours"
   const rule = clusterHygieneRule("ContainerOutOfMemory");
   const expression = alertExpression([rule], "ContainerOutOfMemory");
   expect(rule.labels?.["severity"]).toBe("warning");
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       { namespace: "loki", reason: "OOMKilled", at: "50m", fires: false },

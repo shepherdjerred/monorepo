@@ -1,5 +1,5 @@
 import { renderMonitorQuery } from "@shepherdjerred/delivery/model-contract";
-import { runPromtoolFixture } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import { expect, test } from "vitest";
 import { ENVIRONMENT_MONITORS } from "./catalog-targets.ts";
 
@@ -56,7 +56,7 @@ test("Scout beta counts five distinct ranks from the accepted build after accept
       count: 5,
     },
   ];
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1s",
     tests: cases.map(({ series, count }) => ({
       interval: "1s",

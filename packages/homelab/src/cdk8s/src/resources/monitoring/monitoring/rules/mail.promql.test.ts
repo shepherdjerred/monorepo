@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { getMailRuleGroups } from "./mail.ts";
-import { runPromtoolFixture } from "./platform/promtool-fixture.ts";
+import { expectPromtoolFixturePass } from "./platform/promtool-fixture.ts";
 
 function mailRuleExpressions() {
   const rules = getMailRuleGroups().flatMap((group) => group.rules ?? []);
@@ -36,7 +36,7 @@ test("evaluates MailDown, MailOutboxFailedMessages, MailQueueStuck, and MailSmtp
     expect(rule.annotations?.["message"]).toBeUndefined();
   }
 
-  await runPromtoolFixture({
+  await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {

@@ -1,8 +1,5 @@
-import { $ } from "bun";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { expect, test } from "vitest";
+import { expectPromtoolCheckAndTestPass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import {
   DELIVERY_CONTENT_BARRIER_STUCK_SECONDS,
   DELIVERY_QUEUE_STALL_SECONDS,
@@ -313,174 +310,153 @@ function recoveryIntentsPromtoolCases() {
 
 test("stalled-dispatch alerts fire on held targets, queue age and stranded platform locks, not on cleared or fresh waits", async () => {
   const start = DELIVERY_QUEUE_STALL_SECONDS - 600;
-  const directory = await mkdtemp(path.join(tmpdir(), "delivery-promql-"));
-  try {
-    const rules = path.join(directory, "rules.json");
-    const cases = path.join(directory, "cases.json");
-    await Bun.write(
-      path.join(directory, "templated.json"),
-      JSON.stringify(renderedRules(true)),
-    );
-    // Validates the annotation templates; the unit tests below compare labels only.
-    await $`promtool check rules ${path.join(directory, "templated.json")}`.quiet();
-    await Bun.write(rules, JSON.stringify(renderedRules(false)));
-    await Bun.write(
-      cases,
-      JSON.stringify({
-        rule_files: [rules],
-        evaluation_interval: "1m",
-        tests: [
-          ...recoveryRequiredPromtoolCases(),
+  // Validates the annotation templates; the unit tests below compare labels only.
+  await expectPromtoolCheckAndTestPass({
+    prefix: "delivery-promql-",
+    templatedRules: renderedRules(true),
+    testRules: renderedRules(false),
+    tests: [
+      ...recoveryRequiredPromtoolCases(),
+      {
+        name: "a queue alerts after the stall threshold holds, and a claim clears it",
+        interval: "1m",
+        // Each wait grows a minute per minute from ten minutes under the threshold.
+        input_series: [
+          wait("delivery-control-plane/prod", `${String(start)}+60x60`),
+          wait("arcade/prod", `${String(start)}+60x15 _x45`),
+          wait("tsmc/prod", "600+60x60"),
+          wait("other/prod", `${String(start)}+60x60`, "elsewhere"),
+        ],
+        alert_rule_test: [
           {
-            name: "a queue alerts after the stall threshold holds, and a claim clears it",
-            interval: "1m",
-            // Each wait grows a minute per minute from ten minutes under the threshold.
-            input_series: [
-              wait("delivery-control-plane/prod", `${String(start)}+60x60`),
-              wait("arcade/prod", `${String(start)}+60x15 _x45`),
-              wait("tsmc/prod", "600+60x60"),
-              wait("other/prod", `${String(start)}+60x60`, "elsewhere"),
-            ],
-            alert_rule_test: [
-              {
-                alertname: "DeliveryQueueStalled",
-                eval_time: "15m",
-                exp_alerts: [],
-              },
-              {
-                alertname: "DeliveryQueueStalled",
-                eval_time: "25m",
-                exp_alerts: [stalled("delivery-control-plane/prod")],
-              },
-            ],
-          },
-          ...recoveryIntentsPromtoolCases(),
-          ...promotionSourceHeldPromtoolCases(),
-          {
-            name: "a settled holder that keeps the platform lock alerts; running, recovering and barrier holders do not",
-            interval: "1m",
-            // Only one row can hold the lock; each series is its own scenario.
-            input_series: [
-              platformLock(
-                "delivery-control-plane/prod",
-                { status: "failed" },
-                "60+60x30",
-              ),
-              platformLock(
-                "tofu-github/prod",
-                { status: "canceled" },
-                "60+60x3 _x27",
-              ),
-              platformLock(
-                "tofu-cloudflare/prod",
-                { status: "running" },
-                "60+60x30",
-              ),
-              platformLock(
-                "cluster-admission/prod",
-                { status: "failed", recoveryRequired: true },
-                "60+60x30",
-              ),
-              platformLock(
-                "blog/prod",
-                { status: "failed", producerBarrier: true },
-                "60+60x30",
-              ),
-              platformLock(
-                "tofu-arr/prod",
-                { status: "failed", namespace: "elsewhere" },
-                "60+60x30",
-              ),
-            ],
-            alert_rule_test: [
-              {
-                alertname: "DeliveryPlatformLockStranded",
-                eval_time: "4m",
-                exp_alerts: [],
-              },
-              {
-                alertname: "DeliveryPlatformLockStranded",
-                eval_time: "10m",
-                exp_alerts: [stranded("delivery-control-plane/prod", "failed")],
-              },
-            ],
+            alertname: "DeliveryQueueStalled",
+            eval_time: "15m",
+            exp_alerts: [],
           },
           {
-            name: "a sweep release alerts for an hour by kind; an unchanged counter does not",
-            interval: "1m",
-            input_series: [
-              sweptOwnership("platform_lock", "0x10 1x100"),
-              sweptOwnership("target_lock", "2x110"),
-              sweptOwnership("active_deployment", "0x10 1x100", "elsewhere"),
-            ],
-            alert_rule_test: [
+            alertname: "DeliveryQueueStalled",
+            eval_time: "25m",
+            exp_alerts: [stalled("delivery-control-plane/prod")],
+          },
+        ],
+      },
+      ...recoveryIntentsPromtoolCases(),
+      ...promotionSourceHeldPromtoolCases(),
+      {
+        name: "a settled holder that keeps the platform lock alerts; running, recovering and barrier holders do not",
+        interval: "1m",
+        // Only one row can hold the lock; each series is its own scenario.
+        input_series: [
+          platformLock(
+            "delivery-control-plane/prod",
+            { status: "failed" },
+            "60+60x30",
+          ),
+          platformLock(
+            "tofu-github/prod",
+            { status: "canceled" },
+            "60+60x3 _x27",
+          ),
+          platformLock(
+            "tofu-cloudflare/prod",
+            { status: "running" },
+            "60+60x30",
+          ),
+          platformLock(
+            "cluster-admission/prod",
+            { status: "failed", recoveryRequired: true },
+            "60+60x30",
+          ),
+          platformLock(
+            "blog/prod",
+            { status: "failed", producerBarrier: true },
+            "60+60x30",
+          ),
+          platformLock(
+            "tofu-arr/prod",
+            { status: "failed", namespace: "elsewhere" },
+            "60+60x30",
+          ),
+        ],
+        alert_rule_test: [
+          {
+            alertname: "DeliveryPlatformLockStranded",
+            eval_time: "4m",
+            exp_alerts: [],
+          },
+          {
+            alertname: "DeliveryPlatformLockStranded",
+            eval_time: "10m",
+            exp_alerts: [stranded("delivery-control-plane/prod", "failed")],
+          },
+        ],
+      },
+      {
+        name: "a sweep release alerts for an hour by kind; an unchanged counter does not",
+        interval: "1m",
+        input_series: [
+          sweptOwnership("platform_lock", "0x10 1x100"),
+          sweptOwnership("target_lock", "2x110"),
+          sweptOwnership("active_deployment", "0x10 1x100", "elsewhere"),
+        ],
+        alert_rule_test: [
+          {
+            alertname: "DeliveryStaleOwnershipReleased",
+            eval_time: "5m",
+            exp_alerts: [],
+          },
+          {
+            alertname: "DeliveryStaleOwnershipReleased",
+            eval_time: "15m",
+            exp_alerts: [
               {
-                alertname: "DeliveryStaleOwnershipReleased",
-                eval_time: "5m",
-                exp_alerts: [],
-              },
-              {
-                alertname: "DeliveryStaleOwnershipReleased",
-                eval_time: "15m",
-                exp_alerts: [
-                  {
-                    exp_labels: { severity: "warning", kind: "platform_lock" },
-                  },
-                ],
-              },
-              {
-                alertname: "DeliveryStaleOwnershipReleased",
-                eval_time: "100m",
-                exp_alerts: [],
+                exp_labels: { severity: "warning", kind: "platform_lock" },
               },
             ],
           },
           {
-            name: "a content barrier alerts past 900s while pending or after 5m once settled without restoration",
-            interval: "1m",
-            input_series: [
-              contentBarrier(
-                "resume/prod",
-                "pending",
-                `${String(DELIVERY_CONTENT_BARRIER_STUCK_SECONDS - 180)}+60x20`,
-              ),
-              contentBarrier("blog/prod", "pending", "60+60x8 _x15"),
-              contentBarrier("storm-forum/prod", "succeeded", "10+60x20"),
-              contentBarrier(
-                "other/prod",
-                "succeeded",
-                "10+60x20",
-                "elsewhere",
-              ),
-            ],
-            alert_rule_test: [
-              {
-                alertname: "DeliveryContentBarrierStuck",
-                eval_time: "4m",
-                exp_alerts: [],
-              },
-              {
-                alertname: "DeliveryContentBarrierStuck",
-                eval_time: "6m",
-                exp_alerts: [stuckBarrier("storm-forum/prod", "succeeded")],
-              },
-              {
-                alertname: "DeliveryContentBarrierStuck",
-                eval_time: "12m",
-                exp_alerts: [
-                  stuckBarrier("resume/prod", "pending"),
-                  stuckBarrier("storm-forum/prod", "succeeded"),
-                ],
-              },
+            alertname: "DeliveryStaleOwnershipReleased",
+            eval_time: "100m",
+            exp_alerts: [],
+          },
+        ],
+      },
+      {
+        name: "a content barrier alerts past 900s while pending or after 5m once settled without restoration",
+        interval: "1m",
+        input_series: [
+          contentBarrier(
+            "resume/prod",
+            "pending",
+            `${String(DELIVERY_CONTENT_BARRIER_STUCK_SECONDS - 180)}+60x20`,
+          ),
+          contentBarrier("blog/prod", "pending", "60+60x8 _x15"),
+          contentBarrier("storm-forum/prod", "succeeded", "10+60x20"),
+          contentBarrier("other/prod", "succeeded", "10+60x20", "elsewhere"),
+        ],
+        alert_rule_test: [
+          {
+            alertname: "DeliveryContentBarrierStuck",
+            eval_time: "4m",
+            exp_alerts: [],
+          },
+          {
+            alertname: "DeliveryContentBarrierStuck",
+            eval_time: "6m",
+            exp_alerts: [stuckBarrier("storm-forum/prod", "succeeded")],
+          },
+          {
+            alertname: "DeliveryContentBarrierStuck",
+            eval_time: "12m",
+            exp_alerts: [
+              stuckBarrier("resume/prod", "pending"),
+              stuckBarrier("storm-forum/prod", "succeeded"),
             ],
           },
         ],
-      }),
-    );
-    await $`promtool test rules ${cases}`.quiet();
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
+      },
+    ],
+  });
 });
 
 test("the recovery alert describes the lock scope for each holder and names the recovery commands", () => {
