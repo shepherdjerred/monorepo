@@ -199,6 +199,12 @@ configuration run both `select-image-targets` test files at submit time.
 These check which images a change selects and whether each image covers the
 files its Dockerfile copies.
 
+Editing a package Dockerfile also checks the Renovate version hints and runs
+`application-image-inputs.test.ts`. The latter checks the image smoke stages
+against the smoke commands, including which images need temporary PostgreSQL.
+The same test runs for changes to those commands, the shared smoke Dockerfile
+or the Bake configuration. CI image Dockerfiles also trigger the pin check.
+
 Changes to the in-image smoke command table or its registration reader run
 `service-registration.test.ts`. When you change how a command is declared,
 check that the reader still finds it in the table.

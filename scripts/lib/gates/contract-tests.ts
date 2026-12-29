@@ -1,9 +1,12 @@
 import path from "node:path";
+import { RESOURCE_CHARTS } from "./definitions.ts";
 import { z } from "zod";
 import releaseConfig from "../../../release-please-config.json";
 
 const PLAYWRIGHT_PINS = "ci/scripts/images/update-ci-image-pin.test.ts";
 const CI_REPORTING = "scripts/ci/ci-reporting.test.ts";
+const IMAGE_INPUTS = "ci/scripts/images/application-image-inputs.test.ts";
+const SMOKE_COMMANDS = "ci/scripts/images/smoke-app-in-image.ts";
 
 // Only changes to selector policy or Dockerfile inputs need the live contracts.
 // In particular, changing a dependency in bun.lock does not select these tests.
@@ -49,28 +52,6 @@ const PIN_TESTS = new Set([
 
 export const TOOLCHAIN_TEST = "scripts/ci/verify/toolchain.test.ts";
 const CDK = "packages/homelab/src/cdk8s";
-// Keep task IDs stable across the integrated tree, main and train prefixes.
-// Only register resource entrypoints with a matching chart contract.
-const RESOURCE_CHARTS = [
-  "agents",
-  "analytics",
-  "antispam",
-  "artifacts",
-  "browser/index",
-  "charts",
-  "ci-cache",
-  "errors",
-  "experiments",
-  "feeds",
-  "finance/index",
-  "flags",
-  "llm-gateway",
-  "mail",
-  "mailbox/index",
-  "storm-account",
-  "storm-stats",
-  "test-engine",
-];
 const SCOUT_BACKEND = "packages/scout-for-lol/packages/backend";
 const OPS_MODEL = "packages/ops-model";
 const CATALOG_DOCUMENT = `${OPS_MODEL}/catalog-document.json`;
@@ -197,7 +178,7 @@ const SUITES: readonly Suite[] = [
       // A valid smoke command can still be invisible to the catalog reader.
       fileContract(
         "scripts/checks/service-registration.test.ts",
-        "ci/scripts/images/smoke-app-in-image.ts",
+        SMOKE_COMMANDS,
         "scripts/checks/service-registration/inputs.ts",
       ),
       {
@@ -210,12 +191,26 @@ const SUITES: readonly Suite[] = [
           (file.endsWith("/package.json") &&
             workspaces.has(path.posix.dirname(file))),
       },
-      {
-        tests: PIN_TESTS,
+      // Only the configuration test extracts version hints from Dockerfiles.
+      // Register each file once even if a pin rule and its image change together.
+      ...Array.from(PIN_TESTS, (test): Group => ({
+        tests: new Set([test]),
         affected: (file) =>
           file === "packages/version-catalog/src/catalog.json" ||
           file === "renovate.json" ||
-          PIN_TESTS.has(file),
+          PIN_TESTS.has(file) ||
+          (test === PIN_CONFIG &&
+            (file.startsWith("ci/ci-") || file.startsWith("packages/")) &&
+            file.endsWith("/Dockerfile")),
+      })),
+      {
+        tests: new Set([IMAGE_INPUTS]),
+        affected: (file) =>
+          file === IMAGE_INPUTS ||
+          file === SMOKE_COMMANDS ||
+          file === "ci/scripts/images/bake/config.ts" ||
+          file === "ci/application-image-smoke.Dockerfile" ||
+          (file.startsWith("packages/") && file.endsWith("/Dockerfile")),
       },
     ],
     args: vitestArgs("../vitest.config.ts"),
