@@ -123,7 +123,7 @@ describe("periodic-table-model", () => {
     expect(counts).toEqual({
       all: SERVICE_CATALOG.services.length,
       console: 15,
-      product: 17,
+      product: 18,
       storm: 5,
       platform: 12,
     });

@@ -32,7 +32,7 @@
     "packages/alert-dashboard": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 86833,
+        "sourceLines": 86843,
         "modules": 460,
         "transitivePairs": 9361,
         "edgesPerModule": 3.59,

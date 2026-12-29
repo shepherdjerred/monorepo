@@ -108,7 +108,7 @@ const MAIN_ROWS: readonly MainRow[] = [
   ["charts", 14, "Ch", "Charts", "console", 3, 5],
   ["ci-cache", 15, "Cc", "CI Cache", "console", 4, 5, "toolkit ci load"],
 
-  // Personal & Product Apps (17) — Center block Cols 5–10, Rows 3–5
+  // Personal & Product Apps (18) — Center block Cols 5–10, Rows 3–5
   ["media", 16, "Md", "Media", "product", 5, 3],
   ["tasknotes-server", 17, "Tn", "TaskNotes", "product", 6, 3],
   ["scout-for-lol", 18, "Sc", "Scout", "product", 7, 3],
@@ -146,6 +146,16 @@ const MAIN_ROWS: readonly MainRow[] = [
   ["antispam", 30, "As", "Antispam", "product", 7, 5],
   ["finance", 31, "Fn", "Finance", "product", 8, 5],
   ["mailbox", 32, "Mb", "Mailbox", "product", 9, 5],
+  [
+    "support",
+    50,
+    "Su",
+    "Support",
+    "product",
+    10,
+    5,
+    "toolkit support list --limit 10",
+  ],
 
   // The Storm (5) — Center block Row 6, Cols 5–9
   ["minecraft", 33, "Mc", "Minecraft", "storm", 5, 6, "toolkit mc status"],
