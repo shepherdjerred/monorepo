@@ -1,8 +1,10 @@
 import type { PlaywrightSelection } from "./playwright-targets.ts";
 
-const MEDIA = "@shepherdjerred/media";
-const TASKNOTES = "@shepherdjerred/tasknotes-web";
-const MEDIA_PACKAGES = new Set([MEDIA, TASKNOTES]);
+const MEDIA_PACKAGES = new Set([
+  "@shepherdjerred/media",
+  "@shepherdjerred/tasknotes-web",
+  "@shepherdjerred/delivery",
+]);
 const APPS_PAIR = ["@shepherdjerred/artifacts", "@shepherdjerred/tracker"];
 const APPS_PACKAGES = new Set([...APPS_PAIR, "@shepherdjerred/console-audit"]);
 
@@ -56,12 +58,12 @@ export function browserTaskConcurrency(
   partition: PlaywrightPartition,
   packages: readonly string[],
 ): 1 | 2 {
-  // Three Media workers and one TaskNotes worker use independent fixture
-  // servers, ports and reports. Keep any new pairing serial by default.
+  // These suites use separate servers, ports and reports. Delivery can run
+  // two harnesses within one task, so cap even the full set at two slots.
   if (partition === "media") {
-    return packages.length === 2 &&
-      packages.includes(MEDIA) &&
-      packages.includes(TASKNOTES)
+    return packages.length >= 2 &&
+      new Set(packages).size === packages.length &&
+      packages.every((name) => MEDIA_PACKAGES.has(name))
       ? 2
       : 1;
   }

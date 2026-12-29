@@ -4,6 +4,7 @@ import { globalPaths } from "../migration-core.ts";
 import {
   PLAYWRIGHT_TARGETS,
   additionalPlaywrightInstallFilters,
+  playwrightReportFilename,
   playwrightTask,
   playwrightTasks,
   selectPlaywrightTargets,
@@ -182,9 +183,9 @@ describe("Playwright partition assignment", () => {
   test.each([
     {
       changed: ["packages/delivery/src/client/app.tsx"],
-      primary: ["@shepherdjerred/delivery"],
+      primary: [],
       apps: ["@shepherdjerred/console-audit"],
-      media: [],
+      media: ["@shepherdjerred/delivery"],
     },
     {
       changed: ["packages/artifacts/src/client/app.tsx"],
@@ -207,12 +208,17 @@ describe("Playwright partition assignment", () => {
     {
       changed: [
         "packages/delivery/src/client/app.tsx",
+        "packages/alert-dashboard/src/client/app.tsx",
         "packages/tasknotes-server/src/web-ui.ts",
         "packages/media/src/client/library/page.tsx",
       ],
-      primary: ["@shepherdjerred/delivery"],
+      primary: ["@shepherdjerred/alert-dashboard"],
       apps: ["@shepherdjerred/console-audit"],
-      media: ["@shepherdjerred/tasknotes-web", "@shepherdjerred/media"],
+      media: [
+        "@shepherdjerred/delivery",
+        "@shepherdjerred/tasknotes-web",
+        "@shepherdjerred/media",
+      ],
     },
     { changed: ["README.md"], primary: [], apps: [], media: [] },
   ])(
@@ -474,7 +480,7 @@ describe("Vitest browser-mode targets", () => {
     ]);
   });
 
-  test("runs every other browser target as a Playwright project", () => {
+  test("preserves the primary task for Playwright and Vitest targets", () => {
     const tasks = new Map(
       PLAYWRIGHT_TARGETS.map((target) => [
         target.package,
@@ -487,16 +493,20 @@ describe("Vitest browser-mode targets", () => {
     expect(tasks.get("@shepherdjerred/console-audit")).toBe("test:browser");
     expect(tasks.get("@scout-for-lol/design-system")).toBe("test:browser");
     expect(tasks.get("@scout-for-lol/app")).toBe("test:browser");
-
-    const alertTarget = PLAYWRIGHT_TARGETS.find(
-      (target) => target.package === "@shepherdjerred/alert-dashboard",
-    );
-    expect(alertTarget).toBeDefined();
-    if (alertTarget !== undefined) {
-      expect(playwrightTasks(alertTarget)).toEqual([
-        "test:e2e",
-        "test:browser",
-      ]);
-    }
   });
+
+  test.each(["delivery", "alert-dashboard"])(
+    "tracks independent Playwright and Vitest reports for %s",
+    (name) => {
+      const target = PLAYWRIGHT_TARGETS.find(
+        (entry) => entry.package === `@shepherdjerred/${name}`,
+      );
+      if (target === undefined) throw new Error(`Missing target for ${name}`);
+      expect(target.reportDirectory).toBe(`shepherdjerred__${name}`);
+      expect(playwrightTasks(target)).toEqual(["test:e2e", "test:browser"]);
+      expect(
+        playwrightTasks(target).map((task) => playwrightReportFilename(task)),
+      ).toEqual(["playwright.xml", "vitest-browser.xml"]);
+    },
+  );
 });

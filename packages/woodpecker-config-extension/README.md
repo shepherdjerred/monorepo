@@ -46,8 +46,9 @@ On main, the checked-out runner splits the selected browser projects across
 three workflows. `playwright-apps-e2e` runs Artifacts, Tracker and the
 console audit. The audit uses the same built Tracker and Artifacts clients
 as their browser suites when they run together.
-`playwright-media-e2e` runs Media and TaskNotes (`tasknotes-web`) to share
-the cost of cold browser runs. `playwright-e2e` runs the remaining selected
+`playwright-media-e2e` runs Media, TaskNotes (`tasknotes-web`) and Delivery.
+This lets Delivery run alongside Media while the primary workflow checks
+the other consoles. `playwright-e2e` runs the remaining selected
 projects and produces the tested site bundles. The workflows
 have independent 30-minute limits and must succeed before Sites can publish and
 Delivery can register the release. Each has its own diagnostic artifact.
@@ -56,10 +57,12 @@ When both Tracker and Artifacts are selected, the Apps workflow gives Turbo
 two slots in the same pod, including when the console audit also runs.
 The audit starts separate fixture servers and writes its own browser report.
 
-The Media workflow gives Turbo two slots only for the exact pair of Media
-and TaskNotes. Their fixture servers use separate ports and report directories.
-Media runs three Playwright workers and TaskNotes runs one. Other selections
-use one Turbo slot, including unpartitioned browser image promotion checks.
+The Media workflow gives Turbo two slots when at least two of its three
+projects run. Their fixture servers use separate ports and report directories.
+Media runs three Playwright workers and TaskNotes runs one. Delivery runs two
+single-worker harnesses and writes separate Playwright and Vitest browser
+reports. A single project and unpartitioned browser image promotion checks
+use one Turbo slot.
 
 For a default-branch push, the extension checks up to five recent pushes for
 one where all three browser workflows and their commands succeeded together.
