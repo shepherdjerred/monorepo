@@ -7,6 +7,7 @@ fabric-api = "0.169.0+26.3"
 fabric-loom = "1.19.7"
 jackson-annotations = "2.23"
 paper = "26.3.build.273-stable"
+canvas = "2fd2f0eeaf36d4103dea260d0bcf014b0e8c3d59"
 jspecify = "1.0.1"
 errorprone = "2.53.0"
 nullaway = "0.14.4"
@@ -59,6 +60,7 @@ google-java-format = { module = "com.google.googlejavaformat:google-java-format"
 pmd-java = { module = "net.sourceforge.pmd:pmd-java", version.ref = "pmd" }
 jacoco-agent = { module = "org.jacoco:org.jacoco.agent", version.ref = "jacoco" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+canvas-paper = { module = "com.github.Chubbyduck1.Canvas:canvas-paper", version.ref = "canvas" }
 jspecify = { module = "org.jspecify:jspecify", version.ref = "jspecify" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }

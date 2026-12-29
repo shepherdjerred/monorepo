@@ -87,6 +87,10 @@ final class LockGuard {
     return placers;
   }
 
+  com.shepherdjerred.thestorm.towns.domain.lock.LockSharing sharing(UUID owner, Block block) {
+    return LockPlacement.sharing(towns, kinds, owner, block);
+  }
+
   /** True in a world a minigame sealed, where no container is ever locked. */
   boolean isSealed(World world) {
     return sealed.isSealed(world);
@@ -113,9 +117,9 @@ final class LockGuard {
     return keptAt(entity.getLocation().getBlock());
   }
 
-  /** True when {@code player} belongs to a town or camp, whose members share new locks. */
-  boolean inTown(UUID player) {
-    return towns.townOf(player).isPresent();
+  Optional<LockAccess.Right> remaining(Lock lock, UUID target, boolean group) {
+    return access.open(
+        lock, target, false, new LockAccess.Approach(Optional.empty(), false, group));
   }
 
   /** A lock stored at {@code block} even when that block is not itself a container. */
@@ -195,15 +199,9 @@ final class LockGuard {
    * work a switch there may open {@code lock}.
    */
   private Optional<LockAccess.RedstoneRefusal> controlsRefusal(Lock lock, Land land) {
-    if (!(land instanceof Land.TownLand(var claim))) {
-      return Optional.of(LockAccess.RedstoneRefusal.WILDERNESS);
-    }
-    var town = towns.town(claim.townId()).orElse(null);
-    if (town == null) {
-      return Optional.of(LockAccess.RedstoneRefusal.WILDERNESS);
-    }
-    return LockAccess.controlsRefusal(
-        lock, claim, town.members().keySet(), claim.resident().orElseGet(town::owner));
+    return land instanceof Land.TownLand(var claim)
+        ? LockPlacement.controlsRefusal(towns, lock, claim)
+        : Optional.of(LockAccess.RedstoneRefusal.WILDERNESS);
   }
 
   private boolean controlsOpenTo(Lock lock, Land land) {
@@ -364,6 +362,10 @@ final class LockGuard {
 
   boolean mayBreak(UUID player, boolean bypass, List<Block> blocks) {
     return permits(player, bypass, blocks, Operation.BREAK);
+  }
+
+  Optional<UUID> sharedTown(Lock lock) {
+    return LockPlacement.sharedTown(towns, lock);
   }
 
   /**

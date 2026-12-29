@@ -20,14 +20,14 @@ final class LockSettingsListener implements Listener {
   private final LockService service;
   private final LockFriends friends;
   private final Scheduler scheduler;
-  private final LookedAtLock lookedAt;
+  private final LockWorkshop workshop;
 
   LockSettingsListener(
-      LockService service, LockFriends friends, Scheduler scheduler, LookedAtLock lookedAt) {
+      LockService service, LockFriends friends, Scheduler scheduler, LockWorkshop workshop) {
     this.service = service;
     this.friends = friends;
     this.scheduler = scheduler;
-    this.lookedAt = lookedAt;
+    this.workshop = workshop;
   }
 
   @EventHandler(priority = EventPriority.LOWEST)
@@ -57,13 +57,12 @@ final class LockSettingsListener implements Listener {
       return;
     }
     var id = player.getUniqueId();
-    // Persist copies the lock the player looks at when it turns on; a menu does not move their
-    // view.
-    var turningPersistOn =
-        mode.get() == LockModes.Mode.PERSIST && !service.modes().get(id).persist();
-    var next =
-        service.toggleMode(
-            id, mode.get(), turningPersistOn ? lookedAt.of(player) : Optional.empty());
+    if (mode.get() == LockModes.Mode.PERSIST) {
+      player.closeInventory();
+      workshop.persist(player);
+      return;
+    }
+    var next = service.toggleMode(id, mode.get(), Optional.empty());
     menu.render(new LockSettingsMenu.View(next, friends.count(player.getUniqueId())));
   }
 }

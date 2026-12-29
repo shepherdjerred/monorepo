@@ -155,12 +155,12 @@ public final class MembershipService {
         .toList();
   }
 
-  /** {@code player} leaves; once saved, their locks in the town's claims pass to its owner. */
+  /** Once saved, {@code player}'s home returns to shared use. Their locks stay theirs. */
   public Result<Change<Town>, List<TownProblem>> leave(UUID player) {
     return departing(player, player, () -> Membership.leave(player, state()));
   }
 
-  /** {@code target} is kicked; once saved, their locks in the town's claims pass to its owner. */
+  /** Kicking {@code target} ends their home and claim invitations after the write commits. */
   public Result<Change<Town>, List<TownProblem>> kick(UUID actor, PlayerRef target) {
     return departing(actor, target.id(), () -> Membership.kick(actor, target, state()));
   }
@@ -337,17 +337,18 @@ public final class MembershipService {
     players.addAll(updated.members().keySet());
     players.add(departed);
     var write = settling.store().saveDeparture(updated, departed);
-    // A departing player loses protection access immediately, including explicit claim trust.
-    // Settling reloads the stored state if the write fails.
-    state().replaceTown(updated);
-    state().removeClaimTrust(updated.id(), departed);
-    state().releasePersonalChunks(updated.id(), departed);
-    settling.events().landChanged(updated.id());
+    // Keep the old home private while the departure is pending, including during a failed save.
     return settling.persistResult(
         updated,
         write,
         new Settling.Busy(updated.id(), players, Set.of()),
-        ids -> hooks.departures().left(updated.id(), departed, ids));
+        ids -> {
+          state().replaceTown(updated);
+          state().removeClaimTrust(updated.id(), departed);
+          state().releasePersonalChunks(updated.id(), departed);
+          settling.events().landChanged(updated.id());
+          hooks.departures().left(updated.id(), departed, ids);
+        });
   }
 
   private Result<Town, List<TownProblem>> named(String townName) {

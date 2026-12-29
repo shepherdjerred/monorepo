@@ -13,10 +13,7 @@ import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
-import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
-import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimLimits;
-import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPolicy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import com.shepherdjerred.thestorm.towns.domain.town.MembershipPolicy;
@@ -27,7 +24,6 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.List;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,15 +49,7 @@ final class TreasuryTest {
           TownEvents.NONE);
   private final TownService towns =
       new TownService(
-          settling,
-          new Claiming(
-              new ClaimPolicy(
-                  Set.of(Fixtures.WORLD),
-                  2,
-                  new ClaimAllowance(10, List.of(1, 2, 3, 4, 5)),
-                  Set.of(),
-                  new AutoClaim(8))),
-          player -> OptionalInt.empty());
+          settling, new Claiming(Fixtures.claimPolicy()), player -> OptionalInt.empty());
   private final MembershipService members =
       new MembershipService(
           settling,

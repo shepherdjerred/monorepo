@@ -24,7 +24,7 @@ public final class AuxiliaryArchive {
         @com.fasterxml.jackson.annotation.JsonProperty("version") int version,
         @com.fasterxml.jackson.annotation.JsonProperty("shops") byte[] shops,
         @com.fasterxml.jackson.annotation.JsonProperty("locks") List<Lock> locks) {
-      if (version != 2) {
+      if (version != 3) {
         throw new IllegalArgumentException("unknown plot auxiliary archive version");
       }
       this.version = version;
@@ -58,7 +58,14 @@ public final class AuxiliaryArchive {
       Map<UUID, LockGrant> trusted,
       Lock.Options options) {
     Lock migrate() {
-      return new Lock(id, owner, blocks, trusted, options, Lock.Restoration.NONE);
+      return new Lock(
+          id,
+          owner,
+          blocks,
+          trusted,
+          options,
+          Lock.Restoration.NONE,
+          com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
     }
   }
 
@@ -99,7 +106,8 @@ public final class AuxiliaryArchive {
   }
 
   public static Contents decode(byte[] bytes) {
-    var version = JSON.readTree(bytes).get("version");
+    var wire = JSON.readTree(bytes);
+    var version = wire.get("version");
     if (version == null || !version.isIntegralNumber()) {
       throw new IllegalStateException("plot auxiliary archive has no integer version");
     }
@@ -116,7 +124,23 @@ public final class AuxiliaryArchive {
                         "invalid version-one plot archive: " + problems);
                   });
       return new Contents(
-          2, legacy.shops(), legacy.locks().stream().map(LegacyLock::migrate).toList());
+          3, legacy.shops(), legacy.locks().stream().map(LegacyLock::migrate).toList());
+    }
+    if (version.intValue() == 2
+        && wire instanceof tools.jackson.databind.node.ObjectNode root
+        && root.get("locks") instanceof tools.jackson.databind.node.ArrayNode locks) {
+      // Version two had restoration metadata but no pinned audiences, shape or deadlines.
+      for (var lock : locks) {
+        if (!(lock instanceof tools.jackson.databind.node.ObjectNode entry)
+            || entry.has("sharing")) {
+          throw new IllegalStateException("invalid version-two lock");
+        }
+        entry.set(
+            "sharing",
+            JSON.valueToTree(com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT));
+      }
+      root.put("version", 3);
+      return decode(JSON.writeValueAsBytes(root));
     }
     return StrictYaml.parseJson(
             "plot auxiliary",

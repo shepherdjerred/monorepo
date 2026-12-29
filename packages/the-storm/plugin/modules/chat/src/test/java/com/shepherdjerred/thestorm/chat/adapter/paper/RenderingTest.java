@@ -91,11 +91,12 @@ final class RenderingTest {
   @Test
   void channelCommandsAreDistinct() {
     assertThat(Arrays.stream(ChannelKey.values()).map(ChatCommands::label))
-        .containsExactly("g", "war", "sc", "tc", "t", "dead");
+        .containsExactly("g", "war", "sc", "tc", "nc", "t", "dead");
     assertThat(labels(ChannelKey.GLOBAL)).containsExactly("g", "global");
     assertThat(labels(ChannelKey.WAR)).containsExactly("war", "wc");
     assertThat(labels(ChannelKey.STAFF)).containsExactly("sc", "staffchat", "ac", "adminchat");
     assertThat(labels(ChannelKey.TOWN)).containsExactly("tc", "townchat");
+    assertThat(labels(ChannelKey.NATION)).containsExactly("nc", "nationchat");
   }
 
   @Test

@@ -62,21 +62,38 @@ public final class SafetyChatRoutes {
         return "dm:" + String.join(":", pair);
       }
       if (!java.util.Set.of(
-              "g", "global", "war", "wc", "sc", "tc", "t", "team", "teammsg", "tm", "say", "dead",
-              "me")
+              "g",
+              "global",
+              "war",
+              "wc",
+              "sc",
+              "tc",
+              "t",
+              "team",
+              "teammsg",
+              "tm",
+              "say",
+              "dead",
+              "me",
+              "nc",
+              "nationchat")
           .contains(label)) return "private-command:" + player + ":" + label;
-      chosen =
-          switch (label) {
-            case "g", "global", "say" -> ChannelKey.GLOBAL;
-            case "war", "wc" -> ChannelKey.WAR;
-            case "sc" -> ChannelKey.STAFF;
-            case "tc" -> ChannelKey.TOWN;
-            case "t", "team", "teammsg", "tm" -> ChannelKey.TEAM;
-            case "dead" -> ChannelKey.DEAD;
-            default -> chosen;
-          };
+      chosen = channel(label, chosen);
       message = pieces.length >= 2 ? text.substring(text.indexOf(' ') + 1) : "";
     }
     return chat.audience(player, chosen, message, text.startsWith("/"));
+  }
+
+  private static ChannelKey channel(String label, ChannelKey chosen) {
+    return switch (label) {
+      case "g", "global", "say" -> ChannelKey.GLOBAL;
+      case "war", "wc" -> ChannelKey.WAR;
+      case "sc" -> ChannelKey.STAFF;
+      case "tc" -> ChannelKey.TOWN;
+      case "nc", "nationchat" -> ChannelKey.NATION;
+      case "t", "team", "teammsg", "tm" -> ChannelKey.TEAM;
+      case "dead" -> ChannelKey.DEAD;
+      default -> chosen;
+    };
   }
 }

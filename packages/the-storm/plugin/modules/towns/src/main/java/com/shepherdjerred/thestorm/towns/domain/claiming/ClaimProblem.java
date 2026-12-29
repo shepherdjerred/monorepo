@@ -48,6 +48,16 @@ public sealed interface ClaimProblem {
   /** A change to this town or chunk is still being saved. */
   record Busy() implements ClaimProblem {}
 
+  record InvalidRadius(int maximum) implements ClaimProblem {}
+
+  record ChangedPreview() implements ClaimProblem {}
+
+  record OutpostOnly() implements ClaimProblem {}
+
+  record NoSlot() implements ClaimProblem {}
+
+  record PublicRoute() implements ClaimProblem {}
+
   /** Claim trust is for outsiders; the named player is already a member of the town. */
   record TrustsMember(String player) implements ClaimProblem {}
 
@@ -58,6 +68,12 @@ public sealed interface ClaimProblem {
   record NotTrusted(String player) implements ClaimProblem {}
 
   /** This chunk is already that member's. */
+  record FixedCenter() implements ClaimProblem {}
+
+  record OutsideBuildersOff() implements ClaimProblem {}
+
+  record UnavailableHome() implements ClaimProblem {}
+
   record AlreadyPersonal() implements ClaimProblem {}
 
   /** This chunk already belongs to the whole group. */

@@ -105,6 +105,27 @@ final class WorldRulesMatrixTest {
     return Arrays.asList(header).subList(2, header.length);
   }
 
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.EnumSource(WorldEffect.class)
+  void aHomeSharesItsBorderOnlyWithTheSameResident(WorldEffect effect) {
+    var home =
+        new Land.TownLand(
+            Fixtures.claim(TOWN_A, 0, 0).withResident(java.util.Optional.of(Fixtures.MEMBER)));
+    var other =
+        new Land.TownLand(
+            Fixtures.claim(TOWN_A, 1, 0).withResident(java.util.Optional.of(Fixtures.OWNER)));
+    var same =
+        new Land.TownLand(
+            Fixtures.claim(TOWN_A, 2, 0).withResident(java.util.Optional.of(Fixtures.MEMBER)));
+    assertThat(WorldRules.allows(effect, home, other)).isFalse();
+    assertThat(WorldRules.allows(effect, home, A2)).isFalse();
+    assertThat(WorldRules.allows(effect, A2, home)).isFalse();
+    assertThat(WorldRules.allows(effect, WILD, home)).isFalse();
+    assertThat(WorldRules.allows(effect, home, same)).isEqualTo(WorldRules.allows(effect, A1, A2));
+    assertThat(WorldRules.allows(effect, home, WILD))
+        .isEqualTo(WorldRules.allows(effect, A1, WILD));
+  }
+
   static Stream<Arguments> cells() {
     var columns = header();
     return MATRIX

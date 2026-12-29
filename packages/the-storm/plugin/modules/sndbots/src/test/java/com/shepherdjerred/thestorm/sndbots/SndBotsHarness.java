@@ -217,6 +217,7 @@ public final class SndBotsHarness implements AutoCloseable {
                     "[W][<prefix><player>]: <message>",
                     "[S][<prefix><player>]: <message>",
                     "[T][<prefix><player>]: <message>",
+                    "[N][<prefix><player>]: <message>",
                     "[Tm][<prefix><player>]: <message>",
                     "[D][<prefix><player>]: <message>"),
                 "[<channel>] * <prefix><player> <message>",

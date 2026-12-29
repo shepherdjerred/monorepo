@@ -21,7 +21,7 @@ final class AuxiliaryArchiveTest {
   private static final BlockPos CHEST = new BlockPos("world", 99, 64, -88);
 
   @Test
-  void jointOwnersAndProvenanceSurviveVersionTwo() {
+  void jointOwnersAndProvenanceSurviveVersionThree() {
     var lock =
         new Lock(
             UUID.randomUUID(),
@@ -30,13 +30,20 @@ final class AuxiliaryArchiveTest {
             Map.of(),
             Lock.Options.NONE,
             new Lock.Restoration(
-                UUID.randomUUID(), "parcel:shared", Map.of(OWNER, "Anteron", OTHER, "Zah262")));
+                UUID.randomUUID(), "parcel:shared", Map.of(OWNER, "Anteron", OTHER, "Zah262")),
+            com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
     var encoded =
-        AuxiliaryArchive.encode(new AuxiliaryArchive.Contents(2, new byte[] {1, 2}, List.of(lock)));
+        AuxiliaryArchive.encode(new AuxiliaryArchive.Contents(3, new byte[] {1, 2}, List.of(lock)));
     var actual = AuxiliaryArchive.decode(encoded);
-    assertThat(actual.version()).isEqualTo(2);
+    assertThat(actual.version()).isEqualTo(3);
     assertThat(actual.shops()).containsExactly(1, 2);
     assertThat(actual.locks()).containsExactly(lock);
+    var json = JsonMapper.builder().build();
+    var legacy = (tools.jackson.databind.node.ObjectNode) json.readTree(encoded);
+    legacy.put("version", 2);
+    ((tools.jackson.databind.node.ObjectNode) legacy.get("locks").get(0)).remove("sharing");
+    assertThat(AuxiliaryArchive.decode(json.writeValueAsBytes(legacy)).locks())
+        .containsExactly(lock);
   }
 
   @Test
@@ -51,7 +58,7 @@ final class AuxiliaryArchiveTest {
             .writeValueAsBytes(
                 new AuxiliaryArchive.LegacyContents(1, new byte[] {3}, List.of(legacy)));
     var migrated = AuxiliaryArchive.decode(encoded);
-    assertThat(migrated.version()).isEqualTo(2);
+    assertThat(migrated.version()).isEqualTo(3);
     assertThat(migrated.shops()).containsExactly(3);
     assertThat(migrated.locks()).containsExactly(ordinary);
   }
@@ -63,7 +70,7 @@ final class AuxiliaryArchiveTest {
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() ->
             AuxiliaryArchive.decode(
-                "{\"version\":3,\"shops\":\"\",\"locks\":[]}"
+                "{\"version\":4,\"shops\":\"\",\"locks\":[]}"
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8)))
         .isInstanceOf(IllegalStateException.class);
     assertThatThrownBy(() ->

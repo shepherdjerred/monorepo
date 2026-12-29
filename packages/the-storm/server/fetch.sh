@@ -4,6 +4,7 @@
 #
 #   fetch.sh plugins <plugins.json> <out-dir>
 #   fetch.sh nav <nav-manifest.json> <out-dir>
+#   fetch.sh menu <storm-menu.json> <out-dir>
 #
 # `plugins` produces <out>/paper/<file>, <out>/paper-defaults/<file> and
 # <out>/plugins/<file>. `nav` produces <out>/<path> for every baked rwf
@@ -40,8 +41,16 @@ case $kind in
     # The object keeps the mesh's extension: the public site serves no path without one.
     each '{baseUrl} + .objects[] | {url: "\(.baseUrl)/\(.sha256).sndnav", sha256, file: .path}' .
     ;;
+  menu)
+    sha=$(jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))' "$manifest")
+    sha1=$(jq -er '.sha1 | select(test("^[a-f0-9]{40}$"))' "$manifest")
+    url="https://public.sjer.red/the-storm/packs/sha256/$sha.zip"
+    jq -e --arg url "$url" '.url == $url' "$manifest" > /dev/null
+    fetch "$url" "$sha" "$out/storm-menu.zip"
+    echo "$sha1  $out/storm-menu.zip" | sha1sum --check --strict -
+    ;;
   *)
-    echo "usage: fetch.sh plugins|nav <manifest> <out-dir>" >&2
+    echo "usage: fetch.sh plugins|nav|menu <manifest> <out-dir>" >&2
     exit 1
     ;;
 esac

@@ -498,7 +498,7 @@ final class JooqTownsStoreTest {
   }
 
   @Test
-  void departureTransfersOnlyLocksWhollyOnItsClaimsAndRemovesNewOwnerTrust() throws Exception {
+  void departureKeepsTheOriginalOwnerAndNamedInvitationsEvenOnTownLand() throws Exception {
     var locks = new JooqLocksStore(database);
     await(store.createTown(Fixtures.townA()));
     await(store.createTown(Fixtures.townB()));
@@ -511,7 +511,8 @@ final class JooqTownsStoreTest {
             Set.of(new BlockPos("world", 0, 64, 0)),
             Map.of(OWNER, LockGrant.USE),
             new Lock.Options(true, true),
-            Lock.Restoration.NONE);
+            Lock.Restoration.NONE,
+            com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
     var split =
         Lock.of(
             UUID.randomUUID(),
@@ -528,22 +529,20 @@ final class JooqTownsStoreTest {
             Set.of(new BlockPos("world", 2, 64, 0)),
             Map.of(),
             Lock.Options.NONE,
-            new Lock.Restoration(UUID.randomUUID(), "heritage:town", Map.of(MEMBER, "Member")));
-    await(locks.save(inside));
-    await(locks.save(split));
-    await(locks.save(foreign));
-    await(locks.save(historical));
+            new Lock.Restoration(UUID.randomUUID(), "heritage:town", Map.of(MEMBER, "Member")),
+            com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
+    await(locks.saveAll(List.of(inside, split, foreign, historical)));
 
     var updated = Fixtures.townA().withoutMember(MEMBER);
-    assertThat(await(store.saveDeparture(updated, MEMBER))).containsExactly(inside.id());
+    assertThat(await(store.saveDeparture(updated, MEMBER))).isEmpty();
 
     assertThat(load().towns()).contains(updated);
     assertThat(await(locks.loadAll()))
-        .containsExactlyInAnyOrder(inside.ownedBy(OWNER), split, foreign, historical);
+        .containsExactlyInAnyOrder(inside, split, foreign, historical);
   }
 
   @Test
-  void failedLockTransferRollsBackMembership() throws Exception {
+  void failedDepartureRollsBackMembershipWithoutReassigningLocks() throws Exception {
     var locks = new JooqLocksStore(database);
     var original = Fixtures.townA();
     await(store.createTown(original));
@@ -555,8 +554,8 @@ final class JooqTownsStoreTest {
     await(
         database.write(dsl -> {
           dsl.execute(
-              "CREATE TRIGGER fail_lock_transfer BEFORE UPDATE OF owner_id ON towns_lock "
-                  + "BEGIN SELECT RAISE(FAIL, 'lock write failed'); END");
+              "CREATE TRIGGER fail_departure BEFORE DELETE ON towns_member "
+                  + "BEGIN SELECT RAISE(FAIL, 'departure failed'); END");
           return 0;
         }));
 

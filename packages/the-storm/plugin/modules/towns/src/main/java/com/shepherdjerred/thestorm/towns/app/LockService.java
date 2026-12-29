@@ -1,7 +1,6 @@
 package com.shepherdjerred.thestorm.towns.app;
 
 import com.shepherdjerred.thestorm.core.result.Result;
-import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAttempt;
@@ -11,6 +10,7 @@ import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockPolicy;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockProblem;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockRules;
+import com.shepherdjerred.thestorm.towns.domain.lock.LockSharing;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRules;
@@ -20,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
@@ -44,9 +43,6 @@ public final class LockService {
 
   /** Saves outstanding per lock id. */
   private final Map<UUID, Integer> busy = new HashMap<>();
-
-  /** Tracks each player's newest mode write until it settles. */
-  private final Map<UUID, CompletableFuture<Void>> latestModeWrites = new HashMap<>();
 
   private boolean reloading;
 
@@ -92,7 +88,15 @@ public final class LockService {
   }
 
   /** The type and password of a lock being created. A blank password is only valid for private. */
-  public record Requested(LockType type, String password) {
+  public record Requested(LockType type, String password, LockSharing sharing) {
+
+    public Requested(LockType type, String password) {
+      this(type, password, LockSharing.DEFAULT);
+    }
+
+    public Requested withSharing(LockSharing settings) {
+      return new Requested(type, password, settings);
+    }
 
     public static final Requested PRIVATE = new Requested(LockType.PRIVATE, "");
   }
@@ -133,8 +137,8 @@ public final class LockService {
         .map(lock -> {
           var typed =
               type == LockType.PRIVATE && password.isEmpty()
-                  ? applyTemplate(player, lock)
-                  : lock.withType(type, password);
+                  ? applyTemplate(player, lock.withSharing(requested.sharing()))
+                  : lock.withSharing(requested.sharing()).withType(type, password);
           book.put(typed);
           return persist(typed, store.save(typed));
         });
@@ -182,13 +186,23 @@ public final class LockService {
    */
   public Result<Change<Lock>, List<LockProblem>> trust(
       UUID player, BlockPos block, PlayerRef target, Optional<LockGrant> grant) {
-    return change(block, lock -> LockRules.trust(player, lock, target, grant));
+    return trust(player, block, new LockGrant.Named(target, grant, Optional.empty()));
+  }
+
+  public Result<Change<Lock>, List<LockProblem>> trust(
+      UUID player, BlockPos block, LockGrant.Named invitation) {
+    return change(block, lock -> LockRules.trust(player, lock, invitation));
   }
 
   /** Shares the lock on {@code block} with its owner's town (opening only), or stops sharing. */
   public Result<Change<Lock>, List<LockProblem>> shareWithTown(
       UUID player, BlockPos block, boolean on) {
-    return change(block, lock -> LockRules.shareWithTown(player, lock, on));
+    return shareWithTown(player, block, on, Optional.empty());
+  }
+
+  public Result<Change<Lock>, List<LockProblem>> shareWithTown(
+      UUID player, BlockPos block, boolean on, Optional<UUID> town) {
+    return change(block, lock -> LockRules.shareWithTown(player, lock, on, town));
   }
 
   /** Shares the lock on {@code block} with its owner's friends (opening only), or stops. */
@@ -222,22 +236,7 @@ public final class LockService {
 
   /** Gives the lock at {@code block} to {@code owner}. An admin action, not an owner action. */
   public Result<Change<Lock>, List<LockProblem>> forceOwner(BlockPos block, UUID owner) {
-    return change(
-        block,
-        lock -> {
-          if (lock.isEmpty()) {
-            return Result.err(List.of(new LockProblem.NotLocked()));
-          }
-          var found = lock.get();
-          if (found.restoration().imported()) {
-            return Result.err(List.of(new LockProblem.NotYourLock()));
-          }
-          if (found.owner().equals(owner)) {
-            return Result.err(
-                List.of(new LockProblem.Unchanged(TownsCopy.explainLockSettingOwner(), true)));
-          }
-          return Result.ok(found.ownedBy(owner));
-        });
+    return change(block, lock -> LockRules.transfer(lock, owner));
   }
 
   /** Removes each lock. Exempt locks are the caller's to filter out first. */
@@ -278,7 +277,12 @@ public final class LockService {
 
   /** Changes the mode and returns its confirmed persistence completion. */
   public Change<LockModes> setModeSaved(UUID player, LockModes.Mode mode, boolean on) {
-    return storeModes(player, modes.get(player).with(mode, on, Optional.empty()));
+    return setModeSaved(player, mode, on, Optional.empty());
+  }
+
+  public Change<LockModes> setModeSaved(
+      UUID player, LockModes.Mode mode, boolean on, Optional<UUID> template) {
+    return storeModes(player, modes.get(player).with(mode, on, template));
   }
 
   /** Records that {@code player} was told where the lock settings are. */
@@ -287,25 +291,27 @@ public final class LockService {
   }
 
   private Change<LockModes> storeModes(UUID player, LockModes next) {
-    modes.put(player, next);
-    var saved = new CompletableFuture<Void>();
-    latestModeWrites.put(player, saved);
-    var _ =
-        store
-            .saveMode(player, next)
-            .whenCompleteAsync(
-                (ok, failure) -> {
-                  var latest = latestModeWrites.remove(player, saved);
-                  if (failure == null) {
-                    modes.committed(player, next);
-                    saved.complete(null);
-                  } else {
-                    if (latest) modes.put(player, modes.stored(player));
-                    reload(saved, failure);
-                  }
-                },
-                clocks.mainThread());
-    return new Change<>(next, saved);
+    return modes.store(
+        player,
+        next,
+        store.saveMode(player, next),
+        new ModeBook.Saving(clocks.mainThread(), this::reload));
+  }
+
+  public LockBatchWriter batches() {
+    return new LockBatchWriter(this, store, clocks);
+  }
+
+  boolean busy(Lock lock) {
+    return isBusy(Optional.of(lock));
+  }
+
+  void reserve(Lock lock) {
+    busy.merge(lock.id(), 1, Integer::sum);
+  }
+
+  void changed(UUID actor) {
+    saves.saved(actor);
   }
 
   /** Turns {@code flag} on or off for the lock on {@code block}. */
@@ -320,7 +326,7 @@ public final class LockService {
     if (isBusy(lock)) {
       return refusedBusy();
     }
-    return rule.apply(lock)
+    return rule.apply(lock.map(found -> found.activeAt(now())))
         .map(updated -> {
           return persist(updated, store.save(updated), () -> book.put(updated));
         });
@@ -336,32 +342,16 @@ public final class LockService {
     if (!sticky.persist()) {
       return lock;
     }
-    return sticky.template().flatMap(book::byId).map(lock::styledLike).orElse(lock);
+    return sticky
+        .template()
+        .flatMap(book::byId)
+        .filter(source -> source.owner().equals(player) && !source.restoration().imported())
+        .map(source -> lock.styledLike(source.activeAt(now())))
+        .orElse(lock);
   }
 
   private boolean ownersSettling(Lock lock) {
     return lock.owners().stream().anyMatch(ownerBusy);
-  }
-
-  /** Applies the exact lock ids already transferred with a committed membership write. */
-  public List<Lock> applyCommittedHandover(Set<UUID> lockIds, UUID from, UUID to) {
-    var original = new ArrayList<Lock>();
-    for (var id : lockIds) {
-      var lock =
-          book.byId(id)
-              .orElseThrow(() -> new IllegalStateException("committed lock is absent: " + id));
-      if (!lock.owner().equals(from)) {
-        throw new IllegalStateException("committed lock has unexpected owner: " + id);
-      }
-      original.add(lock);
-    }
-    var handed = new ArrayList<Lock>();
-    for (var lock : original) {
-      var taken = lock.ownedBy(to);
-      book.put(taken);
-      handed.add(taken);
-    }
-    return List.copyOf(handed);
   }
 
   /**
@@ -514,7 +504,7 @@ public final class LockService {
     return reloading || !busy.isEmpty();
   }
 
-  private void settle(UUID id) {
+  void settle(UUID id) {
     var count = busy.getOrDefault(id, 0);
     if (count <= 1) {
       busy.remove(id);

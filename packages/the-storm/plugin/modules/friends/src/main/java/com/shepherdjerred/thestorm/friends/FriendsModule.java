@@ -2,13 +2,18 @@ package com.shepherdjerred.thestorm.friends;
 
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.players.FriendAccess;
+import com.shepherdjerred.thestorm.core.players.FriendDiscovery;
 import com.shepherdjerred.thestorm.core.players.Friends;
+import com.shepherdjerred.thestorm.core.players.IgnoreLookup;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.friends.adapter.db.JooqFriendsStore;
 import com.shepherdjerred.thestorm.friends.adapter.db.JooqPlayerReset;
 import com.shepherdjerred.thestorm.friends.adapter.paper.FriendCommands;
 import com.shepherdjerred.thestorm.friends.adapter.paper.FriendNotices;
+import com.shepherdjerred.thestorm.friends.adapter.paper.FriendReviews;
+import com.shepherdjerred.thestorm.friends.adapter.paper.FriendTips;
 import com.shepherdjerred.thestorm.friends.app.FriendBook;
 import com.shepherdjerred.thestorm.friends.app.FriendService;
 import com.shepherdjerred.thestorm.friends.domain.FriendsConfig;
@@ -46,16 +51,28 @@ public final class FriendsModule implements StormModule {
             store,
             new FriendService.Dependencies(
                 config,
-                context.time(),
-                mainThread,
-                failure ->
+                new FriendService.Execution(
+                    context.time(),
+                    mainThread,
+                    failure ->
+                        context
+                            .logger()
+                            .error(
+                                "Friends could not be reloaded after a failed save; friend changes"
+                                    + " stay refused until the server restarts",
+                                failure),
+                    context.random()),
+                (owner, other) ->
                     context
-                        .logger()
-                        .error(
-                            "Friends could not be reloaded after a failed save; friend changes"
-                                + " stay refused until the server restarts",
-                            failure)));
+                        .services()
+                        .find(FriendAccess.class)
+                        .flatMap(access -> access.project(owner, other)),
+                IgnoreLookup.from(context.services())));
     context.services().provide(Friends.class, book);
+    context
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.core.players.AccessSupport.Friend.class, service::support);
 
     var reset = new JooqPlayerReset(context.database());
     context
@@ -88,8 +105,18 @@ public final class FriendsModule implements StormModule {
     }
 
     var server = context.plugin().getServer();
-    server.getPluginManager().registerEvents(new FriendNotices(book, server), context.plugin());
-    var commands = new FriendCommands(service, server, directory, mainThread);
+    var tips = new FriendTips(service, context);
+    context.services().provide(FriendDiscovery.class, tips);
+    server.getPluginManager().registerEvents(tips, context.plugin());
+    context
+        .services()
+        .provide(com.shepherdjerred.thestorm.core.players.Recap.Pending.class, book::requested);
+    server
+        .getPluginManager()
+        .registerEvents(new FriendNotices(book, server, context.services()), context.plugin());
+    var reviews = new FriendReviews(service, context.services(), mainThread);
+    server.getPluginManager().registerEvents(reviews, context.plugin());
+    var commands = new FriendCommands(service, context, reviews);
     context
         .lifecycle()
         .registerEventHandler(

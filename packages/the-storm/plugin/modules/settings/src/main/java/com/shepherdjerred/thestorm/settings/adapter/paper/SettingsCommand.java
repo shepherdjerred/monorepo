@@ -145,7 +145,10 @@ public final class SettingsCommand {
         });
   }
 
-  private static int asPlayer(CommandContext<CommandSourceStack> context, Consumer<Player> action) {
+  static int asPlayer(CommandContext<CommandSourceStack> context, Consumer<Player> action) {
+    if (com.shepherdjerred.thestorm.core.players.DelegatedCommand.active()) {
+      return 0;
+    }
     if (context.getSource().getSender() instanceof Player player) {
       action.accept(player);
     } else {

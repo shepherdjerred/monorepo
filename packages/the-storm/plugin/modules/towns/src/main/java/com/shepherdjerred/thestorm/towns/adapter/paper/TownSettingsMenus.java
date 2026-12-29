@@ -48,6 +48,7 @@ final class TownSettingsMenus {
     }
   }
 
+  final ModuleContext context;
   private final TownsState state;
   private final Names names;
   private final Actions actions;
@@ -57,6 +58,7 @@ final class TownSettingsMenus {
   private final ComponentLogger logger;
 
   TownSettingsMenus(ModuleContext context, TownsState state, Names names, Actions actions) {
+    this.context = context;
     this.state = state;
     this.names = names;
     this.actions = actions;
@@ -96,15 +98,16 @@ final class TownSettingsMenus {
     entries.add(
         MenuButton.label(
             icon(Material.OAK_SIGN, town.name(), TownsCopy.settingsClaimCount(claims.size()))));
-    if (!claims.isEmpty() && manages(player, town)) {
+    var shared = claims.stream().filter(c -> c.resident().isEmpty()).toList();
+    if (!shared.isEmpty() && manages(player, town)) {
       var withFriends =
-          claims.stream().filter(claim -> claim.flags().has(ClaimFlag.FRIENDS)).count();
-      var enable = withFriends < claims.size();
+          shared.stream().filter(claim -> claim.flags().has(ClaimFlag.FRIENDS)).count();
+      var enable = withFriends < shared.size();
       var details =
           icon(
               Material.PLAYER_HEAD,
               TownsCopy.settingsTownFriends(),
-              TownsCopy.settingsTownFriendsCount(withFriends, claims.size()),
+              TownsCopy.settingsTownFriendsCount(withFriends, shared.size()),
               enable
                   ? TownsCopy.settingsTownFriendsEnable()
                   : TownsCopy.settingsTownFriendsDisable());
@@ -118,7 +121,8 @@ final class TownSettingsMenus {
       player.sendMessage(Notices.error(TownsCopy.settingsTownChanged()));
       return;
     }
-    refresh(player, actions.towns().friendsEverywhere(player, enable), this::town);
+    player.closeInventory();
+    actions.towns().friendsEverywhere(player, enable, LandPrompt.menu(context));
   }
 
   void claim(Player player) {

@@ -132,12 +132,14 @@ final class ClaimTrustTest {
   }
 
   @Test
-  void theFlagIsOffByDefaultAndStrangersStayOutsiders() {
+  void missingFlagsGiveLimitedGuestAccessWhileExplicitOffBlocksFriends() {
     var closed = claim(TOWN_A, 0, 0);
     var open = closed.withFlag(ClaimFlag.FRIENDS, true);
     var build = new Act(Action.BUILD, Subject.BLOCK);
 
-    assertThat(withFriends.trust(aegis, closed, NOMAD, build)).isEqualTo(TrustLevel.OUTSIDER);
+    assertThat(withFriends.trust(aegis, closed, NOMAD, build)).isEqualTo(TrustLevel.GUEST);
+    assertThat(withFriends.trust(aegis, closed.withFlag(ClaimFlag.FRIENDS, false), NOMAD, build))
+        .isEqualTo(TrustLevel.OUTSIDER);
     assertThat(withFriends.trust(aegis, open, OTHER_TOWN_OWNER, build))
         .isEqualTo(TrustLevel.OUTSIDER);
     assertThat(ClaimTrust.of(aegis, open, NOMAD, build)).isEqualTo(TrustLevel.OUTSIDER);

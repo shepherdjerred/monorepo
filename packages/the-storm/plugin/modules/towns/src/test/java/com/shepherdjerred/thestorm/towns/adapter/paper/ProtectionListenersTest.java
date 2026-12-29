@@ -34,7 +34,6 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
@@ -222,28 +221,6 @@ final class ProtectionListenersTest extends AegisServer {
                     ProtectionDenials.Reason.BORDER,
                     ProtectionDenials.Land.TOWN),
                 2L));
-  }
-
-  /**
-   * An inventory at column {@code x}. MockBukkit's block inventories all report one fixed location,
-   * so this stands in with a proxy that knows only where it is, which is all the listener asks.
-   */
-  private Inventory container(int x, @Nullable Object holder) {
-    var location = new Location(world, x, Y, Z);
-    return (Inventory)
-        Proxy.newProxyInstance(
-            Inventory.class.getClassLoader(),
-            new Class<?>[] {Inventory.class},
-            (proxy, method, arguments) ->
-                switch (method.getName()) {
-                  case "getLocation" -> location.clone();
-                  case "getHolder" -> holder;
-                  default -> throw new UnsupportedOperationException(method.getName());
-                });
-  }
-
-  private Inventory container(int x) {
-    return container(x, null);
   }
 
   /**
@@ -491,7 +468,7 @@ final class ProtectionListenersTest extends AegisServer {
     awaitLine(bob, "Spawn is protected and cannot be claimed.");
     bob.setLocation(new Location(world, 140, Y, Z));
     server.dispatchCommand(bob, "claim");
-    awaitLine(bob, "This chunk is within 2 chunks of Aegis.");
+    awaitLine(bob, "This chunk is within 14 chunks of Aegis.");
   }
 
   @Test

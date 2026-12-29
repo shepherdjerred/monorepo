@@ -38,7 +38,7 @@ public final class Claiming {
             new OutsideRegionsRule(),
             new UnclaimedRule(),
             new AdjacentRule(),
-            new BufferRule(policy.buffer()),
+            new BufferRule(policy),
             new LimitRule(limits, policy.limits()));
     this.manageRules = List.of(new ManagerRule(), new OwnClaimRule());
     this.unclaimRules = List.of(new ManagerRule(), new OwnClaimRule(), new ConnectedRemovalRule());
@@ -47,6 +47,10 @@ public final class Claiming {
   /** How many chunks each town may hold. */
   public ClaimLimits limits() {
     return limits;
+  }
+
+  public ClaimPolicy policy() {
+    return policy;
   }
 
   /** The attempt of {@code player}, who must be in a town, on {@code chunk}. */
@@ -71,6 +75,16 @@ public final class Claiming {
   /** The claim with {@code flag} switched to {@code on}. */
   public Result<Claim, List<ClaimProblem>> setFlag(
       ClaimAttempt attempt, ClaimFlag flag, boolean on) {
+    if (flag == ClaimFlag.FRIENDS
+        && attempt.map().claimAt(attempt.chunk()).flatMap(Claim::resident).isPresent()) {
+      return check(List.of(new OwnClaimRule()), attempt)
+          .flatMap(_ -> {
+            var claim = held(attempt);
+            return claim.resident().filter(attempt.player()::equals).isPresent()
+                ? Result.ok(claim.withFlag(flag, on))
+                : Result.err(List.of(new ClaimProblem.NotYourChunk()));
+          });
+    }
     return check(manageRules, attempt).map(ok -> held(attempt).withFlag(flag, on));
   }
 
@@ -80,21 +94,46 @@ public final class Claiming {
    */
   public Result<Claim, List<ClaimProblem>> trust(
       ClaimAttempt attempt, PlayerRef player, boolean on) {
-    return check(manageRules, attempt)
-        .flatMap(ok -> {
-          var claim = held(attempt);
-          if (attempt.town().roleOf(player.id()).isPresent()) {
-            return Result.err(List.of(new ClaimProblem.TrustsMember(player.name())));
-          }
-          var trusted = claim.trusted().contains(player.id());
-          if (on && trusted) {
-            return Result.err(List.of(new ClaimProblem.AlreadyTrusted(player.name())));
-          }
-          if (!on && !trusted) {
-            return Result.err(List.of(new ClaimProblem.NotTrusted(player.name())));
-          }
-          return Result.ok(claim.withTrust(player.id(), on));
-        });
+    return trust(attempt, player, on, false);
+  }
+
+  public Result<Claim, List<ClaimProblem>> trust(
+      ClaimAttempt attempt, PlayerRef player, boolean on, boolean renew) {
+    var own =
+        attempt
+            .map()
+            .claimAt(attempt.chunk())
+            .filter(c -> c.townId().equals(attempt.town().id()))
+            .flatMap(Claim::resident);
+    return check(own.isPresent() ? List.of(new OwnClaimRule()) : manageRules, attempt)
+        .flatMap(ok -> editTrust(attempt, player, on, renew));
+  }
+
+  private static Result<Claim, List<ClaimProblem>> editTrust(
+      ClaimAttempt attempt, PlayerRef player, boolean on, boolean renew) {
+    var claim = held(attempt);
+    var own = claim.resident();
+    if (own.isPresent() && !own.orElseThrow().equals(attempt.player())) {
+      return Result.err(List.of(new ClaimProblem.NotYourChunk()));
+    }
+    if (own.isPresent()
+        && on
+        && attempt.town().roleOf(player.id()).isEmpty()
+        && !attempt.map().charter(attempt.town().id()).outsideHomes()) {
+      return Result.err(List.of(new ClaimProblem.OutsideBuildersOff()));
+    }
+    if ((own.isEmpty() && attempt.town().roleOf(player.id()).isPresent())
+        || own.filter(player.id()::equals).isPresent()) {
+      return Result.err(List.of(new ClaimProblem.TrustsMember(player.name())));
+    }
+    var trusted = claim.trusted().contains(player.id());
+    if (on && trusted && !renew) {
+      return Result.err(List.of(new ClaimProblem.AlreadyTrusted(player.name())));
+    }
+    if (!on && !trusted) {
+      return Result.err(List.of(new ClaimProblem.NotTrusted(player.name())));
+    }
+    return Result.ok(claim.withTrust(player.id(), on));
   }
 
   /** The claim with {@code attempt}'s player as its resident. */
@@ -107,6 +146,12 @@ public final class Claiming {
           }
           if (claim.resident().isPresent()) {
             return Result.err(List.of(new ClaimProblem.NotYourChunk()));
+          }
+          if (!attempt
+              .map()
+              .zone(attempt.chunk())
+              .acceptsHome(attempt.map().charter(attempt.town().id()))) {
+            return Result.err(List.of(new ClaimProblem.UnavailableHome()));
           }
           return Result.ok(claim.withResident(Optional.of(attempt.player())));
         });

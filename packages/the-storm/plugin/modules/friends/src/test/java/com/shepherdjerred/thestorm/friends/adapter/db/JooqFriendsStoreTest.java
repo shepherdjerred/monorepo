@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.friends.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.friends.app.Suggestion;
 import com.shepherdjerred.thestorm.friends.domain.FriendChange;
 import com.shepherdjerred.thestorm.friends.domain.FriendPair;
 import com.shepherdjerred.thestorm.friends.domain.FriendRequest;
@@ -54,6 +55,31 @@ final class JooqFriendsStoreTest {
       assertThat(loaded.settings())
           .isEqualTo(
               Map.of(alice, new FriendSettings(false, false), bob, new FriendSettings(true, true)));
+    }
+  }
+
+  @Test
+  void requestRenewalConsentAndDeclinedSuggestionsSurviveRestart() throws Exception {
+    var pending = new FriendRequest(alice, bob, LATER, "renewed");
+    var pair = new Friendship(FriendPair.of(bob, carol), LATER, "low", "high");
+    try (var db = open()) {
+      var store = new JooqFriendsStore(db);
+      await(store.save(new FriendChange.Requested(new FriendRequest(alice, bob, SENT))));
+      await(store.save(new FriendChange.Requested(pending)));
+      await(store.save(new FriendChange.Befriended(pair)));
+      await(store.save(new FriendChange.Requested(new FriendRequest(carol, alice, SENT))));
+      await(store.save(new FriendChange.Declined(carol, alice)));
+      await(store.saveSuggestion(new Suggestion(bob, alice, SENT, false)));
+      await(store.saveSettings(alice, new FriendSettings(true, false, false)));
+    }
+    try (var db = open()) {
+      var loaded = await(new JooqFriendsStore(db).loadAll());
+      assertThat(loaded.requests()).containsExactly(pending);
+      assertThat(loaded.friendships()).containsExactly(pair);
+      assertThat(loaded.suggestions())
+          .containsExactlyInAnyOrder(
+              Suggestion.declined(carol, alice), new Suggestion(bob, alice, SENT, false));
+      assertThat(loaded.settings()).containsEntry(alice, new FriendSettings(true, false, false));
     }
   }
 

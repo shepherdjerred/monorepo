@@ -12,7 +12,9 @@ final class AdjacentRule implements ClaimRule {
   @Override
   public Optional<ClaimProblem> check(ClaimAttempt attempt) {
     var town = attempt.town().id();
-    if (attempt.map().claimCount(town) == 0 || attempt.map().claimAt(attempt.chunk()).isPresent()) {
+    if (attempt.map().claimAt(attempt.chunk()).isPresent()
+        || attempt.map().core(town).filter(attempt.chunk()::equals).isPresent()
+        || (attempt.map().claimCount(town) == 0 && attempt.map().core(town).isEmpty())) {
       return Optional.empty();
     }
     var touches =

@@ -4,6 +4,11 @@
 # To regenerate this file, run: ./gradlew :settings:dependencies --write-locks
 biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0=compileClasspath,testCompileClasspath
 com.fasterxml.jackson.core:jackson-annotations:2.23=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+com.github.Chubbyduck1.Canvas:canvas-api:2fd2f0eeaf36d4103dea260d0bcf014b0e8c3d59=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+com.github.Chubbyduck1.Canvas:canvas-core:2fd2f0eeaf36d4103dea260d0bcf014b0e8c3d59=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+com.github.Chubbyduck1.Canvas:canvas-elements:2fd2f0eeaf36d4103dea260d0bcf014b0e8c3d59=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+com.github.Chubbyduck1.Canvas:canvas-pack:2fd2f0eeaf36d4103dea260d0bcf014b0e8c3d59=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
+com.github.Chubbyduck1.Canvas:canvas-paper:2fd2f0eeaf36d4103dea260d0bcf014b0e8c3d59=compileClasspath,mainPmdAuxClasspath,runtimeClasspath,testCompileClasspath,testPmdAuxClasspath,testRuntimeClasspath
 com.github.ben-manes.caffeine:caffeine:3.3.1=annotationProcessor,testAnnotationProcessor
 com.github.kevinstern:software-and-algorithms:1.0=annotationProcessor,testAnnotationProcessor
 com.github.oowekyala.ooxml:nice-xml-messages:3.1=pmd

@@ -22,6 +22,18 @@ commands:
         does: "Switch your chat to War."
       - syntax: "/war <message>"
         does: "Send one message to War chat."
+  - name: nc
+    aliases: [nationchat]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Talk privately with the towns in your nation."
+    usage:
+      - syntax: "/nc"
+        does: "Switch your chat to Nation."
+      - syntax: "/nc <message>"
+        does: "Send one message to current members of your nation."
+
   - name: tc
     aliases: [townchat]
     category: social

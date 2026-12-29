@@ -23,7 +23,7 @@ public final class ProtectionEngine {
 
   /**
    * Taking an item that is not anyone's to give away: someone else's death drop, or an NPC gift
-   * kept for someone else. It stays the land's, opened to outsiders by the public-entities flag.
+   * kept for someone else. On protected land only the recipient may collect it.
    */
   public static final Act TAKE_KEPT_ITEM = new Act(Action.INTERACT_ENTITY, Subject.ENTITY);
 
@@ -58,7 +58,7 @@ public final class ProtectionEngine {
     return switch (land) {
       case Land.HeritageLand heritage -> HeritageRule.decide(actor, act, heritage);
       case Land.Wilderness _ -> Verdict.allow();
-      case Land.TownLand(var claim) -> towns.decide(actor, act, claim);
+      case Land.TownLand(var claim) -> towns.decide(actor, act, claim, false);
       case Land.RegionLand(var region) -> RegionLandRule.decide(act, region);
       case Land.WorkLand(var region) -> RegionLandRule.decide(act, region);
       case Land.ParcelLand(var parcel) ->
@@ -71,15 +71,38 @@ public final class ProtectionEngine {
     };
   }
 
+  /** Only the tracked placement listener may apply a guest's limited building right. */
+  public Verdict decidePlacement(Actor actor, Act act, Land land) {
+    if (act.action() != Action.BUILD) throw new IllegalArgumentException("Not placement");
+    if (!actor.bypass() && land instanceof Land.TownLand(var claim))
+      return towns.decide(actor, act, claim, true);
+    return decide(actor, act, land);
+  }
+
   /**
    * Whether {@code actor} may pick up an item lying on {@code land}. Someone else's death drop or
-   * an NPC gift kept for someone else ({@code kept}) is the land's, as it always was: {@link
-   * #TAKE_KEPT_ITEM} decides it. Any other item on a town's claim is anyone's to pick up unless the
-   * claim keeps its items private; other land decides it as {@link #TAKE_KEPT_ITEM}.
+   * an NPC gift kept for someone else ({@code kept}) is reserved on protected land. Any other item
+   * on a town's claim is anyone's to pick up unless the claim keeps its items private; other land
+   * decides it as {@link #TAKE_KEPT_ITEM}.
    */
   public Verdict decidePickup(Actor actor, Land land, boolean kept) {
-    if (!kept && land instanceof Land.TownLand(var claim)) {
+    if (land instanceof Land.TownLand(var claim)) {
+      if (kept && !actor.bypass()) {
+        return new Verdict.Deny(new Denial.ByTown(claim.townId(), Action.INTERACT_ENTITY));
+      }
       return actor.bypass() ? Verdict.allow() : towns.decidePickup(actor, claim);
+    }
+    if (kept && !actor.bypass() && !(land instanceof Land.Wilderness)) {
+      var name =
+          switch (land) {
+            case Land.RegionLand(var region) -> region.name();
+            case Land.WorkLand(var region) -> region.name();
+            case Land.ParcelLand(var parcel) -> parcel.definition().name();
+            case Land.HeritageLand(var site, _, _) -> site.name();
+            case Land.TownLand _, Land.Wilderness _ ->
+                throw new IllegalStateException("Unexpected land");
+          };
+      return new Verdict.Deny(new Denial.ByRegion(name, Action.INTERACT_ENTITY));
     }
     return decide(actor, TAKE_KEPT_ITEM, land);
   }

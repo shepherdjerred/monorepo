@@ -96,6 +96,7 @@ public final class ChatCommands {
       case WAR -> "war";
       case STAFF -> "sc";
       case TOWN -> "tc";
+      case NATION -> "nc";
       case TEAM -> "t";
       case DEAD -> "dead";
     };

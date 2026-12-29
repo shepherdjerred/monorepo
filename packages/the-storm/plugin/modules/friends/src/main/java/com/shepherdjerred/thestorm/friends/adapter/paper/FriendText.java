@@ -92,6 +92,9 @@ final class FriendText {
       case FriendProblem.PendingLimit(var max) -> FriendsCopy.errorPendingLimit(max);
       case FriendProblem.TheirPendingLimit() -> FriendsCopy.errorTheirPendingLimit(player);
       case FriendProblem.Busy() -> FriendsCopy.errorBusy();
+      case FriendProblem.Stale() -> FriendsCopy.errorStale();
+      case FriendProblem.SenderReview() -> FriendsCopy.errorSenderReview(player);
+      case FriendProblem.Unavailable() -> FriendsCopy.errorUnavailable();
     };
   }
 

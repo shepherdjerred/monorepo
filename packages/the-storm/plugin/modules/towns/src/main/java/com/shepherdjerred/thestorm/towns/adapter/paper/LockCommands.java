@@ -63,7 +63,7 @@ final class LockCommands {
   private final LockGuard locks;
   private final Wallets wallets;
   private final Parts parts;
-  private final LookedAtLock lookedAtLock;
+  private final LockWorkshop workshop;
   private final Map<UUID, Pending> confirming = new HashMap<>();
 
   private record Pending(Instant until, Runnable action) {}
@@ -84,14 +84,15 @@ final class LockCommands {
       Placers placers,
       Names names,
       TownCommands.Services runtime,
-      LockFriends friends) {}
+      LockFriends friends,
+      LockWorkshop workshop) {}
 
   LockCommands(LockService service, LockGuard locks, Wallets wallets, Parts parts) {
     this.service = service;
     this.locks = locks;
     this.wallets = wallets;
     this.parts = parts;
-    this.lookedAtLock = new LookedAtLock(locks);
+    this.workshop = parts.workshop();
   }
 
   private static Map<String, LockModes.Mode> settings() {
@@ -156,7 +157,8 @@ final class LockCommands {
   }
 
   private LiteralCommandNode<CommandSourceStack> lockCommand() {
-    return Commands.literal("lock")
+    return workshop
+        .root()
         .executes(context -> onTarget(context, this::lock))
         .then(Commands.literal("info").executes(context -> onTarget(context, this::info)))
         .then(
@@ -174,16 +176,19 @@ final class LockCommands {
                                         getString(context, PLAYER),
                                         Optional.of(LockGrant.USE))))
                         .then(
-                            Commands.literal("manage")
+                            Commands.argument(
+                                    "access",
+                                    com.mojang.brigadier.arguments.StringArgumentType
+                                        .greedyString())
                                 .executes(context ->
-                                    onTarget(
+                                    TownCommands.asPlayer(
                                         context,
-                                        (player, block) ->
-                                            trust(
+                                        player ->
+                                            workshop.single(
                                                 player,
-                                                block,
                                                 getString(context, PLAYER),
-                                                Optional.of(LockGrant.MANAGE)))))))
+                                                getString(context, "access"),
+                                                false))))))
         .then(
             Commands.literal("untrust")
                 .then(
@@ -415,7 +420,8 @@ final class LockCommands {
             player.getUniqueId(),
             blocks.stream().map(LockGuard::position).toList(),
             standing,
-            new LockService.Requested(type, password));
+            new LockService.Requested(type, password)
+                .withSharing(locks.sharing(actor.player(), block)));
     if (created instanceof Result.Ok<Change<Lock>, List<LockProblem>>(var change)) {
       var _ =
           change
@@ -437,13 +443,13 @@ final class LockCommands {
   }
 
   /** What a player hears once a new lock is saved: its type, and who else may open it. */
-  private static String locked(Lock lock) {
+  private String locked(Lock lock) {
     var base =
         TownsCopy.lockLockedType(lock.options().type().name().toLowerCase(java.util.Locale.ROOT));
     var friends = lock.options().sharedWithFriends() ? TownsCopy.lockLockedFriends() : "";
-    return lock.options().sharedWithTown()
-        ? TownsCopy.lockLockedTown(base, friends)
-        : TownsCopy.lockLockedPrivate(base, friends);
+    if (locks.sharedTown(lock).isEmpty()) return TownsCopy.lockLockedPrivate(base, friends);
+    var moving = lock.sharing().groups().townMove() ? " " + TownsCopy.workshopMoversDetail() : "";
+    return TownsCopy.lockLockedTown(base, friends) + moving;
   }
 
   private void flag(Player player, Block block, LockFlag flag, boolean on) {
@@ -481,35 +487,12 @@ final class LockCommands {
       return;
     }
     var person = name.startsWith("@") ? name.substring(1) : name;
-    var level = name.startsWith("@") && grant.isPresent() ? Optional.of(LockGrant.ADMIN) : grant;
     if (person.isEmpty()) {
       player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.lockTrustMissingName()));
       return;
     }
-    parts
-        .names()
-        .resolve(
-            player,
-            person,
-            target -> {
-              if (frozen(player, block)) {
-                return;
-              }
-              report(
-                  player,
-                  service.trust(player.getUniqueId(), at, target, level),
-                  lock ->
-                      Notices.success(
-                          Notices.LOCKS,
-                          level
-                              .map(value ->
-                                  switch (value) {
-                                    case MANAGE -> TownsCopy.lockTrustManage(target.name());
-                                    case ADMIN -> TownsCopy.lockTrustAdmin(target.name());
-                                    case USE -> TownsCopy.lockTrustUse(target.name());
-                                  })
-                              .orElseGet(() -> TownsCopy.lockUntrusted(target.name()))));
-            });
+    workshop.single(
+        player, person, name.startsWith("@") && grant.isPresent() ? "admin" : "", grant.isEmpty());
   }
 
   private boolean trustGroup(Player player, BlockPos at, String name, Optional<LockGrant> grant) {
@@ -550,12 +533,15 @@ final class LockCommands {
   }
 
   private void share(Player player, Block block, boolean on) {
-    if (frozen(player, block)) {
+    if (frozen(player, block)) return;
+    var town = locks.sharing(player.getUniqueId(), block).groups().town();
+    if (on && town.isEmpty()) {
+      player.sendMessage(Notices.error(Notices.LOCKS, TownsCopy.workshopHomeGroup()));
       return;
     }
     report(
         player,
-        service.shareWithTown(player.getUniqueId(), lockedPart(block), on),
+        service.shareWithTown(player.getUniqueId(), lockedPart(block), on, town),
         lock ->
             Notices.success(
                 Notices.LOCKS, on ? TownsCopy.lockShareOn() : TownsCopy.lockShareOff()));
@@ -591,17 +577,19 @@ final class LockCommands {
   void info(Player player, Block block) {
     var lock = covered(block);
     var partner = Chests.partner(block).map(locks::lockOf).orElse(null);
-    var found = lock != null ? lock : partner;
-    if (found == null) {
+    var selected = lock != null ? lock : partner;
+    if (selected == null) {
       player.sendMessage(Notices.info(Notices.LOCKS, TownsCopy.lockInfoUnlocked()));
       return;
     }
+    var found =
+        selected
+            .activeAt(service.now())
+            .withOptions(selected.options().withShared(locks.sharedTown(selected).isPresent()));
     // Judged here, on the main thread, before the name lookup completes elsewhere.
     var claimRuns = locks.controlsOpenTo(found, block);
     var hintsTown =
-        found.owners().contains(player.getUniqueId())
-            && found.options().sharedWithTown()
-            && locks.inTown(player.getUniqueId());
+        found.owners().contains(player.getUniqueId()) && found.options().sharedWithTown();
     var people = new ArrayList<UUID>();
     people.addAll(
         found.owners().stream()
@@ -692,14 +680,22 @@ final class LockCommands {
   }
 
   private void toggleMode(Player player, LockModes.Mode mode) {
+    if (mode == LockModes.Mode.PERSIST) {
+      workshop.persist(player);
+      return;
+    }
     var wasQuiet = service.modes().get(player.getUniqueId()).quiet();
-    var next = service.toggleMode(player.getUniqueId(), mode, persistTemplate(player, mode));
+    var next = service.toggleMode(player.getUniqueId(), mode, Optional.empty());
     reportMode(player, mode, new ModeChange(wasQuiet, next.on(mode)));
   }
 
   private void setMode(Player player, LockModes.Mode mode, boolean on) {
+    if (mode == LockModes.Mode.PERSIST) {
+      if (on != service.modes().get(player.getUniqueId()).persist()) workshop.persist(player);
+      return;
+    }
     var wasQuiet = service.modes().get(player.getUniqueId()).quiet();
-    var next = service.setMode(player.getUniqueId(), mode, on, persistTemplate(player, mode));
+    var next = service.setMode(player.getUniqueId(), mode, on, Optional.empty());
     reportMode(player, mode, new ModeChange(wasQuiet, next.on(mode)));
   }
 
@@ -714,10 +710,6 @@ final class LockCommands {
               TownsCopy.lockModeNolock(
                   next.autoLock() ? TownsCopy.commonStateOff() : TownsCopy.commonStateOn())));
     }
-  }
-
-  private Optional<UUID> persistTemplate(Player player, LockModes.Mode mode) {
-    return mode == LockModes.Mode.PERSIST ? lookedAtLock.of(player) : Optional.empty();
   }
 
   /** Whether the player had quiet on before the change, and whether the setting is on now. */

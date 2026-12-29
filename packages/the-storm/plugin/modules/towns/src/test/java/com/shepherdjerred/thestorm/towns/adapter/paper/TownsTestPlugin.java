@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.core.schedule.PaperScheduler;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
+import com.shepherdjerred.thestorm.economy.app.TransactionalPayments;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.towns.TownsModule;
 import com.shepherdjerred.thestorm.towns.app.FakeWallets;
@@ -185,6 +186,8 @@ public class TownsTestPlugin extends JavaPlugin {
     services.provide(
         CatalogCommands.class, CatalogCommands.load(TownsTestPlugin.class.getClassLoader()));
     services.provide(Wallets.class, wallets);
+    services.provide(
+        TransactionalPayments.class, (_, transfer) -> wallets.transferOnce(transfer).join());
     services.provide(MoneyFormatter.class, new Formatter());
     services.provide(
         TrackLevels.class,

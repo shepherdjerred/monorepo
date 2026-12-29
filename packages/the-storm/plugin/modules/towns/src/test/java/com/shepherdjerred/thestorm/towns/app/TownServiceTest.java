@@ -11,9 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
-import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
-import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance;
-import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPolicy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimProblem;
 import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
@@ -30,7 +27,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
-import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -67,13 +63,7 @@ final class TownServiceTest {
   private final TownService service =
       new TownService(
           settling,
-          new Claiming(
-              new ClaimPolicy(
-                  Set.of(Fixtures.WORLD),
-                  2,
-                  new ClaimAllowance(10, List.of(1, 2, 3, 4, 5)),
-                  Set.of(),
-                  new AutoClaim(8))),
+          new Claiming(Fixtures.claimPolicy()),
           player ->
               online.containsKey(player)
                   ? OptionalInt.of(online.get(player))
@@ -102,11 +92,14 @@ final class TownServiceTest {
   }
 
   @Test
-  void aClaimProtectsAtOnceAndStaysWhenSaved() {
+  void aClaimReservesTheChunkImmediatelyButGrantsRightsOnlyWhenSaved() {
     var claim = ok(service.claim(OWNER, chunk(1, 0)));
 
-    assertThat(state.claimAt(chunk(1, 0))).contains(claim);
+    assertThat(state.claimAt(chunk(1, 0))).isEmpty();
+    assertThat(settling.isChunkBusy(chunk(1, 0))).isTrue();
+    assertThat(settling.expanding()).isTrue();
     store.succeed();
+    assertThat(settling.expanding()).isFalse();
     assertThat(state.claimAt(chunk(1, 0))).contains(claim);
     assertThat(store.snapshot().claims()).contains(claim);
     assertThat(service.isSettling()).isFalse();
@@ -169,11 +162,26 @@ final class TownServiceTest {
     store.succeed();
 
     ok(service.setFlag(OWNER, chunk(0, 0), ClaimFlag.PVP, false));
-    assertThat(state.landAt("world", 1, 64, 1)).isEqualTo(new Land.TownLand(claim(TOWN_A, 0, 0)));
+    assertThat(state.landAt("world", 1, 64, 1))
+        .isEqualTo(new Land.TownLand(claim(TOWN_A, 0, 0, ClaimFlag.PVP)));
 
     store.fail();
 
     assertThat(state.claimAt(chunk(0, 0))).contains(claim(TOWN_A, 0, 0, ClaimFlag.PVP));
+  }
+
+  @Test
+  void privatePickupCannotOpenDuringSingleOrBulkSavesThatFail() {
+    ok(service.setFlag(OWNER, chunk(0, 0), ClaimFlag.PRIVATE_PICKUP, true));
+    store.succeedAll();
+    var original = claim(TOWN_A, 0, 0, ClaimFlag.PRIVATE_PICKUP);
+    ok(service.setFlag(OWNER, chunk(0, 0), ClaimFlag.PRIVATE_PICKUP, false));
+    assertThat(state.claimAt(chunk(0, 0))).contains(original);
+    store.fail();
+    ok(service.setFlagEverywhere(OWNER, ClaimFlag.PRIVATE_PICKUP, false));
+    assertThat(state.claimAt(chunk(0, 0))).contains(original);
+    store.fail();
+    assertThat(state.claimAt(chunk(0, 0))).contains(original);
   }
 
   @Test

@@ -100,6 +100,29 @@ final class LockShareMigrationTest {
   }
 
   @Test
+  void membershipPinsLegacyTownAudienceWithoutChangingOwnerOrGrants() throws Exception {
+    var id = UUID.randomUUID();
+    var town = UUID.randomUUID();
+    sql("INSERT INTO towns_town (id,name,created_at) VALUES ('%s','Pines',0)".formatted(town));
+    sql(
+        "INSERT INTO towns_member (player_id,town_id,role) VALUES ('%s','%s','OWNER')"
+            .formatted(OWNER, town));
+    storeBeforeFriends(id, OWNER, 4, "");
+    sql(
+        "INSERT INTO towns_lock_trust (lock_id,player_id,grant_level) VALUES ('%s','%s','MANAGE')"
+            .formatted(id, NOMAD));
+    database.migrate("towns", LockShareMigrationTest.class.getClassLoader());
+    var lock = await(locks.loadAll()).getFirst();
+    assertThat(lock.owner()).isEqualTo(OWNER);
+    assertThat(lock.sharedWith(town)).isTrue();
+    assertThat(lock.trusted()).containsEntry(NOMAD, LockGrant.MANAGE);
+    sql("UPDATE towns_town SET name='Birches' WHERE id='%s'".formatted(town));
+    assertThat(await(locks.loadAll())).containsExactly(lock);
+    sql("DELETE FROM towns_town WHERE id='%s'".formatted(town));
+    assertThat(await(locks.loadAll())).containsExactly(lock);
+  }
+
+  @Test
   void ordinaryLocksAreSharedOnceAndRestoredLocksKeepTheirRecord() throws Exception {
     var privateId = UUID.randomUUID();
     var sharedId = UUID.randomUUID();

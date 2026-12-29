@@ -16,7 +16,6 @@ import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownNames;
 import com.shepherdjerred.thestorm.towns.domain.town.TownProblem;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRules;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -39,14 +38,28 @@ public final class TownService {
   private final Settling settling;
   private final Claiming claiming;
   private final OwnerLevels levels;
-  private final TownMilestoneHub milestones = new TownMilestoneHub();
+  private final TownMilestoneHub milestones;
+  private final TownsState state;
   private final GuestService guests;
+  private final LandService land;
+  private java.util.function.BiConsumer<UUID, UUID> shared = (actor, other) -> {};
+
+  public void onShared(java.util.function.BiConsumer<UUID, UUID> listener) {
+    shared = listener;
+  }
 
   public TownService(Settling settling, Claiming claiming, OwnerLevels levels) {
     this.settling = settling;
+    state = settling.state();
+    milestones = new TownMilestoneHub(state);
     this.claiming = claiming;
     this.levels = levels;
     this.guests = new GuestService(settling);
+    this.land = new LandService(this, claiming);
+  }
+
+  public LandService land() {
+    return land;
   }
 
   /** Guest passes and alliances. */
@@ -59,7 +72,7 @@ public final class TownService {
   }
 
   /** Saved foundings and growth, for relays such as Discord. */
-  public TownMilestones milestones() {
+  public TownMilestoneHub milestones() {
     return milestones;
   }
 
@@ -71,7 +84,7 @@ public final class TownService {
     if (settling.isPlayerBusy(founder)) {
       return Result.err(List.of(new TownProblem.Busy()));
     }
-    var existing = state().townOf(founder);
+    var existing = state.townOf(founder);
     if (existing.isPresent()) {
       return Result.err(
           List.of(
@@ -79,7 +92,7 @@ public final class TownService {
                   ? new TownProblem.AlreadyInCamp()
                   : new TownProblem.AlreadyInTown(existing.get().name())));
     }
-    var name = TownNames.friendly(accountName, candidate -> state().named(candidate).isPresent());
+    var name = TownNames.friendly(accountName, candidate -> state.named(candidate).isPresent());
     if (name.isEmpty()) {
       return Result.err(List.of(new TownProblem.InvalidName(accountName)));
     }
@@ -87,7 +100,7 @@ public final class TownService {
     var town =
         Town.camp(
             TownRules.newId(clocks.random()), name.orElseThrow(), clocks.time().instant(), founder);
-    state().addTown(town);
+    state.addTown(town);
     return Result.ok(
         settling.persist(
             town,
@@ -101,17 +114,17 @@ public final class TownService {
     if (settling.isPlayerBusy(player)) {
       return Result.err(List.of(new TownProblem.Busy()));
     }
-    if (state().heritageNameReserved(name, state().townOf(player).map(Town::id))) {
+    if (state.heritageNameReserved(name, state.townOf(player).map(Town::id))) {
       return Result.err(List.of(new TownProblem.NameTaken(name)));
     }
-    return TownRules.charter(player, name, level, state())
+    return TownRules.charter(player, name, level, state)
         .map(town ->
             settling.persist(
                 town,
                 settling.store().saveTown(town),
                 Settling.Busy.of(town, Set.of()),
                 () -> {
-                  state().replaceTown(town);
+                  state.replaceTown(town);
                   settling.events().landChanged(town.id());
                   milestones.publish(new TownMilestones.Milestone.Founded(town.name(), player));
                   milestones.publish(new TownMilestones.Milestone.Chartered(player));
@@ -124,28 +137,28 @@ public final class TownService {
     if (settling.isPlayerBusy(player)) {
       return Result.err(List.of(new TownProblem.Busy()));
     }
-    return TownRules.disbandCamp(player, confirmation, state())
+    return TownRules.disbandCamp(player, confirmation, state)
         .map(town ->
             settling.persist(
                 town,
                 settling.store().deleteCamp(town.id(), notices),
                 Settling.Busy.of(town, Set.of()),
                 () -> {
-                  state().removeTown(town.id());
+                  state.removeTown(town.id());
                   settling.events().removed(town.id());
                 }));
   }
 
   /** Refreshes a camp's idle clock when {@code player}, one of its members, is on the server. */
   public void touchCamp(UUID player) {
-    var town = state().townOf(player);
+    var town = state.townOf(player);
     if (town.isEmpty()
         || !town.get().isCamp()
         || settling.isBusy(Settling.Busy.of(town.get(), Set.of()))) {
       return;
     }
-    var updated = town.get().seen(now());
-    state().replaceTown(updated);
+    var updated = town.get().seen(settling.clocks().time().instant());
+    state.replaceTown(updated);
     var _ =
         settling.persist(
             updated, settling.store().saveTown(updated), Settling.Busy.of(updated, Set.of()));
@@ -159,7 +172,7 @@ public final class TownService {
       return;
     }
     var updated = camp.warned();
-    state().replaceTown(updated);
+    state.replaceTown(updated);
     var _ =
         settling.persist(
             updated, settling.store().saveTown(updated), Settling.Busy.of(updated, Set.of()));
@@ -170,7 +183,7 @@ public final class TownService {
    * a camp's owner.
    */
   public Result<Change<Town>, List<ClaimProblem>> setAutoClaim(UUID player, boolean on) {
-    var holding = state().townOf(player);
+    var holding = state.townOf(player);
     if (holding.isEmpty()) {
       return Result.err(List.of(new ClaimProblem.NotInTown()));
     }
@@ -183,35 +196,18 @@ public final class TownService {
       return Result.err(List.of(new ClaimProblem.Busy()));
     }
     var updated = town.withAutoClaim(on);
-    state().replaceTown(updated);
+    state.replaceTown(updated);
     return Result.ok(
         settling.persist(
             updated, settling.store().saveTown(updated), Settling.Busy.of(updated, Set.of())));
   }
 
   public Result<Change<Claim>, List<ClaimProblem>> personal(UUID player, ChunkPos chunk) {
-    return attempt(player, chunk).flatMap(claiming::personal).map(claim -> replace(claim, true));
+    return attempt(player, chunk).flatMap(claiming::personal).map(this::replace);
   }
 
   public Result<Change<Claim>, List<ClaimProblem>> shared(UUID player, ChunkPos chunk) {
-    return attempt(player, chunk).flatMap(claiming::shared).map(claim -> replace(claim, false));
-  }
-
-  /** A saved join of a town. Camps, leaving, and kicks are not joins. */
-  public void memberJoined(String town, UUID player) {
-    var joined = state().named(town);
-    if (joined.isEmpty() || joined.get().isCamp()) {
-      return;
-    }
-    milestones.publish(new TownMilestones.Milestone.Joined(town, player));
-  }
-
-  public void invitationAccepted(UUID inviter) {
-    milestones.publish(new TownMilestones.Milestone.InvitationAccepted(inviter));
-  }
-
-  public void memberInvited(String town, UUID player) {
-    milestones.publish(new TownMilestones.Milestone.Invited(town, player));
+    return attempt(player, chunk).flatMap(claiming::shared).map(this::replace);
   }
 
   /** Founds a town owned by {@code founder}, whose Governor level is {@code governorLevel}. */
@@ -220,7 +216,7 @@ public final class TownService {
     if (settling.isPlayerBusy(founder)) {
       return Result.err(List.of(new TownProblem.Busy()));
     }
-    if (state().heritageNameReserved(name, java.util.Optional.empty())) {
+    if (state.heritageNameReserved(name, java.util.Optional.empty())) {
       return Result.err(List.of(new TownProblem.NameTaken(name)));
     }
     var clocks = settling.clocks();
@@ -231,9 +227,9 @@ public final class TownService {
             TownRules.newId(clocks.random()),
             clocks.time().instant(),
             governorLevel);
-    return TownRules.found(founding, state())
+    return TownRules.found(founding, state)
         .map(town -> {
-          state().addTown(town);
+          state.addTown(town);
           return settling.persist(
               town,
               settling.store().createTown(town),
@@ -244,7 +240,11 @@ public final class TownService {
 
   /** The town {@code player} may delete now, confirmed by repeating its name. */
   public Result<Town, List<TownProblem>> checkDisband(UUID player, String confirmation) {
-    return TownRules.disband(player, confirmation, state())
+    return TownRules.disband(player, confirmation, state)
+        .flatMap(town ->
+            state.land().nations().of(town.id()).isPresent()
+                ? Result.<Town, List<TownProblem>>err(List.of(new TownProblem.LeaveNation()))
+                : Result.ok(town))
         .flatMap(town ->
             settling.isBusy(Settling.Busy.of(town, Set.of()))
                 ? Result.<Town, List<TownProblem>>err(List.of(new TownProblem.Busy()))
@@ -255,7 +255,7 @@ public final class TownService {
   public Result<Change<Town>, List<TownProblem>> disband(UUID player, String confirmation) {
     return checkDisband(player, confirmation)
         .map(town -> {
-          var claims = state().claimsOf(town.id());
+          var claims = state.claimsOf(town.id());
           var chunks = new HashSet<ChunkPos>();
           claims.forEach(claim -> chunks.add(claim.chunk()));
           return settling.persist(
@@ -263,13 +263,14 @@ public final class TownService {
               settling.store().deleteTown(TownPayout.of(town)),
               Settling.Busy.of(town, chunks),
               () -> {
-                state().removeTown(town.id());
+                state.removeTown(town.id());
                 settling.events().removed(town.id());
               });
         });
   }
 
   public Result<Change<Claim>, List<ClaimProblem>> claim(UUID player, ChunkPos chunk) {
+    if (settling.expanding()) return Result.err(List.of(new ClaimProblem.Busy()));
     return attempt(player, chunk)
         .flatMap(attempt -> {
           var town = withLiveLevel(attempt.town());
@@ -279,31 +280,31 @@ public final class TownService {
   }
 
   private Change<Claim> save(Claim claim, Town town, Town stored) {
-    state().addClaim(claim);
     var levelChanged = town.governorLevel() != stored.governorLevel();
     CompletableFuture<Void> write =
         levelChanged
-            ? settling.store().addClaimAndSaveTown(claim, now(), town)
-            : settling.store().addClaim(claim, now());
-    if (levelChanged) {
-      state().replaceTown(town);
-    }
+            ? settling.store().addClaimAndSaveTown(claim, settling.clocks().time().instant(), town)
+            : settling.store().addClaim(claim, settling.clocks().time().instant());
     return settling.persist(
         claim,
         write,
-        Settling.Busy.of(claim),
+        Settling.Busy.expanding(town, Set.of(claim.chunk())),
         () -> {
-          settling.events().landChanged(claim.townId());
-          state()
-              .town(claim.townId())
-              .ifPresent(grown -> {
-                if (!grown.isCamp()) {
-                  milestones.publish(
-                      new TownMilestones.Milestone.Grew(
-                          grown.id(), grown.name(), state().claimsOf(grown.id()).size()));
-                }
-              });
+          state.addClaim(claim);
+          if (levelChanged) state.replaceTown(town);
+          afterGrowth(claim.townId());
         });
+  }
+
+  void afterGrowth(UUID townId) {
+    settling.events().landChanged(townId);
+    state
+        .town(townId)
+        .filter(grown -> !grown.isCamp())
+        .ifPresent(grown ->
+            milestones.publish(
+                new TownMilestones.Milestone.Grew(
+                    grown.id(), grown.name(), state.claimCount(grown.id()))));
   }
 
   public Result<Change<Claim>, List<ClaimProblem>> unclaim(UUID player, ChunkPos chunk) {
@@ -315,7 +316,7 @@ public final class TownService {
               settling.store().removeClaim(claim.chunk()),
               Settling.Busy.of(claim),
               () -> {
-                state().removeClaim(claim.chunk());
+                state.removeClaim(claim.chunk());
                 settling.events().landChanged(claim.townId());
               });
         });
@@ -325,7 +326,7 @@ public final class TownService {
       UUID player, ChunkPos chunk, ClaimFlag flag, boolean on) {
     return attempt(player, chunk)
         .flatMap(attempt -> claiming.setFlag(attempt, flag, on))
-        .map(claim -> replace(claim, !on));
+        .map(this::replace);
   }
 
   /**
@@ -335,12 +336,13 @@ public final class TownService {
    */
   public Result<Change<Integer>, List<ClaimProblem>> setFlagEverywhere(
       UUID player, ClaimFlag flag, boolean on) {
-    var town = state().townOf(player);
+    var town = state.townOf(player);
     if (town.isEmpty()) {
       return Result.err(List.of(new ClaimProblem.NotInTown()));
     }
     var changes = new ArrayList<Claim>();
-    for (var held : state().claimsOf(town.get().id())) {
+    for (var held : state.claimsOf(town.get().id())) {
+      if (held.resident().isPresent()) continue;
       switch (attempt(player, held.chunk()).flatMap(a -> claiming.setFlag(a, flag, on))) {
         case Result.Err<Claim, List<ClaimProblem>>(var problems) -> {
           return Result.err(problems);
@@ -356,9 +358,6 @@ public final class TownService {
       return Result.ok(new Change<>(0, CompletableFuture.completedFuture(null)));
     }
     var write = settling.store().saveClaims(changes);
-    if (!on) {
-      changes.forEach(state()::replaceClaim);
-    }
     var chunks = changes.stream().map(Claim::chunk).collect(toUnmodifiableSet());
     return Result.ok(
         settling.persist(
@@ -366,9 +365,7 @@ public final class TownService {
             write,
             Settling.Busy.of(town.get(), chunks),
             () -> {
-              if (on) {
-                changes.forEach(state()::replaceClaim);
-              }
+              changes.forEach(state::replaceClaim);
               settling.events().landChanged(town.get().id());
             }));
   }
@@ -376,26 +373,29 @@ public final class TownService {
   /** Trusts {@code target} (when {@code on}) on the claim at {@code chunk}, or stops trusting. */
   public Result<Change<Claim>, List<ClaimProblem>> trust(
       UUID player, ChunkPos chunk, PlayerRef target, boolean on) {
-    return attempt(player, chunk)
-        .flatMap(attempt -> claiming.trust(attempt, target, on))
-        .map(claim -> replace(claim, !on));
+    return trust(player, chunk, new AccessService.Trust(target, on, java.util.Optional.empty()));
   }
 
-  private Change<Claim> replace(Claim claim, boolean restrictive) {
+  public Result<Change<Claim>, List<ClaimProblem>> trust(
+      UUID player, ChunkPos chunk, AccessService.Trust trust) {
+    return attempt(player, chunk)
+        .flatMap(attempt -> new AccessService(settling).trust(claiming, attempt, trust))
+        .map(grant -> {
+          if (trust.on()) {
+            var _ = grant.saved().thenRun(() -> shared.accept(player, trust.target().id()));
+          }
+          return grant;
+        });
+  }
+
+  private Change<Claim> replace(Claim claim) {
     var write = settling.store().saveClaim(claim);
-    // Protection reads this state on the main thread. Revocations must take effect while the
-    // write is pending; a failed write reloads the stored state through Settling.
-    if (restrictive) {
-      state().replaceClaim(claim);
-    }
     return settling.persist(
         claim,
         write,
         Settling.Busy.of(claim),
         () -> {
-          if (!restrictive) {
-            state().replaceClaim(claim);
-          }
+          state.replaceClaim(claim);
           settling.events().landChanged(claim.townId());
         });
   }
@@ -406,7 +406,7 @@ public final class TownService {
    * login, logout or claim records it.
    */
   public void recordGovernorLevel(UUID player, int level) {
-    var town = state().townOf(player);
+    var town = state.townOf(player);
     if (town.isEmpty()
         || !town.get().owner().equals(player)
         || town.get().governorLevel() == level
@@ -414,7 +414,7 @@ public final class TownService {
       return;
     }
     var updated = town.get().withGovernorLevel(level);
-    state().replaceTown(updated);
+    state.replaceTown(updated);
     var _ =
         settling.persist(
             updated, settling.store().saveTown(updated), Settling.Busy.of(updated, Set.of()));
@@ -437,15 +437,7 @@ public final class TownService {
     if (settling.isPlayerBusy(player) || settling.isChunkBusy(chunk)) {
       return Result.err(List.of(new ClaimProblem.Busy()));
     }
-    return Claiming.attempt(player, state().townOf(player), chunk, state());
-  }
-
-  private TownsState state() {
-    return settling.state();
-  }
-
-  private Instant now() {
-    return settling.clocks().time().instant();
+    return Claiming.attempt(player, state.townOf(player), chunk, state);
   }
 
   /** True while a save is outstanding or the state is being reloaded, for tests and status. */

@@ -543,11 +543,7 @@ public final class ChatService {
 
   /** Whether {@code viewer} receives {@code line}. */
   public boolean receives(OutgoingLine line, UUID viewer, boolean viewerIsStaff) {
-    return Routing.receives(
-        line.channel(),
-        line.speaker(),
-        new Routing.Viewer(viewer, viewerIsStaff, profile(viewer)),
-        line.members());
+    return extensions.receives(line, new Routing.Viewer(viewer, viewerIsStaff, profile(viewer)));
   }
 
   /** Whether {@code viewer} receives relayed Global lines. */

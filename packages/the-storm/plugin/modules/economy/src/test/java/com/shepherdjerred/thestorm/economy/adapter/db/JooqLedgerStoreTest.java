@@ -221,6 +221,26 @@ final class JooqLedgerStoreTest {
   }
 
   @Test
+  void failedOutpostInsertRollsBackTheDebitAndItsIdempotencyKey() throws Exception {
+    fund(TOWN, 2000);
+    var charge =
+        new KeyedTransfer(new UUID(11, 12), TOWN, SERVER, Money.crystals(1500), "town:outpost");
+    assertThatThrownBy(() ->
+            await(
+                database.write(dsl -> {
+                  assertThat(store.transferOnce(dsl, charge).isOk()).isTrue();
+                  throw new IllegalStateException("claim failed");
+                })))
+        .isInstanceOf(ExecutionException.class)
+        .hasMessageContaining("claim failed");
+    assertThat(await(store.balance(TOWN, CRYSTALS))).isEqualTo(Money.crystals(2000));
+    assertThat(await(store.receiptFor(charge.key()))).isEmpty();
+    var receipt = await(database.write(dsl -> store.transferOnce(dsl, charge)));
+    assertThat(receipt).isEqualTo(await(store.transferOnce(charge)));
+    assertThat(await(store.balance(TOWN, CRYSTALS))).isEqualTo(Money.crystals(500));
+  }
+
+  @Test
   void aKeyedTransferPaysOnceAndReplaysItsReceipt() throws Exception {
     var key = UUID.randomUUID();
     var request = new KeyedTransfer(key, SERVER, ALICE, Money.sndCredits(3), "rwf:match:WIN");

@@ -18,21 +18,22 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Every friendship, pending request and setting, held in memory and saved behind it by {@link
- * FriendService}. It is also the {@link Friends} port other modules read. Main thread only.
+ * Every committed friendship, pending request and setting, held in memory by {@link FriendService}.
+ * It is also the {@link Friends} port other modules read. Main thread only.
  */
 public final class FriendBook implements FriendGraph, Friends {
 
   private final Map<UUID, Map<UUID, Instant>> friends = new HashMap<>();
 
   /** Pending requests by recipient, then sender. */
-  private final Map<UUID, Map<UUID, Instant>> incoming = new HashMap<>();
+  private final Map<UUID, Map<UUID, FriendRequest>> incoming = new HashMap<>();
 
   /** Pending requests by sender, then recipient. */
-  private final Map<UUID, Map<UUID, Instant>> outgoing = new HashMap<>();
+  private final Map<UUID, Map<UUID, FriendRequest>> outgoing = new HashMap<>();
 
   private final Map<UUID, FriendSettings> settings = new HashMap<>();
   private final Map<UUID, String> names = new HashMap<>();
+  private final Map<UUID, Map<UUID, Suggestion>> suggestions = new HashMap<>();
 
   /** Replaces everything but the known names with {@code snapshot}. */
   public void reload(FriendsSnapshot snapshot) {
@@ -40,6 +41,8 @@ public final class FriendBook implements FriendGraph, Friends {
     incoming.clear();
     outgoing.clear();
     settings.clear();
+    suggestions.clear();
+    snapshot.suggestions().forEach(this::remember);
     snapshot.friendships().forEach(this::befriend);
     snapshot.requests().forEach(this::request);
     settings.putAll(snapshot.settings());
@@ -55,7 +58,10 @@ public final class FriendBook implements FriendGraph, Friends {
         unrequest(pair.high(), pair.low());
         befriend(friendship);
       }
-      case FriendChange.Declined(var sender, var recipient) -> unrequest(sender, recipient);
+      case FriendChange.Declined(var sender, var recipient) -> {
+        unrequest(sender, recipient);
+        remember(Suggestion.declined(sender, recipient));
+      }
       case FriendChange.Withdrawn(var sender, var recipient) -> unrequest(sender, recipient);
       case FriendChange.Unfriended(var pair) -> {
         unlink(pair.low(), pair.high());
@@ -84,6 +90,10 @@ public final class FriendBook implements FriendGraph, Friends {
     return incoming.getOrDefault(recipient, Map.of()).containsKey(sender);
   }
 
+  public Optional<FriendRequest> request(UUID sender, UUID recipient) {
+    return Optional.ofNullable(incoming.getOrDefault(recipient, Map.of()).get(sender));
+  }
+
   @Override
   public Set<UUID> incoming(UUID player) {
     return Set.copyOf(incoming.getOrDefault(player, Map.of()).keySet());
@@ -96,22 +106,28 @@ public final class FriendBook implements FriendGraph, Friends {
 
   /** Requests waiting for {@code player} to answer, oldest first. */
   public List<FriendRequest> incomingRequests(UUID player) {
-    return incoming.getOrDefault(player, Map.of()).entrySet().stream()
-        .map(entry -> new FriendRequest(entry.getKey(), player, entry.getValue()))
+    return incoming.getOrDefault(player, Map.of()).values().stream()
         .sorted(Comparator.comparing(FriendRequest::sentAt))
         .toList();
   }
 
   /** Requests {@code player} has sent that are still unanswered, oldest first. */
   public List<FriendRequest> outgoingRequests(UUID player) {
-    return outgoing.getOrDefault(player, Map.of()).entrySet().stream()
-        .map(entry -> new FriendRequest(player, entry.getKey(), entry.getValue()))
+    return outgoing.getOrDefault(player, Map.of()).values().stream()
         .sorted(Comparator.comparing(FriendRequest::sentAt))
         .toList();
   }
 
   public FriendSettings settings(UUID player) {
     return settings.getOrDefault(player, FriendSettings.DEFAULT);
+  }
+
+  public Map<UUID, Suggestion> suggestions(UUID player) {
+    return Map.copyOf(suggestions.getOrDefault(player, Map.of()));
+  }
+
+  void remember(Suggestion tip) {
+    suggestions.computeIfAbsent(tip.actor(), ignored -> new HashMap<>()).put(tip.other(), tip);
   }
 
   public void putSettings(UUID player, FriendSettings next) {
@@ -166,10 +182,10 @@ public final class FriendBook implements FriendGraph, Friends {
   private void request(FriendRequest request) {
     incoming
         .computeIfAbsent(request.recipient(), id -> new HashMap<>())
-        .put(request.sender(), request.sentAt());
+        .put(request.sender(), request);
     outgoing
         .computeIfAbsent(request.sender(), id -> new HashMap<>())
-        .put(request.recipient(), request.sentAt());
+        .put(request.recipient(), request);
   }
 
   private void unrequest(UUID sender, UUID recipient) {
@@ -181,7 +197,7 @@ public final class FriendBook implements FriendGraph, Friends {
     remove(friends, player, friend);
   }
 
-  private static void remove(Map<UUID, Map<UUID, Instant>> index, UUID key, UUID value) {
+  private static <T> void remove(Map<UUID, Map<UUID, T>> index, UUID key, UUID value) {
     var entries = index.get(key);
     if (entries == null) {
       return;

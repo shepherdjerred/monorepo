@@ -30,6 +30,17 @@ public final class Settling {
   private final Set<ChunkPos> busyChunks = new HashSet<>();
   private final List<Runnable> settledListeners = new ArrayList<>();
   private boolean reloading;
+  private Set<ChunkPos> expanding = Set.of();
+
+  /** Serialize new land until the prior write is visible to all distance checks. */
+  public boolean expanding() {
+    return !expanding.isEmpty() || reloading;
+  }
+
+  /** Until publication, portal creation cannot invalidate a completed perimeter scan. */
+  boolean expansionTouches(ChunkPos chunk) {
+    return !expanding.isEmpty() && chunk.square(1).stream().anyMatch(expanding::contains);
+  }
 
   public Settling(TownsState state, TownsStore store, Clocks clocks, TownEvents events) {
     this.state = state;
@@ -62,6 +73,7 @@ public final class Settling {
   /** True when any part of {@code busy} is still being saved, or everything is reloading. */
   public boolean isBusy(Busy busy) {
     return reloading
+        || (busy.expansion() && !expanding.isEmpty())
         || busyTowns.contains(busy.town())
         || busy.players().stream().anyMatch(busyPlayers::contains)
         || busy.chunks().stream().anyMatch(busyChunks::contains);
@@ -92,6 +104,7 @@ public final class Settling {
   }
 
   public void release(Busy busy) {
+    if (busy.expansion()) expanding = Set.of();
     busyTowns.remove(busy.town());
     busyPlayers.removeAll(busy.players());
     busyChunks.removeAll(busy.chunks());
@@ -181,6 +194,7 @@ public final class Settling {
   }
 
   private void mark(Busy busy) {
+    if (busy.expansion()) expanding = busy.chunks();
     busyTowns.add(busy.town());
     busyPlayers.addAll(busy.players());
     busyChunks.addAll(busy.chunks());
@@ -220,7 +234,15 @@ public final class Settling {
    * @param players players whose membership it touches
    * @param chunks chunks it touches
    */
-  public record Busy(UUID town, Set<UUID> players, Set<ChunkPos> chunks) {
+  public record Busy(UUID town, Set<UUID> players, Set<ChunkPos> chunks, boolean expansion) {
+
+    public Busy(UUID town, Set<UUID> players, Set<ChunkPos> chunks) {
+      this(town, players, chunks, false);
+    }
+
+    public static Busy expanding(Town town, Set<ChunkPos> chunks) {
+      return new Busy(town.id(), town.members().keySet(), chunks, true);
+    }
 
     public Busy {
       players = Set.copyOf(players);

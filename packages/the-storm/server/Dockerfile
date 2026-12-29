@@ -61,6 +61,11 @@ COPY server/owned/plugins/TheStorm/snd/nav-manifest.json /build/nav-manifest.jso
 RUN bash /build/fetch.sh nav /build/nav-manifest.json /out/nav \
   && chmod -R a+rX /out/nav
 
+# Players fetch the optional ZIP directly. Check the published bytes against the same
+# build that produced the plugin before shipping its immutable URL.
+COPY --from=plugin /src/plugin/modules/settings/build/storm-pack/storm-menu.json /build/storm-menu.json
+RUN bash /build/fetch.sh menu /build/storm-menu.json /build/verified
+
 ########################
 ## release image
 ########################
@@ -143,6 +148,9 @@ RUN set -eu; \
   unzip -l /plugins/TheStorm.jar contracts/content-moderation.json > /dev/null; \
   unzip -l /plugins/TheStorm.jar contracts/evidence-contract.json > /dev/null; \
   unzip -l /plugins/TheStorm.jar contracts/player-settings.json > /dev/null; \
+  unzip -l /plugins/TheStorm.jar META-INF/storm-menu.json > /dev/null; \
+  unzip -l /plugins/TheStorm.jar META-INF/licenses/Canvas-MIT.txt > /dev/null; \
+  unzip -l /plugins/TheStorm.jar me/chubbyduck/canvas/paper/platform/PaperPlatform.class > /dev/null; \
   unzip -p /plugins/MCBridge.jar paper-plugin.yml > /tmp/mcbridge-plugin.yml; \
   grep -qx 'name: MCBridge' /tmp/mcbridge-plugin.yml; \
   grep -Fxq "api-version: \"$paper_version\"" /tmp/mcbridge-plugin.yml; \

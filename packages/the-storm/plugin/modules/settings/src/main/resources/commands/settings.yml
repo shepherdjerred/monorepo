@@ -1,4 +1,49 @@
 commands:
+  - name: accessadmin
+    category: staff
+    audience: staff
+    summary: "Explain or repair one player's access without impersonating them."
+    usage:
+      - syntax: "/accessadmin inspect <friend|lock|claim> <owner> <other> <pair|lock-id|world.x.z>"
+        does: "Inspect one relationship, lock or chunk without opening containers."
+      - syntax: "/accessadmin revoke <friend|lock|claim> <owner> <other> <scope> <reason>"
+        does: "Review removing a direct grant. A case reference is optional."
+      - syntax: "/accessadmin grant|extend <lock|claim> <owner> <other> <scope> <reason>"
+        does: "Review a 24-hour opening or building grant, or extend a timed grant by 24 hours."
+      - syntax: "/accessadmin override lock <owner> <owner> <lock-id> <reason>"
+        does: "Review removing an abandoned lock with separate emergency permission."
+      - syntax: "/accessadmin confirm <receipt>"
+        does: "Recheck and apply one review."
+      - syntax: "/accessadmin history <area> <owner> [case]"
+        does: "Inspect recent staff receipts."
+      - syntax: "/accessadmin undo <receipt> <reason>"
+        does: "Review reversing your unchanged direct grant removal within ten minutes."
+  - name: recap
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Read updates, choose login reminders, and review personal receipts."
+    usage:
+      - syntax: "/recap"
+        does: "Read recent updates in a menu."
+      - syntax: "/recap list"
+        does: "Read recent updates in chat."
+      - syntax: "/recap settings <towns|friends|server|access> <login|important|off>"
+        does: "Choose when you see each section. Direct warnings still arrive."
+  - name: menu
+    aliases: [ui]
+    category: social
+    page: chat-and-settings
+    audience: player
+    summary: "Open The Storm and choose a menu style."
+    usage:
+      - syntax: "/menu"
+        does: "Open nearby land, towns, skills, perks, spells or settings."
+      - syntax: "/menu plain|inventory|illustrated"
+        does: "Save your menu style. Illustrated menus use the optional Java pack."
+    guide:
+      - "Plain dialogs and inventory work without a resource pack."
+      - "Use /menu illustrated to request the Java pack again."
   - name: settings
     category: social
     page: chat-and-settings

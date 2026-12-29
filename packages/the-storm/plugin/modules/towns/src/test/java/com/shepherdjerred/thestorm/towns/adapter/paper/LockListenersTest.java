@@ -12,7 +12,6 @@ import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockFlag;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -51,7 +50,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.util.Vector;
-import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -271,7 +269,7 @@ final class LockListenersTest extends AegisServer {
     var protection = plugin.services.require(Protection.class);
 
     assertThat(rightClick(carol, chest)).isNotEqualTo(Event.Result.DENY);
-    assertThat(rightClick(alice, chest)).isNotEqualTo(Event.Result.DENY);
+    assertThat(rightClick(alice, chest)).isEqualTo(Event.Result.DENY);
     assertThat(rightClick(bob, chest)).isEqualTo(Event.Result.DENY);
     assertThat(protection.check(CAROL, ProtectedAction.OPEN_CONTAINER, chest.getLocation()))
         .isInstanceOf(Decision.Allowed.class);
@@ -679,21 +677,6 @@ final class LockListenersTest extends AegisServer {
       }
     }
     throw new IllegalStateException("lock listener is not registered");
-  }
-
-  /** An inventory at block ({@code x}, {@code y}, {@code Z}), held by {@code holder}. */
-  private Inventory container(int x, int y, @Nullable Object holder) {
-    var location = new Location(world, x, y, Z);
-    return (Inventory)
-        Proxy.newProxyInstance(
-            Inventory.class.getClassLoader(),
-            new Class<?>[] {Inventory.class},
-            (proxy, method, arguments) ->
-                switch (method.getName()) {
-                  case "getLocation" -> location.clone();
-                  case "getHolder" -> holder;
-                  default -> throw new UnsupportedOperationException(method.getName());
-                });
   }
 
   /** A hopper minecart nobody put down by hand, as a dispenser places one. */

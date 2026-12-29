@@ -53,6 +53,7 @@ public record Claim(
 
   /** A copy whose resident is {@code player}, or the whole group when empty. */
   public Claim withResident(Optional<UUID> player) {
-    return new Claim(chunk, townId, flags, trusted, player);
+    if (resident.equals(player)) return this;
+    return new Claim(chunk, townId, flags, Set.of(), player);
   }
 }

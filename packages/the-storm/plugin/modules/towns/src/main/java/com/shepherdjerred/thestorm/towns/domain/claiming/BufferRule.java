@@ -8,19 +8,17 @@ import java.util.Optional;
  */
 final class BufferRule implements ClaimRule {
 
-  private final int buffer;
+  private final ClaimPolicy policy;
 
-  BufferRule(int buffer) {
-    this.buffer = buffer;
+  BufferRule(ClaimPolicy policy) {
+    this.policy = policy;
   }
 
   @Override
   public Optional<ClaimProblem> check(ClaimAttempt attempt) {
     var town = attempt.town().id();
-    return attempt.chunk().square(buffer).stream()
-        .flatMap(chunk -> attempt.map().claimAt(chunk).stream())
-        .filter(claim -> !claim.townId().equals(town))
-        .findFirst()
-        .map(claim -> new ClaimProblem.TooCloseToTown(claim.townId(), buffer));
+    return ClaimSpacing.nearest(policy, attempt.map(), town, new ClaimSpacing.Area(attempt.chunk()))
+        .filter(ClaimPlan.Neighbor::blocked)
+        .map(neighbor -> new ClaimProblem.TooCloseToTown(neighbor.town(), neighbor.minimum() - 1));
   }
 }

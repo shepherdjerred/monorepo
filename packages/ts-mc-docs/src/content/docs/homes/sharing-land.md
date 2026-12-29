@@ -9,10 +9,20 @@ For a camp, see [Sharing a camp](/homes/sharing-a-camp/) to invite friends and c
 
 ## Give access to a chunk
 
-Use `/claim info` while standing in a chunk to inspect it. An owner or assistant can use `/claim trust <player>` to give an outsider access there, and `/claim untrust <player>` to remove it. See [Claim settings](/homes/claim-settings/) for public access and protection options.
+Use `/claim info` on the chunk you want to share. If you manage that chunk or hold it as your home, invite a helper with `/claim trust Frog 2h`. Use `/claim untrust Frog` to remove the direct invitation. Run `/claim check Frog` to check what remains.
 
 ## Let friends build
 
-Turn on the `friends` flag and the people you have added with `/friend` can build, open containers and use switches on your land, without being town members. `/claim flag friends true` sets it for the chunk you stand in, and `/claim friends on` sets it for every claim of your camp or town. On a personal chunk the resident's friends get access; elsewhere the owner's friends do. Friends never get teleport, homes or animal access, and `/claim friends off` closes the land again. See [Claim settings](/homes/claim-settings/).
+Review what you share before becoming [friends](/commands/friends/). A resident's friends can normally build and use unlocked storage at their home. On shared camp land the owner's friends get the same access. On shared town land a member's friends normally place blocks and recover their own placements. [Claim settings](/homes/claim-settings/) can change these rules.
+
+## Invite a visitor or builder
+
+For a short delivery, `/town guest Frog 30m` lets Frog place and collect their own blocks on shared land. To let Frog repair an existing road, a mayor or Steward can use `/town builder add Frog 2h` and review the change with `/town access confirm`. The invitation includes shared outpost land. Personal homes stay protected.
+
+## Share with another town
+
+A mayor with Governor III can found a nation with `/nation create <name>`. The leading town can invite a second town with `/nation invite <town>`. The invited mayor checks `/nation` and joins with `/nation join <name>`. Review each decision with `/nation confirm` or discard it with `/nation cancel`.
+
+Nation members can place and recover their own blocks on each other's shared claims. Personal chunks, existing builds, and storage stay protected. Leaving a nation ends its access. A direct invitation can still apply.
 
 Land access does not override a container's lock. See [Managing locks](/homes/managing-locks/) to share an individual container.

@@ -1,0 +1,1 @@
+ALTER TABLE settings_news ADD COLUMN nation TEXT NOT NULL DEFAULT '';

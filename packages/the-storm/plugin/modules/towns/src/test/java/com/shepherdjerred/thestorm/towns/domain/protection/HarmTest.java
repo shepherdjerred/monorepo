@@ -57,7 +57,7 @@ final class HarmTest {
         // Protected entities: the land decides.
         new Case("animal in wild", animal, SPAWN, WILD, true),
         new Case("animal in claim", animal, WILD, A_SAFE, false),
-        new Case("animal in open claim", animal, WILD, A_ENTITIES, true),
+        new Case("animal in a public market", animal, WILD, A_ENTITIES, false),
         new Case("animal in spawn", animal, WILD, SPAWN, false));
   }
 

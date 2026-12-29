@@ -98,12 +98,20 @@ final class EntityListener implements Listener {
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onLeash(PlayerLeashEntityEvent event) {
-    rideOrLead(event, event.getPlayer(), event.getEntity());
+    lead(event, event.getPlayer(), event.getEntity());
+  }
+
+  private void lead(Cancellable event, Player player, Entity entity) {
+    if (guard.refuseOthersPet(player, entity)) {
+      event.setCancelled(true);
+    } else if (EntityKinds.subject(entity).isPresent()) {
+      use(event, player, entity, new Act(Action.INTERACT_ENTITY, Subject.ENTITY));
+    }
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onUnleash(PlayerUnleashEntityEvent event) {
-    interactWith(event, event.getPlayer(), event.getEntity());
+    lead(event, event.getPlayer(), event.getEntity());
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -154,7 +162,9 @@ final class EntityListener implements Listener {
     if (!land.sameOwnerAs(guard.land(vehicle))) {
       return false;
     }
-    var use = new Act(Action.INTERACT_ENTITY, subject.get());
+    var use =
+        new Act(
+            Action.INTERACT_ENTITY, land instanceof Land.TownLand ? Subject.ENTITY : subject.get());
     for (var handler : List.of(vehicle, passenger)) {
       if (!guard.allPermitQuietly(guard.controllers(handler), use, land)) {
         return false;

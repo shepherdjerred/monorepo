@@ -244,6 +244,12 @@ final class CampLife implements Listener {
   }
 
   private void settle(Player player, ChunkPos chunk, org.bukkit.Location where) {
+    var neighbor = towns.land().neighbor(player.getUniqueId(), chunk);
+    if (neighbor.isPresent() && !neighbor.orElseThrow().blocked()) {
+      refused.put(player.getUniqueId(), chunk);
+      player.sendMessage(Notices.info(TownsCopy.expansionCampWarning()));
+      return;
+    }
     var founded = towns.foundCamp(player.getUniqueId(), player.getName());
     switch (founded) {
       case Result.Err<Change<Town>, List<TownProblem>>(var problems) -> {

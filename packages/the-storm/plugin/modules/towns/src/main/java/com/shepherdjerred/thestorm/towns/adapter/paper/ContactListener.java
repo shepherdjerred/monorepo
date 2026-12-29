@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.ProtectionEngine;
+import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
 import com.shepherdjerred.thestorm.towns.domain.world.WorldEffect;
 import io.papermc.paper.entity.Leashable;
 import io.papermc.paper.event.entity.EntityCollideWithEntityEvent;
@@ -32,7 +33,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Items dropped on a town's claim are anyone's to pick up unless the claim keeps them private
  * ({@code PRIVATE_PICKUP}). Someone else's death drops and NPC gifts kept for someone else stay the
- * land's wherever they lie (see {@link ProtectionEngine#decidePickup}).
+ * owner's on a claim (see {@link ProtectionEngine#decidePickup}).
  */
 final class ContactListener implements Listener {
 
@@ -96,7 +97,9 @@ final class ContactListener implements Listener {
     if (land instanceof Land.Wilderness) {
       return false;
     }
-    var move = new Act(Action.INTERACT_ENTITY, subject.get());
+    var move =
+        new Act(
+            Action.INTERACT_ENTITY, land instanceof Land.TownLand ? Subject.ENTITY : subject.get());
     for (var controller : guard.controllers(pusher)) {
       if (!EntityKinds.isPetOf(pushed, controller.id())
           && !guard.permitsQuietly(controller, move, land)) {
@@ -110,6 +113,12 @@ final class ContactListener implements Listener {
     return !entity.isEmpty()
         || (entity instanceof Leashable leashed && leashed.isLeashed())
         || (entity instanceof Tameable pet && pet.isTamed());
+  }
+
+  /** Merging discards the individual recipient metadata on one stack. */
+  @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+  void onMerge(org.bukkit.event.entity.ItemMergeEvent event) {
+    if (drops.kept(event.getEntity()) || drops.kept(event.getTarget())) event.setCancelled(true);
   }
 
   /**
@@ -126,6 +135,10 @@ final class ContactListener implements Listener {
     var item = event.getItem();
     var land = guard.land(item);
     if (land instanceof Land.Wilderness) {
+      return;
+    }
+    if (drops.kept(item)) {
+      event.setCancelled(true);
       return;
     }
     var controllers = guard.controllers(picker);
@@ -146,8 +159,8 @@ final class ContactListener implements Listener {
   /**
    * Items dropped on a town's claim are anyone's to pick up unless the claim keeps them private;
    * then its members, trusted players and friends may, and anyone else is told whose they are.
-   * Someone else's death drop or NPC gift stays the land's, as before. A player may always pick up
-   * their own drops, including death drops, and NPC gifts reserved for them.
+   * Someone else's death drop or NPC gift stays the recipient's on claims. A player may always pick
+   * up their own drops, including death drops, and NPC gifts reserved for them.
    */
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onPickup(PlayerAttemptPickupItemEvent event) {

@@ -29,7 +29,8 @@ final class HistoricalLockTest {
         Map.of(),
         Lock.Options.NONE,
         new Lock.Restoration(
-            REQUEST, "parcel:anteron-zah-shop", Map.of(OWNER, "Anteron", MEMBER, "Zah262")));
+            REQUEST, "parcel:anteron-zah-shop", Map.of(OWNER, "Anteron", MEMBER, "Zah262")),
+        com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
   }
 
   private static LockAccess access() {
@@ -105,7 +106,8 @@ final class HistoricalLockTest {
             Map.of(),
             Lock.Options.NONE,
             new Lock.Restoration(
-                REQUEST, "heritage:unidentified", Map.of(custody, "Staff custody")));
+                REQUEST, "heritage:unidentified", Map.of(custody, "Staff custody")),
+            com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
     assertThat(access().open(lock, OWNER, false, Optional.empty())).isEmpty();
     assertThat(access().open(lock, OWNER, true, Optional.empty()))
         .contains(LockAccess.Right.BYPASS);
@@ -167,7 +169,8 @@ final class HistoricalLockTest {
                 Set.of(CHEST),
                 Map.of(),
                 Lock.Options.NONE,
-                shared().restoration()))
+                shared().restoration(),
+                com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT))
         .isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> shared().withTrust(MEMBER, LockGrant.USE))
         .isInstanceOf(IllegalArgumentException.class);

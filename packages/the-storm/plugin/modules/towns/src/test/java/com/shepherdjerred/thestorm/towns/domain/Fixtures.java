@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.towns.domain;
 
+import com.shepherdjerred.thestorm.towns.domain.claiming.ExpansionPolicy;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
@@ -29,6 +30,26 @@ import java.util.UUID;
 
 /** Shared towns, players, claims and regions for domain tests. */
 public final class Fixtures {
+
+  public static com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPolicy claimPolicy() {
+    return new com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPolicy(
+        java.util.Set.of(WORLD),
+        2,
+        new com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance(
+            10, java.util.List.of(1, 2, 3, 4, 5)),
+        java.util.Set.of(),
+        new com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim(8),
+        spacing(2));
+  }
+
+  /** A uniform minimum distance on all land for the legacy adjacency fixtures. */
+  public static com.shepherdjerred.thestorm.towns.domain.claiming.ExpansionPolicy spacing(int gap) {
+    return new com.shepherdjerred.thestorm.towns.domain.claiming.ExpansionPolicy(
+        new ExpansionPolicy.Distances(gap + 1, gap + 1, gap + 1),
+        10,
+        new ExpansionPolicy.NetherRoute("world_nether", 1),
+        java.util.List.of(1500, 5000, 10000));
+  }
 
   public static final String WORLD = "world";
 

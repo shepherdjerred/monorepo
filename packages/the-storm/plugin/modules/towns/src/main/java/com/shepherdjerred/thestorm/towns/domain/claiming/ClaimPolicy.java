@@ -8,7 +8,8 @@ import java.util.Set;
  * How towns may claim land, from {@code towns.yml}.
  *
  * @param worlds the worlds claims may be made in, by name
- * @param buffer how many chunks must separate one town's claims from another's
+ * @param buffer how many empty chunks separate a claim from a neighboring camp
+ * @param expansion town spacing, preview limits and outpost settings
  * @param limits how many chunks a town may hold
  * @param defaultFlags the flags a new claim starts with
  * @param autoClaim when building in a bordering chunk claims it
@@ -18,7 +19,8 @@ public record ClaimPolicy(
     int buffer,
     ClaimAllowance limits,
     Set<ClaimFlag> defaultFlags,
-    AutoClaim autoClaim) {
+    AutoClaim autoClaim,
+    ExpansionPolicy expansion) {
 
   /** The largest buffer allowed, so a buffer check stays cheap. */
   public static final int MAX_BUFFER = 16;
@@ -26,6 +28,10 @@ public record ClaimPolicy(
   public ClaimPolicy {
     worlds = Set.copyOf(worlds);
     defaultFlags = Set.copyOf(defaultFlags);
+    if (worlds.contains(expansion.nether()) || expansion.townDistance() <= buffer) {
+      throw new IllegalArgumentException(
+          "town distance must exceed camp buffer and Nether is outpost-only");
+    }
     if (worlds.isEmpty()) {
       throw new IllegalArgumentException("list at least one claimable world");
     }

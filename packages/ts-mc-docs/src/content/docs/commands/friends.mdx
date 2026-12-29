@@ -5,7 +5,25 @@ description: Add friends, answer friend requests, and choose friend notices.
 
 import CommandList from "../../../components/CommandList.astro";
 
-Friends are mutual. One player asks, and the other accepts. `/friends` works the same as `/friend`.
+A friendship can let someone build, break blocks, and open locks. Each of you reviews what you offer before becoming friends. Run `/friend menu` or open **Friends** in `/menu`. The alias `/friends` works too.
+
+## Review a request
+
+1. Run `/friend add Frog` to see what Frog would gain at your places. Use `/friend inspect <code>` for individual chunks and locks. Check the account name if you typed a nickname.
+2. Choose the confirmation button or enter `/friend confirm <code>` within two minutes to send the request. Use `/friend cancel <code>` to leave everything unchanged.
+3. Frog can use `/friend requests`, then `/friend accept <your name>` to review their own places and confirm. Asking back opens the same review. Access starts once both of you have agreed and the change has saved.
+
+If the review expires or access changes, start a fresh review. If an older request needs a new review from its sender, the sender repeats `/friend add`. You can send a request to an offline player who has joined The Storm before.
+
+## See what you share
+
+- A friend's access to your personal chunk or the camp you own can include breaking existing blocks and using unlocked storage. [Claim settings](/homes/claim-settings/) can restrict this.
+- On shared town land, friends of members normally place and recover only their own blocks. A separate invitation may grant more.
+- A lock shared with friends can let them open it. Moving it needs separate permission. Check the [lock settings](/homes/managing-locks/) on valuables.
+
+Use `/friend access Frog` to check your side of a friendship. To end it, run `/friend remove Frog` and review the result. A direct invitation, town membership, or a public setting can still let Frog in. Check the chunk with `/claim check Frog` and inspect the lock separately.
+
+## Commands
 
 <CommandList page="friends" />
 
@@ -15,7 +33,7 @@ A friend can visit a home you share with `/home share <name> on`, including whil
 
 Name completion for `/msg` includes online friends, and `/mail send` also includes offline friends. The server suggests friends first, though your client may sort the list differently. `/mail friends <text>` sends one letter to all of your friends; see [mail commands](/commands/mail-and-discord/).
 
-You can send a request to a player who is offline, as long as they have played on The Storm before. Requests stay until they are answered. When you log in, any requests waiting for you are shown with clickable **[Accept]** and **[Deny]** buttons.
+Use `/recap list` to check recent requests. You can dismiss a suggestion with `/friend dismiss <player>` or turn off suggestions with `/friend settings suggestions off`.
 
 The server limits how many friends you can have and how many requests can wait at once. If you reach a limit, the message tells you what it is.
 

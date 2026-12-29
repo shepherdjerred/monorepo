@@ -8,10 +8,16 @@ import java.util.Set;
  *
  * @param enabled the flags that are on
  */
-public record ClaimFlags(Set<ClaimFlag> enabled) {
+public record ClaimFlags(Set<ClaimFlag> enabled, boolean friendsOff) {
+
+  public ClaimFlags(Set<ClaimFlag> enabled) {
+    this(enabled, false);
+  }
 
   public ClaimFlags {
     enabled = Set.copyOf(enabled);
+    if (friendsOff && enabled.contains(ClaimFlag.FRIENDS))
+      throw new IllegalArgumentException("Conflicting friend settings");
   }
 
   /** Every flag off: the most protective setting. */
@@ -36,6 +42,6 @@ public record ClaimFlags(Set<ClaimFlag> enabled) {
     } else {
       next.remove(flag);
     }
-    return new ClaimFlags(next);
+    return new ClaimFlags(next, flag == ClaimFlag.FRIENDS ? !on : friendsOff);
   }
 }

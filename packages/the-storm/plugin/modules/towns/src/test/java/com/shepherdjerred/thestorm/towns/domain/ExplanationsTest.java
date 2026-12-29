@@ -44,7 +44,7 @@ final class ExplanationsTest {
                 .map(problem -> Explanations.explain(problem, ExplanationsTest::bastion)))
         .containsExactly(
             "You have no camp or town. Start one with /camp create, or read /camp help.",
-            "Only a town's owner or assistants manage its land; you are a member.",
+            "Only a town's mayor or Stewards manage its land; you are a member.",
             "Land in world_the_end cannot be claimed.",
             "Spawn is protected and cannot be claimed.",
             "This chunk already belongs to Bastion.",
@@ -78,7 +78,7 @@ final class ExplanationsTest {
     assertThat(Explanations.explain(new TownProblem.NotInTown()))
         .isEqualTo("You are not in a town.");
     assertThat(Explanations.explain(new TownProblem.NotOwner(TownRole.ASSISTANT)))
-        .isEqualTo("Only the town's owner may do that; you are an assistant.");
+        .isEqualTo("Only the town's mayor may do that; you are a Steward.");
     assertThat(Explanations.explain(new TownProblem.ConfirmationMismatch("Aegis")))
         .isEqualTo("To delete your town, type its name: /town delete Aegis");
   }
@@ -114,7 +114,7 @@ final class ExplanationsTest {
       assertThat(Explanations.explain(problem)).as("%s", problem).isNotBlank().endsWith(".");
     }
     assertThat(Explanations.explain(new TownProblem.AlreadyRanked("Bob", TownRole.ASSISTANT)))
-        .isEqualTo("Bob is an assistant, so that changes nothing.");
+        .isEqualTo("Bob is a Steward, so that changes nothing.");
     assertThat(Explanations.explain(new TownProblem.NotInvited("Aegis")))
         .isEqualTo("You have no invitation from Aegis, or it has expired.");
   }

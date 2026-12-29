@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.towns.app;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.town.GuestPass;
+import com.shepherdjerred.thestorm.towns.domain.town.LandEdit;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownAlliance;
 import java.time.Instant;
@@ -19,16 +20,21 @@ public interface TownsStore {
   /** Everything stored, ordered after every write already queued. */
   CompletableFuture<TownsSnapshot> loadAll();
 
+  CompletableFuture<Void> editLand(LandEdit edit);
+
+  /** Commits a receipt and optional changes to legacy claim trust or a guest pass together. */
+  CompletableFuture<Void> saveAccess(LandReceipt receipt, Optional<Claim> claim);
+
+  /** One immutable grant revision, with its predecessor when known. */
+  CompletableFuture<Optional<LandReceipt>> landReceipt(UUID operation);
+
   /** Stores a new town and its members. */
   CompletableFuture<Void> createTown(Town town);
 
   /** Replaces a stored town's name, Governor level and members with {@code town}'s. */
   CompletableFuture<Void> saveTown(Town town);
 
-  /**
-   * Saves a departure and transfers the former member's locks wholly on this town's land
-   * atomically.
-   */
+  /** Saves a departure and releases personal land atomically. Locks stay with their owner. */
   CompletableFuture<Set<UUID>> saveDeparture(Town town, UUID departed);
 
   /** Deletes a town and records its treasury payout intent in the same transaction. */
@@ -52,6 +58,10 @@ public interface TownsStore {
   CompletableFuture<Void> clearPayout(TownPayout payout);
 
   CompletableFuture<Void> addClaim(Claim claim, Instant at);
+
+  /** Creates the complete validated square in a single transaction. */
+  CompletableFuture<Void> addClaims(
+      com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPlan plan, Instant at, Town town);
 
   /** Adds a claim and records its owner's current Governor level in one transaction. */
   CompletableFuture<Void> addClaimAndSaveTown(Claim claim, Instant at, Town town);

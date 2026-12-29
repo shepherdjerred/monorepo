@@ -181,6 +181,11 @@ public final class TheStormPlugin extends JavaPlugin {
             productAnalytics);
     var activeHud = context.hud();
     hud = activeHud;
+    if (!ModuleRegistry.ids(selected).contains("towns")) {
+      services.provide(
+          com.shepherdjerred.thestorm.core.players.FriendAccess.class,
+          com.shepherdjerred.thestorm.core.players.FriendAccess.DISABLED);
+    }
     if (ModuleRegistry.ids(selected).contains("settings")) {
       activeHud.bind(
           services.require(com.shepherdjerred.thestorm.core.settings.SettingsRegistry.class));

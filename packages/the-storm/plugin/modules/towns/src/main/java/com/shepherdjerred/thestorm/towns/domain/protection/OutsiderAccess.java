@@ -31,10 +31,28 @@ public final class OutsiderAccess {
     return switch (action) {
       case BUILD, BREAK, PLACE_ENTITY, OPEN_CONTAINER -> new Opening.ByFlag(ClaimFlag.PUBLIC_BUILD);
       case INTERACT, USE_REDSTONE -> new Opening.ByFlag(ClaimFlag.PUBLIC_SWITCHES);
-      case DAMAGE_ENTITY, INTERACT_ENTITY -> new Opening.ByFlag(ClaimFlag.PUBLIC_ENTITIES);
+      case INTERACT_ENTITY -> new Opening.ByFlag(ClaimFlag.PUBLIC_ENTITIES);
+      case DAMAGE_ENTITY -> new Opening.Never();
       case ATTACK_PLAYER -> new Opening.ByFlag(ClaimFlag.PVP);
       case TELEPORT_INTO, SET_HOME -> new Opening.Never();
     };
+  }
+
+  /** An unnamed player without any trusted groups, friendships or invitations. */
+  public static LandVerdict visitor(
+      com.shepherdjerred.thestorm.towns.domain.land.Claim claim, Act act) {
+    if (claim.resident().isPresent()) return LandVerdict.deny(LandVerdict.Gate.PERSONAL);
+    return opens(act, claim.flags())
+        ? LandVerdict.allow(TrustLevel.OUTSIDER, java.util.Set.of(LandVerdict.Source.PUBLIC))
+        : LandVerdict.deny(LandVerdict.Gate.NO_GRANT);
+  }
+
+  /** A public market permits trading and riding, never moving animals or handling displays. */
+  public static boolean opens(Act act, ClaimFlags flags) {
+    if (act.action() == Action.INTERACT_ENTITY
+        && act.subject() != Subject.VILLAGER
+        && act.subject() != Subject.VEHICLE) return false;
+    return opens(act.action(), flags);
   }
 
   /** True when a claim with {@code flags} lets outsiders do {@code action}. */

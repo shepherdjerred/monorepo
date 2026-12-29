@@ -870,6 +870,22 @@ The `settings` module adds `/settings` (a chest menu of categories), `/settings
 settings the player has permission for. Menus use the shared
 `core.ui.menu.Menus` for inventory handling, pagination and back navigation.
 
+Open `/menu` (also `/ui`) for Here, Towns, Skills, Perks, Spells, Settings and
+Menu style. Use `/menu inventory` for a standard chest menu or `/menu plain`
+for text buttons. The first Java menu offers **Try the illustrated pack**.
+The menu works immediately, and the download only starts if the player
+chooses it. Declining the pack or a failed download saves the plain style.
+Use `/menu illustrated` to try again. Bedrock uses simple dialogs that Geyser
+can turn into forms, or the inventory style. `/settings settings.interface`
+reads the same preference from the player's persistent data. Existing
+progression commands still open their own screens.
+
+Modules resolve `core.ui.StormScreens` from the service registry when a player
+opens a `Screen`. Supply the title, body, named actions and optional Back
+action. All views share pagination and one-use callbacks bound to that
+player. The action's service must still check the current target, cost and
+permissions, just as it does for a typed command.
+
 **Hide me on LiveMap** saves the player's visibility in the Stats module. It
 applies to the live player marker and removes the player from the location
 lookup snapshots sent to Stats. The public map still shows server landmarks,
@@ -1354,21 +1370,29 @@ arrives at the main world's spawn point, where `/home` and `/rtp` are free.
 
 Towns separates land rights from container rights. Claims control building,
 while a lock controls opening a lockable container on claimed land. New
-containers lock for their placer and start shared with the placer's town or
-camp, which may open but never break them. Unlocking removes the lock while
-claimed land still applies its access rules. Owners can grant use, management,
-town sharing, and redstone access separately. Admin
-regions retain their own opening rules.
+containers lock for their placer and open for their friends by default. Outside
+personal homes new ordinary locks also bind to the current town or camp. Group
+access requires matching settlement IDs and current membership. Leaving, being
+removed, moving town or releasing a claim never transfers ownership. A town's
+shared-equipment rule may separately enable moving new doors or storage.
+Moving requires both building and lock permission. Staff regions keep their
+own rules.
+
+`/lock menu` reviews access to an ordinary lock. Named invitations grant open,
+open and move, or open and edit access. Group access and named deadlines are
+checked at use. `/lock all` previews one selection of eligible owner locks and
+saves the selection in one transaction. Undo checks for intervening edits.
+`/cpersist` copies a chosen template onto new placements until switched off.
 
 Items move between locks by hopper, dropper, crafter, golem or cart when every
 locked end has one owner, or every locked end is shared with the one town its
 owners belong to, and every unlocked end was placed by one of those owners. A
 hopper or chest minecart records the player who put it down in its persistent
 data, so it counts as that player's placed block. A locked dropper, dispenser
-or crafter runs from redstone without `/lock redstone` when everyone who can
-work a switch on its claim could open the lock anyway: a claim only its owner
-uses, or a town's shared land when the lock is shared with that town, as new
-locks are. When a lock rule refuses a move, the console logs a `lock-move`
+or crafter can run implicitly only when the lock covers its switch users,
+including the default home and camp friend audience. Only me locks, public
+switches and unproven access require explicit `/lock redstone on`. When a
+lock rule refuses a move, the console logs a `lock-move`
 line and each online owner or placer of an end is told why, once per site
 every ten minutes. Doors, trapdoors and fence gates that cannot be locked stay
 placed, unlocked (`lock-skip`); a trapdoor is never treated as the other half of

@@ -3,9 +3,12 @@ package com.shepherdjerred.thestorm.friends.adapter.paper;
 import static com.shepherdjerred.thestorm.friends.adapter.paper.FriendsHarness.messages;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.core.players.DelegatedCommand;
 import com.shepherdjerred.thestorm.core.players.PlayerJoinAnnouncementEvent;
 import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
+import com.shepherdjerred.thestorm.core.ui.Screen;
+import com.shepherdjerred.thestorm.core.ui.StormScreens;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.UUID;
@@ -54,14 +57,14 @@ final class FriendsPaperTest {
     messages(alice);
     messages(bob);
 
-    assertThat(harness.run(alice, "friend add Bob", "Friend request sent to Bob."))
+    assertThat(confirm(alice, "friend add Bob", "Friend request sent to Bob."))
         .contains("[Friends]: Friend request sent to Bob.");
     var request = next(bob);
     assertThat(FriendsHarness.plain(request))
         .isEqualTo("[Friends]: Alice wants to be friends. [Accept] [Deny]");
     assertThat(clicks(request)).containsExactly("/friend accept Alice", "/friend deny Alice");
 
-    assertThat(harness.run(bob, "friend accept Alice", "You and Alice are now friends."))
+    assertThat(confirm(bob, "friend accept Alice", "You and Alice are now friends."))
         .contains("[Friends]: You and Alice are now friends.");
     assertThat(messages(alice))
         .containsExactly("[Friends]: Bob accepted your friend request. You are now friends.");
@@ -75,9 +78,9 @@ final class FriendsPaperTest {
   void addingBackSomeoneWhoAskedAcceptsAndAddingYourselfIsRefused() {
     var alice = harness.join("Alice");
     var bob = harness.join("Bob");
-    harness.run(alice, "friend add Bob", "Friend request sent");
+    confirm(alice, "friend add Bob", "Friend request sent");
 
-    harness.run(bob, "friend add alice", "You and Alice are now friends.");
+    confirm(bob, "friend add alice", "You and Alice are now friends.");
     harness.run(alice, "friend add Bob", "You and Bob are already friends.");
     harness.run(alice, "friend add Alice", "You can't add yourself as a friend.");
     harness.run(alice, "friend add Nobody", "Nobody named Nobody has played on The Storm.");
@@ -88,7 +91,7 @@ final class FriendsPaperTest {
     var alice = harness.join("Alice");
     var carolId = harness.offline("Carol");
 
-    harness.run(alice, "friend add Carol", "Friend request sent to Carol.");
+    confirm(alice, "friend add Carol", "Friend request sent to Carol.");
     alice.performCommand("friend requests");
     var outgoing = messages(alice);
     assertThat(outgoing).containsExactly("[Friends]: Waiting for their answer:", "Carol [Cancel]");
@@ -112,12 +115,12 @@ final class FriendsPaperTest {
     var alice = harness.join("Alice");
     var bob = harness.join("Bob");
     var dave = harness.offline("Dave");
-    harness.run(alice, "friend add Bob", "Friend request sent");
-    harness.run(bob, "friend accept Alice", "now friends");
-    harness.run(alice, "friend add Dave", "Friend request sent");
+    confirm(alice, "friend add Bob", "Friend request sent");
+    confirm(bob, "friend accept Alice", "now friends");
+    confirm(alice, "friend add Dave", "Friend request sent");
 
-    harness.run(alice, "friend remove Dave", "You took back your friend request to Dave.");
-    harness.run(bob, "friend remove Alice", "Alice is no longer your friend.");
+    confirm(alice, "friend remove Dave", "You took back your friend request to Dave.");
+    confirm(bob, "friend remove Alice", "Alice is no longer your friend.");
 
     assertThat(harness.friends().friendsOf(alice.getUniqueId())).isEmpty();
     assertThat(harness.friends().knownName(dave)).contains("Dave");
@@ -143,6 +146,7 @@ final class FriendsPaperTest {
     alice.performCommand("friend settings");
     assertThat(messages(alice))
         .containsExactly(
+            "[Friends]: Friend suggestions: on. Change with /friend settings suggestions on or off.",
             "[Friends]: Friends online notices: off. Accept friends' /tpa without asking: off.");
     assertThat(messages(carol)).isEmpty();
   }
@@ -197,9 +201,70 @@ final class FriendsPaperTest {
     assertThat(messages(alice)).containsExactly("[Friends]: Bob is now online.");
   }
 
+  private static String code(java.util.List<String> lines) {
+    return lines.stream()
+        .filter(line -> line.contains("/friend confirm "))
+        .findFirst()
+        .orElseThrow()
+        .split("/friend confirm ", 2)[1]
+        .split("\\.", 2)[0];
+  }
+
+  private java.util.List<String> confirm(PlayerMock actor, String command, String expected) {
+    var lines = harness.run(actor, command, "/friend confirm ");
+    var code = code(lines);
+    return harness.run(actor, "friend confirm " + code, expected);
+  }
+
+  @Test
+  void bothMenuReviewAndTypedConsentAreRequiredAndCannotBeDelegated() {
+    var actor = harness.join("Zara");
+    var other = harness.join("Frog");
+    var screens = new java.util.ArrayList<Screen>();
+    harness.services.provide(StormScreens.class, (viewer, screen) -> screens.add(screen));
+    var lines = harness.run(actor, "friend add Frog", "/friend confirm ");
+    var code = code(lines);
+    assertThat(messages(other)).isEmpty();
+    select(screens.getLast(), "cancel", actor);
+    harness.run(actor, "friend confirm " + code, "expired");
+    assertThat(messages(other)).isEmpty();
+    confirm(actor, "friend add Frog", "Friend request sent");
+    var request = harness.run(other, "friends add Zara", "/friend confirm ");
+    var approval = code(request);
+    DelegatedCommand.run(() -> other.performCommand("friends confirm " + approval));
+    assertThat(harness.friends().areFriends(actor.getUniqueId(), other.getUniqueId())).isFalse();
+    select(screens.getLast(), "next", other);
+    var confirm = screens.getLast();
+    assertThat(harness.friends().areFriends(actor.getUniqueId(), other.getUniqueId())).isFalse();
+    select(confirm, "confirm", other);
+    harness.until(() -> harness.friends().areFriends(actor.getUniqueId(), other.getUniqueId()));
+    harness.run(other, "friend confirm " + approval, "expired");
+  }
+
+  @Test
+  void delegatedOfflineLookupDoesNotOpenAnAsynchronousReview() {
+    var actor = harness.join("Zara");
+    harness.offline("Frog");
+    var screens = new java.util.ArrayList<Screen>();
+    harness.services.provide(StormScreens.class, (viewer, screen) -> screens.add(screen));
+    DelegatedCommand.run(() -> actor.performCommand("friend add Frog"));
+    harness.run(actor, "friend add Unknown", "Nobody named");
+    assertThat(screens).isEmpty();
+    assertThat(DelegatedCommand.active()).isFalse();
+  }
+
+  private static void select(Screen screen, String action, PlayerMock actor) {
+    screen.actions().stream()
+        .filter(button -> button.id().equals(action))
+        .findFirst()
+        .orElseThrow()
+        .onSelect()
+        .accept(actor);
+  }
+
   private void befriend(PlayerMock a, PlayerMock b) {
-    harness.run(a, "friend add " + b.getName(), "Friend request sent");
-    harness.run(b, "friend accept " + a.getName(), "now friends");
+    confirm(a, "friend add " + b.getName(), "Friend request sent");
+    confirm(b, "friend accept " + a.getName(), "now friends");
     messages(a);
     messages(b);
   }

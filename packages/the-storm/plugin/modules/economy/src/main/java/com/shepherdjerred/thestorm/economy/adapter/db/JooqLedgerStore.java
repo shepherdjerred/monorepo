@@ -74,25 +74,29 @@ public final class JooqLedgerStore implements LedgerStore {
 
   @Override
   public CompletableFuture<Result<Receipt, EconomyError>> transferOnce(KeyedTransfer transfer) {
-    return database.write(dsl -> {
-      var previous = findReceipt(dsl, transfer.key());
-      if (previous.isPresent()) {
-        var receipt = previous.get();
-        if (!receipt.from().equals(transfer.from())
-            || !receipt.to().equals(transfer.to())
-            || !receipt.amount().equals(transfer.amount())
-            || !receipt.reason().equals(transfer.reason())) {
-          throw new IllegalArgumentException(
-              "transfer key reused for different details: " + transfer.key());
-        }
-        return new Result.Ok<Receipt, EconomyError>(receipt);
+    return database.write(dsl -> transferOnce(dsl, transfer));
+  }
+
+  /** A keyed transfer sharing an existing writer transaction with a purchase. */
+  public Result<Receipt, EconomyError> transferOnce(DSLContext dsl, KeyedTransfer transfer) {
+    if (transfer.reason().isBlank()) throw new IllegalArgumentException("blank transfer reason");
+    var previous = findReceipt(dsl, transfer.key());
+    if (previous.isPresent()) {
+      var receipt = previous.get();
+      if (!receipt.from().equals(transfer.from())
+          || !receipt.to().equals(transfer.to())
+          || !receipt.amount().equals(transfer.amount())
+          || !receipt.reason().equals(transfer.reason())) {
+        throw new IllegalArgumentException(
+            "transfer key reused for different details: " + transfer.key());
       }
-      return apply(
-          dsl,
-          new Transfer(transfer.from(), transfer.to(), transfer.amount()),
-          transfer.reason(),
-          Optional.of(transfer.key()));
-    });
+      return new Result.Ok<Receipt, EconomyError>(receipt);
+    }
+    return apply(
+        dsl,
+        new Transfer(transfer.from(), transfer.to(), transfer.amount()),
+        transfer.reason(),
+        Optional.of(transfer.key()));
   }
 
   @Override

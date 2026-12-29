@@ -40,6 +40,8 @@ final class TownFlowsTest extends AegisServer {
     assertThat(breakAllowed(bob, block(CLAIM_X, Y, Z))).isTrue();
 
     run(alice, "town kick Bob");
+    awaitLine(alice, "/town kick confirm");
+    run(alice, "town kick confirm");
     awaitLine(alice, "Bob is no longer a member.");
     awaitLine(bob, "You were removed from your town by Alice.");
     assertThat(breakAllowed(bob, block(CLAIM_X, Y, Z))).isFalse();
@@ -52,7 +54,7 @@ final class TownFlowsTest extends AegisServer {
 
     bobJoins();
     run(bob, "town invite Alice");
-    awaitLine(bob, "Only a town's owner or assistants invite and kick; you are a member.");
+    awaitLine(bob, "Only a town's mayor or Stewards invite and kick; you are a member.");
   }
 
   @Test
@@ -69,14 +71,18 @@ final class TownFlowsTest extends AegisServer {
     bobJoins();
     plugin.governor.put(bob.getUniqueId(), 1);
     run(alice, "town promote Bob");
-    awaitLine(alice, "Bob is now an assistant.");
+    awaitLine(alice, "/town promote confirm");
+    run(alice, "town promote confirm");
+    awaitLine(alice, "Bob is now a Steward.");
     run(alice, "town demote Bob");
+    awaitLine(alice, "/town demote confirm");
+    run(alice, "town demote confirm");
     awaitLine(alice, "Bob is now a member.");
 
     run(alice, "town transfer Bob");
     awaitLine(alice, "type /town transfer confirm within 1 minute");
     run(alice, "town transfer confirm");
-    awaitLine(alice, "You handed Aegis over. You are now an assistant.");
+    awaitLine(alice, "You handed Aegis over. You are now a Steward.");
     awaitLine(bob, "Alice handed Aegis to you.");
 
     run(alice, "town leave");
@@ -90,7 +96,7 @@ final class TownFlowsTest extends AegisServer {
     bobJoins();
     run(alice, "town info");
     assertThat(awaitLine(alice, "Land: 2 of 50 chunks (owner's Governor level 1)."))
-        .anyMatch(line -> line.equals("[Towns]: Aegis: owner Alice; member Bob"));
+        .anyMatch(line -> line.equals("[Towns]: Aegis: mayor Alice; member Bob"));
     run(bob, "town list");
     awaitLine(bob, "Aegis [PLAYER] — 2 members, 2 claims, 0 permanently protected chunks");
     run(bob, "town info Test Heritage Spawn");
@@ -135,17 +141,21 @@ final class TownFlowsTest extends AegisServer {
     plugin.wallets.give(alices, 1_000);
 
     run(alice, "town deposit 300");
+    awaitLine(alice, "/town deposit confirm");
+    run(alice, "town deposit confirm");
     awaitLine(alice, "You paid 300 crystals into your town's treasury.");
     run(alice, "town balance");
     awaitLine(alice, "Your town's treasury holds 300 crystals.");
     run(alice, "town withdraw 100");
+    awaitLine(alice, "/town withdraw confirm");
+    run(alice, "town withdraw confirm");
     awaitLine(alice, "You took 100 crystals from your town's treasury.");
     run(alice, "town withdraw 1000");
     awaitLine(alice, "There are only 200 crystals to pay with.");
 
     bobJoins();
     run(bob, "town withdraw 1");
-    awaitLine(bob, "Only a town's owner or assistants take money out; members pay in.");
+    awaitLine(bob, "Only a town's mayor or Stewards take money out; members pay in.");
 
     run(alice, "town delete Aegis");
     awaitLine(alice, "Its treasury is yours.");
@@ -195,6 +205,12 @@ final class TownFlowsTest extends AegisServer {
     for (var cx = 30; cx < 46; cx++) {
       bob.teleport(new Location(world, cx * 16 + 8, Y, 30 * 16 + 8));
       run(bob, "claim");
+      if (cx <= 31) {
+        awaitLine(bob, "Aegis is 20 chunks away.");
+        run(bob, "claim confirm");
+        awaitLine(bob, "Claimed chunk " + cx + ", 30 for Bob.");
+        continue;
+      }
       awaitLine(bob, "Claimed chunk " + cx + ", 30 for Bob.");
     }
 

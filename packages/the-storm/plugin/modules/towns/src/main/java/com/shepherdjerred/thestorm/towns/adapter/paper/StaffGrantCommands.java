@@ -64,7 +64,9 @@ final class StaffGrantCommands {
   /** {@code admin info|extend}, under {@code /camp}. */
   LiteralArgumentBuilder<CommandSourceStack> camp() {
     return Commands.literal("admin")
-        .requires(source -> source.getSender().hasPermission(RegionCommands.ADMIN_PERMISSION))
+        .requires(source ->
+            !com.shepherdjerred.thestorm.core.players.DelegatedCommand.active()
+                && source.getSender().hasPermission(RegionCommands.ADMIN_PERMISSION))
         .then(
             Commands.literal("info")
                 .then(

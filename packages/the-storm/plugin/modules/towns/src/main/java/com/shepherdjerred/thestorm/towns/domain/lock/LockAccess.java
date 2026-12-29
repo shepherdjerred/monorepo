@@ -2,6 +2,9 @@ package com.shepherdjerred.thestorm.towns.domain.lock;
 
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
+import com.shepherdjerred.thestorm.towns.domain.town.ClaimTrust;
+import com.shepherdjerred.thestorm.towns.domain.town.Town;
+import java.time.InstantSource;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -13,11 +16,9 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>open: its owner, the players they trust, the owner's friends when the owner shares it with
- *       friends, their town mates when the owner shares it with the town, the managers of the claim
- *       it stands on when the owner is not a member of that town, and staff with bypass;
- *   <li>break: its owner, players trusted to manage it, those claim managers, and staff; sharing
- *       with the town never lets anyone break it;
- *   <li>unlock: its owner, those claim managers, and staff;
+ *       friends, explicit groups and staff with bypass;
+ *   <li>break: its owner, named movers, members on a town-movable lock and staff;
+ *   <li>unlock: its owner and staff. Managing nearby land grants no lock rights;
  *   <li>items move by hopper, dropper, crafter, cart or golem when every locked end has the same
  *       owner, or every locked end is shared with the one town all their owners belong to, and
  *       every unlocked end (a block or a hopper or chest minecart) was placed by one of those
@@ -30,6 +31,7 @@ public final class LockAccess {
 
   private final Towns towns;
   private final Friends friends;
+  private final InstantSource clock;
 
   /** Friendships as locks need them: asked each time a check runs, never stored on the lock. */
   @FunctionalInterface
@@ -45,6 +47,10 @@ public final class LockAccess {
   public interface Towns {
 
     Optional<UUID> townIdOf(UUID player);
+
+    default Optional<UUID> nationOf(UUID player) {
+      return Optional.empty();
+    }
 
     /** True when {@code player} is the owner or an assistant of {@code townId}. */
     boolean manages(UUID player, UUID townId);
@@ -67,7 +73,7 @@ public final class LockAccess {
     /** A friend of the owner, on a lock shared with friends; opens, never breaks. */
     FRIEND,
     TOWN,
-    LAND_MANAGER,
+    NATION,
     BYPASS,
     /** The lock's type lets people who are not on the list use it. */
     PUBLIC,
@@ -77,7 +83,7 @@ public final class LockAccess {
 
   /**
    * What a player who can open the inventory may do with its items. Full access is the owner, a
-   * trusted player, a town share, a land manager, staff, or a known password.
+   * trusted player, a group share, staff, or a known password.
    */
   public enum Movement {
     FULL,
@@ -103,8 +109,13 @@ public final class LockAccess {
   }
 
   public LockAccess(Towns towns, Friends friends) {
+    this(towns, friends, InstantSource.system());
+  }
+
+  public LockAccess(Towns towns, Friends friends, InstantSource clock) {
     this.towns = towns;
     this.friends = friends;
+    this.clock = clock;
   }
 
   /**
@@ -120,35 +131,39 @@ public final class LockAccess {
    * and group membership.
    */
   public Optional<Right> open(Lock lock, UUID player, boolean bypass, Approach approach) {
-    var landTown = approach.landTown();
-    var passwordKnown = approach.passwordKnown();
-    var groupMember = approach.groupMember();
     if (lock.ownedByPlayer(player)) {
       return Optional.of(Right.OWNER);
     }
-    if (lock.trusted().containsKey(player)) {
+    if (lock.sharing().onlyMe()) {
+      return staff(bypass);
+    }
+    if (lock.trusted().containsKey(player) && lock.sharing().active(player, clock.instant())) {
       return Optional.of(Right.TRUSTED);
     }
+    return audience(lock, player, approach.groupMember())
+        .or(() -> staff(bypass))
+        .or(() -> byType(lock.options().type(), approach.passwordKnown()));
+  }
+
+  private Optional<Right> audience(Lock lock, UUID player, boolean groupMember) {
     if (lock.options().sharedWithFriends() && friendOfOwner(lock, player)) {
       return Optional.of(Right.FRIEND);
     }
-    if (lock.options().sharedWithTown()
-        && sameTown(lock.owner(), player)
-        && !towns.blocksTownShare(player, lock.blocks())) {
+    if (townShare(lock, player)) {
       return Optional.of(Right.TOWN);
+    }
+    if (nationShare(lock, player)) {
+      return Optional.of(Right.NATION);
     }
     var town = towns.townIdOf(player);
     if (town.isPresent() && lock.options().towns().contains(town.get())) {
       return Optional.of(Right.TOWN);
     }
-    if (groupMember) {
-      return Optional.of(Right.TRUSTED);
-    }
-    var staff = managerOrStaff(lock, player, bypass, landTown);
-    if (staff.isPresent()) {
-      return staff;
-    }
-    return switch (lock.options().type()) {
+    return groupMember ? Optional.of(Right.TRUSTED) : Optional.empty();
+  }
+
+  private static Optional<Right> byType(LockType type, boolean passwordKnown) {
+    return switch (type) {
       case PRIVATE -> Optional.empty();
       case PASSWORD -> passwordKnown ? Optional.of(Right.PASSWORD) : Optional.empty();
       case PUBLIC, DONATION, SUPPLY, DISPLAY -> Optional.of(Right.PUBLIC);
@@ -169,6 +184,17 @@ public final class LockAccess {
     if (right.get() != Right.PUBLIC) {
       return Movement.FULL;
     }
+    return publicMovement(lock);
+  }
+
+  /** What the lock offers a stranger with no password or group membership. */
+  public static Movement visitor(Lock lock) {
+    return lock.sharing().onlyMe() || byType(lock.options().type(), false).isEmpty()
+        ? Movement.NONE
+        : publicMovement(lock);
+  }
+
+  private static Movement publicMovement(Lock lock) {
     return switch (lock.options().type()) {
       case PUBLIC, PRIVATE, PASSWORD -> Movement.FULL;
       case DONATION -> Movement.PUT;
@@ -182,10 +208,16 @@ public final class LockAccess {
     if (lock.ownedByPlayer(player)) {
       return Optional.of(Right.OWNER);
     }
-    if (lock.trusted().get(player) == LockGrant.MANAGE) {
+    if (lock.trusted().get(player) == LockGrant.MANAGE
+        && lock.sharing().active(player, clock.instant())) {
       return Optional.of(Right.TRUSTED);
     }
-    return managerOrStaff(lock, player, bypass, landTown);
+    if (lock.sharing().groups().townMove()
+        && landTown.equals(lock.sharing().groups().town())
+        && townShare(lock, player)) {
+      return Optional.of(Right.TOWN);
+    }
+    return staff(bypass);
   }
 
   /** Why {@code player} may remove the lock, or empty when they may not. */
@@ -194,16 +226,10 @@ public final class LockAccess {
     if (lock.ownedByPlayer(player)) {
       return Optional.of(Right.OWNER);
     }
-    return managerOrStaff(lock, player, bypass, landTown);
+    return staff(bypass);
   }
 
-  private Optional<Right> managerOrStaff(
-      Lock lock, UUID player, boolean bypass, Optional<UUID> landTown) {
-    if (landTown.isPresent()
-        && towns.manages(player, landTown.get())
-        && !landTown.equals(towns.townIdOf(lock.owner()))) {
-      return Optional.of(Right.LAND_MANAGER);
-    }
+  private static Optional<Right> staff(boolean bypass) {
     return bypass ? Optional.of(Right.BYPASS) : Optional.empty();
   }
 
@@ -211,9 +237,21 @@ public final class LockAccess {
     return lock.owners().stream().anyMatch(owner -> friends.areFriends(owner, player));
   }
 
-  private boolean sameTown(UUID owner, UUID player) {
-    var ownerTown = towns.townIdOf(owner);
-    return ownerTown.isPresent() && ownerTown.equals(towns.townIdOf(player));
+  private boolean nationShare(Lock lock, UUID player) {
+    var nation = lock.sharing().groups().nation();
+    return nation.isPresent()
+        && nation.equals(towns.nationOf(lock.owner()))
+        && nation.equals(towns.nationOf(player))
+        && !towns.blocksTownShare(player, lock.blocks())
+        && !towns.blocksTownShare(lock.owner(), lock.blocks());
+  }
+
+  private boolean townShare(Lock lock, UUID player) {
+    var ownerTown = towns.townIdOf(lock.owner());
+    return ownerTown.filter(lock::sharedWith).isPresent()
+        && ownerTown.equals(towns.townIdOf(player))
+        && !towns.blocksTownShare(player, lock.blocks())
+        && !towns.blocksTownShare(lock.owner(), lock.blocks());
   }
 
   /** Why redstone is not automatically allowed to run a locked machine on its claim. */
@@ -226,19 +264,10 @@ public final class LockAccess {
   }
 
   /**
-   * Why redstone controls on {@code claim} cannot automatically run {@code lock}, or empty when
-   * everyone who may work the switches on {@code claim} may open {@code lock} anyway: working its
-   * controls gives nobody more than opening it would. That holds when the claim's switches and
-   * building are not public; every player trusted on the chunk may open the lock; friends work it
-   * only when the lock is shared with the friends of the chunk's host; and the players who hold the
-   * chunk (its resident, else every member of {@code townMembers}) may open the lock, as its
-   * owners, by trust, or by a town share among members. A claim private to the lock's owner always
-   * qualifies.
-   *
-   * @param host whose friends {@link ClaimFlag#FRIENDS} lets in: the resident, else the town owner
+   * Implicit operation requires every controller to have lasting access to the machine. Check
+   * public settings first so players get the most specific refusal and can correct the claim.
    */
-  public static Optional<RedstoneRefusal> controlsRefusal(
-      Lock lock, Claim claim, Set<UUID> townMembers, UUID host) {
+  public static Optional<RedstoneRefusal> controlsRefusal(Lock lock, Claim claim, Town town) {
     var flags = claim.flags();
     if (flags.has(ClaimFlag.PUBLIC_SWITCHES)) {
       return Optional.of(RedstoneRefusal.PUBLIC_SWITCHES);
@@ -246,42 +275,40 @@ public final class LockAccess {
     if (flags.has(ClaimFlag.PUBLIC_BUILD)) {
       return Optional.of(RedstoneRefusal.PUBLIC_BUILD);
     }
-    if (flags.has(ClaimFlag.FRIENDS)
-        && !(lock.options().sharedWithFriends() && lock.ownedByPlayer(host))) {
+    if (lock.sharing().onlyMe() || !town.id().equals(claim.townId()) || town.historicalCustody()) {
       return Optional.of(RedstoneRefusal.CLAIM_ACCESS_WIDER);
     }
-    var resident = claim.resident();
-    if (!claim.trusted().stream()
-        .allMatch(player -> opensByRight(lock, player, townMembers, resident))) {
+    var host = ClaimTrust.switchFriendHost(town, claim);
+    if (host.isPresent()
+        && !(lock.options().sharedWithFriends() && lock.ownedByPlayer(host.get()))) {
       return Optional.of(RedstoneRefusal.CLAIM_ACCESS_WIDER);
     }
-    var holders = resident.map(Set::of).orElse(townMembers);
-    return holders.stream().allMatch(player -> opensByRight(lock, player, townMembers, resident))
+    var townMembers = town.members().keySet();
+    var holders = claim.resident().map(Set::of).orElse(townMembers);
+    return java.util.stream.Stream.concat(claim.trusted().stream(), holders.stream())
+            .allMatch(player -> opensByRight(lock, player, townMembers, claim))
         ? Optional.empty()
         : Optional.of(RedstoneRefusal.CLAIM_ACCESS_WIDER);
   }
 
-  /**
-   * True when {@link #controlsRefusal} allows {@code lock} to run from switches on {@code claim}.
-   */
-  public static boolean controlsOpenTo(Lock lock, Claim claim, Set<UUID> townMembers, UUID host) {
-    return controlsRefusal(lock, claim, townMembers, host).isEmpty();
+  /** True when {@link #controlsRefusal} allows switches on {@code claim} to run this machine. */
+  public static boolean controlsOpenTo(Lock lock, Claim claim, Town town) {
+    return controlsRefusal(lock, claim, town).isEmpty();
   }
 
   /**
    * True when {@code player} opens {@code lock} by a lasting right, as {@link #open} grants it:
    * they own it, it trusts them, or it is shared with the town while they and its primary owner are
-   * both in {@code townMembers}. On a personal chunk the town share opens it for the resident only,
-   * and a historical owner never stands in for the primary owner's town.
+   * both in {@code townMembers}. A personal claim suppresses automatic group access. A historical
+   * owner never stands in for the primary owner's town.
    */
-  private static boolean opensByRight(
-      Lock lock, UUID player, Set<UUID> townMembers, Optional<UUID> resident) {
+  private static boolean opensByRight(Lock lock, UUID player, Set<UUID> townMembers, Claim claim) {
     return lock.ownedByPlayer(player)
-        || lock.trusted().containsKey(player)
-        || (lock.options().sharedWithTown()
+        || (lock.trusted().containsKey(player) && !lock.sharing().expiries().containsKey(player))
+        || (lock.sharedWith(claim.townId())
             && townMembers.contains(player)
             && townMembers.contains(lock.owner())
-            && resident.map(player::equals).orElse(true));
+            && claim.resident().isEmpty());
   }
 
   /**

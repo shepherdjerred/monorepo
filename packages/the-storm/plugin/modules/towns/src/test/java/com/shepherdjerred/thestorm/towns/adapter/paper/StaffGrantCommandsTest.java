@@ -52,6 +52,15 @@ final class StaffGrantCommandsTest extends AegisServer {
   }
 
   @Test
+  void aDelegatedStaffCommandCannotGrantLand() throws Exception {
+    bob.addAttachment(plugin, RegionCommands.ADMIN_PERMISSION, true);
+    com.shepherdjerred.thestorm.core.players.DelegatedCommand.run(
+        () -> server.dispatchCommand(bob, "town admin bonus Aegis 50"));
+    tick();
+    assertThat(stored("Aegis").grants().bonusChunks()).isZero();
+  }
+
+  @Test
   void playersCannotUseThem() throws Exception {
     server.dispatchCommand(bob, "town admin bonus Aegis 50");
     server.dispatchCommand(bob, "camp admin info Aegis");

@@ -22,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -249,25 +248,25 @@ final class LockServiceTest {
   }
 
   @Test
-  void leavingPlayerHandsOverOnlyLocksEntirelyInsideTheTown() {
+  void staffReassignmentTouchesOnlyTheSelectedLockAfterSave() {
     var placed = new LockAttempt.Standing(NOMAD, true, LockAttempt.Ground.OPEN, false);
     var inside = ok(locks.lock(NOMAD, List.of(LEFT), placed));
     store.succeed();
     var outside = ok(locks.lock(NOMAD, List.of(RIGHT), placed));
     store.succeed();
 
-    store.saved.put(inside.id(), inside.ownedBy(OWNER));
-    var handed = locks.applyCommittedHandover(Set.of(inside.id()), NOMAD, OWNER);
-    assertThat(handed).hasSize(1);
-    assertThat(handed.getFirst().owner()).isEqualTo(OWNER);
+    var handed = ok(locks.forceOwner(LEFT, OWNER));
+    assertThat(locks.book().lockAt(LEFT)).contains(inside);
+    store.succeed();
+    assertThat(handed.owner()).isEqualTo(OWNER);
     assertThat(locks.book().lockAt(LEFT).orElseThrow().owner()).isEqualTo(OWNER);
     assertThat(locks.book().lockAt(RIGHT)).contains(outside);
     assertThat(store.pending()).isZero();
-    assertThat(store.saved).containsEntry(inside.id(), handed.getFirst());
+    assertThat(store.saved).containsEntry(inside.id(), handed);
   }
 
   @Test
-  void ownerBusyRefusesCommandsAndDefersPhysicalChangesUntilHandover() {
+  void ownerBusyRefusesCommandsAndDefersPhysicalChangesUntilDepartureSettles() {
     var busy = new AtomicBoolean();
     var service =
         new LockService(
@@ -292,8 +291,7 @@ final class LockServiceTest {
     assertThat(service.book().lockAt(LEFT)).contains(lock);
     assertThat(store.pending()).isZero();
 
-    store.saved.put(lock.id(), lock.ownedBy(OWNER));
-    service.applyCommittedHandover(Set.of(lock.id()), NOMAD, OWNER);
+    assertThat(store.saved).containsEntry(lock.id(), lock);
     busy.set(false);
     service.flushDeferred();
     assertThat(service.book().lockAt(LEFT)).isEmpty();
