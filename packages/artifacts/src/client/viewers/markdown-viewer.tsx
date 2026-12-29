@@ -18,12 +18,13 @@ import remarkMath from "remark-math";
 import { changedLineRanges, type LineRange } from "#client/lib/doc-diff.ts";
 import { createMarkdownAnchorAdapter } from "#client/lib/text-selection.ts";
 import { DiagramLightbox, type LightboxContent } from "./diagram-lightbox.tsx";
+import { MARKDOWN_COMPONENTS } from "./markdown-components.tsx";
 import {
-  MARKDOWN_COMPONENTS,
   MarkdownRenderContext,
   type MarkdownRenderContextValue,
-} from "./markdown-components.tsx";
+} from "./markdown/render-context.ts";
 import { fetchMarkdownDocument } from "./markdown-diff-rows.ts";
+import { remarkWorkbook } from "./markdown/remark-workbook.ts";
 import {
   DocumentOutlineRail,
   useMarkdownOutline,
@@ -59,6 +60,7 @@ const REMARK_PLUGINS: React.ComponentProps<
   remarkGfm,
   remarkDirective,
   remarkAdmonitions,
+  remarkWorkbook,
   remarkMath,
 ];
 
@@ -289,8 +291,17 @@ export function MarkdownViewer(props: MarkdownViewerProps): React.JSX.Element {
       commentMode,
       state,
       onOpenLightbox: setLightbox,
+      enableWorkbookEditing: mode === "focus",
     }),
-    [documentUrl, prefix, onContentViewChange, delta.flash, commentMode, state],
+    [
+      documentUrl,
+      prefix,
+      onContentViewChange,
+      delta.flash,
+      commentMode,
+      state,
+      mode,
+    ],
   );
 
   if (documentUrl === null || prefix === null)

@@ -1,22 +1,33 @@
 import {
+  BugIcon,
+  CircleDotIcon,
+  GitPullRequestIcon,
   InfoIcon,
   LightbulbIcon,
+  MessagesSquareIcon,
   MessageSquareWarningIcon,
   OctagonAlertIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { createContext, createElement, useContext } from "react";
+import { createElement, useContext } from "react";
 import type { Components, ExtraProps } from "react-markdown";
-import { noop } from "#client/lib/noop.ts";
 import type { LineRange } from "#client/lib/doc-diff.ts";
 import { CodeBlock } from "./code-block.tsx";
 import { DecisionBlock } from "./decision/decision-block.tsx";
-import type { LightboxContent } from "./diagram-lightbox.tsx";
+import { markdownEntity } from "./markdown/entity-link.ts";
+import { MarkdownRenderContext } from "./markdown/render-context.ts";
+import { withWorkbookEmbed } from "./markdown/workbook-block.tsx";
 import { MermaidBlock } from "./mermaid-block.tsx";
 import type { CalloutKind } from "./remark-admonitions.ts";
-import type { ViewerStateBridge } from "./types.ts";
 
 const PROTOCOL = /^[a-z][a-z0-9+.-]*:|^\/\//iu;
+
+const ENTITY_ICONS = {
+  "pull-request": GitPullRequestIcon,
+  "tracker-issue": CircleDotIcon,
+  "forum-thread": MessagesSquareIcon,
+  error: BugIcon,
+};
 
 type HastElement = NonNullable<ExtraProps["node"]>;
 type HastChild = HastElement["children"][number];
@@ -147,29 +158,6 @@ function asCalloutKind(value: unknown): CalloutKind | null {
   }
 }
 
-export type MarkdownRenderContextValue = {
-  readonly documentUrl: string | null;
-  readonly prefix: string | null;
-  readonly onViewChange: () => void;
-  readonly ranges: readonly LineRange[];
-  readonly commentMode: boolean;
-  readonly state: ViewerStateBridge | null;
-  readonly onOpenLightbox: (content: LightboxContent) => void;
-};
-
-const EMPTY_RENDER_CONTEXT: MarkdownRenderContextValue = {
-  documentUrl: null,
-  prefix: null,
-  onViewChange: noop,
-  ranges: [],
-  commentMode: false,
-  state: null,
-  onOpenLightbox: noop,
-};
-
-export const MarkdownRenderContext =
-  createContext<MarkdownRenderContextValue>(EMPTY_RENDER_CONTEXT);
-
 function makeFlashElement<K extends keyof React.JSX.IntrinsicElements>(tag: K) {
   return function FlashBlock({
     node,
@@ -202,9 +190,30 @@ function MarkdownLink({
   }
   const target =
     href === undefined ? null : resolveReference(href, documentUrl, prefix);
-  return target === null ? (
-    <span>{children}</span>
-  ) : (
+  if (target === null) return <span>{children}</span>;
+  const entity =
+    href !== undefined && target.kind === "external"
+      ? markdownEntity(href)
+      : null;
+  if (entity !== null) {
+    const Icon = ENTITY_ICONS[entity.kind];
+    const sourceText =
+      typeof children === "string" && children === href ? children : undefined;
+    return (
+      <a
+        className="ar-md-entity"
+        data-entity-kind={entity.kind}
+        data-entity-source={sourceText}
+        href={target.href}
+        target="_blank"
+        rel="noreferrer noopener"
+      >
+        <Icon aria-hidden="true" />
+        {sourceText === undefined ? children : entity.label}
+      </a>
+    );
+  }
+  return (
     <a href={target.href} target="_blank" rel="noreferrer noopener">
       {children}
     </a>
@@ -377,6 +386,7 @@ function MarkdownTable({
  * mode toggles reconcile in place without tearing down the DOM or scroll state.
  */
 export const MARKDOWN_COMPONENTS: Components = {
+  div: withWorkbookEmbed(makeFlashElement("div")),
   a: MarkdownLink,
   img: MarkdownImage,
   pre: MarkdownPre,

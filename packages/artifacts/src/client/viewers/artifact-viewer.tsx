@@ -28,6 +28,14 @@ async function loadCastViewer() {
   const module = await import("./cast-viewer.tsx");
   return { default: module.CastViewer };
 }
+async function loadSpreadsheetViewer() {
+  const module = await import("./spreadsheet/spreadsheet-viewer.tsx");
+  return { default: module.SpreadsheetViewer };
+}
+async function loadWorkbookViewer() {
+  const module = await import("./workbook/workbook-viewer.tsx");
+  return { default: module.WorkbookViewer };
+}
 const viewerLoading = () => <State kind="loading">Loading viewer…</State>;
 const PdfViewer = queryComponent(
   "artifacts:pdf-viewer",
@@ -37,6 +45,16 @@ const PdfViewer = queryComponent(
 const CastViewer = queryComponent(
   "artifacts:cast-viewer",
   loadCastViewer,
+  viewerLoading,
+);
+const SpreadsheetViewer = queryComponent(
+  "artifacts:spreadsheet-viewer",
+  loadSpreadsheetViewer,
+  viewerLoading,
+);
+const WorkbookViewer = queryComponent(
+  "artifacts:workbook-viewer",
+  loadWorkbookViewer,
   viewerLoading,
 );
 import type { VersionView } from "@shepherdjerred/artifacts/procedures";
@@ -58,6 +76,7 @@ export type ArtifactViewerProps = {
   readonly adapterRef?: { current: AnchorAdapter | null };
   /** Opens Markdown diff mode comparing `baseVersionNumber` to the shown version. */
   readonly onOpenDiff?: ((baseVersionNumber: number) => void) | undefined;
+  readonly workbookRevision?: number | undefined;
 };
 
 /**
@@ -78,6 +97,7 @@ export function ArtifactViewer({
   onViewChange: onViewChanged,
   onHostInput,
   onOpenDiff,
+  workbookRevision,
 }: ArtifactViewerProps): React.JSX.Element {
   const ownAdapter = useRef<AnchorAdapter | null>(null);
   const adapter = adapterRef ?? ownAdapter;
@@ -111,7 +131,7 @@ export function ArtifactViewer({
     if (review?.commentMode !== true) return;
     if (
       event.target instanceof Element &&
-      event.target.closest(".ar-pin") !== null
+      event.target.closest(".ar-pin, [data-workbook-embed]") !== null
     )
       return;
     const point = { x: event.clientX, y: event.clientY };
@@ -135,7 +155,11 @@ export function ArtifactViewer({
       data-commenting={commenting}
       onClickCapture={place}
     >
-      <Viewer {...props} onOpenDiff={onOpenDiff} />
+      <Viewer
+        {...props}
+        onOpenDiff={onOpenDiff}
+        workbookRevision={workbookRevision}
+      />
       {review === null ? null : (
         <PinsOverlay
           pins={review.pins}
@@ -153,6 +177,7 @@ export function ArtifactViewer({
 function Viewer(
   props: Parameters<typeof FrameViewer>[0] & {
     readonly onOpenDiff?: ((baseVersionNumber: number) => void) | undefined;
+    readonly workbookRevision?: number | undefined;
   },
 ): React.JSX.Element {
   switch (props.artifact.kind) {
@@ -171,7 +196,16 @@ function Viewer(
     case "cast":
       return <CastViewer {...props} />;
     case "workbook":
-    case "file":
-      return <FileViewer {...props} />;
+      return <WorkbookViewer {...props} revision={props.workbookRevision} />;
+    case "file": {
+      const extension = /\.(csv|xlsx)$/iu
+        .exec(props.version.entryPath)?.[1]
+        ?.toLowerCase();
+      return extension === "csv" || extension === "xlsx" ? (
+        <SpreadsheetViewer {...props} format={extension} />
+      ) : (
+        <FileViewer {...props} />
+      );
+    }
   }
 }

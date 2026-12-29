@@ -24,6 +24,7 @@ export function FocusedStage({
   diffBaseNumber,
   onCloseDiff,
   onOpenDiff,
+  workbookRevision,
   active,
   onActiveChange,
   preset,
@@ -52,6 +53,7 @@ export function FocusedStage({
   readonly diffBaseNumber: number | undefined;
   readonly onCloseDiff: () => void;
   readonly onOpenDiff: ((baseNumber: number) => void) | undefined;
+  readonly workbookRevision?: number | undefined;
   readonly active: boolean;
   readonly onActiveChange: (active: boolean) => void;
   readonly preset: PresetId;
@@ -94,6 +96,7 @@ export function FocusedStage({
             preset={preset}
             adapterRef={adapterRef}
             onOpenDiff={onOpenDiff}
+            workbookRevision={workbookRevision}
             review={review}
             state={state}
           />

@@ -2,13 +2,14 @@ import { z } from "zod";
 import { ALLOWED_CDN_ORIGINS } from "#shared/contract.ts";
 
 /** Bumped whenever the guide changes in a way an agent must re-read. */
-export const GUIDE_VERSION = 5;
+export const GUIDE_VERSION = 7;
 
 export const GUIDE_REFERENCES = [
   "publishing",
   "concepts",
   "review-loop",
   "sandbox",
+  "workbooks",
 ] as const;
 export const GuideReferenceSchema = z.enum(GUIDE_REFERENCES);
 export type GuideReference = z.infer<typeof GuideReferenceSchema>;
@@ -48,6 +49,7 @@ Read the references only when you need them:
 - \`/agent/reference/concepts.md\`: 3–5 labelled concepts side by side.
 - \`/agent/reference/review-loop.md\`: wait, delivery, replies, resolving.
 - \`/agent/reference/sandbox.md\`: what a published page may and may not do.
+- \`/agent/reference/workbooks.md\`: editable workbooks, input requests, and embeds.
 
 Limits: ${mib(limits.maxFileBytes)} per file, ${mib(limits.maxVersionBytes)} per version, ${String(limits.maxFiles)} files.
 Boards expire ${String(limits.boardIdleDays)} days after their last activity, or ${String(limits.archiveGraceDays)} days after
@@ -82,9 +84,17 @@ toolkit artifacts publish <path...> [--board <slug>] [--title T] [--note-file F]
 
 ## Visual Craft & Medium Selection
 
+- Publish a CSV or .xlsx file directly for spreadsheet review. Switch sheets, sort by the fixed
+  headers, and place comments on individual cells. Previews read stored values from files up to
+  8 MiB, with additional limits on expanded workbooks.
+- Use \`toolkit artifacts workbook create\` or \`import\` when the review needs editable cells or
+  calculated formulas. See \`toolkit artifacts guide workbooks\`.
 - Publish plans, RFCs, architecture specs, postmortems and reports as **Markdown** (which now
   typesets automatically in formal editorial serif with diagrams, callouts, math and syntax
   highlighting) or **Typst PDF** — never as dark-mode HTML card grids.
+- Paste GitHub pull request, Tracker issue or Forum thread, and Errors issue or event URLs into
+  Markdown plans to render them as inline links with entity icons. Use standard Markdown link
+  labels when the surrounding sentence needs a specific title or description.
 - Reserve HTML/site artifacts for genuine UI mockups, interactive prototypes and data dashboards.
 - For Mermaid blocks, avoid bare semicolons (\`;\`) in \`sequenceDiagram\`, quote node labels
   containing parentheses or brackets (\`A["Label (info)"]\`), and verify the diagram compiles cleanly.
@@ -123,7 +133,7 @@ toolkit artifacts state <artifactId> [--json]
 \`\`\`
 
 - Hold exactly one \`toolkit artifacts wait\` at a time. It blocks until a comment arrives (including
-  structured form submissions from interactive HTML or Markdown \`decision\` artifacts), prints it
+  workbook input submissions and structured form submissions from HTML or Markdown), prints it
   with the thread, the version it was made on and the anchor, then exits 0.
 - Use \`toolkit artifacts state <artifactId> --json\` at any time to read the reviewer's persisted
   draft or submitted form state as machine-readable JSON.
@@ -133,10 +143,71 @@ toolkit artifacts state <artifactId> [--json]
 - A comment is delivered once. The next \`wait\` returns only newer comments.
 - Exit codes: 0 comments, 2 usage, 4 the board or artifact is gone, 6 timeout. After a timeout,
   run \`wait\` again.
-- For each comment, delegate the fix to a subagent, publish the new version, then
+- For each comment, delegate the fix to a subagent and update the artifact. Use \`publish --version-of\`
+  for uploaded documents and \`workbook apply\` for native workbooks. Then
   \`reply <thread> --body-file F --resolve\` saying what changed. Then \`wait\` again.
 - Reply without \`--resolve\` to ask a question; Jerred's answer arrives through \`wait\`.
 - Do not poll, loop or run several waiters.
+`;
+}
+
+function workbooks(): string {
+  return `# Workbooks
+
+Create a native workbook from an empty sheet or import an existing CSV or XLSX.
+
+\`\`\`bash
+toolkit artifacts workbook create --title "Rollout estimates" --board rollout
+toolkit artifacts workbook import estimates.xlsx --board rollout
+toolkit artifacts workbook read ARTIFACT_ID --json
+\`\`\`
+
+The create and import commands print the review URL. Read resolves the latest revision by default.
+Add \`--revision N\` to read an exact revision. JSON output includes sheet IDs, dimensions,
+cell inputs and computed values, and open or submitted input requests.
+To create from native JSON, pass a file containing the \`workbook\` value from this output to
+\`workbook create\`.
+
+## Revise and request input
+
+Use the sheet ID and revision returned by read. Write an operations array to a file and apply it
+to that exact revision. For example, this change sets a value at B2 and a formula at C2.
+
+\`\`\`json
+[{"op":"set-cells","sheetId":"11111111-1111-4111-8111-111111111111","cells":[{"row":2,"column":2,"input":5},{"row":2,"column":3,"input":"=B2*2"}]}]
+\`\`\`
+
+An input request defines the inclusive editable range and asks the reviewer a specific question.
+For an input request covering B2:B8, use a JSON file with this shape.
+
+\`\`\`json
+{"range":{"sheetId":"11111111-1111-4111-8111-111111111111","startRow":2,"endRow":8,"startColumn":2,"endColumn":2},"prompt":"Fill in the approved estimates."}
+\`\`\`
+
+\`\`\`bash
+toolkit artifacts workbook apply ARTIFACT_ID operations.json --expected-revision 1
+toolkit artifacts workbook request-input ARTIFACT_ID request.json --expected-revision 2
+toolkit artifacts wait --artifact ARTIFACT_ID
+\`\`\`
+
+Read the current revision again if the revision changed. To retry a write after a lost response,
+pass the same \`--idempotency-key UUID\` used on the first attempt and keep its inputs identical.
+The reviewer can comment anywhere and edit the requested cells. When they submit the saved revision,
+Artifacts creates a feedback comment. Use the revision in the submission to read the exact cells
+they sent, then reply to the thread.
+
+## Embed or export a revision
+
+\`\`\`bash
+toolkit artifacts workbook embed ARTIFACT_ID --sheet Sheet1 --range A1:D8 --label "Estimates"
+toolkit artifacts workbook export ARTIFACT_ID estimates.xlsx --revision 2
+toolkit artifacts workbook export ARTIFACT_ID estimates.csv --sheet Sheet1 --revision 2
+\`\`\`
+
+Paste the generated \`::workbook[...]\` directive on its own line in a Markdown plan. The default
+\`latest\` follows the workbook and permits review edits within active requests. Add \`--revision N\`
+for a read-only snapshot. The workbook remains a separate artifact and can be opened from the embed.
+Export writes to a new path. CSV exports one sheet. XLSX can preserve the complete workbook.
 `;
 }
 
@@ -225,6 +296,7 @@ export function renderGuide(
     concepts: concepts(),
     "review-loop": reviewLoop(limits),
     sandbox: sandbox(),
+    workbooks: workbooks(),
   };
 }
 
