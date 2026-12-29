@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
@@ -192,7 +192,7 @@ test("Windows fish Muse wrapper resolves muse-bin-<version>.exe from .muse-versi
   expect(fish).toContain("muse-bin-$muse_version.exe");
 });
 
-test("Windows PowerShell and fish launchers generate AGENT_LAUNCH_ID before calling toolkit llm proxy env", async () => {
+test("Windows PowerShell and fish generate AGENT_LAUNCH_ID before calling the compiled launcher", async () => {
   const powershell = await Bun.file(profile).text();
   const psLaunchIdx = powershell.indexOf("$set['AGENT_LAUNCH_ID'] = $launchId");
   const psProxyIdx = powershell.indexOf("llm proxy env $Name --format json");
@@ -209,7 +209,7 @@ test("Windows PowerShell and fish launchers generate AGENT_LAUNCH_ID before call
   const fishExec = fish.slice(fish.indexOf("function __agent_exec"));
   const fishLaunchIdx = fishExec.indexOf("set -l launch");
   const fishProxyIdx = fishExec.indexOf(
-    "command toolkit llm proxy env $proxy_args",
+    'command "$proxy_command" llm proxy env $proxy_args',
   );
   expect(fishLaunchIdx).toBeGreaterThan(-1);
   expect(fishProxyIdx).toBeGreaterThan(fishLaunchIdx);
@@ -351,6 +351,60 @@ test.skipIf(process.platform !== "win32")(
 );
 
 const windowsFishExe = String.raw`C:\msys64\usr\bin\fish.exe`;
+test.skipIf(process.platform !== "win32")(
+  "PowerShell removes credentials, preserves exit and restores absent variables",
+  async () => {
+    const home = await mkdtemp(path.join(tmpdir(), "agent-profile-"));
+    try {
+      await compileCsharpStub(
+        path.join(home, "Agent.cs"),
+        path.join(home, "codex.exe"),
+        `using System;
+class Agent {
+  static int Main(string[] args) {
+    if (Environment.GetEnvironmentVariable("OPENAI_API_KEY") != null) return 96;
+    if (String.IsNullOrEmpty(Environment.GetEnvironmentVariable("AGENT_LAUNCH_ID"))) return 97;
+    if (args[args.Length-1] != "hello world") return 98;
+    return 47;
+  }
+}`,
+      );
+      const result = Bun.spawnSync(
+        [
+          "pwsh",
+          "-NoProfile",
+          "-Command",
+          `
+$ErrorActionPreference = "Stop"
+$env:Path = ${quote(home)} + ';' + $env:Path
+Remove-Item Env:AGENT_LAUNCH_ID -ErrorAction SilentlyContinue
+. ${quote(profile)}
+codex -- "hello world"
+if ($LASTEXITCODE -ne 47) { exit 1 }
+if ($env:OPENAI_API_KEY -ne 'fixture') { exit 2 }
+if (Test-Path Env:AGENT_LAUNCH_ID) { exit 3 }
+exit 0`,
+        ],
+        {
+          env: {
+            ...Bun.env,
+            USERPROFILE: home,
+            OPENAI_API_KEY: "fixture",
+            LLM_GATEWAY_PROXY_URL: "",
+            HC_TERMINAL_ID: "",
+          },
+          stdout: "pipe",
+          stderr: "pipe",
+          windowsHide: true,
+        },
+      );
+      expect(result.exitCode, result.stderr.toString()).toBe(0);
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  },
+);
+
 const hasWindowsFish =
   process.platform === "win32" && (await Bun.file(windowsFishExe).exists());
 
@@ -363,10 +417,24 @@ test.skipIf(!hasWindowsFish)(
     try {
       const museDir = path.join(root, "muse");
       const emptyLocalAppData = path.join(root, "empty-localappdata");
+      const bin = path.join(root, ".local", "bin");
       await Promise.all([
         mkdir(museDir, { recursive: true }),
         mkdir(emptyLocalAppData, { recursive: true }),
+        mkdir(bin, { recursive: true }),
       ]);
+      await compileCsharpStub(
+        path.join(root, "Proxy.cs"),
+        path.join(bin, "agent-launch.exe"),
+        `using System;
+class Proxy {
+  static int Main(string[] args) {
+    if (args.Length != 8 || args[3] != "muse" || args[5] != "cmd" || args[6] != "--launch-id") return 1;
+    Console.WriteLine("TEST_PROXY_LAUNCH=" + args[7]);
+    return 0;
+  }
+}`,
+      );
       const fakeVersion = "1.5.0-R11039.1";
       await Bun.write(
         path.join(museDir, "muse.cmd"),
@@ -383,6 +451,8 @@ test.skipIf(!hasWindowsFish)(
           "using System;",
           "class P {",
           "  static void Main(string[] args) {",
+          '    string launch = Environment.GetEnvironmentVariable("AGENT_LAUNCH_ID");',
+          '    if (String.IsNullOrEmpty(launch) || Environment.GetEnvironmentVariable("TEST_PROXY_LAUNCH") != launch) Environment.Exit(96);',
           `    foreach (var key in new string[]{${retiredApiKeys.map((key) => JSON.stringify(key)).join(", ")}})`,
           "      if (Environment.GetEnvironmentVariable(key) != null) Environment.Exit(97);",
           '    Console.WriteLine("OPENAI_API_KEY=" + (Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? ""));',
@@ -404,6 +474,7 @@ test.skipIf(!hasWindowsFish)(
       ) {
         const pathEntries = [
           String.raw`C:\msys64\usr\bin`,
+          bin,
           ...(options.includeMuseOnPath ? [museDir] : []),
           system32,
         ].join(";");
@@ -412,7 +483,7 @@ test.skipIf(!hasWindowsFish)(
             fishExe,
             "--no-config",
             "-c",
-            `source (/usr/bin/cygpath -u ${quote(fishConfigPosix)}); ${command}`,
+            `set -gx HOME (/usr/bin/cygpath -u ${quote(root)}); source (/usr/bin/cygpath -u ${quote(fishConfigPosix)}); ${command}`,
           ],
           {
             env: {
@@ -427,6 +498,7 @@ test.skipIf(!hasWindowsFish)(
               ),
               AGENT_SAFE: options.agentSafe ? "1" : "",
               HC_TERMINAL_ID: "",
+              LLM_GATEWAY_PROXY_URL: "http://127.0.0.1:9",
             },
             stdout: "pipe",
             stderr: "pipe",
@@ -500,6 +572,15 @@ test.skipIf(!hasWindowsFish)(
         /^ARG=tui\.theme="catppuccin-(latte|mocha)"$/,
       );
       expect(safeLines[3]).toBe("ARG=hello");
+
+      // The updater can apply dotfiles before it installs the compiled helper.
+      await rename(
+        path.join(bin, "agent-launch.exe"),
+        path.join(bin, "toolkit.exe"),
+      );
+      const upgradeRun = runFish("muse --version", { includeMuseOnPath: true });
+      expect(upgradeRun.code, upgradeRun.stderr).toBe(0);
+      expect(upgradeRun.stdout).toBe(versionRun.stdout);
 
       const absentRun = runFish("functions -q muse", {
         includeMuseOnPath: false,

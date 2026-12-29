@@ -32,9 +32,12 @@ bun run build
 bun run install:local
 ```
 
-On Windows, `install:local` compiles native x64 `toolkit.exe`
-into `%USERPROFILE%\.local\bin`. The forum and Tracker commands use this
-installed toolkit.
+On Windows, `install:local` installs native x64 `toolkit.exe` and
+`agent-launch.exe` in `%USERPROFILE%\.local\bin`. Mise provisions Bun 1.5.0
+for the launcher's AOT build independently of the workspace version.
+The Windows shells use this small build of `llm proxy env` to load each
+agent's proxy and CA settings. The installed Toolkit handles the trusted
+local session hooks before loading the full command dispatcher.
 
 On a Mac with the Developer ID signing identity, run `bun run install:local`
 from a clean checkout of the desired revision. Transfer the installed, signed binary to the

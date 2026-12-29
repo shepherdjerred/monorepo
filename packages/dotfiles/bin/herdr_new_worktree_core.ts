@@ -3,7 +3,8 @@
 // the worktree on the space's machine, and open a space whose agent starts
 // with that message. The dialog only gathers choices; this owns the slow parts.
 
-import { fields } from "./herdr_worker_cli.ts";
+import { fields, firstErrorLine } from "./herdr_worker_cli.ts";
+import { measureStage, type StageMs } from "./herdr_worktree/timing.ts";
 import type { WorktreeChoice } from "./herdr-worker-cli-args.ts";
 import {
   nullableStrings,
@@ -88,6 +89,7 @@ export type ExecResult = {
 };
 
 export type Runtime = {
+  readonly stageMs?: StageMs;
   /** One OpenAI call: a valid branch name and a short title. */
   readonly name: (message: string) => Promise<Named>;
   /** Allocate the branch and checkout together on the target host. */
@@ -322,12 +324,6 @@ export function launch(
   return { argv, task: asTask ? message : null, typed: false };
 }
 
-function firstLine(result: ExecResult, fallback: string): string {
-  const output = result.stderr.trim() === "" ? result.stdout : result.stderr;
-  const line = output.trim().split("\n")[0] ?? "";
-  return line === "" ? fallback : line;
-}
-
 async function applyLabels(
   runtime: Runtime,
   address: string,
@@ -336,7 +332,9 @@ async function applyLabels(
   const pairs = Object.entries(labels).map(([k, v]) => `${k}=${v}`);
   if (pairs.length === 0) return null;
   const result = await runtime.hc(["label", address, ...pairs]);
-  return result.code === 0 ? null : firstLine(result, "hc label failed");
+  if (result.code === 0) return null;
+  const error = result.stderr.trim() || result.stdout;
+  return firstErrorLine(error, "hc label failed");
 }
 
 /**
@@ -415,10 +413,11 @@ export async function createWorktree(
       ? await runtime.name(request.message)
       : { branch: request.branch, title: request.title ?? null };
   await report("worktree", named.title, named.branch, null);
-  const { branch, path, dedupe } = await runtime.allocate(
-    request,
-    named.branch,
+  const stages = runtime.stageMs ?? {};
+  const checkout = await measureStage(stages, "allocation", () =>
+    runtime.allocate(request, named.branch),
   );
+  const { branch, path, dedupe } = checkout;
   await report("space", named.title, branch, path);
   const { argv, task, typed } = launch(request, { branch, title: named.title });
   const labels = terminalLabels(request, named.title, argv !== null);
@@ -432,10 +431,11 @@ export async function createWorktree(
     ...(argv === null ? {} : { argv }),
     ...(task === null ? {} : { task }),
   };
-  const terminal =
+  const terminal = await measureStage(stages, "space", () =>
     Object.keys(labels).length > 0
-      ? await runtime.newSpace(spaceArgs, labels)
-      : await runtime.newSpace(spaceArgs);
+      ? runtime.newSpace(spaceArgs, labels)
+      : runtime.newSpace(spaceArgs),
+  );
   await persistWorktreeRecord({
     recordWorktree: runtime.recordWorktree,
     hostname: runtime.hostname,

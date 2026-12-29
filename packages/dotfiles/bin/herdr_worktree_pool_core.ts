@@ -12,6 +12,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { fields } from "./herdr_worker_cli.ts";
+import { measureStage, type StageMs } from "./herdr_worktree/timing.ts";
 import {
   shareWithMainCheckout,
   slug,
@@ -470,25 +471,21 @@ export async function allocate(
     realpath(input.root),
   ]);
   const directory = await directoryFor(repo, root);
+  const stageMs: StageMs = {};
   const checkout = await locked(path.join(directory, "claim.sqlite"), async () => {
-    const { branch, target, existing } = await chooseCheckout({
-      ...input,
-      repo,
-      root,
-    });
-    if (existing) {
-      checked(
-        await git(repo, ["worktree", "add", "--", target, branch]),
-        "Open existing branch",
-      );
-      return { branch, path: target };
-    }
-    const tip = await fetchMain(repo);
-    const [slot] = pooled ? await readySlots(repo, root, directory, 1) : [];
+    const location = { ...input, repo, root };
+    const { branch, target, existing } = await chooseCheckout(location);
+    const tip = existing
+      ? branch
+      : await measureStage(stageMs, "fetch", () => fetchMain(repo));
+    const start = performance.now();
+    const [slot] =
+      pooled && !existing ? await readySlots(repo, root, directory, 1) : [];
     if (slot === undefined) {
+      const create = existing ? [] : ["-b", branch];
       checked(
-        await git(repo, ["worktree", "add", "-b", branch, "--", target, tip]),
-        "Create worktree from origin/main",
+        await git(repo, ["worktree", "add", ...create, "--", target, tip]),
+        existing ? "Open existing branch" : "Create worktree from origin/main",
       );
     } else {
       await writeSlot(directory, { ...slot, target });
@@ -507,8 +504,10 @@ export async function allocate(
       );
       await rm(path.join(directory, `${slot.name}.json`));
     }
+    const elapsed = Math.round(performance.now() - start);
+    stageMs[slot === undefined ? "checkout" : "claim"] = elapsed;
     return { branch, path: target };
   });
   const dedupe = await shareWithMainCheckout(toolkit, checkout.path);
-  return { ...checkout, dedupe };
+  return { ...checkout, dedupe, stageMs };
 }

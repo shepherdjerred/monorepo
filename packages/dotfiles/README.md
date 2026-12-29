@@ -265,8 +265,17 @@ stays with the error; clicking it opens the dialog again, which repeats the
 checks. The branch is kept.
 
 Every run appends one line to `~/.local/state/herdr-worktree/events.jsonl`
-(no message text) and to the unified log; a failure also posts a macOS
-notification. `~/bin/herdr-new-worktree --status` prints the last runs and
+without the message text. New worktree entries record elapsed milliseconds in
+`ms` and individual durations in `stageMs`. A generated name has separate
+`credentials` and `naming` times. The `allocation` time includes the target
+host's `fetch` when needed and either `claim` for a pool hit or `checkout`.
+The target reports these details on successful allocation. The `space` time
+covers opening the terminal. When the worker waits for a prompt and types a
+message, it also records `promptReady` and `firstMessage`. Launches that hand
+the prompt straight to the agent have no separate delivery measurement.
+
+On macOS the worker also writes to the unified log and posts a notification on
+failure. `~/bin/herdr-new-worktree --status` prints the last runs and
 exits non-zero when the latest failed:
 
 ```bash
@@ -275,7 +284,7 @@ exits non-zero when the latest failed:
 
 On Windows, the dialog lists Herdr’s installed agents. The worker starts the agent through its
 PowerShell profile wrapper and uses `agent-safe` for plan modes. The dialog starts `bun
-~/bin/herdr-new-worktree.ts --request-env` with `Start-Process`, passing the
+~/bin/herdr-new-worktree.ts --request-env` as a detached Bun process, passing the
 request in `HERDR_WORKTREE_REQUEST`. A failure there posts a Windows toast and
 writes no unified log. [`../dotfiles-windows`](../dotfiles-windows/README.md)
 links the script into `~/bin`.

@@ -360,6 +360,7 @@ test("my-spaces syncs space visibility with shared agents.initiatorTab", async (
       "gpui-base.js":
         "export const v_flex = () => ({}); export const h_flex = () => ({});\n",
       "herdr.js": herdrStub,
+      "git.js": await Bun.file(path.join(modsDir, "my-spaces/git.js")).text(),
       "initiator.js": await Bun.file(
         path.join(modsDir, "my-spaces/initiator.js"),
       ).text(),

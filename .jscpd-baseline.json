@@ -285,8 +285,8 @@
       "tokens": 65
     },
     "packages/dotfiles/scripts/herdr-exhausted.test.ts|packages/dotfiles/scripts/herdr-exhausted.test.ts": {
-      "clones": 3,
-      "tokens": 203
+      "clones": 2,
+      "tokens": 135
     },
     "packages/dotfiles/scripts/windows/windows-gcx-install.test.ts|packages/mc-harness/test/build.test.ts": {
       "clones": 1,

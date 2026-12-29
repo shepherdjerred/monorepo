@@ -100,8 +100,13 @@ test("parallel claims move distinct prepared worktrees and use the fetched main 
     );
     expect(new Set(consumed).size).toBe(2);
     expect(stageIds).toEqual(expect.arrayContaining(consumed));
-    for (const claim of claims)
+    for (const claim of claims) {
+      expect(claim.stageMs).toEqual({
+        fetch: expect.any(Number),
+        claim: expect.any(Number),
+      });
       expect(await git(claim.path, "rev-parse", "HEAD")).toBe(latest);
+    }
     expect(await replenish(setup, false)).toBe(3);
     expect(await stagesOf(repo)).toHaveLength(3);
   } finally {
@@ -324,6 +329,10 @@ test("the allocating Mac shares every kind of checkout it hands out, and a faile
       fake.toolkit,
     );
     expect(direct.dedupe).toBe("started");
+    expect(direct.stageMs).toEqual({
+      fetch: expect.any(Number),
+      checkout: expect.any(Number),
+    });
     // An existing branch is opened as a worktree.
     await git(repo, "branch", "saved", "HEAD");
     const existing = await allocate(
@@ -332,6 +341,7 @@ test("the allocating Mac shares every kind of checkout it hands out, and a faile
       fake.toolkit,
     );
     expect(existing.dedupe).toBe("started");
+    expect(existing.stageMs).toEqual({ checkout: expect.any(Number) });
     expect(fake.started.map((call) => [call[0], call[4]])).toEqual([
       [direct.path, direct.path],
       [existing.path, existing.path],

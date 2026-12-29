@@ -16,8 +16,8 @@ import {
   computeInputTreeDigest,
   resolveToolkitBuildStamp,
 } from "#lib/version/build-stamp.ts";
+import { buildSteps } from "./install-build.ts";
 import {
-  buildSteps,
   codesignArgv,
   developerIdIdentity,
   installBinary,
@@ -141,7 +141,7 @@ test("Windows installs native toolkit.exe under the user profile", () => {
       argv: [
         "bun",
         "build",
-        "./src/index.ts",
+        "./scripts/windows-cli.ts",
         "--compile",
         "--target=bun-windows-x64",
         "--external",
@@ -150,6 +150,25 @@ test("Windows installs native toolkit.exe under the user profile", () => {
       ],
       output: "dist/toolkit.exe",
       destination: String.raw`C:\Users\Test User\.local\bin\toolkit.exe`,
+    },
+    {
+      argv: [
+        "mise",
+        "exec",
+        "bun@1.5.0",
+        "--",
+        "bun",
+        "build",
+        "./scripts/agent-launch.ts",
+        "--compile",
+        "--aot",
+        "--trim",
+        "--no-compile-autoload-dotenv",
+        "--no-compile-autoload-bunfig",
+        "--outfile=dist/agent-launch.exe",
+      ],
+      output: "dist/agent-launch.exe",
+      destination: String.raw`C:\Users\Test User\.local\bin\agent-launch.exe`,
     },
   ]);
   expect(installPaths(home, "win32").legacyBinary).toBe(

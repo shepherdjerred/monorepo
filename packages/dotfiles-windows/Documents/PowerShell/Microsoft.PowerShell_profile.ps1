@@ -101,16 +101,14 @@ function Start-AgentResumeReporter {
 function Resolve-RealAgentCommand {
     param([Parameter(Mandatory)][string]$Name)
     $shimDir = if ($env:USERPROFILE) {
-        [System.IO.Path]::GetFullPath((Join-Path $env:USERPROFILE '.local\share\agent-bin')).TrimEnd('\').ToLowerInvariant()
+        [IO.Path]::GetFullPath("$env:USERPROFILE\.local\share\agent-bin")
     } else {
         $null
     }
-    foreach ($candidate in @(Get-Command $Name -All -CommandType Application -ErrorAction SilentlyContinue)) {
-        $parent = Split-Path -Parent $candidate.Source
-        if ($shimDir -and $parent) {
-            $normParent = [System.IO.Path]::GetFullPath($parent).TrimEnd('\').ToLowerInvariant()
-            if ($normParent -eq $shimDir) { continue }
-        }
+    # PowerShell's lazy enumerator stops at the first non-shim application.
+    # Get-Command -All scans every PATH entry for every menu item.
+    foreach ($candidate in $ExecutionContext.InvokeCommand.GetCommands($Name, 'Application', $false)) {
+        if ($shimDir -and [IO.Path]::GetDirectoryName($candidate.Source) -eq $shimDir) { continue }
         return $candidate.Source
     }
     return $null
@@ -168,15 +166,19 @@ function Invoke-AgentCli {
         }
     }
     $gatewayConfig = if ($env:USERPROFILE) { Join-Path $env:USERPROFILE '.toolkit\llm-gateway\config.json' }
-    if (($env:LLM_GATEWAY_PROXY_URL -or ($gatewayConfig -and (Test-Path -LiteralPath $gatewayConfig -PathType Leaf))) -and ($toolkitCmd = Get-Command toolkit -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+    if ($env:LLM_GATEWAY_PROXY_URL -or ($gatewayConfig -and (Test-Path -LiteralPath $gatewayConfig -PathType Leaf))) {
+        $launcher = "$env:USERPROFILE\.local\bin\agent-launch.exe"
+        # Dotfiles may update before the Toolkit installer adds the fast helper.
+        if (-not [IO.File]::Exists($launcher)) { $launcher = 'toolkit.exe' }
         $proxyExtraArgs = @('--launch-id', $launchId)
         if ($terminal) { $proxyExtraArgs += @('--terminal-id', $terminal) }
-        $proxyLines = & $toolkitCmd.Source llm proxy env $Name --format json @proxyExtraArgs
+        $proxyLines = & $launcher llm proxy env $Name --format json @proxyExtraArgs
         if ($LASTEXITCODE -ne 0) {
-            throw "toolkit llm proxy env failed for $Name (exit $LASTEXITCODE)"
+            throw "llm proxy env failed for $Name (exit $LASTEXITCODE)"
         }
         $proxyJson = ($proxyLines -join "`n").Trim()
-        if ($proxyJson) {
+        if (-not $proxyJson) { throw 'llm proxy env returned an empty response' }
+        if ($proxyJson -ne '{}') {
             # ConvertFrom-Json's default object is case-insensitive and throws
             # when the gateway map contains both HTTPS_PROXY and https_proxy.
             $proxyVars = $proxyJson | ConvertFrom-Json -AsHashTable
@@ -186,9 +188,12 @@ function Invoke-AgentCli {
         }
     }
     $saved = @{}
+    # The .NET binder converts PowerShell $null to an empty string. Use a
+    # typed null to actually remove credentials and restore absent variables.
+    $absent = [System.Management.Automation.Language.NullString]::Value
     foreach ($key in @($script:AgentScrubbed) + @($set.Keys)) {
         $saved[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')
-        [Environment]::SetEnvironmentVariable($key, $set[$key], 'Process')
+        [Environment]::SetEnvironmentVariable($key, ($set[$key] ?? $absent), 'Process')
     }
     $reporter = $null
     try {
@@ -205,7 +210,7 @@ function Invoke-AgentCli {
             $global:LASTEXITCODE = $agentExitCode
         }
         foreach ($key in $saved.Keys) {
-            [Environment]::SetEnvironmentVariable($key, $saved[$key], 'Process')
+            [Environment]::SetEnvironmentVariable($key, ($saved[$key] ?? $absent), 'Process')
         }
     }
 }
