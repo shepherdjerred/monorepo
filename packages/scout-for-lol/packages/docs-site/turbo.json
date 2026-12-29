@@ -47,17 +47,15 @@
     "typecheck": {
       "dependsOn": ["build", "^build", "^generate", "generate"]
     },
-    /**
-     * `test` verifies the prod `dist/` produced by `build` without rebuilding
-     * it, then builds and verifies the beta flavor in its isolated outDir.
-     * `test:ci` inherits the root `dependsOn` (`^build`, `^generate`,
-     * `generate`) without `build`: beta builds into
-     * `node_modules/.astro-beta-dist` with `.astro-beta` and `.vite-beta`
-     * caches, so it neither reads nor clobbers prod `dist/` and can run
-     * concurrently with `build`.
-     */
+    // Local tests read the prod build before building and testing beta.
     "test": {
       "dependsOn": ["build", "^build", "^generate", "generate"]
+    },
+    // Beta has its own cache and output, but Astro writes both flavors'
+    // content-modules.mjs.tmp under the shared .astro/ directory. Wait for
+    // the last prod writer in verify (build → typecheck → lint).
+    "test:ci": {
+      "dependsOn": ["$TURBO_EXTENDS$", "lint"]
     }
   }
 }
