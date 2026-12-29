@@ -145,6 +145,7 @@ describe("ReportsPage and deep-dive inspector rendering", () => {
     });
 
     expect(html).toContain("<title>Reports · Hub</title>");
+    expect(html).toContain("Refresh reports");
     expect(html).toContain("Recurring report schedules</h2>");
     expect(html).toContain("Weekly link-rot scan");
     expect(html).toContain("The Storm promotion summary");
@@ -153,6 +154,7 @@ describe("ReportsPage and deep-dive inspector rendering", () => {
     expect(html).toContain("Quiet in Hub");
     expect(html).toContain("14 / 14");
     expect(html).toContain("0 pending · 0 failed");
+    expect(html).toContain("ledger-kbd-hint");
   });
 
   it("filters schedule matrix by semantic mailbox query param", async () => {
@@ -174,6 +176,7 @@ describe("ReportsPage and deep-dive inspector rendering", () => {
     expect(html).toContain("Scout Data Dragon patch check");
     expect(html).toContain("Scout queue windows watcher");
     expect(html).not.toContain("Weekly link-rot scan");
+    expect(html).toContain("Reset filters (1)");
   });
 
   it("keeps search controls mounted and preserves trailing spaces while filtered feed loads", async () => {
@@ -219,6 +222,8 @@ describe("ReportsPage and deep-dive inspector rendering", () => {
     expect(inspectorHtml).toContain("Workspace vulnerability audit");
     expect(inspectorHtml).toContain("Container &amp; filesystem scan");
     expect(inspectorHtml).toContain("bun audit --json");
+    expect(inspectorHtml).toContain("Copy command");
+    expect(inspectorHtml).toContain("Copy Temporal CLI");
     expect(inspectorHtml).toContain("GHSA-sample-1");
     expect(inspectorHtml).toContain("Recent schedule runs");
 

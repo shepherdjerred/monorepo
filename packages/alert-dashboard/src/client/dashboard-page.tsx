@@ -1,151 +1,91 @@
 import {
   Button,
+  CopyButton,
   Field,
   type FieldControlProps,
   type Figure,
   FigureStrip,
+  Kbd,
   SearchField,
   State,
+  useSearchShortcut,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { skipToken, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { RefreshCwIcon } from "lucide-react";
+import { RefreshCwIcon, XIcon } from "lucide-react";
 import {
   useRouteSearch,
   useSearchUpdate,
 } from "@shepherdjerred/console-client";
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 
 import { AlertTable } from "./alert-table.tsx";
+import {
+  alertsListCommand,
+  filterWatchdogAlerts,
+  hasActiveAlertFilters,
+  scopedAlertInput,
+  watchdogToggleLabel,
+} from "./alerts/silence-command.ts";
 import { PageHeading } from "./ops/ops-ui.tsx";
 import { alertsSearch, type AlertsSearch } from "./routes/search.ts";
 import { StaleNotice } from "./stale-notice.tsx";
 import { age } from "./time.ts";
 import { useTRPC } from "./trpc.ts";
 import {
-  AlertListInputSchema,
   LifecycleStateSchema,
   SeveritySchema,
   SuppressionStateSchema,
-  type AlertScope,
   type AlertView,
   type Summary,
 } from "#shared/schema";
 
-const WATCHDOG_ALERTNAME = "Watchdog";
-
-export function isWatchdogForcedByFilters(params: AlertsSearch): boolean {
-  if (params.severity === "unknown") return true;
-  const search = (params.q ?? "").trim().toLowerCase();
-  return search.includes("watchdog");
-}
-
-export function shouldShowWatchdog(params: AlertsSearch): boolean {
-  return params.watchdog === "1" || isWatchdogForcedByFilters(params);
-}
-
-export function filterWatchdogAlerts(
-  alerts: readonly AlertView[],
-  params: AlertsSearch,
-): {
-  visibleAlerts: readonly AlertView[];
-  watchdogCount: number;
-  showWatchdog: boolean;
-} {
-  const watchdogCount = alerts.filter(
-    (alert) => alert.alertname === WATCHDOG_ALERTNAME,
-  ).length;
-  const showWatchdog = shouldShowWatchdog(params);
-  const visibleAlerts = showWatchdog
-    ? alerts
-    : alerts.filter((alert) => alert.alertname !== WATCHDOG_ALERTNAME);
-  return { visibleAlerts, watchdogCount, showWatchdog };
-}
-
-export function watchdogToggleLabel(
-  showWatchdog: boolean,
-  watchdogCount: number,
-): string {
-  const suffix = watchdogCount > 0 ? ` (${String(watchdogCount)})` : "";
-  return showWatchdog ? `Hide Watchdog${suffix}` : `Show Watchdog${suffix}`;
-}
-
-function suppressionFromParam(raw: string | undefined): string | undefined {
-  if (raw === undefined || raw === "") return "none";
-  return raw === "all" ? undefined : raw;
-}
-
-function suppressionSelectValue(raw: string | undefined): string {
-  return raw === undefined || raw === "none" ? "" : raw;
-}
-
-function scopedAlertInput(params: AlertsSearch, scope: AlertScope) {
-  const search = params.q;
-  return AlertListInputSchema.safeParse({
-    limit: 100,
-    scope,
-    severity: params.severity,
-    suppressionState: suppressionFromParam(params.suppression),
-    lifecycleState: params.state ?? "open",
-    search: search === undefined || search === "" ? undefined : search,
-  });
-}
-
-export function SearchBox({
-  initialValue,
-  srLabel,
-  placeholder,
-  onCommit,
-}: {
+export function SearchBox(p: {
   readonly initialValue: string;
   readonly srLabel: string;
   readonly placeholder: string;
+  readonly inputRef?: RefObject<HTMLInputElement | null>;
   readonly onCommit: (value: string) => void;
 }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <SearchField
-      label={srLabel}
-      value={draft ?? initialValue}
-      onChange={(event) => {
-        setDraft(event.currentTarget.value);
+      ref={p.inputRef}
+      label={p.srLabel}
+      value={draft ?? p.initialValue}
+      onChange={(e) => {
+        setDraft(e.currentTarget.value);
       }}
-      onKeyDown={(event) => {
-        // The draft stays until the URL catches up: the caller keys the box by
-        // the committed value, so a new value (or Back) starts it afresh.
-        if (event.key === "Enter") {
-          onCommit(event.currentTarget.value);
-        }
+      onKeyDown={(e) => {
+        if (e.key === "Enter") p.onCommit(e.currentTarget.value);
+        else if (e.key === "Escape") e.currentTarget.blur();
       }}
-      placeholder={placeholder}
+      placeholder={p.placeholder}
     />
   );
 }
 
-export function SuppressionSelect({
-  control,
-  params,
-  update,
-}: {
+export function SuppressionSelect(p: {
   readonly control: FieldControlProps;
   readonly params: AlertsSearch;
   readonly update: (key: keyof AlertsSearch, value: string) => void;
 }): React.JSX.Element {
+  const s = p.params.suppression;
   return (
     <select
-      {...control}
-      value={suppressionSelectValue(params.suppression)}
-      onChange={(event) => {
-        update("suppression", event.currentTarget.value);
+      {...p.control}
+      value={s === undefined || s === "none" ? "" : s}
+      onChange={(e) => {
+        p.update("suppression", e.currentTarget.value);
       }}
     >
       <option value="">Active (unsuppressed)</option>
       <option value="all">All</option>
       {SuppressionStateSchema.options
-        .filter((value) => value !== "none")
-        .map((value) => (
-          <option key={value} value={value}>
-            {value}
+        .filter((v) => v !== "none")
+        .map((v) => (
+          <option key={v} value={v}>
+            {v}
           </option>
         ))}
     </select>
@@ -167,6 +107,7 @@ export type ScopedAlertPageProps = {
     params: AlertsSearch,
     searchValue: string,
     update: (key: keyof AlertsSearch, value: string) => void,
+    searchRef: RefObject<HTMLInputElement | null>,
   ) => React.JSX.Element;
   readonly renderFilterSuffix?: (
     params: AlertsSearch,
@@ -180,6 +121,7 @@ export type ScopedAlertPageProps = {
   readonly renderTable: (
     items: readonly AlertView[],
     params: AlertsSearch,
+    emptyAction: React.ReactNode,
   ) => React.JSX.Element;
 };
 
@@ -199,11 +141,12 @@ export function DashboardPage(): React.JSX.Element {
         figure("Silenced", summary?.silenced),
         figure("Inhibited", summary?.inhibited),
       ]}
-      renderFilterPrefix={(params, searchValue, update) => (
+      renderFilterPrefix={(params, searchValue, update, searchRef) => (
         <>
           <SearchBox
             key={searchValue}
             initialValue={searchValue}
+            inputRef={searchRef}
             srLabel="Search alerts"
             placeholder="Search name, summary, fingerprint…"
             onCommit={(value) => {
@@ -238,11 +181,8 @@ export function DashboardPage(): React.JSX.Element {
         </>
       )}
       renderFilterSuffix={(params, items, update) => {
-        const { watchdogCount, showWatchdog } = filterWatchdogAlerts(
-          items,
-          params,
-        );
-        const forcedByFilter = isWatchdogForcedByFilters(params);
+        const { watchdogCount, showWatchdog, forcedByFilter } =
+          filterWatchdogAlerts(items, params);
         return (
           <Button
             aria-pressed={showWatchdog}
@@ -261,7 +201,7 @@ export function DashboardPage(): React.JSX.Element {
       loadMoreText="Load more alerts"
       loadingMoreText="Loading more alerts…"
       invalidFiltersText="Invalid active alert filters."
-      renderTable={(items, params) => {
+      renderTable={(items, params, emptyAction) => {
         const { visibleAlerts, watchdogCount, showWatchdog } =
           filterWatchdogAlerts(items, params);
         const empty =
@@ -272,6 +212,7 @@ export function DashboardPage(): React.JSX.Element {
           <AlertTable
             alerts={visibleAlerts}
             empty={empty}
+            emptyAction={emptyAction}
             label="Active alerts"
           />
         );
@@ -295,22 +236,14 @@ export function figure(
   };
 }
 
-/**
- * A toolbar filter: console-ui's inline `Field`, the muted label and the
- * control in one bordered box. `children` renders the control from the
- * props the field wires to its label.
- */
-export function ToolbarSelect({
-  label,
-  children,
-}: {
+export function ToolbarSelect(p: {
   readonly label: string;
   readonly children: (control: FieldControlProps) => React.ReactNode;
 }): React.JSX.Element {
   return (
-    <Field label={label} layout="inline">
+    <Field label={p.label} layout="inline">
       {(control) =>
-        children({
+        p.children({
           ...control,
           className: `${control.className} toolbar-control`,
         })
@@ -319,14 +252,58 @@ export function ToolbarSelect({
   );
 }
 
+function ScopedAlertListBody(p: {
+  readonly invalid: boolean;
+  readonly loading: boolean;
+  readonly props: ScopedAlertPageProps;
+  readonly items: readonly AlertView[];
+  readonly params: AlertsSearch;
+  readonly hasNextPage: boolean;
+  readonly isFetchingNextPage: boolean;
+  readonly onLoadMore: () => void;
+  readonly resetAction: React.ReactNode;
+}): React.JSX.Element {
+  if (p.invalid)
+    return (
+      <State kind="error" action={p.resetAction}>
+        {p.props.invalidFiltersText}
+      </State>
+    );
+  if (p.loading) return <State kind="loading">{p.props.loadingText}</State>;
+  return (
+    <>
+      {p.props.renderTable(p.items, p.params, p.resetAction)}
+      {p.hasNextPage ? (
+        <div className="ui-section-foot">
+          <Button
+            disabled={p.isFetchingNextPage}
+            onClick={p.onLoadMore}
+            type="button"
+          >
+            {p.isFetchingNextPage
+              ? p.props.loadingMoreText
+              : p.props.loadMoreText}
+          </Button>
+        </div>
+      ) : null}
+      {p.items.length > 0 ? (
+        <p className="ledger-kbd-hint" aria-hidden="true">
+          <Kbd>/</Kbd> search · <Kbd>j</Kbd>/<Kbd>k</Kbd> navigate ·{" "}
+          <Kbd>Enter</Kbd> open · <Kbd>?</Kbd> shortcuts
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function ScopedAlertPage(
   props: ScopedAlertPageProps,
 ): React.JSX.Element {
-  const { invalidFiltersText, loadMoreText, loadingMoreText } = props;
   const trpc = useTRPC();
   const params = useRouteSearch(alertsSearch);
   const updateSearch = useSearchUpdate();
-  const searchValue = params.q ?? "";
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  useSearchShortcut(searchRef);
   const input = scopedAlertInput(params, props.scope);
   const summary = useQuery(
     trpc.summary.get.queryOptions({ scope: props.scope }),
@@ -334,23 +311,16 @@ export function ScopedAlertPage(
   const alerts = useInfiniteQuery(
     trpc.alerts.list.infiniteQueryOptions(
       input.success ? input.data : skipToken,
-      {
-        getNextPageParam: (lastPage) => lastPage.nextCursor,
-      },
+      { getNextPageParam: (lastPage) => lastPage.nextCursor },
     ),
   );
-  // The page renders its shell immediately and fills values in as they arrive,
-  // so the two dependencies stay separate for display. A dependency that failed
-  // but still holds cached data is `degraded`, not `error`, so a failed refresh
-  // never blanks the page.
   const summaryValue = Loaded.fromQuery(summary, ["summary"]);
   const alertsValue = Loaded.fromQuery(alerts, ["alerts"]);
   const page = Loaded.all({ summary: summaryValue, alerts: alertsValue });
   const summaryData = Loaded.getOrElse(summaryValue, undefined);
   const items =
-    Loaded.getOrElse(alertsValue, undefined)?.pages.flatMap(
-      (entry) => entry.items,
-    ) ?? [];
+    Loaded.getOrElse(alertsValue, undefined)?.pages.flatMap((e) => e.items) ??
+    [];
   const update = (key: keyof AlertsSearch, value: string): void => {
     updateSearch({ [key]: value === "" ? undefined : value });
   };
@@ -360,6 +330,7 @@ export function ScopedAlertPage(
   if (page.status === "error") {
     return (
       <main className="ledger">
+        <title>{props.documentTitle}</title>
         <State
           kind="error"
           action={<Button onClick={refetchAll}>Retry</Button>}
@@ -370,6 +341,22 @@ export function ScopedAlertPage(
     );
   }
   const reconciled = `Last reconciled ${age(summaryData?.lastReconciledAt ?? null)}`;
+  const resetAction = hasActiveAlertFilters(params) ? (
+    <Button
+      type="button"
+      onClick={() => {
+        updateSearch({
+          q: undefined,
+          severity: undefined,
+          suppression: undefined,
+          state: undefined,
+          watchdog: undefined,
+        });
+      }}
+    >
+      <XIcon aria-hidden="true" /> Reset filters
+    </Button>
+  ) : null;
   return (
     <main className="ledger">
       <title>{props.documentTitle}</title>
@@ -383,6 +370,11 @@ export function ScopedAlertPage(
         }
       >
         {props.headerActionsPrefix}
+        <CopyButton
+          text={alertsListCommand(props.scope, params)}
+          label="Copy CLI"
+          variant="text"
+        />
         <Button aria-label={props.refreshAriaLabel} onClick={refetchAll}>
           <RefreshCwIcon aria-hidden="true" /> Refresh
         </Button>
@@ -392,7 +384,7 @@ export function ScopedAlertPage(
       </section>
       <section className="ledger-list" aria-label={`${props.heading} list`}>
         <div className="ui-toolbar ledger-toolbar">
-          {props.renderFilterPrefix(params, searchValue, update)}
+          {props.renderFilterPrefix(params, params.q ?? "", update, searchRef)}
           <ToolbarSelect label="State">
             {(control) => (
               <select
@@ -408,32 +400,22 @@ export function ScopedAlertPage(
               </select>
             )}
           </ToolbarSelect>
+          {resetAction}
           {props.renderFilterSuffix?.(params, items, update)}
         </div>
-        {input.success ? (
-          alertsValue.status === "loading" ? (
-            <State kind="loading">{props.loadingText}</State>
-          ) : (
-            <>
-              {props.renderTable(items, params)}
-              {alerts.hasNextPage ? (
-                <div className="ui-section-foot">
-                  <Button
-                    disabled={alerts.isFetchingNextPage}
-                    onClick={() => {
-                      void alerts.fetchNextPage();
-                    }}
-                    type="button"
-                  >
-                    {alerts.isFetchingNextPage ? loadingMoreText : loadMoreText}
-                  </Button>
-                </div>
-              ) : null}
-            </>
-          )
-        ) : (
-          <State kind="error">{invalidFiltersText}</State>
-        )}
+        <ScopedAlertListBody
+          invalid={!input.success}
+          loading={alertsValue.status === "loading"}
+          props={props}
+          items={items}
+          params={params}
+          hasNextPage={alerts.hasNextPage}
+          isFetchingNextPage={alerts.isFetchingNextPage}
+          onLoadMore={() => {
+            void alerts.fetchNextPage();
+          }}
+          resetAction={resetAction}
+        />
       </section>
     </main>
   );

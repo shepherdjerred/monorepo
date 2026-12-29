@@ -3,19 +3,22 @@ import {
   DataTable,
   type DataTableColumn,
   Field,
+  Kbd,
   SearchField,
   Section,
   State,
   StatusGlyph,
   Tabs,
   Chip,
+  useSearchShortcut,
 } from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
 import type { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { ReportVerdictSchema } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
+import { useNavigate } from "@tanstack/react-router";
 import { ExternalLinkIcon, XIcon } from "lucide-react";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
@@ -37,7 +40,7 @@ import {
   verdictToSeverity,
 } from "./reports-format.ts";
 
-export const FEED_TABS: readonly {
+const FEED_TABS: readonly {
   readonly id: ReportsFeedTab;
   readonly label: string;
 }[] = [
@@ -92,28 +95,29 @@ const FEED_COLUMNS: readonly DataTableColumn<ReportFeedItem>[] = [
     key: "outcome",
     header: "Outcome",
     sortValue: (item) => item.verdict,
-    render: (item) => (
-      <div className="rep-outcome-cell">
-        <div className="eng-pill-row">
-          <StatusGlyph severity={verdictToSeverity(item.verdict)} />
-          <span className="rep-verdict-word">{verdictLabel(item.verdict)}</span>
+    render: (item) => {
+      const f = item.findingCount;
+      const c = item.failedCheckCount;
+      const counts = [
+        f > 0 ? `${String(f)} finding${f === 1 ? "" : "s"}` : null,
+        c > 0 ? `${String(c)} failed check${c === 1 ? "" : "s"}` : null,
+      ]
+        .filter((part) => part !== null)
+        .join(" · ");
+      return (
+        <div className="rep-outcome-cell">
+          <div className="eng-pill-row">
+            <StatusGlyph severity={verdictToSeverity(item.verdict)} />
+            <span className="rep-verdict-word">
+              {verdictLabel(item.verdict)}
+            </span>
+          </div>
+          {counts.length === 0 ? null : (
+            <span className="rep-cell-sub mono">{counts}</span>
+          )}
         </div>
-        {item.findingCount > 0 || item.failedCheckCount > 0 ? (
-          <span className="rep-cell-sub mono">
-            {[
-              item.findingCount > 0
-                ? `${String(item.findingCount)} finding${item.findingCount === 1 ? "" : "s"}`
-                : null,
-              item.failedCheckCount > 0
-                ? `${String(item.failedCheckCount)} failed check${item.failedCheckCount === 1 ? "" : "s"}`
-                : null,
-            ]
-              .filter((part) => part !== null)
-              .join(" · ")}
-          </span>
-        ) : null}
-      </div>
-    ),
+      );
+    },
   },
   {
     key: "delivery",
@@ -153,29 +157,130 @@ const FEED_COLUMNS: readonly DataTableColumn<ReportFeedItem>[] = [
   },
 ];
 
+function ReportsFilterBar(p: {
+  readonly searchRef: React.RefObject<HTMLInputElement | null>;
+  readonly searchInput: string;
+  readonly query: ReportsFeedQueryInput;
+  readonly onUpdateQuery: (patch: Partial<ReportsFeedQueryInput>) => void;
+}): React.JSX.Element {
+  const { searchRef, searchInput, query, onUpdateQuery } = p;
+  const baseId = useId();
+  return (
+    <div className="rep-filter-bar">
+      <div className="rep-filter-search">
+        <SearchField
+          ref={searchRef}
+          id={`${baseId}-q`}
+          label="Search"
+          placeholder="Subject, headline, schedule, or mailbox…"
+          value={searchInput}
+          onChange={(e) => {
+            const next = e.currentTarget.value;
+            onUpdateQuery({ q: next.length === 0 ? undefined : next });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") e.currentTarget.blur();
+          }}
+        />
+      </div>
+      <Field label="Mailbox" id={`${baseId}-mailbox`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.mailbox ?? ""}
+            onChange={(e) => {
+              onUpdateQuery({ mailbox: e.currentTarget.value || undefined });
+            }}
+          >
+            <option value="">All mailboxes</option>
+            {SEMANTIC_MAILBOXES.map((mb) => (
+              <option key={mb} value={mb}>
+                {mb}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Outcome" id={`${baseId}-verdict`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.verdict ?? ""}
+            onChange={(e) => {
+              const res = ReportVerdictSchema.safeParse(e.currentTarget.value);
+              onUpdateQuery({ verdict: res.success ? res.data : undefined });
+            }}
+          >
+            <option value="">All outcomes</option>
+            {ReportVerdictSchema.options.map((v) => (
+              <option key={v} value={v}>
+                {verdictLabel(v)}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="Delivery" id={`${baseId}-delivery`}>
+        {(control) => (
+          <select
+            {...control}
+            value={query.delivery ?? ""}
+            onChange={(e) => {
+              const res = ReportFeedDeliveryStatusSchema.safeParse(
+                e.currentTarget.value,
+              );
+              onUpdateQuery({ delivery: res.success ? res.data : undefined });
+            }}
+          >
+            <option value="">All delivery states</option>
+            {ReportFeedDeliveryStatusSchema.options.map((d) => (
+              <option key={d} value={d}>
+                {deliveryStatusMeta(d).label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <div className="rep-filter-toggle-wrap">
+        <Button
+          type="button"
+          className={`rep-has-pr-btn${query.hasPr === "1" ? " rep-filter-stream-btn-on" : ""}`}
+          aria-pressed={query.hasPr === "1"}
+          onClick={() => {
+            onUpdateQuery({ hasPr: query.hasPr === "1" ? undefined : "1" });
+          }}
+        >
+          Has PR
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export function ReportsFeedSection(p: {
   readonly feed: Loaded<ReportsFeedResponse>;
   readonly searchInput: string;
   readonly query: ReportsFeedQueryInput;
   readonly onUpdateQuery: (patch: Partial<ReportsFeedQueryInput>) => void;
   readonly onResetFilters: () => void;
+  readonly onRetry?: () => void;
 }): React.JSX.Element {
-  const { feed, searchInput, query, onUpdateQuery, onResetFilters } = p;
+  const { feed, searchInput, query, onUpdateQuery, onResetFilters, onRetry } =
+    p;
+  const navigate = useNavigate();
+  const searchRef = useRef<HTMLInputElement | null>(null);
+  useSearchShortcut(searchRef);
   const activeTab: ReportsFeedTab = query.tab ?? "all";
-  const baseId = useId();
-  const searchId = `${baseId}-q`;
-  const mailboxId = `${baseId}-mailbox`;
-  const verdictId = `${baseId}-verdict`;
-  const deliveryId = `${baseId}-delivery`;
-
-  const hasActiveFilters = useMemo(
+  const activeFilterCount = useMemo(
     () =>
-      query.scheduleId !== undefined ||
-      query.mailbox !== undefined ||
-      query.verdict !== undefined ||
-      query.delivery !== undefined ||
-      query.hasPr === "1" ||
-      searchInput.trim().length > 0,
+      [
+        query.scheduleId !== undefined,
+        query.mailbox !== undefined,
+        query.verdict !== undefined,
+        query.delivery !== undefined,
+        query.hasPr === "1",
+        searchInput.trim().length > 0,
+      ].filter(Boolean).length,
     [query, searchInput],
   );
 
@@ -183,14 +288,14 @@ export function ReportsFeedSection(p: {
     <Section
       title="Unified report & mail history"
       actions={
-        hasActiveFilters ? (
+        activeFilterCount > 0 ? (
           <Button
             type="button"
             className="rep-reset-btn"
             onClick={onResetFilters}
           >
-            <XIcon aria-hidden="true" />
-            <span>Reset filters</span>
+            <XIcon aria-hidden="true" /> Reset filters (
+            {String(activeFilterCount)})
           </Button>
         ) : undefined
       }
@@ -203,113 +308,18 @@ export function ReportsFeedSection(p: {
             onChange={(tab) => {
               onUpdateQuery({ tab });
             }}
-            options={FEED_TABS.map((tab) => ({
-              value: tab.id,
-              label: tab.label,
-            }))}
+            options={FEED_TABS.map((t) => ({ value: t.id, label: t.label }))}
           />
         </div>
       </div>
 
       <div className="rep-feed-controls">
-        <div className="rep-filter-bar">
-          <div className="rep-filter-search">
-            <SearchField
-              id={searchId}
-              label="Search"
-              placeholder="Subject, headline, schedule, or mailbox…"
-              value={searchInput}
-              onChange={(event) => {
-                const next = event.currentTarget.value;
-                onUpdateQuery({ q: next.length === 0 ? undefined : next });
-              }}
-            />
-          </div>
-
-          <Field label="Mailbox" id={mailboxId}>
-            {(control) => (
-              <select
-                {...control}
-                value={query.mailbox ?? ""}
-                onChange={(event) => {
-                  const val = event.currentTarget.value;
-                  onUpdateQuery({ mailbox: val === "" ? undefined : val });
-                }}
-              >
-                <option value="">All mailboxes</option>
-                {SEMANTIC_MAILBOXES.map((mb) => (
-                  <option key={mb} value={mb}>
-                    {mb}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-
-          <Field label="Outcome" id={verdictId}>
-            {(control) => (
-              <select
-                {...control}
-                value={query.verdict ?? ""}
-                onChange={(event) => {
-                  const parsed = ReportVerdictSchema.safeParse(
-                    event.currentTarget.value,
-                  );
-                  onUpdateQuery({
-                    verdict: parsed.success ? parsed.data : undefined,
-                  });
-                }}
-              >
-                <option value="">All outcomes</option>
-                {ReportVerdictSchema.options.map((v) => (
-                  <option key={v} value={v}>
-                    {verdictLabel(v)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-
-          <Field label="Delivery" id={deliveryId}>
-            {(control) => (
-              <select
-                {...control}
-                value={query.delivery ?? ""}
-                onChange={(event) => {
-                  const parsed = ReportFeedDeliveryStatusSchema.safeParse(
-                    event.currentTarget.value,
-                  );
-                  onUpdateQuery({
-                    delivery: parsed.success ? parsed.data : undefined,
-                  });
-                }}
-              >
-                <option value="">All delivery states</option>
-                {ReportFeedDeliveryStatusSchema.options.map((d) => (
-                  <option key={d} value={d}>
-                    {deliveryStatusMeta(d).label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-
-          <div className="rep-filter-toggle-wrap">
-            <Button
-              type="button"
-              className={`rep-has-pr-btn${query.hasPr === "1" ? " rep-filter-stream-btn-on" : ""}`}
-              aria-pressed={query.hasPr === "1"}
-              onClick={() => {
-                onUpdateQuery({
-                  hasPr: query.hasPr === "1" ? undefined : "1",
-                });
-              }}
-            >
-              Has PR
-            </Button>
-          </div>
-        </div>
-
+        <ReportsFilterBar
+          searchRef={searchRef}
+          searchInput={searchInput}
+          query={query}
+          onUpdateQuery={onUpdateQuery}
+        />
         {query.scheduleId === undefined ? null : (
           <div className="rep-active-schedule-bar">
             <span>
@@ -325,8 +335,7 @@ export function ReportsFeedSection(p: {
                 onUpdateQuery({ scheduleId: undefined });
               }}
             >
-              <XIcon aria-hidden="true" />
-              <span>Clear stream</span>
+              <XIcon aria-hidden="true" /> Clear stream
             </Button>
           </div>
         )}
@@ -341,7 +350,14 @@ export function ReportsFeedSection(p: {
           values={{ feed }}
           fallback={<State kind="loading">Loading matching runs…</State>}
           renderError={() => (
-            <State kind="error">
+            <State
+              kind="error"
+              action={
+                onRetry === undefined ? undefined : (
+                  <Button onClick={onRetry}>Retry</Button>
+                )
+              }
+            >
               Matching report and mail entries are unavailable.
             </State>
           )}
@@ -359,8 +375,19 @@ export function ReportsFeedSection(p: {
                 columns={FEED_COLUMNS}
                 initialCap={10}
                 exportFilename="hub-reports-feed"
+                keyboardNavigation
+                stack
+                onRowOpen={(item) => {
+                  void navigate({ href: item.href });
+                }}
                 emptyMessage="No report runs, digests, or incident emails match these filters."
               />
+              {feedData.items.length > 0 ? (
+                <p className="ledger-kbd-hint" aria-hidden="true">
+                  <Kbd>/</Kbd> search · <Kbd>j</Kbd>/<Kbd>k</Kbd> navigate ·{" "}
+                  <Kbd>Enter</Kbd> open · <Kbd>?</Kbd> shortcuts
+                </p>
+              ) : null}
             </>
           )}
         </LoadingBlock>

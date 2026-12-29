@@ -673,7 +673,7 @@
     "ci/scripts/toolchain.test.sh": 558,
     "packages/alert-dashboard/src/styles/engineering.css": 765,
     "packages/alert-dashboard/src/styles/globals.css": 723,
-    "packages/alert-dashboard/src/styles/reports.css": 620,
+    "packages/alert-dashboard/src/styles/reports.css": 618,
     "packages/arcade/packages/frontend/src/style.css": 1324,
     "packages/artifacts/src/client/styles/canvas.css": 524,
     "packages/artifacts/src/client/styles/viewers.css": 605,

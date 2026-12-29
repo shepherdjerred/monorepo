@@ -24,12 +24,51 @@
   text-decoration: underline;
 }
 
+.silence-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
 .silence-command {
   margin: 0 var(--ui-gutter) var(--ui-space-4);
   padding: var(--ui-space-3);
   border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-head);
+  font-size: 12px;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.state-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.def-copy-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.ledger-kbd-hint {
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-gutter);
+  border-top: 1px solid var(--ui-line-soft);
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+
+@layer ui.app {
+  .ledger-table tbody tr[data-current="true"] {
+    background: var(--ui-active);
+    box-shadow: inset 3px 0 0 var(--ui-accent);
+  }
 }
 
 /* ---- Toolbar: search and filters in console-ui's inline field look ---- */
@@ -46,6 +85,9 @@
   width: 9rem;
 }
 @media (max-width: 600px) {
+  .ledger-kbd-hint {
+    display: none;
+  }
   @layer ui.app {
     .ledger-toolbar > * {
       flex: 1 1 100%;

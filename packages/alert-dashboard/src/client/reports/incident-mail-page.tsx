@@ -8,14 +8,11 @@ import {
 import { AlertSeverity } from "#client/ledger-severity.tsx";
 import { SeveritySchema } from "#shared/schema";
 import { toneProps } from "#client/visuals/pill.ts";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { RouterLink } from "@shepherdjerred/console-client";
 
 import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
-import { StaleNotice } from "#client/stale-notice.tsx";
 import type {
   IncidentMailDetail,
   IncidentMailOccurrence,
@@ -24,7 +21,10 @@ import "#styles/engineering.css";
 import "#styles/reports.css";
 import "#styles/visuals.css";
 
-import { EmailPreviewPanel } from "./email-preview-panel.tsx";
+import {
+  EmailPreviewPanel,
+  ReportDetailLoader,
+} from "./email-preview-panel.tsx";
 import { incidentMailDetailQuery, isReportsNotFound } from "./reports-api.ts";
 import {
   deliveryStatusMeta,
@@ -188,6 +188,7 @@ export function IncidentMailBody({
           rowLabel={(occ) => occ.alertname}
           columns={OCCURRENCE_COLUMNS}
           initialCap={25}
+          stack
           emptyMessage="No retained alert occurrences are linked to this outbox item."
         />
       </Section>
@@ -205,30 +206,18 @@ function IncidentMailLoader({
 }: {
   readonly id: string;
 }): React.JSX.Element {
-  const detail = Loaded.fromQuery(useQuery(incidentMailDetailQuery(id)));
   return (
-    <main className="rep-detail-page">
-      <title>Incident mail · Hub</title>
-      <LoadingBlock
-        values={{ detail }}
-        fallback={<State kind="loading">Loading incident mail…</State>}
-        renderError={(errors) =>
-          isReportsNotFound(errors[0].error) ? (
-            <State kind="empty">Incident mail item not found.</State>
-          ) : (
-            <State kind="error">Incident mail is unavailable.</State>
-          )
-        }
-      >
-        {({ detail: value }, meta) => (
-          <>
-            <title>{`${value.subject} · Hub`}</title>
-            <StaleNotice errors={meta.errors} />
-            <IncidentMailBody detail={value} />
-          </>
-        )}
-      </LoadingBlock>
-    </main>
+    <ReportDetailLoader
+      query={useQuery(incidentMailDetailQuery(id))}
+      isNotFound={isReportsNotFound}
+      loadingTitle="Incident mail · Hub"
+      loadingText="Loading incident mail…"
+      backTo="/reports?tab=incidents"
+      backLabel="Reports · Incident mail"
+      notFoundText="Incident mail item not found."
+      unavailableText="Incident mail is unavailable."
+      renderBody={(detail) => <IncidentMailBody detail={detail} />}
+    />
   );
 }
 

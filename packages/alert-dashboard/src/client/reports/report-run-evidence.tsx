@@ -1,4 +1,4 @@
-import { Section, Chip } from "@shepherdjerred/console-ui";
+import { CopyButton, Section, Chip } from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
 import type { ReportEvidenceReceiptV1 } from "@shepherdjerred/ops-model/reports/report-envelope.ts";
 import { ExternalLinkIcon } from "lucide-react";
@@ -80,8 +80,13 @@ function ReceiptItem(p: {
       </dl>
 
       {receipt.command === undefined ? null : (
-        <div className="eng-cmd-row">
+        <div className="eng-cmd-row rep-cmd-row">
           <code className="eng-cmd-code">{receipt.command}</code>
+          <CopyButton
+            text={receipt.command}
+            label="Copy command"
+            variant="icon"
+          />
         </div>
       )}
 
@@ -126,9 +131,20 @@ export function ProvenanceAndHistoryPanel({
   const { report } = detail;
   const delivery = deliveryStatusMeta(detail.deliveryStatus);
 
+  const temporalDescribeCommand = `temporal workflow describe --workflow-id '${report.provenance.workflowId}' --run-id '${report.provenance.runId}'`;
+
   return (
     <div className="ui-columns">
-      <Section title="Delivery &amp; workflow provenance">
+      <Section
+        title="Delivery &amp; workflow provenance"
+        actions={
+          <CopyButton
+            text={temporalDescribeCommand}
+            label="Copy Temporal CLI"
+            variant="text"
+          />
+        }
+      >
         <dl className="rep-meta-grid rep-section-body">
           <div>
             <dt>Report run ID</dt>
