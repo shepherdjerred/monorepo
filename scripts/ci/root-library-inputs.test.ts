@@ -318,6 +318,94 @@ const temporalGroups = [
   "workflows-delivery-ci",
 ].map((group) => `test:ci:${group}`);
 
+const consoles = ["feeds", "mail", "analytics", "tracker"];
+
+function consoleTasks(pkg: string) {
+  const id = `@shepherdjerred/${pkg}#`;
+  const local = ["build", "test:ci", "test:browser"].map((task) => id + task);
+  if (pkg === "tracker")
+    local.push("@shepherdjerred/errors#test:ci", id + "test:e2e");
+  const source = [id + "generate", id + "build:library", ...temporalTests];
+  if (pkg === "analytics" || pkg === "tracker")
+    source.push("@shepherdjerred/ops-clients#build");
+  if (pkg === "mail")
+    source.push(
+      "@shepherdjerred/media#build:library",
+      "@shepherdjerred/errors#build:library",
+    );
+  return { id, local, source };
+}
+
+test.each(consoles)(
+  "%s keeps Temporal checks warm after browser edits only",
+  async (pkg) => {
+    const root = await fixture();
+    try {
+      // Hub and Errors test Tracker's client routes separately from the
+      // server contracts that Temporal uses.
+      for (const name of [
+        ...consoles,
+        "alert-dashboard",
+        "errors",
+        "media",
+        "delivery",
+        "ops-clients",
+        "toolkit",
+        "temporal",
+      ]) {
+        for (const file of ["package.json", "turbo.json"]) {
+          const relative = `packages/${name}/${file}`;
+          await Bun.write(
+            path.join(root, relative),
+            Bun.file(path.join(repository, relative)),
+          );
+        }
+      }
+      const { id, local, source } = consoleTasks(pkg);
+      const snapshot = () =>
+        hashes(root, [
+          "build",
+          "test:ci",
+          id + "test:browser",
+          "@shepherdjerred/tracker#test:e2e",
+        ]);
+      let before = snapshot();
+      for (const key of [...local, ...source])
+        expect(before[key], key).toBeDefined();
+      for (const file of [
+        "src/client/router.tsx",
+        "src/client/board/board.tsx",
+        "index.html",
+        "vite.config.ts",
+        "Dockerfile",
+        "prisma/schema.prisma",
+        "src/shared/contract.ts",
+      ]) {
+        await Bun.write(path.join(root, "packages", pkg, file), "changed\n");
+        const after = snapshot();
+        for (const key of [...local, ...source])
+          expect(after[key], key).toBeDefined();
+        if (pkg === "tracker" && file.startsWith("src/client/")) {
+          const hub = "@shepherdjerred/alert-dashboard#test:ci";
+          expect(after[hub], hub).toBeDefined();
+          expect(after[hub], file).not.toBe(before[hub]);
+        }
+        for (const key of local)
+          expect(after[key], `${file}: ${key}`).not.toBe(before[key]);
+        const shared =
+          file.startsWith("prisma/") || file.startsWith("src/shared/");
+        for (const key of source) {
+          expect(after[key] !== before[key], `${file}: ${key}`).toBe(shared);
+        }
+        before = after;
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  30_000,
+);
+
 test("Toolkit CLI edits preserve source consumers while shared inputs still invalidate them", async () => {
   const root = await fixture();
   try {

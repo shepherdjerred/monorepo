@@ -5,7 +5,7 @@
     // Toolkit imports the contracts. Its consumers do not load the Vite
     // bundle or build the container. The real build still has full inputs.
     "build:library": {
-      "dependsOn": ["generate", "^build"]
+      "dependsOn": ["generate", "^generate", "^build:library"]
     },
     "generate": {
       "inputs": [

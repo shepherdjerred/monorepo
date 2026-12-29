@@ -32,13 +32,16 @@
     },
     // No generator, but Temporal inherits this hash via ^generate. It imports
     // CDK8s credential helpers and renders the Temporal chart in worker-hosts.test.ts.
-    // Keep those nested inputs. CDK8s hashes its own monitoring and image tests.
+    // Keep Scout topology and shared helpers in that chart's inputs. CDK8s
+    // hashes its own role definitions, monitoring and image tests.
     "generate": {
       "inputs": [
         "$TURBO_EXTENDS$",
         "!scripts/{git-recovery,postgres,restore-verification,seaweedfs,velero/stage-legacy-catalog}/**",
         "!images/{buildkitd,ha-custom-components,velero-plugin}/**",
-        "!src/cdk8s/src/resources/monitoring/**"
+        "!src/cdk8s/src/resources/monitoring/**",
+        "!src/cdk8s/src/resources/scout/{activity-worker,gateway,index,workflow-worker}.ts",
+        "!src/cdk8s/src/resources/media/application/{api,index,network-policy,workers}.ts"
       ]
     },
     // Talos machine configuration and the CI bootstrap import the version
