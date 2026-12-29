@@ -384,8 +384,8 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   flags: {
-    command: healthProbeSmoke("flags", 17_360),
-    env: localEnv(17_360),
+    command: "/usr/local/bin/flags --smoke",
+    env: {},
   },
   "storm-stats": {
     command: "/usr/local/bin/storm-stats --smoke",
@@ -396,7 +396,7 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   feeds: {
-    command: "cd /app/packages/feeds && bun src/smoke.ts",
+    command: "/usr/local/bin/feeds --smoke",
     env: {},
   },
   charts: {
@@ -408,28 +408,15 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   errors: {
-    command: backgroundProbeSmoke(
-      "errors",
-      "src/index.ts",
-      String.raw`const health = await fetch("http://127.0.0.1:17370/healthz"); const ready = await fetch("http://127.0.0.1:17370/readyz"); const page = await fetch("http://127.0.0.1:17370/"); const html = await page.text(); if (health.status !== 200 || ready.status !== 200 || page.status !== 200 || !html.includes("<div id=\"root\"></div>")) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || (await fetch(new URL(asset, page.url))).status !== 200) process.exit(1); const ingestHealth = await fetch("http://127.0.0.1:17371/healthz"); if (ingestHealth.status !== 200) process.exit(1); const adminOnIngest = await fetch("http://127.0.0.1:17371/api/v1/projects"); if (adminOnIngest.status !== 404) process.exit(1);`,
-    ),
-    env: localEnv(17_370, { ERRORS_INGEST_PORT: "17371", ...TEST_MODE }),
+    command: "/usr/local/bin/errors --smoke",
+    env: {},
   },
   artifacts: {
-    command: healthProbeSmoke("artifacts", 17_440),
-    // Both image smokes boot without backing services. The probe uses the
-    // internal host class, which differs from the app and content origins.
-    env: dbEnv(17_440, "artifacts", {
-      ...SMOKE_S3,
-      S3_ENDPOINT: "http://127.0.0.1:19000",
-      ARTIFACTS_APP_ORIGIN: "http://artifacts.smoke.test",
-      ARTIFACTS_CONTENT_ORIGIN: "http://artifacts-content.smoke.test",
-      ARTIFACTS_OPERATOR_LOGINS: "smoke@example.test",
-      ...TEST_MODE,
-    }),
+    command: "/usr/local/bin/artifacts --smoke",
+    env: {},
   },
   experiments: {
-    command: "cd /app/packages/experiments && bun run smoke",
+    command: "/usr/local/bin/experiments --smoke",
     env: {},
   },
   analytics: {
@@ -510,14 +497,7 @@ if (import.meta.main) {
     );
   }
   const { command, env } = imageSmokeCommand(target);
-  const fixture =
-    target === "errors" ? await import("./smoke/errors-postgres.ts") : null;
-  const result =
-    fixture === null
-      ? await runShell(command, env)
-      : await fixture.withErrorsSmokePostgres((databaseUrl) =>
-          runShell(command, { ...env, DATABASE_URL: databaseUrl }),
-        );
+  const result = await runShell(command, env);
   if (result.exitCode !== 0) {
     throw new Error(
       `${target} in-image smoke failed with exit ${String(result.exitCode)}:\n${result.output}`,

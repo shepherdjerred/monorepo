@@ -6,6 +6,7 @@ import type { Bootstrap } from "#infrastructure/bootstrap.ts";
 import type { Settings } from "#infrastructure/config.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { ObjectStore } from "#infrastructure/object-store.ts";
+import { buildBridge, createViewerAssets } from "./assets.ts";
 import { createRuntime } from "./runtime.ts";
 
 /**
@@ -27,6 +28,14 @@ export async function startServer(options: {
     hub: options.hub,
     appOrigin: config.ARTIFACTS_APP_ORIGIN,
     contentOrigin: config.ARTIFACTS_CONTENT_ORIGIN,
+    ...(config.ARTIFACTS_CLIENT_ROOT === undefined
+      ? {}
+      : { clientRoot: config.ARTIFACTS_CLIENT_ROOT }),
+    bridge: await buildBridge(
+      config.ARTIFACTS_APP_ORIGIN,
+      config.ARTIFACTS_BRIDGE_PATH,
+    ),
+    viewer: createViewerAssets(config.ARTIFACTS_VIEWER_DIR),
     listen: { hostname: config.HOST, port: config.PORT },
     // Bun rejects a larger body before it is read. The per-file ceiling is
     // the only request body this service accepts at size.

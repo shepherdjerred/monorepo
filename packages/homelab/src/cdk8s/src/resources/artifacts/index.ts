@@ -109,6 +109,7 @@ export function createArtifactsDeployment(
             image: firstPartyImageRecipe("artifacts"),
             securityContext,
             dbEnv,
+            command: ["/usr/local/bin/artifacts", "--migrate"],
           }),
         ],
         server: {

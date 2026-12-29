@@ -270,30 +270,30 @@
     "packages/errors": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 14006,
-        "modules": 68,
-        "transitivePairs": 735,
-        "edgesPerModule": 3.37,
-        "exports": 401,
+        "sourceLines": 14309,
+        "modules": 71,
+        "transitivePairs": 867,
+        "edgesPerModule": 3.39,
+        "exports": 412,
         "entryPoints": 3,
         "versionedIds": 2,
-        "workspaceDeps": 13
+        "workspaceDeps": 14
       },
-      "reason": "1. Requirement: Phase 2/4 of the Errors plan adds startup check-ins, synthetic self-test verification excluded from issues/alerts, and release-keyed Source Map v3 upload and browser stack symbolication (building on the stacked context/limits/alerts branches). 2. Existing modules: contract.ts, db.ts, in-memory-db.ts, and admin-routes.ts already handle schemas, persistence, and REST routes, but each is near its oxlint file-size cap and none provides Source Map v3 VLQ decoding or self-test/check-in storage, so new pure domain modules (source-map.ts, self-test.ts), contract (verification-contract.ts), storage adapters (prisma-verification.ts, in-memory-verification.ts), and routes (verification-routes.ts) were added. 3. Deleted in exchange: nothing is deleted because startup check-ins, self-test proofs, and source-map symbolication are net-new capabilities with no prior implementation to replace."
+      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3a) compiles packages/errors into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) and @shepherdjerred/console-server (verifyConsoleSpaSmoke) rather than duplicating migration or SPA smoke logic; src/server/smoke.ts only wires errors-specific dual-listener (admin + ingest) probes and PrismaClient instantiation that no shared module can own. 3. Deleted in exchange: deleted ci/scripts/images/smoke/errors-postgres.ts, the throwaway PostgreSQL smoke stage in packages/errors/Dockerfile, and the inline errors probe script in ci/scripts/images/smoke-app-in-image.ts."
     },
     "packages/experiments": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4209,
-        "modules": 26,
-        "transitivePairs": 138,
-        "edgesPerModule": 2.42,
-        "exports": 114,
+        "sourceLines": 4372,
+        "modules": 27,
+        "transitivePairs": 147,
+        "edgesPerModule": 2.48,
+        "exports": 117,
         "entryPoints": 8,
         "versionedIds": 0,
-        "workspaceDeps": 11
+        "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3a) compiles packages/experiments into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) and @shepherdjerred/console-server (verifyConsoleSpaSmoke) rather than duplicating migration or SPA smoke logic; src/smoke.ts only wires experiments-specific bootstrap and PrismaClient instantiation that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/experiments/Dockerfile and the bunx prisma migrate deploy init command in homelab cdk8s; nothing inside packages/experiments/src can be deleted because the prior image ran an external shell smoke script."
     },
     "packages/feature-flags": {
       "mode": "growing",

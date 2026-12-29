@@ -229,3 +229,54 @@ export async function runPrismaMigrations(
     await client.end().catch(ignoreError);
   }
 }
+
+export async function assertMigrationsPresent(
+  migrationsDir: string,
+): Promise<number> {
+  const migrations = await loadMigrationsFromDir(migrationsDir);
+  if (migrations.length === 0) {
+    throw new Error(`No Prisma migrations found in ${migrationsDir}`);
+  }
+  return migrations.length;
+}
+
+export function resolveMigrationsDir(
+  envVar: string,
+  fallbackDir: string,
+): string {
+  const configured = Bun.env[envVar]?.trim();
+  return configured !== undefined && configured.length > 0
+    ? path.resolve(configured)
+    : path.resolve(fallbackDir);
+}
+
+export async function runCliPrismaMigrations(options: {
+  readonly serviceName: string;
+  readonly migrationsDir: string;
+  readonly connectionStringEnvVars?: readonly string[];
+}): Promise<MigrateResult> {
+  const envVars = options.connectionStringEnvVars ?? ["DATABASE_URL"];
+  let connectionString: string | undefined;
+  for (const name of envVars) {
+    const candidate = Bun.env[name]?.trim();
+    if (candidate !== undefined && candidate.length > 0) {
+      connectionString = candidate;
+      break;
+    }
+  }
+  if (connectionString === undefined) {
+    throw new Error(`${envVars.join(" or ")} is required for --migrate`);
+  }
+  const result = await runPrismaMigrations({
+    connectionString,
+    migrationsDir: options.migrationsDir,
+  });
+  console.warn(
+    JSON.stringify({
+      message: `${options.serviceName}_migrations_completed`,
+      applied: result.applied,
+      alreadyApplied: result.alreadyApplied,
+    }),
+  );
+  return result;
+}

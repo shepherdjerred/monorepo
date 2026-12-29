@@ -33,6 +33,10 @@ const config = z
     EXPERIMENTS_HUB_TOKEN: z.string().min(1),
     EXPERIMENTS_PUBLIC_ORIGIN: z.url({ protocol: /^https?$/u }),
     EXPERIMENTS_INGRESS_IDENTITY_DIR: z.string().min(1),
+    EXPERIMENTS_CLIENT_ROOT: z.preprocess(
+      emptyToUndefined,
+      z.string().min(1).optional(),
+    ),
     FEATURE_FLAGS_MODE: z.preprocess(
       emptyToUndefined,
       FeatureFlagModeSchema.optional(),
@@ -117,7 +121,9 @@ const publicServer = createPublicExperimentServer({
   port: config.PORT,
   machineToken: config.EXPERIMENTS_MACHINE_TOKEN,
   verifyOperator: human,
-  browserRoot: path.resolve(import.meta.dir, "../dist/client"),
+  browserRoot:
+    config.EXPERIMENTS_CLIENT_ROOT ??
+    path.resolve(import.meta.dir, "../dist/client"),
   // The public listener owns the signals: it drains, then stops the internal
   // one and closes the database.
   onShutdown: async () => {

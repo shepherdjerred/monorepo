@@ -18,7 +18,10 @@ import {
   MAIL_API_ENDPOINT,
   TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   flagsEnv,
   otelEnv,
@@ -48,20 +51,12 @@ const ERRORS_ITEM_ID = "mwo5qddujbhavrelnkkymoe3ke";
 function buildErrorsMigrateContainer(
   dbEnv: Record<string, EnvValue>,
 ): FirstPartyInitContainer {
-  return {
-    name: "prisma-migrate",
+  return prismaMigrateInitContainer({
     image: firstPartyImageRecipe("errors"),
-    command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
     securityContext: restrictedContainer(ERRORS_UID),
-    resources: {
-      cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-      memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
-    },
-    envVariables: {
-      ...dbEnv,
-      HOME: EnvValue.fromValue("/tmp"),
-    },
-  };
+    dbEnv,
+    command: ["/usr/local/bin/errors", "--migrate"],
+  });
 }
 
 function buildErrorsServerContainer(

@@ -1,24 +1,20 @@
 import * as Sentry from "@sentry/bun";
-import {
-  reportingOptionsFromEnv,
-  reportServerError,
-} from "@shepherdjerred/bugsink-config/server";
-import { startServer } from "./server.ts";
+import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
+import { resolveFeedsMigrationsDir, runFeedsSmoke } from "./smoke.ts";
 
-Sentry.init(reportingOptionsFromEnv());
-
-const server = await startServer(
-  Number(Bun.env["PORT"] ?? "7430"),
-  Bun.env["HOST"] ?? "0.0.0.0",
-  { reportError: reportServerError },
-);
-
-let stopping = false;
-async function shutdown(): Promise<void> {
-  if (stopping) return;
-  stopping = true;
-  await server.stop();
-  await Sentry.close(2000);
+if (process.argv.includes("--smoke")) {
+  const clientRoot = Bun.env["FEEDS_CLIENT_ROOT"]?.trim();
+  await runFeedsSmoke(
+    resolveFeedsMigrationsDir(),
+    clientRoot !== undefined && clientRoot.length > 0 ? clientRoot : undefined,
+  );
+} else if (process.argv.includes("--migrate")) {
+  await runCliPrismaMigrations({
+    serviceName: "feeds",
+    migrationsDir: resolveFeedsMigrationsDir(),
+  });
+} else {
+  Sentry.init(reportingOptionsFromEnv());
+  await import("./main.ts");
 }
-process.once("SIGINT", () => void shutdown());
-process.once("SIGTERM", () => void shutdown());

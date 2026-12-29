@@ -108,11 +108,8 @@ describe("feeds cdk8s chart", () => {
     ).toBe(false);
     expect(deployment.spec.strategy).toEqual({ type: "Recreate" });
     expect(pod.initContainers[0]?.command).toEqual([
-      "bunx",
-      "--no-install",
-      "prisma",
-      "migrate",
-      "deploy",
+      "/usr/local/bin/feeds",
+      "--migrate",
     ]);
     const credentials =
       "feeds.feeds-postgresql.credentials.postgresql.acid.zalan.do";

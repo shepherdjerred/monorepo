@@ -58,11 +58,15 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
           .get("ci-cache")
           ?.buildChecks.flatMap((check) => check.reachableWorkspaces),
       ).toContain("@shepherdjerred/console-client");
-      expect(reports.get("flags")?.runtimeCheck?.reachableWorkspaces).toContain(
-        "@shepherdjerred/console-server",
-      );
       expect(
-        reports.get("errors")?.runtimeCheck?.reachableWorkspaces,
+        reports
+          .get("flags")
+          ?.buildChecks.flatMap((check) => check.reachableWorkspaces),
+      ).toContain("@shepherdjerred/console-server");
+      expect(
+        reports
+          .get("errors")
+          ?.buildChecks.flatMap((check) => check.reachableWorkspaces),
       ).toContain("@shepherdjerred/ops-model");
       expect(
         reports.get("temporal-worker")?.runtimeCheck?.reachableWorkspaces,
@@ -126,16 +130,16 @@ describe("static Dockerfile workspace-copy guard (live Dockerfiles)", () => {
       expectedStage: "client-build",
     },
     {
-      name: "INC-21 flags missing packages/console-server in runtime",
+      name: "INC-21 flags missing packages/console-server in build",
       dockerfile: "packages/flags/Dockerfile",
       removedPath: "packages/console-server",
-      expectedStage: "runtime",
+      expectedStage: "build",
     },
     {
-      name: "Nov 28 errors missing packages/ops-model in runtime",
+      name: "Nov 28 errors missing packages/ops-model in build",
       dockerfile: "packages/errors/Dockerfile",
       removedPath: "packages/ops-model",
-      expectedStage: "runtime",
+      expectedStage: "build",
     },
     {
       name: "Nov 28 temporal-worker missing packages/incidents in runtime",

@@ -134,8 +134,8 @@ function buildFlagsSqliteImportContainer(
     name: "sqlite-import",
     image: firstPartyImageRecipe("flags"),
     command: [
-      "bun",
-      "src/migration/import-sqlite.ts",
+      "/usr/local/bin/flags",
+      "--import-sqlite",
       "--from",
       FLAGS_SQLITE_PATH,
       "--cutover",
@@ -208,6 +208,7 @@ export function createFlagsDeployment(
             image: firstPartyImageRecipe("flags"),
             securityContext: restrictedContainer(1000),
             dbEnv: database.env,
+            command: ["/usr/local/bin/flags", "--migrate"],
           }),
           buildFlagsSqliteImportContainer(database.env),
         ],

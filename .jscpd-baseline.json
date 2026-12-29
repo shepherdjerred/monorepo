@@ -492,18 +492,6 @@
       "clones": 1,
       "tokens": 69
     },
-    "packages/homelab/src/cdk8s/src/resources/errors/index.ts|packages/homelab/src/cdk8s/src/resources/feeds/index.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
-    "packages/homelab/src/cdk8s/src/resources/experiments/index.ts|packages/homelab/src/cdk8s/src/resources/feeds/index.ts": {
-      "clones": 1,
-      "tokens": 67
-    },
-    "packages/homelab/src/cdk8s/src/resources/feeds/index.ts|packages/homelab/src/cdk8s/src/resources/tracker/index.ts": {
-      "clones": 1,
-      "tokens": 67
-    },
     "packages/homelab/src/cdk8s/src/resources/flags/feature-flag-environments.test.ts|packages/homelab/src/cdk8s/src/resources/scout/scout-temporal.test.ts": {
       "clones": 1,
       "tokens": 65

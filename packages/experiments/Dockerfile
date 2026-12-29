@@ -34,38 +34,28 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/experiments'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/experiments packages/config packages/flags packages/feature-flags packages/oxlint-config packages/console-client packages/console-server packages/bugsink-config packages/console-ui packages/ops-model packages/loaded ./
-RUN cd packages/experiments && bun run generate && bun run build
+COPY --parents tsconfig.base.json packages/experiments packages/config packages/flags packages/feature-flags packages/oxlint-config packages/console-client packages/console-server packages/bugsink-config packages/console-ui packages/ops-model packages/loaded packages/prisma-migrator ./
+RUN cd packages/experiments && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/experiments packages/experiments/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/experiments'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/experiments /app/packages/experiments
-COPY --parents tsconfig.base.json packages/config packages/flags packages/feature-flags packages/console-server packages/bugsink-config ./
-RUN cd packages/experiments && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/experiments
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/experiments /usr/local/bin/experiments
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/experiments/dist/client/ /usr/share/experiments/client/
+COPY --from=build /app/packages/experiments/prisma/migrations/ /usr/share/experiments/prisma/migrations/
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    EXPERIMENTS_CLIENT_ROOT=/usr/share/experiments/client \
+    EXPERIMENTS_MIGRATIONS_DIR=/usr/share/experiments/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7407 7408
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/experiments"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=experiments
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/experiments --smoke
 
 FROM runtime AS image

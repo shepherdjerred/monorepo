@@ -91,9 +91,9 @@ export class PostgresFeedsStore implements FeedsRepository {
   #lastEntryId: number;
   #writes: Promise<unknown> = Promise.resolve();
 
-  private constructor(
+  constructor(
     private readonly prisma: PrismaClient,
-    lastEntryId: number,
+    lastEntryId = 0,
   ) {
     this.#lastEntryId = lastEntryId;
   }
