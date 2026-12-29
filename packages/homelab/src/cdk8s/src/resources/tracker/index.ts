@@ -8,7 +8,10 @@ import {
   PercentOrAbsolute,
   Secret,
 } from "cdk8s-plus-31";
-import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
   errorsEnv,
@@ -68,23 +71,17 @@ export function createTrackerDeployment(
     },
     containers: () => ({
       init: [
-        {
-          // This migration runs while the previous Tracker revision is serving.
-          // Schema changes must support both revisions during the rollout.
-          name: "prisma-migrate",
+        // This migration runs while the previous Tracker revision is serving.
+        // Schema changes must support both revisions during the rollout.
+        prismaMigrateInitContainer({
           image,
-          command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
           securityContext,
-          resources: {
-            cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
-          },
-          envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
-        },
+          dbEnv,
+          command: ["/usr/local/bin/tracker", "--migrate"],
+        }),
       ],
       server: {
         image,
-        command: ["bun", "src/server/index.ts"],
         securityContext,
         resources: {
           cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },

@@ -91,6 +91,7 @@ export function createTestEngineDeployment(
             image: firstPartyImageRecipe("test-engine"),
             securityContext,
             dbEnv,
+            command: ["/usr/local/bin/test-engine", "--migrate"],
           }),
         ],
         server: {

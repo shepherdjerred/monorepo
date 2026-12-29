@@ -16,7 +16,10 @@ import {
   ANALYTICS_ADMIN_ENDPOINT,
   ANALYTICS_INGEST_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
-import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import {
+  prismaMigrateInitContainer,
+  type SingleAppDatabase,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   errorsEnv,
   flagsEnv,
@@ -54,17 +57,12 @@ const ANALYTICS_INTERNAL_AUTH_ITEM = "analytics-internal-auth";
 function buildAnalyticsMigrateContainer(
   dbEnv: Record<string, EnvValue>,
 ): FirstPartyInitContainer {
-  return {
-    name: "prisma-migrate",
+  return prismaMigrateInitContainer({
     image: firstPartyImageRecipe("analytics"),
-    command: ["bunx", "--no-install", "prisma", "migrate", "deploy"],
     securityContext: restrictedContainer(ANALYTICS_UID),
-    envVariables: { HOME: EnvValue.fromValue("/tmp"), ...dbEnv },
-    resources: {
-      memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
-      cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-    },
-  };
+    dbEnv,
+    command: ["/usr/local/bin/analytics", "--migrate"],
+  });
 }
 
 function buildAnalyticsServerContainer(

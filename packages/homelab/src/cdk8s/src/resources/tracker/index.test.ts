@@ -23,7 +23,7 @@ const manifest = z.object({
 const container = z.object({
   name: z.string(),
   image: z.string(),
-  command: z.array(z.string()),
+  command: z.array(z.string()).optional(),
   env: ContainerEnvSchema,
   securityContext: z.unknown(),
 });
@@ -118,11 +118,8 @@ test("preregisters a hardened service and migration with operator-owned PostgreS
         expect(value.valueFrom.secretKeyRef.optional).not.toBe(true);
   }
   expect(spec.template.spec.initContainers[0]?.command).toEqual([
-    "bunx",
-    "--no-install",
-    "prisma",
-    "migrate",
-    "deploy",
+    "/usr/local/bin/tracker",
+    "--migrate",
   ]);
   const database = resources.find((resource) => resource.kind === "postgresql");
   expect(database?.metadata.labels?.["velero.io/backup"]).toBe("enabled");

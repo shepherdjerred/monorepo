@@ -57,33 +57,8 @@ function backgroundProbeSmoke(
   ].join("\n");
 }
 
-/** Probe the health endpoint, browser route and linked JavaScript asset. */
-function spaProbeSmoke(
-  packageDir: string,
-  port: number,
-  pagePath = "/",
-): string {
-  const origin = `http://127.0.0.1:${String(port)}`;
-  const probe = String.raw`const health = await fetch("${origin}/healthz"); const page = await fetch("${origin}${pagePath}"); const html = await page.text(); if (!health.ok || !page.ok || !html.includes("<div id=\"root\"></div>")) process.exit(1); const asset = html.match(/src="([^"]+\.js)"/u)?.[1]; if (!asset || !(await fetch(new URL(asset, page.url))).ok) process.exit(1);`;
-  return backgroundProbeSmoke(packageDir, "src/server/index.ts", probe);
-}
-
-// Unreachable on purpose: services that require a database start without one.
-const SMOKE_POSTGRES = "postgresql://smoke:smoke@127.0.0.1:15432/";
-const SMOKE_S3 = {
-  S3_ENDPOINT: "http://127.0.0.1:18333",
-  AWS_ACCESS_KEY_ID: "smoke",
-  AWS_SECRET_ACCESS_KEY: "smoke",
-};
-
-const TEST_MODE = { ENVIRONMENT: "test", FEATURE_FLAGS_MODE: "disabled" };
-
 function localEnv(port: number, extra?: Record<string, string>) {
   return { HOST: "127.0.0.1", PORT: String(port), ...extra };
-}
-
-function dbEnv(port: number, db: string, extra?: Record<string, string>) {
-  return localEnv(port, { DATABASE_URL: `${SMOKE_POSTGRES}${db}`, ...extra });
 }
 
 function healthProbeSmoke(packageDir: string, port: number): string {
@@ -93,11 +68,8 @@ function healthProbeSmoke(packageDir: string, port: number): string {
 
 const commands: Record<string, SmokeCommand> = {
   delivery: {
-    command: spaProbeSmoke("delivery", 17_353),
-    env: dbEnv(17_353, "delivery", {
-      ...TEST_MODE,
-      PUBLIC_ORIGIN: "http://127.0.0.1:17353",
-    }),
+    command: "/usr/local/bin/delivery --smoke",
+    env: {},
   },
   golink: {
     command: "/usr/local/bin/golink --smoke",
@@ -176,12 +148,8 @@ const commands: Record<string, SmokeCommand> = {
     }),
   },
   tracker: {
-    command: spaProbeSmoke("tracker", 17_351, "/issues/AI-1"),
-    env: dbEnv(17_351, "tracker", {
-      ...TEST_MODE,
-      ...SMOKE_S3,
-      S3_BUCKET: "tracker-smoke",
-    }),
+    command: "/usr/local/bin/tracker --smoke",
+    env: {},
   },
   "storm-brain": {
     command: "/usr/local/bin/storm-brain --smoke",
@@ -420,26 +388,16 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   analytics: {
-    command: backgroundProbeSmoke(
-      "analytics",
-      "src/index.ts",
-      `const h1 = await fetch("http://127.0.0.1:17460/healthz"); const h2 = await fetch("http://127.0.0.1:17461/healthz"); const tjs = await fetch("http://127.0.0.1:17461/t.js"); const body = await tjs.text(); if (!h1.ok || !h2.ok || !tjs.ok || tjs.headers.get("cross-origin-resource-policy") !== "cross-origin" || !body.includes("sjAnalytics")) process.exit(1);`,
-    ),
-    env: dbEnv(17_460, "analytics", { ANALYTICS_INGEST_PORT: "17461" }),
+    command: "/usr/local/bin/analytics --smoke",
+    env: {},
   },
   "test-engine": {
-    command: healthProbeSmoke("test-engine", 17_466),
-    env: dbEnv(17_466, "test-engine", {
-      TEST_ENGINE_INGEST_TOKEN: "smoke-test-engine-ingest-token",
-    }),
+    command: "/usr/local/bin/test-engine --smoke",
+    env: {},
   },
   agents: {
-    command: healthProbeSmoke("agents", 17_465),
-    env: localEnv(17_465, {
-      AGENTS_DATABASE_URL: `${SMOKE_POSTGRES}agents`,
-      ...SMOKE_S3,
-      LLM_ARCHIVE_S3_BUCKET: "agents-smoke",
-    }),
+    command: "hc --version && /usr/local/bin/agents --smoke",
+    env: {},
   },
   "storm-account": {
     command: "/usr/local/bin/storm-account --smoke",
@@ -458,8 +416,8 @@ const commands: Record<string, SmokeCommand> = {
     env: {},
   },
   antispam: {
-    command: healthProbeSmoke("antispam", 17_470),
-    env: localEnv(17_470),
+    command: "/usr/local/bin/antispam --smoke",
+    env: {},
   },
   finance: {
     command: healthProbeSmoke("finance", 17_495),

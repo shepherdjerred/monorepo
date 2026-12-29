@@ -169,6 +169,7 @@ export function createAgentsDeployment(
             image: firstPartyImageRecipe("agents"),
             securityContext,
             dbEnv,
+            command: ["/usr/local/bin/agents", "--migrate"],
           }),
         ],
         server: {

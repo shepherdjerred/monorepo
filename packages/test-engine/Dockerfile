@@ -31,48 +31,29 @@ COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/test-engine'
 
-# Add each workspace dependency's directory to this COPY and to the runtime
-# stage's as the service gains them.
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/test-engine packages/bugsink-config packages/config packages/feature-flags packages/console-client packages/console-server packages/console-ui packages/ops-model ./
-RUN cd packages/test-engine && bun run generate && bun run build
+COPY --parents tsconfig.base.json packages/test-engine packages/bugsink-config packages/config packages/feature-flags packages/console-client packages/console-server packages/console-ui packages/ops-model packages/prisma-migrator ./
+RUN cd packages/test-engine && CHECKPOINT_DISABLE=1 bun run generate && bun run build
+RUN bun build --compile --aot --outfile=/out/test-engine packages/test-engine/src/index.ts
 
-FROM base AS prod-deps
-COPY --parents bunfig.toml ./
-COPY --from=manifests /closure/ ./
-RUN bun install --frozen-lockfile --production --filter '@shepherdjerred/test-engine'
-# Bun can skip the .bin links between dependency-cycle members on a cold
-# install; complete them so the production tree reproduces.
-COPY ci/scripts/images/complete-bin-links.ts /tools/
-RUN bun /tools/complete-bin-links.ts node_modules/.bun
-
-FROM base AS runtime
-COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
-COPY --from=build --exclude=node_modules /app/packages/test-engine /app/packages/test-engine
-COPY --from=build --exclude=node_modules /app/packages/bugsink-config /app/packages/bugsink-config
-COPY --from=build --exclude=node_modules /app/packages/config /app/packages/config
-COPY --from=build --exclude=node_modules /app/packages/feature-flags /app/packages/feature-flags
-COPY --from=build --exclude=node_modules /app/packages/console-server /app/packages/console-server
-# prisma generate loads prisma.config.ts through tsconfig.json, which extends the repo base.
-COPY --parents tsconfig.base.json ./
-# Prisma's CLI records per-run state under $HOME; keep it out of the layer.
-RUN cd packages/test-engine && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
- && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"
-WORKDIR /app/packages/test-engine
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
+COPY --from=build /out/test-engine /usr/local/bin/test-engine
+COPY --from=build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=build /app/packages/test-engine/dist/client/ /usr/share/test-engine/client/
+COPY --from=build /app/packages/test-engine/prisma/migrations/ /usr/share/test-engine/prisma/migrations/
 # The Bugsink release; declared after the build steps so it never busts caches.
 ARG VERSION=dev
-ENV VERSION=${VERSION}
-ENV NODE_ENV=production HOME=/tmp
-ENV CHECKPOINT_DISABLE=1
+ENV VERSION=${VERSION} \
+    NODE_ENV=production \
+    HOME=/tmp \
+    TEST_ENGINE_CLIENT_ROOT=/usr/share/test-engine/client \
+    TEST_ENGINE_MIGRATIONS_DIR=/usr/share/test-engine/prisma/migrations
 LABEL org.opencontainers.image.source="https://github.com/shepherdjerred/monorepo"
 EXPOSE 7420
 USER 1000:1000
-CMD ["bun", "src/index.ts"]
+CMD ["/usr/local/bin/test-engine"]
 
 FROM runtime AS smoke
-COPY ci/scripts/images/smoke-app-in-image.ts /app/ci/scripts/images/smoke-app-in-image.ts
-ARG SMOKE_TARGET=test-engine
-ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
-RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
+RUN /usr/local/bin/test-engine --smoke
 
 FROM runtime AS image

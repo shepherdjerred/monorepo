@@ -3,9 +3,6 @@ import { expect, test } from "vitest";
 import { IngestBatchSchema } from "../../../packages/storm-stats/src/shared/ingest-events.ts";
 import { SMOKE_INGEST_BATCH } from "../../../packages/storm-stats/src/smoke.ts";
 import { readConfig } from "../../../packages/alert-dashboard/src/infrastructure/config.ts";
-import { BootstrapSchema as AnalyticsBootstrapSchema } from "../../../packages/analytics/src/infrastructure/config.ts";
-import { loadAgentsConfig } from "../../../packages/agents/src/server/config.ts";
-import { loadTestEngineBootstrap } from "../../../packages/test-engine/src/config.ts";
 import { APPLICATION_IMAGE_TARGETS } from "./image-targets.ts";
 import { imageSmokeCommand } from "./smoke-app-in-image.ts";
 
@@ -33,36 +30,24 @@ test("alert-dashboard in-image smoke env satisfies the Hub config contract", () 
   expect(env["SECURITY_DATABASE_URL"]).toMatch(/^postgres(?:ql)?:\/\//u);
 });
 
-test("test-engine in-image smoke env satisfies the production bootstrap contract", () => {
-  const { env } = imageSmokeCommand("test-engine");
-  // Production test-engine exits without DATABASE_URL or an ingest token, so the
-  // smoke hands it an unreachable PostgreSQL URL and a dummy token, and probes
-  // /healthz only.
-  const bootstrap = loadTestEngineBootstrap(env);
-  expect(bootstrap.DATABASE_URL).toMatch(/^postgres(?:ql)?:\/\//u);
-  expect(bootstrap.TEST_ENGINE_INGEST_TOKEN).not.toBe("");
+test("test-engine in-image smoke runs the compiled AOT binary", () => {
+  expect(imageSmokeCommand("test-engine")).toEqual({
+    command: "/usr/local/bin/test-engine --smoke",
+    env: {},
+  });
 });
 
-test("analytics in-image smoke env satisfies the production bootstrap contract", () => {
-  const { env } = imageSmokeCommand("analytics");
-  // Production analytics exits without DATABASE_URL, so the smoke hands it an
-  // unreachable PostgreSQL URL and probes /healthz only.
-  expect(AnalyticsBootstrapSchema.parse(env).DATABASE_URL).toMatch(
-    /^postgres(?:ql)?:\/\//u,
-  );
+test("analytics in-image smoke runs the compiled AOT binary", () => {
+  expect(imageSmokeCommand("analytics")).toEqual({
+    command: "/usr/local/bin/analytics --smoke",
+    env: {},
+  });
 });
 
-test("agents in-image smoke env satisfies the production config contract", () => {
-  const { env } = imageSmokeCommand("agents");
-  // Production agents exits without AGENTS_DATABASE_URL or S3 archive settings,
-  // so the smoke hands it unreachable placeholders and probes /healthz only.
-  const config = loadAgentsConfig(env);
-  expect(config.databaseUrl).toMatch(/^postgres(?:ql)?:\/\//u);
-  expect(config.s3Archive).toMatchObject({
-    endpoint: "http://127.0.0.1:18333",
-    bucket: "agents-smoke",
-    accessKeyId: "smoke",
-    secretAccessKey: "smoke",
+test("agents in-image smoke runs the compiled AOT binary", () => {
+  expect(imageSmokeCommand("agents")).toEqual({
+    command: "hc --version && /usr/local/bin/agents --smoke",
+    env: {},
   });
 });
 

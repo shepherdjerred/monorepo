@@ -36,6 +36,7 @@
     "@prisma/client": "catalog:",
     "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",
+    "@shepherdjerred/prisma-migrator": "workspace:*",
     "@shepherdjerred/s3-signed-request": "workspace:*",
     "@trpc/server": "catalog:",
     "hono": "catalog:",

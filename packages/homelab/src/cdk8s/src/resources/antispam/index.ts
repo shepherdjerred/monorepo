@@ -68,6 +68,7 @@ export function createAntispamDeployment(chart: Chart) {
             image,
             securityContext,
             dbEnv: database.env,
+            command: ["/usr/local/bin/antispam", "--migrate"],
           }),
         ],
         server: {

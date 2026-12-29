@@ -45,6 +45,9 @@ export async function startAnalyticsService(): Promise<void> {
     metrics,
     internalToken: config.ANALYTICS_INTERNAL_TOKEN,
     sqlExplorerEnabled: () => behavior.value("sqlExplorerEnabled"),
+    ...(config.ANALYTICS_CLIENT_ROOT === undefined
+      ? {}
+      : { clientRoot: config.ANALYTICS_CLIENT_ROOT }),
     hostname: config.HOST,
     port: config.PORT,
     onShutdown: async () => {

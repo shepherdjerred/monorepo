@@ -117,10 +117,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       containers:
-        - command:
-            - bun
-            - src/server/index.ts
-          env:
+        - env:
             - name: TZ
               value: America/Los_Angeles
             - name: DB_USER
@@ -241,11 +238,8 @@ spec:
         - name: dockerhub-pull-tracker
       initContainers:
         - command:
-            - bunx
-            - --no-install
-            - prisma
-            - migrate
-            - deploy
+            - /usr/local/bin/tracker
+            - --migrate
           env:
             - name: TZ
               value: America/Los_Angeles
