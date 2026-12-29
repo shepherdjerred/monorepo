@@ -4,6 +4,8 @@ import path from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMediaApp } from "#server/app.ts";
 import { fixture, headers } from "#server/http.test-support.ts";
+import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
+import { resolveLibraryCollectRoots } from "./library-scan.ts";
 import { createTmdbCatalogResolver } from "./library-scan/adapters.ts";
 import {
   extractTmdbId,
@@ -12,6 +14,7 @@ import {
   parseTvPath,
   shouldSkipEntry,
 } from "./library-scan/parse.ts";
+import { defaultLibraryScanRoots } from "./library-scan/run.ts";
 import { scanMediaLibrary } from "#testing/library-scan.ts";
 import type { LibraryScanDatabase } from "./library-scan/store.ts";
 
@@ -116,6 +119,21 @@ describe("library-scan path parsing", () => {
 });
 
 describe("scanMediaLibrary (read-only walk & unresolvable handling)", () => {
+  test("defaults library scan and collection roots to /data/movies and /data/tv and excludes /downloads", () => {
+    const scanRoots = defaultLibraryScanRoots();
+    expect(scanRoots).toEqual(["/data/movies", "/data/tv"]);
+    expect(scanRoots).not.toContain(CAPACITY_ROOTS.downloads);
+
+    const collectRoots = resolveLibraryCollectRoots();
+    expect(collectRoots.map((entry) => entry.dir)).toEqual([
+      "/data/movies",
+      "/data/tv",
+    ]);
+    expect(collectRoots.map((entry) => entry.dir)).not.toContain(
+      CAPACITY_ROOTS.downloads,
+    );
+  });
+
   test("skips control dirs, non-video files, and missing-tmdbId files without touching disk", async () => {
     tempRoot = await mkdtemp(path.join(tmpdir(), "media-library-scan-"));
     const moviesRoot = path.join(tempRoot, "movies");

@@ -1,9 +1,13 @@
 import { z } from "zod";
 
-export const CAPACITY_ROLES = ["movies", "tv"] as const;
-export const CAPACITY_ROOTS = {
+export const LIBRARY_ROOTS = {
   movies: "/data/movies",
   tv: "/data/tv",
+} as const;
+export const CAPACITY_ROLES = ["movies", "tv", "downloads"] as const;
+export const CAPACITY_ROOTS = {
+  ...LIBRARY_ROOTS,
+  downloads: "/downloads",
 } as const;
 export const CAPACITY_SAMPLE_MAX_AGE_MS = 900_000;
 export const CAPACITY_INTERVAL_MS = 300_000;
@@ -53,12 +57,12 @@ export const CapacitySampleResultSchema = z.discriminatedUnion("status", [
 export const CapacitySampleActivityResultSchema = z
   .strictObject({
     status: z.enum(["disabled", "completed"]),
-    sampled: z.int().min(0).max(2),
-    unavailable: z.int().min(0).max(2),
+    sampled: z.int().min(0).max(CAPACITY_ROLES.length),
+    unavailable: z.int().min(0).max(CAPACITY_ROLES.length),
   })
   .refine(
     (value) =>
-      value.sampled + value.unavailable <= 2 &&
+      value.sampled + value.unavailable <= CAPACITY_ROLES.length &&
       (value.status === "completed" || value.sampled + value.unavailable === 0),
     "Invalid sample counts",
   );

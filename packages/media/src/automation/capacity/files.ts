@@ -46,6 +46,22 @@ async function persistSample(
   });
 }
 
+export function resolveCapacityFileRoots(roots: {
+  movies: { library: string; downloads: string };
+  tv: { library: string; downloads: string };
+}): Record<CapacityRole, string> {
+  if (roots.movies.downloads !== roots.tv.downloads) {
+    throw new Error(
+      `Capacity observation requires matching movies and tv download roots, got "${roots.movies.downloads}" and "${roots.tv.downloads}"`,
+    );
+  }
+  return {
+    movies: roots.movies.library,
+    tv: roots.tv.library,
+    downloads: roots.movies.downloads,
+  };
+}
+
 export function createCapacityFileProducer(context: CapacityFileContext) {
   const io =
     context.io ??

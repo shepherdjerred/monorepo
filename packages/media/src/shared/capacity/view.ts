@@ -60,11 +60,11 @@ export const CapacityViewSchema = z.strictObject({
   asOf: z.iso.datetime(),
   roles: z
     .array(CapacityRoleViewSchema)
-    .length(2)
+    .length(CAPACITY_ROLES.length)
     .refine(
       (roles) =>
         roles.every((value, index) => value.role === CAPACITY_ROLES[index]),
-      "Expected movies then tv",
+      "Expected movies, tv, then downloads",
     ),
 });
 export type CapacityPublicReason = z.infer<typeof CapacityPublicReasonSchema>;

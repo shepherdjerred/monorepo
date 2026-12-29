@@ -14,6 +14,7 @@ test.each([
   ["requests", "media-requests-enabled"],
   ["acquisition", "media-acquisition-enabled"],
   ["subtitleMaintenance", "media-subtitle-maintenance-enabled"],
+  ["capacityObservation", "media-capacity-observation-enabled"],
   ["sourceCleanup", "media-source-cleanup-enabled"],
   ["quarantine", "media-quarantine-enabled"],
   ["purge", "media-purge-enabled"],

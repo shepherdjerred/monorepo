@@ -60,6 +60,7 @@ export type MediaAutomationContext = {
     sourceCleanup: () => Promise<boolean>;
     quarantine: () => Promise<boolean>;
     purge: () => Promise<boolean>;
+    capacityObservation?: () => Promise<boolean>;
   };
   publicOrigin: string;
   downloadRoot: string;

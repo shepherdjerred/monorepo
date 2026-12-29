@@ -11,7 +11,11 @@ import {
   readDefaultTarget,
   targetWhere,
 } from "#infrastructure/editions/targets.ts";
-import type { Prisma, ReleaseCandidate } from "#generated/prisma/client.ts";
+import type {
+  MediaIntent,
+  Prisma,
+  ReleaseCandidate,
+} from "#generated/prisma/client.ts";
 import { z } from "zod";
 import type { MediaAutomationContext } from "./context.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
@@ -50,30 +54,36 @@ import {
   removeUnclaimedTargets,
   type ManualReservationOverride,
 } from "./acquisition-management/selection-payload.ts";
+import {
+  capacityGuardEnabled,
+  guardReservationCapacity,
+} from "./capacity/admission.ts";
 const GenerationsSchema = z.record(z.string(), z.number().int().nonnegative());
+
+type ReserveCandidateOptions = {
+  releaseId: string;
+  profile: QualityProfile;
+  rankedPack?: RankedPack;
+  manualOverride?: ManualReservationOverride;
+};
 
 export async function reserveCandidate(
   context: MediaAutomationContext,
   input: MediaOperation,
-  options: {
-    releaseId: string;
-    profile: QualityProfile;
-    rankedPack?: RankedPack;
-    manualOverride?: ManualReservationOverride;
-  },
+  options: ReserveCandidateOptions,
 ): Promise<string | null> {
-  const { releaseId, profile, rankedPack, manualOverride } = options;
   const proposed = await context.db.releaseCandidate.findUniqueOrThrow({
-    where: { id: releaseId },
+    where: { id: options.releaseId },
   });
   const proposedIds =
-    rankedPack?.attributes.mediaIds ??
+    options.rankedPack?.attributes.mediaIds ??
     (await operationCoverage(
       context.db,
       input.operationId,
       proposed,
       context.libraryManagement,
     ));
+  const enforceCapacity = await capacityGuardEnabled(context);
   return serializable(context.db, async (tx) => {
     await lockCanonicalMedia(tx, proposedIds);
     await readDefaultTarget(tx, defaultScope(input.mediaId));
@@ -94,59 +104,47 @@ export async function reserveCandidate(
         .map(({ target }) => target.mediaId),
     );
     const result = await reserveLockedCandidate(tx, context, {
+      ...options,
+      rankedPack: options.rankedPack,
       input,
-      releaseId,
-      profile,
       proposed,
       proposedIds,
       newTargetIds,
-      rankedPack,
-      manualOverride,
+      enforceCapacity,
     });
     if (result === null) await removeUnclaimedTargets(tx, newTargetIds);
     return result;
   });
 }
 
+type ReserveLockedOptions = ReserveCandidateOptions & {
+  rankedPack: RankedPack;
+  input: MediaOperation;
+  proposed: ReleaseCandidate;
+  proposedIds: string[];
+  newTargetIds: ReadonlySet<string>;
+  enforceCapacity: boolean;
+};
+
 async function reserveLockedCandidate(
   tx: Prisma.TransactionClient,
   context: MediaAutomationContext,
-  options: {
-    input: MediaOperation;
-    releaseId: string;
-    profile: QualityProfile;
-    proposed: ReleaseCandidate;
-    proposedIds: string[];
-    newTargetIds: ReadonlySet<string>;
-    rankedPack: RankedPack;
-    manualOverride?: ManualReservationOverride | undefined;
-  },
+  options: ReserveLockedOptions,
 ): Promise<string | null> {
-  const {
-    input,
-    releaseId,
-    profile,
-    proposed,
-    proposedIds,
-    newTargetIds,
-    rankedPack,
-    manualOverride,
-  } = options;
+  const { input, releaseId, profile, proposed, proposedIds, newTargetIds } =
+    options;
+  const { rankedPack, manualOverride, enforceCapacity } = options;
   await lockEffectiveRequests(tx, proposedIds);
   await assertNoPendingSeriesPackPublicationV1(tx, { mediaIds: proposedIds });
-  await tx.mediaItem.update({
+  const mediaItem = await tx.mediaItem.update({
     where: { id: input.mediaId },
     data: { version: { increment: 1 } },
+    select: { kind: true },
   });
   const intent = await tx.mediaIntent.findUniqueOrThrow({
     where: targetWhere(defaultScope(input.mediaId)),
   });
-  if (
-    !reservationTargetCurrent(intent, {
-      generation: input.generation,
-      profileId: profile.id,
-    })
-  )
+  if (!reservationTargetCurrent(intent, input.generation, profile.id))
     return null;
   const existing = await claimableReservation(tx, context, options);
   if (existing === false) return null;
@@ -211,6 +209,12 @@ async function reserveLockedCandidate(
       rankedPack,
       "Candidate coverage cannot be claimed",
     );
+  await guardReservationCapacity(tx, {
+    enabled: enforceCapacity,
+    mediaKind: mediaItem.kind,
+    releaseAttributes: release.attributes,
+    now: context.now,
+  });
   const attempt = await tx.acquisitionAttempt.create({
     data: {
       releaseId,
@@ -254,19 +258,15 @@ function declineRankedCandidate(rankedPack: RankedPack, reason: string) {
 }
 
 function reservationTargetCurrent(
-  intent: {
-    generation: number;
-    desiredPresence: boolean;
-    monitoring: boolean;
-    profileId: string | null;
-  },
-  expected: { generation: number; profileId: string },
+  intent: MediaIntent,
+  generation: number,
+  profileId: string,
 ) {
   return (
-    intent.generation === expected.generation &&
+    intent.generation === generation &&
     intent.desiredPresence &&
     intent.monitoring &&
-    intent.profileId === expected.profileId
+    intent.profileId === profileId
   );
 }
 
@@ -298,31 +298,34 @@ export async function adoptReservation(
 ): Promise<Awaited<
   ReturnType<MediaNetworkActivities["reconcileMediaIntent"]>
 > | null> {
+  const target = targetWhere(defaultScope(input.mediaId));
   const snapshot = await context.db.acquisitionReservation.findUnique({
-    where: targetWhere(defaultScope(input.mediaId)),
+    where: target,
     include: { attempt: true },
   });
-  if (snapshot === null) return null;
   if (
-    await replacesReservation(context.db, snapshot.attemptId, input.operationId)
+    snapshot === null ||
+    (await replacesReservation(
+      context.db,
+      snapshot.attemptId,
+      input.operationId,
+    ))
   )
     return null;
+  const mediaIds = snapshot.attempt.mediaIds;
   return serializable(context.db, async (tx) => {
-    await lockAcquisitionMedia(tx, snapshot.attempt.mediaIds);
-    await assertNoPendingSeriesPackPublicationV1(tx, {
-      mediaIds: snapshot.attempt.mediaIds,
-    });
-    await lockEffectiveRequests(tx, snapshot.attempt.mediaIds);
+    await lockAcquisitionMedia(tx, mediaIds);
+    await assertNoPendingSeriesPackPublicationV1(tx, { mediaIds });
+    await lockEffectiveRequests(tx, mediaIds);
     const reservation = await tx.acquisitionReservation.findUnique({
-      where: targetWhere(defaultScope(input.mediaId)),
+      where: target,
       include: { attempt: { include: { release: true } } },
     });
     if (reservation === null) return null;
+    const { attempt } = reservation;
     if (
       reservation.attemptId !== snapshot.attemptId ||
-      !(await recordsOwned(tx, {
-        mediaIds: reservation.attempt.mediaIds,
-      }))
+      !(await recordsOwned(tx, { mediaIds: attempt.mediaIds }))
     )
       return {
         status: "blocked",
@@ -336,20 +339,19 @@ export async function adoptReservation(
     };
     const identity = await assertAttemptIdentity(
       tx,
-      reservation.attempt,
+      attempt,
       {
         serverMachineId: context.serverMachineId,
         libraryManagement: context.libraryManagement,
       },
       "resume_recorded_submission",
     );
+    const { release } = attempt;
     const rawAttributes = {
-      id: reservation.attempt.release.id,
-      providerId: reservation.attempt.release.providerId,
-      title: reservation.attempt.release.title,
-      ...PublicReleaseAttributesSchema.parse(
-        reservation.attempt.release.attributes,
-      ),
+      id: release.id,
+      providerId: release.providerId,
+      title: release.title,
+      ...PublicReleaseAttributesSchema.parse(release.attributes),
     };
     const attributes =
       identity === null
@@ -362,11 +364,9 @@ export async function adoptReservation(
       "listing",
     );
     if (!evaluation.accepted) return waiting;
-    const generations = GenerationsSchema.parse(
-      reservation.attempt.generations,
-    );
+    const generations = GenerationsSchema.parse(attempt.generations);
     await tx.acquisitionReservation.update({
-      where: targetWhere(defaultScope(input.mediaId)),
+      where: target,
       data: { generation: input.generation },
     });
     await tx.acquisitionAttempt.update({
@@ -374,17 +374,13 @@ export async function adoptReservation(
       data: {
         generations: { ...generations, [input.mediaId]: input.generation },
         failure: {
-          ...z
-            .record(z.string(), z.json())
-            .parse(reservation.attempt.failure ?? {}),
+          ...z.record(z.string(), z.json()).parse(attempt.failure ?? {}),
           profileId: profile.id,
           profileVersion: profile.version,
         },
       },
     });
-    const coordinatorId =
-      reservation.attempt.coordinatorOperationId ??
-      reservation.attempt.operationId;
+    const coordinatorId = attempt.coordinatorOperationId ?? attempt.operationId;
     const coordinator = await tx.operation.findUniqueOrThrow({
       where: { id: coordinatorId },
     });

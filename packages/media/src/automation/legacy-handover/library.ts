@@ -2,12 +2,12 @@ import type { MediaItem } from "#generated/prisma/client.ts";
 import type { Database } from "#infrastructure/database.ts";
 import type { LegacyTitle } from "#domain/legacy-handover/step.ts";
 import { arrivingTitles } from "#infrastructure/legacy-handover/arriving.ts";
-import { CAPACITY_ROOTS } from "#shared/capacity/contract.ts";
+import { LIBRARY_ROOTS } from "#shared/capacity/contract.ts";
 
 /** Sonarr and Radarr mount the same two library folders as Media elsewhere. */
 const LEGACY_ROOTS = [
-  ["/movies/", `${CAPACITY_ROOTS.movies}/`],
-  ["/tv/", `${CAPACITY_ROOTS.tv}/`],
+  ["/movies/", `${LIBRARY_ROOTS.movies}/`],
+  ["/tv/", `${LIBRARY_ROOTS.tv}/`],
 ] as const;
 
 function libraryPath(legacyPath: string): string {

@@ -2970,9 +2970,14 @@ datasource is configured; see Tracker AI-305.
 
 ## Storage capacity observation
 
-`observeMediaCapacityWorkflow` samples `/data/movies` and `/data/tv` directly
-on `media-files` via `statfs`, persisting `{ role, outcome, reason, observedAt, completedAt, totalBytes, availableBytes }`
-in `MediaCapacityObservation` and exporting Prometheus gauges.
+`observeMediaCapacityWorkflow` samples `/data/movies`, `/data/tv`, and
+`/downloads` directly on `media-files` via `statfs`, persisting
+`{ role, outcome, reason, observedAt, completedAt, totalBytes, availableBytes }`
+in `MediaCapacityObservation` and exporting Prometheus gauges. Pre-download
+admission (`assertCapacityForDownload`) checks both `/downloads` and the
+destination library root against fresh observations, subtracting remaining
+unwritten bytes from active `AcquisitionAttempt` rows before reserving or
+submitting a torrent to qBittorrent.
 
 ## Restoring a backup
 

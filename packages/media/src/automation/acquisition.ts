@@ -43,6 +43,7 @@ import {
   parseSelectionPayload,
   reservationResult,
 } from "./acquisition-management/selection-payload.ts";
+import { handleCapacityReservation } from "./capacity/admission.ts";
 type AcquisitionActivities = Pick<
   MediaNetworkActivities,
   "reconcileMediaIntent" | "submitMediaTorrent" | "observeMediaAcquisition"
@@ -170,11 +171,13 @@ async function reconcileSelection(
   const releaseId = candidates[0];
   if (releaseId === undefined) return noReleaseResult(media.availability);
   if (rankedEpisode && pinnedPack === null)
-    return reserveRankedEpisode(context, input, {
-      candidates,
-      profile,
-      availability: media.availability,
-    });
+    return handleCapacityReservation(false, () =>
+      reserveRankedEpisode(context, input, {
+        candidates,
+        profile,
+        availability: media.availability,
+      }),
+    );
   const blocker = await selectionBlocker(context, {
     releaseId,
     profile,
@@ -188,12 +191,16 @@ async function reconcileSelection(
   });
   if (blocker !== null)
     return { status: "blocked", attemptId: null, reason: blocker };
-  return reservationResult(
-    await reserveCandidate(context, input, {
-      releaseId,
-      profile,
-      manualOverride,
-    }),
+  return handleCapacityReservation(
+    manualOverride.selectedReleaseId !== undefined,
+    async () =>
+      reservationResult(
+        await reserveCandidate(context, input, {
+          releaseId,
+          profile,
+          manualOverride,
+        }),
+      ),
   );
 }
 
