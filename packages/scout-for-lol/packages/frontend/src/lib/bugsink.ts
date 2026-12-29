@@ -9,7 +9,7 @@ export function initializeBugsink(): void {
   // build. This module runs once the page is parsed, so the tag is present.
   Sentry.init({
     ...bugsinkBrowserOptions({
-      dsn: "https://337945d2208840dca4a573be311a1bbb@bugsink.sjer.red/1",
+      dsn: "https://337945d2208840dca4a573be311a1bbb@logging.sjer.red/1",
       environment: import.meta.env.MODE,
       release: siteRelease(document),
     }),
