@@ -64,6 +64,7 @@
     "typecheck": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/release-please-config.json",
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/ci/scripts/**/*.ts",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
@@ -72,6 +73,7 @@
     "lint": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/release-please-config.json",
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_ROOT$/tsconfig.json",
         "$TURBO_ROOT$/ci/**",
@@ -84,6 +86,7 @@
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.config.ts",
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/release-please-config.json",
         "$TURBO_ROOT$/ci/scripts/**",
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json",
         // The repository-wide manifest tests read every workspace's entry.
@@ -208,6 +211,7 @@
         "$TURBO_ROOT$/mise.lock",
         "$TURBO_ROOT$/turbo.json",
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/release-please-config.json",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",
         "$TURBO_ROOT$/scripts/ci/mstest-configuration.ts",

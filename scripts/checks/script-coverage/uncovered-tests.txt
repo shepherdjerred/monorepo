@@ -80,7 +80,6 @@ scripts/lib/ci/upstream-delivery-chart.test.ts: loads scripts/lib/ci/upstream-de
 scripts/lib/ci/workspace-usage.test.ts: loads scripts/ci/run-with-diagnostics.ts, which is 40% covered
 scripts/lib/e2e/e2e-port.test.ts: loads scripts/lib/e2e/e2e-port.ts, which is 75% covered
 scripts/lib/merge/producer.test.ts: loads scripts/lib/merge/producer.ts, which is just under 90% covered
-scripts/lib/npm-release-eligibility.test.ts: loads scripts/release/release-history.ts, which is 50% covered
 scripts/lib/preflight/desktop-preflight.test.ts: loads scripts/lib/preflight/desktop-preflight.ts, which is 51% covered
 scripts/lib/preflight/docker-disk-preflight.test.ts: loads scripts/lib/preflight/docker-disk-preflight.ts, which is 76% covered
 scripts/lib/publish-release-refinement.test.ts: loads scripts/lib/publish-release-refinement.ts, which is 87% covered

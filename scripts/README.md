@@ -121,6 +121,13 @@ input. The train runs the same test for root package and Turbo changes.
 Both paths also cover the Mise configuration, its lockfile and the toolchain
 implementation.
 
+Changes to a published npm manifest, the release policy or
+`release-please-config.json` also run
+`lib/gates/release-metadata.test.ts` at submit time and on multi-PR trains.
+It checks every key in the published manifests against the same classifier
+that Release Please uses on main. If a new key fails, classify it in
+`lib/npm-release-eligibility.ts` and test its effect on consumers.
+
 When a submission adds and registers a package manifest, Knip checks unused
 files, dependencies, dev dependencies and package subpaths in the new
 workspaces together on the submitting machine. Nested fixture manifests do

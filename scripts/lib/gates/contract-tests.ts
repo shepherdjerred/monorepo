@@ -1,5 +1,6 @@
 import path from "node:path";
 import { z } from "zod";
+import releaseConfig from "../../../release-please-config.json";
 
 const PLAYWRIGHT_PINS = "ci/scripts/images/update-ci-image-pin.test.ts";
 const CI_REPORTING = "scripts/ci/ci-reporting.test.ts";
@@ -129,24 +130,22 @@ const TEMPORAL = "packages/temporal";
 const SCHEDULES = `${TEMPORAL}/src/schedules`;
 const HUB = "packages/alert-dashboard";
 
+function vitestSuite(cwd: string, ...groups: Group[]): Suite {
+  return { cwd, groups, args: PACKAGE_VITEST };
+}
+
 function packageContract(
   cwd: string,
   test: string,
   affects: (file: string) => boolean,
 ): Suite {
-  return {
-    cwd,
-    groups: [
-      {
-        tests: new Set([test]),
-        // Source-only trains can omit the workspace inventory.
-        affected: (file, workspaces) =>
-          (workspaces.size === 0 || workspaces.has(cwd)) &&
-          (file === test || affects(file)),
-      },
-    ],
-    args: PACKAGE_VITEST,
-  };
+  return vitestSuite(cwd, {
+    tests: new Set([test]),
+    // Source-only trains can omit the workspace inventory.
+    affected: (file, workspaces) =>
+      (workspaces.size === 0 || workspaces.has(cwd)) &&
+      (file === test || affects(file)),
+  });
 }
 
 // Match the roots and exclusions of console-ui's conformanceProblems scan.
@@ -172,6 +171,14 @@ const SUITES: readonly Suite[] = [
     cwd: "scripts",
     groups: [
       { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
+      fileContract(
+        "scripts/lib/gates/release-metadata.test.ts",
+        "scripts/lib/npm-release-eligibility.ts",
+        "release-please-config.json",
+        ...Object.keys(releaseConfig.packages).map(
+          (dir) => `${dir}/package.json`,
+        ),
+      ),
       {
         tests: new Set([CI_REPORTING]),
         affected: (file) =>
@@ -228,29 +235,23 @@ const SUITES: readonly Suite[] = [
     ],
     args: ["run", "test"],
   },
-  {
-    cwd: STORM_STATS,
-    groups: [
-      fileContract(
-        `${STORM_STATS}/src/server/new-player-journey.test.ts`,
-        `${STORM_STATS}/src/server/schema.ts`,
-        `${STORM_STATS}/src/server/ingest/batch.ts`,
-        `${STORM_STATS}/src/server/connection/reports.ts`,
-      ),
-    ],
-    args: PACKAGE_VITEST,
-  },
-  {
-    cwd: DOTFILES,
-    groups: [
-      fileContract(
-        `${DOTFILES}/scripts/herdr-exhausted.test.ts`,
-        `${SPACES}/git.js`,
-        `${SPACES}/main.js`,
-      ),
-    ],
-    args: PACKAGE_VITEST,
-  },
+  vitestSuite(
+    STORM_STATS,
+    fileContract(
+      `${STORM_STATS}/src/server/new-player-journey.test.ts`,
+      `${STORM_STATS}/src/server/schema.ts`,
+      `${STORM_STATS}/src/server/ingest/batch.ts`,
+      `${STORM_STATS}/src/server/connection/reports.ts`,
+    ),
+  ),
+  vitestSuite(
+    DOTFILES,
+    fileContract(
+      `${DOTFILES}/scripts/herdr-exhausted.test.ts`,
+      `${SPACES}/git.js`,
+      `${SPACES}/main.js`,
+    ),
+  ),
   {
     cwd: CDK,
     groups: [
