@@ -8,7 +8,7 @@ import { TASK_QUEUES } from "#shared/task-queues.ts";
 
 const { runCheckPrMergeConflicts } =
   proxyActivities<CheckPrMergeConflictsActivities>({
-    taskQueue: TASK_QUEUES.REPO_AUTOMATION,
+    taskQueue: TASK_QUEUES.PR_CONFLICTS,
     startToCloseTimeout: "10 minutes",
     heartbeatTimeout: "90 seconds",
     retry: {

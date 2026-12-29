@@ -1230,7 +1230,8 @@ schedule reconciliation.
 | `home`            | `home`                                                                                 |                                   4 |
 | `reports`         | `reports`                                                                              |                                   4 |
 | `infra`           | `infra`, `mining-reset`; bounded Ops collection on `ops`                               | 1 on each legacy queue; 16 on `ops` |
-| `repo`            | `repo-automation`, `agent-chat-dispatch`, `agent-chat-receipts`                        |                         1 per queue |
+| `repo`            | `repo-automation`, `pr-merge-conflicts`, `agent-chat-dispatch`, `agent-chat-receipts`  |                         1 per queue |
+| `repo`            | `monorepo-code-review`                                                                 |                                   8 |
 | `scout`           | `scout`                                                                                |                                   1 |
 | `agent`           | `agent-task`                                                                           |                                   1 |
 | `promotion`       | `storm-promotion`, `storm-promotion-control`                                           |                         1 per queue |
@@ -1242,6 +1243,13 @@ schedule reconciliation.
 | `media-files`     | `media-files`                                                                          |                                   1 |
 | `workflows`       | `monorepo-workflows`                                                                   |                                none |
 | `streambot`       | `streambot`                                                                            |                                   1 |
+
+The repo worker checks one PR or one main push at a time on
+`pr-merge-conflicts`. Long dependency scans and backups can use the
+`repo-automation` slot at the same time. Both queues still accept
+`runCheckPrMergeConflicts` so checks scheduled on the original queue
+can finish. When diagnosing a pending `ci/merge-conflict` status, inspect
+the activity's recorded queue and its schedule-to-start time.
 
 The `streambot-lol-playback` Schedule reconciles explicitly selected LoL series
 through the isolated `streambot` Activity queue. The worker receives only its

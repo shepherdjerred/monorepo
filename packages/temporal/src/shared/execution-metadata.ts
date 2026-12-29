@@ -36,6 +36,7 @@ const EXECUTION_DOMAINS_BY_TASK_QUEUE: Readonly<
   [TASK_QUEUES.STORM_FORUM_BETA]: "infra",
   [TASK_QUEUES.STORM_FORUM_PROD]: "infra",
   [TASK_QUEUES.REPO_AUTOMATION]: "repo",
+  [TASK_QUEUES.PR_CONFLICTS]: "repo",
   [TASK_QUEUES.MERGE]: "repo",
   [TASK_QUEUES.RENOVATE_PROPOSAL]: "repo",
   [TASK_QUEUES.RENOVATE_VERIFICATION]: "repo",
@@ -175,7 +176,9 @@ const WORKFLOW_TYPE_DOMAINS: Readonly<Record<string, ExecutionDomain>> = {
   runRenovateProposalCanary: "repo",
   runPokeemeraldDataRefresh: "repo",
   cancelCiPipelinesWorkflow: "repo",
+  // TASK_QUEUES.PR_CONFLICTS
   checkPrMergeConflictsWorkflow: "repo",
+  // TASK_QUEUES.CODE_REVIEW
   codeReviewCoordinatorWorkflow: "repo",
   prCodeReviewWorkflow: "repo",
 
