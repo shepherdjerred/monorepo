@@ -19,11 +19,11 @@ CREATE TABLE "support_cases" (
     "owner" TEXT,
     "tracker_id" TEXT,
     "suggested_tracker_id" TEXT,
-    "due_at" TIMESTAMPTZ(6),
+    "due_at" TIMESTAMPTZ (6),
     "last_inbound_revision" INTEGER NOT NULL DEFAULT 1,
     "delivery_problem" BOOLEAN NOT NULL DEFAULT false,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ(6) NOT NULL,
+    "created_at" TIMESTAMPTZ (6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ (6) NOT NULL,
 
     CONSTRAINT "support_cases_pkey" PRIMARY KEY ("number")
 );
@@ -36,7 +36,7 @@ CREATE TABLE "support_messages" (
     "kind" TEXT NOT NULL,
     "body" TEXT NOT NULL,
     "author" TEXT NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_at" TIMESTAMPTZ (6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "support_messages_pkey" PRIMARY KEY ("id")
 );
@@ -70,7 +70,7 @@ CREATE TABLE "support_events" (
     "revision" INTEGER NOT NULL,
     "type" TEXT NOT NULL,
     "actor" TEXT NOT NULL,
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "created_at" TIMESTAMPTZ (6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "support_events_pkey" PRIMARY KEY ("cursor")
 );
@@ -83,7 +83,7 @@ CREATE TABLE "support_write_receipts" (
     "case_number" INTEGER NOT NULL,
     "revision" INTEGER NOT NULL,
 
-    CONSTRAINT "support_write_receipts_pkey" PRIMARY KEY ("actor","request_id")
+    CONSTRAINT "support_write_receipts_pkey" PRIMARY KEY ("actor", "request_id")
 );
 
 -- CreateTable
@@ -100,68 +100,137 @@ CREATE TABLE "support_deliveries" (
     "attempt_id" UUID,
     "attempt_key" TEXT,
     "external_receipt" TEXT,
-    "claimed_at" TIMESTAMPTZ(6),
-    "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "claimed_at" TIMESTAMPTZ (6),
+    "created_at" TIMESTAMPTZ (6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "support_deliveries_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateIndex
-CREATE INDEX "support_cases_product_state_number_idx" ON "support_cases"("product", "state", "number");
+CREATE INDEX "support_cases_product_state_number_idx" ON "support_cases" (
+    "product", "state", "number"
+);
 
 -- CreateIndex
-CREATE INDEX "support_cases_product_environment_channel_requester_id_numb_idx" ON "support_cases"("product", "environment", "channel", "requester_id", "number");
+CREATE INDEX "support_cases_product_environment_channel_requester_id_numb_idx"
+ON "support_cases" (
+    "product", "environment", "channel", "requester_id", "number"
+);
 
 -- CreateIndex
-CREATE INDEX "support_cases_state_due_at_idx" ON "support_cases"("state", "due_at");
+CREATE INDEX "support_cases_state_due_at_idx" ON "support_cases" (
+    "state", "due_at"
+);
 
 -- CreateIndex
-CREATE INDEX "support_cases_tracker_id_idx" ON "support_cases"("tracker_id");
+CREATE INDEX "support_cases_tracker_id_idx" ON "support_cases" ("tracker_id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "support_cases_product_environment_channel_conversation_id_key" ON "support_cases"("product", "environment", "channel", "conversation_id");
+CREATE UNIQUE INDEX
+"support_cases_product_environment_channel_conversation_id_key"
+ON "support_cases" (
+    "product", "environment", "channel", "conversation_id"
+);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "support_messages_case_number_sequence_key" ON "support_messages"("case_number", "sequence");
+CREATE UNIQUE INDEX "support_messages_case_number_sequence_key"
+ON "support_messages" (
+    "case_number", "sequence"
+);
 
 -- CreateIndex
-CREATE INDEX "support_source_events_case_number_idx" ON "support_source_events"("case_number");
+CREATE INDEX "support_source_events_case_number_idx"
+ON "support_source_events" (
+    "case_number"
+);
 
 -- CreateIndex
-CREATE INDEX "support_events_case_number_cursor_idx" ON "support_events"("case_number", "cursor");
+CREATE INDEX "support_events_case_number_cursor_idx" ON "support_events" (
+    "case_number", "cursor"
+);
 
 -- CreateIndex
-CREATE INDEX "support_write_receipts_case_number_idx" ON "support_write_receipts"("case_number");
+CREATE INDEX "support_write_receipts_case_number_idx"
+ON "support_write_receipts" (
+    "case_number"
+);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "support_deliveries_message_id_key" ON "support_deliveries"("message_id");
+CREATE UNIQUE INDEX "support_deliveries_message_id_key"
+ON "support_deliveries" (
+    "message_id"
+);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "support_deliveries_attempt_key_key" ON "support_deliveries"("attempt_key");
+CREATE UNIQUE INDEX "support_deliveries_attempt_key_key"
+ON "support_deliveries" (
+    "attempt_key"
+);
 
 -- CreateIndex
-CREATE INDEX "support_deliveries_product_environment_channel_state_create_idx" ON "support_deliveries"("product", "environment", "channel", "state", "created_at", "id");
+CREATE INDEX "support_deliveries_product_environment_channel_state_create_idx"
+ON "support_deliveries" (
+    "product", "environment", "channel", "state", "created_at", "id"
+);
 
 -- CreateIndex
-CREATE INDEX "support_deliveries_case_number_created_at_idx" ON "support_deliveries"("case_number", "created_at");
+CREATE INDEX "support_deliveries_case_number_created_at_idx"
+ON "support_deliveries" (
+    "case_number", "created_at"
+);
 
 -- AddForeignKey
-ALTER TABLE "support_messages" ADD CONSTRAINT "support_messages_case_number_fkey" FOREIGN KEY ("case_number") REFERENCES "support_cases"("number") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "support_messages"
+ADD CONSTRAINT "support_messages_case_number_fkey"
+FOREIGN KEY ("case_number")
+REFERENCES "support_cases" ("number")
+ON DELETE CASCADE
+ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "support_drafts" ADD CONSTRAINT "support_drafts_case_number_fkey" FOREIGN KEY ("case_number") REFERENCES "support_cases"("number") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "support_drafts"
+ADD CONSTRAINT "support_drafts_case_number_fkey"
+FOREIGN KEY ("case_number")
+REFERENCES "support_cases" ("number")
+ON DELETE CASCADE
+ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "support_source_events" ADD CONSTRAINT "support_source_events_case_number_fkey" FOREIGN KEY ("case_number") REFERENCES "support_cases"("number") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "support_source_events"
+ADD CONSTRAINT "support_source_events_case_number_fkey"
+FOREIGN KEY ("case_number")
+REFERENCES "support_cases" ("number")
+ON DELETE SET NULL
+ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "support_events" ADD CONSTRAINT "support_events_case_number_fkey" FOREIGN KEY ("case_number") REFERENCES "support_cases"("number") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "support_events"
+ADD CONSTRAINT "support_events_case_number_fkey"
+FOREIGN KEY ("case_number")
+REFERENCES "support_cases" ("number")
+ON DELETE CASCADE
+ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "support_write_receipts" ADD CONSTRAINT "support_write_receipts_case_number_fkey" FOREIGN KEY ("case_number") REFERENCES "support_cases"("number") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "support_write_receipts"
+ADD CONSTRAINT "support_write_receipts_case_number_fkey"
+FOREIGN KEY ("case_number")
+REFERENCES "support_cases" ("number")
+ON DELETE CASCADE
+ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "support_deliveries" ADD CONSTRAINT "support_deliveries_case_number_fkey" FOREIGN KEY ("case_number") REFERENCES "support_cases"("number") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "support_deliveries"
+ADD CONSTRAINT "support_deliveries_case_number_fkey"
+FOREIGN KEY ("case_number")
+REFERENCES "support_cases" ("number")
+ON DELETE CASCADE
+ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "support_deliveries" ADD CONSTRAINT "support_deliveries_message_id_fkey" FOREIGN KEY ("message_id") REFERENCES "support_messages"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "support_deliveries"
+ADD CONSTRAINT "support_deliveries_message_id_fkey"
+FOREIGN KEY ("message_id")
+REFERENCES "support_messages" ("id")
+ON DELETE CASCADE
+ON UPDATE CASCADE;

@@ -89,9 +89,9 @@
   }
 
   .support-queue-product svg,
-  .support-evidence strong svg,
   .support-public svg,
-  .support-back svg {
+  .support-back svg,
+  .support-evidence strong svg {
     inline-size: 14px;
     block-size: 14px;
     flex: none;
@@ -357,13 +357,13 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
+    .support-queue {
+      border-inline-end: none;
+    }
+
     .support-workspace:not([data-case-open]) .support-detail,
     .support-workspace[data-case-open] .support-queue {
       display: none;
-    }
-
-    .support-queue {
-      border-inline-end: none;
     }
 
     .support-thread {

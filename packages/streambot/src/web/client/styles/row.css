@@ -25,11 +25,6 @@
   outline-offset: -2px;
 }
 
-.row > .artwork {
-  grid-area: art;
-  align-self: start;
-}
-
 .row-text {
   grid-area: text;
   display: grid;
@@ -98,6 +93,11 @@
   background: var(--tint);
   color: var(--muted);
   object-fit: cover;
+}
+
+.row > .artwork {
+  grid-area: art;
+  align-self: start;
 }
 
 .artwork-thumb {

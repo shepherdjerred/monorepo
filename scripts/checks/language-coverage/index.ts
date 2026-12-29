@@ -20,6 +20,7 @@
 import path from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
+import { dormantCharts } from "../../../packages/homelab/src/cdk8s/src/resources/companions/dormant.ts";
 import { run } from "../../lib/run.ts";
 import { VERIFY_TASKS } from "../../verify-tasks.ts";
 import {
@@ -122,6 +123,25 @@ async function text(file: string): Promise<string> {
   return Bun.file(`${ROOT}/${file}`).text();
 }
 
+function helmChartMetadata(
+  files: readonly TrackedFile[],
+  workspaces: readonly Workspace[],
+): ReadonlySet<string> {
+  const homelab = workspaces.find(({ dir }) => dir === "packages/homelab");
+  if (homelab?.commands.includes("bun scripts/helm/lint-helm.ts") !== true)
+    return new Set();
+  const dormant = dormantCharts();
+  return new Set(
+    files.flatMap(({ path: file }) => {
+      const chart =
+        /^packages\/homelab\/src\/cdk8s\/helm\/([^/]+)\/Chart\.yaml$/u.exec(
+          file,
+        )?.[1];
+      return chart !== undefined && !dormant.has(chart) ? [file] : [];
+    }),
+  );
+}
+
 async function reachContext(
   files: readonly TrackedFile[],
   workspaces: readonly Workspace[],
@@ -177,6 +197,7 @@ async function reachContext(
     workspace: (filePath) => ownerWorkspace(workspaces, filePath),
     spotlessKotlin: spotlessKotlinRoots(gradleScripts),
     phpstanPaths: new Map(phpstanPaths),
+    helmChartMetadata: helmChartMetadata(files, workspaces),
   };
 }
 

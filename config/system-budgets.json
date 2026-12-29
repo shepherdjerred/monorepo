@@ -522,16 +522,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 155029,
-        "modules": 1119,
-        "transitivePairs": 66208,
+        "sourceLines": 155224,
+        "modules": 1120,
+        "transitivePairs": 66224,
         "edgesPerModule": 5.02,
-        "exports": 3630,
+        "exports": 3631,
         "entryPoints": 18,
         "versionedIds": 310,
-        "workspaceDeps": 11
+        "workspaceDeps": 13
       },
-      "reason": "Requirement: compile packages/media into a Bun 1.5 AOT single-file binary with built-in --migrate and --smoke subcommands (AI-2423). Existing modules: reuses the shared @shepherdjerred/prisma-migrator package (adding 1 workspaceDep over the frozen 10-dep baseline from AI-2400) and splits server/index.ts into server/main.ts, server/bootstrap-core.ts, and server/smoke.ts so --migrate and --smoke avoid eagerly loading server bootstrap. Deleted in exchange: removes the runtime Bun/node_modules and prisma CLI layers from packages/media/Dockerfile and the external bun -e smoke probe from ci/scripts/images/smoke-app-in-image.ts (cannot drop an existing workspaceDep without removing an active media integration)."
+      "reason": "Requirement: prepare authenticated Media intake and requester history for the shared Support service. Reuse: import the Support contract and console client rather than making a second transport or duplicating requester schemas. The compiled Media image retains its migrator and in-binary smoke. Existing integrations remain needed while the legacy writer is live."
     },
     "packages/merge": {
       "mode": "growing",
@@ -942,11 +942,11 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 108199,
-        "modules": 525,
-        "transitivePairs": 7871,
+        "sourceLines": 108590,
+        "modules": 526,
+        "transitivePairs": 7866,
         "edgesPerModule": 2.94,
-        "exports": 2825,
+        "exports": 2826,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 26

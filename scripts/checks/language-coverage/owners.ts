@@ -53,6 +53,8 @@ export type ReachContext = {
   readonly spotlessKotlin: ReadonlyMap<string, SpotlessKotlin>;
   /** The `paths` of each workspace's `phpstan.neon`, by workspace. */
   readonly phpstanPaths: ReadonlyMap<string, readonly string[]>;
+  /** Chart metadata reached by the homelab Helm lint task. */
+  readonly helmChartMetadata: ReadonlySet<string>;
 };
 
 export type Tool = {
@@ -109,6 +111,36 @@ function workspaceTool(
   };
 }
 
+/** A workspace linter whose command names its files or glob targets. */
+function workspaceTargetLinter(
+  name: string,
+  type: FileType,
+  invocation: RegExp,
+): Tool {
+  return {
+    name,
+    aspect: "lint",
+    types: [type],
+    reaches: (path, context) => {
+      const workspace = context.workspace(path);
+      if (workspace === undefined) return false;
+      return workspace.commands.some((command) => {
+        const args = invocation.exec(command)?.[1]?.split(/\s+/u);
+        if (args === undefined || args.some((arg) => arg.startsWith("-"))) {
+          return false;
+        }
+        return args.some((arg) =>
+          targetCovers(
+            workspace.dir,
+            arg.replace(/^(["'])(.*)\1$/u, "$2"),
+            path,
+          ),
+        );
+      });
+    },
+  };
+}
+
 /**
  * A tool a Gradle run reaches: the workspace runs Gradle with a build root
  * that contains the file and, when `tasks` is given, one of those tasks.
@@ -135,6 +167,27 @@ function gradleTool(
 }
 
 export const TOOLS: readonly Tool[] = [
+  workspaceTargetLinter(
+    "Stylelint",
+    "css",
+    /^stylelint --max-warnings 0 (.+)$/u,
+  ),
+  workspaceTargetLinter(
+    "HTML Validate",
+    "html",
+    /^html-validate --max-warnings 0 (.+)$/u,
+  ),
+  workspaceTargetLinter(
+    "SQLFluff",
+    "sql",
+    /^uvx --from sqlfluff==\d+\.\d+\.\d+ sqlfluff lint --dialect postgres --templater raw --rules core (.+)$/u,
+  ),
+  {
+    name: "helm lint",
+    aspect: "lint",
+    types: ["yaml"],
+    reaches: (path, context) => context.helmChartMetadata.has(path),
+  },
   {
     name: "oxfmt",
     aspect: "format",

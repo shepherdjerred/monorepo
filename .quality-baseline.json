@@ -1216,6 +1216,7 @@
       "ignoreBinaries swiftlint @ .": "legacy: unreviewed",
       "ignoreBinaries uv @ .": "legacy: unreviewed",
       "ignoreBinaries xcodegen @ .": "legacy: unreviewed",
+      "ignoreBinaries uvx @ packages/support": "uvx is supplied by the pinned CI toolchain and runs the versioned SQLFluff migration linter",
       "ignoreBinaries xelatex @ packages/resume": "installed by the resume CI image",
       "ignoreDependencies @eslint/js @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
       "ignoreDependencies @fontsource-variable/dm-sans @ packages/media": "fonts.css loads these woff2 paths through url(), which knip cannot see",
