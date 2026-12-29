@@ -227,6 +227,11 @@ async function fixture() {
   for (const file of [
     "scripts/lib/run.ts",
     "scripts/lib/gates/contract-tests.ts",
+    "scripts/lib/sites/build.ts",
+    "scripts/lib/ci/task-diagnostics.ts",
+    "scripts/lib/sites/indexnow.ts",
+    "scripts/lib/ci/ci-object-store-retry.ts",
+    "scripts/lib/e2e/e2e-port.ts",
     ...launcherInputs,
     "packages/version-catalog/src/catalog.json",
     "packages/s3-signed-request/src/index.ts",
@@ -453,6 +458,9 @@ test("exported helpers and their exact artifact ownership inputs invalidate the 
     let before = hashes(root);
     for (const file of [
       "scripts/lib/run.ts",
+      "scripts/lib/sites/indexnow.ts",
+      "scripts/lib/ci/ci-object-store-retry.ts",
+      "scripts/lib/e2e/e2e-port.ts",
       ...launcherInputs,
       "packages/s3-signed-request/src/index.ts",
       "packages/delivery/src/shared/contract.ts",
@@ -595,6 +603,8 @@ test("Scout theme generation follows its tokens independently of Prisma setup", 
 test.each([
   "scripts/ci/publish-delivery.ts",
   "scripts/lib/gates/contract-tests.ts",
+  "scripts/lib/sites/build.ts",
+  "scripts/lib/ci/task-diagnostics.ts",
 ])(
   "private change to %s revalidates scripts and restores a cached consumer output",
   async (file) => {
