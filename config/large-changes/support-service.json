@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "The first publishable Support workspace couples its case schema, revision and delivery contracts, operator console, Toolkit and product adapters. We considered a database-only and UI-only split. Both would leave the initial image without the complete local acceptance flow from authenticated intake through review. The private repository and production activation are independent releases, with the old product writers preserved throughout.",
+  "addedSourceLines": 7673,
+  "createdWorkspaces": ["packages/support"],
+  "checks": {
+    "bun run verify": {
+      "notRun": "The staged gate checked all affected packages and the repository checks. The merge train runs complete verification."
+    },
+    "bun run verify:extended": {
+      "result": "Ran the Support PostgreSQL integration tests with a disposable database and ran the focused Streambot and Minecraft adapter suites. The nightly runs the complete extended tier."
+    },
+    "bun run e2e:affected": {
+      "result": "Passed five Support Chromium tests, exercised the real local database from the operator browser at desktop and mobile sizes, and verified Streambot's report form and requester history against fixtures."
+    }
+  }
+}
