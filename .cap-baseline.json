@@ -47,7 +47,7 @@
     "packages/artifacts/src/client/canvas/arrange/ops.ts#mergeEntries": 16,
     "packages/artifacts/src/client/canvas/canvas.tsx#Canvas": 18,
     "packages/artifacts/src/client/canvas/pins-layer.tsx#measurePins": 16,
-    "packages/artifacts/src/client/pages/focused.tsx#FocusedPage": 18,
+    "packages/artifacts/src/client/pages/focused.tsx#FocusedPage": 17,
     "packages/artifacts/src/domain/artifact-kind.ts#inferKind": 17,
     "packages/artifacts/src/server/streams.ts#translate": 17,
     "packages/better-skill-capped/src/components/search/search-page.tsx#SearchPage": 16,

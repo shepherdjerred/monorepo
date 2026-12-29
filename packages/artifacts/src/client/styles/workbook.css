@@ -1,0 +1,130 @@
+@layer ui.app {
+  .ar-workbook {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+    block-size: 100%;
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    font: var(--ui-text-md) / 1.45 var(--ui-font-sans);
+  }
+
+  .ar-workbook[data-embedded="true"] {
+    block-size: auto;
+    margin-block: 1.2em;
+    border: 1px solid var(--ui-line);
+    border-radius: var(--ui-radius-sm);
+  }
+
+  .ar-workbook[data-embedded="true"] .ar-workbook-grid {
+    flex: none;
+  }
+
+  .ar-workbook-toolbar,
+  .ar-workbook-inputs,
+  .ar-workbook-comments {
+    flex: none;
+    min-inline-size: 0;
+    padding: 8px 12px;
+  }
+
+  .ar-workbook-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-block-size: 44px;
+    border-block-end: 1px solid var(--ui-line);
+  }
+
+  .ar-workbook-toolbar strong {
+    display: block;
+  }
+
+  .ar-workbook-toolbar strong + span {
+    color: var(--ui-ink-2);
+    font-size: var(--ui-text-sm);
+  }
+
+  .ar-workbook-inputs,
+  .ar-workbook-comments {
+    overflow: auto;
+    max-block-size: 11rem;
+    border-block-start: 1px solid var(--ui-line);
+  }
+
+  .ar-workbook-inputs:empty,
+  .ar-workbook-comments:empty {
+    display: none;
+  }
+
+  .ar-workbook-request {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-block: 6px;
+  }
+
+  .ar-workbook-request p,
+  .ar-workbook-comments p {
+    margin: 0;
+  }
+
+  .ar-workbook-save-status {
+    color: var(--ui-ink-2);
+    font-size: var(--ui-text-sm);
+  }
+
+  .ar-workbook-grid table {
+    margin: 0;
+  }
+
+  .ar-workbook-grid :is(td, th) {
+    inline-size: 9rem;
+    max-inline-size: 9rem;
+  }
+
+  .ar-workbook-grid tbody td {
+    position: relative;
+    padding: 0;
+  }
+
+  .ar-workbook-grid tbody td[data-workbook-writable="true"] {
+    background: color-mix(in srgb, var(--ui-accent) 9%, var(--ui-panel));
+  }
+
+  .ar-workbook-grid tbody td[aria-selected="true"] {
+    box-shadow: inset 0 0 0 2px var(--ui-accent);
+  }
+
+  .ar-workbook-grid tbody td[data-workbook-comment="true"]::after {
+    position: absolute;
+    inset-block-start: 3px;
+    inset-inline-end: 3px;
+    border-block-start: 7px solid var(--ui-accent);
+    border-inline-start: 7px solid transparent;
+    content: "";
+    pointer-events: none;
+  }
+
+  .ar-workbook-grid tbody td > button {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ar-workbook-grid tbody td > input {
+    display: block;
+    inline-size: 100%;
+    min-block-size: 32px;
+    padding-inline: 8px;
+    border: 0;
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+    font: inherit;
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -2px;
+  }
+}

@@ -281,6 +281,25 @@
     text-decoration: underline;
   }
 
+  .ar-md .ar-md-entity {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    overflow-wrap: anywhere;
+  }
+
+  .ar-md .ar-md-entity > svg {
+    display: inline-block;
+    inline-size: 0.8em;
+    block-size: 0.8em;
+    margin-inline-end: 0.28em;
+    vertical-align: -0.08em;
+  }
+
+  .ar-md .ar-md-entity:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+  }
+
   .ar-md hr {
     margin: 2em 0;
     border: 0;

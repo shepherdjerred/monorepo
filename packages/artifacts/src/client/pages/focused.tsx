@@ -1,6 +1,9 @@
 import { pageType } from "@shepherdjerred/console-ui/page-type.ts";
 import { HeaderBar, State } from "@shepherdjerred/console-ui";
-import type { VersionSummary } from "@shepherdjerred/artifacts/procedures";
+import type {
+  ThreadView,
+  VersionSummary,
+} from "@shepherdjerred/artifacts/procedures";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   useRouteSearch,
@@ -10,7 +13,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { artifactIdOf, focusedSearch } from "#client/search.ts";
 import { useCreateThread, useSetResolved } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
-import { pinsOf } from "#client/lib/pins.ts";
+import { pinsOf, type Pin } from "#client/lib/pins.ts";
 import {
   filterThreads,
   useThreadFilter,
@@ -86,6 +89,26 @@ function computeFocusedDisplay(options: {
   };
 }
 
+function focusedPins(
+  visible: readonly ThreadView[],
+  shown: VersionSummary | undefined,
+  numbered: ReadonlyMap<string, number>,
+): Pin[] {
+  return pinsOf(visible, shown?.number ?? null).map((pin) => ({
+    ...pin,
+    index: numbered.get(pin.id) ?? pin.index,
+  }));
+}
+
+function versionParam(
+  data: ReturnType<typeof useFocusedData>["artifact"]["data"],
+  number: number,
+): string | undefined {
+  return data?.kind === "workbook" && data.currentVersion?.number === number
+    ? undefined
+    : String(number);
+}
+
 export function FocusedPage(): React.JSX.Element {
   const artifactId = artifactIdOf(useParams({ strict: false }));
   const navigate = useNavigate();
@@ -129,12 +152,8 @@ export function FocusedPage(): React.JSX.Element {
   );
   const visible = filterThreads(all, filter);
   const pins = useMemo(
-    () =>
-      pinsOf(visible, shown?.number ?? null).map((pin) => ({
-        ...pin,
-        index: numbered.get(pin.id) ?? pin.index,
-      })),
-    [visible, shown?.number, numbered],
+    () => focusedPins(visible, shown, numbered),
+    [visible, shown, numbered],
   );
 
   const select = useCallback(
@@ -154,10 +173,13 @@ export function FocusedPage(): React.JSX.Element {
 
   const showVersion = useCallback(
     (number: number) => {
-      updateSearch({ v: String(number) }, { replace: true });
+      updateSearch(
+        { v: versionParam(artifact.data, number) },
+        { replace: true },
+      );
       setPlacement(null);
     },
-    [updateSearch],
+    [artifact.data, updateSearch],
   );
 
   const selectSibling = useCallback(
@@ -277,6 +299,7 @@ export function FocusedPage(): React.JSX.Element {
           setDiffMode(false);
         }}
         onOpenDiff={openDiffFrom}
+        workbookRevision={v}
         active={active}
         onActiveChange={setActive}
         preset={preset}

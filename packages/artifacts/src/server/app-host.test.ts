@@ -260,7 +260,13 @@ describe("app host: agent guide", () => {
     const text = await skill.text();
     expect(text.startsWith("---\nname: artifacts")).toBe(true);
     expect(text).toContain("toolkit artifacts wait");
-    for (const name of ["publishing", "concepts", "review-loop", "sandbox"]) {
+    for (const name of [
+      "publishing",
+      "concepts",
+      "review-loop",
+      "sandbox",
+      "workbooks",
+    ]) {
       const response = await get(`/agent/reference/${name}.md`, { headers });
       expect(response.status, name).toBe(200);
       const body = await response.text();
@@ -277,13 +283,14 @@ describe("app host: agent guide", () => {
   it("renders the limits and CDNs from the same constants as the config and CSP", async () => {
     const index = await jsonOf(get("/agent/index.json", { headers }));
     expect(index).toEqual({
-      guideVersion: 5,
+      guideVersion: 7,
       files: [
         "/agent/SKILL.md",
         "/agent/reference/publishing.md",
         "/agent/reference/concepts.md",
         "/agent/reference/review-loop.md",
         "/agent/reference/sandbox.md",
+        "/agent/reference/workbooks.md",
       ],
       limits: {
         maxFileBytes: LIMIT_DEFAULTS.maxFileBytes,

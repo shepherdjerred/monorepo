@@ -186,6 +186,18 @@ comment mode and the thread sidebar never know which kind they are on:
 - **image, video, markdown, cast, file**: native `<img>` with wheel zoom,
   `<video preload="metadata">` with a timeline of pins, Markdown without raw
   HTML (remote images become links), the asciinema player, a download card.
+- **spreadsheet files**: CSV and .xlsx open in the native table viewer, including
+  existing spreadsheet uploads. The header uses the first row, sorting preserves
+  original row numbers, and comments stay attached to a cell's sheet and source
+  coordinates. The viewer virtualizes rows and previews stored values without
+  evaluating formulas or opening workbook links. Preview limits are 8 MiB input,
+  16 MiB expanded workbook, 64 sheets, 50,000 rows, 128 columns, and 250,000
+  values. Download remains available above the preview limits.
+- **native workbooks**: agents create and update revisioned sheets with
+  `toolkit artifacts workbook`. A Markdown workbook directive opens a range
+  of the same Artifact. Reviewers can comment on cells and fill ranges
+  requested by the agent. Submitting a range delivers its saved revision
+  through the normal feedback queue.
 
 **The canvas** is a hand-rolled DOM canvas, not a library. The world layer is
 `translate(x, y) scale(s)` (origin 0 0, `s` from 0.05 to 4); chips, the

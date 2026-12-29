@@ -1,0 +1,124 @@
+@layer ui.app {
+  .ar-sheet-viewer {
+    display: flex;
+    flex-direction: column;
+    block-size: 100%;
+    min-block-size: 0;
+    background: var(--ui-panel);
+    color: var(--ui-ink);
+  }
+
+  .ar-sheet-toolbar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-inline-size: 0;
+    min-block-size: 46px;
+    padding-inline: 12px;
+    border-block-end: 1px solid var(--ui-line);
+    font-size: var(--ui-text-md);
+  }
+
+  .ar-sheet-tabs {
+    display: grid;
+    grid-template-columns: max-content;
+    overflow-x: auto;
+    min-inline-size: 0;
+  }
+
+  .ar-sheet-scroll {
+    position: relative;
+    flex: 1;
+    overflow: auto;
+    min-block-size: 0;
+  }
+
+  .ar-sheet-scroll table {
+    min-inline-size: 100%;
+    inline-size: max-content;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+    font-size: var(--ui-text-md);
+  }
+
+  .ar-sheet-scroll thead {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+    background: var(--ui-panel);
+  }
+
+  .ar-sheet-scroll :is(th, td) {
+    box-sizing: border-box;
+    inline-size: 11rem;
+    max-inline-size: 11rem;
+    padding: 0 10px;
+    overflow: hidden;
+    border-inline-end: 1px solid var(--ui-line);
+    border-block-end: 1px solid var(--ui-line);
+    text-align: start;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ar-sheet-scroll td:has(> button),
+  .ar-sheet-scroll thead th:not(.ar-sheet-row-number) {
+    padding-inline: 0;
+  }
+
+  .ar-sheet-scroll .ar-sheet-row-number {
+    position: sticky;
+    z-index: 1;
+    inset-inline-start: 0;
+    inline-size: 3rem;
+    max-inline-size: 3rem;
+    background: var(--ui-panel);
+    color: var(--ui-ink-2);
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ar-sheet-scroll :is(th, td) > button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    inline-size: 100%;
+    min-block-size: 32px;
+    padding-inline: 10px;
+    overflow: hidden;
+    text-align: start;
+  }
+
+  .ar-sheet-scroll button:hover,
+  .ar-sheet-scroll tr:hover > td {
+    background: var(--ui-hover);
+  }
+
+  .ar-sheet-scroll button:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -2px;
+  }
+
+  .ar-sheet-scroll th button svg {
+    inline-size: 14px;
+    block-size: 14px;
+  }
+
+  .ar-sheet-scroll .ar-sheet-letter {
+    color: var(--ui-ink-2);
+  }
+
+  .ar-sheet-heading {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ar-sheet-scroll .ar-sheet-space > td {
+    padding: 0;
+    border: 0;
+  }
+}

@@ -102,16 +102,16 @@
     "packages/artifacts": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 33800,
-        "modules": 215,
-        "transitivePairs": 9376,
-        "edgesPerModule": 3.5,
-        "exports": 970,
+        "sourceLines": 36446,
+        "modules": 234,
+        "transitivePairs": 10520,
+        "edgesPerModule": 3.53,
+        "exports": 1006,
         "entryPoints": 7,
         "versionedIds": 0,
         "workspaceDeps": 11
       },
-      "reason": "Native workbooks need immutable snapshots, formula calculation, and range-scoped input requests. The implementation uses existing artifact versions and feedback delivery and shares workbook contracts with Toolkit. It removes the upload route's private blob persistence implementation in favor of the shared path for regular uploads and workbook snapshots."
+      "reason": "Agents need a standalone and embedded workbook grid for ranged input and shared cell comments. The same editor, save queue, and comment adapter serve both views and replace the native workbook's download-only rendering. The generic file viewer remains necessary for unsupported files and the plain link renderer for unrecognized URLs. Supported CSV and XLSX reach bounded spreadsheet previews."
     },
     "packages/better-skill-capped": {
       "mode": "growing",
