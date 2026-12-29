@@ -11,6 +11,11 @@ export type BudgetLike = {
   readonly spent_usd?: number | undefined;
   readonly reserved_usd?: number | undefined;
   readonly resets_at?: string | undefined;
+  readonly enforcement?:
+    | {
+        readonly warning_only: boolean;
+      }
+    | undefined;
 };
 
 export const PERIOD_LABELS: Readonly<Record<BudgetPeriod, string>> = {
@@ -36,6 +41,25 @@ type BudgetStanding = {
 /** A reservation counts, because the gateway refuses requests against both. */
 export function budgetStanding(budget: BudgetLike): BudgetStanding {
   const { hard_limit_usd: hard, soft_limit_usd: soft } = budget;
+  if (budget.enforcement?.warning_only === true) {
+    const spent = budget.spent_usd;
+    const used =
+      spent === undefined ? null : spent + (budget.reserved_usd ?? 0);
+    const crossed = used !== null && soft !== null && used >= soft;
+    const warning =
+      soft === null
+        ? "Warnings only"
+        : `Warnings only · soft limit ${formatUsd(soft)}`;
+    return {
+      used: null,
+      severity: crossed ? "warning" : "ok",
+      word: null,
+      text:
+        used === null
+          ? warning
+          : `${formatRecordedUsd(used)} recorded · ${warning}`,
+    };
+  }
   if (budget.spent_usd === undefined) {
     return {
       used: null,

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import {
   fetchLlmJson,
+  fetchLlmOutcome,
   llmQueryKeys,
   mutateLlmJson,
   useLlmMutation,
@@ -32,7 +33,7 @@ export function sharedBudgetsQuery() {
   return queryOptions({
     queryKey: sharedBudgetsKey,
     queryFn: ({ signal }) =>
-      fetchLlmJson("/shared-budgets", z.array(SharedBudgetSchema), signal),
+      fetchLlmOutcome("/shared-budgets", z.array(SharedBudgetSchema), signal),
     retry: false,
     refetchInterval: REFRESH_MS,
   });

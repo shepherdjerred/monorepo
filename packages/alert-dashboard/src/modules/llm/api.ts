@@ -131,6 +131,27 @@ async function sendWrite(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
+export async function fetchLlmOutcome<T extends z.ZodType>(
+  path: string,
+  schema: T,
+  signal: AbortSignal,
+) {
+  try {
+    return {
+      kind: "data",
+      value: await fetchLlmJson(path, schema, signal),
+    } as const;
+  } catch (error) {
+    if (
+      error instanceof LlmApiError &&
+      [401, 403, 404, 501].includes(error.status)
+    ) {
+      return { kind: "unavailable", error } as const;
+    }
+    throw error;
+  }
+}
+
 export async function mutateLlmJson<T extends z.ZodType>(
   path: string,
   method: "POST" | "PUT" | "PATCH" | "DELETE",

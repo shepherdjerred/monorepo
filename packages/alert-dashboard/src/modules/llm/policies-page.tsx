@@ -98,7 +98,11 @@ export function LlmPoliciesPage(): React.JSX.Element {
       <PolicyStrip
         keys={keys.data}
         budgets={budgets.data}
-        sharedBudgets={sharedBudgets.data}
+        sharedBudgets={
+          sharedBudgets.data?.kind === "data"
+            ? sharedBudgets.data.value
+            : undefined
+        }
       />
       <Panel
         title="Virtual keys"

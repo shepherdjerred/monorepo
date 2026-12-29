@@ -13,7 +13,9 @@ import {
   UpdatePlanRequestSchema,
 } from "#modules/llm/reports/query-schema.ts";
 import {
+  BalanceSnapshotInputSchema,
   NonEmptyTextSchema,
+  OpenAiComplimentarySchema,
   ProviderSchema,
   TracesQuerySchema,
   UpsertSharedBudgetRequestSchema,
@@ -31,6 +33,7 @@ import {
 } from "#modules/llm/server-forward.ts";
 import {
   authorizeRequest,
+  PRIVATE_HEADERS,
   REPORT_TIMEOUT_MS,
   sendUpstream,
   validationErrorResponse,
@@ -64,6 +67,7 @@ const FIXED_REPORTS = ["/catalog", "/fleet/parity", "/keys"] as const;
 const PLAIN_READS = [
   "/finance/plans",
   "/finance/grants",
+  "/finance/balance-snapshots",
   "/shared-budgets",
 ] as const;
 
@@ -139,6 +143,35 @@ async function forwardDelete(
     : validationErrorResponse(context, id.error);
 }
 
+async function readOpenAiComplimentary(
+  context: Context,
+  runtime: GatewayRuntime,
+): Promise<Response> {
+  const authFailure = await authorizeRequest(context, runtime);
+  if (authFailure !== null) return authFailure;
+  const readTokens = runtime.config?.openAiComplimentaryTokens;
+  if (readTokens === undefined) {
+    return context.json(
+      { error: "OpenAI complimentary usage has not been configured in Hub" },
+      503,
+      PRIVATE_HEADERS,
+    );
+  }
+  try {
+    const response = OpenAiComplimentarySchema.parse({
+      tokens: await readTokens(),
+    });
+    return context.json(response, 200, PRIVATE_HEADERS);
+  } catch (error) {
+    runtime.config?.reportOpenAiComplimentaryFailure?.(context, error);
+    return context.json(
+      { error: "OpenAI complimentary usage is currently unavailable" },
+      502,
+      PRIVATE_HEADERS,
+    );
+  }
+}
+
 export function registerReportRoutes(routes: Hono, options: RouteOptions) {
   const { runtime, writeLimit } = options;
   const send = queuedReports();
@@ -203,6 +236,17 @@ export function registerReportRoutes(routes: Hono, options: RouteOptions) {
       bodySchema: UpdatePlanRequestSchema,
       upstreamPath: (provider) => `/admin/v1/finance/plans/${provider}`,
     }),
+  );
+  routes.get("/finance/openai-complimentary", (c) =>
+    readOpenAiComplimentary(c, runtime),
+  );
+  routes.post("/finance/balance-snapshots", writeLimit, (c) =>
+    forwardValidatedPost(
+      c,
+      runtime,
+      "/admin/v1/finance/balance-snapshots",
+      BalanceSnapshotInputSchema,
+    ),
   );
   routes.post("/finance/grants", writeLimit, (c) =>
     forwardValidatedPost(

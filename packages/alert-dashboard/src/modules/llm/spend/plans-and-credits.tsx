@@ -2,6 +2,7 @@
 import { Chip, Meter, State } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
+import { OpenAiComplimentaryUsage } from "#modules/llm/finance/credit-section.tsx";
 import { formatUsd, providerTitle } from "#modules/llm/presentation.ts";
 import { financeSummaryQuery } from "#modules/llm/reports/api.ts";
 import type { ProviderPosition } from "#modules/llm/reports/schema.ts";
@@ -106,6 +107,7 @@ export function PlansAndCredits({
   const finance = useQuery(financeSummaryQuery(range));
   return (
     <Panel title="Plans and credits" note="open a provider for its ledger">
+      <OpenAiComplimentaryUsage />
       <ReportBlock query={finance} label="Plans and credits">
         {({ providers }) =>
           providers.length === 0 ? (
