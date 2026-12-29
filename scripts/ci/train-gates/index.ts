@@ -59,7 +59,8 @@ const PROBES_AT_ONCE = 3;
 /** Turbo and Bun framing, and lines that report a pass. */
 const NOISE =
   /^(?:cache (?:hit|miss)|\$ |error: script "|jscpd \S+: \d+ clones)|: ok$/u;
-const TELLING = /\b(?:FAIL|ERROR|ceiling|floor|stale|violation)\b|PR #\d/u;
+const TELLING =
+  /\b(?:FAIL|ERROR|ceiling|floor|stale|violation)\b|PR #\d|^- (?:(?:tracked|retained) shell script|duplicate manifest source)\b/u;
 
 /** Keep file names ahead of Bun's code frame and the contents of shell diffs. */
 function shellFormatFiles(lines: readonly string[]): string[] {
