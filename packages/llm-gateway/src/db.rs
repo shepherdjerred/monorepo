@@ -1,6 +1,4 @@
-use crate::db_ledger::{
-    UPSERT_TRACE_ARCHIVE_SQL, insert_spend_event, unpriced_request_count_sql, upsert_trace_archive,
-};
+use crate::db_ledger::{insert_spend_event, unpriced_request_count_sql, upsert_trace_archive};
 use crate::db_usage::{
     SessionUsageQuery, SessionUsageSummary, decode_col as column, summarize_session_usage_mem,
     summarize_session_usage_pg,
@@ -230,7 +228,7 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn record_spend(&self, event: SpendEventRecord) -> Result<(), GatewayError> {
-        insert_spend_event(&event, false)
+        insert_spend_event(&event)
             .execute(&self.pool)
             .await
             .map_err(|err| map_sqlx_err("record_spend", err))?;
@@ -249,7 +247,7 @@ impl GatewayStore for PostgresStore {
              COALESCE(SUM(output_tokens), 0)::BIGINT AS total_output_tokens, \
              COUNT(*)::BIGINT AS request_count, ",
             unpriced_request_count_sql!(),
-            " FROM spend_events \
+            " FROM counted_spend \
              WHERE created_at >= $1 \
              GROUP BY caller, provider, billing_mode \
              ORDER BY total_cost_usd DESC",
@@ -534,7 +532,7 @@ impl GatewayStore for PostgresStore {
     }
 
     async fn record_trace_archive(&self, row: TraceArchiveRow) -> Result<(), GatewayError> {
-        upsert_trace_archive(UPSERT_TRACE_ARCHIVE_SQL, &row)
+        upsert_trace_archive(&row)
             .execute(&self.pool)
             .await
             .map_err(|err| map_sqlx_err("record_trace_archive", err))?;

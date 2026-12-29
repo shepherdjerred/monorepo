@@ -1,6 +1,4 @@
-use crate::admin_reports::{
-    TRACE_IMPORT_BODY_LIMIT_BYTES, daily_spend, import_traces, summarize_spend,
-};
+use crate::admin_reports::{daily_spend, summarize_spend};
 use crate::admin_usage;
 pub use crate::admin_usage::{SessionUsageQueryParams, TraceQueryParams};
 use crate::anthropic_batch::proxy::BatchProxy;
@@ -224,12 +222,10 @@ pub fn router(state: Arc<AdminState>) -> Router {
             get(finance::balance_snapshots).post(finance::add_balance_snapshot),
         )
         .route("/finance/backfill", post(finance::backfill))
+        .route("/finance/duplicates", post(finance::duplicates))
+        .route("/finance/billing-mode", post(finance::billing_mode))
         .route("/budgets/totals-check", get(reports::check_budget_totals))
         .route("/fleet/parity", get(reports::fleet_parity))
-        .route(
-            "/traces/import",
-            post(import_traces).layer(DefaultBodyLimit::max(TRACE_IMPORT_BODY_LIMIT_BYTES)),
-        )
         .route("/spend", get(summarize_spend))
         .route("/spend/daily", get(daily_spend))
         .route("/usage/sessions", get(admin_usage::summarize_session_usage))

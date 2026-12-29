@@ -73,7 +73,7 @@ impl Reports {
              md5({SESSION_KEY}) AS tie, {}, \
              array_agg(DISTINCT model) AS models, array_agg(DISTINCT {PROVIDER}) AS providers, \
              MIN(created_at) AS first_turn_at, MAX(created_at) AS last_turn_at, {TOTALS} \
-             FROM spend_events",
+             FROM counted_spend",
             [
                 "session_id",
                 "launch_id",
@@ -145,7 +145,7 @@ impl Reports {
         {
             let union = if nth == 0 { "" } else { " UNION ALL " };
             builder.push(format!(
-                "{union}(SELECT * FROM spend_events WHERE {others}{key} = "
+                "{union}(SELECT * FROM counted_spend WHERE {others}{key} = "
             ));
             builder.push_bind(session_key);
             builder.push(" ORDER BY created_at, id LIMIT ");

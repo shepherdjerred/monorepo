@@ -69,13 +69,11 @@ Subject ids are span attributes only. They must never become Prometheus labels â
 the LLM metrics carry bounded service/workload/provider/model/outcome labels by
 design, and Tempo is already the store for trace, session, and user ids.
 
-## Archive reader and shared trace schemas
+## Archive reader
 
 - `readArchiveObject` + `ArchiveConfig` (package root): SigV4-signed read-only
   SeaweedFS `GET` + gunzip helper used by Hub's `/llm` console to hydrate
   gateway-archived `.json.gz` payloads.
-- `./llm-traces`: Zod-only trace and archive-ingest schemas retained for
-  archive payload interoperability.
 
 ## Development
 

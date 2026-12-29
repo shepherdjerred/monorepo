@@ -15,14 +15,13 @@
     "./wrappers/claude-agent": "./src/claude-agent-wrapper.ts",
     "./wrappers/codex": "./src/codex-trace.ts",
     "./codex-jsonl": "./src/codex-jsonl.ts",
-    "./otel-globals": "./src/otel-globals.ts",
-    "./llm-traces": "./src/llm-traces/index.ts"
+    "./otel-globals": "./src/otel-globals.ts"
   },
   "scripts": {
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
-    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/llm-traces/index.test.ts test/unit",
-    "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage src/llm-traces/index.test.ts test/unit",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test/unit",
+    "test:coverage": "bun --no-install --bun vitest --config ../../vitest.config.ts run --coverage.reporter=text --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage --coverage test/unit",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:e2e:ci": "bun -e \"console.log('docker-e2e retired; awaiting woodpecker-config-extension rollout')\""
   },

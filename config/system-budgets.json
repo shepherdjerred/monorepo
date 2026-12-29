@@ -438,16 +438,16 @@
     "packages/llm-observability": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 3005,
-        "modules": 16,
+        "sourceLines": 2616,
+        "modules": 15,
         "transitivePairs": 35,
-        "edgesPerModule": 1.94,
-        "exports": 159,
-        "entryPoints": 10,
+        "edgesPerModule": 2.07,
+        "exports": 105,
+        "entryPoints": 9,
         "versionedIds": 0,
-        "workspaceDeps": 5
+        "workspaceDeps": 6
       },
-      "reason": null
+      "reason": "Requirement: remove the retired client-side trace-import module now that llm-gateway owns spend recording directly. Reuse: llm-gateway ledger and correction endpoints are the single source of truth. Deleted in exchange: removed packages/llm-observability/src/llm-traces/index.ts and index.test.ts (sourceLines 3005->2616, exports 159->105, modules 16->15), which raised edgesPerModule 1.94->2.07 purely from the smaller module denominator."
     },
     "packages/llm-runtime": {
       "mode": "growing",

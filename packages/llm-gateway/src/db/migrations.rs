@@ -145,6 +145,16 @@ impl MigrationSource<'static> for EmbeddedMigrations {
                     "balance_snapshots",
                     include_str!("../../migrations/0020_balance_snapshots.sql"),
                 ),
+                (
+                    21,
+                    "spend_corrections",
+                    include_str!("../../migrations/0021_spend_corrections.sql"),
+                ),
+                (
+                    22,
+                    "validate_spend_corrections",
+                    include_str!("../../migrations/0022_validate_spend_corrections.sql"),
+                ),
             ]
             .into_iter()
             .map(|(version, description, sql)| {

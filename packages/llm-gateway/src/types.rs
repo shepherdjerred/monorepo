@@ -23,7 +23,7 @@ pub use alias::{
 };
 pub use recorded_provider::{RecordedProvider, RetiredProvider};
 pub use rejection::{PolicyRejection, RejectionReason};
-pub use store::{GatewayStore, SpendLedger, TelemetrySink, TraceImportOutcome};
+pub use store::{GatewayStore, SpendLedger, TelemetrySink};
 pub use trace_query::{TraceCursor, TraceQuery};
 pub use turn_filter::TurnFilter;
 

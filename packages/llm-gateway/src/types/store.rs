@@ -10,19 +10,7 @@ use crate::types::passthrough::UnrecordedReason;
 use crate::types::routing::FallbackAttempt;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-
-/// Counts returned by [`SpendLedger::import_legacy_traces`].
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TraceImportOutcome {
-    /// Rows whose `(trace_id, span_id)` was not yet indexed.
-    pub inserted_traces: u64,
-    /// Identities already present and left untouched, under the legacy response field name.
-    pub updated_traces: u64,
-    /// Spend events written for newly inserted rows.
-    pub inserted_spend_events: u64,
-}
 
 #[async_trait]
 pub trait GatewayStore: LimitStore {
@@ -93,7 +81,7 @@ pub trait GatewayStore: LimitStore {
     async fn query_traces(&self, query: TraceQuery) -> Result<Vec<TraceArchiveRow>, GatewayError>;
 }
 
-/// Spend reporting and legacy import for the admin API.
+/// Spend reporting for the admin API.
 #[async_trait]
 pub trait SpendLedger: Send + Sync {
     async fn daily_spend(
@@ -101,10 +89,6 @@ pub trait SpendLedger: Send + Sync {
         since: DateTime<Utc>,
         until: DateTime<Utc>,
     ) -> Result<Vec<DailySpendRow>, GatewayError>;
-    async fn import_legacy_traces(
-        &self,
-        rows: Vec<(TraceArchiveRow, SpendEventRecord)>,
-    ) -> Result<TraceImportOutcome, GatewayError>;
 }
 
 #[async_trait]

@@ -278,7 +278,7 @@ impl Finance {
                     COALESCE(SUM(complimentary_discount_usd) \
                       FILTER (WHERE billing_mode = 'api'), 0)::float8, \
                     COALESCE(SUM(cost_usd) FILTER (WHERE billing_mode = 'subscription'), 0)::float8 \
-             FROM spend_events WHERE created_at >= $1 AND created_at < $2 GROUP BY 1, 2",
+             FROM counted_spend WHERE created_at >= $1 AND created_at < $2 GROUP BY 1, 2",
         )
         .bind(day_start(from))
         .bind(span.end());

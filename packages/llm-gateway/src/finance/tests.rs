@@ -2,10 +2,12 @@ use super::backfill::{BackfillReport, BackfillRequest};
 use super::*;
 use crate::admin::tests::test_catalog;
 use crate::anthropic_batch::test_store::IsolatedSchema;
-use crate::types::limits::LimitStore;
-use crate::types::{BudgetPeriod, CreateVirtualKeyInput, GatewayStore};
+use crate::types::{BudgetPeriod, CreateVirtualKeyInput, GatewayStore, limits::LimitStore};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+mod billing_mode;
+mod duplicates;
 
 struct Fixture {
     schema: IsolatedSchema,

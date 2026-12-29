@@ -704,7 +704,7 @@
     "packages/homelab/src/cdk8s/config/bazarr/zimuku.py": 522,
     "packages/landing-pages/src/items/the-storm/landing.css": 557,
     "packages/llm-gateway/src/connect.rs": 920,
-    "packages/llm-gateway/src/db.rs": 919,
+    "packages/llm-gateway/src/db.rs": 917,
     "packages/macos-cross-compiler/applebuild/Sources/applebuild/Build.swift": 673,
     "packages/macos-machine-vitals/Sources/VitalsCore/MacCollector.swift": 516,
     "packages/macos-machine-vitals/Sources/VitalsCore/PrometheusCollector.swift": 545,
