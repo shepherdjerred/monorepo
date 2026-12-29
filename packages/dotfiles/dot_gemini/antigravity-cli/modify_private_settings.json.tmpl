@@ -1,4 +1,8 @@
 {{- $prefs := include "agent-policy/agent-preferences.json" | fromJson -}}
+{{- if and (eq .chezmoi.os "darwin") (eq .profile "agent-host") -}}
+{{-   $_ := unset $prefs.agy.json.set "model" -}}
+{{-   $_ := unset $prefs.agy.json.set "enableTerminalSandbox" -}}
+{{- end -}}
 {{- $script := joinPath .chezmoi.homeDir ".local/share/agent-statusline.mjs" -}}
 {{- $_ := set $prefs.agy.json.set.statusLine "command" (printf "bun %s agy" (quote $script)) -}}
 {{- template "modify-json.py.tmpl" $prefs.agy.json -}}
