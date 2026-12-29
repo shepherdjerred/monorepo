@@ -38,7 +38,7 @@ public final class GuestService {
     }
     var held = town.orElseThrow();
     var role = held.roleOf(actor).orElseThrow();
-    if (!role.manages()) {
+    if (!role.manages() && !state().charter(held.id()).memberGuests()) {
       return Result.err(List.of(new TownProblem.CannotManageGuests(role)));
     }
     if (held.roleOf(target.id()).isPresent()
@@ -49,12 +49,7 @@ public final class GuestService {
       return Result.err(List.of(new TownProblem.Busy()));
     }
     var pass = new GuestPass(held.id(), target.id(), actor, now().plus(length));
-    return Result.ok(
-        settling.persist(
-            pass,
-            settling.store().saveGuestPass(pass),
-            Settling.Busy.of(held, Set.of()),
-            () -> state().guests().putGuestPass(pass)));
+    return Result.ok(new AccessService(settling).visitor(actor, held, pass, false));
   }
 
   /** Takes {@code target}'s guest pass in {@code actor}'s town back, at once. */
@@ -77,10 +72,7 @@ public final class GuestService {
     }
     state().guests().removeGuestPass(held.id(), target.id());
     return Result.ok(
-        settling.persist(
-            existing.orElseThrow(),
-            settling.store().deleteGuestPass(held.id(), target.id()),
-            Settling.Busy.of(held, Set.of())));
+        new AccessService(settling).visitor(actor, held, existing.orElseThrow(), true));
   }
 
   /**

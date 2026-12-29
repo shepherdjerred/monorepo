@@ -9,10 +9,10 @@ import com.shepherdjerred.thestorm.chat.domain.LineTemplate;
  * and {@code <message>}.
  */
 public record ChannelFormats(
-    String global, String war, String staff, String town, String team, String dead) {
+    String global, String war, String staff, String town, String nation, String team, String dead) {
 
   public ChannelFormats {
-    for (var format : new String[] {global, war, staff, town, team, dead}) {
+    for (var format : new String[] {global, war, staff, town, nation, team, dead}) {
       ChatFormat.channelTemplate(format);
     }
   }
@@ -25,6 +25,7 @@ public record ChannelFormats(
           case WAR -> war;
           case STAFF -> staff;
           case TOWN -> town;
+          case NATION -> nation;
           case TEAM -> team;
           case DEAD -> dead;
         });

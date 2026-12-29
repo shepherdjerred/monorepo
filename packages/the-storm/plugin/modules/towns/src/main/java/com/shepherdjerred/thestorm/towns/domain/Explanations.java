@@ -53,9 +53,17 @@ public final class Explanations {
       case ClaimProblem.OwnedByOtherTown(var town) ->
           TownsCopy.explainClaimOwnedByOtherTown(townName.apply(town));
       case ClaimProblem.Busy() -> BUSY;
+      case ClaimProblem.InvalidRadius(var maximum) -> TownsCopy.expansionRadius(maximum);
+      case ClaimProblem.ChangedPreview() -> TownsCopy.expansionExpired();
+      case ClaimProblem.OutpostOnly() -> TownsCopy.expansionOutpostOnly();
+      case ClaimProblem.NoSlot() -> TownsCopy.expansionNoSlot();
+      case ClaimProblem.PublicRoute() -> TownsCopy.expansionPublicRoute();
       case ClaimProblem.TrustsMember(var player) -> TownsCopy.explainClaimTrustsMember(player);
       case ClaimProblem.AlreadyTrusted(var player) -> TownsCopy.explainClaimAlreadyTrusted(player);
       case ClaimProblem.NotTrusted(var player) -> TownsCopy.explainClaimNotTrusted(player);
+      case ClaimProblem.FixedCenter() -> TownsCopy.explainClaimFixedCenter();
+      case ClaimProblem.OutsideBuildersOff() -> TownsCopy.explainClaimOutsideBuildersOff();
+      case ClaimProblem.UnavailableHome() -> TownsCopy.explainClaimUnavailableHome();
       case ClaimProblem.AlreadyPersonal() -> TownsCopy.explainClaimAlreadyPersonal();
       case ClaimProblem.AlreadyShared() -> TownsCopy.explainClaimAlreadyShared();
       case ClaimProblem.NotYourChunk() -> TownsCopy.explainClaimNotYourChunk();
@@ -80,6 +88,7 @@ public final class Explanations {
       case TownProblem.NotOwner(var role) -> TownsCopy.explainTownNotOwner(article(role));
       case TownProblem.ConfirmationMismatch(var town) ->
           TownsCopy.explainTownConfirmationMismatch(town);
+      case TownProblem.LeaveNation() -> TownsCopy.nationLeaveFirst();
       case TownProblem.Busy() -> BUSY;
       case TownProblem.NoSuchTown(var name) -> TownsCopy.explainTownNoSuchTown(name);
       case TownProblem.NotInvited(var town) -> TownsCopy.explainTownNotInvited(town);

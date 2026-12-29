@@ -27,10 +27,12 @@ import com.shepherdjerred.thestorm.towns.domain.TownsConfig;
 import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimLimits;
 import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
+import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.lock.JoinShareNotice;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAccess;
 import com.shepherdjerred.thestorm.towns.domain.parcel.ParcelsConfig;
 import com.shepherdjerred.thestorm.towns.domain.parcel.PlotRecovery;
+import com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel;
 import com.shepherdjerred.thestorm.towns.domain.protection.DenialThrottle;
 import com.shepherdjerred.thestorm.towns.domain.protection.ProtectionEngine;
 import com.shepherdjerred.thestorm.towns.domain.world.Neighbourhood;
@@ -100,6 +102,11 @@ public final class TownsPaper {
             config.claims(),
             ClaimLimits.holding(config.claims().limits(), config.camps().chunks()));
     var towns = new TownService(loaded.settling(), claiming, levels);
+    new GrantSupport(context, towns, loaded.locks()).install();
+    towns.onShared((actor, other) ->
+        services
+            .find(com.shepherdjerred.thestorm.core.players.FriendDiscovery.class)
+            .ifPresent(tips -> tips.shared(actor, other, false)));
     services
         .require(TrackSignals.class)
         .subscribePurchases(grant -> onTrackPurchased(server, towns, config, grant));
@@ -111,17 +118,14 @@ public final class TownsPaper {
             new MembershipService.Hooks(
                 levels,
                 claiming.limits(),
-                (townId, player, lockIds) -> {
-                  var owner = state.town(townId).orElseThrow().owner();
-                  loaded.locks().applyCommittedHandover(lockIds, player, owner);
-                },
+                MembershipService.Departures.NONE,
                 loaded.locks()::isSettling,
                 (town, player, inviter) -> {
-                  towns.memberJoined(town, player);
-                  inviter.ifPresent(towns::invitationAccepted);
+                  towns.milestones().memberJoined(town, player);
+                  inviter.ifPresent(towns.milestones()::invitationAccepted);
                   sharedLocks.joined(town, player, inviter);
                 },
-                towns::memberInvited),
+                towns.milestones()::memberInvited),
             config.camps().members());
     var treasury = new Treasury(towns, members, services.require(Wallets.class));
     var _ =
@@ -147,10 +151,7 @@ public final class TownsPaper {
                         .COOLDOWN_MILLIS)),
             new Notices.Clock(context.time(), context.scheduler()),
             new Notices.Delivery(
-                server,
-                services.require(com.shepherdjerred.thestorm.core.players.PlayerDirectory.class),
-                services,
-                context.logger()));
+                server, services.require(PlayerDirectory.class), services, context.logger()));
     var plugin = context.plugin();
     var culprits =
         new Culprits(
@@ -237,22 +238,19 @@ public final class TownsPaper {
         com.shepherdjerred.thestorm.core.protection.ManagedTrades.class,
         location -> {
           var land = guard.land(location);
-          return !(land instanceof com.shepherdjerred.thestorm.towns.domain.land.Land.WorkLand)
-              && (!(land.underlyingLand()
-                      instanceof
-                      com.shepherdjerred.thestorm.towns.domain.land.Land.ParcelLand(var parcel))
-                  || parcel.phase()
-                      == com.shepherdjerred.thestorm.towns.domain.parcel.ProtectedParcel.Phase
-                          .ACTIVE);
+          if (land instanceof Land.WorkLand) return false;
+          return !(land.underlyingLand() instanceof Land.ParcelLand(var parcel))
+              || parcel.phase() == ProtectedParcel.Phase.ACTIVE;
         });
     var kinds = new BlockKinds();
     var placers = new Placers(new NamespacedKey(plugin, "placed_by"));
     var guestBuilds = new GuestBuilds(new NamespacedKey(plugin, "guest_placed"));
+    var access = new LockAccess(state, lockFriends, context.time());
     var locks =
         new LockGuard(
             new LockGuard.Parts(
                 loaded.locks().book(),
-                new LockAccess(state, lockFriends),
+                access,
                 kinds,
                 notices,
                 state,
@@ -269,6 +267,10 @@ public final class TownsPaper {
                 context, towns, state, config.camps(), sealed, config.claims().worlds(), borders));
     campLife.start();
     var alerting = new LockListener.Alerting(server, context.time());
+    var workshop =
+        new LockWorkshop(
+            new LockEdits(context, loaded.locks(), state, locks),
+            new LockWorkshop.Parts(loaded.locks(), locks, state, names));
     var lockListener =
         new LockListener(
             locks,
@@ -277,7 +279,7 @@ public final class TownsPaper {
                 placers,
                 context.random(),
                 context.scheduler(),
-                services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
+                services.require(Wallets.class),
                 context.logger()),
             alerting);
     var drops = new Drops(new NamespacedKey(plugin, "death_drop"));
@@ -304,7 +306,8 @@ public final class TownsPaper {
                 guard,
                 kinds,
                 services.require(com.shepherdjerred.thestorm.core.players.VisitPass.class)),
-            new WorldListener(guard, kinds, placers),
+            new PortalClearance(towns.land()::portalReserved),
+            new WorldListener(guard, kinds, placers, drops),
             new ParcelInventoryListener(guard),
             new FireListener(guard, kinds),
             new MobListener(
@@ -322,11 +325,11 @@ public final class TownsPaper {
                     areaModes,
                     context.time(),
                     context.hud().actionBars())),
+            workshop,
             lockListener,
             new RedstoneLockListener(locks, alerting, context.logger()),
             new LockHeld(lockListener),
-            new LockSettingsListener(
-                loaded.locks(), lockFriends, context.scheduler(), new LookedAtLock(locks)),
+            new LockSettingsListener(loaded.locks(), lockFriends, context.scheduler(), workshop),
             new JoinListener(towns, levels, memberCommands, campLife),
             campLife,
             borders,
@@ -354,7 +357,7 @@ public final class TownsPaper {
             new TownCommands.Parts(
                 memberCommands,
                 new TreasuryCommands(
-                    treasury, services.require(MoneyFormatter.class), context.logger()),
+                    towns, treasury, services.require(MoneyFormatter.class), context.logger()),
                 treasury,
                 levels,
                 runtime,
@@ -364,14 +367,16 @@ public final class TownsPaper {
                     members,
                     loaded.settling(),
                     new TownAdminCommands.Parts(names, runtime, grants)),
-                new GuestCommands(towns, names, runtime)));
+                new GuestCommands(towns, names, runtime),
+                new VisitorView(state, locks, access, new VisitorView.Markers(drops, guestBuilds)),
+                services.require(com.shepherdjerred.thestorm.towns.app.OutpostStore.class)));
     TownsPermissions.register(plugin.getServer().getPluginManager());
     var lockCommands =
         new LockCommands(
             loaded.locks(),
             locks,
-            services.require(com.shepherdjerred.thestorm.economy.app.Wallets.class),
-            new LockCommands.Parts(guard, kinds, placers, names, runtime, lockFriends));
+            services.require(Wallets.class),
+            new LockCommands.Parts(guard, kinds, placers, names, runtime, lockFriends, workshop));
     var settingsMenus =
         new TownSettingsMenus(
             context,
@@ -455,7 +460,7 @@ public final class TownsPaper {
           state
               .named(town)
               .orElseThrow(() -> new IllegalStateException("a saved join names no town: " + town));
-      JoinShareNotice.text(locks.book().sharedWithTown(player), joined.isCamp())
+      JoinShareNotice.text(locks.book().sharedWithTown(player, joined.id()), joined.isCamp())
           .ifPresent(text -> online.sendMessage(Notices.info(Notices.LOCKS, text)));
     };
   }

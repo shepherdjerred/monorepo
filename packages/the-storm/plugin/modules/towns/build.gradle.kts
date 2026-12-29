@@ -15,6 +15,8 @@ tasks.test {
 }
 
 dependencies {
+  // Nation chat is available only when Chat's membership registry is installed.
+  implementation(project(":chat"))
   // Town treasuries are economy accounts, paid through the Wallets port.
   implementation(project(":economy"))
   // Founding needs Governor I, and the owner's Governor level sets the claim limit.

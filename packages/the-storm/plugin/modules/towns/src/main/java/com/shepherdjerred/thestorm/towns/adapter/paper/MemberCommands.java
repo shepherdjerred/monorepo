@@ -42,6 +42,12 @@ final class MemberCommands {
   private static final String TOWN = "town";
 
   private final MembershipService members;
+  private final MemberReviews reviews;
+
+  MemberReviews reviews() {
+    return reviews;
+  }
+
   private final TownService towns;
   private final Names names;
   private final TownCommands.Services runtime;
@@ -52,6 +58,7 @@ final class MemberCommands {
     this.towns = towns;
     this.names = names;
     this.runtime = runtime;
+    reviews = new MemberReviews(towns, members, this);
   }
 
   Names names() {
@@ -68,15 +75,10 @@ final class MemberCommands {
         .then(
             Commands.literal("leave")
                 .executes(context -> TownCommands.asPlayer(context, this::leave)))
-        .then(named("kick", this::kick))
-        .then(named("promote", this::promote))
-        .then(named("demote", this::demote))
-        .then(
-            named("transfer", this::requestTransfer)
-                .then(
-                    Commands.literal("confirm")
-                        .executes(
-                            context -> TownCommands.asPlayer(context, this::confirmTransfer))))
+        .then(reviewed("kick"))
+        .then(reviewed("promote"))
+        .then(reviewed("demote"))
+        .then(reviewed("transfer"))
         .then(
             Commands.literal("rename")
                 .then(
@@ -90,6 +92,16 @@ final class MemberCommands {
                 .executes(context -> TownCommands.asPlayer(context, this::infoOwn)));
   }
 
+  private LiteralArgumentBuilder<CommandSourceStack> reviewed(String action) {
+    return named(action, (actor, target) -> reviews.preview(actor, action, target, LandPrompt.CHAT))
+        .then(
+            Commands.literal("confirm")
+                .executes(ctx -> TownCommands.asPlayer(ctx, p -> reviews.confirm(p, action))))
+        .then(
+            Commands.literal("cancel")
+                .executes(ctx -> TownCommands.asPlayer(ctx, reviews::cancel)));
+  }
+
   /** {@code /town <literal> <player>}, running {@code action} once the player is found. */
   private LiteralArgumentBuilder<CommandSourceStack> named(
       String literal, BiConsumer<Player, PlayerRef> action) {
@@ -101,7 +113,7 @@ final class MemberCommands {
                     TownCommands.asPlayer(
                         context,
                         player ->
-                            names.resolve(
+                            reviews.resolve(
                                 player,
                                 getString(context, TownCommands.PLAYER),
                                 target -> action.accept(player, target)))));
@@ -191,13 +203,9 @@ final class MemberCommands {
     runtime.report(player, result, town -> Notices.success(TownsCopy.townDemoted(target.name())));
   }
 
-  void requestTransfer(Player player, PlayerRef target) {
+  void transfer(Player player, PlayerRef target) {
     switch (members.requestTransfer(player.getUniqueId(), target)) {
-      case Result.Ok<Town, List<TownProblem>>(var town) ->
-          player.sendMessage(
-              Notices.info(
-                  TownsCopy.townTransferPrompt(
-                      town.name(), target.name(), Explanations.wait(members.transferWindow()))));
+      case Result.Ok<Town, List<TownProblem>>(var _) -> confirmTransfer(player);
       case Result.Err<Town, List<TownProblem>>(var problems) -> runtime.refuse(player, problems);
     }
   }
@@ -288,7 +296,12 @@ final class MemberCommands {
           return holders.isEmpty()
               ? ""
               : TownsCopy.townInfoRoleGroup(
-                  role.name().toLowerCase(Locale.ROOT), String.join(", ", holders));
+                  switch (role) {
+                    case OWNER -> TownsCopy.commonRoleMayor();
+                    case ASSISTANT -> TownsCopy.commonRoleSteward();
+                    case MEMBER -> role.name().toLowerCase(Locale.ROOT);
+                  },
+                  String.join(", ", holders));
         })
         .filter(part -> !part.isEmpty())
         .collect(joining("; "));

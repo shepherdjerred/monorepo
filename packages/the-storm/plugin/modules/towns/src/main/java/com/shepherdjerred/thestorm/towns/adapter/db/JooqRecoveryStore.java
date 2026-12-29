@@ -6,14 +6,19 @@ import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWN
 
 import com.shepherdjerred.thestorm.core.config.StrictYaml;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.towns.adapter.archive.AuxiliaryArchive;
 import com.shepherdjerred.thestorm.towns.adapter.db.generated.tables.records.TownsPlotRecoveriesRecord;
 import com.shepherdjerred.thestorm.towns.app.RecoveryStore;
+import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.parcel.Blob;
 import com.shepherdjerred.thestorm.towns.domain.parcel.PlotRecovery;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Snapshots, plot release and placement checkpoints share the database writer. */
@@ -23,6 +28,38 @@ public final class JooqRecoveryStore implements RecoveryStore {
 
   public JooqRecoveryStore(StormDatabase database) {
     this.database = database;
+  }
+
+  /** One startup transaction precedes every attempt to resume a world-changing recovery. */
+  public CompletableFuture<Integer> migrateLockArchives(Collection<Lock> locks) {
+    var snapshot = List.copyOf(locks);
+    return database.write(dsl -> {
+      var table = TOWNS_PLOT_RECOVERIES;
+      var pending =
+          dsl.select(table.RECOVERY_ID, table.OWNER_ID, table.STATE, table.AUXILIARY)
+              .from(table)
+              .where(table.STATE.in("SNAPSHOT", "PLACING", "ROLLING_BACK"))
+              .fetch();
+      if (pending.isEmpty()) return 0;
+      var live =
+          snapshot.stream().collect(Collectors.toUnmodifiableMap(Lock::id, Function.identity()));
+      var upgraded = 0;
+      for (var row : pending) {
+        var archive =
+            AuxiliaryArchive.migrateLocks(
+                row.value4(),
+                UUID.fromString(row.value2()),
+                PlotRecovery.State.valueOf(row.value3()),
+                live);
+        if (archive.isEmpty()) continue;
+        upgraded +=
+            dsl.update(table)
+                .set(table.AUXILIARY, archive.orElseThrow())
+                .where(table.RECOVERY_ID.eq(row.value1()))
+                .execute();
+      }
+      return upgraded;
+    });
   }
 
   @Override

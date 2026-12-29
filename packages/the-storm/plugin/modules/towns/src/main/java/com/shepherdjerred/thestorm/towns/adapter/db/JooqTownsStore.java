@@ -4,18 +4,14 @@ import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWN
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_CLAIM;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_CLAIM_FLAG;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_CLAIM_TRUST;
-import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK;
-import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK_BLOCK;
-import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK_RESTORATION;
-import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LOCK_TRUST;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_MEMBER;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_PENDING_PAYOUT;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_TOWN;
-import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.towns.app.HeritageTownImport;
+import com.shepherdjerred.thestorm.towns.app.LandReceipt;
 import com.shepherdjerred.thestorm.towns.app.TownPayout;
 import com.shepherdjerred.thestorm.towns.app.TownRoles;
 import com.shepherdjerred.thestorm.towns.app.TownsSnapshot;
@@ -48,7 +44,7 @@ import org.jooq.impl.DSL;
  * the load reads everything in one transaction so it sees one consistent state. Stored values that
  * do not parse (an unknown role or flag, a malformed id) fail the load rather than being skipped.
  */
-public final class JooqTownsStore extends JooqGuestRecords implements TownRoles {
+public final class JooqTownsStore extends JooqLand implements TownRoles {
 
   private final StormDatabase database;
   private final CopyOnWriteArrayList<Runnable> roleListeners = new CopyOnWriteArrayList<>();
@@ -181,17 +177,22 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     }
     var claims =
         dsl.selectFrom(TOWNS_CLAIM)
-            .orderBy(TOWNS_CLAIM.CLAIMED_AT, TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X)
+            .orderBy(
+                TOWNS_CLAIM.CLAIMED_AT, TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
             .fetch(row -> {
               var chunk = new ChunkPos(row.getWorld(), row.getChunkX(), row.getChunkZ());
               return new Claim(
                   chunk,
                   UUID.fromString(row.getTownId()),
-                  new ClaimFlags(flags.getOrDefault(chunk, Set.of())),
+                  new ClaimFlags(flags.getOrDefault(chunk, Set.of()), row.getFriendsOff() == 1),
                   trusted.getOrDefault(chunk, Set.of()),
                   Optional.ofNullable(row.getResidentId()).map(UUID::fromString));
             });
-    return new TownsSnapshot(towns, claims, passes(dsl), alliances(dsl));
+    return new TownsSnapshot(
+        towns,
+        claims,
+        new TownsSnapshot.Agreements(passes(dsl), alliances(dsl)),
+        JooqLand.loadLand(dsl));
   }
 
   @Override
@@ -217,7 +218,7 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     return reportRoles(write(dsl -> saveTown(dsl, town)));
   }
 
-  /** Membership and lock ownership change in the same SQLite transaction. */
+  /** Leaving releases land permissions. Ownership and explicit lock grants stay with the player. */
   @Override
   public CompletableFuture<Set<UUID>> saveDeparture(Town town, UUID departed) {
     if (town.members().containsKey(departed)) {
@@ -232,6 +233,7 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
             throw new IllegalStateException("departed player is not a stored member of this town");
           }
           saveTown(dsl, town);
+          JooqLandAccess.depart(dsl, town.id(), departed);
           dsl.deleteFrom(TOWNS_CLAIM_TRUST)
               .where(TOWNS_CLAIM_TRUST.PLAYER_ID.eq(departed.toString()))
               .and(
@@ -244,54 +246,16 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
                               .from(TOWNS_CLAIM)
                               .where(TOWNS_CLAIM.TOWN_ID.eq(town.id().toString()))))
               .execute();
-          var blocks = TOWNS_LOCK_BLOCK.as("blocks");
-          var claims = TOWNS_CLAIM.as("claims");
-          var onTownLand =
-              DSL.selectOne()
-                  .from(claims)
-                  .where(claims.TOWN_ID.eq(town.id().toString()))
-                  .and(claims.WORLD.eq(blocks.WORLD))
-                  .and(blocks.X.ge(claims.CHUNK_X.mul(16)))
-                  .and(blocks.X.lt(claims.CHUNK_X.add(1).mul(16)))
-                  .and(blocks.Z.ge(claims.CHUNK_Z.mul(16)))
-                  .and(blocks.Z.lt(claims.CHUNK_Z.add(1).mul(16)));
-          var ownedBlock = DSL.selectOne().from(blocks).where(blocks.LOCK_ID.eq(TOWNS_LOCK.ID));
-          var outsideBlock =
-              DSL.selectOne()
-                  .from(blocks)
-                  .where(blocks.LOCK_ID.eq(TOWNS_LOCK.ID))
-                  .andNotExists(onTownLand);
-          var ids =
-              dsl.select(TOWNS_LOCK.ID)
-                  .from(TOWNS_LOCK)
-                  .where(TOWNS_LOCK.OWNER_ID.eq(departed.toString()))
-                  .andNotExists(
-                      DSL.selectOne()
-                          .from(TOWNS_LOCK_RESTORATION)
-                          .where(TOWNS_LOCK_RESTORATION.LOCK_ID.eq(TOWNS_LOCK.ID)))
-                  .andExists(ownedBlock)
-                  .andNotExists(outsideBlock)
-                  .fetchSet(TOWNS_LOCK.ID);
-          if (!ids.isEmpty()) {
-            dsl.update(TOWNS_LOCK)
-                .set(TOWNS_LOCK.OWNER_ID, town.owner().toString())
-                .where(TOWNS_LOCK.ID.in(ids))
-                .execute();
-            dsl.deleteFrom(TOWNS_LOCK_TRUST)
-                .where(TOWNS_LOCK_TRUST.LOCK_ID.in(ids))
-                .and(TOWNS_LOCK_TRUST.PLAYER_ID.eq(town.owner().toString()))
-                .execute();
-          }
           dsl.update(TOWNS_CLAIM)
               .set(TOWNS_CLAIM.RESIDENT_ID, (String) null)
               .where(TOWNS_CLAIM.TOWN_ID.eq(town.id().toString()))
               .and(TOWNS_CLAIM.RESIDENT_ID.eq(departed.toString()))
               .execute();
-          return ids.stream().map(UUID::fromString).collect(toUnmodifiableSet());
+          return Set.<UUID>of();
         }));
   }
 
-  private static void saveTown(DSLContext dsl, Town town) {
+  static void saveTown(DSLContext dsl, Town town) {
     var id = town.id().toString();
     var updated =
         dsl.update(TOWNS_TOWN).set(TownColumns.of(town)).where(TOWNS_TOWN.ID.eq(id)).execute();
@@ -300,6 +264,7 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     }
     dsl.deleteFrom(TOWNS_MEMBER).where(TOWNS_MEMBER.TOWN_ID.eq(id)).execute();
     insertMembers(dsl, town);
+    if (!town.isCamp()) JooqLand.anchor(dsl, id);
   }
 
   private static void insertMembers(DSLContext dsl, Town town) {
@@ -314,6 +279,7 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
 
   /** Deletes a town or camp and everything that belongs to it; fails when it is not stored. */
   private static void deleteTownRows(DSLContext dsl, String id) {
+    JooqLand.delete(dsl, id);
     var chunks =
         DSL.select(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
             .from(TOWNS_CLAIM)
@@ -368,16 +334,20 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
   @Override
   public CompletableFuture<Optional<String>> notice(UUID player) {
     return database.write(dsl ->
-        Optional.ofNullable(
-            dsl.select(TOWNS_CAMP_NOTICE.MESSAGE)
-                .from(TOWNS_CAMP_NOTICE)
-                .where(TOWNS_CAMP_NOTICE.PLAYER_ID.eq(player.toString()))
-                .fetchOne(TOWNS_CAMP_NOTICE.MESSAGE)));
+        JooqNations.notice(
+            dsl,
+            player,
+            Optional.ofNullable(
+                dsl.select(TOWNS_CAMP_NOTICE.MESSAGE)
+                    .from(TOWNS_CAMP_NOTICE)
+                    .where(TOWNS_CAMP_NOTICE.PLAYER_ID.eq(player.toString()))
+                    .fetchOne(TOWNS_CAMP_NOTICE.MESSAGE))));
   }
 
   @Override
   public CompletableFuture<Void> clearNotice(UUID player) {
     return write(dsl -> {
+      dsl.execute("delete from towns_alliance_notice where player_id=?", player.toString());
       dsl.deleteFrom(TOWNS_CAMP_NOTICE)
           .where(TOWNS_CAMP_NOTICE.PLAYER_ID.eq(player.toString()))
           .execute();
@@ -413,25 +383,10 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     });
   }
 
-  @Override
-  public CompletableFuture<Void> addClaim(Claim claim, Instant at) {
-    return write(dsl -> insertClaim(dsl, claim, at));
-  }
-
-  @Override
-  public CompletableFuture<Void> addClaimAndSaveTown(Claim claim, Instant at, Town town) {
-    if (!claim.townId().equals(town.id())) {
-      throw new IllegalArgumentException("claim and town ids differ");
-    }
-    return write(dsl -> {
-      insertClaim(dsl, claim, at);
-      saveTown(dsl, town);
-    });
-  }
-
-  private static void insertClaim(DSLContext dsl, Claim claim, Instant at) {
+  static void insertClaim(DSLContext dsl, Claim claim, Instant at) {
     var chunk = claim.chunk();
     dsl.insertInto(TOWNS_CLAIM)
+        .set(TOWNS_CLAIM.FRIENDS_OFF, claim.flags().friendsOff() ? 1 : 0)
         .set(TOWNS_CLAIM.WORLD, chunk.world())
         .set(TOWNS_CLAIM.CHUNK_X, chunk.x())
         .set(TOWNS_CLAIM.CHUNK_Z, chunk.z())
@@ -440,23 +395,6 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
         .set(TOWNS_CLAIM.RESIDENT_ID, claim.resident().map(UUID::toString).orElse(null))
         .execute();
     insertSettings(dsl, claim);
-  }
-
-  @Override
-  public CompletableFuture<Void> removeClaim(ChunkPos chunk) {
-    return write(dsl -> {
-      deleteSettings(dsl, chunk);
-      var deleted =
-          dsl.deleteFrom(TOWNS_CLAIM)
-              .where(
-                  TOWNS_CLAIM.WORLD.eq(chunk.world()),
-                  TOWNS_CLAIM.CHUNK_X.eq(chunk.x()),
-                  TOWNS_CLAIM.CHUNK_Z.eq(chunk.z()))
-              .execute();
-      if (deleted != 1) {
-        throw new IllegalStateException("claim " + chunk + " is not stored");
-      }
-    });
   }
 
   @Override
@@ -469,7 +407,12 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     return write(dsl -> claims.forEach(claim -> saveClaim(dsl, claim)));
   }
 
-  private static void saveClaim(DSLContext dsl, Claim claim) {
+  @Override
+  public CompletableFuture<Optional<LandReceipt>> landReceipt(UUID operation) {
+    return database.write(dsl -> JooqLandAccess.receipt(dsl, operation));
+  }
+
+  static void saveClaim(DSLContext dsl, Claim claim) {
     var chunk = claim.chunk();
     var stored =
         dsl.fetchExists(
@@ -481,9 +424,11 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     if (!stored) {
       throw new IllegalStateException("claim " + chunk + " is not stored for that town");
     }
+    JooqLandAccess.resetIfReassigned(dsl, claim);
     deleteSettings(dsl, chunk);
     insertSettings(dsl, claim);
     dsl.update(TOWNS_CLAIM)
+        .set(TOWNS_CLAIM.FRIENDS_OFF, claim.flags().friendsOff() ? 1 : 0)
         .set(TOWNS_CLAIM.RESIDENT_ID, claim.resident().map(UUID::toString).orElse(null))
         .where(
             TOWNS_CLAIM.WORLD.eq(chunk.world()),
@@ -524,7 +469,7 @@ public final class JooqTownsStore extends JooqGuestRecords implements TownRoles 
     }
   }
 
-  private static void deleteSettings(DSLContext dsl, ChunkPos chunk) {
+  static void deleteSettings(DSLContext dsl, ChunkPos chunk) {
     dsl.deleteFrom(TOWNS_CLAIM_FLAG)
         .where(
             TOWNS_CLAIM_FLAG.WORLD.eq(chunk.world()),

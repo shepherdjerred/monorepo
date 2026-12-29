@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
+import com.shepherdjerred.thestorm.towns.domain.TownsCopy;
+import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
 import com.shepherdjerred.thestorm.towns.domain.protection.Subject;
@@ -8,9 +10,12 @@ import io.papermc.paper.event.player.PlayerFlowerPotManipulateEvent;
 import io.papermc.paper.event.player.PlayerInsertLecternBookEvent;
 import io.papermc.paper.event.player.PlayerLecternPageChangeEvent;
 import io.papermc.paper.event.player.PlayerOpenSignEvent;
+import java.util.List;
+import org.bukkit.Material;
 import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Directional;
 import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Player;
@@ -59,8 +64,11 @@ final class BlockListener implements Listener {
   }
 
   private boolean guestOwnBlock(Player player, Block block) {
-    return guard.isGuest(player, guard.land(block))
-        && player.getUniqueId().equals(guestBuilds.placedBy(block));
+    return guestOwnBlock(player, block, guard.land(block));
+  }
+
+  private boolean guestOwnBlock(Player player, Block block, Land land) {
+    return guard.isGuest(player, land) && player.getUniqueId().equals(guestBuilds.placedBy(block));
   }
 
   /**
@@ -70,13 +78,14 @@ final class BlockListener implements Listener {
    */
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPlaced(BlockPlaceEvent event) {
-    var block = event.getBlock();
-    if (event instanceof BlockMultiPlaceEvent multi) {
-      multi.getReplacedBlockStates().forEach(state -> guestBuilds.forget(state.getBlock()));
-    }
-    guestBuilds.forget(block);
-    if (guard.isGuest(event.getPlayer(), guard.land(block))) {
-      guestBuilds.record(block, event.getPlayer().getUniqueId());
+    if (!event.canBuild()) return;
+    for (var replaced : replaced(event)) {
+      var block = replaced.getBlock();
+      guestBuilds.forget(block);
+      if (guard.isGuest(event.getPlayer(), guard.land(block))
+          && !guestBuilds.record(block, event.getPlayer().getUniqueId())) {
+        throw new IllegalStateException("Guest placement exceeded checked capacity");
+      }
     }
   }
 
@@ -96,18 +105,28 @@ final class BlockListener implements Listener {
     var own = guard.land(block);
     for (var face : Redstone.FACES) {
       var neighbour = block.getRelative(face);
-      var land = guard.land(neighbour);
-      if (land.sameOwnerAs(own)) {
-        continue;
-      }
       var type = neighbour.getType();
-      if (!type.isAir()
-          && !type.isSolid()
+      if (!mayDependOnSupport(neighbour, face)) continue;
+      var land = guard.land(neighbour);
+      // The same town can have different rights on adjacent claims and different guest marks
+      // on every block, including two blocks within the very same claim.
+      if (!(land.underlyingLand() instanceof Land.TownLand) && land.sameOwnerAs(own)) continue;
+      if (!guestOwnBlock(player, neighbour, land)
           && !guard.permits(player, new Act(Action.BREAK, kinds.subject(type)), land)) {
         return false;
       }
     }
     return mayDropHanging(player, block);
+  }
+
+  private static boolean mayDependOnSupport(Block neighbour, BlockFace face) {
+    var type = neighbour.getType();
+    if (type.isAir() || neighbour.isLiquid()) return false;
+    if (Tag.DOORS.isTagged(type)) return face == BlockFace.UP;
+    if (type.isSolid()) return false;
+    if (type == Material.TORCH || type == Material.SOUL_TORCH || type == Material.REDSTONE_TORCH)
+      return face == BlockFace.UP;
+    return true;
   }
 
   private boolean mayDropHanging(Player player, Block block) {
@@ -133,26 +152,36 @@ final class BlockListener implements Listener {
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
   void onPlace(BlockPlaceEvent event) {
     var player = event.getPlayer();
-    if (event instanceof BlockMultiPlaceEvent multi) {
-      var act = new Act(Action.BUILD, kinds.subject(multi.getBlock().getType()));
-      for (var state : multi.getReplacedBlockStates()) {
-        if (!guard.permits(player, act, guard.land(state))) {
+    var guests = new java.util.ArrayList<Block>();
+    for (var state : replaced(event)) {
+      var block = state.getBlock();
+      var land = guard.land(block);
+      if (!guard.place(player, new Act(Action.BUILD, kinds.subject(block.getType())), land)
+          || !mayJoin(player, block)
+          || (kinds.isRedstone(block.getType())
+              && !mayWire(player, block, event.getBlockAgainst()))) {
+        event.setCancelled(true);
+        return;
+      }
+      if (guard.isGuest(player, land)) {
+        if (!state.getType().isAir() && !guestOwnBlock(player, block, land)) {
+          player.sendMessage(Notices.error(TownsCopy.accessPlaceOnly()));
           event.setCancelled(true);
           return;
         }
+        guests.add(block);
       }
-      return;
     }
-    var block = event.getBlock();
-    check(event, player, new Act(Action.BUILD, kinds.subject(block.getType())), block);
-    if (!event.isCancelled() && !mayJoin(player, block)) {
+    if (!guests.isEmpty() && !guestBuilds.canRecord(guests)) {
+      player.sendMessage(Notices.error(TownsCopy.accessMarkLimit()));
       event.setCancelled(true);
     }
-    if (!event.isCancelled()
-        && kinds.isRedstone(block.getType())
-        && !mayWire(player, block, event.getBlockAgainst())) {
-      event.setCancelled(true);
-    }
+  }
+
+  private static List<BlockState> replaced(BlockPlaceEvent event) {
+    return event instanceof BlockMultiPlaceEvent multi
+        ? multi.getReplacedBlockStates()
+        : List.of(event.getBlockReplacedState());
   }
 
   /**

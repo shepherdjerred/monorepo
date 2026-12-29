@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.friends.adapter.db;
 import static com.shepherdjerred.thestorm.friends.adapter.db.generated.Tables.FRIENDS_FRIENDSHIP;
 import static com.shepherdjerred.thestorm.friends.adapter.db.generated.Tables.FRIENDS_REQUEST;
 import static com.shepherdjerred.thestorm.friends.adapter.db.generated.Tables.FRIENDS_SETTING;
+import static com.shepherdjerred.thestorm.friends.adapter.db.generated.Tables.FRIENDS_SUGGESTION;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import java.util.UUID;
@@ -28,6 +29,9 @@ public final class JooqPlayerReset {
               .where(FRIENDS_REQUEST.SENDER.eq(id).or(FRIENDS_REQUEST.RECIPIENT.eq(id)))
               .execute();
           dsl.deleteFrom(FRIENDS_SETTING).where(FRIENDS_SETTING.PLAYER.eq(id)).execute();
+          dsl.deleteFrom(FRIENDS_SUGGESTION)
+              .where(FRIENDS_SUGGESTION.ACTOR.eq(id).or(FRIENDS_SUGGESTION.OTHER.eq(id)))
+              .execute();
           return true;
         })
         .thenAccept(ignored -> {});

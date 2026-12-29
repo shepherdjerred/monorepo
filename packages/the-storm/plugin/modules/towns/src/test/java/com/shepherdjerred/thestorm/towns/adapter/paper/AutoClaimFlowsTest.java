@@ -92,14 +92,18 @@ final class AutoClaimFlowsTest extends AegisServer {
   }
 
   @Test
-  void aPlainMemberBuildsSilentlyAndCanClaimAfterPromotion() throws InterruptedException {
+  void aPlannedTownMemberBuildsSilentlyAndCanClaimAfterPromotion() throws InterruptedException {
+    run(alice, "town preset planned");
+    awaitLine(alice, "Use /town rule confirm");
+    run(alice, "town rule confirm");
+    awaitLine(alice, "Saved the changes for Aegis.");
     run(alice, "town invite Bob");
     awaitLine(bob, "Alice invited you to Aegis.");
     run(bob, "town accept Aegis");
     awaitLine(bob, "You joined Aegis.");
 
     run(bob, "claim auto off");
-    awaitLine(bob, "Only a town's owner or assistants manage its land; you are a member.");
+    awaitLine(bob, "Only a town's mayor or Stewards manage its land; you are a member.");
 
     build(bob, 8);
 
@@ -108,7 +112,9 @@ final class AutoClaimFlowsTest extends AegisServer {
         .anyMatch(line -> line.contains("This is wilderness"));
 
     run(alice, "town promote Bob");
-    awaitLine(alice, "Bob is now an assistant.");
+    awaitLine(alice, "/town promote confirm");
+    run(alice, "town promote confirm");
+    awaitLine(alice, "Bob is now a Steward.");
     build(bob, BUILD_X + 1, Z, 1);
 
     awaitLine(bob, CLAIMED);

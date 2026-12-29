@@ -18,6 +18,7 @@ import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
 import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
+import com.shepherdjerred.thestorm.towns.app.AccessService;
 import com.shepherdjerred.thestorm.towns.app.Change;
 import com.shepherdjerred.thestorm.towns.app.TownListings;
 import com.shepherdjerred.thestorm.towns.app.TownService;
@@ -51,8 +52,7 @@ import org.bukkit.entity.Player;
 /**
  * {@code /town create|delete|rename|info|list} (with the membership, treasury and staff subcommands
  * of {@link MemberCommands}, {@link TreasuryCommands} and {@link TownAdminCommands}), {@code
- * /claim}, {@code /claim info|show|flag|trust|untrust|auto} and {@code /unclaim}. Changes apply at
- * once; the player hears back once they are saved, or that they were undone if saving failed.
+ * /claim} and {@code /unclaim}. A success message follows a durable save.
  */
 final class TownCommands {
 
@@ -70,6 +70,7 @@ final class TownCommands {
   private final TownService towns;
   private final TownsState state;
   private final Parts parts;
+  private final ExpansionCommands expansion;
 
   /**
    * The main-thread services the commands use.
@@ -144,23 +145,40 @@ final class TownCommands {
       AutoClaim autoClaim,
       ClaimBorderView borders,
       TownAdminCommands admin,
-      GuestCommands guests) {}
+      GuestCommands guests,
+      VisitorView visitors,
+      com.shepherdjerred.thestorm.towns.app.OutpostStore outposts) {}
 
   TownCommands(TownService towns, TownsState state, Parts parts) {
     this.towns = towns;
     this.state = state;
     this.parts = parts;
+    this.expansion = new ExpansionCommands(towns, parts);
+  }
+
+  Parts parts() {
+    return parts;
   }
 
   void register(CommandRegistrar commands, TownSettingsMenus settings) {
-    commands.register(town(settings));
-    commands.register(claim(settings));
+    var nations = new NationCommands(towns, parts.runtime());
+    var panels =
+        new LandPanels(
+            towns,
+            parts.members().names(),
+            new LandPanels.Targets(this, settings, expansion, nations));
+    commands.register(town(settings, panels));
+    commands.register(nations.node(panels));
+    commands.register(claim(settings, panels));
     commands.register(unclaim());
   }
 
-  private LiteralCommandNode<CommandSourceStack> town(TownSettingsMenus settings) {
+  private LiteralCommandNode<CommandSourceStack> town(
+      TownSettingsMenus settings, LandPanels panels) {
     LiteralArgumentBuilder<CommandSourceStack> town =
         Commands.literal("town").executes(context -> asPlayer(context, this::showTown));
+    town.then(Commands.literal("menu").executes(ctx -> asPlayer(ctx, panels::town)));
+    town.then(friendsCommand());
     town.then(Commands.literal("settings").executes(context -> asPlayer(context, settings::town)));
     for (var alias : List.of("create", "new")) {
       town.then(
@@ -183,6 +201,7 @@ final class TownCommands {
     parts.treasuryCommands().attach(town);
     parts.admin().attach(town);
     parts.guests().attach(town);
+    expansion.attachTown(town);
     town.then(
         Commands.literal("list")
             .executes(context -> showDirectory(context, 1))
@@ -249,25 +268,17 @@ final class TownCommands {
     return Command.SINGLE_SUCCESS;
   }
 
-  private LiteralCommandNode<CommandSourceStack> claim(TownSettingsMenus settings) {
-    return Commands.literal("claim")
-        .executes(context -> asPlayer(context, this::claimHere))
+  private LiteralCommandNode<CommandSourceStack> claim(
+      TownSettingsMenus settings, LandPanels panels) {
+    var root = Commands.literal("claim");
+    root.then(Commands.literal("menu").executes(ctx -> asPlayer(ctx, panels::claim)));
+    expansion.attach(root);
+    return root.executes(context -> asPlayer(context, this::claimHere))
         .then(
             Commands.literal("personal").executes(context -> asPlayer(context, this::personalHere)))
         .then(Commands.literal("shared").executes(context -> asPlayer(context, this::sharedHere)))
         .then(Commands.literal("info").executes(context -> asPlayer(context, this::describeHere)))
         .then(Commands.literal("show").executes(context -> asPlayer(context, this::showBorders)))
-        .then(
-            Commands.literal("auto")
-                .executes(context -> asPlayer(context, this::showAutoClaim))
-                .then(
-                    Commands.literal("on")
-                        .executes(
-                            context -> asPlayer(context, player -> setAutoClaim(player, true))))
-                .then(
-                    Commands.literal("off")
-                        .executes(
-                            context -> asPlayer(context, player -> setAutoClaim(player, false)))))
         .then(Commands.literal("settings").executes(context -> asPlayer(context, settings::claim)))
         .then(
             Commands.literal("flag")
@@ -300,52 +311,53 @@ final class TownCommands {
     return Commands.literal("friends")
         .then(
             Commands.literal("on")
-                .executes(context ->
-                    asPlayer(
-                        context,
-                        player -> {
-                          var _ = friendsEverywhere(player, true);
-                        })))
+                .executes(ctx -> asPlayer(ctx, p -> friendsEverywhere(p, true, LandPrompt.CHAT))))
         .then(
             Commands.literal("off")
-                .executes(context ->
-                    asPlayer(
-                        context,
-                        player -> {
-                          var _ = friendsEverywhere(player, false);
-                        })));
+                .executes(ctx -> asPlayer(ctx, p -> friendsEverywhere(p, false, LandPrompt.CHAT))));
   }
 
-  /** Lets the friends of each chunk's resident, or of the owner, work every claim of the town. */
-  CompletableFuture<Void> friendsEverywhere(Player player, boolean on) {
-    return switch (towns.setFlagEverywhere(player.getUniqueId(), ClaimFlag.FRIENDS, on)) {
-      case Result.Ok<Change<Integer>, List<ClaimProblem>>(var change) -> {
-        parts
-            .runtime()
-            .whenSaved(
-                player,
-                change.saved(),
-                Notices.success(
-                    on
-                        ? TownsCopy.claimFriendsEnabledEverywhere(change.value())
-                        : TownsCopy.claimFriendsDisabledEverywhere(change.value())));
-        yield change.saved();
-      }
-      case Result.Err<Change<Integer>, List<ClaimProblem>>(var problems) -> {
-        refuseClaim(player, problems);
-        yield CompletableFuture.completedFuture(null);
-      }
-    };
+  void friendsEverywhere(Player player, boolean on, LandPrompt prompt) {
+    expansion.access().bulk(player, ClaimFlag.FRIENDS, on, prompt);
   }
 
   private LiteralArgumentBuilder<CommandSourceStack> trustCommand(String literal, boolean on) {
-    return Commands.literal(literal)
-        .then(
-            Commands.argument(PLAYER, word())
-                .suggests(TownCommands::suggestOnline)
-                .executes(context ->
+    var target =
+        Commands.argument(PLAYER, word())
+            .suggests(TownCommands::suggestOnline)
+            .executes(context ->
+                asPlayer(context, player -> trustHere(player, getString(context, PLAYER), on)));
+    if (on) {
+      for (var duration : LandAccessCommands.TIMES.entrySet()) {
+        target.then(
+            Commands.literal(duration.getKey())
+                .executes(ctx ->
                     asPlayer(
-                        context, player -> trustHere(player, getString(context, PLAYER), on))));
+                        ctx,
+                        p -> {
+                          var chunk = chunkOf(p);
+                          parts
+                              .members()
+                              .names()
+                              .resolve(
+                                  p,
+                                  getString(ctx, PLAYER),
+                                  t -> timedTrust(p, chunk, t, duration.getKey()));
+                        })));
+      }
+    }
+    return Commands.literal(literal).then(target);
+  }
+
+  void timedTrust(Player player, ChunkPos chunk, PlayerRef target, String duration) {
+    var length =
+        java.util.Optional.of(
+            java.util.Objects.requireNonNull(LandAccessCommands.TIMES.get(duration)));
+    var _ =
+        onClaim(
+            player,
+            towns.trust(player.getUniqueId(), chunk, new AccessService.Trust(target, true, length)),
+            c -> Notices.success(TownsCopy.accessTimed(target.name(), duration)));
   }
 
   private LiteralCommandNode<CommandSourceStack> unclaim() {
@@ -435,6 +447,10 @@ final class TownCommands {
   }
 
   private void claimHere(Player player) {
+    if (expansion.needsReview(player)) {
+      expansion.preview(player, 0);
+      return;
+    }
     var chunk = chunkOf(player);
     var result = towns.claim(player.getUniqueId(), chunk);
     var _ =
@@ -448,7 +464,7 @@ final class TownCommands {
     }
   }
 
-  private void personalHere(Player player) {
+  void personalHere(Player player) {
     var chunk = chunkOf(player);
     var _ =
         onClaim(
@@ -457,7 +473,7 @@ final class TownCommands {
             claim -> Notices.success(TownsCopy.claimPersonal(chunk.x(), chunk.z())));
   }
 
-  private void sharedHere(Player player) {
+  void sharedHere(Player player) {
     var chunk = chunkOf(player);
     var _ =
         onClaim(
@@ -466,7 +482,7 @@ final class TownCommands {
             claim -> Notices.success(TownsCopy.claimShared(chunk.x(), chunk.z())));
   }
 
-  private void unclaimHere(Player player) {
+  void unclaimHere(Player player) {
     var chunk = chunkOf(player);
     var result = towns.unclaim(player.getUniqueId(), chunk);
     var _ =
@@ -491,7 +507,7 @@ final class TownCommands {
             parts.runtime().scheduler().mainThread());
   }
 
-  private void showBorders(Player player) {
+  void showBorders(Player player) {
     if (parts.borders().toggle(player, SHOW_FOR)) {
       player.sendMessage(Notices.info(TownsCopy.claimShowShown(SHOW_FOR.toSeconds())));
     } else {
@@ -527,39 +543,6 @@ final class TownCommands {
                     Explanations.flagName(flag),
                     on ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff(),
                     Explanations.describe(claim.flags()))));
-  }
-
-  private void showAutoClaim(Player player) {
-    var holding = state.townOf(player.getUniqueId());
-    if (holding.isEmpty()) {
-      player.sendMessage(
-          Notices.info(Explanations.explain(new ClaimProblem.NotInTown(), this::townName)));
-      return;
-    }
-    var town = holding.get();
-    player.sendMessage(
-        Notices.info(
-            town.autoClaim()
-                ? TownsCopy.claimAutoStatusOn(town.name(), parts.autoClaim().blocks())
-                : TownsCopy.claimAutoStatusOff(town.name())));
-  }
-
-  private void setAutoClaim(Player player, boolean on) {
-    switch (towns.setAutoClaim(player.getUniqueId(), on)) {
-      case Result.Ok<Change<Town>, List<ClaimProblem>>(var change) ->
-          parts
-              .runtime()
-              .whenSaved(
-                  player,
-                  change.saved(),
-                  Notices.success(
-                      TownsCopy.claimAutoToggled(
-                          on ? TownsCopy.commonStateOn() : TownsCopy.commonStateOff(),
-                          change.value().name())));
-      case Result.Err<Change<Town>, List<ClaimProblem>>(var problems) ->
-          problems.forEach(problem ->
-              player.sendMessage(Notices.error(Explanations.explain(problem, this::townName))));
-    }
   }
 
   /** Trusts (or stops trusting) the named player on the chunk {@code player} stands in. */
@@ -681,6 +664,7 @@ final class TownCommands {
   }
 
   static int asPlayer(CommandContext<CommandSourceStack> context, Consumer<Player> action) {
+    if (com.shepherdjerred.thestorm.core.players.DelegatedCommand.active()) return 0;
     if (context.getSource().getSender() instanceof Player player) {
       action.accept(player);
     } else {

@@ -65,7 +65,8 @@ final class JooqLocksAndPvpStoreTest {
             Map.of(),
             Lock.Options.NONE,
             new Lock.Restoration(
-                UUID.randomUUID(), "parcel:shared", Map.of(OWNER, "Owner", MEMBER, "Member")));
+                UUID.randomUUID(), "parcel:shared", Map.of(OWNER, "Owner", MEMBER, "Member")),
+            com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
     await(locks.save(lock));
     assertThat(await(locks.loadAll())).containsExactly(lock);
     await(locks.save(lock.withTrust(NOMAD, LockGrant.USE)));
@@ -89,7 +90,8 @@ final class JooqLocksAndPvpStoreTest {
             Set.of(LEFT, RIGHT),
             Map.of(NOMAD, LockGrant.USE, MEMBER, LockGrant.MANAGE),
             new Lock.Options(true, true),
-            Lock.Restoration.NONE);
+            Lock.Restoration.NONE,
+            com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
 
     await(locks.save(lock));
 

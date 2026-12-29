@@ -72,6 +72,9 @@ public sealed interface Land {
 
   /** True when both are wilderness or both belong to the same owner. */
   default boolean sameOwnerAs(Land other) {
+    if (this instanceof TownLand(var first) && other instanceof TownLand(var second)) {
+      return first.townId().equals(second.townId()) && first.resident().equals(second.resident());
+    }
     return owner().equals(other.owner());
   }
 }

@@ -49,7 +49,8 @@ final class ClaimingTest {
           2,
           new ClaimAllowance(5, List.of(1, 2, 4, 6, 10)),
           Set.of(ClaimFlag.PUBLIC_SWITCHES),
-          new AutoClaim(8));
+          new AutoClaim(8),
+          Fixtures.spacing(2));
 
   private final Claiming claiming = new Claiming(POLICY);
 
@@ -77,23 +78,7 @@ final class ClaimingTest {
 
   private final Map<ChunkPos, Claim> claims = new HashMap<>();
 
-  private final ClaimMap map =
-      new ClaimMap() {
-        @Override
-        public Optional<Claim> claimAt(ChunkPos chunk) {
-          return Optional.ofNullable(claims.get(chunk));
-        }
-
-        @Override
-        public int claimCount(UUID townId) {
-          return (int) claims.values().stream().filter(c -> c.townId().equals(townId)).count();
-        }
-
-        @Override
-        public Optional<AdminRegion> regionOverlapping(ChunkPos chunk) {
-          return regions.overlapping(chunk);
-        }
-      };
+  private final ClaimMap map = new LeaderClaims(claims, regions);
 
   private void hold(Claim claim) {
     claims.put(claim.chunk(), claim);
@@ -188,7 +173,8 @@ final class ClaimingTest {
                     0,
                     new ClaimAllowance(5, List.of(0, 0, 0, 0, 0)),
                     Set.of(),
-                    new AutoClaim(8)))
+                    new AutoClaim(8),
+                    Fixtures.spacing(0)))
             .claim(new ClaimAttempt(OWNER, Fixtures.townA(), chunk(1, 0), map));
 
     assertThat(touching.isOk()).isTrue();
@@ -261,7 +247,13 @@ final class ClaimingTest {
 
     var capped =
         new Claiming(
-            new ClaimPolicy(Set.of(Fixtures.WORLD), 2, allowance, Set.of(), new AutoClaim(8)),
+            new ClaimPolicy(
+                Set.of(Fixtures.WORLD),
+                2,
+                allowance,
+                Set.of(),
+                new AutoClaim(8),
+                Fixtures.spacing(2)),
             limits);
     for (var x = 0; x < 16; x++) {
       hold(claim(camp.id(), x, 0));

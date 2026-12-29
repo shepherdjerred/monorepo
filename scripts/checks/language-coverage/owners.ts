@@ -321,6 +321,23 @@ export const TOOLS: readonly Tool[] = [
   gradleTool("PMD, Error Prone", "lint", ["java"], ["pmdMain", "lint"]),
   gradleTool("Gradle (compiled)", "lint", ["kotlin"]),
   {
+    name: "SQLite (Storm Flyway migrations)",
+    aspect: "lint",
+    types: ["sql"],
+    reaches: (path, context) => {
+      const workspace = context.workspace(path);
+      return (
+        workspace?.dir === "packages/the-storm" &&
+        workspace.commands.includes("bun scripts/lint-migrations.ts") &&
+        targetCovers(
+          workspace.dir,
+          "plugin/**/src/main/resources/db/migration/*/*.sql",
+          path,
+        )
+      );
+    },
+  },
+  {
     name: "prisma format",
     aspect: "format",
     types: ["prisma"],

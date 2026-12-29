@@ -14,4 +14,6 @@ public interface FriendsStore {
   CompletableFuture<Void> save(FriendChange change);
 
   CompletableFuture<Void> saveSettings(UUID player, FriendSettings settings);
+
+  CompletableFuture<Void> saveSuggestion(Suggestion tip);
 }

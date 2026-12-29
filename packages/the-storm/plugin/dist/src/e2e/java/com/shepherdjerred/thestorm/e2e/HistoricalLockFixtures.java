@@ -78,7 +78,14 @@ final class HistoricalLockFixtures {
   }
 
   private static Lock lock(UUID owner, Set<BlockPos> blocks, Lock.Restoration restoration) {
-    return new Lock(UUID.randomUUID(), owner, blocks, Map.of(), Lock.Options.NONE, restoration);
+    return new Lock(
+        UUID.randomUUID(),
+        owner,
+        blocks,
+        Map.of(),
+        Lock.Options.NONE,
+        restoration,
+        com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
   }
 
   private static BlockPos pos(int x, int y, int z) {

@@ -272,6 +272,7 @@ async function profileFixtures(
       return {
         stormConfig: stormModuleConfig(owned, [
           "messages",
+          "friends",
           "economy",
           "mail",
           "chat",

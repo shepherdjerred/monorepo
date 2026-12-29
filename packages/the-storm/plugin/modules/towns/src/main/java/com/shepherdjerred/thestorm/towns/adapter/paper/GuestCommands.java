@@ -98,24 +98,11 @@ final class GuestCommands {
         Commands.literal("ally")
             .executes(context -> TownCommands.asPlayer(context, this::listAlliances));
     ally.then(
-        Commands.argument(TOWN, word())
+        Commands.argument(TOWN, com.mojang.brigadier.arguments.StringArgumentType.greedyString())
             .executes(context ->
                 TownCommands.asPlayer(
-                    context, player -> request(player, getString(context, TOWN)))));
-    ally.then(
-        Commands.literal("accept")
-            .then(
-                Commands.argument(TOWN, word())
-                    .executes(context ->
-                        TownCommands.asPlayer(
-                            context, player -> accept(player, getString(context, TOWN))))));
-    ally.then(
-        Commands.literal("decline")
-            .then(
-                Commands.argument(TOWN, word())
-                    .executes(context ->
-                        TownCommands.asPlayer(
-                            context, player -> decline(player, getString(context, TOWN))))));
+                    context,
+                    player -> player.sendMessage(Notices.info(TownsCopy.nationLegacy())))));
     ally.then(
         Commands.literal("end")
             .then(
@@ -213,64 +200,6 @@ final class GuestCommands {
             });
   }
 
-  private void request(Player player, String townName) {
-    var result = towns.guests().requestAlliance(player.getUniqueId(), townName);
-    switch (result) {
-      case Result.Ok<Change<TownAlliance>, List<TownProblem>>(var change) -> {
-        var mine = state().townOf(player.getUniqueId()).orElseThrow();
-        var other = state().town(change.value().other(mine.id())).orElseThrow();
-        if (change.value().status() == TownAlliance.Status.ACTIVE) {
-          runtime.whenSaved(
-              player, change.saved(), Notices.success(TownsCopy.townAllyAccepted(other.name())));
-        } else {
-          runtime.whenSaved(
-              player,
-              change.saved(),
-              Notices.success(TownsCopy.townAllyRequested(other.name(), mine.name())));
-          afterSaved(
-              change,
-              () ->
-                  tell(
-                      other.owner(), Notices.info(TownsCopy.townAllyRequestedNotify(mine.name()))));
-        }
-      }
-      case Result.Err<Change<TownAlliance>, List<TownProblem>>(var problems) ->
-          runtime.refuse(player, problems);
-    }
-  }
-
-  private void accept(Player player, String townName) {
-    var result = towns.guests().acceptAlliance(player.getUniqueId(), townName);
-    switch (result) {
-      case Result.Ok<Change<TownAlliance>, List<TownProblem>>(var change) -> {
-        var mine = state().townOf(player.getUniqueId()).orElseThrow();
-        var other = state().town(change.value().other(mine.id())).orElseThrow();
-        runtime.whenSaved(
-            player, change.saved(), Notices.success(TownsCopy.townAllyAccepted(other.name())));
-        afterSaved(
-            change,
-            () -> tell(other.owner(), Notices.info(TownsCopy.townAllyAcceptedNotify(mine.name()))));
-      }
-      case Result.Err<Change<TownAlliance>, List<TownProblem>>(var problems) ->
-          runtime.refuse(player, problems);
-    }
-  }
-
-  private void decline(Player player, String townName) {
-    var result = towns.guests().declineAlliance(player.getUniqueId(), townName);
-    switch (result) {
-      case Result.Ok<Change<TownAlliance>, List<TownProblem>>(var change) -> {
-        var mine = state().townOf(player.getUniqueId()).orElseThrow();
-        var other = state().town(change.value().other(mine.id())).orElseThrow();
-        runtime.whenSaved(
-            player, change.saved(), Notices.success(TownsCopy.townAllyDeclined(other.name())));
-        tell(other.owner(), Notices.info(TownsCopy.townAllyDeclinedNotify(mine.name())));
-      }
-      case Result.Err<Change<TownAlliance>, List<TownProblem>>(var problems) ->
-          runtime.refuse(player, problems);
-    }
-  }
-
   private void end(Player player, String townName) {
     var result = towns.guests().endAlliance(player.getUniqueId(), townName);
     switch (result) {
@@ -309,19 +238,6 @@ final class GuestCommands {
                   : TownsCopy.townAllyStatusPendingIn();
       player.sendMessage(Notices.info(TownsCopy.townAllyEntry(other.name(), status)));
     }
-  }
-
-  private void afterSaved(Change<TownAlliance> change, Runnable notification) {
-    var _ =
-        change
-            .saved()
-            .whenCompleteAsync(
-                (saved, failure) -> {
-                  if (failure == null) {
-                    notification.run();
-                  }
-                },
-                runtime.scheduler().mainThread());
   }
 
   private void tell(UUID player, Component message) {

@@ -9,6 +9,7 @@ public enum ChannelKey {
   WAR("war", ChatCopy.channelNameWar(), ChatCopy.channelTagWar()),
   STAFF("staff", ChatCopy.channelNameStaff(), ChatCopy.channelTagStaff()),
   TOWN("town", ChatCopy.channelNameTown(), ChatCopy.channelTagTown()),
+  NATION("nation", ChatCopy.channelNameNation(), ChatCopy.channelTagNation()),
   /** A match team: only the speaker's teammates hear it. */
   TEAM("team", ChatCopy.channelNameTeam(), ChatCopy.channelTagTeam()),
   /** The dead and spectators of a match: the living never hear it. */
@@ -44,7 +45,7 @@ public enum ChannelKey {
     return switch (this) {
       case GLOBAL, WAR -> Reach.EVERYONE;
       case STAFF -> Reach.STAFF;
-      case TOWN, TEAM, DEAD -> Reach.MEMBERS;
+      case TOWN, NATION, TEAM, DEAD -> Reach.MEMBERS;
     };
   }
 

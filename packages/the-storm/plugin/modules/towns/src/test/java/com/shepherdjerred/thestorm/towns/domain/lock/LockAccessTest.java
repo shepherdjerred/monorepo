@@ -8,6 +8,7 @@ import static com.shepherdjerred.thestorm.towns.domain.Fixtures.TOWN_A;
 import static com.shepherdjerred.thestorm.towns.domain.Fixtures.TOWN_B;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.towns.domain.Fixtures;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
@@ -115,8 +116,10 @@ final class LockAccessTest {
 
   @Test
   void controlsRefusalDistinguishesPublicSwitchesPublicBuildAndWiderAccess() {
-    var members = Set.of(OWNER, MEMBER);
-    var shared = machine(OWNER, Lock.Options.TOWN_SHARED);
+    var town = Fixtures.townA();
+    var shared =
+        machine(OWNER, Lock.Options.TOWN_SHARED)
+            .withSharing(LockSharing.DEFAULT.town(Optional.of(TOWN_A), false));
     var unshared = machine(OWNER, Lock.Options.NONE);
     var publicSwitches = new Claim(CHUNK, TOWN_A, ClaimFlags.of(ClaimFlag.PUBLIC_SWITCHES));
     var publicBuild = new Claim(CHUNK, TOWN_A, ClaimFlags.of(ClaimFlag.PUBLIC_BUILD));
@@ -124,16 +127,16 @@ final class LockAccessTest {
     var trusted = new Claim(CHUNK, TOWN_A, ClaimFlags.none(), Set.of(NOMAD));
     var plain = new Claim(CHUNK, TOWN_A, ClaimFlags.none());
 
-    assertThat(LockAccess.controlsRefusal(shared, publicSwitches, members, OWNER))
+    assertThat(LockAccess.controlsRefusal(shared, publicSwitches, town))
         .contains(LockAccess.RedstoneRefusal.PUBLIC_SWITCHES);
-    assertThat(LockAccess.controlsRefusal(shared, publicBuild, members, OWNER))
+    assertThat(LockAccess.controlsRefusal(shared, publicBuild, town))
         .contains(LockAccess.RedstoneRefusal.PUBLIC_BUILD);
-    assertThat(LockAccess.controlsRefusal(shared, friends, members, OWNER))
+    assertThat(LockAccess.controlsRefusal(shared, friends, town))
         .contains(LockAccess.RedstoneRefusal.CLAIM_ACCESS_WIDER);
-    assertThat(LockAccess.controlsRefusal(shared, trusted, members, OWNER))
+    assertThat(LockAccess.controlsRefusal(shared, trusted, town))
         .contains(LockAccess.RedstoneRefusal.CLAIM_ACCESS_WIDER);
-    assertThat(LockAccess.controlsRefusal(unshared, plain, members, OWNER))
+    assertThat(LockAccess.controlsRefusal(unshared, plain, town))
         .contains(LockAccess.RedstoneRefusal.CLAIM_ACCESS_WIDER);
-    assertThat(LockAccess.controlsRefusal(shared, plain, members, OWNER)).isEmpty();
+    assertThat(LockAccess.controlsRefusal(shared, plain, town)).isEmpty();
   }
 }

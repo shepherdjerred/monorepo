@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.settings.SettingBinding;
 import com.shepherdjerred.thestorm.core.settings.SettingsRegistry;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingState;
 import com.shepherdjerred.thestorm.core.settings.domain.SettingValue;
@@ -90,6 +91,11 @@ final class HudPreferencesTest {
   private static SettingsRegistry registry(HudPreferences preferences) {
     var registry = SettingsRegistry.bundled(Runnable::run);
     preferences.bind(registry);
+    registry.bind(
+        "settings.interface",
+        SettingBinding.of(
+            player -> SettingBinding.unavailable("No client in HUD preference tests"),
+            (player, value) -> SettingBinding.refused("No client in HUD preference tests")));
     registry.complete(Set.of("settings"));
     return registry;
   }

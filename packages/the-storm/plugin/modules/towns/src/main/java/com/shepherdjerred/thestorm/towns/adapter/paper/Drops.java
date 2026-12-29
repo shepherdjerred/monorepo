@@ -29,7 +29,9 @@ final class Drops {
 
   /** True for {@code player}'s own drop, death drops included, or an NPC gift kept for them. */
   static boolean ownedBy(UUID player, Item item) {
-    return player.equals(item.getThrower()) || NpcGiftDrops.isFor(item, player);
+    return NpcGiftDrops.isGift(item)
+        ? NpcGiftDrops.isFor(item, player)
+        : player.equals(item.getThrower());
   }
 
   /** True for someone else's death drop, or an NPC gift kept for someone else. */

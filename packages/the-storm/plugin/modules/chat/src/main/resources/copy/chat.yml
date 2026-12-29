@@ -11,6 +11,7 @@ channel_name:
   war: "War"
   staff: "Staff"
   town: "Town"
+  nation: "Nation"
   team: "Team"
   dead: "Dead"
 
@@ -19,6 +20,7 @@ channel_tag:
   war: "W"
   staff: "S"
   town: "T"
+  nation: "N"
   team: "Tm"
   dead: "D"
 
@@ -35,6 +37,8 @@ channel:
   no_permission: "You cannot use {channel} chat."
   match_only: "{channel} chat is only available in a match."
   towns_unavailable: "Towns are not available yet, so there is no town chat."
+  nations_unavailable: "Nation chat is unavailable while towns are offline."
+  not_in_nation: "Your town needs to join a nation to use nation chat."
   not_on_team: "You are not on a match team."
   dead_only: "Only the dead and spectators of a match talk in dead chat."
   not_in_town: "You are not in a town."

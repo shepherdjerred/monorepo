@@ -12,9 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
-import com.shepherdjerred.thestorm.towns.domain.claiming.AutoClaim;
-import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimAllowance;
-import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPolicy;
 import com.shepherdjerred.thestorm.towns.domain.claiming.Claiming;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
@@ -59,15 +56,7 @@ final class GuestAndAllianceTest {
           TownEvents.NONE);
   private final TownService service =
       new TownService(
-          settling,
-          new Claiming(
-              new ClaimPolicy(
-                  Set.of(Fixtures.WORLD),
-                  2,
-                  new ClaimAllowance(10, List.of(1, 2, 3, 4, 5)),
-                  Set.of(),
-                  new AutoClaim(8))),
-          player -> OptionalInt.empty());
+          settling, new Claiming(Fixtures.claimPolicy()), player -> OptionalInt.empty());
 
   private Claim claimA;
 
@@ -101,8 +90,10 @@ final class GuestAndAllianceTest {
     var engine = new ProtectionEngine(state, player -> false);
     var land = new com.shepherdjerred.thestorm.towns.domain.land.Land.TownLand(claimA);
     var nomad = new com.shepherdjerred.thestorm.towns.domain.protection.Actor(NOMAD, false);
-    assertThat(engine.decide(nomad, act(Action.BUILD), land).isAllowed()).isTrue();
-    assertThat(engine.decide(nomad, act(Action.INTERACT), land).isAllowed()).isTrue();
+    assertThat(engine.decidePlacement(nomad, act(Action.BUILD), land).isAllowed()).isTrue();
+    assertThat(engine.decide(nomad, act(Action.BUILD), land).isAllowed()).isFalse();
+    assertThat(engine.decide(nomad, act(Action.INTERACT), land).isAllowed()).isFalse();
+    assertThat(engine.decide(nomad, act(Action.USE_REDSTONE), land).isAllowed()).isFalse();
     assertThat(engine.decide(nomad, act(Action.BREAK), land).isAllowed()).isFalse();
     assertThat(engine.decide(nomad, act(Action.OPEN_CONTAINER), land).isAllowed()).isFalse();
 
@@ -119,6 +110,8 @@ final class GuestAndAllianceTest {
     assertThat(state.trustOf(NOMAD, claimA, act(Action.BUILD))).isEqualTo(TrustLevel.OUTSIDER);
 
     state.guests().putGuestPass(new GuestPass(TOWN_A, NOMAD, OWNER, NOW.plus(Duration.ofHours(1))));
+    assertThat(state.trustOf(NOMAD, claimA, act(Action.INTERACT))).isEqualTo(TrustLevel.GUEST);
+    assertThat(state.trustOf(NOMAD, claimA, act(Action.USE_REDSTONE))).isEqualTo(TrustLevel.GUEST);
     var residentClaim =
         new Claim(claimA.chunk(), TOWN_A, claimA.flags(), Set.of(), Optional.of(MEMBER));
     assertThat(state.trustOf(NOMAD, residentClaim, act(Action.BUILD)))

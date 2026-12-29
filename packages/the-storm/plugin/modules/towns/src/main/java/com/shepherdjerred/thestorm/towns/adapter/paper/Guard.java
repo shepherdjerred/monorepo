@@ -181,6 +181,10 @@ final class Guard {
             == TrustLevel.GUEST;
   }
 
+  boolean place(Player player, Act act, Land land) {
+    return tell(player, engine.decidePlacement(actor(player), act, land));
+  }
+
   Verdict verdict(Player player, Act act, Land land) {
     return engine.decide(actor(player), act, land);
   }

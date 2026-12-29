@@ -6,7 +6,6 @@ import com.shepherdjerred.thestorm.towns.domain.town.GuestPass;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownAlliance;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
  * Keeps saved towns and claims. Each write waits until the test completes it: success applies it to
  * what is saved, failure leaves that untouched. Reloads complete at once unless held.
  */
-final class FakeTownsStore implements TownsStore {
+final class FakeTownsStore extends DeferredTownWrites implements TownsStore {
 
   private final Map<String, GuestPass> passes = new LinkedHashMap<>();
   private final Map<String, TownAlliance> alliances = new LinkedHashMap<>();
@@ -28,11 +27,6 @@ final class FakeTownsStore implements TownsStore {
   private final Map<ChunkPos, Claim> claims = new LinkedHashMap<>();
   private final Map<UUID, TownPayout> payouts = new LinkedHashMap<>();
   private final Map<UUID, String> notices = new LinkedHashMap<>();
-  private final List<Write> pending = new ArrayList<>();
-  private boolean holdReload;
-  private CompletableFuture<TownsSnapshot> heldReload = new CompletableFuture<>();
-
-  private record Write(Runnable apply, CompletableFuture<Void> done) {}
 
   void seed(Town town, Claim... held) {
     towns.put(town.id(), town);
@@ -41,61 +35,13 @@ final class FakeTownsStore implements TownsStore {
     }
   }
 
+  @Override
   TownsSnapshot snapshot() {
     return new TownsSnapshot(
         List.copyOf(towns.values()),
         List.copyOf(claims.values()),
         List.copyOf(passes.values()),
         List.copyOf(alliances.values()));
-  }
-
-  int pending() {
-    return pending.size();
-  }
-
-  private CompletableFuture<Void> record(Runnable apply) {
-    var done = new CompletableFuture<Void>();
-    pending.add(new Write(apply, done));
-    return done;
-  }
-
-  void succeed() {
-    var write = pending.removeFirst();
-    write.apply().run();
-    write.done().complete(null);
-  }
-
-  /** Completes every outstanding write successfully, in order. */
-  void succeedAll() {
-    while (!pending.isEmpty()) {
-      succeed();
-    }
-  }
-
-  void fail() {
-    pending.removeFirst().done().completeExceptionally(new IllegalStateException("disk full"));
-  }
-
-  void failAndHoldReload() {
-    holdReload = true;
-    fail();
-  }
-
-  void finishReload() {
-    heldReload.complete(snapshot());
-  }
-
-  void failReload() {
-    heldReload.completeExceptionally(new IllegalStateException("database gone"));
-  }
-
-  @Override
-  public CompletableFuture<TownsSnapshot> loadAll() {
-    if (holdReload) {
-      heldReload = new CompletableFuture<>();
-      return heldReload;
-    }
-    return CompletableFuture.completedFuture(snapshot());
   }
 
   @Override
@@ -168,6 +114,48 @@ final class FakeTownsStore implements TownsStore {
   @Override
   public CompletableFuture<Void> clearPayout(TownPayout payout) {
     return record(() -> payouts.remove(payout.townId()));
+  }
+
+  @Override
+  public CompletableFuture<Void> addClaims(
+      com.shepherdjerred.thestorm.towns.domain.claiming.ClaimPlan plan, Instant at, Town town) {
+    return record(() -> {
+      plan.additions().forEach(claim -> claims.put(claim.chunk(), claim));
+      towns.put(town.id(), town);
+    });
+  }
+
+  @Override
+  public CompletableFuture<Void> editLand(
+      com.shepherdjerred.thestorm.towns.domain.town.LandEdit edit) {
+    return record(() -> {});
+  }
+
+  private final Map<UUID, LandReceipt> receipts = new HashMap<>();
+
+  @Override
+  public CompletableFuture<Void> saveAccess(LandReceipt receipt, Optional<Claim> claim) {
+    return record(() -> {
+      receipts.put(receipt.operation(), receipt);
+      claim.ifPresent(c -> claims.put(c.chunk(), c));
+      if (receipt.scope() == LandReceipt.Kind.VISITOR) {
+        String key = receipt.town() + ":" + receipt.target();
+        if (receipt.revoked()) passes.remove(key);
+        else
+          passes.put(
+              key,
+              new GuestPass(
+                  receipt.town(),
+                  receipt.target(),
+                  receipt.actor(),
+                  receipt.expires().orElseThrow()));
+      }
+    });
+  }
+
+  @Override
+  public CompletableFuture<Optional<LandReceipt>> landReceipt(UUID operation) {
+    return CompletableFuture.completedFuture(Optional.ofNullable(receipts.get(operation)));
   }
 
   @Override

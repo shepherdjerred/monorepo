@@ -22,8 +22,7 @@ final class LockInfo {
             : lock.trusted().entrySet().stream()
                 .map(entry ->
                     TownsCopy.lockInfoTrustedEntry(
-                        nameOf.apply(entry.getKey()),
-                        entry.getValue().name().toLowerCase(java.util.Locale.ROOT)))
+                        nameOf.apply(entry.getKey()), grant(lock, entry.getKey())))
                 .sorted()
                 .collect(joining(", "));
     return TownsCopy.lockInfoSummary(
@@ -37,7 +36,22 @@ final class LockInfo {
             : TownsCopy.lockInfoNotSharedWithFriends(),
         trusted,
         redstone(lock, claimRuns),
-        lock.options().type().name().toLowerCase(java.util.Locale.ROOT));
+        lock.sharing().onlyMe()
+            ? TownsCopy.workshopOnly()
+            : lock.options().type().name().toLowerCase(java.util.Locale.ROOT));
+  }
+
+  private static String grant(Lock lock, UUID id) {
+    var label = LockInvitation.label(requireNonNull(lock.trusted().get(id)));
+    var deadline = lock.sharing().expiries().get(id);
+    return deadline == null
+        ? label
+        : TownsCopy.workshopExpires(
+            label,
+            java.time.format.DateTimeFormatter.ofPattern(
+                    "uuuu-MM-dd HH:mm 'UTC'", java.util.Locale.ROOT)
+                .withZone(java.time.ZoneOffset.UTC)
+                .format(deadline));
   }
 
   private static String redstone(Lock lock, boolean claimRuns) {

@@ -373,17 +373,17 @@ final class TeleportFlow implements TeleportTravel {
     var payer = ticket.payer();
     if (isBusy(mover.getUniqueId()) || isBusy(payer.getUniqueId())) {
       Say.error(payer, Say.TELEPORT, EssentialsCopy.teleportAlreadyUnderWay());
-      notifyAcceptor(ticket, false);
+      ticket.finished(false);
       return;
     }
     var destination = ticket.destination().resolve();
     if (destination.isEmpty()) {
       Say.error(payer, Say.TELEPORT, EssentialsCopy.teleportCancelledDestinationMissing());
-      notifyAcceptor(ticket, false);
+      ticket.finished(false);
       return;
     }
     if (refused(ticket, destination.orElseThrow())) {
-      notifyAcceptor(ticket, false);
+      ticket.finished(false);
       return;
     }
     lock(ticket);
@@ -915,22 +915,8 @@ final class TeleportFlow implements TeleportTravel {
           landing.release().run();
         }
       }
-      notifyAcceptor(ticket, arrived);
+      ticket.finished(arrived);
     }
-  }
-
-  private static void notifyAcceptor(Ticket ticket, boolean arrived) {
-    ticket
-        .acceptor()
-        .ifPresent(player -> {
-          if (player.isOnline()) {
-            if (arrived) {
-              Say.success(player, Say.TELEPORT, EssentialsCopy.teleportTpaAcceptorCompleted());
-            } else {
-              Say.error(player, Say.TELEPORT, EssentialsCopy.teleportTpaAcceptorCancelled());
-            }
-          }
-        });
   }
 
   private static boolean involves(Ticket ticket, UUID player) {

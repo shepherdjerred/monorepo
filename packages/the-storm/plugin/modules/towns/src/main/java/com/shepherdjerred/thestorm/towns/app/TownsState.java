@@ -1,25 +1,21 @@
 package com.shepherdjerred.thestorm.towns.app;
 
-import com.shepherdjerred.thestorm.towns.domain.claiming.ClaimMap;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockAccess;
-import com.shepherdjerred.thestorm.towns.domain.protection.Act;
-import com.shepherdjerred.thestorm.towns.domain.protection.TrustLevel;
 import com.shepherdjerred.thestorm.towns.domain.protection.TrustLookup;
 import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionIndex;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
-import com.shepherdjerred.thestorm.towns.domain.town.ClaimTrust;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownDirectory;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,8 +31,8 @@ import org.jspecify.annotations.Nullable;
  * <p>Main thread only. It enforces its own invariants and throws when handed data that breaks them:
  * one town per player, unique names, claims only for existing towns, one claim per chunk.
  */
-public final class TownsState
-    implements ClaimMap, TownDirectory, TrustLookup, LockAccess.Towns, TownMembership {
+public final class TownsState extends SettlementIndex
+    implements TownDirectory, TrustLookup, LockAccess.Towns, TownMembership {
 
   private static final Land WILDERNESS = new Land.Wilderness();
 
@@ -44,11 +40,8 @@ public final class TownsState
   private com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex heritage =
       new com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex(List.of());
   private @Nullable ParcelBook parcels;
-  private ClaimTrust.Friends friends = ClaimTrust.Friends.NONE;
-  private java.time.InstantSource clock = java.time.InstantSource.system();
   private final Map<String, Land.RegionLand> regionLands = new HashMap<>();
   private final Map<String, AdminRegion> workAreas = new HashMap<>();
-  private final GuestBook guests = new GuestBook();
   private final Map<UUID, Town> towns = new HashMap<>();
   private final Map<UUID, UUID> townOfPlayer = new HashMap<>();
   private final Map<String, UUID> townByName = new HashMap<>();
@@ -79,8 +72,10 @@ public final class TownsState
       throw new IllegalStateException("towns are already loaded");
     }
     snapshot.towns().forEach(this::addTown);
+    land().load(snapshot.land());
+    land().nations().refresh(this);
     snapshot.claims().forEach(this::addClaim);
-    guests.load(snapshot.guestPasses(), snapshot.alliances());
+    guests().load(snapshot.guestPasses(), snapshot.alliances());
   }
 
   /** Replaces everything with {@code snapshot}, the stored truth, after a failed save. */
@@ -90,13 +85,8 @@ public final class TownsState
     townByName.clear();
     claims.clear();
     chunksByTown.clear();
-    guests.clear();
+    guests().clear();
     load(snapshot);
-  }
-
-  /** Guest passes and alliances. */
-  public GuestBook guests() {
-    return guests;
   }
 
   public RegionIndex regions() {
@@ -111,16 +101,6 @@ public final class TownsState
 
   public com.shepherdjerred.thestorm.towns.domain.heritage.HeritageIndex heritage() {
     return heritage;
-  }
-
-  /** Counts friendships for claims with the friends flag on; until attached nobody has friends. */
-  public void attachFriends(ClaimTrust.Friends friends) {
-    this.friends = friends;
-  }
-
-  /** The clock guest pass expiry reads; the system clock until attached. */
-  public void attachClock(java.time.InstantSource clock) {
-    this.clock = clock;
   }
 
   public void attachParcels(ParcelBook parcels) {
@@ -228,6 +208,7 @@ public final class TownsState
     return Optional.ofNullable(townByName.get(name.toLowerCase(Locale.ROOT))).map(towns::get);
   }
 
+  @Override
   public Optional<Town> town(UUID townId) {
     return Optional.ofNullable(towns.get(townId));
   }
@@ -291,6 +272,7 @@ public final class TownsState
 
   /** Removes a departing member's explicit claim trust after their departure commits. */
   public void removeClaimTrust(UUID townId, UUID player) {
+    land().grants().forgetTrust(townId, player);
     for (var claim : claimsOf(townId)) {
       if (claim.trusted().contains(player)) {
         replaceClaim(claim.withTrust(player, false));
@@ -322,29 +304,6 @@ public final class TownsState
       }
     }
     return false;
-  }
-
-  @Override
-  public TrustLevel trustOf(UUID player, Claim claim, Act act) {
-    var town = towns.get(claim.townId());
-    if (town == null) {
-      throw new IllegalStateException("claim for unknown town " + claim.townId());
-    }
-    var level = ClaimTrust.withFriends(friends).trust(town, claim, player, act);
-    // Guest builders stand below claim trust: a pass or an alliance only lifts an outsider to
-    // guest on shared claims. A resident's chunk stays the resident's to share (claim trust).
-    if (level == TrustLevel.OUTSIDER && claim.resident().isEmpty()) {
-      if (guests.isGuest(player, claim.townId(), clock.instant())) {
-        return TrustLevel.GUEST;
-      }
-      var ownTown = townOfPlayer.get(player);
-      if (ownTown != null
-          && !ownTown.equals(claim.townId())
-          && guests.allied(ownTown, claim.townId())) {
-        return TrustLevel.GUEST;
-      }
-    }
-    return level;
   }
 
   /** True when {@code player} owns or assists {@code townId}. */
@@ -380,6 +339,13 @@ public final class TownsState
     return Optional.ofNullable(townOfPlayer.get(player));
   }
 
+  @Override
+  public Optional<UUID> nationOf(UUID player) {
+    return townIdOf(player)
+        .flatMap(land().nations()::of)
+        .map(com.shepherdjerred.thestorm.towns.domain.town.Nation::id);
+  }
+
   /**
    * Replaces a town with {@code town}, its new version: its name, members and Governor level may
    * have changed. New members must not belong to another town, and a new name must be free.
@@ -405,6 +371,12 @@ public final class TownsState
     old.members().keySet().forEach(townOfPlayer::remove);
     town.members().keySet().forEach(member -> townOfPlayer.put(member, town.id()));
     towns.put(town.id(), town);
+    if (!old.members().equals(town.members())) land().nations().refresh(this);
+    if (old.isCamp() && !town.isCamp()) {
+      chunksByTown.getOrDefault(town.id(), Set.of()).stream()
+          .findFirst()
+          .ifPresent(center -> land().anchor(town.id(), center));
+    }
   }
 
   /** Adds a new town; its members must not belong to another town and its name must be free. */
@@ -434,7 +406,8 @@ public final class TownsState
     }
     townByName.remove(town.name().toLowerCase(Locale.ROOT));
     town.members().keySet().forEach(townOfPlayer::remove);
-    guests.forgetTown(townId);
+    guests().forgetTown(townId);
+    land().forget(townId);
     var held = claimsOf(townId);
     held.forEach(claim -> removeClaim(claim.chunk()));
     return held;
@@ -452,7 +425,8 @@ public final class TownsState
       throw new IllegalStateException("chunk " + claim.chunk() + " is already claimed");
     }
     worldClaims.put(key, new Land.TownLand(claim));
-    chunksByTown.computeIfAbsent(claim.townId(), town -> new HashSet<>()).add(claim.chunk());
+    chunksByTown.computeIfAbsent(claim.townId(), town -> new LinkedHashSet<>()).add(claim.chunk());
+    if (!camp(claim.townId())) land().anchor(claim.townId(), claim.chunk());
   }
 
   /** Replaces an existing claim with the same chunk and town, for flag and trust changes. */
@@ -461,6 +435,8 @@ public final class TownsState
     if (current.isEmpty() || !current.get().townId().equals(claim.townId())) {
       throw new IllegalStateException("no claim by that town at " + claim.chunk());
     }
+    if (!current.orElseThrow().resident().equals(claim.resident()))
+      land().grants().forget(claim.chunk());
     claims
         .computeIfAbsent(claim.chunk().world(), world -> new Long2ObjectOpenHashMap<>())
         .put(claim.chunk().key(), new Land.TownLand(claim));
@@ -477,6 +453,8 @@ public final class TownsState
       return Optional.empty();
     }
     var town = removed.claim().townId();
+    land().clearZone(chunk);
+    land().grants().forget(chunk);
     var held = chunksByTown.get(town);
     if (held != null) {
       held.remove(chunk);

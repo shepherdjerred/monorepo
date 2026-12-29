@@ -3,19 +3,26 @@ title: Locks
 description: Protect containers and share access with people you trust.
 ---
 
-New containers, doors, trapdoors, fence gates, item frames, and armor stands lock automatically for the player who places them. Your town or camp mates and your [friends](/commands/friends/) can open your new locks, but never break them. The first time something locks for you, a message says so and links to `/lock settings`, where you choose what locks automatically and who new locks open for. Signs can be locked too, but do not lock automatically. A lock controls access separately from the rules of the land around it.
+Place a chest and it locks for you. Look at it and run **`/lock menu`** to see who can open it. Choose **Only me** to keep valuables private. Review the names and groups that will lose access, then select **Apply**.
 
-Look at the block or object while using these commands:
+## Who can open my chest?
 
-- `/lock` creates a private lock that your town or camp mates and your friends can open, as your settings say; `/lock info` shows its details.
-- `/lock trust <player>` lets someone use it. `/lock untrust <player>` removes that access.
-- `/lock share off` stops your town or camp opening a lock; `/lock share on` lets them open it again.
-- `/lock friends off` stops your friends opening a lock; `/lock friends on` lets them open it again.
-- `/lock settings` opens a menu of your auto-lock settings.
-- `/unlock` removes your lock. Claim rules still apply on claimed land.
+- **Only me** clears the invitations on that lock. Switching back to sharing keeps old invitations cleared.
+- **Shared here** starts with your [friends](/commands/friends/), including friends you add later. If you belong to a town or camp, its members normally have access too. A personal home keeps that town access off.
+- **Everyone** lets anyone open the chest and take items. Opening it gives no permission to break it.
 
-Friends only open locks while the friends system is on, and they never break, unlock, or change a lock. Your locks stay shared while you have no town, so the members of any camp or town you later found or join can open them; joining one tells you how many. Only share access with people you trust. If someone cannot open a chest on shared land, check both the land access and the chest's lock. A double chest counts as one lock; each player can hold up to 1024 locks. Past that limit, new containers are placed unlocked until you `/unlock` some.
+**Moving a lock takes extra permission.** A friend helping on the roof can break unlocked blocks but still needs your permission to move a locked brewing stand. On shared land, your town can let members move new equipment. Look at the lock and use `/lock info` to check. A mayor cannot take over your lock just because it stands in town.
 
-For example, to share a supply chest with a friend, make sure they can access its chunk, then look at the chest and use `/lock trust <player>`. Ask them to try opening it. If it still fails, inspect the chunk with `/claim info` and the chest with `/lock info`.
+## Share one lock for half an hour
 
-For access levels, lock types, and automatic locking options, see [Managing locks](/homes/managing-locks/).
+Look at your chest, run `/lock menu`, and choose **Choose a player**. Select the person, **Open only**, then **30 minutes**. Check the account name before applying. The command `/lock trust Frog open 30m` opens the same review for Frog.
+
+When time runs out, Frog loses that invitation. Frog can still open the chest through any group you share it with. Use `/lock untrust Frog` to end the invitation early.
+
+## What locks automatically?
+
+Containers, doors, trapdoors, gates, item frames and armor stands lock when you place them. Use `/lock settings` to choose what locks and who can open future locks. Signs need a manual `/lock`. Use `/unlock` to remove a lock. Land rules still apply.
+
+A double chest counts as one lock. At **1,024 locks**, new containers stay unlocked until you free up space. Your locks stay yours when you leave a town or camp. Joining a different town does not give it access to your old locks.
+
+To share a roomful of chests, copy settings or undo a change, see [Managing locks](/homes/managing-locks/).

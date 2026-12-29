@@ -243,7 +243,11 @@ final class TpaCommands {
       return false;
     }
     Say.info(target, Say.TELEPORT, EssentialsCopy.tpaFriendAutoAccept(requester.getName()));
-    answer(target, Optional.of(new TpaSelector.Exact(requester.getUniqueId(), request.id())), true);
+    answer(
+        target,
+        Optional.of(new TpaSelector.Exact(requester.getUniqueId(), request.id())),
+        true,
+        false);
     return true;
   }
 
@@ -266,7 +270,8 @@ final class TpaCommands {
             answer(
                 target,
                 Optional.of(new TpaSelector.Exact(requester.getUniqueId(), request.id())),
-                true);
+                true,
+                false);
           else notifyTarget(target, requester, request);
         },
         _ -> notifyTarget(target, requester, request));
@@ -313,13 +318,22 @@ final class TpaCommands {
   }
 
   private void answer(Player target, Optional<TpaSelector> selector, boolean accept) {
+    answer(
+        target,
+        selector,
+        accept,
+        !com.shepherdjerred.thestorm.core.players.DelegatedCommand.active());
+  }
+
+  private void answer(
+      Player target, Optional<TpaSelector> selector, boolean accept, boolean manual) {
     var chosen = selector.orElseGet(TpaSelector.Newest::new);
     switch (desk.peek(target.getUniqueId(), chosen)) {
       case Result.Err<TpaRequest, TpaError>(var error) ->
           Say.error(target, Say.TELEPORT, describe(error));
       case Result.Ok<TpaRequest, TpaError>(var request) -> {
         if (accept) {
-          accept(target, request, chosen);
+          accept(target, request, chosen, manual);
         } else {
           var _ = desk.take(target.getUniqueId(), chosen);
           Say.info(target, Say.TELEPORT, EssentialsCopy.tpaDeniedTarget());
@@ -331,7 +345,7 @@ final class TpaCommands {
     }
   }
 
-  private void accept(Player target, TpaRequest request, TpaSelector chosen) {
+  private void accept(Player target, TpaRequest request, TpaSelector chosen, boolean manual) {
     var requester = online(request.requester());
     var mover = online(request.mover());
     var destination = online(request.destination());
@@ -348,12 +362,20 @@ final class TpaCommands {
         requester.orElseThrow(),
         Say.TELEPORT,
         EssentialsCopy.tpaAcceptedRequester(target.getName()));
-    flow.start(
+    var ticket =
         Ticket.accepted(
             mover.orElseThrow(),
             requester.orElseThrow(),
             Destination.player(destination.orElseThrow()),
-            target));
+            target);
+    if (manual) {
+      ticket =
+          ticket.onArrival(() ->
+              services
+                  .find(com.shepherdjerred.thestorm.core.players.FriendDiscovery.class)
+                  .ifPresent(tips -> tips.teleportAccepted(request.target(), request.requester())));
+    }
+    flow.start(ticket);
   }
 
   private Optional<Player> online(UUID player) {

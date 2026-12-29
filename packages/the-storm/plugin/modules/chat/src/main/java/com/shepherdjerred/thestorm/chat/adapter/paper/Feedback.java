@@ -66,12 +66,14 @@ final class Feedback {
       case UNAVAILABLE ->
           switch (channel) {
             case TEAM, DEAD -> ChatCopy.channelMatchOnly(channel.displayName());
+            case NATION -> ChatCopy.channelNationsUnavailable();
             case GLOBAL, WAR, STAFF, TOWN -> ChatCopy.channelTownsUnavailable();
           };
       case NOT_A_MEMBER ->
           switch (channel) {
             case TEAM -> ChatCopy.channelNotOnTeam();
             case DEAD -> ChatCopy.channelDeadOnly();
+            case NATION -> ChatCopy.channelNotInNation();
             case GLOBAL, WAR, STAFF, TOWN -> ChatCopy.channelNotInTown();
           };
     };

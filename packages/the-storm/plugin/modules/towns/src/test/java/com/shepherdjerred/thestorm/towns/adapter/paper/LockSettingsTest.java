@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.players.Friends;
+import com.shepherdjerred.thestorm.core.players.Recap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,31 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 final class LockSettingsTest extends AegisServer {
 
   private static final int ROW = 40;
+
+  private record Inbox(List<Recap.LockUpdate> updates) implements Recap {
+    @Override
+    public void lock(LockUpdate update) {
+      updates.add(update);
+    }
+
+    @Override
+    public void friendship(UUID actor, UUID other, boolean request) {
+      throw new AssertionError();
+    }
+
+    @Override
+    public void town(TownUpdate update) {
+      throw new AssertionError();
+    }
+  }
+
+  private Recap.LockUpdate receipt(String action, int count) {
+    return new Recap.LockUpdate(
+        alice.getUniqueId(),
+        bob.getUniqueId(),
+        action,
+        new Recap.LockBatch(count, Optional.empty()));
+  }
 
   /** Friendships by player: Alice's only friend is Bob. */
   private final Set<UUID> aliceFriends = new java.util.HashSet<>();
@@ -97,6 +123,38 @@ final class LockSettingsTest extends AegisServer {
   private void settings(String line) {
     assertThat(server.dispatchCommand(alice, "lock settings " + line)).isTrue();
     tick();
+  }
+
+  @Test
+  void returningAHomeToSharedLandDoesNotActivateANewTownGrant() throws InterruptedException {
+    server.dispatchCommand(alice, "town invite Bob");
+    awaitLine(bob, "Alice invited you to Aegis.");
+    server.dispatchCommand(bob, "town accept Aegis");
+    awaitLine(bob, "You joined Aegis.");
+    server.dispatchCommand(alice, "claim personal");
+    awaitLine(alice, "Chunk 11, 10 is yours.");
+    var chest = block(179, Y, Z);
+    assertThat(place(alice, chest, Material.BARREL)).isTrue();
+    assertThat(rightClick(bob, chest)).isEqualTo(Event.Result.DENY);
+    server.dispatchCommand(alice, "claim shared");
+    awaitLine(alice, "Chunk 11, 10 is shared");
+    assertThat(rightClick(bob, chest)).isEqualTo(Event.Result.DENY);
+  }
+
+  @Test
+  void delegatedCommandsCannotTurnOffPlacementOrOpenAReview() {
+    messages(alice);
+    com.shepherdjerred.thestorm.core.players.DelegatedCommand.run(() -> {
+      server.dispatchCommand(alice, "lock settings autolock off");
+      server.dispatchCommand(alice, "lock all trust Bob here");
+      server.dispatchCommand(alice, "lock apply 1");
+    });
+    tick();
+    assertThat(messages(alice))
+        .noneMatch(line -> line.contains("will change") || line.contains("Saved changes"));
+    var locked = next();
+    assertThat(place(alice, locked, Material.BARREL)).isTrue();
+    assertThat(rightClick(bob, locked)).isEqualTo(Event.Result.DENY);
   }
 
   private String label(PlayerMock player, int slot) {
@@ -244,6 +302,106 @@ final class LockSettingsTest extends AegisServer {
   }
 
   @Test
+  void friendBulkSwitchRequiresConfirmationAndUndoRestoresEveryMatchingLock() {
+    var inbox = new Inbox(new ArrayList<>());
+    plugin.services.provide(Recap.class, inbox);
+    aliceFriends.add(bob.getUniqueId());
+    plugin.services.provide(Friends.class, friends);
+    var first = next();
+    var second = next();
+    assertThat(place(alice, first, Material.BARREL)).isTrue();
+    assertThat(place(alice, second, Material.BARREL)).isTrue();
+    assertThat(server.dispatchCommand(alice, "lock all friends off everywhere")).isTrue();
+    tick();
+    assertThat(messages(alice)).anyMatch(line -> line.contains("2 will change"));
+    assertThat(inbox.updates()).isEmpty();
+    assertThat(rightClick(bob, first)).isNotEqualTo(Event.Result.DENY);
+    tick(); // let the first container-open activity timestamp finish saving
+    assertThat(server.dispatchCommand(alice, "lock apply 1")).isTrue();
+    tick();
+    assertThat(messages(alice)).anyMatch(line -> line.contains("Saved changes"));
+    assertThat(rightClick(bob, first)).isEqualTo(Event.Result.DENY);
+    assertThat(rightClick(bob, second)).isEqualTo(Event.Result.DENY);
+    assertThat(inbox.updates()).containsExactly(receipt("remove", 2));
+    server.dispatchCommand(alice, "lock undo");
+    tick();
+    server.dispatchCommand(alice, "lock apply 2");
+    tick();
+    assertThat(messages(alice)).anyMatch(line -> line.contains("Saved changes"));
+    assertThat(rightClick(bob, first)).isNotEqualTo(Event.Result.DENY);
+    assertThat(rightClick(bob, second)).isNotEqualTo(Event.Result.DENY);
+    assertThat(inbox.updates()).containsExactly(receipt("remove", 2), receipt("open", 2));
+  }
+
+  @Test
+  void groupReceiptOnlyGoesToMembersWhoseEffectiveAccessChanges() throws InterruptedException {
+    server.dispatchCommand(alice, "town invite Bob");
+    awaitLine(bob, "Alice invited you to Aegis.");
+    server.dispatchCommand(bob, "town accept Aegis");
+    awaitLine(bob, "You joined Aegis.");
+    var inbox = new Inbox(new ArrayList<>());
+    plugin.services.provide(Recap.class, inbox);
+    aliceFriends.add(bob.getUniqueId());
+    plugin.services.provide(Friends.class, friends);
+    var chest = block(179, Y, Z);
+    assertThat(place(alice, chest, Material.BARREL)).isTrue();
+    for (var command : List.of("lock all friends off here", "lock apply 1")) {
+      assertThat(server.dispatchCommand(alice, command)).isTrue();
+      tick();
+    }
+    assertThat(inbox.updates()).isEmpty();
+    assertThat(rightClick(bob, chest)).isNotEqualTo(Event.Result.DENY);
+    tick();
+    for (var command : List.of("lock all town off here", "lock apply 2")) {
+      assertThat(server.dispatchCommand(alice, command)).isTrue();
+      tick();
+    }
+    assertThat(rightClick(bob, chest)).isEqualTo(Event.Result.DENY);
+    assertThat(inbox.updates()).containsExactly(receipt("remove", 1));
+  }
+
+  @Test
+  void committedNamedGrantReachesTheRecipientEvenWhenItsOwnerDisconnectsBeforeDelivery() {
+    var inbox = new Inbox(new ArrayList<>());
+    plugin.services.provide(Recap.class, inbox);
+    var chest = next();
+    assertThat(place(alice, chest, Material.BARREL)).isTrue();
+    assertThat(server.dispatchCommand(alice, "lock all trust Bob move everywhere")).isTrue();
+    tick();
+    assertThat(messages(alice)).anyMatch(line -> line.contains("will change"));
+    assertThat(server.dispatchCommand(alice, "lock apply 1")).isTrue();
+    assertThat(inbox.updates()).isEmpty();
+    alice.disconnect();
+    tick();
+    assertThat(alice.isOnline()).isFalse();
+    assertThat(rightClick(bob, chest)).isNotEqualTo(Event.Result.DENY);
+    assertThat(inbox.updates()).containsExactly(receipt("move", 1));
+  }
+
+  @Test
+  void undoReportsOnlyRestoredNamedGrantsAndKeepsTheirOriginalDeadline() {
+    var inbox = new Inbox(new ArrayList<>());
+    plugin.services.provide(Recap.class, inbox);
+    assertThat(place(alice, next(), Material.BARREL)).isTrue();
+    for (var command :
+        List.of(
+            "lock all trust Bob admin 30m everywhere",
+            "lock apply 1",
+            "lock all untrust Bob everywhere",
+            "lock apply 2",
+            "lock undo",
+            "lock apply 3")) {
+      assertThat(server.dispatchCommand(alice, command)).isTrue();
+      tick();
+    }
+    assertThat(inbox.updates()).hasSize(3);
+    var original = inbox.updates().getFirst();
+    assertThat(original.action()).isEqualTo("admin");
+    assertThat(original.batch().until()).isPresent();
+    assertThat(inbox.updates()).containsExactly(original, receipt("remove", 1), original);
+  }
+
+  @Test
   void aNonFriendCannotOpenAndWithoutTheFriendsModuleNobodyIs() {
     var barrel = next();
     assertThat(place(alice, barrel, Material.BARREL)).isTrue();
@@ -271,9 +429,10 @@ final class LockSettingsTest extends AegisServer {
     assertThat(plain(tip.getFirst()))
         .isEqualTo(
             "[Locks]: Locked for you, your town and your friends. Town and camp mates can open it."
-                + " To stop that, look at it and use /lock share off. Click to change what"
-                + " auto-locks: /lock settings");
-    assertThat(clickCommands(tip.getFirst())).containsExactly("/lock share off", "/lock settings");
+                + " To stop that, look at it and use /lock share off. New friends can open this too. Click to change what"
+                + " auto-locks: /lock settings [Share a lock]");
+    assertThat(clickCommands(tip.getFirst()))
+        .containsExactly("/lock share off", "/lock settings", "/lock menu");
 
     assertThat(place(alice, next(), Material.BARREL)).isTrue();
     assertThat(messages(alice)).noneMatch(line -> line.contains("Click to change"));

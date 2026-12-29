@@ -21,19 +21,68 @@ final class GuestBuildsTest extends AegisServer {
     awaitLine(alice, "Bob can build in Aegis");
   }
 
-  private void place(PlayerMock player, int x, Material type) {
-    var placed = block(x, Y, Z);
+  private BlockPlaceEvent place(PlayerMock player, int x, Material type) {
+    return place(player, x, Y, type);
+  }
+
+  private BlockPlaceEvent place(PlayerMock player, int x, int y, Material type) {
+    var placed = block(x, y, Z);
     var replaced = placed.getState();
     placed.setType(type);
-    call(
+    return call(
         new BlockPlaceEvent(
             placed,
             replaced,
-            block(x, Y - 1, Z),
+            block(x, y - 1, Z),
             new ItemStack(type),
             player,
             true,
             EquipmentSlot.HAND));
+  }
+
+  @Test
+  void aFullChunkRejectsPlacementBeforeItCanLeaveAnUntrackedBlock() throws InterruptedException {
+    grant();
+    var data = block(CLAIM_X, Y, Z).getChunk().getPersistentDataContainer();
+    var key = new org.bukkit.NamespacedKey(plugin, "guest_placed");
+    var marks =
+        java.util.stream.IntStream.range(0, GuestBuilds.MAX_PER_CHUNK)
+            .mapToObj(i ->
+                (CLAIM_X + i % 16)
+                    + ","
+                    + (Y + 1 + i / 16)
+                    + ","
+                    + Z
+                    + ",STONE,"
+                    + bob.getUniqueId())
+            .collect(java.util.stream.Collectors.joining(";"));
+    data.set(key, org.bukkit.persistence.PersistentDataType.STRING, marks);
+    assertThat(place(bob, CLAIM_X + 3, Material.COBBLESTONE).isCancelled()).isTrue();
+    assertThat(data.get(key, org.bukkit.persistence.PersistentDataType.STRING)).isEqualTo(marks);
+    data.remove(key);
+  }
+
+  @Test
+  void liftingAGuestBlockMayNotDropTheTownsTorchOnTheSameClaim() throws InterruptedException {
+    grant();
+    int x = CLAIM_X + 4;
+    place(bob, x, Material.STONE);
+    var support = block(x, Y, Z);
+    var torch = block(x, Y + 1, Z);
+    torch.setType(Material.TORCH);
+    assertThat(breakAllowed(bob, support)).isFalse();
+    assertThat(breakAllowed(alice, torch)).isTrue();
+    torch.setType(Material.AIR);
+    assertThat(breakAllowed(bob, support)).isTrue();
+  }
+
+  @Test
+  void aGuestCanRecoverBothTheirOwnAttachmentsAndTheirSupport() throws InterruptedException {
+    grant();
+    int x = CLAIM_X + 5;
+    place(bob, x, Material.STONE);
+    place(bob, x, Y + 1, Material.TORCH);
+    assertThat(breakAllowed(bob, block(x, Y, Z))).isTrue();
   }
 
   @Test

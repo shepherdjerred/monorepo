@@ -76,7 +76,10 @@ final class TownSettingsMenusTest extends AegisServer {
       throws InterruptedException {
     run(alice, "town settings");
     click(alice, "Town-wide friend access");
-    awaitLine(alice, "(2 chunks changed)");
+    awaitLine(alice, "2 shared chunks");
+    assertThat(breakAllowed(bob, block(CLAIM_X, Y, Z))).isFalse();
+    run(alice, "town access confirm");
+    awaitLine(alice, "Updated 2 shared chunks.");
     for (var x : new int[] {CLAIM_X, 180}) {
       alice.teleport(new Location(world, x, Y, Z));
       run(alice, "claim info");

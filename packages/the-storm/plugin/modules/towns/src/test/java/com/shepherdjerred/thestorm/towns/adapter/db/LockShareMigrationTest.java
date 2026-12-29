@@ -6,6 +6,8 @@ import static com.shepherdjerred.thestorm.towns.domain.Fixtures.OWNER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.towns.adapter.archive.AuxiliaryArchive;
+import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockGrant;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
@@ -17,6 +19,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -25,6 +28,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * V14 shares every ordinary lock stored before it with its owner's town, once, and leaves restored
@@ -100,6 +107,29 @@ final class LockShareMigrationTest {
   }
 
   @Test
+  void membershipPinsLegacyTownAudienceWithoutChangingOwnerOrGrants() throws Exception {
+    var id = UUID.randomUUID();
+    var town = UUID.randomUUID();
+    sql("INSERT INTO towns_town (id,name,created_at) VALUES ('%s','Pines',0)".formatted(town));
+    sql(
+        "INSERT INTO towns_member (player_id,town_id,role) VALUES ('%s','%s','OWNER')"
+            .formatted(OWNER, town));
+    storeBeforeFriends(id, OWNER, 4, "");
+    sql(
+        "INSERT INTO towns_lock_trust (lock_id,player_id,grant_level) VALUES ('%s','%s','MANAGE')"
+            .formatted(id, NOMAD));
+    database.migrate("towns", LockShareMigrationTest.class.getClassLoader());
+    var lock = await(locks.loadAll()).getFirst();
+    assertThat(lock.owner()).isEqualTo(OWNER);
+    assertThat(lock.sharedWith(town)).isTrue();
+    assertThat(lock.trusted()).containsEntry(NOMAD, LockGrant.MANAGE);
+    sql("UPDATE towns_town SET name='Birches' WHERE id='%s'".formatted(town));
+    assertThat(await(locks.loadAll())).containsExactly(lock);
+    sql("DELETE FROM towns_town WHERE id='%s'".formatted(town));
+    assertThat(await(locks.loadAll())).containsExactly(lock);
+  }
+
+  @Test
   void ordinaryLocksAreSharedOnceAndRestoredLocksKeepTheirRecord() throws Exception {
     var privateId = UUID.randomUUID();
     var sharedId = UUID.randomUUID();
@@ -138,5 +168,73 @@ final class LockShareMigrationTest {
     await(locks.save(keptPrivate));
     database.migrate("towns", LockShareMigrationTest.class.getClassLoader());
     assertThat(await(locks.loadAll())).contains(keptPrivate);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {1, 2})
+  void unfinishedResetKeepsTheMigratedBindingAcrossLockDeletionAndRestart(int version)
+      throws Exception {
+    var original = UUID.randomUUID();
+    var later = UUID.randomUUID();
+    sql(
+        "INSERT INTO towns_town (id,name,created_at) VALUES ('%s','Oak',0), ('%s','Birch',0)"
+            .formatted(original, later));
+    sql(
+        "INSERT INTO towns_member (player_id,town_id,role) VALUES ('%s','%s','MEMBER')"
+            .formatted(OWNER, original));
+    var id = UUID.randomUUID();
+    storeBeforeFriends(id, OWNER, 6, "");
+    sql(
+        "INSERT INTO towns_lock_trust (lock_id,player_id,grant_level) VALUES ('%s','%s','USE')"
+            .formatted(id, NOMAD));
+    var archived =
+        Lock.of(id, OWNER, Set.of(new BlockPos("world", 6, 64, 0)), Lock.Options.TOWN_AND_FRIENDS)
+            .withTrust(NOMAD, LockGrant.USE);
+    var recovery = pendingReset(archived, version);
+    database.migrate("towns", getClass().getClassLoader());
+    sql("UPDATE towns_member SET town_id='%s' WHERE player_id='%s'".formatted(later, OWNER));
+    var live = await(locks.loadAll());
+    var store = new JooqRecoveryStore(database);
+    assertThat(await(store.migrateLockArchives(live))).isOne();
+    var checkpoint = await(store.unfinished()).getFirst().auxiliary();
+    var decoded = AuxiliaryArchive.decode(checkpoint.bytes());
+    assertThat(decoded.shops()).containsExactly(4, 5);
+    assertThat(decoded.locks()).containsExactlyElementsOf(live);
+    var saved = decoded.locks().getFirst();
+    assertThat(saved.sharedWith(original)).isTrue();
+    assertThat(saved.sharedWith(later)).isFalse();
+    assertThat(saved.trusted()).containsExactlyEntriesOf(archived.trusted());
+    await(locks.delete(id));
+    database.close();
+    database = StormDatabase.open(directory.resolve("t.db"));
+    database.migrate("towns", getClass().getClassLoader());
+    var restarted = new JooqRecoveryStore(database);
+    assertThat(await(restarted.migrateLockArchives(await(new JooqLocksStore(database).loadAll()))))
+        .isZero();
+    assertThat(await(restarted.byId(recovery)).orElseThrow().auxiliary()).isEqualTo(checkpoint);
+  }
+
+  private UUID pendingReset(Lock lock, int version) throws Exception {
+    var json = JsonMapper.builder().build();
+    var root =
+        (ObjectNode)
+            json.readTree(
+                AuxiliaryArchive.encode(
+                    new AuxiliaryArchive.Contents(3, new byte[] {4, 5}, List.of(lock))));
+    root.put("version", version);
+    var entry = (ObjectNode) root.get("locks").get(0);
+    entry.remove("sharing");
+    if (version == 1) entry.remove("restoration");
+    var id = UUID.randomUUID();
+    await(
+        database.write(dsl ->
+            dsl.execute(
+                "INSERT INTO towns_plot_recoveries (recovery_id,parcel_id,owner_id,schematic,materials,auxiliary,state,token_id) "
+                    + "VALUES (?, 'market', ?, X'00', X'00', ?, 'SNAPSHOT', ?)",
+                id.toString(),
+                lock.owner().toString(),
+                json.writeValueAsBytes(root),
+                UUID.randomUUID().toString())));
+    return id;
   }
 }

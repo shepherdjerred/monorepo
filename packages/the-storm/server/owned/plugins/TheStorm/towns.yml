@@ -6,8 +6,14 @@
 claims:
   # Worlds towns may claim land in: every permanent survival world.
   worlds: [world, frontier, map2, skylands]
-  # Chunks that must separate one town's claims from another's, on both axes.
+  # Leave this many empty chunks next to a camp (minimum coordinate distance 3).
   buffer: 2
+  expansion:
+    distances: { town: 10, core: 15, warning: 20 }
+    maxRadius: 10
+    # Leave one chunk open on either side of each Nether axis.
+    route: { world: world_nether, corridorWidth: 1 }
+    outpostPrices: [1500, 5000, 10000]
   # The most chunks a town may hold: `base`, plus the bonus for its owner's
   # Governor level (one entry each for Governor I to V, never falling). The
   # owner's level is the one last seen while they were online.

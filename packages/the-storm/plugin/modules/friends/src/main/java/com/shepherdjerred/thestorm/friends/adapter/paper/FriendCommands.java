@@ -9,6 +9,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.shepherdjerred.thestorm.core.commands.CommandRegistrar;
+import com.shepherdjerred.thestorm.core.players.DelegatedCommand;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerHandles;
 import com.shepherdjerred.thestorm.core.players.PlayerNameSuggestions;
@@ -16,7 +17,8 @@ import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.friends.app.FriendBook;
 import com.shepherdjerred.thestorm.friends.app.FriendService;
-import com.shepherdjerred.thestorm.friends.domain.FriendChange;
+import com.shepherdjerred.thestorm.friends.app.FriendService.Action;
+import com.shepherdjerred.thestorm.friends.app.Suggestion;
 import com.shepherdjerred.thestorm.friends.domain.FriendProblem;
 import com.shepherdjerred.thestorm.friends.domain.FriendsCopy;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -47,6 +49,8 @@ public final class FriendCommands {
   private static final String PLAYER = "player";
 
   private final FriendService service;
+  private final FriendReviews reviews;
+  private final FriendMenu menu;
   private final FriendBook book;
   private final Server server;
   private final PlayerDirectory directory;
@@ -54,12 +58,16 @@ public final class FriendCommands {
   private final PlayerNameSuggestions names;
 
   public FriendCommands(
-      FriendService service, Server server, PlayerDirectory directory, Executor mainThread) {
+      FriendService service,
+      com.shepherdjerred.thestorm.core.module.ModuleContext context,
+      FriendReviews reviews) {
     this.service = service;
+    this.reviews = reviews;
+    this.menu = new FriendMenu(service, reviews, context.services());
     this.book = service.book();
-    this.server = server;
-    this.directory = directory;
-    this.mainThread = mainThread;
+    this.server = context.plugin().getServer();
+    this.directory = context.services().require(PlayerDirectory.class);
+    this.mainThread = context.scheduler().mainThread();
     this.names = new PlayerNameSuggestions(server, Optional.of(book));
   }
 
@@ -70,26 +78,33 @@ public final class FriendCommands {
 
   LiteralArgumentBuilder<CommandSourceStack> root(String label) {
     return literal(label)
-        .requires(source -> source.getSender() instanceof Player)
+        .requires(source -> source.getSender() instanceof Player && !DelegatedCommand.active())
         .executes(command -> list(player(command)))
+        .then(literal("menu").executes(command -> menu.open(player(command))))
         .then(
             literal("add")
                 .then(
                     argument(PLAYER, word())
                         .suggests(names.provider(PlayerNameSuggestions.Scope.ONLINE))
-                        .executes(command -> act(command, service::add))))
+                        .executes(command ->
+                            act(
+                                command,
+                                (actor, target) -> reviews.begin(actor, target, Action.ADD)))))
         .then(
             literal("accept")
                 .then(
                     argument(PLAYER, word())
                         .suggests(related(book::incoming))
-                        .executes(command -> act(command, service::accept))))
+                        .executes(command ->
+                            act(
+                                command,
+                                (actor, target) -> reviews.begin(actor, target, Action.ACCEPT)))))
         .then(
             literal("deny")
                 .then(
                     argument(PLAYER, word())
                         .suggests(related(book::incoming))
-                        .executes(command -> act(command, service::deny))))
+                        .executes(command -> act(command, reviews::deny))))
         .then(
             literal("remove")
                 .then(
@@ -100,12 +115,35 @@ public final class FriendCommands {
                               both.addAll(book.outgoing(player));
                               return both;
                             }))
-                        .executes(command -> act(command, service::remove))))
+                        .executes(command ->
+                            act(
+                                command,
+                                (actor, target) -> reviews.begin(actor, target, Action.REMOVE)))))
+        .then(
+            literal("access")
+                .then(
+                    argument(PLAYER, word())
+                        .suggests(related(book::friendsOf))
+                        .executes(command -> act(command, reviews::access))))
+        .then(
+            literal("dismiss")
+                .then(argument(PLAYER, word()).executes(command -> act(command, this::dismiss))))
+        .then(reviewCommand("confirm", reviews::confirm))
+        .then(reviewCommand("inspect", reviews::inspect))
+        .then(reviewCommand("cancel", reviews::cancel))
         .then(literal("list").executes(command -> list(player(command))))
         .then(literal("requests").executes(command -> requests(player(command))))
         .then(
             literal("settings")
                 .executes(command -> showSettings(player(command)))
+                .then(
+                    toggle(
+                        "suggestions",
+                        service::suggestions,
+                        on ->
+                            on
+                                ? FriendsCopy.settingsSuggestionsOn()
+                                : FriendsCopy.settingsSuggestionsOff()))
                 .then(toggle("notify", service::notifyOnline, this::notifyChanged))
                 .then(toggle("tpa", service::tpaAuto, this::tpaChanged)));
   }
@@ -122,8 +160,7 @@ public final class FriendCommands {
                 var actor = player(command);
                 switch (change.apply(actor.getUniqueId(), state)) {
                   case Result.Ok<CompletableFuture<Void>, FriendProblem>(var saved) -> {
-                    FriendText.success(actor, confirmation.apply(state));
-                    reportFailure(actor, saved);
+                    report(actor, saved, confirmation.apply(state));
                   }
                   case Result.Err<CompletableFuture<Void>, FriendProblem>(var problem) ->
                       FriendText.error(actor, FriendText.describe(problem, actor.getName()));
@@ -142,55 +179,47 @@ public final class FriendCommands {
     return on ? FriendsCopy.settingsTpaOn() : FriendsCopy.settingsTpaOff();
   }
 
+  private static LiteralArgumentBuilder<CommandSourceStack> reviewCommand(
+      String label, java.util.function.ToIntBiFunction<Player, String> callback) {
+    return literal(label)
+        .then(
+            argument("code", word())
+                .executes(command ->
+                    callback.applyAsInt(
+                        player(command), command.getArgument("code", String.class))));
+  }
+
   private int act(
       CommandContext<CommandSourceStack> command,
-      BiFunction<UUID, UUID, Result<FriendService.Outcome, FriendProblem>> action) {
+      java.util.function.BiConsumer<Player, UUID> action) {
     var actor = player(command);
-    var typed = command.getArgument(PLAYER, String.class);
     resolve(
-        actor,
-        typed,
-        target -> {
-          var shown = FriendText.name(book, target);
-          switch (action.apply(actor.getUniqueId(), target)) {
-            case Result.Ok<FriendService.Outcome, FriendProblem>(var outcome) -> {
-              announce(actor, target, shown, outcome.change());
-              reportFailure(actor, outcome.saved());
-            }
-            case Result.Err<FriendService.Outcome, FriendProblem>(var problem) ->
-                FriendText.error(actor, FriendText.describe(problem, shown));
-          }
-        });
+        actor, command.getArgument(PLAYER, String.class), target -> action.accept(actor, target));
     return Command.SINGLE_SUCCESS;
   }
 
-  private void announce(Player actor, UUID target, String shown, FriendChange change) {
-    switch (change) {
-      case FriendChange.Requested _ -> {
-        FriendText.success(actor, FriendsCopy.requestSent(shown));
-        online(target)
-            .ifPresent(recipient -> recipient.sendMessage(FriendText.request(actor.getName())));
-      }
-      case FriendChange.Befriended _ -> {
-        FriendText.success(actor, FriendsCopy.friendshipAdded(shown));
-        online(target)
-            .ifPresent(other ->
-                FriendText.success(other, FriendsCopy.friendshipAcceptedNotice(actor.getName())));
-      }
-      case FriendChange.Declined _ -> FriendText.info(actor, FriendsCopy.requestDenied(shown));
-      case FriendChange.Withdrawn _ -> FriendText.info(actor, FriendsCopy.requestWithdrawn(shown));
-      case FriendChange.Unfriended _ ->
-          FriendText.info(actor, FriendsCopy.friendshipRemoved(shown));
+  private void dismiss(Player actor, UUID other) {
+    var id = actor.getUniqueId();
+    var shown = book.suggestions(id).get(other);
+    if (shown == null) {
+      FriendText.error(actor, FriendsCopy.errorUnavailable());
+      return;
+    }
+    switch (service.remember(new Suggestion(id, other, shown.shown(), true))) {
+      case Result.Ok<CompletableFuture<Void>, FriendProblem>(var saved) ->
+          report(actor, saved, FriendsCopy.suggestDismissed());
+      case Result.Err<CompletableFuture<Void>, FriendProblem>(var problem) ->
+          FriendText.error(actor, FriendText.describe(problem, actor.getName()));
     }
   }
 
-  private void reportFailure(Player actor, CompletableFuture<Void> saved) {
+  private void report(Player actor, CompletableFuture<Void> saved, String confirmation) {
     var _ =
         saved.whenCompleteAsync(
             (ok, failure) -> {
-              if (failure != null && actor.isOnline()) {
-                FriendText.error(actor, FriendsCopy.errorSaveFailed());
-              }
+              if (!actor.isOnline()) return;
+              if (failure == null) FriendText.success(actor, confirmation);
+              else FriendText.error(actor, FriendsCopy.errorSaveFailed());
             },
             mainThread);
   }
@@ -293,6 +322,7 @@ public final class FriendCommands {
 
   private int showSettings(Player actor) {
     var settings = book.settings(actor.getUniqueId());
+    FriendText.info(actor, FriendsCopy.settingsSuggestions(state(settings.suggestions())));
     FriendText.info(
         actor, FriendsCopy.settingsShow(state(settings.notifyOnline()), state(settings.tpaAuto())));
     return Command.SINGLE_SUCCESS;

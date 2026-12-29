@@ -11,6 +11,7 @@ public enum ChatChannel {
   WAR(ChannelKey.WAR),
   STAFF(ChannelKey.STAFF),
   TOWN(ChannelKey.TOWN),
+  NATION(ChannelKey.NATION),
   /** A match team: only the speaker's teammates hear it. */
   TEAM(ChannelKey.TEAM),
   /** A match's dead and spectators: the living never hear it. */
@@ -39,6 +40,7 @@ public enum ChatChannel {
       case WAR -> WAR;
       case STAFF -> STAFF;
       case TOWN -> TOWN;
+      case NATION -> NATION;
       case TEAM -> TEAM;
       case DEAD -> DEAD;
     };

@@ -59,6 +59,13 @@ public final class LockBook implements LockIndex {
     return Optional.ofNullable(byId.get(id));
   }
 
+  public int sharedWithTown(UUID owner, UUID town) {
+    return (int)
+        byId.values().stream()
+            .filter(lock -> lock.owner().equals(owner) && lock.sharedWith(town))
+            .count();
+  }
+
   public Collection<Lock> all() {
     return List.copyOf(byId.values());
   }

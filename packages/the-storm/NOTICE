@@ -1,5 +1,12 @@
 # Third-party notices for The Storm plugin
 
+## Canvas (Chubbyduck1)
+
+The illustrated Java menus embed Canvas, revision
+`2fd2f0eeaf36d4103dea260d0bcf014b0e8c3d59`. Copyright (c) 2026 Chubbyduck1.
+The MIT license is bundled as `META-INF/licenses/Canvas-MIT.txt` in the
+plugin and as `Canvas-MIT.txt` in the optional menu pack.
+
 ## CraftBook (EngineHub)
 
 The mechanics module's `IntegratedCircuits`, `FarmCircuits`, `CropCircuits`,

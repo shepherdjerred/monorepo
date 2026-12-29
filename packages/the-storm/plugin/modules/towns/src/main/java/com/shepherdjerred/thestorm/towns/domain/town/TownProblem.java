@@ -46,6 +46,8 @@ public sealed interface TownProblem {
   record ConfirmationMismatch(String townName) implements TownProblem {}
 
   /** A change to this town or player is still being saved. */
+  record LeaveNation() implements TownProblem {}
+
   record Busy() implements TownProblem {}
 
   /** No town has this name. */

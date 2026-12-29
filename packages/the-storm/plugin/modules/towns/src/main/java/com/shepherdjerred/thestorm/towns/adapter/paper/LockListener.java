@@ -51,7 +51,6 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
-import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
@@ -59,8 +58,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemStack;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Locked containers, on any land: only their owner, the players they trust and (by config) their
@@ -245,8 +242,8 @@ final class LockListener implements Listener {
     if (restriction == LockAccess.Movement.FULL) {
       return;
     }
-    var takes = takesFrom(event);
-    var puts = putsInto(event);
+    var takes = LockInventory.takesFrom(event);
+    var puts = LockInventory.putsInto(event);
     var refused =
         switch (restriction) {
           case NONE, LOOK -> takes || puts;
@@ -256,7 +253,7 @@ final class LockListener implements Listener {
         };
     if (refused) {
       event.setCancelled(true);
-      player.sendMessage(Notices.error(Notices.LOCKS, refusal(restriction)));
+      player.sendMessage(Notices.error(Notices.LOCKS, LockInventory.refusal(restriction)));
     }
   }
 
@@ -456,7 +453,12 @@ final class LockListener implements Listener {
         new LockAttempt.Standing(player.getUniqueId(), true, locks.ground(player, block), false);
     var token = TownRules.newId(random);
     pendingAutoLocks.put(position, token);
-    var result = service.lock(player.getUniqueId(), blocks, standing);
+    var result =
+        service.lock(
+            player.getUniqueId(),
+            blocks,
+            standing,
+            LockService.Requested.PRIVATE.withSharing(locks.sharing(player.getUniqueId(), block)));
     switch (result) {
       case Result.Ok<Change<Lock>, List<LockProblem>>(var change) -> {
         var _ =
@@ -494,7 +496,7 @@ final class LockListener implements Listener {
     if (service.modes().get(player.getUniqueId()).placementTipShown()) {
       return;
     }
-    player.sendMessage(PlacementTip.message(lock.options(), locks.inTown(player.getUniqueId())));
+    player.sendMessage(PlacementTip.message(lock, locks.sharedTown(lock).isPresent()));
     service.markPlacementTipShown(player.getUniqueId());
   }
 
@@ -756,50 +758,5 @@ final class LockListener implements Listener {
       return next;
     }
     return LockAccess.Movement.LOOK;
-  }
-
-  private static boolean takesFrom(InventoryClickEvent event) {
-    if (event.getClick() == ClickType.DOUBLE_CLICK) {
-      return true;
-    }
-    var top = event.getView().getTopInventory();
-    var clicked = event.getClickedInventory();
-    if (clicked == null || !clicked.equals(top)) {
-      return false;
-    }
-    return switch (event.getClick()) {
-      case SHIFT_LEFT, SHIFT_RIGHT, DROP, CONTROL_DROP -> occupied(event.getCurrentItem());
-      case NUMBER_KEY, SWAP_OFFHAND -> true;
-      default -> occupied(event.getCurrentItem());
-    };
-  }
-
-  private static boolean putsInto(InventoryClickEvent event) {
-    var top = event.getView().getTopInventory();
-    var clicked = event.getClickedInventory();
-    if (clicked == null) {
-      return false;
-    }
-    if (clicked.equals(top)) {
-      return switch (event.getClick()) {
-        case NUMBER_KEY, SWAP_OFFHAND -> true;
-        case SHIFT_LEFT, SHIFT_RIGHT, DROP, CONTROL_DROP, DOUBLE_CLICK -> false;
-        default -> occupied(event.getCursor());
-      };
-    }
-    return event.isShiftClick() && occupied(event.getCurrentItem());
-  }
-
-  private static boolean occupied(@Nullable ItemStack stack) {
-    return stack != null && !stack.getType().isAir();
-  }
-
-  private static String refusal(LockAccess.Movement movement) {
-    return switch (movement) {
-      case PUT -> TownsCopy.lockMovementPutOnly();
-      case TAKE -> TownsCopy.lockMovementTakeOnly();
-      case LOOK, NONE -> TownsCopy.lockMovementDisplayOnly();
-      case FULL -> TownsCopy.lockMovementOpen();
-    };
   }
 }

@@ -65,7 +65,7 @@ final class TownsStateTest {
   }
 
   @Test
-  void friendsOfTheOwnerAreTrustedOnlyOnceFriendsAreAttachedAndTheFlagIsOn() {
+  void inheritedFriendAccessIsLimitedAndExplicitOffIsRespected() {
     var build = new Act(Action.BUILD, Subject.BLOCK);
     var open = claim(TOWN_A, 10, 10, ClaimFlag.FRIENDS);
     var closed = claim(TOWN_A, 11, 10);
@@ -74,7 +74,9 @@ final class TownsStateTest {
     state.attachFriends((host, guest) -> host.equals(OWNER) && guest.equals(NOMAD));
 
     assertThat(state.trustOf(NOMAD, open, build)).isEqualTo(TrustLevel.TRUSTED);
-    assertThat(state.trustOf(NOMAD, closed, build)).isEqualTo(TrustLevel.OUTSIDER);
+    assertThat(state.trustOf(NOMAD, closed, build)).isEqualTo(TrustLevel.GUEST);
+    assertThat(state.trustOf(NOMAD, closed.withFlag(ClaimFlag.FRIENDS, false), build))
+        .isEqualTo(TrustLevel.OUTSIDER);
     assertThat(state.trustOf(OTHER_TOWN_OWNER, open, build)).isEqualTo(TrustLevel.OUTSIDER);
   }
 

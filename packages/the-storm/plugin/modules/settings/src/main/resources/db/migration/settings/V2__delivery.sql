@@ -1,0 +1,1 @@
+ALTER TABLE settings_news ADD COLUMN delivered INTEGER NOT NULL DEFAULT 0;

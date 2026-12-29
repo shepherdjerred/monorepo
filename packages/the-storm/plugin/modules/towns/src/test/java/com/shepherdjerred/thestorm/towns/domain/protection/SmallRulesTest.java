@@ -22,7 +22,7 @@ final class SmallRulesTest {
     assertThat(OutsiderAccess.opening(Action.USE_REDSTONE))
         .isEqualTo(flag(ClaimFlag.PUBLIC_SWITCHES));
     assertThat(OutsiderAccess.opening(Action.DAMAGE_ENTITY))
-        .isEqualTo(flag(ClaimFlag.PUBLIC_ENTITIES));
+        .isEqualTo(new OutsiderAccess.Opening.Never());
     assertThat(OutsiderAccess.opening(Action.INTERACT_ENTITY))
         .isEqualTo(flag(ClaimFlag.PUBLIC_ENTITIES));
     assertThat(OutsiderAccess.opening(Action.ATTACK_PLAYER)).isEqualTo(flag(ClaimFlag.PVP));

@@ -3,7 +3,7 @@ title: Sharing a camp
 description: Invite camp members and choose personal or shared land.
 ---
 
-Invite friends to your camp and decide which chunks everyone can use.
+Camp membership, friendship, and a one-chunk invitation give different access. If someone just wants to help for a couple of hours, stand on the chunk and use `/claim trust Frog 2h`. For ongoing access, review [what friendship shares](/commands/friends/) before sending a request.
 
 ## Invite or remove a member
 
@@ -11,7 +11,7 @@ The owner runs `/camp invite <player>`, and the invited player joins with `/camp
 
 ## Choose who can use a chunk
 
-Stand in a claimed chunk and use `/claim personal` to reserve it for yourself. Other members, including the owner, cannot build, open containers, or use animals there. Use `/claim shared` to open it to the camp. A member's personal chunks return to shared land when they leave; personal chunks remain personal when the camp becomes a town.
+Stand in a claimed chunk and use `/claim personal` to reserve it for yourself. Camp membership alone no longer lets someone build or open containers there. Your own friends or people you invite may still have access. Check with `/claim check <player>`. Use `/claim shared` to open it to the camp. A member's personal chunks return to shared land when they leave; personal chunks remain personal when the camp becomes a town.
 
 <div><storm-media data-manifest="/media/claim-personal/media.json"><figure><img alt="A personal chunk keeps building and container access with its holder." src="/media/claim-personal/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>A personal chunk keeps building and container access with its holder.</figcaption></figure></storm-media></div>
 <p><a href="/media/claim-personal/annotated.webp" download>Download annotated image</a></p>

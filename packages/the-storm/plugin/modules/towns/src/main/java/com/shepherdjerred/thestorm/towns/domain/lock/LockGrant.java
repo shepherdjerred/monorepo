@@ -7,5 +7,10 @@ public enum LockGrant {
   /** Open it, and break it too. */
   MANAGE,
   /** Open it and edit who else is on the list. Cannot break it or remove the owner. */
-  ADMIN,
+  ADMIN;
+
+  public record Named(
+      com.shepherdjerred.thestorm.towns.domain.town.PlayerRef target,
+      java.util.Optional<LockGrant> grant,
+      java.util.Optional<java.time.Instant> until) {}
 }

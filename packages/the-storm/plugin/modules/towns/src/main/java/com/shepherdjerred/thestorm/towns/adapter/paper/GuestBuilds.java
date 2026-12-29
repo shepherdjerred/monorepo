@@ -19,13 +19,26 @@ import org.jspecify.annotations.Nullable;
  */
 final class GuestBuilds {
 
-  /** More marks than this in one chunk are not recorded; those blocks stay the town's. */
+  /** Deny a placement upfront if any affected chunk would exceed this many marks. */
   static final int MAX_PER_CHUNK = 512;
 
   private final NamespacedKey key;
 
   GuestBuilds(NamespacedKey key) {
     this.key = key;
+  }
+
+  boolean canRecord(Collection<Block> blocks) {
+    var byChunk = blocks.stream().collect(java.util.stream.Collectors.groupingBy(Block::getChunk));
+    for (var group : byChunk.values()) {
+      var current = marks(group.getFirst());
+      int needed = 0;
+      for (var block : group) {
+        if (current.at(block, false) == null) needed++;
+      }
+      if (current.size() + needed > MAX_PER_CHUNK) return false;
+    }
+    return true;
   }
 
   /** Remembers that {@code guest} placed {@code block}; false when the chunk is at its cap. */

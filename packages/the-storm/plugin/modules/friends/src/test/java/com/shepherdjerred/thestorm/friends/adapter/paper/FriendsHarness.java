@@ -5,6 +5,7 @@ import com.shepherdjerred.thestorm.core.compute.DirectComputePool;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.FriendAccess;
 import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.SqlPlayerDirectory;
@@ -74,6 +75,7 @@ final class FriendsHarness implements AutoCloseable {
     harness.services.provide(
         CatalogCommands.class, CatalogCommands.load(FriendsHarness.class.getClassLoader()));
     harness.services.provide(PlayerDirectory.class, harness.directory);
+    harness.services.provide(FriendAccess.class, FriendAccess.DISABLED);
     enabling =
         plugin ->
             new FriendsModule()

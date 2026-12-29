@@ -27,10 +27,13 @@ public final class FriendNotices implements Listener {
 
   private final FriendBook book;
   private final Server server;
+  private final com.shepherdjerred.thestorm.core.module.Services services;
 
-  public FriendNotices(FriendBook book, Server server) {
+  public FriendNotices(
+      FriendBook book, Server server, com.shepherdjerred.thestorm.core.module.Services services) {
     this.book = book;
     this.server = server;
+    this.services = services;
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
@@ -40,7 +43,9 @@ public final class FriendNotices implements Listener {
       return;
     }
     book.rememberName(player.getUniqueId(), player.getName());
-    showWaitingRequests(player);
+    if (services.find(com.shepherdjerred.thestorm.core.players.Recap.class).isEmpty()) {
+      showWaitingRequests(player);
+    }
     if (PlayerVisibility.joinAnnouncementPending(player) || PlayerVisibility.hidden(player)) {
       return;
     }

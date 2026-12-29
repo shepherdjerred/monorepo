@@ -31,4 +31,10 @@ public sealed interface FriendProblem {
 
   /** Friends are being reloaded after a failed save; try again shortly. */
   record Busy() implements FriendProblem {}
+
+  record Stale() implements FriendProblem {}
+
+  record SenderReview() implements FriendProblem {}
+
+  record Unavailable() implements FriendProblem {}
 }

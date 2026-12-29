@@ -63,10 +63,12 @@ final class GuestBuildCleanup implements Listener {
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPistonExtend(BlockPistonExtendEvent event) {
     builds.forgetAll(event.getBlocks());
+    event.getBlocks().forEach(block -> builds.forget(block.getRelative(event.getDirection())));
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
   void onPistonRetract(BlockPistonRetractEvent event) {
     builds.forgetAll(event.getBlocks());
+    event.getBlocks().forEach(block -> builds.forget(block.getRelative(event.getDirection())));
   }
 }

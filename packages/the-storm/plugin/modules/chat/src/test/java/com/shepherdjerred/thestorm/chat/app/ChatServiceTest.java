@@ -321,15 +321,29 @@ final class ChatServiceTest {
     assertThat(service.access(STAFF_SPEAKS, ChannelKey.TOWN)).isEqualTo(ChannelAccess.NOT_A_MEMBER);
   }
 
-  @Test
-  void townLinesReachOnlyTheTown() {
-    extensions.registerTownMembership(speaker -> Optional.of(Set.of(ALICE, BOB)));
-
-    var line = sent(service.prepare(ALICE_SPEAKS, ChannelKey.TOWN, "meet at the hall"));
-
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.EnumSource(
+      value = ChatChannel.class,
+      names = {"NATION", "TOWN"})
+  void groupChatNeedsCurrentMembershipEvenAfterSelectingIt(ChatChannel channel) {
+    var members = new java.util.HashSet<>(Set.of(ALICE, BOB));
+    extensions.registerMembership(
+        channel,
+        speaker -> members.contains(speaker) ? Optional.of(Set.copyOf(members)) : Optional.empty());
+    assertThat(service.focus(ALICE_SPEAKS, channel.key()).isOk()).isTrue();
+    var line = sent(service.prepare(ALICE_SPEAKS, channel.key(), "the new bridge"));
     assertThat(line.members()).containsExactlyInAnyOrder(ALICE, BOB);
     assertThat(service.receives(line, BOB, false)).isTrue();
     assertThat(service.receives(line, CAROL, true)).isFalse();
+    members.remove(BOB);
+    // Town snapshots the audience when sending. Nations also recheck on delivery.
+    assertThat(service.receives(line, BOB, false)).isEqualTo(channel == ChatChannel.TOWN);
+    members.remove(ALICE);
+    assertThat(service.profile(ALICE).focus()).isEqualTo(channel.key());
+    assertThat(service.prepare(ALICE_SPEAKS, service.profile(ALICE).focus(), "still here?"))
+        .isEqualTo(
+            Result.err(
+                List.of(new ChatDenial.NoAccess(channel.key(), ChannelAccess.NOT_A_MEMBER))));
   }
 
   @Test

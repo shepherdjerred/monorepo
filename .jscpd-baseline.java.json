@@ -1280,17 +1280,9 @@
       "clones": 1,
       "tokens": 70
     },
-    "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/db/JooqLocksStore.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/db/JooqLocksStore.java": {
-      "clones": 1,
-      "tokens": 242
-    },
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/GuestBuilds.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/Placers.java": {
       "clones": 2,
       "tokens": 221
-    },
-    "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/GuestCommands.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/GuestCommands.java": {
-      "clones": 1,
-      "tokens": 86
     },
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockListener.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockListener.java": {
       "clones": 1,
@@ -1306,7 +1298,7 @@
     },
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/app/GuestService.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/app/GuestService.java": {
       "clones": 5,
-      "tokens": 635
+      "tokens": 613
     },
     "packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/domain/town/TownRules.java|packages/the-storm/plugin/modules/towns/src/main/java/com/shepherdjerred/thestorm/towns/domain/town/TownRules.java": {
       "clones": 1,
@@ -1332,29 +1324,21 @@
       "clones": 1,
       "tokens": 77
     },
-    "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/adapter/paper/LockListenersTest.java|packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/adapter/paper/ProtectionListenersTest.java": {
-      "clones": 1,
-      "tokens": 86
-    },
     "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/adapter/remote/FlagsRentalGateTest.java|packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/adapter/remote/FlagsRentalGateTest.java": {
       "clones": 1,
       "tokens": 70
     },
     "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/app/GuestAndAllianceTest.java|packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/app/TownServiceTest.java": {
       "clones": 1,
-      "tokens": 114
+      "tokens": 72
     },
     "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/app/MapSyncTest.java|packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/app/TreasuryTest.java": {
       "clones": 1,
-      "tokens": 121
+      "tokens": 79
     },
     "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/app/TownsStateTest.java|packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/domain/world/NeighbourhoodTest.java": {
       "clones": 1,
       "tokens": 81
-    },
-    "packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/domain/claiming/AutoClaimTest.java|packages/the-storm/plugin/modules/towns/src/test/java/com/shepherdjerred/thestorm/towns/domain/claiming/ClaimingTest.java": {
-      "clones": 1,
-      "tokens": 116
     },
     "packages/the-storm/plugin/modules/tracks/src/test/java/com/shepherdjerred/thestorm/tracks/adapter/paper/PerkMenusTest.java|packages/the-storm/plugin/modules/tracks/src/test/java/com/shepherdjerred/thestorm/tracks/adapter/paper/PerksCommandsTest.java": {
       "clones": 1,

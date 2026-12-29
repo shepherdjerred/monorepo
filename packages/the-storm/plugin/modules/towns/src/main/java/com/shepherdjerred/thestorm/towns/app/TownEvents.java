@@ -30,6 +30,22 @@ public interface TownEvents {
   /** The town's claims or name changed. */
   void landChanged(UUID townId);
 
+  /** A durable change to one player's land access. */
+  default void landAccessChanged(LandReceipt receipt) {}
+
+  enum Decision {
+    TOWN_RULES,
+    HOME_ZONE,
+    OUTPOST
+  }
+
+  /** A completed land decision for the current mayor and Stewards. */
+  default void leadershipChanged(UUID town, UUID actor, Decision decision) {}
+
+  /** A committed membership or leadership change. */
+  default void nationChanged(
+      com.shepherdjerred.thestorm.towns.domain.town.LandEdit.Diplomacy edit) {}
+
   /** The town was deleted. */
   void removed(UUID townId);
 

@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.towns.adapter.paper;
 
-import com.shepherdjerred.thestorm.towns.app.TownsState;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import com.shepherdjerred.thestorm.towns.domain.land.Land;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
@@ -55,7 +54,7 @@ final class TransferEnds {
     var lock = locks.lockOf(block);
     if (lock != null) {
       return LockAccess.TransferEnd.locked(
-          lock.owner(), sharedTown(locks.towns(), lock), ownClaimTown(locks, lock, block));
+          lock.owner(), locks.sharedTown(lock), ownClaimTown(locks, lock, block));
     }
     var placer = locks.placers().placedBy(block);
     if (placer != null) {
@@ -67,24 +66,6 @@ final class TransferEnds {
       return LockAccess.TransferEnd.unplacedNonLockable(claim.townId(), claim.resident());
     }
     return LockAccess.TransferEnd.unplaced();
-  }
-
-  /**
-   * The town {@code lock} is shared with: its owner's, while the owner shares it and none of its
-   * blocks stands on a personal chunk, where a town share opens nothing to other members.
-   */
-  private static Optional<UUID> sharedTown(TownsState towns, Lock lock) {
-    if (!lock.options().sharedWithTown()) {
-      return Optional.empty();
-    }
-    for (var block : lock.blocks()) {
-      if (towns.landAt(block.world(), block.x(), block.y(), block.z())
-              instanceof Land.TownLand(var claim)
-          && claim.resident().isPresent()) {
-        return Optional.empty();
-      }
-    }
-    return towns.townIdOf(lock.owner());
   }
 
   /**

@@ -4,7 +4,14 @@ import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import com.shepherdjerred.thestorm.towns.domain.protection.Act;
 import com.shepherdjerred.thestorm.towns.domain.protection.Action;
+import com.shepherdjerred.thestorm.towns.domain.protection.LandVerdict;
+import com.shepherdjerred.thestorm.towns.domain.protection.LandVerdict.Gate;
+import com.shepherdjerred.thestorm.towns.domain.protection.LandVerdict.Source;
+import com.shepherdjerred.thestorm.towns.domain.protection.OutsiderAccess;
 import com.shepherdjerred.thestorm.towns.domain.protection.TrustLevel;
+import java.util.EnumSet;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,6 +31,8 @@ public final class ClaimTrust {
 
     boolean areFriends(UUID a, UUID b);
   }
+
+  public record Request(Town town, Claim claim, UUID player, Act act) {}
 
   private final Friends friends;
 
@@ -46,34 +55,86 @@ public final class ClaimTrust {
 
   /** How far {@code claim}, held by {@code town}, trusts {@code player} for {@code act}. */
   public TrustLevel trust(Town town, Claim claim, UUID player, Act act) {
-    if (!town.id().equals(claim.townId())) {
+    return evaluate(
+            new Request(town, claim, player, act), TownCharter.Preset.STANDARD.charter(), Set.of())
+        .level();
+  }
+
+  /** Additional sources are independently verified named invitations or membership agreements. */
+  public LandVerdict evaluate(Request request, TownCharter charter, Set<Source> grants) {
+    var town = request.town();
+    var claim = request.claim();
+    var player = request.player();
+    if (!town.id().equals(claim.townId()))
       throw new IllegalArgumentException(town.name() + " does not hold " + claim.chunk());
-    }
-    if (claim.resident().isPresent() && !claim.resident().orElseThrow().equals(player)) {
-      return trustedIf(friendOf(claim, claim.resident().orElseThrow(), player, act));
-    }
+    var resident = claim.resident();
     var role = town.roleOf(player);
-    if (role.isPresent()) {
-      return role.get().trust();
+    if (resident.filter(player::equals).isPresent()) {
+      return LandVerdict.allow(role.map(TownRole::trust).orElseThrow(), Set.of(Source.RESIDENT));
     }
-    var granted =
-        coveredByClaimTrust(act.action())
-            && (claim.trusted().contains(player) || friendOf(claim, town.owner(), player, act));
-    return trustedIf(granted);
+    if (resident.isEmpty() && role.isPresent())
+      return LandVerdict.allow(role.orElseThrow().trust(), Set.of(Source.MEMBER));
+    if (resident.isPresent() && role.isEmpty() && !charter.outsideHomes())
+      return LandVerdict.deny(Gate.OUTSIDE_BUILDERS);
+    return invited(request, charter, grants);
   }
 
-  private static TrustLevel trustedIf(boolean granted) {
-    return granted ? TrustLevel.TRUSTED : TrustLevel.OUTSIDER;
+  private LandVerdict invited(Request request, TownCharter charter, Set<Source> grants) {
+    var claim = request.claim();
+    var resident = claim.resident();
+    var act = request.act();
+    var player = request.player();
+    var sources = EnumSet.noneOf(Source.class);
+    sources.addAll(grants);
+    var action = act.action();
+    boolean direct = coveredByClaimTrust(action) && claim.trusted().contains(player);
+    if (direct) sources.add(Source.TRUST);
+    boolean friend = friendAccess(request, charter, sources);
+    if (resident.isEmpty() && OutsiderAccess.opens(act, claim.flags())) sources.add(Source.PUBLIC);
+    if (direct || friend || sources.contains(Source.BUILDER)) {
+      return LandVerdict.allow(TrustLevel.TRUSTED, sources);
+    }
+    if (sources.contains(Source.PUBLIC)) return LandVerdict.allow(TrustLevel.OUTSIDER, sources);
+    if (!sources.isEmpty()) {
+      return new LandVerdict(
+          TrustLevel.GUEST,
+          sources,
+          action == Action.BREAK ? Optional.of(Gate.OWN_PLACEMENTS_ONLY) : Optional.empty());
+    }
+    return LandVerdict.deny(resident.isPresent() ? Gate.PERSONAL : Gate.NO_GRANT);
   }
 
-  /**
-   * True when {@code claim} opts in, {@code act} is claim-trust level and {@code player} is {@code
-   * host}'s friend.
-   */
-  private boolean friendOf(Claim claim, UUID host, UUID player, Act act) {
-    return claim.flags().has(ClaimFlag.FRIENDS)
-        && coveredByClaimTrust(act.action())
-        && friends.areFriends(host, player);
+  /** The same friend audience must be covered by any implicit permission to power a machine. */
+  public static Optional<UUID> switchFriendHost(Town town, Claim claim) {
+    if (claim.flags().friendsOff() || town.historicalCustody()) return Optional.empty();
+    if (town.isCamp() || claim.resident().isPresent() || claim.flags().has(ClaimFlag.FRIENDS)) {
+      return Optional.of(claim.resident().orElseGet(town::owner));
+    }
+    return Optional.empty();
+  }
+
+  /** Preserve an explicit legacy owner-friends group without promoting every resident's friends. */
+  private boolean friendAccess(Request request, TownCharter charter, Set<Source> sources) {
+    var town = request.town();
+    var claim = request.claim();
+    var player = request.player();
+    var action = request.act().action();
+    var flags = claim.flags();
+    if (flags.friendsOff() || !coveredByClaimTrust(action) || town.historicalCustody())
+      return false;
+    var host = switchFriendHost(town, claim);
+    if (host.isPresent()) {
+      if (friends.areFriends(host.get(), player)) {
+        sources.add(Source.FRIEND);
+        return true;
+      }
+    } else if (charter.friendGuests()
+        && (action == Action.BUILD || action == Action.BREAK)
+        && town.members().keySet().stream()
+            .anyMatch(member -> friends.areFriends(member, player))) {
+      sources.add(Source.FRIEND);
+    }
+    return false;
   }
 
   /**

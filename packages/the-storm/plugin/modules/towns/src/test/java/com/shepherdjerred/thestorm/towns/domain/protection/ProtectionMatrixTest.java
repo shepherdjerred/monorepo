@@ -87,9 +87,9 @@ final class ProtectionMatrixTest {
       DAMAGE_ENTITY     OWNER      + +  +  + - +
       DAMAGE_ENTITY     ASSISTANT  + +  +  + - +
       DAMAGE_ENTITY     MEMBER     + +  +  + - +
-      DAMAGE_ENTITY     TRUSTED    + -  +  - - +
-      DAMAGE_ENTITY     OUTSIDER   + -  +  - - +
-      DAMAGE_ENTITY     NOMAD      + -  +  - - +
+      DAMAGE_ENTITY     TRUSTED    + -  -  - - +
+      DAMAGE_ENTITY     OUTSIDER   + -  -  - - +
+      DAMAGE_ENTITY     NOMAD      + -  -  - - +
       DAMAGE_ENTITY     BYPASS     + +  +  + + +
       INTERACT_ENTITY   OWNER      + +  +  + - +
       INTERACT_ENTITY   ASSISTANT  + +  +  + - +
@@ -237,7 +237,8 @@ final class ProtectionMatrixTest {
   static Subject subjectFor(Action action) {
     return switch (action) {
       case BUILD, BREAK, INTERACT, OPEN_CONTAINER, USE_REDSTONE -> Subject.BLOCK;
-      case DAMAGE_ENTITY, INTERACT_ENTITY, PLACE_ENTITY -> Subject.ENTITY;
+      case DAMAGE_ENTITY, PLACE_ENTITY -> Subject.ENTITY;
+      case INTERACT_ENTITY -> Subject.VILLAGER;
       case ATTACK_PLAYER -> Subject.PLAYER;
       case TELEPORT_INTO, SET_HOME -> Subject.LOCATION;
     };
@@ -245,7 +246,7 @@ final class ProtectionMatrixTest {
 
   @ParameterizedTest
   @EnumSource(value = Action.class, mode = EnumSource.Mode.EXCLUDE, names = "ATTACK_PLAYER")
-  void aFriendOfTheOwnerIsLetInOnlyWhereTheFlagIsOnAndOnlyForClaimTrustActions(Action action) {
+  void aFriendsFlagExtendsSharedPlaceOnlyToFullClaimTrust(Action action) {
     var friendsEngine =
         new ProtectionEngine(
             Fixtures.trust((host, guest) -> host.equals(OWNER) && guest.equals(NOMAD)),
@@ -257,6 +258,13 @@ final class ProtectionMatrixTest {
     assertThat(friendsEngine.decide(Actor.player(NOMAD), act, open).isAllowed())
         .isEqualTo(ClaimTrust.coveredByClaimTrust(action));
     assertThat(friendsEngine.decide(Actor.player(NOMAD), act, closed).isAllowed()).isFalse();
+    if (action == Action.BUILD) {
+      assertThat(friendsEngine.decidePlacement(Actor.player(NOMAD), act, closed).isAllowed())
+          .isTrue();
+    }
+    var disabled =
+        new Land.TownLand(Fixtures.claim(TOWN_A, 0, 0).withFlag(ClaimFlag.FRIENDS, false));
+    assertThat(friendsEngine.decide(Actor.player(NOMAD), act, disabled).isAllowed()).isFalse();
     assertThat(friendsEngine.decide(Actor.player(OTHER_TOWN_OWNER), act, open).isAllowed())
         .isFalse();
   }

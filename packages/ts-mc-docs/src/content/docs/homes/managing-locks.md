@@ -3,26 +3,65 @@ title: Managing locks
 description: Choose who can use a lock and control automatic locking.
 ---
 
-Look at a locked block or object to inspect or change its access. Land rules still apply separately; see [Sharing land](/homes/sharing-land/).
+Look at your chest and run **`/lock menu`**. Select **Choose a player** to invite one person, or change the groups that can open it. For help with building, see [Sharing land](/homes/sharing-land/).
 
 ## Stop town members opening your chest
 
-New locks start shared with your town or camp and with your [friends](/commands/friends/). They can open the lock but never break it.
+For valuables, use `/lock onlyme` and review whose access will end. **Apply** clears named grants, turns off group sharing and switches off redstone. To share again, use `/lock shared` and review your defaults. Old invitations stay cleared.
 
-- **One lock:** look at it and use `/lock share off` for your town or camp, or `/lock friends off` for your friends.
-- **Every new lock:** use `/lock settings town off` or `/lock settings friends off`. Locks you already placed do not change.
+- For one lock, `/lock share off` stops automatic town or camp access. `/lock friends off` stops friend access.
+- For future locks, use `/lock settings town off` or `/lock settings friends off`. Existing locks stay as they are.
 
-Use `/lock share on` or `/lock friends on` to share a lock again. `/lock info` shows who can open it.
+Use `/lock friends on` for all your [friends](/commands/friends/), including new ones. Outside personal homes, `/lock town on` shares with your current settlement and `/lock nation on` shares with your current nation. Each group stays tied to the one you chose. If you leave, the group loses that access and your next town inherits nothing.
+
+On shared land, check **Town can move**. Depending on town settings, members who can build may also move new doors or storage. Use `/lock townmove off` to keep that lock in place. **Breaking a chest spills its contents.**
 
 ## Share a lock
 
-Use `/lock info` to inspect its owner, access, and options. `/lock trust <player>` allows use, while `/lock trust <player> manage` also allows management and breaking. `/lock untrust <player>` removes the grant. A friend's access is checked each time they use a lock, so removing a friend takes it away at once; an explicit `/lock trust` is never replaced by friendship.
+Use `/lock info` to check the owner and current access. To name a helper, choose one of these invitations. Check the account shown before you apply it.
+
+| Command                     | What Frog can do                                                             |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `/lock trust Frog`          | Open the lock and use its contents until you remove the invitation.          |
+| `/lock trust Frog move 30m` | Open and move it for 30 minutes. Moving also needs building permission here. |
+| `/lock trust Frog admin 1d` | Open it and edit access for one day. Moving it needs separate permission.    |
+
+You can use `30m` or `1d` with any of these choices, or leave off the duration. `/lock untrust Frog` removes the named invitation. If Frog is also a friend, shares your town or has another way in, check the remaining access before you finish.
 
 ![Lock information shows the demonstration container's owner, trusted players, and access options.](/screenshots/lock-info.webp)
 
 The message identifies the container's owner and describes its access and options. A container held by staff shows staff custody instead.
 
-Redstone works on your locked dispensers, droppers, and crafters wherever everyone who can flip a lever on the claim could open the lock anyway. That covers a claim only you use, and your camp or town's shared land while the lock is shared with your town or camp, as new locks are. It does not cover a claim with public switches or public building, a claim with players trusted who cannot open the lock, or a personal chunk of another member. Keep the controls on such a claim: power from a lever or wire anywhere else does not count, including a claim of the same town or camp whose switches are public. Triggers you build yourself still work for anyone who can reach them, as in vanilla: if you wire a trapped chest with a lock others can open, a sculk sensor, or a lectern to a machine, other players can run it through that trigger. Anywhere else, including the wilderness, other people could flip your lever and collect what the machine drops, so redstone stays off until you use `/lock redstone on`. `/lock redstone off` turns that choice off again, and `/lock info` shows whether redstone works where the machine stands. When a lock stops redstone running a machine, its owner is told which one, at most once every ten minutes. Other players can only wire a locked machine if they can open it.
+## Share several chests at once
+
+To let Frog open your supply chests for a day, stand in the middle of the room and run **`/lock all trust Frog open 1d radius 8 chests`**. The review counts the locks within eight blocks, including those above and below you. Check the changed and skipped counts before selecting **Apply**. A double chest counts once.
+
+You can also choose **Choose an area** during a single invitation. Pick **Chests only** or **All my locks**. Bulk changes skip other players’ locks, **Only me**, special lock types and historical holdings. Older chests in unloaded chunks can be skipped.
+
+| What to change                                     | Command                                  |
+| -------------------------------------------------- | ---------------------------------------- |
+| Locks in this chunk                                | `/lock all trust Frog open here`         |
+| Chests in your personal homes in this settlement   | `/lock all trust Frog open homes chests` |
+| Your locks across this settlement                  | `/lock all trust Frog open town`         |
+| Stop friend access to your chests here             | `/lock all friends off here chests`      |
+| Let members move your town-shared equipment here   | `/lock all townmove on here`             |
+| Remove Frog’s named invitation wherever it applies | `/lock all untrust Frog everywhere`      |
+
+To change one group at a time, open `/lock all`. Choose **My friends**, **My town** or **Town can move**, then select an area. Changing a group leaves named invitations intact. A town can move equipment only on shared land and only if the lock already opens for that town.
+
+Prefer to pick each chest? After a named invitation, use `/lock repeat`. Right-click a lock to select it, then click again to remove it. Finish with `/lock done` to review. After three matching changes, a tip offers this shortcut and `/lock area`.
+
+In chat, use `/lock apply <review>` with the number in your message within two minutes. Use `/lock cancel` to stop. `/lock undo` previews your last saved change during this visit. Locks edited again since then are skipped.
+
+## Copy a lock onto future placements
+
+Look at the lock you want to copy. Use **`/cpersist`**, review its settings and apply. New locks copy its type, options and access. This also copies any named invitations still in effect, so check the original first. Run `/cpersist` again to stop copying.
+
+## Machines and redstone
+
+Your locked dispenser, dropper or crafter can run without an extra switch when everyone who controls it can already open it. In a home or camp, that includes friends by default. If the machine excludes those friends, it stays off. **Only me** keeps automatic redstone off too. Controls across a claim boundary must also meet these rules.
+
+`/lock redstone on` lets the machine run even when someone else can reach its controls. Check who can reach levers, wires and sensors first. `/lock redstone off` removes that extra permission. `/lock info` shows whether the machine can run. If redstone is blocked, you get a reminder at most once every ten minutes.
 
 Hoppers, droppers, crafters, and hopper or chest minecarts move items between your own locks and the blocks you placed without any extra setting. A minecart remembers who put it down, so your own hopper minecart loads from and unloads into your locks; one a dispenser put down belongs to nobody. Items also move between town or camp mates' locks while each lock is shared with that town or camp. When a lock stops a transfer, the owner of each container involved is told why, at most once every ten minutes for the same spot. To let items move between containers owned by different players, or into a container nobody placed, use `/lock hopper on` on each locked container involved. Use `/lock hopperin on` or `/lock hopperout on` to allow only transfers in or out, respectively.
 
@@ -31,11 +70,11 @@ Hoppers, droppers, crafters, and hopper or chest minecarts move items between yo
 
 ## Choose a lock type
 
-The owner can change the lock by looking at it and using one of these commands:
+The owner can change the lock by looking at it and choosing a command.
 
 | Command                     | Access for other players                                        |
 | --------------------------- | --------------------------------------------------------------- |
-| `/lock private`             | Only trusted players and any shared town can use it.            |
+| `/lock private`             | Your chosen people and groups can use it.                       |
 | `/lock public`              | Anyone can use it; it remains locked against takeover.          |
 | `/lock donation`            | Players can put items in, but cannot take them out.             |
 | `/lock supply`              | Players can take items out, but cannot put them in.             |
@@ -65,7 +104,7 @@ To open a password lock, interact with it and type the password in chat when pro
 
 ## Change your lock settings
 
-`/lock settings` opens a menu of switches; click one to turn it on or off. Each setting stays in effect until you change it. You can also set each one by name with `/lock settings <setting> on` or `/lock settings <setting> off`:
+`/lock settings` opens a menu of switches. Click one to turn it on or off. You can also set each one by name with `/lock settings <setting> on` or `/lock settings <setting> off`.
 
 | Setting        | What it does                                                                 |
 | -------------- | ---------------------------------------------------------------------------- |
@@ -73,13 +112,13 @@ To open a password lock, interact with it and type the password in chat when pro
 | `containers`   | Lock containers you place.                                                   |
 | `doors`        | Lock doors, trapdoors, and fence gates you place.                            |
 | `frames`       | Lock item frames and armor stands you place.                                 |
-| `town`         | New locks open for your town or camp mates.                                  |
+| `town`         | Share new locks with the current town or camp outside personal homes.        |
 | `friends`      | New locks open for your friends.                                             |
 | `persist`      | Copy the lock you look at (type, options, and access) onto subsequent locks. |
 | `quiet`        | Hide successful lock command messages.                                       |
 | `droptransfer` | Put dropped items into the container you are looking at.                     |
 
-Everything starts on except `persist`, `quiet`, and `droptransfer`. The `town` and `friends` settings only choose how a new lock starts; change an existing lock with `/lock share` and `/lock friends`. With `persist` on, a new lock copies the lock you chose instead. The menu also shows how many friends you have; manage them with [`/friend`](/commands/friends/).
+Everything starts on except `persist`, `quiet` and `droptransfer`. With `persist` on, a new lock copies the lock you chose. To change who counts as a friend, use [`/friend`](/commands/friends/).
 
 The older `/lock mode <setting>` commands still work and toggle the same settings. `/lock mode nolock` is the same as turning `autolock` off.
 
@@ -87,4 +126,4 @@ See [Locks](/homes/locks/) for the basics and the lock limit.
 
 ## If someone cannot open a container
 
-First check `/claim info` at the container: the player needs access to the land. Then look at the container and use `/lock info`: the owner can grant access, turn town or friend sharing back on, or change the lock type. Town and camp mates can open a lock while it is shared with the town, and friends can while it is shared with friends, but being trusted on a claim does not open the locks on it. If a hopper cannot move items, read the message its owner got: every container involved must be locked by, or placed by, the same owner, unless both locks are shared with one town or have `/lock hopper` on.
+Start with `/lock info` to check who can open it. A building invitation alone gives no lock access. If someone can open the chest but cannot move it, check `/claim info` for building rights and check the lock for moving permission. If a hopper stops, read the message its owner received. Check that the containers belong to one owner, share the same town or have `/lock hopper` enabled.

@@ -68,7 +68,9 @@ final class StaffEntities implements Listener {
           request.word(1);
           var command = request.input().trim().split("\\s+", 2)[1];
           if (command.startsWith("/")) command = command.substring(1);
-          target.performCommand(command);
+          var delegated = command;
+          com.shepherdjerred.thestorm.core.players.DelegatedCommand.run(
+              () -> target.performCommand(delegated));
           request.say(EssentialsCopy.adminEntitiesSudoExecuted());
         });
     playerTools();

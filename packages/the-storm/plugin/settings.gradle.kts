@@ -11,6 +11,19 @@ dependencyResolutionManagement {
   repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
   repositories {
     mavenCentral()
+    // Only the pinned Canvas modules may resolve from JitPack. Its Maven POM rewrites
+    // internal project dependencies to the published group and commit.
+    exclusiveContent {
+      forRepository {
+        maven("https://jitpack.io") {
+          metadataSources {
+            mavenPom()
+            ignoreGradleMetadataRedirection()
+          }
+        }
+      }
+      filter { includeGroup("com.github.Chubbyduck1.Canvas") }
+    }
     // Paper API and its Mojang/md_5/Adventure dependencies.
     maven("https://repo.papermc.io/repository/maven-public/") {
       content {

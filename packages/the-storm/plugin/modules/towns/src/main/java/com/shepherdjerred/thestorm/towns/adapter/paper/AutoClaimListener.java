@@ -97,6 +97,12 @@ final class AutoClaimListener implements Listener {
   }
 
   private void claim(Player player, Town holding, Site site) {
+    var neighbor = towns.land().neighbor(player.getUniqueId(), site.chunk);
+    if (neighbor.isPresent() && !neighbor.orElseThrow().blocked()) {
+      site.claiming = true;
+      player.sendMessage(Notices.info(TownsCopy.expansionAutoWarning()));
+      return;
+    }
     switch (towns.claim(player.getUniqueId(), site.chunk)) {
       case Result.Ok<Change<Claim>, List<ClaimProblem>>(var change) -> {
         site.claiming = true;

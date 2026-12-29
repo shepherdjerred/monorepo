@@ -230,7 +230,7 @@ final class MembershipServiceTest {
   @Test
   void membersLeaveButOwnersCannot() {
     var left = ok(members.leave(MEMBER)).value();
-    assertThat(state.townOf(MEMBER)).isEmpty();
+    assertThat(state.townOf(MEMBER)).contains(Fixtures.townA());
     assertThat(departed).isEmpty();
     store.succeed();
 
@@ -264,8 +264,8 @@ final class MembershipServiceTest {
     state.replaceClaim(trusted);
 
     ok(members.kick(OWNER, MEMBER_REF));
-    assertThat(state.townOf(MEMBER)).isEmpty();
-    assertThat(state.claimAt(trusted.chunk()).orElseThrow().trusted()).isEmpty();
+    assertThat(state.townOf(MEMBER)).contains(Fixtures.townA());
+    assertThat(state.claimAt(trusted.chunk())).contains(trusted);
     assertThat(departed).isEmpty();
 
     store.fail();

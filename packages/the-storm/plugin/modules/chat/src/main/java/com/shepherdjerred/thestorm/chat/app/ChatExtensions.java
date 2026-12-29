@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.chat.app;
 
 import com.shepherdjerred.thestorm.chat.domain.ChannelKey;
+import com.shepherdjerred.thestorm.chat.domain.Routing;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
@@ -68,6 +69,16 @@ public final class ChatExtensions implements ChannelRegistry, PrefixRegistry {
   /** {@code channel}'s membership, if a module registered it. */
   public Optional<ChannelMembership> membership(ChannelKey channel) {
     return Optional.ofNullable(memberships.get(channel));
+  }
+
+  /** Recheck a private nation audience at delivery, including lines waiting on approval. */
+  boolean receives(OutgoingLine line, Routing.Viewer viewer) {
+    if (line.channel() == ChannelKey.NATION
+        && membership(ChannelKey.NATION)
+            .flatMap(group -> group.members(line.speaker().id()))
+            .filter(members -> members.contains(viewer.id()))
+            .isEmpty()) return false;
+    return Routing.receives(line.channel(), line.speaker(), viewer, line.members());
   }
 
   /** Town membership, if the towns module registered it. */

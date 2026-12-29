@@ -86,12 +86,15 @@ final class PickupTest {
   }
 
   @Test
-  void someoneElsesDeathDropStaysTheLandsWhateverTheFlag() {
+  void anotherPlayersDeathDropOrGiftIsPrivateEvenOnPublicLand() {
     assertThat(pickup(NOMAD, OPEN, true).isAllowed()).isFalse();
     assertThat(pickup(NOMAD, PRIVATE, true).isAllowed()).isFalse();
-    assertThat(pickup(MEMBER, OPEN, true).isAllowed()).isTrue();
+    assertThat(pickup(MEMBER, OPEN, true).isAllowed()).isFalse();
+    assertThat(pickup(OWNER, OPEN, true).isAllowed()).isFalse();
+    assertThat(pickup(OWNER, new Land.RegionLand(Fixtures.region("spawn")), true).isAllowed())
+        .isFalse();
     assertThat(pickup(NOMAD, Fixtures.land(TOWN_A, ClaimFlag.PUBLIC_ENTITIES), true).isAllowed())
-        .isTrue();
+        .isFalse();
     assertThat(ProtectionEngine.opensPickup(OPEN, true)).isFalse();
   }
 

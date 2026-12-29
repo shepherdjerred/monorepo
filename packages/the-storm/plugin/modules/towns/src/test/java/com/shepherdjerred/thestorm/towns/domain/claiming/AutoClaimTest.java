@@ -14,12 +14,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.shepherdjerred.thestorm.towns.domain.Fixtures;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
-import com.shepherdjerred.thestorm.towns.domain.region.AdminRegion;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -32,22 +30,9 @@ final class AutoClaimTest {
   private final Map<ChunkPos, Claim> claims = new HashMap<>();
 
   private final ClaimMap map =
-      new ClaimMap() {
-        @Override
-        public Optional<Claim> claimAt(ChunkPos chunk) {
-          return Optional.ofNullable(claims.get(chunk));
-        }
-
-        @Override
-        public int claimCount(UUID townId) {
-          return (int) claims.values().stream().filter(c -> c.townId().equals(townId)).count();
-        }
-
-        @Override
-        public Optional<AdminRegion> regionOverlapping(ChunkPos chunk) {
-          return Optional.empty();
-        }
-      };
+      new LeaderClaims(
+          claims,
+          new com.shepherdjerred.thestorm.towns.domain.region.RegionIndex(java.util.List.of()));
 
   private void hold(Claim claim) {
     claims.put(claim.chunk(), claim);

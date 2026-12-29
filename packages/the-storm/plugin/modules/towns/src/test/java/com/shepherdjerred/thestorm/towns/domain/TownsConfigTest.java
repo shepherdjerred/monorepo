@@ -21,6 +21,12 @@ final class TownsConfigTest {
       claims:
         worlds: [world]
         buffer: 2
+        expansion:
+          distances: { town: 10, core: 15, warning: 20 }
+          maxRadius: 10
+          # Leave one chunk open on either side of each Nether axis.
+          route: { world: world_nether, corridorWidth: 1 }
+          outpostPrices: [1500, 5000, 10000]
         limits:
           base: 16
           governorBonus: [8, 16, 32, 48, 64]

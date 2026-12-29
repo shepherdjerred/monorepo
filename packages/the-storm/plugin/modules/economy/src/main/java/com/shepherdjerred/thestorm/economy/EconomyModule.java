@@ -50,6 +50,11 @@ public final class EconomyModule implements StormModule {
         .register(id(), store::reset);
     var wallets = new LedgerWallets(store, config.startingCrystals());
     context.services().provide(Wallets.class, wallets);
+    context
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.economy.app.TransactionalPayments.class,
+            store::transferOnce);
     context.services().provide(PlayerLeaderboard.class, wallets::leaderboard);
     context.services().provide(MoneyFormatter.class, new ConfiguredMoneyFormatter(config.format()));
     context

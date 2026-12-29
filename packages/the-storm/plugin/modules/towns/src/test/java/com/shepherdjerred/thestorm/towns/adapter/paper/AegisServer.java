@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.tracks.app.Track;
+import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -16,7 +17,9 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.plugin.PluginDescriptionFile;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -89,6 +92,32 @@ abstract class AegisServer {
   void optInToPvp(PlayerMock player) throws InterruptedException {
     assertThat(server.dispatchCommand(player, "pvp on")).isTrue();
     awaitLine(player, "Your PvP is on.");
+  }
+
+  /**
+   * An inventory at column {@code x}. MockBukkit's block inventories all report one fixed location,
+   * so this stands in with a proxy that knows only where it is, which is all the listener asks.
+   */
+  Inventory container(int x, @Nullable Object holder) {
+    return container(x, Y, holder);
+  }
+
+  Inventory container(int x, int y, @Nullable Object holder) {
+    var location = new Location(world, x, y, Z);
+    return (Inventory)
+        Proxy.newProxyInstance(
+            Inventory.class.getClassLoader(),
+            new Class<?>[] {Inventory.class},
+            (proxy, method, arguments) ->
+                switch (method.getName()) {
+                  case "getLocation" -> location.clone();
+                  case "getHolder" -> holder;
+                  default -> throw new UnsupportedOperationException(method.getName());
+                });
+  }
+
+  Inventory container(int x) {
+    return container(x, null);
   }
 
   Block block(int x, int y, int z) {

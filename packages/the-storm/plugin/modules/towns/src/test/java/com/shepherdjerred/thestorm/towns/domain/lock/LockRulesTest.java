@@ -11,12 +11,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.fail;
 
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.towns.domain.Fixtures;
 import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.land.ChunkPos;
 import com.shepherdjerred.thestorm.towns.domain.land.Claim;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlag;
 import com.shepherdjerred.thestorm.towns.domain.land.ClaimFlags;
 import com.shepherdjerred.thestorm.towns.domain.town.PlayerRef;
+import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +39,8 @@ final class LockRulesTest {
   private static final UUID NEW_ID = UUID.fromString("00000000-0000-4000-8000-0000000000aa");
   private static final LockPolicy POLICY = new LockPolicy(3, true);
   private static final LockAttempt.Ground OPEN = LockAttempt.Ground.OPEN;
+  private static final LockAttempt.Standing PLACED =
+      new LockAttempt.Standing(OWNER, true, OPEN, false);
 
   private final Map<BlockPos, Lock> locks = new HashMap<>();
   private final LockIndex index =
@@ -68,9 +72,7 @@ final class LockRulesTest {
 
   @Test
   void aPlayerLocksWhatTheyPlaced() {
-    var result =
-        LockRules.lock(
-            attempt(OWNER, new LockAttempt.Standing(OWNER, true, OPEN, false)), index, POLICY);
+    var result = LockRules.lock(attempt(OWNER, PLACED), index, POLICY);
 
     assertThat(result)
         .isEqualTo(
@@ -80,9 +82,9 @@ final class LockRulesTest {
   @Test
   void aNewLockOpensForTheOwnersTownButNeverBreaksForIt() {
     var lock =
-        LockRules.lock(
-                attempt(OWNER, new LockAttempt.Standing(OWNER, true, OPEN, false)), index, POLICY)
-            .fold(found -> found, problems -> fail("locked: %s", problems));
+        LockRules.lock(attempt(OWNER, PLACED), index, POLICY)
+            .fold(found -> found, problems -> fail("locked: %s", problems))
+            .withSharing(LockSharing.DEFAULT.town(Optional.of(TOWN_A), false));
     var access = access();
 
     assertThat(lock.options().sharedWithTown()).isTrue();
@@ -171,12 +173,7 @@ final class LockRulesTest {
               Lock.Options.NONE));
     }
 
-    assertThat(
-            problems(
-                LockRules.lock(
-                    attempt(OWNER, new LockAttempt.Standing(OWNER, true, OPEN, false)),
-                    index,
-                    POLICY)))
+    assertThat(problems(LockRules.lock(attempt(OWNER, PLACED), index, POLICY)))
         .containsExactly(new LockProblem.LimitReached(3));
   }
 
@@ -318,26 +315,6 @@ final class LockRulesTest {
   }
 
   @Test
-  void townSharingOnlyOpensAndLandManagerMayTakeOutsidersLock() {
-    var access = access();
-    var shared =
-        Lock.of(NEW_ID, OWNER, Set.of(LEFT), Lock.Options.NONE)
-            .withOptions(new Lock.Options(true, false));
-    assertThat(access.open(shared, MEMBER, false, Optional.empty()))
-        .contains(LockAccess.Right.TOWN);
-    assertThat(access.breaking(shared, MEMBER, false, Optional.empty())).isEmpty();
-    assertThat(access.unlocking(shared, MEMBER, false, Optional.empty())).isEmpty();
-
-    assertThat(access.open(shared, OTHER_TOWN_OWNER, false, Optional.of(TOWN_B)))
-        .contains(LockAccess.Right.LAND_MANAGER);
-    assertThat(access.breaking(shared, OTHER_TOWN_OWNER, false, Optional.of(TOWN_B)))
-        .contains(LockAccess.Right.LAND_MANAGER);
-    assertThat(access.unlocking(shared, OTHER_TOWN_OWNER, false, Optional.of(TOWN_B)))
-        .contains(LockAccess.Right.LAND_MANAGER);
-    assertThat(access.unlocking(shared, OTHER_TOWN_OWNER, false, Optional.of(TOWN_A))).isEmpty();
-  }
-
-  @Test
   void anOwnerWithoutATownSharesWithNobody() {
     var lock =
         Lock.of(NEW_ID, NOMAD, Set.of(LEFT), Lock.Options.NONE)
@@ -401,93 +378,88 @@ final class LockRulesTest {
   @Test
   void aClaimIsPrivateOnlyWhenNobodyButItsOwnerCanWorkItsSwitches() {
     var chunk = new ChunkPos("world", 0, 0);
-    var town = UUID.randomUUID();
-    var solo = new Claim(chunk, town, ClaimFlags.none());
-    var trusted = new Claim(chunk, town, ClaimFlags.none(), Set.of(NOMAD));
-    var publicSwitches = new Claim(chunk, town, ClaimFlags.of(ClaimFlag.PUBLIC_SWITCHES));
-    var publicBuild = new Claim(chunk, town, ClaimFlags.of(ClaimFlag.PUBLIC_BUILD));
-    var friendsOn = new Claim(chunk, town, ClaimFlags.of(ClaimFlag.FRIENDS));
+    var group = Fixtures.townA().withoutMember(MEMBER).withoutMember(Fixtures.ASSISTANT);
+    var solo = new Claim(chunk, TOWN_A, ClaimFlags.none());
+    var trusted = new Claim(chunk, TOWN_A, ClaimFlags.none(), Set.of(NOMAD));
+    var publicSwitches = new Claim(chunk, TOWN_A, ClaimFlags.of(ClaimFlag.PUBLIC_SWITCHES));
+    var publicBuild = new Claim(chunk, TOWN_A, ClaimFlags.of(ClaimFlag.PUBLIC_BUILD));
+    var friendsOn = new Claim(chunk, TOWN_A, ClaimFlags.of(ClaimFlag.FRIENDS));
     var mine = machine(OWNER, Lock.Options.NONE);
 
-    assertThat(LockAccess.controlsOpenTo(mine, solo, Set.of(OWNER), OWNER)).isTrue();
-    assertThat(LockAccess.controlsOpenTo(mine, solo, Set.of(OWNER, MEMBER), OWNER)).isFalse();
-    assertThat(LockAccess.controlsOpenTo(mine, trusted, Set.of(OWNER), OWNER)).isFalse();
-    assertThat(LockAccess.controlsOpenTo(mine, publicSwitches, Set.of(OWNER), OWNER)).isFalse();
-    assertThat(LockAccess.controlsOpenTo(mine, publicBuild, Set.of(OWNER), OWNER)).isFalse();
-    assertThat(LockAccess.controlsOpenTo(mine, friendsOn, Set.of(OWNER), OWNER)).isFalse();
-    assertThat(
-            LockAccess.controlsOpenTo(
-                machine(NOMAD, Lock.Options.NONE), solo, Set.of(OWNER), OWNER))
-        .isFalse();
+    assertThat(LockAccess.controlsOpenTo(mine, solo, group)).isTrue();
+    assertThat(LockAccess.controlsOpenTo(mine, solo, Fixtures.townA())).isFalse();
+    assertThat(LockAccess.controlsOpenTo(mine, trusted, group)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(mine, publicSwitches, group)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(mine, publicBuild, group)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(mine, friendsOn, group)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(machine(NOMAD, Lock.Options.NONE), solo, group)).isFalse();
   }
 
   @Test
   void aMachineRunsWhereEveryoneWhoWorksTheSwitchesCouldOpenItAnyway() {
     var chunk = new ChunkPos("world", 0, 0);
-    var town = UUID.randomUUID();
-    var members = Set.of(OWNER, MEMBER);
-    var shared = new Claim(chunk, town, ClaimFlags.none());
+    var members = Fixtures.townA().withoutMember(Fixtures.ASSISTANT);
+    var shared = new Claim(chunk, TOWN_A, ClaimFlags.none());
     var townShared = machine(OWNER, Lock.Options.TOWN_SHARED);
     var townAndFriends = machine(OWNER, Lock.Options.TOWN_AND_FRIENDS);
 
-    assertThat(LockAccess.controlsOpenTo(townShared, shared, members, OWNER)).isTrue();
+    assertThat(LockAccess.controlsOpenTo(townShared, shared, members)).isTrue();
     assertThat(
             LockAccess.controlsOpenTo(
                 machine(OWNER, Lock.Options.NONE).withTrust(MEMBER, LockGrant.USE),
                 shared,
-                members,
-                OWNER))
+                members))
         .isTrue();
     assertThat(
             LockAccess.controlsOpenTo(
-                townShared,
-                new Claim(chunk, town, ClaimFlags.none(), Set.of(NOMAD)),
-                members,
-                OWNER))
+                townShared, new Claim(chunk, TOWN_A, ClaimFlags.none(), Set.of(NOMAD)), members))
         .isFalse();
     assertThat(
             LockAccess.controlsOpenTo(
                 townShared.withTrust(NOMAD, LockGrant.USE),
-                new Claim(chunk, town, ClaimFlags.none(), Set.of(NOMAD)),
-                members,
-                OWNER))
+                new Claim(chunk, TOWN_A, ClaimFlags.none(), Set.of(NOMAD)),
+                members))
         .isTrue();
-    var friendsOn = new Claim(chunk, town, ClaimFlags.of(ClaimFlag.FRIENDS));
-    assertThat(LockAccess.controlsOpenTo(townShared, friendsOn, members, OWNER)).isFalse();
-    assertThat(LockAccess.controlsOpenTo(townAndFriends, friendsOn, members, OWNER)).isTrue();
-    assertThat(LockAccess.controlsOpenTo(townAndFriends, friendsOn, members, MEMBER)).isFalse();
+    var friendsOn = new Claim(chunk, TOWN_A, ClaimFlags.of(ClaimFlag.FRIENDS));
+    assertThat(LockAccess.controlsOpenTo(townShared, friendsOn, members)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(townAndFriends, friendsOn, members)).isTrue();
+    assertThat(
+            LockAccess.controlsOpenTo(
+                machine(MEMBER, Lock.Options.TOWN_AND_FRIENDS), friendsOn, members))
+        .isFalse();
     assertThat(
             LockAccess.controlsOpenTo(
                 townShared,
-                new Claim(chunk, town, ClaimFlags.of(ClaimFlag.PUBLIC_SWITCHES)),
-                members,
-                OWNER))
+                new Claim(chunk, TOWN_A, ClaimFlags.of(ClaimFlag.PUBLIC_SWITCHES)),
+                members))
         .isFalse();
   }
 
   @Test
   void aPersonalChunkCountsOnlyItsResident() {
     var chunk = new ChunkPos("world", 0, 0);
-    var town = UUID.randomUUID();
-    var members = Set.of(OWNER, MEMBER);
-    var ownersChunk = new Claim(chunk, town, ClaimFlags.none(), Set.of(), Optional.of(OWNER));
-    var matesChunk = new Claim(chunk, town, ClaimFlags.none(), Set.of(), Optional.of(MEMBER));
+    var members = Fixtures.townA().withoutMember(Fixtures.ASSISTANT);
+    var ownersChunk =
+        new Claim(chunk, TOWN_A, ClaimFlags.none(), Set.of(), Optional.of(OWNER))
+            .withFlag(ClaimFlag.FRIENDS, false);
+    var matesChunk =
+        new Claim(chunk, TOWN_A, ClaimFlags.none(), Set.of(), Optional.of(MEMBER))
+            .withFlag(ClaimFlag.FRIENDS, false);
     var unshared = machine(OWNER, Lock.Options.NONE);
 
-    assertThat(LockAccess.controlsOpenTo(unshared, ownersChunk, members, OWNER)).isTrue();
-    assertThat(LockAccess.controlsOpenTo(unshared, matesChunk, members, MEMBER)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(unshared, ownersChunk, members)).isTrue();
+    assertThat(LockAccess.controlsOpenTo(unshared, matesChunk, members)).isFalse();
     assertThat(
             LockAccess.controlsOpenTo(
-                machine(OWNER, Lock.Options.TOWN_SHARED), matesChunk, members, MEMBER))
-        .isTrue();
+                machine(OWNER, Lock.Options.TOWN_SHARED), matesChunk, members))
+        .isFalse();
   }
 
   @Test
   void aTownShareCountsOnlyThroughThePrimaryOwnersTown() {
     var chunk = new ChunkPos("world", 0, 0);
-    var town = UUID.randomUUID();
-    var members = Set.of(OWNER, MEMBER);
-    var shared = new Claim(chunk, town, ClaimFlags.none());
+    var members = Fixtures.townA().withoutMember(Fixtures.ASSISTANT);
+    var shared = new Claim(chunk, TOWN_A, ClaimFlags.none());
     // Restored: the primary owner left the town, a historical owner is still in it.
     var restored =
         new Lock(
@@ -497,29 +469,33 @@ final class LockRulesTest {
             Map.of(),
             Lock.Options.TOWN_SHARED,
             new Lock.Restoration(
-                UUID.randomUUID(), "heritage:town", Map.of(NOMAD, "Nomad", OWNER, "Owner")));
+                UUID.randomUUID(), "heritage:town", Map.of(NOMAD, "Nomad", OWNER, "Owner")),
+            com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
 
-    assertThat(LockAccess.controlsOpenTo(restored, shared, members, OWNER)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(restored, shared, members)).isFalse();
   }
 
   @Test
-  void onAPersonalChunkATownShareOpensForTheResidentOnly() {
+  void onAPersonalChunkOnlyDirectGrantsCoverControllers() {
     var chunk = new ChunkPos("world", 0, 0);
-    var town = UUID.randomUUID();
     var mate = UUID.randomUUID();
-    var members = Set.of(OWNER, MEMBER, mate);
+    var members = Fixtures.townA().withMember(mate, TownRole.MEMBER);
     var townShared = machine(OWNER, Lock.Options.TOWN_SHARED);
-    var trustsAMate = new Claim(chunk, town, ClaimFlags.none(), Set.of(mate), Optional.of(MEMBER));
+    var trustsAMate =
+        new Claim(chunk, TOWN_A, ClaimFlags.none(), Set.of(mate), Optional.of(MEMBER));
 
-    assertThat(LockAccess.controlsOpenTo(townShared, trustsAMate, members, MEMBER)).isFalse();
+    assertThat(LockAccess.controlsOpenTo(townShared, trustsAMate, members)).isFalse();
     assertThat(
             LockAccess.controlsOpenTo(
-                townShared.withTrust(mate, LockGrant.USE), trustsAMate, members, MEMBER))
+                townShared.withTrust(MEMBER, LockGrant.USE).withTrust(mate, LockGrant.USE),
+                trustsAMate.withFlag(ClaimFlag.FRIENDS, false),
+                members))
         .isTrue();
   }
 
   private static Lock machine(UUID owner, Lock.Options options) {
-    return Lock.of(NEW_ID, owner, Set.of(LEFT), options);
+    return Lock.of(NEW_ID, owner, Set.of(LEFT), options)
+        .withSharing(LockSharing.DEFAULT.town(Optional.of(TOWN_A), false));
   }
 
   @Test

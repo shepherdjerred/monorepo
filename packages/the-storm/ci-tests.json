@@ -38,6 +38,7 @@
         "tests/external-server.test.ts",
         "tests/run-deadline.test.ts",
         "tools/sandbox-qualification",
+        "tools/menu-pack",
         "tests/capacity/capacity-bars.test.ts",
         "tests/capacity/runtime.test.ts",
         "tests/capacity/native-combat.test.ts",
@@ -51,6 +52,7 @@
         "scripts/bots/archery.test.ts",
         "scripts/check-managed-flags.test.ts",
         "scripts/spell-advancements.test.ts",
+        "scripts/lint-migrations.test.ts",
         "scripts/pmd-ratchet.test.ts",
         "scripts/run-python.test.ts",
         "scripts/legacy-roster"

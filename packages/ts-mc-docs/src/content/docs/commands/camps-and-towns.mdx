@@ -7,6 +7,8 @@ import CommandList from "../../../components/CommandList.astro";
 
 <CommandList page="camps-and-towns" />
 
+Use `/town menu` to review town rules and `/claim menu` to review the land under your feet. A mayor or Steward can check shared land, and a mayor can review a preset with `/town preset standard`, `/town preset together`, or `/town preset planned`. Check the changes before using `/town rule confirm`. Use `/town rule cancel` to discard them.
+
 Creating a town or chartering a camp requires Governor I. Some actions require the right role. See [camps and towns](/homes/camps-and-towns/).
 
 ## Camp rules
@@ -16,8 +18,8 @@ Creating a town or chartering a camp requires Governor I. Some actions require t
 - A camp is named for its owner and costs nothing. Anyone can make one.
 - A bed, or a chest and a door, claims the chunk at once. Placing 24 solid blocks counts after you stay five minutes in that chunk or a neighbor. An automatic camp also sets your default home if you have none.
 - A camp holds up to 16 chunks in one connected shape. A new chunk must share a full edge with the camp; corners do not count, and `/unclaim` cannot split the shape.
-- `/claim personal` keeps the chunk you stand in for you: other members, including the owner, cannot build, open containers, or use animals there. The owner can still unclaim it and change its flags. `/claim shared` opens it to the camp again.
-- Outsiders cannot build, open containers, or harm animals. Explosions, fire spread, and mob grief stay off. Containers lock when you place them. A new camp allows fights between players who have both opted in.
+- `/claim personal` keeps the chunk you stand in for you: other members need permission to build or use storage. The owner can still unclaim it and change its flags. `/claim shared` opens it to the camp again.
+- A stranger needs access to build or use containers. The camp owner's friends can usually build on shared land. Personal chunks use the resident's friendships. Friendship alone never grants access to animals. Explosions, fire spread, and mob grief stay off. Containers lock when you place them. A new camp allows fights between players who have both opted in.
 - Up to eight people, including the owner. Any member can `/claim`; only the owner invites, kicks, and deletes. Leaving or being kicked returns your personal chunks to the camp.
 - A new camp lasts seven days without a member visit. The protection window grows with active days, up to 90 days. A warning appears during the last two days. When protection expires, the claims become wilderness, blocks and locks stay, and members are told when they next log in.
 - At Governor I, run `/camp charter <name>` as the owner. Your chunks, members, and personal chunks become a town, and the inactivity clock stops. `/town create <name>` also needs Governor I. `/town list` shows towns.

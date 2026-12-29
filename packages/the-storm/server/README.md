@@ -329,6 +329,21 @@ beside each map's files. The `smoke` stage checks every mesh's bytes and that
 the lobby and each map folder has one. The package README's Navigation meshes
 section covers baking and publishing.
 
+### Illustrated menu pack
+
+Run `bun run pack:publish` in `packages/the-storm` whenever the Canvas pin
+or pack assets change. The `:settings:stormMenuPack` Gradle task builds
+`storm-menu.zip` and `storm-menu.json` under
+`plugin/modules/settings/build/storm-pack/`. The plugin embeds the JSON
+manifest. The publisher checks the ZIP against both hashes, uploads a
+missing object to the public asset bucket under its SHA-256 and reads the
+public URL back. Existing objects are immutable so an older plugin can
+still request its own pack after rollback.
+
+Run `bun run pack:verify` for a read-only check. The server image build also
+checks that the public ZIP matches its plugin. A Java player can decline the
+download and use plain menus. The server never fetches the pack at boot.
+
 The patches keep survival mechanics vanilla where Spigot and Paper defaults
 diverge. Hunger and thunder use vanilla values. Entity activation throttling is
 off, so far-away farm mobs tick normally. Full hoppers have no extra cooldown,

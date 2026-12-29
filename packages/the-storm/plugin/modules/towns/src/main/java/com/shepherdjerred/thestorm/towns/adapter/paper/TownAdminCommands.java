@@ -85,7 +85,9 @@ final class TownAdminCommands {
   void attach(LiteralArgumentBuilder<CommandSourceStack> town) {
     town.then(
         Commands.literal("admin")
-            .requires(source -> source.getSender().hasPermission(RegionCommands.ADMIN_PERMISSION))
+            .requires(source ->
+                !com.shepherdjerred.thestorm.core.players.DelegatedCommand.active()
+                    && source.getSender().hasPermission(RegionCommands.ADMIN_PERMISSION))
             .executes(context -> help(context.getSource().getSender()))
             .then(
                 Commands.literal("help").executes(context -> help(context.getSource().getSender())))

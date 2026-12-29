@@ -9,6 +9,8 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.ItemMergeEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerAttemptPickupItemEvent;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
@@ -127,6 +129,19 @@ final class ClaimPickupTest extends AegisServer {
     var zombie = world.spawn(new Location(world, WILD_X, Y, Z), Zombie.class);
 
     assertThat(takes(zombie, dropOnClaim())).isTrue();
+  }
+
+  @Test
+  void hoppersCannotLoadAcrossOwnersOrTakeDeathDrops() {
+    var bread = dropOnClaim();
+    var local = container(CLAIM_X);
+    assertThat(call(new InventoryPickupItemEvent(local, bread)).isCancelled()).isFalse();
+    assertThat(call(new InventoryPickupItemEvent(container(WILD_X), bread)).isCancelled()).isTrue();
+    new Drops(new NamespacedKey(plugin, "death_drop")).markDeath(bread, bob.getUniqueId());
+    assertThat(call(new InventoryPickupItemEvent(local, bread)).isCancelled()).isTrue();
+    assertThat(call(new ItemMergeEvent(bread, dropOnClaim())).isCancelled()).isTrue();
+    assertThat(pickedUp(alice, bread)).isFalse();
+    assertThat(pickedUp(bob, bread)).isTrue();
   }
 
   private boolean takes(Zombie zombie, Item item) {

@@ -145,6 +145,16 @@
       "web": true
     },
     {
+      "key": "chat.channel.nation",
+      "module": "chat",
+      "category": "chat",
+      "type": "bool",
+      "default": true,
+      "label": "Nation chat",
+      "description": "Receive messages from other residents of your nation.",
+      "web": true
+    },
+    {
       "key": "chat.channel.team",
       "module": "chat",
       "category": "chat",
@@ -390,6 +400,21 @@
       "label": "Survival arena tips",
       "description": "Show first-time lessons in the survival arena.",
       "web": true
+    },
+    {
+      "key": "settings.interface",
+      "module": "settings",
+      "category": "hud",
+      "type": "enum",
+      "values": [
+        { "id": "illustrated", "label": "Illustrated when available" },
+        { "id": "plain", "label": "Plain dialog" },
+        { "id": "inventory", "label": "Inventory" }
+      ],
+      "default": "illustrated",
+      "label": "Menu style",
+      "description": "Choose how /menu and shared screens open. Illustrations need the optional Java pack.",
+      "web": false
     },
     {
       "key": "skills.default_view",

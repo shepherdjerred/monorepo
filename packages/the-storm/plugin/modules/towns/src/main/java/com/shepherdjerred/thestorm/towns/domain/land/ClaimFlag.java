@@ -19,7 +19,7 @@ public enum ClaimFlag {
   PUBLIC_BUILD,
   /** Outsiders may use doors, buttons, levers and redstone components here. */
   PUBLIC_SWITCHES,
-  /** Outsiders may use and hurt animals, villagers, item frames and armor stands here. */
+  /** Visitors can trade with villagers and ride vehicles. Storage and displays stay separate. */
   PUBLIC_ENTITIES,
   /**
    * Friends of the chunk's resident, or of the town owner elsewhere, may build, break, open

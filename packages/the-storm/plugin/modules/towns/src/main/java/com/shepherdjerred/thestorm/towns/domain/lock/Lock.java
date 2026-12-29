@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -23,7 +24,8 @@ public record Lock(
     Set<BlockPos> blocks,
     Map<UUID, LockGrant> trusted,
     Options options,
-    Restoration restoration) {
+    Restoration restoration,
+    LockSharing sharing) {
 
   /** A double chest is the largest container a lock covers. */
   public static final int MAX_BLOCKS = 2;
@@ -31,6 +33,18 @@ public record Lock(
   public Lock {
     blocks = Set.copyOf(blocks);
     trusted = Map.copyOf(trusted);
+    if (!trusted.keySet().containsAll(sharing.expiries().keySet())) {
+      throw new IllegalArgumentException("A lock expiry must name an existing invitation");
+    }
+    if (sharing.onlyMe()
+        && (!trusted.isEmpty()
+            || options.sharedWithFriends()
+            || options.sharedWithTown()
+            || !options.groups().isEmpty()
+            || !options.towns().isEmpty()
+            || options.type() != LockType.PRIVATE)) {
+      throw new IllegalArgumentException("An Only me lock cannot have pending grants");
+    }
     if (blocks.isEmpty() || blocks.size() > MAX_BLOCKS) {
       throw new IllegalArgumentException("a lock covers one or two blocks, not " + blocks.size());
     }
@@ -84,7 +98,14 @@ public record Lock(
    * {@code options}. Pass {@link Options#NONE} for one that allows nothing beyond its owner.
    */
   public static Lock of(UUID id, UUID owner, Set<BlockPos> blocks, Options options) {
-    return new Lock(id, owner, blocks, Map.of(), options.unused(), Lock.Restoration.NONE);
+    return new Lock(
+        id,
+        owner,
+        blocks,
+        Map.of(),
+        options.unused(),
+        Lock.Restoration.NONE,
+        com.shepherdjerred.thestorm.towns.domain.lock.LockSharing.DEFAULT);
   }
 
   /**
@@ -260,32 +281,73 @@ public record Lock(
   public Lock withBlock(BlockPos block) {
     var next = new HashSet<>(blocks);
     next.add(block);
-    return new Lock(id, owner, next, trusted, options, restoration);
+    return new Lock(id, owner, next, trusted, options, restoration, sharing);
+  }
+
+  /** A moved shop retains the exact recorded audience and deadlines. */
+  public Lock relocated(Set<BlockPos> positions) {
+    return new Lock(id, owner, positions, trusted, options, restoration, sharing);
   }
 
   /** A copy without {@code block}; only for a lock that covers another block too. */
   public Lock withoutBlock(BlockPos block) {
     var next = new HashSet<>(blocks);
     next.remove(block);
-    return new Lock(id, owner, next, trusted, options, restoration);
+    return new Lock(id, owner, next, trusted, options, restoration, sharing);
   }
 
   /** A copy that trusts {@code player} with {@code grant}. */
   public Lock withTrust(UUID player, LockGrant grant) {
+    return withTrust(player, grant, Optional.empty());
+  }
+
+  public Lock withTrust(UUID player, LockGrant grant, Optional<Instant> expiry) {
     var next = new HashMap<>(trusted);
     next.put(player, grant);
-    return new Lock(id, owner, blocks, next, options, restoration);
+    return new Lock(id, owner, blocks, next, options, restoration, sharing.until(player, expiry));
   }
 
   /** A copy that no longer trusts {@code player}. */
   public Lock withoutTrust(UUID player) {
     var next = new HashMap<>(trusted);
     next.remove(player);
-    return new Lock(id, owner, blocks, next, options, restoration);
+    return new Lock(
+        id, owner, blocks, next, options, restoration, sharing.until(player, Optional.empty()));
   }
 
   public Lock withOptions(Options next) {
-    return new Lock(id, owner, blocks, trusted, next, restoration);
+    return new Lock(id, owner, blocks, trusted, next, restoration, sharing);
+  }
+
+  public Lock withSharing(LockSharing next) {
+    return new Lock(id, owner, blocks, trusted, options, restoration, next);
+  }
+
+  public Lock onlyMe() {
+    var closed =
+        options
+            .withShared(false)
+            .withFriends(false)
+            .withType(LockType.PRIVATE, "")
+            .withTowns(Set.of())
+            .withGroups(Set.of())
+            .withRedstone(false);
+    return new Lock(
+        id, owner, blocks, Map.of(), closed, restoration, LockSharing.ONLY_ME.at(sharing.shape()));
+  }
+
+  public Lock activeAt(Instant now) {
+    var current = this;
+    for (var player : sharing.expiries().keySet()) {
+      if (!sharing.active(player, now)) {
+        current = current.withoutTrust(player);
+      }
+    }
+    return current;
+  }
+
+  public boolean sharedWith(UUID town) {
+    return options.sharedWithTown() && sharing.groups().town().filter(town::equals).isPresent();
   }
 
   /** A copy whose type is {@code type}. {@code word} is kept only for a password lock. */
@@ -310,18 +372,27 @@ public record Lock(
   public Lock styledLike(Lock template) {
     var next = new HashMap<>(template.trusted());
     owners().forEach(next::remove);
-    return new Lock(id, owner, blocks, next, template.options().unused(), restoration);
+    var copied = template.sharing().at(sharing.shape());
+    for (var holder : owners()) {
+      copied = copied.until(holder, Optional.empty());
+    }
+    return new Lock(id, owner, blocks, next, template.options().unused(), restoration, copied);
   }
 
-  /**
-   * A copy owned by {@code newOwner}, who inherits it as it stands (for players leaving a town).
-   */
+  /** A staff transfer. Joining, leaving and removing members never change lock ownership. */
   public Lock ownedBy(UUID newOwner) {
     if (restoration.imported()) {
       throw new IllegalStateException("restored ownership requires a named historical transfer");
     }
     var next = new HashMap<>(trusted);
     next.remove(newOwner);
-    return new Lock(id, newOwner, blocks, next, options, restoration);
+    return new Lock(
+        id,
+        newOwner,
+        blocks,
+        next,
+        options,
+        restoration,
+        sharing.until(newOwner, Optional.empty()));
   }
 }

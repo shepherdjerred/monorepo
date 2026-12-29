@@ -12,4 +12,9 @@ import java.util.UUID;
 public interface TrustLookup {
 
   TrustLevel trustOf(UUID player, Claim claim, Act act);
+
+  /** A mayor can suspend an outsider's land rights, including public access. */
+  default boolean suspended(UUID player, Claim claim) {
+    return false;
+  }
 }

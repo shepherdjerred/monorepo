@@ -2,6 +2,9 @@ package com.shepherdjerred.thestorm.towns;
 
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
+import com.shepherdjerred.thestorm.chat.app.ChannelRegistry;
+import com.shepherdjerred.thestorm.chat.app.ChatChannel;
+import com.shepherdjerred.thestorm.chat.app.Subscription;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.protection.Protection;
@@ -66,6 +69,7 @@ public final class TownsModule implements StormModule {
   private static final long LOAD_TIMEOUT_SECONDS = 30;
 
   private @Nullable Runnable stopMap;
+  private @Nullable Subscription nationChannel;
   private @Nullable Runnable stopPaper;
   private @Nullable FlagsRentalGate rentalGate;
 
@@ -103,6 +107,16 @@ public final class TownsModule implements StormModule {
       context.logger().warn("Historical towns need owner or name review: {}", imported.conflicts());
     }
     state.load(await(store.loadAll(), "towns"));
+    context
+        .services()
+        .provide(
+            com.shepherdjerred.thestorm.towns.app.OutpostStore.class,
+            new com.shepherdjerred.thestorm.towns.adapter.db.JooqOutposts(
+                context.database(),
+                context
+                    .services()
+                    .require(com.shepherdjerred.thestorm.economy.app.TransactionalPayments.class),
+                config.claims().expansion()));
     var renamed =
         await(
             CampRenames.apply(
@@ -179,7 +193,13 @@ public final class TownsModule implements StormModule {
             });
     var pvp = new PvpService(pvpStore, config.pvp(), clocks);
     pvp.load(await(pvpStore.loadAll(), "PvP switches"));
-    var settling = new Settling(state, store, clocks, mapEvents(context, state));
+    var settling =
+        new Settling(
+            state,
+            store,
+            clocks,
+            new com.shepherdjerred.thestorm.towns.adapter.paper.RecapEvents(
+                context.services(), state, mapEvents(context, state)));
     var locks =
         new LockService(
             book,
@@ -218,6 +238,7 @@ public final class TownsModule implements StormModule {
         locks);
     settling.onSettled(locks::flushDeferred);
     var recoveryStore = new JooqRecoveryStore(context.database());
+    await(recoveryStore.migrateLockArchives(book.all()), "plot lock archives");
     // Schematic and item archive encoding is CPU work for core's bounded pool, which closes
     // with the plugin.
     var archiveExecutor = context.compute().executor();
@@ -259,6 +280,8 @@ public final class TownsModule implements StormModule {
             (com.shepherdjerred.thestorm.core.protection.HostileMobProtection)
                 installed.protection());
     context.services().provide(SettledLand.class, installed.settled());
+    com.shepherdjerred.thestorm.towns.adapter.paper.TownFriendAccess.install(
+        context, settling, locks);
     context.services().provide(TownRead.class, new TownListings(state));
     context.services().provide(HeritageRead.class, new HeritageTowns(state));
     context.services().provide(com.shepherdjerred.thestorm.towns.app.TownRoles.class, store);
@@ -267,6 +290,12 @@ public final class TownsModule implements StormModule {
         .provide(
             TownAnalyticsRead.class, new JooqTownAnalyticsRead(context.database(), context.time()));
     context.services().provide(TownMembership.class, state);
+    context
+        .services()
+        .find(ChannelRegistry.class)
+        .ifPresent(channels ->
+            nationChannel =
+                channels.registerMembership(ChatChannel.NATION, state.land().nations()::audience));
     registerCapture(context, state);
     context.services().provide(TownMilestones.class, installed.milestones());
     context
@@ -324,6 +353,10 @@ public final class TownsModule implements StormModule {
 
   @Override
   public void disable() {
+    if (nationChannel != null) {
+      nationChannel.cancel();
+      nationChannel = null;
+    }
     var gate = rentalGate;
     if (gate != null) {
       gate.close();

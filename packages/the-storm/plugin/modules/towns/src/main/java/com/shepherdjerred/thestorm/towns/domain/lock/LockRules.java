@@ -73,9 +73,18 @@ public final class LockRules {
    */
   public static Result<Lock, List<LockProblem>> trust(
       UUID player, Optional<Lock> lock, PlayerRef target, Optional<LockGrant> grant) {
+    return trust(player, lock, new LockGrant.Named(target, grant, Optional.empty()));
+  }
+
+  public static Result<Lock, List<LockProblem>> trust(
+      UUID player, Optional<Lock> lock, LockGrant.Named invitation) {
+    var target = invitation.target();
+    var grant = invitation.grant();
+    var until = invitation.until();
     return editable(player, lock)
         .flatMap(found -> {
-          if (found.ownedByPlayer(target.id())) {
+          if (found.ownedByPlayer(target.id())
+              || (player.equals(target.id()) && grant.isPresent())) {
             return err(new LockProblem.NotYourself());
           }
           var current = Optional.ofNullable(found.trusted().get(target.id()));
@@ -85,19 +94,43 @@ public final class LockRules {
                 : err(new LockProblem.NotTrusted(target.name()));
           }
           return current.equals(grant)
+                  && Optional.ofNullable(found.sharing().expiries().get(target.id())).equals(until)
               ? err(new LockProblem.AlreadyTrusted(target.name()))
-              : Result.ok(found.withTrust(target.id(), grant.get()));
+              : Result.ok(found.withTrust(target.id(), grant.get(), until));
         });
+  }
+
+  /** Only the staff recovery path can change ownership. */
+  public static Result<Lock, List<LockProblem>> transfer(Optional<Lock> lock, UUID owner) {
+    if (lock.isEmpty()) return err(new LockProblem.NotLocked());
+    var found = lock.get();
+    if (found.restoration().imported()) return err(new LockProblem.NotYourLock());
+    if (found.owner().equals(owner)) {
+      return err(new LockProblem.Unchanged(TownsCopy.explainLockSettingOwner(), true));
+    }
+    return Result.ok(found.ownedBy(owner));
   }
 
   /** The lock shared with the owner's town (opening only), or no longer shared. Owner only. */
   public static Result<Lock, List<LockProblem>> shareWithTown(
       UUID player, Optional<Lock> lock, boolean on) {
+    return shareWithTown(player, lock, on, Optional.empty());
+  }
+
+  public static Result<Lock, List<LockProblem>> shareWithTown(
+      UUID player, Optional<Lock> lock, boolean on, Optional<UUID> town) {
+    var audience = on ? town : Optional.<UUID>empty();
     return owned(player, lock)
-        .flatMap(found ->
-            found.options().sharedWithTown() == on
-                ? err(new LockProblem.Unchanged(TownsCopy.explainLockSettingTownSharing(), on))
-                : Result.ok(found.withOptions(found.options().withShared(on))));
+        .flatMap(found -> {
+          if (found.options().sharedWithTown() == on
+              && found.sharing().groups().town().equals(audience)) {
+            return err(new LockProblem.Unchanged(TownsCopy.explainLockSettingTownSharing(), on));
+          }
+          return Result.ok(
+              found
+                  .withOptions(found.options().withShared(on))
+                  .withSharing(found.sharing().town(audience, false)));
+        });
   }
 
   /** The lock shared with the owner's friends (opening only), or no longer shared. Owner only. */
@@ -221,7 +254,8 @@ public final class LockRules {
       return err(new LockProblem.NotLocked());
     }
     var found = lock.get();
-    if (found.ownedByPlayer(player) || found.trusted().get(player) == LockGrant.ADMIN) {
+    if (!found.sharing().onlyMe()
+        && (found.ownedByPlayer(player) || found.trusted().get(player) == LockGrant.ADMIN)) {
       return Result.ok(found);
     }
     return err(new LockProblem.NotYourLock());
@@ -231,7 +265,7 @@ public final class LockRules {
     if (lock.isEmpty()) {
       return err(new LockProblem.NotLocked());
     }
-    return lock.get().ownedByPlayer(player)
+    return lock.get().ownedByPlayer(player) && !lock.get().sharing().onlyMe()
         ? Result.ok(lock.get())
         : err(new LockProblem.NotYourLock());
   }

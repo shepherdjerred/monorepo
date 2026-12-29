@@ -15,6 +15,7 @@ import com.shepherdjerred.thestorm.towns.domain.land.BlockPos;
 import com.shepherdjerred.thestorm.towns.domain.lock.Lock;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockGrant;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockModes;
+import com.shepherdjerred.thestorm.towns.domain.lock.LockSharing;
 import com.shepherdjerred.thestorm.towns.domain.lock.LockType;
 import java.time.Instant;
 import java.util.HashMap;
@@ -54,7 +55,14 @@ public final class JooqLocksStore implements LocksStore {
           .add(new BlockPos(row.getWorld(), row.getX(), row.getY(), row.getZ()));
     }
     var trusted = new HashMap<UUID, Map<UUID, LockGrant>>();
+    var expiries = new HashMap<UUID, Map<UUID, Instant>>();
     for (var row : dsl.selectFrom(TOWNS_LOCK_TRUST).fetch()) {
+      var expiry = row.getExpiresAt();
+      if (expiry != null) {
+        expiries
+            .computeIfAbsent(UUID.fromString(row.getLockId()), key -> new HashMap<>())
+            .put(UUID.fromString(row.getPlayerId()), Instant.ofEpochMilli(expiry));
+      }
       trusted
           .computeIfAbsent(UUID.fromString(row.getLockId()), id -> new HashMap<>())
           .put(UUID.fromString(row.getPlayerId()), LockGrant.valueOf(row.getGrantLevel()));
@@ -105,7 +113,15 @@ public final class JooqLocksStore implements LocksStore {
               blocks.getOrDefault(id, Set.of()),
               trusted.getOrDefault(id, Map.of()),
               options(row, groups.getOrDefault(id, Set.of()), towns.getOrDefault(id, Set.of())),
-              restorations.getOrDefault(id, Lock.Restoration.NONE));
+              restorations.getOrDefault(id, Lock.Restoration.NONE),
+              new LockSharing(
+                  row.getOnlyMe() == 1,
+                  new LockSharing.Groups(
+                      Optional.ofNullable(row.getSharedTownId()).map(UUID::fromString),
+                      Optional.ofNullable(row.getSharedNationId()).map(UUID::fromString),
+                      row.getTownMove() == 1),
+                  expiries.getOrDefault(id, Map.of()),
+                  LockSharing.Shape.valueOf(row.getBlockShape())));
         });
   }
 
@@ -114,12 +130,24 @@ public final class JooqLocksStore implements LocksStore {
     return write(dsl -> store(dsl, lock));
   }
 
+  @Override
+  public CompletableFuture<Void> saveAll(List<Lock> locks) {
+    var changes = List.copyOf(locks);
+    return write(dsl -> changes.forEach(lock -> store(dsl, lock)));
+  }
+
   private static void store(DSLContext dsl, Lock lock) {
     var id = lock.id().toString();
     var options = lock.options();
     var flags = options.flags();
+    var groups = lock.sharing().groups();
     dsl.insertInto(TOWNS_LOCK)
         .set(TOWNS_LOCK.ID, id)
+        .set(TOWNS_LOCK.BLOCK_SHAPE, lock.sharing().shape().name())
+        .set(TOWNS_LOCK.ONLY_ME, bit(lock.sharing().onlyMe()))
+        .set(TOWNS_LOCK.SHARED_TOWN_ID, groups.town().map(UUID::toString).orElse(null))
+        .set(TOWNS_LOCK.SHARED_NATION_ID, groups.nation().map(UUID::toString).orElse(null))
+        .set(TOWNS_LOCK.TOWN_MOVE, bit(groups.townMove()))
         .set(TOWNS_LOCK.OWNER_ID, lock.owner().toString())
         .set(TOWNS_LOCK.SHARED_WITH_TOWN, bit(options.sharedWithTown()))
         .set(TOWNS_LOCK.SHARED_WITH_FRIENDS, bit(options.sharedWithFriends()))
@@ -137,21 +165,7 @@ public final class JooqLocksStore implements LocksStore {
         .set(TOWNS_LOCK.LAST_USED, options.lastUsed().toEpochMilli())
         .onConflict(TOWNS_LOCK.ID)
         .doUpdate()
-        .set(TOWNS_LOCK.OWNER_ID, lock.owner().toString())
-        .set(TOWNS_LOCK.SHARED_WITH_TOWN, bit(options.sharedWithTown()))
-        .set(TOWNS_LOCK.SHARED_WITH_FRIENDS, bit(options.sharedWithFriends()))
-        .set(TOWNS_LOCK.REDSTONE, bit(options.redstone()))
-        .set(TOWNS_LOCK.LOCK_TYPE, options.type().name())
-        .set(TOWNS_LOCK.PASSWORD, options.password())
-        .set(TOWNS_LOCK.HOPPER, bit(flags.hopper()))
-        .set(TOWNS_LOCK.HOPPER_IN, bit(flags.hopperIn()))
-        .set(TOWNS_LOCK.HOPPER_OUT, bit(flags.hopperOut()))
-        .set(TOWNS_LOCK.GOLEM, bit(flags.golem()))
-        .set(TOWNS_LOCK.MAGNET, bit(flags.magnet()))
-        .set(TOWNS_LOCK.AUTOCLOSE, bit(flags.autoclose()))
-        .set(TOWNS_LOCK.EXPLOSIONS, bit(flags.explosions()))
-        .set(TOWNS_LOCK.EXEMPT, bit(flags.exempt()))
-        .set(TOWNS_LOCK.LAST_USED, options.lastUsed().toEpochMilli())
+        .setNonPrimaryKeyToExcluded()
         .execute();
     dsl.deleteFrom(TOWNS_LOCK_BLOCK).where(TOWNS_LOCK_BLOCK.LOCK_ID.eq(id)).execute();
     dsl.deleteFrom(TOWNS_LOCK_TRUST).where(TOWNS_LOCK_TRUST.LOCK_ID.eq(id)).execute();
@@ -175,6 +189,11 @@ public final class JooqLocksStore implements LocksStore {
           .set(TOWNS_LOCK_TRUST.LOCK_ID, id)
           .set(TOWNS_LOCK_TRUST.PLAYER_ID, grant.getKey().toString())
           .set(TOWNS_LOCK_TRUST.GRANT_LEVEL, grant.getValue().name())
+          .set(
+              TOWNS_LOCK_TRUST.EXPIRES_AT,
+              Optional.ofNullable(lock.sharing().expiries().get(grant.getKey()))
+                  .map(Instant::toEpochMilli)
+                  .orElse(null))
           .execute();
     }
     for (var group : options.groups()) {

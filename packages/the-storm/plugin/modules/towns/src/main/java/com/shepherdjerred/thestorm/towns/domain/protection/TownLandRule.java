@@ -16,15 +16,17 @@ final class TownLandRule {
     this.trust = trust;
   }
 
-  Verdict decide(Actor actor, Act act, Claim claim) {
+  Verdict decide(Actor actor, Act act, Claim claim, boolean placement) {
     if (act.action() == Action.ATTACK_PLAYER) {
       return claim.flags().has(ClaimFlag.PVP)
           ? Verdict.allow()
           : new Verdict.Deny(new Denial.NoPvp());
     }
+    if (trust.suspended(actor.player(), claim))
+      return new Verdict.Deny(new Denial.ByTown(claim.townId(), act.action()));
     return switch (trust.trustOf(actor.player(), claim, act)) {
       case OWNER, TRUSTED -> Verdict.allow();
-      case GUEST -> guest(act, claim);
+      case GUEST -> guest(act, claim, placement);
       case OUTSIDER -> outsider(act, claim);
     };
   }
@@ -34,9 +36,13 @@ final class TownLandRule {
    * guest placed themselves, which the Paper layer checks separately (it knows the blocks); here it
    * is denied, and the adapter lets the guest's own placements through.
    */
-  private static Verdict guest(Act act, Claim claim) {
+  private static Verdict guest(Act act, Claim claim, boolean placement) {
     return switch (act.action()) {
-      case BUILD, INTERACT, USE_REDSTONE -> Verdict.allow();
+      case BUILD ->
+          placement
+              ? Verdict.allow()
+              : new Verdict.Deny(new Denial.AsGuest(claim.townId(), act.action()));
+      case INTERACT, USE_REDSTONE -> Verdict.allow();
       case BREAK,
           OPEN_CONTAINER,
           PLACE_ENTITY,
@@ -66,7 +72,7 @@ final class TownLandRule {
   }
 
   private static Verdict outsider(Act act, Claim claim) {
-    return OutsiderAccess.opens(act.action(), claim.flags())
+    return OutsiderAccess.visitor(claim, act).gate().isEmpty()
         ? Verdict.allow()
         : new Verdict.Deny(new Denial.ByTown(claim.townId(), act.action()));
   }

@@ -15,6 +15,7 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.type.Crafter;
 import org.bukkit.entity.Entity;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -29,10 +30,12 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockRedstoneEvent;
 import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.block.LeavesDecayEvent;
 import org.bukkit.event.block.MoistureChangeEvent;
 import org.bukkit.event.block.SpongeAbsorbEvent;
 import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.inventory.DoubleChestInventory;
@@ -52,7 +55,10 @@ final class WorldListener implements Listener {
   private final Redstone redstone;
   private final Placers placers;
 
-  WorldListener(Guard guard, BlockKinds kinds, Placers placers) {
+  private final Drops drops;
+
+  WorldListener(Guard guard, BlockKinds kinds, Placers placers, Drops drops) {
+    this.drops = drops;
     this.guard = guard;
     this.kinds = kinds;
     this.placers = placers;
@@ -109,6 +115,25 @@ final class WorldListener implements Listener {
   private boolean naturalChange(Block block) {
     var land = guard.land(block);
     return Guard.flows(WorldEffect.NATURAL_CHANGE, land, land);
+  }
+
+  /** A hopper and its source must share an owner. Never automate recovery of a protected drop. */
+  @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+  void onPickup(InventoryPickupItemEvent event) {
+    var item = event.getItem();
+    var source = guard.land(item);
+    var destination = event.getInventory();
+    if (!(source instanceof Land.Wilderness)
+        && (drops.kept(item) || !cartMayLoad(destination, source))) {
+      event.setCancelled(true);
+      return;
+    }
+    for (var endpoint : Chests.locations(destination)) {
+      if (!Guard.flows(WorldEffect.ITEM_TRANSFER, source, guard.land(endpoint))) {
+        event.setCancelled(true);
+        return;
+      }
+    }
   }
 
   /**
@@ -291,6 +316,22 @@ final class WorldListener implements Listener {
       }
     }
     return false;
+  }
+
+  @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+  void onCraft(CrafterCraftEvent event) {
+    var crafter = event.getBlock();
+    var facing =
+        switch (((Crafter) crafter.getBlockData()).getOrientation()) {
+          case DOWN_EAST, DOWN_NORTH, DOWN_SOUTH, DOWN_WEST -> BlockFace.DOWN;
+          case UP_EAST, UP_NORTH, UP_SOUTH, UP_WEST -> BlockFace.UP;
+          case WEST_UP -> BlockFace.WEST;
+          case EAST_UP -> BlockFace.EAST;
+          case NORTH_UP -> BlockFace.NORTH;
+          case SOUTH_UP -> BlockFace.SOUTH;
+        };
+    if (!guard.flows(WorldEffect.ITEM_TRANSFER, crafter, crafter.getRelative(facing)))
+      event.setCancelled(true);
   }
 
   @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)

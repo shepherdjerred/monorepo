@@ -16,6 +16,12 @@ public interface LocksStore {
   /** Stores {@code lock}, replacing the stored lock with its id: its blocks and trusted players. */
   CompletableFuture<Void> save(Lock lock);
 
+  /** All changes in a single transaction. Never emulate this by queuing separate saves. */
+  default CompletableFuture<Void> saveAll(List<Lock> locks) {
+    return CompletableFuture.failedFuture(
+        new UnsupportedOperationException("No atomic lock store"));
+  }
+
   /** Deletes the lock with {@code id}. */
   CompletableFuture<Void> delete(UUID id);
 

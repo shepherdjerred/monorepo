@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.essentials.adapter.paper;
 
+import com.shepherdjerred.thestorm.essentials.domain.EssentialsCopy;
 import com.shepherdjerred.thestorm.essentials.domain.teleport.TeleportKind;
 import java.util.Optional;
 import org.bukkit.entity.Player;
@@ -21,22 +22,52 @@ record Ticket(
     TeleportKind kind,
     Destination destination,
     Optional<Player> acceptor,
-    Optional<HomeVisit> visit) {
+    Optional<HomeVisit> visit,
+    Runnable arrived) {
 
   Ticket(Player mover, Player payer, TeleportKind kind, Destination destination) {
-    this(mover, payer, kind, destination, Optional.empty(), Optional.empty());
+    this(mover, payer, kind, destination, Optional.empty(), Optional.empty(), () -> {});
   }
 
   /** A {@code /tpa} or {@code /tpahere} that {@code acceptor} accepted and should hear finish. */
   static Ticket accepted(Player mover, Player payer, Destination destination, Player acceptor) {
     return new Ticket(
-        mover, payer, TeleportKind.TPA, destination, Optional.of(acceptor), Optional.empty());
+        mover,
+        payer,
+        TeleportKind.TPA,
+        destination,
+        Optional.of(acceptor),
+        Optional.empty(),
+        () -> {});
   }
 
   /** {@code visitor} teleporting, and paying home prices, to a friend's shared home. */
   static Ticket visiting(Player visitor, Destination destination, HomeVisit visit) {
     return new Ticket(
-        visitor, visitor, TeleportKind.HOME, destination, Optional.empty(), Optional.of(visit));
+        visitor,
+        visitor,
+        TeleportKind.HOME,
+        destination,
+        Optional.empty(),
+        Optional.of(visit),
+        () -> {});
+  }
+
+  Ticket onArrival(Runnable callback) {
+    return new Ticket(mover, payer, kind, destination, acceptor, visit, callback);
+  }
+
+  void finished(boolean success) {
+    acceptor
+        .filter(Player::isOnline)
+        .ifPresent(player -> {
+          if (success) {
+            Say.success(player, Say.TELEPORT, EssentialsCopy.teleportTpaAcceptorCompleted());
+          } else {
+            Say.error(player, Say.TELEPORT, EssentialsCopy.teleportTpaAcceptorCancelled());
+          }
+        });
+    if (success) arrived.run();
   }
 
   /**
