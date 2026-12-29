@@ -1,9 +1,9 @@
 /**
  * Create / edit modal dialog for Security Findings.
  */
-import { Field, Textarea } from "@shepherdjerred/console-ui";
+import { Field } from "@shepherdjerred/console-ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   FINDING_SEVERITIES,
   FINDING_STATUSES,
@@ -17,7 +17,10 @@ import {
   type SecurityPointSummary,
 } from "#shared/contract.ts";
 import { runSecurityMutation } from "#client/api.ts";
-import { ModalFormDialog } from "#client/dialogs/dialog-shell.tsx";
+import {
+  FindingMarkdownFields,
+  ModalFormDialog,
+} from "#client/dialogs/dialog-shell.tsx";
 import {
   FINDING_STATUS_LABEL,
   REPRO_STATUS_LABEL,
@@ -99,6 +102,7 @@ export function FindingFormDialog({
 }): React.JSX.Element {
   const queryClient = useQueryClient();
   const editing = initial !== undefined;
+  const resetNotesRef = useRef<(() => void) | null>(null);
   const fallbackPointIds = useMemo(
     () => initial?.pointIds ?? defaults?.pointIds ?? [],
     [initial?.pointIds, defaults?.pointIds],
@@ -168,7 +172,10 @@ export function FindingFormDialog({
               ...fields,
             });
       }}
-      {...(onSaved === undefined ? {} : { onSuccess: onSaved })}
+      onSuccess={(saved) => {
+        resetNotesRef.current?.();
+        onSaved?.(saved);
+      }}
     >
       {!editing && projectSlug === undefined && projects !== undefined ? (
         <Field label="Project">
@@ -331,28 +338,12 @@ export function FindingFormDialog({
           )}
         </Field>
       </div>
-      <Field label="Description (Markdown)">
-        {(control) => (
-          <Textarea
-            {...control}
-            name="description"
-            rows={4}
-            defaultValue={initial?.description ?? ""}
-            placeholder="Root cause, affected code path, and recommended fix."
-          />
-        )}
-      </Field>
-      <Field label="Reproduction guide (Markdown)">
-        {(control) => (
-          <Textarea
-            {...control}
-            name="reproduction"
-            rows={4}
-            defaultValue={initial?.reproduction ?? ""}
-            placeholder="Step-by-step reproduction commands or PoC."
-          />
-        )}
-      </Field>
+      <FindingMarkdownFields
+        initial={initial}
+        onDraftRef={(reset) => {
+          resetNotesRef.current = reset;
+        }}
+      />
       {points.length > 0 ? (
         <Field
           label="Linked attack-surface points"

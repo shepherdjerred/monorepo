@@ -37,29 +37,31 @@ import {
   type LearningInitialValues,
 } from "#client/dialogs/secondary-dialogs.tsx";
 import {
-  actorLabel,
-  FINDING_STATUS_LABEL,
-  formatPointLocation,
-  laneLabel,
-  shortCommit,
-} from "#client/format.ts";
+  FindingNotesEditor,
+  FindingPointsTable,
+} from "#client/finding-detail-sections.tsx";
+import { actorLabel, FINDING_STATUS_LABEL } from "#client/format.ts";
+import { SecurityShellOverlays } from "#client/layout.tsx";
 import { useSecurityStream } from "#client/live.ts";
 import {
   findingDetailPath,
+  notesDrafts,
   projectFindingsPath,
   projectSurfacePath,
 } from "#client/paths.ts";
 import {
+  CommitLink,
   errorMessage,
   FindingSeverityGlyph,
   FindingStatusChip,
   LiveStatus,
   MarkdownContent,
-  PointStatusChip,
   ReproStatusChip,
   SecurityLoadError,
   SecurityRefreshWarning,
+  TrackerIssueLink,
   useProjectAuditContext,
+  useProjectRepoUrl,
 } from "#client/ui.tsx";
 import "./security.css";
 
@@ -92,23 +94,26 @@ function learningDraftFromFinding(
 export function FindingDetailView({
   finding,
   projectSlug,
+  repoUrl,
   onStatusChange,
   statusPending,
   statusError,
+  onSaveNotes,
   onOpenEdit,
   onOpenLearning,
   onOpenDelete,
 }: {
   readonly finding: FindingDetail;
   readonly projectSlug: string;
+  readonly repoUrl?: string | null | undefined;
   readonly onStatusChange: (status: FindingStatus) => void;
   readonly statusPending: boolean;
   readonly statusError: string | null;
+  readonly onSaveNotes?: (notes: string) => Promise<void>;
   readonly onOpenEdit: () => void;
   readonly onOpenLearning: () => void;
   readonly onOpenDelete: () => void;
 }): React.JSX.Element {
-  const commitShort = shortCommit(finding.commit);
   const suggestLearning =
     finding.status === "false_positive" || finding.status === "accepted_risk";
 
@@ -186,10 +191,14 @@ export function FindingDetailView({
               label: "Reproduction",
               value: <ReproStatusChip status={finding.reproductionStatus} />,
             },
-            { label: "Commit", value: commitShort ?? "—", mono: true },
+            {
+              label: "Commit",
+              value: <CommitLink commit={finding.commit} repoUrl={repoUrl} />,
+              mono: true,
+            },
             {
               label: "Tracker issue",
-              value: finding.trackerIssueKey ?? "—",
+              value: <TrackerIssueLink issueKey={finding.trackerIssueKey} />,
               mono: finding.trackerIssueKey !== null,
             },
             {
@@ -242,11 +251,22 @@ export function FindingDetailView({
         </div>
       </Section>
 
-      {finding.notes.trim() === "" ? null : (
+      {onSaveNotes === undefined ? (
+        finding.notes.trim() === "" ? null : (
+          <Section title="Notes">
+            <div className="ui-section-body">
+              <MarkdownContent content={finding.notes} />
+            </div>
+          </Section>
+        )
+      ) : (
         <Section title="Notes">
-          <div className="ui-section-body">
-            <MarkdownContent content={finding.notes} />
-          </div>
+          <FindingNotesEditor
+            key={finding.id}
+            findingId={finding.id}
+            savedNotes={finding.notes}
+            onSaveNotes={onSaveNotes}
+          />
         </Section>
       )}
 
@@ -254,54 +274,11 @@ export function FindingDetailView({
         title="Linked attack-surface points"
         count={finding.points.length}
       >
-        {finding.points.length === 0 ? (
-          <State kind="empty">
-            No attack-surface points linked to this finding.
-          </State>
-        ) : (
-          <div className="ui-table-scroll" role="region" tabIndex={0}>
-            <table className="ui-table" data-stack>
-              <thead>
-                <tr>
-                  <th scope="col">Point</th>
-                  <th scope="col">Submodule</th>
-                  <th scope="col">Lane</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Location</th>
-                </tr>
-              </thead>
-              <tbody>
-                {finding.points.map((point) => (
-                  <tr key={point.id}>
-                    <th scope="row">
-                      <RouterLink
-                        className="ui-row-link"
-                        href={projectSurfacePath(projectSlug, point.id)}
-                      >
-                        {point.title}
-                      </RouterLink>
-                    </th>
-                    <td data-label="Submodule">{point.submoduleName}</td>
-                    <td data-label="Lane">
-                      <Chip>{laneLabel(point.lane)}</Chip>
-                    </td>
-                    <td data-label="Status">
-                      <PointStatusChip status={point.status} />
-                    </td>
-                    <td data-label="Location" className="ui-mono ui-muted">
-                      {formatPointLocation(
-                        point.filePath,
-                        point.symbol,
-                        point.lineStart,
-                        point.lineEnd,
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <FindingPointsTable
+          pointHref={(pointId) => projectSurfacePath(projectSlug, pointId)}
+          findingIdentifier={finding.identifier}
+          points={finding.points}
+        />
       </Section>
     </>
   );
@@ -329,8 +306,19 @@ export function FindingDetailPage({
     rawLoaded !== null && rawLoaded.projectSlug !== projectSlug;
   const loaded = projectMismatch ? null : rawLoaded;
 
+  const repoUrl = useProjectRepoUrl(projectSlug);
+
   const { submodules, points, actor } = useProjectAuditContext(projectSlug);
   const stream = useSecurityStream(projectSlug, loaded !== null);
+
+  const handleSaveNotes = async (notes: string): Promise<void> => {
+    if (loaded === null) return;
+    await runSecurityMutation(queryClient, "updateFinding", {
+      actor,
+      ref: loaded.identifier,
+      notes,
+    });
+  };
 
   const handleStatusChange = async (nextStatus: FindingStatus) => {
     if (loaded === null || nextStatus === loaded.status) return;
@@ -350,123 +338,130 @@ export function FindingDetailPage({
   };
 
   return (
-    <main>
-      <title>
-        {loaded === null
-          ? `${findingRef} · Findings · Security · Hub`
-          : `${loaded.identifier} ${loaded.title} · Security · Hub`}
-      </title>
-      <HeaderBar
-        titleId="main-heading"
-        lead={
-          <BackLink
-            href={projectFindingsPath(projectSlug)}
-            label="Findings"
-            renderLink={routerHrefLink}
-          />
-        }
-        title={
-          loaded === null ? (
-            findingRef
-          ) : (
-            <>
-              <span className="ui-mono ui-muted">{loaded.identifier}</span>{" "}
-              {loaded.title}
-            </>
-          )
-        }
-        {...(loaded === null ? {} : { meta: <LiveStatus snapshot={stream} /> })}
-      />
-      <LoadingBlock
-        values={{ finding }}
-        fallback={<State kind="loading">Loading finding…</State>}
-        renderError={(errors) => (
-          <SecurityLoadError
-            message={`Finding unavailable: ${Loaded.messageOf(errors[0].error)}`}
-            fetching={finding.fetching}
-            retry={() => {
-              void query.refetch();
-            }}
-          />
-        )}
-      >
-        {({ finding: detail }, meta) =>
-          detail.projectSlug === projectSlug ? (
-            <>
-              <SecurityRefreshWarning errors={meta.errors} />
-              <FindingDetailView
-                finding={detail}
-                projectSlug={projectSlug}
-                onStatusChange={(next) => {
-                  void handleStatusChange(next);
-                }}
-                statusPending={statusPending}
-                statusError={statusError}
-                onOpenEdit={() => {
-                  setEditOpen(true);
-                }}
-                onOpenLearning={() => {
-                  setLearningOpen(true);
-                }}
-                onOpenDelete={() => {
-                  setDeleteOpen(true);
-                }}
-              />
-            </>
-          ) : (
-            <State
-              kind="error"
-              action={
-                <RouterLink
-                  href={findingDetailPath(
-                    detail.projectSlug,
-                    detail.identifier,
-                  )}
-                >
-                  Open in {detail.projectSlug}
-                </RouterLink>
-              }
-            >
-              {`${detail.identifier} belongs to project "${detail.projectSlug}", not "${projectSlug}".`}
-            </State>
-          )
-        }
-      </LoadingBlock>
+    <SecurityShellOverlays projectSlug={projectSlug}>
+      <main>
+        <title>
+          {loaded === null
+            ? `${findingRef} · Findings · Security · Hub`
+            : `${loaded.identifier} ${loaded.title} · Security · Hub`}
+        </title>
+        <HeaderBar
+          titleId="main-heading"
+          lead={
+            <BackLink
+              href={projectFindingsPath(projectSlug)}
+              label="Findings"
+              renderLink={routerHrefLink}
+            />
+          }
+          title={
+            loaded === null ? (
+              findingRef
+            ) : (
+              <>
+                <span className="ui-mono ui-muted">{loaded.identifier}</span>{" "}
+                {loaded.title}
+              </>
+            )
+          }
+          {...(loaded === null
+            ? {}
+            : { meta: <LiveStatus snapshot={stream} /> })}
+        />
+        <LoadingBlock
+          values={{ finding }}
+          fallback={<State kind="loading">Loading finding…</State>}
+          renderError={(errors) => (
+            <SecurityLoadError
+              message={`Finding unavailable: ${Loaded.messageOf(errors[0].error)}`}
+              fetching={finding.fetching}
+              retry={() => {
+                void query.refetch();
+              }}
+            />
+          )}
+        >
+          {({ finding: detail }, meta) =>
+            detail.projectSlug === projectSlug ? (
+              <>
+                <SecurityRefreshWarning errors={meta.errors} />
+                <FindingDetailView
+                  finding={detail}
+                  projectSlug={projectSlug}
+                  repoUrl={repoUrl}
+                  onStatusChange={(next) => {
+                    void handleStatusChange(next);
+                  }}
+                  statusPending={statusPending}
+                  statusError={statusError}
+                  onSaveNotes={handleSaveNotes}
+                  onOpenEdit={() => {
+                    setEditOpen(true);
+                  }}
+                  onOpenLearning={() => {
+                    setLearningOpen(true);
+                  }}
+                  onOpenDelete={() => {
+                    setDeleteOpen(true);
+                  }}
+                />
+              </>
+            ) : (
+              <State
+                kind="error"
+                action={
+                  <RouterLink
+                    href={findingDetailPath(
+                      detail.projectSlug,
+                      detail.identifier,
+                    )}
+                  >
+                    Open in {detail.projectSlug}
+                  </RouterLink>
+                }
+              >
+                {`${detail.identifier} belongs to project "${detail.projectSlug}", not "${projectSlug}".`}
+              </State>
+            )
+          }
+        </LoadingBlock>
 
-      {loaded === null ? null : (
-        <>
-          <FindingFormDialog
-            open={editOpen}
-            onOpenChange={setEditOpen}
-            actor={actor}
-            projectSlug={projectSlug}
-            submodules={submodules}
-            points={points}
-            initial={loaded}
-          />
-          <LearningFormDialog
-            open={learningOpen}
-            onOpenChange={setLearningOpen}
-            actor={actor}
-            projectSlug={projectSlug}
-            submodules={submodules}
-            initial={learningDraftFromFinding(loaded)}
-          />
-          <ConfirmDeleteDialog
-            open={deleteOpen}
-            onOpenChange={setDeleteOpen}
-            title={`Delete ${loaded.identifier}?`}
-            description="This permanently removes the finding record."
-            onConfirm={async () => {
-              await runSecurityMutation(queryClient, "deleteFinding", {
-                actor,
-                ref: loaded.identifier,
-              });
-              void navigate({ href: projectFindingsPath(projectSlug) });
-            }}
-          />
-        </>
-      )}
-    </main>
+        {loaded === null ? null : (
+          <>
+            <FindingFormDialog
+              open={editOpen}
+              onOpenChange={setEditOpen}
+              actor={actor}
+              projectSlug={projectSlug}
+              submodules={submodules}
+              points={points}
+              initial={loaded}
+            />
+            <LearningFormDialog
+              open={learningOpen}
+              onOpenChange={setLearningOpen}
+              actor={actor}
+              projectSlug={projectSlug}
+              submodules={submodules}
+              initial={learningDraftFromFinding(loaded)}
+            />
+            <ConfirmDeleteDialog
+              open={deleteOpen}
+              onOpenChange={setDeleteOpen}
+              title={`Delete ${loaded.identifier}?`}
+              description="This permanently removes the finding record."
+              onConfirm={async () => {
+                await runSecurityMutation(queryClient, "deleteFinding", {
+                  actor,
+                  ref: loaded.identifier,
+                });
+                notesDrafts.clear(notesDrafts.findingKey(loaded.id));
+                void navigate({ href: projectFindingsPath(projectSlug) });
+              }}
+            />
+          </>
+        )}
+      </main>
+    </SecurityShellOverlays>
   );
 }

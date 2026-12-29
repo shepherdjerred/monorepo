@@ -32,11 +32,10 @@ import {
 } from "#client/api.ts";
 import { ConfirmDeleteDialog } from "#client/dialogs/dialogs.tsx";
 import { LearningFormDialog } from "#client/dialogs/secondary-dialogs.tsx";
-import { actorLabel } from "#client/format.ts";
+import { actorLabel, loadedFromInfiniteOutcome } from "#client/format.ts";
 import { SecurityProjectShell } from "#client/layout.tsx";
 import { securityLearningsSearch } from "#client/search.ts";
 import {
-  loadedFromInfiniteOutcome,
   LoadMoreBar,
   MarkdownContent,
   SecurityLoadError,

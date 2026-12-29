@@ -45,7 +45,10 @@ import {
   LaneDrawerSheet,
   type LaneDrawerTarget,
 } from "#client/lane-drawer.tsx";
-import { SecurityProjectShell } from "#client/layout.tsx";
+import {
+  SecurityProjectShell,
+  SecurityShellOverlays,
+} from "#client/layout.tsx";
 import { projectSurfacePath } from "#client/paths.ts";
 import { PointFormDialog } from "#client/dialogs/point-dialog.tsx";
 import { PointInspectorSheet } from "#client/point-sheet.tsx";
@@ -103,6 +106,12 @@ export function ProjectSurfacePage({
 
   const selectPoint = (pointId: string | null) => {
     updateSearch({ point: pointId ?? undefined }, { replace: true });
+  };
+  const setFilterParam = (key: string, value: string) => {
+    updateSearch(
+      { [key]: value === "" ? undefined : value },
+      { replace: true },
+    );
   };
 
   const submoduleRefs =
@@ -183,10 +192,7 @@ export function ProjectSurfacePage({
                   placeholder: "Filter submodules, titles, files…",
                   value: filter.q,
                   onChange: (value) => {
-                    updateSearch(
-                      { q: value === "" ? undefined : value },
-                      { replace: true },
-                    );
+                    setFilterParam("q", value);
                   },
                 }}
                 filters={
@@ -196,11 +202,7 @@ export function ProjectSurfacePage({
                       className="ui-field-control"
                       value={filter.exposure}
                       onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        updateSearch(
-                          { exposure: value === "" ? undefined : value },
-                          { replace: true },
-                        );
+                        setFilterParam("exposure", event.currentTarget.value);
                       }}
                     >
                       <option value="">All exposure</option>
@@ -215,11 +217,7 @@ export function ProjectSurfacePage({
                       className="ui-field-control"
                       value={filter.status}
                       onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        updateSearch(
-                          { status: value === "" ? undefined : value },
-                          { replace: true },
-                        );
+                        setFilterParam("status", event.currentTarget.value);
                       }}
                     >
                       <option value="">All statuses</option>
@@ -234,11 +232,7 @@ export function ProjectSurfacePage({
                       className="ui-field-control"
                       value={filter.lane}
                       onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        updateSearch(
-                          { lane: value === "" ? undefined : value },
-                          { replace: true },
-                        );
+                        setFilterParam("lane", event.currentTarget.value);
                       }}
                     >
                       <option value="">All lanes</option>
@@ -252,11 +246,9 @@ export function ProjectSurfacePage({
                       type="button"
                       aria-pressed={filter.onlyWithFindings}
                       onClick={() => {
-                        updateSearch(
-                          {
-                            findings: filter.onlyWithFindings ? undefined : "1",
-                          },
-                          { replace: true },
+                        setFilterParam(
+                          "findings",
+                          filter.onlyWithFindings ? "" : "1",
                         );
                       }}
                     >
@@ -358,69 +350,71 @@ export function SecurityIndexPage(): React.JSX.Element {
   }
 
   return (
-    <main>
-      <title>Security · Hub</title>
-      <HeaderBar
-        title="Security"
-        titleId="main-heading"
-        actions={
-          <Button
-            type="button"
-            variant="primary"
-            onClick={() => {
-              setNewProjectOpen(true);
-            }}
-          >
-            <PlusIcon aria-hidden="true" />
-            New project
-          </Button>
-        }
-      />
-      <LoadingBlock
-        values={{ projects }}
-        fallback={<State kind="loading">Loading security projects…</State>}
-        renderError={(errors) => (
-          <SecurityLoadError
-            message={`Security projects unavailable: ${Loaded.messageOf(errors[0].error)}`}
-            fetching={projects.fetching}
-            retry={() => {
-              void query.refetch();
-            }}
-          />
-        )}
-      >
-        {(_data, meta) => (
-          <>
-            <SecurityRefreshWarning errors={meta.errors} />
-            <State
-              kind="empty"
-              action={
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => {
-                    setNewProjectOpen(true);
-                  }}
-                >
-                  <PlusIcon aria-hidden="true" />
-                  New project
-                </Button>
-              }
+    <SecurityShellOverlays>
+      <main>
+        <title>Security · Hub</title>
+        <HeaderBar
+          title="Security"
+          titleId="main-heading"
+          actions={
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                setNewProjectOpen(true);
+              }}
             >
-              No security projects yet. Create one to start mapping its attack
-              surface and findings.
-            </State>
-          </>
-        )}
-      </LoadingBlock>
-      <ProjectFormDialog
-        open={newProjectOpen}
-        onOpenChange={setNewProjectOpen}
-        actor={actor}
-        onSaved={(created) => {
-          void navigate({ href: projectSurfacePath(created.slug) });
-        }}
-      />
-    </main>
+              <PlusIcon aria-hidden="true" />
+              New project
+            </Button>
+          }
+        />
+        <LoadingBlock
+          values={{ projects }}
+          fallback={<State kind="loading">Loading security projects…</State>}
+          renderError={(errors) => (
+            <SecurityLoadError
+              message={`Security projects unavailable: ${Loaded.messageOf(errors[0].error)}`}
+              fetching={projects.fetching}
+              retry={() => {
+                void query.refetch();
+              }}
+            />
+          )}
+        >
+          {(_data, meta) => (
+            <>
+              <SecurityRefreshWarning errors={meta.errors} />
+              <State
+                kind="empty"
+                action={
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => {
+                      setNewProjectOpen(true);
+                    }}
+                  >
+                    <PlusIcon aria-hidden="true" />
+                    New project
+                  </Button>
+                }
+              >
+                No security projects yet. Create one to start mapping its attack
+                surface and findings.
+              </State>
+            </>
+          )}
+        </LoadingBlock>
+        <ProjectFormDialog
+          open={newProjectOpen}
+          onOpenChange={setNewProjectOpen}
+          actor={actor}
+          onSaved={(created) => {
+            void navigate({ href: projectSurfacePath(created.slug) });
+          }}
+        />
+      </main>
+    </SecurityShellOverlays>
   );
 }

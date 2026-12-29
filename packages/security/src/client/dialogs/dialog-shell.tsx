@@ -2,7 +2,13 @@
  * Shared modal form dialog wrapper with submit pending state, error alert, and
  * standard Cancel / Submit footer actions.
  */
-import { Button, Dialog, DialogClose } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  Dialog,
+  DialogClose,
+  Field,
+  Textarea,
+} from "@shepherdjerred/console-ui";
 import {
   useCallback,
   useId,
@@ -11,7 +17,74 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
-import { errorMessage } from "#client/ui.tsx";
+import { errorMessage, useNotesDraft } from "#client/ui.tsx";
+
+export function FindingMarkdownFields({
+  initial,
+  onDraftRef,
+}: {
+  readonly initial?:
+    | {
+        readonly id: string;
+        readonly description: string;
+        readonly reproduction: string;
+        readonly notes: string;
+      }
+    | undefined;
+  readonly onDraftRef: (reset: () => void) => void;
+}): React.JSX.Element {
+  const draft = useNotesDraft(
+    "finding",
+    initial?.id ?? "new",
+    initial?.notes ?? "",
+  );
+  onDraftRef(draft.reset);
+  return (
+    <>
+      <Field label="Description (Markdown)">
+        {(control) => (
+          <Textarea
+            {...control}
+            name="description"
+            rows={4}
+            defaultValue={initial?.description ?? ""}
+            placeholder="Root cause, affected code path, and recommended fix."
+          />
+        )}
+      </Field>
+      <Field label="Reproduction guide (Markdown)">
+        {(control) => (
+          <Textarea
+            {...control}
+            name="reproduction"
+            rows={4}
+            defaultValue={initial?.reproduction ?? ""}
+            placeholder="Step-by-step reproduction commands or PoC."
+          />
+        )}
+      </Field>
+      <Field
+        label="Notes (Markdown)"
+        {...(draft.dirty
+          ? { hint: "Draft saved locally until you submit." }
+          : {})}
+      >
+        {(control) => (
+          <Textarea
+            {...control}
+            name="notes"
+            rows={3}
+            value={draft.value}
+            onChange={(event) => {
+              draft.onChange(event.currentTarget.value);
+            }}
+            placeholder="Triage notes, remediation progress, or verification evidence."
+          />
+        )}
+      </Field>
+    </>
+  );
+}
 
 export function useDialogActionSession(onOpenChange: (open: boolean) => void) {
   const [pending, setPending] = useState(false);

@@ -32,13 +32,16 @@ import {
   FindingsTableView,
   type FindingsFilterState,
 } from "#client/findings-table.tsx";
-import { SecurityProjectShell } from "#client/layout.tsx";
+import { loadedFromInfiniteOutcome } from "#client/format.ts";
+import {
+  SecurityProjectShell,
+  SecurityShellOverlays,
+} from "#client/layout.tsx";
 import { useSecurityStream } from "#client/live.ts";
 import { findingDetailPath } from "#client/paths.ts";
 import { securityFindingsSearch } from "#client/search.ts";
 import {
   LiveStatus,
-  loadedFromInfiniteOutcome,
   LoadMoreBar,
   SecurityLoadError,
   SecurityRefreshWarning,
@@ -231,57 +234,59 @@ export function AllFindingsPage(): React.JSX.Element {
   const stream = useSecurityStream(null, loaded !== null);
 
   return (
-    <main>
-      <title>Security findings · Hub</title>
-      <HeaderBar
-        title="Security findings"
-        titleId="main-heading"
-        meta={loaded === null ? undefined : <LiveStatus snapshot={stream} />}
-        actions={
-          projects.length > 0 ? (
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => {
-                setLogOpen(true);
-              }}
-            >
-              <PlusIcon aria-hidden="true" />
-              Log finding
-            </Button>
-          ) : undefined
-        }
-      />
-      <FindingsListSection
-        findings={findings}
-        loaded={loaded}
-        figureLabel="All findings summary"
-        sectionTitle="All findings"
-        loadingText="Loading security findings…"
-        filter={filter}
-        onPatchFilter={patchFilter}
-        onRetry={() => {
-          void query.refetch();
-        }}
-        hasNextPage={query.hasNextPage}
-        fetchingNextPage={query.isFetchingNextPage}
-        onLoadMore={() => {
-          void query.fetchNextPage();
-        }}
-        showProject
-        projects={projects}
-      />
-      <FindingFormDialog
-        open={logOpen}
-        onOpenChange={setLogOpen}
-        actor={actor}
-        projects={projects}
-        onSaved={(created) => {
-          void navigate({
-            href: findingDetailPath(created.projectSlug, created.identifier),
-          });
-        }}
-      />
-    </main>
+    <SecurityShellOverlays>
+      <main>
+        <title>Security findings · Hub</title>
+        <HeaderBar
+          title="Security findings"
+          titleId="main-heading"
+          meta={loaded === null ? undefined : <LiveStatus snapshot={stream} />}
+          actions={
+            projects.length > 0 ? (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  setLogOpen(true);
+                }}
+              >
+                <PlusIcon aria-hidden="true" />
+                Log finding
+              </Button>
+            ) : undefined
+          }
+        />
+        <FindingsListSection
+          findings={findings}
+          loaded={loaded}
+          figureLabel="All findings summary"
+          sectionTitle="All findings"
+          loadingText="Loading security findings…"
+          filter={filter}
+          onPatchFilter={patchFilter}
+          onRetry={() => {
+            void query.refetch();
+          }}
+          hasNextPage={query.hasNextPage}
+          fetchingNextPage={query.isFetchingNextPage}
+          onLoadMore={() => {
+            void query.fetchNextPage();
+          }}
+          showProject
+          projects={projects}
+        />
+        <FindingFormDialog
+          open={logOpen}
+          onOpenChange={setLogOpen}
+          actor={actor}
+          projects={projects}
+          onSaved={(created) => {
+            void navigate({
+              href: findingDetailPath(created.projectSlug, created.identifier),
+            });
+          }}
+        />
+      </main>
+    </SecurityShellOverlays>
   );
 }
