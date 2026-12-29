@@ -23,6 +23,7 @@ import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zf
 import {
   createAnthropicFederationServiceAccount,
   llmGatewayEnvVars,
+  llmWorkloadKeyEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   applyZfsVolumeSelinuxRelabeling,
@@ -64,6 +65,20 @@ import {
 const SCOUT_BACKEND_SCRATCH_LIMIT = Size.gibibytes(40);
 
 const VOICE_OPENAI_API_KEY_FILE = "/run/secrets/scout-openai/OPENAI_API_KEY";
+
+function scoutGatewayEnv(chart: Chart, stage: Stage, secretName: string) {
+  const secret = Secret.fromSecretName(
+    chart,
+    "scout-llm-gateway-api-key-secret",
+    secretName,
+  );
+  return {
+    ...llmGatewayEnvVars(secret, `scout-${stage}`),
+    ...llmWorkloadKeyEnvVars(chart, [
+      stage === "prod" ? "scout-prod-voice" : "scout-beta-voice",
+    ]),
+  };
+}
 
 export function createScoutDeployment(
   chart: Chart,
@@ -303,14 +318,7 @@ export function createScoutDeployment(
       ),
       key: "OPENAI_API_KEY",
     }),
-    ...llmGatewayEnvVars(
-      Secret.fromSecretName(
-        chart,
-        "scout-llm-gateway-api-key-secret",
-        onePasswordItem.name,
-      ),
-      `scout-${stage}`,
-    ),
+    ...scoutGatewayEnv(chart, stage, onePasswordItem.name),
   };
 
   // Beta keeps its operator-managed Explore preview allowlist. Production

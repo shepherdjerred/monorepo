@@ -124,10 +124,10 @@ describe("llmWorkloadKeyEnvVars", () => {
 });
 
 /**
- * No workload has moved yet, so every process still reads the shared variable
- * from the Secret it always did. Moving a workload changes this list.
+ * Snapshot of every gateway key variable and secret source rendered across the
+ * cluster charts. Moving a workload to its own key updates this list.
  */
-test("the rendered manifests still read only the shared gateway key", async () => {
+test("rendered manifests read declared per-workload and shared gateway keys", async () => {
   const app = new App();
   await setupCharts(app);
   const variables = app.charts.flatMap((chart) =>
@@ -136,12 +136,21 @@ test("the rendered manifests still read only the shared gateway key", async () =
     ),
   );
   expect(new Set(variables.map((entry) => entry.name))).toEqual(
-    new Set(["LLM_GATEWAY_API_KEY"]),
+    new Set([
+      "LLM_GATEWAY_API_KEY",
+      "LLM_GATEWAY_API_KEY_SCOUT_BETA_VOICE",
+      "LLM_GATEWAY_API_KEY_SCOUT_PROD_VOICE",
+      "LLM_GATEWAY_API_KEY_STREAMBOT_CURATORS",
+      "LLM_GATEWAY_API_KEY_STREAMBOT_VOICE",
+      "LLM_GATEWAY_WORKLOADS",
+    ]),
   );
-  const sources = variables.map((entry) => {
-    const source = entry.valueFrom?.secretKeyRef;
-    return `${source?.name ?? "none"}/${source?.key ?? "none"}`;
-  });
+  const sources = variables
+    .filter((entry) => entry.name !== "LLM_GATEWAY_WORKLOADS")
+    .map((entry) => {
+      const source = entry.valueFrom?.secretKeyRef;
+      return `${source?.name ?? "none"}/${source?.key ?? "none"}`;
+    });
   expect([...new Set(sources)].toSorted()).toMatchInlineSnapshot(`
     [
       "media-api-llm-gateway/LLM_GATEWAY_API_KEY",
@@ -149,8 +158,12 @@ test("the rendered manifests still read only the shared gateway key", async () =
       "media-streambot-openai/LLM_GATEWAY_API_KEY",
       "orange-secrets/LLM_GATEWAY_API_KEY",
       "scout-beta-scout-for-lol-1p/LLM_GATEWAY_API_KEY",
+      "scout-beta-voice-llm-gateway/LLM_GATEWAY_API_KEY",
       "scout-prod-scout-for-lol-1p/LLM_GATEWAY_API_KEY",
+      "scout-prod-voice-llm-gateway/LLM_GATEWAY_API_KEY",
       "storm-brain-secrets/LLM_GATEWAY_API_KEY",
+      "streambot-curators-llm-gateway/LLM_GATEWAY_API_KEY",
+      "streambot-voice-llm-gateway/LLM_GATEWAY_API_KEY",
       "tasknotes-tasknotes-1p/LLM_GATEWAY_API_KEY",
       "temporal-temporal-worker-1p/LLM_GATEWAY_API_KEY",
     ]

@@ -15,7 +15,10 @@ import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-p
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { analyticsCaptureDestination } from "@shepherdjerred/homelab/cdk8s/src/misc/analytics.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { llmGatewayEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import {
+  llmGatewayEnvVars,
+  llmWorkloadKeyEnvVars,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import { peerUserbotIds } from "@shepherdjerred/homelab/cdk8s/src/resources/userbot-ids.ts";
 import {
@@ -51,6 +54,17 @@ import {
 
 const STREAMBOT_UID = 1000;
 const STREAMBOT_GID = 1000;
+
+function streambotGatewayEnv(chart: Chart, openAiSecret: ISecret) {
+  return {
+    OPENAI_API_KEY: EnvValue.fromSecretValue({
+      secret: openAiSecret,
+      key: "OPENAI_API_KEY",
+    }),
+    ...llmGatewayEnvVars(openAiSecret, "streambot"),
+    ...llmWorkloadKeyEnvVars(chart, ["streambot-voice", "streambot-curators"]),
+  };
+}
 
 /** The sports resolver renders provider pages in the browser service. */
 function streambotBrowserBindings(chart: Chart) {
@@ -230,22 +244,14 @@ export function createStreambotDeployment(
             ...flagsEnv({ deployment: "streambot/prod" }),
             ...browserBindings.env,
             PEER_USERBOT_IDS: EnvValue.fromValue(peerUserbotIds("streambot")),
-            // Enables movie/TV poster art on the now-playing embed for local files. Sourced from the
-            // dedicated streambot-tmdb item. Required — the item must carry TMDB_API_KEY or the pod
-            // fails to start (fail-fast; no silently-missing secrets).
+            // Enables movie/TV poster art on the now-playing embed (fail-fast if missing).
             TMDB_API_KEY: EnvValue.fromSecretValue({
               secret: tmdbSecret,
               key: "TMDB_API_KEY",
             }),
-            // Global kill switch and the only rollback control: flip to "false" via GitOps to turn
-            // voice off. Cloud exposure is bounded by the per-session rate limiter and the spend
-            // ceiling on the OpenAI project key.
+            // Global voice kill switch; cloud exposure is bounded by rate limits and budgets.
             VOICE_ASSISTANT_ENABLED: EnvValue.fromValue("true"),
-            OPENAI_API_KEY: EnvValue.fromSecretValue({
-              secret: openAiSecret,
-              key: "OPENAI_API_KEY",
-            }),
-            ...llmGatewayEnvVars(openAiSecret, "streambot"),
+            ...streambotGatewayEnv(chart, openAiSecret),
             VOICE_ASSETS_DIR: EnvValue.fromValue("/opt/streambot/voice"),
             VOICE_KWS_RUNTIME: EnvValue.fromValue("auto"),
             VOICE_CAPTURE_ENABLED: EnvValue.fromValue("true"),
