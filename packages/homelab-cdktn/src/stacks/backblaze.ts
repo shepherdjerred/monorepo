@@ -30,6 +30,16 @@ const SEAWEEDFS_VERSION_LIFECYCLE = {
   daysFromStartingToCancelingUnfinishedLargeFiles: 7,
   daysFromHidingToDeleting: 30,
 };
+// These are rclone's temporary multipart object names, scoped to the
+// observed Delivery and Git leaves. The shorter rule matches hidden
+// temporary versions only. Final archive keys keep the bucket default.
+const SEAWEEDFS_MULTIPART_STAGING_PREFIXES = [
+  "crypt/delivery-artifacts/sites/scout-frontend/.rclone_temp_multipart_",
+  "crypt/delivery-artifacts/sites/scout-frontend-beta/.rclone_temp_multipart_",
+  "crypt/delivery-artifacts/sites/scout-design-system/.rclone_temp_multipart_",
+  "crypt/delivery-artifacts/sites/ts-mc-docs/.rclone_temp_multipart_",
+  "crypt/git-backups/shepherdjerred/monorepo/snapshots/.rclone_temp_multipart_",
+] as const;
 const MANAGED_BACKUP_VERSION_LIFECYCLE = {
   fileNamePrefix: "",
   daysFromStartingToCancelingUnfinishedLargeFiles: 7,
@@ -148,7 +158,13 @@ export class BackblazeStack extends HomelabStack {
       // File Lock is on so later writes can retain objects/ and snapshots/.
       // There is no default retention: gc/ must stay deletable.
       fileLockConfiguration: [{ isFileLockEnabled: true }],
-      lifecycleRules: [SEAWEEDFS_VERSION_LIFECYCLE],
+      lifecycleRules: [
+        SEAWEEDFS_VERSION_LIFECYCLE,
+        ...SEAWEEDFS_MULTIPART_STAGING_PREFIXES.map((fileNamePrefix) => ({
+          fileNamePrefix,
+          daysFromHidingToDeleting: 1,
+        })),
+      ],
       lifecycle: { preventDestroy: true },
     });
     // Object Lock stays off. A default retention period applies to every
