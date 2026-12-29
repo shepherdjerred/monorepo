@@ -1,10 +1,5 @@
 import { z } from "zod";
-import { getJson, nextCursor, type BillingFetch } from "./http.ts";
-
-export type OpenAiBillingPath =
-  | "costs"
-  | "usage/completions"
-  | "usage/decisions";
+import type { createBillingHttp, BillingFetch } from "./http.ts";
 
 function createOpenAiPageSchema<RESULT extends z.ZodType>(result: RESULT) {
   return z
@@ -24,30 +19,16 @@ function createOpenAiPageSchema<RESULT extends z.ZodType>(result: RESULT) {
 }
 
 export async function openAiPages<RESULT extends z.ZodType>(input: {
-  readonly path: OpenAiBillingPath;
-  readonly params: Record<string, string | readonly string[]>;
-  readonly makeUrl: (
-    path: OpenAiBillingPath,
-    params: Record<string, string | readonly string[]>,
-    cursor?: string,
-  ) => URL;
+  readonly pageUrl: (cursor: string | undefined) => URL;
+  readonly http: ReturnType<typeof createBillingHttp>;
   readonly schema: RESULT;
-  readonly adminKey: string;
-  readonly fetcher: BillingFetch;
-  readonly cancellationSignal: AbortSignal | undefined;
 }): Promise<{ startTime: number; result: z.infer<RESULT> }[]> {
   const rows: { startTime: number; result: z.infer<RESULT> }[] = [];
   const PageSchema = createOpenAiPageSchema(input.schema);
   let cursor: string | undefined;
   do {
     const page = PageSchema.parse(
-      await getJson({
-        url: input.makeUrl(input.path, input.params, cursor),
-        headers: { authorization: `Bearer ${input.adminKey}` },
-        fetcher: input.fetcher,
-        cancellationSignal: input.cancellationSignal,
-        provider: "OpenAI",
-      }),
+      await input.http.getJson(input.pageUrl(cursor)),
     );
     rows.push(
       ...page.data.flatMap((bucket) =>
@@ -57,12 +38,12 @@ export async function openAiPages<RESULT extends z.ZodType>(input: {
         })),
       ),
     );
-    cursor = nextCursor("OpenAI", page.has_more, page.next_page);
+    cursor = input.http.nextCursor(page.has_more, page.next_page);
   } while (cursor !== undefined);
   return rows;
 }
 
-export type OpenAiProjectCap = {
+type OpenAiProjectCap = {
   readonly projectId: string;
   readonly account: string;
   readonly capUsd: number;

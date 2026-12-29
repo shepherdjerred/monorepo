@@ -2,11 +2,7 @@ import { getPricing } from "@shepherdjerred/llm-models";
 import type { TextPricing } from "@shepherdjerred/llm-models/pricing-schema";
 import { z } from "zod";
 import {
-  accountNames,
-  anthropicHeaders,
-  getJson,
-  listAccounts,
-  nextCursor,
+  createBillingHttp,
   type BillingFetch,
 } from "@shepherdjerred/ops-clients/llm-billing/http.ts";
 import {
@@ -167,11 +163,9 @@ function anthropicUsageRowUsd(input: {
 }
 
 async function anthropicCostRows(input: {
-  readonly adminKey: string;
+  readonly http: ReturnType<typeof createBillingHttp>;
   readonly startDate: Date;
   readonly tomorrow: Date;
-  readonly fetcher: BillingFetch;
-  readonly cancellationSignal: AbortSignal | undefined;
 }): Promise<{ start: number; accountId: string | null; usd: number }[]> {
   const rows: Awaited<ReturnType<typeof anthropicCostRows>> = [];
   let page: string | undefined;
@@ -185,15 +179,7 @@ async function anthropicCostRows(input: {
     url.searchParams.set("ending_at", input.tomorrow.toISOString());
     url.searchParams.append("group_by[]", "workspace_id");
     if (page !== undefined) url.searchParams.set("page", page);
-    const parsed = AnthropicCostPageSchema.parse(
-      await getJson({
-        url,
-        headers: anthropicHeaders(input.adminKey),
-        fetcher: input.fetcher,
-        cancellationSignal: input.cancellationSignal,
-        provider: "Anthropic",
-      }),
-    );
+    const parsed = AnthropicCostPageSchema.parse(await input.http.getJson(url));
     rows.push(
       ...parsed.data.flatMap((bucket) =>
         bucket.results.map((result) => ({
@@ -203,7 +189,7 @@ async function anthropicCostRows(input: {
         })),
       ),
     );
-    page = nextCursor("Anthropic", parsed.has_more, parsed.next_page);
+    page = input.http.nextCursor(parsed.has_more, parsed.next_page);
   } while (page !== undefined);
   return rows;
 }
@@ -223,11 +209,9 @@ type RawAnthropicUsageRow = {
 };
 
 async function anthropicUsageRows(input: {
-  readonly adminKey: string;
+  readonly http: ReturnType<typeof createBillingHttp>;
   readonly weekStart: Date;
   readonly tomorrow: Date;
-  readonly fetcher: BillingFetch;
-  readonly cancellationSignal: AbortSignal | undefined;
 }): Promise<RawAnthropicUsageRow[]> {
   const rows: RawAnthropicUsageRow[] = [];
   let page: string | undefined;
@@ -249,13 +233,7 @@ async function anthropicUsageRows(input: {
     }
     if (page !== undefined) url.searchParams.set("page", page);
     const parsed = AnthropicUsagePageSchema.parse(
-      await getJson({
-        url,
-        headers: anthropicHeaders(input.adminKey),
-        fetcher: input.fetcher,
-        cancellationSignal: input.cancellationSignal,
-        provider: "Anthropic",
-      }),
+      await input.http.getJson(url),
     );
     for (const bucket of parsed.data) {
       for (const result of bucket.results) {
@@ -287,7 +265,7 @@ async function anthropicUsageRows(input: {
         });
       }
     }
-    page = nextCursor("Anthropic", parsed.has_more, parsed.next_page);
+    page = input.http.nextCursor(parsed.has_more, parsed.next_page);
   } while (page !== undefined);
   return rows;
 }
@@ -412,36 +390,28 @@ export async function fetchAnthropicBilling(input: {
   );
   const weekStartDate = new Date(weekStart * 1000);
   const tomorrow = new Date((today + DAY_SECONDS) * 1000);
-  const common = {
+  const http = createBillingHttp({
+    provider: "Anthropic",
     adminKey: input.adminKey,
     fetcher,
     cancellationSignal: input.cancellationSignal,
-  };
-  const headers = anthropicHeaders(input.adminKey);
+  });
   const [workspaces, keyNames, costRows, usageRows] = await Promise.all([
-    listAccounts({
+    http.listAccounts({
       url: "https://api.anthropic.com/v1/organizations/workspaces",
       cursorParam: "after_id",
-      headers,
-      provider: "Anthropic",
-      fetcher,
-      cancellationSignal: input.cancellationSignal,
     }),
-    accountNames({
+    http.accountNames({
       url: "https://api.anthropic.com/v1/organizations/api_keys",
       cursorParam: "after_id",
-      headers,
-      provider: "Anthropic",
-      fetcher,
-      cancellationSignal: input.cancellationSignal,
       includeArchived: false,
     }),
     Promise.all(
       billingWindows(costStart, today + DAY_SECONDS).map((window) =>
-        anthropicCostRows({ ...common, ...window }),
+        anthropicCostRows({ http, ...window }),
       ),
     ).then((parts) => parts.flat()),
-    anthropicUsageRows({ ...common, weekStart: weekStartDate, tomorrow }),
+    anthropicUsageRows({ http, weekStart: weekStartDate, tomorrow }),
   ]);
 
   const byWorkspaceId: AccountTotals = new Map();

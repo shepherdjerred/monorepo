@@ -14,15 +14,12 @@
  */
 import { z } from "zod";
 import {
-  listAccounts,
-  type AccountEntry,
+  createBillingHttp,
   type BillingFetch,
 } from "@shepherdjerred/ops-clients/llm-billing/http.ts";
 import {
   fetchSingleOpenAiProjectCap,
   openAiPages,
-  type OpenAiBillingPath,
-  type OpenAiProjectCap,
 } from "@shepherdjerred/ops-clients/llm-billing/openai-http.ts";
 import {
   accountCosts,
@@ -79,6 +76,8 @@ const OpenAiDecisionResultSchema = z
   })
   .loose();
 
+type OpenAiBillingPath = "costs" | "usage/completions" | "usage/decisions";
+
 /** Pure billing endpoint metadata; constructing a reviewed query performs no request. */
 export function openAiBillingUrl(
   path: OpenAiBillingPath,
@@ -94,22 +93,20 @@ export function openAiBillingUrl(
   return url;
 }
 
-function openAiProjects(input: {
-  readonly adminKey: string;
-  readonly fetcher: BillingFetch;
-  readonly cancellationSignal: AbortSignal | undefined;
-  readonly includeArchived?: boolean | undefined;
-}): Promise<ReadonlyMap<string, AccountEntry>> {
-  return listAccounts({
+function openAiProjects(
+  http: ReturnType<typeof createBillingHttp>,
+  includeArchived = true,
+) {
+  return http.listAccounts({
     url: "https://api.openai.com/v1/organization/projects",
     cursorParam: "after",
-    headers: { authorization: `Bearer ${input.adminKey}` },
-    provider: "OpenAI",
-    fetcher: input.fetcher,
-    cancellationSignal: input.cancellationSignal,
-    includeArchived: input.includeArchived ?? true,
+    includeArchived,
   });
 }
+
+type OpenAiProjectCap = NonNullable<
+  Awaited<ReturnType<typeof fetchSingleOpenAiProjectCap>>
+>;
 
 const PROJECT_CAP_CONCURRENCY = 6;
 
@@ -119,11 +116,8 @@ export async function fetchOpenAiProjectCaps(input: {
   readonly cancellationSignal: AbortSignal | undefined;
 }): Promise<readonly OpenAiProjectCap[]> {
   const fetcher = input.fetcher ?? fetch;
-  const listed = await openAiProjects({
-    ...input,
-    fetcher,
-    includeArchived: false,
-  });
+  const http = createBillingHttp({ ...input, provider: "OpenAI", fetcher });
+  const listed = await openAiProjects(http, false);
   const projects = [...listed.values()].filter((project) => !project.archived);
   const caps: OpenAiProjectCap[] = [];
   for (
@@ -247,11 +241,12 @@ export async function fetchOpenAiBilling(input: {
     today - (input.lookbackDays ?? 0) * DAY_SECONDS,
   );
   const end = Math.floor(input.now.getTime() / 1000);
-  const common = {
+  const http = createBillingHttp({
+    provider: "OpenAI",
     adminKey: input.adminKey,
     fetcher,
     cancellationSignal: input.cancellationSignal,
-  };
+  });
   const usageParams = {
     start_time: String(today),
     end_time: String(end),
@@ -261,32 +256,33 @@ export async function fetchOpenAiBilling(input: {
   };
   const [projects, costRows, completionUsageRows, decisionUsageRows] =
     await Promise.all([
-      openAiProjects(common),
+      openAiProjects(http),
       openAiPages({
-        ...common,
-        makeUrl: openAiBillingUrl,
-        path: "costs",
-        params: {
-          start_time: String(costWindowStart),
-          end_time: String(end),
-          bucket_width: "1d",
-          limit: "31",
-          group_by: ["project_id"],
-        },
+        http,
+        pageUrl: (cursor) =>
+          openAiBillingUrl(
+            "costs",
+            {
+              start_time: String(costWindowStart),
+              end_time: String(end),
+              bucket_width: "1d",
+              limit: "31",
+              group_by: ["project_id"],
+            },
+            cursor,
+          ),
         schema: OpenAiCostResultSchema,
       }),
       openAiPages({
-        ...common,
-        makeUrl: openAiBillingUrl,
-        path: "usage/completions",
-        params: usageParams,
+        http,
+        pageUrl: (cursor) =>
+          openAiBillingUrl("usage/completions", usageParams, cursor),
         schema: OpenAiCompletionResultSchema,
       }),
       openAiPages({
-        ...common,
-        makeUrl: openAiBillingUrl,
-        path: "usage/decisions",
-        params: usageParams,
+        http,
+        pageUrl: (cursor) =>
+          openAiBillingUrl("usage/decisions", usageParams, cursor),
         schema: OpenAiDecisionResultSchema,
       }),
     ]);
