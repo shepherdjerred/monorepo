@@ -149,6 +149,7 @@ test(
       );
       const previousRoot = bindChartImageDependencies(manifests.get("apps")!, {
         "shepherdjerred/caddy-s3proxy": digest("d"),
+        "shepherdjerred/host-collectors": digest("9"),
         "shepherdjerred/velero-plugin": digest("e"),
         "shepherdjerred/zfs-driver": digest("a"),
       });
@@ -189,6 +190,9 @@ test(
       expect(bindings.maintenanceImage).toBe(maintenanceImage);
       expect(bindings.digests).not.toHaveProperty(
         "shepherdjerred/caddy-s3proxy",
+      );
+      expect(bindings.digests).not.toHaveProperty(
+        "shepherdjerred/host-collectors",
       );
       expect(bindings.digests).not.toHaveProperty(
         "shepherdjerred/velero-plugin",
