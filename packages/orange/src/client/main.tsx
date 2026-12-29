@@ -46,12 +46,15 @@ startAppEvents(services);
 readEmbeddedData(queryClient);
 
 function subscribeHydrationRelease(): () => void {
-  // React invokes useSyncExternalStore subscribe only after hydration commits,
-  // avoiding a race with concurrent React 19 hydrateRoot.
-  setSsrClock(undefined);
-  setSsrTimeZone(undefined);
-  return () => {
+  // Defer releasing the SSR clock and timezone pins to a fresh macrotask so
+  // React 19 finishes hydrating nested routes (such as /chrono) before
+  // switching to the browser's live clock and timezone.
+  const timer = setTimeout(() => {
     setSsrClock(undefined);
+    setSsrTimeZone(undefined);
+  }, 0);
+  return () => {
+    clearTimeout(timer);
   };
 }
 

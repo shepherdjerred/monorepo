@@ -1,6 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 const STORY_PATH = "/item/40001001";
+
+function collectHydrationIssues(page: Page): string[] {
+  const issues: string[] = [];
+  page.on("pageerror", (error) => {
+    issues.push(`pageerror: ${error.message}`);
+  });
+  page.on("console", (msg) => {
+    if (msg.type() === "error" || /hydrat/iu.test(msg.text())) {
+      issues.push(`${msg.type()}: ${msg.text()}`);
+    }
+  });
+  return issues;
+}
 
 test("the first list comes with the page, without another request", async ({
   page,
@@ -10,7 +23,7 @@ test("the first list comes with the page, without another request", async ({
     const { pathname } = new URL(request.url());
     if (pathname.startsWith("/trpc/")) queries.push(pathname);
   });
-  await page.goto("/chrono");
+  await page.goto("/");
   await expect(page.locator("[data-story-id]").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(queries.filter((path) => /feeds|auth\.me/u.test(path))).toEqual([]);
@@ -94,19 +107,29 @@ test("SSR renders feed and thread content with JavaScript disabled", async ({
 test("SSR pages hydrate with zero console errors or hydration warnings", async ({
   page,
 }) => {
-  const issues: string[] = [];
-  page.on("pageerror", (error) => {
-    issues.push(`pageerror: ${error.message}`);
-  });
-  page.on("console", (msg) => {
-    if (msg.type() === "error" || /hydrat/iu.test(msg.text())) {
-      issues.push(`${msg.type()}: ${msg.text()}`);
-    }
-  });
+  const issues = collectHydrationIssues(page);
 
   for (const path of ["/", "/chrono", STORY_PATH]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
   }
   expect(issues).toEqual([]);
+});
+
+test("uncookied /chrono hydrates cleanly in a non-UTC browser timezone", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    timezoneId: "America/Los_Angeles",
+  });
+  const page = await context.newPage();
+  const issues = collectHydrationIssues(page);
+  try {
+    await page.goto("/chrono");
+    await expect(page.locator("[data-story-id]").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(issues).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });
