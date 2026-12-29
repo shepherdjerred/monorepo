@@ -9,6 +9,7 @@ import {
   opsWorkerActivities,
   reportActivities,
 } from "./activities/index.ts";
+import { checkPrMergeConflictsActivities } from "./activities/maintenance/check-pr-merge-conflicts.ts";
 import { TASK_QUEUES } from "./shared/task-queues.ts";
 import {
   getWorkerRoleContract,
@@ -341,10 +342,32 @@ describe("CI maintenance activity routing", () => {
 });
 
 describe("Temporal capability boundaries", () => {
+  it("gives PR conflict checks one independent slot and keeps scheduled checks runnable", () => {
+    const workers = getWorkerRoleContract("repo").workers;
+    const oldQueue = workers.find(
+      (worker) => worker.taskQueue === TASK_QUEUES.REPO_AUTOMATION,
+    );
+    const conflicts = workers.find(
+      (worker) => worker.taskQueue === TASK_QUEUES.PR_CONFLICTS,
+    );
+    expect(oldQueue).toMatchObject({
+      activities: checkPrMergeConflictsActivities,
+      maxConcurrentActivityTaskExecutions: 1,
+    });
+    expect(conflicts).toMatchObject({
+      activities: checkPrMergeConflictsActivities,
+      maxConcurrentActivityTaskExecutions: 1,
+    });
+    expect(queueActivities("repo", TASK_QUEUES.PR_CONFLICTS)).toEqual([
+      "runCheckPrMergeConflicts",
+    ]);
+  });
+
   it("isolates scheduled chat waiters from repo automation", () => {
     const repoWorkers = getWorkerRoleContract("repo").workers;
     expect(repoWorkers.map((worker) => worker.taskQueue)).toEqual([
       TASK_QUEUES.REPO_AUTOMATION,
+      TASK_QUEUES.PR_CONFLICTS,
       TASK_QUEUES.CODE_REVIEW,
       TASK_QUEUES.AGENT_CHAT_DISPATCH,
       TASK_QUEUES.AGENT_CHAT_RECEIPTS,

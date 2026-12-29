@@ -55,6 +55,7 @@ import {
   stormNewsAgentActivities,
   stormNewsControlActivities,
 } from "./activities/promotion/news/index.ts";
+import { checkPrMergeConflictsActivities } from "#activities/maintenance/check-pr-merge-conflicts.ts";
 import { renovateProposalActivities } from "#activities/renovate/proposal.ts";
 import { mergeActivities } from "#activities/ci/merge.ts";
 import { etcdSnapshotActivities } from "#activities/infra/etcd-snapshot/activity.ts";
@@ -272,6 +273,14 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "infra",
     taskQueue: TASK_QUEUES.RENOVATE_VERIFICATION,
     activities: renovateVerificationActivities,
+    maxConcurrentActivityTaskExecutions: 1,
+  },
+  {
+    kind: "activity",
+    role: "repo",
+    taskQueue: TASK_QUEUES.PR_CONFLICTS,
+    // Old histories can still dispatch this Activity on repo-automation.
+    activities: checkPrMergeConflictsActivities,
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

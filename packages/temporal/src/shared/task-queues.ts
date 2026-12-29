@@ -34,6 +34,8 @@ export const TASK_QUEUES = {
   STORM_FORUM_PROD: "storm-forum-prod",
   /** Repository refreshes, CI analysis, and GitHub event automation. */
   REPO_AUTOMATION: "repo-automation",
+  /** Serialize PR checks independently of repository scans and backups. */
+  PR_CONFLICTS: "pr-merge-conflicts",
   /** Dedicated GitHub App installation, isolated from repository agents. */
   MERGE: "merge",
   /** Prepare dependency patches in an isolated Codex worker. */
@@ -105,6 +107,7 @@ export const TaskQueueSchema = z.enum([
   TASK_QUEUES.STORM_FORUM_BETA,
   TASK_QUEUES.STORM_FORUM_PROD,
   TASK_QUEUES.REPO_AUTOMATION,
+  TASK_QUEUES.PR_CONFLICTS,
   TASK_QUEUES.MERGE,
   TASK_QUEUES.RENOVATE_PROPOSAL,
   TASK_QUEUES.RENOVATE_VERIFICATION,
