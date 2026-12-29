@@ -4,8 +4,8 @@
   "tasks": {
     // homelab has no build script, so this is a transit task whose hash every
     // TypeScript consumer (temporal, cdk8s) inherits through ^build. They import
-    // scripts/**, top-level src modules (and the desired state platform-model.ts
-    // reads), the Discord credential contract and the neutral reviewed
+    // shared scripts, top-level src modules, the desired state read by
+    // platform-model.ts, the Discord credential contract and the reviewed
     // promotion policy consumed by CDK
     // (homelab-build-inputs.test.ts verifies that coverage), so unrelated Talos,
     // OpenTofu, Helm and image edits do not re-run their suites.
@@ -15,6 +15,7 @@
         "package.json",
         "tsconfig*.json",
         "scripts/**",
+        "!scripts/{git-recovery,postgres,restore-verification,seaweedfs,velero/stage-legacy-catalog}/**",
         "src/*.ts",
         "src/*.json",
         "src/tofu/discord/desired-state.json",
@@ -27,6 +28,17 @@
         "src/tofu/google/desired-state.json",
         // CDK8s derives Temporal's OpenAI secret fields from this registry.
         "src/tofu/openai/desired-state.json"
+      ]
+    },
+    // No generator, but Temporal inherits this hash via ^generate. It imports
+    // CDK8s credential helpers and renders the Temporal chart in worker-hosts.test.ts.
+    // Keep those nested inputs. CDK8s hashes its own monitoring and image tests.
+    "generate": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!scripts/{git-recovery,postgres,restore-verification,seaweedfs,velero/stage-legacy-catalog}/**",
+        "!images/{buildkitd,ha-custom-components,velero-plugin}/**",
+        "!src/cdk8s/src/resources/monitoring/**"
       ]
     },
     // Talos machine configuration and the CI bootstrap import the version

@@ -91,7 +91,8 @@
     // src/platform-model/ reads the OpenTofu stacks to hold the platform model
     // against both renderings, so a stack edit must re-run the suite.
     // resources/buildkitd.test.ts compares the deployment with the buildkitd
-    // image it builds.
+    // image it builds. The Velero test reads provider and encryption constants
+    // from the Go plugin in its Argo applications group.
     // The LLM rule and dashboard tests compare their queries with the metrics
     // llm-gateway emits.
     "test": {
@@ -103,6 +104,8 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
+        "$TURBO_ROOT$/packages/homelab/images/velero-plugin/object_store.go",
+        "$TURBO_ROOT$/packages/homelab/images/velero-plugin/age_stream.go",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/build.sh",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/components.json",
         // Home Assistant rules scan workflow sources for monitored entities.
@@ -144,6 +147,8 @@
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/main.tf.json",
         "$TURBO_ROOT$/packages/homelab/src/tofu/*/desired-state.json",
         "$TURBO_ROOT$/packages/homelab/images/buildkitd/Dockerfile",
+        "$TURBO_ROOT$/packages/homelab/images/velero-plugin/object_store.go",
+        "$TURBO_ROOT$/packages/homelab/images/velero-plugin/age_stream.go",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/build.sh",
         "$TURBO_ROOT$/packages/homelab/images/ha-custom-components/components.json",
         "$TURBO_ROOT$/packages/llm-gateway/src/metrics.rs",
