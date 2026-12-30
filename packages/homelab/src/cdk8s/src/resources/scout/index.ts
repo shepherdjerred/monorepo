@@ -8,6 +8,7 @@ import {
   SeccompProfileType,
   Secret,
   Service,
+  ServiceAccount,
   Volume,
 } from "cdk8s-plus-31";
 import type { Chart } from "cdk8s";
@@ -21,7 +22,6 @@ import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/to
 import { match } from "ts-pattern";
 import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
 import {
-  createAnthropicFederationServiceAccount,
   llmGatewayEnvVars,
   llmWorkloadKeyEnvVars,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
@@ -84,10 +84,10 @@ export function createScoutDeployment(
   bootstrap?: { riotSignOnProvisioned: boolean },
 ) {
   const analytics = scoutAnalyticsConfiguration(stage);
-  const serviceAccount = createAnthropicFederationServiceAccount(
-    chart,
-    `scout-${stage}`,
-  );
+  const serviceAccount = new ServiceAccount(chart, "scout-llm", {
+    metadata: { name: "scout-llm" },
+    automountToken: false,
+  });
   const deployment = new Deployment(chart, "scout-backend", {
     replicas: 1,
     strategy: DeploymentStrategy.recreate(),

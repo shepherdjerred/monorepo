@@ -122,14 +122,9 @@ describe("platform model", () => {
       (credential) => credential.itemTitle,
     );
     expect(titles).toContain("delivery-argocd-token");
-    expect(scopedCredentials()).toContainEqual({
-      itemTitle: "llm-anthropic-federation-scout-prod",
-      writer: {
-        stack: "anthropic-federation",
-        resource: "onepassword_item.workload_identity",
-      },
-      namespace: "scout-prod",
-    });
+    expect(titles).toContain("llm-gemini-llm-gateway-prod");
+    expect(titles).not.toContain("llm-anthropic-federation-scout-prod");
+    expect(titles).not.toContain("llm-anthropic-federation-scout-beta");
     expect(scopedCredentials()).toContainEqual({
       itemTitle: "toolkit-google-web-insights",
       writer: {

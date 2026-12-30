@@ -3,22 +3,16 @@
   "platform": "anthropic",
   "anthropic_manage_spend_limits": false,
   "anthropic_workspaces": {
-    "hermes": {
-      "name": "hermes"
-    },
-    "developer-desktop": {
-      "name": "developer-desktop"
-    },
     "llm-gateway": {
       "name": "llm-gateway"
     }
   },
   "anthropic_api_keys": {
-    "macbook": {
-      "api_key_id": "apikey_01Km97w7NfrpW9skzN9dvo5V",
-      "name": "MacBook 1Password",
+    "llm-gateway": {
+      "api_key_id": "apikey_01V8PrdiEhPudbGMzKrq4RAZ",
+      "name": "LLM Gateway",
       "status": "active",
-      "vault_item_id": "m2xw5xzzb7ftfg3pgudagdfvje",
+      "vault_item_id": "2c3nainwkqofvd2s2dkg5xmpje",
       "vault_field": "ANTHROPIC_API_KEY"
     }
   },
@@ -26,19 +20,8 @@
   "anthropic_organization_spend_limits": {
     "monthly": {
       "period": "monthly",
-      "amount": "20000"
+      "amount": "25000"
     }
   },
-  "anthropic_workspace_spend_limits": {
-    "hermes-monthly": {
-      "workspace_key": "hermes",
-      "period": "monthly",
-      "amount": "5000"
-    },
-    "developer-desktop-monthly": {
-      "workspace_key": "developer-desktop",
-      "period": "monthly",
-      "amount": "1000"
-    }
-  }
+  "anthropic_workspace_spend_limits": {}
 }

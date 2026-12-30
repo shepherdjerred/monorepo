@@ -32,43 +32,59 @@ test("extracts configured caps from committed anthropic and anthropic-federation
     anthropic: anthropicDesired,
     anthropicFederation: anthropicFederationDesired,
   });
-  expect(caps).toContainEqual({
-    stack: "anthropic",
-    key: "monthly",
-    scope: "organization",
-    workspaceName: null,
-    workspaceId: null,
-    period: "monthly",
-    desiredAmountCents: "20000",
-    tofuManaged: false,
-  });
-  expect(caps).toContainEqual({
-    stack: "anthropic-federation",
-    key: "beta",
-    scope: "workspace",
-    workspaceName: "beta",
-    workspaceId: null,
-    period: "monthly",
-    desiredAmountCents: "1000",
-    tofuManaged: false,
-  });
-  expect(caps).toContainEqual({
-    stack: "anthropic-federation",
-    key: "prod",
-    scope: "workspace",
-    workspaceName: "prod",
-    workspaceId: null,
-    period: "monthly",
-    desiredAmountCents: "1000",
-    tofuManaged: false,
-  });
+  expect(caps).toEqual([
+    {
+      stack: "anthropic",
+      key: "monthly",
+      scope: "organization",
+      workspaceName: null,
+      workspaceId: null,
+      period: "monthly",
+      desiredAmountCents: "25000",
+      tofuManaged: false,
+    },
+  ]);
 });
+
+const syntheticAnthropicDesired = {
+  ...anthropicDesired,
+  anthropic_manage_spend_limits: true,
+  anthropic_workspaces: {
+    hermes: { name: "hermes" },
+    "developer-desktop": { name: "developer-desktop" },
+    "llm-gateway": { name: "llm-gateway" },
+  },
+  anthropic_organization_spend_limits: {
+    monthly: { period: "monthly", amount: "25000" },
+  },
+  anthropic_workspace_spend_limits: {
+    "hermes-monthly": {
+      workspace_key: "hermes",
+      period: "monthly",
+      amount: "5000",
+    },
+    "developer-desktop-monthly": {
+      workspace_key: "developer-desktop",
+      period: "monthly",
+      amount: "1000",
+    },
+  },
+};
+
+const syntheticFederationDesired = {
+  ...anthropicFederationDesired,
+  anthropic_federation_manage_workspace_spend_limits: false,
+  anthropic_federation_workspaces: {
+    beta: { name: "beta", monthly_spend_limit_cents: "1000" },
+    prod: { name: "prod", monthly_spend_limit_cents: "1000" },
+  },
+};
 
 test("classifies caps as api-managed, manually-verified, or unverified when the spend-limit API is available", async () => {
   const methods: string[] = [];
   const caps = extractConfiguredAnthropicCaps({
-    anthropic: { ...anthropicDesired, anthropic_manage_spend_limits: true },
-    anthropicFederation: anthropicFederationDesired,
+    anthropic: syntheticAnthropicDesired,
+    anthropicFederation: syntheticFederationDesired,
   });
   const fakeFetch: FetchLike = async (url, init) => {
     methods.push(init?.method ?? "GET");
@@ -91,15 +107,12 @@ test("classifies caps as api-managed, manually-verified, or unverified when the 
         {
           data: [
             {
-              amount: "20000",
+              amount: "25000",
               period: "monthly",
               scope: { type: "organization" },
             },
             {
-              amount:
-                anthropicDesired.anthropic_workspace_spend_limits[
-                  "hermes-monthly"
-                ].amount,
+              amount: "5000",
               period: "monthly",
               scope: { type: "workspace", workspace_id: "wrkspc_hermes" },
             },
@@ -163,7 +176,7 @@ test("classifies caps as api-managed, manually-verified, or unverified when the 
 
 test("reports unavailable API without assuming GA, honoring explicit manual verifications", async () => {
   const caps = extractConfiguredAnthropicCaps({
-    anthropicFederation: anthropicFederationDesired,
+    anthropicFederation: syntheticFederationDesired,
   });
 
   const report = await probeAnthropicSpendLimits({
