@@ -150,7 +150,7 @@ export function ChartRowGroup({
           <div className="ch-chart-head">
             <button
               type="button"
-              className="ui-twist"
+              className="ui-twist ch-twist"
               aria-expanded={expanded}
               aria-label={`${expanded ? "Collapse" : "Expand"} ${chart.name} versions`}
               onClick={() => {

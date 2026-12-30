@@ -52,7 +52,7 @@
   gap: var(--ui-space-2);
 }
 
-.ch-chart-head > .ui-twist {
+.ch-twist {
   width: 24px;
   height: 24px;
 }
