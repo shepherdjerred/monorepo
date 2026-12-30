@@ -1533,7 +1533,7 @@
     "packages/temporal/src/workflows/agent-chat-catalog.ts": 476,
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": 455,
     "packages/temporal/src/workflows/deps-summary.ts": 461,
-    "packages/temporal/src/workflows/discord-archive/discord-archive.ts": 497,
+    "packages/temporal/src/workflows/discord-archive/discord-archive.ts": 488,
     "packages/temporal/src/workflows/media/core.ts": 421,
     "packages/temporal/src/workflows/media/series-pack/fixtures/acquisition-before-prepare.ts": 457,
     "packages/temporal/src/workflows/scout/scout-queue-windows.ts": 468,
