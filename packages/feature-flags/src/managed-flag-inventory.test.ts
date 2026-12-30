@@ -1106,16 +1106,19 @@ describe("Autonomous Merge Train flags", () => {
       "prod",
       "woodpecker",
     );
-    const trainFirstFlag = woodpeckerProd.find(
-      (candidate) => candidate.key === "woodpecker-merge-train-first-enabled",
-    );
-    if (trainFirstFlag?.type !== "boolean") {
-      throw new Error(
-        "woodpecker-merge-train-first-enabled missing in woodpecker/prod",
-      );
+    for (const key of [
+      "woodpecker-merge-train-first-enabled",
+      "woodpecker-merge-train-browser-gate-enabled",
+      "woodpecker-merge-train-image-smoke-enabled",
+    ] as const) {
+      const flag = woodpeckerProd.find((candidate) => candidate.key === key);
+      if (flag?.type !== "boolean") {
+        throw new Error(`${key} missing in woodpecker/prod`);
+      }
+      expect(flag.default).toBe(true);
+      expect(flag.defaultOffExceptions).toBeUndefined();
+      expect(managedBooleanDefault(key, "prod")).toBe(true);
     }
-    expect(trainFirstFlag.default).toBe(true);
-    expect(trainFirstFlag.defaultOffExceptions).toBeUndefined();
 
     const temporalProd = materializeManagedNamespaceEnvironment(
       managedFlagInventory,

@@ -177,6 +177,30 @@ function mainPushResources({
   return resources;
 }
 
+async function resolveMergeTrainGates(
+  enabled: boolean,
+  gates: {
+    readonly browser?: (() => Promise<boolean>) | undefined;
+    readonly imageSmoke?: (() => Promise<boolean>) | undefined;
+  },
+): Promise<{
+  readonly mergeTrainBrowserGateEnabled: boolean;
+  readonly mergeTrainImageSmokeEnabled: boolean;
+}> {
+  if (!enabled) {
+    return {
+      mergeTrainBrowserGateEnabled: false,
+      mergeTrainImageSmokeEnabled: false,
+    };
+  }
+  const [mergeTrainBrowserGateEnabled, mergeTrainImageSmokeEnabled] =
+    await Promise.all([
+      gates.browser?.() ?? Promise.resolve(false),
+      gates.imageSmoke?.() ?? Promise.resolve(false),
+    ]);
+  return { mergeTrainBrowserGateEnabled, mergeTrainImageSmokeEnabled };
+}
+
 export async function resolveSelectedPipelineSteps(
   options: AppOptions,
   input: {
@@ -199,6 +223,8 @@ export async function resolveSelectedPipelineSteps(
     verification: boolean;
     separateMaintenanceEnabled: boolean;
     publishDelivery: (branch: string) => Promise<boolean>;
+    mergeTrainBrowserGateEnabled?: () => Promise<boolean>;
+    mergeTrainImageSmokeEnabled?: () => Promise<boolean>;
   },
 ) {
   const {
@@ -211,6 +237,8 @@ export async function resolveSelectedPipelineSteps(
     verification,
     separateMaintenanceEnabled,
     publishDelivery,
+    mergeTrainBrowserGateEnabled,
+    mergeTrainImageSmokeEnabled,
   } = input;
   const { trustDomain, credentialless, mergeTrain } = access;
   const mainPush =
@@ -225,6 +253,13 @@ export async function resolveSelectedPipelineSteps(
     options,
     { stack: access.stack, mergeTrain },
   );
+  const trainGates = await resolveMergeTrainGates(
+    mergeTrain !== undefined && !credentialless,
+    {
+      browser: mergeTrainBrowserGateEnabled,
+      imageSmoke: mergeTrainImageSmokeEnabled,
+    },
+  );
   const steps = buildPipelineSteps({
     images,
     deliveryPublication:
@@ -236,6 +271,7 @@ export async function resolveSelectedPipelineSteps(
       trustDomain === "trusted" &&
       !credentialless &&
       mergeTrain?.members.length === 1,
+    ...trainGates,
   }).map((step) => ({
     ...step,
     resources: mainPush ? mainPushResources(step) : step.resources,

@@ -95,6 +95,46 @@ export async function performanceConfig(
   };
 }
 
+async function failClosedWoodpeckerFlagConfig(
+  flag: WoodpeckerBooleanFlagKey,
+  targetingKey: string,
+  unavailableWarning: string,
+) {
+  const resolver = defineConfig({
+    definition: {
+      enabled: booleanFlag(flag),
+    },
+    sources: {
+      flag: createFlagConfigSource({
+        targetingKey,
+        attributes: { stage: "prod" },
+        kinds: { enabled: "boolean" },
+        requireFreshSnapshot: true,
+      }),
+    },
+    hooks: {
+      onSourceError: () => {
+        console.warn(unavailableWarning);
+      },
+    },
+  });
+  const resolved = await resolver.get("enabled");
+  return resolved.source === "flag" ? resolved : { ...resolved, value: false };
+}
+
+async function failClosedWoodpeckerFlagEnabled(
+  read: () => Promise<{ readonly value: boolean }>,
+  failureWarning: string,
+): Promise<boolean> {
+  try {
+    const result = await read();
+    return result.value;
+  } catch (error) {
+    console.warn(failureWarning, error);
+    return false;
+  }
+}
+
 /**
  * Controls Merge-Train-First PR skip (`FM-1088`): skips heavy per-PR Woodpecker
  * verification for trusted ready PRs so full verification runs once per
@@ -103,39 +143,56 @@ export async function performanceConfig(
  * runs during a Flags outage.
  */
 export async function mergeTrainFirstConfig() {
-  const resolver = defineConfig({
-    definition: {
-      enabled: booleanFlag("woodpecker-merge-train-first-enabled"),
-    },
-    sources: {
-      flag: createFlagConfigSource({
-        targetingKey: "woodpecker-merge-train-first",
-        attributes: { stage: "prod" },
-        kinds: { enabled: "boolean" },
-        requireFreshSnapshot: true,
-      }),
-    },
-    hooks: {
-      onSourceError: () => {
-        console.warn(
-          "Merge-train-first flag unavailable; running full PR verification",
-        );
-      },
-    },
-  });
-  const resolved = await resolver.get("enabled");
-  return resolved.source === "flag" ? resolved : { ...resolved, value: false };
+  return failClosedWoodpeckerFlagConfig(
+    "woodpecker-merge-train-first-enabled",
+    "woodpecker-merge-train-first",
+    "Merge-train-first flag unavailable; running full PR verification",
+  );
 }
 
 export async function mergeTrainFirstEnabled(): Promise<boolean> {
-  try {
-    const result = await mergeTrainFirstConfig();
-    return result.value;
-  } catch (error) {
-    console.warn(
-      "Merge-train-first flag evaluation failed; running full PR verification",
-      error,
-    );
-    return false;
-  }
+  return failClosedWoodpeckerFlagEnabled(
+    mergeTrainFirstConfig,
+    "Merge-train-first flag evaluation failed; running full PR verification",
+  );
+}
+
+/**
+ * Controls pre-merge affected Playwright browser partitions on `merge-train/*`
+ * (`EXP-214`). Fails closed (`false`) if Flags is stale, unreachable, or
+ * returns a non-boolean value.
+ */
+export async function mergeTrainBrowserGateConfig() {
+  return failClosedWoodpeckerFlagConfig(
+    "woodpecker-merge-train-browser-gate-enabled",
+    "woodpecker-merge-train-browser-gate",
+    "Merge-train browser gate flag unavailable; falling back to ci-playwright-only selection",
+  );
+}
+
+export async function mergeTrainBrowserGateEnabled(): Promise<boolean> {
+  return failClosedWoodpeckerFlagEnabled(
+    mergeTrainBrowserGateConfig,
+    "Merge-train browser gate flag evaluation failed; falling back to ci-playwright-only selection",
+  );
+}
+
+/**
+ * Controls pre-merge affected Docker/AOT image smoke builds on `merge-train/*`
+ * (`EXP-214`). Fails closed (`false`) if Flags is stale, unreachable, or
+ * returns a non-boolean value.
+ */
+export async function mergeTrainImageSmokeConfig() {
+  return failClosedWoodpeckerFlagConfig(
+    "woodpecker-merge-train-image-smoke-enabled",
+    "woodpecker-merge-train-image-smoke",
+    "Merge-train image smoke flag unavailable; skipping pre-merge image smoke",
+  );
+}
+
+export async function mergeTrainImageSmokeEnabled(): Promise<boolean> {
+  return failClosedWoodpeckerFlagEnabled(
+    mergeTrainImageSmokeConfig,
+    "Merge-train image smoke flag evaluation failed; skipping pre-merge image smoke",
+  );
 }

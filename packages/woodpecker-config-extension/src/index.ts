@@ -30,7 +30,9 @@ import { sourceCacheConfig } from "#src/checkout/config.ts";
 import { maintenanceConfig } from "#src/maintenance-config.ts";
 import { extendedVerifyConfig } from "#src/extended-config.ts";
 import {
+  mergeTrainBrowserGateEnabled,
   mergeTrainFirstEnabled,
+  mergeTrainImageSmokeEnabled,
   performanceConfig,
 } from "#src/performance-config.ts";
 import { deliveryPublicationEnabled } from "#src/delivery-config.ts";
@@ -101,6 +103,8 @@ const app = createApp({
     return result.value;
   },
   mergeTrainFirstEnabled,
+  mergeTrainBrowserGateEnabled,
+  mergeTrainImageSmokeEnabled,
   sourceCacheEnabled: async (branch) => {
     const config = await sourceCacheConfig(branch);
     return config.value;

@@ -914,7 +914,7 @@
     "scripts/verify-extended.ts": 4
   },
   "max-lines": {
-    "ci/scripts/images/bake-images.ts": 468,
+    "ci/scripts/images/bake-images.ts": 466,
     "ci/scripts/images/guards/workspace-import-graph.ts": 481,
     "ci/scripts/images/update-ci-image-pin-core.ts": 456,
     "ci/scripts/images/update-ci-image-pin.ts": 482,
@@ -1623,7 +1623,6 @@
     "scripts/checks/check-agent-guidance.ts": 441,
     "scripts/checks/check-ai-architecture.ts": 452,
     "scripts/checks/check-analytics-sites.ts": 445,
-    "scripts/checks/ci/check-ci-env.ts": 440,
     "scripts/checks/dockerfile-workspace-copies.ts": 466,
     "scripts/checks/platform-conventions/gates-infra.ts": 439,
     "scripts/checks/site-health/check-built-site-health.ts": 494,

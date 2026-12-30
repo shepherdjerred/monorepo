@@ -190,6 +190,8 @@ async function handleCiConfig(
     maintenanceEnabled: (manual: boolean) => Promise<boolean>;
     extendedVerifyEnabled: () => Promise<boolean>;
     mergeTrainFirstEnabled: () => Promise<boolean>;
+    mergeTrainBrowserGateEnabled: () => Promise<boolean>;
+    mergeTrainImageSmokeEnabled: () => Promise<boolean>;
     publishDelivery: (branch: string) => Promise<boolean>;
   },
 ) {
@@ -302,6 +304,8 @@ async function handleCiConfig(
     verification,
     separateMaintenanceEnabled: maintenance.enabled,
     publishDelivery: gates.publishDelivery,
+    mergeTrainBrowserGateEnabled: gates.mergeTrainBrowserGateEnabled,
+    mergeTrainImageSmokeEnabled: gates.mergeTrainImageSmokeEnabled,
   });
   const configs = emit(
     withPrCompletion(selected, options, pipeline, {
@@ -336,6 +340,10 @@ export function createApp(options: AppOptions): Hono {
       options.extendedVerifyEnabled ?? (() => Promise.resolve(false)),
     mergeTrainFirstEnabled:
       options.mergeTrainFirstEnabled ?? (() => Promise.resolve(false)),
+    mergeTrainBrowserGateEnabled:
+      options.mergeTrainBrowserGateEnabled ?? (() => Promise.resolve(false)),
+    mergeTrainImageSmokeEnabled:
+      options.mergeTrainImageSmokeEnabled ?? (() => Promise.resolve(false)),
     publishDelivery:
       options.deliveryPublicationEnabled ?? (() => Promise.resolve(false)),
   };

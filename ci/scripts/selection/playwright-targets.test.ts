@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { WorkspacePackage } from "../selectors/select-image-targets-workspaces.ts";
+import {
+  loadWorkspaces,
+  type WorkspacePackage,
+} from "../selectors/select-image-targets-workspaces.ts";
+import { MERGE_TRAIN_BROWSER_PARTITION_INCLUDE } from "../../../packages/woodpecker-config-extension/src/pipeline/lanes/playwright-train-paths.ts";
 import { globalPaths } from "../migration-core.ts";
 import {
   PLAYWRIGHT_TARGETS,
@@ -524,4 +528,53 @@ describe("Vitest browser-mode targets", () => {
       ).toEqual(["playwright.xml", "vitest-browser.xml"]);
     },
   );
+
+  test("MERGE_TRAIN_BROWSER_PARTITION_INCLUDE covers every partition selected for shared frontend dependencies", async () => {
+    const repoRoot = new URL("../../..", import.meta.url).pathname;
+    const liveWorkspaces = await loadWorkspaces(repoRoot);
+    const globsByPartition = {
+      primary: MERGE_TRAIN_BROWSER_PARTITION_INCLUDE["playwright-e2e"].map(
+        (pattern) => new Bun.Glob(pattern),
+      ),
+      apps: MERGE_TRAIN_BROWSER_PARTITION_INCLUDE["playwright-apps-e2e"].map(
+        (pattern) => new Bun.Glob(pattern),
+      ),
+      media: MERGE_TRAIN_BROWSER_PARTITION_INCLUDE["playwright-media-e2e"].map(
+        (pattern) => new Bun.Glob(pattern),
+      ),
+    } as const;
+
+    const sharedFrontendSamples = [
+      "packages/loaded/src/react.tsx",
+      "packages/console-ui/src/button.tsx",
+      "packages/console-client/src/index.ts",
+      "packages/ops-model/src/index.ts",
+      "packages/bugsink-config/src/index.ts",
+      "packages/feature-flags/src/index.ts",
+      "packages/agent-identity/src/index.ts",
+      "packages/analytics-client/src/index.ts",
+      "packages/incidents/src/client/App.tsx",
+      "packages/security/src/client/findings-page.tsx",
+      "packages/webring/src/index.ts",
+      "packages/text/src/index.ts",
+      "scripts/lib/e2e/e2e-port.ts",
+      "config/analytics-sites.json",
+    ] as const;
+
+    for (const sample of sharedFrontendSamples) {
+      const selection = await selectPlaywrightTargets(
+        [sample],
+        repoRoot,
+        liveWorkspaces,
+      );
+      for (const partition of ["primary", "apps", "media"] as const) {
+        const partitioned = partitionPlaywrightSelection(selection, partition);
+        if (partitioned.targets.length === 0) continue;
+        expect(
+          globsByPartition[partition].some((glob) => glob.match(sample)),
+          `${sample} selects ${partition} targets (${partitioned.targets.map((target) => target.package).join(", ")}) and must match MERGE_TRAIN_BROWSER_PARTITION_INCLUDE`,
+        ).toBe(true);
+      }
+    }
+  });
 });

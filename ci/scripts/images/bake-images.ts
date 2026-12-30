@@ -52,6 +52,7 @@ import { runMain } from "../../../scripts/lib/transient.ts";
 import {
   lastSuccessfulImageReleaseCommit,
   readRetainableImages,
+  resolveAffectedImageBase,
 } from "./live-version-catalog.ts";
 import {
   writeFallbackReport,
@@ -130,23 +131,24 @@ export async function selectedTargets(
     current,
   ) => lastSuccessfulImageReleaseCommit(current, executor),
 ): Promise<{ readonly targets: string[]; readonly fallbackReason: string }> {
-  if (fixedCorpusMode(options.environment ?? Bun.env)) {
+  const environment = options.environment ?? Bun.env;
+  if (fixedCorpusMode(environment)) {
     return {
       targets: knownImageTargets,
       fallbackReason: "fixed CI I/O corpus requested",
     };
   }
-  let base: string | undefined;
-  let fallbackReason = "full build requested (no --affected/--push scoping)";
-  if (options.affected) {
-    const result = await executor(["git", "merge-base", "origin/main", "HEAD"]);
-    if (result.exitCode === 0) base = result.stdout.trim();
-    else fallbackReason = "could not resolve merge-base with origin/main";
-  } else if (options.push) {
-    base = await imageBaseCommit(commit);
-    if (base === undefined)
-      fallbackReason = "could not resolve last completed main image release";
-  }
+  const [base, fallbackReason] = options.affected
+    ? [
+        await resolveAffectedImageBase(commit, executor, environment),
+        "could not resolve merge-base with origin/main",
+      ]
+    : options.push
+      ? [
+          await imageBaseCommit(commit),
+          "could not resolve last completed main image release",
+        ]
+      : [undefined, "full build requested (no --affected/--push scoping)"];
   if (base === undefined) return { targets: knownImageTargets, fallbackReason };
 
   const selection = await executor([
@@ -407,17 +409,13 @@ async function main(): Promise<void> {
     ? await readRetainableImages(undefined, undefined, owners)
     : undefined;
   const selection = await selectedTargets(
-    {
-      ...options,
-      owners,
-      ...(originals === undefined ? {} : { originals }),
-    },
+    { ...options, owners, ...(originals === undefined ? {} : { originals }) },
     commit,
     execute,
   );
   const bakeTargets =
     originals === undefined
-      ? expandTargets(selection.targets)
+      ? expandTargets(selection.targets).filter((n) => owners.imageActive(n))
       : publicationTargets(selection.targets, originals, owners);
   if (bakeTargets.length === 0) {
     console.log("no image-owning packages affected — nothing to build");

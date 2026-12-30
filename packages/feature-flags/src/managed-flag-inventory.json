@@ -1131,6 +1131,30 @@
       "thresholdRollouts": []
     },
     {
+      "key": "woodpecker-merge-train-browser-gate-enabled",
+      "owner": "platform",
+      "namespace": "woodpecker",
+      "source": "woodpecker-performance",
+      "purpose": "Run affected Playwright browser partitions pre-merge on merge-train/* to catch browser regressions before main and warm Turbo remote cache (EXP-214).",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
+      "key": "woodpecker-merge-train-image-smoke-enabled",
+      "owner": "platform",
+      "namespace": "woodpecker",
+      "source": "woodpecker-performance",
+      "purpose": "Run affected non-push Docker/AOT image smoke builds pre-merge on merge-train/* to catch image regressions before main without pushing or writing BuildKit registry cache (EXP-214).",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "woodpecker-ram-workspace-enabled",
       "owner": "platform",
       "namespace": "woodpecker",

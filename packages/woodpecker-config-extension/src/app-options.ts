@@ -19,6 +19,10 @@ export type AppOptions = {
   readonly extendedVerifyEnabled?: () => Promise<boolean>;
   /** Skips heavy per-PR verification for trusted ready PRs when Merge-Train-First is enabled. */
   readonly mergeTrainFirstEnabled?: () => Promise<boolean>;
+  /** Enables affected Playwright browser partitions on merge-train/* (EXP-214). */
+  readonly mergeTrainBrowserGateEnabled?: () => Promise<boolean>;
+  /** Enables affected non-push Docker/AOT image smoke builds on merge-train/* (EXP-214). */
+  readonly mergeTrainImageSmokeEnabled?: () => Promise<boolean>;
   readonly sourceCacheEnabled?: (branch: string) => Promise<boolean>;
   readonly performanceOptions?: (branch: string) => Promise<PerformanceOptions>;
   readonly trustedGateImage?: string;

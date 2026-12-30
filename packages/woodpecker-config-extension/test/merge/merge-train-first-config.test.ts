@@ -8,28 +8,51 @@ vi.mock("@shepherdjerred/feature-flags/config-source.ts", () => ({
 }));
 
 import {
+  mergeTrainBrowserGateConfig,
+  mergeTrainBrowserGateEnabled,
   mergeTrainFirstConfig,
   mergeTrainFirstEnabled,
+  mergeTrainImageSmokeConfig,
+  mergeTrainImageSmokeEnabled,
 } from "#src/performance-config.ts";
 
-describe("mergeTrainFirstConfig fail-safe behavior", () => {
-  test("returns fresh boolean flag values and fails closed otherwise", async () => {
-    for (const [mockResult, expected] of [
-      [{ value: true }, { value: true, source: "flag" }],
-      [{ value: false }, { value: false, source: "flag" }],
-      [undefined, { value: false }],
-    ] as const) {
-      readFlag.mockResolvedValue(mockResult);
-      expect(await mergeTrainFirstConfig()).toMatchObject(expected);
-      expect(await mergeTrainFirstEnabled()).toBe(expected.value);
-    }
+describe("merge-train kill-switch flag fail-safe behavior", () => {
+  test.each([
+    {
+      name: "mergeTrainFirst",
+      readConfig: mergeTrainFirstConfig,
+      readEnabled: mergeTrainFirstEnabled,
+    },
+    {
+      name: "mergeTrainBrowserGate",
+      readConfig: mergeTrainBrowserGateConfig,
+      readEnabled: mergeTrainBrowserGateEnabled,
+    },
+    {
+      name: "mergeTrainImageSmoke",
+      readConfig: mergeTrainImageSmokeConfig,
+      readEnabled: mergeTrainImageSmokeEnabled,
+    },
+  ])(
+    "$name returns fresh boolean flag values and fails closed otherwise",
+    async ({ readConfig, readEnabled }) => {
+      for (const [mockResult, expected] of [
+        [{ value: true }, { value: true, source: "flag" }],
+        [{ value: false }, { value: false, source: "flag" }],
+        [undefined, { value: false }],
+      ] as const) {
+        readFlag.mockResolvedValue(mockResult);
+        expect(await readConfig()).toMatchObject(expected);
+        expect(await readEnabled()).toBe(expected.value);
+      }
 
-    readFlag.mockRejectedValue(new Error("Flags 503"));
-    expect(await mergeTrainFirstConfig()).toMatchObject({ value: false });
-    expect(await mergeTrainFirstEnabled()).toBe(false);
+      readFlag.mockRejectedValue(new Error("Flags 503"));
+      expect(await readConfig()).toMatchObject({ value: false });
+      expect(await readEnabled()).toBe(false);
 
-    readFlag.mockResolvedValue({ value: "invalid" });
-    await expect(mergeTrainFirstConfig()).rejects.toThrow();
-    expect(await mergeTrainFirstEnabled()).toBe(false);
-  });
+      readFlag.mockResolvedValue({ value: "invalid" });
+      await expect(readConfig()).rejects.toThrow();
+      expect(await readEnabled()).toBe(false);
+    },
+  );
 });
