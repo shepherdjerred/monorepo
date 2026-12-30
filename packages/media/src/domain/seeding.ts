@@ -1,5 +1,49 @@
 export const SECONDS_PER_DAY = 86_400;
 
+/**
+ * Maximum age before an active torrent's cleanup evaluation is considered stale.
+ * `maintainMediaTorrentWorkflow` polls every 10 minutes, so 15 minutes covers
+ * one poll cycle plus activity runtime without false staleness on healthy seeds.
+ */
+export const CLEANUP_EVALUATION_MAX_AGE_MS = 900_000;
+
+/**
+ * Attempt states where acquisition, staging, import, or rollback work no longer
+ * depends on the source torrent directory.
+ */
+export const SETTLED_ATTEMPT_STATES: ReadonlySet<string> = new Set([
+  "completed",
+  "cancelled",
+  "obsolete",
+  "rejected",
+  "rolled_back",
+  "failed",
+]);
+
+/**
+ * LibraryAsset states where the library record no longer depends on the source
+ * torrent directory.
+ */
+export const SETTLED_ASSET_STATES: ReadonlySet<string> = new Set([
+  "published",
+  "superseded",
+  "quarantined",
+  "purged",
+  "rejected",
+  "removed",
+]);
+
+export function sourceHasDependenciesRemaining(source: {
+  attempts: readonly { state: string }[];
+  assets: readonly { state: string }[];
+}): boolean {
+  return (
+    source.attempts.some(
+      (attempt) => !SETTLED_ATTEMPT_STATES.has(attempt.state),
+    ) || source.assets.some((asset) => !SETTLED_ASSET_STATES.has(asset.state))
+  );
+}
+
 export type SeedingPolicy =
   | { kind: "public" }
   | { kind: "unknown" }

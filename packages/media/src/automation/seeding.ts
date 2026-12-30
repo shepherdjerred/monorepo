@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { evaluateSeeding } from "#domain/seeding.ts";
+import {
+  evaluateSeeding,
+  sourceHasDependenciesRemaining,
+} from "#domain/seeding.ts";
 import type { MediaNetworkActivities } from "#shared/automation.ts";
 import type { MediaAutomationContext } from "./context.ts";
 import path from "node:path";
@@ -181,18 +184,7 @@ async function evaluate(
       status: "protected",
       reason: "torrent_policy_drift",
     });
-  const dependenciesRemaining =
-    torrent.attempts.some(
-      (attempt) =>
-        attempt.state !== "completed" && attempt.state !== "cancelled",
-    ) ||
-    torrent.assets.some(
-      (asset) =>
-        asset.state !== "published" &&
-        asset.state !== "superseded" &&
-        asset.state !== "quarantined" &&
-        asset.state !== "purged",
-    );
+  const dependenciesRemaining = sourceHasDependenciesRemaining(torrent);
   const evaluation = evaluateSeeding(
     PolicySchema.parse(torrent.seedingPolicy),
     {
@@ -293,11 +285,9 @@ export function createSeedingActivities(
               !(await context.gates.sourceCleanup()) ||
               current.assets.some((asset) => asset.edition !== "default") ||
               current.attempts.some(
-                (attempt) =>
-                  attempt.edition !== "default" ||
-                  (attempt.state !== "completed" &&
-                    attempt.state !== "cancelled"),
-              )
+                (attempt) => attempt.edition !== "default",
+              ) ||
+              sourceHasDependenciesRemaining(current)
             )
               return releaseRemovalClaim(tx, current, {
                 previousState: torrent.state,

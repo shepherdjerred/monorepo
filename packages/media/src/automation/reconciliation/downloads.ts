@@ -15,6 +15,10 @@ import { recordedAcquisitionIdentity } from "#shared/acquisition/recorded-identi
 import { MediaError } from "#application/errors.ts";
 import type { AcquisitionAttempt, Prisma } from "#generated/prisma/client.ts";
 import { settleRedundantTransfer } from "#automation/transfer-recovery/settle.ts";
+import {
+  TORRENT_MAINTENANCE_CURSOR,
+  sweepTorrentMaintenance,
+} from "./torrent-maintenance.ts";
 
 const MAX_ATTEMPT_RECOVERIES = 3;
 
@@ -29,12 +33,20 @@ export async function sweepDownloads(
   context: MediaAutomationContext,
   cursor: string | null,
 ) {
+  if (cursor?.startsWith(TORRENT_MAINTENANCE_CURSOR) === true)
+    return await sweepTorrentMaintenance(context, cursor);
   if (cursor === null) {
     await ((await context.gates.acquisition())
       ? settleRedundantTransfer(context)
       : settleUnstartedAcquisitionHolds(context.db));
   }
-  return await sweepDownloadAttempts(context, cursor);
+  const page = await sweepDownloadAttempts(context, cursor);
+  if (page.nextCursor !== null) return page;
+  const maintenance = await sweepTorrentMaintenance(context, null);
+  return {
+    processed: page.processed + maintenance.processed,
+    nextCursor: maintenance.nextCursor,
+  };
 }
 
 /**

@@ -572,3 +572,54 @@ test("unmapped episode inherits its actual series library, never an unrelated pe
     code: "plex_library_access_required",
   });
 });
+
+test.each(["rejected", "obsolete", "rolled_back", "failed"] as const)(
+  "owner visibility omits source_in_use protection for terminal %s attempts and keeps removed cleanup current",
+  async (attemptState) => {
+    const f = await visibilityFixture(h.database());
+    await f.db.acquisitionAttempt.update({
+      where: { id: f.attempt.id },
+      data: { state: attemptState },
+    });
+    if (attemptState === "rolled_back") {
+      await f.db.libraryAsset.create({
+        data: {
+          path: `/library/.control/rollback/${f.attempt.id}.mkv`,
+          torrentId: f.torrent.id,
+          sizeBytes: 100n,
+          checksum: "rolled-back",
+          owned: true,
+          state: "rejected",
+          properties: {},
+        },
+      });
+    }
+    const detail = await f.app.getMedia(f.owner, f.media.id);
+    expect(detail.visibility.playback.upgradeInProgress).toBe(false);
+    expect(
+      detail.visibility.torrents[0]?.diagnostics?.protections,
+    ).not.toContain("source_in_use");
+
+    if (attemptState === "rejected") {
+      const hoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000);
+      const removed = await f.db.torrent.update({
+        where: { id: f.torrent.id },
+        data: { state: "removed", observedAt: hoursAgo },
+      });
+      await recordCleanupEvaluation(f.db, removed, {
+        phase: "removal",
+        status: "removed",
+        reason: null,
+        evaluatedAt: hoursAgo,
+      });
+      const afterRemoval = await f.app.getMedia(f.owner, f.media.id);
+      expect(
+        afterRemoval.visibility.torrents[0]?.diagnostics?.cleanup,
+      ).toMatchObject({
+        status: "removed",
+        reason: null,
+        freshness: "current",
+      });
+    }
+  },
+);

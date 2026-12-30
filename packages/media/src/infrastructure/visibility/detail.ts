@@ -1,5 +1,6 @@
 import type { Prisma, MediaItem } from "#generated/prisma/client.ts";
 import { MediaVisibilitySchema } from "#shared/visibility/detail.ts";
+import { SETTLED_ATTEMPT_STATES } from "#domain/seeding.ts";
 import { torrentVisibility } from "./torrent.ts";
 import { visibilityAncestry, type VisibleMedia } from "./access.ts";
 import { effectiveRequestWhere } from "#infrastructure/request-claims.ts";
@@ -103,16 +104,7 @@ export async function mediaVisibility(
       currentVersion: current?.version ?? null,
       upgradeInProgress:
         playable.length > 0 &&
-        attempts.some(
-          (attempt) =>
-            ![
-              "completed",
-              "cancelled",
-              "failed",
-              "rolled_back",
-              "obsolete",
-            ].includes(attempt.state),
-        ),
+        attempts.some((attempt) => !SETTLED_ATTEMPT_STATES.has(attempt.state)),
     },
     attempts: attempts.slice(0, 20).map((attempt) => ({
       id: attempt.id,

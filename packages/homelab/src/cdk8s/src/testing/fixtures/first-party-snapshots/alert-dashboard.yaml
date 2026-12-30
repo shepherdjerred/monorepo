@@ -1523,8 +1523,8 @@ metadata:
   name: alert-dashboard-data
   namespace: alert-dashboard
   labels:
-    velero.io/backup: enabled
-    velero.io/exclude-from-backup: "false"
+    velero.io/backup: disabled
+    velero.io/exclude-from-backup: "true"
 spec:
   accessModes:
     - ReadWriteOnce

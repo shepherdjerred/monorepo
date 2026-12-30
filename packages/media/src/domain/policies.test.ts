@@ -5,6 +5,7 @@ import {
   evaluateSeeding,
   privateHdRequiredSeconds,
   SECONDS_PER_DAY,
+  sourceHasDependenciesRemaining,
 } from "./seeding.ts";
 import { evaluateSubtitle } from "./subtitles.ts";
 
@@ -210,6 +211,65 @@ describe("seeding ownership and obligations", () => {
       evaluateSeeding(policy, { ...torrent, ratio: 1, seedingSeconds: 200 })
         .eligible,
     ).toBe(false);
+  });
+
+  it("treats all terminal attempt and settled asset states as having no remaining source dependencies", () => {
+    for (const state of [
+      "completed",
+      "cancelled",
+      "obsolete",
+      "rejected",
+      "rolled_back",
+      "failed",
+    ]) {
+      expect(
+        sourceHasDependenciesRemaining({
+          attempts: [{ state }],
+          assets: [],
+        }),
+        state,
+      ).toBe(false);
+    }
+    for (const state of [
+      "published",
+      "superseded",
+      "quarantined",
+      "purged",
+      "rejected",
+      "removed",
+    ]) {
+      expect(
+        sourceHasDependenciesRemaining({
+          attempts: [{ state: "rolled_back" }],
+          assets: [{ state }],
+        }),
+        state,
+      ).toBe(false);
+    }
+    for (const state of [
+      "reserved",
+      "submitting",
+      "submission_unknown",
+      "submission_observed",
+      "downloading",
+      "ready",
+      "validating",
+      "imported",
+    ]) {
+      expect(
+        sourceHasDependenciesRemaining({
+          attempts: [{ state }],
+          assets: [],
+        }),
+        state,
+      ).toBe(true);
+    }
+    expect(
+      sourceHasDependenciesRemaining({
+        attempts: [{ state: "rejected" }, { state: "validating" }],
+        assets: [],
+      }),
+    ).toBe(true);
   });
 });
 
