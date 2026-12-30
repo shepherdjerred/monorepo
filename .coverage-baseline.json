@@ -517,13 +517,13 @@
     "@shepherdjerred/arcade": "Its tests load only the nested packages, which have their own figures.",
     "@shepherdjerred/errors-go": "Its only step is a command that runs go test -race; command steps have no collector.",
     "@shepherdjerred/errors-rust": "Rust tests only; cargo has no collector.",
-    "@shepherdjerred/errors-swift": "Swift tests, run in the errors-swift-native macOS lane; Swift has no collector.",
+    "@shepherdjerred/errors-swift": "Swift tests run locally on macOS (errors-swift-native lane is paused in steps.ts, AI-86); Swift has no collector.",
     "@shepherdjerred/glitter-boys": "Owner-requested local-only tests; CI never runs them, so no nightly report exists.",
     "@shepherdjerred/glitter-boys-launcher": "Owner-requested local-only tests; CI never runs them, so no nightly report exists.",
-    "@shepherdjerred/hkctl": "Swift tests, run in the hkctl native macOS lane; Swift has no collector.",
+    "@shepherdjerred/hkctl": "Swift tests run locally on macOS (hkctl-native lane is paused in steps.ts, AI-86); Swift has no collector.",
     "@shepherdjerred/llm-gateway": "Rust tests only; cargo has no collector.",
     "@shepherdjerred/macos-cross-compiler": "Compiler image smoke tests, paused in CI; they run no source of this workspace.",
-    "@shepherdjerred/macos-machine-vitals": "Swift tests, run in the machine-vitals-native macOS lane; Swift has no collector.",
+    "@shepherdjerred/macos-machine-vitals": "Swift tests run locally on macOS (machine-vitals-native lane is paused in steps.ts, AI-86); Swift has no collector.",
     "@shepherdjerred/otel-rust": "Rust tests only; cargo has no collector."
   },
   "unmeasured": {
@@ -531,6 +531,6 @@
     "command": "A command step runs any program (code generation, a shell test, go test -race of a nested module), so there is no one report to read.",
     "gradle": "The Storm's Gradle steps: JaCoCo writes no XML report yet. Follow-up: the H8-jacoco part of AI-1778.",
     "python": "Python tests run as command steps or root checks without coverage.py.",
-    "swift": "Swift tests run only in the macOS lanes, outside the nightly coverage run."
+    "swift": "Swift tests run locally on macOS while the macOS CI lanes are paused (AI-86), outside the nightly coverage run."
   }
 }
