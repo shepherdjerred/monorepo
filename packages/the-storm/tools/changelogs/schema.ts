@@ -1,4 +1,5 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 const NonEmptyText = z.string().trim().min(1);
@@ -174,7 +175,7 @@ export type ReleaseUpdate = z.infer<typeof ReleaseUpdateSchema>;
 export type UpdatesCatalog = z.infer<typeof UpdatesCatalogSchema>;
 
 export const UPDATES_JSON_PATH = path.resolve(
-  import.meta.dir,
+  path.dirname(fileURLToPath(import.meta.url)),
   "../../server/owned/plugins/TheStorm/updates.json",
 );
 
