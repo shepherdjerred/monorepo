@@ -27,11 +27,13 @@ import {
   EXPERIMENTS_PATH,
   PLAN_FIELDS,
   ExperimentLoadError,
+  ExperimentMentionsSection,
   ExperimentRefreshWarning,
   ExperimentStatus,
   ExperimentTime,
   LinkedReference,
   ReviewDate,
+  experimentRef,
 } from "./presentation.tsx";
 
 function PlanDetails({ plan }: { readonly plan: ExperimentPlan }) {
@@ -317,6 +319,7 @@ function ExperimentDetail({
           </div>
         </Section>
       </div>
+      <ExperimentMentionsSection api={api} id={experimentRef(experiment)} />
     </>
   );
 }

@@ -30,3 +30,29 @@
 .experiments-id {
   margin-inline-end: var(--ui-space-2);
 }
+
+.experiments-mentions-list {
+  display: grid;
+  gap: var(--ui-space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@layer ui.app {
+  .experiments-mentions-list > li {
+    display: grid;
+    gap: var(--ui-space-1);
+  }
+
+  .experiments-mentions-list > li > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+    align-items: center;
+  }
+
+  .experiments-mentions-list > li > p {
+    margin: 0;
+  }
+}

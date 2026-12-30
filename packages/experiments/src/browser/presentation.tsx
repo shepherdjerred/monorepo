@@ -1,8 +1,17 @@
-import { Banner, Button, Chip, State } from "@shepherdjerred/console-ui";
+import { EntityChip, RichText } from "@shepherdjerred/console-client";
+import {
+  Banner,
+  Button,
+  Chip,
+  Section,
+  State,
+} from "@shepherdjerred/console-ui";
 import { Loaded, type LoadedErrors } from "@shepherdjerred/loaded/index.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import "./experiments.css";
+import { useExperimentsApi } from "./api.ts";
 
 import type {
   ExperimentLink,
@@ -196,5 +205,69 @@ export function ExperimentRefreshWarning({
     >
       Could not refresh Experiments. {Loaded.messageOf(first.error)}
     </Banner>
+  );
+}
+
+export function ExperimentMentionsSection(p: { api: string; id: string }) {
+  const { client, trpc } = useExperimentsApi(p.api);
+  const { data, error, isPending } = useQuery({
+    queryKey: [
+      "experiments",
+      p.api,
+      ...trpc.experiments.mentions.queryKey({ id: p.id }),
+    ],
+    queryFn: ({ signal }) =>
+      client.experiments.mentions.query({ id: p.id }, { signal }),
+    retry: false,
+  });
+  const err = error === null ? null : Loaded.messageOf(error);
+  const missing = (data?.sources ?? [])
+    .filter((s) => s.status === "unavailable")
+    .map((s) => (s.error === undefined ? s.source : `${s.source} (${s.error})`))
+    .join(", ");
+  const items = data?.items ?? [];
+  const count = items.length > 0 ? { count: items.length } : {};
+  const warnings: [string, string][] = [];
+  if (err !== null)
+    warnings.push(["Unavailable", `Backlink lookup failed: ${err}`]);
+  if (missing !== "") {
+    const text = `Some mention sources are unavailable: ${missing}`;
+    warnings.push(["Partial results", text]);
+  }
+  return (
+    <Section title="Mentioned in" {...count}>
+      <div className="ui-section-body">
+        {warnings.map(([label, text]) => (
+          <Banner key={label} severity="warning" label={label}>
+            {text}
+          </Banner>
+        ))}
+        {data === undefined && isPending ? (
+          <State kind="loading">Checking mentions…</State>
+        ) : items.length > 0 ? (
+          <ul className="experiments-mentions-list" aria-label="Mentioned in">
+            {items.map((m) => (
+              <li key={`${m.kind}:${m.identifier}`}>
+                <div>
+                  <EntityChip refId={m.identifier} showKind title={m.title} />
+                  <a href={m.url} target="_blank" rel="noreferrer">
+                    {m.title}
+                  </a>
+                  <Chip>{m.status}</Chip>
+                  {m.reasons.map((r) => (
+                    <Chip key={r}>{r}</Chip>
+                  ))}
+                </div>
+                {m.snippet !== null && (
+                  <RichText as="p" className="ui-muted" text={m.snippet} />
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : err !== null || missing !== "" ? null : (
+          <State kind="empty">Not mentioned elsewhere yet.</State>
+        )}
+      </div>
+    </Section>
   );
 }
