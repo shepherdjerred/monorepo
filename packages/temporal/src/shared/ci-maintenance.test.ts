@@ -18,7 +18,7 @@ import {
   clearBlockedMaintenanceStream,
   MAX_FINGERPRINT_UNBLOCKS,
   unblockAdvancedMaintenanceStreams,
-} from "./ci-maintenance-retries.ts";
+} from "@shepherdjerred/ops-model/temporal/ci-maintenance-retries.ts";
 
 const source = "a".repeat(40);
 const bounded = { bounded: true };

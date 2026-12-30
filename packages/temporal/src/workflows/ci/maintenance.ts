@@ -35,7 +35,7 @@ import {
 import {
   clearBlockedMaintenanceStream,
   unblockAdvancedMaintenanceStreams,
-} from "#shared/ci-maintenance-retries.ts";
+} from "@shepherdjerred/ops-model/temporal/ci-maintenance-retries.ts";
 import { evaluateRamPoolTrim } from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 

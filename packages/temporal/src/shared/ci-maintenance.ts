@@ -4,7 +4,7 @@ import {
   clearStreamCount,
   clearStreamCounts,
   settleStartedFailure,
-} from "./ci-maintenance-retries.ts";
+} from "@shepherdjerred/ops-model/temporal/ci-maintenance-retries.ts";
 
 export const CI_MAINTENANCE_ID = "ci-maintenance-coordinator";
 export const CI_MAINTENANCE_KINDS = [
