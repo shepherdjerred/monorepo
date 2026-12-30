@@ -29,7 +29,7 @@
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-observability": "workspace:*",
     "@shepherdjerred/llm-policy": "workspace:*",
-    "ai": "7.0.183",
+    "ai": "7.0.186",
     "prom-client": "^15.1.3",
     "zod": "^4.4.3"
   },

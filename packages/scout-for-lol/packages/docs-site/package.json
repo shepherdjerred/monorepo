@@ -32,7 +32,7 @@
     "astro-opengraph-images": "workspace:*",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "^0.35.5"
+    "sharp": "catalog:"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",

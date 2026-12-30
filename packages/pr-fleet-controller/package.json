@@ -45,7 +45,7 @@
     "@shepherdjerred/llm-observability": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",
     "@shepherdjerred/script-kit": "workspace:*",
-    "ai": "7.0.183",
+    "ai": "7.0.186",
     "zod": "^4.4.3"
   },
   "devDependencies": {
