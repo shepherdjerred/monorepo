@@ -23,6 +23,7 @@ const reporter = "2ded5b59-dd33-4690-bd4b-5c1c077cd87e";
 const happenedAt = 1_760_000_000_135;
 const scope = { environment: "prod", server: "survival" } as const;
 const sourceEventKey = "tsmc:fixture:requester";
+const erasedReply = "Public reply authored by the erased player";
 
 let db: PrismaClient;
 let drop: (() => Promise<void>) | undefined;
@@ -70,7 +71,7 @@ function snapshotFor(target: TsmcHistoryScope): TsmcSnapshot {
     x: null,
     y: null,
     z: null,
-    claimer: null,
+    claimer: playerId,
     summary: "My base is missing blocks",
     created_ms: happenedAt,
     updated_ms: happenedAt + 700,
@@ -115,6 +116,22 @@ function snapshotFor(target: TsmcHistoryScope): TsmcSnapshot {
         ticket_id: 42,
         staff_only: 1,
         body: "Private note",
+        at_ms: happenedAt + 700,
+      },
+      {
+        id: 3,
+        author: playerId,
+        ticket_id: 42,
+        staff_only: 0,
+        body: erasedReply,
+        at_ms: happenedAt + 700,
+      },
+      {
+        id: 4,
+        author: playerId,
+        ticket_id: 42,
+        staff_only: 1,
+        body: "Staff note authored by the erased player",
         at_ms: happenedAt + 700,
       },
     ],
@@ -191,7 +208,7 @@ test("requires a valid player, an exact erase grant, and a completed import", as
   });
 });
 
-test("erases linked decisions on another player's case without changing public history", async () => {
+test("erases authored comments and linked decisions while preserving other players' history", async () => {
   const creative = { ...scope, server: "creative" } as const;
   const beta = { ...scope, environment: "beta" } as const;
   await Promise.all([
@@ -221,6 +238,7 @@ test("erases linked decisions on another player's case without changing public h
     id: caseId(surviving.caseNumber),
   } as const;
   const publicBefore = await store.requesterGet(access);
+  expect(publicBefore.messages.map(({ body }) => body)).toContain(erasedReply);
   const erase = {
     db,
     identity: credential(scope),
@@ -228,6 +246,8 @@ test("erases linked decisions on another player's case without changing public h
   };
   expect(await eraseTsmcHistory(erase)).toEqual({
     erasedCases: 1,
+    erasedComments: 2,
+    clearedClaims: 1,
     updatedEvidence: 1,
   });
   expect(
@@ -253,14 +273,30 @@ test("erases linked decisions on another player's case without changing public h
   ]);
   expect(after.privateEvidence).toMatchObject({
     agentDecisions: expected.decisions.slice(0, 1),
-    comments: expected.comments,
+    comments: expected.comments.filter(({ author }) => author !== playerId),
+    ticket: { claimer: null },
   });
-  expect(await store.requesterGet(access)).toEqual(publicBefore);
+  expect(await store.requesterGet(access)).toEqual({
+    ...publicBefore,
+    messages: publicBefore.messages.filter(({ body }) => body !== erasedReply),
+  });
+  const survivingCase = await db.supportCase.findUniqueOrThrow({
+    where: { number: surviving.caseNumber },
+    include: { messages: true },
+  });
+  expect(survivingCase.owner).toBeNull();
+  expect(
+    survivingCase.messages
+      .map(({ sequence }) => sequence)
+      .toSorted((left, right) => left - right),
+  ).toEqual([1, 2, 3]);
   expect(otherServerAfter.privateEvidence).toEqual(otherServer.privateEvidence);
   expect(otherStageAfter.privateEvidence).toEqual(otherStage.privateEvidence);
   expect(await importScope(scope)).toMatchObject({ replayed: true });
   expect(await eraseTsmcHistory(erase)).toEqual({
     erasedCases: 0,
+    erasedComments: 0,
+    clearedClaims: 0,
     updatedEvidence: 0,
   });
 });
@@ -371,6 +407,7 @@ test("applies the configured stage and server grants from import to requester fo
         messages: [
           { body: "My base is missing blocks" },
           { body: "Still happening" },
+          { body: erasedReply },
           { body: "An extra detail" },
         ],
       },
@@ -378,10 +415,25 @@ test("applies the configured stage and server grants from import to requester fo
   });
 
   const erase = { ...target, playerId };
+  await db.supportCase.update({
+    where: { number: legacy.caseNumber },
+    data: { owner: "newer-support-operator" },
+  });
   const deniedErase = await rpc("tsmcErase", "intake", erase);
   expect(deniedErase.status).toBe(403);
   const result = await rpc("tsmcErase", "erase", erase);
   expect(await result.json()).toMatchObject({
-    result: { data: { erasedCases: 1, updatedEvidence: 1 } },
+    result: {
+      data: {
+        erasedCases: 1,
+        erasedComments: 2,
+        clearedClaims: 1,
+        updatedEvidence: 1,
+      },
+    },
   });
+  const reconciled = await db.supportCase.findUniqueOrThrow({
+    where: { number: legacy.caseNumber },
+  });
+  expect(reconciled.owner).toBe("newer-support-operator");
 });

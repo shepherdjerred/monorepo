@@ -40,12 +40,7 @@ let snapshot: TsmcSnapshot;
 async function syntheticSqlite(file: string) {
   using sqlite = new Database(file);
   const migrations = {
-    tickets: [
-      "V1__tickets.sql",
-      "V2__server.sql",
-      "V3__id_counters.sql",
-      "V4__support_case_links.sql",
-    ],
+    tickets: ["V1__tickets.sql", "V2__server.sql"],
     agent: ["V1__agent.sql", "V2__review.sql", "V3__server.sql"],
   };
   for (const [moduleName, files] of Object.entries(migrations)) {
@@ -286,6 +281,7 @@ test("replays concurrently and preserves exact history without creating deliveri
             staff_only: 0,
             body: agentReply,
             at_ms: updatedMs,
+            sequence: 5,
           },
         ]),
         triages: [

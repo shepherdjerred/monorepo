@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { TsmcSnapshot } from "./tsmc-snapshot.ts";
 
 type TsmcTicket = TsmcSnapshot["tickets"][number];
+type ImportedComment = TsmcSnapshot["comments"][number] & { sequence: number };
 
 /** Same ticket source identity as SupportTicketLinks.LegacyTicket in Java. */
 export function tsmcLegacySubmissionId(
@@ -43,7 +44,7 @@ function sourceLocation({ world, x, y, z }: TsmcTicket): string | undefined {
 
 function messages(
   ticket: TsmcTicket,
-  comments: TsmcSnapshot["comments"],
+  comments: readonly ImportedComment[],
   system: boolean,
 ) {
   return [
@@ -54,12 +55,12 @@ function messages(
       body: ticket.summary,
       createdAt: new Date(ticket.created_ms),
     },
-    ...comments.map((comment, index) => {
+    ...comments.map((comment) => {
       const isNote = system || comment.staff_only === 1;
       const fromReporter = comment.author === ticket.reporter;
       const fromAgent = comment.author === systemReporter;
       return {
-        sequence: index + 2,
+        sequence: comment.sequence,
         kind: isNote ? "note" : fromReporter ? "inbound" : "reply",
         author: fromAgent
           ? "The Storm"
@@ -92,10 +93,11 @@ export function prepareTsmcCases(snapshot: TsmcSnapshot) {
     (row) => row.ticket_id,
   );
   return snapshot.tickets.map((ticket) => {
-    const comments =
+    const comments = (
       commentsByTicket
         .get(ticket.id)
-        ?.toSorted((left, right) => left.id - right.id) ?? [];
+        ?.toSorted((left, right) => left.id - right.id) ?? []
+    ).map((comment, index) => ({ ...comment, sequence: index + 2 }));
     const system = ticket.reporter === systemReporter;
     const thread = messages(ticket, comments, system);
     const submissionId = tsmcLegacySubmissionId(ticket);

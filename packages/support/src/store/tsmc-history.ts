@@ -198,6 +198,58 @@ async function eraseOwnedCases(
   return count;
 }
 
+function eraseAuthoredComments(
+  tx: Prisma.TransactionClient,
+  { environment, server, playerId }: EraseTsmcHistory,
+) {
+  // The imported sequence is stable after an earlier comment has been erased.
+  return tx.$queryRaw<{ count: number }[]>`
+    WITH comments AS (
+      SELECT history.case_number, item.value, item.position,
+        lower(item.value ->> 'author') = ${playerId} AS erased
+      FROM support_tsmc_history AS history
+      CROSS JOIN LATERAL jsonb_array_elements(history.private_evidence -> 'comments')
+        WITH ORDINALITY AS item(value, position)
+      WHERE history.environment = ${environment} AND history.server = ${server}
+    ), removed AS (
+      DELETE FROM support_messages AS message USING comments
+      WHERE comments.erased
+        AND message.case_number = comments.case_number
+        AND message.sequence = (comments.value ->> 'sequence')::integer
+    ), retained AS (
+      SELECT case_number, coalesce(
+        jsonb_agg(value ORDER BY position) FILTER (WHERE NOT erased), '[]'::jsonb
+      ) AS items
+      FROM comments GROUP BY case_number HAVING bool_or(erased)
+    ), redacted AS (
+      UPDATE support_tsmc_history AS history
+      SET private_evidence = jsonb_set(history.private_evidence, '{comments}', retained.items)
+      FROM retained WHERE history.case_number = retained.case_number
+    )
+    SELECT count(*)::integer FROM comments WHERE erased
+  `;
+}
+
+function eraseLegacyClaims(
+  tx: Prisma.TransactionClient,
+  { environment, server, playerId }: EraseTsmcHistory,
+) {
+  // A newer Support owner may have replaced the original Minecraft claimer.
+  return tx.$executeRaw`
+    WITH claimed AS (
+      SELECT case_number FROM support_tsmc_history
+      WHERE environment = ${environment} AND server = ${server}
+        AND lower(private_evidence #>> '{ticket,claimer}') = ${playerId}
+    ), cleared AS (
+      UPDATE support_cases AS c SET owner = NULL
+      FROM claimed WHERE c.number = claimed.case_number AND lower(c.owner) = ${playerId}
+    )
+    UPDATE support_tsmc_history AS history
+    SET private_evidence = jsonb_set(history.private_evidence, '{ticket,claimer}', 'null'::jsonb)
+    FROM claimed WHERE history.case_number = claimed.case_number
+  `;
+}
+
 function eraseLinkedDecisions(
   tx: Prisma.TransactionClient,
   { environment, server, playerId }: EraseTsmcHistory,
@@ -261,7 +313,15 @@ export async function eraseTsmcHistory(input: {
       );
     }
     const erasedCases = await eraseOwnedCases(tx, request);
+    const clearedClaims = await eraseLegacyClaims(tx, request);
+    const [comments] = await eraseAuthoredComments(tx, request);
+    if (comments === undefined) throw new Error("Missing TSMC erasure result");
     const updatedEvidence = await eraseLinkedDecisions(tx, request);
-    return { erasedCases, updatedEvidence };
+    return {
+      erasedCases,
+      clearedClaims,
+      erasedComments: comments.count,
+      updatedEvidence,
+    };
   });
 }
