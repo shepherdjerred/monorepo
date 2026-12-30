@@ -39,10 +39,12 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
   {
     flagSource: "the-storm-stargates",
     keyFile: `${REMOTE}/mechanics/src/main/java/com/shepherdjerred/thestorm/mechanics/adapter/remote/FlagsStargatesGate.java`,
+    expectedDefault: true,
   },
   {
     flagSource: "the-storm-sndbots-chat",
     keyFile: `${rwfbots}/FlagsChatGate.java`,
+    expectedDefault: true,
   },
   {
     flagSource: "the-storm-sndbots-learning",
@@ -56,12 +58,22 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
   {
     flagSource: "the-storm-merchant",
     keyFile: `${world}/FlagsMerchantGate.java`,
+    expectedDefault: true,
   },
-  { flagSource: "the-storm-snd", keyFile: `${rwf}/FlagsSndGate.java` },
-  { flagSource: "the-storm-snd-kits", keyFile: `${rwf}/FlagsSndKitsGate.java` },
+  {
+    flagSource: "the-storm-snd",
+    keyFile: `${rwf}/FlagsSndGate.java`,
+    expectedDefault: true,
+  },
+  {
+    flagSource: "the-storm-snd-kits",
+    keyFile: `${rwf}/FlagsSndKitsGate.java`,
+    expectedDefault: true,
+  },
   {
     flagSource: "the-storm-snd-killstreaks",
     keyFile: `${rwf}/FlagsSndKillstreaksGate.java`,
+    expectedDefault: true,
   },
   ...(
     [
@@ -81,6 +93,7 @@ export const MANAGED_FLAG_GATES: readonly ManagedFlagGate[] = [
     flagSource,
     keyFile: `${rwf}/FlagsSndFeatures.java`,
     keyConstant,
+    expectedDefault: true,
   })),
 ];
 
