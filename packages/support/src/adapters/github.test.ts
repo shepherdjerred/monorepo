@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { mapGitHubSupportEvent, SCOUT_SUPPORT_LABEL } from "./github.ts";
+import { SCOUT_SUPPORT_LABEL } from "@shepherdjerred/ops-model/support/github.ts";
+import { mapGitHubSupportEvent } from "./github.ts";
 
 const repository = {
   full_name: "shepherdjerred/monorepo",

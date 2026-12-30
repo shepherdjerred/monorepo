@@ -26,6 +26,7 @@ export const WorkerRoleSchema = z.enum([
   "promotion",
   "scout",
   "streambot",
+  "support-github",
   "workflows",
 ]);
 
