@@ -36,6 +36,7 @@ public final class ManagedGameplay implements AutoCloseable {
   public static final String CONTENT_SAFETY = "the-storm-content-safety-enabled";
   public static final String ASYNC_CHAT_MODERATION = "the-storm-async-chat-moderation-enabled";
   public static final String ANTICHEAT_CORRECTIONS = "the-storm-anticheat-corrections-enabled";
+  public static final String JOIN_MOVEMENT_GRACE = "the-storm-join-movement-grace-enabled";
   public static final String STATS_EXPORT = "the-storm-stats-export-enabled";
   public static final String HOST_PRESENCE = "the-storm-host-presence-enabled";
   public static final String GAME_ANNOUNCEMENTS = "the-storm-game-announcements-enabled";

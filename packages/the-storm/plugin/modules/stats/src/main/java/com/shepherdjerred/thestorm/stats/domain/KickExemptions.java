@@ -33,6 +33,7 @@ public final class KickExemptions {
 
   /** Why a kick was forgiven. */
   public enum Reason {
+    JOIN_MOVEMENT_GRACE("join_movement_grace"),
     BEDROCK_EXPLOSION_FLOATING("bedrock_explosion_floating"),
     TRUSTED_FLOATING("trusted_floating"),
     CREATIVE_SPAM("creative_spam"),

@@ -3,9 +3,11 @@ package com.shepherdjerred.thestorm.stats.adapter.paper;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
+import com.shepherdjerred.thestorm.stats.domain.JoinMovementGrace;
 import com.shepherdjerred.thestorm.stats.domain.KickExemptionConfig;
 import com.shepherdjerred.thestorm.stats.domain.KickExemptions;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
@@ -56,6 +58,7 @@ final class KickExemptionListenerTest {
   private KickEvidenceTracker evidence;
   private KickExemptionListener listener;
   private KickExemptions exemptions;
+  private JoinMovementGrace joinGrace;
 
   @BeforeEach
   void setUp() {
@@ -63,9 +66,48 @@ final class KickExemptionListenerTest {
     logger = mock(Logger.class);
     evidence = new KickEvidenceTracker(now::get);
     exemptions = new KickExemptions(new KickExemptionConfig(6_000L, 2, 5_000L, TRUSTED));
+    joinGrace = new JoinMovementGrace(() -> true);
     listener =
         new KickExemptionListener(
-            exemptions, evidence, now::get, new KickExemptionListener.Sinks(metrics, logger));
+            new KickExemptionListener.KickHandling(exemptions, evidence, joinGrace),
+            now::get,
+            new KickExemptionListener.Sinks(metrics, logger));
+  }
+
+  @Test
+  void aFloatingKickDuringJoinGraceResetsFlyingTicksAndPreservesTheMovementCooldown() {
+    var newcomer = player(JAVA, "world");
+    listener.onJoin(new PlayerJoinEvent(newcomer, Component.empty()));
+    exemptions.movementFinding(JAVA, BLAST);
+
+    now.set(BLAST.plusSeconds(4));
+    var first = kick(newcomer, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(first);
+    assertThat(first.isCancelled()).isTrue();
+    verify(newcomer).resetFlyingTicks();
+    assertThat(exemptions()).containsEntry(List.of("flying_player", "join_movement_grace"), 1L);
+    assertThat(loggedText()).contains("exemption=join_movement_grace detail=joinAgeMs=4000");
+    assertThat(evidence.snapshot(JAVA).summary(now.get()))
+        .startsWith("exempted=join_movement_grace joinAgeMs=4000");
+
+    var second = kick(newcomer, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(second);
+    assertThat(second.isCancelled()).isFalse();
+    assertThat(evidence.snapshot(JAVA).summary(now.get()))
+        .contains("exemptionDenied=movement_finding");
+  }
+
+  @Test
+  void aPacketRecoverySpendsTheSameGraceAsAFloatingKick() {
+    var newcomer = player(BEDROCK, "world");
+    listener.onJoin(new PlayerJoinEvent(newcomer, Component.empty()));
+    now.set(BLAST.plusSeconds(4));
+    assertThat(joinGrace.tryRecover(BEDROCK, now.get())).isPresent();
+
+    var floating = kick(newcomer, PlayerKickEvent.Cause.FLYING_PLAYER);
+    listener.onKick(floating);
+    assertThat(floating.isCancelled()).isFalse();
+    assertThat(exemptions()).isEmpty();
   }
 
   @Test

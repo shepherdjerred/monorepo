@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.players.Humans;
+import com.shepherdjerred.thestorm.stats.domain.JoinMovementGrace;
 import com.shepherdjerred.thestorm.stats.domain.KickEvidence;
 import com.shepherdjerred.thestorm.stats.domain.KickExemptions;
 import com.shepherdjerred.thestorm.stats.domain.Platform;
@@ -23,16 +24,17 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.view.BeaconView;
 import org.slf4j.Logger;
 
 /**
- * Cancels the vanilla kicks {@link KickExemptions} forgives, counts each one on {@value
- * #EXEMPTIONS} by kick cause and exemption, adds it to the player's kick evidence, and logs each
- * incident once with that evidence. A floating kick it does not forgive gets an {@code
- * exemptionDenied} evidence entry saying why. Every other kick is left alone.
+ * Handles join recovery and the vanilla kicks {@link KickExemptions} forgives. Counts each
+ * cancellation on {@value #EXEMPTIONS} by kick cause and exemption, adds it to the player's kick
+ * evidence, and logs each incident once. A denied floating kick gets an {@code exemptionDenied}
+ * evidence entry saying why.
  */
 public final class KickExemptionListener implements Listener {
 
@@ -48,14 +50,18 @@ public final class KickExemptionListener implements Listener {
   private final GameMetrics.Counter counter;
   private final InstantSource time;
   private final Logger logger;
+  private final JoinMovementGrace joinGrace;
 
   /** Where forgiven kicks are reported. */
   public record Sinks(GameMetrics metrics, Logger logger) {}
 
-  public KickExemptionListener(
-      KickExemptions exemptions, KickEvidenceTracker evidence, InstantSource time, Sinks sinks) {
-    this.exemptions = exemptions;
-    this.evidence = evidence;
+  /** Shared state used by the Paper and movement packet listeners. */
+  public record KickHandling(
+      KickExemptions exemptions, KickEvidenceTracker evidence, JoinMovementGrace joinGrace) {}
+
+  public KickExemptionListener(KickHandling handling, InstantSource time, Sinks sinks) {
+    this.exemptions = handling.exemptions();
+    this.evidence = handling.evidence();
     this.counter =
         sinks
             .metrics()
@@ -65,6 +71,7 @@ public final class KickExemptionListener implements Listener {
                 List.of("cause", "exemption"));
     this.time = time;
     this.logger = sinks.logger();
+    this.joinGrace = handling.joinGrace();
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -134,6 +141,15 @@ public final class KickExemptionListener implements Listener {
   }
 
   private Optional<KickExemptions.Decision> floating(Player player, Instant now) {
+    var recovery = joinGrace.tryRecover(player.getUniqueId(), now);
+    if (recovery.isPresent()) {
+      player.resetFlyingTicks();
+      return Optional.of(
+          new KickExemptions.Decision(
+              KickExemptions.Reason.JOIN_MOVEMENT_GRACE,
+              true,
+              "joinAgeMs=" + recovery.orElseThrow().toMillis()));
+    }
     var verdict =
         exemptions.floating(player.getUniqueId(), platform(player), playtime(player), now);
     return switch (verdict) {
@@ -161,8 +177,18 @@ public final class KickExemptionListener implements Listener {
   }
 
   @EventHandler(priority = EventPriority.MONITOR)
+  void onJoin(PlayerJoinEvent event) {
+    var player = event.getPlayer();
+    if (Humans.isHuman(player)) {
+      joinGrace.begin(player.getUniqueId(), time.instant());
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
   void onQuit(PlayerQuitEvent event) {
-    exemptions.forget(event.getPlayer().getUniqueId());
+    var player = event.getPlayer().getUniqueId();
+    joinGrace.forget(player);
+    exemptions.forget(player);
   }
 
   private static Platform platform(Player player) {

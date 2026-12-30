@@ -2414,6 +2414,13 @@ within a narrow limit from `server/owned/plugins/TheStorm/kicks.yml` (every
 value is required; there are no defaults). Every other kick, and these kicks
 outside their limits, go through unchanged.
 
+The managed flag `the-storm-join-movement-grace-enabled` allows one movement
+recovery per human connection before five seconds have elapsed since joining.
+For a floating kick, Paper resets the flying timer and keeps the connection
+open. For an extra finite position update in the same client tick, the packet
+listener drops the extra update and keeps the first. Both paths share one
+recovery. Grim continues to record findings and maintain its cooldowns.
+
 | Kick (Paper cause)                        | Forgiven when                                                                                                                                                    | Limit                                                                                                                                    |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Floating too long (`FLYING_PLAYER`)       | A Bedrock (Floodgate UUID or Geyser brand) player was hit by an explosion: explosion damage or Paper's `EntityKnockbackEvent` with cause `EXPLOSION`.            | `bedrockExplosionWindowMillis` after the latest explosion. Vanilla kicks after 80 floating ticks (4 s), so the value must be above 4000. |
