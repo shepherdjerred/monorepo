@@ -1,3 +1,4 @@
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import {
@@ -12,13 +13,7 @@ import {
 } from "@tanstack/react-query";
 import { Timer } from "lucide-react";
 import "./times.css";
-import {
-  denied,
-  duration,
-  labels,
-  queueKey,
-  timestamp,
-} from "./queue-model.ts";
+import { denied, duration, labels, queueKey } from "./queue-model.ts";
 
 async function readTimes(
   id: string,
@@ -119,7 +114,10 @@ export function AttemptTimes({
         values={{ timing: Loaded.fromQueryOutcome(timing) }}
         fallback={<p>Loading attempt timing…</p>}
         renderError={() => (
-          <p>Timing unavailable. Submitted {timestamp(batch.createdAt)}.</p>
+          <p>
+            Timing unavailable. Submitted{" "}
+            <RelativeTime value={batch.createdAt} />.
+          </p>
         )}
       >
         {({ timing: report }, meta) => {
@@ -147,7 +145,7 @@ export function AttemptTimes({
                       <strong>
                         Attempt {entry.attempt} · {labels[entry.state]}
                       </strong>{" "}
-                      · {timestamp(entry.startedAt)}
+                      · <RelativeTime value={entry.startedAt} />
                       <br />
                       {entry.reason}
                     </p>

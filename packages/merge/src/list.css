@@ -88,6 +88,7 @@
     align-items: flex-start;
     padding: 0 6px 0 var(--ui-gutter);
     width: 100%;
+    min-block-size: var(--ui-hit);
     cursor: pointer;
     scroll-margin: calc(var(--ui-header) + 35px);
     color: inherit;

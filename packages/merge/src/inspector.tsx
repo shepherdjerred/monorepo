@@ -1,4 +1,9 @@
-import { ButtonLink, Chip, CopyButton } from "@shepherdjerred/console-ui";
+import {
+  ButtonLink,
+  Chip,
+  CopyButton,
+  RelativeTime,
+} from "@shepherdjerred/console-ui";
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import type { MergeTrainStatus } from "@shepherdjerred/ops-model/merge-train.ts";
 import {
@@ -23,7 +28,6 @@ import { BatchOwnerChip } from "./flow.tsx";
 import {
   group,
   statusText,
-  timestamp,
   type BatchOwnerInfo,
   type Pulls,
 } from "./queue-model.ts";
@@ -104,6 +108,33 @@ function Recovery({ batch, stale }: { batch: MergeStatus; stale: boolean }) {
   );
 }
 
+export function batchCliCommand(batch: MergeStatus): {
+  readonly command: string;
+  readonly label: string;
+} {
+  if (!batch.terminal && batch.state !== "needs-action") {
+    return {
+      command: "toolkit merge wait " + batch.id,
+      label: "Copy wait command",
+    };
+  }
+  return {
+    command: "toolkit merge status " + batch.id,
+    label: "Copy status command",
+  };
+}
+
+function BatchCommand({ batch }: { batch: MergeStatus }) {
+  const { command, label } = batchCliCommand(batch);
+  return (
+    <div className="mq-inline-command">
+      <Terminal size={15} aria-hidden />
+      <code>{command}</code>
+      <CopyButton key={command} text={command} label={label} />
+    </div>
+  );
+}
+
 function evidenceHeading(
   batch: MergeStatus,
   train: MergeTrainStatus | undefined,
@@ -156,11 +187,11 @@ function Evidence({
         </p>
       ) : null}
       <Recovery batch={batch} stale={stale} />
+      <BatchCommand batch={batch} />
       <EvidenceLinks batch={batch} owner={owner} />
       <div className="mq-inline-updated">
         <Clock3 size={13} aria-hidden />
-        Updated{" "}
-        <time dateTime={batch.updatedAt}>{timestamp(batch.updatedAt)}</time>
+        Updated <RelativeTime value={batch.updatedAt} />
         {batch.producer ? <span>{batch.producer}</span> : null}
       </div>
     </section>

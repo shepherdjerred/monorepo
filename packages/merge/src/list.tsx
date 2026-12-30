@@ -1,3 +1,4 @@
+import { RelativeTime } from "@shepherdjerred/console-ui";
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import type { MergeTrainStatus } from "@shepherdjerred/ops-model/merge-train.ts";
 import { githubPullRequestLink } from "@shepherdjerred/ops-model/tool-links.ts";
@@ -24,7 +25,6 @@ import {
   phaseStatus,
   primaryPull,
   statusText,
-  timestamp,
   trainStateTone,
   type BatchOwnerInfo,
   type BatchOwners,
@@ -189,7 +189,7 @@ function Links({ batch }: { batch: MergeStatus }) {
         <ArrowUpRight size={13} aria-hidden />
         <span className="ui-sr-only"> for {batch.id}</span>
       </a>
-      <time dateTime={batch.updatedAt}>{timestamp(batch.updatedAt)}</time>
+      <RelativeTime value={batch.updatedAt} />
     </td>
   );
 }
