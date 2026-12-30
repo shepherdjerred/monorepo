@@ -3,7 +3,10 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 import { managedFlagInventory } from "../../packages/feature-flags/src/managed-flag-inventory.ts";
-import { describeFlagUsageDrift } from "../checks/check-flag-usage.ts";
+import {
+  describeFlagUsageDrift,
+  evaluateUnreferencedRatchet,
+} from "../checks/check-flag-usage.ts";
 import { applyHermeticGitEnv, createTempGitRepo } from "../lib/test-git.ts";
 import {
   extractJavaHits,
@@ -323,6 +326,26 @@ describe("describeFlagUsageDrift", () => {
       "- demo-enabled: packages/demo/src/a.ts (call-argument x1)",
       "+ unreferenced: demo-limit",
     ]);
+  });
+});
+
+describe("evaluateUnreferencedRatchet", () => {
+  test("passes when observed matches baseline", () => {
+    expect(
+      evaluateUnreferencedRatchet(["flag-a", "flag-b"], ["flag-b", "flag-a"]),
+    ).toEqual({ added: [], stale: [] });
+  });
+
+  test("reports newly introduced unreferenced flags", () => {
+    expect(
+      evaluateUnreferencedRatchet(["flag-a", "flag-new"], ["flag-a"]),
+    ).toEqual({ added: ["flag-new"], stale: [] });
+  });
+
+  test("reports stale baseline entries that are no longer unreferenced", () => {
+    expect(
+      evaluateUnreferencedRatchet(["flag-a"], ["flag-a", "flag-wired"]),
+    ).toEqual({ added: [], stale: ["flag-wired"] });
   });
 });
 

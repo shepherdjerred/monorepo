@@ -29,6 +29,11 @@ type AddedLines = {
 
 export type DeclarationFile = { readonly path: string; readonly text: string };
 
+export type DeclarationAge = {
+  readonly path: string;
+  readonly commitsBehindBase: number;
+};
+
 export type Measured = {
   readonly addedSourceLines: number;
   /** Counted files, most added lines first. */
@@ -38,6 +43,8 @@ export type Measured = {
   readonly declarationsAtHead: readonly DeclarationFile[];
   /** Declarations the author started from and kept, so could have deleted. */
   readonly keptDeclarations: readonly string[];
+  /** Commit distance on `base` since each kept declaration was last touched. */
+  readonly keptDeclarationAges: readonly DeclarationAge[];
 };
 
 /** Support code that no test-file naming convention covers. */
@@ -128,6 +135,35 @@ async function declarationsAt(
   );
 }
 
+async function declarationAgeOnBase(
+  repoRoot: string,
+  base: string,
+  filePath: string,
+): Promise<DeclarationAge | undefined> {
+  const introducedOutput = await git(
+    repoRoot,
+    "log",
+    "-n",
+    "1",
+    "--format=%H",
+    base,
+    "--",
+    filePath,
+  );
+  const introduced = introducedOutput.trim();
+  if (introduced === "") return undefined;
+  const countOutput = await git(
+    repoRoot,
+    "rev-list",
+    "--count",
+    `${introduced}..${base}`,
+  );
+  const commitsBehindBase = Number(countOutput.trim());
+  return Number.isFinite(commitsBehindBase)
+    ? { path: filePath, commitsBehindBase }
+    : undefined;
+}
+
 export async function measureChange(
   repoRoot: string,
   { base, head, own }: ChangeRange,
@@ -157,6 +193,15 @@ export async function measureChange(
   const declarationsAtHead = await declarationsAt(repoRoot, head);
   const started = await declarationPaths(repoRoot, own.base);
   const finished = await declarationPaths(repoRoot, own.head);
+  const keptDeclarations = declarationsAtHead
+    .map(({ path }) => path)
+    .filter((path) => started.includes(path) && finished.includes(path));
+  const rawDeclarationAges = await Promise.all(
+    keptDeclarations.map((path) => declarationAgeOnBase(repoRoot, base, path)),
+  );
+  const keptDeclarationAges = rawDeclarationAges.flatMap((entry) =>
+    entry === undefined ? [] : [entry],
+  );
   return {
     addedSourceLines: files.reduce((total, { added }) => total + added, 0),
     files,
@@ -168,8 +213,7 @@ export async function measureChange(
       .toSorted(),
     declarationsAtBase: await declarationsAt(repoRoot, base),
     declarationsAtHead,
-    keptDeclarations: declarationsAtHead
-      .map(({ path }) => path)
-      .filter((path) => started.includes(path) && finished.includes(path)),
+    keptDeclarations,
+    keptDeclarationAges,
   };
 }

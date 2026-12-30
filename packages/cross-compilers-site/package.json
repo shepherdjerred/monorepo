@@ -10,7 +10,7 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && bun ../../scripts/checks/check-built-internal-links.ts cross-compilers-site",
     "preview": "astro preview",
     "lint": "astro check && oxlint-run . --max-warnings=0 --no-error-on-unmatched-pattern && check-architecture",
     "typecheck": "astro check && bun --no-install run tsrs --noEmit",

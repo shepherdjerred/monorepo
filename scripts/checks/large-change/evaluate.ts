@@ -18,6 +18,11 @@ import {
 export const LINE_THRESHOLD = 3000;
 /** A change that creates more workspaces than this needs a declaration. */
 export const WORKSPACE_THRESHOLD = 1;
+/**
+ * A kept declaration whose declaring commit is at least this many commits
+ * behind `base` is stale (already merged) and must be deleted.
+ */
+export const STALE_DECLARATION_COMMITS = 5;
 
 const FILE_NAME = /\/[a-z0-9]+(?:-[a-z0-9]+)*\.json$/u;
 const WIKI =
@@ -110,8 +115,18 @@ function evaluate(measured: Measured): string[] {
     ({ path }) => !atBase.has(path),
   );
   const [declaration, ...extra] = added;
-  if (declaration === undefined)
-    return needsDeclaration(measured) ? [missing(measured)] : [];
+  if (declaration === undefined) {
+    const stale = measured.keptDeclarationAges
+      .filter(
+        ({ commitsBehindBase }) =>
+          commitsBehindBase >= STALE_DECLARATION_COMMITS,
+      )
+      .map(
+        ({ path, commitsBehindBase }) =>
+          `Delete ${path}: its declaring change already merged (${String(commitsBehindBase)} commits ago on base), and Git history keeps it.`,
+      );
+    return needsDeclaration(measured) ? [missing(measured), ...stale] : stale;
+  }
   if (extra.length > 0)
     return [
       `This change adds ${String(added.length)} declarations (${added.map(({ path }) => path).join(", ")}). Keep one.`,
