@@ -1,5 +1,6 @@
 //! Prices for models that are not billed by text tokens.
 
+use super::TextPricing;
 use crate::types::NormalizedUsage;
 use serde::{Deserialize, Serialize};
 
@@ -59,6 +60,41 @@ impl AudioGenerationPricing {
                 + term(usage.output_tokens, self.audio_output_per_million_tokens)?
         };
         Some(total / 1_000_000.0)
+    }
+}
+
+/// Unscaled (per-1M) audio token cost for a turn.
+pub(super) struct AudioCost {
+    pub(super) input: f64,
+    pub(super) output: f64,
+}
+
+impl AudioCost {
+    /// Returns `None` when the turn reports audio tokens the model has no audio rate for, so the
+    /// turn is left unpriced rather than billed at a text rate.
+    pub(super) fn compute(pricing: &TextPricing, usage: &NormalizedUsage) -> Option<Self> {
+        let cached_audio = usage
+            .cached_audio_input_tokens
+            .min(usage.audio_input_tokens);
+        let uncached_audio = usage.audio_input_tokens - cached_audio;
+        // Each rate is required only when the turn has tokens billed at it.
+        let uncached_rate = if uncached_audio == 0 {
+            0.0
+        } else {
+            pricing.audio_input?
+        };
+        let cached_rate = if cached_audio == 0 {
+            0.0
+        } else {
+            pricing.cached_audio_input?
+        };
+        let input = (uncached_audio as f64) * uncached_rate + (cached_audio as f64) * cached_rate;
+        let output = if usage.audio_output_tokens == 0 {
+            0.0
+        } else {
+            (usage.audio_output_tokens as f64) * pricing.audio_output?
+        };
+        Some(Self { input, output })
     }
 }
 

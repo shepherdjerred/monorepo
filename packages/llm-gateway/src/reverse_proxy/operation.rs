@@ -82,6 +82,15 @@ impl Operation {
         matches!(self, Self::Transcriptions | Self::Translations)
     }
 
+    /// Whether the request targets a plain moderation endpoint (no path tricks), which incurs no
+    /// upstream fee on OpenAI even when no explicit model is named in the body.
+    pub(super) fn is_zero_cost_moderation(self, method: &Method, rest: &str) -> bool {
+        method == Method::POST
+            && self == Self::Moderations
+            && is_plain_path(rest)
+            && resource(rest) == ["moderations"]
+    }
+
     /// Whether a request runs a model, so that it creates spend and must name what it runs. An
     /// endpoint this gateway does not know is assumed to.
     pub(super) fn runs_model(self, method: &Method, rest: &str) -> bool {
@@ -233,6 +242,26 @@ mod tests {
             let operation = Operation::infer(&method, path);
             assert_eq!(operation.as_str(), name, "{path}");
             assert_eq!(operation.runs_model(&method, path), runs_model, "{path}");
+        }
+    }
+
+    #[test]
+    fn recognizes_only_plain_post_moderation_paths_as_zero_cost_endpoints() {
+        for (method, path, expected) in [
+            (Method::POST, "v1/moderations", true),
+            (Method::POST, "openai/v1/moderations", true),
+            (Method::GET, "v1/moderations", false),
+            (Method::POST, "v1/moderations/../chat/completions", false),
+            (Method::POST, "v1/moderations/%2e%2e/responses", false),
+            (Method::POST, "v1/moderations/extra", false),
+            (Method::POST, "v1/chat/completions", false),
+        ] {
+            let operation = Operation::infer(&method, path);
+            assert_eq!(
+                operation.is_zero_cost_moderation(&method, path),
+                expected,
+                "{method} {path}"
+            );
         }
     }
 }

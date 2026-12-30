@@ -6,6 +6,7 @@ use std::fs;
 use std::path::Path;
 
 mod modality;
+use modality::AudioCost;
 pub use modality::{AudioDurationPricing, AudioGenerationPricing, ImagePricing};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -274,6 +275,20 @@ impl ModelCatalog {
             .is_some_and(|entry| matches!(self.resolve_pricing(entry, at), ModelPricing::Free))
     }
 
+    /// Whether `model_id` is explicitly priced as free (`ModelPricing::Free`) for `provider`.
+    #[must_use]
+    pub fn is_free_for_provider(
+        &self,
+        provider: Provider,
+        model_id: &str,
+        at: DateTime<Utc>,
+    ) -> bool {
+        self.pricing_entry(model_id).is_some_and(|entry| {
+            entry.provider == provider
+                && matches!(self.resolve_pricing(entry, at), ModelPricing::Free)
+        })
+    }
+
     pub(crate) fn price_usage(
         &self,
         model_id: &str,
@@ -453,41 +468,6 @@ fn is_complimentary(usage: &NormalizedUsage) -> bool {
         .service_tier
         .as_deref()
         .is_some_and(|tier| COMPLIMENTARY_TIERS.contains(&tier))
-}
-
-/// Unscaled (per-1M) audio token cost for a turn.
-struct AudioCost {
-    input: f64,
-    output: f64,
-}
-
-impl AudioCost {
-    /// Returns `None` when the turn reports audio tokens the model has no audio rate for, so the
-    /// turn is left unpriced rather than billed at a text rate.
-    fn compute(pricing: &TextPricing, usage: &NormalizedUsage) -> Option<Self> {
-        let cached_audio = usage
-            .cached_audio_input_tokens
-            .min(usage.audio_input_tokens);
-        let uncached_audio = usage.audio_input_tokens - cached_audio;
-        // Each rate is required only when the turn has tokens billed at it.
-        let uncached_rate = if uncached_audio == 0 {
-            0.0
-        } else {
-            pricing.audio_input?
-        };
-        let cached_rate = if cached_audio == 0 {
-            0.0
-        } else {
-            pricing.cached_audio_input?
-        };
-        let input = (uncached_audio as f64) * uncached_rate + (cached_audio as f64) * cached_rate;
-        let output = if usage.audio_output_tokens == 0 {
-            0.0
-        } else {
-            (usage.audio_output_tokens as f64) * pricing.audio_output?
-        };
-        Some(Self { input, output })
-    }
 }
 
 #[cfg(test)]

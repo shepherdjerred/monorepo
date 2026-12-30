@@ -1,25 +1,24 @@
 mod body_memory;
+mod budgets;
 mod dispatch;
 mod labels;
 
 use crate::archive::ArchiveClient;
 use crate::config::GatewayConfig;
 use crate::otel::OtlpTraceExporter;
-use crate::types::body_cut::BodyCut;
 use crate::types::limits::SoftLimit;
 use crate::types::passthrough::UnrecordedReason;
 use crate::types::routing::FallbackAttempt;
 use crate::types::{
     AgyQuotaResponse, CapturedTurn, CostBasis, GatewayError, GatewayStore, Provider, QuotaSnapshot,
-    RejectionReason, TelemetrySink,
+    RejectionReason,
 };
-use async_trait::async_trait;
 use body_memory::{BodyCuts, BodyMemory};
 pub use dispatch::TelemetryEvent;
 use dispatch::{QueuedEvent, dispatch_event, dispatch_queued};
 pub use labels::{
-    BudgetRejectedLabels, FallbackLabels, QuotaLabels, RequestLabels, SoftLimitLabels, TierLabels,
-    TokenLabels, TurnDimensionLabels, UnrecordedTunnelLabels,
+    BudgetRejectedLabels, BudgetUtilizationLabels, FallbackLabels, QuotaLabels, RequestLabels,
+    SoftLimitLabels, TierLabels, TokenLabels, TurnDimensionLabels, UnrecordedTunnelLabels,
 };
 use labels::{LabelLimiter, non_empty_label};
 use prometheus_client::encoding::prometheus_text::encode;
@@ -28,8 +27,9 @@ use prometheus_client::metrics::family::Family;
 use prometheus_client::metrics::gauge::Gauge;
 use prometheus_client::metrics::histogram::Histogram;
 use prometheus_client::registry::Registry;
-use std::sync::Arc;
+use std::collections::HashSet;
 use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
@@ -55,6 +55,8 @@ pub struct GatewayMetrics {
     unpriced_requests: Family<TurnDimensionLabels, Counter>,
     tier_rate_missing: Family<TierLabels, Counter>,
     soft_limit_exceeded: Family<SoftLimitLabels, Counter>,
+    budget_utilization_ratio: Family<BudgetUtilizationLabels, Gauge<f64, AtomicU64>>,
+    budget_utilization_labels: StdMutex<HashSet<BudgetUtilizationLabels>>,
     fallback_attempts: Family<FallbackLabels, Counter>,
     unrecorded_tunnels: Family<UnrecordedTunnelLabels, Counter>,
     body_cuts: BodyCuts,
@@ -91,6 +93,8 @@ impl GatewayMetrics {
         let unpriced_requests = Family::<TurnDimensionLabels, Counter>::default();
         let tier_rate_missing = Family::<TierLabels, Counter>::default();
         let soft_limit_exceeded = Family::<SoftLimitLabels, Counter>::default();
+        let budget_utilization_ratio =
+            Family::<BudgetUtilizationLabels, Gauge<f64, AtomicU64>>::default();
         let fallback_attempts = Family::<FallbackLabels, Counter>::default();
         let unrecorded_tunnels = Family::<UnrecordedTunnelLabels, Counter>::default();
 
@@ -155,6 +159,11 @@ impl GatewayMetrics {
             soft_limit_exceeded.clone(),
         );
         registry.register(
+            "gateway_budget_utilization_ratio",
+            "Current budget spend ratio relative to the hard limit (0.0 to 1.0+)",
+            budget_utilization_ratio.clone(),
+        );
+        registry.register(
             "gateway_fallback_attempts",
             "Total fallback targets considered after a provider failed",
             fallback_attempts.clone(),
@@ -180,6 +189,8 @@ impl GatewayMetrics {
             unpriced_requests,
             tier_rate_missing,
             soft_limit_exceeded,
+            budget_utilization_ratio,
+            budget_utilization_labels: StdMutex::new(HashSet::new()),
             fallback_attempts,
             unrecorded_tunnels,
             body_cuts,
@@ -438,58 +449,6 @@ impl TelemetryPipeline {
             tracing::error!("telemetry queue did not empty in time; dropping the rest");
             worker.abort();
         }
-    }
-}
-
-#[async_trait]
-impl TelemetrySink for TelemetryPipeline {
-    async fn record_turn(&self, turn: CapturedTurn) {
-        self.queue_turn(turn, body_memory::TIMEOUT).await;
-    }
-
-    async fn record_turn_now(&self, turn: CapturedTurn) {
-        self.queue_turn(turn, Duration::ZERO).await;
-    }
-
-    async fn record_quota(&self, snapshot: QuotaSnapshot) {
-        self.metrics.record_quota(&snapshot);
-        if let Err(err) = self
-            .sender
-            .try_send((TelemetryEvent::Quota(snapshot), None))
-        {
-            tracing::warn!(error = %err, "telemetry queue full or closed; dropping quota event");
-        }
-    }
-
-    fn record_agy_quota_response(&self, response: AgyQuotaResponse) {
-        self.metrics.record_agy_quota_response(response);
-    }
-
-    async fn record_budget_rejected(
-        &self,
-        caller: &str,
-        provider: Provider,
-        reason: RejectionReason,
-    ) {
-        self.metrics
-            .record_budget_rejected(caller, provider, reason);
-    }
-
-    fn record_soft_limit_exceeded(&self, caller: &str, provider: Provider, limit: SoftLimit) {
-        self.metrics
-            .record_soft_limit_exceeded(caller, provider, limit);
-    }
-
-    fn record_fallback_attempt(&self, attempt: FallbackAttempt) {
-        self.metrics.record_fallback_attempt(attempt);
-    }
-
-    fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
-        self.metrics.record_unrecorded_tunnel(host, reason);
-    }
-
-    fn record_body_cut(&self, reason: BodyCut) {
-        self.metrics.body_cuts.count(reason);
     }
 }
 

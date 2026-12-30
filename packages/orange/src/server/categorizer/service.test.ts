@@ -11,6 +11,10 @@ import {
   type PredicateEvaluator,
 } from "./evaluator.ts";
 import { currentUtcMonthKey } from "./predicate-hash.ts";
+import {
+  INITIAL_THROTTLE_BACKOFF_MS,
+  MAX_THROTTLE_BACKOFF_MS,
+} from "./backoff.ts";
 import { createCategorizer } from "./service.ts";
 import { loadStoryTopics } from "./story-topics.ts";
 
@@ -32,20 +36,23 @@ function behavior(
 function setup(options?: {
   readonly evaluate?: PredicateEvaluator;
   readonly behavior?: HnBehaviorConfig;
+  readonly now?: () => Date;
 }) {
   const store = new MemoryHnStore();
   const evaluate = vi.fn(options?.evaluate ?? fixtureEvaluator);
   const reportError = vi.fn();
+  const metrics = createHnMetrics();
   const categorizer = createCategorizer({
     store,
     upstream: createFixtureHnUpstream(),
     behavior: options?.behavior ?? behavior(),
     resolver: createFixtureContentResolver(),
     evaluate,
-    metrics: createHnMetrics(),
+    metrics,
     reportError,
+    now: options?.now,
   });
-  return { store, evaluate, reportError, categorizer };
+  return { store, evaluate, reportError, metrics, categorizer };
 }
 
 async function spend(store: MemoryHnStore, estimatedUsd: number) {
@@ -179,12 +186,135 @@ describe("categorization cycle", () => {
           }),
         ),
     });
-    await categorizer.runCycle();
+    const summary = await categorizer.runCycle();
+    expect(summary.skippedByBackoff).toBe(true);
     expect(evaluate.mock.calls.length).toBeLessThanOrEqual(4);
-    expect(reportError).toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledTimes(1);
     expect(await store.getMonthlyLlmSpendUsd(currentUtcMonthKey())).toBe(
       evaluate.mock.calls.length * 0.5,
     );
+  });
+});
+
+function createThrottleError(): EvaluationError {
+  return new EvaluationError("budget_exceeded (429)", {
+    throttled: true,
+    usage: null,
+    cause: null,
+  });
+}
+
+describe("categorization throttle backoff", () => {
+  test("skips cycles during cross-cycle backoff, doubles exponentially up to 60m, and resets on recovery", async () => {
+    let clockMs = Date.parse("2026-12-30T00:00:00.000Z");
+    let throttled = true;
+
+    const { categorizer, evaluate, reportError, metrics, store } = setup({
+      now: () => new Date(clockMs),
+      evaluate: (input) =>
+        throttled
+          ? Promise.reject(createThrottleError())
+          : fixtureEvaluator(input),
+    });
+
+    // Cycle 1: hits throttling, engages 5m backoff, reports error once, pauses backfills.
+    const first = await categorizer.runCycle();
+    expect(first.skippedByBackoff).toBe(true);
+    expect(first.evaluatedStories).toBe(0);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const callsAfterFirst = evaluate.mock.calls.length;
+    expect(callsAfterFirst).toBeGreaterThan(0);
+    expect(callsAfterFirst).toBeLessThanOrEqual(4);
+    expect(await metrics.register.metrics()).toContain(
+      'orange_categorization_backoff_active{service="orange"} 1',
+    );
+
+    const alice = await account(store);
+    const customRule = await store.createCustomCategoryRule(alice.id, {
+      name: "Rust",
+      promptText: "rust",
+    });
+    expect(await categorizer.backfillRule(alice.id, customRule)).toBe("paused");
+
+    // Cycle 2 (4m59s later): still within 5m backoff -> skips cleanly with zero gateway/reportError calls.
+    clockMs += INITIAL_THROTTLE_BACKOFF_MS - 1000;
+    const skipped = await categorizer.runCycle();
+    expect(skipped).toMatchObject({
+      skippedByBackoff: true,
+      scannedStories: 0,
+      evaluatedStories: 0,
+    });
+    expect(evaluate.mock.calls.length).toBe(callsAfterFirst);
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    // Verify exponential backoff progression: 5m -> 10m -> 20m -> 40m -> 60m cap.
+    // Each expired probe sends at most 1 evaluation call and never spams reportError.
+    const expectedWindowsMs = [
+      INITIAL_THROTTLE_BACKOFF_MS,
+      INITIAL_THROTTLE_BACKOFF_MS * 2,
+      INITIAL_THROTTLE_BACKOFF_MS * 4,
+      INITIAL_THROTTLE_BACKOFF_MS * 8,
+      MAX_THROTTLE_BACKOFF_MS,
+    ];
+    let lastCalls = callsAfterFirst;
+    // Advance the remaining 1s to expire window 1 (5m), then step through each doubled window.
+    clockMs += 1000;
+    for (const nextWindowMs of expectedWindowsMs.slice(1)) {
+      const probe = await categorizer.runCycle();
+      expect(probe.skippedByBackoff).toBe(true);
+      expect(evaluate.mock.calls.length).toBe(lastCalls + 1);
+      expect(reportError).toHaveBeenCalledTimes(1);
+      lastCalls = evaluate.mock.calls.length;
+
+      // Just before the doubled window expires, cycle must still skip cleanly.
+      clockMs += nextWindowMs - 1000;
+      const midSkip = await categorizer.runCycle();
+      expect(midSkip.skippedByBackoff).toBe(true);
+      expect(evaluate.mock.calls.length).toBe(lastCalls);
+
+      // Expire the window for the next probe.
+      clockMs += 1000;
+    }
+
+    // Recovery: upstream becomes healthy after backoff expires -> probe succeeds,
+    // resets circuit-breaker immediately, and evaluates all stories in the same cycle.
+    throttled = false;
+    const recovered = await categorizer.runCycle();
+    expect(recovered.skippedByBackoff).toBe(false);
+    expect(recovered.evaluatedStories).toBe(recovered.scannedStories);
+    expect(recovered.scoresWritten).toBeGreaterThan(0);
+    expect(await metrics.register.metrics()).toContain(
+      'orange_categorization_backoff_active{service="orange"} 0',
+    );
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    // Subsequent new throttle incident starts fresh at 5m and reports error once again.
+    const bob = await account(store, "bob");
+    await store.createCustomCategoryRule(bob.id, {
+      name: "Wasm",
+      promptText: "webassembly",
+    });
+    throttled = true;
+    const reThrottled = await categorizer.runCycle();
+    expect(reThrottled.skippedByBackoff).toBe(true);
+    expect(reportError).toHaveBeenCalledTimes(2);
+
+    const callsAfterReThrottle = evaluate.mock.calls.length;
+    clockMs += INITIAL_THROTTLE_BACKOFF_MS;
+    const freshProbe = await categorizer.runCycle();
+    expect(freshProbe.skippedByBackoff).toBe(true);
+    expect(evaluate.mock.calls.length).toBe(callsAfterReThrottle + 1);
+  });
+
+  test("non-throttled outages still throw and do not engage throttle backoff", async () => {
+    const { categorizer, evaluate, reportError } = setup({
+      evaluate: () => Promise.reject(new Error("upstream 500")),
+    });
+    // Cycle 1 enriches stories; cycle 2 has nothing left to enrich so all-failure throws.
+    await categorizer.runCycle();
+    await expect(categorizer.runCycle()).rejects.toThrow("upstream 500");
+    expect(evaluate.mock.calls.length).toBeGreaterThan(4);
+    expect(reportError).toHaveBeenCalled();
   });
 });
 

@@ -17,6 +17,7 @@ export type OrangeRankSnapshotSummary = z.infer<
 export const OrangeCategorizationSummarySchema = z.object({
   skippedByFlag: z.boolean(),
   skippedByBudget: z.boolean(),
+  skippedByBackoff: z.boolean().optional(),
   customPausedByBudget: z.boolean(),
   scannedStories: NonNegativeIntSchema,
   enrichedStories: NonNegativeIntSchema,

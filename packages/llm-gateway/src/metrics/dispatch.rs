@@ -1,7 +1,16 @@
 use super::TelemetryPipeline;
+use super::body_memory;
 use crate::archive::ArchiveClient;
 use crate::otel::OtlpTraceExporter;
-use crate::types::{CapturedTurn, GatewayStore, QuotaSnapshot};
+use crate::types::body_cut::BodyCut;
+use crate::types::limits::SoftLimit;
+use crate::types::passthrough::UnrecordedReason;
+use crate::types::routing::FallbackAttempt;
+use crate::types::{
+    AgyQuotaResponse, CapturedTurn, GatewayStore, Provider, QuotaSnapshot, RejectionReason,
+    TelemetrySink,
+};
+use async_trait::async_trait;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
@@ -26,6 +35,58 @@ impl TelemetryPipeline {
         if let Err(err) = self.sender.try_send((event, held)) {
             tracing::warn!(error = %err, "telemetry queue full or closed; dropping turn event");
         }
+    }
+}
+
+#[async_trait]
+impl TelemetrySink for TelemetryPipeline {
+    async fn record_turn(&self, turn: CapturedTurn) {
+        self.queue_turn(turn, body_memory::TIMEOUT).await;
+    }
+
+    async fn record_turn_now(&self, turn: CapturedTurn) {
+        self.queue_turn(turn, Duration::ZERO).await;
+    }
+
+    async fn record_quota(&self, snapshot: QuotaSnapshot) {
+        self.metrics.record_quota(&snapshot);
+        if let Err(err) = self
+            .sender
+            .try_send((TelemetryEvent::Quota(snapshot), None))
+        {
+            tracing::warn!(error = %err, "telemetry queue full or closed; dropping quota event");
+        }
+    }
+
+    fn record_agy_quota_response(&self, response: AgyQuotaResponse) {
+        self.metrics.record_agy_quota_response(response);
+    }
+
+    async fn record_budget_rejected(
+        &self,
+        caller: &str,
+        provider: Provider,
+        reason: RejectionReason,
+    ) {
+        self.metrics
+            .record_budget_rejected(caller, provider, reason);
+    }
+
+    fn record_soft_limit_exceeded(&self, caller: &str, provider: Provider, limit: SoftLimit) {
+        self.metrics
+            .record_soft_limit_exceeded(caller, provider, limit);
+    }
+
+    fn record_fallback_attempt(&self, attempt: FallbackAttempt) {
+        self.metrics.record_fallback_attempt(attempt);
+    }
+
+    fn record_unrecorded_tunnel(&self, host: &str, reason: UnrecordedReason) {
+        self.metrics.record_unrecorded_tunnel(host, reason);
+    }
+
+    fn record_body_cut(&self, reason: BodyCut) {
+        self.metrics.body_cuts.count(reason);
     }
 }
 

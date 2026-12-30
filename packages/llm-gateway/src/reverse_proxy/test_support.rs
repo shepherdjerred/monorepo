@@ -107,11 +107,12 @@ impl Gateway {
         };
         adjust(&mut config);
         let telemetry = Arc::new(RecordingTelemetry::default());
+        let catalog = Arc::new(catalog);
         let state = ReverseProxyState::new(
             Arc::new(config),
             store.clone(),
-            Arc::new(PolicyEngine::new(store.clone())),
-            Arc::new(catalog),
+            Arc::new(PolicyEngine::new(store.clone()).with_catalog(catalog.clone())),
+            catalog,
             telemetry.clone(),
         )?;
         let lifecycle = state.lifecycle.clone();

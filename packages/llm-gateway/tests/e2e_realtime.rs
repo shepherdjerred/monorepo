@@ -62,13 +62,14 @@ async fn serve_realtime_gateway(
     let config = Arc::new(config);
     let telemetry = Arc::new(TelemetryPipeline::from_config(&config, store.clone())?);
     let telemetry_sink: Arc<dyn TelemetrySink> = telemetry;
+    let catalog = Arc::new(ModelCatalog::from_file(
+        &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json"),
+    )?);
     let proxy_state = Arc::new(ReverseProxyState::new(
         config,
         store.clone(),
-        Arc::new(PolicyEngine::new(store.clone())),
-        Arc::new(ModelCatalog::from_file(
-            &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../llm-models/src/catalog.json"),
-        )?),
+        Arc::new(PolicyEngine::new(store.clone()).with_catalog(catalog.clone())),
+        catalog,
         telemetry_sink,
     )?);
 

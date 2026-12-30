@@ -120,6 +120,7 @@ export type SpendStatusDto = z.infer<typeof SpendStatusDtoSchema>;
 export const CategorizationCycleSummarySchema = z.object({
   skippedByFlag: z.boolean(),
   skippedByBudget: z.boolean(),
+  skippedByBackoff: z.boolean().default(false),
   customPausedByBudget: z.boolean(),
   scannedStories: z.number().int().nonnegative(),
   enrichedStories: z.number().int().nonnegative(),

@@ -5,10 +5,25 @@ use crate::lifecycle::TELEMETRY_LIMIT;
 use crate::types::BudgetPeriod;
 use crate::types::limits::BudgetScope;
 use crate::types::routing::{FallbackAttempt, FallbackOutcome, FallbackReason};
-use crate::types::{BillingMode, CallerContext, NormalizedUsage, QuotaWindow, TraceQuery};
+use crate::types::{
+    BillingMode, CallerContext, NormalizedUsage, QuotaWindow, TelemetrySink, TraceQuery,
+};
 use chrono::{TimeZone, Utc};
 use serde_json::json;
 use std::collections::HashMap;
+
+fn test_pipeline(store: Arc<MemoryStore>) -> Result<TelemetryPipeline, GatewayError> {
+    let archive = ArchiveClient::new(ArchiveConfig {
+        endpoint: None,
+        bucket: "llm-archive".to_owned(),
+        access_key: None,
+        secret_key: None,
+        region: "us-east-1".to_owned(),
+        extra_secrets: Vec::new(),
+    })?;
+    let otlp = OtlpTraceExporter::new(None, "llm-gateway".to_owned(), Vec::new())?;
+    Ok(TelemetryPipeline::new(store, archive, otlp))
+}
 
 #[test]
 fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn std::error::Error>> {
@@ -89,6 +104,13 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
             period: BudgetPeriod::Weekly,
         },
     );
+    metrics.record_budget_utilization(BudgetScope::Provider, "openai", BudgetPeriod::Daily, 0.8);
+    metrics.record_budget_utilization(
+        BudgetScope::VirtualKey,
+        "scout-backend",
+        BudgetPeriod::Monthly,
+        0.5,
+    );
     metrics.record_unrecorded_tunnel("api2.cursor.sh", UnrecordedReason::Passthrough);
     metrics.record_fallback_attempt(FallbackAttempt {
         from: Provider::Openai,
@@ -130,6 +152,8 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
     for line in [
         r#"gateway_budget_rejected_total{provider="openai",caller="scout-backend",reason="budget_daily"} 1"#.to_owned(),
         r#"gateway_budget_soft_limit_exceeded_total{provider="openai",caller="scout-backend",scope="provider",period="weekly"} 1"#.to_owned(),
+        r#"gateway_budget_utilization_ratio{scope="provider",target="openai",period="daily"} 0.8"#.to_owned(),
+        r#"gateway_budget_utilization_ratio{scope="virtual_key",target="scout-backend",period="monthly"} 0.5"#.to_owned(),
         r#"gateway_fallback_attempts_total{from_provider="openai",to_provider="groq",reason="http_503",outcome="served"} 1"#.to_owned(),
         r#"gateway_connect_unrecorded_total{host="api2.cursor.sh",reason="passthrough"} 1"#.to_owned(),
         r#"gateway_archive_body_cuts_total{reason="capture_full"} 0"#.to_owned(),
@@ -146,16 +170,7 @@ fn renders_every_prometheus_metric_with_bounded_labels() -> Result<(), Box<dyn s
 #[tokio::test]
 async fn telemetry_pipeline_persists_archive_and_quota() -> Result<(), Box<dyn std::error::Error>> {
     let store = Arc::new(MemoryStore::new());
-    let archive = ArchiveClient::new(ArchiveConfig {
-        endpoint: None,
-        bucket: "llm-archive".to_owned(),
-        access_key: None,
-        secret_key: None,
-        region: "us-east-1".to_owned(),
-        extra_secrets: Vec::new(),
-    })?;
-    let otlp = OtlpTraceExporter::new(None, "llm-gateway".to_owned(), Vec::new())?;
-    let pipeline = TelemetryPipeline::new(store.clone(), archive, otlp);
+    let pipeline = test_pipeline(store.clone())?;
 
     let ts = Utc
         .with_ymd_and_hms(2026, 12, 16, 6, 3, 16)
@@ -220,5 +235,107 @@ async fn telemetry_pipeline_persists_archive_and_quota() -> Result<(), Box<dyn s
     pipeline.finish(TELEMETRY_LIMIT).await;
     let traces = store.query_traces(TraceQuery::default()).await?;
     assert_eq!(traces.len(), 6, "what is queued is written before the end");
+    Ok(())
+}
+
+#[tokio::test]
+async fn refreshes_budget_utilization_ratios_and_clears_stale_series()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::attribution::{NewSpendEvent, build_spend_event};
+    use crate::types::CreateVirtualKeyInput;
+    use crate::types::admin::AdminStore;
+    use crate::types::limits::{LimitStore, SharedBudgetEnforcement};
+
+    let store = Arc::new(MemoryStore::new());
+    let key = store
+        .create_virtual_key(
+            CreateVirtualKeyInput {
+                name: "orange".to_owned(),
+                workload: "orange".to_owned(),
+                owner: "jerred".to_owned(),
+                ..Default::default()
+            },
+            "gw_orange".to_owned(),
+            "hash_orange".to_owned(),
+        )
+        .await?;
+    store
+        .upsert_budget(key.id, BudgetPeriod::Monthly, Some(16.0), 20.0)
+        .await?;
+    let shared_openai = store
+        .upsert_shared_budget(
+            Some(Provider::Openai),
+            BudgetPeriod::Daily,
+            Some(20.0),
+            40.0,
+        )
+        .await?;
+    store
+        .upsert_shared_budget(None, BudgetPeriod::Daily, Some(35.0), 70.0)
+        .await?;
+    // Warning-only shared budgets do not enforce a hard limit and must not emit utilization ratio.
+    store
+        .upsert_shared_budget_with_enforcement(
+            Some(Provider::Anthropic),
+            BudgetPeriod::Monthly,
+            Some(10.0),
+            20.0,
+            SharedBudgetEnforcement {
+                warning_only: true,
+                ..Default::default()
+            },
+        )
+        .await?;
+
+    store
+        .record_spend(build_spend_event(NewSpendEvent {
+            caller: &CallerContext {
+                virtual_key_id: Some(key.id),
+                caller: key.name.clone(),
+                host: "cluster".to_owned(),
+                ..Default::default()
+            },
+            trace_id: None,
+            billing_mode: BillingMode::Api,
+            provider: Provider::Openai,
+            model: "gpt-6-luna".to_owned(),
+            usage: NormalizedUsage::default(),
+            cost_usd: 15.0,
+            cost_basis: Some(CostBasis::Catalog),
+            status_code: 200,
+            duration_ms: 100,
+            created_at: Utc::now(),
+        }))
+        .await?;
+
+    let pipeline = test_pipeline(store.clone())?;
+
+    let first = pipeline.scrape_metrics().await?;
+    assert!(
+        first.contains(
+            r#"gateway_budget_utilization_ratio{scope="virtual_key",target="orange",period="monthly"} 0.75"#
+        ),
+        "{first}"
+    );
+    assert!(
+        first.contains(
+            r#"gateway_budget_utilization_ratio{scope="provider",target="openai",period="daily"} 0.375"#
+        ),
+        "{first}"
+    );
+    assert!(first.contains(
+        r#"gateway_budget_utilization_ratio{scope="global",target="all",period="daily"}"#
+    ));
+    assert!(!first.contains(r#"target="anthropic""#));
+
+    // Removing a budget or disabling a key clears its stale utilization gauge on the next scrape.
+    store.delete_shared_budget(shared_openai.id).await?;
+    store.set_virtual_key_enabled(key.id, false).await?;
+    let second = pipeline.scrape_metrics().await?;
+    assert!(!second.contains(r#"target="openai""#), "{second}");
+    assert!(!second.contains(r#"target="orange""#), "{second}");
+    assert!(second.contains(r#"target="all""#), "{second}");
+
+    pipeline.finish(TELEMETRY_LIMIT).await;
     Ok(())
 }

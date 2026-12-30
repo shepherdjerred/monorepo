@@ -123,7 +123,7 @@ pub async fn run_gateway() -> TestResult {
         ..CreateVirtualKeyInput::default()
     };
     store.create_virtual_key(input, prefix, hash).await?;
-    let policy = Arc::new(PolicyEngine::new(store.clone()));
+    let policy = Arc::new(PolicyEngine::new(store.clone()).with_catalog(catalog.clone()));
     let state = ReverseProxyState::new(config, store, policy, catalog, telemetry)?;
     let http = serve(router(Arc::new(state))).await?;
     println!(
