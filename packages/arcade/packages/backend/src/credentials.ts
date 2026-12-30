@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDiscordAuthRejection } from "@shepherdjerred/discord-stream-lifecycle/pool/selfbot-client";
 
 const CredentialsSchema = z.strictObject({
   botToken: z.string().trim().min(1),
@@ -36,17 +37,22 @@ export function readCredentials(
 
 export async function startArcadePool(
   pool: {
-    start: () => Promise<void>;
+    start: (allowEmptyOn?: (error: unknown) => boolean) => Promise<void>;
     size: () => number;
     userIds: () => ReadonlySet<string>;
   },
   excludedIds: Set<string>,
-) {
-  await pool.start();
+): Promise<boolean> {
+  await pool.start(isDiscordAuthRejection);
+  const size = pool.size();
+  if (size === 0) {
+    return false;
+  }
   const ids = pool.userIds();
-  if (ids.size !== pool.size())
+  if (ids.size !== size)
     throw new Error(
       "Arcade streaming pool contains duplicate Discord accounts",
     );
   for (const id of ids) excludedIds.add(id);
+  return true;
 }

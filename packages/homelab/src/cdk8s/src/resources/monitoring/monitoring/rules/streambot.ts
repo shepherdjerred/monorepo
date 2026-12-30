@@ -14,6 +14,36 @@ import { escapePrometheusTemplate } from "./shared.ts";
  *   3. JS-side queue accumulation (heap growth, external/heap ratio) — catches the symptom
  *   4. send-path lateness (drop_frames, frametime ratio) — catches what the viewer actually sees
  */
+const STREAMBOT_HEALTH_RULES = [
+  {
+    alert: "StreambotEventLoopLag",
+    expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+      "streambot_nodejs_eventloop_lag_p99_seconds > 0.1",
+    ),
+    for: "2m",
+    labels: { severity: "warning", category: "streaming" },
+    annotations: {
+      summary: "Streambot main thread is lagging and freezing video",
+      description: escapePrometheusTemplate(
+        "Streambot's p99 event-loop lag has exceeded 100 ms for 2 minutes, delaying the RTP send loop and causing video freezes for Discord viewers. Check Streambot heap size, external buffer growth, and pod CPU throttling to find what is blocking the event loop.",
+      ),
+    },
+  },
+  {
+    alert: "StreambotUserbotPoolEmpty",
+    expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+      'max(streambot_userbot_pool_ready{namespace="media"}) == 0',
+    ),
+    for: "2m",
+    labels: { severity: "critical", category: "streaming" },
+    annotations: {
+      summary: "Streambot has zero logged-in Discord playback userbots",
+      description:
+        "Streambot has 0 ready Discord playback userbots for at least 2 minutes (either startup 4004 auth rejection or post-READY session invalidation). Command bot and web remain up, but playback is unavailable. Check Streambot logs and Discord userbot credentials.",
+    },
+  },
+];
+
 export function getStreambotRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
     {
@@ -339,20 +369,7 @@ export function getStreambotRuleGroups(): PrometheusRuleSpecGroups[] {
         // Event-loop p99 stalls > 100 ms typically align with V8/JSC major GC pauses on a
         // multi-GB heap; at 30 fps a 100 ms stall queues 3 frames, which Discord's receiver
         // jitter buffer amplifies into a viewer-visible freeze.
-        {
-          alert: "StreambotEventLoopLag",
-          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "streambot_nodejs_eventloop_lag_p99_seconds > 0.1",
-          ),
-          for: "2m",
-          labels: { severity: "warning", category: "streaming" },
-          annotations: {
-            summary: "Streambot main thread is lagging and freezing video",
-            description: escapePrometheusTemplate(
-              "Streambot's p99 event-loop lag has exceeded 100 ms for 2 minutes, delaying the RTP send loop and causing video freezes for Discord viewers. Check Streambot heap size, external buffer growth, and pod CPU throttling to find what is blocking the event loop.",
-            ),
-          },
-        },
+        ...STREAMBOT_HEALTH_RULES,
       ],
     },
   ];

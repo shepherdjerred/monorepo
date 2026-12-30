@@ -4488,7 +4488,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "prometheus/prod/6",
-      "configurationRevisionId": "prometheus/prod/26"
+      "configurationRevisionId": "prometheus/prod/27"
     },
     {
       "id": "prometheus-adapter/prod",

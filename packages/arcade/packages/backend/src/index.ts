@@ -1,4 +1,5 @@
 import { buildRedactionSpanProcessor } from "@shepherdjerred/llm-observability";
+import { Gauge } from "prom-client";
 import { Client, GatewayIntentBits } from "discord.js";
 import {
   initFeatureFlags,
@@ -146,10 +147,20 @@ bot.on("error", (error) => {
     operation: "discord.client_error",
   });
 });
+const arcadeUserbotPoolReady = new Gauge({
+  name: "arcade_userbot_pool_ready",
+  help: "Number of logged-in Discord streaming userbots currently ready in the Arcade pool",
+  registers: [registry],
+});
+arcadeUserbotPoolReady.set(0);
+
 const pool = new UserbotPool({
   tokens: credentials.streamingTokens,
   factory: createSelfbotPooledUserbotFactory(),
   logger,
+  onChange: (size) => {
+    arcadeUserbotPoolReady.set(size);
+  },
 });
 const excludedIds = new Set(readPeerUserbotIds());
 const access = new BotAccess(bot, excludedIds);
@@ -274,7 +285,18 @@ try {
       throw new Error(
         "Arcade bot and OAuth application identities do not match",
       );
-    await startArcadePool(pool, excludedIds);
+    const playbackAvailable = await startArcadePool(pool, excludedIds);
+    arcadeUserbotPoolReady.set(pool.size());
+    if (!playbackAvailable) {
+      const degradedError = new Error(
+        "Arcade playback is unavailable because Discord rejected every streaming userbot login (4004)",
+      );
+      logger.error(degradedError.message);
+      reportGameError(degradedError, {
+        component: "arcade",
+        operation: "startup.pool",
+      });
+    }
     await registerCommands({
       bot,
       application,

@@ -23,6 +23,8 @@ export const INCIDENT_ALERTNAMES = [
   "MergeConfigExtensionErrors",
   "MergeTickStale",
   "MergeQueueBacklogGrowing",
+  "ArcadeUserbotPoolEmpty",
+  "StreambotUserbotPoolEmpty",
 ] as const;
 
 export const INCIDENT_ALERT_RECEIVER = "incidents";

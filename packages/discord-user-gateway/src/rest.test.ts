@@ -1,14 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import { DiscordUserGatewayClient } from "./index.ts";
 import {
+  DEFAULT_GATEWAY_URL,
   GATEWAY_OPCODES,
   WS_READY_STATE_OPEN,
   type GatewaySocketLike,
 } from "./protocol.ts";
-import { DiscordRestError, postStreamPreview } from "./rest.ts";
+import {
+  DiscordRateLimitError,
+  DiscordRestError,
+  discordRestRequest,
+  fetchGatewayUrl,
+  postStreamPreview,
+} from "./rest.ts";
 
-describe("postStreamPreview", () => {
-  it("POSTs the base64 data URL to the encoded v9 stream preview endpoint", async () => {
+describe("Discord REST client & postStreamPreview", () => {
+  it("POSTs the base64 data URL with X-Super-Properties and browser headers", async () => {
     const fetchMock = vi.fn(
       (_input: string, _init?: RequestInit): Promise<Response> =>
         Promise.resolve(new Response(null, { status: 204 })),
@@ -22,19 +29,21 @@ describe("postStreamPreview", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(
       "https://discord.com/api/v9/streams/guild%3A111%3A222%3A333/preview",
-      {
-        method: "POST",
-        headers: {
-          Authorization: "my-secret-token",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          thumbnail: "data:image/jpeg;base64,AAAA",
-        }),
-      },
     );
+    expect(init?.method).toBe("POST");
+    expect(init?.body).toBe(
+      JSON.stringify({ thumbnail: "data:image/jpeg;base64,AAAA" }),
+    );
+    const headers = new Headers(init?.headers);
+    expect(headers.get("Authorization")).toBe("my-secret-token");
+    expect(headers.get("Content-Type")).toBe("application/json");
+    expect(headers.get("Origin")).toBe("https://discord.com");
+    expect(headers.get("Referer")).toBe("https://discord.com/channels/@me");
+    expect(headers.get("X-Super-Properties")).toMatch(/^[a-z0-9+/]+=*$/i);
+    expect(headers.get("User-Agent")).toContain("Chrome/");
   });
 
   it("respects custom apiBaseUrl and strips trailing slashes", async () => {
@@ -84,6 +93,55 @@ describe("postStreamPreview", () => {
     }
   });
 
+  it("throws DiscordRateLimitError on HTTP 429 with retry_after metadata", async () => {
+    const fetchMock = vi.fn((): Promise<Response> =>
+      Promise.resolve(
+        Response.json(
+          { retry_after: 1.5, global: false },
+          {
+            status: 429,
+            headers: { "x-ratelimit-limit": "5" },
+          },
+        ),
+      ),
+    );
+
+    let caught: unknown;
+    try {
+      await discordRestRequest({
+        path: "/channels/123/messages",
+        method: "POST",
+        token: "tok",
+        body: { content: "hi" },
+        fetchImpl: fetchMock,
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(DiscordRateLimitError);
+    if (caught instanceof DiscordRateLimitError) {
+      expect(caught.status).toBe(429);
+      expect(caught.timeout).toBe(1500);
+      expect(caught.limit).toBe(5);
+      expect(caught.global).toBe(false);
+      expect(caught.method).toBe("POST");
+      expect(caught.path).toBe("/channels/123/messages");
+    }
+  });
+
+  it("fetchGatewayUrl returns normalized v9 JSON gateway URL", async () => {
+    const fetchMock = vi.fn((): Promise<Response> =>
+      Promise.resolve(Response.json({ url: "wss://gateway-edge.discord.gg" })),
+    );
+
+    const url = await fetchGatewayUrl({
+      token: "tok",
+      fetchImpl: fetchMock,
+    });
+    expect(url).toBe("wss://gateway-edge.discord.gg/?v=9&encoding=json");
+  });
+
   it("DiscordUserGatewayClient.postStreamPreview requires login and delegates with active token", async () => {
     const fetchMock = vi.fn(
       (_input: string, _init?: RequestInit): Promise<Response> =>
@@ -95,6 +153,8 @@ describe("postStreamPreview", () => {
       close: vi.fn(),
     });
     const client = new DiscordUserGatewayClient({
+      gatewayUrl: DEFAULT_GATEWAY_URL,
+      resolveBuildNumber: () => Promise.resolve(700_817),
       fetchImpl: fetchMock,
       createWebSocket: (): GatewaySocketLike => socket,
     });
@@ -104,6 +164,10 @@ describe("postStreamPreview", () => {
     ).rejects.toThrow("not logged in");
 
     const loginPromise = client.login("active-token");
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
     socket.dispatchEvent(
       new MessageEvent("message", {
         data: JSON.stringify({
@@ -132,15 +196,14 @@ describe("postStreamPreview", () => {
       "guild:1:2:3",
       "data:image/jpeg;base64,ZZZZ",
     );
-    expect(fetchMock).toHaveBeenCalledWith(
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(
       "https://discord.com/api/v9/streams/guild%3A1%3A2%3A3/preview",
-      expect.objectContaining({
-        headers: {
-          Authorization: "active-token",
-          "Content-Type": "application/json",
-        },
-      }),
     );
+    const headers = new Headers(init?.headers);
+    expect(headers.get("Authorization")).toBe("active-token");
+    expect(headers.get("Content-Type")).toBe("application/json");
+    expect(headers.get("X-Super-Properties")).toMatch(/^[a-z0-9+/]+=*$/i);
 
     client.destroy();
   });

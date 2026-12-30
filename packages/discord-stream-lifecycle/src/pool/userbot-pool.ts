@@ -42,18 +42,25 @@ const noopLogger: UserbotPoolLogger = {
  */
 export class UserbotPool<TUserbot extends PooledUserbot> {
   private readonly entries: UserbotEntry<TUserbot>[] = [];
+  private readonly unsubscribers = new Map<
+    UserbotEntry<TUserbot>,
+    () => void
+  >();
   private readonly tokens: readonly string[];
   private readonly factory: PooledUserbotFactory<TUserbot>;
   private readonly log: UserbotPoolLogger;
+  private readonly onChange: ((size: number) => void) | undefined;
 
   constructor(params: {
     tokens: readonly string[];
     factory: PooledUserbotFactory<TUserbot>;
     logger?: UserbotPoolLogger;
+    onChange?: (size: number) => void;
   }) {
     this.tokens = params.tokens;
     this.factory = params.factory;
     this.log = params.logger ?? noopLogger;
+    this.onChange = params.onChange;
   }
 
   /**
@@ -63,27 +70,20 @@ export class UserbotPool<TUserbot extends PooledUserbot> {
    */
   async start(allowEmptyOn?: (error: unknown) => boolean): Promise<void> {
     const results = await Promise.allSettled(
-      this.tokens.map(async (token) => {
-        const userbot = this.factory(token);
-        await userbot.login();
-        const entry: UserbotEntry<TUserbot> = {
-          userbot,
-          guildIds: new Set(userbot.guildIds()),
-          busy: false,
-        };
-        return entry;
-      }),
+      this.tokens.map((token) => this.loginCandidate(token)),
     );
 
     for (const result of results) {
       if (result.status === "fulfilled") {
-        this.entries.push(result.value);
+        this.admitCandidate(result.value);
       } else {
         this.log.warn("userbot failed to log in; skipping", {
           error: errorMessage(result.reason),
         });
       }
     }
+
+    this.onChange?.(this.entries.length);
 
     if (this.entries.length === 0) {
       if (
@@ -108,6 +108,57 @@ export class UserbotPool<TUserbot extends PooledUserbot> {
       size: this.entries.length,
       guilds: this.serveableGuildIds().size,
     });
+  }
+
+  private async loginCandidate(token: string) {
+    const userbot = this.factory(token);
+    let invalidated = false;
+    let insertedEntry: UserbotEntry<TUserbot> | null = null;
+    const unsubscribe = userbot.onInvalidated?.(() => {
+      invalidated = true;
+      if (insertedEntry !== null) {
+        this.evict(insertedEntry);
+      }
+    });
+    try {
+      await userbot.login();
+    } catch (error) {
+      unsubscribe?.();
+      throw error;
+    }
+    const entry: UserbotEntry<TUserbot> = {
+      userbot,
+      guildIds: new Set(userbot.guildIds()),
+      busy: false,
+    };
+    return {
+      entry,
+      unsubscribe,
+      isInvalidated: () => invalidated,
+      attach: () => {
+        insertedEntry = entry;
+      },
+    };
+  }
+
+  private admitCandidate(candidate: {
+    readonly entry: UserbotEntry<TUserbot>;
+    readonly unsubscribe: (() => void) | undefined;
+    readonly isInvalidated: () => boolean;
+    readonly attach: () => void;
+  }): void {
+    if (candidate.isInvalidated()) {
+      candidate.unsubscribe?.();
+      this.log.warn(
+        "userbot invalidated during startup before pool ready; skipping",
+      );
+      return;
+    }
+    candidate.attach();
+    this.entries.push(candidate.entry);
+    if (candidate.unsubscribe !== undefined) {
+      this.unsubscribers.set(candidate.entry, candidate.unsubscribe);
+    }
   }
 
   /** Acquire a free userbot that is a member of `guildId`, or null if none available. */
@@ -163,7 +214,30 @@ export class UserbotPool<TUserbot extends PooledUserbot> {
 
   /** Log every userbot out. Idempotent — safe to call on shutdown. */
   async destroy(): Promise<void> {
-    await Promise.all(this.entries.map((entry) => entry.userbot.destroy()));
+    for (const unsubscribe of this.unsubscribers.values()) {
+      unsubscribe();
+    }
+    this.unsubscribers.clear();
+    const toDestroy = this.entries.splice(0);
+    this.onChange?.(0);
+    await Promise.all(toDestroy.map((entry) => entry.userbot.destroy()));
+  }
+
+  private evict(entry: UserbotEntry<TUserbot>): void {
+    const index = this.entries.indexOf(entry);
+    if (index === -1) {
+      return;
+    }
+    this.entries.splice(index, 1);
+    const unsubscribe = this.unsubscribers.get(entry);
+    if (unsubscribe !== undefined) {
+      unsubscribe();
+      this.unsubscribers.delete(entry);
+    }
+    this.log.warn("userbot session invalidated; evicted from pool", {
+      remaining: this.entries.length,
+    });
+    this.onChange?.(this.entries.length);
   }
 }
 

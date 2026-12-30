@@ -43,6 +43,19 @@ export function getDiscordPlaysGoalRuleGroups(): PrometheusRuleSpecGroups[] {
               "A Discord Plays Pokemon goal Codex session is running while the Go-Live broadcast is offline, spending model tokens with no live stream or voice-channel controls. Check the Stream Health dashboard and Arcade controller logs to restore the broadcast or terminate the orphaned goal.",
           },
         },
+        {
+          alert: "ArcadeUserbotPoolEmpty",
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            'max(arcade_userbot_pool_ready{namespace="arcade"}) == 0',
+          ),
+          for: "2m",
+          labels: { severity: "critical", category: "discord-plays" },
+          annotations: {
+            summary: "Arcade has zero logged-in Discord streaming userbots",
+            description:
+              "Arcade has 0 ready Discord streaming userbots for at least 2 minutes (either startup 4004 auth rejection or post-READY session invalidation). Web and commands remain up, but no game stream can start. Check Arcade logs and Discord userbot credentials.",
+          },
+        },
       ],
     },
   ];

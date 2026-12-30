@@ -1,5 +1,18 @@
-import { DiscordUserGatewayClient } from "@shepherdjerred/discord-user-gateway";
+import {
+  DiscordGatewayCloseError,
+  DiscordUserGatewayClient,
+} from "@shepherdjerred/discord-user-gateway";
 import type { PooledUserbot, PooledUserbotFactory } from "./pooled-userbot.ts";
+
+/** True when Discord rejected a userbot login with non-resumable close code 4004. */
+export function isDiscordAuthRejection(error: unknown): boolean {
+  return error instanceof DiscordGatewayCloseError && error.code === 4004;
+}
+
+/** Construct a synthetic Discord 4004 auth rejection error (for unit tests). */
+export function createDiscordAuthRejectionError(): Error {
+  return new DiscordGatewayCloseError(4004);
+}
 
 /**
  * Default `PooledUserbot` implementation backed by `@shepherdjerred/discord-user-gateway`.
@@ -33,6 +46,12 @@ export function createSelfbotPooledUserbot(
       return id;
     },
     guildIds: () => [...client.guildIds()],
+    onInvalidated: (listener) => {
+      client.on("invalidated", listener);
+      return () => {
+        client.off("invalidated", listener);
+      };
+    },
     destroy: async () => {
       client.destroy();
       await Promise.resolve();

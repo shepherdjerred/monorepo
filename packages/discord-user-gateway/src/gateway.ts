@@ -13,27 +13,37 @@ export type HeartbeatControllerHooks = {
   readonly sendHeartbeat: (payload: GatewayWsBroadcastPayload) => void;
   readonly getSequence: () => number | null;
   readonly onZombie: () => void;
+  readonly random?: () => number;
 };
 
 /**
- * Manages Discord Gateway v9 heartbeat ticks and detects missed `HEARTBEAT_ACK`
- * frames (zombie connections).
+ * Manages Discord Gateway v9 heartbeat ticks (including initial spec jitter)
+ * and detects missed `HEARTBEAT_ACK` frames (zombie connections).
  */
 export class GatewayHeartbeatController {
   private readonly hooks: HeartbeatControllerHooks;
+  private readonly random: () => number;
+  private jitterTimer: ReturnType<typeof setTimeout> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private ackPending = false;
 
   constructor(hooks: HeartbeatControllerHooks) {
     this.hooks = hooks;
+    this.random = hooks.random ?? (() => Math.random());
   }
 
   start(intervalMs: number): void {
     this.stop();
     this.ackPending = false;
-    this.timer = setInterval(() => {
+    const jitter = Math.min(0.99, Math.max(0.01, this.random()));
+    const initialDelayMs = Math.max(1, Math.floor(intervalMs * jitter));
+    this.jitterTimer = setTimeout(() => {
+      this.jitterTimer = null;
       this.onTick();
-    }, intervalMs);
+      this.timer = setInterval(() => {
+        this.onTick();
+      }, intervalMs);
+    }, initialDelayMs);
   }
 
   acknowledge(): void {
@@ -48,6 +58,10 @@ export class GatewayHeartbeatController {
   }
 
   stop(): void {
+    if (this.jitterTimer !== null) {
+      clearTimeout(this.jitterTimer);
+      this.jitterTimer = null;
+    }
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -156,6 +170,7 @@ export type GatewayTransportOptions = {
   readonly onClose: (event: ShardDisconnectEvent) => void;
   readonly onError: (error: Error) => void;
   readonly onZombie: () => void;
+  readonly random?: () => number;
 };
 
 /**
@@ -175,13 +190,14 @@ export class GatewayTransport {
       },
       getSequence: options.getSequence,
       onZombie: options.onZombie,
+      ...(options.random === undefined ? {} : { random: options.random }),
     });
   }
 
-  connect(url: string): void {
+  connect(url: string, headers?: Readonly<Record<string, string>>): void {
     this.closeActiveSession(RESUMABLE_CLOSE_CODE, "Reconnecting");
     this.activeSession = new GatewaySocketSession(
-      this.options.createWebSocket(url),
+      this.options.createWebSocket(url, headers),
       {
         onMessage: this.options.onMessage,
         onClose: (event) => {

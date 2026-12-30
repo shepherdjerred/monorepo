@@ -12,7 +12,9 @@ import { parseAllDocuments, stringify } from "yaml";
 import { z } from "zod";
 import { chartValidationValues } from "homelab/scripts/helm/helm-delivery-publication.ts";
 import { deliveryAlertRules } from "@shepherdjerred/homelab/cdk8s/src/resources/delivery/monitoring.ts";
+import { getDiscordPlaysGoalRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/discord-plays-goal.ts";
 import { getMergeRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/merge/merge.ts";
+import { getStreambotRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/streambot.ts";
 import { INCIDENT_ALERTNAMES } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/incidents-alerts.ts";
 import { HUB_EDITORIAL_PALETTE } from "@shepherdjerred/ops-model/email/themes.ts";
 
@@ -786,10 +788,14 @@ describe("Incidents auto-open route", () => {
     expect(receiver["email_configs"]).toBeUndefined();
   });
 
-  it("names only alerts Delivery and Merge rules define", () => {
+  it("names only alerts defined by Delivery, Merge, Arcade, and Streambot rules", () => {
     const defined = new Set([
       ...deliveryAlertRules(true).map((rule) => rule.alert),
-      ...getMergeRuleGroups().flatMap((group) =>
+      ...[
+        ...getMergeRuleGroups(),
+        ...getDiscordPlaysGoalRuleGroups(),
+        ...getStreambotRuleGroups(),
+      ].flatMap((group) =>
         (group.rules ?? []).flatMap((rule) =>
           rule.alert === undefined ? [] : [rule.alert],
         ),
