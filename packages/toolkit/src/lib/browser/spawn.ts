@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -22,6 +21,7 @@ import { withDaemonStartLock } from "@shepherdjerred/unix-socket-daemon";
 import { repoRoot } from "#lib/deployed/git.ts";
 import {
   attachRunningDaemon,
+  captureStartupStderr,
   cleanDeadDaemonFiles,
   cleanupFailedDaemonStart,
   dailyDaemonLogPath,
@@ -159,7 +159,7 @@ export function ensureBrowserDaemon(
       await rm(paths.statePath, { force: true });
 
       const heartbeatEnv = resolveBrowserHeartbeatEnv();
-      const child = spawn(bun, ["run", entry], {
+      const child = Bun.spawn([bun, "run", entry], {
         cwd: root,
         detached: true,
         stdio: ["ignore", "ignore", "pipe"],
@@ -172,25 +172,11 @@ export function ensureBrowserDaemon(
         },
       });
 
-      const startup: { error?: Error } = {};
-      child.once("error", (error) => {
-        startup.error = error;
-      });
-      let stderrBuf = "";
-      child.stderr.on("data", (chunk: Buffer) => {
-        if (stderrBuf.length < 4096) {
-          stderrBuf += chunk.toString("utf8");
-        }
-      });
+      const stderr = captureStartupStderr(child.stderr, 4096);
 
       try {
         const deadline = Date.now() + STARTUP_TIMEOUT_MS;
         while (Date.now() < deadline) {
-          if (startup.error !== undefined) {
-            throw new Error("Could not spawn the browser daemon", {
-              cause: startup.error,
-            });
-          }
           if (child.exitCode !== null || child.signalCode !== null) {
             await cleanupFailedDaemonStart({
               pid: child.pid,
@@ -199,7 +185,7 @@ export function ensureBrowserDaemon(
               statePath: paths.statePath,
             });
             throw new Error(
-              `browser daemon exited before readiness (${String(child.exitCode ?? child.signalCode)}): ${stderrBuf.trim() || "no stderr"}`,
+              `browser daemon exited before readiness (${String(child.exitCode ?? child.signalCode)}): ${stderr.text().trim() || "no stderr"}`,
             );
           }
           const status = await probeBrowserDaemonStatus();
@@ -207,9 +193,7 @@ export function ensureBrowserDaemon(
             assertBrowserProtocol(status);
             return { status, started: true };
           }
-          await new Promise((resolve) => {
-            setTimeout(resolve, 150);
-          });
+          await Bun.sleep(150);
         }
 
         await cleanupFailedDaemonStart({
@@ -219,10 +203,10 @@ export function ensureBrowserDaemon(
           statePath: paths.statePath,
         });
         throw new Error(
-          `browser daemon did not become ready within ${String(STARTUP_TIMEOUT_MS)}ms (pid ${String(child.pid)}). Logs: ${browserDaemonLogPath()}${stderrBuf.trim() ? `\n${stderrBuf.trim()}` : ""}`,
+          `browser daemon did not become ready within ${String(STARTUP_TIMEOUT_MS)}ms (pid ${String(child.pid)}). Logs: ${browserDaemonLogPath()}${stderr.text().trim() ? `\n${stderr.text().trim()}` : ""}`,
         );
       } finally {
-        child.stderr.destroy();
+        await stderr.cancel();
         child.unref();
       }
     },

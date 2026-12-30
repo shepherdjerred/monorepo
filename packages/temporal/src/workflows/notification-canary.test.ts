@@ -1,8 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { describe, expect, test } from "vitest";
 import type { ActivityReportInput } from "#shared/reports/report.ts";
-import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
+import {
+  createLeasedLocalTemporalEnvironment,
+  resolveMiseTemporalExecutable,
+} from "#lib/fixtures/temporal-lease.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { runWorkflowWithActivityWorker } from "./test-support.ts";
 
@@ -13,10 +15,7 @@ describe("beta daily notification canary", () => {
         namespace: "beta",
         executable: {
           type: "existing-path",
-          path: execFileSync("mise", ["which", "temporal"], {
-            encoding: "utf8",
-            windowsHide: true,
-          }).trim(),
+          path: resolveMiseTemporalExecutable(),
         },
       },
     });

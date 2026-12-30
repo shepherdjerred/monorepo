@@ -1,5 +1,3 @@
-import { spawn } from "node:child_process";
-
 export type SubprocessResult = {
   readonly stdout: string;
   readonly stderr: string;
@@ -29,16 +27,6 @@ function quoteWin32Arg(arg: string): string {
   return `"${arg.replaceAll(/(\\*)"/gu, String.raw`$1$1\"`).replaceAll(/(\\+)$/gu, "$1$1")}"`;
 }
 
-async function readStreamText(
-  stream: AsyncIterable<Uint8Array>,
-): Promise<string> {
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of stream) {
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
 async function runWindowsCmdSubprocess(
   cmdTarget: string,
   args: readonly string[],
@@ -53,28 +41,24 @@ async function runWindowsCmdSubprocess(
     throw new Error(`Executable not found: ${cmdTarget}`);
   }
   const commandLine = `"${[cmdTarget, ...args].map((arg) => quoteWin32Arg(arg)).join(" ")}"`;
-  const child = spawn(
-    Bun.env["ComSpec"] ?? "cmd.exe",
-    ["/d", "/s", "/c", commandLine],
+  const proc = Bun.spawn(
+    [Bun.env["ComSpec"] ?? "cmd.exe", "/d", "/s", "/c", commandLine],
     {
       windowsVerbatimArguments: true,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
       signal,
+      env: Bun.env,
       windowsHide: true,
     },
   );
-  const exitPromise = new Promise<number>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code) => {
-      resolve(code ?? 1);
-    });
-  });
   const [stdout, stderr, exitCode] = await Promise.all([
     onLine === undefined
-      ? readStreamText(child.stdout)
-      : readLines(child.stdout, onLine),
-    readStreamText(child.stderr),
-    exitPromise,
+      ? new Response(proc.stdout).text()
+      : readLines(proc.stdout, onLine),
+    new Response(proc.stderr).text(),
+    proc.exited,
   ]);
   return { stdout, stderr, exitCode };
 }

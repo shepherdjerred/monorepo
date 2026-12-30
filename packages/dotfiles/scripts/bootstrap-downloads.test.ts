@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 
 const repoRoot = path.resolve(import.meta.dir, "../../..");
 const source = (name: string) =>
@@ -33,9 +32,9 @@ async function runGcm(architecture: string, valid: boolean) {
   const input = valid
     ? section.replaceAll(/[0-9a-f]{64}/gu, fixtureHash)
     : section;
-  const result = spawnSync(
-    bashExecutable,
+  const result = Bun.spawnSync(
     [
+      bashExecutable,
       "-c",
       String.raw`
 set -eu
@@ -51,22 +50,29 @@ ${input}
 `,
     ],
     {
-      encoding: "utf8",
+      stdout: "pipe",
+      stderr: "pipe",
       env: { ...Bun.env, TEST_ARCH: architecture },
       windowsHide: true,
     },
   );
-  expect(result.status, result.stderr).toBe(0);
-  return result.stdout;
+  expect(result.exitCode, result.stderr.toString("utf8")).toBe(0);
+  return result.stdout.toString("utf8");
 }
 
 function runVerifiedSection(script: string, env: Record<string, string> = {}) {
   if (bashExecutable === null) throw new Error("bash unavailable");
-  return spawnSync(bashExecutable, ["-c", script], {
-    encoding: "utf8",
+  const result = Bun.spawnSync([bashExecutable, "-c", script], {
+    stdout: "pipe",
+    stderr: "pipe",
     env: { ...Bun.env, ...env },
     windowsHide: true,
   });
+  return {
+    status: result.exitCode,
+    stdout: result.stdout.toString("utf8"),
+    stderr: result.stderr.toString("utf8"),
+  };
 }
 
 function fisherHarness(body: string): string {

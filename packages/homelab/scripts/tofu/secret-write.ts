@@ -1,4 +1,3 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
@@ -103,16 +102,19 @@ async function readRawVaultItem(
 }
 
 /**
- * Bun implements child_process `"pipe"` descriptors with `socketpair` (`S_IFSOCK`).
+ * Bun implements `"pipe"` descriptors with `socketpair` (`S_IFSOCK`).
  * Linux `/proc/self/fd/3` refuses `open()` on sockets (`ENXIO`), whereas a shell
  * pipeline allocates a kernel `pipe(2)` (`S_IFIFO`) that `/dev/fd/3` can reopen
  * on both Linux and macOS while keeping stdin bound to `/dev/null`.
  */
 const OP_TEMPLATE_PIPE_BRIDGE =
-  '{ PATH="$PATH:/usr/bin:/bin" cat <&4; } | exec "$0" "$@" 3<&0 </dev/null 4<&-';
+  '{ PATH="$PATH:/usr/bin:/bin" cat; } | exec "$0" "$@" 3<&0 </dev/null';
 
-function killTemplateProcessTree(child: ChildProcess, detached: boolean): void {
-  if (detached && child.pid !== undefined) {
+function killTemplateProcessTree(
+  child: Bun.Subprocess,
+  detached: boolean,
+): void {
+  if (detached) {
     try {
       process.kill(-child.pid, "SIGKILL");
     } catch {
@@ -158,57 +160,51 @@ export async function editVaultItemTemplate(options: {
     "--format",
     "json",
   ];
-  const child = spawn(
-    "/bin/sh",
-    ["-c", OP_TEMPLATE_PIPE_BRIDGE, opExecutable, ...args],
-    {
-      cwd: repositoryRoot,
-      env,
-      detached: true,
-      stdio: ["ignore", "pipe", "pipe", "ignore", "pipe"],
-      windowsHide: true,
-    },
-  );
-  const input = child.stdio[4];
-  if (!input || !("end" in input)) {
-    killTemplateProcessTree(child, true);
-    throw new Error("Credential template pipe is unavailable.");
+  const payload = new TextEncoder().encode(JSON.stringify(options.template));
+  const failureMessage =
+    "1Password template update failed; no credential values were logged.";
+  let child: Bun.Subprocess<"pipe", "pipe", "pipe">;
+  try {
+    child = Bun.spawn(
+      ["/bin/sh", "-c", OP_TEMPLATE_PIPE_BRIDGE, opExecutable, ...args],
+      {
+        cwd: repositoryRoot,
+        env,
+        detached: true,
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      },
+    );
+  } catch {
+    throw new Error(failureMessage);
   }
-  input.on("error", () => {
+  try {
+    void child.stdin.write(payload);
+    void child.stdin.end();
+  } catch {
     // Suppress broken-pipe errors; non-zero exit handles failure.
-  });
-  input.end(JSON.stringify(options.template));
-  let output = "";
-  child.stdout?.setEncoding("utf8");
-  child.stdout?.on("data", (chunk: string) => {
-    output += chunk;
-  });
-  child.stderr?.resume();
+  }
   const timer = setTimeout(() => {
     killTemplateProcessTree(child, true);
   }, options.timeoutMs ?? 20_000);
   timer.unref();
-  let exitCode: number | null;
+  let output: string;
+  let exitCode: number;
   try {
-    exitCode = await new Promise<number | null>((resolve, reject) => {
-      child.once("close", (code) => {
-        resolve(code);
-      });
-      child.once("error", () => {
-        reject(new Error("spawn_failed"));
-      });
-    });
+    [output, , exitCode] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
   } catch {
-    throw new Error(
-      "1Password template update failed; no credential values were logged.",
-    );
+    throw new Error(failureMessage);
   } finally {
     clearTimeout(timer);
   }
-  if (exitCode !== 0)
-    throw new Error(
-      "1Password template update failed; no credential values were logged.",
-    );
+  if (exitCode !== 0 || child.signalCode !== null)
+    throw new Error(failureMessage);
   const vaultId = options.vaultId ?? VAULT_ID;
   const edited = parsePrivateJson(output, OpItemSchema);
   if (edited.vault !== undefined && edited.vault.id !== vaultId)

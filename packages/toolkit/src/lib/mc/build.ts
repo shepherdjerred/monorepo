@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -31,8 +30,8 @@ export async function runBuildCli(
   if (bun === null) {
     throw new Error("bun is required on PATH for toolkit mc build.");
   }
-  const child = spawn(bun, ["run", path.join(root, entry), ...args], {
-    stdio: "inherit",
+  const child = Bun.spawn([bun, "run", path.join(root, entry), ...args], {
+    stdio: ["inherit", "inherit", "inherit"],
     ...(entry === CAPTURE_ENTRY
       ? {
           env: {
@@ -44,16 +43,8 @@ export async function runBuildCli(
       : {}),
     windowsHide: true,
   });
-  return new Promise((resolve, reject) => {
-    child.on("error", reject);
-    child.on("exit", (code) => {
-      if (code === null) {
-        resolve(1);
-        return;
-      }
-      resolve(code);
-    });
-  });
+  const code = await child.exited;
+  return child.signalCode === null ? code : 1;
 }
 
 /** Appends a successful op to a build directory's op log; prints where. */

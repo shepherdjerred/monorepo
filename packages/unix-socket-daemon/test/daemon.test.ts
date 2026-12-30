@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import {
   mkdir,
   mkdtemp,
@@ -495,10 +494,23 @@ describe("withDaemonStartLock concurrency", () => {
           await rm(socketPath, { force: true });
           await rm(statePath, { force: true });
 
-          const child = spawn(
-            process.execPath,
-            ["run", entryScript, socketPath, statePath, spawnsLog, "120"],
-            { detached: true, stdio: "ignore", windowsHide: true },
+          const child = Bun.spawn(
+            [
+              process.execPath,
+              "run",
+              entryScript,
+              socketPath,
+              statePath,
+              spawnsLog,
+              "120",
+            ],
+            {
+              detached: true,
+              stdin: "ignore",
+              stdout: "ignore",
+              stderr: "ignore",
+              windowsHide: true,
+            },
           );
           trackPid(child.pid);
 
@@ -641,10 +653,23 @@ describe("daemon crash and timeout recovery", () => {
     const spawnsLog = path.join(dir, "spawns.log");
     const entryScript = await writeMockDaemonScript(dir);
 
-    const crashed = spawn(
-      process.execPath,
-      ["run", entryScript, socketPath, statePath, spawnsLog, "0"],
-      { detached: true, stdio: "ignore", windowsHide: true },
+    const crashed = Bun.spawn(
+      [
+        process.execPath,
+        "run",
+        entryScript,
+        socketPath,
+        statePath,
+        spawnsLog,
+        "0",
+      ],
+      {
+        detached: true,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        windowsHide: true,
+      },
     );
     const crashedPid = crashed.pid;
     expect(crashedPid).toBeDefined();
@@ -671,17 +696,30 @@ describe("daemon crash and timeout recovery", () => {
         await rm(socketPath, { force: true });
         await rm(statePath, { force: true });
 
-        const replacement = spawn(
-          process.execPath,
-          ["run", entryScript, socketPath, statePath, spawnsLog, "0"],
-          { detached: true, stdio: "ignore", windowsHide: true },
+        const replacement = Bun.spawn(
+          [
+            process.execPath,
+            "run",
+            entryScript,
+            socketPath,
+            statePath,
+            spawnsLog,
+            "0",
+          ],
+          {
+            detached: true,
+            stdin: "ignore",
+            stdout: "ignore",
+            stderr: "ignore",
+            windowsHide: true,
+          },
         );
         trackPid(replacement.pid);
         replacement.unref();
         await expect
           .poll(() => probeStatusPid(socketPath))
           .toBe(replacement.pid);
-        return replacement.pid ?? 0;
+        return replacement.pid;
       },
     );
 
@@ -706,9 +744,11 @@ describe("daemon crash and timeout recovery", () => {
     let spawnedPid: number | undefined;
     await expect(
       withDaemonStartLock({ lockPath, timeoutMs: 5000 }, async () => {
-        const child = spawn(process.execPath, ["run", wedgedScript], {
+        const child = Bun.spawn([process.execPath, "run", wedgedScript], {
           detached: true,
-          stdio: "ignore",
+          stdin: "ignore",
+          stdout: "ignore",
+          stderr: "ignore",
           windowsHide: true,
         });
         spawnedPid = child.pid;

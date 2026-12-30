@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { PassThrough } from "node:stream";
 import { prepareTestBroadcast } from "./lib/test-broadcast.ts";
@@ -77,11 +76,12 @@ function parseArgs(args: readonly string[]): Options {
 
 function requireFfmpeg(): void {
   for (const binary of ["ffmpeg", "ffprobe"]) {
-    const result = spawnSync(binary, ["-version"], {
-      encoding: "utf8",
+    const result = Bun.spawnSync([binary, "-version"], {
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
     });
-    if (result.status !== 0) {
+    if (result.exitCode !== 0) {
       throw new Error(`${binary} is required for stream latency calibration`);
     }
   }

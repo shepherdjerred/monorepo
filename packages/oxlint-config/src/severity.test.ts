@@ -6,7 +6,7 @@ import path from "node:path";
 import type { DummyRuleMap } from "oxlint";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { astroJsxA11yRules } from "./configs/accessibility.js";
-import { jsPluginBaseRules } from "./configs/base-rules.js";
+import { coreRules, jsPluginBaseRules } from "./configs/base-rules.js";
 import { reactRules } from "./configs/react.js";
 import { typescriptRules } from "./configs/typescript-rules.js";
 import { recommended } from "./index.js";
@@ -154,4 +154,37 @@ describe("the rules that were warnings fail a seeded violation", () => {
     },
     60_000,
   );
+
+  it("rejects node:child_process via no-restricted-imports", async () => {
+    const file = "child-process.ts";
+    await writeFile(
+      path.join(root, file),
+      'import { spawn } from "node:child_process";\nexport const run = spawn;\n',
+    );
+    await writeFile(
+      path.join(root, ".oxlintrc.json"),
+      JSON.stringify({
+        categories: { correctness: "off" },
+        rules: { "no-restricted-imports": coreRules["no-restricted-imports"] },
+      }),
+    );
+    const bin = path.join(packageRoot, "node_modules", ".bin");
+    const { stdout, status } = spawnSync(
+      path.join(bin, "oxlint"),
+      ["-f", "json", file],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          PATH: [bin, process.env.PATH].join(path.delimiter),
+        },
+        encoding: "utf8",
+        windowsHide: true,
+      },
+    );
+    expect(stdout).toContain('"code": "eslint(no-restricted-imports)"');
+    expect(stdout).toContain('"severity": "error"');
+    expect(stdout).toContain("Bun.spawn()");
+    expect(status).toBe(1);
+  });
 });

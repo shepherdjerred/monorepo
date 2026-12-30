@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import {
   ScheduleOverlapPolicy,
   WorkflowFailedError,
@@ -10,7 +9,10 @@ import {
   triggerRerun,
 } from "#activities/maintenance/schedule-reruns/core.ts";
 import { scheduleRerunServer } from "#activities/maintenance/schedule-reruns/activities.ts";
-import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
+import {
+  createLeasedLocalTemporalEnvironment,
+  resolveMiseTemporalExecutable,
+} from "#lib/fixtures/temporal-lease.ts";
 import type { RerunnableSchedule } from "#schedules/reruns/policy.ts";
 import type {
   ScheduleRerunPlan,
@@ -125,10 +127,7 @@ describe("a rerun against a Temporal server", () => {
       server: {
         executable: {
           type: "existing-path",
-          path: execFileSync("mise", ["which", "temporal"], {
-            encoding: "utf8",
-            windowsHide: true,
-          }).trim(),
+          path: resolveMiseTemporalExecutable(),
         },
       },
     });

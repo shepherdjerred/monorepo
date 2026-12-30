@@ -1,9 +1,11 @@
 import { Context } from "@temporalio/activity";
-import { execFileSync } from "node:child_process";
 import { Worker } from "@temporalio/worker";
 import { expect, test } from "vitest";
 import { z } from "zod";
-import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
+import {
+  createLeasedLocalTemporalEnvironment,
+  resolveMiseTemporalExecutable,
+} from "#lib/fixtures/temporal-lease.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { createDeliveryWorkers } from "#workflows/testing/delivery-workers.ts";
 import {
@@ -19,10 +21,7 @@ test("dedicated SDK poller preserves its own pending upgrade history; incompatib
     server: {
       executable: {
         type: "existing-path",
-        path: execFileSync("mise", ["which", "temporal"], {
-          encoding: "utf8",
-          windowsHide: true,
-        }).trim(),
+        path: resolveMiseTemporalExecutable(),
       },
     },
   });

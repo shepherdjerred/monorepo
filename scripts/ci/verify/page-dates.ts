@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { z } from "zod";
 
@@ -21,11 +20,18 @@ export async function pageDateEnvironment(
   const file = Bun.file(path.join(root, ".git", "ci-page-dates.json"));
   if (!(await file.exists())) return {};
   const input = receipt.parse(await file.json());
-  const head = execFileSync("git", ["rev-parse", "HEAD"], {
+  const result = Bun.spawnSync(["git", "rev-parse", "HEAD"], {
     cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
     windowsHide: true,
-    encoding: "utf8",
-  }).trim();
+  });
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `git rev-parse HEAD failed: ${result.stderr.toString("utf8")}`,
+    );
+  }
+  const head = result.stdout.toString("utf8").trim();
   if (input.commit !== head || (expected !== undefined && head !== expected))
     throw new Error("Documentation dates differ from the requested checkout");
   return {

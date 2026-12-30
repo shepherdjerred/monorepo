@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 export class FileLockError extends Error {
@@ -61,65 +60,62 @@ async function withLockHelper<T>(
   const first = paths[0];
   if (first === undefined) throw new FileLockError("unavailable");
   const batch = paths.length > 1;
-  const child = spawn(
-    "python3",
-    ["-I", "-u", helper, batch ? "--batch" : first],
-    {
-      stdio: ["pipe", "pipe", "ignore"],
-      // Python is a system runtime prerequisite; the helper inherits no application credentials.
-      env: {},
-      windowsHide: true,
-    },
-  );
-  const exited = new Promise<void>((resolve) => {
-    child.once("exit", () => {
-      resolve();
-    });
-    child.once("error", () => {
-      resolve();
-    });
-  });
-  let lost = false;
-  child.once("exit", () => {
-    lost = true;
-  });
-  child.once("error", () => {
-    lost = true;
-  });
+  let child: Bun.Subprocess<"pipe", "pipe", "ignore">;
   try {
-    await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => {
+    child = Bun.spawn(
+      ["python3", "-I", "-u", helper, batch ? "--batch" : first],
+      {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "ignore",
+        // Python is a system runtime prerequisite; the helper inherits no application credentials.
+        env: {},
+        windowsHide: true,
+      },
+    );
+  } catch {
+    throw new FileLockError("unavailable");
+  }
+  let lost = false;
+  const exited = (async () => {
+    await child.exited;
+    lost = true;
+  })();
+  const stdoutReader = child.stdout.getReader();
+  try {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const readLocked = async (): Promise<void> => {
+      for (;;) {
+        const { done, value } = await stdoutReader.read();
+        if (done) {
+          const code = await child.exited;
+          throw new FileLockError(code === 3 ? "busy" : "unavailable");
+        }
+        buffer += decoder.decode(value, { stream: true });
+        if (buffer === "locked\n") return;
+        if (buffer.length > 32) throw new FileLockError("unavailable");
+      }
+    };
+    if (batch) {
+      try {
+        void child.stdin.write(`${JSON.stringify(paths)}\n`);
+        void child.stdin.flush();
+      } catch {
+        throw new FileLockError("unavailable");
+      }
+    }
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
+      timeoutId = setTimeout(() => {
         reject(new FileLockError("unavailable"));
       }, 5000);
-      let buffer = "";
-      const finish = () => {
-        clearTimeout(timeout);
-      };
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (chunk: string) => {
-        buffer += chunk;
-        if (buffer === "locked\n") {
-          finish();
-          resolve();
-        } else if (buffer.length > 32) {
-          finish();
-          reject(new FileLockError("unavailable"));
-        }
-      });
-      child.once("error", () => {
-        finish();
-        reject(new FileLockError("unavailable"));
-      });
-      child.stdin.once("error", () => {
-        finish();
-        reject(new FileLockError("unavailable"));
-      });
-      child.once("exit", (code) => {
-        finish();
-        reject(new FileLockError(code === 3 ? "busy" : "unavailable"));
-      });
-      if (batch) child.stdin.write(`${JSON.stringify(paths)}\n`);
     });
+    try {
+      await Promise.race([readLocked(), timeoutPromise]);
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    }
     const assertHeld = () => {
       if (lost || child.exitCode !== null || child.signalCode !== null)
         throw new FileLockError("lost");
@@ -127,7 +123,16 @@ async function withLockHelper<T>(
     assertHeld();
     return await action(assertHeld);
   } finally {
-    child.stdin.destroy();
+    try {
+      await stdoutReader.cancel();
+    } catch {
+      // Stream may already be closed.
+    }
+    try {
+      void child.stdin.end();
+    } catch {
+      // Stdin may already be closed.
+    }
     child.kill("SIGTERM");
     await exited;
   }

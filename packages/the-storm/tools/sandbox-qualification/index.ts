@@ -5,7 +5,6 @@
  *
  * See qualify.ts for the contract and the README for the report schema.
  */
-import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -78,9 +77,9 @@ async function runSuite(
   try {
     // Its own process group, so the ceiling stops the script's shell, Vitest
     // and its workers together.
-    const child = spawn(
-      process.execPath,
+    const child = Bun.spawn(
       [
+        process.execPath,
         "run",
         SUITES[target.suite].script,
         "--reporter=default",
@@ -90,21 +89,16 @@ async function runSuite(
       {
         cwd: packageRoot,
         env: target.env,
-        stdio: ["ignore", "inherit", "inherit"],
+        stdin: "ignore",
+        stdout: "inherit",
+        stderr: "inherit",
         detached: true,
         windowsHide: true,
       },
     );
     const pid = child.pid;
-    if (pid === undefined) throw new Error("bun run did not start");
     running = pid;
     const state = { timedOut: false };
-    const exited = new Promise<number | null>((resolve, reject) => {
-      child.once("error", reject);
-      child.once("exit", (code) => {
-        resolve(code);
-      });
-    });
     const ceiling = setTimeout(() => {
       state.timedOut = true;
       killGroup(pid, "SIGTERM");
@@ -112,7 +106,7 @@ async function runSuite(
         killGroup(pid, "SIGKILL");
       }, KILL_GRACE_MS).unref();
     }, timeoutMs);
-    const exitCode = await exited;
+    const exitCode = await child.exited;
     clearTimeout(ceiling);
     running = undefined;
     const json = Bun.file(reportFile);
@@ -121,7 +115,11 @@ async function runSuite(
     const vitestJson: unknown = (await json.exists())
       ? await json.json()
       : null;
-    return { exitCode, timedOut: false, vitestJson };
+    return {
+      exitCode: child.signalCode === null ? exitCode : null,
+      timedOut: false,
+      vitestJson,
+    };
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

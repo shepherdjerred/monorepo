@@ -11,6 +11,13 @@ export default recommended({
       },
     },
     {
+      // Imported by Temporal workflow tests executed under Node.js (node vitest.mjs), where Bun is unavailable.
+      files: ["src/lib/fixtures/temporal-lease.ts"],
+      rules: {
+        "no-restricted-imports": "off",
+      },
+    },
+    {
       files: ["src/**/*.ts"],
       rules: {
         "custom-rules/no-restricted-syntax": [

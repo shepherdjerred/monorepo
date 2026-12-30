@@ -2,11 +2,13 @@ import { afterEach, expect, test } from "vitest";
 import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { withAdvisoryLock, withAdvisoryLocks } from "./advisory-lock.ts";
-import { ownedLockHelpers as helpers } from "./fixtures/lock-helper-processes.ts";
+import {
+  ownedLockHelpers as helpers,
+  waitForStdoutMarker,
+} from "./fixtures/lock-helper-processes.ts";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -21,9 +23,9 @@ async function fixture(count: number) {
   );
 }
 function assertKernelLocksHeld(paths: readonly string[]) {
-  execFileSync(
-    "python3",
+  const result = Bun.spawnSync(
     [
+      "python3",
       "-I",
       "-c",
       `
@@ -41,12 +43,18 @@ for path in json.load(sys.stdin):
 `,
     ],
     {
-      input: JSON.stringify(paths),
+      stdin: new TextEncoder().encode(JSON.stringify(paths)),
       env: {},
-      stdio: ["pipe", "pipe", "pipe"],
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
     },
   );
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `Expected every exact path to remain locked: ${result.stderr.toString("utf8")}`,
+    );
+  }
 }
 
 test("batches exclude legacy single-path locks and legacy locks exclude later batches", async () => {
@@ -148,43 +156,28 @@ await withAdvisoryLocks(${JSON.stringify(paths)}, async () => {
   console.log("locked");
   await new Promise(() => {});
 });`;
-  const child = spawn(process.execPath, ["--eval", script], {
-    stdio: ["ignore", "pipe", "pipe"],
+  const child = Bun.spawn([process.execPath, "--eval", script], {
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
     env: {},
     windowsHide: true,
   });
-  const exited = new Promise<void>((resolve) =>
-    child.once("exit", () => resolve()),
-  );
   try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error("Lock child did not become ready")),
-        3000,
-      );
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (text: string) => {
-        if (text.includes("locked\n")) {
-          clearTimeout(timer);
-          resolve();
-        }
-      });
-      child.once("error", (error) => {
-        clearTimeout(timer);
-        reject(error);
-      });
-      child.once("exit", () => {
-        clearTimeout(timer);
-        reject(new Error("Lock child exited before ready"));
-      });
+    await waitForStdoutMarker({
+      stdout: child.stdout,
+      marker: "locked\n",
+      timeoutMs: 3000,
+      eofMessage: "Lock child exited before ready",
+      timeoutMessage: "Lock child did not become ready",
     });
     assertKernelLocksHeld(paths);
     child.kill("SIGKILL");
-    await exited;
+    await child.exited;
     await delay(30);
     await withAdvisoryLocks(paths, async () => assertKernelLocksHeld(paths));
   } finally {
     child.kill("SIGKILL");
-    await exited;
+    await child.exited;
   }
 });

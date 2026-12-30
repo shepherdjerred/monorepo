@@ -4,8 +4,8 @@ import {
   type SDKMessage,
   type SDKResultMessage,
 } from "@anthropic-ai/claude-agent-sdk";
-import { spawn } from "node:child_process";
 import path from "node:path";
+import { spawnClaudeProcess } from "./claude-spawn.ts";
 import { traceClaudeAgent } from "@shepherdjerred/llm-observability/wrappers/claude-agent";
 import { register } from "#observability/metrics.ts";
 import { redactSecrets } from "#shared/redact.ts";
@@ -177,13 +177,7 @@ function queryOptions(
       if (command === undefined) {
         throw new Error("Claude provider command is empty");
       }
-      return spawn(command, args, {
-        cwd: options.cwd,
-        env: options.env,
-        signal: options.signal,
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
-      });
+      return spawnClaudeProcess(command, args, options);
     },
     ...(permissionMode === "bypassPermissions"
       ? { allowDangerouslySkipPermissions: true }

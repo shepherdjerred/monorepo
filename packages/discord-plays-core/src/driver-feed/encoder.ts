@@ -12,7 +12,6 @@
 // and ffmpeg runs out-of-process, so it does not contend with the Bun main thread
 // (where the emulator's ~30 ms p95 already sits against a 33 ms budget).
 
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import * as Sentry from "@sentry/bun";
 import type { Logger } from "#src/logger.ts";
 import { contributeGauge } from "#src/observability/gauge-contribution.ts";
@@ -32,6 +31,10 @@ import {
   DriverFeedLatencyTracker,
   type DriverFeedFrameTiming,
 } from "./latency-tracker.ts";
+import {
+  createFileSinkWritable,
+  type DriverFeedProcess,
+} from "./process-stdin.ts";
 
 /**
  * The sink's minimum: one frame in the pipe's read buffer and one queued. Any
@@ -227,11 +230,13 @@ export type DriverFeedEncoderCallbacks = {
 export type DriverFeedProcessFactory = (
   executable: string,
   args: string[],
-) => ChildProcessWithoutNullStreams;
+) => DriverFeedProcess;
 
 const spawnDriverFeedProcess: DriverFeedProcessFactory = (executable, args) =>
-  spawn(executable, args, {
-    stdio: ["pipe", "pipe", "pipe"],
+  Bun.spawn([executable, ...args], {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
     windowsHide: true,
   });
 
@@ -260,7 +265,7 @@ export class DriverFeedEncoder {
     },
   });
   private sink: LatestFrameSink<DriverFeedFrameTiming> | undefined;
-  private child: ChildProcessWithoutNullStreams | undefined;
+  private child: DriverFeedProcess | undefined;
   private stopping = false;
   /** Single-use: the reader carries stream state that must not span processes. */
   private started = false;
@@ -311,7 +316,16 @@ export class DriverFeedEncoder {
       hardwareAcceleration: this.options.hardwareAcceleration,
     });
 
-    const child = this.processFactory(executable, args);
+    let child: DriverFeedProcess;
+    try {
+      child = this.processFactory(executable, args);
+    } catch (error) {
+      this.logger.error("driver feed ffmpeg failed to spawn", error);
+      Sentry.captureException(error);
+      this.runningMetric.close();
+      this.bufferedMetric.close();
+      return;
+    }
     this.child = child;
     this.runningMetric.set(1);
 
@@ -328,65 +342,76 @@ export class DriverFeedEncoder {
       },
     });
     this.sink = sink;
-    sink.pipe(child.stdin);
-
-    child.stdout.on("data", (chunk: unknown) => {
-      // A stopped process can still have data queued in Node's stream. Its
-      // output belongs to the old session and must never reach the new hub.
-      if (this.child !== child || this.stopping) return;
-      if (!Buffer.isBuffer(chunk)) {
-        throw new TypeError("ffmpeg stdout emitted a non-Buffer chunk");
-      }
-      let units: AccessUnit[];
-      try {
-        units = this.reader.push(chunk);
-      } catch (error) {
-        // FLV has no resync point, so a framing error ends this encoder. The
-        // Go-Live stream is unaffected; the feed is down until the next session.
-        this.logger.error("driver feed output is not valid FLV", error);
-        Sentry.captureException(error);
-        this.stop();
-        return;
-      }
-      for (const unit of units) {
-        this.latency.unitReady();
-        driverFeedAccessUnitBytes.observe(unit.bytes.length);
-        this.callbacks.onAccessUnit(unit);
-      }
-    });
-    child.stderr.on("data", (chunk: unknown) => {
-      if (!Buffer.isBuffer(chunk)) {
-        throw new TypeError("ffmpeg stderr emitted a non-Buffer chunk");
-      }
-      this.logger.error("driver feed ffmpeg", {
-        stderr: chunk.toString().trim(),
-      });
-    });
-    child.stdin.on("error", (error) => {
+    const stdinWritable = createFileSinkWritable(child.stdin, (error) => {
       // EPIPE once ffmpeg exits is expected during teardown; anything else is not.
       if (this.stopping) return;
       this.logger.error("driver feed ffmpeg stdin failed", error);
     });
-    child.on("error", (error) => {
-      this.logger.error("driver feed ffmpeg failed to spawn", error);
-      Sentry.captureException(error);
-      this.markStopped(child);
-    });
-    child.on("exit", (code, signal) => {
-      if (!this.stopping) {
-        // Unexpected: log loudly but keep the Go-Live stream alive.
-        this.logger.error("driver feed ffmpeg exited unexpectedly", {
-          code,
-          signal,
-        });
-        Sentry.captureException(
-          new Error(
-            `driver feed ffmpeg exited unexpectedly (code=${String(code)} signal=${String(signal)})`,
-          ),
-        );
+    sink.pipe(stdinWritable);
+
+    void this.consumeStdout(child);
+    void this.consumeStderr(child);
+    void this.watchExit(child);
+  }
+
+  private async consumeStdout(child: DriverFeedProcess): Promise<void> {
+    try {
+      for await (const chunk of child.stdout) {
+        // A stopped process can still have data queued in the pipe. Its
+        // output belongs to the old session and must never reach the new hub.
+        if (this.child !== child || this.stopping) break;
+        let units: AccessUnit[];
+        try {
+          units = this.reader.push(Buffer.from(chunk));
+        } catch (error) {
+          // FLV has no resync point, so a framing error ends this encoder. The
+          // Go-Live stream is unaffected; the feed is down until the next session.
+          this.logger.error("driver feed output is not valid FLV", error);
+          Sentry.captureException(error);
+          this.stop();
+          return;
+        }
+        for (const unit of units) {
+          this.latency.unitReady();
+          driverFeedAccessUnitBytes.observe(unit.bytes.length);
+          this.callbacks.onAccessUnit(unit);
+        }
       }
-      this.markStopped(child);
-    });
+    } catch (error) {
+      if (!this.stopping) {
+        this.logger.error("driver feed stdout read failed", error);
+      }
+    }
+  }
+
+  private async consumeStderr(child: DriverFeedProcess): Promise<void> {
+    const decoder = new TextDecoder();
+    try {
+      for await (const chunk of child.stderr) {
+        this.logger.error("driver feed ffmpeg", {
+          stderr: decoder.decode(chunk, { stream: true }).trim(),
+        });
+      }
+    } catch {
+      // Stream closed during teardown.
+    }
+  }
+
+  private async watchExit(child: DriverFeedProcess): Promise<void> {
+    const code = await child.exited;
+    const signal = child.signalCode;
+    if (!this.stopping) {
+      this.logger.error("driver feed ffmpeg exited unexpectedly", {
+        code,
+        signal,
+      });
+      Sentry.captureException(
+        new Error(
+          `driver feed ffmpeg exited unexpectedly (code=${String(code)} signal=${String(signal)})`,
+        ),
+      );
+    }
+    this.markStopped(child);
   }
 
   /**
@@ -433,7 +458,7 @@ export class DriverFeedEncoder {
     this.markStopped(child);
   }
 
-  private markStopped(child: ChildProcessWithoutNullStreams): void {
+  private markStopped(child: DriverFeedProcess): void {
     // Ignore a late error/exit from a process that stop() already invalidated.
     // In particular it must not zero the process-global running gauge after a
     // replacement encoder has started.

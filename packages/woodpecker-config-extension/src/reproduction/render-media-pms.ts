@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,26 +7,26 @@ import { renderPmsReproduction, PmsReproductionIdentity } from "./media-pms.ts";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
-function git(args: readonly string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      "git",
-      ["-C", root, ...args],
-      {
-        encoding: "utf8",
-        timeout: 30_000,
-        maxBuffer: 2 * 1024 * 1024,
-        windowsHide: true,
-      },
-      (error, stdout) => {
-        if (error !== null) {
-          reject(error instanceof Error ? error : new Error(error.message));
-          return;
-        }
-        resolve(stdout.trim());
-      },
-    );
+async function git(args: readonly string[]): Promise<string> {
+  const child = Bun.spawn(["git", "-C", root, ...args], {
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: 30_000,
+    maxBuffer: 2 * 1024 * 1024,
+    windowsHide: true,
   });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  if (exitCode !== 0 || child.signalCode !== null) {
+    throw new Error(
+      `git ${args.join(" ")} failed (${String(exitCode)}): ${stderr.trim()}`,
+    );
+  }
+  return stdout.trim();
 }
 
 /** Positional arguments: full pushed SHA, branch, request UUID, new output directory. */

@@ -11,13 +11,13 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { FileOperations } from "./operations.ts";
 import { sha256File } from "./operations-io.ts";
 import type { MediaFileRoots } from "./operations-types.ts";
 import { FileLockError } from "./advisory-lock.ts";
+import { waitForStdoutMarker } from "./fixtures/lock-helper-processes.ts";
 
 const temporaryRoots: string[] = [];
 const authorize = async () => {
@@ -407,43 +407,25 @@ it.each(["previous-version-preserved", "published"])(
       sha256: digest("new version"),
       previousSha256: digest("old version"),
     };
-    const child = spawn(
-      process.execPath,
+    const child = Bun.spawn(
       [
+        process.execPath,
         "run",
         fileURLToPath(new URL("crash.fixture.ts", import.meta.url)),
         JSON.stringify({ roots, input, phase }),
       ],
-      { stdio: ["ignore", "pipe", "ignore"], windowsHide: true },
+      { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true },
     );
-    const exit = new Promise<void>((resolve) => {
-      child.once("exit", () => {
-        resolve();
-      });
-    });
     try {
-      await new Promise<void>((resolve, reject) => {
-        const timeout = setTimeout(() => {
-          reject(new Error("Crash fixture did not reach checkpoint"));
-        }, 5000);
-        child.stdout.setEncoding("utf8");
-        child.stdout.on("data", (chunk: string) => {
-          if (chunk.includes("ready")) {
-            clearTimeout(timeout);
-            resolve();
-          }
-        });
-        child.once("error", (error) => {
-          clearTimeout(timeout);
-          reject(error);
-        });
-        child.once("exit", () => {
-          clearTimeout(timeout);
-          reject(new Error("Crash fixture exited before checkpoint"));
-        });
+      await waitForStdoutMarker({
+        stdout: child.stdout,
+        marker: "ready",
+        timeoutMs: 5000,
+        eofMessage: "Crash fixture exited before checkpoint",
+        timeoutMessage: "Crash fixture did not reach checkpoint",
       });
       child.kill("SIGKILL");
-      await exit;
+      await child.exited;
       const expected = phase === "published" ? "new version" : "old version";
       expect(
         await readFile(path.join(roots.library, "movie.mkv"), "utf8"),
@@ -475,7 +457,7 @@ it.each(["previous-version-preserved", "published"])(
       ).toBe("old version");
     } finally {
       child.kill("SIGKILL");
-      await exit;
+      await child.exited;
     }
   },
 );

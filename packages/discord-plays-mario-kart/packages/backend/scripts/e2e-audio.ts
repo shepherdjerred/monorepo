@@ -26,7 +26,6 @@
 //   bun run e2e:audio --rom /path.z64
 //
 // Exits non-zero on any failed assertion.
-import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
   decodeNutAudioPcm,
@@ -79,11 +78,12 @@ export async function waitForVideoDrain(
 }
 
 function requireBinary(name: string): void {
-  const r = spawnSync(name, ["-version"], {
-    encoding: "utf8",
+  const r = Bun.spawnSync([name, "-version"], {
+    stdout: "pipe",
+    stderr: "pipe",
     windowsHide: true,
   });
-  if (r.status !== 0) {
+  if (r.exitCode !== 0) {
     throw new Error(`${name} is required for the audio e2e but was not found`);
   }
 }
@@ -163,9 +163,9 @@ function decodedAudioRms(nut: string): number {
 
 /** Wrap raw s16le stereo @ 44.1 kHz PCM in a WAV file (via ffmpeg, no manual header). */
 function writeWavFromPcm(pcm: Buffer, path: string): void {
-  const ff = spawnSync(
-    "ffmpeg",
+  const ff = Bun.spawnSync(
     [
+      "ffmpeg",
       "-y",
       "-v",
       "error",
@@ -179,9 +179,9 @@ function writeWavFromPcm(pcm: Buffer, path: string): void {
       "pipe:0",
       path,
     ],
-    { input: pcm, encoding: "buffer", windowsHide: true },
+    { stdin: pcm, stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
-  if (ff.status !== 0) {
+  if (ff.exitCode !== 0) {
     throw new Error(
       `ffmpeg failed to write ${path}: ${ff.stderr.toString("utf8")}`,
     );
@@ -190,12 +190,11 @@ function writeWavFromPcm(pcm: Buffer, path: string): void {
 
 /** Decode the muxed NUT's opus track straight to a WAV file. */
 function decodeNutToWav(nut: string, path: string): void {
-  const ff = spawnSync(
-    "ffmpeg",
-    ["-y", "-v", "error", "-i", nut, "-map", "0:a:0", path],
-    { encoding: "buffer", windowsHide: true },
+  const ff = Bun.spawnSync(
+    ["ffmpeg", "-y", "-v", "error", "-i", nut, "-map", "0:a:0", path],
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
-  if (ff.status !== 0) {
+  if (ff.exitCode !== 0) {
     throw new Error(
       `ffmpeg failed to decode ${nut} -> ${path}: ${ff.stderr.toString("utf8")}`,
     );

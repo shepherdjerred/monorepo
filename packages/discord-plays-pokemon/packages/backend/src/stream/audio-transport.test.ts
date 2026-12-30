@@ -19,7 +19,6 @@
 // `SKIP_AUDIO_STREAM_INTEGRATION=1` if those tools aren't available.
 
 import { describe, expect, test } from "vitest";
-import { spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { PassThrough, type Writable } from "node:stream";
 import { tmpdir } from "node:os";
@@ -165,11 +164,12 @@ function decodedRms(nut: string): number {
 
 function haveTools(): boolean {
   for (const tool of ["ffmpeg", "ffprobe"]) {
-    const r = spawnSync(tool, ["-version"], {
-      encoding: "utf8",
+    const r = Bun.spawnSync([tool, "-version"], {
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
     });
-    if (r.status !== 0) return false;
+    if (r.exitCode !== 0) return false;
   }
   return true;
 }

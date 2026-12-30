@@ -1202,21 +1202,18 @@
       "ignore sandbox/practice/** @ .": "legacy: unreviewed",
       "ignore scripts/observability/local-stack/** @ .": "legacy: unreviewed",
       "ignoreBinaries cmake @ .": "legacy: unreviewed",
-      "ignoreBinaries ffmpeg @ .": "legacy: unreviewed",
-      "ignoreBinaries ffprobe @ .": "legacy: unreviewed",
       "ignoreBinaries go @ .": "legacy: unreviewed",
       "ignoreBinaries golangci-lint @ .": "legacy: unreviewed",
       "ignoreBinaries helm @ .": "legacy: unreviewed",
       "ignoreBinaries kubeconform @ .": "legacy: unreviewed",
       "ignoreBinaries kubectl @ .": "legacy: unreviewed",
       "ignoreBinaries mise @ .": "legacy: unreviewed",
-      "ignoreBinaries op @ packages/temporal": "legacy: unreviewed",
       "ignoreBinaries promtool @ packages/homelab/src/cdk8s": "Prometheus's rule evaluator is pinned in the root mise toolchain",
       "ignoreBinaries swift @ .": "legacy: unreviewed",
       "ignoreBinaries swiftlint @ .": "legacy: unreviewed",
       "ignoreBinaries uv @ .": "legacy: unreviewed",
-      "ignoreBinaries xcodegen @ .": "legacy: unreviewed",
       "ignoreBinaries uvx @ packages/support": "uvx is supplied by the pinned CI toolchain and runs the versioned SQLFluff migration linter",
+      "ignoreBinaries xcodegen @ .": "legacy: unreviewed",
       "ignoreBinaries xelatex @ packages/resume": "installed by the resume CI image",
       "ignoreDependencies @eslint/js @ packages/sjer.red": "Twoslash type-checks imports in article code fences during the Astro build",
       "ignoreDependencies @fontsource-variable/dm-sans @ packages/media": "fonts.css loads these woff2 paths through url(), which knip cannot see",
@@ -1269,8 +1266,8 @@
       "off custom-rules/no-parent-imports @ src/server/modules.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ playwright.config.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ prisma.config.ts": "legacy: unreviewed",
-      "options no-restricted-imports sha256:54474389fb2f @ src/**/*.ts": "legacy: unreviewed",
-      "options no-restricted-imports sha256:54474389fb2f @ src/**/*.tsx": "legacy: unreviewed"
+      "options no-restricted-imports sha256:e7405ee45d1f @ src/**/*.ts": "extends preset restrictedNodeImportPaths with package-local import restrictions",
+      "options no-restricted-imports sha256:e7405ee45d1f @ src/**/*.tsx": "extends preset restrictedNodeImportPaths with package-local import restrictions"
     },
     "packages/analytics/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
@@ -1638,12 +1635,13 @@
       "ignore generated/**": "legacy: unreviewed",
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off no-console @ *": "legacy: unreviewed",
-      "options no-restricted-imports sha256:f1c86944e71f @ src/**/*.ts": "legacy: unreviewed"
+      "options no-restricted-imports sha256:be55d8b2103f @ src/**/*.ts": "extends preset restrictedNodeImportPaths with cdk8s import restrictions"
     },
     "packages/homelab/src/helm-types/oxlint.config.ts": {
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "off custom-rules/require-ts-extensions @ src/**/*.ts": "legacy: unreviewed",
-      "off no-console @ *": "legacy: unreviewed"
+      "off no-console @ *": "legacy: unreviewed",
+      "off no-restricted-imports @ src/chart-fetcher.ts": "published npm package targeting Node.js >=24, where Bun.spawn is unavailable"
     },
     "packages/incidents/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
@@ -2091,6 +2089,9 @@
     "packages/scout-for-lol/package.json": {
       "flag lint oxlint-run --ignore-pattern=packages/**": "the nested Scout workspaces lint themselves with the shared Scout config"
     },
+    "packages/script-kit/oxlint.config.ts": {
+      "off no-restricted-imports @ src/temporal-tend-lease.ts": "imported by Temporal workflow tests executed under Node.js (node vitest.mjs), where Bun is unavailable"
+    },
     "packages/security/oxlint.config.ts": {
       "ignore dist/**": "legacy: unreviewed",
       "ignore generated/**": "legacy: unreviewed",
@@ -2102,7 +2103,8 @@
       "ignore oxlint.config.ts": "legacy: unreviewed",
       "ignore src/env.d.ts": "legacy: unreviewed",
       "off custom-rules/prefer-bun-apis @ astro.config.*": "legacy: unreviewed",
-      "off custom-rules/prefer-bun-apis @ playwright.config.*": "legacy: unreviewed"
+      "off custom-rules/prefer-bun-apis @ playwright.config.*": "legacy: unreviewed",
+      "off no-restricted-imports @ playwright.config.ts": "Playwright evaluates playwright.config.ts under Node.js, where Bun.spawnSync is unavailable"
     },
     "packages/starlight-karma-bot/oxlint.config.ts": {
       "ignore data/**": "legacy: unreviewed",
@@ -2174,6 +2176,7 @@
       "off no-console @ *": "legacy: unreviewed"
     },
     "packages/temporal/oxlint.config.ts": {
+      "off no-restricted-imports @ src/lib/fixtures/temporal-lease.ts": "imported by Temporal workflow tests executed under Node.js (node vitest.mjs), where Bun is unavailable",
       "off no-restricted-imports @ src/lib/worker-environment/guard.ts": "the worker start check must read /proc without an await, and Bun.file() has no synchronous read"
     },
     "packages/test-engine/oxlint.config.ts": {

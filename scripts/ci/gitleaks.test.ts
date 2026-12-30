@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
@@ -6,12 +5,14 @@ import { describe, expect, test } from "vitest";
 import { createTrackedSnapshot, gitleaksCommand } from "./gitleaks.ts";
 
 function git(repository: string, ...args: string[]): void {
-  const result = spawnSync("git", args, {
+  const result = Bun.spawnSync(["git", ...args], {
     cwd: repository,
-    stdio: "ignore",
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
     windowsHide: true,
   });
-  expect(result.status).toBe(0);
+  expect(result.exitCode).toBe(0);
 }
 
 describe("gitleaks CI scope", () => {

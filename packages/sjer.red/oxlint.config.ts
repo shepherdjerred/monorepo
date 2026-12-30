@@ -17,5 +17,12 @@ export default recommended({
         "custom-rules/prefer-bun-apis": "off",
       },
     },
+    {
+      // Playwright evaluates playwright.config.ts under Node.js, where Bun.spawnSync is unavailable.
+      files: ["playwright.config.ts"],
+      rules: {
+        "no-restricted-imports": "off",
+      },
+    },
   ],
 });

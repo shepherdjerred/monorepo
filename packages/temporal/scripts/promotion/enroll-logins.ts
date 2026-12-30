@@ -1,6 +1,5 @@
 import { promotionLoginEmail } from "#activities/promotion/access/login-email.ts";
 import { parseArgs } from "node:util";
-import { spawn } from "node:child_process";
 import { z } from "zod/v4";
 import { PromotionLoginsSchema } from "#activities/promotion/logins.ts";
 
@@ -46,30 +45,40 @@ const itemId = "and7gl2qtwxrlc3ksasdlrrd74",
 async function op(args: string[], template?: unknown): Promise<unknown> {
   const env = { ...Bun.env };
   if (template !== undefined) {
-    // An inherited pipe is an explicit template path, without a plaintext file or argv value.
-    const child = spawn(
-      "op",
-      ["--cache=false", ...args, "--template", "/dev/fd/3"],
-      { env, stdio: ["ignore", "pipe", "pipe", "pipe"], windowsHide: true },
+    // A shell pipeline allocates a kernel pipe(2) so /dev/fd/3 can be reopened
+    // on both Linux and macOS without a plaintext file or argv value.
+    const opExecutable = Bun.which("op") ?? "op";
+    const child = Bun.spawn(
+      [
+        "/bin/sh",
+        "-c",
+        '{ PATH="$PATH:/usr/bin:/bin" cat; } | exec "$0" "$@" 3<&0 </dev/null',
+        opExecutable,
+        "--cache=false",
+        ...args,
+        "--template",
+        "/dev/fd/3",
+      ],
+      {
+        env,
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      },
     );
-    const input = child.stdio[3];
-    if (input == null || !("end" in input))
-      throw new Error("Credential template pipe is unavailable");
-    input.end(JSON.stringify(template));
-    let output = "";
-    child.stdout?.on("data", (data: Buffer) => {
-      output += data.toString();
-    });
-    child.stderr?.resume();
+    void child.stdin.write(JSON.stringify(template));
+    void child.stdin.end();
     const timer = setTimeout(() => {
       child.kill();
     }, 20_000);
-    const code = await new Promise<number | null>((resolve, reject) => {
-      child.once("close", resolve);
-      child.once("error", reject);
-    });
+    const [output, , code] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
     clearTimeout(timer);
-    if (code !== 0)
+    if (code !== 0 || child.signalCode !== null)
       throw new Error(
         "1Password template update failed; no credential values were logged",
       );

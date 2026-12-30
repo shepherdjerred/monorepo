@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import nodePath from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -46,13 +45,16 @@ export type RunMediaTool = (
 /** Bounded, shell-free tool invocation with a credential-free environment. */
 export const runMediaTool: RunMediaTool = async (tool, args, options) => {
   options.signal?.throwIfAborted();
-  return await new Promise((resolve, reject) => {
-    const group =
-      (tool === "media-subtitle-analysis" || tool === "ffsubsync") &&
-      process.platform !== "win32";
-    const child = spawn(tool, [...args], {
+  const group =
+    (tool === "media-subtitle-analysis" || tool === "ffsubsync") &&
+    process.platform !== "win32";
+  let child: Bun.Subprocess<"ignore", "pipe", "ignore">;
+  try {
+    child = Bun.spawn([tool, ...args], {
       detached: group,
-      stdio: ["ignore", "pipe", "ignore"],
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
       env: {
         PATH: MEDIA_TOOL_PATH,
         ...(process.platform === "win32"
@@ -68,79 +70,76 @@ export const runMediaTool: RunMediaTool = async (tool, args, options) => {
       },
       windowsHide: true,
     });
-    const chunks: Buffer[] = [];
-    let length = 0;
-    let failure: MediaToolError | undefined;
-    const fail = (reason: "unavailable" | "failed" | "limit" | "cancelled") => {
-      failure = new MediaToolError(tool, reason);
-      if (group && child.pid !== undefined) {
-        try {
-          process.kill(-child.pid, "SIGKILL");
-        } catch (error) {
-          if (!z.object({ code: z.literal("ESRCH") }).safeParse(error).success)
-            throw error;
-        }
-      } else child.kill("SIGKILL");
-    };
-    const abort = () => {
-      fail("cancelled");
-    };
-    const timeout = setTimeout(() => {
-      fail("limit");
-    }, options.timeoutMs);
-    let checking = false;
-    const beat = async () => {
-      if (checking) return;
-      checking = true;
+  } catch {
+    throw new MediaToolError(tool, "unavailable");
+  }
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  let failure: MediaToolError | undefined;
+  const fail = (reason: "unavailable" | "failed" | "limit" | "cancelled") => {
+    failure = new MediaToolError(tool, reason);
+    if (group) {
       try {
-        await options.checkpoint?.();
-      } catch {
-        fail("cancelled");
-      } finally {
-        checking = false;
+        process.kill(-child.pid, "SIGKILL");
+      } catch (error) {
+        if (!z.object({ code: z.literal("ESRCH") }).safeParse(error).success)
+          throw error;
       }
-    };
-    const heartbeat =
-      options.checkpoint === undefined
-        ? undefined
-        : setInterval(() => {
-            void beat();
-          }, 10_000);
-    options.signal?.addEventListener("abort", abort, { once: true });
-    const cleanup = () => {
-      clearTimeout(timeout);
-      if (heartbeat !== undefined) clearInterval(heartbeat);
-      options.signal?.removeEventListener("abort", abort);
-    };
-    child.stdout.on("data", (value: unknown) => {
-      if (!Buffer.isBuffer(value)) {
-        fail("failed");
-        return;
+    } else child.kill("SIGKILL");
+  };
+  const abort = () => {
+    fail("cancelled");
+  };
+  const timeout = setTimeout(() => {
+    fail("limit");
+  }, options.timeoutMs);
+  let checking = false;
+  const beat = async () => {
+    if (checking) return;
+    checking = true;
+    try {
+      await options.checkpoint?.();
+    } catch {
+      fail("cancelled");
+    } finally {
+      checking = false;
+    }
+  };
+  const heartbeat =
+    options.checkpoint === undefined
+      ? undefined
+      : setInterval(() => {
+          void beat();
+        }, 10_000);
+  options.signal?.addEventListener("abort", abort, { once: true });
+
+  const readStdout = async () => {
+    try {
+      for await (const chunk of child.stdout) {
+        length += chunk.byteLength;
+        if (length > options.maxBytes) {
+          fail("limit");
+          break;
+        }
+        chunks.push(chunk);
       }
-      length += value.byteLength;
-      if (length > options.maxBytes) {
-        fail("limit");
-        return;
-      }
-      chunks.push(value);
-    });
-    child.once("error", () => {
-      cleanup();
-      reject(new MediaToolError(tool, "unavailable"));
-    });
-    child.once("close", (code) => {
-      cleanup();
-      if (failure !== undefined) {
-        reject(failure);
-        return;
-      }
-      if (code !== 0) {
-        reject(new MediaToolError(tool, "failed"));
-        return;
-      }
-      resolve(new Uint8Array(Buffer.concat(chunks)));
-    });
-  });
+    } catch {
+      // Stream closed on kill.
+    }
+  };
+
+  try {
+    const [, code] = await Promise.all([readStdout(), child.exited]);
+    if (failure !== undefined) throw failure;
+    if (code !== 0 || child.signalCode !== null) {
+      throw new MediaToolError(tool, "failed");
+    }
+    return new Uint8Array(Buffer.concat(chunks));
+  } finally {
+    clearTimeout(timeout);
+    if (heartbeat !== undefined) clearInterval(heartbeat);
+    options.signal?.removeEventListener("abort", abort);
+  }
 };
 
 const StreamSchema = z.object({
