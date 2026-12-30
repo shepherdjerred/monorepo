@@ -67,6 +67,7 @@ describe("synthesized OpenTofu configuration", () => {
   test("github keeps the addresses, imports and forgotten webhook of its state", () => {
     const github = readStack("github", ConfigurationSchema);
     expect(addresses(github.resource)).toEqual([
+      "github_issue_label.scout_support",
       "github_repository.monorepo",
       "github_repository.shepherdjerred",
       "github_repository_ruleset.monorepo_main",
@@ -74,6 +75,12 @@ describe("synthesized OpenTofu configuration", () => {
       "github_repository_ruleset.monorepo_merge_writer",
       "github_repository_webhook.pr_bot",
     ]);
+    expect(
+      github.resource["github_issue_label"]?.["scout_support"],
+    ).toMatchObject({
+      name: "scout-support",
+      repository: "${github_repository.monorepo.name}",
+    });
     expect(github.import).toEqual([
       {
         id: "monorepo:11098884",

@@ -6,6 +6,7 @@ import {
 } from "@shepherdjerred/ops-model/merge-release.ts";
 import { Fn, TerraformVariable } from "cdktn";
 import { GithubProvider } from "#generated/providers/github/provider/index.ts";
+import { IssueLabel } from "#generated/providers/github/issue-label/index.ts";
 import { Repository } from "#generated/providers/github/repository/index.ts";
 import { RepositoryRuleset } from "#generated/providers/github/repository-ruleset/index.ts";
 import { RepositoryWebhook } from "#generated/providers/github/repository-webhook/index.ts";
@@ -65,6 +66,13 @@ export class GithubStack extends HomelabStack {
       squashMergeCommitTitle: "PR_TITLE",
       squashMergeCommitMessage: "COMMIT_MESSAGES",
       vulnerabilityAlerts: false,
+    });
+
+    new IssueLabel(this, "scout_support", {
+      repository: monorepo.name,
+      name: "scout-support",
+      color: "0e8a86",
+      description: "Marks a public Scout for LoL support issue",
     });
 
     new Repository(this, "shepherdjerred", {
