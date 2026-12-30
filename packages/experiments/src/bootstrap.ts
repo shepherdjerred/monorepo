@@ -23,6 +23,10 @@ const emptyToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;
 
 const port = z.coerce.number().int().min(1024).max(65_535);
+const optionalHttpUrl = z.preprocess(
+  emptyToUndefined,
+  z.url({ protocol: /^https?$/u }).optional(),
+);
 const config = z
   .object({
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/u }),
@@ -37,6 +41,8 @@ const config = z
       emptyToUndefined,
       z.string().min(1).optional(),
     ),
+    TRACKER_URL: optionalHttpUrl,
+    INCIDENTS_API_URL: optionalHttpUrl,
     FEATURE_FLAGS_MODE: z.preprocess(
       emptyToUndefined,
       FeatureFlagModeSchema.optional(),
@@ -114,6 +120,8 @@ const internalServer = createInternalExperimentServer({
   port: config.INTERNAL_PORT,
   hubToken: config.EXPERIMENTS_HUB_TOKEN,
   operatorLogins,
+  trackerUrl: config.TRACKER_URL,
+  incidentsApiUrl: config.INCIDENTS_API_URL,
 });
 const publicServer = createPublicExperimentServer({
   store,
@@ -121,6 +129,8 @@ const publicServer = createPublicExperimentServer({
   port: config.PORT,
   machineToken: config.EXPERIMENTS_MACHINE_TOKEN,
   verifyOperator: human,
+  trackerUrl: config.TRACKER_URL,
+  incidentsApiUrl: config.INCIDENTS_API_URL,
   browserRoot:
     config.EXPERIMENTS_CLIENT_ROOT ??
     path.resolve(import.meta.dir, "../dist/client"),

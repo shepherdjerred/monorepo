@@ -36,7 +36,11 @@ import { ExperimentLifecycleSummary } from "./summary.ts";
 import type { OperatorVerifier } from "./operator-identity.ts";
 import { ServerIdentity } from "./server-identity.ts";
 import type { ExperimentStore, ExperimentWrite } from "./store.ts";
-import { EXPERIMENTS_SCOPE, experimentsRouter } from "./trpc-router.ts";
+import {
+  EXPERIMENTS_SCOPE,
+  experimentsRouter,
+  type ExperimentsTRPCContext,
+} from "./trpc-router.ts";
 
 /** The tRPC API sits beside the REST routes, under the same API path. */
 export const EXPERIMENTS_TRPC_PATH = `${EXPERIMENTS_API_PATH}/trpc`;
@@ -49,11 +53,10 @@ type ApiContext = Context<RestEnv>;
 type AppOptions = {
   store: ExperimentStore;
   now?: () => Date;
-  /** @default 7407 for the public listener, 7408 for the internal one */
   port?: number;
   hostname?: string;
   onShutdown?: () => Promise<void>;
-};
+} & NonNullable<ExperimentsTRPCContext["mentions"]>;
 
 function errorResponse(
   c: ApiContext,
@@ -310,7 +313,7 @@ function createServer(
       router: experimentsRouter,
       endpoint: EXPERIMENTS_TRPC_PATH,
       maxBodyBytes: EXPERIMENTS_MAX_BODY_BYTES,
-      createContext: (input) => ({ ...input, store, now }),
+      createContext: (input) => ({ ...input, store, now, mentions: options }),
     },
     ...(extras.browserRoot === undefined
       ? {}
