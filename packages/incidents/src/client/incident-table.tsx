@@ -17,13 +17,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { CopyIcon, ExternalLinkIcon, TerminalIcon } from "lucide-react";
-import {
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   isOpenStatus,
   type IncidentSeverity,
@@ -90,24 +84,19 @@ export function resolveContextMenuRowKey(
   );
 }
 
-function retargetKeyboardContextMenu(
-  event: KeyboardEvent<HTMLElement>,
-  container: Element | null,
-): void {
-  if (!isContextMenuKey(event)) return;
-  const row = container?.querySelector(CURRENT_ROW_SELECTOR) ?? null;
-  if (!(row instanceof HTMLElement)) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const rect = row.getBoundingClientRect();
+function openCurrentRowMenu(container: HTMLDivElement | null): boolean {
+  const row = container?.querySelector<HTMLElement>(CURRENT_ROW_SELECTOR);
+  if (row === null || row === undefined) return false;
+  const { left, top, width, height } = row.getBoundingClientRect();
   row.dispatchEvent(
     new MouseEvent("contextmenu", {
+      clientX: left + Math.min(16, width / 2),
+      clientY: top + Math.min(height, 28),
       bubbles: true,
       cancelable: true,
-      clientX: rect.left + Math.min(16, rect.width / 2),
-      clientY: rect.top + Math.min(rect.height, 28),
     }),
   );
+  return true;
 }
 
 function IncidentRowContextMenu({
@@ -130,7 +119,11 @@ function IncidentRowContextMenu({
     <div
       ref={containerRef}
       onKeyDownCapture={(event) => {
-        retargetKeyboardContextMenu(event, containerRef.current);
+        if (!isContextMenuKey(event)) return;
+        if (openCurrentRowMenu(containerRef.current)) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
       }}
     >
       <ContextMenu
