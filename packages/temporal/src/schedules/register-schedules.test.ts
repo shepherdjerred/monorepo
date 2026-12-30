@@ -789,9 +789,6 @@ test("terminates workflows for schedules being removed", async () => {
   );
 
   expect(queries).toEqual([
-    'WorkflowType = "runVeleroR2OrphanAuditWorkflow" AND ExecutionStatus = "Running"',
-    'WorkflowType = "syncGolinks" AND ExecutionStatus = "Running"',
-    'WorkflowType = "reconcileStormCompanionsWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "runTasknotesCanary" AND ExecutionStatus = "Running"',
     'WorkflowType = "runGlitterCorpusDaily" AND ExecutionStatus = "Running"',
     'WorkflowType = "runGlitterCorpusInventory" AND ExecutionStatus = "Running"',
