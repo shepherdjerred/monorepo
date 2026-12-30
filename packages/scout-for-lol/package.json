@@ -1,5 +1,6 @@
 {
   "name": "scout-for-lol",
+  "type": "module",
   "private": true,
   "imports": {
     "#scripts/*": "./scripts/*"

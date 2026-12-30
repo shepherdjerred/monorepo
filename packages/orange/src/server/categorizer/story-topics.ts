@@ -1,6 +1,6 @@
 import {
   shortCategoryLabel,
-  type StoryCategoryScoreDto,
+  type StoryCategoryScore,
   type StoryMirrorLink,
   type TweetPreview,
 } from "@shepherdjerred/orange/shared/categories.ts";
@@ -8,7 +8,7 @@ import { THRESHOLD_MIN_PROBABILITY } from "@shepherdjerred/orange/shared/preset-
 import type { HnStore } from "@shepherdjerred/orange/server/store-types.ts";
 
 export type StoryTopics = {
-  readonly categoryScores: readonly StoryCategoryScoreDto[];
+  readonly categoryScores: readonly StoryCategoryScore[];
   readonly mirrors: readonly StoryMirrorLink[];
   readonly tweetPreview: TweetPreview | null;
 };
@@ -51,7 +51,7 @@ export async function loadStoryTopics(
           score.probability,
         ]),
       );
-      const categoryScores: StoryCategoryScoreDto[] = [];
+      const categoryScores: StoryCategoryScore[] = [];
       for (const rule of rules) {
         const probability = byHash.get(rule.normalizedHash);
         if (probability === undefined || probability < minProbability) continue;

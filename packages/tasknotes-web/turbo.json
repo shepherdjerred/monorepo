@@ -2,10 +2,16 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
+    // This package has no `test:browser` script, but the browser lane asks Turbo for
+    // both tasks at once, and Turbo still builds a missing task's dependencies.
+    "test:browser": {
+      "dependsOn": []
+    },
     "test:e2e": {
       // Playwright builds the web client and starts the server from source.
-      // Hash its workspace dependencies without compiling the standalone server.
-      "dependsOn": ["$TURBO_EXTENDS$", "tasknotes-server#browser:inputs"],
+      // Hash its workspace dependencies without compiling the standalone server
+      // or facet-protocol's Rust crate (no `cc` linker in the Playwright image).
+      "dependsOn": ["^build:library", "tasknotes-server#browser:inputs"],
       "cache": true,
       "env": ["CI", "CI_PLAYWRIGHT_IMAGE", "CI_REPORTING_BUILD_ID"],
       "passThroughEnv": ["$TURBO_EXTENDS$", "PLAYWRIGHT_BROWSERS_PATH"]

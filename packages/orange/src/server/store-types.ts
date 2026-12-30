@@ -1,12 +1,12 @@
 import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
   AccountPreferences,
-  MuteFilterDto,
+  MuteFilter,
   MuteFilterKind,
   NoteColor,
-  SavedItemDto,
+  SavedItem,
   SavedKind,
-  UserNoteDto,
+  UserNote,
   ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type { HnCategoryStore } from "./store-category-types.ts";
@@ -76,13 +76,13 @@ export type UpsertStoryRankInput = {
 };
 
 export type ViewerOverlay = {
-  readonly notesByUsernameLower: ReadonlyMap<string, UserNoteDto>;
+  readonly notesByUsernameLower: ReadonlyMap<string, UserNote>;
   readonly visitsByItemId: ReadonlyMap<number, StoryVisitRecord>;
   readonly upvotedIds: ReadonlySet<number>;
   readonly bookmarkedIds: ReadonlySet<number>;
   readonly favoritedIds: ReadonlySet<number>;
   readonly hiddenIds: ReadonlySet<number>;
-  readonly muteFilters: readonly MuteFilterDto[];
+  readonly muteFilters: readonly MuteFilter[];
 };
 
 export type HnStore = HnCategoryStore & {
@@ -141,13 +141,11 @@ export type HnStore = HnCategoryStore & {
     sessionId: string,
   ) => Promise<boolean>;
 
-  readonly listUserNotes: (
-    accountId: string,
-  ) => Promise<readonly UserNoteDto[]>;
+  readonly listUserNotes: (accountId: string) => Promise<readonly UserNote[]>;
   readonly getUserNote: (
     accountId: string,
     targetUsername: string,
-  ) => Promise<UserNoteDto | null>;
+  ) => Promise<UserNote | null>;
   readonly upsertUserNote: (
     accountId: string,
     input: {
@@ -157,7 +155,7 @@ export type HnStore = HnCategoryStore & {
       readonly color: NoteColor;
       readonly muted: boolean;
     },
-  ) => Promise<UserNoteDto>;
+  ) => Promise<UserNote>;
   readonly deleteUserNote: (
     accountId: string,
     targetUsername: string,
@@ -177,7 +175,7 @@ export type HnStore = HnCategoryStore & {
   readonly listSavedItems: (
     accountId: string,
     kind?: SavedKind,
-  ) => Promise<readonly SavedItemDto[]>;
+  ) => Promise<readonly SavedItem[]>;
   readonly setSavedItem: (
     accountId: string,
     input: {
@@ -227,12 +225,12 @@ export type HnStore = HnCategoryStore & {
 
   readonly listMuteFilters: (
     accountId: string,
-  ) => Promise<readonly MuteFilterDto[]>;
+  ) => Promise<readonly MuteFilter[]>;
   readonly addMuteFilter: (
     accountId: string,
     kind: MuteFilterKind,
     pattern: string,
-  ) => Promise<MuteFilterDto>;
+  ) => Promise<MuteFilter>;
   readonly removeMuteFilter: (
     accountId: string,
     filterId: string,

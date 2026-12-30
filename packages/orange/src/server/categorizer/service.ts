@@ -2,7 +2,7 @@ import type { HnBehaviorConfig } from "@shepherdjerred/orange/config.ts";
 import {
   MAX_BACKFILLS_PER_HOUR,
   type CategorizationCycleSummary,
-  type SpendStatusDto,
+  type SpendStatus,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import type { ContentResolver } from "@shepherdjerred/orange/server/content-resolver/types.ts";
 import type {
@@ -41,7 +41,7 @@ export type Categorizer = {
     accountId: string,
     rule: CategoryRuleRecord,
   ) => Promise<BackfillOutcome>;
-  readonly spendStatus: () => Promise<SpendStatusDto>;
+  readonly spendStatus: () => Promise<SpendStatus>;
   /** Resolves once every backfill started so far has finished. */
   readonly idle: () => Promise<void>;
   /** Finishes the stories in hand and starts no more. */
@@ -116,7 +116,7 @@ type CycleContext = {
   readonly deps: CategorizerDeps;
   readonly now: () => Date;
   readonly scorer: ReturnType<typeof createStoryScorer>;
-  readonly spendStatus: () => Promise<SpendStatusDto>;
+  readonly spendStatus: () => Promise<SpendStatus>;
   readonly backoff: ThrottleBackoff;
   readonly isStopping: () => boolean;
 };
@@ -309,7 +309,7 @@ export function createCategorizer(deps: CategorizerDeps): Categorizer {
   let activeCycle: Promise<CategorizationCycleSummary> | null = null;
   let stopping = false;
 
-  const spendStatus = async (): Promise<SpendStatusDto> => {
+  const spendStatus = async (): Promise<SpendStatus> => {
     const status = await guard.status();
     metrics.categorizationSpendUsd.set(status.estimatedUsd);
     return status;

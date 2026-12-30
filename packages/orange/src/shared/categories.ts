@@ -70,7 +70,7 @@ export const TweetPreviewSchema = z.object({
 });
 export type TweetPreview = z.infer<typeof TweetPreviewSchema>;
 
-export const StoryCategoryScoreDtoSchema = z.object({
+export const StoryCategoryScoreSchema = z.object({
   ruleId: z.string(),
   slug: z.string(),
   name: z.string(),
@@ -78,9 +78,9 @@ export const StoryCategoryScoreDtoSchema = z.object({
   isPreset: z.boolean(),
   probability: z.number().min(0).max(1),
 });
-export type StoryCategoryScoreDto = z.infer<typeof StoryCategoryScoreDtoSchema>;
+export type StoryCategoryScore = z.infer<typeof StoryCategoryScoreSchema>;
 
-export const CategoryRuleDtoSchema = z.object({
+export const CategoryRuleSchema = z.object({
   id: z.string(),
   slug: z.string(),
   name: z.string(),
@@ -93,9 +93,9 @@ export const CategoryRuleDtoSchema = z.object({
   tagColor: CategoryTagColorSchema,
   recentMatchCount: z.number().int().nonnegative(),
 });
-export type CategoryRuleDto = z.infer<typeof CategoryRuleDtoSchema>;
+export type CategoryRule = z.infer<typeof CategoryRuleSchema>;
 
-export const CategoryFolderDtoSchema = z.object({
+export const CategoryFolderSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
@@ -105,9 +105,9 @@ export const CategoryFolderDtoSchema = z.object({
   pinnedInNav: z.boolean(),
   position: z.number().int().nonnegative(),
 });
-export type CategoryFolderDto = z.infer<typeof CategoryFolderDtoSchema>;
+export type CategoryFolder = z.infer<typeof CategoryFolderSchema>;
 
-export const SpendStatusDtoSchema = z.object({
+export const SpendStatusSchema = z.object({
   monthKey: z.string(),
   estimatedUsd: z.number().nonnegative(),
   hardCapUsd: z.number().positive(),
@@ -115,7 +115,7 @@ export const SpendStatusDtoSchema = z.object({
   allPaused: z.boolean(),
   warningActive: z.boolean(),
 });
-export type SpendStatusDto = z.infer<typeof SpendStatusDtoSchema>;
+export type SpendStatus = z.infer<typeof SpendStatusSchema>;
 
 export const CategorizationCycleSummarySchema = z.object({
   skippedByFlag: z.boolean(),

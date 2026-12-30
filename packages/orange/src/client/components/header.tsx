@@ -1,11 +1,11 @@
 import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
-import type { CategoryFolderDto } from "@shepherdjerred/orange/shared/categories.ts";
+import type { CategoryFolder } from "@shepherdjerred/orange/shared/categories.ts";
 import type { ViewerState } from "@shepherdjerred/orange/shared/types.ts";
 
 export function Header(props: {
   readonly viewer: ViewerState | undefined;
-  readonly pinnedFolders: readonly CategoryFolderDto[];
+  readonly pinnedFolders: readonly CategoryFolder[];
   readonly onOpenShortcuts: () => void;
 }) {
   const account = props.viewer?.account ?? null;

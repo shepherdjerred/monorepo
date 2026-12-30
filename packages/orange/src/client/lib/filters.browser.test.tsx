@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { StoryCategoryScoreDto } from "@shepherdjerred/orange/shared/categories.ts";
+import type { StoryCategoryScore } from "@shepherdjerred/orange/shared/categories.ts";
 import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import { readerLinks } from "@shepherdjerred/orange/client/components/story-links.tsx";
 import {
@@ -15,7 +15,7 @@ const PREFS = {
   xMirrorPreference: "original",
 } as const;
 
-function score(ruleId: string, probability: number): StoryCategoryScoreDto {
+function score(ruleId: string, probability: number): StoryCategoryScore {
   return {
     ruleId,
     slug: ruleId,

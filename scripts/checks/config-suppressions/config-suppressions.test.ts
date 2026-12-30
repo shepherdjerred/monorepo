@@ -91,8 +91,10 @@ describe("configEntries", () => {
   test("a stricter setting is not a relaxation", () => {
     expect(
       entriesOf({
-        customRules: { noDtoNaming: true },
-        rules: { "no-alert": "error" },
+        rules: {
+          "custom-rules/no-shadcn-theme-tokens": "error",
+          "no-alert": "error",
+        },
         overrides: [
           {
             files: ["src/a.ts"],

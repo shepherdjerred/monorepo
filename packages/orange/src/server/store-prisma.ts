@@ -1,12 +1,12 @@
 import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
   AccountPreferences,
-  MuteFilterDto,
+  MuteFilter,
   MuteFilterKind,
   NoteColor,
-  SavedItemDto,
+  SavedItem,
   SavedKind,
-  UserNoteDto,
+  UserNote,
   ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { PrismaCategoryStore } from "./store-prisma-categories.ts";
@@ -190,14 +190,14 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
     return result.count > 0;
   }
 
-  listUserNotes(accountId: string): Promise<readonly UserNoteDto[]> {
+  listUserNotes(accountId: string): Promise<readonly UserNote[]> {
     return listPrismaUserNotes(this.prisma, accountId);
   }
 
   getUserNote(
     accountId: string,
     targetUsername: string,
-  ): Promise<UserNoteDto | null> {
+  ): Promise<UserNote | null> {
     return getPrismaUserNote(this.prisma, accountId, targetUsername);
   }
 
@@ -210,7 +210,7 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
       readonly color: NoteColor;
       readonly muted: boolean;
     },
-  ): Promise<UserNoteDto> {
+  ): Promise<UserNote> {
     return upsertPrismaUserNote(this.prisma, accountId, input);
   }
 
@@ -245,7 +245,7 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
   listSavedItems(
     accountId: string,
     kind?: SavedKind,
-  ): Promise<readonly SavedItemDto[]> {
+  ): Promise<readonly SavedItem[]> {
     return listPrismaSavedItems(this.prisma, accountId, kind);
   }
 
@@ -322,7 +322,7 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
     });
   }
 
-  listMuteFilters(accountId: string): Promise<readonly MuteFilterDto[]> {
+  listMuteFilters(accountId: string): Promise<readonly MuteFilter[]> {
     return listPrismaMuteFilters(this.prisma, accountId);
   }
 
@@ -330,7 +330,7 @@ export class PrismaHnStore extends PrismaCategoryStore implements HnStore {
     accountId: string,
     kind: MuteFilterKind,
     pattern: string,
-  ): Promise<MuteFilterDto> {
+  ): Promise<MuteFilter> {
     return addPrismaMuteFilter(this.prisma, accountId, kind, pattern);
   }
 

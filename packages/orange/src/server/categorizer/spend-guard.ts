@@ -1,10 +1,10 @@
-import type { SpendStatusDto } from "@shepherdjerred/orange/shared/categories.ts";
+import type { SpendStatus } from "@shepherdjerred/orange/shared/categories.ts";
 import type { HnStore } from "@shepherdjerred/orange/server/store-types.ts";
 import { CATEGORIZER_WORKLOAD, type EvaluationUsage } from "./evaluator.ts";
 import { currentUtcMonthKey, evaluateBudgetState } from "./predicate-hash.ts";
 
 export type SpendGuard = {
-  readonly status: () => Promise<SpendStatusDto>;
+  readonly status: () => Promise<SpendStatus>;
   readonly record: (
     usage: EvaluationUsage,
     predicateCount: number,

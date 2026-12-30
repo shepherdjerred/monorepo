@@ -1,5 +1,5 @@
 import type {
-  SavedItemDto,
+  SavedItem,
   SavedKind,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type { HnUpstream } from "./hn-upstream/types.ts";
@@ -13,7 +13,7 @@ export async function loadSavedItems(
   deps: { readonly store: HnStore; readonly upstream: HnUpstream },
   accountId: string,
   kind: SavedKind | undefined,
-): Promise<readonly SavedItemDto[]> {
+): Promise<readonly SavedItem[]> {
   const items = await deps.store.listSavedItems(accountId, kind);
   const untitled = new Set(
     items

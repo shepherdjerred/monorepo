@@ -1,6 +1,7 @@
 {
   "name": "cooklang-for-obsidian",
   "version": "1.0.0",
+  "type": "module",
   "description": "Obsidian plugin for viewing and editing Cooklang recipe files",
   "main": "main.js",
   "scripts": {

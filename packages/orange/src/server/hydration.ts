@@ -2,11 +2,11 @@ import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choic
 import type {
   AccountPreferences,
   CommentNode,
-  MuteFilterDto,
+  MuteFilter,
   SearchHit,
   StoryDetail,
   StoryItem,
-  UserNoteDto,
+  UserNote,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type {
   UpstreamComment,
@@ -61,8 +61,8 @@ function findFilteredReason(input: {
   readonly domain: string | null;
   readonly title: string;
   readonly by: string;
-  readonly authorNote: UserNoteDto | null;
-  readonly muteFilters: readonly MuteFilterDto[];
+  readonly authorNote: UserNote | null;
+  readonly muteFilters: readonly MuteFilter[];
   readonly dimMutedSubmissions: boolean;
 }): string | null {
   const lowerTitle = input.title.toLowerCase();

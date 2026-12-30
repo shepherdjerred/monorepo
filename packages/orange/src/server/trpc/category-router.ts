@@ -12,7 +12,7 @@ import {
   MAX_CUSTOM_CATEGORIES_PER_ACCOUNT,
   MAX_CUSTOM_CATEGORY_PROMPT_CHARS,
   shortCategoryLabel,
-  type CategoryRuleDto,
+  type CategoryRule,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import { PRESET_CATEGORIES } from "@shepherdjerred/orange/shared/preset-categories.ts";
 import { loadFolderFeed, toFolderDto } from "./folder-feed.ts";
@@ -42,7 +42,7 @@ const FolderFieldsSchema = z.object({
   pinnedInNav: z.boolean(),
 });
 
-function presetColor(ruleId: string): CategoryRuleDto["tagColor"] {
+function presetColor(ruleId: string): CategoryRule["tagColor"] {
   return (
     PRESET_CATEGORIES.find((preset) => preset.id === ruleId)?.defaultColor ??
     "GRAY"
@@ -110,7 +110,7 @@ export function createCategoryRouter(deps: HnTrpcDeps) {
       const prefByRule = new Map(prefs.map((pref) => [pref.ruleId, pref]));
       const visible = new Set(rules.map((rule) => rule.id));
       return {
-        rules: rules.map((rule): CategoryRuleDto => {
+        rules: rules.map((rule): CategoryRule => {
           const pref = prefByRule.get(rule.id);
           return {
             id: rule.id,

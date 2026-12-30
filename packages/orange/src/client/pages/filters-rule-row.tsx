@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import {
   CategoryActionSchema,
   CategoryThresholdSchema,
-  type CategoryRuleDto,
+  type CategoryRule,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import type { FilterChange } from "@shepherdjerred/orange/client/lib/use-filters.ts";
 
@@ -13,7 +13,7 @@ function matchLabel(count: number): string {
 }
 
 export function RuleRow(props: {
-  readonly rule: CategoryRuleDto;
+  readonly rule: CategoryRule;
   readonly onChange: OnChange;
   readonly children?: ReactNode;
 }) {

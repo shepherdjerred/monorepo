@@ -85,11 +85,9 @@ export default recommended({
   ],
   react: true,
   accessibility: true,
-  customRules: {
-    noDtoNaming: true,
-    noShadcnThemeTokens: true,
-  },
   rules: {
+    // Marketing components should use explicit Tailwind classes instead of shadcn theme tokens.
+    "custom-rules/no-shadcn-theme-tokens": "error",
     // Block twisted DTO imports and Node built-ins.
     "no-restricted-imports": [
       "error",

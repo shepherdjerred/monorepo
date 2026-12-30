@@ -10,10 +10,10 @@ import type {
 import {
   AccountPreferencesSchema,
   type AccountPreferences,
-  type MuteFilterDto,
-  type SavedItemDto,
+  type MuteFilter,
+  type SavedItem,
   type SavedKind,
-  type UserNoteDto,
+  type UserNote,
   type ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type {
@@ -50,7 +50,7 @@ export function toPrismaSessionRecord(row: PrismaSession): SessionRecord {
   };
 }
 
-export function toPrismaNoteDto(row: PrismaUserNote): UserNoteDto {
+export function toPrismaNoteDto(row: PrismaUserNote): UserNote {
   return {
     id: row.id,
     targetUsername: row.targetUsername,
@@ -73,7 +73,7 @@ export function toPrismaVisitRecord(row: PrismaStoryVisit): StoryVisitRecord {
   };
 }
 
-export function toPrismaSavedDto(row: PrismaSavedItem): SavedItemDto {
+export function toPrismaSavedDto(row: PrismaSavedItem): SavedItem {
   return {
     itemId: row.itemId,
     kind: row.kind,
@@ -86,7 +86,7 @@ export function toPrismaSavedDto(row: PrismaSavedItem): SavedItemDto {
   };
 }
 
-export function toPrismaMuteFilterDto(row: PrismaMuteFilter): MuteFilterDto {
+export function toPrismaMuteFilterDto(row: PrismaMuteFilter): MuteFilter {
   return {
     id: row.id,
     kind: row.kind,
@@ -324,7 +324,7 @@ export async function fetchPrismaViewerOverlay(
       }),
     ]);
 
-  const notesByUsernameLower = new Map<string, UserNoteDto>();
+  const notesByUsernameLower = new Map<string, UserNote>();
   for (const row of noteRows) {
     notesByUsernameLower.set(row.targetUsernameLower, toPrismaNoteDto(row));
   }

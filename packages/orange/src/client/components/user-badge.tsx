@@ -2,7 +2,7 @@ import { useState } from "react";
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
 import { Link } from "@tanstack/react-router";
 import { StickyNote, VolumeX } from "lucide-react";
-import type { UserNoteDto } from "@shepherdjerred/orange/shared/types.ts";
+import type { UserNote } from "@shepherdjerred/orange/shared/types.ts";
 import { useKnownUser } from "@shepherdjerred/orange/client/lib/known-users.ts";
 
 const NoteEditor = queryComponent(
@@ -11,14 +11,14 @@ const NoteEditor = queryComponent(
   () => null,
 );
 
-function getChipLabel(note: UserNoteDto | null): string | null {
+function getChipLabel(note: UserNote | null): string | null {
   if (note === null) return null;
   if (note.tag !== null && note.tag.length > 0) return note.tag;
   if (note.note.length > 0) return note.note;
   return note.muted ? "muted" : null;
 }
 
-function getNoteTriggerProps(username: string, note: UserNoteDto | null) {
+function getNoteTriggerProps(username: string, note: UserNote | null) {
   const chipLabel = getChipLabel(note);
   if (chipLabel === null || note === null) {
     return {
@@ -40,7 +40,7 @@ function getNoteTriggerProps(username: string, note: UserNoteDto | null) {
 }
 
 function NoteTriggerContent(props: {
-  readonly note: UserNoteDto | null;
+  readonly note: UserNote | null;
   readonly chipLabel: string | null;
 }) {
   if (props.chipLabel === null || props.note === null) {
@@ -57,7 +57,7 @@ function NoteTriggerContent(props: {
 
 export function UserBadge(props: {
   readonly username: string;
-  readonly note: UserNoteDto | null;
+  readonly note: UserNote | null;
   readonly isOp?: boolean;
   readonly authenticated: boolean;
 }) {

@@ -1,12 +1,12 @@
 import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type { PrismaClient } from "#generated/prisma/client.ts";
 import type {
-  MuteFilterDto,
+  MuteFilter,
   MuteFilterKind,
   NoteColor,
-  SavedItemDto,
+  SavedItem,
   SavedKind,
-  UserNoteDto,
+  UserNote,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   toPrismaMuteFilterDto,
@@ -17,7 +17,7 @@ import {
 export async function listPrismaUserNotes(
   prisma: PrismaClient,
   accountId: string,
-): Promise<readonly UserNoteDto[]> {
+): Promise<readonly UserNote[]> {
   const rows = await prisma.userNote.findMany({
     where: { accountId },
     orderBy: [{ updatedAt: "desc" }, { targetUsername: "asc" }],
@@ -29,7 +29,7 @@ export async function getPrismaUserNote(
   prisma: PrismaClient,
   accountId: string,
   targetUsername: string,
-): Promise<UserNoteDto | null> {
+): Promise<UserNote | null> {
   const row = await prisma.userNote.findUnique({
     where: {
       accountId_targetUsernameLower: {
@@ -51,7 +51,7 @@ export async function upsertPrismaUserNote(
     readonly color: NoteColor;
     readonly muted: boolean;
   },
-): Promise<UserNoteDto> {
+): Promise<UserNote> {
   const lower = input.targetUsername.toLowerCase();
   const row = await prisma.userNote.upsert({
     where: {
@@ -95,7 +95,7 @@ export async function listPrismaSavedItems(
   prisma: PrismaClient,
   accountId: string,
   kind?: SavedKind,
-): Promise<readonly SavedItemDto[]> {
+): Promise<readonly SavedItem[]> {
   const rows = await prisma.savedItem.findMany({
     where: { accountId, ...(kind === undefined ? {} : { kind }) },
     orderBy: [{ createdAt: "desc" }, { itemId: "desc" }],
@@ -247,7 +247,7 @@ export async function setPrismaHiddenItem(
 export async function listPrismaMuteFilters(
   prisma: PrismaClient,
   accountId: string,
-): Promise<readonly MuteFilterDto[]> {
+): Promise<readonly MuteFilter[]> {
   const rows = await prisma.muteFilter.findMany({
     where: { accountId },
     orderBy: { createdAt: "desc" },
@@ -260,7 +260,7 @@ export async function addPrismaMuteFilter(
   accountId: string,
   kind: MuteFilterKind,
   pattern: string,
-): Promise<MuteFilterDto> {
+): Promise<MuteFilter> {
   const normalized = pattern.trim().toLowerCase();
   const row = await prisma.muteFilter.upsert({
     where: {

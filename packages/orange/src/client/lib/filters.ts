@@ -5,18 +5,18 @@ import {
   pickChoice,
 } from "@shepherdjerred/orange/shared/choices.ts";
 import type {
-  CategoryRuleDto,
+  CategoryRule,
   CategoryTagColor,
   LocalFilterPref,
   LocalFilterStore,
-  StoryCategoryScoreDto,
+  StoryCategoryScore,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import { matchesCategoryThreshold } from "@shepherdjerred/orange/shared/preset-categories.ts";
 
 const STORAGE_KEY = "orange-local-filters";
 
 export type ActiveFilter = Pick<
-  CategoryRuleDto,
+  CategoryRule,
   "id" | "shortLabel" | "action" | "threshold" | "tagColor"
 >;
 
@@ -33,7 +33,7 @@ export type StoryFilterResult = {
 };
 
 export function evaluateStoryFilters(
-  scores: readonly StoryCategoryScoreDto[] | undefined,
+  scores: readonly StoryCategoryScore[] | undefined,
   filters: readonly ActiveFilter[],
 ): StoryFilterResult {
   const hiddenBy: string[] = [];
@@ -61,9 +61,9 @@ export function evaluateStoryFilters(
 }
 
 export function applyLocalFilters(
-  rules: readonly CategoryRuleDto[],
+  rules: readonly CategoryRule[],
   local: LocalFilterStore,
-): CategoryRuleDto[] {
+): CategoryRule[] {
   return rules.map((rule) => {
     const pref = local[rule.id];
     return pref === undefined

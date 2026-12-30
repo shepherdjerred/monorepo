@@ -32,11 +32,6 @@ describe("preset severities", () => {
     const config = recommended({
       react: true,
       accessibility: true,
-      customRules: {
-        noDtoNaming: true,
-        structuredLogging: true,
-        noShadcnThemeTokens: true,
-      },
     });
     const ruleMaps = [
       config.rules ?? {},

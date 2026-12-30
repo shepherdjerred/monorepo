@@ -1,11 +1,11 @@
 import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
   AccountPreferences,
-  MuteFilterDto,
+  MuteFilter,
   MuteFilterKind,
   NoteColor,
   SavedKind,
-  UserNoteDto,
+  UserNote,
   ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { MemoryCategoryStore } from "./store-memory-categories.ts";
@@ -190,14 +190,14 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
     );
   }
 
-  listUserNotes(accountId: string): Promise<readonly UserNoteDto[]> {
+  listUserNotes(accountId: string): Promise<readonly UserNote[]> {
     return Promise.resolve(listMemoryUserNotes(this.state.notes, accountId));
   }
 
   getUserNote(
     accountId: string,
     targetUsername: string,
-  ): Promise<UserNoteDto | null> {
+  ): Promise<UserNote | null> {
     const entry = this.state.notes.get(
       `${accountId}:${targetUsername.toLowerCase()}`,
     );
@@ -213,7 +213,7 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
       readonly color: NoteColor;
       readonly muted: boolean;
     },
-  ): Promise<UserNoteDto> {
+  ): Promise<UserNote> {
     return Promise.resolve(
       upsertMemoryUserNote(this.state.notes, accountId, input),
     );
@@ -303,7 +303,7 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
     return Promise.resolve();
   }
 
-  listMuteFilters(accountId: string): Promise<readonly MuteFilterDto[]> {
+  listMuteFilters(accountId: string): Promise<readonly MuteFilter[]> {
     return Promise.resolve(
       listMemoryMuteFilters(this.state.muteFilters, accountId),
     );
@@ -313,7 +313,7 @@ export class MemoryHnStore extends MemoryCategoryStore implements HnStore {
     accountId: string,
     kind: MuteFilterKind,
     pattern: string,
-  ): Promise<MuteFilterDto> {
+  ): Promise<MuteFilter> {
     return Promise.resolve(
       addMemoryMuteFilter(this.state.muteFilters, accountId, kind, pattern),
     );

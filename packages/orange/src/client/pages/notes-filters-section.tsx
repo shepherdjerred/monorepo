@@ -1,12 +1,12 @@
 import { useState } from "react";
 import {
   MuteFilterKindSchema,
-  type MuteFilterDto,
+  type MuteFilter,
   type MuteFilterKind,
 } from "@shepherdjerred/orange/shared/types.ts";
 
 export function MuteFiltersSection(props: {
-  readonly filters: readonly MuteFilterDto[];
+  readonly filters: readonly MuteFilter[];
   readonly onAddFilter: (
     input: { readonly kind: MuteFilterKind; readonly pattern: string },
     onAdded: () => void,
