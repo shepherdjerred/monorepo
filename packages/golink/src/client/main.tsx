@@ -10,6 +10,10 @@ import {
 } from "@shepherdjerred/console-ui";
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
+import {
+  attachConsoleRouterAnalytics,
+  initConsoleAnalytics,
+} from "@shepherdjerred/console-client/telemetry";
 import { createGolinkRouter, missingSlugUrl } from "./router.tsx";
 import {
   connectGolinkLiveUpdates,
@@ -34,11 +38,16 @@ if (rewritten !== null) {
 
 // Go link kept the preference under its own key before the shared one.
 migrateLegacyThemeInBrowser("golink-theme");
+initConsoleAnalytics({
+  service: "golink",
+  production: import.meta.env.PROD,
+});
 const theme = createThemeStore();
 const queryClient = createConsoleQueryClient();
 const trpcClient = createGolinkTRPCClient();
-connectGolinkLiveUpdates(queryClient, trpcClient);
 const router = createGolinkRouter(theme);
+attachConsoleRouterAnalytics(router);
+connectGolinkLiveUpdates(queryClient, trpcClient);
 
 createRoot(root, { onCaughtError: reportCaughtConsoleError }).render(
   <StrictMode>

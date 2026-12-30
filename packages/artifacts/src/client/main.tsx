@@ -18,6 +18,10 @@ import {
   createConsoleTRPCClient,
 } from "@shepherdjerred/console-client";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
+import {
+  attachConsoleRouterAnalytics,
+  initConsoleAnalytics,
+} from "@shepherdjerred/console-client/telemetry";
 import type { AppRouter } from "@shepherdjerred/artifacts/trpc-contract";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
@@ -34,9 +38,14 @@ if (root === null) {
   throw new Error("Artifacts client is missing #root element");
 }
 
+initConsoleAnalytics({
+  service: "artifacts",
+  production: import.meta.env.PROD,
+});
 const queryClient = createConsoleQueryClient();
 const trpcClient = createConsoleTRPCClient<AppRouter>();
 const router = createAppRouter();
+attachConsoleRouterAnalytics(router);
 
 createRoot(root, { onCaughtError: reportCaughtConsoleError }).render(
   <StrictMode>

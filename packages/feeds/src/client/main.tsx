@@ -9,6 +9,10 @@ import {
   migrateLegacyThemeInBrowser,
 } from "@shepherdjerred/console-ui";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
+import {
+  attachConsoleRouterAnalytics,
+  initConsoleAnalytics,
+} from "@shepherdjerred/console-client/telemetry";
 import { createFeedsTRPCClient, TRPCProvider } from "./api.ts";
 import { createFeedsRouter } from "./router.tsx";
 import "@shepherdjerred/console-ui/styles/index.css";
@@ -24,9 +28,14 @@ const queryClient = createConsoleQueryClient({
 
 // Feeds kept the preference under its own key before the shared one.
 migrateLegacyThemeInBrowser("feeds-theme");
+initConsoleAnalytics({
+  service: "feeds",
+  production: import.meta.env.PROD,
+});
 const theme = createThemeStore();
 const trpcClient = createFeedsTRPCClient();
 const router = createFeedsRouter(theme);
+attachConsoleRouterAnalytics(router);
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("feeds page is missing #root");
