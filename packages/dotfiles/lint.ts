@@ -32,13 +32,15 @@ if (swiftlint !== 0) {
   process.exit(swiftlint);
 }
 
-const swiftFormat = Bun.spawnSync(["xcrun", "--find", "swift-format"], {
-  env: swiftEnv,
-  stdin: "ignore",
-  stdout: "ignore",
-  stderr: "ignore",
-  windowsHide: true,
-});
-if (swiftFormat.exitCode === 0) {
-  process.exit(runPackageScript("swift:format"));
+if (Bun.which("xcrun") !== null) {
+  const swiftFormat = Bun.spawnSync(["xcrun", "--find", "swift-format"], {
+    env: swiftEnv,
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+    windowsHide: true,
+  });
+  if (swiftFormat.exitCode === 0) {
+    process.exit(runPackageScript("swift:format"));
+  }
 }
