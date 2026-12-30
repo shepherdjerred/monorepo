@@ -21,47 +21,31 @@ type StartedFailureOutcome =
   | { handled: false }
   | { handled: true; blockedReason?: string };
 
-/** Streams whose started-work failures retry, bounded, before they block. */
 const RETRIED_AFTER_WORK: ReadonlySet<string> = new Set([
   "workspace-golden-ram",
 ]);
 
-type CounterUpdate<K extends string> = {
-  counter: RetryCounterName;
-  kind: K;
-  maxRetries: number;
-  blockedReason: string;
-  retryObservation: (retries: number) => string;
-  clearPreWork: () => void;
-};
-
 function advanceCounter<K extends string>(
   state: RetryCounterState<K>,
-  update: CounterUpdate<K>,
-): string | undefined {
-  const {
-    counter,
-    kind,
-    maxRetries,
-    blockedReason,
-    retryObservation,
-    clearPreWork,
-  } = update;
-  const retries = (state[counter]?.[kind] ?? 0) + 1;
-  clearPreWork();
-  if (retries > maxRetries) {
-    return blockedReason;
+  update: {
+    counter: RetryCounterName;
+    kind: K;
+    maxRetries: number;
+    blockedReason: string;
+    retryObservation: (retries: number) => string;
+    clearPreWork: () => void;
+  },
+): StartedFailureOutcome {
+  const retries = (state[update.counter]?.[update.kind] ?? 0) + 1;
+  update.clearPreWork();
+  if (retries > update.maxRetries) {
+    return { handled: true, blockedReason: update.blockedReason };
   }
-  state[counter] = { ...state[counter], [kind]: retries };
-  state.observation = retryObservation(retries);
-  return undefined;
+  state[update.counter] = { ...state[update.counter], [update.kind]: retries };
+  state.observation = update.retryObservation(retries);
+  return { handled: true };
 }
 
-/**
- * Handles started-work failures that retry automatically before blocking:
- * - `release-notes` failing closed because another commit moved `main` mid-run.
- * - disposable streams (such as the RAM golden seed) under bounded retry policy.
- */
 export function settleStartedFailure<K extends string>(
   state: RetryCounterState<K>,
   context: StartedFailureContext<K>,
@@ -81,7 +65,7 @@ export function settleStartedFailure<K extends string>(
       state.observation = `Pipeline ${pipeline} ended ${status} because main moved during release-please; retrying next tick`;
       return { handled: true };
     }
-    const blockedReason = advanceCounter(state, {
+    return advanceCounter(state, {
       counter: "mainMovedRetries",
       kind,
       maxRetries: maxMainMovedRetries,
@@ -90,12 +74,9 @@ export function settleStartedFailure<K extends string>(
         `Pipeline ${pipeline} ended ${status} because main moved during release-please; retry ${retries.toString()} of ${maxMainMovedRetries.toString()} next tick`,
       clearPreWork,
     });
-    return blockedReason === undefined
-      ? { handled: true }
-      : { handled: true, blockedReason };
   }
   if (bounded && RETRIED_AFTER_WORK.has(kind)) {
-    const blockedReason = advanceCounter(state, {
+    return advanceCounter(state, {
       counter: "workRetries",
       kind,
       maxRetries: maxRamSeedRetries,
@@ -104,35 +85,26 @@ export function settleStartedFailure<K extends string>(
         `Pipeline ${pipeline} ended ${status}; ${kind} is disposable, retry ${retries.toString()} of ${maxRamSeedRetries.toString()} next tick`,
       clearPreWork,
     });
-    return blockedReason === undefined
-      ? { handled: true }
-      : { handled: true, blockedReason };
   }
   return { handled: false };
 }
 
-/**
- * Automatic unblocks for a blocked maintenance stream when `origin/main`
- * advances to a new source fingerprint after a failure. Three consecutive
- * failed fingerprints still leave the stream blocked for an operator so a
- * persistent builder or registry fault cannot infinite-loop across merges.
- */
 export const MAX_FINGERPRINT_UNBLOCKS = 3;
 
+const STREAM_RETRY_COUNTERS = [
+  "preWorkRetries",
+  "ageOuts",
+  "workRetries",
+  "mainMovedRetries",
+] as const;
+
 export type MaintenanceStreamCounter =
-  | "preWorkRetries"
-  | "ageOuts"
-  | "workRetries"
-  | "mainMovedRetries"
+  | (typeof STREAM_RETRY_COUNTERS)[number]
   | "fingerprintUnblocks";
 
-type StreamCounterState<K extends string> = {
-  preWorkRetries?: Partial<Record<K, number>>;
-  ageOuts?: Partial<Record<K, number>>;
-  workRetries?: Partial<Record<K, number>>;
-  mainMovedRetries?: Partial<Record<K, number>>;
-  fingerprintUnblocks?: Partial<Record<K, number>>;
-};
+type StreamCounterState<K extends string> = Partial<
+  Record<MaintenanceStreamCounter, Partial<Record<K, number>>>
+>;
 
 type UnblockableMaintenanceState<K extends string> = StreamCounterState<K> & {
   completed: Partial<Record<K, string>>;
@@ -165,10 +137,9 @@ export function clearStreamCounts<K extends string>(
   state: StreamCounterState<K>,
   kind: K,
 ): void {
-  clearStreamCount(state, "preWorkRetries", kind);
-  clearStreamCount(state, "ageOuts", kind);
-  clearStreamCount(state, "workRetries", kind);
-  clearStreamCount(state, "mainMovedRetries", kind);
+  for (const counter of STREAM_RETRY_COUNTERS) {
+    clearStreamCount(state, counter, kind);
+  }
 }
 
 function removeBlockedEntry<K extends string>(
@@ -180,7 +151,6 @@ function removeBlockedEntry<K extends string>(
   state.blocked = next;
 }
 
-/** Manual operator retry clears the block and restores the auto-unblock budget. */
 export function clearBlockedMaintenanceStream<K extends string>(
   state: UnblockableMaintenanceState<K>,
   kind: K,
@@ -190,14 +160,7 @@ export function clearBlockedMaintenanceStream<K extends string>(
   clearStreamCount(state, "fingerprintUnblocks", kind);
 }
 
-/**
- * Unblocks streams whose failed source fingerprint has been superseded on
- * `origin/main` by a newer candidate fingerprint, bounded by
- * {@link MAX_FINGERPRINT_UNBLOCKS} consecutive unblocks so a genuinely broken
- * stream cannot infinite-loop across merges. Blocks without a recorded
- * fingerprint (such as operator-confirmed-absent reconciliations or legacy
- * entries) and frozen candidates are never unblocked automatically.
- */
+/** Auto-unblocks streams whose failed source fingerprint was superseded on `origin/main` (capped at {@link MAX_FINGERPRINT_UNBLOCKS}). */
 export function unblockAdvancedMaintenanceStreams<K extends string>(
   state: UnblockableMaintenanceState<K>,
   candidates: readonly UnblockCandidate<K>[],
@@ -206,10 +169,14 @@ export function unblockAdvancedMaintenanceStreams<K extends string>(
   if (policy.autoUnblockOnNewFingerprint !== true) return [];
   const unblocked: K[] = [];
   for (const candidate of candidates) {
-    if (candidate.frozen) continue;
     const blocked = state.blocked[candidate.kind];
-    if (blocked?.fingerprint === undefined) continue;
-    if (blocked.fingerprint === candidate.fingerprint) continue;
+    if (
+      candidate.frozen ||
+      blocked?.fingerprint === undefined ||
+      blocked.fingerprint === candidate.fingerprint
+    ) {
+      continue;
+    }
     if (state.completed[candidate.kind] === candidate.fingerprint) {
       clearBlockedMaintenanceStream(state, candidate.kind);
       state.observation = `Unblocked ${candidate.kind}; source fingerprint returned to completed ${candidate.fingerprint.slice(0, 12)}`;

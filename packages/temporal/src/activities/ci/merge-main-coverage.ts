@@ -11,15 +11,11 @@ import {
 import type { MergeTrainEvidence } from "@shepherdjerred/ops-model/merge-train.ts";
 
 export type MainTimings = Pick<MergeTrainEvidence, "mainWorkflows">;
-
 const MAX_COVERING_CANDIDATES = 3;
 const LATEST_GREEN_PAGE_SIZE = 25;
 const MAX_LATEST_GREEN_DETAILS = 5;
 
-/**
- * Verifies whether `ancestorSha` is in `descendantSha`'s Git history on `main`.
- * Callers must fail closed (return `false`) on any unknown or diverged result.
- */
+/** Checks if `ancestorSha` is an ancestor of `descendantSha` on `main` (fails closed). */
 export type AncestorChecker = (
   ancestorSha: string,
   descendantSha: string,
@@ -75,9 +71,6 @@ async function verifiedGreenTarget(
   return { id: detail.number, url: detail.url, commit: detail.commit };
 }
 
-/** Finds the latest green `main` push pipeline whose `verify` and
- * `delivery-publish` workflows both succeeded. Bounded to one page and at most
- * five detail reads. */
 export async function findLatestGreenMainPush(input: {
   token: string;
   signal: AbortSignal;
@@ -107,49 +100,6 @@ export async function findLatestGreenMainPush(input: {
   return undefined;
 }
 
-async function findCoveringGreenMain(options: {
-  client: WoodpeckerClient;
-  tip: string;
-  failedPipelineId: number;
-  laterGreens: readonly WoodpeckerPipelineSummary[];
-  isAncestor: AncestorChecker | undefined;
-  signal: AbortSignal;
-}): Promise<MergeMainCoverageTarget | undefined> {
-  const { client, tip, failedPipelineId, laterGreens, isAncestor, signal } =
-    options;
-  if (isAncestor === undefined) return undefined;
-  const candidates = laterGreens
-    .filter((run) => run.number > failedPipelineId && run.commit !== tip)
-    .slice(0, MAX_COVERING_CANDIDATES);
-  for (const candidate of candidates) {
-    const target = await verifiedGreenTarget(client, candidate, signal).catch(
-      () => null,
-    );
-    if (target === null || target === undefined) continue;
-    const covered = await isAncestor(tip, target.commit, signal).catch(
-      () => false,
-    );
-    if (covered) return target;
-  }
-  return undefined;
-}
-
-function asCoveredByLaterMain(
-  failed: MergeMainPipeline & MainTimings,
-  coveredBy: MergeMainCoverageTarget,
-): MergeMainPipeline & MainTimings {
-  return {
-    ...failed,
-    status: "covered-by-later-main",
-    reason:
-      `Covered by later green main pipeline #${String(coveredBy.id)} (was: ${failed.reason})`.slice(
-        0,
-        2000,
-      ),
-    coveredBy,
-  };
-}
-
 export async function resolveFailedProof(options: {
   failedProof: MergeMainPipeline & MainTimings;
   failedPipelineId: number;
@@ -159,8 +109,36 @@ export async function resolveFailedProof(options: {
   isAncestor: AncestorChecker | undefined;
   signal: AbortSignal;
 }): Promise<MergeMainPipeline & MainTimings> {
-  const coveredBy = await findCoveringGreenMain(options);
-  return coveredBy === undefined
-    ? options.failedProof
-    : asCoveredByLaterMain(options.failedProof, coveredBy);
+  const {
+    failedProof,
+    failedPipelineId,
+    client,
+    tip,
+    laterGreens,
+    isAncestor,
+    signal,
+  } = options;
+  if (isAncestor === undefined) return failedProof;
+  const candidates = laterGreens
+    .filter((run) => run.number > failedPipelineId && run.commit !== tip)
+    .slice(0, MAX_COVERING_CANDIDATES);
+  for (const candidate of candidates) {
+    const target = await verifiedGreenTarget(client, candidate, signal).catch(
+      () => null,
+    );
+    if (target === null || target === undefined) continue;
+    if (await isAncestor(tip, target.commit, signal).catch(() => false)) {
+      return {
+        ...failedProof,
+        status: "covered-by-later-main",
+        reason:
+          `Covered by later green main pipeline #${String(target.id)} (was: ${failedProof.reason})`.slice(
+            0,
+            2000,
+          ),
+        coveredBy: target,
+      };
+    }
+  }
+  return failedProof;
 }

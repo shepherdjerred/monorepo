@@ -1,7 +1,4 @@
-import type {
-  MergeMainCoverageTarget,
-  MergeStatus,
-} from "@shepherdjerred/ops-model/merge.ts";
+import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import type {
   MergeTrainOutcome,
   MergeTrainStatus,
@@ -39,12 +36,7 @@ export type BackfillDeps = {
   isAncestor?: AncestorChecker;
 };
 
-/**
- * Creates a lazily authenticated GitHub Compare ancestor checker. Normal
- * healthy/pending main observations never mint a GitHub token; a read-only
- * `contents: "read"` token is minted only if an exact push actually failed and
- * a later green main push needs ancestry verification.
- */
+/** Lazily authenticated GitHub Compare ancestor checker (`contents: "read"`). */
 export function createGitHubAncestorChecker(
   env: MergeWorkerCredentials,
   deps: Pick<BackfillDeps, "request" | "mint">,
@@ -52,32 +44,25 @@ export function createGitHubAncestorChecker(
   const request = deps.request ?? fetch;
   const mint = deps.mint ?? createGitHubAppInstallationToken;
   const cache = new Map<string, boolean>();
-  let tokenPromise: Promise<string> | undefined;
-
-  async function mintReadToken(signal: AbortSignal): Promise<string> {
-    const minted = await mint({
+  let tokenPromise: Promise<{ token: string }> | undefined;
+  async function readToken(signal: AbortSignal): Promise<string> {
+    tokenPromise ??= mint({
       ...mergeAppTokenRequest(env, request, signal),
       permissions: { contents: "read" },
     });
-    return minted.token;
-  }
-
-  async function readToken(signal: AbortSignal): Promise<string> {
-    tokenPromise ??= mintReadToken(signal);
     try {
-      return await tokenPromise;
+      const minted = await tokenPromise;
+      return minted.token;
     } catch (error) {
       tokenPromise = undefined;
       throw error;
     }
   }
-
   return async (ancestorSha, descendantSha, signal) => {
     if (ancestorSha === descendantSha) return true;
     const key = `${ancestorSha}:${descendantSha}`;
     const cached = cache.get(key);
     if (cached !== undefined) return cached;
-    const token = await readToken(signal);
     const response = await request(
       `https://api.github.com/repos/${REPOSITORY}/compare/${ancestorSha}...${descendantSha}`,
       {
@@ -85,7 +70,7 @@ export function createGitHubAncestorChecker(
         redirect: "error",
         headers: {
           Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${await readToken(signal)}`,
           "X-GitHub-Api-Version": "2022-11-28",
         },
         signal,
@@ -110,23 +95,62 @@ type StaleCandidate = {
   readonly failedPipelineId: number | undefined;
 };
 
-async function backfillCandidates(options: {
-  candidates: readonly StaleCandidate[];
-  path:
-    | "/api/merge/internal/v1/covered-main"
-    | "/api/merge/internal/v1/train/covered-main";
-  label: string;
-  env: MergeWorkerCredentials;
-  deps: BackfillDeps;
-}): Promise<string[]> {
-  const { candidates, path, label, env, deps } = options;
+type FailedMergedRow = {
+  readonly id: string;
+  readonly state: string;
+  readonly needsAction: boolean;
+  readonly mainPipeline?:
+    | {
+        readonly status: string;
+        readonly id?: number | undefined;
+      }
+    | undefined;
+};
+
+function collectStaleCandidates<T extends FailedMergedRow>(
+  rows: readonly T[],
+  tipOf: (row: T) => string | undefined,
+): StaleCandidate[] {
+  const candidates: StaleCandidate[] = [];
+  for (const row of rows) {
+    if (
+      row.state !== "merged" ||
+      !row.needsAction ||
+      row.mainPipeline?.status !== "failed"
+    ) {
+      continue;
+    }
+    const tip = tipOf(row);
+    if (tip !== undefined) {
+      candidates.push({
+        id: row.id,
+        tip,
+        failedPipelineId: row.mainPipeline.id,
+      });
+    }
+  }
+  return candidates;
+}
+
+async function backfillCandidates(
+  candidates: readonly StaleCandidate[],
+  target: {
+    path:
+      | "/api/merge/internal/v1/covered-main"
+      | "/api/merge/internal/v1/train/covered-main";
+    label: string;
+  },
+  env: MergeWorkerCredentials,
+  deps: BackfillDeps,
+): Promise<string[]> {
   const bounded = candidates.slice(0, MAX_STALE_MAIN_BACKFILL_PER_TICK);
   if (bounded.length === 0) return [];
   const signal = AbortSignal.any([deps.signal, AbortSignal.timeout(25_000)]);
+  const req = deps.request === undefined ? {} : { request: deps.request };
   const latestGreen = await findLatestGreenMainPush({
     token: env.MERGE_WOODPECKER_TOKEN,
     signal,
-    ...(deps.request === undefined ? {} : { request: deps.request }),
+    ...req,
   });
   if (latestGreen === undefined) return [];
   const isAncestor = deps.isAncestor ?? createGitHubAncestorChecker(env, deps);
@@ -138,123 +162,67 @@ async function backfillCandidates(options: {
     ) {
       continue;
     }
-    const covered = await isAncestor(
-      item.tip,
-      latestGreen.commit,
+    if (
+      !(await isAncestor(item.tip, latestGreen.commit, signal).catch(
+        () => false,
+      ))
+    ) {
+      continue;
+    }
+    await postMergeHub({
+      env: deps.env,
       signal,
-    ).catch(() => false);
-    if (!covered) continue;
-    await reportCovered({
-      path,
-      label,
-      id: item.id,
-      coveredBy: latestGreen,
-      env,
-      deps: { ...deps, signal },
+      ...req,
+      path: target.path,
+      label: target.label,
+      body: {
+        requestId: crypto.randomUUID(),
+        id: item.id,
+        coveredBy: latestGreen,
+      },
+      token: env.MERGE_WORKER_TOKEN,
+      allowNotFoundWork: true,
     });
     cleared.push(item.id);
   }
   return cleared;
 }
 
-async function reportCovered(options: {
-  path:
-    | "/api/merge/internal/v1/covered-main"
-    | "/api/merge/internal/v1/train/covered-main";
-  label: string;
-  id: string;
-  coveredBy: MergeMainCoverageTarget;
-  env: MergeWorkerCredentials;
-  deps: BackfillDeps;
-}): Promise<void> {
-  const { path, label, id, coveredBy, env, deps } = options;
-  await postMergeHub({
-    env: deps.env,
-    signal: deps.signal,
-    ...(deps.request === undefined ? {} : { request: deps.request }),
-    path,
-    label,
-    body: {
-      requestId: crypto.randomUUID(),
-      id,
-      coveredBy,
-    },
-    token: env.MERGE_WORKER_TOKEN,
-    allowNotFoundWork: true,
-  });
-}
-
-/**
- * Bounded per-tick backfill that clears historical `merged` batches whose
- * failed exact `main` push is provably covered by a newer green `main` push.
- */
-export async function backfillCoveredMainProofs(
+export function backfillCoveredMainProofs(
   batches: readonly MergeStatus[],
   env: MergeWorkerCredentials,
   deps: BackfillDeps,
 ): Promise<string[]> {
-  const candidates: StaleCandidate[] = [];
-  for (const batch of batches) {
-    if (
-      batch.state !== "merged" ||
-      !batch.needsAction ||
-      batch.mainPipeline?.status !== "failed"
-    ) {
-      continue;
-    }
-    const tip = batch.commits.at(-1);
-    if (tip === undefined) continue;
-    candidates.push({
-      id: batch.id,
-      tip,
-      failedPipelineId: batch.mainPipeline.id,
-    });
-  }
-  return backfillCandidates({
-    candidates,
-    path: "/api/merge/internal/v1/covered-main",
-    label: "Merge covered-main",
+  return backfillCandidates(
+    collectStaleCandidates(batches, (batch) => batch.commits.at(-1)),
+    {
+      path: "/api/merge/internal/v1/covered-main",
+      label: "Merge covered-main",
+    },
     env,
     deps,
-  });
+  );
 }
 
-/**
- * Bounded per-tick backfill for historical `merged` Merge Trains whose failed
- * exact `main` push is provably covered by a newer green `main` push.
- */
-export async function backfillCoveredTrainMainProofs(
+export function backfillCoveredTrainMainProofs(
   trains: readonly MergeTrainStatus[],
   env: MergeWorkerCredentials,
   deps: BackfillDeps,
 ): Promise<string[]> {
-  const candidates: StaleCandidate[] = [];
-  for (const train of trains) {
-    if (
-      train.state !== "merged" ||
-      !train.needsAction ||
-      train.mainPipeline?.status !== "failed"
-    ) {
-      continue;
-    }
-    const tip = train.members
-      .filter((member) => member.status === "landed")
-      .flatMap((member) => member.landedCommits)
-      .at(-1);
-    if (tip === undefined) continue;
-    candidates.push({
-      id: train.id,
-      tip,
-      failedPipelineId: train.mainPipeline.id,
-    });
-  }
-  return backfillCandidates({
-    candidates,
-    path: "/api/merge/internal/v1/train/covered-main",
-    label: "Merge train covered-main",
+  return backfillCandidates(
+    collectStaleCandidates(trains, (train) =>
+      train.members
+        .filter((member) => member.status === "landed")
+        .flatMap((member) => member.landedCommits)
+        .at(-1),
+    ),
+    {
+      path: "/api/merge/internal/v1/train/covered-main",
+      label: "Merge train covered-main",
+    },
     env,
     deps,
-  });
+  );
 }
 
 export async function runBestEffortClaimSideEffect<T>(
@@ -271,19 +239,16 @@ export async function runBestEffortClaimSideEffect<T>(
 }
 
 function missingLanding(work: MergeTrainWork): MergeTrainOutcome {
-  // Hub ends such a train as failed on its own. This settles one that an
-  // older Hub left waiting for a main proof that cannot exist.
+  // Settles a train an older Hub left waiting for a main proof that cannot exist.
   return {
     kind: "landed",
     reason: "No batch from this train landed on main.",
     memberResults: work.members.map((member) => ({
       batchId: member.batchId,
       status:
-        member.status === "landed"
-          ? "landed"
-          : member.status === "needs_action"
-            ? "needs_action"
-            : "aborted",
+        member.status === "landed" || member.status === "needs_action"
+          ? member.status
+          : "aborted",
       commits: member.landedCommits,
       githubRequestId: member.githubRequestId,
       ...(member.reason === undefined ? {} : { reason: member.reason }),
