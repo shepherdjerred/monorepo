@@ -383,8 +383,13 @@ describe("Alertmanager translation", () => {
     ]);
   });
 
-  it("curates every Delivery control-plane and Merge Queue alert defined in homelab monitoring", async () => {
-    const [deliveryMonitoring, mergeMonitoring] = await Promise.all([
+  it("curates every Delivery, Merge Queue, and Discord userbot alert defined in homelab monitoring", async () => {
+    const [
+      deliveryMonitoring,
+      mergeMonitoring,
+      arcadeMonitoring,
+      streambotMonitoring,
+    ] = await Promise.all([
       Bun.file(
         new URL(
           "../../../homelab/src/cdk8s/src/resources/delivery/monitoring.ts",
@@ -397,12 +402,30 @@ describe("Alertmanager translation", () => {
           import.meta.url,
         ),
       ).text(),
+      Bun.file(
+        new URL(
+          "../../../homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/discord-plays-goal.ts",
+          import.meta.url,
+        ),
+      ).text(),
+      Bun.file(
+        new URL(
+          "../../../homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/streambot.ts",
+          import.meta.url,
+        ),
+      ).text(),
     ]);
+    const sourcesBySystem: Record<string, string> = {
+      delivery: deliveryMonitoring,
+      merge: mergeMonitoring,
+      other: `${arcadeMonitoring}\n${streambotMonitoring}`,
+    };
     for (const alertname of INCIDENT_ALERTNAMES) {
       const rule = INCIDENT_ALERT_RULES[alertname];
-      const source =
-        rule.system === "merge" ? mergeMonitoring : deliveryMonitoring;
-      expect(source, alertname).toContain(`alert: "${alertname}"`);
+      const source = sourcesBySystem[rule.system];
+      expect(source, `${alertname} (${rule.system})`).toContain(
+        `alert: "${alertname}"`,
+      );
     }
     expect(Object.keys(INCIDENT_ALERT_RULES).sort()).toEqual(
       [...INCIDENT_ALERTNAMES].sort(),
