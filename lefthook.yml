@@ -77,8 +77,12 @@ pre-commit:
                   glob: "**/package.json"
                   run: bun scripts/checks/deps/check-floating-deps.ts
 
+                - name: check-dep-alignment
+                  glob: "{**/package.json,config/dep-alignment-baseline.json}"
+                  run: bun scripts/checks/deps/check-dep-alignment.ts
+
                 - name: check-patched-deps
-                  glob: "{package.json,patches/**}"
+                  glob: "{package.json,config/dep-overrides.json,patches/**}"
                   run: bun scripts/checks/deps/check-patched-deps.ts
 
                 - name: check-ci-env

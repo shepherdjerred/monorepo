@@ -99,6 +99,7 @@
     "check-platform-conventions": "bun scripts/checks/platform-conventions/index.ts",
     "check-react-suspense": "bun scripts/checks/web/check-react-suspense.ts",
     "check-floating-deps": "bun scripts/checks/deps/check-floating-deps.ts",
+    "check-dep-alignment": "bun scripts/checks/deps/check-dep-alignment.ts",
     "check-patched-deps": "bun scripts/checks/deps/check-patched-deps.ts",
     "check-ci-env": "bun scripts/checks/ci/check-ci-env.ts",
     "check-ci-admission-budget": "bun scripts/checks/ci/check-ci-admission-budget.ts",

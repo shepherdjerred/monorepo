@@ -1,0 +1,85 @@
+{
+  "$comment": "Governance registry for root package.json overrides. Every override must document why it exists, its owner/issue/advisory reference, and its concrete removal condition. Enforced by scripts/checks/deps/check-patched-deps.ts.",
+  "overrides": {
+    "@grpc/grpc-js": {
+      "reason": "Pins transitive @grpc/grpc-js across Temporal and OpenTelemetry SDKs to a single patched release, avoiding vulnerable or incompatible older transitive ranges.",
+      "ownerOrIssue": "PR #1517, #3029, #5267 (platform/deps)",
+      "removalCondition": "All direct dependencies (@temporalio/* and @opentelemetry/*) resolve @grpc/grpc-js >=1.14.7 without an override."
+    },
+    "@opentelemetry/api": {
+      "reason": "Forces a single @opentelemetry/api 1.10.0 singleton across the workspace so OTel v3 SDKs and older transitive instrumentation share one global context and logs API.",
+      "ownerOrIssue": "AI-872 / PR #7484 (platform/observability)",
+      "removalCondition": "All transitive OpenTelemetry instrumentations declare @opentelemetry/api ^1.10.0 and bun.lock resolves a single 1.10.x instance without an override."
+    },
+    "brace-expansion": {
+      "reason": "Remediates transitive ReDoS advisories in older brace-expansion ranges pulled in by minimatch and build tooling.",
+      "ownerOrIssue": "PR #2009, #3029, #7267 (platform/security)",
+      "removalCondition": "All transitive consumers resolve brace-expansion >=5.1.0 cleanly in bun.lock without an override."
+    },
+    "cross-spawn": {
+      "reason": "Remediates CVE-2026-137199 (CRITICAL) and CVE-2026-137198 (HIGH) on transitive cross-spawn@7.0.6.",
+      "ownerOrIssue": "CVE-2026-137199 / PR #5846 (platform/security)",
+      "removalCondition": "All transitive consumers resolve cross-spawn >=7.1.0 in bun.lock without an override."
+    },
+    "dompurify": {
+      "reason": "Pins transitive dompurify (e.g. via mermaid) to >=3.5.0 to clear XSS vulnerability scan findings.",
+      "ownerOrIssue": "PR #4648, #5267 (platform/security)",
+      "removalCondition": "Upstream consumers (including mermaid) require dompurify >=3.5.0 and bun.lock resolves no vulnerable version."
+    },
+    "effect": {
+      "reason": "Pins transitive effect to 3.22.5 to clear security advisories and keep a single effect runtime across consumers.",
+      "ownerOrIssue": "PR #4801, #5266 (platform/security)",
+      "removalCondition": "All transitive consumers resolve effect >=3.22.5 in bun.lock without an override."
+    },
+    "fast-uri": {
+      "reason": "Pins transitive fast-uri to >=4.2.4 across schema/validator tooling to avoid older vulnerable resolutions.",
+      "ownerOrIssue": "PR #1517, #1706, #5266 (platform/security)",
+      "removalCondition": "All transitive consumers resolve fast-uri >=4.2.4 in bun.lock without an override."
+    },
+    "js-yaml": {
+      "reason": "Pins transitive js-yaml to 5.5.0 to remediate prototype-pollution advisories in older js-yaml 3.x/4.x ranges.",
+      "ownerOrIssue": "PR #1611, #1762, #5266 (platform/security)",
+      "removalCondition": "All transitive consumers resolve js-yaml >=5.5.0 cleanly in bun.lock without an override."
+    },
+    "linkify-it": {
+      "reason": "Pins transitive linkify-it to 6.1.0 to clear ReDoS advisories in older linkify-it ranges used by markdown-it.",
+      "ownerOrIssue": "PR #1611, #1762 (platform/security)",
+      "removalCondition": "markdown-it and all other consumers resolve linkify-it >=6.1.0 natively without an override."
+    },
+    "mysql2": {
+      "reason": "Prisma 7.10.1 pins mysql2 3.24.4 exactly; this override advances mysql2 to 3.27.0 for security and robustness fixes.",
+      "ownerOrIssue": "PR #5266, #7226 (platform/security)",
+      "removalCondition": "Prisma upgrades its pinned mysql2 dependency to >=3.27.0."
+    },
+    "nanoid": {
+      "reason": "Pins transitive nanoid to 6.0.2 to remediate predictable-result advisories in older nanoid ranges.",
+      "ownerOrIssue": "PR #2009, #2313, #3553 (platform/security)",
+      "removalCondition": "All transitive consumers resolve nanoid >=6.0.2 in bun.lock without an override."
+    },
+    "parse5": {
+      "reason": "Clears HIGH advisory GHSA-wp8c-jm64-5g84 on transitive parse5@7.3.0.",
+      "ownerOrIssue": "GHSA-wp8c-jm64-5g84 / PR #7411 (platform/security)",
+      "removalCondition": "All transitive HTML parser consumers upgrade to parse5 >=8.1.1."
+    },
+    "postcss": {
+      "reason": "Pins transitive postcss to 8.5.34 to remediate line-return parsing advisories across CSS/Astro toolchains.",
+      "ownerOrIssue": "PR #1652, #1791, #5266 (platform/security)",
+      "removalCondition": "All transitive CSS tooling resolves postcss >=8.5.34 without an override."
+    },
+    "satteri": {
+      "reason": "Pins transitive satteri to 0.11.7 to avoid broken/outdated transitive resolutions in SVG/report rendering.",
+      "ownerOrIssue": "PR #2363, #4996 (platform/deps)",
+      "removalCondition": "Upstream consumers resolve satteri >=0.11.7 directly without an override."
+    },
+    "tar": {
+      "reason": "Clears 22 HIGH node-tar advisories on transitive tar@7.5.22.",
+      "ownerOrIssue": "PR #7411 (platform/security)",
+      "removalCondition": "All transitive consumers upgrade from tar 7.x to tar >=8.2.2."
+    },
+    "ws": {
+      "reason": "Clears HIGH advisory GHSA-37g9-w4hg-h9qr on transitive ws@8.21.3.",
+      "ownerOrIssue": "GHSA-37g9-w4hg-h9qr / PR #7411 (platform/security)",
+      "removalCondition": "All transitive WebSocket consumers resolve ws >=8.23.4 without an override."
+    }
+  }
+}

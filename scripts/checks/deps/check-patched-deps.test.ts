@@ -70,7 +70,11 @@ describe("collectErrors against the real repo", () => {
     const patched = {
       "twisted@0.0.1-never": "patches/twisted@0.0.1-never.patch",
     };
-    const doctored = { ...manifest, patchedDependencies: patched };
+    const doctored = {
+      ...manifest,
+      overrides: {},
+      patchedDependencies: patched,
+    };
     // The doctored lock echoes the stale key exactly like bun does.
     const lock = `{
   "patchedDependencies": {
@@ -188,5 +192,74 @@ describe("collectErrors against the real repo", () => {
 
   test("the live repo passes", async () => {
     expect(await collectErrors(REPO_ROOT)).toEqual([]);
+  });
+});
+
+async function runOverrideFixture(
+  suffix: string,
+  overrides: Record<string, string>,
+  governance: Record<string, unknown>,
+): Promise<string[]> {
+  const dir = `${tmpdir()}/check-patched-deps-${suffix}-${String(process.pid)}`;
+  await Bun.write(
+    `${dir}/package.json`,
+    JSON.stringify({ patchedDependencies: {}, overrides }),
+  );
+  await Bun.write(`${dir}/bun.lock`, '{ "packages": {} }');
+  await Bun.write(
+    `${dir}/config/dep-overrides.json`,
+    JSON.stringify({ overrides: governance }),
+  );
+  await Bun.write(`${dir}/packages/.keep`, "");
+  try {
+    return await collectErrors(dir);
+  } finally {
+    await Bun.$`rm -rf ${dir}`.quiet();
+  }
+}
+
+describe("root overrides governance", () => {
+  test("fails when a root override is undocumented", async () => {
+    const errors = await runOverrideFixture(
+      "undoc-override",
+      { "example-pkg": "1.2.3" },
+      {},
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('root override "example-pkg"');
+    expect(errors[0]).toContain("is undocumented");
+  });
+
+  test("fails when an override governance entry is missing required fields", async () => {
+    const errors = await runOverrideFixture(
+      "incomplete-override",
+      { "example-pkg": "1.2.3" },
+      {
+        "example-pkg": {
+          reason: "Fixes CVE-2026-0001",
+          ownerOrIssue: "   ",
+          removalCondition: "",
+        },
+      },
+    );
+    expect(errors).toHaveLength(2);
+    expect(errors.some((e) => e.includes(".ownerOrIssue"))).toBe(true);
+    expect(errors.some((e) => e.includes(".removalCondition"))).toBe(true);
+  });
+
+  test("fails when a governance entry is stale for a removed root override", async () => {
+    const errors = await runOverrideFixture(
+      "stale-override",
+      {},
+      {
+        "removed-pkg": {
+          reason: "Historical CVE fix",
+          ownerOrIssue: "PR #123",
+          removalCondition: "Upstream fixed",
+        },
+      },
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('stale override entry "removed-pkg"');
   });
 });

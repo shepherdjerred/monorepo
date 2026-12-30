@@ -4,6 +4,11 @@
  * key must resolve in bun.lock, its patch file must exist, and no orphan
  * patch files may exist (root patches/ or package-local bun-style patches).
  *
+ * Also enforces governance for root package.json `overrides`: every override
+ * must have a documented entry in `config/dep-overrides.json` with a reason,
+ * owner/issue reference, and removal condition, and no stale entries may
+ * remain after an override is removed.
+ *
  * Bun applies a patch only when the resolved version exactly matches the
  * key, so a routine dependency bump silently un-applies the patch with no
  * warning — which is how the twisted@1.73.0 (ZAAHEN champion) and
@@ -14,6 +19,14 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+export const OVERRIDES_GOVERNANCE_FILE = "config/dep-overrides.json";
+
+export type OverrideJustification = {
+  readonly reason: string;
+  readonly ownerOrIssue: string;
+  readonly removalCondition: string;
+};
 
 /**
  * Slice the top-level "packages" object out of bun.lock. A raw substring
@@ -298,10 +311,110 @@ async function packageLocalOrphanErrors(root: string): Promise<string[]> {
   return errors;
 }
 
-export async function collectErrors(root: string): Promise<string[]> {
-  const patched = readPatchedDependencies(
-    await Bun.file(`${root}/package.json`).text(),
+export function readRootOverrides(
+  manifestText: string,
+): Record<string, string> {
+  const manifestRaw: unknown = JSON.parse(manifestText);
+  if (typeof manifestRaw !== "object" || manifestRaw === null) {
+    throw new Error("root package.json must contain an object");
+  }
+  const overridesRaw: unknown = Reflect.get(manifestRaw, "overrides");
+  const overrides: Record<string, string> = {};
+  if (overridesRaw === undefined) return overrides;
+  if (typeof overridesRaw !== "object" || overridesRaw === null) {
+    throw new Error("overrides must be an object");
+  }
+  for (const [key, value] of Object.entries(overridesRaw)) {
+    if (typeof value !== "string") {
+      throw new TypeError(`overrides[${key}] must be a string spec`);
+    }
+    overrides[key] = value;
+  }
+  return overrides;
+}
+
+function validateGovernanceEntry(pkgName: string, entryRaw: unknown): string[] {
+  if (
+    typeof entryRaw !== "object" ||
+    entryRaw === null ||
+    Array.isArray(entryRaw)
+  ) {
+    return [
+      `${OVERRIDES_GOVERNANCE_FILE} overrides["${pkgName}"] must be an object.`,
+    ];
+  }
+  const fields: readonly (keyof OverrideJustification)[] = [
+    "reason",
+    "ownerOrIssue",
+    "removalCondition",
+  ];
+  return fields.flatMap((field) => {
+    const raw: unknown = Reflect.get(entryRaw, field);
+    return typeof raw === "string" && raw.trim() !== ""
+      ? []
+      : [
+          `${OVERRIDES_GOVERNANCE_FILE} overrides["${pkgName}"].${field} must be a non-empty string`,
+        ];
+  });
+}
+
+export async function overrideGovernanceErrors(
+  root: string,
+  overrides: Record<string, string>,
+): Promise<string[]> {
+  const overrideNames = Object.keys(overrides).toSorted((a, b) =>
+    a.localeCompare(b),
   );
+  const governanceFile = Bun.file(`${root}/${OVERRIDES_GOVERNANCE_FILE}`);
+  const hasGovernanceFile = await governanceFile.exists();
+  if (!hasGovernanceFile && overrideNames.length === 0) return [];
+  if (!hasGovernanceFile) {
+    return [
+      `root package.json declares ${String(overrideNames.length)} override(s), but ${OVERRIDES_GOVERNANCE_FILE} is missing — document each override's reason, ownerOrIssue, and removalCondition.`,
+    ];
+  }
+  const parsedRaw: unknown = JSON.parse(await governanceFile.text());
+  const entriesRaw: unknown =
+    typeof parsedRaw === "object" && parsedRaw !== null
+      ? Reflect.get(parsedRaw, "overrides")
+      : undefined;
+  if (
+    typeof entriesRaw !== "object" ||
+    entriesRaw === null ||
+    Array.isArray(entriesRaw)
+  ) {
+    return [`${OVERRIDES_GOVERNANCE_FILE} must contain an "overrides" object.`];
+  }
+  const documentedNames = new Set(Object.keys(entriesRaw));
+  const activeNames = new Set(overrideNames);
+  const errors: string[] = [];
+  for (const pkgName of overrideNames) {
+    if (!documentedNames.has(pkgName)) {
+      errors.push(
+        `root override "${pkgName}" ("${overrides[pkgName] ?? ""}") is undocumented — add an entry with reason, ownerOrIssue, and removalCondition to ${OVERRIDES_GOVERNANCE_FILE}.`,
+      );
+      continue;
+    }
+    errors.push(
+      ...validateGovernanceEntry(pkgName, Reflect.get(entriesRaw, pkgName)),
+    );
+  }
+  for (const pkgName of [...documentedNames].toSorted((a, b) =>
+    a.localeCompare(b),
+  )) {
+    if (!activeNames.has(pkgName)) {
+      errors.push(
+        `${OVERRIDES_GOVERNANCE_FILE} contains stale override entry "${pkgName}" which is no longer in root package.json overrides — remove it.`,
+      );
+    }
+  }
+  return errors;
+}
+
+export async function collectErrors(root: string): Promise<string[]> {
+  const manifestText = await Bun.file(`${root}/package.json`).text();
+  const patched = readPatchedDependencies(manifestText);
+  const overrides = readRootOverrides(manifestText);
   const resolved = resolvedVersionsByName(
     await Bun.file(`${root}/bun.lock`).text(),
   );
@@ -310,6 +423,7 @@ export async function collectErrors(root: string): Promise<string[]> {
     ...coverageErrors(patched, resolved),
     ...(await rootOrphanErrors(root, new Set(Object.values(patched)))),
     ...(await packageLocalOrphanErrors(root)),
+    ...(await overrideGovernanceErrors(root, overrides)),
   ];
 }
 
@@ -324,10 +438,12 @@ if (import.meta.main) {
     for (const e of errors) console.error(`  - ${e}`);
     process.exit(1);
   }
-  const count = Object.keys(
-    readPatchedDependencies(await Bun.file(`${root}/package.json`).text()),
+  const manifestText = await Bun.file(`${root}/package.json`).text();
+  const patchedCount = Object.keys(
+    readPatchedDependencies(manifestText),
   ).length;
+  const overrideCount = Object.keys(readRootOverrides(manifestText)).length;
   console.log(
-    `check-patched-deps: ${String(count)} patched dependencies, all alive`,
+    `check-patched-deps: ${String(patchedCount)} patched dependencies (all alive), ${String(overrideCount)} root overrides (all governed)`,
   );
 }
