@@ -1721,7 +1721,7 @@
     "packages/media/src/client/ui/forms/list-editor.tsx#ListEditor": 203,
     "packages/media/src/infrastructure/acquisition-identity/test-fixture.ts#identityFixture": 239,
     "packages/media/src/infrastructure/request-interest/completion/test-fixture.ts#completionFixture": 225,
-    "packages/media/src/server/app.ts#createMediaApp": 226,
+    "packages/media/src/server/app.ts#createMediaApp": 225,
     "packages/pr-fleet-controller/src/cli/main.ts#main": 272,
     "packages/pr-fleet-controller/src/workers/tools.ts#createWorkerTools": 370,
     "packages/pr-fleet-controller/src/workers/wip-tools.ts#createWorkerWipTools": 327,

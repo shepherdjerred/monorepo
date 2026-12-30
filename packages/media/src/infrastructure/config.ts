@@ -11,6 +11,8 @@ export const BootstrapSchema = z
     DATABASE_URL: z.url(),
     MEDIA_CREDENTIAL_KEY: z.string().min(1),
     MEDIA_OPERATOR_TOKEN_REVIEW: z.literal("true").optional(),
+    MEDIA_SUPPORT_TOKEN: z.string().min(1).optional(),
+    MEDIA_SUPPORT_URL: z.url({ protocol: /^https?$/u }).optional(),
     PLEX_SERVER_MACHINE_ID: z.string().min(1),
     PLEX_SERVER_URL: z.url(),
     PLEX_OWNER_ACCOUNT_ID: z.string().min(1),
@@ -42,6 +44,12 @@ export const BootstrapSchema = z
     (value) =>
       (value.TMDB_TOKEN === undefined) !== (value.TMDB_API_KEY === undefined),
     { error: "Exactly one TMDB credential is required" },
+  )
+  .refine(
+    (value) =>
+      (value.MEDIA_SUPPORT_TOKEN === undefined) ===
+      (value.MEDIA_SUPPORT_URL === undefined),
+    { error: "Media Support URL and credential must be configured together" },
   )
   .refine(
     (value) =>

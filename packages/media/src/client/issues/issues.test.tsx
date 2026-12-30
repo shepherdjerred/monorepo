@@ -10,6 +10,7 @@ import type {
 import { ManageIssuesView } from "./manage-page.tsx";
 import { MemberIssuesPage } from "./member-page.tsx";
 import { ReportIssueButton, ReportIssueForm } from "./report-issue-sheet.tsx";
+import { supportHistoryKey } from "./issue-api.ts";
 
 const owner: MediaUser = {
   id: "10000000-0000-4000-8000-000000000001",
@@ -120,10 +121,14 @@ const openDetail: MediaIssueDetail = {
   },
 };
 
-function renderPage(element: React.ReactElement) {
+function renderPage(
+  element: React.ReactElement,
+  seed?: (client: QueryClient) => void,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  seed?.(client);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter>{element}</MemoryRouter>
@@ -132,6 +137,47 @@ function renderPage(element: React.ReactElement) {
 }
 
 describe("client/issues UI surfaces", () => {
+  test("the Support writer shows requester replies and earlier Media resolution notes", () => {
+    const html = renderPage(
+      <MemberIssuesPage
+        user={{ ...member, issueWriter: "support" }}
+        initialItems={[resolvedSummary]}
+      />,
+      (client) => {
+        client.setQueryData(supportHistoryKey(member.id), {
+          kind: "data",
+          value: [
+            {
+              id: "SUP-23",
+              title: "Subtitles · In Perpetuity",
+              state: "waiting-on-customer",
+              media: {
+                mediaId: "episode-1",
+                title: "In Perpetuity",
+                episode: "Season 1, episode 3",
+              },
+              messages: [
+                {
+                  id: "message-1",
+                  body: "The subtitles were replaced.",
+                  kind: "reply",
+                  createdAt: "2026-12-21T11:00:00.000Z",
+                },
+              ],
+            },
+          ],
+        });
+      },
+    );
+    expect(html).toContain("Support cases");
+    expect(html).toContain("SUP-23");
+    expect(html).toContain("Waiting on you");
+    expect(html).toContain("/media/episode-1");
+    expect(html).toContain("The subtitles were replaced.");
+    expect(html).toContain("Replaced with 2160p Remux.");
+    expect(html).not.toContain("Reopen issue");
+  });
+
   test("renders ReportIssueButton for both members and owners", () => {
     const memberHtml = renderPage(
       <ReportIssueButton

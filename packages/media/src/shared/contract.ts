@@ -48,6 +48,7 @@ export const UserSchema = z.object({
   role: UserRoleSchema,
   restricted: z.boolean(),
   canKeepPermanent: z.boolean().optional(),
+  issueWriter: z.literal("support").optional(),
   version: VersionSchema,
 });
 export const CreateRequestSchema = z

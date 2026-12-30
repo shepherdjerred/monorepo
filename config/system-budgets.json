@@ -578,16 +578,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 155029,
-        "modules": 1119,
-        "transitivePairs": 66208,
+        "sourceLines": 155957,
+        "modules": 1125,
+        "transitivePairs": 66481,
         "edgesPerModule": 5.02,
-        "exports": 3630,
+        "exports": 3652,
         "entryPoints": 18,
         "versionedIds": 310,
-        "workspaceDeps": 11
+        "workspaceDeps": 13
       },
-      "reason": "Requirement: compile packages/media into a Bun 1.5 AOT single-file binary with built-in --migrate and --smoke subcommands (AI-2423). Existing modules: reuses the shared @shepherdjerred/prisma-migrator package (adding 1 workspaceDep over the frozen 10-dep baseline from AI-2400) and splits server/index.ts into server/main.ts, server/bootstrap-core.ts, and server/smoke.ts so --migrate and --smoke avoid eagerly loading server bootstrap. Deleted in exchange: removes the runtime Bun/node_modules and prisma CLI layers from packages/media/Dockerfile and the external bun -e smoke probe from ci/scripts/images/smoke-app-in-image.ts (cannot drop an existing workspaceDep without removing an active media integration)."
+      "reason": "AI-2638 routes authenticated Media reports to the shared Support queue with requester history and owner-only report-time diagnostics. The existing Media issue writer stores local records and cannot create scoped Support cases or fetch their replies. The integration reuses Media's snapshot collector and stable request IDs, plus the shared Support contract and client. It deletes the unused ReportIssueForm onSubmitted callback and replaces the direct legacy-only confirmation and query invalidation. The older records stay readable after cutover, and the legacy writer and controls remain available in deployments without Support configured."
     },
     "packages/merge": {
       "mode": "growing",
@@ -620,16 +620,16 @@
     "packages/ops-clients": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 13454,
-        "modules": 57,
-        "transitivePairs": 76,
-        "edgesPerModule": 1.14,
-        "exports": 483,
+        "sourceLines": 14807,
+        "modules": 63,
+        "transitivePairs": 83,
+        "edgesPerModule": 1.13,
+        "exports": 505,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 8
       },
-      "reason": "1. Requirement: Plan v5 D22f/D17 adds shared read-time Mentioned-in backlink query modules (src/mentions/index.ts, src/mentions/delivery.ts) in packages/ops-clients; combined with #7873 (toolkit charts CLI) landing on main, growing packages/ops-clients crossed its sourceLines (13454 vs 13432 ceiling) and exports (483 vs 473 ceiling) budgets. 2. Existing modules: reuses ops-clients HTTP/Tracker/console-server transport primitives and shared mention query builders so Delivery and sibling consoles share one read-time backlink client without duplicating query logic in frozen packages/delivery. 3. Deleted in exchange: nothing deleted in packages/ops-clients because this is the first shared mentions query module; frozen packages/delivery stays within its existing budget with zero bumps."
+      "reason": "AI-2638 needs Media to call requester-scoped Support procedures using its dedicated adapter credential. The existing Support client attributes Toolkit operator commands to an agent. The adapter caller reuses its URL validation and transport handling, plus the shared console caller for authentication and timeouts. Both callers are in use, so this change removes no shared client code. The new measurement also includes the CI Cache, merge coverage, and Test Engine client additions already on main."
     },
     "packages/ops-model": {
       "mode": "growing",

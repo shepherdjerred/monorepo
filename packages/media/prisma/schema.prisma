@@ -253,6 +253,7 @@ model MediaUser {
   plexIdentity           PlexIdentityMapping?
   subtitlePolicyVersions MediaSubtitlePolicyVersion[]
   reportedIssues         MediaIssue[]
+  supportReports         MediaSupportReport[]
   issueEvents            MediaIssueEvent[]
 }
 
@@ -1016,6 +1017,19 @@ model MediaIssue {
   @@index([mediaId, state])
   @@index([reporterUserId, createdAt])
   @@index([state, createdAt])
+}
+
+model MediaSupportReport {
+  id          String    @id
+  requesterId String
+  requester   MediaUser @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  requestId   String
+  requestHash String
+  caseId      String?
+  payload     Json
+  snapshot    Json
+
+  @@unique([requesterId, requestId])
 }
 
 model MediaIssueEvent {

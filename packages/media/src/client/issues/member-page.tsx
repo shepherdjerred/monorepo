@@ -17,12 +17,14 @@ import {
   fetchMediaIssueDetail,
   fetchMediaIssues,
   patchMediaIssue,
+  supportHistoryKey,
 } from "./issue-api.ts";
 import {
   IssueCardHeader,
   IssueFilterBar,
   IssueTimeline,
 } from "./issue-badges.tsx";
+import { SupportHistory } from "./support-history.tsx";
 import styles from "./issues.module.css";
 
 const cx = classNames(styles);
@@ -121,51 +123,57 @@ function MemberIssueCard({
             <IssueTimeline events={detail.data.events} />
           )}
 
-          {updateMutation.error !== null && (
-            <Callout tone="danger">{updateMutation.error.message}</Callout>
-          )}
+          {user.issueWriter === undefined && (
+            <>
+              {updateMutation.error !== null && (
+                <Callout tone="danger">{updateMutation.error.message}</Callout>
+              )}
 
-          <div className={cx("field")}>
-            <label className={cx("label")} htmlFor={`comment-${issue.id}`}>
-              Add follow-up note
-            </label>
-            <textarea
-              id={`comment-${issue.id}`}
-              className={cx("textarea")}
-              rows={2}
-              value={comment}
-              onChange={(event) => {
-                setComment(event.target.value);
-              }}
-              placeholder="Share extra details or confirm whether the fix worked"
-            />
-          </div>
-          <div className={cx("triageActions")}>
-            <Button
-              variant="secondary"
-              disabled={updateMutation.isPending || comment.trim().length === 0}
-              onClick={() => {
-                updateMutation.mutate({ note: comment.trim() });
-              }}
-            >
-              Post note
-            </Button>
-            {isTerminalIssueState(issue.state) && (
-              <Button
-                variant="quiet"
-                disabled={updateMutation.isPending}
-                onClick={() => {
-                  const trimmed = comment.trim();
-                  updateMutation.mutate({
-                    state: "open",
-                    ...(trimmed.length > 0 ? { note: trimmed } : {}),
-                  });
-                }}
-              >
-                Reopen issue
-              </Button>
-            )}
-          </div>
+              <div className={cx("field")}>
+                <label className={cx("label")} htmlFor={`comment-${issue.id}`}>
+                  Add follow-up note
+                </label>
+                <textarea
+                  id={`comment-${issue.id}`}
+                  className={cx("textarea")}
+                  rows={2}
+                  value={comment}
+                  onChange={(event) => {
+                    setComment(event.target.value);
+                  }}
+                  placeholder="Share extra details or confirm whether the fix worked"
+                />
+              </div>
+              <div className={cx("triageActions")}>
+                <Button
+                  variant="secondary"
+                  disabled={
+                    updateMutation.isPending || comment.trim().length === 0
+                  }
+                  onClick={() => {
+                    updateMutation.mutate({ note: comment.trim() });
+                  }}
+                >
+                  Post note
+                </Button>
+                {isTerminalIssueState(issue.state) && (
+                  <Button
+                    variant="quiet"
+                    disabled={updateMutation.isPending}
+                    onClick={() => {
+                      const trimmed = comment.trim();
+                      updateMutation.mutate({
+                        state: "open",
+                        ...(trimmed.length > 0 ? { note: trimmed } : {}),
+                      });
+                    }}
+                  >
+                    Reopen issue
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </details>
     </li>
@@ -199,9 +207,16 @@ export function MemberIssuesPage({
           reported on titles in your library.
         </p>
       </PageTitle>
+      {user.issueWriter === "support" && <SupportHistory actorId={user.id} />}
       <Panel
-        title="Reported issues"
-        description="Open any title page to report a new issue with automatic diagnostics."
+        title={
+          user.issueWriter === "support" ? "Earlier reports" : "Reported issues"
+        }
+        description={
+          user.issueWriter === "support"
+            ? "Earlier Media reports are available to read here."
+            : "Open any title page to report a new issue with automatic diagnostics."
+        }
       >
         <IssueFilterBar
           filters={MEMBER_FILTERS}
@@ -211,6 +226,13 @@ export function MemberIssuesPage({
           onSelect={setStateFilter}
           onRefresh={() => {
             void query.refetch();
+            if (user.issueWriter === "support") {
+              void queryClient.refetchQueries({
+                queryKey: supportHistoryKey(user.id),
+                exact: true,
+                type: "active",
+              });
+            }
           }}
         />
 

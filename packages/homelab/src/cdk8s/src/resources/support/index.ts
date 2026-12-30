@@ -4,8 +4,8 @@ import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { smallConsoleResources } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/console-resources.ts";
 import {
-  defineEndpoint,
   ERRORS_INGEST_ENDPOINT,
+  SUPPORT_ENDPOINT as SUPPORT_SERVICE_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
@@ -50,12 +50,7 @@ export const SUPPORT_ACTIVE = true;
 const ingressName = "support-ingress";
 const ingressIdentityDir = "/var/run/support-ingress";
 
-export const SUPPORT_ENDPOINT = defineEndpoint({
-  namespace: "support",
-  app: "support",
-  port: 7486,
-  portName: "http",
-});
+export const SUPPORT_ENDPOINT = { ...SUPPORT_SERVICE_ENDPOINT };
 const feedbackService = "support-bsk-feedback";
 const feedbackPort = 7491;
 

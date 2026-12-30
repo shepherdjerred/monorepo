@@ -4,6 +4,7 @@ import { createMediaApp } from "#server/app.ts";
 import { actor, fixture, headers } from "#server/http.test-support.ts";
 import { MediaIssueDetailSchema } from "#shared/issues/contract.ts";
 import type { MediaIssuesPort } from "./issue-routes.ts";
+import type { MediaSupportIssuesPort } from "./support-routes.ts";
 
 function issueSummary(id = "issue-1") {
   return {
@@ -56,6 +57,7 @@ function issueDetail(id = "issue-1") {
 function setupApp(
   role: "member" | "owner",
   overrides?: Partial<MediaIssuesPort>,
+  support?: MediaSupportIssuesPort,
 ) {
   const { dependencies } = fixture();
   const currentActor = { ...actor, role };
@@ -74,6 +76,9 @@ function setupApp(
     ...overrides,
   };
   dependencies.issues = port;
+  if (support !== undefined) {
+    dependencies.supportIssues = support;
+  }
   return { app: createMediaApp(dependencies), port };
 }
 
@@ -250,4 +255,128 @@ describe("issue HTTP routes", () => {
     );
     expect(conflict.status).toBe(409);
   });
+});
+
+const supportCase = {
+  id: "SUP-23",
+  title: "Subtitles · Dune: Part Two",
+  state: "needs-reply" as const,
+  createdAt: "2026-12-21T00:00:00.000Z",
+  updatedAt: "2026-12-21T00:00:00.000Z",
+  messages: [],
+};
+
+function supportFixture() {
+  const support: MediaSupportIssuesPort = {
+    report: vi.fn(() => Promise.resolve({ id: supportCase.id, revision: 1 })),
+    history: vi.fn(() => Promise.resolve([supportCase])),
+    get: vi.fn(() => Promise.resolve(supportCase)),
+    diagnostics: vi.fn(() =>
+      Promise.reject(
+        new MediaError(
+          "support_diagnostics_not_found",
+          "Support diagnostics not found",
+          404,
+        ),
+      ),
+    ),
+  };
+  return { ...setupApp("member", undefined, support), support };
+}
+
+test("Support mode writes only through the authenticated reporter and keeps previous reports readable", async () => {
+  const { app, port, support } = supportFixture();
+  const origin = "https://media.example.test";
+  const reportPath = `${origin}/api/v1/support/media/media-1/reports`;
+  const body = {
+    category: "subtitles",
+    description: "Captions are delayed.",
+    episodeNumber: 3,
+  };
+  const request = {
+    method: "POST",
+    headers: { ...headers, "Idempotency-Key": "retry-key" },
+    body: JSON.stringify(body),
+  };
+  const withoutKey = new Headers(headers);
+  withoutKey.delete("Idempotency-Key");
+  expect(
+    await app.request(reportPath, { ...request, headers: withoutKey }),
+  ).toHaveProperty("status", 400);
+  expect(
+    await app.request(reportPath, {
+      ...request,
+      headers: {
+        Origin: headers.Origin,
+        Cookie: headers.Cookie,
+        "Idempotency-Key": "retry-key",
+      },
+    }),
+  ).toHaveProperty("status", 403);
+  const reply = await app.request(reportPath, request);
+  expect(reply.status).toBe(201);
+  expect(await reply.json()).toEqual({ id: supportCase.id, revision: 1 });
+  expect(await app.request(reportPath, request)).toHaveProperty("status", 201);
+  expect(support.report).toHaveBeenCalledTimes(2);
+  expect(support.report).toHaveBeenCalledWith({
+    actor,
+    mediaId: "media-1",
+    request: body,
+    requestId: "retry-key",
+  });
+  expect(
+    await app.request(`${origin}/api/v1/media/media-1/issues`, request),
+  ).toHaveProperty("status", 409);
+  expect(
+    await app.request(`${origin}/api/v1/issues/issue-1`, {
+      ...request,
+      method: "PATCH",
+    }),
+  ).toHaveProperty("status", 409);
+  expect(port.createIssue).not.toHaveBeenCalled();
+  expect(port.updateIssue).not.toHaveBeenCalled();
+  expect(
+    await app.request(`${origin}/api/v1/issues/issue-1`, { headers }),
+  ).toHaveProperty("status", 200);
+});
+
+test("Support history and capability derive from the session and stay disabled in existing apps", async () => {
+  const { app, support } = supportFixture();
+  const origin = "https://media.example.test";
+  const history = `${origin}/api/v1/support/cases`;
+  expect(await app.request(history)).toHaveProperty("status", 401);
+  const list = await app.request(`${history}?requesterId=someone-else`, {
+    headers,
+  });
+  expect(await list.json()).toEqual({ items: [supportCase] });
+  expect(support.history).toHaveBeenCalledWith(actor);
+  const detail = await app.request(`${history}/SUP-23`, { headers });
+  expect(await detail.json()).toEqual(supportCase);
+  expect(support.get).toHaveBeenCalledWith(actor, "SUP-23");
+  const snapshot = `${origin}/api/v1/admin/support/diagnostics/fixture`;
+  expect(await app.request(snapshot, { headers })).toHaveProperty(
+    "status",
+    403,
+  );
+  expect(support.diagnostics).not.toHaveBeenCalled();
+  const owner = setupApp("owner", undefined, support).app;
+  expect(await owner.request(snapshot, { headers })).toHaveProperty(
+    "status",
+    404,
+  );
+  expect(support.diagnostics).toHaveBeenCalledWith(
+    expect.objectContaining({ role: "owner" }),
+    "fixture",
+  );
+  const activeProfile = await app.request(`${origin}/api/v1/me`, { headers });
+  expect(await activeProfile.json()).toMatchObject({ issueWriter: "support" });
+  const legacy = setupApp("member").app;
+  expect(await legacy.request(history, { headers })).toHaveProperty(
+    "status",
+    404,
+  );
+  const legacyProfile = await legacy.request(`${origin}/api/v1/me`, {
+    headers,
+  });
+  expect(await legacyProfile.json()).not.toHaveProperty("issueWriter");
 });

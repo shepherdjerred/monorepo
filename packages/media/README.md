@@ -1654,6 +1654,20 @@ without reusing the missing hash. Empty or failed inventory reads, shared
 sources, prepared files and existing published copies remain protected. This
 recovery never deletes a torrent or any files.
 
+## Issue reporting
+
+The Report an issue form uses the signed-in Media account to send the selected
+title, episode, category, and description to Support. Media stores the report
+and its diagnostic snapshot before sending it. Retries reuse the same payload
+and request ID, which is scoped to the reporter. My reported issues shows that
+account's Support cases and replies alongside earlier Media reports.
+
+Owners manage new cases in the Media Support queue. The case's diagnostic
+reference opens the report-time snapshot for the signed-in Media owner while
+the case exists. The snapshot stays in the Media database. Earlier Media reports and their snapshots
+are read-only after cutover. The Media API's Support client uses the
+`MEDIA_SUPPORT_URL` and `MEDIA_SUPPORT_TOKEN` deployment settings together.
+
 ## Media detail and diagnostics
 
 `GET /api/v1/media/:id` includes a bounded `visibility` projection defined in

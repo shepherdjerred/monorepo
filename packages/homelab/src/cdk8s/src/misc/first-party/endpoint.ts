@@ -94,6 +94,14 @@ export const TRACKER_ENDPOINT = defineEndpoint({
   portName: "http",
 });
 
+/** Support's operator and scoped product-adapter API. */
+export const SUPPORT_ENDPOINT = defineEndpoint({
+  namespace: "support",
+  app: "support",
+  port: 7486,
+  portName: "http",
+});
+
 /** Experiments' cluster-only Hub and Ops Snapshot listener. */
 export const EXPERIMENTS_INTERNAL_ENDPOINT = defineEndpoint({
   namespace: "experiments",

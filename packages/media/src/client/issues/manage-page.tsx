@@ -46,6 +46,7 @@ export function ManageIssuesView({
   });
 
   const items = query.data?.items ?? [];
+  const supportMode = user.issueWriter === "support";
 
   return (
     <>
@@ -54,10 +55,23 @@ export function ManageIssuesView({
           Review member issue reports, inspect captured diagnostic snapshots,
           and jump directly to Interactive Search or subtitle replacement.
         </p>
+        {supportMode && (
+          <p>
+            Review new reports in{" "}
+            <a href="https://support.tailnet-1a49.ts.net/?product=media">
+              the Media Support queue
+            </a>
+            .
+          </p>
+        )}
       </PageTitle>
       <Panel
-        title="Library issue queue"
-        description="Every issue captures a transactional snapshot of intents, published assets, subtitles, transfers, Plex bindings, and recent operations."
+        title={supportMode ? "Earlier library issues" : "Library issue queue"}
+        description={
+          supportMode
+            ? "Earlier issue notes, snapshots, and repair links are available here."
+            : "Every issue captures a transactional snapshot of intents, published assets, subtitles, transfers, Plex bindings, and recent operations."
+        }
       >
         <IssueFilterBar
           filters={MANAGE_FILTERS}
