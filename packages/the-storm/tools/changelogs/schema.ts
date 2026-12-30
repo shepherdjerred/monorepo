@@ -169,7 +169,6 @@ export const UpdatesCatalogSchema = z
     }
   });
 
-export type UpdateDefaults = z.infer<typeof UpdateDefaultsSchema>;
 export type UpdateMedia = z.infer<typeof UpdateMediaSchema>;
 export type ReleaseUpdate = z.infer<typeof ReleaseUpdateSchema>;
 export type UpdatesCatalog = z.infer<typeof UpdatesCatalogSchema>;
