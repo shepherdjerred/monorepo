@@ -13,6 +13,7 @@ const options = {
   scheduleToStartTimeout: "2 minutes",
   // A tracker may be busy with another search for up to five minutes.
   startToCloseTimeout: "8 minutes",
+  heartbeatTimeout: "2 minutes",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
   retry: { maximumAttempts: 2, initialInterval: "30 seconds" },
 } as const;

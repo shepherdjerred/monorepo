@@ -12,6 +12,7 @@ import type {
 } from "@shepherdjerred/media/automation";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS } from "#shared/media-activity-budget.ts";
+import { network } from "./acquisition/activities.ts";
 
 const files = proxyActivities<
   Pick<MediaFileActivities, "cleanupSupersededMediaFile">
@@ -22,18 +23,6 @@ const files = proxyActivities<
   heartbeatTimeout: "1 minute",
   retry: {
     initialInterval: "10 seconds",
-    maximumInterval: "1 minute",
-    maximumAttempts: 3,
-  },
-});
-const network = proxyActivities<
-  Pick<MediaNetworkActivities, "finishMediaOperation">
->({
-  taskQueue: TASK_QUEUES.MEDIA_NETWORK,
-  startToCloseTimeout: "5 minutes",
-  scheduleToCloseTimeout: HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS,
-  retry: {
-    initialInterval: "5 seconds",
     maximumInterval: "1 minute",
     maximumAttempts: 3,
   },

@@ -1,3 +1,5 @@
+import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { provisionWorkdir } from "#lib/agent-workdir.ts";
 import { providerSubprocessUid } from "#shared/agent/agent-subprocess-identity.ts";
 import {
@@ -46,15 +48,21 @@ function splitRepo(fullName: string): { owner: string; repo: string } {
 export async function prepareAgentTaskWorkdir(
   input: PrepareAgentTaskWorkdirInput,
 ): Promise<PrepareAgentTaskWorkdirResult> {
-  const parsed = AgentTaskInputSchema.parse(input.input);
-  const { owner, repo } = splitRepo(parsed.repo.fullName);
-  const workdir = await provisionWorkdir({
-    workflowId: workflowId(),
-    owner,
-    repo,
-    ref: parsed.repo.ref ?? "main",
-    env: {},
-  });
-  await grantProviderGroupWrite(workdir);
-  return { workdir };
+  return await withActivityHeartbeat(
+    Context.current(),
+    async () => {
+      const parsed = AgentTaskInputSchema.parse(input.input);
+      const { owner, repo } = splitRepo(parsed.repo.fullName);
+      const workdir = await provisionWorkdir({
+        workflowId: workflowId(),
+        owner,
+        repo,
+        ref: parsed.repo.ref ?? "main",
+        env: {},
+      });
+      await grantProviderGroupWrite(workdir);
+      return { workdir };
+    },
+    { stage: "prepare-agent-task-workdir" },
+  );
 }

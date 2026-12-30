@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { deferredProviderBudgetReason } from "#lib/agent-runner/errors.ts";
 import { promotionConfig } from "#config/promotion.ts";
 import { recordPromotionExecutionOutcome } from "#shared/promotion/execution-health.ts";
@@ -56,35 +57,40 @@ async function scanStormNews(input: {
   if (cycle === undefined)
     throw new Error("Storm news cycle is missing its pinned revision");
   if (cycle.completed || !config.enabled) return { status: "skipped" };
-  const { cancellationSignal: signal } = Context.current();
-  const commits = await readStormCommitHistory(
-    cycle.head,
-    cycle.through,
-    signal,
+  return await withActivityHeartbeat(
+    Context.current(),
+    async ({ signal }) => {
+      const commits = await readStormCommitHistory(
+        cycle.head,
+        cycle.through,
+        signal,
+      );
+      const seen = new Set(
+        ledger.drafts.flatMap((draft) =>
+          draft.updates.flatMap((update) => update.commits),
+        ),
+      );
+      const draft = await draftStormNews({
+        commits: commits.filter((commit) => !seen.has(commit.sha)),
+        store,
+        model: config.model,
+        dailySpendUsd: config.dailySpendUsd,
+        occurrenceId: input.occurrenceId,
+        signal,
+      }).catch((error: unknown) => {
+        const reason = deferredProviderBudgetReason(error);
+        if (reason !== undefined) return { status: "deferred", reason };
+        throw error;
+      });
+      if ("status" in draft) return draft;
+      await storeStormNewsScan(
+        { cycle, ...draft, occurrenceId: input.occurrenceId, at: input.at },
+        store,
+      );
+      return { status: "recorded" };
+    },
+    { stage: "scan-storm-news" },
   );
-  const seen = new Set(
-    ledger.drafts.flatMap((draft) =>
-      draft.updates.flatMap((update) => update.commits),
-    ),
-  );
-  const draft = await draftStormNews({
-    commits: commits.filter((commit) => !seen.has(commit.sha)),
-    store,
-    model: config.model,
-    dailySpendUsd: config.dailySpendUsd,
-    occurrenceId: input.occurrenceId,
-    signal,
-  }).catch((error: unknown) => {
-    const reason = deferredProviderBudgetReason(error);
-    if (reason !== undefined) return { status: "deferred", reason };
-    throw error;
-  });
-  if ("status" in draft) return draft;
-  await storeStormNewsScan(
-    { cycle, ...draft, occurrenceId: input.occurrenceId, at: input.at },
-    store,
-  );
-  return { status: "recorded" };
 }
 
 async function recordStormNewsFailure(input: {

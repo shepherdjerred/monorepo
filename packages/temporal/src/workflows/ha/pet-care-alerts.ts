@@ -28,6 +28,7 @@ const haActivities = proxyActivities<HaActivities>({
   taskQueue: TASK_QUEUES.HOME,
   startToCloseTimeout: "1 minute",
   retry: {
+    maximumAttempts: 5,
     initialInterval: "30 seconds",
     backoffCoefficient: 2,
     maximumInterval: "15 minutes",
@@ -38,6 +39,7 @@ const alertActivities = proxyActivities<PetCareAlertActivities>({
   taskQueue: TASK_QUEUES.REPORTS,
   startToCloseTimeout: "1 minute",
   retry: {
+    maximumAttempts: 5,
     initialInterval: "30 seconds",
     backoffCoefficient: 2,
     maximumInterval: "15 minutes",

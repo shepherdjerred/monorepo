@@ -14,6 +14,7 @@ const {
 } = proxyActivities<AntispamActivities>({
   taskQueue: TASK_QUEUES.INFRA,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "3 minutes",
   retry: FIRST_PARTY_OUTAGE_RETRY,
 });
 

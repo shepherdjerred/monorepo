@@ -17,6 +17,7 @@ const inspection = proxyActivities<DeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
   startToCloseTimeout: "25 minutes",
   scheduleToCloseTimeout: "60 minutes",
+  heartbeatTimeout: "5 minutes",
   retry: {
     maximumAttempts: 10,
     initialInterval: "10 seconds",
@@ -28,6 +29,7 @@ const metadata = proxyActivities<DeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
   startToCloseTimeout: "2 minutes",
   retry: {
+    maximumAttempts: 5,
     initialInterval: "5 seconds",
     maximumInterval: "30 seconds",
   },

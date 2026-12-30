@@ -16,6 +16,7 @@ const catalog = proxyActivities<
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
   startToCloseTimeout: "5 minutes",
   scheduleToCloseTimeout: "40 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: {
     maximumAttempts: 5,
     initialInterval: "30 seconds",

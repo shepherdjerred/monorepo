@@ -3,7 +3,10 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { findActivityReliabilityViolations } from "./check-temporal-reliability.ts";
-import { findScheduleTimeoutViolations } from "./check-temporal-reliability-schedules.ts";
+import {
+  findScheduleTimeoutViolations,
+  findWorkflowProxyViolations,
+} from "./check-temporal-reliability-schedules.ts";
 
 const temporaryDirectories: string[] = [];
 
@@ -330,4 +333,79 @@ describe("findScheduleTimeoutViolations", () => {
       );
     },
   );
+});
+
+describe("findWorkflowProxyViolations", () => {
+  test("rejects proxyActivities with startToCloseTimeout >= 5m and no heartbeatTimeout", async () => {
+    const root = await createTempFixture({
+      "long.ts": [
+        'import { proxyActivities } from "@temporalio/workflow";',
+        'const fiveMin = proxyActivities({ startToCloseTimeout: "5 minutes", retry: { maximumAttempts: 2 } });',
+        'const twentyFiveMin = proxyActivities({ startToCloseTimeout: "25 minutes", retry: { maximumAttempts: 1 } });',
+        "export { fiveMin, twentyFiveMin };",
+      ].join("\n"),
+    });
+    const violations = await findWorkflowProxyViolations(root);
+    expect(violations.map((v) => v.rule)).toEqual([
+      "proxy-missing-heartbeat-timeout",
+      "proxy-missing-heartbeat-timeout",
+    ]);
+  });
+
+  test("rejects proxyActivities without retry.maximumAttempts or scheduleToCloseTimeout", async () => {
+    const root = await createTempFixture({
+      "unbounded.ts": [
+        'import { proxyActivities } from "@temporalio/workflow";',
+        'const noRetry = proxyActivities({ startToCloseTimeout: "1 minute" });',
+        'const noMaxAttempts = proxyActivities({ startToCloseTimeout: "1 minute", retry: { initialInterval: "5 seconds", maximumInterval: "30 seconds" } });',
+        'const zeroMaxAttempts = proxyActivities({ startToCloseTimeout: "1 minute", retry: { maximumAttempts: 0 } });',
+        "export { noRetry, noMaxAttempts, zeroMaxAttempts };",
+      ].join("\n"),
+    });
+    const violations = await findWorkflowProxyViolations(root);
+    expect(violations.map((v) => v.rule)).toEqual([
+      "proxy-unbounded-retry",
+      "proxy-unbounded-retry",
+      "proxy-unbounded-retry",
+    ]);
+  });
+
+  test("allows bounded proxies, heartbeated >= 5m proxies, scheduleToCloseTimeout, spread options, and fixtures", async () => {
+    const root = await createTempFixture({
+      "shared-opts.ts": [
+        'export const LONG_OPTS = { startToCloseTimeout: "10 minutes", heartbeatTimeout: "2 minutes", retry: { maximumAttempts: 3 } } as const;',
+      ].join("\n"),
+      "good.ts": [
+        'import { proxyActivities } from "@temporalio/workflow";',
+        'import { LONG_OPTS } from "./shared-opts.ts";',
+        'const short = proxyActivities({ startToCloseTimeout: "2 minutes", retry: { maximumAttempts: 3 } });',
+        'const boundedBySchedule = proxyActivities({ startToCloseTimeout: "1 minute", scheduleToCloseTimeout: "3 minutes", retry: { initialInterval: "5 seconds" } });',
+        'const spreadLong = proxyActivities({ taskQueue: "q", ...LONG_OPTS });',
+        "export { short, boundedBySchedule, spreadLong };",
+      ].join("\n"),
+      "fixtures/old.ts": [
+        'import { proxyActivities } from "@temporalio/workflow";',
+        'export const legacy = proxyActivities({ startToCloseTimeout: "10 minutes" });',
+      ].join("\n"),
+      "replay-fixtures/old.ts": [
+        'import { proxyActivities } from "@temporalio/workflow";',
+        'export const legacy = proxyActivities({ startToCloseTimeout: "10 minutes" });',
+      ].join("\n"),
+    });
+    await expect(findWorkflowProxyViolations(root)).resolves.toEqual([]);
+  });
+
+  test("catches missing heartbeatTimeout inside spread options", async () => {
+    const root = await createTempFixture({
+      "spread-bad.ts": [
+        'import { proxyActivities } from "@temporalio/workflow";',
+        'const OPTS = { startToCloseTimeout: "8 minutes", retry: { maximumAttempts: 2 } } as const;',
+        'export const bad = proxyActivities({ taskQueue: "q", ...OPTS });',
+      ].join("\n"),
+    });
+    const violations = await findWorkflowProxyViolations(root);
+    expect(violations.map((v) => v.rule)).toEqual([
+      "proxy-missing-heartbeat-timeout",
+    ]);
+  });
 });

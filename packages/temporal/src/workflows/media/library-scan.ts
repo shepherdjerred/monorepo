@@ -14,6 +14,7 @@ const files = proxyActivities<LibraryScanFileActivities>({
   scheduleToStartTimeout: "1 minute",
   startToCloseTimeout: "5 minutes",
   scheduleToCloseTimeout: "6 minutes",
+  heartbeatTimeout: "2 minutes",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
   retry: { maximumAttempts: 2, initialInterval: "2 seconds" },
 });
@@ -21,6 +22,7 @@ const network = proxyActivities<LibraryScanNetworkActivities>({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
   scheduleToStartTimeout: "5 minutes",
   startToCloseTimeout: "10 minutes",
+  heartbeatTimeout: "2 minutes",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
   retry: { maximumAttempts: 2, initialInterval: "10 seconds" },
 });

@@ -23,13 +23,12 @@ const { runBunCacheGc } = proxyActivities<MaintenanceActivities>({
   startToCloseTimeout: "15 minutes",
 });
 
-// The cache server may spend most of this window scanning without returning
-// response bytes. Unlike the subprocess activities above, there is no useful
-// progress boundary to heartbeat, so start-to-close is the sole execution
-// timeout and prevents an overlapping retry while the HTTP request is live.
+// Heartbeats keep the silent HTTP scan alive while still detecting worker death
+// well before the 5-minute start-to-close timeout.
 export const turboCacheCleanActivityOptions = {
   retry: maintenanceRetry,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "2 minutes",
 } as const;
 
 const { runTurboCacheClean } = proxyActivities<MaintenanceActivities>({

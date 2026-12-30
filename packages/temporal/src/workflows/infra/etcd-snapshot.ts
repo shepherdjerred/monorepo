@@ -20,6 +20,7 @@ const { captureEtcdSnapshot } = proxyActivities<EtcdSnapshotActivities>({
 const { pruneEtcdSnapshots } = proxyActivities<EtcdSnapshotActivities>({
   taskQueue: TASK_QUEUES.ETCD_BACKUP,
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "2 minutes",
   retry: { maximumAttempts: 3, initialInterval: "1 minute" },
 });
 

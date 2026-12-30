@@ -1,4 +1,6 @@
+import { Context } from "@temporalio/activity";
 import { z } from "zod/v4";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import {
   parseTemporalNamespace,
   temporalNamespacesForMonitoring,
@@ -353,7 +355,12 @@ export async function collectHomelabAuditEvidence(): Promise<HomelabAuditCollect
 }
 
 export const homelabAuditCollectorActivities = {
-  collectHomelabAuditEvidence,
+  collectHomelabAuditEvidence: () =>
+    withActivityHeartbeat(
+      Context.current(),
+      () => collectHomelabAuditEvidence(),
+      { stage: "collect-homelab-audit" },
+    ),
 };
 
 export type HomelabAuditCollectorActivities =

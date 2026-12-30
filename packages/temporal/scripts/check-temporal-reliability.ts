@@ -3,6 +3,8 @@ import ts from "typescript";
 import { SCHEDULES } from "#schedules/schedule-definitions.ts";
 import {
   findScheduleTimeoutViolations,
+  findWorkflowProxyViolations,
+  type ProxyReliabilityViolation,
   type ScheduleTimeoutViolation,
 } from "./check-temporal-reliability-schedules.ts";
 
@@ -28,6 +30,7 @@ export type ActivityReliabilityViolation = {
 
 export type ReliabilityViolation =
   | ActivityReliabilityViolation
+  | ProxyReliabilityViolation
   | ScheduleTimeoutViolation;
 
 function isExemptActivityPath(relativePath: string): boolean {
@@ -273,17 +276,20 @@ async function main(): Promise<void> {
     new URL("../src/workflows", import.meta.url),
   );
   const workflowsIndexFile = `${workflowsRoot}/index.ts`;
-  const [activityViolations, scheduleViolations] = await Promise.all([
-    findActivityReliabilityViolations([activitiesRoot]),
-    findScheduleTimeoutViolations({
-      schedules: SCHEDULES,
-      workflowsIndexFile,
-      workflowsRoot,
-      allowlistedWorkflowTypes: SCHEDULE_TIMEOUT_ALLOWLIST,
-    }),
-  ]);
+  const [activityViolations, proxyViolations, scheduleViolations] =
+    await Promise.all([
+      findActivityReliabilityViolations([activitiesRoot]),
+      findWorkflowProxyViolations(workflowsRoot),
+      findScheduleTimeoutViolations({
+        schedules: SCHEDULES,
+        workflowsIndexFile,
+        workflowsRoot,
+        allowlistedWorkflowTypes: SCHEDULE_TIMEOUT_ALLOWLIST,
+      }),
+    ]);
   const violations: ReliabilityViolation[] = [
     ...activityViolations,
+    ...proxyViolations,
     ...scheduleViolations,
   ];
   if (violations.length === 0) return;

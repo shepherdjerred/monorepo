@@ -292,22 +292,27 @@ export async function verifyDelivery(id: string): Promise<EvidenceInput[]> {
   const frozenSelection = canonicalJson(deliverySelection(current));
   const read = async () =>
     await argoRequest(encodeURIComponent(selection.application));
-  const receipt = await waitForArgoRelease(selection, operationId, {
-    read,
-    wait: Bun.sleep,
-    fence: async () => {
-      const fresh = await detail(id);
-      if (
-        fresh.deployment.cancelRequested ||
-        fresh.deployment.status !== "running" ||
-        fresh.environment.activeDeploymentId !== id ||
-        canonicalJson(deliverySelection(fresh)) !== frozenSelection
-      )
-        throw new Error(
-          "Deployment ownership or frozen selection changed while waiting",
-        );
-    },
-  });
+  const receipt = await withActivityHeartbeat(
+    Context.current(),
+    async () =>
+      await waitForArgoRelease(selection, operationId, {
+        read,
+        wait: Bun.sleep,
+        fence: async () => {
+          const fresh = await detail(id);
+          if (
+            fresh.deployment.cancelRequested ||
+            fresh.deployment.status !== "running" ||
+            fresh.environment.activeDeploymentId !== id ||
+            canonicalJson(deliverySelection(fresh)) !== frozenSelection
+          )
+            throw new Error(
+              "Deployment ownership or frozen selection changed while waiting",
+            );
+        },
+      }),
+    { stage: "verify-delivery", operationId },
+  );
   await observeDeliveryPods(current);
   await verifyWorkerHosts(current);
   if (pipeline.kind !== "argocd")

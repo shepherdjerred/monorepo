@@ -13,6 +13,7 @@ const network = proxyActivities<LegacyHandoverActivities>({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
   scheduleToStartTimeout: "2 minutes",
   startToCloseTimeout: "5 minutes",
+  heartbeatTimeout: "2 minutes",
   cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
   retry: { maximumAttempts: 2, initialInterval: "10 seconds" },
 });

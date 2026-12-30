@@ -17,6 +17,7 @@ export const network = proxyActivities<MediaNetworkActivities>({
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
   startToCloseTimeout: "5 minutes",
   scheduleToCloseTimeout: HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS,
+  heartbeatTimeout: "2 minutes",
   retry: {
     initialInterval: "5 seconds",
     maximumInterval: "1 minute",
@@ -43,6 +44,7 @@ export const writes = proxyActivities<
   taskQueue: TASK_QUEUES.MEDIA_NETWORK,
   startToCloseTimeout: "5 minutes",
   scheduleToCloseTimeout: HISTORICAL_MEDIA_SCHEDULE_TO_CLOSE_MS,
+  heartbeatTimeout: "2 minutes",
   retry: { maximumAttempts: 1 },
 });
 

@@ -10,6 +10,7 @@ export const discordArchiveActivityRetry = {
 export const discordArchiveActivityOptions = {
   taskQueue: TASK_QUEUES.DISCORD_ARCHIVE,
   startToCloseTimeout: "1 hour",
+  heartbeatTimeout: "2 minutes",
   retry: discordArchiveActivityRetry,
 } as const;
 

@@ -2,6 +2,7 @@ import { ApplicationFailure, Context } from "@temporalio/activity";
 import { CancelledFailure } from "@temporalio/common";
 import { IntegrationError } from "@shepherdjerred/media/integrations/http";
 import { z } from "zod";
+import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
 import { withSafeCause } from "./failure-cause.ts";
 
 /** Keep generic Media failures free of provider URLs, queries and credentials. */
@@ -11,11 +12,19 @@ export async function mediaCall<T>(
 ): Promise<T> {
   try {
     assertMediaActive();
-    const result = await work();
+    const result = await withActivityHeartbeat(
+      Context.current(),
+      () => work(),
+      {
+        stage: operation ?? "media",
+      },
+    );
     assertMediaActive();
     return result;
   } catch (error) {
     if (error instanceof CancelledFailure) throw error;
+    if (Context.current().cancellationSignal.aborted)
+      throw new CancelledFailure("Media Activity cancelled");
     const failure =
       operation === "refresh_catalog"
         ? catalogFailure(error)

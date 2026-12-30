@@ -25,6 +25,7 @@ const metadata = proxyActivities<DeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
   startToCloseTimeout: "2 minutes",
   retry: {
+    maximumAttempts: 5,
     initialInterval: "5 seconds",
     maximumInterval: "30 seconds",
   },
@@ -41,6 +42,7 @@ const mutation = proxyActivities<DeliveryActivities>({
 const observation = proxyActivities<DeliveryActivities>({
   taskQueue: TASK_QUEUES.DELIVERY,
   startToCloseTimeout: "25 minutes",
+  heartbeatTimeout: "5 minutes",
   retry: {
     maximumAttempts: 3,
     initialInterval: "10 seconds",

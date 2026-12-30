@@ -13,7 +13,7 @@ import {
 } from "#shared/discord-archive/guild-profiles.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
-  discordArchiveActivityRetry,
+  discordArchiveActivityOptions,
   discordArchiveFinalizerActivityOptions,
 } from "./discord-archive-activity-options.ts";
 import * as archiveFailures from "./discord-archive-failures.ts";
@@ -52,9 +52,8 @@ const {
   applyDiscordArchiveOverlap,
   loadDiscordArchiveDailyBaseline,
 } = proxyActivities<typeof discordArchiveActivities>({
-  taskQueue: TASK_QUEUES.DISCORD_ARCHIVE,
-  startToCloseTimeout: "1 hour",
-  retry: discordArchiveActivityRetry,
+  ...discordArchiveActivityOptions,
+  taskQueue: discordArchiveActivityOptions.taskQueue,
 });
 
 const { finalizeDiscordArchiveSnapshot } = proxyActivities<
@@ -237,28 +236,18 @@ async function completeOverlap(
   });
 }
 
-async function captureOverlapPage(
-  input: {
-    guild: GuildKey;
-    channelId: string;
-  },
-  before: string | undefined,
-): Promise<CapturePageResult> {
-  return await capturePage({
-    guild: input.guild,
-    channelId: input.channelId,
-    direction: "daily-overlap",
-    ...(before === undefined ? {} : { before }),
-  });
-}
-
 export async function runDiscordArchiveChannelOverlap(
   input: DiscordArchiveChannelOverlapInput,
 ): Promise<ChannelStateResult> {
   const pageManifestKeys: string[] = [];
   let before: string | undefined;
   for (let pageIndex = 0; pageIndex < input.maxPages; pageIndex += 1) {
-    const page = await captureOverlapPage(input, before);
+    const page = await capturePage({
+      guild: input.guild,
+      channelId: input.channelId,
+      direction: "daily-overlap",
+      ...(before === undefined ? {} : { before }),
+    });
     pageManifestKeys.push(page.manifestKey);
     if (page.page.responseCount === 0) {
       return await completeOverlap(input, pageManifestKeys, "empty-channel");

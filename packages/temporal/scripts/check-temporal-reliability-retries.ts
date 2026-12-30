@@ -5,6 +5,15 @@ import {
   type ResolverContext,
 } from "./check-temporal-reliability-resolver.ts";
 
+export type SourceRef = {
+  readonly file: string;
+  readonly sf: ts.SourceFile;
+};
+
+export type ResolvedProperty = SourceRef & {
+  readonly expr: ts.Expression;
+};
+
 const DURATION_UNIT_MS: Readonly<Record<string, number>> = {
   ms: 1,
   millisecond: 1,
@@ -88,17 +97,26 @@ function numberOption(
     : undefined;
 }
 
-function constObjectLiteral(
+function constInitializer(
   sf: ts.SourceFile,
   name: string,
-): ts.ObjectLiteralExpression | undefined {
+): ts.Expression | undefined {
   const declaration = sf.statements
     .flatMap((stmt) =>
       ts.isVariableStatement(stmt) ? stmt.declarationList.declarations : [],
     )
     .find((decl) => ts.isIdentifier(decl.name) && decl.name.text === name);
-  let value = declaration?.initializer;
-  if (value !== undefined && ts.isAsExpression(value)) value = value.expression;
+  const value = declaration?.initializer;
+  return value !== undefined && ts.isAsExpression(value)
+    ? value.expression
+    : value;
+}
+
+function constObjectLiteral(
+  sf: ts.SourceFile,
+  name: string,
+): ts.ObjectLiteralExpression | undefined {
+  const value = constInitializer(sf, name);
   return value !== undefined && ts.isObjectLiteralExpression(value)
     ? value
     : undefined;
@@ -148,4 +166,165 @@ export async function retryBackoffMs(
     total += Math.min(initial * coefficient ** retryIndex, maximum);
   }
   return total;
+}
+
+export async function resolveIdentifierObject(
+  id: ts.Identifier,
+  ref: SourceRef,
+  ctx: ResolverContext,
+): Promise<(SourceRef & { obj: ts.ObjectLiteralExpression }) | undefined> {
+  const local = constObjectLiteral(ref.sf, id.text);
+  if (local !== undefined) return { obj: local, file: ref.file, sf: ref.sf };
+  const target = resolveReferencedExport(id, ref.file, ref.sf, ctx);
+  if (target === undefined) return undefined;
+  const source = await loadSourceFile(target.file, ctx.sourceCache);
+  if (source === undefined) return undefined;
+  const imported = constObjectLiteral(source, target.symbol);
+  return imported === undefined
+    ? undefined
+    : { obj: imported, file: target.file, sf: source };
+}
+
+async function addObjectEntry(
+  entry: ts.ObjectLiteralElementLike,
+  ref: SourceRef,
+  ctx: ResolverContext,
+  state: { props: Map<string, ResolvedProperty>; depth: number },
+): Promise<void> {
+  if (ts.isSpreadAssignment(entry) && ts.isIdentifier(entry.expression)) {
+    const spread = await resolveIdentifierObject(entry.expression, ref, ctx);
+    if (spread === undefined) return;
+    const nested = await flattenObjectProperties(
+      spread.obj,
+      spread,
+      ctx,
+      state.depth + 1,
+    );
+    for (const [key, value] of nested) state.props.set(key, value);
+    return;
+  }
+  if (ts.isShorthandPropertyAssignment(entry)) {
+    state.props.set(entry.name.text, {
+      expr: entry.name,
+      file: ref.file,
+      sf: ref.sf,
+    });
+  } else if (
+    ts.isPropertyAssignment(entry) &&
+    (ts.isIdentifier(entry.name) || ts.isStringLiteral(entry.name))
+  ) {
+    state.props.set(entry.name.text, {
+      expr: entry.initializer,
+      file: ref.file,
+      sf: ref.sf,
+    });
+  }
+}
+
+export async function flattenObjectProperties(
+  obj: ts.ObjectLiteralExpression,
+  ref: SourceRef,
+  ctx: ResolverContext,
+  depth = 0,
+): Promise<Map<string, ResolvedProperty>> {
+  const props = new Map<string, ResolvedProperty>();
+  if (depth > 4) return props;
+  for (const entry of obj.properties) {
+    await addObjectEntry(entry, ref, ctx, { props, depth });
+  }
+  return props;
+}
+
+function findLocalFunctionReturnExpr(
+  sf: ts.SourceFile,
+  name: string,
+): ts.Expression | undefined {
+  for (const stmt of sf.statements) {
+    if (
+      ts.isFunctionDeclaration(stmt) &&
+      stmt.name?.text === name &&
+      stmt.body?.statements.length === 1
+    ) {
+      const [only] = stmt.body.statements;
+      if (only !== undefined && ts.isReturnStatement(only)) {
+        return only.expression;
+      }
+    }
+  }
+  return undefined;
+}
+
+function constNumericLiteral(
+  sf: ts.SourceFile,
+  name: string,
+): number | undefined {
+  const value = constInitializer(sf, name);
+  return value !== undefined && ts.isNumericLiteral(value)
+    ? Number(value.text.replaceAll("_", ""))
+    : undefined;
+}
+
+async function resolvePositiveAttempts(
+  obj: ts.ObjectLiteralExpression,
+  ref: SourceRef,
+  ctx: ResolverContext,
+): Promise<boolean> {
+  const init = optionInitializer(obj, "maximumAttempts");
+  if (init === undefined) return false;
+  if (ts.isNumericLiteral(init)) {
+    return Number(init.text.replaceAll("_", "")) > 0;
+  }
+  if (!ts.isIdentifier(init)) return false;
+  const local = constNumericLiteral(ref.sf, init.text);
+  if (local !== undefined) return local > 0;
+  const target = resolveReferencedExport(init, ref.file, ref.sf, ctx);
+  if (target === undefined) return false;
+  const source = await loadSourceFile(target.file, ctx.sourceCache);
+  const imported =
+    source === undefined
+      ? undefined
+      : constNumericLiteral(source, target.symbol);
+  return imported !== undefined && imported > 0;
+}
+
+export async function expressionHasBoundedRetry(
+  prop: ResolvedProperty,
+  ctx: ResolverContext,
+  depth = 0,
+): Promise<boolean> {
+  if (depth > 4) return false;
+  const { expr, file, sf } = prop;
+  if (ts.isObjectLiteralExpression(expr)) {
+    return await resolvePositiveAttempts(expr, { file, sf }, ctx);
+  }
+  if (ts.isIdentifier(expr)) {
+    const resolved = await resolveIdentifierObject(expr, { file, sf }, ctx);
+    if (resolved === undefined) return false;
+    return await resolvePositiveAttempts(resolved.obj, resolved, ctx);
+  }
+  if (ts.isConditionalExpression(expr)) {
+    return (
+      (await expressionHasBoundedRetry(
+        { expr: expr.whenTrue, file, sf },
+        ctx,
+        depth + 1,
+      )) &&
+      (await expressionHasBoundedRetry(
+        { expr: expr.whenFalse, file, sf },
+        ctx,
+        depth + 1,
+      ))
+    );
+  }
+  if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)) {
+    const returned = findLocalFunctionReturnExpr(sf, expr.expression.text);
+    if (returned !== undefined) {
+      return await expressionHasBoundedRetry(
+        { expr: returned, file, sf },
+        ctx,
+        depth + 1,
+      );
+    }
+  }
+  return false;
 }
