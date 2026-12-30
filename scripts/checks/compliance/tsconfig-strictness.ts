@@ -82,6 +82,33 @@ function resolveRelativeTsconfigPath(
   return resolved.endsWith(".json") ? resolved : `${resolved}.json`;
 }
 
+const APPROVED_PACKAGE_BASE_FLAGS = new Map<
+  Exclude<InheritanceKind, "none" | "base">,
+  readonly (typeof FORBIDDEN_WEAKENINGS)[number][]
+>([
+  ["astro", ["strict", "exactOptionalPropertyTypes", "verbatimModuleSyntax"]],
+  [
+    "strictest",
+    [
+      "strict",
+      "noUncheckedIndexedAccess",
+      "exactOptionalPropertyTypes",
+      "verbatimModuleSyntax",
+    ],
+  ],
+]);
+
+function flagsForApprovedPackageBase(
+  kind: Exclude<InheritanceKind, "none" | "base">,
+  specifier: string,
+): Map<string, ResolvedFlag> {
+  const flags = new Map<string, ResolvedFlag>();
+  for (const flag of APPROVED_PACKAGE_BASE_FLAGS.get(kind) ?? []) {
+    flags.set(flag, { value: true, sourcePath: specifier });
+  }
+  return flags;
+}
+
 async function resolveExtendsEntry(
   rootPath: string,
   currentDir: string,
@@ -89,24 +116,41 @@ async function resolveExtendsEntry(
   visited: ReadonlySet<string>,
 ): Promise<ResolvedTsconfigChain | undefined> {
   if (specifier === ASTRO_BASE) {
-    return { inheritance: "astro", effectiveFlags: new Map() };
+    return {
+      inheritance: "astro",
+      effectiveFlags: flagsForApprovedPackageBase("astro", specifier),
+    };
   }
   if (STRICTEST_BASES.has(specifier)) {
-    return { inheritance: "strictest", effectiveFlags: new Map() };
+    return {
+      inheritance: "strictest",
+      effectiveFlags: flagsForApprovedPackageBase("strictest", specifier),
+    };
   }
   if (!specifier.startsWith(".")) return undefined;
 
   const targetPath = resolveRelativeTsconfigPath(currentDir, specifier);
-  if (targetPath === path.resolve(rootPath, "tsconfig.base.json")) {
-    return { inheritance: "base", effectiveFlags: new Map() };
-  }
   if (visited.has(targetPath)) return undefined;
 
+  const isRootBase =
+    targetPath === path.resolve(rootPath, "tsconfig.base.json");
   const parentConfig = await readTsconfig(targetPath);
-  if (parentConfig === undefined) return undefined;
+  if (parentConfig === undefined) {
+    return isRootBase
+      ? { inheritance: "base", effectiveFlags: new Map() }
+      : undefined;
+  }
   const nextVisited = new Set(visited);
   nextVisited.add(targetPath);
-  return resolveTsconfigChain(rootPath, targetPath, parentConfig, nextVisited);
+  const resolved = await resolveTsconfigChain(
+    rootPath,
+    targetPath,
+    parentConfig,
+    nextVisited,
+  );
+  return isRootBase
+    ? { inheritance: "base", effectiveFlags: resolved.effectiveFlags }
+    : resolved;
 }
 
 async function resolveTsconfigChain(

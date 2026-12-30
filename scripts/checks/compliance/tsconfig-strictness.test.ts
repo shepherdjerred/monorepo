@@ -113,6 +113,32 @@ describe("collectTsconfigErrors", () => {
     );
   });
 
+  test("allows an earlier weakening in extends array when a later approved base restores it", async () => {
+    await writeJson("packages/restored-by-base/tsconfig.weak.json", {
+      compilerOptions: { strict: false },
+    });
+    await writeJson("packages/restored-by-base/tsconfig.json", {
+      extends: ["./tsconfig.weak.json", "../../tsconfig.base.json"],
+    });
+
+    await writeJson("packages/restored-via-intermediate/tsconfig.weak.json", {
+      compilerOptions: { strict: false },
+    });
+    await writeJson("packages/restored-via-intermediate/tsconfig.strict.json", {
+      extends: "../../tsconfig.base.json",
+    });
+    await writeJson("packages/restored-via-intermediate/tsconfig.json", {
+      extends: ["./tsconfig.weak.json", "./tsconfig.strict.json"],
+    });
+
+    expect(
+      await collectTsconfigErrors(root, [
+        "packages/restored-by-base",
+        "packages/restored-via-intermediate",
+      ]),
+    ).toEqual([]);
+  });
+
   test("preserves explicitly permitted homelab exactOptionalPropertyTypes exception while catching other weakenings", async () => {
     await writeJson("packages/homelab/tsconfig.base.json", {
       compilerOptions: {
@@ -175,7 +201,9 @@ describe("collectTsconfigErrors", () => {
       "stale standalone tsconfig allowlist entry packages/discord-video-stream: remove it from STANDALONE_TSCONFIG_ALLOWLIST",
     ]);
   });
+});
 
+describe("findComplianceErrors tsconfig strictness integration", () => {
   test("compliance-check fails on negative fixtures that weaken strictness or drop extends", async () => {
     await writeJson("package.json", {
       workspaces: ["packages/bad-weak", "packages/bad-standalone"],
