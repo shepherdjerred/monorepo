@@ -432,7 +432,7 @@
     },
     "packages/astro-opengraph-images": {
       "name": "astro-opengraph-images",
-      "version": "1.20.4",
+      "version": "1.20.5",
       "dependencies": {
         "@resvg/resvg-js": "^2.6.2",
         "jsdom": "^31.0.1",
@@ -1667,7 +1667,7 @@
     },
     "packages/home-assistant": {
       "name": "@shepherdjerred/home-assistant",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "bin": {
         "ha-codegen": "./dist/codegen/cli.js",
       },
@@ -3697,6 +3697,9 @@
     },
     "packages/the-storm": {
       "name": "@shepherdjerred/the-storm",
+      "dependencies": {
+        "zod": "^4.4.3",
+      },
       "devDependencies": {
         "@fontsource/lora": "5.3.0",
         "@fontsource/outfit": "5.3.0",
@@ -3716,7 +3719,6 @@
         "typescript": "^6.0.3",
         "vec3": "^0.1.7",
         "vitest": "5.1.2",
-        "zod": "^4.4.3",
       },
     },
     "packages/toolkit": {
@@ -3916,7 +3918,7 @@
     },
     "packages/webring": {
       "name": "webring",
-      "version": "1.12.0",
+      "version": "1.12.1",
       "dependencies": {
         "htmlparser2": "^12.0.0",
         "remeda": "^2.33.7",
