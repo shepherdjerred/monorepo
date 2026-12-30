@@ -47,6 +47,13 @@ import { deliveryJobNativeAddonEnv } from "./job-swc-env.ts";
 
 const PREFIX = "delivery.shepherdjerred.com/";
 const QUEUE_LABEL = "kueue.x-k8s.io/queue-name";
+/**
+ * Safety-net TTL (24h) for terminal Delivery stage Jobs. `job-reaper.ts`
+ * deletes settled Jobs within ~1 minute while preserving `recoveryRequired`
+ * Jobs for inspection; this TTL bounds any orphaned or abandoned terminal Job
+ * so completed/failed pods cannot pile up indefinitely.
+ */
+export const DELIVERY_JOB_TTL_SECONDS = 86_400;
 /** Equal to the request: Kubernetes refuses a limit below it (see DELIVERY_STAGE_REQUESTS). */
 const STAGE_EPHEMERAL_STORAGE_LIMIT = "32Gi";
 /**
@@ -86,6 +93,7 @@ export function deliveryJobManifest(raw: DeliveryJobRequest): V1Job {
       completions: 1,
       backoffLimit: 0,
       activeDeadlineSeconds: 7200,
+      ttlSecondsAfterFinished: DELIVERY_JOB_TTL_SECONDS,
       template: model(V1PodTemplateSpec, {
         metadata: model(V1ObjectMeta, { labels: { app: "delivery-stage" } }),
         spec: model(V1PodSpec, {
@@ -297,17 +305,16 @@ function withCurrentBootstrap(pod: V1PodSpec | undefined) {
 function hasRetiredWorkspaceLayout(pod: V1PodSpec): boolean {
   const container = pod.containers.length === 1 ? pod.containers[0] : undefined;
   const workspace = pod.volumes?.find((volume) => volume.name === "workspace");
-  const retiredVolume =
+  const { ephemeralStorage } = RETIRED_WORKSPACE_LAYOUT;
+  return (
+    pod.securityContext?.fsGroupChangePolicy === undefined &&
     workspace !== undefined &&
-    canonicalJson(workspace) === canonicalJson(RETIRED_WORKSPACE_LAYOUT.volume);
-  const retiredRequest =
+    canonicalJson(workspace) ===
+      canonicalJson(RETIRED_WORKSPACE_LAYOUT.volume) &&
     container?.resources?.requests?.["ephemeral-storage"] ===
-    RETIRED_WORKSPACE_LAYOUT.ephemeralStorage;
-  const retiredLimit =
-    container?.resources?.limits?.["ephemeral-storage"] ===
-    RETIRED_WORKSPACE_LAYOUT.ephemeralStorage;
-  const noChangePolicy = pod.securityContext?.fsGroupChangePolicy === undefined;
-  return noChangePolicy && retiredVolume && retiredRequest && retiredLimit;
+      ephemeralStorage &&
+    container.resources.limits?.["ephemeral-storage"] === ephemeralStorage
+  );
 }
 
 /**
@@ -340,12 +347,10 @@ function withCurrentWorkspace(
       DELIVERY_STAGE_REQUESTS["ephemeral-storage"];
     resources.limits["ephemeral-storage"] = STAGE_EPHEMERAL_STORAGE_LIMIT;
   }
-  const fsGroupChangePolicy = expected?.securityContext?.fsGroupChangePolicy;
-  if (
-    fsGroupChangePolicy !== undefined &&
-    adopted.securityContext !== undefined
-  )
-    adopted.securityContext.fsGroupChangePolicy = fsGroupChangePolicy;
+  const fsGroupPolicy = expected?.securityContext?.fsGroupChangePolicy;
+  if (fsGroupPolicy !== undefined && adopted.securityContext !== undefined) {
+    adopted.securityContext.fsGroupChangePolicy = fsGroupPolicy;
+  }
   return adopted;
 }
 
@@ -369,11 +374,16 @@ function jobIdentityMatches(actual: V1Job, expected: V1Job): boolean {
 
 function jobPolicyMatches(job: V1Job): boolean {
   const spec = job.spec;
+  // Jobs created before DELIVERY_JOB_TTL_SECONDS omitted ttlSecondsAfterFinished;
+  // accept absent or the exact policy TTL, and reject any altered value.
+  const ttl = spec?.ttlSecondsAfterFinished;
+  const ttlValid = ttl === undefined || ttl === DELIVERY_JOB_TTL_SECONDS;
   return (
     spec?.parallelism === 1 &&
     spec.completions === 1 &&
     spec.backoffLimit === 0 &&
     spec.activeDeadlineSeconds === 7200 &&
+    ttlValid &&
     spec.podFailurePolicy === undefined &&
     spec.successPolicy === undefined &&
     (spec.managedBy === undefined ||
@@ -386,7 +396,7 @@ function withoutDefaults(
   defaults: Record<string, unknown>,
 ) {
   return Object.fromEntries(
-    Object.entries(input).filter(([key, value]) => defaults[key] !== value),
+    Object.entries(input).filter(([k, v]) => defaults[k] !== v),
   );
 }
 
@@ -408,13 +418,13 @@ export function normalizePod(input: unknown): unknown {
     pod[field] = z
       .array(z.record(z.string(), z.unknown()))
       .parse(pod[field])
-      .map((container) => {
-        return withoutDefaults(container, {
+      .map((container) =>
+        withoutDefaults(container, {
           imagePullPolicy: "IfNotPresent",
           terminationMessagePath: "/dev/termination-log",
           terminationMessagePolicy: "File",
-        });
-      });
+        }),
+      );
   }
   pod["volumes"] = normalizeKubernetesVolumeDefaults(pod["volumes"]);
   return normalizeFieldReferences(pod);
@@ -425,15 +435,13 @@ function normalizeFieldReferences(input: unknown): unknown {
     return input.map((item: unknown) => normalizeFieldReferences(item));
   if (input === null || typeof input !== "object") return input;
   return Object.fromEntries(
-    Object.entries(input).map(([key, value]: [string, unknown]) => {
-      if (key === "fieldRef")
-        return [
-          key,
-          withoutDefaults(z.record(z.string(), z.unknown()).parse(value), {
+    Object.entries(input).map(([key, value]: [string, unknown]) => [
+      key,
+      key === "fieldRef"
+        ? withoutDefaults(z.record(z.string(), z.unknown()).parse(value), {
             apiVersion: "v1",
-          }),
-        ];
-      return [key, normalizeFieldReferences(value)];
-    }),
+          })
+        : normalizeFieldReferences(value),
+    ]),
   );
 }

@@ -101,9 +101,10 @@ export const MC_CAPTURE_STORAGE_CLASS = "mc-capture-fixture";
  * drops on both nodes. Setting a mount-level `ephemeral_t` context keeps
  * SELinux enabled while letting pods access their ZFS volumes cleanly.
  */
-export const ZFS_SELINUX_MOUNT_OPTIONS = [
-  "context=system_u:object_r:ephemeral_t:s0",
-];
+export const ZFS_SELINUX_MOUNT_OPTION =
+  "context=system_u:object_r:ephemeral_t:s0";
+
+export const ZFS_SELINUX_MOUNT_OPTIONS = [ZFS_SELINUX_MOUNT_OPTION];
 
 export function createStorageClasses(chart: Chart) {
   new KubeStorageClass(chart, "mc-capture-fixture", {

@@ -13,7 +13,10 @@
 apiVersion: v1alpha1
 kind: KubeletConfig
 extraArgs:
-  max-pods: "300"
+  # Raised 300 -> 400 (pod CIDR is /23 = 510 usable IPs, ARP table gc_thresh
+  # is 4096/8192/16384): live pod count reached 278/300 leaving too little
+  # headroom for rolling updates and Job bursts.
+  max-pods: "400"
 config:
   # system-reserved must cover everything OUTSIDE the kubepods cgroup: the ZFS
   # ARC (zfs_arc_max = 16 GiB, see talos/patches/zfs.yaml) plus host kernel / OS
@@ -118,3 +121,9 @@ config:
     - pods
     - system-reserved
     - kube-reserved
+  # K8s cgroup v2 MemoryQoS (matching liskov): TieredReservation sets
+  # memory.min (Guaranteed) and memory.low (Burstable) from pod requests, and
+  # memoryThrottlingFactor sets memory.high at 90% of headroom to throttle
+  # memory bursts before abrupt OOM kills.
+  memoryReservationPolicy: TieredReservation
+  memoryThrottlingFactor: 0.9

@@ -7,6 +7,7 @@ import {
   type VersionCatalogEntry,
 } from "@shepherdjerred/version-catalog";
 import rawVersionCatalog from "@shepherdjerred/version-catalog/catalog.json";
+import { promotionProfileContentKey } from "./machine-config.ts";
 import promotionPolicies from "./seccomp/promotion-policy.json";
 
 /**
@@ -129,7 +130,7 @@ const selectedPolicy = promotionPolicies.profiles.find(
   (profile) => profile.profileName === promotionPolicies.selected,
 );
 
-test("promotion profiles are uniquely named and exactly one is selected", () => {
+test("promotion profiles are uniquely named, deduplicated by baselineSha256, and exactly one is selected", () => {
   const names = promotionPolicies.profiles.map(
     (profile) => profile.profileName,
   );
@@ -139,11 +140,22 @@ test("promotion profiles are uniquely named and exactly one is selected", () => 
   ]);
   const patches = promotionPolicies.profiles.map((profile) => profile.patch);
   expect(new Set(patches).size).toBe(patches.length);
-  // A name encodes its reviewed provider and runtime, so content cannot drift
-  // under an unchanged name.
+  // Profiles are keyed/deduplicated by baselineSha256 + capabilities + delta so
+  // containerd patch bumps with an unchanged baseline reuse the active profile
+  // instead of accumulating identical YAML patches (AI-1485).
+  const contentKeys = promotionPolicies.profiles.map((profile) =>
+    promotionProfileContentKey(profile),
+  );
+  expect(new Set(contentKeys).size).toBe(contentKeys.length);
+  // New profiles key by codex version and baselineSha256 prefix; the live
+  // pre-dedup containerd-239 profile keeps its installed name until the
+  // baseline or codex version next changes.
   for (const profile of promotionPolicies.profiles) {
-    expect(profile.profileName).toBe(
-      `promotion-codex-${profile.codexVersion.replaceAll(".", "").padStart(5, "0")}-containerd-${profile.containerdVersion.replaceAll(".", "")}-v1.json`,
+    const codexSlug = profile.codexVersion.replaceAll(".", "").padStart(5, "0");
+    const baselineKeyed = `promotion-codex-${codexSlug}-baseline-${profile.baselineSha256.slice(0, 12)}-v1.json`;
+    const legacyContainerdKeyed = `promotion-codex-${codexSlug}-containerd-239-v1.json`;
+    expect([baselineKeyed, legacyContainerdKeyed]).toContain(
+      profile.profileName,
     );
   }
 });

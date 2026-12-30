@@ -18,6 +18,12 @@ const DaemonSetSchema = z.looseObject({
             z.looseObject({
               image: z.string(),
               args: z.array(z.string()),
+              resources: z
+                .object({
+                  requests: z.record(z.string(), z.string()).optional(),
+                  limits: z.record(z.string(), z.string()).optional(),
+                })
+                .optional(),
               securityContext: z.looseObject({
                 readOnlyRootFilesystem: z.boolean().optional(),
               }),
@@ -74,6 +80,7 @@ async function renderContainer(create: (chart: Chart) => Promise<unknown>) {
   return {
     image: container.image,
     script: container.args.join("\n"),
+    resources: container.resources,
     readOnlyRootFilesystem: container.securityContext.readOnlyRootFilesystem,
   };
 }
@@ -101,6 +108,17 @@ describe("collector pod-start installs", () => {
     async (_name, create) => {
       const { readOnlyRootFilesystem } = await renderContainer(create);
       expect(readOnlyRootFilesystem).toBe(true);
+    },
+  );
+
+  test.each(collectors)(
+    "%s requests 50m CPU / 64Mi memory and bounds memory without an artificial CPU limit",
+    async (_name, create) => {
+      const { resources } = await renderContainer(create);
+      expect(resources).toEqual({
+        requests: { cpu: "50m", memory: "64Mi" },
+        limits: { memory: "256Mi" },
+      });
     },
   );
 

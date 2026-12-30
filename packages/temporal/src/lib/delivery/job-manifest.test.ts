@@ -11,6 +11,7 @@ import { TOFU_STACK_POLICIES } from "@shepherdjerred/ops-model/platform-policy.t
 import { model } from "#lib/k8s-model.ts";
 import {
   assertMatchingDeliveryJob,
+  DELIVERY_JOB_TTL_SECONDS,
   deliveryJobManifest,
 } from "./job-manifest.ts";
 import {
@@ -675,6 +676,21 @@ describe("bounded revision-pinned Delivery Jobs", () => {
         key: "DELIVERY_EXECUTOR_TOKEN",
       },
     });
+  });
+});
+
+describe("Delivery Job TTL safety net", () => {
+  it("sets ttlSecondsAfterFinished, adopts pre-TTL Jobs, and rejects altered TTL values", () => {
+    const job = deliveryJobManifest(request);
+    expect(job.spec?.ttlSecondsAfterFinished).toBe(DELIVERY_JOB_TTL_SECONDS);
+    const withoutTtl = structuredClone(job);
+    delete withoutTtl.spec!.ttlSecondsAfterFinished;
+    expect(() => assertMatchingDeliveryJob(withoutTtl, job)).not.toThrow();
+    const tamperedTtl = structuredClone(job);
+    tamperedTtl.spec!.ttlSecondsAfterFinished = 60;
+    expect(() => assertMatchingDeliveryJob(tamperedTtl, job)).toThrow(
+      "frozen request",
+    );
   });
 });
 

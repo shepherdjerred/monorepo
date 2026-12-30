@@ -12,6 +12,7 @@ import {
   parseMachineConfig,
   prepareTorvaldsSandboxUpdate,
   PROMOTION_PROFILES,
+  promotionProfileContentKey,
   TORVALDS_SOURCE_PATCHES,
   validateLiskovSource,
   validateTorvaldsSource,
@@ -283,6 +284,7 @@ test("migrated source retains installer, taints, SANs, DNS, kubelet budgets and 
     certsans,
     resolvers,
     kubelets,
+    podNetwork,
     interfaces,
     apiserver,
   ] = await Promise.all(
@@ -292,6 +294,7 @@ test("migrated source retains installer, taints, SANs, DNS, kubelet budgets and 
       "certsans",
       "dns",
       "kubelet",
+      "pod-network",
       "interface",
       "apiserver",
     ].map((name) => readPatch(name)),
@@ -317,7 +320,7 @@ test("migrated source retains installer, taints, SANs, DNS, kubelet budgets and 
   ]);
   expect(dns?.["searchDomains"]).toEqual({ domains: ["tailnet-1a49.ts.net"] });
   const kubelet = kubelets?.[0];
-  expect(kubelet?.["extraArgs"]).toEqual({ "max-pods": "300" });
+  expect(kubelet?.["extraArgs"]).toEqual({ "max-pods": "400" });
   expect(kubelet?.["config"]).toEqual({
     systemReserved: { cpu: "4", memory: "18Gi" },
     systemReservedCgroup: "/system",
@@ -334,6 +337,12 @@ test("migrated source retains installer, taints, SANs, DNS, kubelet budgets and 
     imageGCLowThresholdPercent: 60,
     podPidsLimit: 4096,
     enforceNodeAllocatable: ["pods", "system-reserved", "kube-reserved"],
+    memoryReservationPolicy: "TieredReservation",
+    memoryThrottlingFactor: 0.9,
+  });
+  expect(podNetwork?.[0]?.["extraArgs"]).toEqual({
+    "node-cidr-mask-size-ipv4": "23",
+    "terminated-pod-gc-threshold": "50",
   });
   expect(interfaces?.[0]?.["extraArgs"]).toEqual({
     "nodeport-addresses": "0.0.0.0/0",
@@ -370,6 +379,22 @@ test("source validation inventory covers every public torvalds patch", async () 
     .map((name) => name.slice(0, -5))
     .sort();
   expect([...TORVALDS_SOURCE_PATCHES].sort()).toEqual(publicPatches);
+  expect(
+    new Set(PROMOTION_PROFILES.map((profile) => profile.contentKey)).size,
+  ).toBe(PROMOTION_PROFILES.length);
+  expect(
+    promotionProfileContentKey({
+      baselineSha256: "abc",
+      capabilities: ["CAP_KILL"],
+      delta: [{ names: ["mount"], action: "SCMP_ACT_ALLOW" }],
+    }),
+  ).toBe(
+    promotionProfileContentKey({
+      baselineSha256: "abc",
+      capabilities: ["CAP_KILL"],
+      delta: [{ action: "SCMP_ACT_ALLOW", names: ["mount"] }],
+    }),
+  );
 });
 
 test("source validation inventory covers every public liskov patch", async () => {

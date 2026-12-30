@@ -83,12 +83,64 @@ func parseOptions(args []string) (options, error) {
 	return parsed, nil
 }
 
+func policyContentKey(p *policy) (string, error) {
+	encoded, err := json.Marshal(struct {
+		BaselineSHA256 string               `json:"baselineSha256"`
+		Capabilities   []string             `json:"capabilities"`
+		Delta          []specs.LinuxSyscall `json:"delta"`
+	}{
+		BaselineSHA256: p.BaselineSHA256,
+		Capabilities:   p.Capabilities,
+		Delta:          p.Delta,
+	})
+	if err != nil {
+		return "", fmt.Errorf("encode policy content key: %w", err)
+	}
+	return string(encoded), nil
+}
+
+func validatePolicies(all *policies) error {
+	names := make(map[string]struct{}, len(all.Profiles))
+	patches := make(map[string]struct{}, len(all.Profiles))
+	contentKeys := make(map[string]string, len(all.Profiles))
+	selectedFound := false
+	for i := range all.Profiles {
+		p := &all.Profiles[i]
+		if _, dup := names[p.ProfileName]; dup {
+			return fmt.Errorf("duplicate profile name %q in promotion-policy.json", p.ProfileName)
+		}
+		names[p.ProfileName] = struct{}{}
+		if _, dup := patches[p.Patch]; dup {
+			return fmt.Errorf("duplicate patch %q in promotion-policy.json", p.Patch)
+		}
+		patches[p.Patch] = struct{}{}
+		key, err := policyContentKey(p)
+		if err != nil {
+			return err
+		}
+		if existing, dup := contentKeys[key]; dup {
+			return fmt.Errorf("profile %q duplicates baselineSha256/delta of %q; reuse existing profile instead", p.ProfileName, existing)
+		}
+		contentKeys[key] = p.ProfileName
+		if p.ProfileName == all.Selected {
+			selectedFound = true
+		}
+	}
+	if !selectedFound {
+		return fmt.Errorf("selected profile %q is not declared in promotion-policy.json", all.Selected)
+	}
+	return nil
+}
+
 func loadPolicy(name string) (*policy, error) {
 	var all policies
 	decoder := json.NewDecoder(bytes.NewReader(policyJSON))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&all); err != nil {
 		return nil, fmt.Errorf("decode promotion-policy.json: %w", err)
+	}
+	if err := validatePolicies(&all); err != nil {
+		return nil, err
 	}
 	var selected *policy
 	matches := 0
