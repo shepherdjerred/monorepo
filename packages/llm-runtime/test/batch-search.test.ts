@@ -14,7 +14,9 @@ describe("server-side web search in a batch", () => {
   test("is declared by its versioned type with a use limit, and each search is priced on top of the tokens", async () => {
     const bodies: unknown[] = [];
     const client = createAnthropicBatchClient({
-      credentials: { kind: "apiKey", apiKey: "test-key" },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       fetch: (_input, init) => {
         bodies.push(
           typeof init?.body === "string" ? JSON.parse(init.body) : undefined,

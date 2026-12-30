@@ -18,7 +18,9 @@ import { parsePromptCachedDecisionWire } from "./fixtures.ts";
 
 type RuntimeFetch = NonNullable<LlmRuntimeOptions["fetch"]>;
 
-const FIXTURE_CREDENTIALS = { openai: { apiKey: "fixture-key" } };
+const FIXTURE_CREDENTIALS = {
+  gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+};
 
 const request = ModerationRequestSchema.parse({
   version: 1,
@@ -392,7 +394,7 @@ describe("OpenAI Decisions API contextual moderation", () => {
     };
 
     const runtime = createLlmRuntime({
-      credentials: { openai: { apiKey: "fixture-key" } },
+      credentials: FIXTURE_CREDENTIALS,
       service: "storm-brain",
       appName: "storm-brain",
       fetch: fakeRuntimeFetch,
@@ -411,7 +413,9 @@ describe("OpenAI Decisions API contextual moderation", () => {
     });
 
     expect(capturedCalls).toHaveLength(1);
-    expect(capturedCalls[0]?.url).toBe("https://api.openai.com/v1/decisions");
+    expect(capturedCalls[0]?.url).toBe(
+      "https://llm-gateway.test/openai/v1/decisions",
+    );
     const wire = parsePromptCachedDecisionWire(
       capturedCalls[0]?.body,
       "storm-brain:moderate:v2",
@@ -441,7 +445,7 @@ describe("OpenAI Decisions API contextual moderation", () => {
   test("normalizes allow+non-none to none and handles refusal safely as review", async () => {
     let returnRefusal = false;
     const runtime = createLlmRuntime({
-      credentials: { openai: { apiKey: "fixture-key" } },
+      credentials: FIXTURE_CREDENTIALS,
       service: "storm-brain",
       appName: "storm-brain",
       fetch: async () =>
@@ -652,7 +656,7 @@ function decisionsRuntime(
   captured: unknown[],
 ) {
   return createLlmRuntime({
-    credentials: { openai: { apiKey: "fixture-key" } },
+    credentials: FIXTURE_CREDENTIALS,
     service: "storm-brain",
     appName: "storm-brain",
     fetch: async (_input, init) => {

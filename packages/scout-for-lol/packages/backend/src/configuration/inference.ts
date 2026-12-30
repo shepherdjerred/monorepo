@@ -19,15 +19,12 @@ export function scoutCredentials(
 }
 
 /**
- * Whether Scout's OpenAI-routed models (Explore, AI reports) can run. The
- * gateway counts on its own: llm-runtime sends every provider through it when
- * it is configured, so a workload holding only a gateway virtual key is fully
- * configured. A direct OpenAI key still counts for local development without a
- * gateway. Asked of the runtime's own resolver so the environment contract has
- * one home.
+ * Whether Scout's OpenAI-routed models (Explore, AI reports) can run.
+ * llm-runtime routes every provider through the gateway, so a workload is
+ * configured iff gateway credentials are present.
  */
 export function canReachOpenAi(credentials: ProviderCredentials): boolean {
-  return credentials.gateway !== undefined || credentials.openai !== undefined;
+  return credentials.gateway !== undefined;
 }
 
 export function inferenceConfiguredFor(environment: Stage): boolean {

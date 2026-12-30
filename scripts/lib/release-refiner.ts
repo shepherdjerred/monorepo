@@ -205,7 +205,7 @@ async function runCodexSdk(
   input: RunReleaseRefinerInput,
 ): Promise<ReleaseAgentOutcome> {
   const codexConfig = createCodexConfig({
-    apiKey: input.gateway.apiKey,
+    gateway: input.gateway,
     modelId: CODEX_MODEL,
     env: refinerSdkEnv(input, {}),
   });

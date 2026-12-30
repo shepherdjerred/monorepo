@@ -117,11 +117,16 @@ function succeeded(customId: string, usage: Record<string, unknown>) {
   };
 }
 
+const GATEWAY = {
+  url: "https://llm-gateway.test",
+  apiKey: "gw_test",
+};
+
 describe("the batch client", () => {
   test("submits requests in the batch API's shape, with cache breakpoints, tools and structured output", async () => {
     const api = fakeApi({ lines: [] });
     const client = createAnthropicBatchClient({
-      credentials: { kind: "apiKey", apiKey: "test-key" },
+      credentials: { gateway: GATEWAY },
       fetch: api.fetcher,
       sleep: () => Promise.resolve(),
     });
@@ -129,8 +134,10 @@ describe("the batch client", () => {
 
     expect(id).toBe("batch_1");
     const post = api.calls[0];
-    expect(post?.url).toBe("https://api.anthropic.com/v1/messages/batches");
-    expect(post?.headers.get("x-api-key")).toBe("test-key");
+    expect(post?.url).toBe(
+      "https://llm-gateway.test/anthropic/v1/messages/batches",
+    );
+    expect(post?.headers.get("x-api-key")).toBe("gw_test");
     expect(post?.headers.get("anthropic-version")).toBe("2023-06-01");
     expect(post?.body).toEqual({
       requests: [
@@ -192,7 +199,7 @@ describe("the batch client", () => {
     const sleeps: number[] = [];
     const polled: string[] = [];
     const client = createAnthropicBatchClient({
-      credentials: { kind: "apiKey", apiKey: "test-key" },
+      credentials: { gateway: GATEWAY },
       fetch: api.fetcher,
       sleep: (milliseconds) => {
         sleeps.push(milliseconds);
@@ -283,7 +290,7 @@ describe("the batch client", () => {
   test("rejects duplicate ids, fails loudly on an HTTP error, and never prices an unknown model at zero", async () => {
     const api = fakeApi({});
     const client = createAnthropicBatchClient({
-      credentials: { kind: "apiKey", apiKey: "k" },
+      credentials: { gateway: GATEWAY },
       fetch: api.fetcher,
     });
     await expect(client.submit([REQUEST, REQUEST])).rejects.toThrow(
@@ -291,7 +298,7 @@ describe("the batch client", () => {
     );
 
     const denied = createAnthropicBatchClient({
-      credentials: { kind: "apiKey", apiKey: "k" },
+      credentials: { gateway: GATEWAY },
       fetch: fakeApi({ failWith: 403 }).fetcher,
     });
     await expect(denied.submit([REQUEST])).rejects.toThrow("HTTP 403");

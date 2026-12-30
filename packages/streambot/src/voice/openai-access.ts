@@ -61,10 +61,10 @@ export function voiceCredentialsFromEnv(
 export function curatorOpenAiAccess(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): VoiceOpenAiAccess | undefined {
-  const { gateway, openai } = providerCredentialsFromEnv(env, {
+  const { gateway } = providerCredentialsFromEnv(env, {
     workload: "streambot-curators",
   });
-  return resolveVoiceOpenAiAccess({ gateway, openAiApiKey: openai?.apiKey });
+  return resolveVoiceOpenAiAccess({ gateway });
 }
 
 /** The same script credentials, resolved for the audio and SDK clients. */
@@ -136,15 +136,18 @@ export function openAiSdkOptions(access: VoiceOpenAiAccess): {
 export function voiceDecisionsCredentials(
   access: VoiceOpenAiAccess,
 ): ProviderCredentials {
-  return access.kind === "gateway"
-    ? {
-        gateway: {
-          url: access.url,
-          apiKey: access.apiKey,
-          ...(access.caller === undefined ? {} : { caller: access.caller }),
-        },
-      }
-    : { openai: { apiKey: access.apiKey } };
+  if (access.kind !== "gateway") {
+    throw new Error(
+      "Voice decisions require LLM gateway credentials (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)",
+    );
+  }
+  return {
+    gateway: {
+      url: access.url,
+      apiKey: access.apiKey,
+      ...(access.caller === undefined ? {} : { caller: access.caller }),
+    },
+  };
 }
 
 /** Stable identity for caching one runtime per distinct access. */

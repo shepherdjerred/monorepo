@@ -354,7 +354,11 @@ test("routes closed voice TV intents and executes voice TV start/stop on Slot 2"
     ["stop tv", "tv_stop"],
   ] as const) {
     const runtime = createVoiceDecisionsRuntime({
-      access: { kind: "direct", apiKey: "sk-voice-tv-test" },
+      access: {
+        kind: "gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_voice_tv_test",
+      },
       metricsRegister: new Registry(),
       logger: () => {
         /* silent */

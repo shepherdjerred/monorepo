@@ -7,12 +7,7 @@ import {
   type GatewayWorkload,
 } from "@shepherdjerred/llm-policy/workloads";
 import { normalizeGatewayUrl } from "./gateway.ts";
-import type {
-  AnthropicCredentials,
-  GatewayCredentials,
-  GoogleCredentials,
-  ProviderCredentials,
-} from "./types.ts";
+import type { GatewayCredentials, ProviderCredentials } from "./types.ts";
 
 /**
  * The environment contract for provider credentials, in one place.
@@ -132,60 +127,6 @@ export function gatewayChildEnv(
   return key === undefined ? {} : { [SHARED_GATEWAY_KEY_VARIABLE]: key };
 }
 
-function anthropicFromEnv(
-  env: CredentialEnv,
-): AnthropicCredentials | undefined {
-  const identityTokenFile = trimmed(env["ANTHROPIC_IDENTITY_TOKEN_FILE"]);
-  const federationRuleId = trimmed(env["ANTHROPIC_FEDERATION_RULE_ID"]);
-  const organizationId = trimmed(env["ANTHROPIC_ORGANIZATION_ID"]);
-  const serviceAccountId = trimmed(env["ANTHROPIC_SERVICE_ACCOUNT_ID"]);
-
-  const federationFields = {
-    ANTHROPIC_IDENTITY_TOKEN_FILE: identityTokenFile,
-    ANTHROPIC_FEDERATION_RULE_ID: federationRuleId,
-    ANTHROPIC_ORGANIZATION_ID: organizationId,
-    ANTHROPIC_SERVICE_ACCOUNT_ID: serviceAccountId,
-  };
-  const present = Object.entries(federationFields).filter(
-    ([, value]) => value !== undefined,
-  );
-
-  if (present.length > 0) {
-    // A partially-configured federation is a deployment mistake, not a reason
-    // to quietly fall back to a static key.
-    if (
-      identityTokenFile === undefined ||
-      federationRuleId === undefined ||
-      organizationId === undefined ||
-      serviceAccountId === undefined
-    ) {
-      const missing = Object.entries(federationFields)
-        .filter(([, value]) => value === undefined)
-        .map(([name]) => name);
-      throw new Error(
-        `Anthropic federation is partially configured; missing ${missing.join(", ")}`,
-      );
-    }
-    const workspaceId = trimmed(env["ANTHROPIC_WORKSPACE_ID"]);
-    return {
-      kind: "federation",
-      identityTokenFile,
-      federationRuleId,
-      organizationId,
-      serviceAccountId,
-      ...(workspaceId === undefined ? {} : { workspaceId }),
-    };
-  }
-
-  const apiKey = trimmed(env["ANTHROPIC_API_KEY"]);
-  return apiKey === undefined ? undefined : { kind: "apiKey", apiKey };
-}
-
-function googleFromEnv(env: CredentialEnv): GoogleCredentials | undefined {
-  const apiKey = trimmed(env["GEMINI_API_KEY"]);
-  return apiKey === undefined ? undefined : { apiKey };
-}
-
 function gatewayFromEnv(
   env: CredentialEnv,
   defaults: GatewayAttributionDefaults,
@@ -246,15 +187,7 @@ export function providerCredentialsFromEnv(
     return { gateway: gatewayFromEnv(own, options) };
   }
   const gateway = gatewayFromEnv(env, options);
-  const openaiKey = trimmed(env["OPENAI_API_KEY"]);
-  const anthropic = anthropicFromEnv(env);
-  const google = googleFromEnv(env);
-  return {
-    ...(gateway === undefined ? {} : { gateway }),
-    ...(openaiKey === undefined ? {} : { openai: { apiKey: openaiKey } }),
-    ...(anthropic === undefined ? {} : { anthropic }),
-    ...(google === undefined ? {} : { google }),
-  };
+  return gateway === undefined ? {} : { gateway };
 }
 
 /**
@@ -290,7 +223,7 @@ export function requireCredentialsFor(
   modelId: string,
   credentials: ProviderCredentials = providerCredentialsFromEnv(),
 ): void {
-  const { provider } = requireNativeRoute(modelId);
+  requireNativeRoute(modelId);
   if (
     credentials.gateway !== undefined &&
     normalizeGatewayUrl(credentials.gateway.url) !== "" &&
@@ -298,13 +231,7 @@ export function requireCredentialsFor(
   ) {
     return;
   }
-  if (credentials[provider] !== undefined) return;
-  const hint = {
-    openai: "OPENAI_API_KEY",
-    anthropic: "ANTHROPIC_API_KEY or the ANTHROPIC_FEDERATION_* variables",
-    google: "GEMINI_API_KEY",
-  }[provider];
   throw new Error(
-    `Model ${modelId} routes to ${provider}, but no ${provider} credentials are configured (set ${hint}, or LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)`,
+    `Model ${modelId} requires LLM gateway credentials (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)`,
   );
 }

@@ -233,10 +233,10 @@ describe("codexCredentialInput", () => {
     });
   });
 
-  test("passes a native key through for local development", () => {
-    expect(
+  test("refuses direct OpenAI API keys because Codex is gateway-only", () => {
+    expect(() =>
       codexCredentialInput({ kind: "openai-api-key", apiKey: "sk-fixture" }),
-    ).toEqual({ apiKey: "sk-fixture" });
+    ).toThrow("LLM gateway credentials");
   });
 });
 

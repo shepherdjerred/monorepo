@@ -17,12 +17,10 @@ export {
 } from "./types.ts";
 export type {
   AggregateLlmUsage,
-  AnthropicCredentials,
   CallOptionsInput,
   GatewayCredentials,
   GenerateValidatedObjectInput,
   GenerateValidatedObjectResult,
-  GoogleCredentials,
   LlmCallMetadata,
   LlmImageInput,
   LlmRuntimeLogRecord,
@@ -65,7 +63,7 @@ export {
 export type { ProviderOptions, ReasoningEffort } from "./provider-options.ts";
 
 export { checkCodexModelAccess, createCodexConfig } from "./codex.ts";
-export type { CodexConfig } from "./codex.ts";
+export type { CodexConfig, CodexCredentialInput } from "./codex.ts";
 
 export {
   ChoiceAnswerSchema,

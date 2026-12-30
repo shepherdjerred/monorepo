@@ -240,13 +240,13 @@ export async function evaluateVariantCandidates(
 
 /**
  * Builds an `@shepherdjerred/llm-runtime` decision client for Media when gateway
- * or OpenAI credentials are configured; returns `null` in unconfigured local/test runs.
+ * credentials are configured; returns `null` in unconfigured local/test runs.
  */
 export function createMediaVariantDecisionClient(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): VariantDecisionClient | null {
   const credentials = providerCredentialsFromEnv(env);
-  if (credentials.gateway === undefined && credentials.openai === undefined) {
+  if (credentials.gateway === undefined) {
     return null;
   }
   return createLlmRuntime({

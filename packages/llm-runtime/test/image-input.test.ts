@@ -37,9 +37,7 @@ function capturingRuntime(replies: readonly string[]) {
   const bodies: unknown[] = [];
   const llm = createLlmRuntime({
     credentials: {
-      openai: { apiKey: "sk-test" },
-      anthropic: { kind: "apiKey", apiKey: "sk-ant-test" },
-      google: { apiKey: "test-gemini-key" },
+      gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
     },
     service: "runtime-test",
     appName: "Runtime Test",

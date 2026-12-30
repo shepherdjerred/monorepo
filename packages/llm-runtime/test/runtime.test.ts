@@ -63,9 +63,7 @@ function llmRuntime(
 ) {
   return createLlmRuntime({
     credentials: {
-      openai: { apiKey: "sk-test" },
-      anthropic: { kind: "apiKey", apiKey: "sk-ant-test" },
-      google: { apiKey: "test-gemini-key" },
+      gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
     },
     service: "runtime-test",
     appName: "Runtime Test",
@@ -112,46 +110,22 @@ describe("catalog-aware routing", () => {
     );
   });
 
-  test("a model routed to an unconfigured provider fails at use, not at construction", () => {
-    // A service that only calls OpenAI should not have to hold Anthropic
-    // configuration, so this cannot be a constructor check.
+  test("missing gateway credentials fail at use, not at construction", () => {
     const llm = createLlmRuntime({
-      credentials: { openai: { apiKey: "sk-test" } },
-      service: "openai-only",
-      appName: "OpenAI Only",
+      credentials: {},
+      service: "unconfigured",
+      appName: "Unconfigured",
       fetch: () => Promise.resolve(ok("x")),
     });
-    expect(() => llm.languageModel("gpt-5.6-luna")).not.toThrow();
-    expect(() => llm.languageModel("claude-sonnet-5")).toThrow(
-      "no Anthropic credentials were configured",
+    expect(() => llm.languageModel("gpt-5.6-luna")).toThrow(
+      "LLM gateway credentials are required",
     );
-  });
-});
-
-describe("credential safety", () => {
-  test("refuses to start federated while a static Anthropic key is present", () => {
-    const previous = Bun.env["ANTHROPIC_API_KEY"];
-    Bun.env["ANTHROPIC_API_KEY"] = "sk-ant-leftover";
-    try {
-      expect(() =>
-        createLlmRuntime({
-          credentials: {
-            anthropic: {
-              kind: "federation",
-              identityTokenFile: "/var/run/secrets/anthropic.com/token",
-              federationRuleId: "fdrl_x",
-              organizationId: "org",
-              serviceAccountId: "svac_x",
-            },
-          },
-          service: "federated",
-          appName: "Federated",
-        }),
-      ).toThrow("shadows federation");
-    } finally {
-      if (previous === undefined) delete Bun.env["ANTHROPIC_API_KEY"];
-      else Bun.env["ANTHROPIC_API_KEY"] = previous;
-    }
+    expect(() => llm.languageModel("claude-sonnet-5")).toThrow(
+      "LLM gateway credentials are required",
+    );
+    expect(() => llm.languageModel("gemini-3.8-flash")).toThrow(
+      "LLM gateway credentials are required",
+    );
   });
 });
 

@@ -68,41 +68,8 @@ export type ModelRequirements = {
 };
 
 /**
- * How a workload proves it may call Anthropic.
- *
- * `federation` is what deployed workloads use: the pod presents a projected
- * Kubernetes service-account token and Anthropic returns a short-lived
- * `sk-ant-oat...`. `apiKey` exists for CI and local development, where no
- * projected token is available.
- */
-export type AnthropicCredentials =
-  | { readonly kind: "apiKey"; readonly apiKey: string }
-  | {
-      readonly kind: "federation";
-      /** Path to the projected identity token; re-read on every exchange. */
-      readonly identityTokenFile: string;
-      readonly federationRuleId: string;
-      readonly organizationId: string;
-      readonly serviceAccountId: string;
-      /** Required only when the rule spans more than one workspace. */
-      readonly workspaceId?: string | undefined;
-    };
-
-/**
- * Google is reached through the Gemini API with a service-account-bound "auth
- * key", not Vertex. Vertex offers no hard spend cap without an invoiced Gemini
- * Enterprise account — newer Gemini models there run on Dynamic Shared Quota, so
- * there is no per-project quota to lower either — while the Gemini API has a
- * native per-project monthly cap. The price is a static key minted with gcloud
- * rather than federation.
- */
-export type GoogleCredentials = {
-  readonly apiKey: string;
-};
-
-/**
  * Routes OpenAI, Anthropic, and Google provider traffic through the first-party
- * `llm-gateway` reverse proxy instead of direct provider credentials.
+ * `llm-gateway` reverse proxy. Direct provider keys are retired.
  */
 export type GatewayCredentials = {
   readonly url: string;
@@ -114,9 +81,6 @@ export type GatewayCredentials = {
 
 export type ProviderCredentials = {
   readonly gateway?: GatewayCredentials | undefined;
-  readonly openai?: { readonly apiKey: string } | undefined;
-  readonly anthropic?: AnthropicCredentials | undefined;
-  readonly google?: GoogleCredentials | undefined;
 };
 
 export type LlmRuntimeOptions = {

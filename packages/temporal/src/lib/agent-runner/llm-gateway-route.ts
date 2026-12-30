@@ -1,5 +1,8 @@
 import { hostname } from "node:os";
-import { providerCredentialsFromEnv } from "@shepherdjerred/llm-runtime";
+import {
+  providerCredentialsFromEnv,
+  type CodexCredentialInput,
+} from "@shepherdjerred/llm-runtime";
 import {
   GATEWAY_WORKLOAD_OF,
   requireOpenAiWorkloadKey,
@@ -76,19 +79,16 @@ export function codexApiAuth(
   };
 }
 
-type CodexCredential =
-  | { apiKey: string }
-  | {
-      gateway: { url: string; apiKey: string; caller: string };
-      attribution: { host: string; workload: string };
-    };
-
 /**
  * The `createCodexConfig` credential for an API-billed turn: a gateway turn is
  * attributed to the agent runner, this pod, and the job's workload.
  */
-export function codexCredentialInput(auth: CodexApiAuth): CodexCredential {
-  if (auth.kind === "openai-api-key") return { apiKey: auth.apiKey };
+export function codexCredentialInput(auth: CodexApiAuth): CodexCredentialInput {
+  if (auth.kind === "openai-api-key") {
+    throw new Error(
+      "Codex API turns require LLM gateway credentials (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)",
+    );
+  }
   return {
     gateway: {
       url: auth.url,

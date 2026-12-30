@@ -35,7 +35,9 @@ describe("finalizeTier3", () => {
   test("records every billable attempt when the finalizer exhausts its retries", async () => {
     let requests = 0;
     const runtime = createLlmRuntime({
-      credentials: { anthropic: { kind: "apiKey", apiKey: "test-key" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       service: "monarch-tier3-test",
       appName: "Monarch tier3 test",
       fetch: Object.assign(

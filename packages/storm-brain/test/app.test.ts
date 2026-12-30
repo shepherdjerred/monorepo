@@ -368,7 +368,9 @@ describe("storm-brain classify decisions", () => {
       model: "gpt-6-luna",
       decisionsModel: "gpt-6-luna",
       timeoutMs: 5000,
-      credentials: { openai: { apiKey: "test-openai-key" } },
+      credentials: {
+        gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+      },
       fetcher: async (url, init) => {
         calls.push({
           url,
@@ -443,7 +445,7 @@ describe("storm-brain classify decisions", () => {
     expect(cleanPayload.model).toBe("gpt-6-luna");
     expect(cleanPayload.costMicros).toBe(2100);
 
-    expect(calls[0]?.url).toBe("https://api.openai.com/v1/decisions");
+    expect(calls[0]?.url).toBe("https://llm-gateway.test/openai/v1/decisions");
     const wire = parsePromptCachedDecisionWire(
       calls[0]?.body,
       "storm-brain:classify:v1",

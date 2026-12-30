@@ -5,7 +5,9 @@ import {
   DEFAULT_AUDIO_TRANSCRIPTION_MODEL,
 } from "#src/index.ts";
 
-const credentials = { openai: { apiKey: "fixture-key" } };
+const credentials = {
+  gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+};
 
 describe("audio transcription transport", () => {
   test("posts multipart audio to OpenAI and returns parsed text", async () => {
@@ -31,10 +33,12 @@ describe("audio transcription transport", () => {
     });
 
     expect(result).toEqual({ text: "hello world" });
-    expect(capturedUrl).toBe("https://api.openai.com/v1/audio/transcriptions");
+    expect(capturedUrl).toBe(
+      "https://llm-gateway.test/openai/v1/audio/transcriptions",
+    );
     expect(capturedInit?.method).toBe("POST");
     expect(capturedInit?.headers).toEqual({
-      Authorization: "Bearer fixture-key",
+      Authorization: "Bearer gw_test",
     });
     const body = capturedInit?.body;
     expect(body).toBeInstanceOf(FormData);
@@ -51,12 +55,16 @@ describe("audio transcription transport", () => {
     expect(file.name).toBe("voice-note.m4a");
   });
 
-  test("requires configured OpenAI credentials", () => {
+  test("requires configured LLM gateway credentials", () => {
     expect(() => createAudioTranscription({ credentials: {} })).toThrow(
-      /OPENAI_API_KEY/,
+      /LLM_GATEWAY_URL/,
     );
     expect(() =>
-      createAudioTranscription({ credentials: { openai: { apiKey: "   " } } }),
+      createAudioTranscription({
+        credentials: {
+          gateway: { url: "https://llm-gateway.test", apiKey: "   " },
+        },
+      }),
     ).toThrow(AudioTranscriptionError);
   });
 

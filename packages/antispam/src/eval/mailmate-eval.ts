@@ -153,11 +153,7 @@ function tryCreateStage2Classifier(dryRun: boolean): ModelClassifyFn | null {
     const credentials = providerCredentialsFromEnv(Bun.env, {
       caller: "antispam-mailmate-eval",
     });
-    const hasCreds =
-      credentials.gateway !== undefined ||
-      credentials.openai !== undefined ||
-      credentials.anthropic !== undefined ||
-      credentials.google !== undefined;
+    const hasCreds = credentials.gateway !== undefined;
     if (!hasCreds) {
       return null;
     }

@@ -373,7 +373,9 @@ describe("createTvCurator youtube preset", () => {
       const fakeLlm = createLlmRuntime({
         service: "streambot-test",
         appName: "streambot",
-        credentials: { openai: { apiKey: "test-key" } },
+        credentials: {
+          gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+        },
         logger: (record) => {
           logs.push(record);
         },

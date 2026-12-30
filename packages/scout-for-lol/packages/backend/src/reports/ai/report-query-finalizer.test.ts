@@ -51,7 +51,9 @@ test("charges every billable attempt when the finalizer exhausts its retries", a
   resetBudgetStateForTests();
   let requests = 0;
   const runtime = createLlmRuntime({
-    credentials: { openai: { apiKey: "test-key" } },
+    credentials: {
+      gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+    },
     service: "scout-finalizer-test",
     appName: "Scout finalizer test",
     metricsRegister: new Registry(),

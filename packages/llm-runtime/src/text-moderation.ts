@@ -30,13 +30,13 @@ export function createTextModeration(options: {
     options.credentials.gateway,
     (message) => new TextModerationError(message),
   );
-  const apiKey = gateway?.apiKey ?? options.credentials.openai?.apiKey;
-  if (apiKey === undefined || apiKey.trim() === "")
-    throw new TextModerationError("Moderation requires OpenAI credentials");
-  const endpointUrl =
-    gateway === undefined
-      ? "https://api.openai.com/v1/moderations"
-      : `${gateway.url}/openai/v1/moderations`;
+  if (gateway === undefined) {
+    throw new TextModerationError(
+      "Moderation requires LLM gateway credentials (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)",
+    );
+  }
+  const apiKey = gateway.apiKey;
+  const endpointUrl = `${gateway.url}/openai/v1/moderations`;
   const attribution = gatewayAttributionHeaders(gateway);
   const fetcher = options.fetcher ?? fetch;
   return async (

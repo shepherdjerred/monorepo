@@ -38,7 +38,6 @@ import type {
   RuntimeFetch,
 } from "./types.ts";
 
-const DECISIONS_ENDPOINT = "https://api.openai.com/v1/decisions";
 const MAX_ERROR_DETAIL_CHARS = 240;
 
 export type DecisionErrorKind = "http" | "transport" | "parse" | "aborted";
@@ -320,17 +319,13 @@ export async function executeDecision(
   const gateway = resolveGatewayConfig(
     runtimeContext.options.credentials.gateway,
   );
-  const endpoint =
-    gateway === undefined
-      ? DECISIONS_ENDPOINT
-      : `${gateway.url}/openai/v1/decisions`;
-  const apiKey =
-    gateway?.apiKey ?? runtimeContext.options.credentials.openai?.apiKey;
-  if (apiKey === undefined || apiKey.trim() === "") {
+  if (gateway === undefined) {
     throw new Error(
-      `${runtimeContext.options.service}: model routes to OpenAI but no OpenAI credentials were configured`,
+      `${runtimeContext.options.service}: LLM gateway credentials are required (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)`,
     );
   }
+  const endpoint = `${gateway.url}/openai/v1/decisions`;
+  const apiKey = gateway.apiKey;
 
   const fetcher: RuntimeFetch = runtimeContext.options.fetch ?? fetch;
   const body = JSON.stringify(buildWirePayload(route.modelId, input));

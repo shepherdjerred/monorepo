@@ -293,7 +293,7 @@ describe("Voice Notes Async Processing & Recovery", () => {
         projectNames: ["Inbox"],
         voiceNoteId: "vn-1",
       }),
-    ).rejects.toThrow("OPENAI_API_KEY");
+    ).rejects.toThrow("LLM_GATEWAY_API_KEY");
 
     const processor = new VoiceNoteProcessor({
       store,
@@ -327,7 +327,7 @@ describe("Voice Notes Async Processing & Recovery", () => {
       { headers: bearerHeaders(ADMIN_TOKEN) },
     );
     expect(failed.status).toBe(VoiceNoteStatus.Failed);
-    expect(failed.error_message).toContain("OPENAI_API_KEY");
+    expect(failed.error_message).toContain("LLM_GATEWAY_API_KEY");
     expect(failed.transcript).toBe("");
     expect(failed.raw_transcript).toBe("");
 

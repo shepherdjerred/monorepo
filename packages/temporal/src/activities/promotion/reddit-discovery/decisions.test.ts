@@ -451,10 +451,14 @@ describe("Reddit Decisions response validation", () => {
 });
 
 describe("Decisions HTTP adapter", () => {
+  const gatewayCredentials = {
+    gateway: { url: "https://llm-gateway.test", apiKey: "fixture-key" },
+  };
+
   it("calls only the documented endpoint once with configured credentials and a bounded signal", async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const result = await judgeRedditRequest(input(), {
-      credentials: { openai: { apiKey: "fixture-key" } },
+      credentials: gatewayCredentials,
       fetcher: (url, init) => {
         const address = url instanceof Request ? url.url : url.toString();
         calls.push({ url: address, init: init ?? {} });
@@ -463,7 +467,7 @@ describe("Decisions HTTP adapter", () => {
     });
     expect(result.qualification.decision).toBe("match");
     expect(calls).toHaveLength(1);
-    expect(calls[0]?.url).toBe("https://api.openai.com/v1/decisions");
+    expect(calls[0]?.url).toBe("https://llm-gateway.test/openai/v1/decisions");
     expect(calls[0]?.init.method).toBe("POST");
     expect(new Headers(calls[0]?.init.headers).get("authorization")).toBe(
       "Bearer fixture-key",
@@ -480,7 +484,7 @@ describe("Decisions HTTP adapter", () => {
     async (status) => {
       let calls = 0;
       const action = judgeRedditRequest(input(), {
-        credentials: { openai: { apiKey: "fixture-key" } },
+        credentials: gatewayCredentials,
         fetcher: () => {
           calls++;
           return Promise.resolve(
@@ -506,7 +510,7 @@ describe("Decisions HTTP adapter", () => {
   it("reports an exhausted project budget separately from a rate limit", async () => {
     let calls = 0;
     const decision = judgeRedditRequest(input(), {
-      credentials: { openai: { apiKey: "fixture-key" } },
+      credentials: gatewayCredentials,
       fetcher: async () => {
         calls += 1;
         return Response.json(
@@ -534,7 +538,7 @@ describe("Decisions HTTP adapter", () => {
     "keeps billed usage when the shared client rejects $answers",
     async ({ answers }) => {
       const action = judgeRedditRequest(input(), {
-        credentials: { openai: { apiKey: "fixture-key" } },
+        credentials: gatewayCredentials,
         fetcher: () =>
           Promise.resolve(Response.json({ ...response(), answers })),
       });
@@ -547,7 +551,7 @@ describe("Decisions HTTP adapter", () => {
 
   it("preserves a typed spend refusal without retaining the provider message", async () => {
     const action = judgeRedditRequest(input(), {
-      credentials: { openai: { apiKey: "fixture" } },
+      credentials: gatewayCredentials,
       fetcher: () =>
         Promise.resolve(
           Response.json(
@@ -574,7 +578,7 @@ describe("Decisions HTTP adapter", () => {
 
   it("accepts an HTTP-date Retry-After and retains no invented deadline when absent", async () => {
     const options = {
-      credentials: { openai: { apiKey: "fixture" } },
+      credentials: gatewayCredentials,
       fetcher: () =>
         Promise.resolve(
           new Response("", {
@@ -597,7 +601,7 @@ describe("Decisions HTTP adapter", () => {
   it("sanitizes thrown transport messages and fails missing credentials before requesting", async () => {
     await expect(
       judgeRedditRequest(input(), {
-        credentials: { openai: { apiKey: "fixture" } },
+        credentials: gatewayCredentials,
         fetcher: () => Promise.reject(new Error("private-token")),
       }),
     ).rejects.toThrow("Reddit Decisions transport failed");
@@ -610,7 +614,7 @@ describe("Decisions HTTP adapter", () => {
           return Promise.resolve(Response.json(response()));
         },
       }),
-    ).rejects.toThrow("no OpenAI credentials");
+    ).rejects.toThrow("LLM gateway credentials are required");
     expect(calls).toBe(0);
   });
 });
