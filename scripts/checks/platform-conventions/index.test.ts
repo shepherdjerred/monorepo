@@ -10,7 +10,7 @@ describe("checkPlatformConventions", () => {
     expect(names.length).toBeGreaterThan(0);
   });
 
-  test("passes all 8 gates on the live repository", async () => {
+  test("passes all 9 gates on the live repository", async () => {
     const report = await checkPlatformConventions();
     expect(report.matrixErrors).toEqual([]);
     expect(report.gates.map((gate) => gate.id)).toEqual([...ALL_GATES]);
@@ -28,5 +28,6 @@ describe("checkPlatformConventions", () => {
     const formatted = formatConventionsReport(report);
     expect(formatted).toContain("Platform Conventions Gate");
     expect(formatted).toContain("| onepassword | PASS");
+    expect(formatted).toContain("| baselines   | PASS");
   }, 60_000);
 });

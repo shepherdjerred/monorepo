@@ -2,7 +2,7 @@
 /**
  * Unified Capability Matrix Conformance Gate.
  *
- * Classifies every workspace in root `package.json` and enforces eight
+ * Classifies every workspace in root `package.json` and enforces nine
  * first-party platform convention gates using bidirectional shrinking
  * allowlists (new violations fail; stale allowlist entries fail):
  *
@@ -14,6 +14,7 @@
  *   6. onepassword  — onePasswordSecret() enforcement + zero optional secret refs + semantic op:// fields
  *   7. cdk8s        — ArgoCD syncPolicy, firstPartyImageRecipe(), FirstPartyWebService/Worker, ndots: 2
  *   8. scheduler    — server-side setInterval ban outside explicit heartbeats/polls/watchdogs
+ *   9. baselines    — hosted TS/Bun service /healthz+/readyz probes, SIGTERM/SIGINT shutdown, and @shepherdjerred/prisma-migrator
  *
  * Usage:
  *   bun scripts/checks/platform-conventions/index.ts [--json] [--gate <id>]
@@ -22,6 +23,7 @@
 import path from "node:path";
 import { z } from "zod";
 import { ALL_GATES, type GateId } from "./rules.ts";
+import { runBaselinesGate } from "./gate-baselines.ts";
 import { runAnalyticsGate, runErrorsGate, runFlagsGate } from "./gates-core.ts";
 import { runOtelGate } from "./gate-otel.ts";
 import {
@@ -85,6 +87,7 @@ const GATE_RUNNERS: Readonly<
   onepassword: runOnePasswordGate,
   cdk8s: runCdk8sGate,
   scheduler: runSchedulerGate,
+  baselines: runBaselinesGate,
 };
 
 export async function checkPlatformConventions(options?: {

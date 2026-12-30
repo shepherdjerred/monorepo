@@ -15,7 +15,8 @@ export type GateId =
   | "console"
   | "onepassword"
   | "cdk8s"
-  | "scheduler";
+  | "scheduler"
+  | "baselines";
 
 export const ALL_GATES: readonly GateId[] = [
   "errors",
@@ -26,6 +27,7 @@ export const ALL_GATES: readonly GateId[] = [
   "onepassword",
   "cdk8s",
   "scheduler",
+  "baselines",
 ] as const;
 
 export type AllowlistEntry = {
