@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -8,13 +8,14 @@ import { caseId } from "@shepherdjerred/ops-model/support/contract.ts";
 import { createMigratedTestDatabase } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { PrismaClient } from "#prisma/client.ts";
-import { SupportStore } from "./index.ts";
-import { prepareTsmcCases } from "./tsmc-cases.ts";
-import { importTsmcHistory, inspectTsmcHistory } from "./tsmc-history.ts";
+import { createApp } from "./server.ts";
+import { SupportStore } from "./store/index.ts";
+import { prepareTsmcCases } from "./store/tsmc-cases.ts";
+import { importTsmcHistory, inspectTsmcHistory } from "./store/tsmc-history.ts";
 import { tsmcHistoryScope } from "@shepherdjerred/ops-model/support/tsmc.ts";
-import { readTsmcHistory, type TsmcSnapshot } from "./tsmc-snapshot.ts";
+import { readTsmcHistory, type TsmcSnapshot } from "./store/tsmc-snapshot.ts";
 
-const packageRoot = path.resolve(import.meta.dirname, "../..");
+const packageRoot = path.resolve(import.meta.dirname, "..");
 const modules = path.resolve(packageRoot, "../the-storm/plugin/modules");
 const scope = { environment: "prod", server: "survival" } as const;
 const requester = "d217996c-1661-4a38-82fd-c188139957f4";
@@ -431,4 +432,58 @@ test("rolls back an entire server snapshot when a canonical case already exists"
   expect(
     await db.supportTsmcImportReceipt.count({ where: { environment } }),
   ).toBe(0);
+});
+
+test("runs preview and reviewed import through the staged operator tool", async () => {
+  if (directory === undefined) throw new Error("Missing staged fixture");
+  const file = path.join(directory, "legacy.sqlite");
+  const receipt = path.join(directory, "staged-receipt.json");
+  const before = await Bun.file(file).bytes();
+  const target = { ...scope, server: "creative" };
+  const source = readTsmcHistory(file, target);
+  const { digest } = inspectTsmcHistory(source);
+  const token = crypto.randomUUID();
+  const setup = {
+    cwd: packageRoot,
+    env: { TSMC_SUPPORT_IMPORT_TOKEN: token },
+  };
+  const command = [process.execPath, "src/tsmc-history-tool.ts"];
+  const invocation = [target.environment, target.server, file];
+  const inspect = Bun.spawn([...command, "inspect", ...invocation], {
+    ...setup,
+    windowsHide: true,
+  });
+  expect(await inspect.exited).toBe(0);
+  const summary: unknown = await new Response(inspect.stdout).json();
+  expect(summary).toMatchObject({ digest, ticketCount: 1, linkedDecisions: 1 });
+  const app = createApp({
+    store: new SupportStore(db),
+    hostname: "127.0.0.1",
+    port: 0,
+    credentials: [{ ...identity, token, scopes: [tsmcHistoryScope(target)] }],
+  });
+  const listener = app.start({ handleSignals: false });
+  try {
+    const apply = Bun.spawn(
+      [
+        ...command,
+        "import",
+        ...invocation,
+        digest,
+        listener.url.origin,
+        receipt,
+      ],
+      { ...setup, windowsHide: true },
+    );
+    expect(await apply.exited).toBe(0);
+    const imported: unknown = await Bun.file(receipt).json();
+    expect(imported).toMatchObject({
+      result: { data: { ...target, digest, links: [{ legacyNumber: 44 }] } },
+    });
+    const metadata = await stat(receipt);
+    expect(metadata.mode & 0o777).toBe(0o600);
+    expect(await Bun.file(file).bytes()).toEqual(before);
+  } finally {
+    await app.stop();
+  }
 });

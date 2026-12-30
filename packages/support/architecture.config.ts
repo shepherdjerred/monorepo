@@ -82,6 +82,12 @@ export default defineArchitecture({
   ],
   owners: [
     {
+      name: "tsmc-history-tool-is-entry-point",
+      comment:
+        "Offline operator entry point for reviewed Minecraft history imports.",
+      module: "tsmc-history-tool",
+    },
+    {
       name: "index-is-entry-point",
       comment: "Process entry point for the Support server.",
       module: "index",

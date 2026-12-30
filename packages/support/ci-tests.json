@@ -13,7 +13,7 @@
       "args": [
         "src/store/store.integration.test.ts",
         "src/tsmc-adapter.integration.test.ts",
-        "src/store/tsmc-rehearsal.integration.test.ts",
+        "src/tsmc-rehearsal.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",
