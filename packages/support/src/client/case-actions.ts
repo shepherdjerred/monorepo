@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { trpcErrorCode } from "@shepherdjerred/console-client";
 import type { z } from "zod";
 import type { TriageSchema } from "@shepherdjerred/ops-model/support/contract.ts";
@@ -12,12 +12,17 @@ type TriageChange = Pick<
 export type CaseChange =
   | { readonly action: "claim" | "discardDraft" }
   | { readonly action: "note" | "approve"; readonly body: string }
+  | { readonly action: "draftFromCode"; readonly question: string }
   | { readonly action: "triage"; readonly fields: TriageChange }
   | { readonly action: "link"; readonly trackerId: string | null };
 
 export function useCaseActions(scope: string, id: string) {
   const client = useTRPCClient();
   const queryClient = useQueryClient();
+  const codeDrafts = useQuery({
+    queryKey: ["support", scope, "code-drafts-available"],
+    queryFn: () => client.codeDraftsAvailable.query(),
+  });
   const request = useRequestId();
   const mutation = useMutation({
     mutationFn: async ({
@@ -41,6 +46,11 @@ export function useCaseActions(scope: string, id: string) {
           return client.note.mutate({ ...input, body: change.body });
         case "approve":
           return client.approve.mutate({ ...input, body: change.body });
+        case "draftFromCode":
+          return client.draftFromCode.mutate({
+            ...input,
+            question: change.question,
+          });
         case "triage":
           return client.triage.mutate({ ...input, ...change.fields });
         case "link":
@@ -65,6 +75,7 @@ export function useCaseActions(scope: string, id: string) {
   });
   return {
     busy: mutation.isPending,
+    canDraftFromCode: codeDrafts.data === true,
     error: mutation.error === null ? undefined : writeFailed(mutation.error),
     clearError: mutation.reset,
     run: (change: CaseChange, revision: number, onSuccess?: () => void) => {

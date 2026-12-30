@@ -9,6 +9,7 @@ import {
   BSK_FEEDBACK_MAX_BODY_BYTES,
   createBskFeedback,
 } from "./adapters/bsk-feedback.ts";
+import { createCodeDraftGenerator } from "./code-drafts/generate.ts";
 import {
   createBehaviorConfig,
   loadBootstrap,
@@ -43,6 +44,7 @@ await runWithServerErrors(async () => {
     store,
     credentials,
     repliesEnabled: () => behavior.value("repliesEnabled"),
+    codeDrafts: createCodeDraftGenerator(config.SUPPORT_CODE_CHECKOUT_DIR),
     ...(config.SUPPORT_INGRESS_IDENTITY_DIR === undefined
       ? {}
       : {

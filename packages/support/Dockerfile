@@ -39,9 +39,14 @@ COPY ci/scripts/images/complete-bin-links.ts /tools/
 RUN bun /tools/complete-bin-links.ts node_modules/.bun
 
 FROM base AS runtime
+RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot.sh \
+    bash /tmp/apt-snapshot.sh && apt-get update && apt-get install -y --no-install-recommends git=1:2.47.3-0+deb13u1 \
+ && rm -rf /var/lib/apt/lists/*
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/support /app/packages/support
 COPY --parents tsconfig.base.json packages/agent-identity packages/config packages/feature-flags packages/flags packages/bugsink-config packages/console-server packages/ops-model ./
+COPY --parents packages/llm-runtime packages/llm-policy packages/llm-observability packages/llm-models ./
+COPY --parents packages/s3-signed-request ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.
 RUN cd packages/support && CHECKPOINT_DISABLE=1 bunx --no-install --trust prisma generate \
  && rm -rf "$HOME/.cache/checkpoint-nodejs" "$HOME/.config/prisma-nodejs"

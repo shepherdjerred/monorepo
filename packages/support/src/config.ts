@@ -23,6 +23,7 @@ export const BootstrapSchema = z.object({
   SUPPORT_BSK_PORT: z.coerce.number().int().min(0).max(65_535).default(7491),
   DATABASE_URL: z.url(),
   SUPPORT_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
+  SUPPORT_CODE_CHECKOUT_DIR: z.string().startsWith("/").optional(),
   SUPPORT_BSK_PUBLIC_ORIGIN: z
     .httpUrl()
     .refine((value) => new URL(value).origin === value)

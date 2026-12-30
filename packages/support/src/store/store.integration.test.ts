@@ -5,11 +5,12 @@ import {
   envWithPostgresBin,
   runCommandAsync,
 } from "@shepherdjerred/test-postgres";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { PrismaClient } from "#prisma/client.ts";
 import {
   AdapterCaseSchema,
   caseId,
+  DraftFromCodeSchema,
   DraftSchema,
   InboundSchema,
   ListSchema,
@@ -239,6 +240,37 @@ test("imports Scout history once without sending or exposing private attachment 
   await expect(
     importScoutHistory(db, revisedSnapshot, revised.digest),
   ).rejects.toThrow("already been imported");
+});
+
+test("drafts from a general question without forwarding private case data or sending a reply", async () => {
+  const report = reception({
+    body: "Private message with confidential details",
+  });
+  const ticket = created(await store.ingest(report));
+  const input = DraftFromCodeSchema.parse({
+    ...write(ticket),
+    question: "Can Scout disable automatic match notifications?",
+  });
+  const generate = vi.fn(async () => ({
+    body: "You can configure match notifications in account settings.",
+    evidence: [{ path: "notifications.ts", revision: "demo" }],
+  }));
+  await expect(
+    store.draftFromCode(agent, input, generate),
+  ).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  const receipt = await store.draftFromCode(operator, input, generate);
+  await expect(store.draftFromCode(operator, input, generate)).resolves.toEqual(
+    receipt,
+  );
+  expect(generate.mock.calls).toEqual([["scout", input.question]]);
+  const detailed = await store.get(operator, { id: ticket.id });
+  expect(detailed.draft).toMatchObject({
+    body: "You can configure match notifications in account settings.",
+    evidence: [{ path: "notifications.ts", revision: "demo" }],
+  });
+  expect(detailed.messages.map(({ body }) => body)).toEqual([report.body]);
 });
 
 test("deduplicates concurrent intake and rejects a mismatched event retry", async () => {

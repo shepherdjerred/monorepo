@@ -8,7 +8,8 @@
   },
   "imports": {
     "#prisma/*": "./generated/prisma/*",
-    "#src/*": "./src/*"
+    "#src/*": "./src/*",
+    "#code-drafts/*": "./src/code-drafts/*"
   },
   "scripts": {
     "generate": "prisma generate",
@@ -40,6 +41,7 @@
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/flags": "workspace:*",
+    "@shepherdjerred/llm-runtime": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@trpc/server": "catalog:",
     "hono": "catalog:",

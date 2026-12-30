@@ -830,16 +830,16 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4453,
-        "modules": 26,
-        "transitivePairs": 172,
-        "edgesPerModule": 2.08,
-        "exports": 72,
+        "sourceLines": 5583,
+        "modules": 34,
+        "transitivePairs": 248,
+        "edgesPerModule": 2.09,
+        "exports": 87,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 13
+        "workspaceDeps": 14
       },
-      "reason": "Support owns the API, operator console, and durable case and delivery stores together. This row records the measured first release with private adapters and deployment tooling."
+      "reason": "Record the measured growth from the Scout history importer and operator reply drafting. Support owns both the private history import and the scoped source lookup that feeds its existing draft review flow."
     },
     "packages/tasknotes-server": {
       "mode": "growing",

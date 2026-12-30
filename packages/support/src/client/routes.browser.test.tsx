@@ -20,6 +20,7 @@ import type { AppRouter } from "@shepherdjerred/support/router";
 import {
   ApproveSchema,
   CreateSchema,
+  DraftFromCodeSchema,
   type CaseDetail,
   type Principal,
 } from "@shepherdjerred/ops-model/support/contract.ts";
@@ -86,6 +87,7 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
   let principal: Principal = { id: "test-operator", role: "operator" };
   const approvals: unknown[] = [];
   const created: unknown[] = [];
+  const codeDrafts: unknown[] = [];
   const client = createTRPCClient<AppRouter>({
     links: [
       () =>
@@ -107,6 +109,27 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
                   return { items: [record], nextCursor: null };
                 case "get":
                   return record;
+                case "codeDraftsAvailable":
+                  return true;
+                case "draftFromCode": {
+                  codeDrafts.push(DraftFromCodeSchema.parse(op.input));
+                  record = {
+                    ...record,
+                    revision: record.revision + 1,
+                    hasDraft: true,
+                    draft: {
+                      ...publicCase.draft,
+                      author: "test-operator",
+                      topic: "Product question",
+                      body: "Open account settings to manage match notifications.",
+                      evidence: [
+                        { path: "notifications.ts", revision: "fixture" },
+                      ],
+                      stale: false,
+                    },
+                  };
+                  return { id: record.id, revision: record.revision };
+                }
                 case "create": {
                   const input = CreateSchema.parse(op.input);
                   created.push(input);
@@ -169,6 +192,7 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
   return {
     approvals,
     created,
+    codeDrafts,
     cache,
     simulateIdentity: async (identity: Principal) => {
       principal = identity;
@@ -200,6 +224,36 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
     },
   };
 }
+
+test("generates a draft from a separate product question and opens it for editing", async () => {
+  await setViewport(VIEWPORTS.desktop);
+  const { approvals, codeDrafts } = await mount("/?case=SUP-23", {
+    ...publicCase,
+    draft: null,
+    hasDraft: false,
+  });
+  await page.getByRole("button", { name: "Draft from code" }).click();
+  const dialog = page.getByRole("dialog", { name: "Draft from code" });
+  const question = "Can Scout disable automatic match notifications?";
+  await dialog
+    .getByRole("textbox", { name: "Product question" })
+    .fill(question);
+  await expectNoAxeViolations();
+  await dialog.getByRole("button", { name: "Generate draft" }).click();
+
+  await expect
+    .element(page.getByRole("textbox", { name: "Reply text" }))
+    .toHaveValue("Open account settings to manage match notifications.");
+  expect(codeDrafts).toEqual([
+    {
+      id: "SUP-23",
+      expectedRevision: 7,
+      question,
+      requestId: expect.any(String),
+    },
+  ]);
+  expect(approvals).toEqual([]);
+});
 
 test("retires operator case data when authorization changes", async () => {
   await setViewport(VIEWPORTS.desktop);

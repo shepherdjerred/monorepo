@@ -74,6 +74,7 @@ export const APT_SNAPSHOT_PREFIXES: Readonly<
       "mail",
       "storm-forum",
       "streambot",
+      "support",
       "woodpecker-config-extension",
     ].map((target) => [target, [APT_SNAPSHOT]]),
   ),
