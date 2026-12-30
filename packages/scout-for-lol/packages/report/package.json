@@ -32,7 +32,7 @@
     "echarts": "^6.0.0",
     "react": "19.3.1",
     "remeda": "^2.21.2",
-    "satori": "^0.63.2",
+    "satori": "^0.64.2",
     "ts-pattern": "^5.7.0",
     "zod": "^4.4.3",
     "@shepherdjerred/text": "workspace:*"

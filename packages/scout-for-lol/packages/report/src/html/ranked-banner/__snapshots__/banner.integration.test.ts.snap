@@ -1,15 +1,15 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`banner — 3-player squad with public champion name 1`] = `"37aaf33d7948dd98518dbdbf4c9d15228c2407d39330e622dfc34932e6fcb98c"`;
+exports[`banner — 3-player squad with public champion name 1`] = `"29c495645d7b6ecfc4d79b1dcc685fb26e8256b4d3b81edb8754ea67c0760f48"`;
 
-exports[`banner — 5-player squad 1`] = `"a59c862d23321ccd06cfbbf84e59f3a493985c0d6f9525637b6604ef5b98e8a4"`;
+exports[`banner — 5-player squad 1`] = `"e1d84de8fd8280d220e7a9d25887a3ebd96e164e00cfe7f7320ed7a84bcbfe58"`;
 
-exports[`banner — 6-player squad 1`] = `"ace7215ca27db201e63b3328015cfa51204732fe06c77358d37718cf61d60f25"`;
+exports[`banner — 6-player squad 1`] = `"5dda9932d0d69900589dfe4e5768812cf8133116ffee0a6450df9b75e4afc6ea"`;
 
-exports[`banner — 10-player squad 1`] = `"e55d3d8f987b0bc933c4096201e28d05f65623c186a2e55cdfdf0b3536eb1336"`;
+exports[`banner — 10-player squad 1`] = `"d1835d63808c6ceb63aba4241a80a139ab27dad7d14fb58f69a2cfacaef11962"`;
 
-exports[`banner — 11-player squad spans three groups 1`] = `"59e251a48131531ed4e882df1a5e444c7a3f859ef5048a8a0fc560bf957b0c37"`;
+exports[`banner — 11-player squad spans three groups 1`] = `"01127435f10fb79bcb4b02e270803812573e15124c5d1aec29f0de465a488d30"`;
 
-exports[`banner — solo defeat (ranked flex) 1`] = `"c5d2af6c9756e216a13b19d8af44bdf3d34c261d14a20257f2bf9efce08564b8"`;
+exports[`banner — solo defeat (ranked flex) 1`] = `"4dc264186458d9875847a4f57f1b9166727e985cd0a97914478dbe61b704b717"`;
 
-exports[`banner — solo victory 1`] = `"8f28008d102187164efdfdfa6d303e30470a5faeeee742946785383a389c1258"`;
+exports[`banner — solo victory 1`] = `"3244a85f56f45936d4f108978c8dcfbd235434981267a861c47f39f77c943df7"`;
