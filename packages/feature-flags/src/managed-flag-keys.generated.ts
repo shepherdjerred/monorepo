@@ -175,6 +175,7 @@ export type WoodpeckerFlagKey = (typeof WOODPECKER_FLAG_KEYS)[number];
 
 export const SCOUT_BOOLEAN_FLAG_KEYS = [
   "scout_support_conversations_enabled",
+  "scout_support_central_intake_enabled",
   "ai_reports_enabled",
   "ai_reports_unlimited",
   "dares_enabled",
