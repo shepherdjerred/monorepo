@@ -266,6 +266,16 @@ export class CaseWrites {
             "This case has no verified reply destination",
           );
         }
+        const historical = await tx.scoutLegacyHistory.findUnique({
+          where: { caseNumber: row.number },
+          select: { muted: true },
+        });
+        if (historical !== null) {
+          throw new SupportStoreError(
+            "CONFLICT",
+            "Send replies to this historical conversation through Scout",
+          );
+        }
         if (row.state === "resolved") {
           throw new SupportStoreError(
             "CONFLICT",

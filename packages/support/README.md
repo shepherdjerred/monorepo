@@ -40,6 +40,24 @@ bunx turbo run build typecheck test lint --filter=@shepherdjerred/support
 bun run --cwd packages/support test:extended
 ```
 
+## Rehearse a Scout history import
+
+Use a Scout fixture database as the source and a migrated, disposable database
+named `scout_support_rehearsal` as the destination. Supply their loopback
+PostgreSQL connections through `SCOUT_DATABASE_URL` and `DATABASE_URL`.
+
+```sh
+bun run --cwd packages/support migrate:scout inspect beta
+bun run --cwd packages/support migrate:scout rehearse beta <inspected-digest>
+```
+
+The command prints row counts and the digest of a consistent read-only source
+snapshot. The rehearsal confirms that the digest matches before applying one
+transaction. Repeating the same import replays its receipt. Existing Scout
+storage and authorization still govern attachment downloads. Imported replies
+appear in history without creating delivery jobs. Historical cases require
+current replies through Scout while the legacy writer remains active.
+
 ## Endpoints
 
 - `GET /healthz` — liveness probe
