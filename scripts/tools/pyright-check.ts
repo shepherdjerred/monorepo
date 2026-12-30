@@ -1,7 +1,12 @@
+import {
+  checkPythonLockSync,
+  pythonLockPath,
+} from "../checks/deps/check-python-lock-sync.ts";
 import { run } from "../lib/run.ts";
 import { trackedPythonScripts } from "./python-scripts.ts";
 
 export async function checkPythonTypes(): Promise<void> {
+  await checkPythonLockSync();
   const venvPython =
     process.platform === "win32"
       ? ".venv/Scripts/python.exe"
@@ -18,7 +23,7 @@ export async function checkPythonTypes(): Promise<void> {
     "--require-hashes",
     "--no-deps",
     "-r",
-    "scripts/python-dev-requirements.lock.txt",
+    pythonLockPath,
     "--python",
     venvPython,
   ]);

@@ -1319,6 +1319,7 @@
     "//#pyright": {
       "inputs": [
         "pyrightconfig.json",
+        "scripts/checks/deps/check-python-lock-sync.ts",
         "scripts/tools/pyright-check.ts",
         "scripts/misc/migration-core.ts",
         "scripts/tools/python-scripts.ts",
@@ -1326,6 +1327,7 @@
         "scripts/lib/run.ts",
         "scripts/lib/tracked-files.ts",
         "scripts/python-dev-requirements.txt",
+        "scripts/python-dev-requirements.lock.txt",
         "**/*.py",
         "packages/iris-daemon/personal-data/*",
         "!**/node_modules/**",
