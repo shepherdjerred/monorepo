@@ -1,12 +1,14 @@
-import type {
-  AdminMessageDetail,
-  AdminMessageSummary,
-  AdminMessagesResponse,
-  AdminOverviewResponse,
-  AttemptOutcome,
-  MessageProtocol,
-  MessageReceiptResponse,
-  MessageStatus,
+import {
+  MAIL_MAX_RETENTION_BATCH_SIZE,
+  type AdminMessageDetail,
+  type AdminMessageSummary,
+  type AdminMessagesResponse,
+  type AdminOverviewResponse,
+  type AdminRetentionResponse,
+  type AttemptOutcome,
+  type MessageProtocol,
+  type MessageReceiptResponse,
+  type MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
 
 export type ListMessagesFilter = {
@@ -87,6 +89,14 @@ export type CancelMessageOptions = {
 
 export type CancelMessageResult = RetryMessageResult;
 
+export type RetentionRunOptions = {
+  readonly retentionDays: number;
+  readonly nowIso?: string;
+  readonly batchSize?: number;
+  readonly dryRun?: boolean;
+  readonly excludeIds?: readonly string[];
+};
+
 /**
  * Shared storage contract for Mail's outbox and delivery-attempt ledger,
  * satisfied by both the PostgreSQL store (`PostgresMailStore`) and the
@@ -101,6 +111,9 @@ export type MailRepository = {
     nowIso?: string,
     limit?: number,
   ) => MaybePromise<number>;
+  readonly runRetention: (
+    options: RetentionRunOptions,
+  ) => MaybePromise<AdminRetentionResponse>;
   readonly findByIdempotencyKey: (
     clientId: string,
     idempotencyKey: string,
@@ -148,6 +161,144 @@ export type MailRepository = {
 export const MAIL_MS_PER_DAY = 86_400_000;
 export const MAIL_DEFAULT_RETENTION_DAYS = 30;
 export const MAIL_DEFAULT_PRUNE_LIMIT = 100;
+export const MAIL_RETENTION_SAMPLE_LIMIT = 25;
+
+type NormalizedRetentionPlan =
+  | { readonly kind: "noop"; readonly result: AdminRetentionResponse }
+  | {
+      readonly kind: "run";
+      readonly dryRun: boolean;
+      readonly retentionDays: number;
+      readonly cutoffIso: string;
+      readonly batchSize: number;
+      readonly excludeIds: readonly string[];
+      readonly excludeSet: ReadonlySet<string>;
+    };
+
+export function normalizeRetentionOptions(
+  options: RetentionRunOptions,
+): NormalizedRetentionPlan {
+  const dryRun = options.dryRun ?? true;
+  const nowIso = options.nowIso ?? new Date().toISOString();
+  const excludeIds = [
+    ...new Set((options.excludeIds ?? []).filter((id) => id.length > 0)),
+  ];
+  const rawBatchSize = options.batchSize ?? MAIL_DEFAULT_PRUNE_LIMIT;
+  const cutoffIso = new Date(
+    new Date(nowIso).getTime() -
+      Math.max(0, options.retentionDays) * MAIL_MS_PER_DAY,
+  ).toISOString();
+  if (
+    !Number.isFinite(options.retentionDays) ||
+    options.retentionDays <= 0 ||
+    !Number.isFinite(rawBatchSize) ||
+    rawBatchSize <= 0
+  ) {
+    return {
+      kind: "noop",
+      result: {
+        dryRun,
+        retentionDays: Math.max(1, Math.trunc(options.retentionDays) || 1),
+        cutoffIso,
+        batchSize: Math.max(
+          1,
+          Math.min(
+            Math.trunc(rawBatchSize) || 1,
+            MAIL_MAX_RETENTION_BATCH_SIZE,
+          ),
+        ),
+        candidateCount: 0,
+        deletedCount: 0,
+        excludedCount: excludeIds.length,
+        sampleIds: [],
+        hasMore: false,
+      },
+    };
+  }
+  const retentionDays = Math.trunc(options.retentionDays);
+  const batchSize = Math.min(
+    Math.trunc(rawBatchSize),
+    MAIL_MAX_RETENTION_BATCH_SIZE,
+  );
+  return {
+    kind: "run",
+    dryRun,
+    retentionDays,
+    cutoffIso,
+    batchSize,
+    excludeIds,
+    excludeSet: new Set(excludeIds),
+  };
+}
+
+export function isRetentionEligibleRow(
+  row: {
+    readonly id: string;
+    readonly status: string;
+    readonly createdAt: string;
+    readonly updatedAt: string;
+  },
+  cutoffIso: string,
+  excludeSet: ReadonlySet<string>,
+): boolean {
+  return (
+    (row.status === "sent" || row.status === "failed") &&
+    row.createdAt < cutoffIso &&
+    row.updatedAt < cutoffIso &&
+    !excludeSet.has(row.id)
+  );
+}
+
+export function buildRetentionDryRunResult(
+  plan: {
+    readonly retentionDays: number;
+    readonly cutoffIso: string;
+    readonly batchSize: number;
+    readonly excludeIds: readonly string[];
+  },
+  rows: readonly { readonly id: string }[],
+): AdminRetentionResponse {
+  const hasMore = rows.length > plan.batchSize;
+  const matched = hasMore ? rows.slice(0, plan.batchSize) : rows;
+  return {
+    dryRun: true,
+    retentionDays: plan.retentionDays,
+    cutoffIso: plan.cutoffIso,
+    batchSize: plan.batchSize,
+    candidateCount: matched.length,
+    deletedCount: 0,
+    excludedCount: plan.excludeIds.length,
+    sampleIds: matched
+      .slice(0, MAIL_RETENTION_SAMPLE_LIMIT)
+      .map((row) => row.id),
+    hasMore,
+  };
+}
+
+export function buildRetentionDeleteResult(
+  plan: {
+    readonly retentionDays: number;
+    readonly cutoffIso: string;
+    readonly batchSize: number;
+    readonly excludeIds: readonly string[];
+  },
+  verifiedCount: number,
+  deletedRows: readonly { readonly id: string }[],
+  hasMore: boolean,
+): AdminRetentionResponse {
+  const deletedIds = deletedRows.map((row) => row.id);
+  return {
+    dryRun: false,
+    retentionDays: plan.retentionDays,
+    cutoffIso: plan.cutoffIso,
+    batchSize: plan.batchSize,
+    candidateCount: verifiedCount,
+    deletedCount: deletedIds.length,
+    excludedCount: plan.excludeIds.length,
+    sampleIds: deletedIds.slice(0, MAIL_RETENTION_SAMPLE_LIMIT),
+    hasMore,
+  };
+}
 
 export function normalizeIdempotencyKey(
   key: string | null | undefined,

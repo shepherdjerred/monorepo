@@ -5,6 +5,7 @@ import {
   type AdminMessageDetail,
   type AdminMessagesResponse,
   type AdminOverviewResponse,
+  type AdminRetentionResponse,
   type MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import {
@@ -15,11 +16,16 @@ import {
   type MessageRow,
 } from "./schema.ts";
 import {
+  buildRetentionDeleteResult,
+  buildRetentionDryRunResult,
   formatCancelError,
+  isRetentionEligibleRow,
+  normalizeRetentionOptions,
   type CancelMessageOptions,
   type CancelMessageResult,
   type ListMessagesFilter,
   type RelayOverviewMetadata,
+  type RetentionRunOptions,
   type RetryMessageResult,
 } from "./store-types.ts";
 
@@ -292,5 +298,82 @@ export function cancelSqliteMessage(
     return detail === null
       ? { kind: "not_found" }
       : { kind: "ok", message: detail };
+  })();
+}
+
+export function runSqliteRetention(
+  db: Database,
+  options: RetentionRunOptions,
+): AdminRetentionResponse {
+  const plan = normalizeRetentionOptions(options);
+  if (plan.kind === "noop") {
+    return plan.result;
+  }
+  const { dryRun, cutoffIso, batchSize, excludeIds, excludeSet } = plan;
+  const exclusionSql =
+    excludeIds.length > 0
+      ? ` AND id NOT IN (${excludeIds.map(() => "?").join(", ")})`
+      : "";
+  const whereSql = `status IN ('sent', 'failed') AND created_at < ? AND updated_at < ?${exclusionSql}`;
+  const whereParams: string[] = [cutoffIso, cutoffIso, ...excludeIds];
+
+  if (dryRun) {
+    const rows = db
+      .query<{ readonly id: string }, [...string[], number]>(
+        `SELECT id FROM messages WHERE ${whereSql} ORDER BY created_at ASC, id ASC LIMIT ?`,
+      )
+      .all(...whereParams, batchSize + 1);
+    return buildRetentionDryRunResult(plan, rows);
+  }
+
+  return db.transaction((): AdminRetentionResponse => {
+    const candidates = db
+      .query<
+        {
+          readonly id: string;
+          readonly status: string;
+          readonly createdAt: string;
+          readonly updatedAt: string;
+        },
+        [...string[], number]
+      >(
+        `SELECT id, status, created_at AS createdAt, updated_at AS updatedAt
+         FROM messages
+         WHERE ${whereSql}
+         ORDER BY created_at ASC, id ASC
+         LIMIT ?`,
+      )
+      .all(...whereParams, batchSize);
+
+    const verifiedIds = candidates
+      .filter((row) => isRetentionEligibleRow(row, cutoffIso, excludeSet))
+      .map((row) => row.id);
+
+    const deletedRows =
+      verifiedIds.length === 0
+        ? []
+        : db
+            .query<{ readonly id: string }, string[]>(
+              `DELETE FROM messages
+               WHERE id IN (${verifiedIds.map(() => "?").join(", ")})
+                 AND status IN ('sent', 'failed')
+                 AND created_at < ?
+                 AND updated_at < ?
+               RETURNING id`,
+            )
+            .all(...verifiedIds, cutoffIso, cutoffIso);
+
+    const remaining = db
+      .query<{ readonly more: number }, string[]>(
+        `SELECT 1 AS more FROM messages WHERE ${whereSql} LIMIT 1`,
+      )
+      .get(...whereParams);
+
+    return buildRetentionDeleteResult(
+      plan,
+      verifiedIds.length,
+      deletedRows,
+      remaining !== null,
+    );
   })();
 }

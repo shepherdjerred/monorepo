@@ -4,13 +4,13 @@ import type {
   AdminMessageSummary,
   AdminMessagesResponse,
   AdminOverviewResponse,
+  AdminRetentionResponse,
   MessageReceiptResponse,
   MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import {
   MAIL_DEFAULT_PRUNE_LIMIT,
   MAIL_DEFAULT_RETENTION_DAYS,
-  MAIL_MS_PER_DAY,
   type CancelMessageOptions,
   type CancelMessageResult,
   type ClaimedMessage,
@@ -21,6 +21,7 @@ import {
   type MailStoreOpenOptions,
   type RecordAttemptInput,
   type RelayOverviewMetadata,
+  type RetentionRunOptions,
   type RetryMessageResult,
 } from "@shepherdjerred/mail/server/store-types.ts";
 import {
@@ -30,6 +31,7 @@ import {
   recordPostgresAttempt,
   retryPostgresMessage,
 } from "./mutations.ts";
+import { runPostgresRetention } from "./retention.ts";
 import {
   queryPostgresMailOverview,
   queryPostgresMessageDetail,
@@ -133,26 +135,24 @@ export class PostgresMailStore implements MailRepository {
     return updated.count;
   }
 
+  async runRetention(
+    options: RetentionRunOptions,
+  ): Promise<AdminRetentionResponse> {
+    return await runPostgresRetention(this.prisma, options);
+  }
+
   async pruneExpired(
     retentionDays: number,
     nowIso = new Date().toISOString(),
     limit = MAIL_DEFAULT_PRUNE_LIMIT,
   ): Promise<number> {
-    if (retentionDays <= 0 || limit <= 0) {
-      return 0;
-    }
-    const cutoffIso = new Date(
-      new Date(nowIso).getTime() - retentionDays * MAIL_MS_PER_DAY,
-    ).toISOString();
-    return await this.prisma.$executeRaw`
-      DELETE FROM messages
-      WHERE id IN (
-        SELECT id FROM messages
-        WHERE status IN ('sent', 'failed') AND created_at < ${cutoffIso}
-        ORDER BY created_at ASC
-        LIMIT ${limit}
-      )
-    `;
+    const result = await this.runRetention({
+      retentionDays,
+      nowIso,
+      batchSize: limit,
+      dryRun: false,
+    });
+    return result.deletedCount;
   }
 
   async findByIdempotencyKey(

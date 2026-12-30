@@ -9,6 +9,8 @@ import {
   AdminMessagesInputSchema,
   AdminMessagesResponseSchema,
   AdminOverviewResponseSchema,
+  AdminRetentionInputSchema,
+  AdminRetentionResponseSchema,
   AdminRetryResponseSchema,
   MessageIdInputSchema,
 } from "@shepherdjerred/mail/shared/contract.ts";
@@ -18,6 +20,7 @@ import {
   listFilter,
   readAdminOverview,
   retryAdminMessage,
+  runAdminRetention,
   type AdminDependencies,
 } from "./admin-operations.ts";
 
@@ -92,6 +95,12 @@ export const adminRouter = router({
           await cancelAdminMessage(ctx.admin, input.id, input.reason),
         ),
       ),
+  }),
+  retention: router({
+    run: publicProcedure
+      .input(AdminRetentionInputSchema)
+      .output(AdminRetentionResponseSchema)
+      .mutation(async ({ ctx, input }) => runAdminRetention(ctx.admin, input)),
   }),
 });
 

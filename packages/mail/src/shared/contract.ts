@@ -202,6 +202,36 @@ export const AdminCancelInputSchema = z.object({
 });
 export type AdminCancelInput = z.input<typeof AdminCancelInputSchema>;
 
+export const MAIL_MAX_RETENTION_BATCH_SIZE = 500;
+
+/** `retention.run`: dry-run-first, bounded-batch retention sweep over terminal records. */
+export const AdminRetentionInputSchema = z.object({
+  dryRun: z.boolean().default(true),
+  retentionDays: z.number().int().min(1).max(3650).optional(),
+  batchSize: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAIL_MAX_RETENTION_BATCH_SIZE)
+    .default(100),
+  excludeIds: z.array(z.string().min(1)).max(1000).default([]),
+});
+
+export const AdminRetentionResponseSchema = z.object({
+  dryRun: z.boolean(),
+  retentionDays: z.number().int().positive(),
+  cutoffIso: z.string(),
+  batchSize: z.number().int().positive(),
+  candidateCount: z.number().int().nonnegative(),
+  deletedCount: z.number().int().nonnegative(),
+  excludedCount: z.number().int().nonnegative(),
+  sampleIds: z.array(z.string()),
+  hasMore: z.boolean(),
+});
+export type AdminRetentionResponse = z.infer<
+  typeof AdminRetentionResponseSchema
+>;
+
 export const KNOWN_MAIL_CLIENTS: Readonly<Record<string, string>> = {
   "alert-dashboard": "Hub",
   errors: "Errors",
