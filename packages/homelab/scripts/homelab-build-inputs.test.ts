@@ -278,7 +278,6 @@ describe("homelab build inputs", () => {
       expect.arrayContaining([
         "src/cdk8s/scripts/onepassword/audit-consumption.ts",
         "src/cdk8s/src/resources/scout/topology.ts",
-        "src/cdk8s/src/resources/llm-gateway/public-ca.pem",
       ]),
     );
   });

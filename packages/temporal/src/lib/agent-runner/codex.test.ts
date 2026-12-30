@@ -126,7 +126,12 @@ async function runApiTurn(
       maxTurns: 4,
       turnBudgetKind: "turns",
       cwd: "/work/session",
-      auth: { kind: "openai-api-key", apiKey: "openai-secret" },
+      auth: {
+        kind: "llm-gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_fixture",
+        workload: "renovate-proposal",
+      },
       env: { CODEX_HOME: codexHome },
       signal: new AbortController().signal,
       sandboxPolicy: {

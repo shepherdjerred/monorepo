@@ -213,9 +213,9 @@ export const HISTORICAL_REPLAY_CASES: readonly ReplayCase[] = [
     id: "disjoint-02-#18845",
     kind: "disjoint",
     prLabel: "PR #5002 (media file recovery)",
-    mainLabel: "PR #5004 (tracker client)",
+    mainLabel: "PR #5004 (starlight-karma-bot)",
     prFiles: [modified("packages/media/src/client/recovery.tsx")],
-    mainFiles: [modified("packages/tracker/src/client/issue-list.tsx")],
+    mainFiles: [modified("packages/starlight-karma-bot/src/index.ts")],
   },
   {
     id: "disjoint-03-#18915",
@@ -614,7 +614,7 @@ describe("evaluateStaleBase over GitHub REST", () => {
           base_commit: { sha: HEAD_SHA },
           merge_base_commit: { sha: BASE_SHA },
           commits: [{ sha: MAIN_SHA }],
-          files: [modified("packages/tracker/src/index.ts")],
+          files: [modified("packages/starlight-karma-bot/src/index.ts")],
         });
       }
       if (url.pathname.endsWith("/pulls/42/files")) {
