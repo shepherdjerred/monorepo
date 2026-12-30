@@ -65,9 +65,7 @@ function toPrismaJsonValue(
 export async function syncProjectIdSequence(
   prisma: PrismaClient,
 ): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    "SELECT setval(pg_get_serial_sequence('projects', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM projects), 99), true)",
-  );
+  await prisma.$executeRaw`SELECT setval(pg_get_serial_sequence('projects', 'id'), GREATEST((SELECT COALESCE(MAX(id), 0) FROM projects), 99), true)`;
 }
 
 async function pruneOverflowEventsInTx(options: {

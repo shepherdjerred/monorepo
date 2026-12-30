@@ -268,7 +268,13 @@ class StormMedia extends HTMLElement {
       if (signature === previous) return;
       previous = signature;
       // Geometry contains only validated numbers and XML-escaped plain text.
-      overlay.innerHTML = overlaySvg(active, width, height, 16);
+      const parsed = new DOMParser().parseFromString(
+        overlaySvg(active, width, height, 16),
+        "image/svg+xml",
+      );
+      overlay.replaceChildren(
+        document.importNode(parsed.documentElement, true),
+      );
     };
     if (media instanceof HTMLVideoElement) {
       for (const event of ["timeupdate", "seeked", "loadedmetadata"])

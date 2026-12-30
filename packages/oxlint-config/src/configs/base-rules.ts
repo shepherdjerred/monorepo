@@ -1,5 +1,13 @@
 import type { DummyRuleMap } from "oxlint";
 
+const errorRules = (list: string, prefix = ""): DummyRuleMap =>
+  Object.fromEntries(
+    list
+      .trim()
+      .split(/\s+/u)
+      .map((name) => [`${prefix}${name}`, "error"]),
+  );
+
 const RESTRICTED_NODE_IMPORTS: readonly (readonly [string, string])[] = [
   ["fs", "Use Bun.file() / Bun.write() instead of Node fs."],
   ["node:fs", "Use Bun.file() / Bun.write() instead of Node fs."],
@@ -32,66 +40,63 @@ const QUALITY_LIMIT_RULES: DummyRuleMap = {
   ],
   "no-console": ["error", { allow: ["warn", "error"] }],
   "no-shadow": "error",
-  "no-restricted-imports": [
-    "error",
-    {
-      paths: [...restrictedNodeImportPaths],
-    },
-  ],
+  "no-restricted-imports": ["error", { paths: [...restrictedNodeImportPaths] }],
 };
+
+const CORE_ERROR_RULES = errorRules(`
+  constructor-super for-direction getter-return no-async-promise-executor
+  no-case-declarations no-class-assign no-compare-neg-zero no-cond-assign
+  no-const-assign no-constant-binary-expression no-constant-condition
+  no-control-regex no-debugger no-delete-var no-dupe-class-members
+  no-dupe-else-if no-dupe-keys no-duplicate-case no-empty no-empty-pattern
+  no-empty-static-block no-ex-assign no-extra-boolean-cast no-fallthrough
+  no-func-assign no-global-assign no-import-assign no-irregular-whitespace
+  no-loss-of-precision no-misleading-character-class
+  no-new-native-nonconstructor no-nonoctal-decimal-escape no-obj-calls
+  no-prototype-builtins no-redeclare no-regex-spaces no-self-assign
+  no-setter-return no-shadow-restricted-names no-sparse-arrays
+  no-this-before-super no-unassigned-vars no-unreachable no-unsafe-finally
+  no-unsafe-negation no-unsafe-optional-chaining no-unused-labels
+  no-unused-private-class-members no-useless-catch no-useless-escape no-with
+  preserve-caught-error array-callback-return default-case-last
+  grouped-accessor-pairs guard-for-in no-constructor-return no-new-func
+  no-script-url no-self-compare no-unmodified-loop-condition
+  no-unreachable-loop no-useless-assignment radix require-yield use-isnan
+  valid-typeof no-array-constructor no-unused-expressions no-useless-constructor
+  no-empty-function prefer-regex-literals
+`);
+
+const REGEXP_ERROR_RULES = errorRules(
+  `
+  confusing-quantifier control-character-escape match-any negation
+  no-contradiction-with-assertion no-dupe-characters-character-class
+  no-dupe-disjunctions no-empty-alternative no-empty-capturing-group
+  no-empty-character-class no-empty-group no-empty-lookarounds-assertion
+  no-empty-string-literal no-escape-backspace no-extra-lookaround-assertions
+  no-invalid-regexp no-invisible-character no-lazy-ends no-legacy-features
+  no-misleading-capturing-group no-misleading-unicode-character
+  no-missing-g-flag no-non-standard-flag no-obscure-range no-optional-assertion
+  no-potentially-useless-backreference no-super-linear-backtracking
+  no-trivially-nested-assertion no-trivially-nested-quantifier
+  no-unused-capturing-group no-useless-assertions no-useless-backreference
+  no-useless-character-class no-useless-dollar-replacements no-useless-escape
+  no-useless-flag no-useless-lazy no-useless-non-capturing-group
+  no-useless-quantifier no-useless-range no-useless-set-operand
+  no-useless-string-literal no-useless-two-nums-quantifier no-zero-quantifier
+  optimal-lookaround-quantifier optimal-quantifier-concatenation
+  prefer-character-class prefer-d prefer-plus-quantifier
+  prefer-predefined-assertion prefer-question-quantifier prefer-range
+  prefer-set-operation prefer-star-quantifier prefer-unicode-codepoint-escapes
+  prefer-w simplify-set-operations sort-flags strict use-ignore-case
+`,
+  "regexp/",
+);
 
 /**
  * Core ESLint, Regexp, ESLint-comments, No-secrets, and SonarJS rules.
  */
 export const coreRules: DummyRuleMap = {
-  "constructor-super": "error",
-  "for-direction": "error",
-  "getter-return": "error",
-  "no-async-promise-executor": "error",
-  "no-case-declarations": "error",
-  "no-class-assign": "error",
-  "no-compare-neg-zero": "error",
-  "no-cond-assign": "error",
-  "no-const-assign": "error",
-  "no-constant-binary-expression": "error",
-  "no-constant-condition": "error",
-  "no-control-regex": "error",
-  "no-debugger": "error",
-  "no-delete-var": "error",
-  "no-dupe-class-members": "error",
-  "no-dupe-else-if": "error",
-  "no-dupe-keys": "error",
-  "no-duplicate-case": "error",
-  "no-empty": "error",
-  "no-empty-pattern": "error",
-  "no-empty-static-block": "error",
-  "no-ex-assign": "error",
-  "no-extra-boolean-cast": "error",
-  "no-fallthrough": "error",
-  "no-func-assign": "error",
-  "no-global-assign": "error",
-  "no-import-assign": "error",
-  "no-irregular-whitespace": "error",
-  "no-loss-of-precision": "error",
-  "no-misleading-character-class": "error",
-  "no-new-native-nonconstructor": "error",
-  "no-nonoctal-decimal-escape": "error",
-  "no-obj-calls": "error",
-  "no-prototype-builtins": "error",
-  "no-redeclare": "error",
-  "no-regex-spaces": "error",
-  "no-self-assign": "error",
-  "no-setter-return": "error",
-  "no-shadow-restricted-names": "error",
-  "no-sparse-arrays": "error",
-  "no-this-before-super": "error",
-  "no-unassigned-vars": "error",
-  "no-unreachable": "error",
-  "no-unsafe-finally": "error",
-  "no-unsafe-negation": "error",
-  "no-unsafe-optional-chaining": "error",
-  "no-unused-labels": "error",
-  "no-unused-private-class-members": "error",
+  ...CORE_ERROR_RULES,
   "no-unused-vars": [
     "error",
     {
@@ -100,99 +105,12 @@ export const coreRules: DummyRuleMap = {
       caughtErrorsIgnorePattern: "^_",
     },
   ],
-  "no-useless-catch": "error",
-  "no-useless-escape": "error",
-  "no-with": "error",
-  "preserve-caught-error": "error",
-  // Strict native bug catchers (Phase 5a / 5c)
-  "array-callback-return": "error",
-  "default-case-last": "error",
   eqeqeq: ["error", "always", { null: "ignore" }],
-  "grouped-accessor-pairs": "error",
-  "guard-for-in": "error",
-  "no-constructor-return": "error",
-  "no-new-func": "error",
-  "no-script-url": "error",
-  "no-self-compare": "error",
-  "no-unmodified-loop-condition": "error",
-  "no-unreachable-loop": "error",
-  "no-useless-assignment": "error",
-  radix: "error",
-  "require-yield": "error",
-  "use-isnan": "error",
-  "valid-typeof": "error",
-  "no-array-constructor": "error",
-  "no-unused-expressions": "error",
-  "no-useless-constructor": "error",
-  "no-empty-function": "error",
-  "prefer-regex-literals": "error",
   ...QUALITY_LIMIT_RULES,
 };
 
 export const jsPluginBaseRules: DummyRuleMap = {
-  // eslint-plugin-regexp recommended
-  "regexp/confusing-quantifier": "error",
-  "regexp/control-character-escape": "error",
-  "regexp/match-any": "error",
-  "regexp/negation": "error",
-  "regexp/no-contradiction-with-assertion": "error",
-  "regexp/no-dupe-characters-character-class": "error",
-  "regexp/no-dupe-disjunctions": "error",
-  "regexp/no-empty-alternative": "error",
-  "regexp/no-empty-capturing-group": "error",
-  "regexp/no-empty-character-class": "error",
-  "regexp/no-empty-group": "error",
-  "regexp/no-empty-lookarounds-assertion": "error",
-  "regexp/no-empty-string-literal": "error",
-  "regexp/no-escape-backspace": "error",
-  "regexp/no-extra-lookaround-assertions": "error",
-  "regexp/no-invalid-regexp": "error",
-  "regexp/no-invisible-character": "error",
-  "regexp/no-lazy-ends": "error",
-  "regexp/no-legacy-features": "error",
-  "regexp/no-misleading-capturing-group": "error",
-  "regexp/no-misleading-unicode-character": "error",
-  "regexp/no-missing-g-flag": "error",
-  "regexp/no-non-standard-flag": "error",
-  "regexp/no-obscure-range": "error",
-  "regexp/no-optional-assertion": "error",
-  "regexp/no-potentially-useless-backreference": "error",
-  "regexp/no-super-linear-backtracking": "error",
-  "regexp/no-trivially-nested-assertion": "error",
-  "regexp/no-trivially-nested-quantifier": "error",
-  "regexp/no-unused-capturing-group": "error",
-  "regexp/no-useless-assertions": "error",
-  "regexp/no-useless-backreference": "error",
-  "regexp/no-useless-character-class": "error",
-  "regexp/no-useless-dollar-replacements": "error",
-  "regexp/no-useless-escape": "error",
-  "regexp/no-useless-flag": "error",
-  "regexp/no-useless-lazy": "error",
-  "regexp/no-useless-non-capturing-group": "error",
-  "regexp/no-useless-quantifier": "error",
-  "regexp/no-useless-range": "error",
-  "regexp/no-useless-set-operand": "error",
-  "regexp/no-useless-string-literal": "error",
-  "regexp/no-useless-two-nums-quantifier": "error",
-  "regexp/no-zero-quantifier": "error",
-  "regexp/optimal-lookaround-quantifier": "error",
-  "regexp/optimal-quantifier-concatenation": "error",
-  "regexp/prefer-character-class": "error",
-  "regexp/prefer-d": "error",
-  "regexp/prefer-plus-quantifier": "error",
-  "regexp/prefer-predefined-assertion": "error",
-  "regexp/prefer-question-quantifier": "error",
-  "regexp/prefer-range": "error",
-  "regexp/prefer-set-operation": "error",
-  "regexp/prefer-star-quantifier": "error",
-  "regexp/prefer-unicode-codepoint-escapes": "error",
-  "regexp/prefer-w": "error",
-  "regexp/simplify-set-operations": "error",
-  "regexp/sort-flags": "error",
-  "regexp/strict": "error",
-  "regexp/use-ignore-case": "error",
-
-  // Disable directive hygiene
+  ...REGEXP_ERROR_RULES,
   "eslint-comments/no-unlimited-disable": "error",
   "eslint-comments/require-description": "error",
   "eslint-comments/no-duplicate-disable": "error",
@@ -205,8 +123,6 @@ export const jsPluginBaseRules: DummyRuleMap = {
     "typescript/no-unsafe-assignment",
   ],
   "eslint-comments/no-use": ["error", { allow: ["eslint-disable-next-line"] }],
-
-  // Secret detection
   "no-secrets/no-secrets": [
     "error",
     {
@@ -218,7 +134,5 @@ export const jsPluginBaseRules: DummyRuleMap = {
       ],
     },
   ],
-
-  // Cognitive complexity
   "sonarjs/cognitive-complexity": ["error", 15],
 };

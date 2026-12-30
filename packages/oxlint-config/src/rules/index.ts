@@ -18,6 +18,7 @@ import { requireContainerResources } from "./require-container-resources.js";
 import { namingConvention } from "./naming-convention.js";
 import { noRelativePackages } from "./no-relative-packages.js";
 import { noRestrictedSyntax } from "./no-restricted-syntax.js";
+import { noUnsafeSecurityPatterns } from "./no-unsafe-security-patterns.js";
 import { requireWindowsHide } from "./require-windows-hide.js";
 
 /**
@@ -52,30 +53,7 @@ export const customRulesPlugin = {
     "naming-convention": namingConvention,
     "no-relative-packages": noRelativePackages,
     "no-restricted-syntax": noRestrictedSyntax,
+    "no-unsafe-security-patterns": noUnsafeSecurityPatterns,
     "require-windows-hide": requireWindowsHide,
   },
-};
-
-export {
-  satoriBestPractices,
-  prismaClientDisconnect,
-  noTypeAssertions,
-  preferZodValidation,
-  preferBunApis,
-  noReExports,
-  noUseEffect,
-  noRenderPhaseUpdates,
-  noFunctionOverloads,
-  noParentImports,
-  noTypeGuards,
-  requireTsExtensions,
-  preferAsyncAwait,
-  noDtoNaming,
-  preferStructuredLogging,
-  noShadcnThemeTokens,
-  requireContainerResources,
-  namingConvention,
-  noRelativePackages,
-  noRestrictedSyntax,
-  requireWindowsHide,
 };

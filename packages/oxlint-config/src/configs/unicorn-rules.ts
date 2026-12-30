@@ -1,5 +1,13 @@
 import type { DummyRuleMap } from "oxlint";
 
+const errorRules = (list: string, prefix: string): DummyRuleMap =>
+  Object.fromEntries(
+    list
+      .trim()
+      .split(/\s+/u)
+      .map((name) => [`${prefix}${name}`, "error"]),
+  );
+
 /**
  * Reviewed Unicorn rule policy matching the repository's accepted set.
  *
@@ -12,131 +20,64 @@ import type { DummyRuleMap } from "oxlint";
  *   `prefer-top-level-await`)
  */
 export const unicornRules: DummyRuleMap = {
-  "unicorn/catch-error-name": "error",
-  "unicorn/consistent-assert": "error",
-  "unicorn/consistent-date-clone": "error",
-  "unicorn/consistent-empty-array-spread": "error",
-  "unicorn/consistent-existence-index-check": "error",
-  "unicorn/consistent-function-scoping": "error",
-  "unicorn/consistent-template-literal-escape": "error",
-  "unicorn/error-message": "error",
-  "unicorn/escape-case": "error",
-  "unicorn/explicit-length-check": "error",
+  ...errorRules(
+    `
+    catch-error-name consistent-assert consistent-date-clone
+    consistent-empty-array-spread consistent-existence-index-check
+    consistent-function-scoping consistent-template-literal-escape error-message
+    escape-case explicit-length-check import-style new-for-builtins
+    no-abusive-eslint-disable no-accessor-recursion no-anonymous-default-export
+    no-array-callback-reference no-array-method-this-argument
+    no-await-expression-member no-await-in-promise-methods no-console-spaces
+    no-document-cookie no-empty-file no-instanceof-builtins
+    no-invalid-fetch-options no-invalid-remove-event-listener no-lonely-if
+    no-magic-array-flat-depth no-negated-condition no-negation-in-equality-check
+    no-new-array no-new-buffer no-object-as-default-parameter
+    no-single-promise-in-promise-methods no-static-only-class no-thenable
+    no-this-assignment no-typeof-undefined no-unnecessary-array-flat-depth
+    no-unnecessary-array-splice-count no-unnecessary-await
+    no-unnecessary-slice-end no-unreadable-array-destructuring
+    no-unreadable-iife no-useless-collection-argument
+    no-useless-error-capture-stack-trace no-useless-fallback-in-spread
+    no-useless-iterator-to-array no-useless-length-check
+    no-useless-promise-resolve-reject no-useless-spread no-useless-switch-case
+    no-zero-fractions numeric-separators-style prefer-add-event-listener
+    prefer-array-find prefer-array-flat prefer-array-flat-map
+    prefer-array-index-of prefer-array-some prefer-at prefer-bigint-literals
+    prefer-blob-reading-methods prefer-class-fields prefer-classlist-toggle
+    prefer-code-point prefer-date-now prefer-default-parameters
+    prefer-dom-node-append prefer-dom-node-dataset prefer-dom-node-remove
+    prefer-dom-node-text-content prefer-event-target prefer-export-from
+    prefer-global-this prefer-includes prefer-keyboard-event-key
+    prefer-logical-operator-over-ternary prefer-math-min-max prefer-math-trunc
+    prefer-modern-dom-apis prefer-modern-math-apis prefer-module
+    prefer-native-coercion-functions prefer-negative-index prefer-node-protocol
+    prefer-number-properties prefer-object-from-entries
+    prefer-optional-catch-binding prefer-prototype-methods prefer-query-selector
+    prefer-reflect-apply prefer-regexp-test prefer-response-static-json
+    prefer-set-has prefer-set-size prefer-spread prefer-string-raw
+    prefer-string-replace-all prefer-string-slice prefer-string-starts-ends-with
+    prefer-string-trim-start-end prefer-structured-clone prefer-ternary
+    prefer-type-error relative-url-style require-array-join-separator
+    require-module-attributes require-module-specifiers
+    require-number-to-fixed-digits-argument switch-case-break-position
+    text-encoding-identifier-case throw-new-error
+  `,
+    "unicorn/",
+  ),
   "unicorn/filename-case": ["error", { case: "kebabCase" }],
-  "unicorn/import-style": "error",
-  "unicorn/new-for-builtins": "error",
-  "unicorn/no-abusive-eslint-disable": "error",
-  "unicorn/no-accessor-recursion": "error",
-  "unicorn/no-anonymous-default-export": "error",
-  "unicorn/no-array-callback-reference": "error",
-  "unicorn/no-array-method-this-argument": "error",
-  "unicorn/no-await-expression-member": "error",
-  "unicorn/no-await-in-promise-methods": "error",
-  "unicorn/no-console-spaces": "error",
-  "unicorn/no-document-cookie": "error",
-  "unicorn/no-empty-file": "error",
-  "unicorn/no-instanceof-builtins": "error",
-  "unicorn/no-invalid-fetch-options": "error",
-  "unicorn/no-invalid-remove-event-listener": "error",
-  "unicorn/no-lonely-if": "error",
-  "unicorn/no-magic-array-flat-depth": "error",
-  "unicorn/no-negated-condition": "error",
-  "unicorn/no-negation-in-equality-check": "error",
-  "unicorn/no-new-array": "error",
-  "unicorn/no-new-buffer": "error",
-  "unicorn/no-object-as-default-parameter": "error",
-  "unicorn/no-single-promise-in-promise-methods": "error",
-  "unicorn/no-static-only-class": "error",
-  "unicorn/no-thenable": "error",
-  "unicorn/no-this-assignment": "error",
-  "unicorn/no-typeof-undefined": "error",
-  "unicorn/no-unnecessary-array-flat-depth": "error",
-  "unicorn/no-unnecessary-array-splice-count": "error",
-  "unicorn/no-unnecessary-await": "error",
-  "unicorn/no-unnecessary-slice-end": "error",
-  "unicorn/no-unreadable-array-destructuring": "error",
-  "unicorn/no-unreadable-iife": "error",
-  "unicorn/no-useless-collection-argument": "error",
-  "unicorn/no-useless-error-capture-stack-trace": "error",
-  "unicorn/no-useless-fallback-in-spread": "error",
-  "unicorn/no-useless-iterator-to-array": "error",
-  "unicorn/no-useless-length-check": "error",
-  "unicorn/no-useless-promise-resolve-reject": "error",
-  "unicorn/no-useless-spread": "error",
-  "unicorn/no-useless-switch-case": "error",
   "unicorn/no-useless-undefined": ["error", { checkArguments: false }],
-  "unicorn/no-zero-fractions": "error",
-  "unicorn/numeric-separators-style": "error",
-  "unicorn/prefer-add-event-listener": "error",
-  "unicorn/prefer-array-find": "error",
-  "unicorn/prefer-array-flat": "error",
-  "unicorn/prefer-array-flat-map": "error",
-  "unicorn/prefer-array-index-of": "error",
-  "unicorn/prefer-array-some": "error",
-  "unicorn/prefer-at": "error",
-  "unicorn/prefer-bigint-literals": "error",
-  "unicorn/prefer-blob-reading-methods": "error",
-  "unicorn/prefer-class-fields": "error",
-  "unicorn/prefer-classlist-toggle": "error",
-  "unicorn/prefer-code-point": "error",
-  "unicorn/prefer-date-now": "error",
-  "unicorn/prefer-default-parameters": "error",
-  "unicorn/prefer-dom-node-append": "error",
-  "unicorn/prefer-dom-node-dataset": "error",
-  "unicorn/prefer-dom-node-remove": "error",
-  "unicorn/prefer-dom-node-text-content": "error",
-  "unicorn/prefer-event-target": "error",
-  "unicorn/prefer-export-from": "error",
-  "unicorn/prefer-global-this": "error",
-  "unicorn/prefer-includes": "error",
-  "unicorn/prefer-keyboard-event-key": "error",
-  "unicorn/prefer-logical-operator-over-ternary": "error",
-  "unicorn/prefer-math-min-max": "error",
-  "unicorn/prefer-math-trunc": "error",
-  "unicorn/prefer-modern-dom-apis": "error",
-  "unicorn/prefer-modern-math-apis": "error",
-  "unicorn/prefer-module": "error",
-  "unicorn/prefer-native-coercion-functions": "error",
-  "unicorn/prefer-negative-index": "error",
-  "unicorn/prefer-node-protocol": "error",
-  "unicorn/prefer-number-properties": "error",
-  "unicorn/prefer-object-from-entries": "error",
-  "unicorn/prefer-optional-catch-binding": "error",
-  "unicorn/prefer-prototype-methods": "error",
-  "unicorn/prefer-query-selector": "error",
-  "unicorn/prefer-reflect-apply": "error",
-  "unicorn/prefer-regexp-test": "error",
-  "unicorn/prefer-response-static-json": "error",
-  "unicorn/prefer-set-has": "error",
-  "unicorn/prefer-set-size": "error",
-  "unicorn/prefer-spread": "error",
-  "unicorn/prefer-string-raw": "error",
-  "unicorn/prefer-string-replace-all": "error",
-  "unicorn/prefer-string-slice": "error",
-  "unicorn/prefer-string-starts-ends-with": "error",
-  "unicorn/prefer-string-trim-start-end": "error",
-  "unicorn/prefer-structured-clone": "error",
-  "unicorn/prefer-ternary": "error",
-  "unicorn/prefer-type-error": "error",
-  "unicorn/relative-url-style": "error",
-  "unicorn/require-array-join-separator": "error",
-  "unicorn/require-module-attributes": "error",
-  "unicorn/require-module-specifiers": "error",
-  "unicorn/require-number-to-fixed-digits-argument": "error",
-  "unicorn/switch-case-break-position": "error",
-  "unicorn/text-encoding-identifier-case": "error",
-  "unicorn/throw-new-error": "error",
 };
 
 /**
  * The 6 reviewed Unicorn rules loaded via `src/plugins/unicorn-extra.ts` until
  * Oxlint implements them natively in Rust.
  */
-export const unicornExtraRules: DummyRuleMap = {
-  "unicorn-extra/expiring-todo-comments": "error",
-  "unicorn-extra/isolated-functions": "error",
-  "unicorn-extra/no-unnecessary-polyfills": "error",
-  "unicorn-extra/prefer-simple-condition-first": "error",
-  "unicorn-extra/prefer-switch": "error",
-  "unicorn-extra/prefer-unicode-code-point-escapes": "error",
-};
+export const unicornExtraRules: DummyRuleMap = errorRules(
+  `
+  expiring-todo-comments isolated-functions no-unnecessary-polyfills
+  prefer-simple-condition-first prefer-switch
+  prefer-unicode-code-point-escapes
+`,
+  "unicorn-extra/",
+);

@@ -6,7 +6,11 @@ import {
   runCommandSync,
 } from "./binaries.ts";
 import { processIsAlive } from "./owner.ts";
-import { readFileBytesSync, readFileTextSync } from "./read-sync.ts";
+import {
+  readFileBytesSync,
+  readFileTextSync,
+  writeFileTextSync,
+} from "./read-sync.ts";
 import {
   startClusterStdio,
   type RunResult,
@@ -224,12 +228,7 @@ export function acquireLock(lockDir: string): boolean {
       : ["mkdir", lockDir];
   if (runCommandSync(mkdirCmd).exitCode !== 0) return false;
   const pidPath = path.join(lockDir, "pid");
-  const pid = process.pid.toString();
-  runCommandSync(
-    process.platform === "win32"
-      ? ["cmd.exe", "/c", `echo ${pid}> "${pidPath}"`]
-      : ["sh", "-c", String.raw`printf '%s\n' "${pid}" > "${pidPath}"`],
-  );
+  writeFileTextSync(pidPath, `${process.pid.toString()}\n`);
   return true;
 }
 

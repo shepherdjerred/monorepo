@@ -230,9 +230,7 @@ export async function copySqliteToPostgres(
 ): Promise<TableCounts> {
   const { db } = snapshot;
   return await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(
-      "TRUNCATE flag_audit, flag, deployment, store_meta RESTART IDENTITY CASCADE",
-    );
+    await tx.$executeRaw`TRUNCATE flag_audit, flag, deployment, store_meta RESTART IDENTITY CASCADE`;
     // bounded-small-table: deployment catalog holds a handful of environment rows (<20)
     const deployments = db
       .query<SqliteDeploymentRow, []>(
@@ -268,10 +266,7 @@ export async function copySqliteToPostgres(
       await tx.storeMeta.createMany({ data: meta });
     }
     const highWater = sqliteSequence(db, "flag_audit");
-    await tx.$executeRawUnsafe(
-      `SELECT setval(pg_get_serial_sequence('flag_audit', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM flag_audit), 0), $1::int, 1), GREATEST(COALESCE((SELECT MAX(id) FROM flag_audit), 0), $1::int) > 0)`,
-      highWater,
-    );
+    await tx.$executeRaw`SELECT setval(pg_get_serial_sequence('flag_audit', 'id'), GREATEST(COALESCE((SELECT MAX(id) FROM flag_audit), 0), ${highWater}::int, 1), GREATEST(COALESCE((SELECT MAX(id) FROM flag_audit), 0), ${highWater}::int) > 0)`;
     const counts = countSqliteRows(db);
     if (counts.flag_audit !== auditCopied) {
       throw new Error(

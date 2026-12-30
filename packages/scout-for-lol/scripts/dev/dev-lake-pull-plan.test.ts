@@ -225,7 +225,9 @@ describe("pod commands", () => {
     ).toEqual([
       "sh",
       "-c",
-      "find /data/report-lake/builds/build-123/matches -type f | wc -l",
+      'find "$1" -type f | wc -l',
+      "_",
+      "/data/report-lake/builds/build-123/matches",
     ]);
   });
 
