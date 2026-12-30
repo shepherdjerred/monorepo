@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.core.players.HostPresence;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.text.HouseStyle;
+import com.shepherdjerred.thestorm.core.updates.UpdateMailFeed;
 import com.shepherdjerred.thestorm.core.world.ArenaSessions;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.messages.adapter.grim.HostTabList;
@@ -34,14 +35,17 @@ import com.shepherdjerred.thestorm.messages.adapter.paper.ServerInfoCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ServerLinkCommands;
 import com.shepherdjerred.thestorm.messages.adapter.paper.TabFrame;
 import com.shepherdjerred.thestorm.messages.adapter.paper.ToggleCommands;
+import com.shepherdjerred.thestorm.messages.adapter.paper.WhatsNewCommand;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncementRollout;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
 import com.shepherdjerred.thestorm.messages.app.SeasonalPresence;
 import com.shepherdjerred.thestorm.messages.config.DeathCatalogConfig;
 import com.shepherdjerred.thestorm.messages.config.MessagesConfig;
 import com.shepherdjerred.thestorm.messages.config.PublicQueryContract;
+import com.shepherdjerred.thestorm.messages.config.UpdatesConfig;
 import com.shepherdjerred.thestorm.messages.domain.Channel;
 import com.shepherdjerred.thestorm.messages.domain.MessagesCopy;
+import com.shepherdjerred.thestorm.messages.domain.ReleaseFeed;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.ArrayList;
 import java.util.List;
@@ -82,6 +86,15 @@ public final class MessagesModule implements StormModule {
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
         .stateless(id());
     var config = context.loadConfig("messages.yml", MessagesConfig.class);
+    var updates = context.loadConfig("updates.json", UpdatesConfig.class).toFeed();
+    context
+        .services()
+        .provide(
+            UpdateMailFeed.class,
+            today ->
+                updates
+                    .latestFreshMail(today)
+                    .map(r -> new UpdateMailFeed.UpdateLetter(r.letterId(), r.mail().body())));
     RegistryChecks.requireEveryDamageTypeMapped();
     var deathCatalog =
         DeathCatalogConfig.combine(
@@ -111,8 +124,11 @@ public final class MessagesModule implements StormModule {
     var server = context.plugin().getServer();
     var seasonal =
         new SeasonalPresence(lines -> {
+          var today = ReleaseFeed.pacificDate(context.time().instant());
+          var updateTab =
+              updates.latestFreshTab(today).map(r -> MiniText.parse(r.tabLine(), "updates.tab"));
           for (var player : server.getOnlinePlayers()) {
-            if (Humans.isHuman(player)) tab.show(player, lines);
+            if (Humans.isHuman(player)) tab.show(player, lines, updateTab);
           }
         });
     context.services().provide(SeasonalPresence.class, seasonal);
@@ -156,17 +172,41 @@ public final class MessagesModule implements StormModule {
                         MiniText.parse(motd.bottom(), "motd bottom")))
                 .toList(),
             hostPresence,
-            () -> seasonal.current().map(SeasonalPresence.Lines::motd)),
-        new PlayerPresentation(joinMotd, config.firstJoinMessage(), seasonal),
+            () -> seasonal.current().map(SeasonalPresence.Lines::motd),
+            () ->
+                updates
+                    .latestFreshMotd(ReleaseFeed.pacificDate(context.time().instant()))
+                    .map(r -> MiniText.parse(r.motdLine(), "updates.motd"))),
+        new PlayerPresentation(
+            joinMotd,
+            config.firstJoinMessage(),
+            seasonal,
+            () -> updates.latestFreshJoin(ReleaseFeed.pacificDate(context.time().instant()))),
         new CommandBlocklistListener(
             commands.blocklist(ServerInfoCommands.labels(catalog)),
             commands.staffBypassPermission(),
             MiniText.parse(commands.blockedMessage(), "commands.blockedMessage")));
 
     registerServerLinks(context.plugin().getServer().getServerLinks(), config.serverLinks());
-    var forum = ForumPaper.install(context);
+    var forum =
+        ForumPaper.install(
+            context,
+            () ->
+                updates
+                    .latestFreshJoin(ReleaseFeed.pacificDate(context.time().instant()))
+                    .isPresent());
     forum.ifPresent(link -> subscriptions.add(link::close));
-    announcers.add(ClientTabList.start(context, tab, seasonal, forum));
+    announcers.add(
+        ClientTabList.start(
+            context,
+            tab,
+            new ClientTabList.Sources(
+                seasonal,
+                forum,
+                () ->
+                    updates
+                        .latestFreshTab(ReleaseFeed.pacificDate(context.time().instant()))
+                        .map(r -> MiniText.parse(r.tabLine(), "updates.tab")))));
 
     var preferences = new PreferenceStore(context.plugin());
     if (context.plugin().getServer().getPluginManager().isPluginEnabled("GrimAC")) {
@@ -175,13 +215,26 @@ public final class MessagesModule implements StormModule {
     }
     var audience =
         new Announcer.Audience(context.plugin().getServer(), preferences, context.random());
+    var baseTips =
+        MiniText.parseAll(config.announcements().tips().messages(), "announcements.tips");
     schedule(
         context,
         config.announcements().tips(),
         new Announcer(
             Channel.TIPS,
             MessagesCopy.labelTips(),
-            MiniText.parseAll(config.announcements().tips().messages(), "announcements.tips"),
+            () -> {
+              var extra =
+                  MiniText.parseAll(
+                      updates.activeTips(ReleaseFeed.pacificDate(context.time().instant())),
+                      "updates.tips");
+              if (extra.isEmpty()) return baseTips;
+              var combined =
+                  new ArrayList<net.kyori.adventure.text.Component>(baseTips.size() + extra.size());
+              combined.addAll(baseTips);
+              combined.addAll(extra);
+              return combined;
+            },
             audience));
     var ads = config.announcements().ads();
     if (!ads.messages().isEmpty()) {
@@ -215,7 +268,8 @@ public final class MessagesModule implements StormModule {
         context.plugin().getServer(),
         preferences,
         announced);
-    var motdCommand = new MotdCommand(joinMotd, seasonal);
+    var motdCommand = new MotdCommand(joinMotd, seasonal, updates::latest);
+    var whatsNewCommand = new WhatsNewCommand(updates);
     var listCommand = new ListCommand(context.plugin().getServer(), hostPresence);
     var linkCommands = new ServerLinkCommands(config.serverLinks());
     var shortcuts = new ClientShortcuts(context);
@@ -231,6 +285,7 @@ public final class MessagesModule implements StormModule {
               gamesMenu.register(registrar);
               toggles.register(registrar);
               motdCommand.register(registrar);
+              whatsNewCommand.register(registrar);
               forum.ifPresent(link -> link.register(registrar));
               listCommand.register(registrar);
               linkCommands.register(registrar);

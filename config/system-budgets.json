@@ -928,16 +928,16 @@
     "packages/the-storm": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 49778,
-        "modules": 351,
-        "transitivePairs": 3871,
-        "edgesPerModule": 2.64,
-        "exports": 952,
-        "entryPoints": 8,
+        "sourceLines": 50996,
+        "modules": 361,
+        "transitivePairs": 3885,
+        "edgesPerModule": 2.6,
+        "exports": 991,
+        "entryPoints": 10,
         "versionedIds": 0,
         "workspaceDeps": 4
       },
-      "reason": null
+      "reason": "Adds the ./changelogs export and single tools/changelogs/cli.ts entrypoint for the single-source updates.json release catalog, weekly audit/check gates, and Discord/ts-mc.net publishing. No existing module owns a multi-channel Storm changelog catalog or release gates (changelogs/2026-12-11 only held static ad-hoc text files, and Temporal's draftStormNews only scraped raw Git commits without live-release verification). Nothing was deleted because the 2026-12-11 archive is kept as historical reference."
     },
     "packages/toolkit": {
       "mode": "frozen",

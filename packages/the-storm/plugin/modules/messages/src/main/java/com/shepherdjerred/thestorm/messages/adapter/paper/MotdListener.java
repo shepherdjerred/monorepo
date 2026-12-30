@@ -33,6 +33,7 @@ public final class MotdListener implements Listener {
   private final AtomicReference<Cycle> cycle;
   private final HostPresence hostPresence;
   private final Supplier<Optional<Component>> seasonalMotd;
+  private final Supplier<Optional<Component>> updateMotd;
 
   /**
    * The configured lines rotate; {@code hostPresence} supplies virtual host pings. Seasonal copy
@@ -40,11 +41,24 @@ public final class MotdListener implements Listener {
    */
   public MotdListener(
       List<Lines> motds, HostPresence hostPresence, Supplier<Optional<Component>> seasonalMotd) {
+    this(motds, hostPresence, seasonalMotd, Optional::empty);
+  }
+
+  /**
+   * Includes a fresh release MOTD line in rotation whenever no seasonal event overrides the second
+   * line.
+   */
+  public MotdListener(
+      List<Lines> motds,
+      HostPresence hostPresence,
+      Supplier<Optional<Component>> seasonalMotd,
+      Supplier<Optional<Component>> updateMotd) {
     this.seasonalBase = motds.getFirst();
     this.motds = motds.stream().map(Lines::ordinary).toList();
     this.cycle = new AtomicReference<>(Cycle.of(this.motds.size()));
     this.hostPresence = hostPresence;
     this.seasonalMotd = seasonalMotd;
+    this.updateMotd = updateMotd;
   }
 
   @EventHandler
@@ -53,7 +67,16 @@ public final class MotdListener implements Listener {
         seasonalMotd
             .get()
             .map(seasonalBase::withBottom)
-            .orElseGet(() -> motds.get(cycle.getAndUpdate(Cycle::next).position())));
+            .orElseGet(() -> {
+              var position = cycle.getAndUpdate(Cycle::next).position();
+              if (position == 0) {
+                var fresh = updateMotd.get();
+                if (fresh.isPresent()) {
+                  return seasonalBase.withBottom(fresh.orElseThrow());
+                }
+              }
+              return motds.get(position);
+            }));
     if (event.shouldHidePlayers()) {
       return;
     }
