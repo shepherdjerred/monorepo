@@ -166,7 +166,7 @@ The operator installs profiles and never removes one, so a retired profile stays
 After the retirement merges, run the plan from step 2 again.
 Its `beforeSemanticSha256` must equal its `afterSemanticSha256`: a retirement changes no node configuration.
 
-`torvalds` currently carries two retired profiles as unowned configuration: `promotion-codex-01621-containerd-236-v1.json` and `promotion-codex-01621-containerd-237-v1.json`.
+`torvalds` currently carries retired profiles as unowned configuration: `promotion-codex-01621-containerd-236-v1.json`, `promotion-codex-01621-containerd-237-v1.json`, `promotion-codex-01720-containerd-237-v1.json`, and `promotion-codex-01720-containerd-238-v1.json`.
 A comparison of live configuration against the source-generated configuration shows them as expected leftovers, not drift.
 
 ## Related

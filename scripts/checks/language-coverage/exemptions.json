@@ -716,7 +716,7 @@
         "packages/dotfiles-windows": 2,
         "packages/errors-swift": 1,
         "packages/hkctl": 2,
-        "packages/homelab": 30,
+        "packages/homelab": 28,
         "packages/homelab/src/cdk8s": 39,
         "packages/homelab/src/helm-types": 2,
         "packages/macos-cross-compiler": 3,

@@ -60,14 +60,16 @@ export function createScoutPostgreSQLDatabase(chart: Chart, stage: Stage) {
         scout: "scout",
       },
       resources: {
-        // Measured p95 working set (7d, 2026-10-31) is 244-253Mi per stage.
+        // Measured p95 working set (7d, 2026-10-31) is 244-253Mi per stage;
+        // shared_buffers is 512MB, so 1Gi gives headroom above the old 512Mi
+        // ceiling that triggered OOM kills on torvalds.
         requests: {
           cpu: "50m",
           memory: "288Mi",
         },
         limits: {
           cpu: "500m",
-          memory: "512Mi",
+          memory: "1Gi",
         },
       },
       patroni: {

@@ -8,6 +8,43 @@ import { canonicalJson } from "#scripts/canonical-json.ts";
 import promotionPolicy from "./seccomp/promotion-policy.json";
 import { nativeTalosRunner } from "./talos-runner.ts";
 
+/** Content key for a promotion seccomp profile (AI-1485 deduplication). */
+export function promotionProfileContentKey(profile: {
+  readonly baselineSha256: string;
+  readonly capabilities: readonly string[];
+  readonly delta: readonly unknown[];
+}): string {
+  return canonicalJson({
+    baselineSha256: profile.baselineSha256,
+    capabilities: profile.capabilities,
+    delta: profile.delta,
+  });
+}
+
+export const PROMOTION_PROFILES = promotionPolicy.profiles.map((p) => ({
+  profileName: p.profileName,
+  patch: p.patch,
+  baselineSha256: p.baselineSha256,
+  contentKey: promotionProfileContentKey(p),
+}));
+const OWNED_PROFILE_NAMES = new Set(
+  PROMOTION_PROFILES.map((p) => p.profileName),
+);
+if (
+  OWNED_PROFILE_NAMES.size !== PROMOTION_PROFILES.length ||
+  !OWNED_PROFILE_NAMES.has(promotionPolicy.selected)
+) {
+  throw new Error("Promotion policy profile names are not unique and selected");
+}
+if (
+  new Set(PROMOTION_PROFILES.map((p) => p.contentKey)).size !==
+  PROMOTION_PROFILES.length
+) {
+  throw new Error(
+    "Promotion policy contains duplicate profiles with identical baselineSha256 and delta; reuse the existing profile instead of minting a duplicate",
+  );
+}
+
 const ObjectSchema = z.record(z.string(), z.unknown());
 
 export type TalosRunner = (
@@ -34,30 +71,10 @@ export function parseMachineConfig(text: string): Record<string, unknown>[] {
 }
 
 function machineDocument(documents: Record<string, unknown>[]) {
-  const matches = documents.filter(
-    (document) => document["version"] === "v1alpha1",
-  );
-  if (matches.length !== 1 || matches[0] === undefined) {
+  const matches = documents.filter((d) => d["version"] === "v1alpha1");
+  if (matches.length !== 1 || matches[0] === undefined)
     throw new Error("Expected exactly one v1alpha1 Talos machine document");
-  }
   return matches[0];
-}
-/**
- * Every reviewed profile the node carries, each in its own generated patch:
- * the one the promotion chart selects plus any replacement staged ahead of it
- * or predecessor awaiting retirement. Names are immutable and unique.
- */
-export const PROMOTION_PROFILES = promotionPolicy.profiles.map(
-  ({ profileName, patch }) => ({ profileName, patch }),
-);
-const OWNED_PROFILE_NAMES = new Set(
-  PROMOTION_PROFILES.map((profile) => profile.profileName),
-);
-if (
-  OWNED_PROFILE_NAMES.size !== PROMOTION_PROFILES.length ||
-  !OWNED_PROFILE_NAMES.has(promotionPolicy.selected)
-) {
-  throw new Error("Promotion policy profile names are not unique and selected");
 }
 const catalog = parseVersionCatalog(rawVersionCatalog);
 const torvaldsSourceRoot = new URL("torvalds/patches/", import.meta.url);
@@ -78,7 +95,7 @@ function publicPatch(name: string, root: URL = torvaldsSourceRoot): string {
   return fileURLToPath(new URL(`${name}.yaml`, root));
 }
 
-export const TORVALDS_SOURCE_PATCHES = [
+export const TORVALDS_SOURCE_PATCHES: readonly string[] = [
   "scheduling",
   "certsans",
   "apiserver",
@@ -90,13 +107,11 @@ export const TORVALDS_SOURCE_PATCHES = [
   "dns",
   "kubelet",
   "sysctls",
-  "promotion-seccomp-codex-01720-containerd-237",
-  "promotion-seccomp-codex-01720-containerd-238",
-  "promotion-seccomp-codex-01720-containerd-239",
+  ...PROMOTION_PROFILES.map((profile) => profile.patch),
   "watchdog",
   "zfs",
   "interface",
-] as const;
+];
 
 export const LISKOV_SOURCE_PATCHES = [
   "certsans",
@@ -132,12 +147,10 @@ async function validateNodeSource(
     "-",
     "--with-docs=false",
     "--with-examples=false",
-  ];
-  for (const patch of options.patches) {
-    args.push("--config-patch", `@${publicPatch(patch, options.root)}`);
-  }
-  // Same extension document shape as the private patch; never read its token.
-  args.push(
+    ...options.patches.flatMap((p) => [
+      "--config-patch",
+      `@${publicPatch(p, options.root)}`,
+    ]),
     "--config-patch",
     stringify({
       apiVersion: "v1alpha1",
@@ -145,7 +158,7 @@ async function validateNodeSource(
       name: "tailscale",
       environment: ["TS_AUTHKEY=synthetic-fixture-not-a-credential"],
     }),
-  );
+  ];
   const config = await runner(args);
   await runner(
     ["validate", "--config", "/dev/stdin", "--mode", "metal"],
@@ -158,12 +171,11 @@ async function validateNodeSource(
   const modules = z.array(ObjectSchema).safeParse(kernel["modules"]);
   if (!modules.success)
     throw new Error("Generated Talos kernel module list is invalid");
-  const moduleNames = modules.data.map((module) => module["name"]);
-  if (new Set(moduleNames).size !== moduleNames.length) {
+  const moduleNames = modules.data.map((m) => m["name"]);
+  if (new Set(moduleNames).size !== moduleNames.length)
     throw new Error(
       "Generated Talos kernel module list contains duplicate declarations",
     );
-  }
   return { talosVersion, documents, moduleNames };
 }
 
@@ -179,19 +191,14 @@ export async function validateTorvaldsSource(
     },
     runner,
   );
-  // Each profile has its own patch; a merge that replaced the list instead of
-  // appending to it would silently drop one.
   const generatedProfiles = profiles(
     object(machineDocument(documents)["machine"]),
   ).map((profile) => profile["name"]);
-  if (
-    canonicalJson(generatedProfiles) !==
-    canonicalJson(PROMOTION_PROFILES.map((profile) => profile.profileName))
-  ) {
+  const expectedNames = PROMOTION_PROFILES.map((p) => p.profileName);
+  if (canonicalJson(generatedProfiles) !== canonicalJson(expectedNames))
     throw new Error(
       "Generated Talos seccomp profiles differ from the declared promotion profiles",
     );
-  }
   return {
     validated: true,
     talosVersion,
@@ -234,11 +241,12 @@ function profiles(machine: Record<string, unknown>): Record<string, unknown>[] {
 }
 
 function isOwnedProfile(profile: Record<string, unknown>) {
-  const name = profile["name"];
-  return typeof name === "string" && OWNED_PROFILE_NAMES.has(name);
+  return (
+    typeof profile["name"] === "string" &&
+    OWNED_PROFILE_NAMES.has(profile["name"])
+  );
 }
 
-/** The single profile a generated patch declares, under its reviewed name. */
 async function declaredProfile(profileName: string, patch: string) {
   const document = parseMachineConfig(
     await Bun.file(publicPatch(patch)).text(),
@@ -249,9 +257,8 @@ async function declaredProfile(profileName: string, patch: string) {
     document.length !== 1 ||
     declared.length !== 1 ||
     profile?.["name"] !== profileName
-  ) {
+  )
     throw new Error("Expected exactly the declared promotion seccomp profile");
-  }
   return profile;
 }
 
@@ -262,9 +269,7 @@ function withoutOwnedPolicy(documents: Record<string, unknown>[]) {
   delete sysctls["user.max_user_namespaces"];
   if (Object.keys(sysctls).length === 0) delete machine["sysctls"];
   else machine["sysctls"] = sysctls;
-  const retained = profiles(machine).filter(
-    (profile) => !isOwnedProfile(profile),
-  );
+  const retained = profiles(machine).filter((p) => !isOwnedProfile(p));
   if (retained.length === 0) delete machine["seccompProfiles"];
   else machine["seccompProfiles"] = retained;
   machineDocument(copy)["machine"] = machine;
@@ -273,12 +278,10 @@ function withoutOwnedPolicy(documents: Record<string, unknown>[]) {
 
 export function assertOnlySandboxPolicyChanged(before: string, after: string) {
   const prior = withoutOwnedPolicy(parseMachineConfig(before));
-  const next = withoutOwnedPolicy(parseMachineConfig(after));
-  if (prior !== next) {
+  if (prior !== withoutOwnedPolicy(parseMachineConfig(after)))
     throw new Error(
       "Talos update changed configuration outside the sandbox policy allowlist",
     );
-  }
   return hash(prior);
 }
 
@@ -313,11 +316,10 @@ export async function prepareTorvaldsSandboxUpdate(
     currentQuota !== undefined &&
     currentQuota !== "0" &&
     currentQuota !== "128"
-  ) {
+  )
     throw new Error(
       "Current namespace quota is outside the approved absent/0/128 transition",
     );
-  }
   sysctls["user.max_user_namespaces"] = declaredQuota;
   machine["sysctls"] = sysctls;
   // Installed profiles keep their position; missing ones append in policy order.
@@ -368,34 +370,31 @@ export async function prepareTorvaldsSandboxUpdate(
 
 if (import.meta.main) {
   try {
-    const args = Bun.argv.slice(2);
-    const mode = args.shift() ?? "validate-source";
-    const executable =
-      args.length === 2 && args[0] === "--talosctl" ? args[1] : undefined;
+    const [mode = "validate-source", ...rest] = Bun.argv.slice(2);
+    const exe =
+      rest.length === 2 && rest[0] === "--talosctl" ? rest[1] : undefined;
     if (
-      (executable === undefined && args.length > 0) ||
+      (exe === undefined && rest.length > 0) ||
       !["validate-source", "plan-update"].includes(mode)
-    ) {
+    )
       throw new Error(
         "Usage: machine-config.ts [validate-source|plan-update] [--talosctl <path>]",
       );
-    }
-    const runner = nativeTalosRunner(executable);
-    let result;
-    if (mode === "validate-source") {
-      const [torvalds, liskov] = await Promise.all([
-        validateTorvaldsSource(runner),
-        validateLiskovSource(runner),
-      ]);
-      result = { validated: true, torvalds, liskov };
-    } else {
-      const update = await prepareTorvaldsSandboxUpdate(
-        await Bun.stdin.text(),
-        runner,
-      );
-      result = update.evidence;
-    }
-    console.log(JSON.stringify(result, null, 2));
+    const runner = nativeTalosRunner(exe);
+    const [torvalds, liskov] =
+      mode === "validate-source"
+        ? await Promise.all([
+            validateTorvaldsSource(runner),
+            validateLiskovSource(runner),
+          ])
+        : [undefined, undefined];
+    const result =
+      mode === "validate-source"
+        ? { validated: true, torvalds, liskov }
+        : await prepareTorvaldsSandboxUpdate(await Bun.stdin.text(), runner);
+    console.log(
+      JSON.stringify("evidence" in result ? result.evidence : result, null, 2),
+    );
   } catch (error) {
     console.error(
       error instanceof Error

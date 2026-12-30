@@ -63,6 +63,37 @@ describe("ZFS WAL settings on every Zalando cluster", () => {
       limits: { memory: "3Gi" },
     });
   });
+
+  it("defaults single-app and Scout PostgreSQL memory limits to 1Gi while preserving overrides", () => {
+    const defaultSingleApp = clusterOf((chart) =>
+      createSingleAppPostgreSQL(chart, { app: "example", userFlags: [] }),
+    );
+    expect(defaultSingleApp?.spec?.resources).toEqual({
+      requests: { cpu: "50m", memory: "256Mi" },
+      limits: { cpu: "500m", memory: "1Gi" },
+    });
+
+    const overriddenSingleApp = clusterOf((chart) =>
+      createSingleAppPostgreSQL(chart, {
+        app: "heavy",
+        userFlags: [],
+        resources: { limits: { memory: "2Gi" } },
+      }),
+    );
+    expect(overriddenSingleApp?.spec?.resources).toMatchObject({
+      limits: { cpu: "500m", memory: "2Gi" },
+    });
+
+    for (const stage of ["beta", "prod"] as const) {
+      const scoutCluster = clusterOf((chart) =>
+        createScoutPostgreSQLDatabase(chart, stage),
+      );
+      expect(scoutCluster?.spec?.resources, stage).toEqual({
+        requests: { cpu: "50m", memory: "288Mi" },
+        limits: { cpu: "500m", memory: "1Gi" },
+      });
+    }
+  });
 });
 
 describe("single-app PostgreSQL volume size", () => {

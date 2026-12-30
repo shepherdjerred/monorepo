@@ -8,6 +8,7 @@ import { CI_ADMISSION_BUDGET } from "@shepherdjerred/homelab/cdk8s/src/misc/wood
 import {
   CI_RAM_POOL,
   CI_RAM_WORKSPACE_VOLUME_SIZE,
+  ZFS_SELINUX_MOUNT_OPTION,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import { getCiRamPoolRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/storage/ci-ram-pool.ts";
 import {
@@ -214,7 +215,7 @@ describe("liskov RAM workspace pool", () => {
     expect(CI_RAM_POOL).toBe("zfspv-pool-ram");
     expect(CI_RAM_POOL_VDEV_GIB).toBe(24);
     expect(script).toContain(
-      `mount -t tmpfs -o "size=${String(25 * GIB)},mode=0700,huge=never" ci-ram-pool "$MOUNT"`,
+      `mount -t tmpfs -o "size=${String(25 * GIB)},mode=0700,huge=never,${ZFS_SELINUX_MOUNT_OPTION}" ci-ram-pool "$MOUNT"`,
     );
     expect(script).toContain('MOUNT="/ci-ram-pool"');
     expect(script).toContain('HOST_MOUNTINFO="/host/proc/1/mountinfo"');
@@ -593,10 +594,20 @@ describe("RAM pool reconcile", () => {
     const result = await reconcile({});
     expect(result.exitCode, result.stderr).toBe(0);
     expect(result.mutations).toEqual([
-      `mount -t tmpfs -o size=${String(25 * GIB)},mode=0700,huge=never ci-ram-pool ${result.mount}`,
+      `mount -t tmpfs -o size=${String(25 * GIB)},mode=0700,huge=never,${ZFS_SELINUX_MOUNT_OPTION} ci-ram-pool ${result.mount}`,
       `truncate -s ${String(24 * GIB)} ${result.mount}/vdev`,
       expect.stringMatching(/^zpool create /u),
     ]);
+  });
+
+  it("accepts a pre-existing pool tmpfs mounted with the SELinux context option", async () => {
+    const result = await reconcile({
+      tmpfs: true,
+      vdev: true,
+      tmpfsOptions: `${POOL_TMPFS_OPTIONS},${ZFS_SELINUX_MOUNT_OPTION}`,
+    });
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(result.mutations).toEqual([IMPORT]);
   });
 
   it("fails before any zpool call when the tmpfs it mounted is missing from PID 1's mount table", async () => {
@@ -608,7 +619,7 @@ describe("RAM pool reconcile", () => {
     expect(result.stderr).toContain("did not propagate to the host");
     // The tmpfs was mounted in the pod; nothing was written to it or to ZFS.
     expect(result.mutations).toEqual([
-      `mount -t tmpfs -o size=${String(25 * GIB)},mode=0700,huge=never ci-ram-pool ${result.mount}`,
+      `mount -t tmpfs -o size=${String(25 * GIB)},mode=0700,huge=never,${ZFS_SELINUX_MOUNT_OPTION} ci-ram-pool ${result.mount}`,
     ]);
     expect(result.calls.filter((call) => call.startsWith("zpool "))).toEqual([
       `zpool list -H -o name ${CI_RAM_POOL}`,

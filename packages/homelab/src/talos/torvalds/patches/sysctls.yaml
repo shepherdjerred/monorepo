@@ -30,7 +30,7 @@
 # (128/512/1024) overflow once torvalds runs ~250+ pods over the cni0 L2 bridge
 # (INC-50: 1,099 entries > 1,024 caused 1.37M table_fulls, 4s CoreDNS SERVFAIL
 # timeouts, and widespread probe/502 failures). Raising to 4096/8192/16384 gives
-# ~12x headroom (~6.5 MiB max kernel memory) for max-pods=300.
+# ~10x headroom (~6.5 MiB max kernel memory) for max-pods=400.
 machine:
   sysctls:
     kernel.kptr_restrict: "1"

@@ -106,13 +106,16 @@ export function createSingleAppPostgreSQL(
       resources: {
         // Measured p95 working set (7d, 2026-10-31) across bugsink,
         // delivery and tracker is 154-237Mi with 128MB shared_buffers.
+        // Default hard memory limit raised 512Mi -> 1Gi to stop Spilo memory
+        // bursts (queries, VACUUM, checkpoints) from OOM-killing clusters on
+        // torvalds while preserving the 256Mi request.
         requests: {
           cpu: resources?.requests?.cpu ?? "50m",
           memory: resources?.requests?.memory ?? "256Mi",
         },
         limits: {
           cpu: resources?.limits?.cpu ?? "500m",
-          memory: resources?.limits?.memory ?? "512Mi",
+          memory: resources?.limits?.memory ?? "1Gi",
         },
       },
       patroni: {

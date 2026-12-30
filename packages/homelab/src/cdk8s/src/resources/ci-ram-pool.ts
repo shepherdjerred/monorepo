@@ -44,6 +44,7 @@ import { kubectlScriptContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/k
 import {
   CI_RAM_POOL,
   CI_RAM_POOL_COMPRESSION,
+  ZFS_SELINUX_MOUNT_OPTION,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 
 const GIB = 1024 ** 3;
@@ -114,11 +115,10 @@ const ZPOOL = zpool(HOST_ROOT);
 /** The pool's reserved memory, from the CI admission budget it is carved from. */
 export function ciRamPoolMemoryGib(): number {
   const match = /^(\d+)Gi$/u.exec(CI_ADMISSION_BUDGET.ramPool.memory);
-  if (match?.[1] === undefined) {
+  if (match?.[1] === undefined)
     throw new Error(
       `ramPool.memory must be whole Gi: ${CI_ADMISSION_BUDGET.ramPool.memory}`,
     );
-  }
   return Number(match[1]);
 }
 
@@ -321,7 +321,7 @@ reconcile() {
       echo "FATAL: $DIR is not empty but has no tmpfs and $POOL is not imported; inspect it before removing anything (packages/homelab/src/talos/liskov/README.md, RAM workspace pool)." >&2
       exit 1
     fi
-    mount -t tmpfs -o "size=${String(CI_RAM_POOL_TMPFS_GIB * GIB)},mode=0700,huge=never" ${NAME} "$MOUNT"
+    mount -t tmpfs -o "size=${String(CI_RAM_POOL_TMPFS_GIB * GIB)},mode=0700,huge=never,${ZFS_SELINUX_MOUNT_OPTION}" ${NAME} "$MOUNT"
     create_pool
   fi
 

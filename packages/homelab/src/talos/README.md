@@ -22,7 +22,8 @@ Patches are applied to the base Talos machine configuration to customize the clu
 
 **Current settings**:
 
-- `max-pods: 300` - Maximum number of pods per node (increased from 250)
+- `max-pods: 400` - Maximum number of pods per node (increased from 300; fits inside the node's `/23` pod CIDR of 510 usable IPs)
+- `memoryReservationPolicy: TieredReservation` and `memoryThrottlingFactor: 0.9` - K8s cgroup v2 MemoryQoS (matching `liskov`), setting `memory.min`/`memory.low` from pod requests and `memory.high` at 90% headroom to throttle memory bursts before abrupt OOM kills
 - `systemReserved.memory: 18Gi` - Non-pod memory reserved for ZFS ARC (16 GiB) plus ~2 GiB for Talos host daemons; the live `/system` cgroup peaked at 1.2 GiB. The 40 GiB CI-era budget included a CI build storm that now runs on liskov. Keep this value above `zfs_arc_max`, and re-raise both in lockstep if production measurements show a larger burst.
 - `systemReserved.cpu: 4` - Non-pod CPU reserved for the host and control-plane services
 - `kubeReserved.memory: 8Gi` - Memory reserved for Kubernetes system daemons (raised 2Gi → 8Gi 2026-07-11 after the /podruntime memcg-OOM outage; see the original investigation)
@@ -112,9 +113,9 @@ The enforcer serves metrics on port 9080 of every node address. No `NetworkRuleC
 
 ### pod-network.yaml
 
-**Purpose**: Give each node a /23 pod block (510 IPs) from 10.244.0.0/16 instead of the default /24 (254).
+**Purpose**: Give each node a /23 pod block (510 IPs) from 10.244.0.0/16 instead of the default /24 (254), and bound terminal pod retention.
 
-**Current settings**: `cluster.controllerManager.extraArgs.node-cidr-mask-size-ipv4: "23"`. Only the IPv4 flag is set, because the generic mask flag conflicts with the family flags Talos renders. Applied live in INC-135 after torvalds reached 250/254 pod IPs: nodes re-registered and now hold torvalds 10.244.2.0/23 and liskov 10.244.4.0/23, and the cni0 bridges moved to 10.244.2.1 and 10.244.4.1. A mask change only affects new node allocations; existing nodes keep their block until they re-register.
+**Current settings**: `cluster.controllerManager.extraArgs.node-cidr-mask-size-ipv4: "23"` and `terminated-pod-gc-threshold: "50"` (replacing Kubernetes' 12,500 default so Failed/Succeeded pods reap automatically). Only the IPv4 flag is set, because the generic mask flag conflicts with the family flags Talos renders. Applied live in INC-135 after torvalds reached 250/254 pod IPs: nodes re-registered and now hold torvalds 10.244.2.0/23 and liskov 10.244.4.0/23, and the cni0 bridges moved to 10.244.2.1 and 10.244.4.1. A mask change only affects new node allocations; existing nodes keep their block until they re-register.
 
 ### dns.yaml and the CoreDNS Corefile
 
@@ -252,9 +253,15 @@ Capture stdout as YAML, then format it with repository Prettier using
 `packages/homelab/src/talos/torvalds/patches/`. The formatted output must
 exactly match that file when reproducing an unchanged policy.
 
-For a reviewed content change, add an entry under a new versioned profile name
-with its own patch, list that patch in `TORVALDS_SOURCE_PATCHES`, and move the
-generator's containerd pin when the runtime changes. Leave `selected` alone:
+For a reviewed content change (when `baselineSha256`, `codexVersion`,
+`capabilities`, or `delta` changes), add an entry keyed by `baselineSha256`
+(`promotion-codex-<codex>-baseline-<sha12>-v1.json`) with its own patch, and
+move the generator's containerd pin when the runtime changes.
+`TORVALDS_SOURCE_PATCHES` derives its seccomp patches automatically from
+`promotion-policy.json` and rejects duplicate `(baselineSha256, capabilities,
+delta)` entries: when a Talos/containerd upgrade produces the same
+`baselineSha256`, update `talosVersion`/`containerdVersion` in place instead of
+minting a duplicate patch. Leave `selected` alone when staging a replacement:
 the node must carry the replacement before any chart selects it. Change
 `selected` in the delivery that moves the dependency's source pin, and remove
 the old entry and patch after no desired or running pod references it. Live

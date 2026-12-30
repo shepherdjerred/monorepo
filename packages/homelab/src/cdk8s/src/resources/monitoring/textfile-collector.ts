@@ -119,12 +119,13 @@ export async function createHostTextfileCollector(
       group: 0,
     },
     // Without this, cdk8s-plus defaults to a 1 CPU / 512Mi request — 30d peak is <20m / <50Mi.
-    // The scripts are short bursts every few minutes: a 200m limit throttled
-    // them in 53-93% of scheduling periods while average use stayed tiny.
+    // The scripts run short multi-process bursts every 5-15 minutes: even a
+    // 1000m CPU limit left smartctl-collector 70% CFS-throttled while average
+    // CPU stayed tiny. Keep the 50m request and 256Mi memory ceiling without an
+    // artificial CPU limit, matching prometheus-node-exporter.
     resources: {
       cpu: {
         request: Cpu.millis(50),
-        limit: Cpu.millis(1000),
       },
       memory: {
         request: Size.mebibytes(64),
