@@ -1,7 +1,9 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
-import { llmGatewayBudgetRules } from "./llm-gateway/budgets.ts";
-import { LLM_GATEWAY_LIMIT_REASONS } from "./llm-gateway/limits.ts";
+import {
+  LLM_GATEWAY_LIMIT_REASONS,
+  llmGatewayBudgetRules,
+} from "./llm-gateway/limits.ts";
 import { llmGatewayStorageRules } from "./llm-gateway/storage.ts";
 import { escapePrometheusTemplate } from "./shared.ts";
 
