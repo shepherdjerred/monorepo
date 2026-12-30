@@ -73,6 +73,9 @@ pre-commit:
                 - name: check-console-stack
                   run: bun scripts/checks/check-console-stack.ts
 
+                - name: check-retired-services
+                  run: bun scripts/checks/retired-services/index.ts
+
                 - name: check-floating-deps
                   glob: "**/package.json"
                   run: bun scripts/checks/deps/check-floating-deps.ts

@@ -99,6 +99,7 @@
     "check-ai-architecture": "bun scripts/checks/check-ai-architecture.ts",
     "check-console-stack": "bun scripts/checks/check-console-stack.ts",
     "check-platform-conventions": "bun scripts/checks/platform-conventions/index.ts",
+    "check-retired-services": "bun scripts/checks/retired-services/index.ts",
     "check-react-suspense": "bun scripts/checks/web/check-react-suspense.ts",
     "check-floating-deps": "bun scripts/checks/deps/check-floating-deps.ts",
     "check-dep-alignment": "bun scripts/checks/deps/check-dep-alignment.ts",
