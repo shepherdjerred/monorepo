@@ -1,6 +1,11 @@
 import { activityInfo } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 import type { AppRouter } from "@shepherdjerred/tracker/contract";
 
@@ -11,7 +16,8 @@ const TrackerErrorDataSchema = z.object({
 
 /** The private in-cluster Tracker API; only infra workers have egress to it. */
 export function trackerClient() {
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [httpLink({ url: TRACKER_URL })],
   });
 }

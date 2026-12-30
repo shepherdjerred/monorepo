@@ -1,11 +1,12 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import { expect, test } from "vitest";
 import { z } from "zod";
 import type { AppRouter } from "./server/router.ts";
 import { createHandler } from "./server.ts";
 
 function createTestTrpcClient(handle: (request: Request) => Promise<Response>) {
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpLink({
         url: "http://localhost/trpc",

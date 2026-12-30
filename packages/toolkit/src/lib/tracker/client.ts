@@ -1,5 +1,6 @@
 import {
   createTRPCClient,
+  routerType,
   createTRPCUntypedClient,
   httpLink,
 } from "@trpc/client";
@@ -277,7 +278,10 @@ function options(baseUrl: string, timeoutMs = 30_000) {
 }
 
 export function trackerClient(baseUrl: string, timeoutMs?: number) {
-  return createTRPCClient<AppRouter>(options(baseUrl, timeoutMs));
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
+    ...options(baseUrl, timeoutMs),
+  });
 }
 export function trackerApi(baseUrl: string) {
   return createTRPCUntypedClient(options(baseUrl));

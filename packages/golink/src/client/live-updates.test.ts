@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, TRPCClientError } from "@trpc/client";
+import { createTRPCClient, routerType, TRPCClientError } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +19,8 @@ type ChangePacket =
 function setupHarness() {
   const listeners: ((packet: ChangePacket) => void)[] = [];
   const onStop = vi.fn();
-  const trpcClient = createTRPCClient<AppRouter>({
+  const trpcClient = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       () => () =>
         observable((sub) => {

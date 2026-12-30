@@ -1,4 +1,4 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import type { AppRouter } from "@shepherdjerred/analytics/trpc-contract";
 import {
   AnalyticsFacetSchema,
@@ -25,7 +25,8 @@ export class AnalyticsClient {
 
   constructor(options: { baseUrl: string; fetch?: Fetch; timeoutMs?: number }) {
     this.#url = serviceBaseUrl("Analytics", options.baseUrl);
-    this.#client = createTRPCClient<AppRouter>({
+    this.#client = createTRPCClient({
+      router: routerType<AppRouter>(),
       links: [
         httpLink({
           url: `${this.#url}/trpc`,

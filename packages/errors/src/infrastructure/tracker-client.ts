@@ -1,4 +1,4 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import type { AppRouter } from "@shepherdjerred/tracker/contract";
 import type { FetchLike } from "#infrastructure/fetch.ts";
 import type { CreateTrackerIssueInput } from "#shared/contract.ts";
@@ -34,7 +34,8 @@ export function createTrackerIssueClient(options: {
   const publicBase = new URL(options.publicUrl).toString().replace(/\/+$/u, "");
   const fetchFn = options.fetchFn ?? globalThis.fetch;
 
-  const trpc = createTRPCClient<AppRouter>({
+  const trpc = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpLink({
         url: `${apiBase}/trpc`,

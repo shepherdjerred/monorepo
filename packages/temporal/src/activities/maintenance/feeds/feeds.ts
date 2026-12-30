@@ -1,4 +1,5 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { trpcHttpResponse } from "@shepherdjerred/ops-clients/http.ts";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import type { AppRouter } from "@shepherdjerred/feeds/trpc-contract";
 import { z } from "zod";
 
@@ -47,7 +48,8 @@ export async function triggerFeedsRefreshWithDeps(
     throw new Error("FEEDS_MACHINE_TOKEN is required for triggerFeedsRefresh");
   }
 
-  const client = createTRPCClient<AppRouter>({
+  const client = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpLink({
         url: `${baseUrl}/trpc`,
@@ -59,14 +61,7 @@ export async function triggerFeedsRefreshWithDeps(
             ...init,
             signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
           });
-          return {
-            status: response.status,
-            ok: response.ok,
-            headers: response.headers,
-            json: (): Promise<unknown> => response.json(),
-            text: () => response.text(),
-            body: null,
-          };
+          return trpcHttpResponse(response);
         },
       }),
     ],

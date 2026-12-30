@@ -9,12 +9,13 @@ import type {
 import type { AppRouter } from "@shepherdjerred/browser/trpc-contract";
 import { searchText, zodSearch } from "@shepherdjerred/console-client";
 import { queryOptions } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { z } from "zod";
 
 export const BROWSERS_TRPC_URL = "/api/browsers/trpc";
 
-export const browsersTrpcClient = createTRPCClient<AppRouter>({
+export const browsersTrpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [httpBatchLink({ url: BROWSERS_TRPC_URL })],
 });
 

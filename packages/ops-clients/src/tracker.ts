@@ -1,4 +1,4 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import type { AppRouter } from "@shepherdjerred/tracker/contract";
 import {
   createTrpcFetch,
@@ -114,7 +114,8 @@ export class TrackerClient {
   constructor(options: { baseUrl: string; publicUrl: string; fetch?: Fetch }) {
     this.#url = serviceBaseUrl("Tracker", options.baseUrl);
     this.#publicUrl = serviceBaseUrl("Tracker", options.publicUrl);
-    this.#client = createTRPCClient<AppRouter>({
+    this.#client = createTRPCClient({
+      router: routerType<AppRouter>(),
       links: [
         httpLink({
           url: `${this.#url}/trpc`,

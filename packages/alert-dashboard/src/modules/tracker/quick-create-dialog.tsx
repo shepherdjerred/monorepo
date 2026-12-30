@@ -6,7 +6,7 @@ import {
 } from "@shepherdjerred/console-ui";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import { useId, useRef, useState } from "react";
 
 import type { TrackerIssue } from "./contract.ts";
@@ -27,7 +27,8 @@ export const PRIORITY_OPTIONS = [
   { value: 4, label: "Low" },
 ] as const;
 
-export const trackerTrpcClient = createTRPCClient<HubTrackerRouter>({
+export const trackerTrpcClient = createTRPCClient({
+  router: routerType<HubTrackerRouter>(),
   links: [
     httpLink({
       url: "/api/tracker/trpc",

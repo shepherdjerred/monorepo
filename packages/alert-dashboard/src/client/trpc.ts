@@ -1,6 +1,7 @@
 import { createConsoleTRPCReact } from "@shepherdjerred/console-client";
 import {
   createTRPCClient,
+  routerType,
   httpBatchLink,
   httpLink,
   httpSubscriptionLink,
@@ -15,7 +16,8 @@ function isSlowIsolatedProcedure(path: string): boolean {
   return UNBATCHED_PROCEDURES.has(path) || path.startsWith("investigate.");
 }
 
-export const trpcClient = createTRPCClient<AppRouter>({
+export const trpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [
     splitLink({
       condition: (operation) => operation.type === "subscription",

@@ -1,4 +1,10 @@
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import { trpcHttpResponse } from "@shepherdjerred/ops-clients/http.ts";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod/v4";
 import {
   createAlertmanagerPoster,
@@ -89,7 +95,8 @@ function flagsManagementClient(url: string, token: string, send: FlagsFetch) {
       "FLAGS_MACHINE_TOKEN is required for Flags management operations",
     );
   }
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpLink({
         url: `${base}/trpc`,
@@ -104,14 +111,7 @@ function flagsManagementClient(url: string, token: string, send: FlagsFetch) {
             ...init,
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
           });
-          return {
-            status: response.status,
-            ok: response.ok,
-            headers: response.headers,
-            json: (): Promise<unknown> => response.json(),
-            text: () => response.text(),
-            body: null,
-          };
+          return trpcHttpResponse(response);
         },
       }),
     ],

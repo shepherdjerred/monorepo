@@ -1,7 +1,13 @@
+import { trpcHttpResponse } from "@shepherdjerred/ops-clients/http.ts";
 import { EXPERIMENTS_API_PATH } from "@shepherdjerred/experiments/contract";
 import type { AppRouter } from "@shepherdjerred/experiments/trpc-contract";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 import { optionalEnv } from "#lib/config.ts";
 import { resolveCredentialValues } from "#lib/credentials.ts";
@@ -9,7 +15,29 @@ import { resolveCredentialValues } from "#lib/credentials.ts";
 const MACHINE_TOKEN = "EXPERIMENTS_MACHINE_TOKEN";
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-export type ExperimentsClient = ReturnType<typeof createTRPCClient<AppRouter>>;
+export type ExperimentsClient = ReturnType<typeof createExperimentsClient>;
+
+function createExperimentsClient(origin: string, token: string) {
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
+    links: [
+      httpLink({
+        url: `${origin}${EXPERIMENTS_API_PATH}/trpc`,
+        headers: () => ({ authorization: `Bearer ${token}` }),
+        // The token must never follow a redirect; the body is read through
+        // `json()`/`text()` only, so the response stream is never held.
+        fetch: async (target: string | URL | Request, init) => {
+          const response = await fetch(target, {
+            ...init,
+            redirect: "error",
+            signal: AbortSignal.timeout(15_000),
+          });
+          return trpcHttpResponse(response);
+        },
+      }),
+    ],
+  });
+}
 
 export type ExperimentsCall = {
   /** Echoed in the retry hint of a failed write. */
@@ -98,31 +126,7 @@ export async function callExperiments<T>(
     requestId === undefined
       ? ""
       : ` Retry the same write with --request-id ${requestId}.`;
-  const client = createTRPCClient<AppRouter>({
-    links: [
-      httpLink({
-        url: `${origin}${EXPERIMENTS_API_PATH}/trpc`,
-        headers: () => ({ authorization: `Bearer ${token}` }),
-        // The token must never follow a redirect; the body is read through
-        // `json()`/`text()` only, so the response stream is never held.
-        fetch: async (target: string | URL | Request, init) => {
-          const response = await fetch(target, {
-            ...init,
-            redirect: "error",
-            signal: AbortSignal.timeout(15_000),
-          });
-          return {
-            status: response.status,
-            ok: response.ok,
-            headers: response.headers,
-            json: (): Promise<unknown> => response.json(),
-            text: () => response.text(),
-            body: null,
-          };
-        },
-      }),
-    ],
-  });
+  const client = createExperimentsClient(origin, token);
   try {
     return await operation(client);
   } catch (error) {

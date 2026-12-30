@@ -1,4 +1,9 @@
-import { createTRPCClient, httpBatchLink, splitLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpBatchLink,
+  splitLink,
+} from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import type {
   AppRouter,
@@ -49,7 +54,8 @@ function csrfInit(init: {
 // POST-override link so its large input stays in the request body; every other
 // query keeps the default GET batching. (The server enables
 // `allowMethodOverride` to accept POSTed queries.)
-export const trpcClient = createTRPCClient<AppRouter>({
+export const trpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [
     splitLink({
       condition: (op) => op.path === "report.previewQuery",

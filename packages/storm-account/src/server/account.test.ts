@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
@@ -80,7 +80,8 @@ function cookieFrom(response: Response): string {
 }
 
 function browser(cookie = "", origin = ORIGIN) {
-  return createTRPCClient<AccountRouter>({
+  return createTRPCClient({
+    router: routerType<AccountRouter>(),
     links: [
       httpLink({
         url: `${ORIGIN}/api/trpc`,

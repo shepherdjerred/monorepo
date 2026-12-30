@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import type { AppRouter } from "@shepherdjerred/orange/shared/trpc-contract.ts";
 
@@ -12,7 +12,8 @@ export const TRPCProvider: HnTrpcContext["TRPCProvider"] =
 export const useTRPC: HnTrpcContext["useTRPC"] = trpcContext.useTRPC;
 
 export function createHnTrpcClient(baseUrl = "/trpc") {
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpBatchLink({
         url: baseUrl,

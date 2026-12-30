@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { afterEach, describe, expect, test } from "vitest";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
@@ -390,7 +390,8 @@ async function renderAppAt(initialEntry: string, state = createMockState()) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const trpcClient = createTRPCClient<AppRouter>({
+  const trpcClient = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpBatchLink({
         url: "http://antispam.local/trpc",

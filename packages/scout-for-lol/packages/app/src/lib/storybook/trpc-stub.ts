@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import {
   createTRPCOptionsProxy,
   type TRPCOptionsProxy,
@@ -19,7 +19,8 @@ const neverSettles = async (): Promise<Response> =>
     // Intentionally never resolved.
   });
 
-export const storyTrpcClient = createTRPCClient<AppRouter>({
+export const storyTrpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [httpBatchLink({ url: "/trpc", fetch: neverSettles })],
 });
 

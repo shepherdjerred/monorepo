@@ -1,5 +1,6 @@
 import {
   createTRPCClient,
+  routerType,
   httpBatchLink,
   httpLink,
   httpSubscriptionLink,
@@ -32,7 +33,8 @@ export function createConsoleTRPCClient<TRouter extends AnyTRPCRouter>(
 ) {
   const url = options.url ?? "/trpc";
   const batched = options.batch !== false;
-  return createTRPCClient<TRouter>({
+  return createTRPCClient({
+    router: routerType<TRouter>(),
     links: [
       createConsoleTelemetryLink<TRouter>({ batched }),
       splitLink({

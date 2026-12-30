@@ -300,18 +300,6 @@
       "clones": 1,
       "tokens": 66
     },
-    "packages/errors/src/infrastructure/tracker-client.ts|packages/temporal/src/activities/flag-inventory-sync.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
-    "packages/errors/src/infrastructure/tracker-client.ts|packages/temporal/src/activities/maintenance/feeds/feeds.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
-    "packages/errors/src/infrastructure/tracker-client.ts|packages/toolkit/src/lib/flags/client.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/facet-protocol/generate-tokens.ts|packages/toolkit/src/lib/screenshot/dev-server.ts": {
       "clones": 1,
       "tokens": 73
@@ -1289,22 +1277,6 @@
       "tokens": 67
     },
     "packages/temporal/src/activities/discord-archive/discord-archive.ts|packages/temporal/src/activities/discord-archive/discord-archive.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
-    "packages/temporal/src/activities/flag-inventory-sync.ts|packages/temporal/src/activities/maintenance/feeds/feeds.ts": {
-      "clones": 1,
-      "tokens": 68
-    },
-    "packages/temporal/src/activities/flag-inventory-sync.ts|packages/temporal/src/lib/hub-client.ts": {
-      "clones": 1,
-      "tokens": 68
-    },
-    "packages/temporal/src/activities/flag-inventory-sync.ts|packages/toolkit/src/lib/experiments.ts": {
-      "clones": 1,
-      "tokens": 68
-    },
-    "packages/temporal/src/activities/flag-inventory-sync.ts|packages/toolkit/src/lib/flags/client.ts": {
       "clones": 1,
       "tokens": 66
     },
