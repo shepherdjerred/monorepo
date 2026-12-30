@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && bun ../../../../scripts/checks/check-built-internal-links.ts scout-for-lol/docs-site",
     "preview": "astro preview",
     "typecheck": "astro check && bun --no-install run tsrs --noEmit",
     "test": "bun run test:flavor:prod && bun run test:flavor:beta",

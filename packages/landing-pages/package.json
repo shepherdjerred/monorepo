@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
-    "build": "astro check && bun --no-install run tsrs --noEmit && astro build",
+    "build": "astro check && bun --no-install run tsrs --noEmit && astro build && bun ../../scripts/checks/check-built-internal-links.ts landing-pages",
     "preview": "astro preview",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "astro check && oxlint-run . --max-warnings=0 && check-architecture",

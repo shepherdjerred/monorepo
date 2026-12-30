@@ -5,7 +5,7 @@ import { formatTrainCommitMessage } from "@shepherdjerred/ops-model/merge-train.
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { trainMembers } from "../../lib/merge-train/rebuild.ts";
 import { createGitFixture, type GitFixture } from "../../lib/test-git.ts";
-import { tolerance } from "./evaluate.ts";
+import { STALE_DECLARATION_COMMITS, tolerance } from "./evaluate.ts";
 import { main } from "./index.ts";
 import { isLargeChangeSource, parseNumstat } from "./measure.ts";
 import { parseDeclaration } from "./schema.ts";
@@ -259,6 +259,29 @@ describe("a declaration already used", () => {
     fixture.commit("prune");
     await expectPass();
   });
+
+  test("fails when a merged declaration is stale on base, and passes once deleted", async () => {
+    fixture.git("switch", "--quiet", "main");
+    for (let index = 0; index < STALE_DECLARATION_COMMITS - 1; index += 1) {
+      await commit({ [`packages/a/src/main-${String(index)}.ts`]: lines(1) });
+    }
+    // Editing the declaration on base must not reset its introduction age.
+    await commit({
+      "config/large-changes/earlier.json": declaration({
+        addedSourceLines: 3002,
+      }),
+    });
+    fixture.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    fixture.git("switch", "--quiet", "-C", "feature");
+    await commit({ "packages/a/src/small.ts": lines(10) });
+    await expectFailure("Delete config/large-changes/earlier.json");
+    await expectFailure(
+      `already merged (${String(STALE_DECLARATION_COMMITS)} commits ago on base)`,
+    );
+    fixture.git("rm", "--quiet", "config/large-changes/earlier.json");
+    fixture.commit("prune stale declaration");
+    await expectPass();
+  });
 });
 
 describe("a stack", () => {
@@ -476,6 +499,22 @@ describe("a Merge Train", () => {
       await rm(parent, { recursive: true, force: true });
     }
   }, 60_000);
+
+  test("a later member pruning a stale declaration lets earlier train members pass", async () => {
+    fixture.git("switch", "--quiet", "main");
+    await commit({ "config/large-changes/stale.json": declaration() });
+    for (let index = 0; index < STALE_DECLARATION_COMMITS; index += 1) {
+      await commit({ [`packages/a/src/main-${String(index)}.ts`]: lines(1) });
+    }
+    const one = await pullRequest("one", 10);
+    await pullRequest("two", 10);
+    fixture.git("rm", "--quiet", "config/large-changes/stale.json");
+    const two = fixture.commit("prune stale declaration");
+    assemble([one, two]);
+    const { code, output } = await check(TRAIN);
+    expect(output).toMatch(/PR #1: 10 .*: ok\n.*PR #2: 10 .*: ok$/u);
+    expect(code).toBe(0);
+  });
 
   test("a push to main is not judged again", async () => {
     await commit({ "packages/a/src/new.ts": lines(3001) });

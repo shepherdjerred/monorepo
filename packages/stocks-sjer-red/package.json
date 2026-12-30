@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro check && bun --no-install run tsrs --noEmit && astro build",
+    "build": "astro check && bun --no-install run tsrs --noEmit && astro build && bun ../../scripts/checks/check-built-internal-links.ts stocks-sjer-red",
     "preview": "astro preview",
     "astro": "astro",
     "typecheck": "bun --no-install run tsrs --noEmit",

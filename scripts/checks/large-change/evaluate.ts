@@ -18,6 +18,11 @@ import {
 export const LINE_THRESHOLD = 3000;
 /** A change that creates more workspaces than this needs a declaration. */
 export const WORKSPACE_THRESHOLD = 1;
+/**
+ * A kept declaration whose declaring commit is at least this many commits
+ * behind `base` is stale (already merged) and must be deleted.
+ */
+export const STALE_DECLARATION_COMMITS = 5;
 
 const FILE_NAME = /\/[a-z0-9]+(?:-[a-z0-9]+)*\.json$/u;
 const WIKI =
@@ -104,14 +109,26 @@ function declarationViolations(
  * Every broken rule. Only a declaration file this change adds covers it: one
  * that its parent already has was written for another change.
  */
-function evaluate(measured: Measured): string[] {
+function evaluate(measured: Measured, checkStale: boolean): string[] {
   const atBase = new Set(measured.declarationsAtBase.map(({ path }) => path));
   const added = measured.declarationsAtHead.filter(
     ({ path }) => !atBase.has(path),
   );
   const [declaration, ...extra] = added;
-  if (declaration === undefined)
-    return needsDeclaration(measured) ? [missing(measured)] : [];
+  if (declaration === undefined) {
+    const stale = checkStale
+      ? measured.keptDeclarationAges
+          .filter(
+            ({ commitsBehindBase }) =>
+              commitsBehindBase >= STALE_DECLARATION_COMMITS,
+          )
+          .map(
+            ({ path, commitsBehindBase }) =>
+              `Delete ${path}: its declaring change already merged (${String(commitsBehindBase)} commits ago on base), and Git history keeps it.`,
+          )
+      : [];
+    return needsDeclaration(measured) ? [missing(measured), ...stale] : stale;
+  }
   if (extra.length > 0)
     return [
       `This change adds ${String(added.length)} declarations (${added.map(({ path }) => path).join(", ")}). Keep one.`,
@@ -131,7 +148,7 @@ export async function judgeChanges(
   { json, log }: { json: boolean; log: (line: string) => void },
 ): Promise<number> {
   let failed = 0;
-  for (const change of changes) {
+  for (const [index, change] of changes.entries()) {
     const measured = await measureChange(repoRoot, change);
     if (json) {
       const { files, addedSourceLines, createdWorkspaces } = measured;
@@ -140,7 +157,7 @@ export async function judgeChanges(
       log(JSON.stringify(summary, null, 2));
       continue;
     }
-    const violations = evaluate(measured);
+    const violations = evaluate(measured, index === changes.length - 1);
     if (violations.length === 0) {
       log(`${CHECK_NAME}: ${change.label}: ${describe(measured)}: ok`);
       continue;

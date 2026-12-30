@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "astro build && bun ../../../scripts/checks/check-built-internal-links.ts docs/wiki",
     "preview": "astro preview",
     "typecheck": "astro check && bun --no-install run tsrs --noEmit",
     "test": "bun --no-install --bun vitest --config ../../../vitest.config.ts run src",
