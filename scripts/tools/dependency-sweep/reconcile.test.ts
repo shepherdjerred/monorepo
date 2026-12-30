@@ -261,11 +261,43 @@ test("verified tagged images supersede older digest alternatives only when the e
     superseded: 1,
     unresolved: 0,
   });
-  const stale = await reconcile(
-    input,
-    tree({ [file]: catalog.replace(digest, "sha256:" + "2".repeat(64)) }),
-  );
+  const mismatch = tree({
+    [file]: catalog.replace(digest, "sha256:" + "2".repeat(64)),
+  });
+  const stale = await reconcile(input, mismatch);
   expect(stale.counts.unresolved).toBe(2);
+  const advisory = {
+    ...candidate,
+    securityAdvisory: { ids: ["test"], source: "osv", maxSeverity: "HIGH" },
+  } satisfies RankedRenovateUpdate;
+  const unpinned = snapshot({
+    ...advisory,
+    targets: [{ ...image, digest: null }],
+  });
+  const decision = {
+    baseSha,
+    decisions: {
+      wiki: {
+        status: "applied",
+        evidence: "Verified in the upstream registry for the affected service",
+        verifiedImage: { digest, publishedAt: "2026-12-29T00:00:00Z" },
+      },
+    },
+  };
+  const read = tree({ [file]: catalog });
+  const missing = await reconcile(unpinned, read);
+  const verified = await reconcile(unpinned, read, decision);
+  const wrong = await reconcile(unpinned, mismatch, decision);
+  expect(missing.counts.unresolved).toBe(1);
+  expect(verified.counts.applied).toBe(1);
+  expect(wrong.counts.unresolved).toBe(1);
+  await expect(
+    reconcile(snapshot({ ...advisory, targets: [image] }), read, decision),
+  ).rejects.toThrow("Invalid registry evidence");
+  decision.decisions.wiki.verifiedImage.publishedAt = "2027-01-01T00:00:00Z";
+  await expect(reconcile(unpinned, read, decision)).rejects.toThrow(
+    "Invalid registry evidence",
+  );
 });
 
 test("manual targets and advisories require decisions while waiting routine alternatives stay separate", async () => {

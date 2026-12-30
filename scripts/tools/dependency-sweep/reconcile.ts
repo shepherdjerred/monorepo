@@ -16,7 +16,16 @@ const Decision = z.union([
     evidence,
     reevaluateWhen: evidence,
   }),
-  z.strictObject({ status: z.literal("applied"), evidence }),
+  z.strictObject({
+    status: z.literal("applied"),
+    evidence,
+    verifiedImage: z
+      .strictObject({
+        digest: z.string().regex(/^sha256:[0-9a-f]{64}$/u),
+        publishedAt: z.iso.datetime(),
+      })
+      .optional(),
+  }),
   z.strictObject({
     status: z.literal("superseded"),
     evidence,
@@ -104,6 +113,29 @@ function releaseAge(candidate: RankedRenovateUpdate, scannedAt: string) {
     : "<30d";
 }
 
+// Advisory feeds can report a fixed tag before Renovate resolves its digest.
+// A registry lookup may supply that missing value, never replace a ranked one.
+function reviewedImage(
+  candidate: RankedRenovateUpdate,
+  decision: Decision | undefined,
+  scannedAt: string,
+) {
+  if (decision?.status !== "applied" || !decision.verifiedImage)
+    return candidate.targets;
+  const [target] = candidate.targets;
+  const { digest, publishedAt } = decision.verifiedImage;
+  if (
+    !candidate.securityAdvisory ||
+    candidate.targets.length !== 1 ||
+    target?.datasource !== "docker" ||
+    target.filePath !== "packages/version-catalog/src/catalog.json" ||
+    target.digest !== null ||
+    Date.parse(publishedAt) > Date.parse(scannedAt)
+  )
+    throw new Error(`Invalid registry evidence for ${candidate.name}`);
+  return [{ ...target, digest }];
+}
+
 // Check a newly aged version against every original workspace and lock.
 function reviewedTarget(
   target: RenovateTarget,
@@ -145,7 +177,7 @@ export async function reconcile(
     if (!needsReview(candidate)) continue;
     const checks: Check[] = [];
     const decision = decisionMap.get(candidate.id);
-    for (const original of candidate.targets) {
+    for (const original of reviewedImage(candidate, decision, scannedAt)) {
       const target = reviewedTarget(original, decision);
       const errors = await check(target);
       if (

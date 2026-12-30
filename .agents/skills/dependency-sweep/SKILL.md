@@ -118,7 +118,11 @@ Load `monorepo-delivery` before creating branches or PRs.
    If a newer npm version passed 30 days after capture, give a `superseded`
    decision with `replacementVersion` and its release evidence. Every workspace
    must actually resolve that version. A decision cannot override a failed
-   machine check as applied.
+   machine check as applied. If a single catalog image advisory lacks a digest,
+   look up the exact tag in the upstream registry. An `applied` decision can
+   include `verifiedImage` with the full SHA-256 `digest` and UTC `publishedAt`
+   from that lookup. The digest must match the catalog and the publication
+   must predate the scan. Never fill in missing evidence from the local pin.
 
    ```json
    {
