@@ -88,6 +88,10 @@ Scout web grant for the same environment. Check `adapters.scoutIntakeStatus`
 before routing production submissions. Its response identifies capabilities that
 still need to be connected before the transfer.
 
+## Rehearse a TSMC history import
+
+The extended suite includes a TSMC migration rehearsal. It reads a synthetic SQLite fixture built from The Storm's existing schemas and imports one server's history into disposable PostgreSQL. The importer requires an exact environment and server grant plus the digest reviewed before writing. It preserves public history and staff notes with their original timestamps, stores triage and agent records in private evidence that follows case deletion, and creates zero outbound deliveries.
+
 ## Endpoints
 
 - `GET /healthz` — liveness probe
