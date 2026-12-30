@@ -3,7 +3,16 @@ import type {
   RenovateRankingSnapshot,
   RenovateTarget,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
-import { mkdtemp, rm } from "node:fs/promises";
+import {
+  groupRenovateUpdates,
+  isRenovateUpdateEligible,
+} from "@shepherdjerred/ops-model/renovate-ranking.ts";
+import {
+  findMutatedComponentTagDigests,
+  parseVersionCatalogText,
+  serializeVersionCatalog,
+} from "@shepherdjerred/version-catalog";
+import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, vi } from "vitest";
@@ -73,6 +82,115 @@ function bunFiles(
     "bun.lock": JSON.stringify(lock),
   };
 }
+
+test("a Hub group can have one eligible release and multiple alternatives to account for", async () => {
+  const aged: RankedRenovateUpdate = {
+    ...candidate,
+    bake: {
+      ...candidate.bake,
+      latestReleaseAt: "2026-11-29T00:00:00Z",
+      eligibleAt: "2026-12-29T00:00:00Z",
+    },
+  };
+  const newer: RankedRenovateUpdate = {
+    ...aged,
+    id: "later",
+    targets: [{ ...target, targetVersion: "2.2.2" }],
+    bake: {
+      state: "waiting",
+      reason: "under 30 days",
+      latestReleaseAt: "2026-12-20T00:00:00Z",
+      eligibleAt: "2027-01-19T00:00:00Z",
+    },
+  };
+  const input = snapshot(aged, newer);
+  const now = Date.parse(input.scannedAt);
+  const groups = groupRenovateUpdates(input, now);
+  expect(groups).toHaveLength(1);
+  expect(groups[0]?.alternatives).toHaveLength(2);
+  expect(groups[0]?.selected?.candidate.id).toBe(aged.id);
+  expect(isRenovateUpdateEligible(aged, now)).toBe(true);
+  expect(isRenovateUpdateEligible(newer, now)).toBe(false);
+  const report = await reconcile(
+    input,
+    tree(bunFiles({ "astro-mermaid": ["astro-mermaid@2.2.1"] })),
+  );
+  expect(report.counts).toMatchObject({
+    applied: 1,
+    policyHolds: 1,
+    unresolved: 0,
+  });
+  expect(report.rows[0]?.releaseAge).toBe("30d+");
+  await expect(reconcile(snapshot(aged, aged), tree({}))).rejects.toThrow(
+    "Duplicate candidate ID",
+  );
+});
+
+test.each([
+  [
+    "packages/homelab/provider-versions.json",
+    { providers: [{ source: "astro-mermaid", version: "2.2.1" }] },
+  ],
+  [
+    "packages/windows/.config/dotnet-tools.json",
+    { tools: { "astro-mermaid": { version: "2.2.1" } } },
+  ],
+] as const)("checks exact native pins in %s", async (file, manifest) => {
+  const input = snapshot({
+    ...candidate,
+    targets: [
+      {
+        ...target,
+        manager: "custom.regex",
+        datasource: "nuget",
+        filePath: file,
+      },
+    ],
+  });
+  const data = JSON.stringify(manifest);
+  const current = await reconcile(input, tree({ [file]: data }));
+  expect(current.counts.applied).toBe(1);
+  const stale = await reconcile(
+    input,
+    tree({ [file]: data.replace("2.2.1", "2.2.0") }),
+  );
+  expect(stale.rows[0]?.errors?.[0]).toContain("found 2.2.0, expected 2.2.1");
+});
+
+test("rejects renamed workspaces, removed dependencies, incompatible specs and stale catalog ranges", async () => {
+  const files = bunFiles(
+    { "astro-mermaid": ["astro-mermaid@2.2.1"] },
+    "catalog:",
+    { catalog: { "astro-mermaid": "^2.1.0" } },
+  );
+  const check = async (change: Record<string, string>) => {
+    const report = await reconcile(
+      snapshot(candidate),
+      tree({ ...files, ...change }),
+    );
+    return report.rows[0]?.errors?.[0];
+  };
+  expect(
+    await check({
+      [filePath]: files[filePath].replace("@example/wiki", "@example/other"),
+    }),
+  ).toContain("renamed");
+  expect(
+    await check({
+      [filePath]: files[filePath].replace("astro-mermaid", "other"),
+    }),
+  ).toContain("missing from package.json");
+  expect(
+    await check({
+      "package.json": files["package.json"].replace("^2.1.0", "^2.2.0"),
+    }),
+  ).toContain("catalog differs");
+  const stale = await reconcile(
+    snapshot(candidate),
+    tree(bunFiles({ "astro-mermaid": ["astro-mermaid@2.2.1"] }, "2.2.0")),
+  );
+  expect(stale.rows[0]?.errors?.[0]).toContain("does not admit");
+});
 
 test("a dropped lock-only change fails even when the root and a nested copy already match", async () => {
   const packages = {
@@ -253,6 +371,7 @@ test("verified tagged images supersede older digest alternatives only when the e
         category: "upstream",
         artifactType: "image",
         name: "demo-pin",
+        component: true,
         value: "2.2.1@" + digest,
       },
       {
@@ -269,16 +388,25 @@ test("verified tagged images supersede older digest alternatives only when the e
       },
     ],
   });
-  const applied = await reconcile(input, tree({ [file]: catalog }));
+  const serialized = serializeVersionCatalog(parseVersionCatalogText(catalog));
+  const applied = await reconcile(input, tree({ [file]: serialized }));
   expect(applied.counts).toMatchObject({
     candidates: 2,
     applied: 1,
     superseded: 1,
     unresolved: 0,
   });
-  const mismatch = tree({
-    [file]: catalog.replace(digest, "sha256:" + "2".repeat(64)),
-  });
+  const changed = catalog.replace(digest, "sha256:" + "2".repeat(64));
+  // A republished tag is also rejected by Delivery's immutable component check.
+  expect(
+    findMutatedComponentTagDigests(
+      parseVersionCatalogText(catalog),
+      parseVersionCatalogText(changed),
+    ),
+  ).toMatchObject([
+    { name: "demo-pin", upstream: "demo", tag: "2.2.1", baseDigest: digest },
+  ]);
+  const mismatch = tree({ [file]: changed });
   const stale = await reconcile(input, mismatch);
   expect(stale.counts.unresolved).toBe(2);
   const moved = await reconcile(
@@ -468,6 +596,44 @@ test("manual targets and advisories require decisions while waiting routine alte
   ).rejects.toThrow();
 });
 
+test("the CLI rejects unsafe paths, ambiguous captures and missing inputs", async () => {
+  await expect(run([])).rejects.toThrow("Expected --baseline");
+  const folder = await mkdtemp(path.join(process.cwd(), ".sweep-test-"));
+  const outside = await mkdtemp(path.join(tmpdir(), "outside-sweep-"));
+  try {
+    const raw = path.join(folder, "raw.json");
+    const input = ["--baseline", raw];
+    const file = path.join(folder, "link");
+    await symlink(outside, file, "dir");
+    await Bun.write(path.join(outside, "package.json"), "{}");
+    for (const source of [
+      "../package.json",
+      path
+        .relative(process.cwd(), path.join(file, "package.json"))
+        .replaceAll("\\", "/"),
+    ]) {
+      await Bun.write(
+        raw,
+        JSON.stringify(
+          snapshot({
+            ...candidate,
+            targets: [{ ...target, filePath: source }],
+          }),
+        ),
+      );
+      await expect(run(input)).rejects.toThrow(
+        /Invalid target path|Outside checkout/u,
+      );
+    }
+    await expect(
+      run([...input, "--capture", raw, "--decisions", raw]),
+    ).rejects.toThrow("Cannot combine");
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
+});
+
 test("capture is exclusive and replay exits nonzero on an unresolved target", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "reconcile-"));
   const log = vi.spyOn(console, "log").mockReturnValue();
@@ -476,12 +642,19 @@ test("capture is exclusive and replay exits nonzero on an unresolved target", as
     const source = path.join(dir, "raw.json");
     const baseline = path.join(dir, "baseline.json");
     const decisions = path.join(dir, "decisions.json");
-    await Bun.write(source, JSON.stringify(snapshot(candidate)));
+    await Bun.write(
+      source,
+      JSON.stringify({
+        ...snapshot(candidate),
+        warnings: ["lookup incomplete"],
+      }),
+    );
     const capture = ["--baseline", source, "--capture", baseline];
     expect(await run(capture)).toBe(0);
     await expect(run(capture)).rejects.toThrow();
     const replay = ["--baseline", baseline];
     expect(await run(replay)).toBe(1);
+    expect(log).toHaveBeenCalledWith("lookup incomplete");
     expect(table).toHaveBeenCalled();
     await Bun.write(
       decisions,
