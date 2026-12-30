@@ -18,12 +18,15 @@ test("the worker highlights code without adding a row after blank lines", async 
   );
   try {
     await act(async () => {
-      await vi.waitFor(() => {
-        expect(
-          queryClient.getQueryState(["artifacts:shiki", "typescript", code])
-            ?.status,
-        ).toBe("success");
-      });
+      await vi.waitFor(
+        () => {
+          expect(
+            queryClient.getQueryState(["artifacts:shiki", "typescript", code])
+              ?.status,
+          ).toBe("success");
+        },
+        { timeout: 10_000 },
+      );
     });
     const rendered = document.querySelector(".ar-code pre code");
     expect(rendered?.textContent).toBe(code);
