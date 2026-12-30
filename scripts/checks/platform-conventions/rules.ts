@@ -106,12 +106,6 @@ export const ERRORS_BUGSINK_URL_ALLOWLIST: readonly AllowlistEntry[] = [
       "Switch fixture URL to logging.sjer.red after bugsink.sjer.red DNS cutover",
   },
   {
-    id: "packages/better-skill-capped/src/report-errors.ts",
-    reason: "Browser DSN still targets bugsink.sjer.red alias during cutover",
-    owner: "ws3-errors",
-    removalCondition: "Point browser DSN to logging.sjer.red",
-  },
-  {
     id: "packages/errors/src/infrastructure/repository-helpers.ts",
     reason:
       "First-party Errors accepts legacy bugsink.sjer.red DSN host during cutover",
@@ -148,19 +142,6 @@ export const ERRORS_BUGSINK_URL_ALLOWLIST: readonly AllowlistEntry[] = [
     owner: "ws3-errors",
     removalCondition:
       "Delete bugsink.sjer.red from platform-model.json when retiring the alias",
-  },
-  {
-    id: "packages/scout-for-lol/packages/app/src/main.tsx",
-    reason: "Scout app fallback DSN references bugsink.sjer.red during cutover",
-    owner: "ws3-errors",
-    removalCondition: "Switch Scout app DSN to logging.sjer.red",
-  },
-  {
-    id: "packages/scout-for-lol/packages/frontend/src/lib/bugsink.ts",
-    reason:
-      "Scout marketing frontend DSN references bugsink.sjer.red during cutover",
-    owner: "ws3-errors",
-    removalCondition: "Switch Scout frontend DSN to logging.sjer.red",
   },
   {
     id: "packages/streambot/src/observability/bugsink.ts",
