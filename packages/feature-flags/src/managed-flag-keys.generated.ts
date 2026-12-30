@@ -802,7 +802,10 @@ export const MAILBOX_FLAG_KEYS = [
 
 export type MailboxFlagKey = (typeof MAILBOX_FLAG_KEYS)[number];
 
-export const SUPPORT_BOOLEAN_FLAG_KEYS = ["support-replies-enabled"] as const;
+export const SUPPORT_BOOLEAN_FLAG_KEYS = [
+  "support-code-drafts-enabled",
+  "support-replies-enabled",
+] as const;
 
 export type SupportBooleanFlagKey = (typeof SUPPORT_BOOLEAN_FLAG_KEYS)[number];
 
