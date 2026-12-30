@@ -34,7 +34,7 @@ function desiredVersionLag(database: Pick<Database, "$queryRaw">) {
       WHERE e.lifecycle = 'active' AND s.lifecycle = 'active' AND e.automatic = true AND e."approvalPolicy" = 'none'
         AND e."activeDeploymentId" IS NULL AND p.definition->>'kind' NOT IN ('operator-run', 'manual')
         AND COALESCE(acc_d."monitorState", 'unmonitored') <> 'alarmed'
-        AND NOT (acc_d."monitorState" = 'watching' AND EXISTS (SELECT 1 FROM "Environment" child WHERE child."promotionSourceEnvironmentId" = e.id AND child.lifecycle = 'active'))
+        AND NOT (COALESCE(acc_d."monitorState", 'unmonitored') = 'watching' AND EXISTS (SELECT 1 FROM "Environment" child WHERE child."promotionSourceEnvironmentId" = e.id AND child.lifecycle = 'active'))
         AND NOT EXISTS (SELECT 1 FROM "Deployment" d WHERE d."environmentId" = e.id AND d.status IN ('queued', 'running', 'awaiting_approval'))
     )
     SELECT environment, service, GREATEST(EXTRACT(EPOCH FROM (now() - (desired_since AT TIME ZONE 'UTC'))), 0)::float8 AS value

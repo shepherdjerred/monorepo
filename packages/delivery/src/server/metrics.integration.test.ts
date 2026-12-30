@@ -385,6 +385,41 @@ test("desired version lag measures unserved automatic environments and excludes 
   expect(Number(lag)).toBeGreaterThanOrEqual(3 * 3600 - 10);
   expect(Number(lag)).toBeLessThan(3 * 3600 + 60);
 
+  // Adding an active promotion child must not hide a never-accepted promotion source (NULL monitorState).
+  await context.delivery.registerPipeline(
+    "arcade/promoted-site",
+    {
+      kind: "static-site",
+      bucket: "arcade-promotion",
+      archiveComponent: "site:arcade-promotion",
+      immutablePrefixes: [],
+      extraExcludes: [],
+      entrypoints: ["index.html"],
+      verification: { url: "https://arcade.sjer.red", expectedStatus: 200 },
+    },
+    testOperator,
+  );
+  await context.delivery.registerEnvironment(
+    {
+      id: "arcade/promotion",
+      serviceId: "arcade",
+      name: "promotion",
+      pipelineRevisionId: "arcade/promoted-site",
+      configurationRevision: "config/1",
+      configuration: {},
+      automatic: true,
+      promotionSourceEnvironmentId: environmentId,
+    },
+    testOperator,
+  );
+  const withChild = await deliveryMetrics(database);
+  const lagWithChild =
+    /delivery_desired_version_lag_seconds\{environment="arcade\/prod",service_id="arcade"\} ([\d.]+)\n/u.exec(
+      withChild,
+    )?.[1];
+  expect(Number(lagWithChild)).toBeGreaterThanOrEqual(3 * 3600 - 10);
+  expect(Number(lagWithChild)).toBeLessThan(3 * 3600 + 60);
+
   // Manual approvalPolicy="required" is excluded.
   await database.environment.update({
     where: { id: environmentId },

@@ -26,91 +26,97 @@ function restarts(stage: "beta" | "prod", values: string) {
   };
 }
 
-test("Starlight Karma Bot beta monitor settles after 5m of continuous availability, metrics scraping, and zero restarts", async () => {
-  const monitor = ENVIRONMENT_MONITORS["starlight-karma-bot/beta"];
-  if (!monitor) throw new Error("Missing starlight-karma-bot/beta monitor");
-  expect(monitor.policy).toBe("hold");
+function renderStarlightEvidenceExpr(
+  stage: "beta" | "prod",
+  expectedPolicy: "hold" | "automatic",
+): string {
+  const monitor = ENVIRONMENT_MONITORS[`starlight-karma-bot/${stage}`];
+  if (!monitor) throw new Error(`Missing starlight-karma-bot/${stage} monitor`);
+  expect(monitor.policy).toBe(expectedPolicy);
   expect(monitor.alarms.matchers).toEqual({
     alertname: "~StarlightKarmaBot.*",
-    environment: "beta",
+    environment: stage,
   });
   const evidence = monitor.evidence.find(
-    ({ key }) => key === "healthy-uptime-seconds",
+    ({ key }) => key === "live-health-checks",
   );
-  if (!evidence) throw new Error("Missing healthy-uptime-seconds evidence");
-  expect(evidence.threshold).toBe(300);
-
-  const expr = renderMonitorQuery(evidence.query, {
-    window: "5m",
+  if (!evidence) throw new Error("Missing live-health-checks evidence");
+  expect(evidence.threshold).toBe(1);
+  return renderMonitorQuery(evidence.query, {
+    window: "2m",
     version: "1",
     gitSha: candidate,
     acceptedAt: 120,
   });
+}
+
+test("Starlight Karma Bot beta monitor settles on post-acceptance live health evidence with no fixed bake", async () => {
+  const expr = renderStarlightEvidenceExpr("beta", "hold");
 
   await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
-        name: "before threshold returns elapsed seconds (< 300), at threshold returns >= 300",
+        name: "pre-acceptance samples return 0; post-acceptance healthy scrape settles immediately",
         interval: "1m",
         input_series: [
-          replicas("beta", "1x12"),
-          metricsUp("beta", "1x12"),
-          restarts("beta", "0x12"),
+          replicas("beta", "1x6"),
+          metricsUp("beta", "1x6"),
+          restarts("beta", "0x6"),
         ],
         promql_expr_test: [
           {
             expr,
-            eval_time: "5m",
-            exp_samples: [{ labels: "{}", value: 180 }],
+            eval_time: "1m",
+            exp_samples: [{ labels: "{}", value: 0 }],
           },
           {
             expr,
-            eval_time: "7m",
-            exp_samples: [{ labels: "{}", value: 300 }],
+            eval_time: "2m",
+            exp_samples: [{ labels: "{}", value: 1 }],
           },
         ],
       },
       {
-        name: "restart inside the 5m window resets evidence to 0",
+        name: "restart inside the window blocks settlement",
         interval: "1m",
         input_series: [
-          replicas("beta", "1x12"),
-          metricsUp("beta", "1x12"),
-          restarts("beta", "0x5 1x7"),
+          replicas("beta", "1x6"),
+          metricsUp("beta", "1x6"),
+          restarts("beta", "0x2 1x4"),
         ],
         promql_expr_test: [
           {
             expr,
-            eval_time: "7m",
+            eval_time: "3m",
             exp_samples: [{ labels: "{}", value: 0 }],
           },
         ],
       },
       {
-        name: "unavailable replica dip resets evidence to 0",
+        name: "unavailable replica blocks settlement",
         interval: "1m",
         input_series: [
-          replicas("beta", "1x4 0x1 1x7"),
-          metricsUp("beta", "1x12"),
-          restarts("beta", "0x12"),
+          replicas("beta", "1x2 0x4"),
+          metricsUp("beta", "1x6"),
+          restarts("beta", "0x6"),
         ],
         promql_expr_test: [
           {
             expr,
-            eval_time: "7m",
+            eval_time: "3m",
             exp_samples: [{ labels: "{}", value: 0 }],
           },
         ],
       },
       {
-        name: "missing metrics target resets evidence to 0",
+        name: "missing metrics target blocks settlement",
         interval: "1m",
-        input_series: [replicas("beta", "1x12"), restarts("beta", "0x12")],
+        input_series: [replicas("beta", "1x6"), restarts("beta", "0x6")],
         promql_expr_test: [
           {
             expr,
-            eval_time: "7m",
+            eval_time: "3m",
             exp_samples: [{ labels: "{}", value: 0 }],
           },
         ],
@@ -119,51 +125,33 @@ test("Starlight Karma Bot beta monitor settles after 5m of continuous availabili
   });
 });
 
-test("Starlight Karma Bot prod monitor uses automatic rollback policy with a 10m stability window", async () => {
-  const monitor = ENVIRONMENT_MONITORS["starlight-karma-bot/prod"];
-  if (!monitor) throw new Error("Missing starlight-karma-bot/prod monitor");
-  expect(monitor.policy).toBe("automatic");
-  expect(monitor.alarms.matchers).toEqual({
-    alertname: "~StarlightKarmaBot.*",
-    environment: "prod",
-  });
-  const evidence = monitor.evidence.find(
-    ({ key }) => key === "healthy-uptime-seconds",
-  );
-  if (!evidence) throw new Error("Missing healthy-uptime-seconds evidence");
-  expect(evidence.threshold).toBe(600);
-
-  const expr = renderMonitorQuery(evidence.query, {
-    window: "10m",
-    version: "1",
-    gitSha: candidate,
-    acceptedAt: 120,
-  });
+test("Starlight Karma Bot prod monitor uses automatic rollback policy and isolates from beta failures", async () => {
+  const expr = renderStarlightEvidenceExpr("prod", "automatic");
 
   await expectPromtoolFixturePass({
     evaluation_interval: "1m",
     tests: [
       {
-        name: "prod settles at 10m post-acceptance and ignores beta failures",
+        name: "prod settles on post-acceptance health evidence and ignores beta failures",
         interval: "1m",
         input_series: [
-          replicas("prod", "1x15"),
-          metricsUp("prod", "1x15"),
-          restarts("prod", "0x15"),
-          replicas("beta", "0x15"),
-          metricsUp("beta", "0x15"),
-          restarts("beta", "5x15"),
+          replicas("prod", "1x6"),
+          metricsUp("prod", "1x6"),
+          restarts("prod", "0x6"),
+          replicas("beta", "0x6"),
+          metricsUp("beta", "0x6"),
+          restarts("beta", "5x6"),
         ],
         promql_expr_test: [
           {
             expr,
-            eval_time: "10m",
-            exp_samples: [{ labels: "{}", value: 480 }],
+            eval_time: "1m",
+            exp_samples: [{ labels: "{}", value: 0 }],
           },
           {
             expr,
-            eval_time: "12m",
-            exp_samples: [{ labels: "{}", value: 600 }],
+            eval_time: "2m",
+            exp_samples: [{ labels: "{}", value: 1 }],
           },
         ],
       },
