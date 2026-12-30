@@ -196,12 +196,12 @@ function runSmoke(): void {
     typeof Connection.connect !== "function"
   )
     throw new TypeError("Temporal worker SDK bindings failed to load");
-  const control = getWorkerRoleContract("control").workers.length;
+  const control = getWorkerRoleContract("control");
   const total = getWorkerRoleContract("all").workers.length;
-  if (control === 0 || total === 0)
+  if (total === 0 || !control.runsGateway)
     throw new Error("Temporal worker role contracts failed to initialize");
   jsonLog("info", "Temporal worker AOT smoke passed", {
-    controlWorkers: control,
+    controlRunsGateway: control.runsGateway,
     totalWorkers: total,
   });
 }
