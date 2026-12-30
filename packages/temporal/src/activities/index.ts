@@ -93,7 +93,6 @@ import { scheduleRerunActivities } from "./maintenance/schedule-reruns/activitie
 import { starlightKarmaRecapActivities } from "./maintenance/starlight-karma-recap.ts";
 import { trackerAttachmentActivities } from "./maintenance/tracker-attachments.ts";
 import { codeReviewActivities } from "./ci/code-review.ts";
-import { bugsinkHousekeepingActivities } from "./bugsink.ts";
 import { ddnsActivities } from "./infra/ddns.ts";
 import { analyticsActivities } from "./infra/analytics/index.ts";
 import { antispamActivities } from "./infra/antispam.ts";
@@ -123,7 +122,6 @@ export const infraActivities = {
   ...analyticsActivities,
   ...antispamActivities,
   ...stormSeasonalAnnouncementActivities,
-  ...bugsinkHousekeepingActivities,
   ...ddnsActivities,
   ...trackerAttachmentActivities,
   ...ciExtendedVerifyReportActivities,

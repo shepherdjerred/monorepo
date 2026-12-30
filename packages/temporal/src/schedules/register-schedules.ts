@@ -32,18 +32,6 @@ import {
 // also delete the ad-hoc/cron agent-task schedules created via the /agent-tasks API.
 export const DELETED_SCHEDULE_IDS = [
   "scout-prod-mvp-tally-refresh",
-  // Velero moved to Backblaze and the R2 `homelab` bucket was retired, so the
-  // R2 orphan-prefix audit has nothing left to inspect.
-  "velero-r2-orphan-audit",
-  // Replaced by first-party `@shepherdjerred/golink`, which discovers Tailscale
-  // ingresses and platform-model sites in-process without a sync workflow.
-  "golink-sync",
-  // Replaced by `feeds-refresh` and `@shepherdjerred/feeds` startup catalog reconciliation.
-  "freshrss-sync-hourly",
-  // Replaced by inline per-project event retention in `@shepherdjerred/errors`.
-  "bugsink-housekeeping",
-  // The Storm's Citizens NPC companions were retired.
-  "the-storm-companion-core-hours",
   // The weekly TaskNotes skipped-files canary mailed an all-clear every
   // Monday and had no operator action when healthy. The workflow type is
   // gone from the bundle, so delete the live schedule on startup.
@@ -79,12 +67,6 @@ type RetiredWorkflowType = {
 };
 
 const RETIRED_WORKFLOW_TYPES: readonly RetiredWorkflowType[] = [
-  // Drain the retired R2 orphan-prefix audit.
-  { workflowType: "runVeleroR2OrphanAuditWorkflow", namespace: "prod" },
-  // Drain the retired golink-sync workflow replaced by first-party golink.
-  { workflowType: "syncGolinks", namespace: "prod" },
-  // Drain the retired Storm companions reconciliation workflow.
-  { workflowType: "reconcileStormCompanionsWorkflow", namespace: "prod" },
   // Drain the retired TaskNotes skipped-files canary. A run can start after
   // the pre-deploy query but before reconciliation removes its schedule.
   { workflowType: "runTasknotesCanary", namespace: "prod" },
