@@ -7,6 +7,7 @@ import {
 import {
   approvedDiscordCopy,
   assertDiscordPayload,
+  renderRecentUpdatesCopy,
   resolveTargetDiscordInvite,
   stormDiscordInvites,
 } from "./approved-copy.ts";
@@ -113,7 +114,19 @@ it("renders target-specific invites in directory promotionContent and leaves Red
   const redditContent = await promotionContent(
     promotionTarget("reddit-mcservers"),
   );
+  expect(redditContent).not.toContain("{{RECENT_UPDATES}}");
   expect(redditContent.match(/https?:\/\/[^)\s]+/g)).toEqual([
     "https://join.ts-mc.net/",
   ]);
+});
+
+it("expands {{RECENT_UPDATES}} while fresh and collapses it cleanly once stale", () => {
+  const template = "Intro\n\n{{RECENT_UPDATES}}\n\n**How to join**";
+  const fresh = renderRecentUpdatesCopy(template, "2026-12-30");
+  expect(fresh).toContain("**Recent updates (Dec 29):**");
+  expect(fresh).toContain("Simple Voice Chat");
+  expect(fresh).not.toContain("{{RECENT_UPDATES}}");
+
+  const stale = renderRecentUpdatesCopy(template, "2027-02-01");
+  expect(stale).toBe("Intro\n\n**How to join**");
 });

@@ -1,9 +1,17 @@
 import discordInvites from "@shepherdjerred/the-storm/promotion/discord-invites.json" with { type: "json" };
+import {
+  latestFreshReleaseForReddit,
+  pacificDate,
+  renderRedditRecentUpdates,
+  shippedUpdatesCatalog,
+} from "@shepherdjerred/the-storm/changelogs";
 import { z } from "zod/v4";
 import { PromotionControlError } from "#activities/promotion/control-error.ts";
 import type { PromotionTarget } from "#shared/promotion/model.ts";
 
 const DISCORD_INVITE_TOKEN = "{{DISCORD_INVITE}}";
+const RECENT_UPDATES_TOKEN = "{{RECENT_UPDATES}}";
+const stormUpdatesCatalog = shippedUpdatesCatalog;
 
 const DiscordInvitesSchema = z.strictObject({
   version: z.literal(1),
@@ -46,6 +54,25 @@ export function resolveTargetDiscordInvite(target: PromotionTarget): string {
       `Promotion target ${target.id} references unknown Discord invite surface: ${key}`,
     );
   return surface.url;
+}
+
+export function renderRecentUpdatesCopy(
+  template: string,
+  todayIso: string = pacificDate(),
+): string {
+  if (!template.includes(RECENT_UPDATES_TOKEN)) return template;
+  const fresh = latestFreshReleaseForReddit(stormUpdatesCatalog, todayIso);
+  if (fresh === undefined) {
+    return template
+      .replaceAll(`\n\n${RECENT_UPDATES_TOKEN}\n\n`, "\n\n")
+      .replaceAll(`${RECENT_UPDATES_TOKEN}\n\n`, "")
+      .replaceAll(`\n\n${RECENT_UPDATES_TOKEN}`, "")
+      .replaceAll(RECENT_UPDATES_TOKEN, "");
+  }
+  return template.replaceAll(
+    RECENT_UPDATES_TOKEN,
+    renderRedditRecentUpdates(fresh),
+  );
 }
 
 export function renderDirectoryCopy(

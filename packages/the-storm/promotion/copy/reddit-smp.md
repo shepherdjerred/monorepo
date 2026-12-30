@@ -4,6 +4,8 @@ Claim a spot for a base or found a town with a few friends. Between builds there
 
 The server accepts no money. There are no donations, no store, and no paid perks.
 
+{{RECENT_UPDATES}}
+
 **How to join**
 
 - In Java Multiplayer, add `ts-mc.net`.

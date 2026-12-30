@@ -2,6 +2,8 @@ Want to help shape a quiet survival community? The Storm is looking for players 
 
 You can start at spawn and follow the quests or use the Travel Compass to look for a biome you like. The server accepts no money, including donations, and there are no paid items or ranks.
 
+{{RECENT_UPDATES}}
+
 **How to join**
 
 - In Java Multiplayer, add `ts-mc.net`.
