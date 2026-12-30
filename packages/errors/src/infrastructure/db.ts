@@ -52,6 +52,7 @@ import {
   CANONICAL_PROJECTS,
   findCanonicalProjectConflicts,
 } from "#infrastructure/seed-projects.ts";
+import { runPrismaRetention } from "#infrastructure/retention.ts";
 import type { IssueListItem } from "#shared/contract.ts";
 
 export function createDatabase(connectionString: string): PrismaClient {
@@ -75,9 +76,7 @@ export function createPrismaErrorsRepository(
       }
     },
 
-    close: async () => {
-      await prisma.$disconnect();
-    },
+    close: () => prisma.$disconnect(),
 
     seedCanonicalProjects: async (seeds = CANONICAL_PROJECTS) => {
       const seeded = await prisma.$transaction(async (tx) => {
@@ -317,13 +316,13 @@ export function createPrismaErrorsRepository(
     reconcileImportedCounts: async (projectIds) =>
       executePrismaReconcileImportedCounts(prisma, projectIds),
 
-    claimPendingOutbox: async (limit, now) =>
+    claimPendingOutbox: (limit, now) =>
       executePrismaClaimPendingOutbox(prisma, limit, now ?? urls.now()),
-
-    completeOutbox: async (id, sentAt) =>
+    completeOutbox: (id, sentAt) =>
       completePrismaOutbox(prisma, urls, id, sentAt),
-
-    failOutbox: async (id, errorMessage, nextAttemptAt) =>
+    failOutbox: (id, errorMessage, nextAttemptAt) =>
       failPrismaOutbox(prisma, id, errorMessage, nextAttemptAt),
+    runRetention: async (policyInput) =>
+      runPrismaRetention(prisma, urls, policyInput),
   };
 }

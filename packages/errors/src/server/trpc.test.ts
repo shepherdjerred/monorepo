@@ -237,6 +237,52 @@ describe("errors tRPC router", () => {
     expect(updated.alertOnNewIssue).toBe(false);
   });
 
+  it("enforces auth and defaults to dry-run on retention.run (tRPC and REST)", async () => {
+    const { server, caller } = await setup({ machineToken: MACHINE_TOKEN });
+
+    await expect(caller().retention.run.mutate()).rejects.toSatisfy(
+      (error) => codeOf(error) === "UNAUTHORIZED",
+    );
+
+    const restUnauth = await server.app.request(
+      "http://errors.local/api/v1/retention/run",
+      { method: "POST" },
+    );
+    expect(restUnauth.status).toBe(401);
+
+    const machine = caller({ token: MACHINE_TOKEN });
+    const dryRunResult = await machine.retention.run.mutate();
+    expect(dryRunResult.dryRun).toBe(true);
+    expect(dryRunResult.deletedIssueCount).toBe(0);
+
+    const restDefault = await server.app.request(
+      "http://errors.local/api/v1/retention/run",
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${MACHINE_TOKEN}` },
+      },
+    );
+    expect(restDefault.status).toBe(200);
+    await expect(restDefault.json()).resolves.toMatchObject({
+      dryRun: true,
+      deletedIssueCount: 0,
+      hasMore: false,
+    });
+
+    const restInvalid = await server.app.request(
+      "http://errors.local/api/v1/retention/run",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${MACHINE_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ batchSize: 1000 }),
+      },
+    );
+    expect(restInvalid.status).toBe(400);
+  });
+
   it("counts REST and tRPC requests by route, the gate for deleting REST", async () => {
     const { server, caller } = await setup();
     await caller().projects.list.query();
