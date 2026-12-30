@@ -14,6 +14,11 @@
       "status": "active",
       "vault_item_id": "2c3nainwkqofvd2s2dkg5xmpje",
       "vault_field": "ANTHROPIC_API_KEY"
+    },
+    "macbook": {
+      "api_key_id": "apikey_01Km97w7NfrpW9skzN9dvo5V",
+      "name": "MacBook 1Password",
+      "status": "archived"
     }
   },
   "anthropic_workspace_members": {},
