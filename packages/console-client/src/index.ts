@@ -50,3 +50,22 @@ export {
   type NormalizedRailStatusMap,
 } from "./hub-search.ts";
 export { useHubHiddenConsoles, useHubRailStatus } from "./rail-status-store.ts";
+export {
+  EntityChip,
+  type ConsoleAppId,
+  type EntityChipProps,
+} from "./entity-chip.tsx";
+export { RichText, type RichTextProps } from "./rich-text.tsx";
+export {
+  EntityPicker,
+  type EntityOption,
+  type EntityPickerProps,
+  type EntitySearchFn,
+} from "./entity-picker.tsx";
+export {
+  MentionTextarea,
+  applyMentionSelection,
+  findActiveMention,
+  type ActiveMention,
+  type MentionTextareaProps,
+} from "./mention-textarea.tsx";
