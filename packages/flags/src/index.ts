@@ -14,11 +14,6 @@ if (process.argv.includes("--smoke")) {
     migrationsDir: resolveFlagsMigrationsDir(),
     connectionStringEnvVars: ["FLAGS_DATABASE_URL", "DATABASE_URL"],
   });
-} else if (process.argv.includes("--import-sqlite")) {
-  const { runImportSqliteCli } = await import("./migration/import-sqlite.ts");
-  await runImportSqliteCli(
-    process.argv.slice(2).filter((arg) => arg !== "--import-sqlite"),
-  );
 } else {
   await runWithConsoleErrorReporting(async () => {
     const { startServer } = await import("./server.ts");

@@ -345,7 +345,7 @@ describe("CDK8s reliability manifest invariants", () => {
     const discovered = findSqliteImportContainers(charts);
 
     expect(discovered.map((entry) => entry.chart).sort()).toEqual(
-      expect.arrayContaining(["alert-dashboard", "flags"]),
+      expect.arrayContaining(["alert-dashboard"]),
     );
     for (const entry of discovered) {
       expect(

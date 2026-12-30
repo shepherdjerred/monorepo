@@ -75,7 +75,7 @@ function assertFlagsDatabaseWiring(
     container.volumeMounts?.find(
       (mount) => mount.mountPath === "/var/lib/flags",
     ),
-  ).toMatchObject({ mountPath: "/var/lib/flags", readOnly: true });
+  ).toBeUndefined();
 }
 
 beforeEach(resetProbeRegistry);
@@ -105,10 +105,10 @@ test("an activated service renders its workload and evaluation port", () => {
       "Role",
       "RoleBinding",
       "Ingress",
-      "PersistentVolumeClaim",
       "postgresql",
     ]),
   );
+  expect(kinds).not.toContain("PersistentVolumeClaim");
 
   const authItem = manifests.find(
     (manifest) => manifest.kind === "OnePasswordItem",
@@ -217,18 +217,10 @@ test("an activated service renders its workload and evaluation port", () => {
   const pod = parsedDeployment.spec.template.spec;
   expect(pod.initContainers.map((container) => container.name)).toEqual([
     "prisma-migrate",
-    "sqlite-import",
   ]);
   expect(pod.initContainers[0]?.command).toEqual([
     "/usr/local/bin/flags",
     "--migrate",
-  ]);
-  expect(pod.initContainers[1]?.command).toEqual([
-    "/usr/local/bin/flags",
-    "--import-sqlite",
-    "--from",
-    "/var/lib/flags/flags.sqlite",
-    "--cutover",
   ]);
   for (const container of [...pod.initContainers, ...pod.containers]) {
     assertFlagsDatabaseWiring(container);

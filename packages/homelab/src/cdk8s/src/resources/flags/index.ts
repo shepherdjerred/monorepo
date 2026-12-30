@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
-import { Duration, Size } from "cdk8s";
+import { Duration } from "cdk8s";
 import {
-  Cpu,
   DeploymentStrategy,
   EnvFieldPaths,
   EnvValue,
@@ -23,10 +22,7 @@ import {
   errorsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import {
-  FirstPartyWebService,
-  type FirstPartyInitContainer,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   dnsEgressRule,
   kubernetesApiEgressRule,
@@ -55,8 +51,6 @@ export const FLAGS_ACTIVE = true;
 const FLAGS_HTTP_PORT = FLAGS_MANAGEMENT_ENDPOINT.port;
 const FLAGS_EVALUATION_PORT = FLAGS_EVALUATION_ENDPOINT.port;
 const FLAGS_ITEM_ID = "dzcroze2qcoibfz3illceozbea";
-const FLAGS_DATA_PATH = "/var/lib/flags";
-const FLAGS_SQLITE_PATH = `${FLAGS_DATA_PATH}/flags.sqlite`;
 
 /**
  * Namespaces allowed to evaluate flags over the credentialless evaluation port.
@@ -128,34 +122,6 @@ function createFlagsDrainObserver(chart: Chart, account: ServiceAccount) {
 }
 
 /**
- * Copies the legacy SQLite file into PostgreSQL and verifies row and read-path
- * parity before the server starts. The source volume is mounted read-only; any
- * failed gate keeps the pod from starting and leaves SQLite untouched. Once
- * PostgreSQL holds the cutover marker, the importer exits without writing.
- */
-function buildFlagsSqliteImportContainer(
-  dbEnv: Record<string, EnvValue>,
-): FirstPartyInitContainer {
-  return {
-    name: "sqlite-import",
-    image: firstPartyImageRecipe("flags"),
-    command: [
-      "/usr/local/bin/flags",
-      "--import-sqlite",
-      "--from",
-      FLAGS_SQLITE_PATH,
-      "--cutover",
-    ],
-    securityContext: restrictedContainer(1000),
-    resources: {
-      cpu: { request: Cpu.millis(50), limit: Cpu.millis(500) },
-      memory: { request: Size.mebibytes(128), limit: Size.gibibytes(2) },
-    },
-    envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
-  };
-}
-
-/**
  * Every first-party consumer evaluates through Flags, so a release must never
  * leave the Service without a ready endpoint:
  *
@@ -216,7 +182,6 @@ export function createFlagsDeployment(
             dbEnv: database.env,
             command: ["/usr/local/bin/flags", "--migrate"],
           }),
-          buildFlagsSqliteImportContainer(database.env),
         ],
         server: {
           image: firstPartyImageRecipe("flags"),
@@ -253,14 +218,6 @@ export function createFlagsDeployment(
           },
         },
       };
-    },
-    // The SQLite file the cutover import reads; kept read-only until step 2
-    // removes it after live parity and Velero backup verification pass.
-    data: {
-      id: "flags-data",
-      storage: Size.gibibytes(1),
-      path: FLAGS_DATA_PATH,
-      readOnly: true,
     },
     serviceName: "flags",
     tailscale: {
