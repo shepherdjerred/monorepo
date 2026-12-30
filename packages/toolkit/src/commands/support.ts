@@ -15,6 +15,7 @@ import {
   supportApiError,
   supportBaseUrl,
   supportClient,
+  withSupportReviewPage,
   withSupportReviewUrl,
 } from "@shepherdjerred/ops-clients/support/client.ts";
 import { optionalEnv, requireEnv } from "#lib/config.ts";
@@ -89,19 +90,11 @@ function integer(value: string | undefined): number | undefined {
   return /^\d+$/u.test(value) ? Number(value) : Number.NaN;
 }
 
-function checkPositionals(command: Command, positionals: string[]): void {
-  const count =
-    command === "list" || command === "whoami"
-      ? 0
-      : command === "suggest-link"
-        ? 2
-        : 1;
-  if (positionals.length !== count) {
-    throw new Error(
-      "Unexpected positional arguments. See toolkit support --help.",
-    );
-  }
-}
+const POSITIONAL_COUNTS: Partial<Record<Command, number>> = {
+  list: 0,
+  whoami: 0,
+  "suggest-link": 2,
+};
 
 async function readFile(
   file: string | undefined,
@@ -189,7 +182,11 @@ async function prepareSupportCall(
   args: SupportArgs,
 ): Promise<PreparedCall> {
   const { values, positionals } = args;
-  checkPositionals(command, positionals);
+  if (positionals.length !== (POSITIONAL_COUNTS[command] ?? 1)) {
+    throw new Error(
+      "Unexpected positional arguments. See toolkit support --help.",
+    );
+  }
   const id = positionals[0];
   switch (command) {
     case "whoami":
@@ -206,15 +203,8 @@ async function prepareSupportCall(
       });
       return {
         write: false,
-        call: async (client, baseUrl) => {
-          const page = await client.list.query(input);
-          return {
-            ...page,
-            items: page.items.map((item) =>
-              withSupportReviewUrl(item, baseUrl),
-            ),
-          };
-        },
+        call: async (client, baseUrl) =>
+          withSupportReviewPage(await client.list.query(input), baseUrl),
       };
     }
     case "view": {
@@ -265,6 +255,7 @@ agent or runner identity. All commands accept --json and --url.`;
 export async function handleSupportCommand(
   command: string | undefined,
   args: string[],
+  resolveCredentials: (names: readonly string[]) => Promise<void>,
 ): Promise<void> {
   if (
     command === undefined ||
@@ -284,6 +275,8 @@ export async function handleSupportCommand(
   const baseUrl = supportBaseUrl(
     parsed.values.url ?? optionalEnv("SUPPORT_URL"),
   );
+  if (baseUrl === supportBaseUrl())
+    await resolveCredentials(["SUPPORT_AGENT_TOKEN"]);
   const client = supportClient({
     baseUrl,
     write,

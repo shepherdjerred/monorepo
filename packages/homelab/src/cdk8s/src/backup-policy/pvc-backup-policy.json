@@ -765,5 +765,11 @@
     "name": "pgdata-finance-postgresql-0",
     "backup": "enabled",
     "reason": "Finance PostgreSQL database (accounts, transactions, net worth history, budgets, and financial planning state)"
+  },
+  {
+    "namespace": "support",
+    "name": "pgdata-support-postgresql-0",
+    "backup": "enabled",
+    "reason": "Support PostgreSQL database (cases, private notes, drafts, and reply delivery history)"
   }
 ]

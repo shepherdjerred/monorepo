@@ -94,6 +94,7 @@ const CONSUMER_NAMESPACES = [
   "browser",
   "charts",
   "finance",
+  "support",
 ] as const;
 
 /**

@@ -144,6 +144,14 @@ const BUILTINS: Readonly<
     (sub: string | undefined, args: readonly string[]) => Promise<void>
   >
 > = {
+  support: (subcommand, args) =>
+    import("./commands/support.ts").then((module) =>
+      module.handleSupportCommand(
+        subcommand,
+        args.slice(2),
+        resolveCredentials,
+      ),
+    ),
   pr: (s, a) =>
     import("./handlers/pr.ts").then((m) => m.handlePrCommand(s, a.slice(2))),
   deployed: (s, a) =>

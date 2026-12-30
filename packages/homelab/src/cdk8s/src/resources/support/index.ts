@@ -1,5 +1,5 @@
 import type { Chart } from "cdk8s";
-import { EnvValue } from "cdk8s-plus-31";
+import { EnvValue, Secret } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { smallConsoleResources } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/console-resources.ts";
 import {
@@ -18,14 +18,18 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   flagsEgress,
   kubernetesApiEgressRule,
   nsPeer,
   otlpEgress,
+  prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -33,7 +37,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * and the root renders no Argo Application, so nothing deploys. Activating the
  * service is a reviewed change of its own: run `toolkit service activate support`.
  */
-export const SUPPORT_ACTIVE = false;
+export const SUPPORT_ACTIVE = true;
 const ingressName = "support-ingress";
 const ingressIdentityDir = "/var/run/support-ingress";
 
@@ -43,6 +47,19 @@ export const SUPPORT_ENDPOINT = defineEndpoint({
   port: 7486,
   portName: "http",
 });
+
+function supportPassword(chart: Chart, name: string, itemId: string): EnvValue {
+  const item = onePasswordSecret(chart, name, itemId);
+  return EnvValue.fromSecretValue({
+    secret: Secret.fromSecretName(chart, `${name}-secret`, item.name),
+    key: "password",
+  });
+}
+
+/** The same counts-only credential is projected separately into Support and Hub. */
+export function supportHubToken(chart: Chart): EnvValue {
+  return supportPassword(chart, "support-hub", "jddrtotkmqtc3kaavdgs4drtni");
+}
 
 export function createSupportDeployment(chart: Chart) {
   const database = singleAppDatabase(chart, {
@@ -60,6 +77,7 @@ export function createSupportDeployment(chart: Chart) {
     },
     deployment: {
       automountServiceAccountToken: false,
+      securityContext: { fsGroup: 1000 },
       dns: { options: [{ name: "ndots", value: "2" }] },
     },
     containers: () => ({
@@ -79,6 +97,12 @@ export function createSupportDeployment(chart: Chart) {
           ...bunServerEnv(7486),
           ENVIRONMENT: EnvValue.fromValue("production"),
           SUPPORT_INGRESS_IDENTITY_DIR: EnvValue.fromValue(ingressIdentityDir),
+          SUPPORT_AGENT_TOKEN: supportPassword(
+            chart,
+            "support-toolkit",
+            "suu3ajzokypztrvdrhd5knlpwy",
+          ),
+          SUPPORT_HUB_TOKEN: supportHubToken(chart),
           ...flagsEnv({ deployment: "support/prod" }),
           ...telemetryEnv({ serviceName: "support" }),
           ...errorsEnv({
@@ -95,13 +119,7 @@ export function createSupportDeployment(chart: Chart) {
         {
           id: "support-ingress",
           ingressName,
-          // Prepared service: activation declares "support" in
-          // platform-model.json and replaces this with tailnetService("support").
-          host: {
-            host: "support",
-            namespace: "support",
-            exposure: "ingress",
-          },
+          host: tailnetService("support"),
         },
       ],
     },
@@ -110,8 +128,16 @@ export function createSupportDeployment(chart: Chart) {
         name: "support-app-netpol",
         selects: "app",
         ingress: [
+          prometheusIngressRule([SUPPORT_ENDPOINT.port]),
+          blackboxProbeIngressRule(SUPPORT_ENDPOINT.port),
           {
-            from: [nsPeer("tailscale"), nsPeer("prometheus")],
+            from: [
+              nsPeer("tailscale"),
+              {
+                ...nsPeer("alert-dashboard"),
+                podSelector: { matchLabels: { app: "alert-dashboard" } },
+              },
+            ],
             ports: [tcp(SUPPORT_ENDPOINT.port)],
           },
         ],

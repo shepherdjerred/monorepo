@@ -161,3 +161,12 @@ export function withSupportReviewUrl<T extends { id: string }>(
   url.searchParams.set("case", record.id);
   return { ...record, reviewUrl: url.href };
 }
+
+export function withSupportReviewPage<
+  T extends { items: readonly { id: string }[] },
+>(page: T, baseUrl: string) {
+  return {
+    ...page,
+    items: page.items.map((item) => withSupportReviewUrl(item, baseUrl)),
+  };
+}

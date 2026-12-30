@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "support",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "support",
+  "chartComponent": "chart:support",
+  "namespace": "support",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.support": "image:support"
+  },
+  "verification": {
+    "url": "https://support.tailnet-1a49.ts.net/readyz",
+    "expectedStatus": 200
+  }
+}

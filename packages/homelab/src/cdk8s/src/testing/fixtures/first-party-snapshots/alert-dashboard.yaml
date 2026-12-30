@@ -736,6 +736,11 @@ spec:
               value: /var/run/hub-experiments-ingress
             - name: HUB_EXPERIMENTS_OPERATOR_LOGINS
               value: shepherdjerred@gmail.com
+            - name: SUPPORT_HUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: alert-dashboard-support-hub
             - name: LLM_GATEWAY_URL
               value: http://llm-gateway.llm-gateway.svc.cluster.local:7480
             - name: LLM_GATEWAY_ADMIN_TOKEN
@@ -1133,6 +1138,14 @@ spec:
 apiVersion: onepassword.com/v1
 kind: OnePasswordItem
 metadata:
+  name: alert-dashboard-support-hub
+  namespace: alert-dashboard
+spec:
+  itemPath: vaults/v64ocnykdqju4ui6j6pua56xw4/items/jddrtotkmqtc3kaavdgs4drtni
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
   name: alert-dashboard-hub-llm-gateway-admin-1p
   namespace: alert-dashboard
 spec:
@@ -1389,6 +1402,16 @@ spec:
           podSelector:
             matchLabels:
               app: experiments
+    - ports:
+        - port: 7486
+          protocol: TCP
+      to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: support
+          podSelector:
+            matchLabels:
+              app: support
     - ports:
         - port: 7460
           protocol: TCP

@@ -508,6 +508,11 @@
       "exposure": "ingress"
     },
     {
+      "host": "support",
+      "namespace": "support",
+      "exposure": "ingress"
+    },
+    {
       "host": "syncthing",
       "namespace": "syncthing",
       "exposure": "ingress"

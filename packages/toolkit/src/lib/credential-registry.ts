@@ -139,6 +139,13 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
       ref: `${HOMELAB_VAULT_REF}/experiments-auth/EXPERIMENTS_MACHINE_TOKEN`,
     },
   },
+  SUPPORT_AGENT_TOKEN: {
+    description: "Support service agent credential for Toolkit",
+    source: {
+      kind: "op",
+      ref: `${HOMELAB_VAULT_REF}/support-toolkit/password`,
+    },
+  },
   BROWSER_DEVICE_TOKEN: {
     description:
       "First-party browser service device heartbeat token for workstation reporting in Hub /browsers",
