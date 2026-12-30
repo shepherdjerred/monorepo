@@ -7,6 +7,71 @@ import type {
 } from "@shepherdjerred/ops-clients/prometheus.ts";
 import type { ObservabilityFacet } from "@shepherdjerred/ops-model/facets.ts";
 import { GRAFANA_URL as PUBLIC_GRAFANA_URL } from "#activities/ops/ops-links.ts";
+import { createStructuredLogger } from "#observability/logging.ts";
+
+const log = createStructuredLogger("ops.observability-facet");
+
+/** Strictly below `AUX_FACET_TIMEOUT_MS` (12_000 ms) so one slow query degrades partially instead of dropping the whole facet. */
+const OBSERVABILITY_QUERY_TIMEOUT_MS = 8000;
+
+type BoundedQueryOutcome<T> =
+  | { readonly status: "ok"; readonly value: T }
+  | { readonly status: "timeout" }
+  | { readonly status: "error"; readonly error: unknown };
+
+async function runBoundedQuery<T>(
+  source: "prometheus" | "tempo" | "loki" | "grafana",
+  operation: string,
+  timeoutMs: number,
+  run: (signal: AbortSignal) => Promise<T>,
+): Promise<BoundedQueryOutcome<T>> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<{ readonly status: "timeout" }>(
+    (resolve) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve({ status: "timeout" });
+      }, timeoutMs);
+    },
+  );
+
+  const runQuery = async (): Promise<BoundedQueryOutcome<T>> => {
+    try {
+      return { status: "ok", value: await run(controller.signal) };
+    } catch (error) {
+      return { status: "error", error };
+    }
+  };
+
+  try {
+    const outcome = await Promise.race([runQuery(), timeoutPromise]);
+    if (outcome.status === "timeout") {
+      log("warning", "Observability query timed out; returning partial facet", {
+        source,
+        operation,
+        timeoutMs,
+        unavailable: true,
+      });
+    } else if (outcome.status === "error") {
+      log("warning", "Observability query failed; returning partial facet", {
+        source,
+        operation,
+        unavailable: true,
+        error:
+          outcome.error instanceof Error
+            ? outcome.error.message
+            : String(outcome.error),
+      });
+    }
+    return outcome;
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 export const OBSERVABILITY_PROM_QUERIES = {
   headSeries: "sum(prometheus_tsdb_head_series)",
@@ -38,19 +103,28 @@ function firstScalar(samples: readonly PrometheusSample[]): number | null {
   return val !== undefined && Number.isFinite(val) ? val : null;
 }
 
-async function safeQuery(
+function createPromQuerier(
   prometheus: PrometheusClient,
-  query: string,
-): Promise<PrometheusSample[]> {
-  try {
-    return await prometheus.query(query, AbortSignal.timeout(8000));
-  } catch {
-    return [];
-  }
+  source: "prometheus" | "tempo",
+  timeoutMs: number,
+) {
+  return async (
+    operation: string,
+    query: string,
+  ): Promise<PrometheusSample[]> => {
+    const outcome = await runBoundedQuery(
+      source,
+      operation,
+      timeoutMs,
+      (signal) => prometheus.query(query, signal),
+    );
+    return outcome.status === "ok" ? outcome.value : [];
+  };
 }
 
 async function collectPrometheusObservability(
   prometheus: PrometheusClient | undefined,
+  timeoutMs: number,
 ): Promise<ObservabilityFacet["prometheus"]> {
   if (prometheus === undefined) {
     return {
@@ -60,11 +134,12 @@ async function collectPrometheusObservability(
       topMetricNames: [],
     };
   }
+  const query = createPromQuerier(prometheus, "prometheus", timeoutMs);
   const [headSamples, walSamples, downSamples, topSamples] = await Promise.all([
-    safeQuery(prometheus, OBSERVABILITY_PROM_QUERIES.headSeries),
-    safeQuery(prometheus, OBSERVABILITY_PROM_QUERIES.walPlusBlocks),
-    safeQuery(prometheus, OBSERVABILITY_PROM_QUERIES.downTargets),
-    safeQuery(prometheus, OBSERVABILITY_PROM_QUERIES.topMetrics),
+    query("headSeries", OBSERVABILITY_PROM_QUERIES.headSeries),
+    query("walPlusBlocks", OBSERVABILITY_PROM_QUERIES.walPlusBlocks),
+    query("downTargets", OBSERVABILITY_PROM_QUERIES.downTargets),
+    query("topMetrics", OBSERVABILITY_PROM_QUERIES.topMetrics),
   ]);
 
   const downTargets = downSamples.map((s) => ({
@@ -94,14 +169,16 @@ async function collectPrometheusObservability(
 
 async function collectTempoRedObservability(
   prometheus: PrometheusClient | undefined,
+  timeoutMs: number,
 ): Promise<ObservabilityFacet["tempo"]> {
   if (prometheus === undefined) {
     return { servicesRed: [] };
   }
+  const query = createPromQuerier(prometheus, "tempo", timeoutMs);
   const [rateSamples, errSamples, p95Samples] = await Promise.all([
-    safeQuery(prometheus, OBSERVABILITY_PROM_QUERIES.tempoSpanRate),
-    safeQuery(prometheus, OBSERVABILITY_PROM_QUERIES.tempoErrorRate),
-    safeQuery(prometheus, OBSERVABILITY_PROM_QUERIES.tempoP95Ms),
+    query("tempoSpanRate", OBSERVABILITY_PROM_QUERIES.tempoSpanRate),
+    query("tempoErrorRate", OBSERVABILITY_PROM_QUERIES.tempoErrorRate),
+    query("tempoP95Ms", OBSERVABILITY_PROM_QUERIES.tempoP95Ms),
   ]);
 
   const errByService = new Map<string, number>();
@@ -145,6 +222,7 @@ async function collectTempoRedObservability(
 async function collectLokiObservability(
   loki: LokiClient | undefined,
   now: Date,
+  timeoutMs: number,
 ): Promise<ObservabilityFacet["loki"]> {
   if (loki === undefined) {
     return {
@@ -154,19 +232,27 @@ async function collectLokiObservability(
       rulerRulesCount: 0,
     };
   }
-  const [volSettled, errSettled, warnSettled, rulesSettled] =
-    await Promise.allSettled([
-      loki.namespaceVolume24h(now),
-      loki.errorVolumeByNamespace("1h", now),
-      loki.warningEvents1h(now),
-      loki.rulerRulesCount(),
-    ]);
+  const [volOutcome, errOutcome, warnOutcome, rulesOutcome] = await Promise.all(
+    [
+      runBoundedQuery("loki", "namespaceVolume24h", timeoutMs, () =>
+        loki.namespaceVolume24h(now),
+      ),
+      runBoundedQuery("loki", "errorVolumeByNamespace", timeoutMs, () =>
+        loki.errorVolumeByNamespace("1h", now),
+      ),
+      runBoundedQuery("loki", "warningEvents1h", timeoutMs, () =>
+        loki.warningEvents1h(now),
+      ),
+      runBoundedQuery("loki", "rulerRulesCount", timeoutMs, () =>
+        loki.rulerRulesCount(),
+      ),
+    ],
+  );
 
-  const volumes = volSettled.status === "fulfilled" ? volSettled.value : null;
-  const errors = errSettled.status === "fulfilled" ? errSettled.value : [];
-  const warnings = warnSettled.status === "fulfilled" ? warnSettled.value : [];
-  const rulerRulesCount =
-    rulesSettled.status === "fulfilled" ? rulesSettled.value : 0;
+  const volumes = volOutcome.status === "ok" ? volOutcome.value : null;
+  const errors = errOutcome.status === "ok" ? errOutcome.value : [];
+  const warnings = warnOutcome.status === "ok" ? warnOutcome.value : [];
+  const rulerRulesCount = rulesOutcome.status === "ok" ? rulesOutcome.value : 0;
 
   const errByNs = new Map(
     errors.map((e) => [e.namespace, Math.round(e.lines)]),
@@ -196,63 +282,37 @@ async function collectLokiObservability(
   };
 }
 
-async function fetchGrafanaDashboards(
-  baseUrl: string,
-  headers: Record<string, string>,
-  fetchImpl: Fetch,
-): Promise<ObservabilityFacet["grafana"]["dashboards"]> {
-  try {
-    const response = await fetchImpl(
-      new URL("/api/search?type=dash-db&limit=500", baseUrl),
-      { headers, signal: AbortSignal.timeout(8000) },
-    );
-    if (!response.ok) {
-      await response.body?.cancel();
-      return [];
-    }
-    const parsed = GrafanaSearchSchema.safeParse(await response.json());
-    if (!parsed.success) {
-      return [];
-    }
-    return parsed.data.map((d) => ({
-      uid: d.uid,
-      title: d.title,
-      ...(d.folderTitle === undefined ? {} : { folder: d.folderTitle }),
-      url:
-        d.url?.startsWith("http") === true
-          ? d.url
-          : `${PUBLIC_GRAFANA_URL}${d.url ?? `/d/${encodeURIComponent(d.uid)}`}`,
-    }));
-  } catch {
-    return [];
-  }
-}
-
-async function fetchGrafanaDatasourcesCount(
-  baseUrl: string,
-  headers: Record<string, string>,
-  fetchImpl: Fetch,
-): Promise<number> {
-  try {
-    const response = await fetchImpl(new URL("/api/datasources", baseUrl), {
-      headers,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      return 0;
-    }
-    const parsed = GrafanaDatasourcesSchema.safeParse(await response.json());
-    return parsed.success ? parsed.data.length : 0;
-  } catch {
-    return 0;
-  }
+async function fetchGrafanaJson<T>(
+  operation: string,
+  url: URL,
+  schema: z.ZodType<T>,
+  ctx: { headers: Record<string, string>; fetchImpl: Fetch; timeoutMs: number },
+): Promise<T | null> {
+  const outcome = await runBoundedQuery(
+    "grafana",
+    operation,
+    ctx.timeoutMs,
+    async (signal) => {
+      const response = await ctx.fetchImpl(url, {
+        headers: ctx.headers,
+        signal,
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        return null;
+      }
+      const parsed = schema.safeParse(await response.json());
+      return parsed.success ? parsed.data : null;
+    },
+  );
+  return outcome.status === "ok" ? outcome.value : null;
 }
 
 async function collectGrafanaObservability(input: {
   grafanaUrl?: string | undefined;
   grafanaApiKey?: string | undefined;
   fetchImpl: Fetch;
+  timeoutMs: number;
 }): Promise<ObservabilityFacet["grafana"]> {
   const baseUrl = (input.grafanaUrl ?? Bun.env["GRAFANA_URL"] ?? "").trim();
   if (baseUrl === "") {
@@ -263,18 +323,42 @@ async function collectGrafanaObservability(input: {
     Bun.env["GRAFANA_API_KEY"] ??
     ""
   ).trim();
-  const headers: Record<string, string> = {
-    accept: "application/json",
-    ...(apiKey === "" ? {} : { authorization: `Bearer ${apiKey}` }),
+  const ctx = {
+    headers: {
+      accept: "application/json",
+      ...(apiKey === "" ? {} : { authorization: `Bearer ${apiKey}` }),
+    },
+    fetchImpl: input.fetchImpl,
+    timeoutMs: input.timeoutMs,
   };
 
-  const [dashboards, datasourcesCount] = await Promise.all([
-    fetchGrafanaDashboards(baseUrl, headers, input.fetchImpl),
-    fetchGrafanaDatasourcesCount(baseUrl, headers, input.fetchImpl),
+  const [rawDashboards, rawDatasources] = await Promise.all([
+    fetchGrafanaJson(
+      "dashboards",
+      new URL("/api/search?type=dash-db&limit=500", baseUrl),
+      GrafanaSearchSchema,
+      ctx,
+    ),
+    fetchGrafanaJson(
+      "datasources",
+      new URL("/api/datasources", baseUrl),
+      GrafanaDatasourcesSchema,
+      ctx,
+    ),
   ]);
 
+  const dashboards = (rawDashboards ?? []).map((d) => ({
+    uid: d.uid,
+    title: d.title,
+    ...(d.folderTitle === undefined ? {} : { folder: d.folderTitle }),
+    url:
+      d.url?.startsWith("http") === true
+        ? d.url
+        : `${PUBLIC_GRAFANA_URL}${d.url ?? `/d/${encodeURIComponent(d.uid)}`}`,
+  }));
+
   return {
-    datasourcesCount,
+    datasourcesCount: rawDatasources?.length ?? 0,
     dashboardsCount: dashboards.length,
     dashboards,
   };
@@ -287,17 +371,20 @@ export async function collectObservabilityFacet(input: {
   grafanaApiKey?: string | undefined;
   fetchImpl?: Fetch;
   now?: Date;
+  queryTimeoutMs?: number | undefined;
 }): Promise<ObservabilityFacet> {
   const now = input.now ?? new Date();
   const fetchImpl = input.fetchImpl ?? fetch;
+  const timeoutMs = input.queryTimeoutMs ?? OBSERVABILITY_QUERY_TIMEOUT_MS;
   const [prometheus, tempo, loki, grafana] = await Promise.all([
-    collectPrometheusObservability(input.prometheus),
-    collectTempoRedObservability(input.prometheus),
-    collectLokiObservability(input.loki, now),
+    collectPrometheusObservability(input.prometheus, timeoutMs),
+    collectTempoRedObservability(input.prometheus, timeoutMs),
+    collectLokiObservability(input.loki, now, timeoutMs),
     collectGrafanaObservability({
       grafanaUrl: input.grafanaUrl,
       grafanaApiKey: input.grafanaApiKey,
       fetchImpl,
+      timeoutMs,
     }),
   ]);
 
