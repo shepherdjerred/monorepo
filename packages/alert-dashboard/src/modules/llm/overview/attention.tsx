@@ -1,6 +1,6 @@
 /** What needs a look now, each with the lens that explains it. */
 import { RouterLink } from "@shepherdjerred/console-client";
-import { State, StatusGlyph, useNow } from "@shepherdjerred/console-ui";
+import { Button, State, StatusGlyph, useNow } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -201,9 +201,20 @@ export function Attention({
         </ul>
       )}
       {missing.length === 0 ? null : (
-        <p className="llm-more llm-muted">
-          {`Not checked, because the gateway did not answer: ${missing.map(([label]) => label).join(", ")}.`}
-        </p>
+        <div className="llm-more llm-muted">
+          <span>
+            {`Not checked, because the gateway did not answer: ${missing.map(([label]) => label).join(", ")}.`}
+          </span>
+          <Button
+            onClick={() => {
+              for (const [, query] of missing) {
+                void query.refetch();
+              }
+            }}
+          >
+            Retry
+          </Button>
+        </div>
       )}
     </Panel>
   );

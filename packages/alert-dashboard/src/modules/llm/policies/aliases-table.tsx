@@ -1,11 +1,11 @@
 import {
   Chip,
   DataTable,
+  RelativeTime,
   State,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 
-import { age } from "#client/time.ts";
 import type { ModelAlias } from "#modules/llm/schema.ts";
 import { ProviderDot } from "#modules/llm/workbench/micro-bars.tsx";
 
@@ -82,7 +82,7 @@ function columns(
       key: "updated",
       header: "Changed",
       sortValue: (alias) => alias.updated_at,
-      render: (alias) => age(alias.updated_at),
+      render: (alias) => <RelativeTime value={alias.updated_at} />,
     },
   ];
 }

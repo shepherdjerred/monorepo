@@ -2,6 +2,7 @@ import {
   Banner,
   Button,
   Chip,
+  isEditableTarget,
   NavTabs,
   StatusGlyph,
   useNow,
@@ -9,7 +10,7 @@ import {
 import { routerHrefLink, RouterLink } from "@shepherdjerred/console-client";
 import { useQuery } from "@tanstack/react-query";
 import { PanelLeftIcon, XIcon } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useCallback, useId, type ReactNode } from "react";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 
@@ -160,6 +161,13 @@ function FilterTrail({
   const active = FILTER_KEYS.flatMap((key) =>
     (search[key] ?? []).map((value) => ({ key, value })),
   );
+  const clearAll = (): void => {
+    const patch: Record<string, undefined> = {};
+    for (const key of FILTER_KEYS) {
+      patch[key] = undefined;
+    }
+    update(patch);
+  };
   return (
     <ul className="llm-trail" aria-label="Active filters">
       {active.length === 0 ? <li>All traffic</li> : null}
@@ -184,6 +192,18 @@ function FilterTrail({
           </li>
         );
       })}
+      {active.length > 1 ? (
+        <li>
+          <button
+            type="button"
+            className="llm-pill"
+            data-idle=""
+            onClick={clearAll}
+          >
+            Clear all
+          </button>
+        </li>
+      ) : null}
     </ul>
   );
 }
@@ -208,12 +228,38 @@ export function LlmConsoleShell({
   readonly children: ReactNode;
 }): React.JSX.Element {
   const railId = useId();
+  const mainRef = useCallback((node: HTMLElement | null) => {
+    if (node === null) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        isEditableTarget(event.target)
+      ) {
+        return;
+      }
+      const searchInput = node.querySelector<HTMLInputElement>(
+        'input[type="search"]',
+      );
+      if (searchInput === null) return;
+      event.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+    };
+    node.ownerDocument.addEventListener("keydown", onKeyDown);
+    return () => {
+      node.ownerDocument.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
   const rail = useRailOpen();
   const { search } = useWorkbench();
   const slice = applicableFilters(search, TRAFFIC_FILTERS);
   const killSwitches = useQuery(llmKillSwitchesQuery());
   return (
-    <main className="llm-page">
+    <main ref={mainRef} className="llm-page">
       <title>{`${title} · LLM Console · Hub`}</title>
       <PageHeading
         title={title}

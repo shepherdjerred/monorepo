@@ -2,6 +2,8 @@ import {
   Banner,
   Button,
   Chip,
+  CopyButton,
+  RelativeTime,
   State,
   useNow,
 } from "@shepherdjerred/console-ui";
@@ -13,7 +15,6 @@ import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { useState } from "react";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
-import { age } from "#client/time.ts";
 
 import {
   llmPrioritiesQuery,
@@ -111,7 +112,17 @@ export function QuotaPanel(): React.JSX.Element {
   }
 
   return (
-    <Panel title="Subscription quotas" note="in Herdr's priority order">
+    <Panel
+      title="Subscription quotas"
+      note="in Herdr's priority order"
+      actions={
+        <CopyButton
+          text="toolkit llm quotas list --json"
+          label="Copy quotas CLI"
+          variant="text"
+        />
+      }
+    >
       <LoadingBlock
         values={{ quotas: quotasLoaded, priorities: prioritiesLoaded }}
         fallback={<State kind="loading">Loading subscription quotas…</State>}
@@ -203,9 +214,10 @@ export function QuotaPanel(): React.JSX.Element {
                         <div className="llm-quota-meta">
                           <span>{providerTitle(snapshot.provider)}</span>
                           <span>{snapshot.host}</span>
-                          <time dateTime={snapshot.captured_at}>
-                            {`Observed ${age(snapshot.captured_at)}`}
-                          </time>
+                          <span>
+                            {"Observed "}
+                            <RelativeTime value={snapshot.captured_at} />
+                          </span>
                           {snapshot.plan_tier !== null && (
                             <Chip>{snapshot.plan_tier}</Chip>
                           )}

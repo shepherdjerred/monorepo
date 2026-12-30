@@ -1,4 +1,4 @@
-import { IconButton } from "@shepherdjerred/console-ui";
+import { CopyButton, IconButton } from "@shepherdjerred/console-ui";
 import { XIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
@@ -6,6 +6,7 @@ import { useId, type ReactNode } from "react";
 export function ContextInspector({
   kind,
   title,
+  copyValue,
   actions,
   onClose,
   children,
@@ -13,6 +14,8 @@ export function ContextInspector({
   /** What is selected, e.g. "Session". */
   readonly kind: string;
   readonly title: string;
+  /** Value copied by the header CopyButton; defaults to `title`. */
+  readonly copyValue?: string | undefined;
   readonly actions?: ReactNode;
   readonly onClose: () => void;
   readonly children: ReactNode;
@@ -36,6 +39,11 @@ export function ContextInspector({
         <div className="llm-inspector-head">
           <span className="llm-inspector-kind">{kind}</span>
           <h2 id={headingId}>{title}</h2>
+          <CopyButton
+            text={copyValue ?? title}
+            label={`Copy ${kind.toLowerCase()} ID`}
+            variant="icon"
+          />
           {actions}
           <IconButton icon={XIcon} label={`Close ${kind}`} onClick={onClose} />
         </div>

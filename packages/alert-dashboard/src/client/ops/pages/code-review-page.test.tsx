@@ -67,6 +67,10 @@ describe("CodeReviewPage", () => {
 
     // Provider pool table
     expect(html).toContain("Provider pool");
+    expect(html).toContain("Refresh");
+    expect(html).toContain("Copy coordinator CLI");
+    expect(html).toContain("Search provider or status… (/)");
+    expect(html).toContain("Filter providers by status");
     expect(html).toContain("CodeRabbit");
     expect(html).toContain("$0 free");
     expect(html).toContain("Paid exception");

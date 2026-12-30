@@ -1,11 +1,11 @@
 import {
   Chip,
   DataTable,
+  RelativeTime,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { useMemo } from "react";
 
-import { age } from "#client/time.ts";
 import { billingModeLabel } from "#modules/llm/presentation.ts";
 import type { TraceArchiveRow } from "#modules/llm/schema.ts";
 import {
@@ -41,7 +41,11 @@ function traceColumns(options: {
           >
             {row.caller}
           </button>
-          <small>{`${row.host} · ${age(row.started_at)} · ${row.trace_id.slice(0, 12)}`}</small>
+          <small>
+            {`${row.host} · `}
+            <RelativeTime value={row.started_at} />
+            {` · ${row.trace_id.slice(0, 12)}`}
+          </small>
         </span>
       ),
     },
@@ -137,7 +141,7 @@ export function FlatTraces({
       searchText={(row) =>
         `${row.caller} ${row.host} ${row.model} ${row.trace_id} ${row.session_id ?? ""}`
       }
-      searchPlaceholder="Search loaded requests"
+      searchPlaceholder="Search loaded requests (/)"
       emptyMessage="No archived requests match this slice."
     />
   );

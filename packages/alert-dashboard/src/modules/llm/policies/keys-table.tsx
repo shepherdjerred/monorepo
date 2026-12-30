@@ -2,11 +2,12 @@
 import {
   Chip,
   DataTable,
+  RelativeTime,
   State,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 
-import { age, clockTime } from "#client/time.ts";
+import { clockTime } from "#client/time.ts";
 import { formatInt } from "#modules/llm/presentation.ts";
 import type { BudgetPolicy, VirtualKeyRecord } from "#modules/llm/schema.ts";
 import { formatRecordedUsd } from "#modules/llm/trace-cost.ts";
@@ -179,11 +180,16 @@ function columns(
           <span className="llm-two-lines">
             <Chip severity={severity}>{label}</Chip>
             <small>
-              {key.last_used_at === undefined
-                ? "use unknown"
-                : key.last_used_at === null
-                  ? "never used"
-                  : `used ${age(key.last_used_at)}`}
+              {key.last_used_at === undefined ? (
+                "use unknown"
+              ) : key.last_used_at === null ? (
+                "never used"
+              ) : (
+                <>
+                  {"used "}
+                  <RelativeTime value={key.last_used_at} />
+                </>
+              )}
             </small>
           </span>
         );
@@ -233,7 +239,7 @@ export function KeysTable({
           ...(key.tags ?? []),
         ].join(" ")
       }
-      searchPlaceholder="Search keys"
+      searchPlaceholder="Search keys (/)"
       keyboardNavigation
       onCurrentRowChange={onOpen}
       exportFilename="llm-virtual-keys"

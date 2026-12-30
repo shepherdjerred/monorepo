@@ -1,9 +1,8 @@
 /** The price catalog beside what was really used, and what it lacks. */
 import { RouterLink } from "@shepherdjerred/console-client";
-import { Chip } from "@shepherdjerred/console-ui";
+import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
-import { age } from "#client/time.ts";
 import { LlmConsoleShell } from "#modules/llm/layout.tsx";
 import { formatInt, providerTitle } from "#modules/llm/presentation.ts";
 import { catalogQuery } from "#modules/llm/reports/api.ts";
@@ -54,7 +53,8 @@ function Unmapped({
             <ProviderDot provider={row.provider} />
             <RouterLink href={requestsHref(row.model)}>{row.model}</RouterLink>
             <span className="llm-muted">
-              {`${providerTitle(row.provider)}, ${formatInt(row.request_count)} requests, last used ${age(row.last_seen_at)}`}
+              {`${providerTitle(row.provider)}, ${formatInt(row.request_count)} requests, last used `}
+              <RelativeTime value={row.last_seen_at} />
             </span>
           </li>
         ))}

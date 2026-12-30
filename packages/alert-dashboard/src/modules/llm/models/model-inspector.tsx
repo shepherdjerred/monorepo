@@ -1,9 +1,13 @@
 /** One catalog entry: every price it has, and how it was used in 30 days. */
-import { Chip, DescriptionList, State } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  DescriptionList,
+  RelativeTime,
+  State,
+} from "@shepherdjerred/console-ui";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useQuery } from "@tanstack/react-query";
 
-import { age } from "#client/time.ts";
 import { llmAliasesQuery } from "#modules/llm/api.ts";
 import { chainOf } from "#modules/llm/policies/alias-form.ts";
 import { formatInt, providerTitle } from "#modules/llm/presentation.ts";
@@ -82,7 +86,7 @@ function usageFacts(row: ObservedModel) {
       label: "First token, p50 / p95",
       value: `${formatMs(row.ttft_ms_p50)} / ${formatMs(row.ttft_ms_p95)}`,
     },
-    { label: "Last used", value: age(row.last_seen_at) },
+    { label: "Last used", value: <RelativeTime value={row.last_seen_at} /> },
   ];
 }
 
@@ -199,6 +203,7 @@ export function ModelInspector({
     <ContextInspector
       kind="Model"
       title={entry?.displayName ?? id}
+      copyValue={id}
       actions={
         entry?.pricingOnly === true ? <Chip>Price only</Chip> : undefined
       }
