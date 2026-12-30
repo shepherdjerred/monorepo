@@ -500,6 +500,22 @@ describe("a Merge Train", () => {
     }
   }, 60_000);
 
+  test("a later member pruning a stale declaration lets earlier train members pass", async () => {
+    fixture.git("switch", "--quiet", "main");
+    await commit({ "config/large-changes/stale.json": declaration() });
+    for (let index = 0; index < STALE_DECLARATION_COMMITS; index += 1) {
+      await commit({ [`packages/a/src/main-${String(index)}.ts`]: lines(1) });
+    }
+    const one = await pullRequest("one", 10);
+    await pullRequest("two", 10);
+    fixture.git("rm", "--quiet", "config/large-changes/stale.json");
+    const two = fixture.commit("prune stale declaration");
+    assemble([one, two]);
+    const { code, output } = await check(TRAIN);
+    expect(output).toMatch(/PR #1: 10 .*: ok\n.*PR #2: 10 .*: ok$/u);
+    expect(code).toBe(0);
+  });
+
   test("a push to main is not judged again", async () => {
     await commit({ "packages/a/src/new.ts": lines(3001) });
     const { code, output } = await check({

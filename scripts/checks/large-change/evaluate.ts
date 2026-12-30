@@ -109,22 +109,24 @@ function declarationViolations(
  * Every broken rule. Only a declaration file this change adds covers it: one
  * that its parent already has was written for another change.
  */
-function evaluate(measured: Measured): string[] {
+function evaluate(measured: Measured, checkStale: boolean): string[] {
   const atBase = new Set(measured.declarationsAtBase.map(({ path }) => path));
   const added = measured.declarationsAtHead.filter(
     ({ path }) => !atBase.has(path),
   );
   const [declaration, ...extra] = added;
   if (declaration === undefined) {
-    const stale = measured.keptDeclarationAges
-      .filter(
-        ({ commitsBehindBase }) =>
-          commitsBehindBase >= STALE_DECLARATION_COMMITS,
-      )
-      .map(
-        ({ path, commitsBehindBase }) =>
-          `Delete ${path}: its declaring change already merged (${String(commitsBehindBase)} commits ago on base), and Git history keeps it.`,
-      );
+    const stale = checkStale
+      ? measured.keptDeclarationAges
+          .filter(
+            ({ commitsBehindBase }) =>
+              commitsBehindBase >= STALE_DECLARATION_COMMITS,
+          )
+          .map(
+            ({ path, commitsBehindBase }) =>
+              `Delete ${path}: its declaring change already merged (${String(commitsBehindBase)} commits ago on base), and Git history keeps it.`,
+          )
+      : [];
     return needsDeclaration(measured) ? [missing(measured), ...stale] : stale;
   }
   if (extra.length > 0)
@@ -146,7 +148,7 @@ export async function judgeChanges(
   { json, log }: { json: boolean; log: (line: string) => void },
 ): Promise<number> {
   let failed = 0;
-  for (const change of changes) {
+  for (const [index, change] of changes.entries()) {
     const measured = await measureChange(repoRoot, change);
     if (json) {
       const { files, addedSourceLines, createdWorkspaces } = measured;
@@ -155,7 +157,7 @@ export async function judgeChanges(
       log(JSON.stringify(summary, null, 2));
       continue;
     }
-    const violations = evaluate(measured);
+    const violations = evaluate(measured, index === changes.length - 1);
     if (violations.length === 0) {
       log(`${CHECK_NAME}: ${change.label}: ${describe(measured)}: ok`);
       continue;
