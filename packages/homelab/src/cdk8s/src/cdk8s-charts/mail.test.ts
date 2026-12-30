@@ -87,12 +87,12 @@ const MailDeploymentSpecSchema = z.object({
   }),
 });
 
-describe("createMailChart PostgreSQL and cutover wiring", () => {
+describe("createMailChart PostgreSQL wiring", () => {
   beforeEach(() => {
     resetProbeRegistry();
   });
 
-  it("provisions 32Gi mail-postgresql, migrates and imports read-only mail-data before start, and removes MAIL_DATABASE_PATH", () => {
+  it("provisions 32Gi mail-postgresql, migrates before start, and omits legacy SQLite PVC and importer", () => {
     const rendered = renderActiveMailByKind();
 
     expect(rendered.one("postgresql", "mail-postgresql")?.spec).toMatchObject({
@@ -102,13 +102,7 @@ describe("createMailChart PostgreSQL and cutover wiring", () => {
       databases: { mail_db: "mail" },
     });
     expect(rendered.one("NetworkPolicy", "mail-pg-netpol")).toBeDefined();
-
-    // Existing SQLite PVC is preserved until step-2 cleanup after live cutover + backup.
-    expect(
-      rendered.one("PersistentVolumeClaim", "mail-data")?.spec,
-    ).toMatchObject({
-      resources: { requests: { storage: "2Gi" } },
-    });
+    expect(rendered.one("PersistentVolumeClaim", "mail-data")).toBeUndefined();
 
     const podSpec = MailDeploymentSpecSchema.parse(
       rendered.one("Deployment")?.spec,
@@ -116,26 +110,11 @@ describe("createMailChart PostgreSQL and cutover wiring", () => {
     expect(podSpec.strategy.type).toBe("Recreate");
     expect(
       podSpec.template.spec.initContainers.map((container) => container.name),
-    ).toEqual(["prisma-migrate", "sqlite-import"]);
+    ).toEqual(["prisma-migrate"]);
     expect(podSpec.template.spec.initContainers[0]?.command).toEqual([
       "/usr/local/bin/mail",
       "--migrate",
     ]);
-    expect(podSpec.template.spec.initContainers[1]?.command).toEqual([
-      "/usr/local/bin/mail",
-      "--import-sqlite",
-      "--from",
-      "/var/lib/mail/mail.sqlite",
-      "--cutover",
-    ]);
-    expect(podSpec.template.spec.initContainers[1]?.volumeMounts).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          mountPath: "/var/lib/mail",
-          readOnly: true,
-        }),
-      ]),
-    );
 
     const credentials =
       "mail.mail-postgresql.credentials.postgresql.acid.zalan.do";

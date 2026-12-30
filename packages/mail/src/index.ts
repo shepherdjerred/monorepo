@@ -1,6 +1,5 @@
 import { runWithConsoleErrorReporting } from "@shepherdjerred/console-server";
 import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
-import { runMailSqliteImportCli } from "./migration/import-sqlite.ts";
 import { resolveMailMigrationsDir, runMailSmoke } from "./smoke.ts";
 
 async function startMailMain(): Promise<void> {
@@ -39,10 +38,6 @@ if (process.argv.includes("--smoke")) {
     serviceName: "mail",
     migrationsDir: resolveMailMigrationsDir(),
   });
-} else if (process.argv.includes("--import-sqlite")) {
-  await runMailSqliteImportCli(
-    process.argv.slice(2).filter((arg) => arg !== "--import-sqlite"),
-  );
 } else {
   await startMailMain();
 }
