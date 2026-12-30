@@ -1428,7 +1428,7 @@
     "packages/tasknotes-web/src/sync/outbox-compaction.ts": 439,
     "packages/tasknotes-web/src/sync/workspace-engine.ts": 490,
     "packages/tasknotes-web/src/sync/workspace-idb.ts": 420,
-    "packages/tasknotes-web/src/ui/tasks/task-row.tsx": 438,
+    "packages/tasknotes-web/src/ui/tasks/task-row.tsx": 431,
     "packages/tasknotes-web/src/ui/workspace-screen.tsx": 454,
     "packages/tasknotes-web/src/workspace/capture-parser.ts": 425,
     "packages/tasknotes-web/src/workspace/capture.tsx": 407,

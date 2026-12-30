@@ -211,6 +211,17 @@
     overflow-x: auto;
   }
 
+  button.ar-md-mermaid-surface {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: inherit;
+    font: inherit;
+    color: inherit;
+  }
+
   .ar-md-mermaid[data-zoomable="true"] .ar-md-mermaid-surface {
     cursor: zoom-in;
   }

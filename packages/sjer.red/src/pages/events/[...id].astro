@@ -26,7 +26,11 @@ const { Content } = await render(entry);
 ---
 
 <Base title={title} description={description ?? title} openGraphType="article">
-  <div class="flex place-content-center bg-neutral-100 text-black dark:bg-black dark:text-white">
+  <main
+    id="main"
+    tabindex="-1"
+    class="flex place-content-center bg-neutral-100 text-black dark:bg-black dark:text-white"
+  >
     <article class="prose mt-10 mb-10 ml-8 mr-8 dark:prose-invert">
       <hgroup>
         <h1 class="m-0">{title}</h1>
@@ -59,7 +63,7 @@ const { Content } = await render(entry);
       <Content />
       {rsvp && <RSVP />}
     </article>
-  </div>
+  </main>
 </Base>
 
 <style>
