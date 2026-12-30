@@ -10,8 +10,13 @@ type Props = ComponentProps<typeof Base>;
 <Base {...Astro.props}>
   <FooterWrapper>
     <Navbar />
-    <div transition:animate="fade" class="bg-gray-100 dark:bg-black">
+    <main
+      id="main"
+      tabindex="-1"
+      transition:animate="fade"
+      class="bg-gray-100 dark:bg-black"
+    >
       <slot />
-    </div>
+    </main>
   </FooterWrapper>
 </Base>

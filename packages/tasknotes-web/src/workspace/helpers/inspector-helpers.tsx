@@ -174,13 +174,29 @@ export function TaskDescription({
             }}
           />
         </>
-      ) : (
-        <div
+      ) : canWrite && description.trim() === "" ? (
+        <button
+          type="button"
           className="feature-markdown"
+          style={{
+            display: "block",
+            inlineSize: "100%",
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            textAlign: "left",
+            font: "inherit",
+            color: "inherit",
+            cursor: "pointer",
+          }}
           onClick={() => {
-            if (canWrite && description.trim() === "") setEditing(true);
+            setEditing(true);
           }}
         >
+          <span className="feature-note">No description yet.</span>
+        </button>
+      ) : (
+        <div className="feature-markdown">
           {description.trim() === "" ? (
             <p className="feature-note">No description yet.</p>
           ) : (

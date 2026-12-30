@@ -149,7 +149,7 @@ export function MermaidBlock({
   deltaFlash = false,
 }: MermaidBlockProps): React.JSX.Element {
   const reactId = useId();
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
   const onRenderedRef = useRef(onRendered);
   onRenderedRef.current = onRendered;
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -281,12 +281,13 @@ export function MermaidBlock({
 
   const readySvg = state.status === "ready" ? state.svg : null;
   const canZoom = !showSource && readySvg !== null && onZoom !== undefined;
+  const isZoomable = canZoom && !commentMode;
 
   return (
     <figure
       className={`ar-md-mermaid${flashClass}`}
       data-testid="markdown-mermaid-figure"
-      data-zoomable={canZoom && !commentMode}
+      data-zoomable={isZoomable}
       {...flashProps}
     >
       <MermaidToolbar
@@ -308,15 +309,25 @@ export function MermaidBlock({
         </div>
       ) : readySvg === null ? (
         <State kind="loading">Rendering diagram…</State>
+      ) : isZoomable ? (
+        <button
+          type="button"
+          className="ar-md-mermaid-surface"
+          data-testid="markdown-mermaid"
+          aria-label="Zoom Mermaid diagram"
+          ref={(element) => {
+            containerRef.current = element;
+          }}
+          onClick={() => {
+            onZoom(readySvg);
+          }}
+        />
       ) : (
         <div
           className="ar-md-mermaid-surface"
           data-testid="markdown-mermaid"
-          ref={containerRef}
-          onClick={() => {
-            if (!commentMode && onZoom !== undefined) {
-              onZoom(readySvg);
-            }
+          ref={(element) => {
+            containerRef.current = element;
           }}
         />
       )}

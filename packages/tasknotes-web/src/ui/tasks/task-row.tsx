@@ -350,14 +350,6 @@ export function TaskRow(props: {
       onDragOver={props.onDragOver}
       onDrop={props.onDrop}
       onDragEnd={props.onDragEnd}
-      onClick={(event) => {
-        if (
-          (event.metaKey || event.ctrlKey || event.shiftKey) &&
-          props.onSelectClick(props.task, event)
-        ) {
-          event.preventDefault();
-        }
-      }}
     >
       <div className="task-row-content">
         <TaskRowGutter
@@ -382,6 +374,7 @@ export function TaskRow(props: {
             onActivate={() => {
               props.onOpen(props.task);
             }}
+            onModifierClick={(event) => props.onSelectClick(props.task, event)}
           >
             <span className="task-line">
               <span className="task-title">{props.task.title}</span>

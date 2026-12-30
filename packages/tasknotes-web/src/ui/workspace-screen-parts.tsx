@@ -151,20 +151,29 @@ export function WorkspaceInspectorModal(props: {
   detailRef: RefObject<HTMLElement | null>;
 }) {
   return (
-    <div
-      className="task-detail-backdrop"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          props.onCloseInspector();
-        }
-      }}
-    >
+    <div className="task-detail-backdrop">
+      <button
+        type="button"
+        className="task-detail-backdrop-dismiss"
+        aria-label="Close task details"
+        tabIndex={-1}
+        style={{
+          position: "absolute",
+          inset: 0,
+          border: 0,
+          padding: 0,
+          background: "transparent",
+          cursor: "default",
+        }}
+        onClick={props.onCloseInspector}
+      />
       <section
         className="task-detail"
         id="task-detail"
         ref={props.detailRef}
         tabIndex={-1}
         aria-label="Task details"
+        style={{ position: "relative", zIndex: 1 }}
       >
         {props.error === null ? null : (
           <p className="alert workspace-alert detail-alert" role="alert">

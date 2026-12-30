@@ -1,4 +1,9 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import {
+  useId,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { dayNumber, type CivilDay } from "#workspace/civil-day.ts";
 import type { Destination } from "#workspace/workspace.ts";
 import { Icon, TodayCalendarIcon } from "./icons.tsx";
@@ -35,6 +40,7 @@ export function WorkspaceLink(props: {
   taskId?: string | undefined;
   children: ReactNode;
   onActivate: () => void;
+  onModifierClick?: ((event: MouseEvent) => boolean) | undefined;
 }) {
   const attributes = {
     "aria-current": props.current === true ? ("page" as const) : undefined,
@@ -44,7 +50,20 @@ export function WorkspaceLink(props: {
   };
   if (props.href === undefined) {
     return (
-      <button type="button" {...attributes} onClick={props.onActivate}>
+      <button
+        type="button"
+        {...attributes}
+        onClick={(event) => {
+          if (
+            (event.metaKey || event.ctrlKey || event.shiftKey) &&
+            props.onModifierClick?.(event) === true
+          ) {
+            event.preventDefault();
+            return;
+          }
+          props.onActivate();
+        }}
+      >
         {props.children}
       </button>
     );
@@ -54,6 +73,13 @@ export function WorkspaceLink(props: {
       href={props.href}
       {...attributes}
       onClick={(event) => {
+        if (
+          (event.metaKey || event.ctrlKey || event.shiftKey) &&
+          props.onModifierClick?.(event) === true
+        ) {
+          event.preventDefault();
+          return;
+        }
         if (
           event.defaultPrevented ||
           event.button !== 0 ||

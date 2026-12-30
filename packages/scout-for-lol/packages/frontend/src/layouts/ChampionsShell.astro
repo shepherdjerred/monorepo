@@ -16,7 +16,7 @@ const { title, description } = Astro.props;
 <Layout title={title} description={description}>
   <div class="champions-page">
     <Navbar activePage="champions" />
-    <main class="champions-main">
+    <main id="main" tabindex="-1" class="champions-main">
       <div class="champions-wrap">
         <slot />
       </div>
