@@ -20,13 +20,13 @@
     font-size: var(--ui-text-xl);
     margin: 0;
   }
-  .mq-story time,
+  .mq-story-updated,
   .mq-history-head strong,
   .mq-run-track small {
     color: var(--ui-muted);
     font-size: var(--ui-text-sm);
   }
-  .mq-story time {
+  .mq-story-updated {
     margin-left: auto;
     white-space: nowrap;
   }
@@ -117,7 +117,7 @@
     margin: 0;
   }
   @container mq (max-width:690px) {
-    .mq-story time {
+    .mq-story-updated {
       display: none;
     }
     .mq-story {

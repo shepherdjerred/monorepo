@@ -143,6 +143,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    min-block-size: 24px;
     color: var(--ui-ink);
     font-weight: var(--ui-weight-medium);
     text-decoration: none;

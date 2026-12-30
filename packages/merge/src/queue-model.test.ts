@@ -14,6 +14,7 @@ import {
   trainMemberStats,
   trainStateTone,
 } from "./queue-model.ts";
+import { batchCliCommand } from "./inspector.tsx";
 import { mergeSelection } from "./client/selection.ts";
 
 const batch: MergeStatus = {
@@ -281,4 +282,33 @@ test("deep-link selection parses MB-N and MT-N query params and preserves unrela
     "?foo=1",
   );
   expect(mergeSelection.formatSearch("?selected=MT-9", null)).toBe("");
+});
+
+test("batchCliCommand selects wait for active batches and status for terminal or needs-action batches", () => {
+  expect(batchCliCommand(batch)).toEqual({
+    command: "toolkit merge wait MB-123",
+    label: "Copy wait command",
+  });
+  expect(batchCliCommand({ ...batch, state: "checking" })).toEqual({
+    command: "toolkit merge wait MB-123",
+    label: "Copy wait command",
+  });
+  expect(
+    batchCliCommand({ ...batch, state: "needs-action", needsAction: true }),
+  ).toEqual({
+    command: "toolkit merge status MB-123",
+    label: "Copy status command",
+  });
+  expect(
+    batchCliCommand({ ...batch, state: "merged", terminal: true }),
+  ).toEqual({
+    command: "toolkit merge status MB-123",
+    label: "Copy status command",
+  });
+  expect(
+    batchCliCommand({ ...batch, state: "cancelled", terminal: true }),
+  ).toEqual({
+    command: "toolkit merge status MB-123",
+    label: "Copy status command",
+  });
 });

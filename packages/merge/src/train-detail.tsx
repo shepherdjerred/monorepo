@@ -1,4 +1,9 @@
-import { Button, ButtonLink, Chip } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  ButtonLink,
+  Chip,
+  RelativeTime,
+} from "@shepherdjerred/console-ui";
 import type {
   MergeTrainMember,
   MergeTrainStatus,
@@ -20,7 +25,6 @@ import {
   memberStatusLabels,
   memberStatusTone,
   pipelineNumberFromUrl,
-  timestamp,
   trainStateTone,
   type Pulls,
 } from "./queue-model.ts";
@@ -227,9 +231,9 @@ export function TrainDetail({
             <ArrowUpRight size={13} aria-hidden />
           </ButtonLink>
         )}
-        <time dateTime={train.updatedAt}>
-          Updated {timestamp(train.updatedAt)}
-        </time>
+        <span>
+          Updated <RelativeTime value={train.updatedAt} />
+        </span>
       </div>
 
       <ol

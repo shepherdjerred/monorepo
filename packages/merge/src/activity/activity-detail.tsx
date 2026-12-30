@@ -1,4 +1,9 @@
-import { Button, ButtonLink, Combobox } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  ButtonLink,
+  Combobox,
+  RelativeTime,
+} from "@shepherdjerred/console-ui";
 import type { ActivityRun } from "@shepherdjerred/ops-model/merge-activity.ts";
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
 import {
@@ -156,7 +161,9 @@ export function Summary(props: Detail & { asOf: string }) {
         <h2 aria-live="polite">{title}</h2>
         {reason !== null && reason !== undefined ? <p>{reason}</p> : null}
       </div>
-      <time dateTime={props.asOf}>Updated {timestamp(props.asOf)}</time>
+      <span className="mq-story-updated">
+        Updated <RelativeTime value={props.asOf} />
+      </span>
     </div>
   );
 }
