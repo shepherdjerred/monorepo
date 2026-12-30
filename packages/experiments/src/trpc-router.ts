@@ -12,6 +12,7 @@ import {
   EvidenceExperimentSchema,
   ExperimentListQuerySchema,
   ExperimentRefSchema,
+  ExperimentRetention,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
@@ -150,6 +151,9 @@ export const experimentsRouter = router({
       .mutation(({ ctx, input: { id, input } }) =>
         commit(ctx, { id, command: { kind: "review", input } }),
       ),
+    retention: operatorProcedure
+      .input(ExperimentRetention.input)
+      .mutation(({ ctx, input }) => ctx.store.prune(input, ctx.now())),
   }),
 });
 

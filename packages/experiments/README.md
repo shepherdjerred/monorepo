@@ -50,6 +50,34 @@ release of every caller below.
 | Hub's REST proxy (`/api/experiments`)          | the collection and item routes, kept until Hub's deployed browser bundle no longer calls them |
 | Anything outside this repository               | the same routes; none known                                                                   |
 
+## Retention
+
+Old terminal experiments can be pruned in bounded batches through tRPC
+(`experiments.retention`) or REST (`POST /api/v1/experiments/retention`). Both
+require an authenticated operator, Hub service credential with verified
+operator header, or Toolkit machine token.
+
+- **Dry-run by default:** `dryRun` defaults to `true`. Calling with `{}`
+  reports eligible candidates without deleting any rows. Pass `"dryRun": false`
+  explicitly to delete.
+- **Bounded batch draining:** `batchSize` defaults to `100` (max `500`),
+  oldest-updated first. Responses return `candidateCount`, `deletedCount`,
+  `hasMore`, and up to 20 `sampleIds`. When `hasMore` is `true`, repeat the
+  call until `hasMore` becomes `false`.
+- **Protected records:** Only `decided` and `discarded` experiments whose
+  `updatedAt` is strictly older than `retentionDays` (default `90`, range
+  `1`–`3650`) are eligible. `draft` and `running` experiments are never
+  deleted. Experiments with any `link` event (Tracker issue, feature flag, or
+  URL/PR) or any `evidence` event carrying a `link` or `flagChange` are also
+  protected.
+- **Per-call exclusions:** `excludeIds` accepts up to `500` UUIDs or `EXP-N`
+  identifiers to skip for that invocation only; exclusions are not persisted
+  across calls.
+- **Concurrency safety:** On PostgreSQL, live deletes lock candidate rows with
+  `FOR UPDATE SKIP LOCKED` inside a transaction, re-verify eligibility and link
+  protections under the lock, and delete each experiment's mutation history
+  before removing the experiment row.
+
 ## Development
 
 ```bash

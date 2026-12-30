@@ -27,6 +27,7 @@ import {
   EXPERIMENTS_REVIEW_SUMMARY_PATH,
   ExperimentListQuerySchema,
   ExperimentRefSchema,
+  ExperimentRetention,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
@@ -259,6 +260,9 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       }),
       201,
     ),
+  );
+  api.post("/retention", async (c) =>
+    c.json(await store.prune(await json(c, ExperimentRetention.input), now())),
   );
   api.patch("/:id", async (c) =>
     c.json(
