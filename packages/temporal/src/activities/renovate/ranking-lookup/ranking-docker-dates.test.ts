@@ -118,6 +118,33 @@ describe("Docker digest publication dates", () => {
   });
 
   test.each([
+    ["ghcr.io", "maintainerr/maintainerr"],
+    ["ghcr.io", "jkroepke/kube-webhook-certgen"],
+    ["ghcr.io", "oliver006/redis_exporter"],
+    ["quay.io", "kiwigrid/k8s-sidecar"],
+  ])(
+    "dates %s/%s only when its Docker Hub mirror agrees",
+    async (host, name) => {
+      const report = dockerReport(
+        [{ updateType: "minor", newValue: "1.2.0" }],
+        {
+          depName: name,
+          packageName: name,
+          registryUrls: [`https://${host}/`],
+        },
+      );
+      const requests: { url: string; headers: Headers }[] = [];
+      const matched = await bakes(report, hub(proposed, undefined, requests));
+      expect(requests.map(({ url }) => new URL(url).pathname)).toEqual([
+        `/v2/repositories/${name}/tags/1.2.0`,
+      ]);
+      expect(matched.bakes[0]?.state).toBe("ready");
+      const mismatched = await bakes(report, hub(rebuilt));
+      expect(mismatched.bakes[0]?.state).toBe("unknown");
+    },
+  );
+
+  test.each([
     ["a failed request", () => Promise.reject(new Error("offline"))],
     [
       "an undated tag",
