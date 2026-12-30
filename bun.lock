@@ -2055,7 +2055,7 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/llm-models": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
-        "@tsconfig/node-lts": "^24.0.0",
+        "@tsconfig/node-lts": "^26.0.1",
         "@tsconfig/recommended": "^1.0.13",
         "@tsconfig/strictest": "^2.0.8",
         "@types/bun": "1.5.0",
@@ -9880,8 +9880,6 @@
     "@shadcn/registry/type-fest": ["type-fest@4.41.0", "", {}, "sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA=="],
 
     "@shadcn/registry/undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
-
-    "@shepherdjerred/llm-policy/@tsconfig/node-lts": ["@tsconfig/node-lts@24.0.1", "", {}, "sha512-xo+1KtV5zVb90fyyeglG1n5cqg3cQXLlCkEpLptYlZUNk28xmwhuD5GmxoXwmrVtUTvaMyclun9kAd0TK7H+Pg=="],
 
     "@shuding/opentype.js/fflate": ["fflate@0.7.3", "", {}, "sha512-0Zz1jOzJWERhyhsimS54VTqOteCNwRtIlh8isdL0AXLo0g7xNTfTL7oWrkmCnPhZGocKIkWHBistBrrpoNH3aw=="],
 

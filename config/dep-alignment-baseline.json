@@ -696,48 +696,6 @@
       ],
       "^11.18.0": ["packages/console-client/package.json#dependencies"]
     },
-    "@tsconfig/node-lts": {
-      "^24.0.0": ["packages/llm-policy/package.json#devDependencies"],
-      "^26.0.1": [
-        "packages/agent-identity/package.json#devDependencies",
-        "packages/analytics-client/package.json#devDependencies",
-        "packages/architecture/package.json#devDependencies",
-        "packages/better-skill-capped-manifest/package.json#devDependencies",
-        "packages/bugsink-config/package.json#devDependencies",
-        "packages/config/package.json#devDependencies",
-        "packages/console-audit/package.json#devDependencies",
-        "packages/console-client/package.json#devDependencies",
-        "packages/console-server/package.json#devDependencies",
-        "packages/console-ui/package.json#devDependencies",
-        "packages/facet-protocol/package.json#devDependencies",
-        "packages/feature-flags/package.json#devDependencies",
-        "packages/glitter-boys-launcher/package.json#devDependencies",
-        "packages/glitter-context/package.json#devDependencies",
-        "packages/glitter/package.json#devDependencies",
-        "packages/llm-models/package.json#devDependencies",
-        "packages/llm-observability/package.json#devDependencies",
-        "packages/llm-runtime/package.json#devDependencies",
-        "packages/loaded/package.json#devDependencies",
-        "packages/native-release/package.json#devDependencies",
-        "packages/ops-clients/package.json#devDependencies",
-        "packages/ops-model/package.json#devDependencies",
-        "packages/pr-fleet-controller/package.json#devDependencies",
-        "packages/release-tools/package.json#devDependencies",
-        "packages/s3-signed-request/package.json#devDependencies",
-        "packages/storm-brain/package.json#devDependencies",
-        "packages/storm-forum/package.json#devDependencies",
-        "packages/storm-theme/package.json#devDependencies",
-        "packages/tasknotes-macos/package.json#devDependencies",
-        "packages/tasknotes-windows/package.json#devDependencies",
-        "packages/temporal-observability/package.json#devDependencies",
-        "packages/temporal/package.json#devDependencies",
-        "packages/text/package.json#devDependencies",
-        "packages/version-catalog/package.json#devDependencies",
-        "packages/voice-assistant/package.json#devDependencies",
-        "packages/windows-cross-compiler/package.json#devDependencies",
-        "packages/woodpecker-config-extension/package.json#devDependencies"
-      ]
-    },
     "@vitejs/plugin-react": {
       "^6.0.0": [
         "packages/scout-for-lol/packages/app/package.json#devDependencies"
