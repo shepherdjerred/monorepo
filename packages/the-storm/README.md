@@ -2123,6 +2123,13 @@ as its lowercase id, so adding one needs no migration. Feedback tickets never
 breach the agent sweep's `slaAfterMinutes`, so they are not escalated and do
 not DM the owner a second time; the sweep still re-drives an untriaged one.
 
+Ticket and comment number counters are seeded from existing SQLite rows and
+keep their high-water marks through player erasure. Support case links pair
+the assigned Support case ID with the server, ticket number and original
+creation time. The creation time distinguishes historical tickets assigned
+the same number. The Support requester adapter qualifies the player UUID by
+server before querying Support.
+
 The economy keeps one balance per account and currency. `CurrencyId` names
 them: `crystals`, the survival currency every shop, town, quest, track,
 arena and teleport uses, and `snd_credits`, Search and Destroy credits. Amounts are

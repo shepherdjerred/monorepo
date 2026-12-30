@@ -1,9 +1,12 @@
 package com.shepherdjerred.thestorm.tickets.adapter.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.LegacyTicket;
+import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
 import com.shepherdjerred.thestorm.tickets.domain.CommentDraft;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
 import com.shepherdjerred.thestorm.tickets.domain.TicketCategory;
@@ -19,6 +22,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,18 +89,74 @@ final class JooqTicketStoreTest {
   }
 
   @Test
-  void idsAssignInOrderAcrossRestartsOfTheCounter() throws Exception {
+  void erasureDoesNotReleaseTicketOrCommentNumbers() throws Exception {
+    var first =
+        store
+            .insert(new TicketDraft(ALICE, TicketCategory.CHAT, "spam", Optional.empty()), NOW)
+            .get(5, TimeUnit.SECONDS);
+    var firstComment =
+        store
+            .addComment(first.id(), new CommentDraft(ALICE, false, "more detail"), NOW)
+            .get(5, TimeUnit.SECONDS);
+    new JooqPlayerReset(database).reset(ALICE).get(5, TimeUnit.SECONDS);
+    assertThat(store.list(TicketFilter.all()).get(5, TimeUnit.SECONDS)).isEmpty();
+
+    var otherServer = new JooqTicketStore(database, "other");
+    var second =
+        otherServer
+            .insert(new TicketDraft(BOB, TicketCategory.THEFT, "stolen", Optional.empty()), NOW)
+            .get(5, TimeUnit.SECONDS);
+    var secondComment =
+        otherServer
+            .addComment(second.id(), new CommentDraft(BOB, false, "more detail"), NOW)
+            .get(5, TimeUnit.SECONDS);
+
+    assertThat(second.id()).isGreaterThan(first.id());
+    assertThat(secondComment.id()).isGreaterThan(firstComment.id());
+  }
+
+  @Test
+  void idsAreConsecutiveAcrossStoreInstances() throws Exception {
     var first =
         store
             .insert(new TicketDraft(ALICE, TicketCategory.CHAT, "spam", Optional.empty()), NOW)
             .get(5, TimeUnit.SECONDS);
     var second =
-        store
+        new JooqTicketStore(database, "test")
             .insert(new TicketDraft(BOB, TicketCategory.THEFT, "stolen", Optional.empty()), NOW)
             .get(5, TimeUnit.SECONDS);
 
     assertThat(first.id()).isEqualTo(1);
     assertThat(second.id()).isEqualTo(2);
+  }
+
+  @Test
+  void supportLinksSurviveErasureWithoutMatchingAnotherServerOrIncarnation() throws Exception {
+    var original =
+        store
+            .insert(new TicketDraft(ALICE, TicketCategory.CHAT, "spam", Optional.empty()), NOW)
+            .get(5, TimeUnit.SECONDS);
+    var key = LegacyTicket.from(original);
+    var links = new JooqSupportTicketLinks(database);
+    var remote = new CaseId("SUP-61");
+    var receipt = links.link(key, remote).get(5, TimeUnit.SECONDS);
+    assertThat(links.link(key, remote).get(5, TimeUnit.SECONDS)).isEqualTo(receipt);
+    assertThatThrownBy(() -> links.link(key, new CaseId("SUP-62")).get(5, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .hasRootCauseMessage("Legacy ticket already has a different Support case");
+
+    new JooqPlayerReset(database).reset(ALICE).get(5, TimeUnit.SECONDS);
+    var restarted = new JooqSupportTicketLinks(database);
+    assertThat(restarted.find(key).get(5, TimeUnit.SECONDS)).contains(receipt);
+    var reused = new LegacyTicket("test", key.number(), key.createdMillis() + 1);
+    var other = new LegacyTicket("other", key.number(), key.createdMillis());
+    assertThat(reused.submissionId()).isNotEqualTo(key.submissionId());
+    assertThat(other.submissionId()).isNotEqualTo(key.submissionId());
+    assertThat(restarted.find(reused).get(5, TimeUnit.SECONDS)).isEmpty();
+    assertThat(restarted.find(other).get(5, TimeUnit.SECONDS)).isEmpty();
+    assertThatThrownBy(() -> restarted.link(key, remote).get(5, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .hasRootCauseMessage("Legacy ticket changed before the Support link was saved");
   }
 
   @Test
