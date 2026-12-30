@@ -18,6 +18,7 @@ import {
   CreateTrackerIssueInputSchema,
   EventListQuerySchema,
   IssueListQuerySchema,
+  RetentionPolicyInputSchema,
   UpdateIssueStateInputSchema,
   UpdateProjectInputSchema,
   type Viewer,
@@ -110,6 +111,38 @@ function failureResponse(c: AdminContext, error: unknown): Response {
       : { error: error.message, current: error.current },
     FAILURE_STATUS[error.kind],
   );
+}
+
+async function handleRunRetention(
+  c: AdminContext,
+  deps: AdminApiDeps,
+): Promise<Response> {
+  if (!isAuthorizedMutation(c, deps.machineToken)) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  let rawBody: unknown = {};
+  if (c.req.header("Content-Length") !== "0") {
+    const text = await c.req.text();
+    if (text.trim().length > 0) {
+      try {
+        rawBody = JSON.parse(text);
+      } catch {
+        return c.json({ error: "Request body must be valid JSON." }, 400);
+      }
+    }
+  }
+  const parsed = RetentionPolicyInputSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((i) => i.message).join("; ");
+    return c.json(
+      {
+        error:
+          message.length > 0 ? message : "Invalid retention policy payload.",
+      },
+      400,
+    );
+  }
+  return c.json(await deps.repo.runRetention(parsed.data), 200);
 }
 
 /**
@@ -325,6 +358,8 @@ export function registerAdminApiRoutes(
       ? c.json({ error: "Project not found." }, 404)
       : c.json(created, 201);
   });
+
+  app.post("/api/v1/retention/run", (c) => handleRunRetention(c, deps));
 
   registerVerificationRoutes(app, deps, {
     isAuthorizedMutation,

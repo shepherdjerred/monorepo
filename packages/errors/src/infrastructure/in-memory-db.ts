@@ -48,6 +48,7 @@ import type {
   RepositoryUrlOptions,
 } from "#infrastructure/repository-types.ts";
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
+import { runInMemoryRetention } from "#infrastructure/retention.ts";
 import type { IssueListItem } from "#shared/contract.ts";
 
 export type InMemoryRepositoryOptions = RepositoryUrlOptions & {
@@ -72,6 +73,15 @@ function createEmptyInMemoryStore(
     nextProjectId: 100,
     nextIssueNumber: 1,
   };
+}
+
+function completeOutboxAsync(
+  store: InMemoryStore,
+  id: string,
+  sentAt?: Date,
+): Promise<void> {
+  completeInMemoryOutbox(store, id, sentAt);
+  return Promise.resolve();
 }
 
 export function createInMemoryErrorsRepository(
@@ -329,15 +339,13 @@ export function createInMemoryErrorsRepository(
 
     claimPendingOutbox: (limit, now) =>
       Promise.resolve(claimInMemoryOutbox(store, limit, now ?? urls.now())),
-
-    completeOutbox: (id, sentAt) => {
-      completeInMemoryOutbox(store, id, sentAt);
-      return Promise.resolve();
-    },
-
+    completeOutbox: (outboxId, sentAt) =>
+      completeOutboxAsync(store, outboxId, sentAt),
     failOutbox: (id, errorMessage, nextAttemptAt) => {
       failInMemoryOutbox(store, id, errorMessage, nextAttemptAt);
       return Promise.resolve();
     },
+    runRetention: (input) =>
+      Promise.resolve(runInMemoryRetention(store, input)),
   };
 }

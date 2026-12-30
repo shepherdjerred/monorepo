@@ -17,6 +17,8 @@ import type {
   ProjectSummary,
   ReleaseItem,
   ReleaseListResponse,
+  RetentionPolicyInput,
+  RetentionPolicyResponse,
   UpdateIssueStateInput,
   UpdateProjectInput,
   Viewer,
@@ -315,4 +317,7 @@ export type ErrorsRepository = {
     errorMessage: string,
     nextAttemptAt: Date,
   ) => Promise<void>;
+  readonly runRetention: (
+    input: RetentionPolicyInput,
+  ) => Promise<RetentionPolicyResponse>;
 };

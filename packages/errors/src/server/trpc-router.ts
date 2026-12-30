@@ -32,6 +32,8 @@ import {
   ReleaseItemSchema,
   ReleaseListInputSchema,
   ReleaseListResponseSchema,
+  RetentionPolicyInputSchema,
+  RetentionPolicyResponseSchema,
   StacktraceResponseSchema,
   UpdateIssueStateRequestSchema,
   UpdateProjectRequestSchema,
@@ -235,6 +237,16 @@ export const errorsRouter = router({
       .output(ReleaseItemSchema)
       .mutation(async ({ ctx, input }) =>
         found(await ctx.deps.repo.createRelease(input), "Project not found."),
+      ),
+  }),
+  retention: router({
+    run: writeProcedure
+      .input(RetentionPolicyInputSchema.optional())
+      .output(RetentionPolicyResponseSchema)
+      .mutation(async ({ ctx, input }) =>
+        ctx.deps.repo.runRetention(
+          RetentionPolicyInputSchema.parse(input ?? {}),
+        ),
       ),
   }),
 });

@@ -323,6 +323,46 @@ export type IssueEventsInput = z.input<typeof IssueEventsInputSchema>;
 export const ReleaseListInputSchema = z.object({
   project: z.string().trim().optional(),
 });
+
+const DEFAULT_RETENTION_DAYS = 90;
+const DEFAULT_RETENTION_BATCH_SIZE = 100;
+const MAX_RETENTION_BATCH_SIZE = 500;
+
+export const RetentionPolicyInputSchema = z.object({
+  dryRun: z.boolean().default(true),
+  retentionDays: z
+    .number()
+    .int()
+    .min(1)
+    .max(3650)
+    .default(DEFAULT_RETENTION_DAYS),
+  batchSize: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_RETENTION_BATCH_SIZE)
+    .default(DEFAULT_RETENTION_BATCH_SIZE),
+  project: z.string().trim().min(1).optional(),
+  excludeIssueIds: z.array(IssueRefSchema).max(500).optional(),
+});
+export type RetentionPolicyInput = z.infer<typeof RetentionPolicyInputSchema>;
+
+export const RetentionPolicyResponseSchema = z.object({
+  dryRun: z.boolean(),
+  cutoff: z.string(),
+  retentionDays: z.number().int().positive(),
+  batchSize: z.number().int().positive(),
+  eligibleIssueCount: z.number().int().nonnegative(),
+  eligibleEventCount: z.number().int().nonnegative(),
+  deletedIssueCount: z.number().int().nonnegative(),
+  deletedEventCount: z.number().int().nonnegative(),
+  sampleIssueIds: z.array(z.uuid()),
+  hasMore: z.boolean(),
+});
+export type RetentionPolicyResponse = z.infer<
+  typeof RetentionPolicyResponseSchema
+>;
+
 export function buildProjectDsn(
   publicKey: string,
   projectId: number,
