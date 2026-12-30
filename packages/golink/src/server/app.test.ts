@@ -1,5 +1,6 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { CONSOLES } from "@shepherdjerred/ops-model/surfaces/console-telemetry-catalog.ts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createInMemoryManualLinkRepository } from "#infrastructure/db.ts";
@@ -13,6 +14,7 @@ import {
 } from "#shared/contract.ts";
 import { createGolinkServer } from "./app.ts";
 import { GolinkChangeBus, golinkChangeStream } from "./change-bus.ts";
+import { golinkRouter } from "./trpc-router.ts";
 
 const TAILNET = "tailnet-1a49.ts.net";
 const TrpcResultSchema = z.object({ result: z.object({ data: z.unknown() }) });
@@ -763,5 +765,13 @@ describe("extractTailscaleHostsFromK8sResources", () => {
       "grafana.tailnet-1a49.ts.net",
       "woodpecker-grpc",
     ]);
+  });
+
+  it("lists every Go link tRPC procedure in the console telemetry catalog", () => {
+    const entry = CONSOLES.find(({ id }) => id === "golink");
+    expect(
+      [...(entry?.procedures ?? [])].toSorted(),
+      "Update the golink entry in packages/ops-model/src/surfaces/console-telemetry-catalog.ts",
+    ).toEqual(Object.keys(golinkRouter._def.procedures).toSorted());
   });
 });
