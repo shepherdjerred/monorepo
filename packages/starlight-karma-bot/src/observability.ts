@@ -70,7 +70,7 @@ export function exitOnFatal(source: string, error: unknown): void {
       // Best-effort flush; the report is lost if the process dies first.
       await Sentry.close(2000);
     } catch (flushError) {
-      console.error("[App] Failed to flush Bugsink before exit:", flushError);
+      console.error("[App] Failed to flush Errors before exit:", flushError);
     } finally {
       process.exit(1);
     }

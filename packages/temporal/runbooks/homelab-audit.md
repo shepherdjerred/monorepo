@@ -647,11 +647,11 @@ End with a "What's Working Well" section to confirm healthy systems.
 - Prometheus alerts should match observed issues (if alert fires but issue is gone, check alert duration)
 - Backup recency should match schedule (if schedule says daily but last backup is 3 days old, investigate)
 - Alerts occurrences should correlate with firing alerts (open occurrence without a firing alert = stale occurrence; firing alert without an occurrence = missing integration)
-- Bugsink issues should correlate with pod health (CrashLoopBackOff pods should have corresponding error events in Bugsink)
-- Bugsink releases should match recent deployments (if ArgoCD synced a new version but no Bugsink release exists, SDK integration may be misconfigured)
+- Errors issues should correlate with pod health (CrashLoopBackOff pods should have corresponding error events in Errors)
+- Errors releases should match recent deployments (if ArgoCD synced a new version but no Errors release exists, SDK integration may be misconfigured)
 - Temporal workflow failures should correlate with pod health: if workflows error out while `temporal-worker` pods are Healthy, check `kubectl logs -n temporal -l app=temporal-worker` — the worker is running but the workflow/activity code is failing
 - Red `main` CI should correlate with ArgoCD state for any auto-synced app tracking `main` — if `main` is red but ArgoCD is Synced and Healthy, the deployed image is the last green build (not the tip of `main`)
 - PR `statusCheckRollup` failures on CI checks should match `toolkit woodpecker pipeline ls` output for that commit; a mismatch means GitHub's check status is stale and a re-run may be needed
 - Application Health row count should match the live ArgoCD app count; a missing app row means the audit did not answer whether every deployed app is healthy
 - App-specific alerts should match the matrix row status: firing `Scout*`, `Temporal*`, `Ddns*`, `GitBackup*`, `Tasknotes*`, `Mail*`, `StaticSite*`, `Bugsink*`, or `QBitTorrent*` alerts should produce Yellow/Red application rows
-- Apps with no native metrics should still have row-specific proof from readiness, logs, endpoint response, Bugsink, or dependency checks; do not mark them Green on ArgoCD status alone
+- Apps with no native metrics should still have row-specific proof from readiness, logs, endpoint response, Errors, or dependency checks; do not mark them Green on ArgoCD status alone

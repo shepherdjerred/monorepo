@@ -384,7 +384,7 @@ export function assertNoSentryEnvironment(
     .toSorted();
   if (present.length > 0) {
     throw new Error(
-      `Unsupported Sentry SDK environment variables: ${present.join(", ")}. Configure Bugsink through BUGSINK_* settings.`,
+      `Unsupported Sentry SDK environment variables: ${present.join(", ")}. Configure error reporting through ERRORS_DSN (or legacy BUGSINK_DSN).`,
     );
   }
 }

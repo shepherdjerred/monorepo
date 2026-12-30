@@ -267,7 +267,7 @@ const WEEKLY_DIGEST_DOC: EmailDocument = {
           deltaTone: "good",
         },
         {
-          label: "Open app errors (Bugsink)",
+          label: "Open app errors (Errors)",
           value: "2",
           delta: "-3",
           deltaTone: "good",

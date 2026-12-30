@@ -125,7 +125,7 @@ export const CatalogSchema = z
     assertUnique(
       catalog.services,
       (s) => s.bugsinkProjects,
-      "Bugsink project",
+      "Errors project",
       context,
     );
     assertUnique(

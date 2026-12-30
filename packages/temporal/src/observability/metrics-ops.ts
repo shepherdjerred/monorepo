@@ -51,14 +51,14 @@ export const trackerIssuesOpen = new Gauge({
 
 export const bugsinkIssuesUnresolved = new Gauge({
   name: "bugsink_issues_unresolved",
-  help: "Unresolved, unmuted Bugsink issues by project slug",
+  help: "Unresolved, unmuted Errors issues by project slug",
   labelNames: ["project"] as const,
   registers: [register],
 });
 
 export const bugsinkProjectDigestedEvents = new Gauge({
   name: "bugsink_project_digested_events",
-  help: "Total digested Bugsink error events by project slug",
+  help: "Total digested Errors error events by project slug",
   labelNames: ["project"] as const,
   registers: [register],
 });

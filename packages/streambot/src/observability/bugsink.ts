@@ -72,7 +72,7 @@ export function initializeBugsink(): BugsinkReporting | null {
 
   Sentry.init(reportingServerOptions({ dsn, environment, release }));
 
-  log.info("Bugsink initialized");
+  log.info("Errors initialized");
   return {
     dsn,
     release: release === undefined || release === "" ? null : release,

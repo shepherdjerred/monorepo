@@ -10,7 +10,7 @@ First-party outbound transactional mail broker and operator console for the home
 | ------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `:7370` | HTTP               | Operator web console SPA (`/`, `/messages/:id`), the admin tRPC router (`/trpc`), the admin REST API (`/api/admin/*`), liveness/readiness probes (`/healthz`, `/readyz`), and Prometheus `/metrics`. |
 | `:7371` | HTTP (`Bearer`)    | Authenticated in-cluster submission API using per-caller tokens: the submission tRPC router (`/trpc`) and REST `POST /v1/messages` and `GET /v1/messages/:id`, served side by side.                  |
-| `:25`   | ESMTP (`STARTTLS`) | In-cluster SMTP submission listener for third-party workloads (`alertmanager`, `storm-forum-prod`, `bugsink`, `seerr`) authenticating with caller credentials.                                       |
+| `:25`   | ESMTP (`STARTTLS`) | In-cluster SMTP submission listener for third-party workloads (`alertmanager`, `storm-forum-prod`, `seerr`) authenticating with caller credentials.                                                  |
 
 Both HTTP listeners start through the shared server kit
 (`@shepherdjerred/console-server`): health, request logs, tracing, error
@@ -119,7 +119,7 @@ Bootstrap and credentials are provided via environment variables (`src/server/co
 
 The `:7370` SPA (`src/client/`) shares the `@shepherdjerred/console-ui` design system and `ops-theme` preference (`system` / `light` / `dark`) with Hub, Flags, and Go links:
 
-- **Outbox (`/`)**: Headline `FigureStrip` (`Queued / retrying`, `Sent (24h)`, `Failed (24h)`, `Stored`), Fastmail relay & SMTP TLS certificate expiry status in `HeaderBar`, sidebar filters by delivery state and caller (`Hub`, `Media`, `Temporal`, `Alertmanager`, `Storm Forum`, `Bugsink`, `Seerr`), `/` keyboard search shortcut, and accessible `America/Los_Angeles` message table, 50 messages a page, newest first (`?offset=`; changing a filter returns to the first page).
+- **Outbox (`/`)**: Headline `FigureStrip` (`Queued / retrying`, `Sent (24h)`, `Failed (24h)`, `Stored`), Fastmail relay & SMTP TLS certificate expiry status in `HeaderBar`, sidebar filters by delivery state and caller (`Hub`, `Media`, `Temporal`, `Alertmanager`, `Storm Forum`, `Errors`, `Seerr`), `/` keyboard search shortcut, and accessible `America/Los_Angeles` message table, 50 messages a page, newest first (`?offset=`; changing a filter returns to the first page).
 - **Message Detail (`/messages/:id`)**: Structured envelope/header metadata, one-click `Retry delivery` for `failed` and `retrying` messages, plain-text body view, strictly sandboxed HTML preview (`<iframe sandbox="" referrerPolicy="no-referrer" srcDoc={...} />`), and SMTP delivery attempt + header tables.
 
 The console is routed by TanStack Router (`src/client/router.tsx`, code-based

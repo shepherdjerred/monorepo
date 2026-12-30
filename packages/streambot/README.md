@@ -283,10 +283,11 @@ and web vitals. Same-site URLs become their origin plus a route pattern;
 external URLs become their origin only. Titles, element text, and labels are
 dropped.
 
-Browser errors go to the server's own Bugsink project. `/api/me` carries
+Browser errors go to the server's own Errors project. `/api/me` carries
 `bugsink: { dsn, release, environment }`, the values the server itself reports
-under, but only when the DSN is an `https:` URL on the public
-`bugsink.sjer.red` host; an internal or plain-HTTP DSN gives `null`. The client
+under, but only when the DSN is an `https:` URL on a public error ingest host
+(`logging.sjer.red` primary, `bugsink.sjer.red` compatibility alias); an internal
+or plain-HTTP DSN gives `null`. The client
 starts `@sentry/react` with them after sign-in, independent of the analytics
 flag. Reports drop query strings, map page URLs to route patterns, keep only
 the category of click breadcrumbs, and carry the last API Reference as the
@@ -296,7 +297,7 @@ The Content-Security-Policy (`src/web/server/http/csp.ts`) is computed once at
 start. Scripts stay `'self'` because the analytics client is bundled. On the
 production origin `connect-src` includes `https://t.sjer.red`; on any other
 origin, where the client never loads the tracker, that origin is absent. The
-public Bugsink origin is added to `connect-src` only when `/api/me` hands out
+public Errors ingest origin is added to `connect-src` only when `/api/me` hands out
 a DSN.
 
 ## Music discovery and playlists

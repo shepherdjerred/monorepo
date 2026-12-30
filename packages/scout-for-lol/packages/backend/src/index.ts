@@ -39,7 +39,7 @@ if (
   configuration.bugsinkDsn !== undefined &&
   configuration.bugsinkDsn.length > 0
 ) {
-  logger.info("🔍 Initializing Bugsink error tracking");
+  logger.info("🔍 Initializing error tracking");
   Sentry.init({
     ...bugsinkServerOptions({
       dsn: configuration.bugsinkDsn,
@@ -56,9 +56,9 @@ if (
     // OTel trace linkage before events leave the SDK.
     beforeSend: prepareScoutServerError,
   });
-  logger.info("✅ Bugsink initialized successfully");
+  logger.info("✅ Error tracking initialized successfully");
 } else {
-  logger.info("⚠️  Bugsink DSN not configured, error tracking disabled");
+  logger.info("⚠️  Errors DSN not configured, error tracking disabled");
 }
 
 // Initialize metrics (must be imported early to set up metrics collection)
