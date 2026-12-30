@@ -19,7 +19,7 @@
   "dependencies": {
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/glitter-context": "workspace:*",
-    "zod": "^4.4.3"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
