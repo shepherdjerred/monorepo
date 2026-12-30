@@ -1,4 +1,4 @@
-import type { TerraformStack } from "cdktn";
+import type { ITerraformDependable, TerraformStack } from "cdktn";
 import { mailPolicyHosts } from "homelab/src/domain-registry.ts";
 import {
   immutablePathPrefixesByZone,
@@ -6,7 +6,7 @@ import {
   publicHostnames,
   zoneOf,
 } from "homelab/src/platform-model.ts";
-import { tunnelCnames } from "#src/stacks/cloudflare/records.ts";
+import { cname, TUNNEL } from "#src/stacks/cloudflare/records.ts";
 import { StaticCache } from "#src/stacks/cloudflare/static-cache.ts";
 import { zoneResource, managedDomain } from "#src/stacks/cloudflare/zones.ts";
 import type { ManagedDomain, Zones } from "#src/stacks/cloudflare/zones.ts";
@@ -53,7 +53,11 @@ function tunnelRecord(hostname: string): {
  * Edge-only redirects retain their proxied DNS records. Cloudflare runs the
  * redirect before any origin request. The zone baseline owns MTA-STS records.
  */
-export function modelTunnelCnames(stack: TerraformStack, zones: Zones): void {
+export function modelTunnelCnames(
+  stack: TerraformStack,
+  zones: Zones,
+  dependencies: Readonly<Record<string, ITerraformDependable>>,
+): void {
   const policyHosts = new Set(mailPolicyHosts.map((host) => host.hostname));
   for (const { hostname } of [
     ...publicHostnames(),
@@ -61,7 +65,13 @@ export function modelTunnelCnames(stack: TerraformStack, zones: Zones): void {
   ]) {
     if (policyHosts.has(hostname) || NOT_TUNNEL_RECORDS.has(hostname)) continue;
     const { domain, id, name } = tunnelRecord(hostname);
-    tunnelCnames(stack, zones[domain], { [id]: name });
+    const dependency = dependencies[hostname];
+    cname(stack, id, zones[domain], {
+      name,
+      content: TUNNEL,
+      proxied: true,
+      ...(dependency === undefined ? {} : { dependsOn: [dependency] }),
+    });
   }
 }
 

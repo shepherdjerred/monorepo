@@ -6604,6 +6604,11 @@
     },
     {
       "dependent": "support/prod",
+      "prerequisite": "cloudflare-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "support/prod",
       "prerequisite": "cluster-admission/prod",
       "rule": "any-accepted"
     },
@@ -6950,6 +6955,11 @@
     {
       "dependent": "tofu-cloudflare/prod",
       "prerequisite": "streambot/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "tofu-cloudflare/prod",
+      "prerequisite": "support/prod",
       "rule": "any-accepted"
     },
     {

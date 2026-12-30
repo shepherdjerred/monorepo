@@ -6,6 +6,10 @@ import {
 } from "@shepherdjerred/feature-flags";
 import { PrismaClient } from "#prisma/client.ts";
 import {
+  BSK_FEEDBACK_MAX_BODY_BYTES,
+  createBskFeedback,
+} from "./adapters/bsk-feedback.ts";
+import {
   createBehaviorConfig,
   loadBootstrap,
   machineCredentials,
@@ -23,15 +27,22 @@ await runWithServerErrors(async () => {
   const db = new PrismaClient({
     adapter: createDatabaseAdapter(config.DATABASE_URL),
   });
+  const store = new SupportStore(db);
+  const origin = config.SUPPORT_BSK_PUBLIC_ORIGIN;
+  const feedbackServer =
+    origin === undefined
+      ? undefined
+      : Bun.serve({
+          hostname: config.HOST,
+          port: config.SUPPORT_BSK_PORT,
+          maxRequestBodySize: BSK_FEEDBACK_MAX_BODY_BYTES,
+          fetch: createBskFeedback(origin, (event) => store.ingest(event))
+            .fetch,
+        });
   createApp({
-    store: new SupportStore(db),
+    store,
     credentials,
     repliesEnabled: () => behavior.value("repliesEnabled"),
-    ...(config.SUPPORT_BSK_PUBLIC_ORIGIN === undefined
-      ? {}
-      : {
-          bskOrigin: config.SUPPORT_BSK_PUBLIC_ORIGIN,
-        }),
     ...(config.SUPPORT_INGRESS_IDENTITY_DIR === undefined
       ? {}
       : {
@@ -49,6 +60,7 @@ await runWithServerErrors(async () => {
       },
     },
     onShutdown: async () => {
+      await feedbackServer?.stop();
       await Promise.all([db.$disconnect(), shutdownFeatureFlags()]);
     },
   }).start();

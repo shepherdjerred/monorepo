@@ -108,6 +108,11 @@
       "service": "streambot-web"
     },
     {
+      "hostname": "support.better-skill-capped.com",
+      "namespace": "support",
+      "service": "support-bsk-feedback"
+    },
+    {
       "hostname": "t.sjer.red",
       "namespace": "analytics",
       "service": "analytics-ingest"

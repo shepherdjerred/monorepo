@@ -39,6 +39,20 @@ const server = createApp({
     },
   ],
 });
+
+test("the operator listener never mounts the public feedback form", async () => {
+  const response = await server.fetch(
+    new Request(
+      "https://support.better-skill-capped.example/submit-bsk-feedback",
+      {
+        method: "POST",
+        headers: { "Tailscale-User-Login": login },
+      },
+    ),
+    "127.0.0.1",
+  );
+  expect(response.status).toBe(404);
+});
 afterAll(async () => {
   await db.$disconnect();
 });
