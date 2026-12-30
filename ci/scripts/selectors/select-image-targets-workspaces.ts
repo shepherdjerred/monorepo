@@ -102,10 +102,12 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
       "packages/the-storm/package.json",
       "packages/the-storm/maintenance-status.json",
       "packages/the-storm/promotion/",
+      "packages/the-storm/tools/changelogs/",
       "packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json",
       "packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json",
       "packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json",
       "packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml",
+      "packages/the-storm/server/owned/plugins/TheStorm/updates.json",
     ],
     "packages/homelab": [
       "packages/homelab/package.json",
