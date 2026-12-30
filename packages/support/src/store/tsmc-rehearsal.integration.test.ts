@@ -11,7 +11,7 @@ import { PrismaClient } from "#prisma/client.ts";
 import { SupportStore } from "./index.ts";
 import { prepareTsmcCases } from "./tsmc-cases.ts";
 import { importTsmcHistory, inspectTsmcHistory } from "./tsmc-history.ts";
-import { tsmcHistoryScope } from "./tsmc-migration-access.ts";
+import { tsmcHistoryScope } from "@shepherdjerred/ops-model/support/tsmc.ts";
 import { readTsmcHistory, type TsmcSnapshot } from "./tsmc-snapshot.ts";
 
 const packageRoot = path.resolve(import.meta.dirname, "../..");
@@ -239,6 +239,7 @@ test("replays concurrently and preserves exact history without creating deliveri
   expect(first.map(({ replayed }) => replayed)).toEqual(
     expect.arrayContaining([false, true]),
   );
+  expect(first.at(0)?.links).toEqual(first.at(1)?.links);
   expect(await db.supportTsmcImportReceipt.count()).toBe(1);
   expect(await db.supportDelivery.count()).toBe(0);
   expect(await db.supportDraft.count()).toBe(0);
@@ -250,6 +251,12 @@ test("replays concurrently and preserves exact history without creating deliveri
       tsmcHistory: true,
       events: true,
     },
+  });
+  expect(first.at(0)?.links).toContainEqual({
+    legacyNumber: 42,
+    createdMillis: createdMs,
+    submissionId: legacyId,
+    caseId: caseId(row.number),
   });
   expect(row).toMatchObject({
     requesterId: `survival:${requester}`,
@@ -375,10 +382,11 @@ test("replays concurrently and preserves exact history without creating deliveri
   expect(
     await db.supportTsmcHistory.count({ where: { legacyNumber: 42 } }),
   ).toBe(0);
-  expect(await importTsmcHistory(load)).toEqual({
+  expect(await importTsmcHistory(load)).toMatchObject({
     digest,
     ticketCount,
     replayed: true,
+    links: [{ legacyNumber: 43 }],
   });
   expect(await db.supportCase.count({ where: { number: row.number } })).toBe(0);
 });

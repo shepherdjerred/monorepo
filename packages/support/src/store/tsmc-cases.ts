@@ -4,7 +4,7 @@ import type { TsmcSnapshot } from "./tsmc-snapshot.ts";
 type TsmcTicket = TsmcSnapshot["tickets"][number];
 
 /** Same ticket source identity as SupportTicketLinks.LegacyTicket in Java. */
-function tsmcLegacySubmissionId(
+export function tsmcLegacySubmissionId(
   ticket: Pick<TsmcTicket, "server" | "id" | "created_ms">,
 ) {
   const name = `tsmc:legacy:${ticket.server}:${String(ticket.id)}:${String(ticket.created_ms)}`;

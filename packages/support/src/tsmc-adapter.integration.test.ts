@@ -4,17 +4,19 @@ import { caseId } from "@shepherdjerred/ops-model/support/contract.ts";
 import { createMigratedTestDatabase } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { PrismaClient } from "#prisma/client.ts";
-import { SupportStore } from "./index.ts";
+import { loadBootstrap, machineCredentials } from "./config.ts";
+import { createApp } from "./server.ts";
+import { SupportStore } from "./store/index.ts";
 import {
   eraseTsmcHistory,
   importTsmcHistory,
   inspectTsmcHistory,
-} from "./tsmc-history.ts";
+} from "./store/tsmc-history.ts";
 import {
   tsmcHistoryScope,
   type TsmcHistoryScope,
-} from "./tsmc-migration-access.ts";
-import type { TsmcSnapshot } from "./tsmc-snapshot.ts";
+} from "@shepherdjerred/ops-model/support/tsmc.ts";
+import type { TsmcSnapshot } from "./store/tsmc-snapshot.ts";
 
 const playerId = "a9106101-d518-4479-bd1c-68c126c120ad";
 const reporter = "2ded5b59-dd33-4690-bd4b-5c1c077cd87e";
@@ -28,7 +30,7 @@ let drop: (() => Promise<void>) | undefined;
 beforeAll(async () => {
   const database = await createMigratedTestDatabase({
     prefix: "support",
-    packageRoot: path.resolve(import.meta.dirname, "../.."),
+    packageRoot: path.resolve(import.meta.dirname, ".."),
     packageName: "TSMC erasure",
   });
   drop = database.drop;
@@ -260,5 +262,126 @@ test("erases linked decisions on another player's case without changing public h
   expect(await eraseTsmcHistory(erase)).toEqual({
     erasedCases: 0,
     updatedEvidence: 0,
+  });
+});
+
+test("applies the configured stage and server grants from import to requester follow-up and reset", async () => {
+  const target = { environment: "beta", server: "fixture-server" } as const;
+  const source = snapshotFor(target);
+  const { digest } = inspectTsmcHistory(source);
+  const operations = ["import", "intake", "erase"] as const;
+  const entries = operations.map((operation) => ({
+    id: `fixture-${operation}`,
+    token: crypto.randomUUID(),
+    grants: [{ ...target, product: "tsmc", channel: "minecraft", operation }],
+  }));
+  const credentials = machineCredentials(
+    loadBootstrap({
+      DATABASE_URL: "postgresql://localhost/unused",
+      SUPPORT_ADAPTER_CREDENTIALS: JSON.stringify(entries),
+    }),
+  );
+  const app = createApp({ store: new SupportStore(db), credentials });
+  function rpc(
+    procedure: string,
+    operation: (typeof operations)[number],
+    input: unknown,
+    query = false,
+  ) {
+    const entry = entries.find(({ id }) => id === `fixture-${operation}`);
+    if (entry === undefined) throw new Error("Missing fixture credential");
+    const headers = {
+      Authorization: `Bearer ${entry.token}`,
+      "Content-Type": "application/json",
+    };
+    const encoded = JSON.stringify(input);
+    const url = `http://localhost/trpc/adapters.${procedure}`;
+    return app.fetch(
+      new Request(query ? `${url}?input=${encodeURIComponent(encoded)}` : url, {
+        headers,
+        ...(query ? {} : { method: "POST", body: encoded }),
+      }),
+      "127.0.0.1",
+    );
+  }
+
+  const importRequest = { snapshot: source, expectedDigest: digest };
+  const deniedImport = await rpc("tsmcImport", "intake", importRequest);
+  expect(deniedImport.status).toBe(403);
+  const imported = await rpc("tsmcImport", "import", importRequest);
+  expect(imported.status).toBe(200);
+  const legacy = await history(target, 42);
+  const importedCase = await db.supportCase.findUniqueOrThrow({
+    where: { number: legacy.caseNumber },
+  });
+  expect(await imported.json()).toMatchObject({
+    result: {
+      data: {
+        ...target,
+        digest,
+        ticketCount: 2,
+        links: [
+          {
+            legacyNumber: 42,
+            createdMillis: happenedAt,
+            caseId: caseId(legacy.caseNumber),
+          },
+          { legacyNumber: 43, createdMillis: happenedAt },
+        ],
+      },
+    },
+  });
+
+  const channel = {
+    product: "tsmc",
+    channel: "minecraft",
+    environment: target.environment,
+  };
+  const requester = { ...channel, requesterId: `${target.server}:${reporter}` };
+  const read = { ...requester, id: caseId(legacy.caseNumber) };
+  const wrongServer = { ...read, requesterId: `another-server:${reporter}` };
+  const wrongStage = { ...read, environment: "prod" };
+  const deniedReads = await Promise.all([
+    rpc("get", "intake", wrongServer, true),
+    rpc("get", "intake", wrongStage, true),
+    rpc("get", "import", read, true),
+  ]);
+  expect(deniedReads.map(({ status }) => status)).toEqual([403, 403, 403]);
+  const followUp = {
+    ...requester,
+    context: {},
+    requester: "Fixture player",
+    title: "Minecraft ticket update",
+    body: "An extra detail",
+    caseId: read.id,
+    conversationId: importedCase.conversationId,
+    eventId: `${target.server}:comment:${crypto.randomUUID()}`,
+  };
+  const wrongEvent = await rpc("ingest", "intake", {
+    ...followUp,
+    eventId: `another-server:comment:${crypto.randomUUID()}`,
+  });
+  expect(wrongEvent.status).toBe(400);
+  const accepted = await rpc("ingest", "intake", followUp);
+  expect(accepted.status).toBe(200);
+  const fresh = await rpc("get", "intake", read, true);
+  expect(await fresh.json()).toMatchObject({
+    result: {
+      data: {
+        messages: [
+          { body: "My base is missing blocks" },
+          { body: "Still happening" },
+          { body: "An extra detail" },
+        ],
+      },
+    },
+  });
+
+  const erase = { ...target, playerId };
+  const deniedErase = await rpc("tsmcErase", "intake", erase);
+  expect(deniedErase.status).toBe(403);
+  const result = await rpc("tsmcErase", "erase", erase);
+  expect(await result.json()).toMatchObject({
+    result: { data: { erasedCases: 1, updatedEvidence: 1 } },
   });
 });

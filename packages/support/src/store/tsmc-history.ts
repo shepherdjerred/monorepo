@@ -1,18 +1,19 @@
 import type { Prisma, PrismaClient } from "#prisma/client.ts";
 import type { ConsoleIdentity } from "@shepherdjerred/console-server";
+import { caseId } from "@shepherdjerred/ops-model/support/contract.ts";
 import { z } from "zod";
 import {
   tsmcHistoryScope,
   TsmcHistoryScopeSchema,
   type TsmcHistoryScope,
-} from "./tsmc-migration-access.ts";
+} from "@shepherdjerred/ops-model/support/tsmc.ts";
 import {
   lockCase,
   signature,
   SupportStoreError,
   uniqueCollision,
 } from "./primitives.ts";
-import { prepareTsmcCases } from "./tsmc-cases.ts";
+import { prepareTsmcCases, tsmcLegacySubmissionId } from "./tsmc-cases.ts";
 import { parseTsmcSnapshot } from "./tsmc-snapshot.ts";
 
 export function inspectTsmcHistory(input: unknown) {
@@ -36,6 +37,30 @@ function lockTsmcHistory(
   scope: TsmcHistoryScope,
 ) {
   return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${tsmcHistoryScope(scope)}, 0))`;
+}
+
+async function importLinks(
+  tx: Prisma.TransactionClient,
+  { environment, server }: TsmcHistoryScope,
+) {
+  const links = await tx.supportTsmcHistory.findMany({
+    where: { environment, server },
+    orderBy: { legacyNumber: "asc" },
+    select: { caseNumber: true, legacyNumber: true, legacyCreatedAt: true },
+  });
+  return links.map(({ caseNumber, legacyNumber, legacyCreatedAt }) => {
+    const createdMillis = legacyCreatedAt.getTime();
+    return {
+      legacyNumber,
+      createdMillis,
+      submissionId: tsmcLegacySubmissionId({
+        server,
+        id: legacyNumber,
+        created_ms: createdMillis,
+      }),
+      caseId: caseId(caseNumber),
+    };
+  });
 }
 
 async function writeTsmcCase(
@@ -97,14 +122,28 @@ export async function importTsmcHistory(input: {
               "This TSMC server already imported a different snapshot",
             );
           }
-          return { digest, ticketCount: previous.ticketCount, replayed: true };
+          return {
+            environment,
+            server,
+            digest,
+            ticketCount: previous.ticketCount,
+            replayed: true,
+            links: await importLinks(tx, snapshot),
+          };
         }
         for (const entry of prepared) await writeTsmcCase(tx, entry, actor);
         const ticketCount = prepared.length;
         await tx.supportTsmcImportReceipt.create({
           data: { environment, server, digest, ticketCount },
         });
-        return { digest, ticketCount, replayed: false };
+        return {
+          environment,
+          server,
+          digest,
+          ticketCount,
+          replayed: false,
+          links: await importLinks(tx, snapshot),
+        };
       },
       { timeout: 60_000 },
     );

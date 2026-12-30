@@ -10,6 +10,7 @@ import {
   hubScope,
   requireAdapter,
   requireOperator,
+  requireRequesterAdapter,
 } from "./access.ts";
 import {
   AdapterCaseSchema,
@@ -44,6 +45,7 @@ import {
 import type { SupportStore } from "./store/index.ts";
 import { SupportStoreError } from "./store/primitives.ts";
 import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
+import { TsmcHistoryScopeSchema } from "@shepherdjerred/ops-model/support/tsmc.ts";
 
 type Context = ConsoleTRPCContext & {
   readonly request: Request;
@@ -89,7 +91,7 @@ async function requireRepliesEnabled(ctx: Context): Promise<void> {
 
 const adapters = router({
   ingest: publicProcedure.input(InboundSchema).mutation(({ ctx, input }) => {
-    requireAdapter(ctx.identity, input);
+    requireRequesterAdapter(ctx.identity, input);
     if (input.channel === "github-issue") {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -131,11 +133,11 @@ const adapters = router({
   history: publicProcedure
     .input(RequesterHistorySchema)
     .query(({ ctx, input }) => {
-      requireAdapter(ctx.identity, input);
+      requireRequesterAdapter(ctx.identity, input);
       return perform(() => ctx.store.requesterList(input));
     }),
   get: publicProcedure.input(AdapterCaseSchema).query(({ ctx, input }) => {
-    requireAdapter(ctx.identity, input);
+    requireRequesterAdapter(ctx.identity, input);
     return perform(() => ctx.store.requesterGet(input));
   }),
   scoutConversation: publicProcedure
@@ -177,6 +179,27 @@ const adapters = router({
       });
       return perform(() => ctx.store.scoutMarkRead(input));
     }),
+  tsmcImport: publicProcedure
+    .input(
+      z.strictObject({
+        snapshot: z.unknown(),
+        expectedDigest: z.string().regex(/^[0-9a-f]{64}$/u),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      perform(() =>
+        ctx.store.importTsmcHistory(
+          ctx.identity,
+          input.snapshot,
+          input.expectedDigest,
+        ),
+      ),
+    ),
+  tsmcErase: publicProcedure
+    .input(TsmcHistoryScopeSchema.extend({ playerId: z.uuid() }).strict())
+    .mutation(({ ctx, input }) =>
+      perform(() => ctx.store.eraseTsmcHistory(ctx.identity, input)),
+    ),
   claimDelivery: publicProcedure
     .input(DeliveryClaimSchema)
     .mutation(async ({ ctx, input }) => {

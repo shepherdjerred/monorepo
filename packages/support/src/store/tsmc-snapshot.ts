@@ -4,7 +4,7 @@ import { SupportStoreError } from "./primitives.ts";
 import {
   TsmcHistoryScopeSchema,
   type TsmcHistoryScope,
-} from "./tsmc-migration-access.ts";
+} from "@shepherdjerred/ops-model/support/tsmc.ts";
 
 const number = z.int().positive().max(2_147_483_647);
 const timestamp = z.int().gte(0).lte(8_640_000_000_000_000);
