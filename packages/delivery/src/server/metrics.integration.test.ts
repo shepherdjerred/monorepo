@@ -366,3 +366,65 @@ test("timestamp gauges anchor naive UTC columns in non-UTC sessions and clamp fu
   );
   expect(await context.delivery.pendingRecoveryIntents()).toEqual([]);
 });
+
+test("desired version lag measures unserved automatic environments and excludes held, manual, or active targets", async () => {
+  const database = context.cluster.database;
+  const environmentId = context.fixture.environment.id;
+  const threeHoursAgo = new Date(Date.now() - 3 * 3_600_000);
+  await database.versionSet.update({
+    where: { id: context.fixture.versionSet.id },
+    data: { createdAt: threeHoursAgo },
+  });
+
+  // Root automatic environment with no accepted or queued deployment lags behind.
+  const lagging = await deliveryMetrics(database);
+  const lag =
+    /delivery_desired_version_lag_seconds\{environment="arcade\/prod",service_id="arcade"\} ([\d.]+)\n/u.exec(
+      lagging,
+    )?.[1];
+  expect(Number(lag)).toBeGreaterThanOrEqual(3 * 3600 - 10);
+  expect(Number(lag)).toBeLessThan(3 * 3600 + 60);
+
+  // Manual approvalPolicy="required" is excluded.
+  await database.environment.update({
+    where: { id: environmentId },
+    data: { approvalPolicy: "required" },
+  });
+  expect(await deliveryMetrics(database)).not.toContain(
+    "delivery_desired_version_lag_seconds{",
+  );
+
+  // Manual automatic=false is excluded.
+  await database.environment.update({
+    where: { id: environmentId },
+    data: { approvalPolicy: "none", automatic: false },
+  });
+  expect(await deliveryMetrics(database)).not.toContain(
+    "delivery_desired_version_lag_seconds{",
+  );
+
+  // Suppressed revision watermark is excluded.
+  await database.environment.update({
+    where: { id: environmentId },
+    data: {
+      automatic: true,
+      automaticSuppressedThroughRevision: context.fixture.versionSet.revision,
+    },
+  });
+  expect(await deliveryMetrics(database)).not.toContain(
+    "delivery_desired_version_lag_seconds{",
+  );
+
+  // Un-suppress, then queuing a deployment clears the lag gauge.
+  await database.environment.update({
+    where: { id: environmentId },
+    data: { automaticSuppressedThroughRevision: 0 },
+  });
+  await context.delivery.createDeployment(
+    context.input("deploy/clear-lag"),
+    testOperator,
+  );
+  expect(await deliveryMetrics(database)).not.toContain(
+    "delivery_desired_version_lag_seconds{",
+  );
+});

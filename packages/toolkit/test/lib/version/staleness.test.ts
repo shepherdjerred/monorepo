@@ -15,13 +15,20 @@ import {
 } from "#lib/version/staleness.ts";
 
 const BASE_TREE = [
-  "040000 tree 1111111111111111111111111111111111111111\tpackages/code-review",
-  "040000 tree 2222222222222222222222222222222222222222\tpackages/toolkit",
+  "100644 blob 1111111111111111111111111111111111111111\tpackages/code-review/src/index.ts",
+  "100644 blob 2222222222222222222222222222222222222222\tpackages/toolkit/src/index.ts",
+  "100644 blob 3333333333333333333333333333333333333333\tpackages/toolkit/src/index.test.ts",
+].join("\n");
+
+const TEST_ONLY_UPDATED_TREE = [
+  "100644 blob 1111111111111111111111111111111111111111\tpackages/code-review/src/index.ts",
+  "100644 blob 2222222222222222222222222222222222222222\tpackages/toolkit/src/index.ts",
+  "100644 blob 4444444444444444444444444444444444444444\tpackages/toolkit/src/index.test.ts",
 ].join("\n");
 
 const UPDATED_TREE = [
-  "040000 tree 1111111111111111111111111111111111111111\tpackages/code-review",
-  "040000 tree 9999999999999999999999999999999999999999\tpackages/toolkit",
+  "100644 blob 1111111111111111111111111111111111111111\tpackages/code-review/src/index.ts",
+  "100644 blob 9999999999999999999999999999999999999999\tpackages/toolkit/src/index.ts",
 ].join("\n");
 
 const STAMP: ToolkitBuildStamp = {
@@ -77,9 +84,11 @@ function makeFakeGit(config: FakeGitConfig): GitSyncRunner {
       const key = `${args[2] ?? ""}->${args[3] ?? ""}`;
       return { exitCode: config.ancestors?.has(key) ? 0 : 1, stdout: "" };
     }
-    return args[0] === "ls-tree"
-      ? nonEmptyOut(config.trees?.[args[1] ?? ""])
-      : { exitCode: 1, stdout: "" };
+    if (args[0] === "ls-tree") {
+      const ref = args[1] === "-r" ? args[2] : args[1];
+      return nonEmptyOut(config.trees?.[ref ?? ""]);
+    }
+    return { exitCode: 1, stdout: "" };
   };
 }
 
@@ -89,8 +98,15 @@ describe("formatToolkitVersion", () => {
     expect(formatToolkitVersion("0.1.0", STAMP)).toBe(
       "toolkit 0.1.0 (a1b2c3d, built 2026-11-08T23:19:00.000Z)",
     );
-    expect(TOOLKIT_BUILD_INPUT_PATHS).toHaveLength(11);
-    expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/browser");
+    expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/browser/src/client");
+    expect(TOOLKIT_BUILD_INPUT_PATHS).toContain(
+      "packages/browser/src/contract",
+    );
+    expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/delivery/src/shared");
+    expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/tracker/src/shared");
+    expect(TOOLKIT_BUILD_INPUT_PATHS).not.toContain("packages/browser");
+    expect(TOOLKIT_BUILD_INPUT_PATHS).not.toContain("packages/delivery");
+    expect(TOOLKIT_BUILD_INPUT_PATHS).not.toContain("packages/tracker");
   });
 });
 
@@ -182,6 +198,26 @@ describe("warnIfInstalledBinaryStale", () => {
           headSha: "cccccccccccccccccccccccccccccccccccccccc",
           ancestors: new Set(),
           trees: { "origin/main": UPDATED_TREE, HEAD: UPDATED_TREE },
+        }),
+        writeWarning: (line) => warnings.push(line),
+      },
+    );
+    warnIfInstalledBinaryStale(
+      {},
+      {
+        stamp: STAMP,
+        isMonorepoRoot: () => true,
+        runGit: makeFakeGit({
+          originMainSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          headSha: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          ancestors: new Set([
+            `${STAMP.commit}->origin/main`,
+            `${STAMP.commit}->HEAD`,
+          ]),
+          trees: {
+            "origin/main": TEST_ONLY_UPDATED_TREE,
+            HEAD: TEST_ONLY_UPDATED_TREE,
+          },
         }),
         writeWarning: (line) => warnings.push(line),
       },

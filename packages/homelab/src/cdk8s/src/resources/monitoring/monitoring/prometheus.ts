@@ -27,6 +27,7 @@ import { getAppleAscRuleGroups } from "./rules/platform/apple-asc.ts";
 import { getWebInsightsRuleGroups } from "./rules/platform/web-insights.ts";
 import { getClusterPkiRuleGroups } from "./rules/platform/cluster-pki.ts";
 import { getScoutRuleGroups } from "./rules/scout.ts";
+import { getStarlightKarmaBotRuleGroups } from "@shepherdjerred/homelab/cdk8s/src/resources/starlight-karma-bot/monitoring.ts";
 import { getTasknotesRuleGroups } from "./rules/tasknotes.ts";
 import { getClusterHygieneRuleGroups } from "./rules/platform/cluster-hygiene.ts";
 import { getEtcdCustomRuleGroups } from "./rules/platform/etcd-custom.ts";
@@ -86,20 +87,33 @@ function addArtifactStoreRules(chart: Chart) {
   );
 }
 
+function addBotRules(chart: Chart) {
+  addPrometheusRule(
+    chart,
+    "prometheus-scout-rules",
+    "prometheus",
+    getScoutRuleGroups(),
+  );
+  addPrometheusRule(
+    chart,
+    "prometheus-starlight-karma-bot-rules",
+    "prometheus",
+    getStarlightKarmaBotRuleGroups(),
+  );
+}
+
 export function createPrometheusMonitoring(chart: Chart) {
   createWoodpeckerMonitoring(chart);
   createBuildkitdMonitoring(chart);
   createNetworkPolicyEnforcementMonitoring(chart);
   createObservabilityScrapers(chart);
 
-  new PrometheusRule(chart, "prometheus-media-rules", {
-    metadata: {
-      name: "prometheus-media-rules",
-      namespace: "media",
-      labels: { release: "prometheus" },
-    },
-    spec: { groups: getMediaRuleGroups() },
-  });
+  addPrometheusRule(
+    chart,
+    "prometheus-media-rules",
+    "media",
+    getMediaRuleGroups(),
+  );
 
   // The release deadline remains monitored independently of telemetry activation.
   const launcherReleaseGroups = getGlitterLauncherReleaseRuleGroups();
@@ -116,16 +130,12 @@ export function createPrometheusMonitoring(chart: Chart) {
 
   // Keep the control signal, but do not let pending informational alerts make
   // InfoInhibitor fire before Alertmanager has received anything to inhibit.
-  new PrometheusRule(chart, "prometheus-alerting-control-rules", {
-    metadata: {
-      name: "prometheus-alerting-control-rules",
-      namespace: "prometheus",
-      labels: { release: "prometheus" },
-    },
-    spec: {
-      groups: getAlertingControlRuleGroups(),
-    },
-  });
+  addPrometheusRule(
+    chart,
+    "prometheus-alerting-control-rules",
+    "prometheus",
+    getAlertingControlRuleGroups(),
+  );
 
   // Create Home Assistant rules
   new PrometheusRule(chart, "prometheus-homeassistant-rules", {
@@ -307,12 +317,7 @@ export function createPrometheusMonitoring(chart: Chart) {
     getMailRuleGroups(),
   );
   addArtifactStoreRules(chart);
-  addPrometheusRule(
-    chart,
-    "prometheus-scout-rules",
-    "prometheus",
-    getScoutRuleGroups(),
-  );
+  addBotRules(chart);
   addPrometheusRule(
     chart,
     "prometheus-tasknotes-rules",

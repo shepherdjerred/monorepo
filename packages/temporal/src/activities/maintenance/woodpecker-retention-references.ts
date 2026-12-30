@@ -97,6 +97,7 @@ function observeApplication(raw: unknown, inventory: ArtifactInventory) {
   }
   const firstPartyChartHost =
     repositoryHost === "charts.tailnet-1a49.ts.net" ||
+    repositoryHost === "charts.charts.svc.cluster.local" ||
     repositoryHost === "chartmuseum.tailnet-1a49.ts.net" ||
     (repositoryHost === "registry-1.docker.io" &&
       app.spec.source.chart === "charts-bootstrap");

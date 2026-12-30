@@ -1,5 +1,5 @@
 {
-  "id": "starlight-karma-bot/beta/3",
+  "id": "starlight-karma-bot/beta/4",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -46,6 +46,27 @@
         "pointOfNoReturn": false
       }
     ],
-    "oracle": { "probes": [], "tests": [] }
+    "oracle": {
+      "probes": [],
+      "tests": [],
+      "monitor": {
+        "component": "image:starlight-karma-bot",
+        "alarms": {
+          "matchers": {
+            "alertname": "~StarlightKarmaBot.*",
+            "environment": "beta"
+          },
+          "severities": ["warning", "critical"]
+        },
+        "evidence": [
+          {
+            "key": "healthy-uptime-seconds",
+            "query": "(clamp_min(vector(time() - $acceptedAt), 0) and on() (min(min_over_time(kube_deployment_status_replicas_available{namespace=\"starlight-karma-bot-beta\",deployment=\"starlight-karma-bot-beta-starlight-karma-bot-backend\"}[5m])) >= 1) and on() (min(min_over_time(up{namespace=\"starlight-karma-bot-beta\",service=\"starlight-karma-bot-metrics\"}[5m])) >= 1) and on() ((sum(increase(kube_pod_container_status_restarts_total{namespace=\"starlight-karma-bot-beta\"}[5m])) or on() vector(0)) == 0)) or on() vector(0)",
+            "threshold": 300
+          }
+        ],
+        "policy": "hold"
+      }
+    }
   }
 }

@@ -25,7 +25,14 @@ import {
   stepInstanceExpectation,
 } from "./recipe-steps.ts";
 import { OperatorHostTargetSchema } from "./operator-run-contract.ts";
-import { RunnerReferenceSchema, stepFields } from "./recipe-target.ts";
+import {
+  HelmRepoUrlSchema,
+  HttpsUrlSchema,
+  KubernetesNameSchema,
+  RunnerReferenceSchema,
+  StringMapSchema,
+  stepFields,
+} from "./recipe-target.ts";
 
 /**
  * Recipe (model 4.7): an immutable, target-typed description of how one
@@ -34,19 +41,9 @@ import { RunnerReferenceSchema, stepFields } from "./recipe-target.ts";
  * `recipe-adapter.ts` maps v1 pipeline definitions onto these shapes.
  */
 
-const KubernetesNameSchema = z
-  .string()
-  .regex(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/u)
-  .max(253);
-const StringMapSchema = z.record(z.string().min(1), z.string());
-/** An OCI Helm repository named without a scheme, as ArgoCD accepts it (`registry.k8s.io/kueue/charts`). */
-export const OciRepositorySchema = z
-  .string()
-  .regex(/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(?::\d+)?(?:\/[a-z0-9._-]+)+$/u);
-const HttpsUrlSchema = z.url({ protocol: /^https$/u });
-/** A Helm chart from an HTTPS or OCI repository; the chart artifact binds its revision. */
+/** A Helm chart from an HTTPS, in-cluster HTTP Service, or OCI repository; the chart artifact binds its revision. */
 export const HelmSourceSchema = z.strictObject({
-  repoURL: z.union([HttpsUrlSchema, OciRepositorySchema]),
+  repoURL: HelmRepoUrlSchema,
   chart: IdentifierSchema,
   helm: z
     .strictObject({

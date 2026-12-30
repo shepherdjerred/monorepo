@@ -13,12 +13,50 @@ import {
 } from "#shared/contract.ts";
 import { RecoveryIntentSchema } from "#shared/recovery-intent.ts";
 
+function desiredVersionLag(database: Pick<Database, "$queryRaw">) {
+  return database.$queryRaw`
+    WITH root_desired AS MATERIALIZED (
+      SELECT DISTINCT ON (vs."serviceId") vs."serviceId", vs.id AS desired_id, vs.revision AS desired_revision, vs."createdAt" AS desired_since
+      FROM "VersionSet" vs JOIN "Service" s ON s.id = vs."serviceId"
+      WHERE vs.lineage = s.lineage AND vs.automatic = true
+      ORDER BY vs."serviceId", vs."orderMajor" DESC NULLS LAST, vs."orderMinor" DESC NULLS LAST, vs.revision DESC
+    ), candidates AS (
+      SELECT e.id AS environment, e."serviceId" AS service, e."acceptedVersionSetRevisionId" AS accepted_id, e."automaticSuppressedThroughRevision" AS suppressed_through,
+        CASE WHEN e."promotionSourceEnvironmentId" IS NULL THEN rd.desired_id WHEN src_d."monitorState" IN ('unmonitored', 'settled') THEN src."acceptedVersionSetRevisionId" END AS desired_id,
+        CASE WHEN e."promotionSourceEnvironmentId" IS NULL THEN rd.desired_revision WHEN src_d."monitorState" IN ('unmonitored', 'settled') THEN src_vs.revision END AS desired_revision,
+        CASE WHEN e."promotionSourceEnvironmentId" IS NULL THEN rd.desired_since WHEN src_d."monitorState" IN ('unmonitored', 'settled') THEN COALESCE(src_d."monitorSettledAt", src_d."finishedAt", src_d."createdAt") END AS desired_since
+      FROM "Environment" e JOIN "Service" s ON s.id = e."serviceId" JOIN "Pipeline" p ON p.id = e."pipelineRevisionId"
+      LEFT JOIN "Deployment" acc_d ON acc_d.id = e."acceptedDeploymentId"
+      LEFT JOIN root_desired rd ON e."promotionSourceEnvironmentId" IS NULL AND rd."serviceId" = e."serviceId"
+      LEFT JOIN "Environment" src ON src.id = e."promotionSourceEnvironmentId"
+      LEFT JOIN "Deployment" src_d ON src_d.id = src."acceptedDeploymentId"
+      LEFT JOIN "VersionSet" src_vs ON src_vs.id = src."acceptedVersionSetRevisionId"
+      WHERE e.lifecycle = 'active' AND s.lifecycle = 'active' AND e.automatic = true AND e."approvalPolicy" = 'none'
+        AND e."activeDeploymentId" IS NULL AND p.definition->>'kind' NOT IN ('operator-run', 'manual')
+        AND COALESCE(acc_d."monitorState", 'unmonitored') <> 'alarmed'
+        AND NOT (acc_d."monitorState" = 'watching' AND EXISTS (SELECT 1 FROM "Environment" child WHERE child."promotionSourceEnvironmentId" = e.id AND child.lifecycle = 'active'))
+        AND NOT EXISTS (SELECT 1 FROM "Deployment" d WHERE d."environmentId" = e.id AND d.status IN ('queued', 'running', 'awaiting_approval'))
+    )
+    SELECT environment, service, GREATEST(EXTRACT(EPOCH FROM (now() - (desired_since AT TIME ZONE 'UTC'))), 0)::float8 AS value
+    FROM candidates
+    WHERE desired_id IS NOT NULL AND desired_since IS NOT NULL AND desired_id IS DISTINCT FROM accepted_id
+      AND (desired_revision IS NULL OR desired_revision > suppressed_through)
+    ORDER BY 1`;
+}
+
 export type MetricsDatabase = Pick<
   Database,
   "deployment" | "build" | "workerVersion" | "environment" | "$queryRaw"
 >;
 
 const Value = z.number().nonnegative();
+const DesiredVersionLagSchema = z.array(
+  z.object({
+    environment: IdentifierSchema,
+    service: IdentifierSchema,
+    value: Value,
+  }),
+);
 const StateSchema = z.object({
   outboxPending: Value,
   outboxAge: Value,
@@ -89,6 +127,7 @@ export type DatabaseMetricsSnapshot = {
   readonly platform: z.infer<typeof PlatformLockSchema>;
   readonly contentBarriers: z.infer<typeof ContentBarrierSchema>;
   readonly staleOwnership: z.infer<typeof StaleOwnershipSchema>;
+  readonly desiredLag: z.infer<typeof DesiredVersionLagSchema>;
 };
 
 /**
@@ -301,9 +340,10 @@ export async function readDatabaseMetrics(
     superseded(database),
     platformLock(database),
   ]);
-  const [contentBarriers, staleOwnership] = await Promise.all([
+  const [contentBarriers, staleOwnership, desiredLag] = await Promise.all([
     contentBarrierHeld(database),
     staleOwnershipReleased(database),
+    desiredVersionLag(database),
   ]);
   const [state] = z.array(StateSchema).length(1).parse(raw);
   if (state === undefined)
@@ -331,5 +371,6 @@ export async function readDatabaseMetrics(
     platform: PlatformLockSchema.parse(platform),
     contentBarriers: ContentBarrierSchema.parse(contentBarriers),
     staleOwnership: StaleOwnershipSchema.parse(staleOwnership),
+    desiredLag: DesiredVersionLagSchema.parse(desiredLag),
   };
 }

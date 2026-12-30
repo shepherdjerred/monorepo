@@ -17,7 +17,6 @@ import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import {
   BatchLogRecordProcessor,
-  LoggerProvider,
   type LogRecordExporter,
   type ReadableLogRecord,
 } from "@opentelemetry/sdk-logs";
@@ -43,7 +42,6 @@ const log = logger.child("telemetry");
 
 let sdk: NodeSDK | null = null;
 let spanProcessor: BatchSpanProcessor | null = null;
-let loggerProvider: LoggerProvider | null = null;
 let logProcessor: BatchLogRecordProcessor | null = null;
 let tracer: Tracer = trace.getTracer("streambot-noop");
 let initialized = false;
@@ -146,6 +144,10 @@ export function initializeTelemetry(config: Config["observability"]): void {
     maxQueueSize: 4096,
     exportTimeoutMillis: 30_000,
   });
+  // Construct OTLPLogExporter and BatchLogRecordProcessor before NodeSDK.start()
+  // (Bun 1.3.14 ordering invariant) and hand `logRecordProcessors` directly to
+  // NodeSDK so it registers the global LoggerProvider once without spawning a
+  // default env-configured exporter or logging duplicate-registration errors.
   logProcessor = new BatchLogRecordProcessor({
     exporter: new ObservedLogExporter(
       new OTLPLogExporter({ url: config.telemetry.lokiOtlpEndpoint }),
@@ -155,18 +157,14 @@ export function initializeTelemetry(config: Config["observability"]): void {
     maxQueueSize: 4096,
     exportTimeoutMillis: 30_000,
   });
-  loggerProvider = new LoggerProvider({
-    resource,
-    processors: [logProcessor],
-  });
   sdk = new NodeSDK({
     resource,
     sampler: new AlwaysOnSampler(),
     spanProcessors: [spanProcessor],
+    logRecordProcessors: [logProcessor],
+    metricReaders: [],
   });
   sdk.start();
-  logsApi.disable();
-  logsApi.setGlobalLoggerProvider(loggerProvider);
   tracer = trace.getTracer(config.telemetry.serviceName);
   log.info("OpenTelemetry initialized", {
     serviceName: config.telemetry.serviceName,
@@ -250,12 +248,10 @@ export async function shutdownTelemetry(): Promise<void> {
     });
   }
   setOtlpLogsEnabled(false);
-  await loggerProvider?.shutdown();
   await sdk?.shutdown();
   logsApi.disable();
   sdk = null;
   spanProcessor = null;
-  loggerProvider = null;
   logProcessor = null;
   tracer = trace.getTracer("streambot-noop");
   initialized = false;

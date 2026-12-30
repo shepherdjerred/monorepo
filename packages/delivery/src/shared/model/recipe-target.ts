@@ -36,3 +36,24 @@ export const StreamIdleStepSchema = z.strictObject({
     .min(1)
     .max(24 * 60),
 });
+
+export const KubernetesNameSchema = z
+  .string()
+  .regex(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/u)
+  .max(253);
+export const StringMapSchema = z.record(z.string().min(1), z.string());
+/** An OCI Helm repository named without a scheme, as ArgoCD accepts it (`registry.k8s.io/kueue/charts`). */
+const OciRepositorySchema = z
+  .string()
+  .regex(/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(?::\d+)?(?:\/[a-z0-9._-]+)+$/u);
+export const HttpsUrlSchema = z.url({ protocol: /^https$/u });
+const InClusterHttpUrlSchema = z.url({
+  protocol: /^http$/u,
+  hostname:
+    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.svc\.cluster\.local$/u,
+});
+export const HelmRepoUrlSchema = z.union([
+  HttpsUrlSchema,
+  InClusterHttpUrlSchema,
+  OciRepositorySchema,
+]);

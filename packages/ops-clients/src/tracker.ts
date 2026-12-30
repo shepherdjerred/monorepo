@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { createTRPCClient, httpLink } from "@trpc/client";
 import type { AppRouter } from "@shepherdjerred/tracker/contract";
 import {
@@ -7,6 +6,13 @@ import {
   UpstreamError,
   type Fetch,
 } from "./http.ts";
+import {
+  ForumPageSchema,
+  PageSchema,
+  ProjectListSchema,
+  accumulateProjectCounts,
+  mapTrackerIssue,
+} from "./tracker/schemas.ts";
 
 export type TrackerStateType =
   | "triage"
@@ -25,6 +31,11 @@ export type TrackerIssue = {
   createdAt: string;
   updatedAt?: string;
   completedAt?: string | null;
+  dueDate?: string | null;
+  priority?: number;
+  kind?: string | null;
+  urgency?: "high" | "medium" | "low" | null;
+  labels?: string[];
   projectSlug?: string;
   projectName?: string;
   team: string;
@@ -97,132 +108,8 @@ export function summarizeTracker(
   };
 }
 
-const StateTypeEnumSchema = z.enum([
-  "triage",
-  "backlog",
-  "unstarted",
-  "started",
-  "completed",
-  "canceled",
-  "duplicate",
-]);
-
-const IssueSchema = z.object({
-  id: z.string().min(1),
-  identifier: z.string().min(1),
-  title: z.string(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime().optional(),
-  completedAt: z.iso.datetime().nullable().optional(),
-  project: z
-    .object({ slug: z.string().min(1), name: z.string() })
-    .nullable()
-    .optional(),
-  team: z.object({ key: z.string().min(1) }),
-  state: z.object({ type: StateTypeEnumSchema }),
-});
-
-const PageSchema = z.object({
-  items: z.array(IssueSchema),
-  nextCursor: z.string().nullable(),
-});
-
-const ForumPostItemSchema = z.object({
-  id: z.string().min(1),
-  identifier: z.string().min(1),
-  kind: z.enum(["notice", "discussion", "question", "decision"]),
-  title: z.string(),
-  scopes: z.array(z.string()).default([]),
-  creator: z.object({ key: z.string().min(1) }),
-  owner: z
-    .object({ key: z.string().min(1) })
-    .nullable()
-    .default(null),
-  exitCondition: z.string().nullable().default(null),
-  expiresAt: z.string().nullable().default(null),
-  replyCount: z.number().int().nonnegative().default(0),
-  answered: z.boolean().default(false),
-  createdAt: z.iso.datetime(),
-  lastActivityAt: z.iso.datetime(),
-});
-
-const ForumPageSchema = z.object({
-  items: z.array(ForumPostItemSchema),
-  nextCursor: z.string().nullable(),
-});
-
-const ProjectListSchema = z.array(
-  z.object({
-    id: z.string().min(1),
-    slug: z.string().min(1),
-    name: z.string(),
-  }),
-);
-
-function accumulateProjectCounts(
-  projects: readonly { id: string; slug: string; name: string }[],
-  open: readonly TrackerIssue[],
-  completed: readonly TrackerIssue[],
-  cutoffMs: number,
-): Map<string, { open: number; completed: number; completed7d: number }> {
-  const countsBySlug = new Map<
-    string,
-    { open: number; completed: number; completed7d: number }
-  >();
-  for (const project of projects) {
-    countsBySlug.set(project.slug, { open: 0, completed: 0, completed7d: 0 });
-  }
-  for (const issue of open) {
-    const entry =
-      issue.projectSlug === undefined
-        ? undefined
-        : countsBySlug.get(issue.projectSlug);
-    if (entry !== undefined) {
-      entry.open += 1;
-    }
-  }
-  for (const issue of completed) {
-    const entry =
-      issue.projectSlug === undefined
-        ? undefined
-        : countsBySlug.get(issue.projectSlug);
-    if (entry !== undefined) {
-      entry.completed += 1;
-      const stamp = issue.completedAt ?? issue.updatedAt ?? issue.createdAt;
-      if (Date.parse(stamp) >= cutoffMs) {
-        entry.completed7d += 1;
-      }
-    }
-  }
-  return countsBySlug;
-}
 const SEVEN_DAYS_MS = 7 * 86_400_000;
 const MAX_PAGES = 100;
-
-function mapIssue(
-  issue: z.infer<typeof IssueSchema>,
-  publicUrl: string,
-): TrackerIssue {
-  return {
-    id: issue.id,
-    identifier: issue.identifier,
-    title: issue.title,
-    createdAt: issue.createdAt,
-    ...(issue.updatedAt === undefined ? {} : { updatedAt: issue.updatedAt }),
-    ...(issue.completedAt === undefined
-      ? {}
-      : { completedAt: issue.completedAt }),
-    ...(issue.project === null || issue.project === undefined
-      ? {}
-      : {
-          projectSlug: issue.project.slug,
-          projectName: issue.project.name,
-        }),
-    team: issue.team.key,
-    stateType: issue.state.type,
-    url: `${publicUrl}/issues/${issue.identifier}`,
-  };
-}
 
 /** Credentialless, read-only tRPC client. Errors never expose issue content. */
 export class TrackerClient {
@@ -277,7 +164,7 @@ export class TrackerClient {
         ) {
           return issues;
         }
-        issues.push(mapIssue(raw, this.#publicUrl));
+        issues.push(mapTrackerIssue(raw, this.#publicUrl));
       }
       const next = parsed.data.nextCursor;
       if (next === null) {

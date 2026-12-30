@@ -147,21 +147,20 @@ const ServiceSpecSchema = z.object({
   }),
 });
 
-const ApplicationSourceSchema = z.looseObject({
-  repoURL: z.string().optional(),
-});
-
 const ApplicationSpecSchema = z.object({
   spec: z.looseObject({
     destination: z.looseObject({ namespace: z.string() }),
-    source: ApplicationSourceSchema.optional(),
-    sources: z.array(ApplicationSourceSchema).optional(),
+    source: z.looseObject({ repoURL: z.string().optional() }).optional(),
+    sources: z
+      .array(z.looseObject({ repoURL: z.string().optional() }))
+      .optional(),
   }),
 });
 
 /** Repository chart registries owned by this monorepo (not upstream charts). */
 const INTERNAL_APPLICATION_REPOS = [
   "charts.tailnet-1a49.ts.net",
+  "charts.charts.svc.cluster.local",
   "registry-1.docker.io/shepherdjerred",
 ] as const;
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import {
   context,
   logs as logsApi,
@@ -54,21 +54,39 @@ describe("voice OTLP correlation", () => {
         lokiOtlpEndpoint: `${endpoint}/v1/logs`,
       },
     };
-    initializeTelemetry(observability);
+    const errorSpy = vi.spyOn(console, "error");
+    const warnSpy = vi.spyOn(console, "warn");
+    const logSpy = vi.spyOn(console, "log");
     let traceId = "";
-    await withVoiceSpan(
-      "streambot.voice.integration",
-      { "streambot.capture_id": "capture-integration" },
-      async (span) => {
-        traceId = span.spanContext().traceId;
-        logger.info("correlated voice integration log", {
-          captureId: "capture-integration",
-          OPENAI_API_KEY: "must-not-leak",
-          rawAudio: new Uint8Array([9, 8, 7]),
-        });
-      },
-    );
-    await shutdownTelemetry();
+    try {
+      initializeTelemetry(observability);
+      await withVoiceSpan(
+        "streambot.voice.integration",
+        { "streambot.capture_id": "capture-integration" },
+        async (span) => {
+          traceId = span.spanContext().traceId;
+          logger.info("correlated voice integration log", {
+            captureId: "capture-integration",
+            OPENAI_API_KEY: "must-not-leak",
+            rawAudio: new Uint8Array([9, 8, 7]),
+          });
+        },
+      );
+      await shutdownTelemetry();
+    } finally {
+      const emitted = [
+        ...errorSpy.mock.calls,
+        ...warnSpy.mock.calls,
+        ...logSpy.mock.calls,
+      ]
+        .flat()
+        .map(String)
+        .join("\n");
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+      logSpy.mockRestore();
+      expect(emitted).not.toContain("Attempted duplicate registration");
+    }
 
     expect(traceBodies.length).toBeGreaterThanOrEqual(1);
     expect(logBodies.length).toBeGreaterThanOrEqual(1);

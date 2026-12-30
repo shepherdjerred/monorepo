@@ -3855,17 +3855,17 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "starlight-karma-bot/beta/3",
+      "recipeRevisionId": "starlight-karma-bot/beta/4",
       "configurationRevisionId": "starlight-karma-bot/beta/1"
     },
     {
       "id": "starlight-karma-bot/prod",
       "role": "durable",
       "lifecycle": "active",
-      "approvalPolicy": "required",
+      "approvalPolicy": "none",
       "automatic": true,
       "promotionSourceEnvironmentId": "starlight-karma-bot/beta",
-      "recipeRevisionId": "starlight-karma-bot/prod/3",
+      "recipeRevisionId": "starlight-karma-bot/prod/4",
       "configurationRevisionId": "starlight-karma-bot/prod/1"
     },
     {

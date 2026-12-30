@@ -85,6 +85,9 @@ function alertIdentity(alert: OpsAlertInput) {
       alert.labels["taskQueue"] ??
       alert.labels["task_queue"] ??
       alert.labels["taskqueue"],
+    persistentvolumeclaim: alert.labels["persistentvolumeclaim"],
+    schedule: alert.labels["schedule"] ?? alert.labels["schedule_id"],
+    stream: alert.labels["stream"],
     state: alert.status?.state ?? "active",
   };
 }
@@ -99,7 +102,35 @@ function alertGroupId(alert: OpsAlertInput): string {
   const suffix = qualifiers.some((value) => value !== undefined)
     ? `:${qualifiers.map((value = "-") => encodeURIComponent(value)).join(":")}`
     : "";
-  return `alerts:${identity.alertname}:${identity.namespace ?? "-"}${suffix}${identity.state === "active" ? "" : `:${identity.state}`}`;
+  const entityQualifiers = [
+    identity.persistentvolumeclaim,
+    identity.schedule,
+    identity.stream,
+  ].flatMap((value) => (value === undefined ? [] : [value]));
+  const entitySuffix =
+    entityQualifiers.length > 0
+      ? `:${entityQualifiers.map((value) => encodeURIComponent(value)).join(":")}`
+      : "";
+  return `alerts:${identity.alertname}:${identity.namespace ?? "-"}${suffix}${entitySuffix}${identity.state === "active" ? "" : `:${identity.state}`}`;
+}
+
+function optionalIdentityAttributes(
+  identity: ReturnType<typeof alertIdentity>,
+): Record<string, string> {
+  const entries: readonly (readonly [string, string | undefined])[] = [
+    ["namespace", identity.namespace],
+    ["temporalNamespace", identity.temporalNamespace],
+    ["workflowType", identity.workflowType],
+    ["taskQueue", identity.taskQueue],
+    ["persistentvolumeclaim", identity.persistentvolumeclaim],
+    ["schedule", identity.schedule],
+    ["stream", identity.stream],
+  ];
+  return Object.fromEntries(
+    entries.flatMap(([key, value]) =>
+      value === undefined ? [] : [[key, value]],
+    ),
+  );
 }
 
 /** Repeated executions share a row only within one workload and alert state. */
@@ -111,14 +142,8 @@ function alertGroupSignal(
   if (first === undefined) {
     throw new Error("alertGroupSignal requires at least one alert");
   }
-  const {
-    alertname,
-    namespace,
-    temporalNamespace,
-    workflowType,
-    taskQueue,
-    state,
-  } = alertIdentity(first);
+  const identity = alertIdentity(first);
+  const { alertname, namespace, workflowType, state } = identity;
   const severity = worstSeverity(group.map((alert) => alertSeverity(alert)));
   const since = group
     .map((alert) => alert.startsAt)
@@ -167,10 +192,7 @@ function alertGroupSignal(
       alertname,
       count: group.length,
       firingMinutes: Math.round(firingMinutes),
-      ...(namespace === undefined ? {} : { namespace }),
-      ...(temporalNamespace === undefined ? {} : { temporalNamespace }),
-      ...(workflowType === undefined ? {} : { workflowType }),
-      ...(taskQueue === undefined ? {} : { taskQueue }),
+      ...optionalIdentityAttributes(identity),
       state,
       distinctCauses: descriptions.length,
     },

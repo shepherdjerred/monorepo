@@ -7,9 +7,9 @@ import { deliveryEnvironment } from "#delivery-ownership";
 import { workerPoolTemplate } from "#cdk8s/scripts/delivery/worker-pool-template.ts";
 
 const BUILD_VERSION_RE = /^2\.0\.0-(\d+)$/;
-const CONTENT_FINGERPRINT_ANNOTATION = "ci.sjer.red/content-fingerprint";
 const REPOSITORY_CHART_URLS = new Set([
   "https://charts.tailnet-1a49.ts.net",
+  "http://charts.charts.svc.cluster.local:7370",
   "registry-1.docker.io/shepherdjerred",
 ]);
 // Charts whose release sync is allowed to remove live resources the chart no
@@ -241,7 +241,7 @@ function normalizedChartYaml(source: string): string {
     metadata;
   const annotations = Object.fromEntries(
     Object.entries(sourceAnnotations ?? {}).filter(
-      ([key]) => key !== CONTENT_FINGERPRINT_ANNOTATION,
+      ([key]) => key !== "ci.sjer.red/content-fingerprint",
     ),
   );
   const normalized = {

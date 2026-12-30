@@ -147,6 +147,17 @@ function renderDeliveryMetrics(
       value: row.value,
     })),
   );
+  metric(
+    "delivery_desired_version_lag_seconds",
+    "Age of the desired version set an automatic, approval-free environment lags behind with no active or queued deployment; absent when caught up or intentionally held.",
+    snapshot.desiredLag.map((row) => ({
+      labels: {
+        environment: row.environment,
+        service_id: row.service,
+      },
+      value: row.value,
+    })),
+  );
   // Every kind is always present, so the first release is an increase.
   metric(
     "delivery_stale_ownership_released_total",

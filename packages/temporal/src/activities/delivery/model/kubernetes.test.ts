@@ -263,6 +263,39 @@ function minecraftFixture(
   return { current, recipe };
 }
 
+const MINECRAFT_CHART_VERIFY_CASES = [
+  {
+    uri: `${LEGACY_CHART_REGISTRY}${CHART_PATH}`,
+    requestedUri: `${CHART_REGISTRY}${CHART_PATH}`,
+    redirect: "error",
+    repoURL: CHART_REGISTRY,
+  },
+  {
+    uri: `https://chartmuseum.tailnet-1a49.ts.net${CHART_PATH}`,
+    requestedUri: `${CHART_REGISTRY}${CHART_PATH}`,
+    redirect: "error",
+    repoURL: CHART_REGISTRY,
+  },
+  {
+    uri: `https://chartmuseum.tailnet-1a49.ts.net${CHART_PATH}`,
+    requestedUri: `${CHART_REGISTRY}${CHART_PATH}`,
+    redirect: "error",
+    repoURL: "http://charts.charts.svc.cluster.local:7370",
+  },
+  {
+    uri: `${CHART_REGISTRY}${CHART_PATH}`,
+    requestedUri: `${CHART_REGISTRY}${CHART_PATH}`,
+    redirect: "follow",
+    repoURL: CHART_REGISTRY,
+  },
+  {
+    uri: `${PUBLISHER_REPO}minecraft-${CHART_VERSION}.tgz`,
+    requestedUri: `${PUBLISHER_REPO}minecraft-${CHART_VERSION}.tgz`,
+    redirect: "follow",
+    repoURL: CHART_REGISTRY,
+  },
+] as const;
+
 describe("Minecraft chart apply-safety", () => {
   const retryWait = vi.mocked(Timers.setTimeout);
   afterEach(() => {
@@ -270,31 +303,10 @@ describe("Minecraft chart apply-safety", () => {
     vi.unstubAllGlobals();
   });
 
-  test.each([
-    {
-      uri: `${LEGACY_CHART_REGISTRY}${CHART_PATH}`,
-      requestedUri: `${CHART_REGISTRY}${CHART_PATH}`,
-      redirect: "error",
-    },
-    {
-      uri: `https://chartmuseum.tailnet-1a49.ts.net${CHART_PATH}`,
-      requestedUri: `${CHART_REGISTRY}${CHART_PATH}`,
-      redirect: "error",
-    },
-    {
-      uri: `${CHART_REGISTRY}${CHART_PATH}`,
-      requestedUri: `${CHART_REGISTRY}${CHART_PATH}`,
-      redirect: "follow",
-    },
-    {
-      uri: `${PUBLISHER_REPO}minecraft-${CHART_VERSION}.tgz`,
-      requestedUri: `${PUBLISHER_REPO}minecraft-${CHART_VERSION}.tgz`,
-      redirect: "follow",
-    },
-  ])(
-    "verifies the frozen bytes for $uri",
-    async ({ uri, requestedUri, redirect }) => {
-      const { current, recipe } = minecraftFixture(uri);
+  test.each(MINECRAFT_CHART_VERIFY_CASES)(
+    "verifies the frozen bytes for $uri (repoURL=$repoURL)",
+    async ({ uri, requestedUri, redirect, repoURL }) => {
+      const { current, recipe } = minecraftFixture(uri, repoURL);
       const download = vi.fn().mockResolvedValue(new Response(CHART_CONTENT));
       vi.stubGlobal("fetch", download);
       calls.reads = [null];

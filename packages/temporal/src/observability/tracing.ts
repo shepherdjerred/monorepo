@@ -4,7 +4,6 @@ import { OTLPLogExporter } from "@opentelemetry/exporter-logs-otlp-http";
 import {
   diag,
   DiagLogLevel,
-  logs as logsAPI,
   trace,
   SpanStatusCode,
   type Attributes,
@@ -13,10 +12,7 @@ import {
   type Tracer,
 } from "@opentelemetry/api";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
-import {
-  BatchLogRecordProcessor,
-  LoggerProvider,
-} from "@opentelemetry/sdk-logs";
+import { BatchLogRecordProcessor } from "@opentelemetry/sdk-logs";
 import { buildRedactionSpanProcessor } from "@shepherdjerred/llm-observability";
 import {
   buildTracingInitializationFields,
@@ -34,7 +30,6 @@ const DEFAULT_SERVICE_NAME = "temporal-worker";
 let sdk: NodeSDK | undefined;
 let tracer: Tracer | undefined;
 let batchProcessor: BatchSpanProcessor | undefined;
-let loggerProvider: LoggerProvider | undefined;
 let logRecordProcessor: BatchLogRecordProcessor | undefined;
 let tracingRuntime: TracingRuntime | undefined;
 
@@ -109,11 +104,14 @@ export function initializeTracing(
   // trace_id/span_id to every record — that's what makes Grafana's
   // "Logs for this span" button surface the right lines.
   //
-  // IMPORTANT: this must be set up BEFORE NodeSDK.start(). Empirically, on
-  // Bun (1.3.14), creating the OTLPLogExporter after sdk.start() causes
-  // every outgoing POST to ECONNREFUSED — likely a NodeSDK side effect
-  // around AsyncLocalStorage/http patching that interferes with Bun's
-  // node:http compat layer. Order matters.
+  // IMPORTANT: construct OTLPLogExporter and BatchLogRecordProcessor BEFORE
+  // NodeSDK.start(). Empirically, on Bun (1.3.14), creating the
+  // OTLPLogExporter after sdk.start() causes every outgoing POST to
+  // ECONNREFUSED — likely a NodeSDK side effect around AsyncLocalStorage/http
+  // patching that interferes with Bun's node:http compat layer. Passing
+  // `logRecordProcessors` directly to NodeSDK lets NodeSDK own the single
+  // LoggerProvider registration (avoiding both an unused env-configured default
+  // exporter and "Attempted duplicate registration of API: logs").
   const lokiOtlpLogsEndpoint =
     Bun.env["LOKI_OTLP_ENDPOINT"] ?? DEFAULT_LOKI_OTLP_LOGS_ENDPOINT;
   const otlpLogExporter = new OTLPLogExporter({ url: lokiOtlpLogsEndpoint });
@@ -124,17 +122,13 @@ export function initializeTracing(
     maxQueueSize: 4096,
     exportTimeoutMillis: 30_000,
   });
-  loggerProvider = new LoggerProvider({
-    resource,
-    processors: [logRecordProcessor],
-  });
-  logsAPI.setGlobalLoggerProvider(loggerProvider);
 
   const spanProcessor = buildRedactionSpanProcessor(batchProcessor);
 
   sdk = new NodeSDK({
     resource,
     spanProcessors: [spanProcessor],
+    logRecordProcessors: [logRecordProcessor],
     // Metrics are scraped by Prometheus. Without this, the SDK defaults to an
     // OTLP metrics exporter, and the gateway answers each export with a 404.
     metricReaders: [],
@@ -185,15 +179,13 @@ export async function shutdownTracing(): Promise<void> {
       activeLogRecordProcessor.forceFlush(),
     );
   }
-  const activeLoggerProvider = loggerProvider;
-  if (activeLoggerProvider !== undefined) {
-    await runShutdownStep("LoggerProvider shutdown failed", () =>
-      activeLoggerProvider.shutdown(),
-    );
-  }
   if (sdk !== undefined) {
     await sdk.shutdown();
   }
+  sdk = undefined;
+  tracer = undefined;
+  batchProcessor = undefined;
+  logRecordProcessor = undefined;
   tracingRuntime = undefined;
 }
 

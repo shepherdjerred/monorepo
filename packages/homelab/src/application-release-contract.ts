@@ -10,7 +10,10 @@ export const APPLICATION_LIFECYCLE_ANNOTATION =
  * resources finalizer and are retained.
  */
 export const ORPHAN_ROOT_ANNOTATION = "delivery.shepherdjerred.com/orphan-root";
+const IN_CLUSTER_CHARTS_REPOSITORY =
+  "http://charts.charts.svc.cluster.local:7370";
 export const REPOSITORY_CHART_URLS = new Set([
   "https://charts.tailnet-1a49.ts.net",
+  IN_CLUSTER_CHARTS_REPOSITORY,
   "registry-1.docker.io/shepherdjerred",
 ]);
