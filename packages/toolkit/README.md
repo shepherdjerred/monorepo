@@ -668,6 +668,20 @@ toolkit reports digests <daily|weekly> <PERIOD_KEY> [--body] [--json]
 
 Every subcommand accepts `--url` and `--json` for machine-readable output.
 
+## Renovate
+
+`toolkit renovate` reads the Hub Renovate facet (`/api/v1/ops/facets/renovate`).
+The service URL resolves from `--url`, then `OPS_DASHBOARD_URL`, defaulting to
+`https://hub.tailnet-1a49.ts.net`.
+
+```bash
+toolkit renovate status [--json]
+toolkit renovate list [--state <open|pending|rate-limited|error|all>] [--json]
+toolkit renovate show <branch-or-pr> [--json]
+```
+
+Every subcommand accepts `--url` and `--json` for machine-readable output.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,

@@ -63,6 +63,8 @@ export const SUBCOMMAND_HANDLERS = new Map(
       ),
     reports: () =>
       import("@shepherdjerred/ops-clients/reports/cli.ts").then((m) => m.cli),
+    renovate: () =>
+      import("@shepherdjerred/ops-clients/renovate/cli.ts").then((m) => m.cli),
     ops: () => import("./handlers/ops.ts").then((m) => m.handleOpsCommand),
     scout: () =>
       import("./handlers/scout.ts").then((m) => m.handleScoutCommand),
