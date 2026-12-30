@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
+import type { Prisma } from "#generated/prisma/client.ts";
 import { automationTestHarness } from "#testing/automation.ts";
 import { createAcquisitionActivities } from "#automation/acquisition.ts";
+import { queueOperation, serializable } from "#automation/store.ts";
 import { sweepDownloads } from "./downloads.ts";
 import { sweepInventory } from "./inventory.ts";
 import { sweepFeeds } from "./feeds.ts";
@@ -87,16 +89,20 @@ test("completed intent_changed coordinator with an active downloading attempt re
   await expectSingleRecovery(ctx, activities, f.input, attemptId);
 });
 
-test("running child and unknown Temporal history cannot authorize takeover", async () => {
-  const f = await fixture();
-  const ctx = context(async (url) => {
+function emptyQbitContext() {
+  return context(async (url) => {
     if (url.pathname.endsWith("/auth/login"))
       return new Response("Ok.", {
         headers: { "set-cookie": "QBT_SID_8080=fixture; Path=/" },
       });
     if (url.pathname.endsWith("/torrents/info")) return Response.json([]);
-    throw new Error("Unexpected recovery observation request");
+    throw new Error(`Unexpected network call: ${url.pathname}`);
   });
+}
+
+test("running child and unknown Temporal history cannot authorize takeover", async () => {
+  const f = await fixture();
+  const ctx = emptyQbitContext();
   const reserved = await createAcquisitionActivities(ctx).reconcileMediaIntent(
     f.input,
   );
@@ -289,4 +295,178 @@ test("feed sweep returns deferral metadata on ProviderAdmissionDeferred without 
   expect(
     await db.mediaProvider.findUniqueOrThrow({ where: { id: "knaben" } }),
   ).toMatchObject({ feedState: "current", lastError: null });
+});
+
+test("download sweep recovers dead or expired maintain_torrent workflows for rejected and obsolete torrents without duplicating live ones", async () => {
+  const f = await fixture();
+  const db = database();
+  const request = await db.mediaRequest.findFirstOrThrow({
+    where: { mediaId: f.media.id },
+  });
+  const createTorrentWithAttempt = async (input: {
+    infoHash: string;
+    torrentState: string;
+    attemptState: string;
+    owned?: boolean;
+    cleanupEvaluation?: Prisma.InputJsonObject;
+  }) => {
+    const torrent = await db.torrent.create({
+      data: {
+        infoHash: input.infoHash,
+        providerId: "knaben",
+        owned: input.owned ?? true,
+        seedingPolicy: { kind: "privatehd", verified: true, ratio: null },
+        state: input.torrentState,
+        ...(input.cleanupEvaluation === undefined
+          ? {}
+          : { cleanupEvaluation: input.cleanupEvaluation }),
+      },
+    });
+    await db.acquisitionAttempt.create({
+      data: {
+        operationId: crypto.randomUUID(),
+        releaseId: f.release.id,
+        sponsorRequestId: request.id,
+        mediaIds: [f.media.id],
+        generations: { [f.media.id]: f.input.generation },
+        state: input.attemptState,
+        torrentId: torrent.id,
+      },
+    });
+    return torrent;
+  };
+
+  // 1. Rejected torrent whose Dec 21 workflow died (FAILED) after source_cleanup_disabled.
+  const rejected = await createTorrentWithAttempt({
+    infoHash: "1".repeat(40),
+    torrentState: "seeding",
+    attemptState: "rejected",
+    cleanupEvaluation: {
+      schemaVersion: 1,
+      phase: "evaluation",
+      status: "protected",
+      reason: "source_cleanup_disabled",
+      evaluatedAt: "2026-12-21T00:00:00.000Z",
+      observedAt: "2026-12-21T00:00:00.000Z",
+      recoveryEpoch: 0,
+      ownershipEpoch: 0,
+      policyDigest: "old",
+      observationDigest: "old",
+      databaseDigest: "old",
+    },
+  });
+  const failedOpId = await serializable(db, (tx) =>
+    queueOperation(tx, {
+      key: `seed:${rejected.id}`,
+      kind: "maintain_torrent",
+      targetId: rejected.id,
+      payload: { torrentId: rejected.id },
+    }),
+  );
+  await db.outboxCommand.update({
+    where: { operationId: failedOpId },
+    data: { dispatchedAt: new Date("2026-12-21T00:00:00Z") },
+  });
+
+  // 2. Obsolete torrent whose workflow expired out of Temporal retention (describeWorkflow -> null).
+  const obsolete = await createTorrentWithAttempt({
+    infoHash: "2".repeat(40),
+    torrentState: "seeding",
+    attemptState: "obsolete",
+  });
+  const expiredOpId = await serializable(db, (tx) =>
+    queueOperation(tx, {
+      key: `seed:${obsolete.id}`,
+      kind: "maintain_torrent",
+      targetId: obsolete.id,
+      payload: { torrentId: obsolete.id },
+    }),
+  );
+  await db.outboxCommand.update({
+    where: { operationId: expiredOpId },
+    data: { dispatchedAt: new Date("2026-12-21T00:00:00Z") },
+  });
+
+  // 3. Running torrent: must NOT be duplicated.
+  const running = await createTorrentWithAttempt({
+    infoHash: "3".repeat(40),
+    torrentState: "seeding",
+    attemptState: "completed",
+  });
+  const runningOpId = await serializable(db, (tx) =>
+    queueOperation(tx, {
+      key: `seed:${running.id}`,
+      kind: "maintain_torrent",
+      targetId: running.id,
+      payload: { torrentId: running.id },
+    }),
+  );
+  await db.outboxCommand.update({
+    where: { operationId: runningOpId },
+    data: { dispatchedAt: new Date() },
+  });
+
+  // 4. Owned seeding torrent with no maintain_torrent operation yet: queues initial seed:<id>.
+  const missingOp = await createTorrentWithAttempt({
+    infoHash: "4".repeat(40),
+    torrentState: "seeding",
+    attemptState: "failed",
+  });
+
+  // 5. Removed torrent: must NOT be restarted.
+  const removed = await createTorrentWithAttempt({
+    infoHash: "5".repeat(40),
+    torrentState: "removed",
+    attemptState: "completed",
+  });
+
+  const ctx = emptyQbitContext();
+  ctx.describeWorkflow = async (id) => {
+    if (id === `media-operation-${failedOpId}`)
+      return { status: "FAILED", runId: "dead-run" };
+    if (id === `media-operation-${expiredOpId}`) return null;
+    if (id === `media-operation-${runningOpId}`)
+      return { status: "RUNNING", runId: "live-run" };
+    return { status: "RUNNING", runId: "other" };
+  };
+
+  await sweepAllDownloads(ctx);
+  // Second sweep while recovery outbox entries are still undispatched must be a no-op.
+  await sweepAllDownloads(ctx);
+
+  const rejectedOps = await db.operation.findMany({
+    where: { targetId: rejected.id, kind: "maintain_torrent" },
+    orderBy: { createdAt: "asc" },
+  });
+  expect(rejectedOps.map((op) => op.idempotencyKey)).toEqual([
+    `seed:${rejected.id}`,
+    `seed-recover:${rejected.id}:${failedOpId}`,
+  ]);
+
+  const obsoleteOps = await db.operation.findMany({
+    where: { targetId: obsolete.id, kind: "maintain_torrent" },
+    orderBy: { createdAt: "asc" },
+  });
+  expect(obsoleteOps.map((op) => op.idempotencyKey)).toEqual([
+    `seed:${obsolete.id}`,
+    `seed-recover:${obsolete.id}:${expiredOpId}`,
+  ]);
+
+  const missingOps = await db.operation.findMany({
+    where: { targetId: missingOp.id, kind: "maintain_torrent" },
+  });
+  expect(missingOps.map((op) => op.idempotencyKey)).toEqual([
+    `seed:${missingOp.id}`,
+  ]);
+
+  expect(
+    await db.operation.count({
+      where: { targetId: running.id, kind: "maintain_torrent" },
+    }),
+  ).toBe(1);
+  expect(
+    await db.operation.count({
+      where: { targetId: removed.id, kind: "maintain_torrent" },
+    }),
+  ).toBe(0);
 });

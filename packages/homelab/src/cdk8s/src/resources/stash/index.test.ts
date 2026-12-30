@@ -107,8 +107,14 @@ const ContainerSchema = z
   })
   .loose();
 
+const EXPECTED_STASH_CLAIMS = [
+  ["stash-state", "64Gi", "zfs-ssd", "enabled", "false"],
+  ["stash-generated", "256Gi", "zfs-hdd", "disabled", "true"],
+  ["stash-media", "1024Gi", "zfs-hdd", "disabled", "true"],
+] as const;
+
 describe("Stash chart", () => {
-  it("emits the isolated service and three backup-enabled PVCs", () => {
+  it("emits the isolated service and PVCs backing up only durable state", () => {
     const manifests = synthesize();
     const names = new Set(
       manifests.map((manifest) => {
@@ -131,19 +137,20 @@ describe("Stash chart", () => {
       ]),
     );
 
-    const expectedClaims = new Map<string, [string, string]>([
-      ["stash-state", ["64Gi", "zfs-ssd"]],
-      ["stash-generated", ["256Gi", "zfs-hdd"]],
-      ["stash-media", ["1024Gi", "zfs-hdd"]],
-    ]);
-    for (const [name, [storage, storageClassName]] of expectedClaims) {
+    for (const [
+      name,
+      storage,
+      storageClassName,
+      backup,
+      exclude,
+    ] of EXPECTED_STASH_CLAIMS) {
       const pvc = z
         .object({
           metadata: z.object({
             labels: z
               .object({
-                "velero.io/backup": z.literal("enabled"),
-                "velero.io/exclude-from-backup": z.literal("false"),
+                "velero.io/backup": z.literal(backup),
+                "velero.io/exclude-from-backup": z.literal(exclude),
               })
               .loose(),
           }),

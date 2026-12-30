@@ -30,9 +30,10 @@ export async function visibilityMetrics(db: Database): Promise<string> {
   const cleanup = await db.$queryRaw`
     SELECT CASE WHEN t."cleanupEvaluation" IS NULL THEN 'missing'
       WHEN (t."cleanupEvaluation"->>'evaluatedAt')::timestamptz > CURRENT_TIMESTAMP THEN 'future'
-      WHEN (t."cleanupEvaluation"->>'evaluatedAt')::timestamptz < CURRENT_TIMESTAMP - INTERVAL '5 minutes'
-        OR t."cleanupEvaluation"->>'databaseDigest' IS DISTINCT FROM md5(jsonb_build_array(t."seedingPolicy",t.observation)::text)
+      WHEN t."cleanupEvaluation"->>'databaseDigest' IS DISTINCT FROM md5(jsonb_build_array(t."seedingPolicy",t.observation)::text)
         OR (t."cleanupEvaluation"->>'observedAt')::timestamptz IS DISTINCT FROM t."observedAt" THEN 'stale'
+      WHEN t.state = 'removed' AND t."cleanupEvaluation"->>'status' = 'removed' THEN 'removed'
+      WHEN (t."cleanupEvaluation"->>'evaluatedAt')::timestamptz < CURRENT_TIMESTAMP - INTERVAL '15 minutes' THEN 'stale'
       WHEN t."cleanupEvaluation"->>'status' IN ('removed','protected','seeding','removable') THEN t."cleanupEvaluation"->>'status' ELSE 'unknown' END AS state, COUNT(*) AS count
     FROM "Torrent" t GROUP BY 1`;
   const providers = await db.$queryRaw`

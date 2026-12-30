@@ -3,7 +3,11 @@ import { DOWNLOAD_PROGRESS_MAX_AGE_MS } from "#shared/api.ts";
 import type { Torrent } from "#generated/prisma/client.ts";
 import { StoredTorrentObservationSchema } from "#integrations/qbittorrent.ts";
 import { hasApplicationSeedingPolicy } from "#integrations/qbittorrent-policy.ts";
-import { evaluateSeeding } from "#domain/seeding.ts";
+import {
+  CLEANUP_EVALUATION_MAX_AGE_MS,
+  evaluateSeeding,
+  sourceHasDependenciesRemaining,
+} from "#domain/seeding.ts";
 import { cleanupDigest } from "./seeding.ts";
 import {
   CleanupEvaluationSchema,
@@ -59,17 +63,7 @@ function protectionsFor(
     torrent.attempts.some((attempt) => attempt.state === "submission_unknown")
   )
     protections.push("submission_outcome_unknown");
-  if (
-    torrent.attempts.some(
-      (attempt) => !["completed", "cancelled"].includes(attempt.state),
-    ) ||
-    torrent.assets.some(
-      (asset) =>
-        !["published", "superseded", "quarantined", "purged"].includes(
-          asset.state,
-        ),
-    )
-  )
+  if (sourceHasDependenciesRemaining(torrent))
     protections.push("source_in_use");
   return protections;
 }
@@ -109,15 +103,20 @@ function cleanupFor(
     torrent.cleanupEvaluation === null
       ? null
       : CleanupEvaluationSchema.parse(torrent.cleanupEvaluation);
-  const current =
+  const digestCurrent =
     evaluation !== null &&
-    freshness === "fresh" &&
     evaluation.policyDigest === cleanupDigest(torrent.seedingPolicy) &&
     evaluation.observationDigest === cleanupDigest(torrent.observation) &&
     evaluation.observedAt === (torrent.observedAt?.toISOString() ?? null) &&
-    new Date(evaluation.evaluatedAt) <= options.now &&
-    options.now.getTime() - new Date(evaluation.evaluatedAt).getTime() <=
-      300_000;
+    new Date(evaluation.evaluatedAt) <= options.now;
+  const terminalRemoved =
+    torrent.state === "removed" && evaluation?.status === "removed";
+  const current =
+    digestCurrent &&
+    (terminalRemoved ||
+      (freshness !== "future" &&
+        options.now.getTime() - new Date(evaluation.evaluatedAt).getTime() <=
+          CLEANUP_EVALUATION_MAX_AGE_MS));
   return evaluation === null
     ? null
     : {

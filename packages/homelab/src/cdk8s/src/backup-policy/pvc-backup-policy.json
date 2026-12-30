@@ -110,8 +110,8 @@
   {
     "namespace": "alert-dashboard",
     "name": "alert-dashboard-data",
-    "backup": "enabled",
-    "reason": "Alert dashboard legacy SQLite volume retained read-only for PostgreSQL cutover until post-cutover cleanup"
+    "backup": "disabled",
+    "reason": "Retired legacy SQLite volume retained read-only after PostgreSQL cutover; live state is backed up via pgdata-alert-dashboard-postgresql-0"
   },
   {
     "namespace": "alert-dashboard",
@@ -362,8 +362,8 @@
   {
     "namespace": "media",
     "name": "streambot-music-pvc",
-    "backup": "enabled",
-    "reason": "Streambot local music library"
+    "backup": "disabled",
+    "reason": "Bulk local music media library - excluded from Velero volume snapshots"
   },
   {
     "namespace": "media",
@@ -374,8 +374,8 @@
   {
     "namespace": "media",
     "name": "streambot-subs-cache-pvc",
-    "backup": "enabled",
-    "reason": "Streambot subtitle state"
+    "backup": "disabled",
+    "reason": "Rebuildable extracted embedded subtitle cache - re-extracted from media on demand"
   },
   {
     "namespace": "media",
@@ -548,14 +548,14 @@
   {
     "namespace": "stash",
     "name": "stash-generated",
-    "backup": "enabled",
-    "reason": "Stash generated media assets"
+    "backup": "disabled",
+    "reason": "Rebuildable Stash generated thumbnails and previews (up to 256 GiB) - regenerated from media and stash-state"
   },
   {
     "namespace": "stash",
     "name": "stash-media",
-    "backup": "enabled",
-    "reason": "Personal media library"
+    "backup": "disabled",
+    "reason": "Bulk personal media library (up to 1 TiB) - excluded from Velero volume snapshots"
   },
   {
     "namespace": "stash",
@@ -661,8 +661,8 @@
   {
     "namespace": "flags",
     "name": "flags-data",
-    "backup": "enabled",
-    "reason": "Flags SQLite source volume retained read-only for PostgreSQL cutover until post-cutover cleanup"
+    "backup": "disabled",
+    "reason": "Retired legacy SQLite volume retained read-only after PostgreSQL cutover; live state is backed up via pgdata-flags-postgresql-0"
   },
   {
     "namespace": "flags",
@@ -685,8 +685,8 @@
   {
     "namespace": "mail",
     "name": "mail-data",
-    "backup": "enabled",
-    "reason": "Outbound mail broker SQLite WAL outbox and delivery attempt ledger"
+    "backup": "disabled",
+    "reason": "Retired legacy SQLite volume retained read-only after PostgreSQL cutover; live state is backed up via pgdata-mail-postgresql-0"
   },
   {
     "namespace": "charts",

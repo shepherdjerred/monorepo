@@ -120,6 +120,39 @@ it("excludes Media's artwork cache from Velero; the API refetches it from TMDB",
   });
 });
 
+it.each([
+  ["stash", "stash-media"],
+  ["stash", "stash-generated"],
+  ["alert-dashboard", "alert-dashboard-data"],
+  ["flags", "flags-data"],
+  ["mail", "mail-data"],
+  ["media", "streambot-subs-cache-pvc"],
+  ["media", "streambot-music-pvc"],
+] as const)(
+  "excludes bulk media, rebuildable cache, and retired legacy SQLite PVC %s/%s from Velero",
+  (namespace, name) => {
+    expect(getPvcBackupLabels(getPvcBackupPolicy(namespace, name))).toEqual({
+      "velero.io/backup": "disabled",
+      "velero.io/exclude-from-backup": "true",
+    });
+  },
+);
+
+it.each([
+  ["stash", "stash-state"],
+  ["media", "streambot-state-pvc"],
+  ["scout-prod", "scout-storage-claim"],
+  ["scout-beta", "scout-storage-claim"],
+] as const)(
+  "keeps active durable state PVC %s/%s enabled in Velero backups",
+  (namespace, name) => {
+    expect(getPvcBackupLabels(getPvcBackupPolicy(namespace, name))).toEqual({
+      "velero.io/backup": "enabled",
+      "velero.io/exclude-from-backup": "false",
+    });
+  },
+);
+
 it("classifies every PVC uniquely as enabled or disabled, including Storm Account, Hub Security, the RAM golden workspace, and the isolated Media recovery copies", () => {
   const keys = PVC_BACKUP_POLICY.map((entry) =>
     pvcBackupPolicyKey(entry.namespace, entry.name),

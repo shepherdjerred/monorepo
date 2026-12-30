@@ -6,7 +6,10 @@ import {
   cleanupDigest,
   recordCleanupEvaluation,
 } from "#infrastructure/visibility/seeding.ts";
-import type { SeedingPolicy } from "#domain/seeding.ts";
+import {
+  privateHdRequiredSeconds,
+  type SeedingPolicy,
+} from "#domain/seeding.ts";
 
 const { database, context, fixture } = automationTestHarness();
 
@@ -500,3 +503,108 @@ test("a delayed observation cannot bind its old policy outcome to a concurrently
   expect(evaluation.observationDigest).not.toBe(cleanupDigest(row.observation));
   expect(row.state).toBe("seeding");
 });
+
+test.each(["rejected", "obsolete", "rolled_back", "failed"] as const)(
+  "terminal %s attempts obey PrivateHD seeding obligations instead of staying stuck as source_in_use",
+  async (attemptState) => {
+    const data = await seededTorrent();
+    const sizeBytes = 20_000_000_000;
+    const requiredSeconds = privateHdRequiredSeconds(sizeBytes);
+    await database().acquisitionAttempt.update({
+      where: { id: data.attempt.id },
+      data: { state: attemptState },
+    });
+    if (attemptState === "rolled_back") {
+      await database().libraryAsset.create({
+        data: {
+          path: `/library/.control/rollback/${data.attempt.id}.mkv`,
+          torrentId: data.torrent.id,
+          sizeBytes: BigInt(sizeBytes),
+          checksum: "rolled-back-fixture",
+          owned: true,
+          state: "rejected",
+          properties: {},
+        },
+      });
+    }
+    await database().torrent.update({
+      where: { id: data.torrent.id },
+      data: {
+        seedingPolicy: { kind: "privatehd", verified: true, ratio: null },
+      },
+    });
+    // Simulate a prior stale source_cleanup_disabled evaluation before cleanup was enabled.
+    const disabledCtx = context(async () => {
+      throw new Error("No network expected while disabled");
+    });
+    disabledCtx.gates.sourceCleanup = async () => false;
+    expect(
+      await createSeedingActivities(disabledCtx).evaluateMediaSeeding({
+        torrentId: data.torrent.id,
+        operationId: data.input.operationId,
+      }),
+    ).toEqual({ status: "protected", reason: "source_cleanup_disabled" });
+
+    // Before H&R obligation is satisfied: stays seeding_required and never deletes early.
+    let deletes = 0;
+    const beforeMet = {
+      ...data.observed,
+      size: sizeBytes,
+      ratio: 0.1,
+      seeding_time: requiredSeconds - 60,
+    };
+    const holdActivities = createSeedingActivities(
+      deleteTorrentContext(beforeMet, () => {
+        deletes++;
+        return new Response();
+      }),
+    );
+    expect(
+      await holdActivities.evaluateMediaSeeding({
+        torrentId: data.torrent.id,
+        operationId: data.input.operationId,
+      }),
+    ).toEqual({ status: "seeding", reason: "seeding_required" });
+    expect(
+      await holdActivities.removeMediaTorrent({
+        torrentId: data.torrent.id,
+        operationId: data.input.operationId,
+      }),
+    ).toEqual({ status: "protected", reason: "seeding_required" });
+    expect(deletes).toBe(0);
+
+    // After H&R obligation is satisfied: transitions to removable and deletes with files.
+    const afterMet = {
+      ...data.observed,
+      size: sizeBytes,
+      ratio: 0.1,
+      seeding_time: requiredSeconds,
+    };
+    const removeActivities = createSeedingActivities(
+      deleteTorrentContext(afterMet, () => {
+        deletes++;
+        return new Response();
+      }),
+    );
+    expect(
+      await removeActivities.evaluateMediaSeeding({
+        torrentId: data.torrent.id,
+        operationId: data.input.operationId,
+      }),
+    ).toEqual({ status: "removable", reason: "obligations_satisfied" });
+    expect(
+      await removeActivities.removeMediaTorrent({
+        torrentId: data.torrent.id,
+        operationId: data.input.operationId,
+      }),
+    ).toEqual({ status: "removed", reason: null });
+    expect(deletes).toBe(1);
+    const finalRecord = await cleanupRecord(data.torrent.id);
+    expect(finalRecord.row.state).toBe("removed");
+    expect(finalRecord.evaluation).toMatchObject({
+      phase: "removal",
+      status: "removed",
+      reason: null,
+    });
+  },
+);

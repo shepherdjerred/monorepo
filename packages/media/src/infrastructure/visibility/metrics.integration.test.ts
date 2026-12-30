@@ -118,6 +118,100 @@ test("aggregate cleanup bindings become stale on same-timestamp raw or policy dr
   ).toBe(baseline + 1);
 });
 
+test("removed torrents stay in removed state and healthy 10-minute seeding evaluations do not flap stale", async () => {
+  const f = await visibilityFixture(h.database());
+  const before = await renderMediaMetrics(f.db);
+  const removedBaseline = value(
+    before,
+    'media_source_cleanup_evaluations{state="removed"}',
+  );
+  const seedingBaseline = value(
+    before,
+    'media_source_cleanup_evaluations{state="seeding"}',
+  );
+  const staleBaseline = value(
+    before,
+    'media_source_cleanup_evaluations{state="stale"}',
+  );
+
+  // Active torrent evaluated 10 minutes ago (one normal workflow poll interval) stays seeding, not stale.
+  const tenMinutesAgo = new Date(Date.now() - 10 * 60_000);
+  const active = await f.db.torrent.update({
+    where: { id: f.torrent.id },
+    data: { state: "seeding", observedAt: tenMinutesAgo },
+  });
+  expect(
+    await recordCleanupEvaluation(f.db, active, {
+      phase: "evaluation",
+      status: "seeding",
+      reason: "seeding_required",
+      evaluatedAt: tenMinutesAgo,
+    }),
+  ).toBe(true);
+  const activeMetrics = await renderMediaMetrics(f.db);
+  expect(
+    value(activeMetrics, 'media_source_cleanup_evaluations{state="seeding"}'),
+  ).toBe(seedingBaseline + 1);
+  expect(
+    value(activeMetrics, 'media_source_cleanup_evaluations{state="stale"}'),
+  ).toBe(staleBaseline);
+
+  // Removed torrent evaluated days ago remains in removed, never polluting stale.
+  const daysAgo = new Date(Date.now() - 3 * 86_400_000);
+  const removedTorrent = await f.db.torrent.create({
+    data: {
+      infoHash: "9".repeat(40),
+      providerId: f.torrent.providerId,
+      owned: true,
+      seedingPolicy: { kind: "public" },
+      observation: f.observation,
+      observedAt: daysAgo,
+      state: "removed",
+    },
+  });
+  expect(
+    await recordCleanupEvaluation(f.db, removedTorrent, {
+      phase: "removal",
+      status: "removed",
+      reason: null,
+      evaluatedAt: daysAgo,
+    }),
+  ).toBe(true);
+  const afterRemoved = await renderMediaMetrics(f.db);
+  expect(
+    value(afterRemoved, 'media_source_cleanup_evaluations{state="removed"}'),
+  ).toBe(removedBaseline + 1);
+  expect(
+    value(afterRemoved, 'media_source_cleanup_evaluations{state="stale"}'),
+  ).toBe(staleBaseline);
+
+  // An active torrent evaluated 20 minutes ago IS stale.
+  const twentyMinutesAgo = new Date(Date.now() - 20 * 60_000);
+  const stalledTorrent = await f.db.torrent.create({
+    data: {
+      infoHash: "8".repeat(40),
+      providerId: f.torrent.providerId,
+      owned: true,
+      seedingPolicy: { kind: "public" },
+      observation: f.observation,
+      observedAt: twentyMinutesAgo,
+      state: "seeding",
+    },
+  });
+  expect(
+    await recordCleanupEvaluation(f.db, stalledTorrent, {
+      phase: "evaluation",
+      status: "seeding",
+      reason: "seeding_required",
+      evaluatedAt: twentyMinutesAgo,
+    }),
+  ).toBe(true);
+  const afterStalled = await renderMediaMetrics(f.db);
+  expect(
+    value(afterStalled, 'media_source_cleanup_evaluations{state="stale"}'),
+  ).toBe(staleBaseline + 1);
+});
+
 test("watch cohort excludes cancelled roots and exclusions, includes direct+effective leaf only once and rejects future evidence", async () => {
   await withTvVisibility(h.database(), false, async (f) => {
     await f.publish(h.context());
