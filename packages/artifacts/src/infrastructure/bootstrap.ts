@@ -42,6 +42,8 @@ export const BootstrapSchema = z.object({
     emptyToUndefined,
     z.string().min(1).optional(),
   ),
+  TRACKER_API_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+  INCIDENTS_API_URL: z.preprocess(emptyToUndefined, z.url().optional()),
   FEATURE_FLAGS_MODE: z.preprocess(
     emptyToUndefined,
     FeatureFlagModeSchema.optional(),

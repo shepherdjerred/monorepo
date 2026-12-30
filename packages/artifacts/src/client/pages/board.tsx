@@ -24,6 +24,7 @@ import {
   usePanelInset,
   usePanelState,
 } from "#client/shell/panel-state.ts";
+import { BoardBacklinks } from "#client/threads/board-backlinks.tsx";
 import { Composer } from "#client/threads/composer.tsx";
 import { ThreadList, useThreadFilter } from "#client/threads/thread-panel.tsx";
 import { boardSearch, slugOf } from "#client/search.ts";
@@ -222,6 +223,7 @@ export function BoardPage(): React.JSX.Element {
                 }
                 empty="No comments yet. Press C and click the canvas to pin one."
               />
+              <BoardBacklinks slug={slug} />
             </CommentsPanel>
           </main>
         );

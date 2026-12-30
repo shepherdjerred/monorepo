@@ -53,6 +53,8 @@ import {
   ArtifactListPageOutputSchema,
   BoardListPageInputSchema,
   BoardListPageOutputSchema,
+  BoardMentionsInputSchema,
+  BoardMentionsResultSchema,
   EventListInputSchema,
   EventListOutputSchema,
   ThreadListPageInputSchema,
@@ -139,6 +141,10 @@ const boardsRouter = t.router({
     .mutation(({ ctx, input }) =>
       ctx.services.boards.replace(input, ctx.caller, ctx.requestId),
     ),
+  mentions: procedure
+    .input(BoardMentionsInputSchema)
+    .output(BoardMentionsResultSchema)
+    .query(({ ctx, input }) => ctx.services.mentions.forBoard(input)),
 });
 
 const artifactsRouter = t.router({

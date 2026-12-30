@@ -44,6 +44,10 @@ export async function startServer(options: {
       baseUrl: config.AGENTS_API_URL,
       token: config.AGENTS_SERVICE_TOKEN,
     }),
+    backlinks: {
+      trackerApiUrl: config.TRACKER_API_URL,
+      incidentsApiUrl: config.INCIDENTS_API_URL,
+    },
   });
   const listening = runtime.server.start({ handleSignals: false });
   return { server: runtime.server, listening };

@@ -7,6 +7,7 @@ import {
   createContentCatalog,
   type ContentCatalog,
 } from "#application/content-catalog.ts";
+import type { BacklinkOptions } from "#application/mentions.ts";
 import { createServices, type Services } from "#application/services.ts";
 import { createTokenCache } from "#application/token-cache.ts";
 import type { ArtifactsAgentsReporter } from "#infrastructure/agents-registry.ts";
@@ -51,6 +52,7 @@ export type RuntimeInput = {
   viewer?: ViewerAssets;
   now?: () => Date;
   agents?: ArtifactsAgentsReporter | undefined;
+  backlinks?: BacklinkOptions | undefined;
 };
 
 export type Runtime = {
@@ -67,16 +69,19 @@ export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
   const registry = createConsoleRegistry("artifacts");
   const store = meterObjectStore(input.store, metrics);
   const tokens = createTokenCache();
-  const services = createServices({
-    db: input.db,
-    store,
-    settings: input.settings,
-    origins: { app: input.appOrigin, content: input.contentOrigin },
-    metrics,
-    tokens,
-    now: input.now ?? (() => new Date()),
-    ...(input.agents === undefined ? {} : { agents: input.agents }),
-  });
+  const services = createServices(
+    {
+      db: input.db,
+      store,
+      settings: input.settings,
+      origins: { app: input.appOrigin, content: input.contentOrigin },
+      metrics,
+      tokens,
+      now: input.now ?? (() => new Date()),
+      ...(input.agents === undefined ? {} : { agents: input.agents }),
+    },
+    input.backlinks,
+  );
   const stats: StreamStats = { feedback: 0, events: 0 };
   const operatorLogins = () => input.settings.value("operatorLogins");
   const bridge = input.bridge ?? (await buildBridge(input.appOrigin));

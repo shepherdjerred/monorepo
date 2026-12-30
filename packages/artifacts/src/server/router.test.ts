@@ -9,6 +9,7 @@ it("loads the router module: no procedure uses a name tRPC reserves", async () =
     expect.arrayContaining([
       "boards.list",
       "boards.listPage",
+      "boards.mentions",
       "artifacts.get",
       "artifacts.listPage",
       "versions.rotateToken",

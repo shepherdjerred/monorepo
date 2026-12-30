@@ -4,6 +4,7 @@ import type {
 } from "@shepherdjerred/artifacts/procedures";
 import { CommentsPanel } from "#client/shell/comments-panel.tsx";
 import type { usePanelState } from "#client/shell/panel-state.ts";
+import { BoardBacklinks } from "#client/threads/board-backlinks.tsx";
 import { Composer } from "#client/threads/composer.tsx";
 import {
   ThreadList,
@@ -13,6 +14,7 @@ import { VersionMeta } from "./focused-header.tsx";
 
 export function FocusedComments({
   panel,
+  boardSlug,
   artifactId,
   shown,
   latest,
@@ -27,6 +29,7 @@ export function FocusedComments({
   onGeneralComment,
 }: {
   readonly panel: ReturnType<typeof usePanelState>;
+  readonly boardSlug: string;
   readonly artifactId: string;
   readonly shown: VersionSummary;
   readonly latest: number;
@@ -74,6 +77,7 @@ export function FocusedComments({
             : "No threads here."
         }
       />
+      <BoardBacklinks slug={boardSlug} />
     </CommentsPanel>
   );
 }

@@ -21,6 +21,15 @@ export function useBoard(slug: string | undefined) {
   );
 }
 
+export function useBoardMentions(slug: string | undefined) {
+  const trpc = useTRPC();
+  return useQuery(
+    trpc.boards.mentions.queryOptions(
+      slug === undefined || slug === "" ? skipToken : { slug },
+    ),
+  );
+}
+
 export function useArtifact(id: string) {
   const trpc = useTRPC();
   return useQuery(trpc.artifacts.get.queryOptions({ id }));

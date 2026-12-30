@@ -190,6 +190,7 @@ export function FocusedView(props: FocusedViewProps): React.JSX.Element {
       />
       <FocusedComments
         panel={props.panel}
+        boardSlug={detail.boardSlug}
         artifactId={detail.id}
         shown={currentShown}
         latest={latest}
