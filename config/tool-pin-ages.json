@@ -382,6 +382,12 @@
       "adopted": "2026-12-28T20:25:34.059Z",
       "source": "https://registry.npmjs.org/pyright"
     },
+    "npm:squawk-cli": {
+      "version": "2.74.0",
+      "released": "2026-11-23T00:26:19.346Z",
+      "adopted": "2026-12-30T14:46:27.633Z",
+      "source": "https://registry.npmjs.org/squawk-cli"
+    },
     "npm:turbo": {
       "version": "2.11.14",
       "released": "2026-12-06T08:17:32.498Z",
