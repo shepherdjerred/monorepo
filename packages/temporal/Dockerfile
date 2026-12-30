@@ -98,7 +98,7 @@ RUN cd packages/temporal && bun run scripts/homelab/ensure-ha-schema.ts && bun r
 
 # ── media-generate: the Prisma client and sealed verifier engine cache ───────
 FROM deps AS media-generate
-COPY --parents packages/media ./
+COPY --parents tsconfig.base.json packages/media ./
 # Media activities use the generated Prisma client, including on Node workers.
 # Retain Prisma's versioned engine and checksum for the sealed verifier.
 RUN cd packages/media \
