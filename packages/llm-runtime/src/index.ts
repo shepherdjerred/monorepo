@@ -38,7 +38,12 @@ export {
   requireCredentialsFor,
 } from "./credentials.ts";
 
-export { gatewayDenialFrom } from "./gateway-denial.ts";
+export {
+  GatewayBudgetExceededError,
+  gatewayBudgetExceededFrom,
+  gatewayBudgetExceededIn,
+  gatewayDenialFrom,
+} from "./gateway-denial.ts";
 
 export { generateValidatedObject } from "./validated-object.ts";
 
@@ -122,5 +127,5 @@ export type {
   ScoreQuestion,
 } from "./decision-schemas.ts";
 
-export { DecisionApiError } from "./decisions.ts";
-export type { DecisionErrorKind } from "./decisions.ts";
+export { DecisionApiError } from "./decision-errors.ts";
+export type { DecisionErrorKind } from "./decision-errors.ts";

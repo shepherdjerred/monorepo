@@ -1,5 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import { createTextModeration, TextModerationError } from "#src/index.ts";
+import {
+  createTextModeration,
+  GatewayBudgetExceededError,
+  gatewayBudgetExceededFrom,
+  TextModerationError,
+} from "#src/index.ts";
 
 const credentials = {
   gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
@@ -64,6 +69,96 @@ describe("dedicated text moderation transport", () => {
       await expect(classify("private test content")).rejects.toThrow(
         `Moderation returned HTTP ${status.toString()}`,
       );
+    },
+  );
+
+  test.each([
+    {
+      scope: "virtual_key",
+      period: "daily",
+      owner: "key 'storm-brain'",
+      message:
+        "budget exceeded: daily budget hard limit ($2.0000) reached for key 'storm-brain' (spent $2.0100)",
+    },
+    {
+      scope: "provider",
+      period: "monthly",
+      owner: "provider 'openai'",
+      message:
+        "budget exceeded: monthly budget hard limit ($25.0000) reached for provider 'openai' (spent $25.0500)",
+    },
+    {
+      scope: "global",
+      period: "monthly",
+      owner: "all providers",
+      message:
+        "budget exceeded: monthly budget hard limit ($100.0000) reached for all providers (spent $100.5000)",
+    },
+  ] as const)(
+    "recognizes llm-gateway HTTP 429 budget_exceeded ($scope) while keeping transient 429 bodies hidden",
+    async ({ scope, period, owner, message }) => {
+      const classify = createTextModeration({
+        credentials,
+        fetcher: async () =>
+          Response.json(
+            { error: { code: "budget_exceeded", message } },
+            { status: 429 },
+          ),
+      });
+      let caught: unknown;
+      try {
+        await classify("private test content");
+      } catch (error: unknown) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(TextModerationError);
+      expect(caught).toMatchObject({
+        status: 429,
+        budgetExceeded: true,
+      });
+      expect(String(caught)).toContain("LLM gateway budget exceeded");
+      const gatewayBudget = gatewayBudgetExceededFrom(caught);
+      expect(gatewayBudget).toBeInstanceOf(GatewayBudgetExceededError);
+      expect(gatewayBudget).toMatchObject({
+        code: "budget_exceeded",
+        scope,
+        period,
+        owner,
+      });
+    },
+  );
+
+  test.each([
+    {
+      code: "rate_limited",
+      message:
+        "rate limited: RPM limit (60/min) exceeded for key 'storm-brain'",
+    },
+    {
+      code: "rate_limit_exceeded",
+      message: "private upstream rate limit diagnostic",
+    },
+  ])(
+    "keeps transient 429 $code hidden and marks budgetExceeded false",
+    async (errorBody) => {
+      const classify = createTextModeration({
+        credentials,
+        fetcher: async () =>
+          Response.json({ error: errorBody }, { status: 429 }),
+      });
+      let caught: unknown;
+      try {
+        await classify("private test content");
+      } catch (error: unknown) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(TextModerationError);
+      expect(caught).toMatchObject({
+        status: 429,
+        budgetExceeded: false,
+        message: "Moderation returned HTTP 429",
+      });
+      expect(gatewayBudgetExceededFrom(caught)).toBeUndefined();
     },
   );
 

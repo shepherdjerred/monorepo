@@ -200,11 +200,18 @@ export async function runRemediationCodexTurn(input: {
       input.stopProcesses,
     );
   } catch (error: unknown) {
+    const budget = providerBudgetFailure(error);
+    if (
+      budget !== undefined &&
+      !(
+        error instanceof AgentTurnExecutionError && error.possiblyAppliedEffects
+      )
+    ) {
+      throw deferAiProviderBudget(workload, budget);
+    }
     if (error instanceof AgentTurnExecutionError && error.generationStarted) {
       throw nonRetryableGenerationFailure(error, input.failureTypePrefix);
     }
-    const budget = providerBudgetFailure(error);
-    if (budget !== undefined) throw deferAiProviderBudget(workload, budget);
     throw error;
   }
 }

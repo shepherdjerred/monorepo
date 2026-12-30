@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gatewayBudgetExceededIn } from "./gateway-denial.ts";
 import { gatewayAttributionHeaders, resolveGatewayOrThrow } from "./gateway.ts";
 import type { ProviderCredentials, RuntimeFetch } from "./types.ts";
 
@@ -68,9 +69,17 @@ export function createAudioTranscription(options: AudioTranscriptionOptions) {
 
     if (!response.ok) {
       const responseText = await response.text();
+      const budget =
+        response.status === 429
+          ? gatewayBudgetExceededIn(responseText, {
+              url: endpointUrl,
+              retryAfter: response.headers.get("retry-after") ?? undefined,
+            })
+          : undefined;
       const detail = responseText.trim().slice(0, 400);
       throw new AudioTranscriptionError(
         `OpenAI transcription failed (HTTP ${String(response.status)})${detail === "" ? "" : `: ${detail}`}`,
+        budget === undefined ? undefined : { cause: budget },
       );
     }
 

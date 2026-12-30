@@ -4,7 +4,10 @@ import { pathToFileURL } from "node:url";
 import { CancelledFailure, type ApplicationFailure } from "@temporalio/common";
 import { describe, expect, test, vi } from "vitest";
 import type { RunCodexAgentTurnInput } from "#lib/agent-runner/contract.ts";
-import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
+import {
+  AgentTurnExecutionError,
+  agentTurnExecutionError,
+} from "#lib/agent-runner/errors.ts";
 import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
 import { readAiProviderBudgetDeferredCount } from "#observability/metrics-ai-budget.ts";
 import {
@@ -484,6 +487,45 @@ describe("runCodexPrRemediation cancellation and failure cases", () => {
     const after = await readAiProviderBudgetDeferredCount(
       "link-rot-remediation",
       "project_spend_limit_exceeded",
+    );
+    expect(after).toBe(before + 1);
+  });
+
+  test("defers llm-gateway budget_exceeded after turn.started when no effects were applied", async () => {
+    const before = await readAiProviderBudgetDeferredCount(
+      "link-rot-remediation",
+      "budget_exceeded",
+    );
+
+    const repo = await createLocalGitRepo();
+    try {
+      await expect(
+        runCodexPrRemediation(linkRotSpec(), {
+          ...baseLocalRepoDeps(repo),
+          runAgentTurn: () =>
+            Promise.reject(
+              agentTurnExecutionError({
+                provider: "codex",
+                cause: new Error(
+                  "unexpected status 429 Too Many Requests: budget exceeded: monthly budget hard limit ($25.0000) reached for provider 'openai' (spent $25.0500)",
+                ),
+                generationStarted: true,
+                possiblyAppliedEffects: false,
+                messagePrefix: "Codex Agent SDK run failed",
+              }),
+            ),
+        }),
+      ).rejects.toMatchObject({
+        nonRetryable: true,
+        type: "ProviderBudgetDeferred",
+      } satisfies Partial<ApplicationFailure>);
+    } finally {
+      await repo.cleanup();
+    }
+
+    const after = await readAiProviderBudgetDeferredCount(
+      "link-rot-remediation",
+      "budget_exceeded",
     );
     expect(after).toBe(before + 1);
   });

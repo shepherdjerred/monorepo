@@ -10,7 +10,10 @@ import {
   type Provider,
 } from "@shepherdjerred/llm-models";
 import { RepositoryOpenTelemetry } from "@shepherdjerred/llm-observability/ai-sdk-telemetry";
-import { rejectGatewayDenials } from "./gateway-denial.ts";
+import {
+  rejectGatewayBudgetExceeded,
+  rejectGatewayDenials,
+} from "./gateway-denial.ts";
 import { gatewayAttributionHeaders, resolveGatewayConfig } from "./gateway.ts";
 import {
   imageMetricsMiddleware,
@@ -109,8 +112,10 @@ function createProviderClients(options: LlmRuntimeOptions): {
   const baseFetch: RuntimeFetch | undefined =
     gateway === undefined
       ? options.fetch
-      : rejectGatewayDenials(
-          options.fetch ?? ((input, init) => fetch(input, init)),
+      : rejectGatewayBudgetExceeded(
+          rejectGatewayDenials(
+            options.fetch ?? ((input, init) => fetch(input, init)),
+          ),
         );
   const attribution = gatewayAttributionHeaders(gateway);
   const gatewayHeaders =

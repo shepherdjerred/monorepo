@@ -1,3 +1,9 @@
+import {
+  gatewayBudgetExceededFrom,
+  gatewayBudgetExceededIn,
+  type GatewayBudgetExceededError,
+} from "@shepherdjerred/llm-runtime";
+
 export const OPENAI_BUDGET_CODES = [
   "api_key_spend_limit_exceeded",
   "project_spend_limit_exceeded",
@@ -5,18 +11,49 @@ export const OPENAI_BUDGET_CODES = [
   "organization_usage_limit_exceeded",
   "credit_balance_exhausted",
   "insufficient_quota",
+  "budget_exceeded",
 ] as const;
 
 export type OpenAiBudgetCode = (typeof OPENAI_BUDGET_CODES)[number];
+
+function formatProviderBudgetMessage(
+  code: OpenAiBudgetCode,
+  detail: string | undefined,
+): string {
+  if (code !== "budget_exceeded") {
+    return `OpenAI budget unavailable (${code})`;
+  }
+  if (detail === undefined || detail === "budget_exceeded") {
+    return `LLM gateway budget unavailable (${code})`;
+  }
+  return `LLM gateway budget unavailable (${code}: ${detail})`;
+}
 
 export class ProviderBudgetExceeded extends Error {
   constructor(
     readonly code: OpenAiBudgetCode,
     readonly retryAt: string | null = null,
+    options?: {
+      readonly detail?: string | undefined;
+      readonly cause?: unknown;
+    },
   ) {
-    super(`OpenAI budget unavailable (${code})`);
+    super(
+      formatProviderBudgetMessage(code, options?.detail),
+      options?.cause === undefined ? undefined : { cause: options.cause },
+    );
     this.name = "ProviderBudgetExceeded";
   }
+}
+
+export function providerBudgetFromGateway(
+  budget: GatewayBudgetExceededError,
+): ProviderBudgetExceeded {
+  return new ProviderBudgetExceeded(
+    "budget_exceeded",
+    providerRetryAt(budget.retryAfter),
+    { detail: budget.detail, cause: budget },
+  );
 }
 
 export function providerRetryAt(header: string | null | undefined) {
@@ -56,13 +93,21 @@ export function providerBudgetFailure(
   error: unknown,
 ): ProviderBudgetExceeded | undefined {
   const seen = new Set<Error>();
+  const chain: Error[] = [];
   let cause = error;
   while (cause instanceof Error && !seen.has(cause)) {
     if (cause instanceof ProviderBudgetExceeded) return cause;
     seen.add(cause);
-    const code = budgetCodeInMessage(cause.message);
-    if (code !== undefined) return new ProviderBudgetExceeded(code);
+    chain.push(cause);
     cause = cause.cause;
+  }
+  const gatewayBudget = gatewayBudgetExceededFrom(error);
+  if (gatewayBudget !== undefined) {
+    return providerBudgetFromGateway(gatewayBudget);
+  }
+  for (const item of chain) {
+    const code = budgetCodeInMessage(item.message);
+    if (code !== undefined) return new ProviderBudgetExceeded(code);
   }
   return undefined;
 }
@@ -86,6 +131,21 @@ function isOpenAiBudgetEndpoint(
   return gatewayOrigin === undefined || url.origin === gatewayOrigin;
 }
 
+function isGatewayProviderEndpoint(
+  url: URL,
+  gatewayOrigin: string | undefined,
+): boolean {
+  if (
+    !/(?:^|\/)(?:openai\/v1|anthropic\/v1|google\/v1beta)(?:\/|$)/u.test(
+      url.pathname,
+    )
+  ) {
+    return false;
+  }
+  if (gatewayOrigin !== undefined) return url.origin === gatewayOrigin;
+  return /(?:^|\/)openai\/v1(?:\/|$)/u.test(url.pathname);
+}
+
 type BudgetFetch = (
   input: Parameters<typeof fetch>[0],
   init?: Parameters<typeof fetch>[1],
@@ -103,7 +163,15 @@ function extractOpenAiBudgetCode(data: unknown): OpenAiBudgetCode | undefined {
   );
 }
 
-/** Keep provider limits out of the AI SDK's ordinary HTTP 429 retry path. */
+function parseJsonOrNull(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** Keep provider and gateway budget limits out of the AI SDK's ordinary HTTP 429 retry path. */
 export function rejectOpenAiBudgetResponses(
   fetcher: BudgetFetch,
   options: { readonly gatewayUrl?: string | undefined } = {},
@@ -114,18 +182,29 @@ export function rejectOpenAiBudgetResponses(
     const url = new URL(input instanceof Request ? input.url : input);
     const configuredGatewayUrl =
       "gatewayUrl" in options ? options.gatewayUrl : Bun.env["LLM_GATEWAY_URL"];
-    if (!isOpenAiBudgetEndpoint(url, parseGatewayOrigin(configuredGatewayUrl)))
-      return response;
-    const data: unknown = await response
+    const gatewayOrigin = parseGatewayOrigin(configuredGatewayUrl);
+    const isGatewayRoute = isGatewayProviderEndpoint(url, gatewayOrigin);
+    const isOpenAiRoute = isOpenAiBudgetEndpoint(url, gatewayOrigin);
+    if (!isGatewayRoute && !isOpenAiRoute) return response;
+    const rawText = await response
       .clone()
-      .json()
-      .catch(() => null);
-    const code = extractOpenAiBudgetCode(data);
-    if (code !== undefined)
-      throw new ProviderBudgetExceeded(
-        code,
-        providerRetryAt(response.headers.get("retry-after")),
-      );
+      .text()
+      .catch(() => "");
+    const retryAfter = response.headers.get("retry-after") ?? undefined;
+    if (isGatewayRoute) {
+      const gatewayBudget = gatewayBudgetExceededIn(rawText, {
+        url: url.toString(),
+        retryAfter,
+      });
+      if (gatewayBudget !== undefined) {
+        throw providerBudgetFromGateway(gatewayBudget);
+      }
+    }
+    if (isOpenAiRoute) {
+      const code = extractOpenAiBudgetCode(parseJsonOrNull(rawText));
+      if (code !== undefined)
+        throw new ProviderBudgetExceeded(code, providerRetryAt(retryAfter));
+    }
     return response;
   };
 }
