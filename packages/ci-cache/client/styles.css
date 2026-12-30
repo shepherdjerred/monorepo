@@ -8,4 +8,113 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2);
+  flex-wrap: wrap;
+}
+
+.ci-cache-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  flex-wrap: wrap;
+}
+
+.ci-cache-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+  flex-wrap: wrap;
+  padding: var(--ui-space-3) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.ci-cache-filter-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.ci-cache-filter-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  flex-wrap: wrap;
+}
+
+.ci-cache-capacity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-3) var(--ui-gutter);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.ci-cache-capacity-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  flex-wrap: wrap;
+}
+
+.ci-cache-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  max-width: 100%;
+  word-break: break-all;
+}
+
+.ci-cache-link-btn:hover {
+  color: var(--ui-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ci-cache-link-btn:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+  border-radius: var(--ui-radius-xs);
+}
+
+.ci-cache-sheet-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.ci-cache-cli-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+}
+
+.ci-cache-cli-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+@media (width <= 600px) {
+  .ci-cache-filter-row {
+    align-items: stretch;
+  }
+
+  .ci-cache-filter-controls {
+    flex-basis: 100%;
+  }
+
+  .ci-cache-filter-meta {
+    justify-content: space-between;
+    width: 100%;
+  }
 }
