@@ -111,12 +111,6 @@ export function unpackCollectorOutcome(
   return outcome;
 }
 
-export function unpackRenovateOutcome(
-  outcome: OpsSnapshotTransportOutcome,
-): OpsCollectorOutcome {
-  return unpackCollectorOutcome(outcome);
-}
-
 export type BaseOpsCollectors = {
   collectOpsAlerts: () => Promise<OpsSourceResult>;
   collectOpsKubernetes: () => Promise<OpsSourceResult>;
