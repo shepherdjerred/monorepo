@@ -43,7 +43,7 @@ export type Measured = {
   readonly declarationsAtHead: readonly DeclarationFile[];
   /** Declarations the author started from and kept, so could have deleted. */
   readonly keptDeclarations: readonly string[];
-  /** Commit distance on `base` since each kept declaration was last touched. */
+  /** Commit distance on `base` since each kept declaration was introduced. */
   readonly keptDeclarationAges: readonly DeclarationAge[];
 };
 
@@ -143,6 +143,7 @@ async function declarationAgeOnBase(
   const introducedOutput = await git(
     repoRoot,
     "log",
+    "--diff-filter=A",
     "-n",
     "1",
     "--format=%H",

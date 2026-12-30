@@ -262,9 +262,15 @@ describe("a declaration already used", () => {
 
   test("fails when a merged declaration is stale on base, and passes once deleted", async () => {
     fixture.git("switch", "--quiet", "main");
-    for (let index = 0; index < STALE_DECLARATION_COMMITS; index += 1) {
+    for (let index = 0; index < STALE_DECLARATION_COMMITS - 1; index += 1) {
       await commit({ [`packages/a/src/main-${String(index)}.ts`]: lines(1) });
     }
+    // Editing the declaration on base must not reset its introduction age.
+    await commit({
+      "config/large-changes/earlier.json": declaration({
+        addedSourceLines: 3002,
+      }),
+    });
     fixture.git("update-ref", "refs/remotes/origin/main", "HEAD");
     fixture.git("switch", "--quiet", "-C", "feature");
     await commit({ "packages/a/src/small.ts": lines(10) });
