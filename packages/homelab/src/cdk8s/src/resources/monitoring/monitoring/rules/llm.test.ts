@@ -15,6 +15,10 @@ import {
   LLM_WORKLOAD_SPIKE_RATIO,
 } from "./llm.ts";
 import { LLM_GATEWAY_BODY_CUT_REASONS } from "./llm-gateway/archive.ts";
+import {
+  LLM_GATEWAY_BUDGET_CRITICAL_RATIO,
+  LLM_GATEWAY_BUDGET_WARNING_RATIO,
+} from "./llm-gateway/budget-totals.ts";
 import { LLM_GATEWAY_LIMIT_REASONS } from "./llm-gateway/limits.ts";
 
 const GATEWAY_METRICS_RS = new URL(
@@ -232,6 +236,40 @@ test("alerts on budget and rate-limit rejections but not on kill switches or ACL
   }
 });
 
+test("alerts early when gateway budgets cross soft limits or 75%/90% utilization", () => {
+  expect(LLM_GATEWAY_BUDGET_CRITICAL_RATIO).toBeGreaterThan(
+    LLM_GATEWAY_BUDGET_WARNING_RATIO,
+  );
+  const softLimit = alertNamed("LlmGatewayBudgetSoftLimitExceeded");
+  expect(softLimit?.labels).toEqual({ severity: "warning", category: "llm" });
+  expect(softLimit?.expr?.value).toContain(
+    "sum by (provider, caller, scope, period)",
+  );
+  expect(softLimit?.expr?.value).toContain(
+    "increase(gateway_budget_soft_limit_exceeded_total[15m])",
+  );
+
+  const utilHigh = alertNamed("LlmGatewayBudgetUtilizationHigh");
+  expect(utilHigh?.labels).toEqual({ severity: "warning", category: "llm" });
+  expect(utilHigh?.for).toBe("5m");
+  expect(utilHigh?.expr?.value).toContain(
+    `>= ${LLM_GATEWAY_BUDGET_WARNING_RATIO.toString()}`,
+  );
+  expect(utilHigh?.expr?.value).toContain(
+    `< ${LLM_GATEWAY_BUDGET_CRITICAL_RATIO.toString()}`,
+  );
+
+  const utilCritical = alertNamed("LlmGatewayBudgetUtilizationCritical");
+  expect(utilCritical?.labels).toEqual({
+    severity: "critical",
+    category: "llm",
+  });
+  expect(utilCritical?.for).toBe("5m");
+  expect(utilCritical?.expr?.value).toContain(
+    `>= ${LLM_GATEWAY_BUDGET_CRITICAL_RATIO.toString()}`,
+  );
+});
+
 test("covers llm-gateway recording and alert rules using exact metrics from metrics.rs", async () => {
   const rules = allRules();
   const serialized = JSON.stringify(getLlmRuleGroups());
@@ -246,6 +284,9 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
 
   for (const [name, severity] of [
     ["LlmGatewayHighErrorRate", "warning"],
+    ["LlmGatewayBudgetSoftLimitExceeded", "warning"],
+    ["LlmGatewayBudgetUtilizationHigh", "warning"],
+    ["LlmGatewayBudgetUtilizationCritical", "critical"],
     ["LlmGatewayBudgetRejected", "warning"],
     ["LlmGatewayUpstreamQuotaRejected", "warning"],
     ["LlmGatewayApiDailySpendHigh", "warning"],
@@ -305,7 +346,7 @@ test("covers llm-gateway recording and alert rules using exact metrics from metr
       (match) => match[1] ?? "",
     ),
   );
-  expect(registeredBases.size).toBe(15);
+  expect(registeredBases.size).toBe(16);
 
   const queriedMetrics = new Set(
     rules.flatMap((rule) => {

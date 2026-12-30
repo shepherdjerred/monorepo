@@ -12,6 +12,7 @@ export type HnMetrics = {
   readonly proxyCircuitOpen: Gauge;
   readonly categorizationEvaluationsTotal: Counter<"outcome">;
   readonly categorizationSpendUsd: Gauge;
+  readonly categorizationBackoffActive: Gauge;
   readonly contentResolutionTotal: Counter<"source">;
 };
 
@@ -76,6 +77,13 @@ export function createHnMetrics(): HnMetrics {
     registers: [register],
   });
 
+  const categorizationBackoffActive = new Gauge({
+    name: "orange_categorization_backoff_active",
+    help: "Whether the story categorizer is currently in cross-cycle throttle backoff (1 = active, 0 = normal)",
+    registers: [register],
+  });
+  categorizationBackoffActive.set(0);
+
   const contentResolutionTotal = new Counter({
     name: "orange_content_resolution_total",
     help: "Total stories read for categorization by content source",
@@ -93,6 +101,7 @@ export function createHnMetrics(): HnMetrics {
     proxyCircuitOpen,
     categorizationEvaluationsTotal,
     categorizationSpendUsd,
+    categorizationBackoffActive,
     contentResolutionTotal,
   };
 }

@@ -109,7 +109,7 @@ async fn run() -> Result<(), GatewayError> {
         }
     };
 
-    let policy = Arc::new(PolicyEngine::new(store.clone()));
+    let policy = Arc::new(PolicyEngine::new(store.clone()).with_catalog(catalog.clone()));
     let proxy_state = ReverseProxyState::new(
         config.clone(),
         store.clone(),
@@ -138,7 +138,7 @@ async fn run() -> Result<(), GatewayError> {
             get(move || {
                 let metrics = metrics_pipeline.clone();
                 async move {
-                    match metrics.render_metrics() {
+                    match metrics.scrape_metrics().await {
                         Ok(body) => (
                             [(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
                             body,

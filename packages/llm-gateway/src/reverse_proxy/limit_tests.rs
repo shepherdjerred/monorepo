@@ -229,3 +229,84 @@ async fn realtime_tokens_count_against_the_key() -> TestResult {
     assert_eq!(gw.rejection_reasons().await, ["tpm_limit"]);
     Ok(())
 }
+
+#[tokio::test]
+async fn free_moderation_proceeds_when_paid_budgets_are_exhausted() -> TestResult {
+    let app = Router::new()
+        .route(
+            "/v1/moderations",
+            post(|| async {
+                axum::Json(
+                    json!({"id": "modr-1", "model": "omni-moderation-latest", "results": []}),
+                )
+            }),
+        )
+        .fallback(|| async { axum::Json(json!({})) });
+    let gw = Gateway::start(app).await?;
+    gw.set_daily_budget(0.0).await?;
+    gw.set_shared_budget(Some(Provider::Openai), 0.0, 0.0)
+        .await?;
+
+    // Paid chat completions are still hard-blocked.
+    let blocked_paid = ask(&gw, "/openai/v1/chat/completions").await?;
+    assert_eq!(blocked_paid.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // Zero-cost moderations (explicit free model, pricing alias, and default moderation path)
+    // still succeed with no false budget warning header.
+    for body in [
+        json!({"model": "omni-moderation-latest", "input": "hello"}),
+        json!({"model": "omni-moderation-2024-09-26", "input": "hello"}),
+        json!({"input": "hello"}),
+    ] {
+        let resp = gw
+            .post(
+                "/openai/v1/moderations",
+                "application/json",
+                serde_json::to_vec(&body)?,
+            )
+            .await?;
+        assert_eq!(resp.status(), StatusCode::OK, "{body}");
+        assert!(resp.headers().get(BUDGET_WARNING_HEADER).is_none());
+    }
+
+    // Paid models and traversal paths targeting /moderations stay hard-blocked.
+    let paid_on_mod = gw
+        .post(
+            "/openai/v1/moderations",
+            "application/json",
+            serde_json::to_vec(&json!({"model": MODEL, "input": "hello"}))?,
+        )
+        .await?;
+    assert_eq!(paid_on_mod.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    let traversal = gw
+        .post(
+            "/openai/v1/moderations/../chat/completions",
+            "application/json",
+            serde_json::to_vec(&json!({"input": "hello"}))?,
+        )
+        .await?;
+    assert_eq!(traversal.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // Kill-switches and rate limits still enforce on free moderation.
+    gw.kill_model("omni-moderation-latest").await?;
+    let killed = gw
+        .post(
+            "/openai/v1/moderations",
+            "application/json",
+            serde_json::to_vec(&json!({"model": "omni-moderation-latest", "input": "hello"}))?,
+        )
+        .await?;
+    assert_eq!(killed.status(), StatusCode::FORBIDDEN);
+
+    gw.set_tokens_per_minute(10).await;
+    let rate_limited = gw
+        .post(
+            "/openai/v1/moderations",
+            "application/json",
+            serde_json::to_vec(&json!({"input": "x".repeat(500)}))?,
+        )
+        .await?;
+    assert_eq!(rate_limited.status(), StatusCode::TOO_MANY_REQUESTS);
+    Ok(())
+}

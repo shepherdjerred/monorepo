@@ -12,6 +12,7 @@ import { createTimeseriesPanel } from "./ai-provider-dashboard-panels.ts";
  * - `gateway_llm_cost_usd_total{provider, model, billing_mode, caller}`
  * - `gateway_budget_rejected_total{provider, caller, reason}`
  * - `gateway_budget_soft_limit_exceeded_total{provider, caller, scope, period}`
+ * - `gateway_budget_utilization_ratio{scope, target, period}`
  * - `gateway_fallback_attempts_total{from_provider, to_provider, reason, outcome}`
  * - `gateway_connect_unrecorded_total{host, reason}`
  * - `gateway_archive_body_cuts_total{reason}`
@@ -297,6 +298,23 @@ function addLlmGatewayAccountingPanels(
       ],
       gridPos: { x: 12, y: 164, w: 12, h: 8 },
       unit: "short",
+    }),
+  );
+
+  builder.withPanel(
+    createTimeseriesPanel({
+      title: "Gateway Budget Utilization",
+      description:
+        "Current spend ratio relative to the hard limit for active enforcing virtual key, provider, and global budgets. Early-warning alerts fire at 75% (warning) and 90% (critical).",
+      targets: [
+        {
+          query:
+            "max by (scope, target, period) (gateway_budget_utilization_ratio)",
+          legend: "{{scope}} {{target}} [{{period}}]",
+        },
+      ],
+      gridPos: { x: 0, y: 172, w: 24, h: 8 },
+      unit: "percentunit",
     }),
   );
 }

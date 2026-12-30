@@ -336,13 +336,15 @@ async fn handle_proxy(
             .await;
     }
 
+    let is_zero_cost_endpoint = operation.is_zero_cost_moderation(&parts.method, &rest);
     let decision = match state
         .policy
-        .evaluate_request(
+        .evaluate_request_with_cost_hint(
             &key,
             default_provider,
             requested_model.as_deref(),
             inbound.estimated_tokens(),
+            is_zero_cost_endpoint,
         )
         .await
     {

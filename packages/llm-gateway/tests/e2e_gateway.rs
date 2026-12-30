@@ -153,7 +153,7 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
             get(move || {
                 let m = metrics_pipeline.clone();
                 async move {
-                    match m.render_metrics() {
+                    match m.scrape_metrics().await {
                         Ok(body) => (
                             [(CONTENT_TYPE, "text/plain; version=0.0.4; charset=utf-8")],
                             body,
@@ -226,6 +226,7 @@ async fn e2e_reverse_proxy_alias_budget_metrics_and_admin() -> Result<(), Box<dy
     assert!(metrics_resp.contains("gateway_llm_requests_total"));
     assert!(metrics_resp.contains("gateway_llm_tokens_total"));
     assert!(metrics_resp.contains("gateway_budget_rejected_total"));
+    assert!(metrics_resp.contains("gateway_budget_utilization_ratio"));
 
     let traces_resp: Value = client
         .get(format!(

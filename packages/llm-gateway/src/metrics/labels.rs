@@ -66,6 +66,13 @@ pub struct SoftLimitLabels {
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
+pub struct BudgetUtilizationLabels {
+    pub scope: String,
+    pub target: String,
+    pub period: String,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq, EncodeLabelSet)]
 pub struct TierLabels {
     pub provider: String,
     pub model: String,

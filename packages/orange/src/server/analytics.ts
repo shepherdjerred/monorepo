@@ -141,6 +141,7 @@ export function createOrangeServerAnalytics(options: {
         properties: {
           skipped_by_flag: summary.skippedByFlag,
           skipped_by_budget: summary.skippedByBudget,
+          skipped_by_backoff: summary.skippedByBackoff,
           scanned: summary.scannedStories,
           enriched: summary.enrichedStories,
           evaluated: summary.evaluatedStories,

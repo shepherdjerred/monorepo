@@ -52,6 +52,7 @@ describe("AI Provider Health Grafana dashboard", () => {
     expect(titles).toContain("Gateway Subscription Quota Utilization");
     expect(titles).toContain("Gateway Subscription Quota Time Until Reset");
     expect(titles).toContain("Gateway Antigravity Quota Responses (15m)");
+    expect(titles).toContain("Gateway Budget Utilization");
   });
 
   test("queries every metric emitted by packages/llm-gateway/src/metrics.rs and no unemitted names", async () => {
@@ -60,7 +61,7 @@ describe("AI Provider Health Grafana dashboard", () => {
       metricsSource.matchAll(/registry\.register\(\s*"([^"]+)"/gu),
       (match) => match[1] ?? "",
     );
-    expect(emittedBases).toHaveLength(14);
+    expect(emittedBases).toHaveLength(15);
 
     const built = DashboardSchema.parse(createAiProviderDashboard());
     const allExprs = built.panels.flatMap((panel) =>

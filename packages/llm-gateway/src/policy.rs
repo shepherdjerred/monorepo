@@ -1,11 +1,18 @@
+use crate::catalog::ModelCatalog;
 use crate::types::limits::{BudgetScope, RateAdmission, RateOutcome, SoftLimit};
 use crate::types::{
-    BudgetPeriod, GatewayError, GatewayStore, KillSwitch, KillSwitchScope, ModelAlias,
-    PolicyRejection, Provider, RejectionReason, RouteTarget, VirtualKeyRecord,
+    GatewayError, GatewayStore, KillSwitch, KillSwitchScope, ModelAlias, PolicyRejection, Provider,
+    RejectionReason, RouteTarget, VirtualKeyRecord,
 };
-use chrono::{DateTime, Datelike, Duration as ChronoDuration, Utc};
+use chrono::{DateTime, Utc};
 use std::sync::Arc;
 mod anthropic_batch;
+mod budgets;
+
+use budgets::BudgetCheck;
+pub(crate) use budgets::{
+    budget_period_start, monthly_cycle_at, period_start_utc, shared_budget_debit,
+};
 
 /// Result of evaluating gateway policy for an incoming request.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,13 +31,24 @@ pub struct PolicyDecision {
 /// Evaluates kill-switches, logical model aliases, key ACLs, budgets, and rate limits.
 pub struct PolicyEngine {
     store: Arc<dyn GatewayStore>,
+    catalog: Option<Arc<ModelCatalog>>,
 }
 
 impl PolicyEngine {
     /// Create a new [`PolicyEngine`] backed by the provided [`GatewayStore`].
     #[must_use]
     pub const fn new(store: Arc<dyn GatewayStore>) -> Self {
-        Self { store }
+        Self {
+            store,
+            catalog: None,
+        }
+    }
+
+    /// Attach the model catalog so zero-cost models (such as moderation) bypass paid spend caps.
+    #[must_use]
+    pub fn with_catalog(mut self, catalog: Arc<ModelCatalog>) -> Self {
+        self.catalog = Some(catalog);
+        self
     }
 
     /// Evaluate all policies for an authenticated virtual key and incoming request.
@@ -40,6 +58,26 @@ impl PolicyEngine {
         provider: Provider,
         requested_model: Option<&str>,
         estimated_tokens: u64,
+    ) -> Result<PolicyDecision, PolicyRejection> {
+        self.evaluate_request_with_cost_hint(
+            key,
+            provider,
+            requested_model,
+            estimated_tokens,
+            false,
+        )
+        .await
+    }
+
+    /// Evaluate policies with an endpoint-level hint for zero-cost moderation requests that omit
+    /// an explicit model name.
+    pub(crate) async fn evaluate_request_with_cost_hint(
+        &self,
+        key: &VirtualKeyRecord,
+        provider: Provider,
+        requested_model: Option<&str>,
+        estimated_tokens: u64,
+        is_zero_cost_endpoint: bool,
     ) -> Result<PolicyDecision, PolicyRejection> {
         check_key_active(key)?;
 
@@ -67,7 +105,17 @@ impl PolicyEngine {
             resolved_model.as_deref(),
         )?;
 
-        let soft_limits_exceeded = self.check_budgets(key, resolved_provider).await?;
+        let now = Utc::now();
+        let soft_limits_exceeded = if self.is_zero_cost(
+            resolved_provider,
+            resolved_model.as_deref(),
+            is_zero_cost_endpoint,
+            now,
+        ) {
+            Vec::new()
+        } else {
+            self.check_budgets(key, resolved_provider).await?
+        };
         let admission = self.admit(key, estimated_tokens).await?;
 
         Ok(PolicyDecision {
@@ -99,7 +147,29 @@ impl PolicyEngine {
         check_global_and_key_kill_switches(&kill_switches, key)?;
         check_provider_and_model_kill_switches(&kill_switches, provider, model, provider, model)?;
         check_key_permissions(key, provider, model, model)?;
+        if self.is_zero_cost(provider, model, false, Utc::now()) {
+            return Ok(Vec::new());
+        }
         self.check_budgets(key, provider).await
+    }
+
+    /// Whether a request incurs $0.00 upstream cost and should bypass paid spend hard-blocks.
+    /// Explicit models must be priced `ModelPricing::Free` for `provider` in the catalog; only
+    /// OpenAI's plain `/v1/moderations` endpoint is exempt when no model name is supplied.
+    fn is_zero_cost(
+        &self,
+        provider: Provider,
+        model: Option<&str>,
+        is_zero_cost_endpoint: bool,
+        now: DateTime<Utc>,
+    ) -> bool {
+        match model {
+            Some(model) => self
+                .catalog
+                .as_deref()
+                .is_some_and(|catalog| catalog.is_free_for_provider(provider, model, now)),
+            None => is_zero_cost_endpoint && provider == Provider::Openai,
+        }
     }
 
     pub(crate) async fn find_alias(
@@ -139,23 +209,8 @@ impl PolicyEngine {
             if !budget.applies_to(provider) {
                 continue;
             }
-            let since =
-                budget_period_start(budget.period, now, budget.enforcement.billing_cycle_day);
-            let catalog_debit = self
-                .store
-                .shared_debit_since(budget.provider, since)
-                .await?;
-            let spent_usd = match (
-                budget.provider,
-                budget.enforcement.billing_account_id.as_deref(),
-            ) {
-                (Some(provider), Some(account)) => {
-                    self.store
-                        .provider_budget_debit_since(provider, account, since)
-                        .await?
-                }
-                _ => catalog_debit,
-            };
+            let (spent_usd, catalog_debit) =
+                shared_budget_debit(self.store.as_ref(), &budget, now).await?;
             let check = BudgetCheck {
                 scope: budget.scope(),
                 period: budget.period,
@@ -215,46 +270,6 @@ impl PolicyEngine {
                 key.name
             )),
         ))
-    }
-}
-
-struct BudgetCheck {
-    scope: BudgetScope,
-    period: BudgetPeriod,
-    soft_limit_usd: Option<f64>,
-    hard_limit_usd: f64,
-    spent_usd: f64,
-}
-
-impl BudgetCheck {
-    fn evaluate(&self, owner: &str) -> Result<Option<SoftLimit>, PolicyRejection> {
-        let Self {
-            scope,
-            period,
-            spent_usd,
-            ..
-        } = *self;
-        if spent_usd >= self.hard_limit_usd {
-            return Err(PolicyRejection::new(
-                scope.rejection(period),
-                GatewayError::BudgetExceeded(format!(
-                    "{} budget hard limit (${:.4}) reached for {owner} (spent ${spent_usd:.4})",
-                    period.as_str(),
-                    self.hard_limit_usd,
-                )),
-            ));
-        }
-        let Some(soft) = self.soft_limit_usd.filter(|soft| spent_usd >= *soft) else {
-            return Ok(None);
-        };
-        tracing::warn!(
-            owner,
-            period = period.as_str(),
-            spent_usd,
-            soft_limit_usd = soft,
-            "soft budget threshold reached"
-        );
-        Ok(Some(SoftLimit { scope, period }))
     }
 }
 
@@ -398,49 +413,7 @@ fn model_matches(pattern: &str, model: &str) -> bool {
     false
 }
 
-pub(crate) fn budget_period_start(
-    period: BudgetPeriod,
-    now: DateTime<Utc>,
-    cycle_day: Option<i16>,
-) -> DateTime<Utc> {
-    let Some(cycle_day) = cycle_day else {
-        return period_start_utc(period, now);
-    };
-    let this_month = period_start_utc(BudgetPeriod::Monthly, now);
-    let this_cycle = monthly_cycle_at(this_month, cycle_day);
-    if this_cycle <= now {
-        this_cycle
-    } else {
-        monthly_cycle_at(this_month - chrono::Months::new(1), cycle_day)
-    }
-}
-
-pub(crate) fn monthly_cycle_at(month_start: DateTime<Utc>, cycle_day: i16) -> DateTime<Utc> {
-    let next_month = month_start + chrono::Months::new(1);
-    let days = (next_month - month_start).num_days();
-    month_start + ChronoDuration::days(i64::from(cycle_day).min(days) - 1)
-}
-
-pub(crate) fn period_start_utc(period: BudgetPeriod, now: DateTime<Utc>) -> DateTime<Utc> {
-    let today_midnight = now
-        .date_naive()
-        .and_hms_opt(0, 0, 0)
-        .map(|dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc));
-
-    match period {
-        BudgetPeriod::Daily => today_midnight.unwrap_or_else(|| now - ChronoDuration::days(1)),
-        BudgetPeriod::Weekly => {
-            let days_from_monday = i64::from(now.weekday().num_days_from_monday());
-            today_midnight
-                .map(|dt| dt - ChronoDuration::days(days_from_monday))
-                .unwrap_or_else(|| now - ChronoDuration::weeks(1))
-        }
-        BudgetPeriod::Monthly => chrono::NaiveDate::from_ymd_opt(now.year(), now.month(), 1)
-            .and_then(|d| d.and_hms_opt(0, 0, 0))
-            .map(|dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc))
-            .unwrap_or_else(|| now - ChronoDuration::days(30)),
-    }
-}
-
+#[cfg(test)]
+mod moderation_tests;
 #[cfg(test)]
 mod tests;
