@@ -80,6 +80,7 @@
   .hub-agents-checkbox {
     display: inline-flex;
     align-items: center;
+    min-block-size: 24px;
     gap: var(--ui-space-2);
     color: var(--ui-ink-2);
     font-size: var(--ui-text-sm);
@@ -106,6 +107,11 @@
     background: var(--ui-hover);
   }
 
+  .hub-agents-row[data-current="true"] {
+    background: var(--ui-active);
+    box-shadow: inset 3px 0 0 var(--ui-accent);
+  }
+
   .hub-agents-row-head {
     display: flex;
     flex-wrap: wrap;
@@ -124,6 +130,9 @@
   }
 
   .hub-agents-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
     color: var(--ui-ink);
     font-weight: var(--ui-weight-strong);
     text-decoration: none;
@@ -136,6 +145,9 @@
   }
 
   .hub-agents-inline-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
     color: var(--ui-accent);
     text-decoration: none;
   }
@@ -185,7 +197,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-inline-size: 24rem;
+    min-inline-size: 0;
+    max-inline-size: min(24rem, 100%);
   }
 
   .hub-agents-pad {
@@ -194,6 +207,7 @@
 
   .hub-agents-command-box {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--ui-space-3);
@@ -245,6 +259,7 @@
     display: grid;
     gap: var(--ui-space-1);
     inline-size: 100%;
+    min-block-size: 44px;
     padding: var(--ui-space-3) var(--ui-gutter);
     border: 0;
     border-block-end: 1px solid var(--ui-line-soft);
@@ -253,6 +268,15 @@
     text-align: start;
     cursor: pointer;
     font: inherit;
+  }
+
+  .hub-agents-plan-btn:hover {
+    background: var(--ui-hover);
+  }
+
+  .hub-agents-plan-btn:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: -2px;
   }
 
   .hub-agents-plan-btn[aria-current="true"] {
@@ -341,7 +365,8 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    max-inline-size: 24rem;
+    min-inline-size: 0;
+    max-inline-size: min(24rem, 100%);
     font-family: var(--ui-font-mono);
     font-size: var(--ui-text-xs);
     color: var(--ui-ink-2);
@@ -446,5 +471,15 @@
   .hub-dispatch-worker-name {
     color: var(--ui-ink);
     font-weight: var(--ui-weight-strong);
+  }
+
+  @media (width <= 600px) {
+    .hub-agents-field {
+      max-inline-size: 100%;
+    }
+    .hub-agents-select {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
   }
 }

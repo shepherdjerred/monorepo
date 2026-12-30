@@ -4,7 +4,7 @@ import {
   type AssignmentStatus,
   type WorkerSummary,
 } from "@shepherdjerred/agents/contract";
-import { Chip, StatusGlyph } from "@shepherdjerred/console-ui";
+import { Chip, CopyButton, StatusGlyph } from "@shepherdjerred/console-ui";
 import type { Severity } from "@shepherdjerred/console-ui/tokens.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
@@ -348,6 +348,11 @@ export function HubDispatchStrip(): React.JSX.Element {
                     />
                   ))}
                 </ul>
+                <CopyButton
+                  text="toolkit agent queue --json"
+                  label="Copy queue CLI"
+                  variant="text"
+                />
               </div>
             ) : null}
           </section>

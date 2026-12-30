@@ -5,7 +5,13 @@ import {
   snapshotEventLabel,
   snapshotEventSeverity,
 } from "@shepherdjerred/agents/format";
-import { Chip, Section, State, Timeline } from "@shepherdjerred/console-ui";
+import {
+  Chip,
+  RelativeTime,
+  Section,
+  State,
+  Timeline,
+} from "@shepherdjerred/console-ui";
 import { Link } from "@tanstack/react-router";
 
 function HubLinkRow({ link }: { readonly link: AgentLink }): React.JSX.Element {
@@ -40,6 +46,9 @@ function HubLinkRow({ link }: { readonly link: AgentLink }): React.JSX.Element {
         {link.status === null ? null : (
           <Chip severity="info">{link.status}</Chip>
         )}
+        <span className="hub-agents-muted">
+          <RelativeTime value={link.updatedAt} />
+        </span>
       </div>
     </div>
   );

@@ -43,14 +43,14 @@ function buildInitiatorOptions(
   ];
 }
 
-function hasActiveFilters(search: AgentsFleetSearch): boolean {
-  return (
-    search.machine !== undefined ||
-    search.harness !== undefined ||
-    search.status !== undefined ||
-    search.initiator !== undefined ||
-    search.q !== undefined
-  );
+export function countActiveFilters(search: AgentsFleetSearch): number {
+  let count = 0;
+  if (search.machine !== undefined) count += 1;
+  if (search.harness !== undefined) count += 1;
+  if (search.status !== undefined) count += 1;
+  if (search.initiator !== undefined) count += 1;
+  if (search.q !== undefined) count += 1;
+  return count;
 }
 
 /** The known machines, any other machine in the fleet, and the current filter. */
@@ -101,7 +101,7 @@ function FleetSearchField({
     <SearchField
       ref={cancelOnUnmount}
       label="Filter agents"
-      placeholder="Filter key, name, model, branch…"
+      placeholder="Filter key, name, model, branch… (/)"
       value={draft ?? query ?? ""}
       onChange={(event) => {
         const value = event.currentTarget.value;
@@ -110,6 +110,11 @@ function FleetSearchField({
         timer.current = setTimeout(() => {
           commit(value);
         }, SEARCH_DELAY_MS);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.currentTarget.blur();
+        }
       }}
       onBlur={() => {
         if (draft !== null) commit(draft);
@@ -132,6 +137,7 @@ export function FleetFilterToolbar({
   readonly onUpdateSearch: (patch: Partial<AgentsFleetSearch>) => void;
 }): React.JSX.Element {
   const initiatorFilter: InitiatorFilter = search.initiator ?? "all";
+  const activeFilterCount = countActiveFilters(search);
   return (
     <div
       className="ui-toolbar hub-agents-toolbar"
@@ -222,7 +228,7 @@ export function FleetFilterToolbar({
           ))}
         </select>
       </label>
-      {hasActiveFilters(search) ? (
+      {activeFilterCount > 0 ? (
         <Button
           onClick={() => {
             onUpdateSearch({
@@ -234,7 +240,7 @@ export function FleetFilterToolbar({
             });
           }}
         >
-          Clear filters
+          {`Clear filters (${String(activeFilterCount)})`}
         </Button>
       ) : null}
     </div>

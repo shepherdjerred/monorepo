@@ -92,12 +92,14 @@ describe("fleet filter toolbar", () => {
     expect(find("output", HTMLElement).textContent).toBe('"brim"');
   });
 
-  it("empties the field when the filters are cleared", async () => {
-    render({ q: "brim audit" });
+  it("empties the field when the filters are cleared and shows active filter count", async () => {
+    render({ q: "brim audit", machine: "macbook" });
     const field = find('input[type="search"]', HTMLInputElement);
     expect(field.value).toBe("brim audit");
+    const clearBtn = find(".hub-agents-toolbar > button", HTMLElement);
+    expect(clearBtn.textContent).toBe("Clear filters (2)");
     await userEvent.type(field, " x");
-    await userEvent.click(find(".hub-agents-toolbar > button", HTMLElement));
+    await userEvent.click(clearBtn);
     expect(field.value).toBe("");
     expect(find("output", HTMLElement).textContent).toBe("null");
   });

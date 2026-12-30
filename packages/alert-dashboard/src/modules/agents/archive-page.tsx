@@ -1,3 +1,4 @@
+import type { DiscoverHit } from "@shepherdjerred/agents/contract";
 import {
   DISCOVER_CATEGORY_LABEL,
   DISCOVER_CATEGORY_ORDER,
@@ -11,6 +12,7 @@ import { useRouteSearch } from "@shepherdjerred/console-client";
 import {
   Button,
   Chip,
+  CopyButton,
   RelativeTime,
   SearchField,
   Section,
@@ -20,6 +22,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { RefreshCwIcon } from "lucide-react";
 import { useState, type SyntheticEvent } from "react";
 
 import { StaleNotice } from "#client/stale-notice.tsx";
@@ -30,6 +33,70 @@ import {
   type AgentsArchiveSearch,
 } from "./api.ts";
 import { HubAgentsShell } from "./fleet-page.tsx";
+
+function ArchiveHitRow({
+  hit,
+}: {
+  readonly hit: DiscoverHit;
+}): React.JSX.Element {
+  return (
+    <li className="hub-agents-row">
+      <div className="hub-agents-row-head">
+        <div className="hub-agents-identity">
+          {hit.agentKey === null ? (
+            <strong>{hit.title}</strong>
+          ) : (
+            <Link
+              to="/agents/$key"
+              params={{ key: hit.agentKey }}
+              search={{
+                tab: tabForDiscoverHit(hit),
+                ...(hit.kind === "plan" && hit.ref !== null
+                  ? { planId: hit.ref }
+                  : {}),
+              }}
+              className="hub-agents-link"
+            >
+              {hit.title}
+            </Link>
+          )}
+          {hit.subtitle === null || hit.subtitle.length === 0 ? null : (
+            <Chip>{hit.subtitle}</Chip>
+          )}
+          {hit.agentKey === null ? null : (
+            <span className="hub-agents-key">{hit.agentKey}</span>
+          )}
+        </div>
+        <div className="hub-agents-chips">
+          {hit.url === null ? null : (
+            <Chip href={hit.url} external>
+              Open reference
+            </Chip>
+          )}
+          {hit.timestamp === null ? null : (
+            <span className="hub-agents-muted">
+              <RelativeTime value={hit.timestamp} />
+            </span>
+          )}
+        </div>
+      </div>
+      {hit.excerpt === null || hit.excerpt.length === 0 ? null : (
+        <p className="hub-agents-muted">{hit.excerpt}</p>
+      )}
+    </li>
+  );
+}
+
+function buildDiscoverCommand(
+  query: string,
+  includeHistorical: boolean,
+): string {
+  const escaped = query.replaceAll('"', String.raw`\"`);
+  const parts = ["toolkit", "agent", "discover", `"${escaped}"`];
+  if (!includeHistorical) parts.push("--active");
+  parts.push("--json");
+  return parts.join(" ");
+}
 
 export function AgentsArchivePageView(): React.JSX.Element {
   const search = useRouteSearch(agentsArchiveSearch);
@@ -70,7 +137,29 @@ export function AgentsArchivePageView(): React.JSX.Element {
   }
 
   return (
-    <HubAgentsShell title="Agents · Discover & Archive">
+    <HubAgentsShell
+      title="Agents · Discover & Archive"
+      actions={
+        submittedQuery.length > 0 ? (
+          <span className="hub-agents-chips">
+            <CopyButton
+              text={buildDiscoverCommand(submittedQuery, includeHistorical)}
+              label="Copy CLI"
+              variant="text"
+            />
+            <Button
+              onClick={() => {
+                void discoverQuery.refetch();
+              }}
+              aria-label="Refresh search results"
+            >
+              <RefreshCwIcon size={14} aria-hidden="true" />
+              Refresh
+            </Button>
+          </span>
+        ) : undefined
+      }
+    >
       <form
         className="hub-agents-toolbar"
         role="search"
@@ -79,10 +168,15 @@ export function AgentsArchivePageView(): React.JSX.Element {
       >
         <SearchField
           label="Search agents, transcripts, plans, worktrees, issues, PRs, and deliveries"
-          placeholder="Search AI-412, PR #5201, branch, plan, or transcript…"
+          placeholder="Search AI-412, PR #5201, branch, plan, or transcript… (/)"
           value={draftQuery}
           onChange={(event) => {
             setDraftQuery(event.currentTarget.value);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.currentTarget.blur();
+            }
           }}
         />
         <Button type="submit" variant="primary">
@@ -153,7 +247,19 @@ export function AgentsArchivePageView(): React.JSX.Element {
                   label="Agent archive search"
                 />
                 {discover.hits.length === 0 ? (
-                  <State kind="empty">
+                  <State
+                    kind="empty"
+                    action={
+                      <Button
+                        onClick={() => {
+                          setDraftQuery("");
+                          updateSearch({ q: undefined });
+                        }}
+                      >
+                        Clear search
+                      </Button>
+                    }
+                  >
                     {`No matches found for “${discover.query}”.`}
                   </State>
                 ) : (
@@ -168,60 +274,10 @@ export function AgentsArchivePageView(): React.JSX.Element {
                       >
                         <ul className="hub-agents-list">
                           {hits.map((hit) => (
-                            <li
+                            <ArchiveHitRow
                               key={`${hit.kind}:${hit.id}`}
-                              className="hub-agents-row"
-                            >
-                              <div className="hub-agents-row-head">
-                                <div className="hub-agents-identity">
-                                  {hit.agentKey === null ? (
-                                    <strong>{hit.title}</strong>
-                                  ) : (
-                                    <Link
-                                      to="/agents/$key"
-                                      params={{ key: hit.agentKey }}
-                                      search={{
-                                        tab: tabForDiscoverHit(hit),
-                                        ...(hit.kind === "plan" &&
-                                        hit.ref !== null
-                                          ? { planId: hit.ref }
-                                          : {}),
-                                      }}
-                                      className="hub-agents-link"
-                                    >
-                                      {hit.title}
-                                    </Link>
-                                  )}
-                                  {hit.subtitle === null ||
-                                  hit.subtitle.length === 0 ? null : (
-                                    <Chip>{hit.subtitle}</Chip>
-                                  )}
-                                  {hit.agentKey === null ? null : (
-                                    <span className="hub-agents-key">
-                                      {hit.agentKey}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="hub-agents-chips">
-                                  {hit.url === null ? null : (
-                                    <Chip href={hit.url} external>
-                                      Open reference
-                                    </Chip>
-                                  )}
-                                  {hit.timestamp === null ? null : (
-                                    <span className="hub-agents-muted">
-                                      <RelativeTime value={hit.timestamp} />
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              {hit.excerpt === null ||
-                              hit.excerpt.length === 0 ? null : (
-                                <p className="hub-agents-muted">
-                                  {hit.excerpt}
-                                </p>
-                              )}
-                            </li>
+                              hit={hit}
+                            />
                           ))}
                         </ul>
                       </Section>

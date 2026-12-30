@@ -33,6 +33,8 @@ import {
   hubMergeBatchesQuery,
 } from "./api.ts";
 import { agentsClientModule, createAgentsPaletteSearch } from "./client.tsx";
+import { buildFleetLsCommand } from "./fleet-page.tsx";
+import { countActiveFilters } from "./fleet-toolbar.tsx";
 
 const GITHUB_FACET_SCHEMA = opsFacetResponseSchema("github");
 
@@ -1165,5 +1167,93 @@ describe("Hub Agents Workers & Queue strip", () => {
     expect(
       container.querySelector('[aria-label="Workers & Queue"]'),
     ).toBeNull();
+  });
+});
+
+describe("Hub Agents polish: CLI commands, keyboard navigation, and refresh", () => {
+  it("builds accurate toolkit agent ls commands and counts active filters", () => {
+    expect(buildFleetLsCommand({})).toBe("toolkit agent ls --active --json");
+    expect(buildFleetLsCommand({ scope: "all", machine: "karpathy" })).toBe(
+      "toolkit agent ls --machine karpathy --json",
+    );
+    expect(
+      buildFleetLsCommand({
+        status: "blocked",
+        harness: "codex",
+      }),
+    ).toBe("toolkit agent ls --harness codex --json");
+    expect(countActiveFilters({})).toBe(0);
+    expect(countActiveFilters({ machine: "macbook", q: "hub" })).toBe(2);
+  });
+
+  it("focuses search on / and navigates fleet rows with j/k without colliding with ?", async () => {
+    const { container } = await mountHub("/agents", (queryClient) => {
+      seedInitiatorFleet(queryClient);
+      seedEmptyOrphans(queryClient);
+    });
+
+    await vi.waitFor(() => {
+      expect(container.querySelectorAll("li.hub-agents-row")).toHaveLength(2);
+    }, 10_000);
+
+    expect(
+      container.querySelector('button[aria-label="Refresh agent fleet"]'),
+    ).not.toBeNull();
+    expect(container.textContent).toContain("Copy CLI");
+
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[type="search"]',
+    );
+    expect(searchInput?.placeholder).toContain("(/)");
+
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "/", bubbles: true }),
+    );
+    expect(document.activeElement).toBe(searchInput);
+
+    searchInput?.blur();
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "j", bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      expect(
+        container.querySelector('li.hub-agents-row[data-current="true"]'),
+      ).not.toBeNull();
+    });
+    const firstCurrent = container.querySelector<HTMLLIElement>(
+      'li.hub-agents-row[data-current="true"]',
+    )?.dataset["agentKey"];
+    expect(firstCurrent).toBe(SAMPLE_AGENT.key);
+
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "j", bubbles: true }),
+    );
+    await vi.waitFor(() => {
+      const secondCurrent = container.querySelector<HTMLLIElement>(
+        'li.hub-agents-row[data-current="true"]',
+      )?.dataset["agentKey"];
+      expect(secondCurrent).toBe(MACHINE_AGENT.key);
+    });
+  });
+
+  it("renders Refresh, Copy key, and Copy CLI in Agent Detail header", async () => {
+    const { container } = await mountHub(
+      `/agents/${encodeURIComponent(SAMPLE_AGENT.key)}?tab=overview`,
+      (queryClient) => {
+        queryClient.setQueryData(
+          agentByKeyQuery(SAMPLE_AGENT.key).queryKey,
+          SAMPLE_PROFILE,
+        );
+      },
+    );
+
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("Hub Consolidation Lead");
+    }, 10_000);
+    expect(
+      container.querySelector('button[aria-label="Refresh agent profile"]'),
+    ).not.toBeNull();
+    expect(container.textContent).toContain("Copy key");
+    expect(container.textContent).toContain("Copy CLI");
   });
 });
