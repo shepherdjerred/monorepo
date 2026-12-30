@@ -18,8 +18,8 @@ import { isValidPlanCoverage } from "#shared/acquisition/coverage.ts";
 import { PublicReleaseAttributesSchema } from "#shared/api.ts";
 import {
   FileGuardError,
-  FilePlanSchema,
   GenerationsSchema,
+  parseFilePlan,
   type FileContext,
   type FilePlanEntry,
 } from "./types.ts";
@@ -205,7 +205,7 @@ export async function prepareInspectionPlan(
   });
   if (alreadyCommitted) return null;
   let rawFilePlan = attempt.filePlan;
-  let plan = rawFilePlan === null ? null : FilePlanSchema.parse(rawFilePlan);
+  let plan = rawFilePlan === null ? null : parseFilePlan(rawFilePlan);
   assertInspectionPlanPresent(plan, options.requireExisting);
   if (plan === null) {
     if (attempt.torrent?.owned !== true)
@@ -260,7 +260,7 @@ export async function prepareInspectionPlan(
       },
       { timeout: 30_000, maxWait: 10_000 },
     );
-    plan = FilePlanSchema.parse(rawFilePlan);
+    plan = parseFilePlan(rawFilePlan);
   }
   await assertPlanEdition(context.db, attempt, plan);
   return { context, attempt, plan, rawFilePlan };

@@ -180,7 +180,9 @@ describe("reconcileLlmBilledCost", () => {
 
     await expect(
       llmBilledCostActivities.reconcileLlmBilledCost(),
-    ).rejects.toThrow("openai billing reconciliation failed");
+    ).rejects.toThrow(
+      "openai billing reconciliation failed: OpenAI billing unavailable",
+    );
 
     const anthropicLastSuccess = await providerLastSuccess("anthropic");
     expect(anthropicLastSuccess).toBeGreaterThan(0);
@@ -270,7 +272,9 @@ describe("reconcileLlmBilledCost", () => {
 
     await expect(
       llmBilledCostActivities.reconcileLlmBilledCost(),
-    ).rejects.toThrow("anthropic billing reconciliation failed");
+    ).rejects.toThrow(
+      "anthropic billing reconciliation failed: Anthropic billing unavailable",
+    );
 
     expect(await providerLastSuccess("openai")).toBeGreaterThan(0);
     expect(await providerLastSuccess("anthropic")).toBe(anthropicLastSuccess);
@@ -303,6 +307,31 @@ describe("reconcileLlmBilledCost", () => {
       },
     ]);
   });
+});
+
+test("reconcileLlmBilledCost surfaces nested provider and project-cap inner error causes in AggregateError message", async () => {
+  vi.stubEnv("OPENAI_ADMIN_KEY", "test-openai-key");
+  vi.stubEnv("ANTHROPIC_ADMIN_API_KEY", "test-anthropic-key");
+  billingMocks.fetchOpenAiProjectCaps.mockRejectedValueOnce(
+    new Error("OpenAI spend_limit HTTP 429 rate limited"),
+  );
+  billingMocks.fetchOpenAiBilling.mockRejectedValueOnce(
+    new Error("OpenAI costs API returned HTTP 503", {
+      cause: new Error("upstream connect reset"),
+    }),
+  );
+  billingMocks.fetchAnthropicBilling.mockResolvedValueOnce({
+    costs: [],
+    daily: [],
+    keyCosts: [],
+    keyTokens: [],
+  });
+
+  await expect(
+    llmBilledCostActivities.reconcileLlmBilledCost(),
+  ).rejects.toThrow(
+    "LLM billing reconciliation incomplete (OpenAI project cap reconciliation failed: OpenAI spend_limit HTTP 429 rate limited; openai billing reconciliation failed: OpenAI costs API returned HTTP 503: upstream connect reset)",
+  );
 });
 
 async function providerLastSuccess(

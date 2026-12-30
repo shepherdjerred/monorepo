@@ -17,7 +17,10 @@ import { billingLedgerEnv } from "./billing-ledger-env.ts";
 import { createBrowserFreshnessAccess } from "./browser-freshness.ts";
 import { codexCloneWorker } from "./clone-scratch.ts";
 import { createStormStaffRetentionAccess } from "./storm-staff-retention.ts";
-import { createTemporalDomainWorker } from "./domain-worker.ts";
+import {
+  createTemporalDomainWorker,
+  statelessWorkerRollingUpdate,
+} from "./domain-worker.ts";
 import { temporalWorkerGatewayEnv } from "./openai-workload-env.ts";
 import {
   deliveryReadEnv,
@@ -138,14 +141,10 @@ function agentsClientEnv(
   };
 }
 
-export function createTemporalOperationsWorkers(
-  chart: Chart,
-  props: TemporalOperationsWorkerProps,
-  agentsEnabled = AGENTS_ACTIVE,
-) {
+function createInfraKubeconfig(chart: Chart): ConfigMap {
   // kubectl does not discover in-cluster credentials automatically. This is
   // bootstrap configuration only; the projected token remains on the pod.
-  const kubeconfig = new ConfigMap(chart, "infra-worker-kubeconfig", {
+  return new ConfigMap(chart, "infra-worker-kubeconfig", {
     metadata: { name: "temporal-infra-worker-kubeconfig" },
     data: {
       config: JSON.stringify({
@@ -179,9 +178,18 @@ export function createTemporalOperationsWorkers(
       }),
     },
   });
+}
+
+export function createTemporalOperationsWorkers(
+  chart: Chart,
+  props: TemporalOperationsWorkerProps,
+  agentsEnabled = AGENTS_ACTIVE,
+) {
+  const kubeconfig = createInfraKubeconfig(chart);
   const infraDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-infra-worker",
     component: "infra-worker",
+    strategy: statelessWorkerRollingUpdate(),
     serviceAccount: props.infraServiceAccount,
     automountServiceAccountToken: true,
     cpuRequest: Cpu.millis(500),
@@ -263,6 +271,7 @@ export function createTemporalOperationsWorkers(
   const billingDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-billing-worker",
     component: "billing-worker",
+    strategy: statelessWorkerRollingUpdate(),
     featureFlagsEnabled: false,
     automountServiceAccountToken: false,
     cpuRequest: Cpu.millis(100),
@@ -299,6 +308,7 @@ export function createTemporalOperationsWorkers(
     },
   });
 
+  // Recreate: mounts RWO ZFS PVCs (scratch /tmp + git-mirror-cache).
   const repoDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-repo-worker",
     component: "repo-worker",
@@ -365,6 +375,7 @@ export function createTemporalOperationsWorkers(
     "true",
   );
 
+  // Recreate: mounts RWO ZFS PVC temporal-scout-worker-scratch at /tmp.
   const scoutDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-scout-worker",
     component: "scout-worker",

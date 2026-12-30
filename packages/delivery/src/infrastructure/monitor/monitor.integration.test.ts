@@ -671,6 +671,7 @@ describe("self-heal drift (T4)", () => {
         deploymentId: accepted.id,
         environmentId: "arcade/prod",
         application: "arcade",
+        project: "default",
       }),
     ]);
     const drift = {

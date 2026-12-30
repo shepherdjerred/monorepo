@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { z } from "zod";
 import { ApplicationFailure } from "@temporalio/activity";
 import { MockActivityEnvironment } from "@temporalio/testing";
 import { IntegrationError } from "@shepherdjerred/media/integrations/http";
@@ -108,4 +109,35 @@ test("a provider failure keeps its kind and a nested wrapper logs once", async (
   expect(reports[0]?.[1]).toMatchObject({
     tags: { reason: "rate-limited", errorCode: "rate-limited" },
   });
+});
+
+test("mediaExecutionCall classifies CorruptFilePlanError as non-retryable without erasing it to CompensationActivityFailure", async () => {
+  const parsed = z.array(z.object({ assetId: z.string() })).safeParse([{}]);
+  expect(parsed.success).toBe(false);
+  const corruptError = Object.assign(
+    new Error("Stored acquisition filePlan failed schema validation", {
+      cause: parsed.success ? undefined : parsed.error,
+    }),
+    { name: "CorruptFilePlanError", reason: "needs_owner_review" },
+  );
+  const { failure, logs, reports } = await attempt(
+    mediaExecutionCall,
+    corruptError,
+    1,
+  );
+
+  expect(failure).toBeInstanceOf(ApplicationFailure);
+  expect(failure).toMatchObject({
+    type: "CorruptFilePlanError",
+    nonRetryable: true,
+    details: [{ schemaVersion: 1, code: "corrupt_file_plan" }],
+  });
+  expect(logs).toHaveLength(1);
+  expect(JSON.parse(logs[0] ?? "")).toMatchObject({
+    level: "warning",
+    failureType: "CorruptFilePlanError",
+    errorClass: "CorruptFilePlanError",
+    schemaPaths: ["[].assetId"],
+  });
+  expect(reports).toHaveLength(1);
 });

@@ -555,3 +555,77 @@ test("defers bot-retry when update-branch head lags and resumes durably on next 
   }
   expect(retryAttempts).toBe(2);
 });
+
+test("retries transient ECONNREFUSED, ECONNRESET, and 503 strictly on idempotent Hub claim", async () => {
+  const sleep = vi.fn(async () => {
+    /* instant test backoff */
+  });
+  const deps = fixture("prepare");
+  deps.request
+    .mockRejectedValueOnce(
+      Object.assign(new Error("connect ECONNREFUSED 10.0.0.1:7341"), {
+        code: "ECONNREFUSED",
+      }),
+    )
+    .mockRejectedValueOnce(
+      new TypeError("fetch failed", {
+        cause: Object.assign(new Error("socket hang up"), {
+          code: "ECONNRESET",
+        }),
+      }),
+    )
+    .mockResolvedValueOnce(new Response("restarting", { status: 503 }))
+    .mockResolvedValueOnce(
+      Response.json({ work: { ...batch, kind: "prepare" } }),
+    );
+
+  const result = await claimAndRunMergeImpl(requestId, resultId, {
+    ...deps,
+    sleep,
+  });
+  expect(result?.outcome).toEqual({
+    kind: "pending",
+    reason: "Waiting for CI",
+  });
+  expect(deps.request).toHaveBeenCalledTimes(4);
+  expect(sleep).toHaveBeenCalledTimes(3);
+  expect(deps.execute).toHaveBeenCalledTimes(1);
+});
+
+test("never retries 4xx Hub rejections on claim or transient errors on non-claim posts", async () => {
+  const sleep = vi.fn(async () => {
+    /* instant test backoff */
+  });
+  const deniedClaim = fixture("prepare");
+  deniedClaim.request.mockResolvedValueOnce(
+    new Response("forbidden", { status: 403 }),
+  );
+  await expect(
+    claimAndRunMergeImpl(requestId, resultId, { ...deniedClaim, sleep }),
+  ).rejects.toMatchObject({ nonRetryable: true });
+  expect(deniedClaim.request).toHaveBeenCalledTimes(1);
+  expect(sleep).not.toHaveBeenCalled();
+
+  const refusedResult = vi.fn().mockRejectedValueOnce(
+    Object.assign(new Error("connect ECONNREFUSED"), {
+      code: "ECONNREFUSED",
+    }),
+  );
+  const result: MergeResult = {
+    requestId: resultId,
+    id: batch.id,
+    attempt: 1,
+    revision: 3,
+    outcome: { kind: "pending", reason: "Waiting" },
+  };
+  await expect(
+    recordMergeResultImpl(result, {
+      env,
+      signal,
+      request: refusedResult,
+      sleep,
+    }),
+  ).rejects.toThrow("ECONNREFUSED");
+  expect(refusedResult).toHaveBeenCalledTimes(1);
+  expect(sleep).not.toHaveBeenCalled();
+});

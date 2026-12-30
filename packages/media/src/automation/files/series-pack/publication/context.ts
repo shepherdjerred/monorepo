@@ -1,5 +1,5 @@
 import type { FileContext, FilePlanEntry } from "#automation/files/types.ts";
-import { FileGuardError, FilePlanSchema } from "#automation/files/types.ts";
+import { FileGuardError, parseFilePlan } from "#automation/files/types.ts";
 import { FileOperations } from "#filesystem/operations.ts";
 import { libraryFileInvocation } from "#automation/acquisition-management/files.ts";
 import {
@@ -40,7 +40,7 @@ export async function seriesPackPublicationContextV1(
     attempt.coordinatorOperationId !== input.operationId
   )
     throw new FileGuardError("acquisition_obsolete");
-  const plan = FilePlanSchema.parse(attempt.filePlan);
+  const plan = parseFilePlan(attempt.filePlan);
   const filePlanHash = identityHash(attempt.filePlan);
   if (
     filePlanHash !== staging.seal.filePlanHash ||

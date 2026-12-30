@@ -31,7 +31,7 @@ import {
 import { reapOrphanMergeTrainRefsImpl } from "./merge-train-ref-reaper.ts";
 import {
   MergeWorkerCredentialsSchema,
-  postMergeHub,
+  postMergeHubFromDeps,
   spawnToolkitMerge,
   type ActiveMergeRelease,
   type MergeWorkerCredentials,
@@ -69,14 +69,12 @@ function postHub(
   token: string,
   deps: MergeDeps,
 ): Promise<unknown> {
-  return postMergeHub({
-    env: deps.env,
-    signal: deps.signal,
-    ...(deps.request === undefined ? {} : { request: deps.request }),
+  return postMergeHubFromDeps(deps, {
     path: "/api/merge/internal/v1/" + action,
     label: "Merge " + action,
     body,
     token,
+    retryTransient: action === "claim",
   });
 }
 

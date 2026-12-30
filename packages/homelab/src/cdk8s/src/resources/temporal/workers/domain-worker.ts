@@ -6,6 +6,7 @@ import {
   Deployment,
   DeploymentStrategy,
   type EnvValue,
+  PercentOrAbsolute,
   Pods,
   SeccompProfileType,
   Service,
@@ -124,6 +125,14 @@ function mountTmp(
     container,
     image,
     claimName: props.cloneScratchClaim,
+  });
+}
+
+/** Zero-downtime rollout for stateless single-replica workers with zero PVCs. */
+export function statelessWorkerRollingUpdate(): DeploymentStrategy {
+  return DeploymentStrategy.rollingUpdate({
+    maxSurge: PercentOrAbsolute.absolute(1),
+    maxUnavailable: PercentOrAbsolute.absolute(0),
   });
 }
 

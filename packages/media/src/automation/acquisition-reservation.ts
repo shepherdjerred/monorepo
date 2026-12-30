@@ -58,6 +58,7 @@ import {
   capacityGuardEnabled,
   guardReservationCapacity,
 } from "./capacity/admission.ts";
+import { isHoldingCoordinator } from "./notifications/intervention-policy.ts";
 const GenerationsSchema = z.record(z.string(), z.number().int().nonnegative());
 
 type ReserveCandidateOptions = {
@@ -381,12 +382,11 @@ export async function adoptReservation(
       },
     });
     const coordinatorId = attempt.coordinatorOperationId ?? attempt.operationId;
-    const coordinator = await tx.operation.findUniqueOrThrow({
-      where: { id: coordinatorId },
-    });
     if (
       coordinatorId !== input.operationId &&
-      (coordinator.status === "queued" || coordinator.status === "running")
+      isHoldingCoordinator(
+        await tx.operation.findUniqueOrThrow({ where: { id: coordinatorId } }),
+      )
     )
       return waiting;
     await tx.acquisitionAttempt.update({

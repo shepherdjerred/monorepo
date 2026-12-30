@@ -24,7 +24,7 @@ import { observeMergeMainWithEvidence } from "./merge-main.ts";
 import { maybeAutoRebaseEvictedTrainMembers } from "./merge-bot-rebase.ts";
 import {
   MergeWorkerCredentialsSchema,
-  postMergeHub,
+  postMergeHubFromDeps,
   spawnToolkitTrain,
   type ActiveMergeRelease,
   type MergeWorkerCredentials,
@@ -79,15 +79,13 @@ function postHubTrain(
   token: string,
   deps: MergeTrainDeps,
 ): Promise<unknown> {
-  return postMergeHub({
-    env: deps.env,
-    signal: deps.signal,
-    ...(deps.request === undefined ? {} : { request: deps.request }),
+  return postMergeHubFromDeps(deps, {
     path: "/api/merge/internal/v1/train/" + action,
     label: "Merge train " + action.replace(/\?.*/u, ""),
     body,
     token,
     allowNotFoundWork: action.startsWith("claim"),
+    retryTransient: action === CLAIM_TRAIN,
   });
 }
 

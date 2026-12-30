@@ -62,8 +62,42 @@ export async function observeDeliveryMonitors() {
   return { observed: outcomes.length };
 }
 
+/** Bound concurrent ArgoCD Application reads during drift observation. */
+const DRIFT_READ_CONCURRENCY = 5;
+
+async function mapWithBoundedConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results = Array.from<PromiseSettledResult<R>>({ length: items.length });
+  let nextIndex = 0;
+  const runWorker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      const item = items[index];
+      if (item === undefined) return;
+      try {
+        results[index] = { status: "fulfilled", value: await worker(item) };
+      } catch (error) {
+        results[index] = { status: "rejected", reason: error };
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, () =>
+      runWorker(),
+    ),
+  );
+  return results;
+}
+
 async function recordSelfHeal(watched: z.infer<typeof SelfHealingSchema>) {
-  const raw = await getArgoApplication(watched.application);
+  const raw = await getArgoApplication(
+    watched.application,
+    watched.project === undefined ? {} : { project: watched.project },
+  );
   if (raw === null) return false;
   const drift = selfHealDrift(raw, {
     application: watched.application,
@@ -81,22 +115,27 @@ async function recordSelfHeal(watched: z.infer<typeof SelfHealingSchema>) {
 
 /**
  * Self-heals since acceptance become drift evidence on the accepted
- * deployment (T4). Every self-healing Application is read each tick, one at
- * a time, so none is skipped behind the others; failures surface after the
- * rest ran.
+ * deployment (T4). Every self-healing Application is read each tick under a
+ * bounded concurrency limit so none is skipped behind the others without
+ * flooding ArgoCD; failures surface after the rest ran.
  */
 export async function observeDeliveryDrift() {
   const { applications } = await deliveryRequest(
-    "drift/self-healing",
+    "drift/self-healing?includeProject=1",
     z.object({ applications: z.array(SelfHealingSchema) }),
+  );
+  const outcomes = await mapWithBoundedConcurrency(
+    applications,
+    DRIFT_READ_CONCURRENCY,
+    recordSelfHeal,
   );
   let recorded = 0;
   const failures: unknown[] = [];
-  for (const watched of applications) {
-    try {
-      if (await recordSelfHeal(watched)) recorded += 1;
-    } catch (error) {
-      failures.push(error);
+  for (const outcome of outcomes) {
+    if (outcome.status === "fulfilled") {
+      if (outcome.value) recorded += 1;
+    } else {
+      failures.push(outcome.reason);
     }
   }
   if (failures.length > 0)

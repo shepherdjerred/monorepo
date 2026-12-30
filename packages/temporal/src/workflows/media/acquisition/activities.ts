@@ -1,4 +1,13 @@
-import { continueAsNew, proxyActivities, sleep } from "@temporalio/workflow";
+import {
+  ApplicationFailure,
+  CancellationScope,
+  ContinueAsNew,
+  continueAsNew,
+  isCancellation,
+  patched,
+  proxyActivities,
+  sleep,
+} from "@temporalio/workflow";
 import type {
   MediaAttemptOperation,
   MediaFileActivities,
@@ -76,4 +85,61 @@ export async function finishOrAwaitUpgradeProof(
     ...input,
     submitted: true,
   });
+}
+
+function isCorruptFilePlanFailure(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; current != null && depth < 6; depth++) {
+    if (
+      current instanceof ApplicationFailure &&
+      current.nonRetryable === true &&
+      current.type === "CorruptFilePlanError"
+    ) {
+      return true;
+    }
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return false;
+}
+
+/**
+ * Records recovery or terminal owner-review state when a Media workflow exits
+ * via error. Short-circuits before `patched()` so existing histories for
+ * retryable errors or cancellations never emit a new patch marker on replay.
+ */
+export async function withRecoveryCheckpoint(
+  operationId: string,
+  work: () => Promise<MediaWorkflowResult>,
+): Promise<MediaWorkflowResult> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof ContinueAsNew) throw error;
+    if (
+      isCorruptFilePlanFailure(error) &&
+      patched("media-corrupt-file-plan-terminal-v1")
+    ) {
+      await CancellationScope.nonCancellable(() =>
+        network.finishMediaOperation({
+          operationId,
+          status: "failed",
+          reason: "needs_owner_review",
+        }),
+      );
+      return {
+        status: "blocked",
+        reason: "needs_owner_review",
+      };
+    }
+    await CancellationScope.nonCancellable(() =>
+      network.finishMediaOperation({
+        operationId,
+        status: "reconciling",
+        reason: isCancellation(error)
+          ? "acquisition_cancelled"
+          : "acquisition_failed",
+      }),
+    );
+    throw error;
+  }
 }

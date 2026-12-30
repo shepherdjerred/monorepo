@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { ApplicationFailure } from "@temporalio/common";
 import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
 import {
@@ -47,11 +48,14 @@ export type MergeHubCallOptions = {
   env: Readonly<Record<string, string | undefined>>;
   signal: AbortSignal;
   request?: (url: string, init: RequestInit) => Promise<Response>;
+  sleep?: (ms: number) => Promise<void>;
   path: string;
   label: string;
   body: unknown;
   token: string;
   allowNotFoundWork?: boolean;
+  /** Retry transient connection / 502-504 errors strictly on idempotent calls (e.g. Hub claim). */
+  retryTransient?: boolean;
 };
 
 export async function spawnToolkitMerge(
@@ -155,16 +159,117 @@ export async function spawnToolkitTrain(
   }
 }
 
+const TRANSIENT_HUB_CLAIM_STATUSES: ReadonlySet<number> = new Set([
+  502, 503, 504,
+]);
+const TRANSIENT_HUB_CLAIM_CODES: ReadonlySet<string> = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ConnectionRefused",
+  "ECONNABORTED",
+  "EPIPE",
+  "UND_ERR_SOCKET",
+]);
+const TRANSIENT_HUB_CLAIM_MESSAGE_RE =
+  /\b(?:ECONNREFUSED|ECONNRESET|ConnectionRefused)\b/u;
+const HUB_CLAIM_RETRY_DELAYS_MS = [500, 1500, 3000] as const;
+
+function readErrorProperty(value: unknown, key: "code" | "cause"): unknown {
+  if (typeof value !== "object" || value === null || !(key in value)) {
+    return undefined;
+  }
+  return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+
+function isTransientHubClaimError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; current !== undefined && depth < 6; depth++) {
+    const code = readErrorProperty(current, "code");
+    if (typeof code === "string" && TRANSIENT_HUB_CLAIM_CODES.has(code)) {
+      return true;
+    }
+    if (
+      current instanceof Error &&
+      TRANSIENT_HUB_CLAIM_MESSAGE_RE.test(current.message)
+    ) {
+      return true;
+    }
+    current = readErrorProperty(current, "cause");
+  }
+  return false;
+}
+
+async function pauseHubClaim(
+  ms: number,
+  signal: AbortSignal,
+  sleep?: (milliseconds: number) => Promise<void>,
+): Promise<void> {
+  if (sleep !== undefined) {
+    await sleep(ms);
+    signal.throwIfAborted();
+    return;
+  }
+  await delay(ms, undefined, { signal });
+}
+
+async function sendMergeHubRequest(options: {
+  url: string;
+  method: "GET" | "POST";
+  headers: Record<string, string>;
+  body: string | undefined;
+  signal: AbortSignal;
+  send: (url: string, init: RequestInit) => Promise<Response>;
+  sleep?: (ms: number) => Promise<void>;
+  retryTransient: boolean;
+}): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    options.signal.throwIfAborted();
+    const waitMs = options.retryTransient
+      ? HUB_CLAIM_RETRY_DELAYS_MS[attempt]
+      : undefined;
+    let response: Response;
+    try {
+      response = await options.send(options.url, {
+        method: options.method,
+        redirect: "error",
+        headers: options.headers,
+        ...(options.body === undefined ? {} : { body: options.body }),
+        signal: AbortSignal.any([options.signal, AbortSignal.timeout(25_000)]),
+      });
+    } catch (error) {
+      if (
+        waitMs === undefined ||
+        options.signal.aborted ||
+        !isTransientHubClaimError(error)
+      ) {
+        throw error;
+      }
+      await pauseHubClaim(waitMs, options.signal, options.sleep);
+      continue;
+    }
+    if (
+      waitMs === undefined ||
+      !TRANSIENT_HUB_CLAIM_STATUSES.has(response.status)
+    ) {
+      return response;
+    }
+    await response.body?.cancel();
+    await pauseHubClaim(waitMs, options.signal, options.sleep);
+  }
+}
+
 async function callMergeHub(options: {
   env: Readonly<Record<string, string | undefined>>;
   signal: AbortSignal;
   request?: (url: string, init: RequestInit) => Promise<Response>;
+  sleep?: (ms: number) => Promise<void>;
   method: "GET" | "POST";
   path: string;
   label: string;
   token: string;
   body?: unknown;
   notFoundValue?: unknown;
+  retryTransient?: boolean;
 }): Promise<unknown> {
   const host = options.env["OPS_HUB_URL"]?.trim();
   const base =
@@ -178,14 +283,15 @@ async function callMergeHub(options: {
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  const response = await (options.request ?? fetch)(url.href, {
+  const response = await sendMergeHubRequest({
+    url: url.href,
     method: options.method,
-    redirect: "error",
     headers,
-    ...(options.body === undefined
-      ? {}
-      : { body: JSON.stringify(options.body) }),
-    signal: AbortSignal.any([options.signal, AbortSignal.timeout(25_000)]),
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
+    send: options.request ?? fetch,
+    ...(options.sleep === undefined ? {} : { sleep: options.sleep }),
+    retryTransient: options.retryTransient === true,
   });
   if (options.notFoundValue !== undefined && response.status === 404) {
     return options.notFoundValue;
@@ -214,6 +320,24 @@ export async function getMergeHub(
     ...options,
     method: "GET",
     ...(options.allowNotFound === true ? { notFoundValue: null } : {}),
+  });
+}
+
+export type MergeHubDeps = Pick<
+  MergeHubCallOptions,
+  "env" | "signal" | "request" | "sleep"
+>;
+
+export function postMergeHubFromDeps(
+  deps: MergeHubDeps,
+  options: Omit<MergeHubCallOptions, keyof MergeHubDeps>,
+): Promise<unknown> {
+  return postMergeHub({
+    env: deps.env,
+    signal: deps.signal,
+    ...(deps.request === undefined ? {} : { request: deps.request }),
+    ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
+    ...options,
   });
 }
 

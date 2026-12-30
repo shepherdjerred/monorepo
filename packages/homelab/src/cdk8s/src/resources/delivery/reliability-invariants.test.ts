@@ -191,6 +191,41 @@ function findSqliteImportContainers(
   return findings;
 }
 
+function deploymentsByName(objects: readonly SynthesizedObject[]) {
+  return new Map(
+    objects
+      .filter((object) => object.kind === "Deployment")
+      .map((object) => [
+        object.metadata.name,
+        DeploymentSpecSchema.parse(object.spec),
+      ]),
+  );
+}
+
+function expectStatelessRollingWorkers(
+  deployments: ReadonlyMap<string, z.infer<typeof DeploymentSpecSchema>>,
+  workerNames: readonly string[],
+) {
+  for (const workerName of workerNames) {
+    const spec = deployments.get(workerName);
+    expect(spec, `${workerName} Deployment missing`).toBeDefined();
+    const pvcVolumes = (spec?.template.spec.volumes ?? []).filter(
+      (volume) => volume.persistentVolumeClaim !== undefined,
+    );
+    expect(
+      pvcVolumes,
+      `${workerName} must mount zero PVCs to use RollingUpdate`,
+    ).toEqual([]);
+    expect(spec?.strategy, `${workerName} strategy`).toEqual({
+      type: "RollingUpdate",
+      rollingUpdate: {
+        maxSurge: 1,
+        maxUnavailable: 0,
+      },
+    });
+  }
+}
+
 describe("CDK8s reliability manifest invariants", () => {
   let charts: ReadonlyMap<string, SynthesizedObject[]>;
 
@@ -208,40 +243,14 @@ describe("CDK8s reliability manifest invariants", () => {
   });
 
   it("uses zero-downtime RollingUpdate for stateless Delivery workers and keeps Recreate for the single-executor platform worker", () => {
-    const controlPlaneObjects = chartObjectsOf(
-      charts,
-      "delivery-control-plane",
-    );
-    const deployments = new Map(
-      controlPlaneObjects
-        .filter((object) => object.kind === "Deployment")
-        .map((object) => [
-          object.metadata.name,
-          DeploymentSpecSchema.parse(object.spec),
-        ]),
+    const deployments = deploymentsByName(
+      chartObjectsOf(charts, "delivery-control-plane"),
     );
 
-    for (const workerName of [
+    expectStatelessRollingWorkers(deployments, [
       "temporal-delivery-worker",
       "temporal-delivery-workflows",
-    ]) {
-      const spec = deployments.get(workerName);
-      expect(spec, `${workerName} Deployment missing`).toBeDefined();
-      const pvcVolumes = (spec?.template.spec.volumes ?? []).filter(
-        (volume) => volume.persistentVolumeClaim !== undefined,
-      );
-      expect(
-        pvcVolumes,
-        `${workerName} must mount zero PVCs to use RollingUpdate`,
-      ).toEqual([]);
-      expect(spec?.strategy).toEqual({
-        type: "RollingUpdate",
-        rollingUpdate: {
-          maxSurge: 1,
-          maxUnavailable: 0,
-        },
-      });
-    }
+    ]);
 
     const platformWorker = deployments.get("temporal-delivery-platform-worker");
     expect(
@@ -249,6 +258,35 @@ describe("CDK8s reliability manifest invariants", () => {
       "temporal-delivery-platform-worker Deployment missing",
     ).toBeDefined();
     expect(platformWorker?.strategy).toEqual({ type: "Recreate" });
+  });
+
+  it("uses zero-downtime RollingUpdate for stateless Temporal activity workers and keeps Recreate for RWO PVC and singleton event-bridge workers", () => {
+    const deployments = deploymentsByName(
+      chartObjectsOf(charts, "temporal-workers"),
+    );
+
+    expectStatelessRollingWorkers(deployments, [
+      "temporal-temporal-gateway",
+      "temporal-temporal-infra-worker",
+      "temporal-temporal-billing-worker",
+      "temporal-temporal-reports-worker",
+      "temporal-temporal-merge-worker",
+    ]);
+
+    // RWO PVC workers (repo, scout) and the singleton Home Assistant WebSocket
+    // event-bridge worker (home) must stay on Recreate so two pods never
+    // overlap on shared claims or duplicate live home-automation actions.
+    for (const recreateWorker of [
+      "temporal-temporal-repo-worker",
+      "temporal-temporal-scout-worker",
+      "temporal-temporal-home-worker",
+    ]) {
+      const spec = deployments.get(recreateWorker);
+      expect(spec, `${recreateWorker} Deployment missing`).toBeDefined();
+      expect(spec?.strategy, `${recreateWorker} strategy`).toEqual({
+        type: "Recreate",
+      });
+    }
   });
 
   it("defaults Temporal domain workers to Recreate and honors explicit strategy and terminationGracePeriodSeconds", () => {

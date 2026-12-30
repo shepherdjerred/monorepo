@@ -27,6 +27,7 @@ export const reviewReasons: readonly string[] = [
   "identity_source_changed",
   "movie_file_operation_conflict",
   "movie_publication_reconciliation_required",
+  "needs_owner_review",
   "plex_identity_ambiguous",
   "plex_section_ambiguous",
   "published_asset_missing",
@@ -53,6 +54,18 @@ export function needsOwnerReview(status: string, reason: string | null) {
     (status === "reconciling" &&
       reason !== null &&
       reviewReasons.includes(reason))
+  );
+}
+
+/** Whether a coordinator operation still holds an acquisition attempt against re-adoption. */
+export function isHoldingCoordinator(
+  coordinator: Pick<Operation, "status" | "result">,
+): boolean {
+  return (
+    coordinator.status === "queued" ||
+    coordinator.status === "running" ||
+    (coordinator.status === "failed" &&
+      interventionReason(coordinator) === "needs_owner_review")
   );
 }
 

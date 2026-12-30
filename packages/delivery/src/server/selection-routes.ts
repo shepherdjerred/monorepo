@@ -57,9 +57,12 @@ export function createSelectionHandlers(options: SelectionHandlerOptions) {
         );
       return observation;
     },
-    async selfHealing(principal: Principal) {
+    async selfHealing(
+      principal: Principal,
+      query?: { includeProject?: boolean },
+    ) {
       requireScope(principal, "execute");
-      return { applications: await delivery.selfHealing() };
+      return { applications: await delivery.selfHealing(query) };
     },
     async recordDrift(
       principal: Principal,
@@ -123,7 +126,11 @@ export function registerSelectionRoutes(app: App, handlers: SelectionHandlers) {
     return c.json(await delivery.monitorStatus(c.req.param("id")));
   });
   app.get("/api/v1/drift/self-healing", async (c) =>
-    c.json(await handlers.selfHealing(c.get("principal"))),
+    c.json(
+      await handlers.selfHealing(c.get("principal"), {
+        includeProject: c.req.query("includeProject") === "1",
+      }),
+    ),
   );
   app.post("/api/v1/deployments/:id/drift", async (c) =>
     c.json(

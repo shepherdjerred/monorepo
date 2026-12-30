@@ -19,7 +19,7 @@ import {
 import { isValidPlanCoverage } from "#shared/acquisition/coverage.ts";
 import {
   FileGuardError,
-  FilePlanSchema,
+  parseFilePlan,
   type FileContext,
   type FilePlanEntry,
   type Transaction,
@@ -64,7 +64,7 @@ export async function resumeCommittedPublication(input: {
   if (attempt.state !== "imported") return false;
   if (attempt.filePlan === null)
     throw new FileGuardError("committed_plan_missing");
-  const plan = FilePlanSchema.parse(attempt.filePlan);
+  const plan = parseFilePlan(attempt.filePlan);
   const coveredIds = plan.flatMap((entry) => entry.mediaIds);
   if (
     !isValidPlanCoverage(attempt.mediaIds, coveredIds) ||
@@ -91,8 +91,7 @@ export async function resumeCommittedPublication(input: {
         current.state !== "imported" ||
         current.releaseId !== attempt.releaseId ||
         !sameIds(current.mediaIds, attempt.mediaIds) ||
-        JSON.stringify(FilePlanSchema.parse(current.filePlan)) !==
-          JSON.stringify(plan)
+        JSON.stringify(parseFilePlan(current.filePlan)) !== JSON.stringify(plan)
       )
         throw new FileGuardError("committed_plan_changed");
       if (!(await context.enabled.acquisition()))

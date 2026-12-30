@@ -15,8 +15,8 @@ import {
 import { Prisma } from "#generated/prisma/client.ts";
 import {
   FileGuardError,
-  FilePlanSchema,
   GenerationsSchema,
+  parseFilePlan,
   type FileContext,
   type Transaction,
   type FilePlanEntry,
@@ -80,7 +80,7 @@ export async function promote(
   });
   const phase = seriesPackPublicationPhase(attempt, options);
   const rawFilePlanHash = snapshotHash(nativeJson(attempt.filePlan));
-  const plan = FilePlanSchema.parse(attempt.filePlan);
+  const plan = parseFilePlan(attempt.filePlan);
   const upgradeAttempt = {
     kind:
       phase === undefined ? ("ordinary" as const) : ("series-pack" as const),
