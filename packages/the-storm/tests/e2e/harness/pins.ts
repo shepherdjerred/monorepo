@@ -41,10 +41,10 @@ export const thirdPartyPlugins: readonly PluginPin[] = z
     },
     {
       name: "Citizens",
-      version: "2.0.44-b4269",
-      url: "https://ci.citizensnpcs.co/job/Citizens2/4269/artifact/dist/target/Citizens-2.0.44-b4269.jar",
+      version: "2.0.44-b4278",
+      url: "https://ci.citizensnpcs.co/job/Citizens2/4278/artifact/dist/target/Citizens-2.0.44-b4278.jar",
       sha256:
-        "e6b0a0e3346bd2cb982bcd3e1b628143629042e1a50479ae3c24858e2cacde22",
+        "158af2ce8b8a41c2a5d46a6703762e33a3190ea663c6139ef73e0997446c8715",
     },
     {
       name: "ViaVersion",

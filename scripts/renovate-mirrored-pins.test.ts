@@ -112,7 +112,7 @@ const CATALOG = "packages/version-catalog/src/catalog.json";
 // Every quoted download URL in the Minecraft pin files that no manager reads,
 // and why. Anything else in those files must be extracted.
 const UNTRACKED_MINECRAFT_URLS: Record<string, string> = {
-  "https://ci.citizensnpcs.co/job/Citizens2/4269/artifact/dist/target/Citizens-2.0.44-b4269.jar":
+  "https://ci.citizensnpcs.co/job/Citizens2/4278/artifact/dist/target/Citizens-2.0.44-b4278.jar":
     "Storm Citizens: deliberate immutable Jenkins build (packages/the-storm/server/README.md)",
   "https://public.sjer.red/the-storm/plugins/CoreProtect-25.1.jar":
     "Storm CoreProtect: self-hosted copy of an unpublished build",

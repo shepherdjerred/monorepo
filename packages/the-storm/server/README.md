@@ -516,7 +516,7 @@ backup. Do not combine an old plugin database with newer player data.
 Citizens publishes only mutable Maven snapshots; the runnable plugin jar exists
 only on Jenkins,
 `https://ci.citizensnpcs.co/job/Citizens2/<build>/artifact/dist/target/`.
-`plugins.json` pins build 4269 (`2.0.44-b4269`, 2026-11-01) by URL and sha256,
+`plugins.json` pins build 4278 (`2.0.44-b4278`, 2026-11-27) by URL and sha256,
 as does `tests/e2e/harness/pins.ts`. The plugin compiles against the same
 Jenkins jar: `plugin/gradle/libs.versions.toml` pins `citizens` to that build,
 `settings.gradle.kts` resolves it through an ivy repository, and
