@@ -47,25 +47,26 @@ const theme = createThemeStore();
 const paletteStore = createCommandPaletteStore();
 const PALETTE_LABEL = "Search Experiments and platform";
 const sidebarLink = consoleRouterLink();
+const PALETTE_ITEMS = [
+  ["experiments:list", "All experiments", EXPERIMENTS_PATH, FlaskConicalIcon],
+  ["experiments:new", "New experiment", "/experiments/new", PlusIcon],
+] as const;
 
-function experimentsNav(onNavigate?: () => void) {
-  return (
-    <SidebarGroup label="Ops">
-      <SidebarItem
-        href={EXPERIMENTS_PATH}
-        label="Experiments"
-        icon={FlaskConicalIcon}
-        current
-        renderLink={(props) =>
-          sidebarLink({
-            ...props,
-            ...(onNavigate === undefined ? {} : { onClick: onNavigate }),
-          })
-        }
-      />
-    </SidebarGroup>
-  );
-}
+const experimentsNav = (onNavigate?: () => void) => (
+  <SidebarGroup label="Ops">
+    <SidebarItem
+      href={EXPERIMENTS_PATH}
+      label="Experiments"
+      icon={FlaskConicalIcon}
+      current
+      renderLink={(props) =>
+        sidebarLink(
+          onNavigate === undefined ? props : { ...props, onClick: onNavigate },
+        )
+      }
+    />
+  </SidebarGroup>
+);
 
 export function StandaloneExperimentsShell(): React.JSX.Element {
   const railStatus = useHubRailStatus();
@@ -100,28 +101,16 @@ export function StandaloneExperimentsShell(): React.JSX.Element {
     () => [
       {
         heading: "Experiments",
-        items: [
-          {
-            id: "experiments:list",
-            label: "All experiments",
-            detail: EXPERIMENTS_PATH,
-            icon: FlaskConicalIcon,
-            href: EXPERIMENTS_PATH,
-            run: () => {
-              onNavigate(EXPERIMENTS_PATH);
-            },
+        items: PALETTE_ITEMS.map(([id, label, href, icon]) => ({
+          id,
+          label,
+          detail: href,
+          icon,
+          href,
+          run: () => {
+            onNavigate(href);
           },
-          {
-            id: "experiments:new",
-            label: "New experiment",
-            detail: "/experiments/new",
-            icon: PlusIcon,
-            href: "/experiments/new",
-            run: () => {
-              onNavigate("/experiments/new");
-            },
-          },
-        ],
+        })),
       },
     ],
     [onNavigate],
@@ -189,16 +178,14 @@ const detailRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([
-  indexRoute,
-  listRoute,
-  newRoute,
-  detailRoute,
-]);
-
 export function createStandaloneExperimentsRouter(history?: RouterHistory) {
   return createRouter({
-    routeTree,
+    routeTree: rootRoute.addChildren([
+      indexRoute,
+      listRoute,
+      newRoute,
+      detailRoute,
+    ]),
     ...(history === undefined ? {} : { history }),
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
