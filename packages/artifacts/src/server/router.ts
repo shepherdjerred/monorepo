@@ -49,6 +49,16 @@ import {
   VersionViewSchema,
 } from "#shared/procedures.ts";
 import {
+  ArtifactListPageInputSchema,
+  ArtifactListPageOutputSchema,
+  BoardListPageInputSchema,
+  BoardListPageOutputSchema,
+  EventListInputSchema,
+  EventListOutputSchema,
+  ThreadListPageInputSchema,
+  ThreadListPageOutputSchema,
+} from "#shared/pagination-procedures.ts";
+import {
   WorkbookApplyInputSchema,
   WorkbookCreateInputSchema,
   WorkbookInputRequestSchema,
@@ -75,6 +85,10 @@ const boardsRouter = t.router({
     .input(BoardListInputSchema)
     .output(z.array(BoardSummarySchema))
     .query(({ ctx, input }) => ctx.services.boards.list(input)),
+  listPage: procedure
+    .input(BoardListPageInputSchema)
+    .output(BoardListPageOutputSchema)
+    .query(({ ctx, input }) => ctx.services.pages.boards(input)),
   get: procedure
     .input(BoardRefInputSchema)
     .output(
@@ -132,6 +146,10 @@ const artifactsRouter = t.router({
     .input(ArtifactListInputSchema)
     .output(z.array(ArtifactSummarySchema))
     .query(({ ctx, input }) => ctx.services.artifacts.list(input)),
+  listPage: procedure
+    .input(ArtifactListPageInputSchema)
+    .output(ArtifactListPageOutputSchema)
+    .query(({ ctx, input }) => ctx.services.pages.artifacts(input)),
   get: procedure
     .input(ArtifactRefInputSchema)
     .output(ArtifactDetailSchema)
@@ -197,6 +215,10 @@ const threadsRouter = t.router({
     .input(ThreadListInputSchema)
     .output(z.array(ThreadViewSchema))
     .query(({ ctx, input }) => ctx.services.threads.list(input)),
+  listPage: procedure
+    .input(ThreadListPageInputSchema)
+    .output(ThreadListPageOutputSchema)
+    .query(({ ctx, input }) => ctx.services.pages.threads(input)),
   get: procedure
     .input(ThreadRefInputSchema)
     .output(ThreadViewSchema)
@@ -285,6 +307,11 @@ const inboxRouter = t.router({
 });
 
 const eventsRouter = t.router({
+  /** Cursor-paginated change history, newest first. */
+  list: procedure
+    .input(EventListInputSchema)
+    .output(EventListOutputSchema)
+    .query(({ ctx, input }) => ctx.services.events.list(input)),
   /**
    * The UI's live changes: `resync` on every (re)connect, then a message per
    * committed change. Ids and counters only; the UI refetches on each.
