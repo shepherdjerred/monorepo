@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { Delivery } from "#infrastructure/delivery.ts";
 import type { RuntimeConfig } from "#infrastructure/config.ts";
 import type { Principal } from "#shared/contract.ts";
@@ -81,6 +81,9 @@ import {
   createOwnershipHandler,
   registerOwnershipRoute,
 } from "#server/ownership-route.ts";
+import { resolveServiceSummary } from "#infrastructure/hub/views.ts";
+import { MentionsLimitQuerySchema } from "@shepherdjerred/ops-clients/mentions/index.ts";
+import { readDeliveryPipelineMentions } from "@shepherdjerred/ops-clients/mentions/delivery.ts";
 
 export type AppOptions = {
   /** Built browser client directory; defaults to this package's `dist/client`. */
@@ -112,6 +115,8 @@ export type AppOptions = {
   /** Counts requests in flight and logs slow ones, for the memory watch. */
   load?: RequestLoad;
   errorsApiUrl?: string | undefined;
+  trackerApiUrl?: string | undefined;
+  incidentsApiUrl?: string | undefined;
   qualifyBuild: (
     input: QualificationRequest,
   ) => Promise<"pending" | "verified" | "failed">;
@@ -136,9 +141,9 @@ export function createServerHandlers(
     ciRepositoryId: options.ciRepositoryId,
     writesEnabled: options.config.writesEnabled,
     enabled,
-    ...(options.inspectRecovery === undefined
-      ? {}
-      : { inspectRecovery: options.inspectRecovery }),
+    ...(options.inspectRecovery
+      ? { inspectRecovery: options.inspectRecovery }
+      : {}),
     ...(options.errorsApiUrl === undefined
       ? {}
       : { errorsApiUrl: options.errorsApiUrl }),
@@ -164,9 +169,9 @@ export function createServerHandlers(
       delivery,
       actions,
       writesEnabled: options.config.writesEnabled,
-      ...(options.inspectRecovery === undefined
-        ? {}
-        : { inspectRecovery: options.inspectRecovery }),
+      ...(options.inspectRecovery
+        ? { inspectRecovery: options.inspectRecovery }
+        : {}),
     }),
     recovery: createRecoveryHandlers(delivery, options.inspectRecovery),
     qualification: createQualificationHandlers(delivery, options.qualifyBuild),
@@ -184,32 +189,55 @@ export function createServerHandlers(
     ),
     contentRecovery: createContentRecoveryHandlers(delivery, enabled),
     forum: createForumHandlers(delivery, {
-      ...(options.verifyForumBundle === undefined
-        ? {}
-        : { verifyBundle: options.verifyForumBundle }),
-      ...(options.inspectForumBaseline === undefined
-        ? {}
-        : { inspectBaseline: options.inspectForumBaseline }),
+      ...(options.verifyForumBundle
+        ? { verifyBundle: options.verifyForumBundle }
+        : {}),
+      ...(options.inspectForumBaseline
+        ? { inspectBaseline: options.inspectForumBaseline }
+        : {}),
     }),
     ownership: createOwnershipHandler(options),
-    ...(options.enrichment === undefined
-      ? {}
-      : { enrichment: options.enrichment }),
-    ...(options.changeFeed === undefined
-      ? {}
-      : { changeFeed: options.changeFeed }),
+    pipelineMentions: async (serviceId: string, limit: number) => {
+      await resolveServiceSummary(delivery.database, serviceId);
+      return readDeliveryPipelineMentions(delivery.database, serviceId, {
+        trackerApiUrl: options.trackerApiUrl,
+        incidentsApiUrl: options.incidentsApiUrl,
+        limit,
+      });
+    },
+    ...(options.enrichment ? { enrichment: options.enrichment } : {}),
+    ...(options.changeFeed ? { changeFeed: options.changeFeed } : {}),
     streamsEnd: options.streamsEnd ?? new AbortController().signal,
   };
 }
 export type ServerHandlers = ReturnType<typeof createServerHandlers>;
 
-type App = Hono<{ Variables: { principal: Principal; requestId: string } }>;
+type AppEnv = { Variables: { principal: Principal; requestId: string } };
+type App = Hono<AppEnv>;
 
 /** Registers the full `/api/v1/*` REST surface beside `/trpc` (serve-both). */
 export function registerRestRoutes(app: App, handlers: ServerHandlers) {
   const { delivery, actions, execution } = handlers;
+  const get = <P extends string>(
+    path: P,
+    fn: (c: Context<AppEnv, P>) => unknown,
+  ) => app.get(path, async (c) => c.json(await fn(c)));
+  const post = <P extends string>(
+    path: P,
+    fn: (c: Context<AppEnv, P>, body: () => Promise<unknown>) => unknown,
+    status: 200 | 201 = 200,
+  ) =>
+    app.post(path, async (c) =>
+      c.json(await fn(c, () => c.req.json()), status),
+    );
   registerEventsRoute(app, handlers.changeFeed, handlers.streamsEnd);
   registerHubRoutes(app, delivery.database, handlers.readers);
+  get("/api/pipelines/:id/mentions", (c) =>
+    handlers.pipelineMentions(
+      c.req.param("id"),
+      MentionsLimitQuerySchema.parse(c.req.query()).limit,
+    ),
+  );
   if (handlers.enrichment !== undefined)
     registerIntegrationRoutes(app, handlers.enrichment);
   registerOwnershipRoute(app, handlers.ownership);
@@ -218,28 +246,22 @@ export function registerRestRoutes(app: App, handlers: ServerHandlers) {
   registerWorkerRecoveryRoutes(app, handlers.workerRecovery);
   registerQualificationRoutes(app, handlers.qualification);
   registerArtifactRoutes(app, handlers.artifacts);
-  app.get("/api/v1/identity", (c) => c.json(c.get("principal")));
-  app.get("/api/v1/overview", async (c) => c.json(await delivery.overview()));
-  app.get("/api/v1/versions", async (c) =>
-    c.json(await delivery.versions(c.req.query("serviceId"))),
+  get("/api/v1/identity", (c) => c.get("principal"));
+  get("/api/v1/overview", () => delivery.overview());
+  get("/api/v1/versions", (c) => delivery.versions(c.req.query("serviceId")));
+  get("/api/v1/versions/:id", (c) => delivery.version(c.req.param("id")));
+  get("/api/v1/deployments/:id", (c) =>
+    deploymentDetailV2(delivery, c.req.param("id")),
   );
-  app.get("/api/v1/versions/:id", async (c) =>
-    c.json(await delivery.version(c.req.param("id"))),
+  post(
+    "/api/v1/builds",
+    (c, b) => execution.publishBuild(c.get("principal"), b),
+    201,
   );
-  app.get("/api/v1/deployments/:id", async (c) =>
-    c.json(await deploymentDetailV2(delivery, c.req.param("id"))),
-  );
-  app.post("/api/v1/builds", async (c) =>
-    c.json(
-      await execution.publishBuild(c.get("principal"), () => c.req.json()),
-      201,
-    ),
-  );
-  app.post("/api/v1/versions", async (c) =>
-    c.json(
-      await execution.composeVersion(c.get("principal"), () => c.req.json()),
-      201,
-    ),
+  post(
+    "/api/v1/versions",
+    (c, b) => execution.composeVersion(c.get("principal"), b),
+    201,
   );
   registerDefinitionRoutes(app, handlers.registrations);
   registerWorkerRoutes(app, handlers.workers);
@@ -248,72 +270,40 @@ export function registerRestRoutes(app: App, handlers: ServerHandlers) {
   registerSelectionRoutes(app, handlers.selection);
   registerControlPlaneRoutes(app, handlers.controlPlane);
   registerForumRoutes(app, handlers.forum);
-  app.post("/api/v1/deployments", async (c) =>
-    c.json(
-      await actions.requestDeployment(c.get("principal"), () => c.req.json()),
-      201,
-    ),
+  post(
+    "/api/v1/deployments",
+    (c, b) => actions.requestDeployment(c.get("principal"), b),
+    201,
   );
-  app.post("/api/v1/deployments/:id/approval", async (c) =>
-    c.json(
-      await actions.approve(c.get("principal"), c.req.param("id"), () =>
-        c.req.json(),
-      ),
-    ),
+  post("/api/v1/deployments/:id/approval", (c, b) =>
+    actions.approve(c.get("principal"), c.req.param("id"), b),
   );
-  app.post("/api/v1/deployments/:id/cancel", async (c) =>
-    c.json(await actions.cancel(c.get("principal"), c.req.param("id"))),
+  post("/api/v1/deployments/:id/cancel", (c) =>
+    actions.cancel(c.get("principal"), c.req.param("id")),
   );
-  app.post("/api/v1/deployments/:id/retry", async (c) =>
-    c.json(
-      await actions.retry(c.get("principal"), c.req.param("id"), () =>
-        c.req.json(),
-      ),
-      201,
-    ),
+  post(
+    "/api/v1/deployments/:id/retry",
+    (c, b) => actions.retry(c.get("principal"), c.req.param("id"), b),
+    201,
   );
-  app.get("/api/v1/dispatch/pending", async (c) =>
-    c.json(await execution.pendingDispatch(c.get("principal"))),
+  get("/api/v1/dispatch/pending", (c) =>
+    execution.pendingDispatch(c.get("principal")),
   );
-  app.get("/api/v1/dispatch/monitor", async (c) =>
-    c.json(await execution.monitorDispatch(c.get("principal"))),
+  get("/api/v1/dispatch/monitor", (c) =>
+    execution.monitorDispatch(c.get("principal")),
   );
-  app.post("/api/v1/deployments/:id/orphan", async (c) =>
-    c.json(
-      await execution.orphanDeployment(
-        c.get("principal"),
-        c.req.param("id"),
-        () => c.req.json(),
-      ),
-    ),
+  post("/api/v1/deployments/:id/orphan", (c, b) =>
+    execution.orphanDeployment(c.get("principal"), c.req.param("id"), b),
   );
-  app.post("/api/v1/reconcile", async (c) =>
-    c.json(await execution.reconcile(c.get("principal"))),
+  post("/api/v1/reconcile", (c) => execution.reconcile(c.get("principal")));
+  post("/api/v1/dispatch/:id/submitted", (c, b) =>
+    execution.submittedDispatch(c.get("principal"), c.req.param("id"), b),
   );
-  app.post("/api/v1/dispatch/:id/submitted", async (c) =>
-    c.json(
-      await execution.submittedDispatch(
-        c.get("principal"),
-        c.req.param("id"),
-        () => c.req.json(),
-      ),
-    ),
+  post("/api/v1/deployments/:id/stages", (c, b) =>
+    execution.recordStage(c.get("principal"), c.req.param("id"), b),
   );
-  app.post("/api/v1/deployments/:id/stages", async (c) =>
-    c.json(
-      await execution.recordStage(c.get("principal"), c.req.param("id"), () =>
-        c.req.json(),
-      ),
-    ),
-  );
-  app.post("/api/v1/deployments/:id/finish", async (c) =>
-    c.json(
-      await execution.finishDeployment(
-        c.get("principal"),
-        c.req.param("id"),
-        () => c.req.json(),
-      ),
-    ),
+  post("/api/v1/deployments/:id/finish", (c, b) =>
+    execution.finishDeployment(c.get("principal"), c.req.param("id"), b),
   );
   registerRecoveryRoute(app, handlers.recovery);
 }

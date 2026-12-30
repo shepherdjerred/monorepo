@@ -155,6 +155,20 @@
       },
       "reason": null
     },
+    "packages/console-client": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3179,
+        "modules": 18,
+        "transitivePairs": 42,
+        "edgesPerModule": 1.44,
+        "exports": 174,
+        "entryPoints": 5,
+        "versionedIds": 1,
+        "workspaceDeps": 5
+      },
+      "reason": "1. Requirement: Plan v5 D22f/D17 adds shared MentionedInSection and RemoteMentionedInSection backlink UI components in packages/console-client; combined with ConsoleErrorBoundary (#7864) landing on main, packages/console-client crossed the 3000-line unbudgeted threshold (3179 source lines) and needs a growing baseline row. 2. Existing modules: reuses console-client EntityChip/RichText and @shepherdjerred/console-ui Section/Banner/Chip/State primitives so Delivery and other operator consoles share one backlink surface without duplicating UI code in frozen packages/delivery. 3. Deleted in exchange: nothing deleted in packages/console-client because this is the first shared Mentioned-in component; frozen packages/delivery stays within its existing budget with zero bumps."
+    },
     "packages/console-ui": {
       "mode": "growing",
       "baseline": {
@@ -564,16 +578,16 @@
     "packages/ops-clients": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 12211,
-        "modules": 51,
-        "transitivePairs": 72,
-        "edgesPerModule": 1.2,
-        "exports": 451,
+        "sourceLines": 13454,
+        "modules": 57,
+        "transitivePairs": 76,
+        "edgesPerModule": 1.14,
+        "exports": 483,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 8
       },
-      "reason": "Toolkit operators and agents need an authenticated Support client. Like the existing Tracker SDK, it reuses the service router's types via a development dependency. The runtime reuses the shared console client and agent identity libraries to preserve timeouts, bearer authentication, and attribution. This replaces the standalone Support transport in Toolkit."
+      "reason": "1. Requirement: Plan v5 D22f/D17 adds shared read-time Mentioned-in backlink query modules (src/mentions/index.ts, src/mentions/delivery.ts) in packages/ops-clients; combined with #7873 (toolkit charts CLI) landing on main, growing packages/ops-clients crossed its sourceLines (13454 vs 13432 ceiling) and exports (483 vs 473 ceiling) budgets. 2. Existing modules: reuses ops-clients HTTP/Tracker/console-server transport primitives and shared mention query builders so Delivery and sibling consoles share one read-time backlink client without duplicating query logic in frozen packages/delivery. 3. Deleted in exchange: nothing deleted in packages/ops-clients because this is the first shared mentions query module; frozen packages/delivery stays within its existing budget with zero bumps."
     },
     "packages/ops-model": {
       "mode": "growing",

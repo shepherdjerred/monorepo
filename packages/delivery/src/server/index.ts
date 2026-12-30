@@ -127,9 +127,9 @@ async function startDeliveryServer(): Promise<void> {
     },
     changeFeed,
     enrichment,
-    ...(bootstrap.ERRORS_API_URL === undefined
-      ? {}
-      : { errorsApiUrl: bootstrap.ERRORS_API_URL }),
+    errorsApiUrl: bootstrap.ERRORS_API_URL,
+    trackerApiUrl: bootstrap.TRACKER_API_URL,
+    incidentsApiUrl: bootstrap.INCIDENTS_API_URL,
     ...(forumBundleReader === undefined
       ? {}
       : { verifyForumBundle: createForumBundleVerifier(forumBundleReader) }),

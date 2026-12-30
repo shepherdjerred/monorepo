@@ -24,6 +24,7 @@ import { prefetchRouteQuery, queries } from "#client/queries.ts";
 import { PageHeader } from "#client/components/page-header.tsx";
 import { Status } from "#client/components/status.tsx";
 import { ShortSha, ToolLinks } from "#client/components/links.tsx";
+import { RemoteMentionedInSection } from "@shepherdjerred/console-client";
 import { PipelineGraph } from "#client/components/pipeline/pipeline-graph.tsx";
 import { pipelineStages } from "#client/components/pipeline/pipeline-view-model.ts";
 import { CursorSearchSchema } from "./search-schemas.ts";
@@ -153,6 +154,11 @@ function PipelinePage() {
           stages={stages}
         />
       </Section>
+      <RemoteMentionedInSection
+        currentApp="delivery"
+        endpoint={`/api/pipelines/${encodeURIComponent(data.service.id)}/mentions`}
+        testId="pipeline-mentions"
+      />
     </>
   );
 }
