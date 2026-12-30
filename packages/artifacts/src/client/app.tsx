@@ -13,6 +13,7 @@ import {
   type SidebarLinkProps,
 } from "@shepherdjerred/console-ui";
 import {
+  ConsoleRouteError,
   focusOnNavigate,
   hubFederatedSearch,
   useConsolePaletteNavigate,
@@ -331,6 +332,7 @@ export function createAppRouter(history?: RouterHistory) {
     // schema as typed and a string is written back unquoted (`?v=2`).
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router, ["#main-heading", "#content"]);

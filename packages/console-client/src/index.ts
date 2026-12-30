@@ -69,3 +69,11 @@ export {
   type ActiveMention,
   type MentionTextareaProps,
 } from "./mention-textarea.tsx";
+export {
+  ConsoleErrorBoundary,
+  ConsoleErrorFallback,
+  ConsoleRouteError,
+  formatConsoleError,
+  type ConsoleErrorBoundaryProps,
+  type ConsoleErrorFallbackProps,
+} from "./error-boundary.tsx";

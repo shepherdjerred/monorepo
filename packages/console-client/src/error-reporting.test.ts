@@ -140,7 +140,7 @@ test("enables only the intended production host and removes only credentials", (
   });
 });
 
-test("reports React boundary errors", () => {
+test("reports React boundary errors once per error instance", () => {
   const logged: unknown[] = [];
   const log = vi
     .spyOn(console, "error")
@@ -149,8 +149,9 @@ test("reports React boundary errors", () => {
     });
   const error = new Error("render failed");
   reportCaughtConsoleError(error);
-  expect(sentry.captureException).toHaveBeenCalledWith(error);
-  expect(log).toHaveBeenCalledWith(error);
+  reportCaughtConsoleError(error);
+  expect(sentry.captureException).toHaveBeenCalledExactlyOnceWith(error);
+  expect(log).toHaveBeenCalledExactlyOnceWith(error);
   expect(logged).toEqual([error]);
   log.mockRestore();
 });

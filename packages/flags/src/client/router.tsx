@@ -19,7 +19,11 @@ import {
   type AnyRouter,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { searchText, zodSearch } from "@shepherdjerred/console-client";
+import {
+  ConsoleRouteError,
+  searchText,
+  zodSearch,
+} from "@shepherdjerred/console-client";
 import { z } from "zod";
 import type { Route } from "./model.ts";
 
@@ -259,6 +263,7 @@ export function createFlagsRouter(pages: FlagsPages, history?: RouterHistory) {
     routeTree,
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
 }

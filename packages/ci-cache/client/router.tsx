@@ -10,7 +10,10 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
-import { focusOnNavigate } from "@shepherdjerred/console-client";
+import {
+  ConsoleRouteError,
+  focusOnNavigate,
+} from "@shepherdjerred/console-client";
 import { z } from "zod";
 import { App } from "./app.tsx";
 import { validateCacheSearch } from "./search.ts";
@@ -53,6 +56,7 @@ export function createCacheRouter(theme: ThemeStore, history?: RouterHistory) {
     // decoder, and a string is written as typed, never quoted.
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router);

@@ -1,5 +1,9 @@
 import { queryComponent } from "@shepherdjerred/loaded/query-component.tsx";
-import { focusOnNavigate, RouterLink } from "@shepherdjerred/console-client";
+import {
+  ConsoleRouteError,
+  focusOnNavigate,
+  RouterLink,
+} from "@shepherdjerred/console-client";
 import { State } from "@shepherdjerred/console-ui";
 import {
   createRootRoute,
@@ -177,6 +181,7 @@ export function createTrackerRouter(history?: RouterHistory) {
     routeTree,
     parseSearch,
     stringifySearch,
+    defaultErrorComponent: ConsoleRouteError,
     // The window's scroll per history entry; a windowed list then puts its
     // first visible row back exactly (data/list-restore.ts).
     scrollRestoration: true,

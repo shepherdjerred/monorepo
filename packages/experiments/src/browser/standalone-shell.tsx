@@ -1,4 +1,5 @@
 import {
+  ConsoleRouteError,
   consoleRouterLink,
   hubFederatedSearch,
   useConsolePaletteNavigate,
@@ -201,5 +202,6 @@ export function createStandaloneExperimentsRouter(history?: RouterHistory) {
     ...(history === undefined ? {} : { history }),
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
   });
 }

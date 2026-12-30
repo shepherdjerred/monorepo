@@ -13,6 +13,7 @@ import {
   SlidersHorizontalIcon,
 } from "lucide-react";
 import {
+  ConsoleRouteError,
   focusOnNavigate,
   routerHrefLink,
   useConsolePaletteNavigate,
@@ -227,6 +228,7 @@ const routeTree = rootRoute.addChildren([
 export function createAppRouter(history?: RouterHistory) {
   const router = createRouter({
     routeTree,
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router);

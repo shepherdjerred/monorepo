@@ -1,4 +1,5 @@
 import {
+  ConsoleRouteError,
   focusOnNavigate,
   searchText,
   useRouteSearch,
@@ -184,6 +185,7 @@ export function createErrorsRouter(theme: ThemeStore, history?: RouterHistory) {
     // schema as typed and a string is written back unquoted (`?q=1234`).
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router);

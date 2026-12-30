@@ -22,6 +22,7 @@ import {
   type PaletteSections,
 } from "@shepherdjerred/console-ui";
 import {
+  ConsoleRouteError,
   hubFederatedSearch,
   useConsolePaletteNavigate,
   useHubRailStatus,
@@ -335,6 +336,7 @@ const routeTree = rootRoute.addChildren([
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({
     routeTree,
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
 }
