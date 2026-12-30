@@ -1323,6 +1323,36 @@
       "thresholdRollouts": []
     },
     {
+      "key": "scout_support_central_intake_enabled",
+      "owner": "scout",
+      "namespace": "scout",
+      "source": "scout-policy",
+      "purpose": "Send Scout web and Discord feedback to first-party Support after the legacy inbox is frozen and imported.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "status": "implementing",
+          "reason": "Central Support intake requires scoped credentials, a frozen legacy inbox, and verified requester history, screenshots, and sender safeguards.",
+          "issue": "AI-2638",
+          "enableWhen": "Beta history is imported and central web and Discord intake, attachment lifecycle, requester permissions, and reply delivery pass end-to-end verification.",
+          "reviewBy": "2027-01-07"
+        },
+        {
+          "environment": "prod",
+          "status": "rollout_gated",
+          "reason": "Production uses its legacy inbox until the central Support cutover is verified.",
+          "issue": "AI-2638",
+          "enableWhen": "Beta acceptance is complete and production intake is drained, legacy writes are frozen, and the final private history import is reconciled.",
+          "reviewBy": "2027-01-07"
+        }
+      ]
+    },
+    {
       "key": "ai_reports_enabled",
       "owner": "scout",
       "namespace": "scout",
