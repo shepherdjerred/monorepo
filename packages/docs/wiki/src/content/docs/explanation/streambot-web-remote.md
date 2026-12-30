@@ -175,7 +175,7 @@ builds those payloads from closed vocabularies. Same-site URLs become route patt
 Nothing loads until the server hands the page its random analytics id, and nothing loads at all under Do Not Track or Global Privacy Control.
 Session replay masks every text node and every non-layout attribute, because the labels name the item; see [First-party analytics](/explanation/homelab/analytics/) for the shared privacy rules.
 
-Browser errors go to the same Bugsink project as the server, tagged with the last request reference, so one reference finds both the trace and the error.
+Browser errors go to the same Errors project as the server, tagged with the last request reference, so one reference finds both the trace and the error.
 
 ## Discovery shares media metadata
 

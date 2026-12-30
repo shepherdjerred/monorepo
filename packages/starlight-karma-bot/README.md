@@ -22,7 +22,7 @@ A Discord bot for tracking karma points, built with Bun, discord.js v14, and Pri
    VERSION=1.0.0
    ENVIRONMENT=dev
    GIT_SHA=local
-   BUGSINK_DSN=https://fb2f07bfb3544bd2bd279a1ce5f1e247@bugsink.sjer.red/5
+   ERRORS_DSN=https://<key>@logging.sjer.red/5
    PORT=8000
    DISCORD_TOKEN=your_discord_token_here
    APPLICATION_ID=your_application_id_here

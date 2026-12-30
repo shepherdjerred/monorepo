@@ -384,7 +384,7 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
     // Non-web services, webhooks, APIs, third-party apps, retired hosts
     nonWeb("argocd.sjer.red", "Third-party ArgoCD GitOps control plane"),
     nonWeb("bluemap.ts-mc.net", "Cloudflare redirect to LiveMap"),
-    nonWeb("bugsink.sjer.red", "Third-party Bugsink error ingestion endpoint"),
+    nonWeb("bugsink.sjer.red", "Legacy Errors envelope ingestion alias"),
     nonWeb(
       "clauderon.com",
       "Retired static site pending Cloudflare redirect cutover",

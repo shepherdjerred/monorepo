@@ -258,7 +258,7 @@ pub fn reporting_status(gate: &SendGate) -> DiagnosticEvent {
     } else if !gate.allows() {
         "error reports are turned off in Settings; errors stay on this machine"
     } else {
-        "reporting errors to Bugsink"
+        "reporting errors to Errors"
     };
     DiagnosticEvent::new(
         DiagnosticLevel::Info,

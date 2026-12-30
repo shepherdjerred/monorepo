@@ -118,7 +118,7 @@ hold only scoped invariants that agents must keep in context.
 | [ops-model](ops-model/)                           | Ops snapshot contract, severity policy, and the service catalog                             |
 | [otel-rust](otel-rust/)                           | OTLP request tracing for first-party Rust services                                          |
 | [prisma-migrator](prisma-migrator/)               | Lightweight PostgreSQL migration runner compatible with Prisma `_prisma_migrations` for AOT |
-| [bugsink-config](bugsink-config/)                 | Browser-safe Bugsink data collection policy shared by application clients                   |
+| [bugsink-config](bugsink-config/)                 | Shared first-party Errors data collection, scrubbing, and OTel policy                       |
 | [text](text/)                                     | Grapheme-safe truncation and chunking for user-facing text                                  |
 | [script-kit](script-kit/)                         | Self-contained Temporal replay and commit-message script helpers                            |
 | [voice-assistant](voice-assistant/)               | Shared wake-word voice pipeline (local cascade + OpenAI Realtime turn)                      |
@@ -144,7 +144,7 @@ hold only scoped invariants that agents must keep in context.
 | [hkctl](hkctl/)                                           | Development-signed Apple HomeKit command-line app (Mac Catalyst)               |
 | [terraform-provider-apple](terraform-provider-apple/)     | OpenTofu provider for Apple Developer Portal, ASC, CloudKit, and Xcode Cloud   |
 | [terraform-provider-asuswrt](terraform-provider-asuswrt/) | Terraform/OpenTofu provider for Asuswrt-Merlin routers                         |
-| [toolkit](toolkit/)                                       | CLI developer tools (`pr`, `alerts`, `bugsink`, `grafana`, `discord`, …)       |
+| [toolkit](toolkit/)                                       | CLI developer tools (`pr`, `alerts`, `errors`, `grafana`, `discord`, …)        |
 | [windows-cross-compiler](windows-cross-compiler/)         | Linux images that cross-compile C, C++, Rust, .NET, and WinUI/MSIX for Windows |
 | [pr-fleet-controller](pr-fleet-controller/)               | AI SDK controller that drives the open-PR fleet with a live dashboard          |
 | [release-tools](release-tools/)                           | release-please wrapper for the release lane                                    |

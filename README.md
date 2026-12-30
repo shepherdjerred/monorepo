@@ -8,7 +8,7 @@ Personal monorepo for active projects, learning, and archived work.
 - [temporal](packages/temporal/) — Temporal worker running the repo's scheduled automation: agent tasks, homelab audits, and PR-opening refresh jobs
 - [scout-for-lol](packages/scout-for-lol/) — Discord bot that tracks friends' League of Legends matches and posts rich post-game reports
 - [facet](packages/facet-protocol/) — the Facet task app family: shared wire protocol and design tokens, [macOS app](packages/tasknotes-macos/), [Windows app](packages/tasknotes-windows/), [sync server](packages/tasknotes-server/), and the [iOS app](packages/tasks-for-obsidian/)
-- [toolkit](packages/toolkit/) — CLI developer tools (`pr`, `alerts`, `bugsink`, `grafana`, `discord`, …)
+- [toolkit](packages/toolkit/) — CLI developer tools (`pr`, `alerts`, `errors`, `grafana`, `discord`, …)
 - [monarch](packages/monarch/) — AI transaction categorization pipeline for Monarch Money
 - [sjer.red](packages/sjer.red/) — personal website (Astro)
 - [astro-opengraph-images](packages/astro-opengraph-images/) and [webring](packages/webring/) — published npm packages

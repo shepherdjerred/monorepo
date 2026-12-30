@@ -6,7 +6,7 @@ The Scout for LoL backend service. One Bun image that runs:
 - Temporal Workflows and Schedules for recurring ingestion and maintenance, with raw match JSON archived to S3
 - The tRPC/HTTP server that the web app SPA (`@scout-for-lol/app`) calls
 - The DuckDB "report lake" (Parquet, derived from S3) that executes ScoutQL report queries
-- Server-side product analytics (analytics) and metrics (Prometheus) / error tracking (Bugsink)
+- Server-side product analytics (analytics) and metrics (Prometheus) / error tracking (Errors)
 
 One image, but not necessarily one process: see [Runtime roles](#runtime-roles).
 
@@ -556,7 +556,7 @@ than at the first `inc()`:
 - `scout_durable_dualwrite_failures_total{write_kind}` — writes that failed and
   were swallowed. Non-zero means the durable record is behind what the system
   actually did. The `dualwrite` word is the name the metrics were introduced
-  under, kept so dashboards and alerts keep reading them. These failures deliberately do not reach Bugsink: an outage
+  under, kept so dashboards and alerts keep reading them. These failures deliberately do not reach Errors: an outage
   would raise one event per write per channel per match and bury the errors
   that actually stop work.
 
@@ -1278,7 +1278,7 @@ Ingestion reconciliation resolves report-ready evidence through the same
 Riot-priority result policy. With evidence recovery enabled (beta), a Riot 403
 for a match or timeline is Riot's definitive answer, not a bug: the evidence
 readers tell the Riot caller to expect it, so it is logged and counted in
-`riotApiErrorsTotal` but never sent to Bugsink, and it does not block
+`riotApiErrorsTotal` but never sent to Errors, and it does not block
 independent client evidence. Contract failures still throw; production retains
 its existing forbidden-read reporting. When Riot answers 403, every client
 source read empty, and the admission is older than the two-minute timeline
@@ -1290,7 +1290,7 @@ is the row's sole open work. Outages, timeouts and skipped reads carry no
 definitive answer and stay retryable. An accepted post-game
 observation for that match received or revalidated after the decision makes
 the row due again; an attempt that still cannot complete it abandons it again
-past that evidence, and one that resolves clears the stamp. Bugsink groups
+past that evidence, and one that resolves clears the stamp. Errors groups
 every kept `RiotHttpError` by status and endpoint template rather than by
 match or player id. API-supported games retain the same two-minute
 source grace as complete client matches, measured from original discovery;
@@ -1727,7 +1727,7 @@ already holds, with each roster read from the archived spectator snapshot.
 
 `archivePrematchSnapshot` also writes one `LiveGameRoster` row per captured
 game (`src/live-roster/`), after the notification intents so a roster fault
-(reported to Bugsink, never thrown) cannot hold back the announcement. It holds
+(reported to Errors, never thrown) cannot hold back the announcement. It holds
 the ten participants as the spectator payload named them: Riot ID, champion,
 summoner spells, keystone and trees, an inferred lane (null when the lobby is
 not unambiguous), the Solo/Duo rank Scout already held (never fetched at

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Ops service catalog",
-  "description": "Joins namespaces, ArgoCD apps, Bugsink projects, analytics sites, and Grafana dashboards under one service id.",
+  "description": "Joins namespaces, ArgoCD apps, Errors projects, analytics sites, and Grafana dashboards under one service id.",
   "type": "object",
   "required": ["services"],
   "additionalProperties": false,

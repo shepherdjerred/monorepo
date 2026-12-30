@@ -43,7 +43,7 @@ flowchart LR
   accTitle: Operations overview data flow
   accDescr: Temporal schedules enrich Renovate version deltas in SeaweedFS S3 llm-archive and collect every upstream plus ci-handoff Turborepo diagnostics into one OpsIngest posted to Hub. Hub stores hourly snapshots, latest-only facets, changes, and alerts in SQLite and serves named Prometheus series presets to the web UI, including /cluster, /monorepo, /renovate, and /product, alongside the email digest and the toolkit CLI.
 
-  SRC["Upstreams\nAlertmanager, Kubernetes, Argo CD, Talos,\nGitHub, Renovate, Tracker, Bugsink, Analytics,\nCloudflare, Tailscale, Flags, Golink, Loki, Tempo"]
+  SRC["Upstreams\nAlertmanager, Kubernetes, Argo CD, Talos,\nGitHub, Renovate, Tracker, Errors, Analytics,\nCloudflare, Tailscale, Flags, Golink, Loki, Tempo"]
   DELTA["Temporal renovate-delta-enrichment\nevery 30 minutes"]
   S3[("SeaweedFS S3\nllm-archive & ci-handoff")]
   TEMPORAL["Temporal ops-snapshot\nevery 5 minutes"]
@@ -109,11 +109,11 @@ choice has three consequences.
 
 - Every surface agrees, because they all read the same document.
 - History comes for free. The collector sets Prometheus gauges for PR counts,
-  the Renovate backlog, Tracker, Bugsink, and Talos. The dashboard keeps hourly
+  the Renovate backlog, Tracker, Errors, and Talos. The dashboard keeps hourly
   snapshots for trends.
 - The dashboard needs no upstream credentials. Tracker uses private,
   credentialless reads. Analytics and GitHub access lives only in the Temporal
-  worker, which already held the Talos, GitHub App, and Bugsink credentials.
+  worker, which already held the Talos, GitHub App, and Errors credentials.
 
 The cost is up to five minutes of lag. Alerts are the exception, because
 Alertmanager already pushes them to the dashboard's ledger in real time.
@@ -205,12 +205,12 @@ pages once every post has failed for 30 minutes.
 
 Triage and product questions only work if names from different systems meet.
 [`services.json`](packages/ops-model/services.json) maps each service to its
-namespaces, Argo CD applications, Bugsink projects, analytics sites, Grafana
+namespaces, Argo CD applications, Errors projects, analytics sites, Grafana
 dashboards, and deploy variants.
 
 Namespaces do most of the joining. Probes, pods, Argo CD destinations, and Loki
 streams already carry them. The catalog only needs explicit entries for names
-with no namespace, such as Bugsink project slugs and analytics site keys.
+with no namespace, such as Errors project slugs and analytics site keys.
 
 Tests keep the catalog honest. Every Argo CD application and every analytics
 site must belong to exactly one service. `toolkit deployed` derives its service

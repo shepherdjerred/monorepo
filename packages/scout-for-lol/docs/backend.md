@@ -14,7 +14,7 @@ flowchart TB
         CONFIG["Configuration"]
         PRISMA["Prisma Client"]
         DISCORD["Discord Client"]
-        BUGSINK_INIT["Bugsink"]
+        BUGSINK_INIT["Errors"]
         TEMPORAL["Temporal Workers"]
         HTTP["HTTP Server"]
     end
@@ -193,7 +193,7 @@ flowchart LR
     API --> PARSE["Zod safeParse"]
     PARSE --> SUCCESS{Valid?}
     SUCCESS -->|Yes| USE["Use typed data"]
-    SUCCESS -->|No| ERROR["Log to Bugsink"]
+    SUCCESS -->|No| ERROR["Log to Errors"]
 ```
 
 Schemas defined in `@scout-for-lol/data`:
@@ -290,10 +290,10 @@ The backend exposes two HTTP endpoints:
 | ------------------ | --------------------------------------- |
 | API 404            | Retry later (match still processing)    |
 | API 429            | Shared `Retry-After` cooldown and retry |
-| Validation failure | Log to Bugsink, skip processing         |
+| Validation failure | Log to Errors, skip processing          |
 | AI failure         | Continue without AI features            |
 | S3 failure         | Log and continue to Discord             |
-| Discord failure    | Log to Bugsink, track permission errors |
+| Discord failure    | Log to Errors, track permission errors  |
 
 ### Permission Error Tracking
 
@@ -332,7 +332,7 @@ packages/backend/
 │   └── league/tasks/         # Workflow activity implementations
 │   ├── metrics/             # Prometheus metrics
 │   ├── observability/       # OpenTelemetry tracing
-│   └── bugsink-filters.ts   # Bugsink event filters
+│   └── bugsink-filters.ts   # Errors event filters
 └── package.json
 ```
 

@@ -11,7 +11,7 @@ flowchart TB
         DISCORD_API["Discord API<br/>(discord.js)"]
         OPENAI["OpenAI API<br/>(GPT-4o-mini, GPT-5.1)"]
         S3["AWS S3<br/>(Match data, images)"]
-        BUGSINK["Bugsink<br/>(Error tracking)"]
+        BUGSINK["Errors<br/>(Error tracking)"]
     end
 
     subgraph Backend["Backend Service"]
@@ -252,10 +252,10 @@ flowchart TD
 
     TYPE -->|API 404| RETRY[Retry Later<br/>Match still processing]
     TYPE -->|API 429| BACKOFF[Exponential Backoff<br/>Rate limit]
-    TYPE -->|Validation| BUGSINK_VAL[Log to Bugsink<br/>Schema drift detected]
+    TYPE -->|Validation| BUGSINK_VAL[Log to Errors<br/>Schema drift detected]
     TYPE -->|AI Failure| SKIP[Skip AI features<br/>Continue with report]
     TYPE -->|S3 Failure| LOG[Log error<br/>Continue to Discord]
-    TYPE -->|Discord Failure| BUGSINK_DISC[Log to Bugsink<br/>Check permissions]
+    TYPE -->|Discord Failure| BUGSINK_DISC[Log to Errors<br/>Check permissions]
 
     RETRY --> CONTINUE[Continue Processing]
     BACKOFF --> CONTINUE

@@ -241,7 +241,7 @@ metrics on 9091, limits request size and aggregate request rate, and bounds
 release-label cardinality. `glitter_launcher_failures_total` breaks failed events
 down by step, `io_kind`, and OS error code, with at most 32 distinct codes.
 Metrics use at-least-once delivery, so a retried accepted batch can be counted
-twice. Failed operations and sanitized panic events forward to Bugsink using its
+twice. Failed operations and sanitized panic events forward to Errors using its
 bootstrap `ERRORS_DSN` (or legacy `BUGSINK_DSN`), tagged and fingerprinted by operation, failure, step,
 and OS error so distinct causes stay separate issues. Native crash dumps and
 symbolicated stacks are not implemented.
@@ -519,7 +519,7 @@ a fresh signed installer; do not silently relax publisher or signature checks.
 ### Hosted telemetry operations
 
 The homelab owns `launcher.glitter-boys.com`, the `glitter-boys-launcher`
-namespace/Application, its immutable service image, the Bugsink DSN grant,
+namespace/Application, its immutable service image, the Errors DSN grant,
 Prometheus scrape and Grafana dashboard **Glitter Boys launcher**. Use the
 [homelab release procedure](../docs/wiki/src/content/docs/how-to/cut-a-homelab-release.md)
 for deployment and recovery rather than manually editing cluster resources.
@@ -527,7 +527,7 @@ for deployment and recovery rather than manually editing cluster resources.
 Verify `GET https://launcher.glitter-boys.com/healthz` returns HTTP 200, then
 check Prometheus `up{namespace="glitter-boys-launcher"}` and
 `glitter_launcher_events_total`. Metrics port 9091 is private. A successful
-health response does not prove ingestion or Bugsink forwarding: send a controlled
+health response does not prove ingestion or Errors forwarding: send a controlled
 allow-listed event through an isolated release-profile run and inspect both.
 Telemetry cannot identify unique users; delivery retries may double-count events.
 Native crash dumps and symbolicated stacks are not collected.
