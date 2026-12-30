@@ -37,6 +37,7 @@
     "./catalog-document.json": "./catalog-document.json",
     "./ci-dashboard.ts": "./src/ci-dashboard/index.ts",
     "./entity-refs.ts": "./src/entity-refs/index.ts",
+    "./experiments.ts": "./src/experiments/index.ts",
     "./facets.ts": "./src/facets/index.ts",
     "./dependency-holds.ts": "./src/renovate/dependency-holds.ts",
     "./renovate-ranking.ts": "./src/renovate/ranking.ts",

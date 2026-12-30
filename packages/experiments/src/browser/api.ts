@@ -16,6 +16,7 @@ import {
   DiscardExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
+  HandoffExperimentSchema,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
@@ -37,6 +38,7 @@ export type ExperimentAction =
   | "amend"
   | "link"
   | "evidence"
+  | "handoff"
   | "review";
 
 /**
@@ -320,6 +322,12 @@ function send(
       return client.experiments.evidence.mutate({
         id,
         input: parseInput(EvidenceExperimentSchema, input),
+      });
+    }
+    case "handoff": {
+      return client.experiments.handoff.mutate({
+        id,
+        input: parseInput(HandoffExperimentSchema, input),
       });
     }
     case "review": {

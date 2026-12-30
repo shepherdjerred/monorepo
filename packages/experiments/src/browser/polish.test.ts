@@ -53,6 +53,8 @@ function makeSummary(
     decidedAt: null,
     isDue: false,
     decision: null,
+    evidenceCount: 0,
+    lastEvidenceAt: null,
     ...overrides,
   };
 }

@@ -19,10 +19,14 @@ export function TextInput({ label, hint, ...props }: InputProps) {
 
 export function TextArea({
   label,
+  hint,
   ...props
-}: ComponentProps<"textarea"> & { readonly label: string }) {
+}: ComponentProps<"textarea"> & {
+  readonly label: string;
+  readonly hint?: string | undefined;
+}) {
   return (
-    <Field label={label}>
+    <Field label={label} {...(hint === undefined ? {} : { hint })}>
       {(control) => (
         <Textarea {...control} rows={3} maxLength={8000} {...props} />
       )}

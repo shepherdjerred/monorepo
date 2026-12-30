@@ -25,6 +25,9 @@ export const METRIC_IDS = {
 
   trackerOpen: "tracker.issues.open",
   trackerTriage: "tracker.issues.triage",
+  experimentsRunning: "experiments.running",
+  experimentsDue: "experiments.due",
+  experimentsMissingEvidence: "experiments.missing_evidence",
 
   bugsinkUnresolved: "bugsink.issues.unresolved",
 

@@ -36,6 +36,8 @@ const SUMMARY = {
   decidedAt: null,
   isDue: true,
   decision: null,
+  evidenceCount: 2,
+  lastEvidenceAt: "2026-11-26T18:05:00Z",
 };
 
 const PLAN = {
@@ -109,6 +111,15 @@ describe("toolkit experiments", () => {
       expect(result.stdout.trim()).toBe(
         JSON.stringify({ items: [{ ...SUMMARY, url: HUB_URL }] }),
       );
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        items: [
+          {
+            id: ID,
+            evidenceCount: 2,
+            lastEvidenceAt: "2026-11-26T18:05:00Z",
+          },
+        ],
+      });
       expect(requests).toEqual([
         `${server.url.origin}${TRPC}/experiments.list?input=${encodeURIComponent(
           JSON.stringify({ view: "due", q: "cancellation" }),
@@ -530,6 +541,188 @@ describe("toolkit experiments discard", () => {
         expectedDiscard({ reason: "Superseded draft" }),
         expectedDiscard({ reason: "From stdin" }),
       ]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe("toolkit experiments handoff and review evidence waiver", () => {
+  test("hands off ownership via --to/--note or --file and accepts EXP-N identifiers", async () => {
+    const handedOff = {
+      ...RECORD,
+      revision: 3,
+      owner: "claude:new-session",
+    };
+    const { server, calls } = recordingServer(() => answer(handedOff));
+    try {
+      const inline = await run(
+        [
+          "handoff",
+          "exp-14",
+          "--to",
+          "claude:new-session",
+          "--note",
+          "Session closing",
+          "--expected-revision",
+          "2",
+          "--request-id",
+          REQUEST_ID,
+          "--json",
+        ],
+        server.url,
+      );
+      expect(inline).toMatchObject({ code: 0, stderr: "" });
+      expect(JSON.parse(inline.stdout)).toMatchObject({
+        id: ID,
+        owner: "claude:new-session",
+        url: HUB_URL,
+      });
+
+      const fromFile = await run(
+        [
+          "handoff",
+          ID,
+          "--expected-revision",
+          "3",
+          "--request-id",
+          REQUEST_ID,
+          "--file",
+          "-",
+          "--json",
+        ],
+        server.url,
+        JSON.stringify({ toOwner: "jerred" }),
+      );
+      expect(fromFile).toMatchObject({ code: 0, stderr: "" });
+
+      const missingTo = await run(
+        ["handoff", ID, "--expected-revision", "3"],
+        server.url,
+      );
+      expect(missingTo.code).toBe(1);
+      expect(missingTo.stderr).toContain(
+        "Supply --file <path|-> or --to <actor>.",
+      );
+
+      expect(calls).toEqual([
+        {
+          procedure: "experiments.handoff",
+          body: {
+            id: "EXP-14",
+            input: {
+              toOwner: "claude:new-session",
+              note: "Session closing",
+              expectedRevision: 2,
+              requestId: REQUEST_ID,
+            },
+          },
+        },
+        {
+          procedure: "experiments.handoff",
+          body: {
+            id: ID,
+            input: {
+              toOwner: "jerred",
+              expectedRevision: 3,
+              requestId: REQUEST_ID,
+            },
+          },
+        },
+      ]);
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("passes --waive-evidence on review and rejects it on extend or inconclusive", async () => {
+    const { server, calls } = recordingServer(() => answer(RECORD));
+    try {
+      const waived = await run(
+        [
+          "review",
+          ID,
+          "--expected-revision",
+          "2",
+          "--outcome",
+          "revert",
+          "--rationale",
+          "Immediate rollback",
+          "--waive-evidence",
+          "Rolled back during outage before metrics settled",
+          "--request-id",
+          REQUEST_ID,
+          "--json",
+        ],
+        server.url,
+      );
+      expect(waived).toMatchObject({ code: 0, stderr: "" });
+      expect(calls).toEqual([
+        {
+          procedure: "experiments.review",
+          body: {
+            id: ID,
+            input: {
+              outcome: "revert",
+              rationale: "Immediate rollback",
+              waiveEvidenceReason:
+                "Rolled back during outage before metrics settled",
+              expectedRevision: 2,
+              requestId: REQUEST_ID,
+            },
+          },
+        },
+      ]);
+
+      const invalidWaiver = await run(
+        [
+          "review",
+          ID,
+          "--expected-revision",
+          "2",
+          "--outcome",
+          "inconclusive",
+          "--rationale",
+          "No signal",
+          "--waive-evidence",
+          "Unneeded",
+        ],
+        server.url,
+      );
+      expect(invalidWaiver.code).toBe(1);
+      expect(invalidWaiver.stderr).toContain(
+        "Evidence waiver is only valid for keep or revert decisions",
+      );
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("surfaces clear 400 validation refusal when review lacks evidence or waiver", async () => {
+    const { server } = recordingServer(() =>
+      refusal(
+        400,
+        "BAD_REQUEST",
+        'Cannot decide "keep" without at least one recorded evidence entry. Record evidence first or supply waiveEvidenceReason (--waive-evidence).',
+      ),
+    );
+    try {
+      const res = await run(
+        [
+          "review",
+          ID,
+          "--expected-revision",
+          "2",
+          "--outcome",
+          "keep",
+          "--rationale",
+          "Premature keep",
+        ],
+        server.url,
+      );
+      expect(res.code).toBe(1);
+      expect(res.stderr).toContain("Experiments API request failed (400).");
+      expect(res.stderr).toContain("--waive-evidence");
     } finally {
       await server.stop(true);
     }

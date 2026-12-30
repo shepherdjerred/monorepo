@@ -5,8 +5,9 @@ import {
   DiscardExperimentSchema,
   EditExperimentSchema,
   EvidenceExperimentSchema,
-  ExperimentIdSchema,
   ExperimentListQuerySchema,
+  ExperimentRefSchema,
+  HandoffExperimentSchema,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
@@ -36,7 +37,8 @@ const HELP = `toolkit experiments - Plan, run, and review experiments in Hub
   amend <id> --expected-revision <n> --file <path|->
   link <id> --expected-revision <n> (--file <path|-> | --tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>)
   evidence <id> --expected-revision <n> (--file <path|-> | --note <text> [--tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>])
-  review <id> --expected-revision <n> (--file <path|-> | --outcome <keep|revert|inconclusive|extend> --rationale <text> [--review-date <YYYY-MM-DD>])
+  handoff <id> --expected-revision <n> (--file <path|-> | --to <actor> [--note <text>])
+  review <id> --expected-revision <n> (--file <path|-> | --outcome <keep|revert|inconclusive|extend> --rationale <text> [--review-date <YYYY-MM-DD>] [--waive-evidence <reason>])
 
 --file reads a JSON object. Use - to read stdin. On create, owner defaults to
 the current session actor when omitted; --start validates and starts the
@@ -63,9 +65,17 @@ const MUTATION_OPTIONS = {
   rationale: { type: "string" },
   reason: { type: "string" },
   "review-date": { type: "string" },
+  to: { type: "string" },
+  "waive-evidence": { type: "string" },
 } as const;
 
-const INLINE_SUBCOMMANDS = new Set(["discard", "link", "evidence", "review"]);
+const INLINE_SUBCOMMANDS = new Set([
+  "discard",
+  "link",
+  "evidence",
+  "handoff",
+  "review",
+]);
 
 const MUTATION_SUBCOMMANDS = new Set([
   "create",
@@ -75,6 +85,7 @@ const MUTATION_SUBCOMMANDS = new Set([
   "amend",
   "link",
   "evidence",
+  "handoff",
   "review",
 ]);
 
@@ -112,6 +123,10 @@ function mutation(
       const input = EvidenceExperimentSchema.parse(raw);
       return (client) => client.experiments.evidence.mutate({ id, input });
     }
+    case "handoff": {
+      const input = HandoffExperimentSchema.parse(raw);
+      return (client) => client.experiments.handoff.mutate({ id, input });
+    }
     case "review": {
       const input = ReviewExperimentSchema.parse(raw);
       return (client) => client.experiments.review.mutate({ id, input });
@@ -138,7 +153,7 @@ function printResult(result: unknown, json: boolean): void {
 function experimentId(positionals: readonly string[]): string {
   if (positionals.length !== 1)
     throw new Error("Supply exactly one experiment ID.");
-  return ExperimentIdSchema.parse(positionals[0]);
+  return ExperimentRefSchema.parse(positionals[0]);
 }
 
 function expectedRevision(raw: string | undefined): number {

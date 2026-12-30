@@ -177,12 +177,6 @@
     },
     {
       "rule": "constant-time-compare",
-      "path": "packages/experiments/src/app.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
       "path": "packages/feeds/src/server/auth.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Move it to one shared comparer."

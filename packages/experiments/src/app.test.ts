@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
 import { expect, it, onTestFinished } from "vitest";
 import {
@@ -15,6 +14,7 @@ import {
   ExperimentSchema,
 } from "./contract.ts";
 import { createMemoryExperimentStore } from "./store.ts";
+import { ExperimentTestFixture } from "./test-fixture.ts";
 
 const operator = "local-operator";
 const machineHeaders = {
@@ -151,9 +151,34 @@ it("preserves the original plan and maintains a Pacific review queue through ext
     originalReviewDate: "2026-11-27",
     isDue: false,
   });
-  expect(await summary()).toEqual({ dueCount: 0 });
+  expect(await summary()).toEqual({
+    dueCount: 0,
+    runningCount: 1,
+    missingEvidenceCount: 1,
+    dueMissingEvidenceCount: 0,
+    dueExperiments: [],
+    dueTruncated: false,
+  });
   setNow("2026-11-27T08:00:00.000Z");
-  expect(await summary()).toEqual({ dueCount: 1 });
+  expect(await summary()).toEqual({
+    dueCount: 1,
+    runningCount: 1,
+    missingEvidenceCount: 1,
+    dueMissingEvidenceCount: 1,
+    dueExperiments: [
+      {
+        id: running.id,
+        identifier: "EXP-1",
+        title: "Faster Toolkit status",
+        owner: operator,
+        reviewDate: "2026-11-27",
+        evidenceCount: 0,
+        lastEvidenceAt: null,
+        overdueDays: 0,
+      },
+    ],
+    dueTruncated: false,
+  });
   const due = await body(
     publicApp.request(`${EXPERIMENTS_API_PATH}?view=due`, {
       headers: machineHeaders,
@@ -241,7 +266,14 @@ it("preserves the original plan and maintains a Pacific review queue through ext
     "review",
     "review",
   ]);
-  expect(await summary()).toEqual({ dueCount: 0 });
+  expect(await summary()).toEqual({
+    dueCount: 0,
+    runningCount: 0,
+    missingEvidenceCount: 0,
+    dueMissingEvidenceCount: 0,
+    dueExperiments: [],
+    dueTruncated: false,
+  });
 });
 
 it("returns the original response on retry and refuses stale revisions or a reused request ID", async () => {
@@ -345,22 +377,7 @@ it("supports a fully populated plan even when its fields require JSON escaping",
   expect(await status(mutate("", { ...draft, plan, tooLarge }))).toBe(413);
 });
 
-async function trpcResult(response: Response) {
-  const [envelope] = z
-    .array(
-      z.object({
-        result: z.object({ data: z.unknown() }).optional(),
-        error: z
-          .object({
-            message: z.string(),
-            data: z.object({ code: z.string(), httpStatus: z.number() }),
-          })
-          .optional(),
-      }),
-    )
-    .parse(await response.json());
-  return envelope;
-}
+const trpcResult = ExperimentTestFixture.parseTrpcBatchEnvelope;
 
 it("serves the same operations through tRPC beside REST and counts each route", async () => {
   const { publicServer, internalServer } = fixture();

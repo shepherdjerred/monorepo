@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import {
   consoleErrorReportingFromEnv,
   createConsoleRegistry,
@@ -23,17 +22,19 @@ import {
   EvidenceExperimentSchema,
   EXPERIMENTS_API_PATH,
   EXPERIMENTS_MAX_BODY_BYTES,
-  EXPERIMENTS_OPERATOR_HEADER,
   EXPERIMENTS_REVIEW_SUMMARY_PATH,
   ExperimentListQuerySchema,
   ExperimentRefSchema,
   ExperimentRetention,
+  HandoffExperimentSchema,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
 } from "./contract.ts";
 import { ExperimentFailure, pacificDate } from "./domain.ts";
+import { ExperimentLifecycleSummary } from "./summary.ts";
 import type { OperatorVerifier } from "./operator-identity.ts";
+import { ServerIdentity } from "./server-identity.ts";
 import type { ExperimentStore, ExperimentWrite } from "./store.ts";
 import { EXPERIMENTS_SCOPE, experimentsRouter } from "./trpc-router.ts";
 
@@ -107,52 +108,6 @@ async function json<T extends z.ZodType>(
     throw new BadInput(400, "Malformed JSON request");
   }
   return parse(schema, body);
-}
-
-function digest(value: string) {
-  return createHash("sha256").update(value).digest();
-}
-
-function bearerMatches(header: string | null, token: string): boolean {
-  return (
-    header?.startsWith("Bearer ") === true &&
-    timingSafeEqual(digest(header.slice(7)), digest(token))
-  );
-}
-
-/** A tailnet operator, verified through the private ingress proxy. */
-function operatorIdentity(verifyOperator: OperatorVerifier): IdentityScheme {
-  return async ({ request, peerAddress }) => {
-    const operator = await verifyOperator(request, peerAddress);
-    if ("status" in operator) {
-      throw new IdentityRejectedError(operator.status, operator.error, {
-        reported: operator.status === 503,
-      });
-    }
-    return { kind: "viewer", login: operator.login, displayName: null };
-  };
-}
-
-/**
- * Hub's service credential plus the operator Hub verified, named in the
- * operator header. The request is refused unless both hold.
- */
-function hubIdentity(options: {
-  hubToken: string;
-  operatorLogins: readonly string[];
-}): IdentityScheme {
-  return ({ request }) => {
-    if (!bearerMatches(request.headers.get("authorization"), options.hubToken))
-      return Promise.reject(
-        new IdentityRejectedError(401, "Invalid Hub service credential"),
-      );
-    const login = request.headers.get(EXPERIMENTS_OPERATOR_HEADER);
-    if (login === null || !options.operatorLogins.includes(login))
-      return Promise.reject(
-        new IdentityRejectedError(403, "Verified operator required"),
-      );
-    return Promise.resolve({ kind: "viewer", login, displayName: null });
-  };
 }
 
 /**
@@ -285,29 +240,33 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       ),
     );
   }
-  postCommand("start", StartExperimentSchema, (input) => ({
+  postCommand("start", StartExperimentSchema, (i) => ({
     kind: "start",
-    input,
+    input: i,
   }));
-  postCommand("discard", DiscardExperimentSchema, (input) => ({
+  postCommand("discard", DiscardExperimentSchema, (i) => ({
     kind: "discard",
-    input,
+    input: i,
   }));
-  postCommand("amend", AmendExperimentSchema, (input) => ({
+  postCommand("amend", AmendExperimentSchema, (i) => ({
     kind: "amend",
-    input,
+    input: i,
   }));
-  postCommand("link", LinkExperimentSchema, (input) => ({
+  postCommand("link", LinkExperimentSchema, (i) => ({
     kind: "link",
-    input,
+    input: i,
   }));
-  postCommand("evidence", EvidenceExperimentSchema, (input) => ({
+  postCommand("evidence", EvidenceExperimentSchema, (i) => ({
     kind: "evidence",
-    input,
+    input: i,
   }));
-  postCommand("review", ReviewExperimentSchema, (input) => ({
+  postCommand("handoff", HandoffExperimentSchema, (i) => ({
+    kind: "handoff",
+    input: i,
+  }));
+  postCommand("review", ReviewExperimentSchema, (i) => ({
     kind: "review",
-    input,
+    input: i,
   }));
   api.all("*", (c) => errorResponse(c, 404, "not_found", "Route not found"));
   return api;
@@ -389,7 +348,7 @@ export function createPublicExperimentServer(
           },
         ],
       }),
-      operatorIdentity(options.verifyOperator),
+      ServerIdentity.operator(options.verifyOperator),
     ],
     ...(options.browserRoot === undefined
       ? {}
@@ -403,11 +362,18 @@ export function createInternalExperimentServer(
 ): ConsoleServer {
   const { store, now = () => new Date() } = options;
   return createServer("experiments_internal", 7408, options, {
-    identity: [hubIdentity(options)],
+    identity: [ServerIdentity.hub(options)],
     routes: (app) => {
       app.get(EXPERIMENTS_REVIEW_SUMMARY_PATH, async (c) => {
         c.header("Cache-Control", "no-store");
-        return c.json({ dueCount: await store.countDue(pacificDate(now())) });
+        const today = pacificDate(now());
+        const running = await store.list({ view: "running" }, today);
+        return c.json(
+          ExperimentLifecycleSummary.summarizeRunningExperiments(
+            running,
+            today,
+          ),
+        );
       });
     },
   });

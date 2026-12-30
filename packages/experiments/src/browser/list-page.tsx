@@ -46,6 +46,7 @@ import { experimentShortcuts } from "./shortcuts.ts";
 import {
   EXPERIMENTS_PATH,
   NEW_EXPERIMENT_PATH,
+  EvidenceSummary,
   ExperimentLoadError,
   ExperimentRefreshWarning,
   ExperimentStatus,
@@ -208,6 +209,16 @@ function ExperimentTable({
         render: (item) => <ExperimentStatus item={item} />,
         sortValue: (item) => experimentStatusLabel(item),
         exportValue: (item) => experimentStatusLabel(item),
+      },
+      {
+        key: "evidence",
+        header: "Evidence",
+        render: (item) => <EvidenceSummary item={item} />,
+        sortValue: (item) => item.evidenceCount,
+        exportValue: (item) =>
+          item.lastEvidenceAt === null
+            ? String(item.evidenceCount)
+            : `${String(item.evidenceCount)} (${item.lastEvidenceAt})`,
       },
       {
         key: "reviewDate",

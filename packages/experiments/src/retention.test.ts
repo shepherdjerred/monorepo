@@ -1,24 +1,12 @@
 import { expect, it } from "vitest";
-import { z } from "zod";
-import {
-  createInternalExperimentServer,
-  createPublicExperimentServer,
-  EXPERIMENTS_TRPC_PATH,
-} from "./app.ts";
 import {
   EXPERIMENTS_API_PATH,
   EXPERIMENTS_OPERATOR_HEADER,
   ExperimentRetention,
-  ExperimentSchema,
   type Experiment,
 } from "./contract.ts";
-import { createMemoryExperimentStore } from "./store.ts";
+import { ExperimentTestFixture } from "./test-fixture.ts";
 
-const operator = "local-operator";
-const headers = {
-  authorization: "Bearer toolkit-test",
-  "content-type": "application/json",
-};
 const plan = {
   change: "Reduce worker idle memory",
   hypothesis: "Smaller heap lowers OOM restarts",
@@ -26,51 +14,32 @@ const plan = {
   successCriteria: "Zero OOM kills over 7 days",
   measurementMethod: "Prometheus container restarts",
 };
-const TrpcBatch = z.array(
-  z.object({ result: z.object({ data: z.unknown() }).optional() }),
-);
 
 function createFixture(initialNow = "2026-01-01T00:00:00.000Z") {
-  const store = createMemoryExperimentStore();
-  let now = new Date(initialNow);
-  const opts = { store, now: () => now };
-  const pub = createPublicExperimentServer({
-    ...opts,
-    verifyOperator: () =>
-      Promise.resolve({ status: 401, error: "Untrusted peer" }),
-    machineToken: "toolkit-test",
-  });
-  const priv = createInternalExperimentServer({
-    ...opts,
-    operatorLogins: [operator],
-    hubToken: "hub-test",
-  });
-  const post = (path: string, body: unknown) =>
-    pub.app.request(`${EXPERIMENTS_API_PATH}${path}`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify(body),
-    });
-  const cmd = async (
-    path: string,
-    body: Record<string, unknown>,
-    expected = 200,
-  ): Promise<Experiment> => {
-    const res = await post(path, { requestId: crypto.randomUUID(), ...body });
-    expect(res.status).toBe(expected);
-    return ExperimentSchema.parse(await res.json());
-  };
+  const base = ExperimentTestFixture.create(initialNow);
   const draft = (title: string) =>
-    cmd("", { title, owner: operator, plan, reviewDate: "2026-01-08" }, 201);
+    base.cmd(
+      "",
+      {
+        title,
+        owner: ExperimentTestFixture.operator,
+        plan,
+        reviewDate: "2026-01-08",
+      },
+      201,
+    );
   const start = (e: Experiment) =>
-    cmd(`/${e.id}/start`, { expectedRevision: e.revision });
+    base.cmd(`/${e.id}/start`, { expectedRevision: e.revision });
   const discard = (e: Experiment) =>
-    cmd(`/${e.id}/discard`, { expectedRevision: e.revision });
+    base.cmd(`/${e.id}/discard`, { expectedRevision: e.revision });
   const decide = (e: Experiment) =>
-    cmd(`/${e.id}/review`, {
+    base.cmd(`/${e.id}/review`, {
       expectedRevision: e.revision,
       outcome: "keep",
       rationale: "Concluded",
+      ...(e.evidenceCount === 0
+        ? { waiveEvidenceReason: "Retention fixture decision" }
+        : {}),
     });
   const decidedWith = async (
     title: string,
@@ -79,33 +48,23 @@ function createFixture(initialNow = "2026-01-01T00:00:00.000Z") {
   ) => {
     const running = await start(await draft(title));
     return decide(
-      await cmd(`/${running.id}/${suffix}`, {
+      await base.cmd(`/${running.id}/${suffix}`, {
         expectedRevision: running.revision,
         ...body,
       }),
     );
   };
   const prune = async (body: Record<string, unknown> = {}) => {
-    const res = await post("/retention", body);
+    const res = await base.post("/retention", body);
     expect(res.status).toBe(200);
     return ExperimentRetention.result.parse(await res.json());
   };
   const findByRef = (ref: string) => {
-    const { find } = store;
+    const { find } = base.store;
     return find(ref, "2026-05-01");
   };
   return {
-    store,
-    pub: pub.app,
-    priv: priv.app,
-    setNow: (iso: string) => {
-      now = new Date(iso);
-    },
-    advanceMs: (ms: number) => {
-      now = new Date(now.getTime() + ms);
-    },
-    post,
-    cmd,
+    ...base,
     draft,
     start,
     discard,
@@ -270,13 +229,9 @@ it("supports tRPC retention and enforces auth and input validation", async () =>
   expect(wrongType.status).toBe(415);
 
   const callTrpc = async (input: Record<string, unknown>) => {
-    const res = await fx.pub.request(
-      `${EXPERIMENTS_TRPC_PATH}/experiments.retention?batch=1`,
-      { method: "POST", headers, body: JSON.stringify({ 0: input }) },
-    );
-    expect(res.status).toBe(200);
-    const batch = TrpcBatch.parse(await res.json());
-    return ExperimentRetention.result.parse(batch[0]?.result?.data);
+    const { status, envelope } = await fx.trpc("retention", input);
+    expect(status).toBe(200);
+    return ExperimentRetention.result.parse(envelope?.result?.data);
   };
   expect(await callTrpc({})).toMatchObject({
     dryRun: true,

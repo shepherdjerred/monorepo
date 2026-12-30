@@ -50,6 +50,87 @@ function PlanDetails({ plan }: { readonly plan: ExperimentPlan }) {
 
 type EventSummary = Pick<TimelineItem, "title" | "detail">;
 
+function evidenceEventSummary(
+  event: Extract<ExperimentEvent, { kind: "evidence" }>,
+): EventSummary {
+  const { flagChange } = event;
+  return {
+    title: "Evidence added",
+    detail: (
+      <>
+        <p className="experiments-prose">{event.note}</p>
+        {event.link !== undefined && (
+          <p>
+            <LinkedReference link={event.link} />
+          </p>
+        )}
+        {flagChange !== undefined && (
+          <details>
+            <summary>Flag change · revision {flagChange.revision}</summary>
+            <p>
+              <LinkedReference
+                link={{
+                  kind: "flag",
+                  deployment: flagChange.deployment,
+                  key: flagChange.key,
+                }}
+              />
+            </p>
+            <DescriptionList
+              layout="rail"
+              items={[
+                {
+                  label: "Before",
+                  value: (
+                    <span className="experiments-prose">
+                      {flagChange.before || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  label: "After",
+                  value: (
+                    <span className="experiments-prose">
+                      {flagChange.after || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  label: "Observed at",
+                  value: <ExperimentTime date={flagChange.changedAt} />,
+                },
+              ]}
+            />
+          </details>
+        )}
+      </>
+    ),
+  };
+}
+
+function reviewEventSummary(
+  event: Extract<ExperimentEvent, { kind: "review" }>,
+): EventSummary {
+  return {
+    title: DECISIONS[event.outcome],
+    detail: (
+      <>
+        <p className="experiments-prose">{event.rationale}</p>
+        {event.reviewDate !== undefined && (
+          <p>
+            New review date · <ReviewDate date={event.reviewDate} />
+          </p>
+        )}
+        {event.waiveEvidenceReason !== undefined && (
+          <p className="experiments-prose">
+            Evidence waived · {event.waiveEvidenceReason}
+          </p>
+        )}
+      </>
+    ),
+  };
+}
+
 function eventSummary(event: ExperimentEvent): EventSummary {
   switch (event.kind) {
     case "created":
@@ -83,75 +164,17 @@ function eventSummary(event: ExperimentEvent): EventSummary {
         title: "Reference added",
         detail: <LinkedReference link={event.link} />,
       };
-    case "evidence": {
-      const { flagChange } = event;
+    case "evidence":
+      return evidenceEventSummary(event);
+    case "handoff":
       return {
-        title: "Evidence added",
-        detail: (
-          <>
-            <p className="experiments-prose">{event.note}</p>
-            {event.link !== undefined && (
-              <p>
-                <LinkedReference link={event.link} />
-              </p>
-            )}
-            {flagChange !== undefined && (
-              <details>
-                <summary>Flag change · revision {flagChange.revision}</summary>
-                <p>
-                  <LinkedReference
-                    link={{
-                      kind: "flag",
-                      deployment: flagChange.deployment,
-                      key: flagChange.key,
-                    }}
-                  />
-                </p>
-                <DescriptionList
-                  layout="rail"
-                  items={[
-                    {
-                      label: "Before",
-                      value: (
-                        <span className="experiments-prose">
-                          {flagChange.before || "—"}
-                        </span>
-                      ),
-                    },
-                    {
-                      label: "After",
-                      value: (
-                        <span className="experiments-prose">
-                          {flagChange.after || "—"}
-                        </span>
-                      ),
-                    },
-                    {
-                      label: "Observed at",
-                      value: <ExperimentTime date={flagChange.changedAt} />,
-                    },
-                  ]}
-                />
-              </details>
-            )}
-          </>
-        ),
+        title: `Owner handed off: ${event.fromOwner} → ${event.toOwner}`,
+        ...(event.note === undefined
+          ? {}
+          : { detail: <p className="experiments-prose">{event.note}</p> }),
       };
-    }
     case "review":
-      return {
-        title: DECISIONS[event.outcome],
-        detail: (
-          <>
-            <p className="experiments-prose">{event.rationale}</p>
-            {event.reviewDate !== undefined && (
-              <p>
-                New review date · <ReviewDate date={event.reviewDate} />
-              </p>
-            )}
-          </>
-        ),
-      };
+      return reviewEventSummary(event);
   }
 }
 
@@ -174,8 +197,8 @@ function ActivityTimeline({
 }
 
 const DETAIL_ACTIONS = {
-  draft: ["start", "edit", "link", "discard"],
-  running: ["review", "evidence", "link", "amend"],
+  draft: ["start", "edit", "link", "handoff", "discard"],
+  running: ["review", "evidence", "link", "handoff", "amend"],
   decided: [],
   discarded: [],
 } as const satisfies Readonly<
@@ -218,6 +241,7 @@ function ExperimentDetail({
             )}
             <ExperimentStatus item={experiment} />
             <span>{experiment.owner}</span>
+            <span>Evidence · {String(experiment.evidenceCount)}</span>
             {experiment.reviewDate !== null && (
               <span>
                 Review · <ReviewDate date={experiment.reviewDate} />

@@ -57,6 +57,33 @@ export function ExperimentStatus({
   return <Chip>{label}</Chip>;
 }
 
+export function EvidenceSummary({
+  item,
+}: {
+  readonly item: Pick<
+    ExperimentSummary,
+    "status" | "isDue" | "evidenceCount" | "lastEvidenceAt"
+  >;
+}) {
+  if (item.evidenceCount === 0) {
+    if (item.isDue) return <Chip severity="warning">0 · missing</Chip>;
+    return <span className="ui-muted">0</span>;
+  }
+  return (
+    <span>
+      {String(item.evidenceCount)}
+      {item.lastEvidenceAt !== null && (
+        <>
+          {" · "}
+          <span className="ui-muted">
+            <ExperimentTime date={item.lastEvidenceAt} />
+          </span>
+        </>
+      )}
+    </span>
+  );
+}
+
 const calendarDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium",
   timeZone: "UTC",

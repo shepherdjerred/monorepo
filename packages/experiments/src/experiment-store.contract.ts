@@ -15,6 +15,7 @@ import type {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Experiment } from "./contract.ts";
 import { type ExperimentWriteContext, pacificDate } from "./domain.ts";
+import { createLifecycleContractCase } from "./experiment-store.lifecycle-contract.ts";
 import type { ExperimentStore, ExperimentWrite } from "./store.ts";
 
 type ExperimentStoreHarness = StoreHarness<ExperimentStore>;
@@ -383,6 +384,7 @@ export const experimentStoreContractCases: readonly ExperimentStoreContractCase[
         expect(summary?.isDue).toBe(true);
       },
     },
+    createLifecycleContractCase(write),
   ];
 
 export function describeExperimentStoreContract(
