@@ -42,6 +42,13 @@
   z-index: 12;
 }
 
+/* Keep the bottom fade off classic desktop scrollbars (Windows/Linux Chrome). */
+@media (hover: hover) and (pointer: fine) {
+  .iris-composer-dock {
+    inset-inline-end: 18px;
+  }
+}
+
 .iris-composer-shell {
   max-width: 720px;
   margin-inline: auto;

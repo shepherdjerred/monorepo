@@ -68,7 +68,7 @@ describe("ImportedSourceBadge & formatExternalSourceLabel", () => {
 });
 
 describe("SettingsImportSection form markup", () => {
-  test("renders accessible file dropzone, format select, archive checkbox, actions, and CLI hint", () => {
+  test("renders accessible file dropzone, format select, archive state select, actions, and CLI hint", () => {
     const html = renderSettingsImportSection();
 
     expect(html).toContain('action="/api/import"');
@@ -79,7 +79,7 @@ describe("SettingsImportSection form markup", () => {
     expect(html).toContain('name="file"');
     expect(html).toContain('data-drag-active="false"');
 
-    // Explicit <label for="..."> associations for file input, select, and checkbox
+    // Explicit <label for="..."> associations for file input and both selects
     const labelForMatches = [...html.matchAll(/<label[^>]+for="([^"]+)"/gu)];
     expect(labelForMatches.length).toBeGreaterThanOrEqual(3);
     for (const match of labelForMatches) {
@@ -95,11 +95,14 @@ describe("SettingsImportSection form markup", () => {
     expect(html).toContain("Claude");
     expect(html).toContain("Gemini");
 
-    // Archive checkbox defaults to checked
-    expect(html).toContain('type="checkbox"');
+    // Archive state selector defaults to preserve
     expect(html).toContain('name="archived"');
-    expect(html).toContain("Archive imported chats (recommended)");
-    expect(html).toMatch(/<input[^>]*name="archived"[^>]*checked=""/u);
+    expect(html).toContain(
+      "Preserve source archive state (archived stays archived, active stays normal)",
+    );
+    expect(html).toContain("Archive all imported chats");
+    expect(html).toContain("Keep all imported chats active");
+    expect(html).toMatch(/<option[^>]*value="preserve"[^>]*selected=""/u);
 
     // Action buttons start disabled until a file is chosen
     expect(html).toContain("Preview (Dry Run)");

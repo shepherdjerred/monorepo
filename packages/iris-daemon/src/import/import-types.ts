@@ -12,6 +12,13 @@ export const ImportFormatSchema = z.enum([
 ]);
 export type ImportFormat = z.infer<typeof ImportFormatSchema>;
 
+export const ImportArchiveModeSchema = z.enum([
+  "preserve",
+  "archive_all",
+  "active_all",
+]);
+export type ImportArchiveMode = z.infer<typeof ImportArchiveModeSchema>;
+
 export const ImportedMessageSchema = z.object({
   id: z.string().min(1),
   parentMessageId: z.string().nullable(),
@@ -30,6 +37,7 @@ export const ImportedConversationSchema = z.object({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   modelId: z.string().min(1).optional(),
+  archived: z.boolean().optional(),
   messages: z.array(ImportedMessageSchema).readonly(),
 });
 export type ImportedConversation = z.infer<typeof ImportedConversationSchema>;

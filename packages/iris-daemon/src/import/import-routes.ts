@@ -6,6 +6,7 @@ import { ImportArchiveError } from "#src/import/archive-reader.ts";
 import { importChatArchiveFile } from "#src/import/import-runner.ts";
 import {
   ImportFormatSchema,
+  type ImportArchiveMode,
   type ImportFormat,
 } from "#src/import/import-types.ts";
 import type { IrisRouterContext } from "#src/server/router-helpers.ts";
@@ -20,7 +21,7 @@ type ParsedImportUpload =
       readonly file: File;
       readonly format: ImportFormat;
       readonly dryRun: boolean;
-      readonly archived: boolean;
+      readonly archivedMode: ImportArchiveMode;
     }
   | {
       readonly ok: false;
@@ -42,6 +43,44 @@ function parseBooleanFormField(
     return false;
   }
   return defaultValue;
+}
+
+function parseArchiveModeFormField(
+  raw: string | File | null,
+):
+  | { readonly ok: true; readonly mode: ImportArchiveMode }
+  | { readonly ok: false; readonly error: string } {
+  if (raw === null) return { ok: true, mode: "preserve" };
+  if (typeof raw !== "string") {
+    return {
+      ok: false,
+      error: "Invalid archived mode; expected preserve, true, or false",
+    };
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "" || normalized === "preserve") {
+    return { ok: true, mode: "preserve" };
+  }
+  if (
+    normalized === "true" ||
+    normalized === "1" ||
+    normalized === "yes" ||
+    normalized === "archive_all"
+  ) {
+    return { ok: true, mode: "archive_all" };
+  }
+  if (
+    normalized === "false" ||
+    normalized === "0" ||
+    normalized === "no" ||
+    normalized === "active_all"
+  ) {
+    return { ok: true, mode: "active_all" };
+  }
+  return {
+    ok: false,
+    error: "Invalid archived mode; expected preserve, true, or false",
+  };
 }
 
 function safeUploadExtension(filename: string): string {
@@ -106,12 +145,17 @@ async function parseImportMultipart(c: Context): Promise<ParsedImportUpload> {
     };
   }
 
+  const parsedArchiveMode = parseArchiveModeFormField(form.get("archived"));
+  if (!parsedArchiveMode.ok) {
+    return { ok: false, status: 400, error: parsedArchiveMode.error };
+  }
+
   return {
     ok: true,
     file: fileEntry,
     format: parsedFormat.data,
     dryRun: parseBooleanFormField(form.get("dryRun"), false),
-    archived: parseBooleanFormField(form.get("archived"), true),
+    archivedMode: parsedArchiveMode.mode,
   };
 }
 
@@ -138,7 +182,7 @@ export function registerImportRoutes(app: Hono, ctx: IrisRouterContext): void {
         originalName,
         format: parsed.format,
         dryRun: parsed.dryRun,
-        archived: parsed.archived,
+        archivedMode: parsed.archivedMode,
       });
       return c.json(summary, 200);
     } catch (error: unknown) {

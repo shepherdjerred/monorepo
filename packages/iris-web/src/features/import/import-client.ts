@@ -8,6 +8,9 @@ export const ImportFormatSchema = z.enum([
 ]);
 export type ImportFormat = z.infer<typeof ImportFormatSchema>;
 
+export const ImportArchiveOptionSchema = z.enum(["preserve", "true", "false"]);
+export type ImportArchiveOption = z.infer<typeof ImportArchiveOptionSchema>;
+
 export const ImportSummarySchema = z.object({
   format: ImportFormatSchema,
   totalParsed: z.number().int().nonnegative(),
@@ -33,6 +36,19 @@ export const IMPORT_FORMAT_OPTIONS: readonly {
   { value: "chatgpt", label: "ChatGPT" },
   { value: "claude", label: "Claude" },
   { value: "gemini", label: "Gemini" },
+];
+
+export const IMPORT_ARCHIVE_OPTIONS: readonly {
+  readonly value: ImportArchiveOption;
+  readonly label: string;
+}[] = [
+  {
+    value: "preserve",
+    label:
+      "Preserve source archive state (archived stays archived, active stays normal)",
+  },
+  { value: "true", label: "Archive all imported chats" },
+  { value: "false", label: "Keep all imported chats active" },
 ];
 
 const SUPPORTED_EXTENSIONS = [".zip", ".json", ".html", ".htm"] as const;
@@ -78,7 +94,7 @@ export type ImportRequestParams = {
   readonly file: File;
   readonly format: ImportFormat;
   readonly dryRun: boolean;
-  readonly archived: boolean;
+  readonly archived: ImportArchiveOption;
 };
 
 export async function uploadChatHistoryImport(
@@ -88,7 +104,7 @@ export async function uploadChatHistoryImport(
   formData.append("file", params.file, params.file.name || "export.json");
   formData.append("format", params.format);
   formData.append("dryRun", params.dryRun ? "true" : "false");
-  formData.append("archived", params.archived ? "true" : "false");
+  formData.append("archived", params.archived);
 
   const response = await fetch("/api/import", {
     method: "POST",

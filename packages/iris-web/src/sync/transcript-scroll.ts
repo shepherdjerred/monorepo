@@ -92,6 +92,19 @@ function resetSmoothLock(st: ScrollState): void {
   st.lockCleanup?.();
   st.lockCleanup = null;
 }
+function scrollTargetInContainer(
+  el: HTMLElement,
+  target: HTMLElement,
+  center: boolean,
+): void {
+  const t = target.getBoundingClientRect();
+  const offset = center ? Math.max(0, (el.clientHeight - t.height) / 2) : 0;
+  const top = Math.max(
+    0,
+    el.scrollTop + t.top - el.getBoundingClientRect().top - offset,
+  );
+  el.scrollTo({ top, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+}
 function scrollUserMessageIntoView(
   el: HTMLDivElement,
   messageId: string,
@@ -117,10 +130,7 @@ function scrollUserMessageIntoView(
     };
     st.lockTimer = globalThis.setTimeout(settle, SEND_SMOOTH_LOCK_MS);
   }
-  target.scrollIntoView({
-    block: "start",
-    behavior: reduced ? "instant" : "smooth",
-  });
+  scrollTargetInContainer(el, target, false);
 }
 function runVirtualConverge(
   scrollRef: RefObject<HTMLDivElement | null>,
@@ -207,29 +217,19 @@ export function useMessageJump(
     }
     lastRef.current = jumpKey;
     const msgId = jumpKey.slice(jumpKey.indexOf("\0") + 1);
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const run = async () => {
-      const target = containerRef.current?.querySelector<HTMLElement>(
-        `[data-msg-id="${CSS.escape(msgId)}"]`,
-      );
-      if (target !== null && target !== undefined) {
-        const fn: (arg?: ScrollIntoViewOptions) => unknown =
-          target.scrollIntoView.bind(target);
-        const behavior = prefersReducedMotion() ? "auto" : "smooth";
-        const res = fn({ behavior, block: "center" });
-        if (res instanceof Promise) await res;
-      }
-      if (cancelled) return;
-      setActiveId(msgId);
-      announceStatus("Jumped to message.");
-      timer = setTimeout(() => {
-        if (!cancelled) setActiveId(null);
-      }, JUMP_HIGHLIGHT_MS);
-    };
-    void run();
+    const container = containerRef.current;
+    const target = container?.querySelector<HTMLElement>(
+      `[data-msg-id="${CSS.escape(msgId)}"]`,
+    );
+    const scroller =
+      target?.closest<HTMLElement>(".iris-transcript-scroll") ?? container;
+    if (scroller && target) scrollTargetInContainer(scroller, target, true);
+    setActiveId(msgId);
+    announceStatus("Jumped to message.");
+    const timer = setTimeout(() => {
+      setActiveId(null);
+    }, JUMP_HIGHLIGHT_MS);
     return () => {
-      cancelled = true;
       clearTimeout(timer);
     };
   }, [containerRef, jumpKey]);

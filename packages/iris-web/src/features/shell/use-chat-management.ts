@@ -30,12 +30,10 @@ function applyPinnedPatch(
   sessions: readonly ListedSession[] | undefined,
   input: { readonly sessionId: string; readonly pinned: boolean },
 ): ListedSession[] | undefined {
-  const updatedAt = new Date().toISOString();
   return patchSessionInList(sessions, input.sessionId, (session) => ({
     ...session,
     pinned: input.pinned,
     archivedAt: input.pinned ? null : session.archivedAt,
-    updatedAt,
   }));
 }
 
@@ -48,7 +46,6 @@ function applyArchivedPatch(
     ...session,
     archivedAt: input.archived ? now : null,
     pinned: input.archived ? false : session.pinned,
-    updatedAt: now,
   }));
 }
 

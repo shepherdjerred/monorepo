@@ -108,8 +108,12 @@ export function useVisualViewportCssVar(): void {
         "--iris-vv-top",
         `${String(Math.max(0, Math.round(vv.offsetTop)))}px`,
       );
+      const isMobileViewport = globalThis.matchMedia(
+        "(pointer: coarse), (max-width: 820px)",
+      ).matches;
       const keyboardLikelyOpen =
-        globalThis.innerHeight - height > 110 || maxHeight - height > 110;
+        isMobileViewport &&
+        (globalThis.innerHeight - height > 110 || maxHeight - height > 110);
       root.dataset["keyboardOpen"] = keyboardLikelyOpen ? "true" : "false";
       if (prevOpen !== keyboardLikelyOpen) {
         const wasOpen = prevOpen === true;

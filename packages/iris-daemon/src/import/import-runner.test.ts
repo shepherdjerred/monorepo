@@ -1,29 +1,24 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { resolveActiveBranch } from "@shepherdjerred/iris-protocol/branch";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
 import { parseImportArgs } from "#src/cli/iris-import.ts";
-import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import {
   buildStoreZip,
   CHATGPT_PARENT_ONLY_FIXTURE,
   CHATGPT_SHARD_0,
   CHATGPT_SHARD_1,
   CLAUDE_FIXTURE,
+  createImportTestHarness,
   GEMINI_HTML_FIXTURE,
   GEMINI_JSON_FIXTURE,
 } from "#src/import/import-fixtures.test-support.ts";
 import { importChatArchiveFile } from "#src/import/import-runner.ts";
-import { ApprovalBroker } from "#src/node/approval-broker.ts";
-import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { spawnAndCapture } from "#src/node/spawn-capture.ts";
-import { createIrisApp } from "#src/server/app.ts";
-import { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
-const tempDirs: string[] = [];
+const harness = createImportTestHarness();
+const { makeTempDir, setupStore: setupTestStore } = harness;
 
 const TrpcSessionGetSchema = z.object({
   result: z.object({
@@ -33,27 +28,7 @@ const TrpcSessionGetSchema = z.object({
   }),
 });
 
-afterEach(async () => {
-  while (tempDirs.length > 0) {
-    const dir = tempDirs.pop();
-    if (dir !== undefined) await rm(dir, { recursive: true, force: true });
-  }
-});
-
-async function makeTempDir(prefix = "iris-import-test-"): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
-  tempDirs.push(dir);
-  return dir;
-}
-
-async function setupTestStore() {
-  const irisHome = await makeTempDir("iris-home-");
-  const config = await loadDaemonConfig({ irisHome, fixtureMode: true });
-  await ensureIrisDirectories(config);
-  const store = new FileSqliteSessionStore(config);
-  await store.initialize();
-  return { config, store };
-}
+afterEach(() => harness.cleanup());
 
 describe("ChatGPT importer", () => {
   it("imports sharded ZIP with DAG branches, thoughts, multimodal_text, dry-run, FTS5 & dedup", async () => {
@@ -109,7 +84,7 @@ describe("ChatGPT importer", () => {
     const dagMeta = sessions.find((s) => s.externalId === "cgpt-dag-1");
     expect(dagMeta).toBeDefined();
     expect(dagMeta?.externalSource).toBe("chatgpt");
-    expect(dagMeta?.archivedAt).not.toBeNull();
+    expect(dagMeta?.archivedAt).toBeNull();
     expect(dagMeta?.importedAt).toBeDefined();
     if (dagMeta === undefined) return;
 
@@ -196,7 +171,7 @@ describe("Claude & Gemini importers", () => {
     store.close();
   });
 
-  it("clusters Gemini Takeout JSON (30-min window, HTML strip) and parses MyActivity.html", async () => {
+  it("clusters Gemini Takeout JSON (10-min fallback window, HTML strip) and parses MyActivity.html", async () => {
     const { config, store } = await setupTestStore();
     const dir = await makeTempDir("gemini-");
     const jsonPath = path.join(dir, "MyActivity.json");
@@ -254,11 +229,7 @@ describe("Claude & Gemini importers", () => {
 
 describe("HTTP /api/import & iris-import CLI", () => {
   it("handles multipart uploads, tRPC sessions.get, validation errors, and CLI --help", async () => {
-    const { config, store } = await setupTestStore();
-    const target = new LocalJobsSeatbeltTarget(config);
-    const runner = new FreeHandGatewayRunner({ config, store, target });
-    const broker = new ApprovalBroker({ config, store });
-    const app = createIrisApp({ config, store, runner, broker });
+    const { store, app } = await harness.setupApp();
 
     const form = new FormData();
     form.append(
@@ -318,7 +289,7 @@ describe("HTTP /api/import & iris-import CLI", () => {
       inputPath: "a.json",
       format: "claude",
       dryRun: true,
-      archived: false,
+      archivedMode: "active_all",
       offline: true,
       json: true,
     });

@@ -3,7 +3,7 @@
   grid-template-columns: var(--sidebar-width, 260px) minmax(0, 1fr);
   height: 100dvh;
   background: var(--bg-canvas);
-  overflow: hidden;
+  overflow: clip;
   overscroll-behavior: none;
 }
 
