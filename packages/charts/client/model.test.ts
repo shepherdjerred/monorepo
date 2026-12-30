@@ -1,17 +1,44 @@
 import { describe, expect, test } from "vitest";
 import { DEMO_CATALOG_SUMMARY } from "./fixtures.ts";
 import {
+  buildChartMetadataCurlCommand,
+  buildHelmPullCommand,
+  buildHelmRepoAddCommand,
+  buildHelmShowValuesCommand,
   catalogSearchFor,
+  chartsDocumentTitle,
   computeCatalogCounts,
   expandedNamesOf,
   filterCharts,
   isFirstPartyVersion,
   latestBuildSummary,
+  nextChartSort,
   parseCatalogSummary,
   quotaMeterState,
   shortFingerprint,
+  sortCharts,
   validateCatalogSearch,
 } from "./model.ts";
+import {
+  createChartsShortcutRegistry,
+  registerChartsShortcuts,
+} from "./shortcuts.ts";
+
+function makeShortcutKey(key: string) {
+  return {
+    key,
+    code: "",
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    target: null,
+    defaultPrevented: false,
+    preventDefault: (): void => {
+      // No-op in synthetic shortcut unit test.
+    },
+  };
+}
 
 describe("charts client model", () => {
   test("classifies first-party 2.0.0-N build versions vs upstream versions", () => {
@@ -112,5 +139,95 @@ describe("charts client model", () => {
     );
     expect(roundTripped.chartCount).toBe(DEMO_CATALOG_SUMMARY.chartCount);
     expect(() => parseCatalogSummary({ invalid: true })).toThrow();
+  });
+
+  test("sorts charts by name, releases, size, and published date", () => {
+    const byReleasesDesc = sortCharts(DEMO_CATALOG_SUMMARY.charts, {
+      key: "releases",
+      direction: "desc",
+    });
+    expect(byReleasesDesc[0]?.name).toBe("delivery");
+
+    const bySizeDesc = sortCharts(DEMO_CATALOG_SUMMARY.charts, {
+      key: "size",
+      direction: "desc",
+    });
+    expect(bySizeDesc[0]?.name).toBe("argo-cd");
+
+    const byPublishedDesc = sortCharts(DEMO_CATALOG_SUMMARY.charts, {
+      key: "published",
+      direction: "desc",
+    });
+    expect(byPublishedDesc[0]?.name).toBe("delivery");
+
+    expect(nextChartSort({ key: "name", direction: "asc" }, "name")).toEqual({
+      key: "name",
+      direction: "desc",
+    });
+    expect(nextChartSort({ key: "name", direction: "asc" }, "size")).toEqual({
+      key: "size",
+      direction: "desc",
+    });
+  });
+
+  test("builds copyable Helm and metadata CLI commands and document titles", () => {
+    expect(buildHelmRepoAddCommand()).toBe(
+      "helm repo add homelab https://charts.tailnet-1a49.ts.net && helm repo update",
+    );
+    expect(buildHelmPullCommand("delivery", "2.0.0-101844")).toBe(
+      "helm pull delivery --repo https://charts.tailnet-1a49.ts.net --version 2.0.0-101844",
+    );
+    expect(buildHelmShowValuesCommand("delivery", "2.0.0-101844")).toBe(
+      "helm show values delivery --repo https://charts.tailnet-1a49.ts.net --version 2.0.0-101844",
+    );
+    expect(buildChartMetadataCurlCommand("delivery", "2.0.0-101844")).toBe(
+      "curl -fsSL https://charts.tailnet-1a49.ts.net/api/charts/delivery/2.0.0-101844",
+    );
+
+    expect(chartsDocumentTitle("all")).toBe("Catalog · Charts");
+    expect(chartsDocumentTitle("first-party")).toBe("First-party · Charts");
+    expect(chartsDocumentTitle("upstream")).toBe("Upstream mirrors · Charts");
+    expect(chartsDocumentTitle("all", "delivery")).toBe("delivery · Charts");
+  });
+
+  test("registers per-shell keyboard shortcuts and populates shortcut sheet groups", () => {
+    const registry = createChartsShortcutRegistry();
+    const calls: string[] = [];
+    const unregister = registerChartsShortcuts(registry, {
+      onFilterChange: (kind) => {
+        calls.push(`filter:${kind}`);
+      },
+      onFocusSearch: () => {
+        calls.push("search");
+      },
+      onMoveSelection: (delta) => {
+        calls.push(`move:${String(delta)}`);
+      },
+      onInspectSelected: () => {
+        calls.push("inspect");
+        return true;
+      },
+      onToggleExpandSelected: () => {
+        calls.push("expand");
+        return true;
+      },
+      onRefresh: () => {
+        calls.push("refresh");
+      },
+      onOpenShortcuts: () => {
+        calls.push("help");
+      },
+    });
+
+    const groups = registry.sheet().map((g) => g.group);
+    expect(groups).toEqual(["Navigation", "Catalog", "General"]);
+
+    expect(registry.handleKeyDown(makeShortcutKey("j"))).toBe(true);
+    expect(registry.handleKeyDown(makeShortcutKey("r"))).toBe(true);
+    expect(registry.handleKeyDown(makeShortcutKey("?"))).toBe(true);
+    expect(calls).toEqual(["move:1", "refresh", "help"]);
+
+    unregister();
+    registry.destroy();
   });
 });

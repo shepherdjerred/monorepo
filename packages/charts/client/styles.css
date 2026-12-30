@@ -4,11 +4,46 @@
  * colour and size is a `--ui-*` token.
  */
 
+.ch-toolbar-end {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-3);
+}
+
 .ch-quota {
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2);
   font-size: var(--ui-text-md);
+}
+
+.ch-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ch-sort-btn:hover,
+.ch-sort-btn[data-active] {
+  color: var(--ui-ink);
+}
+
+.ch-sort-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--ui-muted);
+}
+
+.ch-sort-btn[data-active] .ch-sort-icon {
+  color: var(--ui-accent);
 }
 
 .ch-chart-head {
@@ -23,9 +58,25 @@
   min-width: 0;
 }
 
+.ch-chart-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  text-align: left;
+  cursor: pointer;
+  justify-self: start;
+}
+
+.ch-chart-btn:hover {
+  color: var(--ui-accent);
+  text-decoration: underline;
+}
+
 .ch-desc {
   max-width: 38ch;
   overflow: hidden;
+  white-space: nowrap;
   font-size: var(--ui-text-md);
   text-overflow: ellipsis;
 }
@@ -53,4 +104,137 @@
 .ch-meta-link:hover {
   color: var(--ui-accent);
   text-decoration: underline;
+}
+
+.ch-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-space-1);
+}
+
+.ch-sheet-content {
+  display: grid;
+  gap: var(--ui-space-5);
+}
+
+.ch-digest-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.ch-cli-list {
+  display: grid;
+  gap: var(--ui-space-2);
+}
+
+.ch-cli-row,
+.ch-release-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-2);
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-line);
+  padding: var(--ui-space-2) var(--ui-space-3);
+}
+
+.ch-cli-row {
+  background: var(--ui-head);
+}
+
+.ch-cli-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ch-cli-label {
+  font-size: var(--ui-text-xs);
+}
+
+.ch-cli-cmd {
+  overflow-x: auto;
+  white-space: nowrap;
+  font-size: var(--ui-text-sm);
+  color: var(--ui-ink);
+}
+
+.ch-release-list {
+  display: grid;
+  gap: var(--ui-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ch-release-item {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ui-ink);
+  background: var(--ui-panel);
+}
+
+.ch-release-item:hover {
+  background: var(--ui-hover);
+}
+
+.ch-release-item[aria-current="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-active);
+}
+
+.ch-release-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+}
+
+.ch-release-meta {
+  font-size: var(--ui-text-sm);
+  flex-shrink: 0;
+}
+
+.ch-sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.ch-sheet-step,
+.ch-sheet-links {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.ch-step-pos {
+  font-size: var(--ui-text-sm);
+}
+
+@media (width <= 600px) {
+  .ch-desc {
+    max-width: none;
+    white-space: normal;
+  }
+
+  .ch-child-lead {
+    padding-left: 0;
+  }
+
+  .ch-toolbar-end {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ch-release-item {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

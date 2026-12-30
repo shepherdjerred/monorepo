@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
-import { CatalogWorkspace } from "./app.tsx";
+import { CatalogWorkspace } from "./catalog-workspace.tsx";
 import { DEMO_CATALOG_SUMMARY, EMPTY_CATALOG_SUMMARY } from "./fixtures.ts";
 import { SWITCHER_APPS } from "./shell.tsx";
 
@@ -141,5 +141,41 @@ describe("Charts console-ui rendering", () => {
     );
     expect(html).toContain("Showing the last known catalog. Refresh failed: ");
     expect(html).toContain('href="/charts/delivery-2.0.0-101844.tgz"');
+  });
+
+  test("renders clear filters action and sortable headers", () => {
+    const noMatchHtml = renderToStaticMarkup(
+      <CatalogWorkspace
+        catalog={Loaded.done(DEMO_CATALOG_SUMMARY)}
+        query="nonexistent-chart-xyz"
+        filter="all"
+        expandedNames={new Set()}
+        theme={theme}
+        onQueryChange={noop}
+        onFilterChange={noop}
+        onClearFilters={noop}
+        onToggleExpand={noop}
+        onRetry={noop}
+      />,
+    );
+    expect(noMatchHtml).toContain("Clear filters");
+
+    const populatedHtml = renderToStaticMarkup(
+      <CatalogWorkspace
+        catalog={Loaded.done(DEMO_CATALOG_SUMMARY)}
+        query=""
+        filter="all"
+        expandedNames={new Set()}
+        theme={theme}
+        onQueryChange={noop}
+        onFilterChange={noop}
+        onExpandAllToggle={noop}
+        onToggleExpand={noop}
+        onRetry={noop}
+      />,
+    );
+    expect(populatedHtml).toContain('aria-sort="ascending"');
+    expect(populatedHtml).toContain("Expand all");
+    expect(populatedHtml).toContain("Copy helm pull for delivery 2.0.0-101844");
   });
 });

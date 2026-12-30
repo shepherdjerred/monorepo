@@ -2,8 +2,12 @@ import { useMemo } from "react";
 import {
   FileCode2Icon,
   GlobeIcon,
+  KeyboardIcon,
   LayersIcon,
   PackageCheckIcon,
+  PackageIcon,
+  RefreshCwIcon,
+  TerminalIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -11,11 +15,16 @@ import {
   Chip,
   ConsoleCommandPalette,
   ConsoleShell,
-  createCommandPaletteStore,
   HeaderBar,
+  IconButton,
+  ShortcutSheet,
   SidebarGroup,
   SidebarItem,
+  ToastProvider,
+  createCommandPaletteStore,
+  toast,
   type PaletteSections,
+  type ShortcutRegistry,
   type SidebarLinkProps,
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
@@ -27,7 +36,12 @@ import {
   CONSOLE_LINKS,
   PLATFORM_SURFACES,
 } from "@shepherdjerred/ops-model/tool-links.ts";
-import type { CatalogCounts, CatalogFilter } from "./model.ts";
+import {
+  buildHelmRepoAddCommand,
+  type CatalogCounts,
+  type CatalogFilter,
+  type ChartSummaryItem,
+} from "./model.ts";
 
 const SWITCHER_CURRENT = { label: "Charts", mark: "ch" } as const;
 const PALETTE_LABEL = "Search Charts and platform";
@@ -50,8 +64,14 @@ export const CATALOG_FILTER_OPTIONS: readonly {
 
 export function ChartsHeader({
   catalogRevision,
+  isFetching = false,
+  onRefresh,
+  onOpenShortcuts,
 }: {
   readonly catalogRevision: number | null;
+  readonly isFetching?: boolean;
+  readonly onRefresh?: (() => void) | undefined;
+  readonly onOpenShortcuts?: (() => void) | undefined;
 }): React.JSX.Element {
   return (
     <HeaderBar
@@ -62,6 +82,21 @@ export function ChartsHeader({
       actions={
         <>
           <Chip>Read-only</Chip>
+          {onRefresh === undefined ? null : (
+            <IconButton
+              icon={RefreshCwIcon}
+              label="Refresh catalog (r)"
+              disabled={isFetching}
+              onClick={onRefresh}
+            />
+          )}
+          {onOpenShortcuts === undefined ? null : (
+            <IconButton
+              icon={KeyboardIcon}
+              label="Keyboard shortcuts (?)"
+              onClick={onOpenShortcuts}
+            />
+          )}
           <Button nativeButton={false} render={<a href="/index.yaml" />}>
             <FileCode2Icon aria-hidden="true" />
             index.yaml
@@ -143,23 +178,76 @@ function createChartsNav(
   return (close) => <ChartsNav {...props} onClose={close} />;
 }
 
+async function copyHelmRepoAdd(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(buildHelmRepoAddCommand());
+    toast.notify("Copied helm repo add command");
+  } catch {
+    toast.error("Copy failed");
+  }
+}
+
 /** The app frame: sidebar on desktop, top bar and drawer on a phone. */
 export function ChartsShell({
   counts,
   filter,
+  charts,
   theme,
+  shortcutRegistry,
+  shortcutsOpen = false,
+  onShortcutsOpenChange,
   onFilterChange,
+  onInspectChart,
   children,
 }: {
   readonly counts: CatalogCounts;
   readonly filter: CatalogFilter;
+  readonly charts?: readonly ChartSummaryItem[];
   readonly theme: ThemeStore;
+  readonly shortcutRegistry?: ShortcutRegistry | undefined;
+  readonly shortcutsOpen?: boolean;
+  readonly onShortcutsOpenChange?: ((open: boolean) => void) | undefined;
   readonly onFilterChange: (next: CatalogFilter) => void;
+  readonly onInspectChart?: ((name: string) => void) | undefined;
   readonly children: React.ReactNode;
 }): React.JSX.Element {
   const railStatus = useHubRailStatus();
-  const localSections = useMemo<PaletteSections<undefined>>(
-    () => [
+  const localSections = useMemo<PaletteSections<undefined>>(() => {
+    const sections: {
+      readonly heading: string;
+      readonly items: PaletteSections<undefined>[number]["items"];
+    }[] = [];
+
+    if (
+      onInspectChart !== undefined &&
+      charts !== undefined &&
+      charts.length > 0
+    ) {
+      sections.push({
+        heading: "Charts",
+        items: charts.map((chart) => ({
+          id: `charts:chart:${chart.name}`,
+          label: chart.name,
+          detail: chart.latestVersion,
+          ...(chart.description === ""
+            ? {}
+            : { description: chart.description }),
+          keywords: [
+            chart.kind,
+            chart.latestAppVersion,
+            ...chart.releases.map((r) => r.version),
+          ]
+            .filter((part) => part !== "")
+            .join(" "),
+          icon: chart.kind === "first-party" ? PackageIcon : GlobeIcon,
+          run: () => {
+            onInspectChart(chart.name);
+          },
+        })),
+      });
+    }
+
+    sections.push(
       {
         heading: "Catalog filters",
         items: CATALOG_FILTER_OPTIONS.map((option) => ({
@@ -175,6 +263,15 @@ export function ChartsShell({
         heading: "Repository",
         items: [
           {
+            id: "charts:copy-repo-add",
+            label: "Copy helm repo add command",
+            detail: "helm repo add homelab …",
+            icon: TerminalIcon,
+            run: () => {
+              void copyHelmRepoAdd();
+            },
+          },
+          {
             id: "charts:index-yaml",
             label: "Open Helm index.yaml",
             detail: "/index.yaml",
@@ -188,11 +285,13 @@ export function ChartsShell({
           },
         ],
       },
-    ],
-    [onFilterChange],
-  );
+    );
+
+    return sections;
+  }, [charts, onFilterChange, onInspectChart]);
+
   return (
-    <>
+    <ToastProvider>
       <ConsoleCommandPalette
         store={paletteStore}
         currentAppId="charts"
@@ -202,6 +301,14 @@ export function ChartsShell({
         fetchSearch={hubFederatedSearch}
         label={PALETTE_LABEL}
       />
+      {shortcutRegistry === undefined ||
+      onShortcutsOpenChange === undefined ? null : (
+        <ShortcutSheet
+          registry={shortcutRegistry}
+          open={shortcutsOpen}
+          onOpenChange={onShortcutsOpenChange}
+        />
+      )}
       <ConsoleShell
         app={SWITCHER_CURRENT}
         currentAppId="charts"
@@ -215,6 +322,6 @@ export function ChartsShell({
       >
         {children}
       </ConsoleShell>
-    </>
+    </ToastProvider>
   );
 }
