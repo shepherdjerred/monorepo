@@ -1533,7 +1533,7 @@
     "packages/toolkit/src/commands/edge/format.ts": 479,
     "packages/toolkit/src/commands/edge/index.ts": 407,
     "packages/toolkit/src/commands/forum-watch.ts": 408,
-    "packages/toolkit/src/commands/incident/record.ts": 460,
+    "packages/toolkit/src/commands/incident/record.ts": 443,
     "packages/toolkit/src/commands/pr/land-git-spice.ts": 450,
     "packages/toolkit/src/commands/pr/land.ts": 439,
     "packages/toolkit/src/commands/security/records.ts": 496,

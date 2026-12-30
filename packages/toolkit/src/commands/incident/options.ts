@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { entityRefToIncidentLink } from "@shepherdjerred/ops-clients/entity-link/index.ts";
 import {
   IncidentLinkInputSchema,
   IncidentSystemSchema,
@@ -160,13 +161,16 @@ export function positiveInt(
   return parsed.data;
 }
 
-/** `--link kind=ref[,url]`, e.g. `pr=5144,https://github.com/o/r/pull/5144`. */
+/** `--link <entity-ref>` or `--link kind=ref[,url]`, e.g. `AI-123` or `pr=5144,https://github.com/o/r/pull/5144`. */
 export function parseLink(value: string): IncidentLinkInput {
   const equals = value.indexOf("=");
-  if (equals <= 0)
+  if (equals <= 0) {
+    const entityLink = entityRefToIncidentLink(value);
+    if (entityLink !== null) return entityLink;
     throw new IncidentUsageError(
-      `--link ${value}: expected kind=ref[,url] (kinds: pr, pipeline, alert, tracker-issue, forum-thread, delivery-deployment, commit, url)`,
+      `--link ${value}: expected <entity-ref> (e.g. AI-123, PR-7895, INC-45, FM-1125, EXP-7, ERR-9, SEC-3, MB-1216, go/foo) or kind=ref[,url] (kinds: pr, pipeline, alert, tracker-issue, forum-thread, delivery-deployment, commit, url)`,
     );
+  }
   const kind = value.slice(0, equals);
   const rest = value.slice(equals + 1);
   const comma = rest.indexOf(",http");
@@ -182,6 +186,35 @@ export function parseLink(value: string): IncidentLinkInput {
       `--link ${value}: ${parsed.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join("; ")}`,
     );
   return parsed.data;
+}
+
+/** `link --link <entity-ref|kind=ref[,url]>` or `link --kind K --ref R [--url U] [--title T]`. */
+export function linkFromOptions(options: IncidentOptions): IncidentLinkInput {
+  const rawLinks = options.link ?? [];
+  if (rawLinks.length > 1)
+    throw new IncidentUsageError("link takes at most one --link");
+  const shorthand = rawLinks[0];
+  if (
+    shorthand !== undefined &&
+    (options.kind !== undefined || options.ref !== undefined)
+  )
+    throw new IncidentUsageError("Use either --link or --kind/--ref, not both");
+  const base =
+    shorthand === undefined
+      ? parseLink(
+          `${requireValue(options.kind, "--kind")}=${requireValue(options.ref, "--ref")}`,
+        )
+      : parseLink(shorthand);
+  const link = IncidentLinkInputSchema.safeParse({
+    ...base,
+    ...(options.url === undefined ? {} : { url: options.url }),
+    ...(options.title === undefined ? {} : { title: options.title }),
+  });
+  if (!link.success)
+    throw new IncidentUsageError(
+      `link: ${link.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join("; ")}`,
+    );
+  return link.data;
 }
 
 export function suspectOf(

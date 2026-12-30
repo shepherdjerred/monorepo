@@ -1,7 +1,9 @@
+import { entityRefToExperimentLink } from "@shepherdjerred/ops-clients/entity-link/index.ts";
 import type { CreateExperimentSchema } from "@shepherdjerred/experiments/contract";
 import type { z } from "zod";
 
 export const LINK_OPTIONS = {
+  link: { type: "string" },
   tracker: { type: "string" },
   flag: { type: "string" },
   "link-url": { type: "string" },
@@ -12,6 +14,7 @@ export type InlineFlagValues = {
   readonly file?: string | undefined;
   readonly owner?: string | undefined;
   readonly start: boolean;
+  readonly link?: string | undefined;
   readonly tracker?: string | undefined;
   readonly flag?: string | undefined;
   readonly "link-url"?: string | undefined;
@@ -26,6 +29,7 @@ export type InlineFlagValues = {
 };
 
 const ALL_INLINE_KEYS = [
+  "link",
   "tracker",
   "flag",
   "link-url",
@@ -45,9 +49,16 @@ const ALLOWED_INLINE_KEYS: Readonly<
   Record<string, ReadonlySet<InlineFlagKey>>
 > = {
   discard: new Set<InlineFlagKey>(["reason"]),
-  link: new Set<InlineFlagKey>(["tracker", "flag", "link-url", "label"]),
+  link: new Set<InlineFlagKey>([
+    "link",
+    "tracker",
+    "flag",
+    "link-url",
+    "label",
+  ]),
   evidence: new Set<InlineFlagKey>([
     "note",
+    "link",
     "tracker",
     "flag",
     "link-url",
@@ -120,22 +131,35 @@ function parseInlineLink(
   values: InlineFlagValues,
   required: boolean,
 ): Record<string, unknown> | undefined {
+  const hasEntity = values.link !== undefined;
   const hasTracker = values.tracker !== undefined;
   const hasFlag = values.flag !== undefined;
-  const hasUrl = values["link-url"] !== undefined || values.label !== undefined;
-  const kindCount = Number(hasTracker) + Number(hasFlag) + Number(hasUrl);
+  const hasUrl =
+    values["link-url"] !== undefined ||
+    (!hasEntity && values.label !== undefined);
+  const kindCount =
+    Number(hasEntity) + Number(hasTracker) + Number(hasFlag) + Number(hasUrl);
   if (kindCount === 0) {
     if (required) {
       throw new Error(
-        "Supply --file <path|-> or one of --tracker <ISSUE>, --flag <deployment:key>, or --link-url <url> --label <text>.",
+        "Supply --file <path|-> or one of --link <entity-ref>, --tracker <ISSUE>, --flag <deployment:key>, or --link-url <url> --label <text>.",
       );
     }
     return undefined;
   }
   if (kindCount > 1) {
     throw new Error(
-      "Supply only one link kind (--tracker, --flag, or --link-url with --label).",
+      "Supply only one link kind (--link, --tracker, --flag, or --link-url with --label).",
     );
+  }
+  if (hasEntity) {
+    const resolved = entityRefToExperimentLink(values.link ?? "", values.label);
+    if (resolved === null) {
+      throw new Error(
+        `Invalid --link entity reference ${values.link ?? ""}; expected e.g. AI-123, INC-45, EXP-7, ERR-9, SEC-3, FM-1125, PR-7895, MB-1216, or go/foo.`,
+      );
+    }
+    return resolved;
   }
   if (hasTracker) return { kind: "tracker", issue: values.tracker };
   if (hasFlag) return parseFlagLink(values.flag ?? "");
