@@ -36,7 +36,6 @@ A camp is removed when no member comes online for long enough; its claims become
 Active days never go down, so a camp's protection only rises. A warning appears during the last two days. Run `/camp` to see your camp's active days and how long remains.
 
 <div><storm-media data-manifest="/media/camp-overview/media.json"><figure><img alt="Your camp reports its members, claimed chunks, and activity window." src="/media/camp-overview/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Your camp reports its members, claimed chunks, and activity window.</figcaption></figure></storm-media></div>
-<p><a href="/media/camp-overview/annotated.webp" download>Download annotated image</a></p>
 
 ## Grow into a town
 

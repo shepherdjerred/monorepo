@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/bank-shelf-types/original.webp",
-  "poster": "/media/bank-shelf-types/poster.webp",
+  "poster": "/media/bank-shelf-types/original.webp",
   "alt": "A shelf sign accepts cobblestone and oak planks on separate lines",
   "caption": "Name one accepted item on each nonempty line below [Shelf].",
   "annotations": []

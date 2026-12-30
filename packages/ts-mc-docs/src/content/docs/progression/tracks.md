@@ -8,7 +8,6 @@ Tracks unlock abilities you buy with crystals. `/perks` opens the tracks menu: e
 To use chat instead (on Bedrock, for example), `/perks text` lists your levels and next prices, and `/perks info <track>` shows a track's levels. Buy its next level with `/perks buy <track>`; repeat the command within 30 seconds to confirm.
 
 <div><storm-media data-manifest="/media/perks-mechanic/media.json"><figure><img alt="The Mechanic detail lists the builds unlocked at each level." src="/media/perks-mechanic/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The Mechanic detail lists the builds unlocked at each level.</figcaption></figure></storm-media></div>
-<p><a href="/media/perks-mechanic/annotated.webp" download>Download annotated image</a></p>
 
 Your first purchase selects your **primary track**. Other tracks cannot rise above its level, and changing the primary requires an administrator reset. Choose the one you want to lead with care. Levels must be bought in order, and after any purchase there is a 24-hour wait before buying another level in any track.
 

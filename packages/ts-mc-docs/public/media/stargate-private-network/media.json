@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/stargate-private-network/original.webp",
-  "poster": "/media/stargate-private-network/poster.webp",
+  "poster": "/media/stargate-private-network/original.webp",
   "alt": "Creating a private Stargate network",
   "caption": "Create a private network before naming it on your gate signs.",
   "annotations": []

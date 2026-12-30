@@ -5,7 +5,7 @@ description: Find and recover your belongings after dying.
 
 When you die, your item drops usually go into a grave, shown as a player head near your death location on land where you can build. After a death in lava or the void, it can appear where you last stood safely. If no suitable place for a grave is available, items drop normally instead. Experience still drops as ordinary experience orbs.
 
-![A player-head grave on safe ground after a lava death.](/screenshots/grave-lava.webp)
+![A player-head grave on safe ground after a lava death.](/media/grave-lava/original.webp)
 
 The player head in the center is a grave. Check the surroundings before approaching, since a grave may appear near hazards.
 

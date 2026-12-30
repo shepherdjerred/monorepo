@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/cooking-pot/original.webp",
-  "poster": "/media/cooking-pot/poster.webp",
+  "poster": "/media/cooking-pot/original.webp",
   "alt": "A cooking-pot sign attached to stone with a magma block directly below the sign",
   "caption": "Put the heat source one or two blocks directly below the sign.",
   "annotations": []

@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import sharp from "sharp";
 import { z } from "zod";
 import {
+  publicMediaFiles,
   PublicMediaSchema,
   type PublicMedia,
   type Presentation,
@@ -27,12 +28,6 @@ export type CatalogIssue = {
   file: string;
   message: string;
 };
-export const mediaFiles = (media: PublicMedia) => [
-  "media.json",
-  "poster.webp",
-  media.kind === "image" ? "original.webp" : "clip.mp4",
-  media.kind === "image" ? "annotated.webp" : "annotated.mp4",
-];
 
 /** Never follow linked directories or files into private capture data. */
 export async function publicFile(root: string, relative: string) {
@@ -124,7 +119,7 @@ function validatePresentation(media: PublicMedia, authored: Presentation) {
 
 async function validateFiles(media: PublicMedia, publicRoot: string) {
   let video: Awaited<ReturnType<typeof probeVideo>> | undefined;
-  for (const name of mediaFiles(media)) {
+  for (const name of publicMediaFiles(media)) {
     const file = `media/${media.name}/${name}`;
     const target = await publicFile(publicRoot, file);
     if (name.endsWith(".webp")) {
@@ -169,7 +164,7 @@ export async function auditCatalog(
           await Bun.file(await publicFile(publicRoot, file)).json(),
         );
         validatePresentation(media, authored);
-        const files = mediaFiles(media);
+        const files = publicMediaFiles(media);
         await validateFiles(media, publicRoot);
         entries.push({ scenario: scenario.id, media, files });
       } catch (error) {

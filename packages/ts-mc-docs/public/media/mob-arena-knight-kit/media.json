@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/mob-arena-knight-kit/original.webp",
-  "poster": "/media/mob-arena-knight-kit/poster.webp",
+  "poster": "/media/mob-arena-knight-kit/original.webp",
   "alt": "The actual starter Knight kit appears in the player's arena inventory.",
   "caption": "Knight starts with close-range equipment; arena gear stays inside the arena.",
   "annotations": []

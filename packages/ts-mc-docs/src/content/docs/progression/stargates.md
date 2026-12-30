@@ -9,7 +9,7 @@ Stargates connect destinations through sign-and-button portals. Right-click a ga
 
 From Welcome Plaza, take the steps toward town and turn right into the side court. The World Gate travels to the 2026, 2015, and 2016 worlds, Skylands, and Creative. The selected destination appears in chat when you use the sign. Press the button on the other side of the frame to open the gate.
 
-![An overlook on one of Skylands' floating islands.](/screenshots/skylands.webp)
+![An overlook on one of Skylands' floating islands.](/media/skylands/original.webp)
 
 ## Player-built gates
 

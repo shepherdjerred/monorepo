@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/creative-merged-plots/original.webp",
-  "poster": "/media/creative-merged-plots/poster.webp",
+  "poster": "/media/creative-merged-plots/original.webp",
   "alt": "The player's two neighboring Creative plots are joined through the ordinary merge command.",
   "caption": "Claim both neighboring plots, then use /creative merge with the adjacent plot ID.",
   "annotations": []

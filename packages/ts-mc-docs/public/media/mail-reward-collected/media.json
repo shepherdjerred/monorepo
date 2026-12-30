@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/mail-reward-collected/original.webp",
-  "poster": "/media/mail-reward-collected/poster.webp",
+  "poster": "/media/mail-reward-collected/original.webp",
   "alt": "The mailbox has no pending reward deliveries after the selected eight iron ingots reach the player's hotbar.",
   "caption": "The selected delivery is saved into your inventory; make room before claiming large deliveries.",
   "annotations": []

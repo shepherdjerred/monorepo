@@ -13,6 +13,7 @@ export function mediaFigure(manifest: PublicMedia): string {
 }
 
 export function mediaMarkup(manifest: PublicMedia): string {
+  if (manifest.annotations.length === 0) return mediaFigure(manifest);
   const download = `/media/${manifest.name}/${manifest.kind === "video" ? "annotated.mp4" : "annotated.webp"}`;
   return `${mediaFigure(manifest)}\n<p><a href="${download}" download>Download annotated ${manifest.kind}</a></p>`;
 }

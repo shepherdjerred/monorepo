@@ -2,7 +2,7 @@ import { cp, lstat, mkdir, readdir, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { PublicMediaSchema } from "#protocol/media.ts";
+import { publicMediaFiles, PublicMediaSchema } from "#protocol/media.ts";
 import { mediaMarkup } from "#protocol/media-markup.ts";
 import type { CaptureRun } from "#protocol/capture-run.ts";
 import { sha256 } from "./media.ts";
@@ -130,12 +130,7 @@ export async function exportMedia(
     );
     if (manifest.name !== capture.name)
       throw new Error("Rendered media identity differs from its capture");
-    const files = [
-      "media.json",
-      "poster.webp",
-      manifest.kind === "video" ? "clip.mp4" : "original.webp",
-      manifest.kind === "video" ? "annotated.mp4" : "annotated.webp",
-    ];
+    const files = publicMediaFiles(manifest);
     for (const file of files) {
       const expected = derivation.outputs.find(
         (output) => output.file === file,

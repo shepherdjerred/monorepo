@@ -5,7 +5,7 @@ description: Get oriented at the windmill and find the people and services at Sp
 
 You arrive at the windmill in Spawn. Use `/spawn` to return, and `/guide` to reopen your welcome book. Spawn is PvP-free and its historical towns are protected.
 
-![The path from the windmill looks over wheat fields toward Spawn.](/screenshots/spawn-town.webp)
+![The path from the windmill looks over wheat fields toward Spawn.](/media/spawn-town/original.webp)
 
 Anna stands at the Welcome Plaza. Speak to her for a daily crystal reward, and talk to other townsfolk for quests. `/quests` opens your journal and `/bal` shows your crystals. At the windmill's emerald block, Storm Shards can upgrade equipment while it rains.
 

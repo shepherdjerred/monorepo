@@ -31,7 +31,7 @@ Not sure which edition you have? Look at the name on your launcher or the game's
 3. Name the server **The Storm** and enter **`ts-mc.net`** as the **Server Address**.
 4. Choose **Done**, select The Storm in the list, and choose **Join Server**.
 
-![The Java multiplayer screen with The Storm in the server list and the Join Server and Add Server buttons below.](/screenshots/java-multiplayer-list.webp)
+![The Java multiplayer screen with The Storm in the server list and the Join Server and Add Server buttons below.](/media/java-multiplayer-list/original.webp)
 
 Java finds the port automatically. If your game can't reach `ts-mc.net`, enter **`mc.ts-mc.net:25565`** instead.
 

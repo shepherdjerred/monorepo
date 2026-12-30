@@ -9,7 +9,7 @@ The quest board offers each player three daily quests and one weekly quest.
 2. Check `/quests` for your active objectives. Nearby players with the same active kill or pickup objective can share credit.
 3. Return to the board NPC to hand in your progress and collect the quest reward.
 
-![Tamsin's quest-board conversation lists daily and weekly task offers.](/screenshots/quest-board.webp)
+![Tamsin's quest-board conversation lists daily and weekly task offers.](/media/quest-board/original.webp)
 
 Your available tasks and quantities change with the reset.
 

@@ -6,7 +6,6 @@ description: Talk to players, read deliveries, and find help on The Storm.
 Chat channels let you talk to the whole server or a smaller group. Use `/channels` to see the channels available to you, and `/channels hide <channel>` or `/channels show <channel>` to control what you see. `/g` selects Global and `/war` selects War chat. Town chat is available to town members when that channel is enabled; `/channels` explains any current restriction.
 
 <div><storm-media data-manifest="/media/chat-channels/media.json"><figure><img alt="The channel list shows which conversations are visible and where you are speaking." src="/media/chat-channels/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The channel list shows which conversations are visible and where you are speaking.</figcaption></figure></storm-media></div>
-<p><a href="/media/chat-channels/annotated.webp" download>Download annotated image</a></p>
 
 Use `/msg <player> <message>` for a private message to an online player and `/r <message>` to reply. `/ignore <player>` (or `/block <player>`) hides a player's chat and private messages (even if they are offline), mutes them in [voice chat](/community/voice-chat/), and stops their teleport requests and payment notices from reaching you; their payments still arrive. `/ignorelist` shows who you ignore, and `/unignore <player>` (or `/unblock <player>`) reverses it. Hiding a channel changes what you see, not which channel you send to.
 

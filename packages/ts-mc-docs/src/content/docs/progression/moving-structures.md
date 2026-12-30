@@ -10,7 +10,6 @@ Mechanic II can build these structures. Anyone with interaction permission can u
 Place signs in the same vertical column, no more than 128 blocks apart. Use `[Lift Up]` to travel upward, `[Lift Down]` to travel downward, or `[Lift]` for a stop. Right-click the appropriate sign to travel to the next stop in that direction.
 
 <div><storm-media data-manifest="/media/elevator-layout/media.json"><figure><img alt="Two vertically aligned lift signs with a safe platform at each stop" src="/media/elevator-layout/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Align the signs vertically and leave room to stand at each floor.</figcaption></figure></storm-media></div>
-<p><a href="/media/elevator-layout/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/elevator-travel/media.json"><figure><video controls muted playsinline preload="metadata" poster="/media/elevator-travel/poster.webp" aria-label="Using the elevator to travel up and return to ground level" src="/media/elevator-travel/clip.mp4" width="1280" height="720"></video><figcaption>The signs move the player between aligned stops.</figcaption></figure></storm-media></div>
 <p><a href="/media/elevator-travel/annotated.mp4" download>Download annotated video</a></p>
@@ -23,10 +22,8 @@ Place signs in the same vertical column, no more than 128 blocks apart. Use `[Li
 4. Right-click with an empty hand to toggle the walkway. Add matching planks beside both ends to widen it by up to two blocks on each side.
 
 <div><storm-media data-manifest="/media/bridge-retracted/media.json"><figure><img alt="The moving bridge is retracted, leaving a gap between its matching ends" src="/media/bridge-retracted/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Matching Bridge signs control the gap between the fixed ends.</figcaption></figure></storm-media></div>
-<p><a href="/media/bridge-retracted/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/bridge-extended/media.json"><figure><img alt="Bridge planks span the five spaces between its fixed ends" src="/media/bridge-extended/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Activating either sign extends the walkway across the gap.</figcaption></figure></storm-media></div>
-<p><a href="/media/bridge-extended/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/moving-bridge/media.json"><figure><video controls muted playsinline preload="metadata" poster="/media/moving-bridge/poster.webp" aria-label="A sign-controlled bridge opens and closes over a trench" src="/media/moving-bridge/clip.mp4" width="1280" height="720"></video><figcaption>Right-click either Bridge sign to toggle the moving section.</figcaption></figure></storm-media></div>
 <p><a href="/media/moving-bridge/annotated.mp4" download>Download annotated video</a></p>

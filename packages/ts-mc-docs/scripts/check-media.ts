@@ -1,6 +1,9 @@
 import path from "node:path";
 import { file, Glob } from "bun";
-import { PublicMediaSchema } from "@shepherdjerred/mc-harness/protocol/media.ts";
+import {
+  publicMediaFiles,
+  PublicMediaSchema,
+} from "@shepherdjerred/mc-harness/protocol/media.ts";
 
 const root = path.resolve(import.meta.dirname, "..");
 const publicRoot = path.join(root, "public");
@@ -13,13 +16,10 @@ for await (const entry of new Glob("media/*/media.json").scan(publicRoot)) {
   const base = `media/${manifest.name}`;
   if (relative !== `${base}/media.json`)
     throw new Error(`Media directory differs from manifest: ${relative}`);
-  for (const name of [
-    manifest.src.slice(1),
-    manifest.poster.slice(1),
-    `${base}/${manifest.kind === "video" ? "annotated.mp4" : "annotated.webp"}`,
-  ]) {
-    if (!(await file(path.join(publicRoot, name)).exists()))
-      throw new Error(`Missing media derivative: ${name}`);
+  for (const name of publicMediaFiles(manifest)) {
+    const filePath = `${base}/${name}`;
+    if (!(await file(path.join(publicRoot, filePath)).exists()))
+      throw new Error(`Missing media derivative: ${filePath}`);
   }
   manifests.add(`/${relative}`);
 }

@@ -28,7 +28,7 @@ Use `/lock info` to check the owner and current access. To name a helper, choose
 
 You can use `30m` or `1d` with any of these choices, or leave off the duration. `/lock untrust Frog` removes the named invitation. If Frog is also a friend, shares your town or has another way in, check the remaining access before you finish.
 
-![Lock information shows the demonstration container's owner, trusted players, and access options.](/screenshots/lock-info.webp)
+![Lock information shows the demonstration container's owner, trusted players, and access options.](/media/lock-private/original.webp)
 
 The message identifies the container's owner and describes its access and options. A container held by staff shows staff custody instead.
 
@@ -66,7 +66,6 @@ Your locked dispenser, dropper or crafter can run without an extra switch when e
 Hoppers, droppers, crafters, and hopper or chest minecarts move items between your own locks and the blocks you placed without any extra setting. A minecart remembers who put it down, so your own hopper minecart loads from and unloads into your locks; one a dispenser put down belongs to nobody. Items also move between town or camp mates' locks while each lock is shared with that town or camp. When a lock stops a transfer, the owner of each container involved is told why, at most once every ten minutes for the same spot. To let items move between containers owned by different players, or into a container nobody placed, use `/lock hopper on` on each locked container involved. Use `/lock hopperin on` or `/lock hopperout on` to allow only transfers in or out, respectively.
 
 <div><storm-media data-manifest="/media/lock-trusted/media.json"><figure><img alt="Lock information lists MapleFox with manage access" src="/media/lock-trusted/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Manage access lets a trusted player open and break the locked container.</figcaption></figure></storm-media></div>
-<p><a href="/media/lock-trusted/annotated.webp" download>Download annotated image</a></p>
 
 ## Choose a lock type
 
@@ -86,19 +85,14 @@ To open a password lock, interact with it and type the password in chat when pro
 <details><summary>Example messages for each lock type</summary>
 
 <div><storm-media data-manifest="/media/lock-private/media.json"><figure><img alt="A private lock names its owner and blocks untrusted players." src="/media/lock-private/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>A private lock names its owner and blocks untrusted players.</figcaption></figure></storm-media></div>
-<p><a href="/media/lock-private/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/lock-public/media.json"><figure><img alt="A public lock allows anyone to use the container." src="/media/lock-public/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>A public lock allows anyone to use the container.</figcaption></figure></storm-media></div>
-<p><a href="/media/lock-public/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/lock-donation/media.json"><figure><img alt="A donation lock lets visitors add items without taking them." src="/media/lock-donation/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>A donation lock lets visitors add items without taking them.</figcaption></figure></storm-media></div>
-<p><a href="/media/lock-donation/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/lock-supply/media.json"><figure><img alt="A supply lock lets visitors take items without adding them." src="/media/lock-supply/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>A supply lock lets visitors take items without adding them.</figcaption></figure></storm-media></div>
-<p><a href="/media/lock-supply/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/lock-display/media.json"><figure><img alt="A display lock lets visitors look without moving items." src="/media/lock-display/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>A display lock lets visitors look without moving items.</figcaption></figure></storm-media></div>
-<p><a href="/media/lock-display/annotated.webp" download>Download annotated image</a></p>
 
 </details>
 

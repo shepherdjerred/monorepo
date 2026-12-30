@@ -58,8 +58,13 @@ async function reviewEntry(
   const frames =
     video === undefined ? [0] : sampleFrames(video.frames, m.annotations);
   const pictures: string[] = [];
-  const annotated = m.kind === "image" ? "annotated.webp" : "annotated.mp4";
   const original = m.kind === "image" ? "original.webp" : "clip.mp4";
+  const annotated =
+    m.annotations.length > 0
+      ? m.kind === "image"
+        ? "annotated.webp"
+        : "annotated.mp4"
+      : original;
   for (const frame of frames) {
     const timestamp = frame / 30;
     const file = `${m.name}-${frame.toString()}.png`;

@@ -73,12 +73,7 @@ describe("capture export", () => {
       const snippets = await exportMedia(run, rendered, docs);
       expect(snippets[0]).toContain("&lt;&quot;tag&quot;&gt;");
       const exported = await readdir(path.join(docs, "media/example"));
-      expect(exported.toSorted()).toEqual([
-        "annotated.webp",
-        "media.json",
-        "original.webp",
-        "poster.webp",
-      ]);
+      expect(exported.toSorted()).toEqual(["media.json", "original.webp"]);
       await exportMedia(run, rendered, docs);
       expect(await readdir(path.join(root, "exports-before"))).toHaveLength(1);
       expect(
