@@ -20,3 +20,17 @@ model ManualLink {
 
   @@map("manual_links")
 }
+
+model ManualLinkAudit {
+  id                Int      @id @default(autoincrement())
+  short             String
+  action            String
+  actor             String   @default("")
+  previousTargetUrl String?  @map("previous_target_url")
+  targetUrl         String?  @map("target_url")
+  occurredAt        DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  @@index([short, id(sort: Desc)])
+  @@index([id(sort: Desc)])
+  @@map("manual_link_audit_events")
+}

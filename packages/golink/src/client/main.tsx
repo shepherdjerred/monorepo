@@ -11,7 +11,11 @@ import {
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
 import { createGolinkRouter, missingSlugUrl } from "./router.tsx";
-import { createGolinkTRPCClient, TRPCProvider } from "./trpc.ts";
+import {
+  connectGolinkLiveUpdates,
+  createGolinkTRPCClient,
+  TRPCProvider,
+} from "./trpc.ts";
 import "./styles.css";
 
 const root = document.querySelector("#root");
@@ -33,6 +37,7 @@ migrateLegacyThemeInBrowser("golink-theme");
 const theme = createThemeStore();
 const queryClient = createConsoleQueryClient();
 const trpcClient = createGolinkTRPCClient();
+connectGolinkLiveUpdates(queryClient, trpcClient);
 const router = createGolinkRouter(theme);
 
 createRoot(root, { onCaughtError: reportCaughtConsoleError }).render(

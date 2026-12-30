@@ -6,19 +6,33 @@ import {
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
+  AuditHistoryInputSchema,
+  AuditHistoryResponseSchema,
   LinkItemSchema,
   LinksDirectoryResponseSchema,
   ShortSlugSchema,
   UpsertManualLinkInputSchema,
   type Viewer,
 } from "#shared/contract.ts";
+import { golinkChangeStream, type GolinkChangeBus } from "./change-bus.ts";
 import { LinksError, type LinksService } from "./links-service.ts";
 
 export type GolinkContext = ConsoleTRPCContext & {
   readonly links: LinksService;
+  readonly changes: GolinkChangeBus;
 };
 
 const { router, publicProcedure } = createConsoleTRPC<GolinkContext>();
+
+const viewerProcedure = publicProcedure.use(async ({ ctx, next }) => {
+  if (ctx.identity.kind !== "viewer") {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Authenticated Tailscale identity required.",
+    });
+  }
+  return next({ ctx });
+});
 
 /** Tailscale identity as the directory shows it; anyone else is anonymous. */
 export function viewerOf(identity: ConsoleIdentity): Viewer {
@@ -63,8 +77,21 @@ export const golinkRouter = router({
       .input(z.object({ short: ShortSlugSchema }))
       .output(z.object({ deleted: z.literal(true) }))
       .mutation(async ({ ctx, input }) =>
-        translate(async () => ctx.links.remove(input.short)),
+        translate(async () =>
+          ctx.links.remove(input.short, viewerOf(ctx.identity)),
+        ),
       ),
+    /** Keyset-paginated audit history for manual link writes, newest first. */
+    history: publicProcedure
+      .input(AuditHistoryInputSchema.optional())
+      .output(AuditHistoryResponseSchema)
+      .query(async ({ ctx, input }) => ctx.links.history(input ?? {})),
+  }),
+  events: router({
+    /** Live stream of committed manual link changes over SSE (`httpSubscriptionLink`). */
+    changes: viewerProcedure.subscription(({ ctx, signal }) =>
+      golinkChangeStream(ctx.changes, signal),
+    ),
   }),
 });
 

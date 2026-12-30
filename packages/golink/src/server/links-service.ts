@@ -6,12 +6,14 @@ import {
 } from "#domain/resolver.ts";
 import type { ManualLinkRepository } from "#infrastructure/db.ts";
 import type { GolinkMetrics } from "#infrastructure/telemetry.ts";
-import type {
-  LinkItem,
-  LinksDirectoryResponse,
-  UpsertManualLinkInput,
-  Viewer,
+import {
+  normalizeShortSlug,
+  type LinkItem,
+  type LinksDirectoryResponse,
+  type UpsertManualLinkInput,
+  type Viewer,
 } from "#shared/contract.ts";
+import type { GolinkChangeBus } from "./change-bus.ts";
 
 export type LinksServiceDeps = {
   readonly repo: ManualLinkRepository;
@@ -21,6 +23,7 @@ export type LinksServiceDeps = {
   readonly dynamicAliasesEnabled: () => Promise<boolean>;
   readonly writesEnabled: () => Promise<boolean>;
   readonly metrics: GolinkMetrics;
+  readonly changes?: GolinkChangeBus;
 };
 
 /** A request the directory refuses; REST and tRPC map `kind` to their codes. */
@@ -81,7 +84,8 @@ export function createLinksService(deps: LinksServiceDeps) {
       viewer: Viewer,
     ): Promise<LinkItem> {
       await requireWrites();
-      const saved = await deps.repo.upsert(input, viewer.login ?? "manual");
+      const actor = viewer.login ?? "manual";
+      const saved = await deps.repo.upsert(input, actor);
       const shadows = computeManualShadows({
         short: saved.short,
         ingressHosts: deps.getIngressHosts(),
@@ -96,13 +100,55 @@ export function createLinksService(deps: LinksServiceDeps) {
           "Stored destination URL is invalid.",
         );
       }
+      deps.changes?.publish({
+        kind: "upsert",
+        short: saved.short,
+        actor,
+        occurredAt: saved.updatedAt.toISOString(),
+      });
       return item;
     },
 
-    async remove(short: string): Promise<{ readonly deleted: true }> {
+    async remove(
+      short: string,
+      viewer?: Viewer,
+    ): Promise<{ readonly deleted: true }> {
       await requireWrites();
-      await deps.repo.delete(short);
+      const actor = viewer?.login ?? "manual";
+      const deleted = await deps.repo.delete(short, actor);
+      if (deleted) {
+        deps.changes?.publish({
+          kind: "delete",
+          short: normalizeShortSlug(short),
+          actor,
+          occurredAt: new Date().toISOString(),
+        });
+      }
       return { deleted: true };
+    },
+
+    async history(options: {
+      readonly short?: string | undefined;
+      readonly limit?: number | undefined;
+      readonly cursor?: number | null | undefined;
+    }) {
+      const page = await deps.repo.listAudit({
+        short: options.short,
+        limit: options.limit,
+        cursor: options.cursor ?? undefined,
+      });
+      return {
+        events: page.events.map((event) => ({
+          id: event.id,
+          short: event.short,
+          action: event.action,
+          actor: event.actor,
+          previousTargetUrl: event.previousTargetUrl,
+          targetUrl: event.targetUrl,
+          occurredAt: event.occurredAt.toISOString(),
+        })),
+        nextCursor: page.nextCursor,
+      };
     },
   };
 }

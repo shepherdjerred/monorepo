@@ -6,10 +6,13 @@ import { createInMemoryManualLinkRepository } from "#infrastructure/db.ts";
 import { extractTailscaleHostsFromK8sResources } from "#infrastructure/k8s-discovery.ts";
 import { createGolinkMetrics } from "#infrastructure/telemetry.ts";
 import {
+  AuditHistoryResponseSchema,
   LinkItemSchema,
   LinksDirectoryResponseSchema,
+  type GolinkChangeEvent,
 } from "#shared/contract.ts";
 import { createGolinkServer } from "./app.ts";
+import { GolinkChangeBus, golinkChangeStream } from "./change-bus.ts";
 
 const TAILNET = "tailnet-1a49.ts.net";
 const TrpcResultSchema = z.object({ result: z.object({ data: z.unknown() }) });
@@ -21,8 +24,10 @@ function createTestHarness(options?: {
   readonly writesEnabled?: boolean;
   readonly healthy?: boolean;
   readonly clientRoot?: string;
+  readonly changes?: GolinkChangeBus;
 }) {
   let healthy = options?.healthy ?? true;
+  const changes = options?.changes ?? new GolinkChangeBus();
   const repo = createInMemoryManualLinkRepository({
     initial: [
       {
@@ -54,6 +59,7 @@ function createTestHarness(options?: {
       Promise.resolve(options?.dynamicAliasesEnabled ?? true),
     writesEnabled: () => Promise.resolve(options?.writesEnabled ?? true),
     metrics,
+    changes,
     ...(options?.clientRoot === undefined
       ? {}
       : { clientRoot: options.clientRoot }),
@@ -62,6 +68,7 @@ function createTestHarness(options?: {
   return {
     app,
     repo,
+    changes,
     setHealthy: (next: boolean) => {
       healthy = next;
     },
@@ -418,6 +425,290 @@ describe("Go link on the console server kit", () => {
       headers: { Accept: "application/json" },
     });
     expect(response.status).not.toBe(302);
+  });
+});
+
+describe("audit history and live SSE updates", () => {
+  it("serves cursor-paginated audit history over REST and tRPC and publishes live change events on committed writes", async () => {
+    const { app, changes } = createTestHarness({ writesEnabled: true });
+    const received: GolinkChangeEvent[] = [];
+    const unsubscribe = changes.subscribe((event) => {
+      received.push(event);
+    });
+
+    // REST upsert
+    const createRes = await app.request(
+      "http://go.local/api/links",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Tailscale-User-Login": "jerred@sjer.red",
+        },
+        body: JSON.stringify({
+          short: "docs",
+          targetUrl: "https://wiki.sjer.red/v1",
+        }),
+      },
+      VIA_SIDECAR,
+    );
+    expect(createRes.status).toBe(200);
+
+    // tRPC upsert
+    const updateRes = await app.request(
+      "http://go.local/trpc/links.upsert",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Tailscale-User-Login": "alice@sjer.red",
+        },
+        body: JSON.stringify({
+          short: "docs",
+          targetUrl: "https://wiki.sjer.red/v2",
+        }),
+      },
+      VIA_SIDECAR,
+    );
+    expect(updateRes.status).toBe(200);
+
+    // No-op delete does not publish a change event or audit entry
+    const noopDelete = await app.request(
+      "http://go.local/trpc/links.delete",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Tailscale-User-Login": "alice@sjer.red",
+        },
+        body: JSON.stringify({ short: "nonexistent" }),
+      },
+      VIA_SIDECAR,
+    );
+    expect(noopDelete.status).toBe(200);
+
+    // Committed delete publishes a change event
+    const deleteRes = await app.request(
+      "http://go.local/api/links/docs",
+      {
+        method: "DELETE",
+        headers: { "Tailscale-User-Login": "bob@sjer.red" },
+      },
+      VIA_SIDECAR,
+    );
+    expect(deleteRes.status).toBe(200);
+
+    unsubscribe();
+
+    expect(received.map((e) => [e.sequence, e.kind, e.short, e.actor])).toEqual(
+      [
+        [1, "upsert", "docs", "jerred@sjer.red"],
+        [2, "upsert", "docs", "alice@sjer.red"],
+        [3, "delete", "docs", "bob@sjer.red"],
+      ],
+    );
+
+    // REST history pagination with ?cursor= and ?before= alias
+    const restPage1Res = await app.request(
+      "http://go.local/api/links/history?short=docs&limit=2",
+    );
+    expect(restPage1Res.status).toBe(200);
+    const restPage1 = AuditHistoryResponseSchema.parse(
+      await restPage1Res.json(),
+    );
+    expect(restPage1.events.map((e) => e.action)).toEqual([
+      "deleted",
+      "updated",
+    ]);
+    expect(restPage1.nextCursor).toBeTypeOf("number");
+
+    const restPage2Res = await app.request(
+      `http://go.local/api/links/history?short=docs&limit=2&cursor=${String(restPage1.nextCursor)}`,
+    );
+    expect(restPage2Res.status).toBe(200);
+    const restPage2 = AuditHistoryResponseSchema.parse(
+      await restPage2Res.json(),
+    );
+    expect(restPage2.events.map((e) => e.action)).toEqual(["created"]);
+    expect(restPage2.nextCursor).toBeNull();
+
+    const bothCursorAndBefore = await app.request(
+      "http://go.local/api/links/history?cursor=2&before=2",
+    );
+    expect(bothCursorAndBefore.status).toBe(400);
+
+    // tRPC links.history pagination
+    const trpcHistoryRes = await app.request(
+      `http://go.local/trpc/links.history?input=${encodeURIComponent(JSON.stringify({ short: "docs", limit: 2 }))}`,
+    );
+    expect(trpcHistoryRes.status).toBe(200);
+    const trpcHistoryBody = TrpcResultSchema.parse(await trpcHistoryRes.json());
+    const trpcHistory = AuditHistoryResponseSchema.parse(
+      trpcHistoryBody.result.data,
+    );
+    expect(trpcHistory.events.map((e) => e.action)).toEqual([
+      "deleted",
+      "updated",
+    ]);
+    expect(trpcHistory.nextCursor).toBe(restPage1.nextCursor);
+  });
+
+  it("does not publish live change events when writes are disabled", async () => {
+    const { app, changes } = createTestHarness({ writesEnabled: false });
+    const received: GolinkChangeEvent[] = [];
+    changes.subscribe((event) => {
+      received.push(event);
+    });
+
+    const refused = await app.request("http://go.local/trpc/links.upsert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        short: "docs",
+        targetUrl: "https://wiki.sjer.red/",
+      }),
+    });
+    expect(refused.status).toBe(403);
+    expect(received).toHaveLength(0);
+  });
+
+  it("gates /trpc/events.changes with HTTP 401 for anonymous callers and streams SSE for authenticated viewers", async () => {
+    const { app, changes } = createTestHarness();
+
+    // Anonymous caller (no Tailscale headers) gets 401 before any SSE stream opens.
+    const anonRes = await app.request("http://go.local/trpc/events.changes", {
+      headers: { Accept: "text/event-stream" },
+    });
+    expect(anonRes.status).toBe(401);
+    expect(anonRes.headers.get("content-type")).toContain("application/json");
+
+    // Forged Tailscale header from an untrusted non-loopback peer also gets 401.
+    const untrustedRes = await app.request(
+      "http://go.local/trpc/events.changes",
+      {
+        headers: {
+          Accept: "text/event-stream",
+          "Tailscale-User-Login": "spoofed@example.com",
+        },
+      },
+      { peerAddress: "10.0.0.99" },
+    );
+    expect(untrustedRes.status).toBe(401);
+
+    // Authenticated Tailscale viewer via loopback sidecar gets 200 text/event-stream.
+    const controller = new AbortController();
+    const authedRes = await app.request(
+      "http://go.local/trpc/events.changes",
+      {
+        headers: {
+          Accept: "text/event-stream",
+          "Tailscale-User-Login": "jerred@sjer.red",
+        },
+        signal: controller.signal,
+      },
+      VIA_SIDECAR,
+    );
+    expect(authedRes.status).toBe(200);
+    expect(authedRes.headers.get("content-type")).toContain(
+      "text/event-stream",
+    );
+
+    const reader = authedRes.body?.getReader();
+    expect(reader).toBeDefined();
+    if (reader !== undefined) {
+      const decoder = new TextDecoder();
+      let buffer = "";
+      changes.publish({
+        kind: "upsert",
+        short: "live-test",
+        actor: "jerred@sjer.red",
+        occurredAt: "2026-12-30T00:00:00.000Z",
+      });
+      while (!buffer.includes("live-test")) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+      }
+      expect(buffer).toContain("live-test");
+      controller.abort();
+      await reader.cancel();
+    }
+  });
+});
+
+describe("GolinkChangeBus and golinkChangeStream", () => {
+  it("fans out monotonic events to multiple listeners and honors unsubscribe", () => {
+    const bus = new GolinkChangeBus();
+    const first: GolinkChangeEvent[] = [];
+    const second: GolinkChangeEvent[] = [];
+
+    const unsubFirst = bus.subscribe((event) => {
+      first.push(event);
+    });
+    const unsubSecond = bus.subscribe((event) => {
+      second.push(event);
+    });
+
+    const e1 = bus.publish({
+      kind: "upsert",
+      short: "a",
+      actor: "u1",
+      occurredAt: "2026-12-30T00:00:00.000Z",
+    });
+    unsubFirst();
+    const e2 = bus.publish({
+      kind: "delete",
+      short: "a",
+      actor: "u2",
+      occurredAt: "2026-12-30T00:01:00.000Z",
+    });
+    unsubSecond();
+
+    expect(e1.sequence).toBe(1);
+    expect(e2.sequence).toBe(2);
+    expect(first).toEqual([e1]);
+    expect(second).toEqual([e1, e2]);
+  });
+
+  it("streams buffered and live events in order and stops cleanly on abort", async () => {
+    const bus = new GolinkChangeBus();
+    const controller = new AbortController();
+    const stream = golinkChangeStream(bus, controller.signal);
+
+    const firstNext = stream.next();
+    bus.publish({
+      kind: "upsert",
+      short: "one",
+      actor: "u1",
+      occurredAt: "2026-12-30T00:00:00.000Z",
+    });
+    bus.publish({
+      kind: "delete",
+      short: "one",
+      actor: "u1",
+      occurredAt: "2026-12-30T00:01:00.000Z",
+    });
+
+    const r1 = await firstNext;
+    expect(r1.done).toBe(false);
+    expect(r1.value).toMatchObject({
+      sequence: 1,
+      short: "one",
+      kind: "upsert",
+    });
+
+    const r2 = await stream.next();
+    expect(r2.done).toBe(false);
+    expect(r2.value).toMatchObject({
+      sequence: 2,
+      short: "one",
+      kind: "delete",
+    });
+
+    const pending = stream.next();
+    controller.abort();
+    const r3 = await pending;
+    expect(r3.done).toBe(true);
   });
 });
 

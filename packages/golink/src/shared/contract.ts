@@ -136,3 +136,45 @@ export const UpsertManualLinkInputSchema = z.object({
     }),
 });
 export type UpsertManualLinkInput = z.infer<typeof UpsertManualLinkInputSchema>;
+
+const AUDIT_PAGE_LIMIT = 100;
+const AUDIT_DEFAULT_LIMIT = 50;
+
+const AuditActionSchema = z.enum(["created", "updated", "deleted"]);
+
+const AuditEventSchema = z.object({
+  id: z.number().int().positive(),
+  short: z.string(),
+  action: AuditActionSchema,
+  actor: z.string(),
+  previousTargetUrl: z.string().nullable(),
+  targetUrl: z.string().nullable(),
+  occurredAt: z.string(),
+});
+
+export const AuditHistoryInputSchema = z.object({
+  short: ShortSlugSchema.optional(),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(AUDIT_PAGE_LIMIT)
+    .default(AUDIT_DEFAULT_LIMIT),
+  cursor: z.number().int().positive().nullish(),
+  // Sent by TanStack Query's infinite queries; pages only walk older events.
+  direction: z.enum(["forward", "backward"]).optional(),
+});
+
+export const AuditHistoryResponseSchema = z.object({
+  events: z.array(AuditEventSchema),
+  nextCursor: z.number().int().positive().nullable(),
+});
+
+/** One committed manual link mutation broadcast to live SSE subscribers. */
+export type GolinkChangeEvent = {
+  readonly sequence: number;
+  readonly kind: "upsert" | "delete";
+  readonly short: string;
+  readonly actor: string;
+  readonly occurredAt: string;
+};
