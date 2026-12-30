@@ -1,0 +1,68 @@
+{
+  "jerred": {
+    "guessedAge": "26",
+    "guessedGender": "Male",
+    "guessedLocation": "Overcast coastal tech hub",
+    "guessedJob": "Infra engineer automating his coffee",
+    "guessedCar": "Matte-gray Mazda3, zero bumper stickers",
+    "guessedRelationship": "Single, committed to three monitors",
+    "guessed2amOrder": "Asleep; 9:30pm crispy chicken sandwich",
+    "confidencePct": 91,
+    "deductionNote": "4-word replies, 4 laughs, 36.9% gray-screen time, and 10.7% surrenders scream dry systems brain treating League like a stress test."
+  },
+  "zhi": {
+    "guessedAge": "25",
+    "guessedGender": "Male",
+    "guessedLocation": "Suburb beside a 24-hour gym",
+    "guessedJob": "Sales associate posting noon bait",
+    "guessedCar": "Silver Accord with rolling shaker",
+    "guessedRelationship": "Single, married to 5-stack Flex",
+    "guessed2amOrder": "Asleep; 9pm double-chicken teriyaki bowl",
+    "confidencePct": 88,
+    "deductionNote": "Noon gym-and-flex pings, an 84% squad rate, a 26-game win streak, and 11,678 OMW pings mark him as relentless rec-league captain."
+  },
+  "edward": {
+    "guessedAge": "28",
+    "guessedGender": "Male",
+    "guessedLocation": "Coastal apartment with polaroid wall",
+    "guessedJob": "Creative PM making trip decks",
+    "guessedCar": "Forest-green Outback, indie-pop playlist",
+    "guessedRelationship": "Healthy relationship, server's designated therapist",
+    "guessed2amOrder": "Garlic-parmesan wings and cookies milkshake",
+    "confidencePct": 89,
+    "deductionNote": "Full-sentence chat warmth, 0.8 question-mark pings per game, and a 62% 2am Shaco win rate reveal a polite, tilt-proof menace."
+  },
+  "hirza": {
+    "guessedAge": "27",
+    "guessedGender": "Male",
+    "guessedLocation": "Quiet suburb near noodle spot",
+    "guessedJob": "Mechanical engineer with meal-prep routine",
+    "guessedCar": "Dark-blue Camry, spotless maintenance logs",
+    "guessedRelationship": "Quietly locked in, Sunday groceries",
+    "guessed2amOrder": "Asleep; 9pm fast-food combo box",
+    "confidencePct": 93,
+    "deductionNote": "One ALL-CAPS message all year, 333 Sion games, and 4.6 `?`-pings per match prove he channels all rage into Top-lane pings."
+  },
+  "nekoryan": {
+    "guessedAge": "26",
+    "guessedGender": "Male",
+    "guessedLocation": "Semi-rural PNW town with garages",
+    "guessedJob": "Early-shift tech waking at 5:30am",
+    "guessedCar": "4x4 pickup with LED fogs",
+    "guessedRelationship": "Happily independent, tweaking co-op servers",
+    "guessed2amOrder": "Asleep; 6am gas-station breakfast burrito",
+    "confidencePct": 85,
+    "deductionNote": "1% late-night play, chatty co-op hosting, and a 46.5% assassin win rate with rare `?`-pings scream early-rising tinkerer here for fun."
+  },
+  "caitlyn": {
+    "guessedAge": "25",
+    "guessedGender": "Female",
+    "guessedLocation": "Sunlit townhouse near Trader Joe's",
+    "guessedJob": "Ops coordinator, hard 5pm logoff",
+    "guessedCar": "White Crosstrek with 40oz tumbler",
+    "guessedRelationship": "Happily partnered, brunch on time",
+    "guessed2amOrder": "Asleep; 8:30pm brown-sugar boba, nuggets",
+    "confidencePct": 90,
+    "deductionNote": "Polished morning-person puzzles hide a ruthless 61%-winrate Seraphine main firing 4.9 `?`-pings per game and smashing ff 30.9% of matches."
+  }
+}

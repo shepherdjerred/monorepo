@@ -1,0 +1,68 @@
+{
+  "danny": {
+    "guessedAge": "29",
+    "guessedGender": "Male",
+    "guessedLocation": "Suburban 2BR with patio grill",
+    "guessedJob": "Ops supervisor running office fantasy",
+    "guessedCar": "Dented Honda Accord, camp chairs",
+    "guessedRelationship": "Perpetually vibing bachelor watch-party host",
+    "guessed2amOrder": "12 buffalo wings, extra ranch",
+    "confidencePct": 86,
+    "deductionNote": "97% squad games, 25% gray-screen time, and 454 Discord links scream loud group-chat cruise director playing strictly to ruin enemy laners."
+  },
+  "brandon": {
+    "guessedAge": "23",
+    "guessedGender": "Male",
+    "guessedLocation": "Blackout bedroom, 240Hz OLED glow",
+    "guessedJob": "Remote QA, permanently 'In a meeting'",
+    "guessedCar": "Stock silver Civic, 3,200 miles",
+    "guessedRelationship": "Toxic situationship with Ranked Solo/Duo",
+    "guessed2amOrder": "Tonkotsu ramen eaten with chopsticks",
+    "confidencePct": 91,
+    "deductionNote": "1,931 League games, 41 Discord messages, and 19,054 question-mark pings prove he speaks exclusively in passive-aggressive pings and instant ff15 votes."
+  },
+  "long": {
+    "guessedAge": "22",
+    "guessedGender": "Male",
+    "guessedLocation": "Cluttered apartment, peeling LED strips",
+    "guessedJob": "Junior dev pasting raw JSON",
+    "guessedCar": "Hand-me-down SUV, cracked windshield",
+    "guessedRelationship": "Chronically 'talking' while queuing midnight",
+    "guessed2amOrder": "$19 pork belly ramen regret",
+    "confidencePct": 84,
+    "deductionNote": "1,741 rapid-fire 4-word messages, 151 unique champions, and 26% late-night queues confirm hyper-online young-dev energy with severe main-character ADHD."
+  },
+  "chadwick": {
+    "guessedAge": "32",
+    "guessedGender": "Male",
+    "guessedLocation": "Quiet outer-metro 1BR, heavy curtains",
+    "guessedJob": "Swing-shift bartender clocking midnight SoloQ",
+    "guessedCar": "Dark-tinted coupe with aftermarket speakers",
+    "guessedRelationship": "Happily unattached, guards his peace",
+    "guessed2amOrder": "Ten lemon-pepper wings, blue Gatorade",
+    "confidencePct": 89,
+    "deductionNote": "26 Discord messages, 1,520 mostly solo games, and 17 control wards all year radiate elusive night-shift unc who ignores vision entirely."
+  },
+  "aaron": {
+    "guessedAge": "27",
+    "guessedGender": "Male",
+    "guessedLocation": "Sunlit townhouse, always-empty sink",
+    "guessedJob": "Remote analyst running side-monitor grinds",
+    "guessedCar": "Clean white crossover, Yeti tumbler",
+    "guessedRelationship": "Stable relationship, respects 11pm bedtime",
+    "guessed2amOrder": "Asleep; wildest vice is 9pm protein",
+    "confidencePct": 90,
+    "deductionNote": "10am Wordle posts, 2% night-owl play, and 10.5 kills per game reveal a zen, all-hands-no-flame carry who logs off on time."
+  },
+  "virmel": {
+    "guessedAge": "28",
+    "guessedGender": "Male",
+    "guessedLocation": "Warm-lit urban 1BR, sneaker rack",
+    "guessedJob": "Product designer owning the aux",
+    "guessedCar": "Spotless matte-gray luxury sedan",
+    "guessedRelationship": "Emotionally available, elite music taste",
+    "guessed2amOrder": "Sparkling water and one street taco",
+    "confidencePct": 87,
+    "deductionNote": "DJing Frank Ocean and Carti in chat while one-tricking Twisted Fate with a 17.8% surrender rate screams calm, macro-minded eldest sibling."
+  }
+}

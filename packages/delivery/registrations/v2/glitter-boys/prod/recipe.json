@@ -1,10 +1,10 @@
 {
-  "id": "glitter-boys/prod/1",
+  "id": "glitter-boys/prod/2",
   "definition": {
     "archiveComponent": "archive:glitter-boys",
     "bucket": "glitter-boys",
     "immutablePrefixes": ["_astro/"],
-    "extraExcludes": ["launcher/*"],
+    "extraExcludes": ["launcher/*", "wrapped/*"],
     "entrypoints": ["index.html"],
     "verification": {
       "url": "https://glitter-boys.com/",

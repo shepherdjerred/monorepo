@@ -1,0 +1,68 @@
+{
+  "joel": {
+    "guessedAge": "31",
+    "guessedGender": "Male",
+    "guessedLocation": "Quiet Midwest suburb with two-car garage",
+    "guessedJob": "Sysadmin communicating strictly via ticket comments",
+    "guessedCar": "Immaculate 2017 Subaru Forester, zero stickers",
+    "guessedRelationship": "Happily married to someone loving peace-and-quiet",
+    "guessed2amOrder": "None—asleep by 11:30pm after silent split-pushing",
+    "confidencePct": 82,
+    "deductionNote": "One six-word Discord message all year before vanishing into 103 Yorick games and 779 turrets radiates unshakeable suburban stoicism."
+  },
+  "sean": {
+    "guessedAge": "27",
+    "guessedGender": "Male",
+    "guessedLocation": "Coastal metro apartment with thin walls",
+    "guessedJob": "Senior Analyst buttoned-up until 5:01pm sharp",
+    "guessedCar": "Leased dark-gray 2022 Mazda CX-5",
+    "guessedRelationship": "Guarded—opens up after 16 minutes scaling",
+    "guessed2amOrder": "Spicy wings after midnight solo-queue tilt",
+    "confidencePct": 79,
+    "deductionNote": "5pm Discord rants pivoting into 92% solo late-night Kayle and Kled games with 10% gray-screen time scream repressed-desk-job grinder."
+  },
+  "colin": {
+    "guessedAge": "28",
+    "guessedGender": "Male",
+    "guessedLocation": "Walkable neighborhood near sports bar, tacos",
+    "guessedJob": "Sales Ops with suspiciously open 3pm calendars",
+    "guessedCar": "2019 Honda Civic Hatchback, contested aux",
+    "guessedRelationship": "Casually dating, fiercely loyal weekend watch-party regular",
+    "guessed2amOrder": "Crunchwrap Supreme and Baja Blast (weekends)",
+    "confidencePct": 84,
+    "deductionNote": "Crisp 3pm weekday zingers plus a server-low 17 games and 4 control wards scream retired gamer visiting for banter."
+  },
+  "kendrick": {
+    "guessedAge": "25",
+    "guessedGender": "Male",
+    "guessedLocation": "Tech-corridor apartment with fiber, blackout curtains",
+    "guessedJob": "Remote Backend Engineer queueing between standups",
+    "guessedCar": "2021 Toyota Camry Hybrid—efficient, zero drama",
+    "guessedRelationship": "Low-maintenance partner respecting his 2am curfew",
+    "guessed2amOrder": "None—client closes like clockwork before 2am",
+    "confidencePct": 76,
+    "deductionNote": "Zero Discord messages but 8,313 question-mark pings and a 30-game win streak scream disciplined WFH grinder with a worn-out G-key."
+  },
+  "dan-kim": {
+    "guessedAge": "24",
+    "guessedGender": "Male",
+    "guessedLocation": "Late-night metro suburb near 1am KBBQ",
+    "guessedJob": "Strategy Consultant unwinding strictly after dark",
+    "guessedCar": "Tinted white 2023 Tesla Model 3",
+    "guessedRelationship": "High-standards solo—bails on 15-minute vibe checks",
+    "guessed2amOrder": "1:30am Korean fried chicken between lobbies",
+    "confidencePct": 74,
+    "deductionNote": "94% solo nocturnal Lee Sin/Nidalee games with 3,447 control wards and a 34.3% surrender rate scream obsessive midnight perfectionist."
+  },
+  "alucard": {
+    "guessedAge": "22",
+    "guessedGender": "Male",
+    "guessedLocation": "College-town apartment, LED strips, 240Hz monitor",
+    "guessedJob": "Junior Dev relapsing into 5-month bender",
+    "guessedCar": "Scuffed 2015 Scion FR-S, loud exhaust",
+    "guessedRelationship": "Chaotic situationship with zero impulse control",
+    "guessed2amOrder": "Value tacos, curly fries, energy drink",
+    "confidencePct": 78,
+    "deductionNote": "Ripping 485 late-year games across 134 champions with 34.7% gray-screen time and 15.0 vision is pure montage-chasing main-character energy."
+  }
+}

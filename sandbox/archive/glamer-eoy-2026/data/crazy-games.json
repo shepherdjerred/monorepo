@@ -1,0 +1,1668 @@
+{
+  "serverRecords": [
+    {
+      "label": "Longest Marathon Game",
+      "tone": "neutral",
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "stat": "59.8 min • 21/17/20 Twitch (W)",
+      "meta": "2026-02-25 • Solo"
+    },
+    {
+      "label": "Most Kills in One Game",
+      "tone": "glory",
+      "player": "Zach",
+      "slug": "zach",
+      "stat": "62/26/17 on Viego (ARAM Mayhem)",
+      "meta": "2026-10-23 • w/ Virmel, Jerred, Danny, Dan"
+    },
+    {
+      "label": "Most Deaths in One Game",
+      "tone": "roast",
+      "player": "Danny",
+      "slug": "danny",
+      "stat": "14/34/36 on Vladimir — and still WON",
+      "meta": "2026-10-23 • w/ Virmel, Jerred, Zach, Dan"
+    },
+    {
+      "label": "Biggest Damage Nuke",
+      "tone": "glory",
+      "player": "Dan",
+      "slug": "dan",
+      "stat": "789,317 dmg on Maokai (ARAM Mayhem)",
+      "meta": "2026-10-23 • w/ Virmel, Jerred, Danny, Zach"
+    },
+    {
+      "label": "Single-Game “?” Ping Meltdown",
+      "tone": "roast",
+      "player": "Brandon",
+      "slug": "brandon",
+      "stat": "55 “?” pings in one Smolder game (Ranked Solo/Duo)",
+      "meta": "2026-03-16 • Solo"
+    },
+    {
+      "label": "Most Tragic Loss",
+      "tone": "roast",
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "stat": "52/23/13 LOSS on Twitch (ARAM Mayhem)",
+      "meta": "2026-12-23 • w/ NekoRyan, Danny, Jerred"
+    },
+    {
+      "label": "Ultimate Pacifist Carry-Me Win",
+      "tone": "roast",
+      "player": "Danny",
+      "slug": "danny",
+      "stat": "0/19/26 WIN on Janna (Ranked Flex)",
+      "meta": "2026-11-03 • w/ Aaron, NekoRyan, Long, Alucard"
+    },
+    {
+      "label": "Longest Single-Game Gray Screen",
+      "tone": "roast",
+      "player": "NekoRyan",
+      "slug": "nekoryan",
+      "stat": "18.3 min dead out of 56.9 min (Evelynn)",
+      "meta": "2026-06-03 • w/ Zhi"
+    },
+    {
+      "label": "Most Control Wards in One Game",
+      "tone": "neutral",
+      "player": "Danny",
+      "slug": "danny",
+      "stat": "28 control wards (2,100g) on Alistar",
+      "meta": "2026-08-15 • w/ Zach, Sean, Wanye, Edward"
+    },
+    {
+      "label": "Most Assists in One Game",
+      "tone": "glory",
+      "player": "Dan",
+      "slug": "dan",
+      "stat": "34/17/85 on Maokai (ARAM Mayhem)",
+      "meta": "2026-10-23 • w/ Virmel, Jerred, Danny, Zach"
+    }
+  ],
+  "pentakills": [
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Lucian",
+      "pentas": 1,
+      "kda": "15/1/3",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-12-29",
+      "squadmates": []
+    },
+    {
+      "player": "Jerred",
+      "slug": "jerred",
+      "champion": "Vayne",
+      "pentas": 1,
+      "kda": "19/22/7",
+      "win": false,
+      "queue": "ARAM Mayhem",
+      "date": "2026-12-23",
+      "squadmates": [
+        "Danny",
+        "Virmel",
+        "Edward",
+        "Chadwick"
+      ]
+    },
+    {
+      "player": "Dan",
+      "slug": "dan",
+      "champion": "Shaco",
+      "pentas": 1,
+      "kda": "51/17/18",
+      "win": true,
+      "queue": "ARAM Mayhem",
+      "date": "2026-12-12",
+      "squadmates": [
+        "Jerred",
+        "Danny",
+        "Virmel",
+        "Long"
+      ]
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Zeri",
+      "pentas": 1,
+      "kda": "20/5/11",
+      "win": true,
+      "queue": "ranked 5s",
+      "date": "2026-12-05",
+      "squadmates": [
+        "Long",
+        "Irfan",
+        "Danny",
+        "Dan"
+      ]
+    },
+    {
+      "player": "NekoRyan",
+      "slug": "nekoryan",
+      "champion": "Evelynn",
+      "pentas": 1,
+      "kda": "19/11/11",
+      "win": false,
+      "queue": "ARAM Mayhem",
+      "date": "2026-11-25",
+      "squadmates": [
+        "Jerred",
+        "Danny",
+        "Long"
+      ]
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "14/5/5",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-11-22",
+      "squadmates": [
+        "Edward",
+        "Sean",
+        "Dan Kim",
+        "Long"
+      ]
+    },
+    {
+      "player": "Spencer",
+      "slug": "spencer",
+      "champion": "MissFortune",
+      "pentas": 1,
+      "kda": "23/9/8",
+      "win": false,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-11-20",
+      "squadmates": [
+        "Lisa"
+      ]
+    },
+    {
+      "player": "Jerred",
+      "slug": "jerred",
+      "champion": "Ahri",
+      "pentas": 1,
+      "kda": "19/14/18",
+      "win": true,
+      "queue": "ARAM Mayhem",
+      "date": "2026-11-16",
+      "squadmates": [
+        "Danny",
+        "Chadwick"
+      ]
+    },
+    {
+      "player": "Long",
+      "slug": "long",
+      "champion": "Locke",
+      "pentas": 1,
+      "kda": "41/15/30",
+      "win": false,
+      "queue": "ARAM Mayhem",
+      "date": "2026-11-15",
+      "squadmates": [
+        "Danny",
+        "Chadwick",
+        "Jerred"
+      ]
+    },
+    {
+      "player": "Zhi",
+      "slug": "zhi",
+      "champion": "Caitlyn",
+      "pentas": 1,
+      "kda": "31/7/12",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-11-01",
+      "squadmates": [
+        "Caitlyn"
+      ]
+    },
+    {
+      "player": "Aaron",
+      "slug": "aaron",
+      "champion": "Lucian",
+      "pentas": 1,
+      "kda": "12/2/5",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-11-01",
+      "squadmates": [
+        "Long",
+        "Kendrick"
+      ]
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Corki",
+      "pentas": 1,
+      "kda": "15/7/19",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-09-25",
+      "squadmates": []
+    },
+    {
+      "player": "Aaron",
+      "slug": "aaron",
+      "champion": "Sylas",
+      "pentas": 1,
+      "kda": "15/4/2",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-09-15",
+      "squadmates": [
+        "Danny",
+        "NekoRyan",
+        "Dan",
+        "Edward"
+      ]
+    },
+    {
+      "player": "Zhi",
+      "slug": "zhi",
+      "champion": "Jinx",
+      "pentas": 1,
+      "kda": "18/7/9",
+      "win": false,
+      "queue": "ARAM",
+      "date": "2026-09-03",
+      "squadmates": []
+    },
+    {
+      "player": "Wanye",
+      "slug": "wanye",
+      "champion": "Jhin",
+      "pentas": 1,
+      "kda": "22/7/9",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-08-23",
+      "squadmates": []
+    },
+    {
+      "player": "Zhi",
+      "slug": "zhi",
+      "champion": "Locke",
+      "pentas": 1,
+      "kda": "16/6/7",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-08-03",
+      "squadmates": [
+        "Long",
+        "Danny",
+        "Brandon",
+        "Caitlyn"
+      ]
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Yunara",
+      "pentas": 1,
+      "kda": "17/1/5",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-07-23",
+      "squadmates": []
+    },
+    {
+      "player": "Danny",
+      "slug": "danny",
+      "champion": "Graves",
+      "pentas": 1,
+      "kda": "14/6/6",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-07-01",
+      "squadmates": [
+        "Wanye",
+        "Virmel",
+        "Dan"
+      ]
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "27/7/1",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-05-28",
+      "squadmates": []
+    },
+    {
+      "player": "Long",
+      "slug": "long",
+      "champion": "MasterYi",
+      "pentas": 1,
+      "kda": "19/7/12",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-05-21",
+      "squadmates": [
+        "Danny",
+        "Jerred",
+        "Virmel",
+        "Edward"
+      ]
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "28/5/3",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-05-21",
+      "squadmates": []
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Kaisa",
+      "pentas": 1,
+      "kda": "24/12/17",
+      "win": true,
+      "queue": "ARAM",
+      "date": "2026-05-14",
+      "squadmates": []
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Smolder",
+      "pentas": 1,
+      "kda": "20/5/6",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-05-11",
+      "squadmates": [
+        "Francesca"
+      ]
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "15/10/8",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-05-09",
+      "squadmates": []
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "22/7/0",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-04-18",
+      "squadmates": []
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Yunara",
+      "pentas": 1,
+      "kda": "27/5/2",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-03-31",
+      "squadmates": []
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Aphelios",
+      "pentas": 1,
+      "kda": "14/8/13",
+      "win": true,
+      "queue": "Normal Draft",
+      "date": "2026-03-27",
+      "squadmates": []
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Yunara",
+      "pentas": 1,
+      "kda": "24/4/9",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-03-21",
+      "squadmates": []
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "20/11/8",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-03-11",
+      "squadmates": [
+        "Edward"
+      ]
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "20/8/6",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-02-23",
+      "squadmates": []
+    },
+    {
+      "player": "Aaron",
+      "slug": "aaron",
+      "champion": "Naafiri",
+      "pentas": 1,
+      "kda": "21/3/7",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-02-20",
+      "squadmates": [
+        "Zhi",
+        "Kendrick",
+        "Brandon",
+        "Edward"
+      ]
+    },
+    {
+      "player": "Brandon",
+      "slug": "brandon",
+      "champion": "Xayah",
+      "pentas": 1,
+      "kda": "15/6/11",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-02-16",
+      "squadmates": [
+        "Aaron",
+        "Rowel",
+        "Kendrick"
+      ]
+    },
+    {
+      "player": "Zhi",
+      "slug": "zhi",
+      "champion": "Ambessa",
+      "pentas": 1,
+      "kda": "15/6/14",
+      "win": true,
+      "queue": "Ranked Flex",
+      "date": "2026-02-10",
+      "squadmates": [
+        "Long",
+        "Aaron",
+        "Virmel",
+        "Caitlyn"
+      ]
+    },
+    {
+      "player": "Chadwick",
+      "slug": "chadwick",
+      "champion": "Twitch",
+      "pentas": 1,
+      "kda": "31/6/6",
+      "win": true,
+      "queue": "Ranked Solo/Duo",
+      "date": "2026-02-07",
+      "squadmates": []
+    }
+  ],
+  "perPerson": {
+    "danny": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Graves • 14/6/6",
+        "detail": "Victory • 16,522 dmg in 25.8 min",
+        "meta": "Ranked Flex • 2026-07-01 • w/ Wanye, Virmel, Dan"
+      },
+      {
+        "badge": "MARATHON • 50.4 MIN",
+        "tone": "neutral",
+        "headline": "Vladimir • 14/34/36",
+        "detail": "Survived for the W • 104,343 dmg",
+        "meta": "ARAM Mayhem • 2026-10-23 • w/ Virmel, Jerred, Zach, Dan"
+      },
+      {
+        "badge": "38-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Volibear • 38/18/20",
+        "detail": "Dropped a nuclear bomb and STILL lost • 135,329 dmg",
+        "meta": "ARAM Mayhem • 2026-11-27 • w/ Jerred, Irfan, Long, Dan"
+      },
+      {
+        "badge": "32 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Ryze • 6/12/5",
+        "detail": "Hit the enemy-missing ping every 67 seconds (Loss)",
+        "meta": "Ranked Flex • 2026-01-31 • w/ Irfan, Aznboi143, Edward, Hirza"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/19/26 WIN on Janna",
+        "detail": "Zero kills, 19 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Flex • 2026-11-03 • w/ Aaron, NekoRyan, Long, Alucard"
+      },
+      {
+        "badge": "233K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Lillia • 232,712 dmg",
+        "detail": "16/12/49 (Loss) in 30.7 min",
+        "meta": "ARAM Mayhem • 2026-12-23 • w/ NekoRyan, Jerred, Chadwick"
+      }
+    ],
+    "brandon": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Yunara • 27/5/2",
+        "detail": "Victory • 51,441 dmg in 31 min",
+        "meta": "Normal Draft • 2026-03-31 • Solo"
+      },
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Yunara • 24/4/9",
+        "detail": "Victory • 57,695 dmg in 37.2 min",
+        "meta": "Ranked Solo/Duo • 2026-03-21 • Solo"
+      },
+      {
+        "badge": "MARATHON • 57.7 MIN",
+        "tone": "roast",
+        "headline": "Braum • 0/3/24",
+        "detail": "All that suffering for an L • 12,731 dmg",
+        "meta": "Ranked Solo/Duo • 2026-06-09 • Solo"
+      },
+      {
+        "badge": "29-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Yunara • 29/6/4",
+        "detail": "Absolute lobby takeover • 60,782 dmg",
+        "meta": "Normal Draft • 2026-12-11 • Solo"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "21/13/11 LOSS on Yunara",
+        "detail": "Dealt 84,195 dmg across 46.2 min and still watched the Nexus explode",
+        "meta": "Normal Draft • 2026-04-23 • w/ Francesca"
+      },
+      {
+        "badge": "55 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Smolder • 9/1/16",
+        "detail": "Hit the enemy-missing ping every 39 seconds (Win)",
+        "meta": "Ranked Solo/Duo • 2026-03-16 • Solo"
+      }
+    ],
+    "long": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Locke • 41/15/30",
+        "detail": "Still Lost 💀 • 138,545 dmg in 21.7 min",
+        "meta": "ARAM Mayhem • 2026-11-15 • w/ Danny, Chadwick, Jerred"
+      },
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "MasterYi • 19/7/12",
+        "detail": "Victory • 41,400 dmg in 37.4 min",
+        "meta": "Ranked Flex • 2026-05-21 • w/ Danny, Jerred, Virmel, Edward"
+      },
+      {
+        "badge": "MARATHON • 49.8 MIN",
+        "tone": "roast",
+        "headline": "Twitch • 24/14/7",
+        "detail": "All that suffering for an L • 64,151 dmg",
+        "meta": "Ranked Flex • 2026-12-09 • w/ Danny, NekoRyan, Dan Kim, Dan"
+      },
+      {
+        "badge": "41-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Locke • 41/15/30",
+        "detail": "Dropped a nuclear bomb and STILL lost • 138,545 dmg",
+        "meta": "ARAM Mayhem • 2026-11-15 • w/ Danny, Chadwick, Jerred"
+      },
+      {
+        "badge": "46 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Alistar • 2/6/19",
+        "detail": "Hit the enemy-missing ping every 44 seconds (Win)",
+        "meta": "Ranked Flex • 2026-08-10 • w/ Danny, Rowel, Dan, Zhi"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/11/14 WIN on Zilean",
+        "detail": "Zero kills, 11 deaths, shamelessly collected the LP anyway",
+        "meta": "Arena • 2026-06-22 • w/ Danny, Aaron"
+      }
+    ],
+    "chadwick": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Twitch • 31/6/6",
+        "detail": "Victory • 71,151 dmg in 36.9 min",
+        "meta": "Ranked Solo/Duo • 2026-02-07 • Solo"
+      },
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Twitch • 28/5/3",
+        "detail": "Victory • 58,863 dmg in 39.4 min",
+        "meta": "Ranked Solo/Duo • 2026-05-21 • Solo"
+      },
+      {
+        "badge": "MARATHON • 59.8 MIN",
+        "tone": "neutral",
+        "headline": "Twitch • 21/17/20",
+        "detail": "Survived for the W • 86,623 dmg",
+        "meta": "Ranked Solo/Duo • 2026-02-25 • Solo"
+      },
+      {
+        "badge": "52-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Twitch • 52/23/13",
+        "detail": "Dropped a nuclear bomb and STILL lost • 184,988 dmg",
+        "meta": "ARAM Mayhem • 2026-12-23 • w/ NekoRyan, Danny, Jerred"
+      },
+      {
+        "badge": "22 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Ziggs • 4/8/4",
+        "detail": "Hit the enemy-missing ping every 79 seconds (Loss)",
+        "meta": "Ranked Solo/Duo • 2026-10-08 • w/ Edward"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/12/14 WIN on Seraphine",
+        "detail": "Zero kills, 12 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-02-23 • Solo"
+      }
+    ],
+    "aaron": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Naafiri • 21/3/7",
+        "detail": "Victory • 35,266 dmg in 24.8 min",
+        "meta": "Ranked Flex • 2026-02-20 • w/ Zhi, Kendrick, Brandon, Edward"
+      },
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Sylas • 15/4/2",
+        "detail": "Victory • 14,579 dmg in 25.6 min",
+        "meta": "Ranked Flex • 2026-09-15 • w/ Danny, NekoRyan, Dan, Edward"
+      },
+      {
+        "badge": "MARATHON • 49.5 MIN",
+        "tone": "roast",
+        "headline": "Jayce • 21/9/16",
+        "detail": "All that suffering for an L • 86,691 dmg",
+        "meta": "Ranked Flex • 2026-12-28 • w/ Danny, Nicole, Hirza"
+      },
+      {
+        "badge": "33-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Locke • 33/5/3",
+        "detail": "Dropped a nuclear bomb and STILL lost • 70,483 dmg",
+        "meta": "Ranked Flex • 2026-08-22 • w/ Long, Danny, Wanye, Edward"
+      },
+      {
+        "badge": "136K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Aurora • 135,655 dmg",
+        "detail": "28/6/10 (Win) in 28.9 min",
+        "meta": "Arena • 2026-05-15 • w/ Zach, Danny"
+      },
+      {
+        "badge": "11.4 MIN DEAD IN 1 GAME",
+        "tone": "roast",
+        "headline": "Talon • 11/17/14",
+        "detail": "Spent 26% of a 43.1-min game watching the respawn timer",
+        "meta": "Normal Draft • 2026-06-27 • Solo"
+      }
+    ],
+    "virmel": [
+      {
+        "badge": "MARATHON • 57.9 MIN",
+        "tone": "roast",
+        "headline": "Karthus • 22/14/9",
+        "detail": "All that suffering for an L • 82,554 dmg",
+        "meta": "Ranked Solo/Duo • 2026-07-24 • Solo"
+      },
+      {
+        "badge": "35-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Tryndamere • 35/26/26",
+        "detail": "Absolute lobby takeover • 253,714 dmg",
+        "meta": "ARAM Mayhem • 2026-12-14 • w/ Long, Jerred, Dan, Danny"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "31/12/10 LOSS on Caitlyn",
+        "detail": "Dealt 121,740 dmg across 46.3 min and still watched the Nexus explode",
+        "meta": "Ranked Flex • 2026-07-02 • w/ Long, NekoRyan"
+      },
+      {
+        "badge": "14 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Nautilus • 1,050g on pinks",
+        "detail": "3/8/26 (Loss) — funding the entire Rift ward economy",
+        "meta": "Ranked Flex • 2026-11-17 • w/ Edward, Long, Chadwick, Jerred"
+      }
+    ],
+    "jerred": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Ahri • 19/14/18",
+        "detail": "Victory • 63,146 dmg in 18.9 min",
+        "meta": "ARAM Mayhem • 2026-11-16 • w/ Danny, Chadwick"
+      },
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Vayne • 19/22/7",
+        "detail": "Still Lost 💀 • 56,237 dmg in 26.3 min",
+        "meta": "ARAM Mayhem • 2026-12-23 • w/ Danny, Virmel, Edward, Chadwick"
+      },
+      {
+        "badge": "MARATHON • 51.1 MIN",
+        "tone": "roast",
+        "headline": "Warwick • 12/9/5",
+        "detail": "All that suffering for an L • 41,835 dmg",
+        "meta": "Ranked Flex • 2026-04-18 • Solo"
+      },
+      {
+        "badge": "31-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Ornn • 31/23/61",
+        "detail": "Absolute lobby takeover • 292,490 dmg",
+        "meta": "ARAM Mayhem • 2026-10-23 • w/ Virmel, Danny, Zach, Dan"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "23/23/24 LOSS on Teemo",
+        "detail": "Dealt 53,780 dmg across 26.6 min and still watched the Nexus explode",
+        "meta": "ARAM Mayhem • 2026-11-18 • w/ Irfan, Long"
+      },
+      {
+        "badge": "23 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Xerath • 3/10/3",
+        "detail": "Hit the enemy-missing ping every 73 seconds (Loss)",
+        "meta": "Ranked Flex • 2026-12-19 • w/ Long, Chadwick, Wanye, Danny"
+      }
+    ],
+    "zhi": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Caitlyn • 31/7/12",
+        "detail": "Victory • 70,953 dmg in 32.2 min",
+        "meta": "Normal Draft • 2026-11-01 • w/ Caitlyn"
+      },
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Jinx • 18/7/9",
+        "detail": "Still Lost 💀 • 46,791 dmg in 16 min",
+        "meta": "ARAM • 2026-09-03 • Solo"
+      },
+      {
+        "badge": "MARATHON • 56.9 MIN",
+        "tone": "neutral",
+        "headline": "Garen • 12/18/5",
+        "detail": "Survived for the W • 52,199 dmg",
+        "meta": "Normal Draft • 2026-06-03 • w/ NekoRyan"
+      },
+      {
+        "badge": "34-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Vladimir • 34/5/10",
+        "detail": "Absolute lobby takeover • 130,372 dmg",
+        "meta": "Normal Draft • 2026-05-03 • Solo"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "23/9/14 LOSS on Zaahen",
+        "detail": "Dealt 57,083 dmg across 37.5 min and still watched the Nexus explode",
+        "meta": "Ranked Flex • 2026-01-28 • w/ Long, NekoRyan, Dan, Caitlyn"
+      },
+      {
+        "badge": "27 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Vladimir • 6/4/10",
+        "detail": "Hit the enemy-missing ping every 70 seconds (Win)",
+        "meta": "Ranked Solo/Duo • 2026-06-23 • Solo"
+      }
+    ],
+    "edward": [
+      {
+        "badge": "MARATHON • 48.4 MIN",
+        "tone": "neutral",
+        "headline": "Zyra • 11/14/25",
+        "detail": "Survived for the W • 47,104 dmg",
+        "meta": "Ranked Solo/Duo • 2026-10-24 • w/ Chadwick"
+      },
+      {
+        "badge": "30-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Warwick • 30/9/22",
+        "detail": "Absolute lobby takeover • 70,764 dmg",
+        "meta": "Ranked Solo/Duo • 2026-07-13 • w/ Chadwick"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "18/10/17 LOSS on Zyra",
+        "detail": "Dealt 46,711 dmg across 33.9 min and still watched the Nexus explode",
+        "meta": "Ranked Flex • 2026-11-17 • w/ Long, Chadwick, Virmel, Jerred"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/10/31 WIN on Zilean",
+        "detail": "Zero kills, 10 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-12-12 • w/ Chadwick"
+      },
+      {
+        "badge": "115K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Zac • 115,181 dmg",
+        "detail": "11/18/56 (Win) in 30.4 min",
+        "meta": "ARAM Mayhem • 2026-12-13 • w/ Chadwick, Jerred, Long"
+      },
+      {
+        "badge": "10.7 MIN DEAD IN 1 GAME",
+        "tone": "roast",
+        "headline": "FiddleSticks • 15/15/13",
+        "detail": "Spent 22% of a 48.3-min game watching the respawn timer",
+        "meta": "Ranked Solo/Duo • 2026-10-18 • w/ Chadwick"
+      }
+    ],
+    "hirza": [
+      {
+        "badge": "MARATHON • 53.3 MIN",
+        "tone": "roast",
+        "headline": "Sion • 4/9/13",
+        "detail": "All that suffering for an L • 33,903 dmg",
+        "meta": "Ranked Solo/Duo • 2026-08-23 • Solo"
+      },
+      {
+        "badge": "19-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Sion • 19/4/9",
+        "detail": "Absolute lobby takeover • 56,165 dmg",
+        "meta": "Ranked Solo/Duo • 2026-12-01 • Solo"
+      },
+      {
+        "badge": "30 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Sion • 6/6/15",
+        "detail": "Hit the enemy-missing ping every 77 seconds (Win)",
+        "meta": "Ranked Solo/Duo • 2026-11-26 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/9/22 WIN on Rakan",
+        "detail": "Zero kills, 9 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-01-31 • Solo"
+      },
+      {
+        "badge": "13 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Lux • 975g on pinks",
+        "detail": "0/10/12 (Loss) — funding the entire Rift ward economy",
+        "meta": "ranked 5s • 2026-11-20 • w/ Virmel, Danny, Dan, Kendrick"
+      }
+    ],
+    "nekoryan": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Evelynn • 19/11/11",
+        "detail": "Still Lost 💀 • 36,925 dmg in 17.3 min",
+        "meta": "ARAM Mayhem • 2026-11-25 • w/ Jerred, Danny, Long"
+      },
+      {
+        "badge": "MARATHON • 56.9 MIN",
+        "tone": "neutral",
+        "headline": "Evelynn • 7/24/12",
+        "detail": "Survived for the W • 40,546 dmg",
+        "meta": "Normal Draft • 2026-06-03 • w/ Zhi"
+      },
+      {
+        "badge": "24-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Evelynn • 24/6/8",
+        "detail": "Absolute lobby takeover • 41,963 dmg",
+        "meta": "Normal Draft • 2026-05-28 • w/ Danny, Virmel, Long"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "19/11/11 LOSS on Evelynn",
+        "detail": "Dealt 36,925 dmg across 17.3 min and still watched the Nexus explode",
+        "meta": "ARAM Mayhem • 2026-11-25 • w/ Jerred, Danny, Long"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/12/6 WIN on Lissandra",
+        "detail": "Zero kills, 12 deaths, shamelessly collected the LP anyway",
+        "meta": "Normal Draft • 2026-05-21 • w/ Francesca, Kendrick, Zhi, Danny"
+      },
+      {
+        "badge": "18.3 MIN DEAD IN 1 GAME",
+        "tone": "roast",
+        "headline": "Evelynn • 7/24/12",
+        "detail": "Spent 32% of a 56.9-min game watching the respawn timer",
+        "meta": "Normal Draft • 2026-06-03 • w/ Zhi"
+      }
+    ],
+    "caitlyn": [
+      {
+        "badge": "MARATHON • 51.4 MIN",
+        "tone": "neutral",
+        "headline": "Mel • 13/9/12",
+        "detail": "Survived for the W • 56,591 dmg",
+        "meta": "Ranked Solo/Duo • 2026-03-17 • Solo"
+      },
+      {
+        "badge": "39-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Varus • 39/15/26",
+        "detail": "Absolute lobby takeover • 118,981 dmg",
+        "meta": "ARAM • 2026-02-10 • Solo"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "24/8/11 LOSS on Mel",
+        "detail": "Dealt 75,166 dmg across 45.6 min and still watched the Nexus explode",
+        "meta": "Ranked Solo/Duo • 2026-03-17 • Solo"
+      },
+      {
+        "badge": "24 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Mel • 5/3/3",
+        "detail": "Hit the enemy-missing ping every 72 seconds (Win)",
+        "meta": "Ranked Solo/Duo • 2026-03-20 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/13/23 WIN on Seraphine",
+        "detail": "Zero kills, 13 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Flex • 2026-08-13 • w/ Nécrøsism"
+      },
+      {
+        "badge": "25 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Seraphine • 1,875g on pinks",
+        "detail": "2/7/20 (Loss) — funding the entire Rift ward economy",
+        "meta": "Ranked Flex • 2026-08-19 • w/ Zhi, NekoRyan, Zach, Danny"
+      }
+    ],
+    "zach": [
+      {
+        "badge": "MARATHON • 50.4 MIN",
+        "tone": "neutral",
+        "headline": "Viego • 62/26/17",
+        "detail": "Survived for the W • 249,269 dmg",
+        "meta": "ARAM Mayhem • 2026-10-23 • w/ Virmel, Jerred, Danny, Dan"
+      },
+      {
+        "badge": "62-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Viego • 62/26/17",
+        "detail": "Absolute lobby takeover • 249,269 dmg",
+        "meta": "ARAM Mayhem • 2026-10-23 • w/ Virmel, Jerred, Danny, Dan"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "18/14/8 LOSS on Warwick",
+        "detail": "Dealt 46,518 dmg across 29.1 min and still watched the Nexus explode",
+        "meta": "ARURF • 2026-01-02 • Solo"
+      }
+    ],
+    "irfan": [
+      {
+        "badge": "MARATHON • 45.6 MIN",
+        "tone": "neutral",
+        "headline": "Varus • 7/7/12",
+        "detail": "Survived for the W • 24,021 dmg",
+        "meta": "ranked 5s • 2026-12-05 • w/ Danny, Long, Joel, Dan"
+      },
+      {
+        "badge": "29-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "MissFortune • 29/16/25",
+        "detail": "Absolute lobby takeover • 80,502 dmg",
+        "meta": "ARAM Mayhem • 2026-11-26 • w/ Dan, Jerred, Danny"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "20/19/27 LOSS on TwistedFate",
+        "detail": "Dealt 45,588 dmg across 26.6 min and still watched the Nexus explode",
+        "meta": "ARAM Mayhem • 2026-11-18 • w/ Jerred, Long"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/7/29 WIN on Milio",
+        "detail": "Zero kills, 7 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Flex • 2026-01-04 • w/ Hirza, Aaron, Zhi, Long"
+      }
+    ],
+    "wanye": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Jhin • 22/7/9",
+        "detail": "Victory • 79,902 dmg in 36.9 min",
+        "meta": "Normal Draft • 2026-08-23 • Solo"
+      },
+      {
+        "badge": "MARATHON • 48.8 MIN",
+        "tone": "roast",
+        "headline": "Twitch • 20/16/14",
+        "detail": "All that suffering for an L • 59,554 dmg",
+        "meta": "Normal Draft • 2026-12-05 • Solo"
+      },
+      {
+        "badge": "28-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Darius • 28/4/4",
+        "detail": "Absolute lobby takeover • 58,348 dmg",
+        "meta": "Normal Draft • 2026-09-19 • Solo"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "23/9/8 LOSS on Twitch",
+        "detail": "Dealt 47,540 dmg across 35.3 min and still watched the Nexus explode",
+        "meta": "Normal Draft • 2026-10-04 • Solo"
+      },
+      {
+        "badge": "27 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Trundle • 10/14/3",
+        "detail": "Hit the enemy-missing ping every 69 seconds (Loss)",
+        "meta": "Ranked Flex • 2026-08-04 • w/ NekoRyan, Zhi, Danny"
+      },
+      {
+        "badge": "108K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Jhin • 107,681 dmg",
+        "detail": "18/9/15 (Win) in 24.9 min",
+        "meta": "Arena • 2026-08-16 • w/ Jerred, Danny, Edward, Long"
+      }
+    ],
+    "nicole": [
+      {
+        "badge": "MARATHON • 49.5 MIN",
+        "tone": "roast",
+        "headline": "Ahri • 7/12/16",
+        "detail": "All that suffering for an L • 29,206 dmg",
+        "meta": "Ranked Flex • 2026-12-28 • w/ Danny, Aaron, Hirza"
+      },
+      {
+        "badge": "36 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Syndra • 3/11/6",
+        "detail": "Hit the enemy-missing ping every 63 seconds (Loss)",
+        "meta": "Ranked Solo/Duo • 2026-08-26 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/11/18 WIN on Nami",
+        "detail": "Zero kills, 11 deaths, shamelessly collected the LP anyway",
+        "meta": "Arena • 2026-05-17 • w/ Aaron, Dan"
+      },
+      {
+        "badge": "19 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Lux • 1,425g on pinks",
+        "detail": "5/8/20 (Loss) — funding the entire Rift ward economy",
+        "meta": "Ranked Flex • 2026-06-08 • w/ Edward, Long, Irfan, Hirza"
+      }
+    ],
+    "dan": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "Shaco • 51/17/18",
+        "detail": "Victory • 160,798 dmg in 29.1 min",
+        "meta": "ARAM Mayhem • 2026-12-12 • w/ Jerred, Danny, Virmel, Long"
+      },
+      {
+        "badge": "MARATHON • 50.4 MIN",
+        "tone": "neutral",
+        "headline": "Maokai • 34/17/85",
+        "detail": "Survived for the W • 789,317 dmg",
+        "meta": "ARAM Mayhem • 2026-10-23 • w/ Virmel, Jerred, Danny, Zach"
+      },
+      {
+        "badge": "51-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Shaco • 51/17/18",
+        "detail": "Absolute lobby takeover • 160,798 dmg",
+        "meta": "ARAM Mayhem • 2026-12-12 • w/ Jerred, Danny, Virmel, Long"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "25/11/9 LOSS on Mel",
+        "detail": "Dealt 54,388 dmg across 35 min and still watched the Nexus explode",
+        "meta": "ranked 5s • 2026-07-02 • w/ Chadwick, Aaron, Zhi, Danny"
+      },
+      {
+        "badge": "17 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Seraphine • 6/9/27",
+        "detail": "Hit the enemy-missing ping every 145 seconds (Loss)",
+        "meta": "Ranked Flex • 2026-02-04 • w/ Kendrick, Rowel, Zhi, Brandon"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/11/28 WIN on Renata",
+        "detail": "Zero kills, 11 deaths, shamelessly collected the LP anyway",
+        "meta": "Arena • 2026-07-02 • w/ Danny"
+      }
+    ],
+    "lisa": [
+      {
+        "badge": "MARATHON • 55.1 MIN",
+        "tone": "neutral",
+        "headline": "Thresh • 1/11/25",
+        "detail": "Survived for the W • 12,118 dmg",
+        "meta": "Ranked Solo/Duo • 2026-08-28 • w/ Spencer"
+      },
+      {
+        "badge": "35 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Zilean • 4/9/16",
+        "detail": "Hit the enemy-missing ping every 68 seconds (Win)",
+        "meta": "Ranked Solo/Duo • 2026-12-21 • w/ Spencer"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/9/19 WIN on Milio",
+        "detail": "Zero kills, 9 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-01-05 • w/ Spencer"
+      },
+      {
+        "badge": "23 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Janna • 1,725g on pinks",
+        "detail": "2/6/36 (Loss) — funding the entire Rift ward economy",
+        "meta": "Ranked Solo/Duo • 2026-10-20 • w/ Spencer"
+      }
+    ],
+    "joel": [
+      {
+        "badge": "MARATHON • 55 MIN",
+        "tone": "roast",
+        "headline": "Ornn • 9/15/22",
+        "detail": "All that suffering for an L • 63,680 dmg",
+        "meta": "Ranked Solo/Duo • 2026-12-10 • Solo"
+      },
+      {
+        "badge": "25-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Brand • 25/6/13",
+        "detail": "Absolute lobby takeover • 123,876 dmg",
+        "meta": "Arena • 2026-05-20 • Solo"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "21/12/10 LOSS on Mordekaiser",
+        "detail": "Dealt 66,984 dmg across 41.6 min and still watched the Nexus explode",
+        "meta": "Ranked Solo/Duo • 2026-07-17 • Solo"
+      },
+      {
+        "badge": "155K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Sylas • 155,397 dmg",
+        "detail": "23/4/7 (Win) in 24.2 min",
+        "meta": "Arena • 2026-07-16 • Solo"
+      },
+      {
+        "badge": "13.8 MIN DEAD IN 1 GAME",
+        "tone": "roast",
+        "headline": "Darius • 11/17/14",
+        "detail": "Spent 27% of a 51.8-min game watching the respawn timer",
+        "meta": "Ranked Solo/Duo • 2026-02-25 • Solo"
+      },
+      {
+        "badge": "16 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Alistar • 1,200g on pinks",
+        "detail": "2/9/19 (Win) — funding the entire Rift ward economy",
+        "meta": "Ranked Solo/Duo • 2026-09-01 • Solo"
+      }
+    ],
+    "sean": [
+      {
+        "badge": "MARATHON • 48.3 MIN",
+        "tone": "neutral",
+        "headline": "Sylas • 7/10/6",
+        "detail": "Survived for the W • 37,687 dmg",
+        "meta": "Ranked Solo/Duo • 2026-09-13 • Solo"
+      },
+      {
+        "badge": "20-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Kled • 20/5/5",
+        "detail": "Dropped a nuclear bomb and STILL lost • 74,378 dmg",
+        "meta": "Ranked Solo/Duo • 2026-09-14 • Solo"
+      },
+      {
+        "badge": "16 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Kled • 2/5/3",
+        "detail": "Hit the enemy-missing ping every 131 seconds (Loss)",
+        "meta": "Ranked Solo/Duo • 2026-08-24 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/8/20 WIN on Zilean",
+        "detail": "Zero kills, 8 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-08-20 • Solo"
+      },
+      {
+        "badge": "15 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Janna • 1,125g on pinks",
+        "detail": "0/8/37 (Win) — funding the entire Rift ward economy",
+        "meta": "Ranked Flex • 2026-08-23 • w/ Wanye, Aaron, Kendrick, Edward"
+      }
+    ],
+    "colin": [
+      {
+        "badge": "MARATHON • 42.6 MIN",
+        "tone": "roast",
+        "headline": "Orianna • 4/8/11",
+        "detail": "All that suffering for an L • 33,503 dmg",
+        "meta": "Ranked Flex • 2026-07-12 • w/ Jerred, Sean, Aaron, Dan"
+      },
+      {
+        "badge": "18-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Leblanc • 18/11/14",
+        "detail": "Absolute lobby takeover • 46,449 dmg",
+        "meta": "ranked 5s • 2026-07-11 • w/ Edward, Aaron, Long, Jerred"
+      }
+    ],
+    "kendrick": [
+      {
+        "badge": "MARATHON • 50.2 MIN",
+        "tone": "neutral",
+        "headline": "Ahri • 11/13/9",
+        "detail": "Survived for the W • 72,917 dmg",
+        "meta": "Ranked Solo/Duo • 2026-10-10 • w/ Francesca"
+      },
+      {
+        "badge": "27-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Mel • 27/5/5",
+        "detail": "Absolute lobby takeover • 50,638 dmg",
+        "meta": "Ranked Flex • 2026-06-05 • w/ Francesca, Brandon, Zhi, Wanye"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "26/10/10 LOSS on Mel",
+        "detail": "Dealt 66,193 dmg across 43.1 min and still watched the Nexus explode",
+        "meta": "Ranked Solo/Duo • 2026-11-25 • Solo"
+      },
+      {
+        "badge": "41 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Mel • 7/7/5",
+        "detail": "Hit the enemy-missing ping every 47 seconds (Loss)",
+        "meta": "Ranked Solo/Duo • 2026-04-09 • Solo"
+      },
+      {
+        "badge": "79K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Mel • 78,510 dmg",
+        "detail": "23/6/12 (Win) in 37.2 min",
+        "meta": "ranked 5s • 2026-11-29 • w/ Wanye, Rowel, Zhi, Edward"
+      },
+      {
+        "badge": "11.6 MIN DEAD IN 1 GAME",
+        "tone": "roast",
+        "headline": "Sylas • 5/19/7",
+        "detail": "Spent 25% of a 45.9-min game watching the respawn timer",
+        "meta": "Ranked Flex • 2026-07-02 • w/ Wanye, Zhi, Danny"
+      }
+    ],
+    "dan-kim": [
+      {
+        "badge": "MARATHON • 51.9 MIN",
+        "tone": "neutral",
+        "headline": "Jayce • 11/12/18",
+        "detail": "Survived for the W • 56,812 dmg",
+        "meta": "Normal Draft • 2026-12-11 • Solo"
+      },
+      {
+        "badge": "22-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "LeeSin • 22/4/10",
+        "detail": "Absolute lobby takeover • 32,815 dmg",
+        "meta": "Normal Draft • 2026-01-24 • Solo"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "20/6/13 LOSS on Leblanc",
+        "detail": "Dealt 62,213 dmg across 42.1 min and still watched the Nexus explode",
+        "meta": "Normal Draft • 2026-12-09 • Solo"
+      },
+      {
+        "badge": "36 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Pantheon • 12/6/6",
+        "detail": "Hit the enemy-missing ping every 58 seconds (Win)",
+        "meta": "Normal Draft • 2026-11-05 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/15/22 WIN on Leona",
+        "detail": "Zero kills, 15 deaths, shamelessly collected the LP anyway",
+        "meta": "Normal Draft • 2026-11-21 • Solo"
+      },
+      {
+        "badge": "79K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "JarvanIV • 78,630 dmg",
+        "detail": "12/12/21 (Win) in 27 min",
+        "meta": "Arena • 2026-06-06 • Solo"
+      }
+    ],
+    "alucard": [
+      {
+        "badge": "MARATHON • 48.3 MIN",
+        "tone": "roast",
+        "headline": "LeeSin • 7/11/16",
+        "detail": "All that suffering for an L • 27,173 dmg",
+        "meta": "Ranked Flex • 2026-08-18 • Solo"
+      },
+      {
+        "badge": "34-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Katarina • 34/8/18",
+        "detail": "Absolute lobby takeover • 84,020 dmg",
+        "meta": "Ranked Flex • 2026-08-18 • w/ Virmel, Dan, Caitlyn, Aaron"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "27/6/5 LOSS on Kaisa",
+        "detail": "Dealt 77,331 dmg across 37 min and still watched the Nexus explode",
+        "meta": "Ranked Flex • 2026-08-27 • Solo"
+      },
+      {
+        "badge": "38 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Rell • 1/9/23",
+        "detail": "Hit the enemy-missing ping every 48 seconds (Loss)",
+        "meta": "Ranked Solo/Duo • 2026-12-15 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/8/23 WIN on Alistar",
+        "detail": "Zero kills, 8 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-12-08 • Solo"
+      },
+      {
+        "badge": "223K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Lillia • 222,657 dmg",
+        "detail": "23/6/23 (Win) in 32.3 min",
+        "meta": "Arena • 2026-11-17 • Solo"
+      }
+    ],
+    "kevin": [
+      {
+        "badge": "MARATHON • 58.9 MIN",
+        "tone": "roast",
+        "headline": "MonkeyKing • 5/21/21",
+        "detail": "All that suffering for an L • 45,207 dmg",
+        "meta": "Ranked Solo/Duo • 2026-10-11 • Solo"
+      },
+      {
+        "badge": "23-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Lillia • 23/7/2",
+        "detail": "Absolute lobby takeover • 86,274 dmg",
+        "meta": "Arena • 2026-08-20 • Solo"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "20/9/8 LOSS on MissFortune",
+        "detail": "Dealt 42,147 dmg across 37.5 min and still watched the Nexus explode",
+        "meta": "ranked 5s • 2026-08-16 • Solo"
+      },
+      {
+        "badge": "45 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "JarvanIV • 6/8/14",
+        "detail": "Hit the enemy-missing ping every 45 seconds (Loss)",
+        "meta": "Ranked Solo/Duo • 2026-10-18 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/8/13 WIN on Swain",
+        "detail": "Zero kills, 8 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-08-26 • Solo"
+      },
+      {
+        "badge": "169K DAMAGE NUKE",
+        "tone": "glory",
+        "headline": "Smolder • 168,720 dmg",
+        "detail": "16/7/11 (Win) in 29.1 min",
+        "meta": "Arena • 2026-08-30 • Solo"
+      }
+    ],
+    "francesca": [
+      {
+        "badge": "MARATHON • 55.1 MIN",
+        "tone": "roast",
+        "headline": "Lux • 2/11/13",
+        "detail": "All that suffering for an L • 22,553 dmg",
+        "meta": "Ranked Solo/Duo • 2026-09-02 • Solo"
+      },
+      {
+        "badge": "18 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Lulu • 1/1/14",
+        "detail": "Hit the enemy-missing ping every 98 seconds (Win)",
+        "meta": "Ranked Solo/Duo • 2026-09-04 • Solo"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/14/27 WIN on Taric",
+        "detail": "Zero kills, 14 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-10-10 • w/ Kendrick"
+      },
+      {
+        "badge": "28 CONTROL WARDS",
+        "tone": "neutral",
+        "headline": "Soraka • 2,100g on pinks",
+        "detail": "0/10/30 (Win) — funding the entire Rift ward economy",
+        "meta": "Ranked Solo/Duo • 2026-09-01 • Solo"
+      }
+    ],
+    "spencer": [
+      {
+        "badge": "PENTAKILL",
+        "tone": "glory",
+        "headline": "MissFortune • 23/9/8",
+        "detail": "Still Lost 💀 • 53,832 dmg in 34.8 min",
+        "meta": "Ranked Solo/Duo • 2026-11-20 • w/ Lisa"
+      },
+      {
+        "badge": "MARATHON • 55.1 MIN",
+        "tone": "neutral",
+        "headline": "Sett • 8/7/13",
+        "detail": "Survived for the W • 53,013 dmg",
+        "meta": "Ranked Solo/Duo • 2026-08-28 • w/ Lisa"
+      },
+      {
+        "badge": "23-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "MissFortune • 23/9/8",
+        "detail": "Dropped a nuclear bomb and STILL lost • 53,832 dmg",
+        "meta": "Ranked Solo/Duo • 2026-11-20 • w/ Lisa"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/7/14 WIN on MissFortune",
+        "detail": "Zero kills, 7 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Solo/Duo • 2026-09-30 • w/ Lisa"
+      },
+      {
+        "badge": "10.1 MIN DEAD IN 1 GAME",
+        "tone": "roast",
+        "headline": "MissFortune • 10/14/7",
+        "detail": "Spent 23% of a 43.7-min game watching the respawn timer",
+        "meta": "Ranked Solo/Duo • 2026-11-17 • w/ Lisa"
+      }
+    ],
+    "rowel": [
+      {
+        "badge": "MARATHON • 46.1 MIN",
+        "tone": "roast",
+        "headline": "Zac • 8/12/17",
+        "detail": "All that suffering for an L • 34,766 dmg",
+        "meta": "Ranked Flex • 2026-01-23 • w/ Zhi, Brandon"
+      },
+      {
+        "badge": "22-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Vi • 22/7/10",
+        "detail": "Absolute lobby takeover • 53,574 dmg",
+        "meta": "ARURF • 2026-01-24 • Solo"
+      },
+      {
+        "badge": "24 “?” PINGS IN 1 GAME",
+        "tone": "roast",
+        "headline": "Zac • 6/7/20",
+        "detail": "Hit the enemy-missing ping every 100 seconds (Win)",
+        "meta": "Ranked Flex • 2026-01-30 • w/ Kendrick, Zhi, Aaron, Long"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/7/24 WIN on Zac",
+        "detail": "Zero kills, 7 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Flex • 2026-06-13 • w/ Aaron, Kendrick, Zhi, Francesca"
+      }
+    ],
+    "necr-sism": [
+      {
+        "badge": "MARATHON • 45.5 MIN",
+        "tone": "roast",
+        "headline": "Mel • 13/7/15",
+        "detail": "All that suffering for an L • 55,505 dmg",
+        "meta": "Ranked Flex • 2026-08-12 • w/ Caitlyn"
+      },
+      {
+        "badge": "27-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Gragas • 27/12/29",
+        "detail": "Absolute lobby takeover • 60,743 dmg",
+        "meta": "ARAM • 2026-02-10 • w/ Caitlyn"
+      },
+      {
+        "badge": "TRAGIC LOSS",
+        "tone": "roast",
+        "headline": "16/9/19 LOSS on LeeSin",
+        "detail": "Dealt 28,571 dmg across 17 min and still watched the Nexus explode",
+        "meta": "ARAM • 2026-02-10 • w/ Caitlyn"
+      },
+      {
+        "badge": "PACIFIST CARRY-ME WIN",
+        "tone": "roast",
+        "headline": "0/8/20 WIN on Karma",
+        "detail": "Zero kills, 8 deaths, shamelessly collected the LP anyway",
+        "meta": "Ranked Flex • 2026-06-08 • w/ Caitlyn"
+      }
+    ],
+    "jeffery": [
+      {
+        "badge": "MARATHON • 41.5 MIN",
+        "tone": "neutral",
+        "headline": "Akshan • 17/15/6",
+        "detail": "Survived for the W • 60,251 dmg",
+        "meta": "Normal Draft • 2026-11-14 • Solo"
+      },
+      {
+        "badge": "22-KILL POP-OFF",
+        "tone": "glory",
+        "headline": "Fizz • 22/7/3",
+        "detail": "Absolute lobby takeover • 35,036 dmg",
+        "meta": "Ranked Flex • 2026-09-01 • w/ Kendrick, Rowel, Brandon, Caitlyn"
+      },
+      {
+        "badge": "11.2 MIN DEAD IN 1 GAME",
+        "tone": "roast",
+        "headline": "Akshan • 17/15/6",
+        "detail": "Spent 27% of a 41.5-min game watching the respawn timer",
+        "meta": "Normal Draft • 2026-11-14 • Solo"
+      }
+    ]
+  }
+}

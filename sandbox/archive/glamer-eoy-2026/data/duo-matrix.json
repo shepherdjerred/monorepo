@@ -1,0 +1,1857 @@
+{
+  "hirza::kendrick": {
+    "games": 18,
+    "wins": 11,
+    "replies": 0
+  },
+  "danny::hirza": {
+    "games": 92,
+    "wins": 47,
+    "replies": 10
+  },
+  "hirza::irfan": {
+    "games": 70,
+    "wins": 36,
+    "replies": 11
+  },
+  "hirza::long": {
+    "games": 89,
+    "wins": 47,
+    "replies": 14
+  },
+  "danny::kendrick": {
+    "games": 118,
+    "wins": 65,
+    "replies": 0
+  },
+  "irfan::kendrick": {
+    "games": 9,
+    "wins": 6,
+    "replies": 0
+  },
+  "kendrick::long": {
+    "games": 54,
+    "wins": 22,
+    "replies": 0
+  },
+  "danny::irfan": {
+    "games": 94,
+    "wins": 43,
+    "replies": 10
+  },
+  "danny::long": {
+    "games": 243,
+    "wins": 119,
+    "replies": 20
+  },
+  "irfan::long": {
+    "games": 83,
+    "wins": 40,
+    "replies": 33
+  },
+  "long::nicole": {
+    "games": 20,
+    "wins": 5,
+    "replies": 10
+  },
+  "lisa::long": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "hirza::nicole": {
+    "games": 41,
+    "wins": 20,
+    "replies": 1
+  },
+  "hirza::lisa": {
+    "games": 8,
+    "wins": 5,
+    "replies": 0
+  },
+  "lisa::nicole": {
+    "games": 4,
+    "wins": 2,
+    "replies": 0
+  },
+  "danny::nicole": {
+    "games": 35,
+    "wins": 16,
+    "replies": 2
+  },
+  "danny::lisa": {
+    "games": 3,
+    "wins": 2,
+    "replies": 0
+  },
+  "chadwick::edward": {
+    "games": 196,
+    "wins": 111,
+    "replies": 0
+  },
+  "irfan::nicole": {
+    "games": 21,
+    "wins": 10,
+    "replies": 10
+  },
+  "nicole::spencer": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "hirza::spencer": {
+    "games": 6,
+    "wins": 4,
+    "replies": 0
+  },
+  "irfan::lisa": {
+    "games": 3,
+    "wins": 1,
+    "replies": 0
+  },
+  "irfan::spencer": {
+    "games": 3,
+    "wins": 1,
+    "replies": 0
+  },
+  "lisa::spencer": {
+    "games": 485,
+    "wins": 247,
+    "replies": 0
+  },
+  "edward::spencer": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "edward::hirza": {
+    "games": 28,
+    "wins": 12,
+    "replies": 4
+  },
+  "edward::irfan": {
+    "games": 29,
+    "wins": 13,
+    "replies": 2
+  },
+  "edward::lisa": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "danny::edward": {
+    "games": 120,
+    "wins": 63,
+    "replies": 11
+  },
+  "danny::spencer": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "chadwick::danny": {
+    "games": 63,
+    "wins": 27,
+    "replies": 0
+  },
+  "edward::nicole": {
+    "games": 4,
+    "wins": 2,
+    "replies": 1
+  },
+  "chadwick::nicole": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "chadwick::hirza": {
+    "games": 11,
+    "wins": 6,
+    "replies": 1
+  },
+  "dan::virmel": {
+    "games": 42,
+    "wins": 24,
+    "replies": 1
+  },
+  "caitlyn::dan": {
+    "games": 21,
+    "wins": 11,
+    "replies": 0
+  },
+  "dan::danny": {
+    "games": 229,
+    "wins": 125,
+    "replies": 2
+  },
+  "dan::hirza": {
+    "games": 31,
+    "wins": 18,
+    "replies": 0
+  },
+  "caitlyn::virmel": {
+    "games": 14,
+    "wins": 9,
+    "replies": 7
+  },
+  "danny::virmel": {
+    "games": 128,
+    "wins": 72,
+    "replies": 4
+  },
+  "hirza::virmel": {
+    "games": 31,
+    "wins": 19,
+    "replies": 5
+  },
+  "caitlyn::danny": {
+    "games": 53,
+    "wins": 26,
+    "replies": 8
+  },
+  "caitlyn::hirza": {
+    "games": 7,
+    "wins": 2,
+    "replies": 7
+  },
+  "dan::nicole": {
+    "games": 7,
+    "wins": 3,
+    "replies": 2
+  },
+  "caitlyn::nicole": {
+    "games": 6,
+    "wins": 1,
+    "replies": 16
+  },
+  "aaron::hirza": {
+    "games": 41,
+    "wins": 20,
+    "replies": 3
+  },
+  "hirza::zhi": {
+    "games": 29,
+    "wins": 13,
+    "replies": 0
+  },
+  "aaron::irfan": {
+    "games": 46,
+    "wins": 19,
+    "replies": 8
+  },
+  "aaron::zhi": {
+    "games": 164,
+    "wins": 90,
+    "replies": 7
+  },
+  "aaron::long": {
+    "games": 140,
+    "wins": 64,
+    "replies": 9
+  },
+  "irfan::zhi": {
+    "games": 22,
+    "wins": 11,
+    "replies": 0
+  },
+  "long::zhi": {
+    "games": 82,
+    "wins": 48,
+    "replies": 7
+  },
+  "hirza::rowel": {
+    "games": 7,
+    "wins": 3,
+    "replies": 0
+  },
+  "rowel::zhi": {
+    "games": 149,
+    "wins": 75,
+    "replies": 0
+  },
+  "aaron::rowel": {
+    "games": 64,
+    "wins": 37,
+    "replies": 0
+  },
+  "long::rowel": {
+    "games": 43,
+    "wins": 20,
+    "replies": 0
+  },
+  "brandon::zhi": {
+    "games": 207,
+    "wins": 106,
+    "replies": 0
+  },
+  "aaron::brandon": {
+    "games": 78,
+    "wins": 44,
+    "replies": 1
+  },
+  "brandon::rowel": {
+    "games": 153,
+    "wins": 79,
+    "replies": 0
+  },
+  "aaron::virmel": {
+    "games": 48,
+    "wins": 27,
+    "replies": 7
+  },
+  "nicole::virmel": {
+    "games": 5,
+    "wins": 2,
+    "replies": 1
+  },
+  "aaron::danny": {
+    "games": 270,
+    "wins": 128,
+    "replies": 3
+  },
+  "aaron::nicole": {
+    "games": 17,
+    "wins": 8,
+    "replies": 12
+  },
+  "aaron::jerred": {
+    "games": 92,
+    "wins": 43,
+    "replies": 5
+  },
+  "jerred::nekoryan": {
+    "games": 39,
+    "wins": 12,
+    "replies": 4
+  },
+  "jerred::long": {
+    "games": 119,
+    "wins": 52,
+    "replies": 23
+  },
+  "jerred::nicole": {
+    "games": 5,
+    "wins": 3,
+    "replies": 1
+  },
+  "aaron::nekoryan": {
+    "games": 90,
+    "wins": 46,
+    "replies": 2
+  },
+  "long::nekoryan": {
+    "games": 66,
+    "wins": 32,
+    "replies": 21
+  },
+  "nekoryan::nicole": {
+    "games": 7,
+    "wins": 4,
+    "replies": 19
+  },
+  "hirza::jerred": {
+    "games": 26,
+    "wins": 15,
+    "replies": 8
+  },
+  "danny::jerred": {
+    "games": 216,
+    "wins": 101,
+    "replies": 17
+  },
+  "nekoryan::zhi": {
+    "games": 106,
+    "wins": 55,
+    "replies": 10
+  },
+  "chadwick::zhi": {
+    "games": 11,
+    "wins": 6,
+    "replies": 0
+  },
+  "danny::zhi": {
+    "games": 186,
+    "wins": 86,
+    "replies": 0
+  },
+  "aaron::chadwick": {
+    "games": 22,
+    "wins": 10,
+    "replies": 0
+  },
+  "chadwick::nekoryan": {
+    "games": 7,
+    "wins": 3,
+    "replies": 0
+  },
+  "danny::nekoryan": {
+    "games": 167,
+    "wins": 84,
+    "replies": 13
+  },
+  "hirza::nekoryan": {
+    "games": 30,
+    "wins": 14,
+    "replies": 5
+  },
+  "brandon::kendrick": {
+    "games": 169,
+    "wins": 87,
+    "replies": 0
+  },
+  "brandon::danny": {
+    "games": 67,
+    "wins": 34,
+    "replies": 0
+  },
+  "kendrick::zhi": {
+    "games": 289,
+    "wins": 148,
+    "replies": 0
+  },
+  "aaron::kendrick": {
+    "games": 109,
+    "wins": 62,
+    "replies": 0
+  },
+  "kendrick::rowel": {
+    "games": 162,
+    "wins": 87,
+    "replies": 0
+  },
+  "kendrick::nicole": {
+    "games": 5,
+    "wins": 3,
+    "replies": 0
+  },
+  "nicole::rowel": {
+    "games": 3,
+    "wins": 3,
+    "replies": 0
+  },
+  "nicole::zhi": {
+    "games": 6,
+    "wins": 3,
+    "replies": 0
+  },
+  "brandon::nicole": {
+    "games": 3,
+    "wins": 3,
+    "replies": 0
+  },
+  "caitlyn::edward": {
+    "games": 35,
+    "wins": 20,
+    "replies": 4
+  },
+  "virmel::zhi": {
+    "games": 27,
+    "wins": 13,
+    "replies": 1
+  },
+  "caitlyn::zhi": {
+    "games": 79,
+    "wins": 46,
+    "replies": 21
+  },
+  "kendrick::virmel": {
+    "games": 25,
+    "wins": 15,
+    "replies": 0
+  },
+  "caitlyn::kendrick": {
+    "games": 22,
+    "wins": 12,
+    "replies": 0
+  },
+  "rowel::virmel": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "caitlyn::rowel": {
+    "games": 7,
+    "wins": 6,
+    "replies": 0
+  },
+  "aaron::spencer": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "spencer::virmel": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "aaron::lisa": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "lisa::virmel": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "long::wanye": {
+    "games": 34,
+    "wins": 17,
+    "replies": 2
+  },
+  "caitlyn::long": {
+    "games": 16,
+    "wins": 9,
+    "replies": 10
+  },
+  "nicole::wanye": {
+    "games": 9,
+    "wins": 4,
+    "replies": 0
+  },
+  "caitlyn::wanye": {
+    "games": 12,
+    "wins": 5,
+    "replies": 0
+  },
+  "kendrick::wanye": {
+    "games": 61,
+    "wins": 31,
+    "replies": 0
+  },
+  "edward::kendrick": {
+    "games": 62,
+    "wins": 35,
+    "replies": 0
+  },
+  "edward::long": {
+    "games": 82,
+    "wins": 49,
+    "replies": 14
+  },
+  "long::virmel": {
+    "games": 90,
+    "wins": 51,
+    "replies": 8
+  },
+  "dan-kim::long": {
+    "games": 21,
+    "wins": 14,
+    "replies": 0
+  },
+  "dan-kim::danny": {
+    "games": 19,
+    "wins": 6,
+    "replies": 0
+  },
+  "dan-kim::zhi": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan-kim::irfan": {
+    "games": 3,
+    "wins": 2,
+    "replies": 0
+  },
+  "edward::zhi": {
+    "games": 76,
+    "wins": 41,
+    "replies": 3
+  },
+  "aaron::wanye": {
+    "games": 63,
+    "wins": 36,
+    "replies": 0
+  },
+  "wanye::zhi": {
+    "games": 85,
+    "wins": 43,
+    "replies": 0
+  },
+  "irfan::wanye": {
+    "games": 11,
+    "wins": 4,
+    "replies": 0
+  },
+  "hirza::wanye": {
+    "games": 11,
+    "wins": 6,
+    "replies": 1
+  },
+  "brandon::edward": {
+    "games": 37,
+    "wins": 22,
+    "replies": 0
+  },
+  "chadwick::long": {
+    "games": 42,
+    "wins": 22,
+    "replies": 0
+  },
+  "danny::wanye": {
+    "games": 109,
+    "wins": 54,
+    "replies": 0
+  },
+  "dan::wanye": {
+    "games": 35,
+    "wins": 16,
+    "replies": 0
+  },
+  "aaron::dan": {
+    "games": 98,
+    "wins": 52,
+    "replies": 0
+  },
+  "aaron::caitlyn": {
+    "games": 44,
+    "wins": 31,
+    "replies": 9
+  },
+  "caitlyn::irfan": {
+    "games": 1,
+    "wins": 0,
+    "replies": 1
+  },
+  "dan::long": {
+    "games": 85,
+    "wins": 46,
+    "replies": 2
+  },
+  "dan::kendrick": {
+    "games": 73,
+    "wins": 39,
+    "replies": 0
+  },
+  "dan::irfan": {
+    "games": 36,
+    "wins": 21,
+    "replies": 0
+  },
+  "irfan::jerred": {
+    "games": 31,
+    "wins": 13,
+    "replies": 17
+  },
+  "irfan::nekoryan": {
+    "games": 28,
+    "wins": 10,
+    "replies": 5
+  },
+  "chadwick::irfan": {
+    "games": 2,
+    "wins": 0,
+    "replies": 0
+  },
+  "danny::rowel": {
+    "games": 49,
+    "wins": 27,
+    "replies": 0
+  },
+  "aaron::edward": {
+    "games": 97,
+    "wins": 57,
+    "replies": 7
+  },
+  "brandon::long": {
+    "games": 52,
+    "wins": 35,
+    "replies": 0
+  },
+  "brandon::caitlyn": {
+    "games": 20,
+    "wins": 13,
+    "replies": 0
+  },
+  "dan::zhi": {
+    "games": 80,
+    "wins": 40,
+    "replies": 0
+  },
+  "brandon::dan": {
+    "games": 53,
+    "wins": 28,
+    "replies": 0
+  },
+  "dan::rowel": {
+    "games": 66,
+    "wins": 35,
+    "replies": 0
+  },
+  "edward::virmel": {
+    "games": 31,
+    "wins": 19,
+    "replies": 9
+  },
+  "jerred::zhi": {
+    "games": 22,
+    "wins": 9,
+    "replies": 0
+  },
+  "caitlyn::jerred": {
+    "games": 13,
+    "wins": 8,
+    "replies": 0
+  },
+  "dan::jerred": {
+    "games": 111,
+    "wins": 65,
+    "replies": 0
+  },
+  "edward::rowel": {
+    "games": 29,
+    "wins": 16,
+    "replies": 0
+  },
+  "chadwick::virmel": {
+    "games": 15,
+    "wins": 10,
+    "replies": 0
+  },
+  "dan::nekoryan": {
+    "games": 36,
+    "wins": 16,
+    "replies": 2
+  },
+  "caitlyn::nekoryan": {
+    "games": 21,
+    "wins": 13,
+    "replies": 13
+  },
+  "jerred::virmel": {
+    "games": 92,
+    "wins": 46,
+    "replies": 28
+  },
+  "rowel::wanye": {
+    "games": 25,
+    "wins": 10,
+    "replies": 0
+  },
+  "brandon::francesca": {
+    "games": 106,
+    "wins": 52,
+    "replies": 0
+  },
+  "brandon::wanye": {
+    "games": 42,
+    "wins": 19,
+    "replies": 0
+  },
+  "francesca::zhi": {
+    "games": 99,
+    "wins": 52,
+    "replies": 0
+  },
+  "francesca::kendrick": {
+    "games": 86,
+    "wins": 51,
+    "replies": 0
+  },
+  "caitlyn::necr-sism": {
+    "games": 53,
+    "wins": 26,
+    "replies": 0
+  },
+  "edward::wanye": {
+    "games": 32,
+    "wins": 16,
+    "replies": 0
+  },
+  "joel::virmel": {
+    "games": 29,
+    "wins": 12,
+    "replies": 0
+  },
+  "brandon::nekoryan": {
+    "games": 23,
+    "wins": 14,
+    "replies": 3
+  },
+  "kendrick::nekoryan": {
+    "games": 50,
+    "wins": 28,
+    "replies": 0
+  },
+  "alucard::brandon": {
+    "games": 17,
+    "wins": 10,
+    "replies": 0
+  },
+  "alucard::rowel": {
+    "games": 22,
+    "wins": 14,
+    "replies": 0
+  },
+  "alucard::zhi": {
+    "games": 18,
+    "wins": 14,
+    "replies": 0
+  },
+  "alucard::long": {
+    "games": 50,
+    "wins": 27,
+    "replies": 0
+  },
+  "aaron::alucard": {
+    "games": 26,
+    "wins": 17,
+    "replies": 0
+  },
+  "alucard::kendrick": {
+    "games": 14,
+    "wins": 9,
+    "replies": 0
+  },
+  "alucard::dan": {
+    "games": 24,
+    "wins": 12,
+    "replies": 0
+  },
+  "alucard::danny": {
+    "games": 22,
+    "wins": 12,
+    "replies": 0
+  },
+  "virmel::wanye": {
+    "games": 32,
+    "wins": 14,
+    "replies": 0
+  },
+  "nekoryan::virmel": {
+    "games": 24,
+    "wins": 12,
+    "replies": 9
+  },
+  "irfan::virmel": {
+    "games": 3,
+    "wins": 2,
+    "replies": 6
+  },
+  "edward::joel": {
+    "games": 12,
+    "wins": 7,
+    "replies": 0
+  },
+  "brandon::hirza": {
+    "games": 7,
+    "wins": 5,
+    "replies": 0
+  },
+  "hirza::zach": {
+    "games": 3,
+    "wins": 0,
+    "replies": 1
+  },
+  "nekoryan::zach": {
+    "games": 14,
+    "wins": 6,
+    "replies": 0
+  },
+  "jerred::zach": {
+    "games": 20,
+    "wins": 8,
+    "replies": 3
+  },
+  "danny::zach": {
+    "games": 53,
+    "wins": 25,
+    "replies": 2
+  },
+  "nekoryan::wanye": {
+    "games": 42,
+    "wins": 24,
+    "replies": 0
+  },
+  "alucard::jerred": {
+    "games": 15,
+    "wins": 8,
+    "replies": 0
+  },
+  "long::zach": {
+    "games": 14,
+    "wins": 6,
+    "replies": 1
+  },
+  "edward::nekoryan": {
+    "games": 38,
+    "wins": 23,
+    "replies": 12
+  },
+  "dan::francesca": {
+    "games": 9,
+    "wins": 5,
+    "replies": 0
+  },
+  "dan::zach": {
+    "games": 25,
+    "wins": 14,
+    "replies": 0
+  },
+  "aaron::zach": {
+    "games": 19,
+    "wins": 8,
+    "replies": 2
+  },
+  "virmel::zach": {
+    "games": 20,
+    "wins": 10,
+    "replies": 2
+  },
+  "edward::jerred": {
+    "games": 51,
+    "wins": 33,
+    "replies": 8
+  },
+  "jerred::wanye": {
+    "games": 24,
+    "wins": 11,
+    "replies": 0
+  },
+  "francesca::nekoryan": {
+    "games": 25,
+    "wins": 16,
+    "replies": 0
+  },
+  "danny::francesca": {
+    "games": 38,
+    "wins": 18,
+    "replies": 0
+  },
+  "francesca::long": {
+    "games": 6,
+    "wins": 4,
+    "replies": 0
+  },
+  "jerred::kendrick": {
+    "games": 24,
+    "wins": 12,
+    "replies": 0
+  },
+  "edward::zach": {
+    "games": 18,
+    "wins": 11,
+    "replies": 8
+  },
+  "dan::edward": {
+    "games": 38,
+    "wins": 23,
+    "replies": 1
+  },
+  "aaron::francesca": {
+    "games": 27,
+    "wins": 13,
+    "replies": 0
+  },
+  "nekoryan::rowel": {
+    "games": 2,
+    "wins": 0,
+    "replies": 0
+  },
+  "francesca::rowel": {
+    "games": 20,
+    "wins": 13,
+    "replies": 0
+  },
+  "zach::zhi": {
+    "games": 16,
+    "wins": 7,
+    "replies": 0
+  },
+  "brandon::irfan": {
+    "games": 6,
+    "wins": 4,
+    "replies": 1
+  },
+  "joel::long": {
+    "games": 12,
+    "wins": 7,
+    "replies": 0
+  },
+  "jeffery::rowel": {
+    "games": 16,
+    "wins": 8,
+    "replies": 0
+  },
+  "danny::jeffery": {
+    "games": 3,
+    "wins": 2,
+    "replies": 0
+  },
+  "francesca::jeffery": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "jeffery::kendrick": {
+    "games": 17,
+    "wins": 10,
+    "replies": 0
+  },
+  "francesca::wanye": {
+    "games": 25,
+    "wins": 9,
+    "replies": 0
+  },
+  "aaron::joel": {
+    "games": 10,
+    "wins": 5,
+    "replies": 0
+  },
+  "danny::joel": {
+    "games": 23,
+    "wins": 13,
+    "replies": 0
+  },
+  "jerred::joel": {
+    "games": 14,
+    "wins": 8,
+    "replies": 0
+  },
+  "dan::joel": {
+    "games": 6,
+    "wins": 4,
+    "replies": 0
+  },
+  "brandon::jerred": {
+    "games": 7,
+    "wins": 3,
+    "replies": 0
+  },
+  "danny::necr-sism": {
+    "games": 9,
+    "wins": 3,
+    "replies": 0
+  },
+  "edward::necr-sism": {
+    "games": 11,
+    "wins": 4,
+    "replies": 0
+  },
+  "aaron::necr-sism": {
+    "games": 7,
+    "wins": 4,
+    "replies": 0
+  },
+  "joel::nekoryan": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "irfan::joel": {
+    "games": 4,
+    "wins": 3,
+    "replies": 0
+  },
+  "caitlyn::francesca": {
+    "games": 3,
+    "wins": 1,
+    "replies": 0
+  },
+  "chadwick::dan": {
+    "games": 16,
+    "wins": 7,
+    "replies": 0
+  },
+  "necr-sism::virmel": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "jerred::necr-sism": {
+    "games": 3,
+    "wins": 1,
+    "replies": 0
+  },
+  "jerred::sean": {
+    "games": 8,
+    "wins": 2,
+    "replies": 0
+  },
+  "long::sean": {
+    "games": 12,
+    "wins": 6,
+    "replies": 3
+  },
+  "sean::virmel": {
+    "games": 9,
+    "wins": 4,
+    "replies": 0
+  },
+  "danny::sean": {
+    "games": 11,
+    "wins": 5,
+    "replies": 0
+  },
+  "nekoryan::sean": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "edward::sean": {
+    "games": 13,
+    "wins": 9,
+    "replies": 0
+  },
+  "colin::nekoryan": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "colin::long": {
+    "games": 6,
+    "wins": 4,
+    "replies": 6
+  },
+  "aaron::colin": {
+    "games": 12,
+    "wins": 4,
+    "replies": 2
+  },
+  "colin::jerred": {
+    "games": 6,
+    "wins": 3,
+    "replies": 3
+  },
+  "colin::edward": {
+    "games": 4,
+    "wins": 2,
+    "replies": 2
+  },
+  "chadwick::colin": {
+    "games": 3,
+    "wins": 1,
+    "replies": 7
+  },
+  "chadwick::jerred": {
+    "games": 37,
+    "wins": 12,
+    "replies": 0
+  },
+  "colin::sean": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "aaron::sean": {
+    "games": 5,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan::sean": {
+    "games": 5,
+    "wins": 1,
+    "replies": 0
+  },
+  "colin::dan": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "francesca::virmel": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "joel::wanye": {
+    "games": 5,
+    "wins": 1,
+    "replies": 0
+  },
+  "francesca::joel": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "francesca::jerred": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "joel::zhi": {
+    "games": 5,
+    "wins": 2,
+    "replies": 0
+  },
+  "necr-sism::zhi": {
+    "games": 5,
+    "wins": 2,
+    "replies": 0
+  },
+  "necr-sism::nekoryan": {
+    "games": 5,
+    "wins": 2,
+    "replies": 0
+  },
+  "irfan::zach": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "francesca::irfan": {
+    "games": 4,
+    "wins": 0,
+    "replies": 0
+  },
+  "caitlyn::joel": {
+    "games": 3,
+    "wins": 1,
+    "replies": 0
+  },
+  "joel::necr-sism": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "dan::necr-sism": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "brandon::zach": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "brandon::virmel": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "edward::francesca": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "wanye::zach": {
+    "games": 9,
+    "wins": 4,
+    "replies": 0
+  },
+  "caitlyn::zach": {
+    "games": 6,
+    "wins": 2,
+    "replies": 0
+  },
+  "necr-sism::wanye": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "sean::wanye": {
+    "games": 6,
+    "wins": 3,
+    "replies": 0
+  },
+  "sean::zhi": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "sean::zach": {
+    "games": 5,
+    "wins": 2,
+    "replies": 0
+  },
+  "kevin::wanye": {
+    "games": 4,
+    "wins": 1,
+    "replies": 0
+  },
+  "edward::kevin": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "aaron::kevin": {
+    "games": 3,
+    "wins": 1,
+    "replies": 0
+  },
+  "caitlyn::kevin": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "kevin::nekoryan": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan::kevin": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "alucard::caitlyn": {
+    "games": 11,
+    "wins": 10,
+    "replies": 0
+  },
+  "alucard::virmel": {
+    "games": 3,
+    "wins": 1,
+    "replies": 0
+  },
+  "joel::zach": {
+    "games": 6,
+    "wins": 3,
+    "replies": 0
+  },
+  "jerred::rowel": {
+    "games": 15,
+    "wins": 7,
+    "replies": 0
+  },
+  "alucard::edward": {
+    "games": 7,
+    "wins": 5,
+    "replies": 0
+  },
+  "alucard::zach": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "caitlyn::chadwick": {
+    "games": 5,
+    "wins": 4,
+    "replies": 0
+  },
+  "chadwick::kendrick": {
+    "games": 10,
+    "wins": 2,
+    "replies": 0
+  },
+  "chadwick::rowel": {
+    "games": 6,
+    "wins": 2,
+    "replies": 0
+  },
+  "kendrick::sean": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "alucard::hirza": {
+    "games": 4,
+    "wins": 1,
+    "replies": 0
+  },
+  "alucard::francesca": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "alucard::nekoryan": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "alucard::chadwick": {
+    "games": 7,
+    "wins": 4,
+    "replies": 0
+  },
+  "brandon::jeffery": {
+    "games": 10,
+    "wins": 6,
+    "replies": 0
+  },
+  "jeffery::jerred": {
+    "games": 5,
+    "wins": 2,
+    "replies": 0
+  },
+  "aaron::jeffery": {
+    "games": 6,
+    "wins": 3,
+    "replies": 0
+  },
+  "jeffery::long": {
+    "games": 6,
+    "wins": 2,
+    "replies": 0
+  },
+  "caitlyn::jeffery": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "jeffery::zhi": {
+    "games": 4,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan::jeffery": {
+    "games": 5,
+    "wins": 3,
+    "replies": 0
+  },
+  "colin::wanye": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "jeffery::wanye": {
+    "games": 4,
+    "wins": 3,
+    "replies": 0
+  },
+  "jeffery::nekoryan": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "jeffery::virmel": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "alucard::irfan": {
+    "games": 4,
+    "wins": 3,
+    "replies": 0
+  },
+  "colin::virmel": {
+    "games": 1,
+    "wins": 0,
+    "replies": 1
+  },
+  "chadwick::sean": {
+    "games": 6,
+    "wins": 5,
+    "replies": 0
+  },
+  "dan-kim::kendrick": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "aaron::dan-kim": {
+    "games": 8,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan-kim::rowel": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan-kim::jerred": {
+    "games": 10,
+    "wins": 4,
+    "replies": 0
+  },
+  "dan-kim::virmel": {
+    "games": 2,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan-kim::hirza": {
+    "games": 6,
+    "wins": 4,
+    "replies": 0
+  },
+  "dan::dan-kim": {
+    "games": 13,
+    "wins": 7,
+    "replies": 0
+  },
+  "chadwick::dan-kim": {
+    "games": 19,
+    "wins": 10,
+    "replies": 0
+  },
+  "dan-kim::edward": {
+    "games": 7,
+    "wins": 5,
+    "replies": 0
+  },
+  "dan-kim::sean": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "dan-kim::nekoryan": {
+    "games": 5,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan-kim::wanye": {
+    "games": 4,
+    "wins": 1,
+    "replies": 0
+  },
+  "hirza::joel": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "dan-kim::joel": {
+    "games": 2,
+    "wins": 2,
+    "replies": 0
+  },
+  "chadwick::joel": {
+    "games": 3,
+    "wins": 2,
+    "replies": 0
+  },
+  "brandon::dan-kim": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "brandon::chadwick": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "chadwick::zach": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "alucard::dan-kim": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "alucard::joel": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "brandon::joel": {
+    "games": 1,
+    "wins": 1,
+    "replies": 0
+  },
+  "irfan::rowel": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "chadwick::wanye": {
+    "games": 4,
+    "wins": 0,
+    "replies": 0
+  },
+  "alucard::wanye": {
+    "games": 1,
+    "wins": 0,
+    "replies": 0
+  },
+  "long::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 13
+  },
+  "colin::iminatunnel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 4
+  },
+  "colin::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 8
+  },
+  "iminatunnel::sean": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "danny::iminatunnel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 5
+  },
+  "iminatunnel::irfan": {
+    "games": 0,
+    "wins": 0,
+    "replies": 39
+  },
+  "iminatunnel::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 11
+  },
+  "sean::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "danny::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 8
+  },
+  "colin::danny": {
+    "games": 0,
+    "wins": 0,
+    "replies": 5
+  },
+  "irfan::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 16
+  },
+  "chadwick::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "colin::irfan": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "hirza::iminatunnel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 8
+  },
+  "brian::iminatunnel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 8
+  },
+  "brian::virmel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 9
+  },
+  "iminatunnel::virmel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 9
+  },
+  "brian::caitlyn": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "long::penusbutter": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "brian::hirza": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "nekoryan::penusbutter": {
+    "games": 0,
+    "wins": 0,
+    "replies": 4
+  },
+  "hirza::penusbutter": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "aaron::brian": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "brian::irfan": {
+    "games": 0,
+    "wins": 0,
+    "replies": 6
+  },
+  "caitlyn::penusbutter": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "penusbutter::zhi": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "aaron::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "powsilco::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "brian::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "caitlyn::iminatunnel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "iminatunnel::long": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "long::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "daepie1016::long": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "daepie1016::hirza": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "daepie1016::irfan": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "daepie1016::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "caitlyn::daepie1016": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "brian::long": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "caitlyn::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "caitlyn::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 4
+  },
+  "lisa::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "nekoryan::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "nicole::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "nicole::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "aaron::iminatunnel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "skiup::virmel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 5
+  },
+  "edward::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 3
+  },
+  "edward::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 6
+  },
+  "hirza::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 8
+  },
+  "skiup::zach": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "aaron::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "brian::nicole": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "colin::zach": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "brian::jerred": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "hirza::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "daepie1016::edward": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "daepie1016::wanye": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  },
+  "daepie1016::virmel": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "danny::powsilco": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "colin::hirza": {
+    "games": 0,
+    "wins": 0,
+    "replies": 1
+  },
+  "jerred::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 8
+  },
+  "nekoryan::skiup": {
+    "games": 0,
+    "wins": 0,
+    "replies": 2
+  }
+}
