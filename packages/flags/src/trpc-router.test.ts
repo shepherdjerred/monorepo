@@ -2,6 +2,7 @@ import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
 import { describe, expect, test } from "vitest";
 import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { createFlagsApp } from "./app.test-support.ts";
+import { FlagsChangeBus, type FlagsChangeEvent } from "./live/change-bus.ts";
 import { FlagStore } from "./store.ts";
 import type { AppRouter } from "./trpc-contract.ts";
 
@@ -19,7 +20,13 @@ const auth = {
 function harness(peer: string | null = null) {
   const store = FlagStore.open(":memory:");
   store.seedFromInventory({ kind: "system", id: "seed" });
-  const app = createFlagsApp({ store, auth, peerAddress: () => peer });
+  const changes = new FlagsChangeBus();
+  const app = createFlagsApp({
+    store,
+    auth,
+    changes,
+    peerAddress: () => peer,
+  });
   const client = (headers: Record<string, string>) =>
     createTRPCClient<AppRouter>({
       links: [
@@ -37,7 +44,7 @@ function harness(peer: string | null = null) {
         }),
       ],
     });
-  return { store, client };
+  return { store, changes, app, client };
 }
 
 const machine = {
@@ -314,5 +321,112 @@ describe("flags tRPC exceptions API", () => {
           item.key === scoutProdException.key,
       )?.liveState,
     ).toBe("on");
+  });
+});
+
+describe("flags live change dispatch", () => {
+  test("publishes change events for committed tRPC and REST writes and skips no-ops/refusals", async () => {
+    const { store, changes, app, client } = harness();
+    const api = client(machine);
+    const events: FlagsChangeEvent[] = [];
+    const stop = changes.subscribe((event) => {
+      events.push(event);
+    });
+    try {
+      const current = store.flag("scout/prod", "dares_enabled");
+      if (current?.flag.type !== "boolean") {
+        throw new Error("dares_enabled missing");
+      }
+
+      // Refused stale write publishes nothing.
+      const stale = await api.deployments.applyFlags.mutate({
+        deployment: "scout/prod",
+        expectedRevision: current.revision - 1,
+        flags: [{ ...current.flag, default: !current.flag.default }],
+      });
+      expect(stale.kind).toBe("conflict");
+      expect(events).toEqual([]);
+
+      // No-op createMissing publishes nothing.
+      const noopCreate = await api.deployments.createMissing.mutate({
+        deployment: "scout/prod",
+        flags: [current.flag],
+      });
+      expect(noopCreate).toMatchObject({ kind: "saved", created: [] });
+      expect(events).toEqual([]);
+
+      // Committed tRPC apply publishes an apply event.
+      const applied = await api.deployments.applyFlags.mutate({
+        deployment: "scout/prod",
+        expectedRevision: current.revision,
+        flags: [{ ...current.flag, default: !current.flag.default }],
+      });
+      expect(applied).toEqual({
+        kind: "saved",
+        revision: current.revision + 1,
+      });
+
+      // Committed REST create-missing publishes a create-missing event.
+      const restCreate = await app.request(
+        "/v1/deployments/scout/prod/create-missing",
+        {
+          method: "POST",
+          headers: { ...machine, "content-type": "application/json" },
+          body: JSON.stringify({
+            flags: [
+              {
+                type: "boolean",
+                key: "delivery-writes-enabled",
+                default: true,
+                rollouts: [],
+              },
+            ],
+          }),
+        },
+      );
+      expect(restCreate.status).toBe(200);
+
+      // Committed tRPC retire publishes a retire event.
+      const retired = await api.deployments.retire.mutate({
+        deployment: "scout/prod",
+        expectedRevision: revision(store, "scout/prod"),
+        keys: ["delivery-writes-enabled"],
+      });
+      expect(retired.kind).toBe("saved");
+
+      expect(events).toEqual([
+        {
+          sequence: 1,
+          deployment: "scout/prod",
+          revision: current.revision + 1,
+          kind: "apply",
+          keys: ["dares_enabled"],
+        },
+        {
+          sequence: 2,
+          deployment: "scout/prod",
+          revision: current.revision + 2,
+          kind: "create-missing",
+          keys: ["delivery-writes-enabled"],
+        },
+        {
+          sequence: 3,
+          deployment: "scout/prod",
+          revision: current.revision + 3,
+          kind: "retire",
+          keys: ["delivery-writes-enabled"],
+        },
+      ]);
+    } finally {
+      stop();
+    }
+  });
+
+  test("rejects unauthenticated callers on the SSE events.changes endpoint", async () => {
+    const { app } = harness();
+    const response = await app.request("/trpc/events.changes", {
+      headers: { accept: "text/event-stream" },
+    });
+    expect(response.status).toBe(401);
   });
 });

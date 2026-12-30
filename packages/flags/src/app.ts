@@ -27,6 +27,7 @@ import {
   principalOf,
   type FlagsAuthConfig,
 } from "./auth.ts";
+import { FlagsChangeBus } from "./live/change-bus.ts";
 import { drainMiddleware, type FlagsDrain } from "./drain.ts";
 import {
   attachErrorHandler,
@@ -78,6 +79,8 @@ export type FlagsAppDependencies = {
   readonly metrics?: FlagsMetrics;
   /** Serves `usage`; the evaluation app records into the same one. */
   readonly usage?: FlagsUsageTracker;
+  /** Publishes committed management writes to live subscribers. */
+  readonly changes?: FlagsChangeBus;
   /** @default 7360 */
   readonly port?: number;
   readonly hostname?: string;
@@ -167,6 +170,7 @@ function createRestApi(
   store: FlagsRepository,
   usage: FlagsUsageTracker,
   metrics: FlagsMetrics,
+  changes: FlagsChangeBus,
 ): Hono<FlagsManagementEnv> {
   const app = new Hono<FlagsManagementEnv>();
   attachErrorHandler(app);
@@ -240,18 +244,34 @@ function createRestApi(
       body.flags,
       actorFor(c),
     );
-    return result.ok
-      ? c.json({ revision: result.revision })
-      : writeFailure(c, result.failure);
+    if (result.ok) {
+      changes.publish({
+        deployment: id,
+        revision: result.revision,
+        kind: "apply",
+        keys: body.flags.map((flag) => flag.key),
+      });
+      return c.json({ revision: result.revision });
+    }
+    return writeFailure(c, result.failure);
   });
 
   app.post("/v1/deployments/:catalog/:stage/create-missing", async (c) => {
     const id = deploymentId(c.req.param("catalog"), c.req.param("stage"));
     const body = CreateMissingBodySchema.parse(await readBody(c.req.raw));
     const result = await store.createMissing(id, body.flags, actorFor(c));
-    return result.ok
-      ? c.json({ revision: result.revision, created: result.created })
-      : writeFailure(c, result.failure);
+    if (result.ok) {
+      if (result.created.length > 0) {
+        changes.publish({
+          deployment: id,
+          revision: result.revision,
+          kind: "create-missing",
+          keys: result.created,
+        });
+      }
+      return c.json({ revision: result.revision, created: result.created });
+    }
+    return writeFailure(c, result.failure);
   });
 
   app.post("/v1/deployments/:catalog/:stage/retire", async (c) => {
@@ -268,6 +288,12 @@ function createRestApi(
         ? c.json({ error: "retire refused", missing: result.failure.keys }, 409)
         : writeFailure(c, result.failure);
     }
+    changes.publish({
+      deployment: id,
+      revision: result.revision,
+      kind: "retire",
+      keys: body.keys,
+    });
     return c.json({ revision: result.revision });
   });
 
@@ -291,7 +317,8 @@ export function createFlagsServer(
   const store = toFlagsRepository(dependencies.store);
   const metrics = dependencies.metrics ?? createFlagsMetrics(store);
   const usage = dependencies.usage ?? createFlagsUsageTracker();
-  const rest = createRestApi(store, usage, metrics);
+  const changes = dependencies.changes ?? new FlagsChangeBus();
+  const rest = createRestApi(store, usage, metrics, changes);
 
   return createConsoleServer({
     name: "flags",
@@ -303,6 +330,42 @@ export function createFlagsServer(
     identity: [flagsIdentity(dependencies.auth)],
     middleware: (app) => {
       app.use("*", drainMiddleware(dependencies.drain));
+      // tRPC SSE subscriptions open a 200 stream before createContext or
+      // procedure middleware runs; gate `/trpc/events.changes` here so
+      // unauthenticated callers receive HTTP 401/403.
+      app.use("/trpc/events.changes", async (c, next) => {
+        let principal;
+        try {
+          principal = principalOf(await c.var.identity());
+        } catch (error) {
+          if (error instanceof IdentityRejectedError) {
+            return c.json(
+              {
+                error: {
+                  message: error.message,
+                  data: {
+                    code: error.status === 403 ? "FORBIDDEN" : "UNAUTHORIZED",
+                  },
+                },
+              },
+              error.status,
+            );
+          }
+          throw error;
+        }
+        if (principal === undefined) {
+          return c.json(
+            {
+              error: {
+                message: "authenticated private ingress required",
+                data: { code: "UNAUTHORIZED" },
+              },
+            },
+            401,
+          );
+        }
+        return next();
+      });
     },
     health: {
       ready: {
@@ -319,6 +382,7 @@ export function createFlagsServer(
         ...input,
         store,
         usage,
+        changes,
         actorLabel: input.request.headers.get(FLAGS_ACTOR_HEADER) ?? undefined,
         requestPath: new URL(input.request.url).pathname,
         evaluation: evaluationContext({

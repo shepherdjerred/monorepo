@@ -8,13 +8,14 @@ import {
 } from "@shepherdjerred/console-ui";
 import { createRoot } from "react-dom/client";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
-import { createFlagsData } from "./api.ts";
+import { connectFlagsLiveUpdates, createFlagsData } from "./api.ts";
 import { createFlagsAppRouter } from "./app.tsx";
 import { TRPCProvider } from "./trpc.ts";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "./styles.css";
 
 const { queryClient, trpcClient } = createFlagsData();
+connectFlagsLiveUpdates(queryClient, trpcClient);
 
 // Flags kept the preference under its own key before the shared one.
 migrateLegacyThemeInBrowser("flags-theme");

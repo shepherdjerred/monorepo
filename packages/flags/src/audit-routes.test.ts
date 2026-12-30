@@ -356,6 +356,54 @@ test("history validates its page query and 404s an unknown deployment", async ()
       { headers: machineHeaders },
     );
     expect(tooMany.status).toBe(400);
+    const bothCursors = await app.request(
+      "/v1/deployments/scout/prod/flags/dares_enabled/history?before=10&cursor=10",
+      { headers: machineHeaders },
+    );
+    expect(bothCursors.status).toBe(400);
+
+    // Cursor query parameter works as an alias for `before`.
+    const current = store.flag("scout/prod", "dares_enabled");
+    if (current?.flag.type !== "boolean") throw new Error("missing flag");
+    const w1 = store.apply(
+      "scout/prod",
+      current.revision,
+      [{ ...current.flag, default: !current.flag.default }],
+      { kind: "machine", id: "test" },
+    );
+    if (!w1.ok) throw new Error("apply 1 failed");
+    const w2 = store.apply(
+      "scout/prod",
+      w1.revision,
+      [{ ...current.flag, default: current.flag.default }],
+      { kind: "machine", id: "test" },
+    );
+    if (!w2.ok) throw new Error("apply 2 failed");
+
+    const firstPageResp = await app.request(
+      "/v1/deployments/scout/prod/flags/dares_enabled/history?limit=1",
+      { headers: machineHeaders },
+    );
+    expect(firstPageResp.status).toBe(200);
+    const firstPage = FlagsHistoryResponseSchema.parse(
+      await firstPageResp.json(),
+    );
+    expect(firstPage.entries).toHaveLength(1);
+    expect(firstPage.nextBefore).not.toBeNull();
+
+    const secondPageResp = await app.request(
+      `/v1/deployments/scout/prod/flags/dares_enabled/history?limit=1&cursor=${String(firstPage.nextBefore)}`,
+      { headers: machineHeaders },
+    );
+    expect(secondPageResp.status).toBe(200);
+    const secondPage = FlagsHistoryResponseSchema.parse(
+      await secondPageResp.json(),
+    );
+    expect(secondPage.entries).toHaveLength(1);
+    expect(secondPage.entries[0]?.id).toBeLessThan(
+      firstPage.entries[0]?.id ?? 0,
+    );
+
     const unknown = await app.request(
       "/v1/deployments/nope/prod/flags/dares_enabled/history",
       { headers: machineHeaders },
