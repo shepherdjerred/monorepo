@@ -16,7 +16,7 @@ const ReasoningEffortSchema = z.enum(["low", "medium", "high", "xhigh"]);
 const GoalConfigSchema = z
   .strictObject({
     enabled: z.boolean().default(false),
-    model: z.string().min(1).default("gpt-6.1-sol"),
+    model: z.string().min(1).default("gpt-6.2-sol"),
     // Codex `model_reasoning_effort` — medium is the goal-mode default so
     // navigation/vision turns retain the established reasoning baseline.
     reasoning_effort: ReasoningEffortSchema.default("medium"),
