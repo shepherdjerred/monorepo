@@ -39,6 +39,17 @@ export function createMaintenanceSecretMounts(
     dockerHubPullSecret,
     { items: { ".dockerconfigjson": { path: "config.json" } } },
   );
+  const seaweedfsHandoffVolume = Volume.fromSecret(
+    chart,
+    "temporal-maintenance-seaweedfs-volume",
+    seaweedfsHandoffSecret,
+    {
+      items: {
+        SEAWEEDFS_HANDOFF_ACCESS_KEY_ID: { path: "access-key-id" },
+        SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY: { path: "secret-access-key" },
+      },
+    },
+  );
   return {
     envVariables: {
       TURBO_CACHE_TOKEN_FILE: EnvValue.fromValue(
@@ -48,14 +59,12 @@ export function createMaintenanceSecretMounts(
       S3_ENDPOINT: EnvValue.fromValue(s3.endpoint),
       S3_REGION: EnvValue.fromValue(s3.region),
       S3_FORCE_PATH_STYLE: EnvValue.fromValue("true"),
-      AWS_ACCESS_KEY_ID: EnvValue.fromSecretValue({
-        secret: seaweedfsHandoffSecret,
-        key: "SEAWEEDFS_HANDOFF_ACCESS_KEY_ID",
-      }),
-      AWS_SECRET_ACCESS_KEY: EnvValue.fromSecretValue({
-        secret: seaweedfsHandoffSecret,
-        key: "SEAWEEDFS_HANDOFF_SECRET_ACCESS_KEY",
-      }),
+      AWS_ACCESS_KEY_ID_FILE: EnvValue.fromValue(
+        "/run/secrets/seaweedfs/access-key-id",
+      ),
+      AWS_SECRET_ACCESS_KEY_FILE: EnvValue.fromValue(
+        "/run/secrets/seaweedfs/secret-access-key",
+      ),
     },
     volumeMounts: [
       {
@@ -66,6 +75,11 @@ export function createMaintenanceSecretMounts(
       {
         path: "/etc/trivy-docker",
         volume: trivyDockerConfigVolume,
+        readOnly: true,
+      },
+      {
+        path: "/run/secrets/seaweedfs",
+        volume: seaweedfsHandoffVolume,
         readOnly: true,
       },
     ],
