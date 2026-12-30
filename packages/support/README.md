@@ -8,6 +8,13 @@ The API schemas and wire types live in `@shepherdjerred/ops-model/support/contra
 
 Open the queue by product or by the next action. An agent can claim, classify and draft from Toolkit. Inspect the source revision and edit the reply before approving it. A Support case ID can link to an existing Tracker issue. Agent suggestions wait for an operator to confirm the link.
 
+When code drafting is configured, an operator can choose **Draft from code**
+in the reply composer and write a general product question in their own words.
+Leave customer names, messages, links, and attachments out of the question.
+Support sends the question and excerpts from committed product source to the
+first-party LLM Gateway. The draft lists the source paths and commit for the
+operator to inspect. It uses the same edit and approval flow as other drafts.
+
 Case links use `/?case=SUP-N`. Hub reads only operator-authorized queue counts and links to filters such as `/?view=drafts`.
 
 ## Access and delivery
@@ -32,6 +39,11 @@ bun run --cwd packages/support start
 ```
 
 The service accepts `SUPPORT_AGENT_TOKEN` for Toolkit and `SUPPORT_HUB_TOKEN` for counts. The Media and Streambot adapter credentials each authorize only the matching production intake channel. Homelab projects them individually from 1Password. Extra adapter grants can come from `SUPPORT_ADAPTER_CREDENTIALS`, a credential-only JSON array with an `id`, a `token` and a `grants` list of product, environment and channel triples per entry. Never put credential values in fixture files or version control. `SUPPORT_INGRESS_IDENTITY_DIR` locates the projected identity for verifying the Tailscale proxy. `SUPPORT_BSK_PUBLIC_ORIGIN` selects the separate public form host.
+
+`SUPPORT_CODE_CHECKOUT_DIR` points at a read-only Git checkout of the monorepo.
+The process needs Git on its path and a dedicated LLM Gateway credential.
+Support searches the selected product at the checkout's current commit and
+uses that commit in every citation.
 
 ## Verification
 

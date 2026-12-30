@@ -20,6 +20,7 @@ import {
   DeliveryClaimSchema,
   DeliveryUpdateSchema,
   DiscardDraftSchema,
+  DraftFromCodeSchema,
   DraftSchema,
   EnvironmentSchema,
   InboundSchema,
@@ -34,11 +35,13 @@ import {
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import type { SupportStore } from "./store/index.ts";
 import { SupportStoreError } from "./store/primitives.ts";
+import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
 
 type Context = ConsoleTRPCContext & {
   readonly request: Request;
   readonly store: SupportStore;
   readonly repliesEnabled: () => Promise<boolean>;
+  readonly codeDrafts?: CodeDraftGenerator | undefined;
 };
 
 const { router, publicProcedure } = createConsoleTRPC<Context>();
@@ -179,6 +182,21 @@ export const appRouter = router({
     .mutation(({ ctx, input }) =>
       perform(() => ctx.store.draft(ctx.actor, input)),
     ),
+  codeDraftsAvailable: operatorProcedure.query(
+    ({ ctx }) => ctx.codeDrafts !== undefined,
+  ),
+  draftFromCode: operatorProcedure
+    .input(DraftFromCodeSchema)
+    .mutation(({ ctx, input }) => {
+      if (ctx.codeDrafts === undefined) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Code drafting is unavailable",
+        });
+      }
+      const generate = ctx.codeDrafts;
+      return perform(() => ctx.store.draftFromCode(ctx.actor, input, generate));
+    }),
   discardDraft: operatorProcedure
     .input(DiscardDraftSchema)
     .mutation(({ ctx, input }) =>

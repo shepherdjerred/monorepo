@@ -221,6 +221,19 @@ export const DraftSchema = WriteCaseSchema.extend({
   topic: label.optional(),
   evidence: z.array(EvidenceSchema).max(20).default([]),
 });
+export const ProductQuestionSchema = z
+  .string()
+  .trim()
+  .min(12)
+  .max(400)
+  .refine(
+    (question) => !/https?:\/\/|www\.|[@<>]|\b\d{17,20}\b/iu.test(question),
+    "Use a general product question without links, mentions, or account IDs",
+  );
+export const DraftFromCodeSchema = z.strictObject({
+  ...WriteCaseSchema.shape,
+  question: ProductQuestionSchema,
+});
 export const DiscardDraftSchema = WriteCaseSchema;
 export const SuggestLinkSchema = WriteCaseSchema.extend({
   trackerId: TrackerIdSchema,

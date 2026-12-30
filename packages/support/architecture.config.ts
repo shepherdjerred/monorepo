@@ -9,6 +9,24 @@ export default defineArchitecture({
       to: ["client", "adapters", "server", "router", "index"],
     },
     {
+      name: "code-drafts-use-checkout-only",
+      comment:
+        "Draft generation receives the operator's question and reads source code. Case data stays outside the model integration.",
+      from: "code-drafts",
+      to: [
+        "access",
+        "adapters",
+        "client",
+        "config",
+        "db",
+        "index",
+        "ingress",
+        "router",
+        "server",
+        "store",
+      ],
+    },
+    {
       name: "server-does-not-import-bootstrap",
       comment:
         "Tests can construct a server without starting the production process.",

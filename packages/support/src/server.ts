@@ -8,6 +8,7 @@ import {
   type MachineCredential,
   type TrustedProxies,
 } from "@shepherdjerred/console-server";
+import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
 import { appRouter } from "./router.ts";
 import type { SupportStore } from "./store/index.ts";
 
@@ -19,6 +20,7 @@ export type AppOptions = {
   readonly browserOrigin?: string;
   readonly trustedProxies?: TrustedProxies;
   readonly repliesEnabled?: () => Promise<boolean>;
+  readonly codeDrafts?: CodeDraftGenerator | undefined;
   readonly credentials?: readonly MachineCredential[];
   readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
   readonly onShutdown?: () => Promise<void>;
@@ -51,6 +53,7 @@ export function createApp(options: AppOptions): ConsoleServer {
         request,
         store: options.store,
         repliesEnabled: options.repliesEnabled ?? (() => Promise.resolve(true)),
+        codeDrafts: options.codeDrafts,
       }),
     },
     middleware: (app) => {

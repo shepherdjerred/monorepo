@@ -136,6 +136,32 @@ test("requires a same-origin operator mutation", async () => {
   expect(response.status).toBe(403);
 });
 
+test("limits code drafting to operators and rejects pasted case context", async () => {
+  const input = {
+    id: "SUP-1",
+    question: "Can Scout disable automatic match notifications?",
+    expectedRevision: 1,
+    requestId: "draft-code-1",
+  };
+  const responses = await Promise.all([
+    rpc("draftFromCode", { bearer: agentToken, attributed: true, input }),
+    rpc("draftFromCode", {
+      viewer: login,
+      from: origin,
+      input: { ...input, transcript: "Private case message" },
+    }),
+    rpc("draftFromCode", {
+      viewer: login,
+      from: origin,
+      input: {
+        ...input,
+        question: "Can you inspect https://example.com/private?",
+      },
+    }),
+  ]);
+  expect(responses.map(({ status }) => status)).toEqual([403, 400, 400]);
+});
+
 test("separates agent attribution from operator authority", async () => {
   const me = await rpc("whoami", {
     bearer: agentToken,

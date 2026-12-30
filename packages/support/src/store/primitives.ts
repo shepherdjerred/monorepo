@@ -58,6 +58,25 @@ function knownReceipt(
   return { id: caseId(row.caseNumber), revision: row.revision };
 }
 
+export async function replayWrite(
+  db: PrismaClient,
+  actor: Principal,
+  type: CaseEventType,
+  input: { requestId: string },
+): Promise<WriteReceipt | undefined> {
+  const receipt = await db.supportWriteReceipt.findUnique({
+    where: {
+      actor_requestId: {
+        actor: `${actor.role}:${actor.id}`,
+        requestId: input.requestId,
+      },
+    },
+  });
+  return receipt === null
+    ? undefined
+    : knownReceipt(receipt, signature([type, input]));
+}
+
 export async function once(
   db: PrismaClient,
   {

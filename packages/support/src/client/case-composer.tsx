@@ -5,13 +5,14 @@ import {
   type RefObject,
   type SubmitEvent,
 } from "react";
-import { BotIcon, LockIcon, SendIcon } from "lucide-react";
+import { BotIcon, LockIcon } from "lucide-react";
 import { Button, Chip, Field, State, Tabs } from "@shepherdjerred/console-ui";
 import {
   BodySchema,
   type CaseDetail,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import type { CaseActions } from "./case-actions.ts";
+import { ComposerActions } from "./code-draft-dialog.tsx";
 
 type ReplyReview = {
   readonly body: string;
@@ -238,29 +239,6 @@ function ComposerModes({
   );
 }
 
-function ComposerStatus({
-  notice,
-  isNote,
-  draft,
-}: {
-  readonly notice: string;
-  readonly isNote: boolean;
-  readonly draft: CaseDetail["draft"];
-}): React.JSX.Element {
-  return (
-    <>
-      <span className="support-copy-muted" role="status">
-        {notice}
-      </span>
-      {notice === "" && !isNote && draft === null && (
-        <span className="support-draft-hint">
-          Agents can propose replies with <code>toolkit support draft</code>.
-        </span>
-      )}
-    </>
-  );
-}
-
 export function CaseComposer({
   record,
   actions,
@@ -269,6 +247,7 @@ export function CaseComposer({
   readonly actions: CaseActions;
 }): React.JSX.Element {
   const dialog = useRef<HTMLDialogElement>(null);
+  const replyForm = useId();
   const [review, setReview] = useState<ReplyReview>();
   const [mode, setMode] = useState<MessageMode>("reply");
   const [note, setNote] = useState("");
@@ -320,7 +299,7 @@ export function CaseComposer({
           }}
         />
       )}
-      <form className="support-form" onSubmit={submit}>
+      <form id={replyForm} className="support-form" onSubmit={submit}>
         <ComposerModes
           canReply={canReply}
           destination={
@@ -346,25 +325,23 @@ export function CaseComposer({
             />
           )}
         </Field>
-        <div className="support-actions">
-          <ComposerStatus notice={notice} isNote={isNote} draft={draft} />
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={actions.busy || !valid.success}
-          >
-            {isNote ? (
-              <LockIcon aria-hidden="true" />
-            ) : (
-              <SendIcon aria-hidden="true" />
-            )}
-            {isNote ? "Save note" : reviewLabel(record.destination)}
-          </Button>
-        </div>
-        {review === undefined && actions.error !== undefined && (
-          <State kind="error">{actions.error}</State>
-        )}
       </form>
+      <ComposerActions
+        actions={actions}
+        record={record}
+        replyForm={replyForm}
+        isNote={isNote}
+        reply={reply}
+        readyToSubmit={valid.success}
+        submitLabel={reviewLabel(record.destination)}
+        notice={notice}
+        onDraft={() => {
+          setNotice("Draft generated. Review the sources and edit the reply.");
+        }}
+      />
+      {review === undefined && actions.error !== undefined && (
+        <State kind="error">{actions.error}</State>
+      )}
       <ReplyReviewDialog
         dialog={dialog}
         review={review}

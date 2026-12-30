@@ -4,6 +4,7 @@ import type {
   ClaimSchema,
   CreateSchema,
   DiscardDraftSchema,
+  DraftFromCodeSchema,
   DraftSchema,
   LinkSchema,
   NoteSchema,
@@ -22,6 +23,8 @@ import {
   writeCase,
 } from "./primitives.ts";
 import { caseNumber } from "@shepherdjerred/ops-model/support/contract.ts";
+import type { CodeDraftGenerator } from "#code-drafts/generate.ts";
+import { draftFromCode, saveDraft } from "./drafts.ts";
 
 export class CaseWrites {
   constructor(protected readonly db: PrismaClient) {}
@@ -148,60 +151,15 @@ export class CaseWrites {
     actor: Principal,
     input: z.output<typeof DraftSchema>,
   ): Promise<WriteReceipt> {
-    return writeCase(
-      this.db,
-      { actor, type: "drafted", input },
-      async (tx, row) => {
-        if (row.requesterId === null) {
-          throw new SupportStoreError(
-            "CONFLICT",
-            "This case has no verified reply destination",
-          );
-        }
-        if (row.state === "resolved") {
-          throw new SupportStoreError(
-            "CONFLICT",
-            "Reopen the case before drafting a reply",
-          );
-        }
-        if (
-          input.topic === undefined &&
-          actor.role === "agent" &&
-          row.product === "scout"
-        ) {
-          throw new SupportStoreError(
-            "BAD_REQUEST",
-            "Choose a generic Scout topic",
-          );
-        }
-        const existing = await tx.supportDraft.findUnique({
-          where: { caseNumber: row.number },
-          select: { author: true },
-        });
-        if (
-          existing !== null &&
-          actor.role === "agent" &&
-          existing.author !== actor.id
-        ) {
-          throw new SupportStoreError(
-            "CONFLICT",
-            "Another actor already has a draft",
-          );
-        }
-        const draft = {
-          body: input.body,
-          author: actor.id,
-          topic: input.topic ?? null,
-          evidence: input.evidence,
-          basedOnInboundRevision: row.lastInboundRevision,
-        };
-        await tx.supportDraft.upsert({
-          where: { caseNumber: row.number },
-          update: draft,
-          create: { caseNumber: row.number, ...draft },
-        });
-      },
-    );
+    return saveDraft(this.db, actor, input, input);
+  }
+
+  draftFromCode(
+    actor: Principal,
+    input: z.output<typeof DraftFromCodeSchema>,
+    generate: CodeDraftGenerator,
+  ): Promise<WriteReceipt> {
+    return draftFromCode(this.db, actor, input, generate);
   }
 
   async discardDraft(
