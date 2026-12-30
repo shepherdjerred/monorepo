@@ -24,7 +24,7 @@ export const llmGatewayBudgetRules: LlmRule[] = [
     labels: { severity: "warning", category: "llm" },
     annotations: {
       summary: escapePrometheusTemplate(
-        "LLM Gateway {{ $labels.scope }} {{ $labels.period }} soft budget exceeded for {{ $labels.caller }} on {{ $labels.provider }}",
+        "LLM Gateway {{ $labels.caller }} exceeded {{ $labels.provider }} soft budget",
       ),
       description: escapePrometheusTemplate(
         "LLM Gateway admitted {{ $value | humanize }} requests from {{ $labels.caller }} to {{ $labels.provider }} in the last 15 minutes while above the {{ $labels.scope }} {{ $labels.period }} soft budget limit. Inspect spend and limits in Hub Ops AI and the LLM Gateway row on the AI Provider dashboard before hard rejections begin.",
@@ -40,7 +40,7 @@ export const llmGatewayBudgetRules: LlmRule[] = [
     labels: { severity: "warning", category: "llm" },
     annotations: {
       summary: escapePrometheusTemplate(
-        "LLM Gateway {{ $labels.scope }} {{ $labels.period }} budget for {{ $labels.target }} reached 75%",
+        "LLM Gateway {{ $labels.target }} {{ $labels.period }} budget reached 75%",
       ),
       description: escapePrometheusTemplate(
         "LLM Gateway {{ $labels.scope }} {{ $labels.period }} budget for {{ $labels.target }} reached {{ $value | humanizePercentage }} of its hard limit. Inspect spend and limits in Hub Ops AI and the LLM Gateway row on the AI Provider dashboard before hard rejections begin.",
@@ -56,7 +56,7 @@ export const llmGatewayBudgetRules: LlmRule[] = [
     labels: { severity: "critical", category: "llm" },
     annotations: {
       summary: escapePrometheusTemplate(
-        "LLM Gateway {{ $labels.scope }} {{ $labels.period }} budget for {{ $labels.target }} reached 90%",
+        "LLM Gateway {{ $labels.target }} {{ $labels.period }} budget reached 90%",
       ),
       description: escapePrometheusTemplate(
         "LLM Gateway {{ $labels.scope }} {{ $labels.period }} budget for {{ $labels.target }} reached {{ $value | humanizePercentage }} of its hard limit and is about to reject requests. Inspect spend and limits in Hub Ops AI or raise the cap immediately.",
