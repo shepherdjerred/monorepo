@@ -89,15 +89,6 @@ const DeploymentSchema = z.object({
   }),
 });
 
-const PersistentVolumeClaimSchema = z.object({
-  kind: z.literal("PersistentVolumeClaim"),
-  metadata: z.object({ name: z.literal("alert-dashboard-data") }).loose(),
-  spec: z.object({
-    resources: z.object({ requests: z.object({ storage: z.string() }) }),
-  }),
-});
-
-const DATA_PATH = "/data";
 const HUB_DATABASE_URL = buildPostgresUrlExpr(
   "alert-dashboard-postgresql:5432",
   "alert_dashboard_db",
@@ -333,21 +324,6 @@ function synthesizeTailnetHosts(): string[] {
     .flatMap((result) => result.data.spec.tls.flatMap((tls) => tls.hosts));
 }
 
-function synthesizePersistentVolumeClaim(): z.infer<
-  typeof PersistentVolumeClaimSchema
-> {
-  const app = new App();
-  createAlertDashboardChart(app);
-  const manifests = z.array(z.unknown()).parse(app.charts.at(0)?.toJson());
-  const claim = manifests
-    .map((manifest) => PersistentVolumeClaimSchema.safeParse(manifest))
-    .find((result) => result.success)?.data;
-  if (claim === undefined) {
-    throw new Error("Missing alert-dashboard data claim");
-  }
-  return claim;
-}
-
 function expectHubDatabaseEnv(
   container: z.infer<typeof ContainerSchema> | undefined,
 ): void {
@@ -371,18 +347,16 @@ function expectHubDatabaseEnv(
   }
 }
 
-test("retains the legacy SQLite PVC read-only on sqlite-import and connects Hub to its own PostgreSQL cluster", () => {
+test("connects Hub to its own PostgreSQL cluster without any retired SQLite PVC or importer", () => {
   const podSpec = synthesizeDeployment().spec.template.spec;
-  const dataVolume = podSpec.volumes.find(
-    (volume) =>
-      volume.persistentVolumeClaim?.claimName === "alert-dashboard-data",
-  );
-  expect(dataVolume?.persistentVolumeClaim?.claimName).toBe(
-    "alert-dashboard-data",
-  );
+  expect(
+    podSpec.volumes.find(
+      (volume) =>
+        volume.persistentVolumeClaim?.claimName === "alert-dashboard-data",
+    ),
+  ).toBeUndefined();
   expect(podSpec.initContainers.map((container) => container.name)).toEqual([
     "prisma-migrate",
-    "sqlite-import",
     "incidents-prisma-migrate",
     "security-prisma-migrate",
     "merge-migrate",
@@ -391,55 +365,31 @@ test("retains the legacy SQLite PVC read-only on sqlite-import and connects Hub 
   const prismaMigrate = podSpec.initContainers.find(
     (container) => container.name === "prisma-migrate",
   );
-  const sqliteImport = podSpec.initContainers.find(
-    (container) => container.name === "sqlite-import",
-  );
   const server = podSpec.containers.find(
     (container) => container.name === "alert-dashboard",
   );
 
-  // Only sqlite-import mounts the legacy SQLite PVC, and strictly read-only.
-  expect(sqliteImport?.volumeMounts).toContainEqual({
-    name: dataVolume?.name,
-    mountPath: DATA_PATH,
-    readOnly: true,
-  });
   expect(
-    prismaMigrate?.volumeMounts.some((mount) => mount.mountPath === DATA_PATH),
+    prismaMigrate?.volumeMounts.some((mount) => mount.mountPath === "/data"),
   ).toBe(false);
   expect(
-    server?.volumeMounts.some((mount) => mount.mountPath === DATA_PATH),
+    server?.volumeMounts.some((mount) => mount.mountPath === "/data"),
   ).toBe(false);
 
   expectHubDatabaseEnv(prismaMigrate);
-  expectHubDatabaseEnv(sqliteImport);
   expectHubDatabaseEnv(server);
 
   expect(prismaMigrate?.["command"]).toEqual([
     "/usr/local/bin/alert-dashboard",
     "--migrate",
   ]);
-  expect(sqliteImport?.["command"]).toEqual([
-    "/usr/local/bin/alert-dashboard",
-    "--import-sqlite",
-  ]);
-  expect(
-    sqliteImport?.env?.find((entry) => entry.name === "LEGACY_SQLITE_PATH")
-      ?.value,
-  ).toBe("/data/alert-dashboard.db");
 });
 
 describe("Alert Dashboard deployment", () => {
-  test("reserves enough ZFS quota for the ledger and retained snapshots", () => {
-    expect(
-      synthesizePersistentVolumeClaim().spec.resources.requests.storage,
-    ).toBe("64Gi");
-  });
-
   test("keeps the main-branch container hardening on every container", () => {
     const podSpec = synthesizeDeployment().spec.template.spec;
     const allContainers = [...podSpec.initContainers, ...podSpec.containers];
-    expect(allContainers).toHaveLength(6);
+    expect(allContainers).toHaveLength(5);
 
     for (const container of allContainers) {
       expect(container.securityContext).toMatchObject({
@@ -465,7 +415,6 @@ describe("Alert Dashboard deployment", () => {
     );
     expect(podSpec.initContainers.map((container) => container.name)).toEqual([
       "prisma-migrate",
-      "sqlite-import",
       "incidents-prisma-migrate",
       "security-prisma-migrate",
       "merge-migrate",

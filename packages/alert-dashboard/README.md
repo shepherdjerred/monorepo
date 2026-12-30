@@ -475,13 +475,7 @@ older than 24 hours, always keeping the latest run and latest successful run.
 It deletes in batches of 1,000 so each transaction stays short.
 
 Hub connects to PostgreSQL 18 via Prisma 7's `@prisma/adapter-pg` driver adapter
-(`prisma-client.ts`). During step 1 of the PostgreSQL cutover, the
-`sqlite-import` init container runs `bun run sqlite:import` against the legacy
-read-only `/data` PVC (`alert-dashboard.db`), copies
-all 14 tables in one PostgreSQL transaction, verifies exact row counts,
-field-level spot checks, and read-path parity, and records a
-`sqlite_cutover_state` completion marker so subsequent restarts exit
-immediately without touching SQLite.
+(`prisma-client.ts`).
 
 Webhook deliveries retain Alertmanager's `truncatedAlerts` count in their API
 evidence. Opening email lists at most 25 accepted occurrences and states both
@@ -493,25 +487,24 @@ accepted occurrence remains in the PostgreSQL ledger.
 Turbo's `generate` task produces the Prisma client before `build`, `test`,
 `typecheck`, and `lint`; run those through Turbo from the repository root, or
 run `bun run generate` first. `test:extended` / `test:postgres` run the
-PostgreSQL 18 ledger and SQLite cutover integration suites.
+PostgreSQL 18 ledger integration suite.
 
-| Command                      | What it does                                                                                     |
-| ---------------------------- | ------------------------------------------------------------------------------------------------ |
-| `bun run dev`                | API server + Vite dev server                                                                     |
-| `bun run dev:fixture`        | Fixture server + Vite dev server; no database or credentials (see `OPS_FIXTURE`)                 |
-| `bun run start`              | Production server (`src/server/index.ts`)                                                        |
-| `bun run build`              | Vite production build                                                                            |
-| `bun run generate`           | Generate the Prisma client                                                                       |
-| `bun run typecheck`          | TypeScript (native `tsc`)                                                                        |
-| `bun run test`               | Unit tests (`bun run test src`)                                                                  |
-| `bun run test:extended`      | Extended-tier PostgreSQL 18 integration tests (`postgres.integration.test.ts` & `sqlite-import`) |
-| `bun run test:postgres`      | Generate Prisma client and run PostgreSQL 18 + SQLite cutover integration suites                 |
-| `bun run test:e2e`           | Playwright tests against the fixture server (`e2e/server.ts`)                                    |
-| `bun run lint`               | Oxlint plus the architecture check                                                               |
-| `bun run check:architecture` | dependency-cruiser layering rules (`check-architecture` from `packages/architecture`)            |
-| `bun run migrate:deploy`     | Apply Prisma migrations (`prisma migrate deploy`)                                                |
-| `bun run sqlite:import`      | One-shot read-only SQLite -> PostgreSQL cutover importer and parity verifier                     |
-| `bun run docker:build`       | Build the production image locally (`alert-dashboard:dev`)                                       |
+| Command                      | What it does                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| `bun run dev`                | API server + Vite dev server                                                          |
+| `bun run dev:fixture`        | Fixture server + Vite dev server; no database or credentials (see `OPS_FIXTURE`)      |
+| `bun run start`              | Production server (`src/server/index.ts`)                                             |
+| `bun run build`              | Vite production build                                                                 |
+| `bun run generate`           | Generate the Prisma client                                                            |
+| `bun run typecheck`          | TypeScript (native `tsc`)                                                             |
+| `bun run test`               | Unit tests (`bun run test src`)                                                       |
+| `bun run test:extended`      | Extended-tier PostgreSQL 18 integration tests (`postgres.integration.test.ts`)        |
+| `bun run test:postgres`      | Generate Prisma client and run PostgreSQL 18 integration suite                        |
+| `bun run test:e2e`           | Playwright tests against the fixture server (`e2e/server.ts`)                         |
+| `bun run lint`               | Oxlint plus the architecture check                                                    |
+| `bun run check:architecture` | dependency-cruiser layering rules (`check-architecture` from `packages/architecture`) |
+| `bun run migrate:deploy`     | Apply Prisma migrations (`prisma migrate deploy`)                                     |
+| `bun run docker:build`       | Build the production image locally (`alert-dashboard:dev`)                            |
 
 ### Cancel incident email safely
 

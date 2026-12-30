@@ -274,12 +274,12 @@ describe("alert dashboard network paths", () => {
     ).toBe(true);
   });
 
-  it("provisions Hub's PostgreSQL cluster with NetworkPolicy and retains the legacy SQLite PVC for cutover", () => {
+  it("provisions Hub's PostgreSQL cluster with NetworkPolicy without the retired SQLite PVC", () => {
     const app = new App({ outdir: ".test-synth-alert-dashboard-postgres" });
     createAlertDashboardChart(app);
     const yaml = app.synthYaml();
 
-    expect(yaml).toContain("name: alert-dashboard-data");
+    expect(yaml).not.toContain("name: alert-dashboard-data");
     expect(yaml).toContain("name: alert-dashboard-postgresql");
     expect(yaml).toContain("name: alert-dashboard-pg-netpol");
     expect(yaml).not.toContain("file:/data/alert-dashboard.db");

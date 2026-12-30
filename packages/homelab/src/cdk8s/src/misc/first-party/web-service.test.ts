@@ -61,9 +61,9 @@ const server = {
 
 // A claim must be listed in the backup policy, so the data tests borrow a real
 // one rather than widen the policy for a fixture.
-const DATA_NAMESPACE = "alert-dashboard";
+const DATA_NAMESPACE = "stash";
 const data = {
-  id: "alert-dashboard-data",
+  id: "stash-state",
   storage: Size.gibibytes(8),
   path: "/data",
 };
@@ -187,11 +187,11 @@ describe("FirstPartyWebService workload", () => {
       DATA_NAMESPACE,
     );
     expect(of("PersistentVolumeClaim")[0]).toMatchObject({
-      metadata: { name: "alert-dashboard-data" },
+      metadata: { name: "stash-state" },
       spec: { resources: { requests: { storage: "8Gi" } } },
     });
     const mounts = [
-      { name: "pvc-alert-dashboard-data", mountPath: "/data" },
+      { name: "pvc-stash-state", mountPath: "/data" },
       { name: "tmp", mountPath: "/tmp" },
     ];
     const pod = deployment.spec.template.spec;
@@ -217,7 +217,7 @@ describe("FirstPartyWebService workload", () => {
     expect(identities.slice(0, 4)).toEqual([
       "Deployment/widgets-widget",
       "OnePasswordItem/widgets-widget-1p",
-      "PersistentVolumeClaim/alert-dashboard-data",
+      "PersistentVolumeClaim/stash-state",
       "Service/widgets-widget-service",
     ]);
   });
@@ -234,7 +234,7 @@ describe("FirstPartyWebService workload", () => {
       },
       DATA_NAMESPACE,
     );
-    const mounts = [{ name: "pvc-alert-dashboard-data", mountPath: "/data" }];
+    const mounts = [{ name: "pvc-stash-state", mountPath: "/data" }];
     const pod = deployment.spec.template.spec;
     expect(pod.containers).toMatchObject([
       {
@@ -247,7 +247,7 @@ describe("FirstPartyWebService workload", () => {
     expect(pod.containers[1]?.ports).toBeUndefined();
     expect(pod.containers[1]?.livenessProbe).toBeUndefined();
     expect(pod.volumes.map((volume) => volume.name)).toEqual([
-      "pvc-alert-dashboard-data",
+      "pvc-stash-state",
     ]);
   });
 
@@ -280,7 +280,7 @@ describe("FirstPartyWebService workload", () => {
     );
     expect(deployment.spec.template.spec.containers[0]?.volumeMounts).toEqual([
       { name: "tmp", mountPath: "/tmp" },
-      { name: "pvc-alert-dashboard-data", mountPath: "/data" },
+      { name: "pvc-stash-state", mountPath: "/data" },
     ]);
   });
 
