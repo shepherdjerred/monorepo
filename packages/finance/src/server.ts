@@ -1,14 +1,16 @@
 import path from "node:path";
-import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { Counter, Registry } from "prom-client";
-import { z } from "zod";
 import { registerInternalRoutes } from "./server/internal-routes.ts";
 import { appRouter } from "./server/router.ts";
 import { createDemoFinanceStore, type FinanceStore } from "./server/store.ts";
+import {
+  parseWalletFeedPayload,
+  verifyWalletFeedSignature,
+} from "./server/webhooks/walletfeed.ts";
 
 export type ServerHandle = {
   readonly handle: (request: Request) => Promise<Response>;
@@ -26,15 +28,6 @@ export type CreateHandlerOptions = {
   readonly internalToken?: string;
 };
 
-const WalletFeedPayloadSchema = z.object({
-  id: z.string().min(1),
-  merchant: z.string().min(1),
-  amount: z.number(),
-  accountId: z.string().min(1).optional(),
-  category: z.string().min(1).optional(),
-  occurredAt: z.string().min(1),
-});
-
 const SPA_ROUTES = new Set([
   "/",
   "/transactions",
@@ -43,23 +36,6 @@ const SPA_ROUTES = new Set([
   "/recurring",
   "/sync",
 ]);
-
-function verifyHmacSha256(
-  secret: string,
-  rawBody: string,
-  signatureHeader: string | undefined,
-): boolean {
-  if (signatureHeader === undefined || signatureHeader.length === 0) {
-    return false;
-  }
-  const normalized = signatureHeader.startsWith("sha256=")
-    ? signatureHeader.slice("sha256=".length)
-    : signatureHeader;
-  const expected = new Bun.CryptoHasher("sha256", secret)
-    .update(rawBody)
-    .digest("hex");
-  return constantTimeEqual(expected, normalized);
-}
 
 /**
  * Answers kubelet liveness/readiness probes, Prometheus scrapes, tRPC API,
@@ -131,8 +107,17 @@ export function createHandler(
         return c.json({ error: "WalletFeed HMAC secret not configured" }, 503);
       }
       const rawBody = await c.req.text();
-      const sig = c.req.header("x-walletfeed-signature");
-      if (!verifyHmacSha256(walletFeedSecret, rawBody, sig)) {
+      const verified = verifyWalletFeedSignature({
+        secret: walletFeedSecret,
+        rawBody,
+        headers: {
+          webhookId: c.req.header("webhook-id"),
+          webhookTimestamp: c.req.header("webhook-timestamp"),
+          webhookSignature: c.req.header("webhook-signature"),
+          legacySignature: c.req.header("x-walletfeed-signature"),
+        },
+      });
+      if (!verified) {
         requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "401" });
         return c.json({ error: "Invalid HMAC signature" }, 401);
       }
@@ -143,15 +128,22 @@ export function createHandler(
         requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "400" });
         return c.json({ error: "Invalid JSON payload" }, 400);
       }
-      const result = WalletFeedPayloadSchema.safeParse(parsedJson);
-      if (!result.success) {
+      const result = parseWalletFeedPayload(parsedJson);
+      if (result.kind === "invalid") {
         requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "400" });
         return c.json(
-          { error: "Validation failed", issues: result.error.issues },
+          { error: "Validation failed", issues: result.issues },
           400,
         );
       }
-      const ingested = await store.ingestWalletFeed(result.data);
+      if (result.kind === "ignored") {
+        requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "200" });
+        return c.json(
+          { accepted: true, ignored: true, eventType: result.eventType },
+          200,
+        );
+      }
+      const ingested = await store.ingestWalletFeed(result.event);
       requestsTotal.inc({ path: "/api/ingest/walletfeed", status: "202" });
       return c.json(ingested, 202);
     },

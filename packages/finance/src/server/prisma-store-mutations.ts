@@ -252,46 +252,112 @@ export async function approveHighConfidenceOp(
   return { approvedIds: targetIds, count: targetIds.length };
 }
 
+async function resolveWalletFeedAccount(
+  tx: FinancePrismaTx,
+  accountRef: string | undefined,
+) {
+  if (accountRef === undefined) {
+    const defaultCard = await tx.account.findFirst({
+      where: { name: "Apple Card" },
+    });
+    if (defaultCard !== null) return defaultCard;
+  } else {
+    const byId = await tx.account.findFirst({ where: { id: accountRef } });
+    if (byId !== null) return byId;
+    const byName = await tx.account.findFirst({ where: { name: accountRef } });
+    if (byName !== null) return byName;
+  }
+
+  const accountName = accountRef ?? "Apple Card";
+  const lower = accountName.toLowerCase();
+  const isCashOrSavings = lower.includes("cash") || lower.includes("saving");
+  const accountType = lower.includes("saving")
+    ? "savings"
+    : lower.includes("cash")
+      ? "checking"
+      : "credit_card";
+  return tx.account.create({
+    data: {
+      name: accountName,
+      type: accountType,
+      isAsset: isCashOrSavings,
+      externalRefs: {
+        connector: "WalletFeed HMAC",
+        tier: "Tier 1",
+        cred: "Class 0",
+        rescued: true,
+        tag: "WF",
+      },
+    },
+  });
+}
+
+async function resolveWalletFeedCategory(
+  tx: FinancePrismaTx,
+  categoryName: string,
+): Promise<string> {
+  const group = await tx.categoryGroup.upsert({
+    where: { name: "Expenses" },
+    update: {},
+    create: { name: "Expenses", type: "expense" },
+  });
+  const cat = await tx.category.upsert({
+    where: { name: categoryName },
+    update: {},
+    create: { name: categoryName, groupId: group.id, type: "expense" },
+  });
+  return cat.id;
+}
+
+export async function updateWalletFeedTx(
+  tx: FinancePrismaTx,
+  existingId: string,
+  event: WalletFeedEvent,
+  now: Date,
+): Promise<string> {
+  const categoryId =
+    event.category === undefined
+      ? undefined
+      : await resolveWalletFeedCategory(tx, event.category);
+  const parsedDate = new Date(event.occurredAt);
+  const txDate = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;
+  const amountCents = dollarsToCents(event.amount);
+
+  await tx.transaction.update({
+    where: { id: existingId },
+    data: {
+      merchantName: event.merchant,
+      amountCents,
+      date: txDate,
+      ...(categoryId === undefined ? {} : { categoryId }),
+    },
+  });
+  await tx.auditEvent.create({
+    data: {
+      actor: "walletfeed",
+      action: "transaction.update_walletfeed",
+      entityType: "transaction",
+      entityId: existingId,
+      after: {
+        merchant: event.merchant,
+        amountCents: amountCents.toString(),
+      },
+    },
+  });
+  return existingId;
+}
+
 export async function ingestWalletFeedTx(
   tx: FinancePrismaTx,
   event: WalletFeedEvent,
   dedupHash: string,
   now: Date,
 ): Promise<string> {
-  const targetAccount =
-    (event.accountId === undefined
+  const targetAccount = await resolveWalletFeedAccount(tx, event.accountId);
+  const categoryId =
+    event.category === undefined
       ? null
-      : await tx.account.findFirst({ where: { id: event.accountId } })) ??
-    (await tx.account.findFirst({ where: { name: "Apple Card" } })) ??
-    (await tx.account.create({
-      data: {
-        name: event.accountId ?? "Apple Card",
-        type: "credit_card",
-        isAsset: false,
-        externalRefs: {
-          connector: "WalletFeed HMAC",
-          tier: "Tier 1",
-          cred: "Class 0",
-          rescued: true,
-          tag: "WF",
-        },
-      },
-    }));
-
-  let categoryId: string | null = null;
-  if (event.category !== undefined) {
-    const group = await tx.categoryGroup.upsert({
-      where: { name: "Expenses" },
-      update: {},
-      create: { name: "Expenses", type: "expense" },
-    });
-    const cat = await tx.category.upsert({
-      where: { name: event.category },
-      update: {},
-      create: { name: event.category, groupId: group.id, type: "expense" },
-    });
-    categoryId = cat.id;
-  }
+      : await resolveWalletFeedCategory(tx, event.category);
 
   const parsedDate = new Date(event.occurredAt);
   const txDate = Number.isNaN(parsedDate.getTime()) ? now : parsedDate;

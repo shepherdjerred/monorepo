@@ -258,6 +258,7 @@ export type WalletFeedEvent = {
   readonly accountId?: string | undefined;
   readonly category?: string | undefined;
   readonly occurredAt: string;
+  readonly isUpdate?: boolean | undefined;
 };
 
 export type TransactionListFilter = {
