@@ -23,6 +23,7 @@ import com.shepherdjerred.thestorm.tickets.domain.TicketLocation;
 import com.shepherdjerred.thestorm.tickets.domain.TicketPriority;
 import com.shepherdjerred.thestorm.tickets.domain.TicketStatus;
 import com.shepherdjerred.thestorm.tickets.domain.Triage;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -182,6 +183,13 @@ final class JooqTicketStoreTest {
         """
             .formatted(digest, receiptLink(first), receiptLink(second));
     var staged = SupportImportReceipt.read(response, Environment.BETA, config, digest);
+    var receipt = directory.resolve("support receipt.json");
+    Files.writeString(receipt, response);
+    var databaseFile = directory.resolve("t.db");
+    var arguments =
+        new String[] {
+          "preview", "beta", "test", digest, receipt.toString(), databaseFile.toString()
+        };
     assertThat(staged.links()).containsExactly(first, second);
     store
         .addComment(first.ticket().number(), new CommentDraft(ALICE, false, "public"), NOW)
@@ -213,8 +221,16 @@ final class JooqTicketStoreTest {
             links.preview(new Reconciliation("test", List.of(first))).get(5, TimeUnit.SECONDS))
         .hasRootCauseMessage("Staged Support links do not match the server's current tickets");
 
+    var beforePreview = Files.readAllBytes(databaseFile);
+    assertThat(SupportTicketReconcile.run(arguments))
+        .isEqualTo("preview matched 2 Support links for test");
+    assertThat(Files.readAllBytes(databaseFile)).containsExactly(beforePreview);
     var reviewed = links.preview(staged).get(5, TimeUnit.SECONDS);
     assertThat(links.find(first.ticket()).get(5, TimeUnit.SECONDS)).isEmpty();
+    arguments[0] = "apply";
+    assertThat(SupportTicketReconcile.run(arguments))
+        .isEqualTo("apply matched 2 Support links for test");
+    assertThat(links.find(first.ticket()).get(5, TimeUnit.SECONDS)).isPresent();
     var committed = links.reconcile(reviewed).get(5, TimeUnit.SECONDS);
     assertThat(committed)
         .extracting(thread -> thread.id())

@@ -40,16 +40,30 @@ public final class StormDatabase implements AutoCloseable {
 
   /** Opens (creating if needed) the database file at {@code file}. */
   public static StormDatabase open(Path file) {
-    var config = new HikariConfig();
-    config.setPoolName("the-storm");
-    config.setDriverClassName("org.sqlite.JDBC");
-    config.setJdbcUrl("jdbc:sqlite:" + file.toAbsolutePath());
-    config.setMaximumPoolSize(4);
+    var config = sqlite("jdbc:sqlite:" + file.toAbsolutePath(), 4);
     config.addDataSourceProperty("journal_mode", "WAL");
     config.addDataSourceProperty("synchronous", "FULL");
     config.addDataSourceProperty("foreign_keys", "true");
     config.addDataSourceProperty("busy_timeout", "5000");
     return new StormDatabase(new HikariDataSource(config));
+  }
+
+  /** Runs a consistent, read-only inspection of an existing SQLite database. */
+  public static <T> T inspect(Path file, Function<DSLContext, T> work) {
+    var url = "jdbc:sqlite:" + file.toUri().toASCIIString() + "?mode=ro";
+    try (var source = new HikariDataSource(sqlite(url, 1))) {
+      return DSL.using(source, SQLDialect.SQLITE)
+          .transactionResult(configuration -> work.apply(configuration.dsl()));
+    }
+  }
+
+  private static HikariConfig sqlite(String url, int maximumPoolSize) {
+    var config = new HikariConfig();
+    config.setPoolName("the-storm");
+    config.setDriverClassName("org.sqlite.JDBC");
+    config.setJdbcUrl(url);
+    config.setMaximumPoolSize(maximumPoolSize);
+    return config;
   }
 
   /** Applies {@code module}'s migrations from {@code db/migration/<module>} on {@code loader}. */

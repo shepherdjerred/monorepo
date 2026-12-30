@@ -69,7 +69,7 @@ public final class JooqSupportTicketLinks implements SupportTicketLinks {
     });
   }
 
-  private static void checkReconciliation(DSLContext dsl, Reconciliation staged) {
+  static void checkReconciliation(DSLContext dsl, Reconciliation staged) {
     var originals =
         dsl.select(TICKET.ID, TICKET.CREATED_MS)
             .from(TICKET)
