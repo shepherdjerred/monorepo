@@ -8,12 +8,20 @@ import {
 } from "@shepherdjerred/console-ui";
 import { createRoot } from "react-dom/client";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
+import {
+  attachConsoleRouterAnalytics,
+  initConsoleAnalytics,
+} from "@shepherdjerred/console-client/telemetry";
 import { connectFlagsLiveUpdates, createFlagsData } from "./api.ts";
 import { createFlagsAppRouter } from "./app.tsx";
 import { TRPCProvider } from "./trpc.ts";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "./styles.css";
 
+initConsoleAnalytics({
+  service: "flags",
+  production: import.meta.env.PROD,
+});
 const { queryClient, trpcClient } = createFlagsData();
 connectFlagsLiveUpdates(queryClient, trpcClient);
 
@@ -21,6 +29,7 @@ connectFlagsLiveUpdates(queryClient, trpcClient);
 migrateLegacyThemeInBrowser("flags-theme");
 const theme = createThemeStore();
 const router = createFlagsAppRouter(theme);
+attachConsoleRouterAnalytics(router);
 
 const root = document.querySelector("#root");
 if (root === null) throw new Error("flags page is missing #root");
