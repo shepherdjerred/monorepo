@@ -105,13 +105,44 @@ function scoutMonitor(
   };
 }
 
+function starlightKarmaBotMonitor(
+  environment: "beta" | "prod",
+  policy: Monitor["policy"],
+): Monitor {
+  const namespace = `starlight-karma-bot-${environment}`;
+  const deployment = `${namespace}-starlight-karma-bot-backend`;
+  // Starlight Karma Bot is low-volume on Discord and exposes no custom domain
+  // counters, so settle as soon as Prometheus records live post-acceptance
+  // health evidence: available replicas (passing /live and /ready, which gates
+  // on Discord gateway and database readiness), a /metrics scrape at or after
+  // acceptance, and zero container restarts over $window.
+  const query = `(count((up{namespace="${namespace}",service="starlight-karma-bot-metrics"} == 1) and (timestamp(up{namespace="${namespace}",service="starlight-karma-bot-metrics"}) >= $acceptedAt)) and on() (min((kube_deployment_status_replicas_available{namespace="${namespace}",deployment="${deployment}"} >= 1) and (timestamp(kube_deployment_status_replicas_available{namespace="${namespace}",deployment="${deployment}"}) >= $acceptedAt)) >= 1) and on() ((sum(increase(kube_pod_container_status_restarts_total{namespace="${namespace}"}[$window])) or on() vector(0)) == 0)) or on() vector(0)`;
+  return {
+    component: "image:starlight-karma-bot",
+    alarms: {
+      matchers: { alertname: "~StarlightKarmaBot.*", environment },
+      severities: ["warning", "critical"],
+    },
+    evidence: [
+      {
+        key: "live-health-checks",
+        query,
+        threshold: 1,
+      },
+    ],
+    policy,
+  };
+}
+
 /**
- * Scout's monitors: beta settles before prod may promote (W3) and holds on an
- * alarm; prod rolls back automatically.
+ * Automated post-acceptance monitors: beta settles before prod may promote
+ * (W3) and holds on an alarm; prod rolls back automatically.
  */
 export const ENVIRONMENT_MONITORS: Readonly<Record<string, Monitor>> = {
   "scout-for-lol/beta": scoutMonitor("beta", 5, "hold"),
   "scout-for-lol/prod": scoutMonitor("prod", 50, "automatic"),
+  "starlight-karma-bot/beta": starlightKarmaBotMonitor("beta", "hold"),
+  "starlight-karma-bot/prod": starlightKarmaBotMonitor("prod", "automatic"),
 };
 
 /**

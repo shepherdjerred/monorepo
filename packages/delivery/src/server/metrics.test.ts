@@ -10,6 +10,11 @@ import {
 function createInstrumentedMetricsDb(options?: {
   readonly delayMs?: number;
   readonly failNext?: () => boolean;
+  readonly desiredLag?: readonly {
+    readonly environment: string;
+    readonly service: string;
+    readonly value: number;
+  }[];
 }) {
   const delayMs = options?.delayMs ?? 5;
   let inFlight = 0;
@@ -46,7 +51,7 @@ function createInstrumentedMetricsDb(options?: {
       findMany: () => tracked([]),
     },
     $queryRaw: () => {
-      const idx = rawCallIndex % 7;
+      const idx = rawCallIndex % 8;
       rawCallIndex += 1;
       if (idx === 0) {
         return tracked([
@@ -59,6 +64,9 @@ function createInstrumentedMetricsDb(options?: {
             recoveriesPending: 0,
           },
         ]);
+      }
+      if (idx === 7 && options?.desiredLag !== undefined) {
+        return tracked(options.desiredLag);
       }
       return tracked([]);
     },
@@ -78,8 +86,24 @@ describe("deliveryMetrics concurrency and scrape caching", () => {
     expect(output).toContain(
       "# TYPE delivery_transient_database_failures_total counter",
     );
-    expect(instrumented.stats().queryCount).toBe(11);
+    expect(instrumented.stats().queryCount).toBe(12);
     expect(instrumented.stats().maxInFlight).toBeLessThanOrEqual(3);
+  });
+
+  test("emits delivery_desired_version_lag_seconds labeled by environment and service_id", async () => {
+    const instrumented = createInstrumentedMetricsDb({
+      delayMs: 2,
+      desiredLag: [
+        { environment: "arcade/prod", service: "arcade", value: 7500 },
+      ],
+    });
+    const output = await deliveryMetrics(instrumented.database);
+    expect(output).toContain(
+      "# TYPE delivery_desired_version_lag_seconds gauge",
+    );
+    expect(output).toContain(
+      'delivery_desired_version_lag_seconds{environment="arcade/prod",service_id="arcade"} 7500\n',
+    );
   });
 
   test("caches DB snapshot for TTL, coalesces concurrent scrapes, and keeps runtime counters fresh", async () => {
@@ -102,7 +126,7 @@ describe("deliveryMetrics concurrency and scrape caching", () => {
     expect(second).toContain(
       'delivery_transient_database_failures_total{reason="pool_timeout"} 0',
     );
-    expect(instrumented.stats().queryCount).toBe(11);
+    expect(instrumented.stats().queryCount).toBe(12);
     expect(instrumented.stats().maxInFlight).toBeLessThanOrEqual(3);
 
     // Within TTL, runtime counters still update without hitting DB again.
@@ -114,12 +138,12 @@ describe("deliveryMetrics concurrency and scrape caching", () => {
     expect(cached).toContain(
       'delivery_transient_database_failures_total{reason="pool_timeout"} 1',
     );
-    expect(instrumented.stats().queryCount).toBe(11);
+    expect(instrumented.stats().queryCount).toBe(12);
 
     // After TTL expires, DB snapshot refreshes.
     now = 6500;
     await scrape({ transientDatabaseFailures: transient.snapshot() });
-    expect(instrumented.stats().queryCount).toBe(22);
+    expect(instrumented.stats().queryCount).toBe(24);
   });
 
   test("does not cache failed DB scrapes", async () => {

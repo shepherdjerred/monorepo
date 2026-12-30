@@ -279,6 +279,75 @@ describe("alerts household split and grouping", () => {
     const firing = result.metrics.find((m) => m.id === "alerts.firing");
     expect([firing?.value, firing?.severity]).toEqual([4, "error"]);
   });
+
+  test("preserves PVC, schedule, and stream identity so per-entity dedup can match alerts", () => {
+    const result = mapAlerts(
+      [
+        alert(
+          {
+            alertname: "PVCProjectedFullWithin60Days",
+            severity: "warning",
+            namespace: "media",
+            persistentvolumeclaim: "pvc-a",
+          },
+          60,
+        ),
+        alert(
+          {
+            alertname: "PVCProjectedFullWithin60Days",
+            severity: "warning",
+            namespace: "media",
+            persistentvolumeclaim: "pvc-b",
+          },
+          60,
+        ),
+        alert(
+          {
+            alertname: "TemporalScheduledCurrentFailure",
+            severity: "warning",
+            temporal_namespace: "prod",
+            schedule_id: "nightly-a",
+          },
+          60,
+        ),
+        alert(
+          {
+            alertname: "CiMaintenanceStreamBlocked",
+            severity: "warning",
+            temporalNamespace: "prod",
+            stream: "ci-images",
+          },
+          60,
+        ),
+      ],
+      [],
+      context,
+    );
+    expect(result.signals.map((s) => [s.id, s.attributes])).toEqual([
+      [
+        "alerts:PVCProjectedFullWithin60Days:media:pvc-a",
+        expect.objectContaining({ persistentvolumeclaim: "pvc-a" }),
+      ],
+      [
+        "alerts:PVCProjectedFullWithin60Days:media:pvc-b",
+        expect.objectContaining({ persistentvolumeclaim: "pvc-b" }),
+      ],
+      [
+        "alerts:TemporalScheduledCurrentFailure:-:prod:-:-:nightly-a",
+        expect.objectContaining({
+          temporalNamespace: "prod",
+          schedule: "nightly-a",
+        }),
+      ],
+      [
+        "alerts:CiMaintenanceStreamBlocked:-:prod:-:-:ci-images",
+        expect.objectContaining({
+          temporalNamespace: "prod",
+          stream: "ci-images",
+        }),
+      ],
+    ]);
+  });
 });
 
 describe("alerts.firing severity", () => {

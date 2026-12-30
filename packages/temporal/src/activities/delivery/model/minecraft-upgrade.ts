@@ -16,6 +16,10 @@ import { recordStage, stageOf } from "./stages.ts";
 const SERVER = "minecraft-tsmc";
 const CHART_COMPONENT = "chart:minecraft";
 const CHARTS_REGISTRY = "https://charts.tailnet-1a49.ts.net";
+const CHARTS_RECIPE_REPOSITORIES = new Set([
+  CHARTS_REGISTRY,
+  "http://charts.charts.svc.cluster.local:7370",
+]);
 const UPSTREAM_CHART_REPOSITORY =
   "https://itzg.github.io/minecraft-server-charts/";
 const HISTORICAL_CHARTMUSEUM_HOSTS = new Set([
@@ -59,7 +63,7 @@ export function minecraftChartReadUri(
     rendered.name !== SERVER ||
     !("chart" in rendered.source) ||
     rendered.source.chart !== "minecraft" ||
-    rendered.source.repoURL !== CHARTS_REGISTRY ||
+    !CHARTS_RECIPE_REPOSITORIES.has(rendered.source.repoURL) ||
     rendered.source.targetRevision !== version ||
     !isUpstreamMinecraftChart(artifact) ||
     !/^[0-9A-Za-z.+-]+$/u.test(version) ||

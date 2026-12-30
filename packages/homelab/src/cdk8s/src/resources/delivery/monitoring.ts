@@ -25,6 +25,14 @@ const PROMOTION_RUNBOOK =
 export const DELIVERY_QUEUE_STALL_SECONDS = 3 * 60 * 60;
 
 /**
+ * An automatic, approval-free environment that stays behind its desired
+ * candidate for over two hours with no queued or active deployment has
+ * stopped converging silently (unmet prerequisite, failed prior attempt
+ * suppressing automatic re-request, or a stuck dispatch schedule).
+ */
+export const DELIVERY_DESIRED_VERSION_LAG_SECONDS = 2 * 60 * 60;
+
+/**
  * A foreground content recovery repairs or inspects its target and restores
  * `temporal-delivery-worker` within minutes; a barrier held past fifteen
  * minutes, or held by an intent that is no longer pending, is stuck.
@@ -174,6 +182,24 @@ export function deliveryAlertRules(transition: boolean) {
         ),
         message: escapePrometheusTemplate(
           "A queued deployment of {{ $labels.environment }} has waited {{ $value | humanizeDuration }} without a claim, counting the queued requests a newer set revision superseded. That is longer than any single bounded holder of the dispatch barrier (D8). Check for DeliveryRecoveryRequired first, then a long-running self-hosted deployment, an unmet prerequisite and a paused delivery-dispatch Schedule.",
+        ),
+        runbook_url: STALLED_DISPATCH_RUNBOOK,
+      },
+    },
+    {
+      alert: "DeliveryDesiredVersionLag",
+      expr: expr(
+        `max by (environment, service_id) (delivery_desired_version_lag_seconds{${DELIVERY_TARGET}}) > ${String(DELIVERY_DESIRED_VERSION_LAG_SECONDS)}`,
+      ),
+      for: "10m",
+      keepFiringFor: "10m",
+      labels: { severity: "warning" },
+      annotations: {
+        summary: escapePrometheusTemplate(
+          `{{ $labels.environment }} has lagged behind its desired version for over ${String(DELIVERY_DESIRED_VERSION_LAG_SECONDS / 3600)} hours`,
+        ),
+        message: escapePrometheusTemplate(
+          "Automatic environment {{ $labels.environment }} (service {{ $labels.service_id }}) has remained behind its desired candidate for {{ $value | humanizeDuration }} with no queued or running deployment. Check `toolkit deploy status --json` and `delivery-dispatch` reconcile output for a failed prior release, an unmet prerequisite, or a paused schedule.",
         ),
         runbook_url: STALLED_DISPATCH_RUNBOOK,
       },

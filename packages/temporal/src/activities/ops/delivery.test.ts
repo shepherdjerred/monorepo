@@ -377,6 +377,12 @@ const trackerIssue = (
   identifier: string,
   team: string,
   stateType: "triage" | "started",
+  extra: Partial<{
+    priority: number;
+    kind: string | null;
+    urgency: "high" | "medium" | "low" | null;
+    labels: string[];
+  }> = {},
 ) => ({
   id: identifier,
   identifier,
@@ -385,24 +391,46 @@ const trackerIssue = (
   createdAt: daysAgo(1),
   team,
   stateType,
+  ...extra,
 });
 
 describe("tracker", () => {
-  test("SJ triage needs me; other triage is informational", () => {
+  test("only urgent, high-priority, ops, or blocked SJ triage issues set needsMe", () => {
     const result = mapTracker(
       summarizeTracker([
-        trackerIssue("SJ-1", "SJ", "triage"),
-        trackerIssue("AI-1", "AI", "triage"),
+        trackerIssue("SJ-1", "SJ", "triage", { priority: 1 }),
+        trackerIssue("SJ-2", "SJ", "triage", { priority: 2 }),
+        trackerIssue("SJ-3", "SJ", "triage", { priority: 0, urgency: "high" }),
+        trackerIssue("SJ-4", "SJ", "triage", { priority: 0, kind: "ops" }),
+        trackerIssue("SJ-5", "SJ", "triage", {
+          priority: 0,
+          labels: ["Blocked"],
+        }),
+        trackerIssue("SJ-6", "SJ", "triage", {
+          priority: 0,
+          kind: "feature",
+          urgency: null,
+        }),
+        trackerIssue("SJ-7", "SJ", "triage", { priority: 4 }),
+        trackerIssue("SJ-8", "SJ", "triage"),
+        trackerIssue("AI-1", "AI", "triage", { priority: 1, kind: "ops" }),
         trackerIssue("AI-2", "AI", "started"),
       ]),
     );
     expect(result.signals.map((s) => [s.id, s.needsMe])).toEqual([
       ["tracker:issue:SJ-1", true],
+      ["tracker:issue:SJ-2", true],
+      ["tracker:issue:SJ-3", true],
+      ["tracker:issue:SJ-4", true],
+      ["tracker:issue:SJ-5", true],
+      ["tracker:issue:SJ-6", false],
+      ["tracker:issue:SJ-7", false],
+      ["tracker:issue:SJ-8", false],
       ["tracker:issue:AI-1", false],
     ]);
     expect(result.metrics.map((m) => [m.id, m.value])).toEqual([
-      ["tracker.issues.open", 3],
-      ["tracker.issues.triage", 2],
+      ["tracker.issues.open", 10],
+      ["tracker.issues.triage", 9],
     ]);
   });
 });

@@ -172,16 +172,16 @@
     "packages/delivery": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 66461,
-        "modules": 383,
-        "transitivePairs": 25985,
+        "sourceLines": 67194,
+        "modules": 385,
+        "transitivePairs": 26029,
         "edgesPerModule": 5.53,
-        "exports": 2153,
+        "exports": 2166,
         "entryPoints": 10,
         "versionedIds": 18,
         "workspaceDeps": 14
       },
-      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/delivery into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) and @shepherdjerred/console-server (verifyConsoleSpaSmoke); src/server/smoke/index.ts only wires delivery-specific bootstrap and PrismaClient instantiation that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/delivery/Dockerfile, the spaProbeSmoke helper and delivery inline probe in ci/scripts/images/smoke-app-in-image.ts, and the bunx prisma migrate deploy init command in homelab cdk8s."
+      "reason": "1. Requirement: Wave 5B adds the delivery_desired_version_lag_seconds Prometheus metric query (to alert on stalled automatic environments behind desired versions) and Phase 1 in-cluster *.svc.cluster.local HTTP Helm repoURL support in HelmSourceSchema (to eliminate tailnet 502s on charts.tailnet-1a49.ts.net, ERR-1807), stacked onto #7837's monitor restoration fixes which left packages/delivery 5 lines below its frozen ceiling. 2. Existing modules: reuses packages/delivery/src/server/handlers/metrics-queries.ts (within the existing <=3 DB concurrency cap), metrics.ts, and shared/model/recipe-target.ts with zero new modules or external dependencies. 3. Compacted in exchange: inlined desiredVersionLag directly into metrics-queries.ts, consolidated Helm repo URL validation into existing recipe-target.ts, removed unused OciRepositorySchema export, and tightened recipe-contract.ts from 414 to 412 lines."
     },
     "packages/discord-plays-core": {
       "mode": "growing",
@@ -396,16 +396,16 @@
     "packages/homelab/src/cdk8s": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 70597,
-        "modules": 551,
-        "transitivePairs": 16063,
-        "edgesPerModule": 3.38,
-        "exports": 1628,
+        "sourceLines": 73356,
+        "modules": 577,
+        "transitivePairs": 17692,
+        "edgesPerModule": 3.42,
+        "exports": 1689,
         "entryPoints": 0,
         "versionedIds": 8,
         "workspaceDeps": 13
       },
-      "reason": "Requirement: mount one 1Password-backed LLM gateway key per workload via llmWorkloadKeyEnvVars. Reuse: imports @shepherdjerred/llm-policy directly rather than duplicating workload names or blocked-key rules in cdk8s. Deleted in exchange: net sourceLines (-163), transitivePairs (-19), and edgesPerModule (-0.02) dropped by simplifying llm-provider-credentials; existing shared LLM_GATEWAY_API_KEY mounts cannot be deleted yet because workloads migrate one manifest at a time after live key reconciliation."
+      "reason": "1. Requirement: Wave 5B adds Starlight Karma Bot Prometheus alert rules (starlight-karma-bot/monitoring.ts registered in prometheus.ts), DeliveryDesiredVersionLag alert rule, and IN_CLUSTER_CHARTS_REPOSITORY contract support on top of recent main growth that brought packages/homelab/src/cdk8s 23 transitivePairs over its growing ceiling. 2. Reuse: reuses existing escapePrometheusTemplate, PrometheusRuleSpecGroups, and catalog-targets Monitor definitions. 3. Compacted in exchange: consolidated starlightKarmaBotMonitor to a single live-health-checks query without fixed bake timers and shared test helpers across beta/prod monitor tests."
     },
     "packages/homelab/src/helm-types": {
       "mode": "growing",

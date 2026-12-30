@@ -1,4 +1,5 @@
 import { SNAPSHOT_STALE_AFTER_MS } from "./policy.ts";
+import { deduplicateNeedsMe } from "./signals/needs-me-dedup.ts";
 import {
   isAttention,
   severityRank,
@@ -121,7 +122,9 @@ export function rankSignals(signals: readonly Signal[]): Signal[] {
  * least `unknown`, so a blind spot never renders as healthy.
  */
 export function assembleSnapshot(input: AssembleInput): Snapshot {
-  const signals = input.signals.map((signal) => SignalSchema.parse(signal));
+  const signals = deduplicateNeedsMe(
+    input.signals.map((signal) => SignalSchema.parse(signal)),
+  );
   const failed = new Set(
     input.sources.filter((status) => !status.ok).map((status) => status.source),
   );

@@ -1,7 +1,7 @@
 import {
+  buildLsTreeArgs,
   computeInputTreeDigest,
   defaultGitSyncRunner,
-  TOOLKIT_BUILD_INPUT_PATHS,
   type GitSyncRunner,
   type ToolkitBuildStamp,
 } from "./build-stamp.ts";
@@ -103,10 +103,7 @@ function refLagsInstalledStamp(
   if (ancestor.exitCode !== 0) {
     return false;
   }
-  const tree = runGit(
-    ["ls-tree", ref, "--", ...TOOLKIT_BUILD_INPUT_PATHS],
-    repoRoot,
-  );
+  const tree = runGit(buildLsTreeArgs(ref), repoRoot);
   return (
     tree.exitCode === 0 &&
     tree.stdout.trim().length > 0 &&

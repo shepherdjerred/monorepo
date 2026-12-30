@@ -24,7 +24,18 @@ const page = (items: unknown[], nextCursor: string | null) => ({
 describe("TrackerClient open issues", () => {
   test("paginates all open issues without credentials or cycles", async () => {
     const { fetch, requests } = sequence(
-      page([issue("SJ-1", "SJ", "triage")], "next"),
+      page(
+        [
+          issue("SJ-1", "SJ", "triage", {
+            priority: 1,
+            kind: "ops",
+            urgency: "high",
+            labels: [{ name: "urgent" }],
+            dueDate: "2026-09-25",
+          }),
+        ],
+        "next",
+      ),
       page([issue("AI-1", "AI", "started")], null),
     );
     const overview = await new TrackerClient({
@@ -34,7 +45,14 @@ describe("TrackerClient open issues", () => {
     }).overview();
     expect(overview.counts).toEqual({ SJ: { triage: 1 }, AI: { started: 1 } });
     expect(overview.triage.map((item) => item.identifier)).toEqual(["SJ-1"]);
-    expect(overview.open[0]?.url).toBe("https://tracker.example/issues/SJ-1");
+    expect(overview.open[0]).toMatchObject({
+      url: "https://tracker.example/issues/SJ-1",
+      priority: 1,
+      kind: "ops",
+      urgency: "high",
+      labels: ["urgent"],
+      dueDate: "2026-09-25",
+    });
     expect(requests).toHaveLength(2);
     expect(new URL(requests[0]?.url ?? "").origin).toBe(
       "http://tracker.tracker.svc.cluster.local:7351",

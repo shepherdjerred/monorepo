@@ -644,12 +644,40 @@ describe("RecipeDefinitionSchema source forms", () => {
       "image:arcade",
       "image:arcade-accepted",
     ]);
+    const inCluster = KubernetesApplicationRecipeSchema.parse(
+      application({
+        application: {
+          ...applicationBody(),
+          source: {
+            repoURL: "http://charts.charts.svc.cluster.local:7370",
+            chart: "arcade",
+          },
+        },
+      }),
+    );
+    expect(inCluster.application.source).toEqual({
+      repoURL: "http://charts.charts.svc.cluster.local:7370",
+      chart: "arcade",
+    });
     expect(
       KubernetesApplicationRecipeSchema.safeParse(
         application({
           application: {
             ...applicationBody(),
             source: { repoURL: "http://charts.example.com", chart: "arcade" },
+          },
+        }),
+      ).success,
+    ).toBe(false);
+    expect(
+      KubernetesApplicationRecipeSchema.safeParse(
+        application({
+          application: {
+            ...applicationBody(),
+            source: {
+              repoURL: "http://charts.charts.svc.cluster.local.example.com",
+              chart: "arcade",
+            },
           },
         }),
       ).success,

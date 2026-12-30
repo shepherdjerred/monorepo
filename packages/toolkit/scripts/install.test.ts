@@ -14,6 +14,7 @@ import {
   TOOLKIT_BUILD_INPUT_PATHS,
   buildDefineFlags,
   computeInputTreeDigest,
+  isToolkitBuildInputFile,
   resolveToolkitBuildStamp,
 } from "#lib/version/build-stamp.ts";
 import { buildSteps } from "./install-build.ts";
@@ -316,14 +317,40 @@ test("signing fails loudly without exactly one Developer ID identity", () => {
 
 test("embeds compile-time commit, input digest, and timestamp defines", () => {
   expect(buildDefineFlags()).toEqual([]);
-  expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/toolkit");
-  expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/ops-model");
-  expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/mc-harness");
-
-  const digest = computeInputTreeDigest(
-    "040000 tree abc123\tpackages/toolkit\n",
+  expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/toolkit/src");
+  expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/delivery/src/shared");
+  expect(TOOLKIT_BUILD_INPUT_PATHS).toContain("packages/ops-model/src");
+  expect(TOOLKIT_BUILD_INPUT_PATHS).toContain(
+    "packages/mc-harness/src/protocol",
   );
+  expect(TOOLKIT_BUILD_INPUT_PATHS).not.toContain("packages/delivery");
+  expect(TOOLKIT_BUILD_INPUT_PATHS).not.toContain("packages/tracker");
+  expect(TOOLKIT_BUILD_INPUT_PATHS).not.toContain("packages/browser");
+
+  expect(isToolkitBuildInputFile("packages/toolkit/src/index.ts")).toBe(true);
+  expect(
+    isToolkitBuildInputFile("packages/toolkit/skills/example/SKILL.md"),
+  ).toBe(true);
+  expect(isToolkitBuildInputFile("packages/toolkit/src/index.test.ts")).toBe(
+    false,
+  );
+  expect(
+    isToolkitBuildInputFile("packages/delivery/src/shared/contract.test.ts"),
+  ).toBe(false);
+  expect(isToolkitBuildInputFile("packages/ops-model/src/README.md")).toBe(
+    false,
+  );
+  expect(
+    isToolkitBuildInputFile("packages/ops-model/src/fixtures/sample.json"),
+  ).toBe(false);
+
+  const baseTree =
+    "100644 blob abc123\tpackages/toolkit/src/index.ts\n100644 blob def456\tpackages/toolkit/src/index.test.ts\n";
+  const testOnlyChangeTree =
+    "100644 blob abc123\tpackages/toolkit/src/index.ts\n100644 blob 999999\tpackages/toolkit/src/index.test.ts\n";
+  const digest = computeInputTreeDigest(baseTree);
   expect(digest).toMatch(/^[0-9a-f]{64}$/u);
+  expect(computeInputTreeDigest(testOnlyChangeTree)).toBe(digest);
 
   const stamp = {
     commit: "1111111111111111111111111111111111111111",

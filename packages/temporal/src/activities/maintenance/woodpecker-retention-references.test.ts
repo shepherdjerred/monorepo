@@ -143,6 +143,7 @@ describe("Woodpecker deployed artifact references", () => {
   });
   test.each([
     ["https://charts.tailnet-1a49.ts.net", undefined],
+    ["http://charts.charts.svc.cluster.local:7370", undefined],
     ["https://chartmuseum.tailnet-1a49.ts.net", undefined],
     ["chartmuseum.tailnet-1a49.ts.net/charts", undefined],
     ["oci://chartmuseum.tailnet-1a49.ts.net/charts", undefined],

@@ -66,7 +66,7 @@ describe("catalog core", () => {
         .filter((environment) => environment.approvalPolicy === "required")
         .map((environment) => environment.id)
         .toSorted(),
-    ).toEqual(["scout-for-lol/prod", "starlight-karma-bot/prod"]);
+    ).toEqual(["scout-for-lol/prod"]);
   });
 
   test("registered images have a producing service unless held privately pending registration", () => {

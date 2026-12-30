@@ -295,3 +295,197 @@ describe("applyFreshness", () => {
     expect(stale.summary).toMatch(/^Snapshot is 30 minutes old/);
   });
 });
+
+describe("needsMe deduplication", () => {
+  test("deduplicates Alerts vs Maintenance failures while keeping both signals visible", () => {
+    const snapshot = assembleSnapshot({
+      generatedAt,
+      sources: sources(),
+      signals: [
+        {
+          id: "temporal:ci-maintenance:ci-images:blocked",
+          source: "temporal",
+          section: "maintenance",
+          kind: "ci-maintenance-blocked",
+          severity: "warning",
+          needsMe: true,
+          title: "CI maintenance ci-images blocked by pipeline #99",
+          attributes: { maintenanceKind: "ci-images" },
+        },
+        {
+          id: "alerts:CiMaintenanceStreamBlocked:-:prod:-:-:ci-images",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "warning",
+          needsMe: true,
+          title: "CI maintenance stream ci-images is blocked",
+          attributes: {
+            alertname: "CiMaintenanceStreamBlocked",
+            stream: "ci-images",
+          },
+        },
+        {
+          id: "maintenance:velero-outcome:velero:daily-backup",
+          source: "maintenance",
+          section: "maintenance",
+          kind: "backup-failure",
+          severity: "warning",
+          needsMe: true,
+          title: "Velero daily-backup: latest terminal backup Failed",
+          attributes: { namespace: "velero", schedule: "daily-backup" },
+        },
+        {
+          id: "alerts:VeleroBackupResourceFailed:-:daily-backup",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "warning",
+          needsMe: true,
+          title: "Latest completed Velero backup failed for daily-backup",
+          attributes: {
+            alertname: "VeleroBackupResourceFailed",
+            schedule: "daily-backup",
+          },
+        },
+        {
+          id: "maintenance:velero-outcome:velero:hourly-backup",
+          source: "maintenance",
+          section: "maintenance",
+          kind: "backup-failure",
+          severity: "warning",
+          needsMe: true,
+          title: "Velero hourly-backup: latest terminal backup Failed",
+          attributes: { namespace: "velero", schedule: "hourly-backup" },
+        },
+        {
+          id: "alerts:VeleroBackupFailing:-:hourly-backup",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "error",
+          needsMe: true,
+          title: "Velero backup hourly-backup failing for over 12 hours",
+          attributes: {
+            alertname: "VeleroBackupFailing",
+            schedule: "hourly-backup",
+          },
+        },
+        {
+          id: "temporal:schedule:prod:ci-extended-verify-nightly:failed",
+          source: "temporal",
+          section: "maintenance",
+          kind: "schedule-failure",
+          severity: "warning",
+          needsMe: true,
+          title:
+            "prod/ci-extended-verify-nightly: latest terminal action failed",
+          attributes: {
+            temporalNamespace: "prod",
+            scheduleId: "ci-extended-verify-nightly",
+          },
+        },
+        {
+          id: "alerts:TemporalScheduledCurrentFailure:-:prod:-:-:ci-extended-verify-nightly",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "warning",
+          needsMe: true,
+          title: "Scheduled workflow ci-extended-verify-nightly failed",
+          attributes: {
+            alertname: "TemporalScheduledCurrentFailure",
+            temporalNamespace: "prod",
+            schedule: "ci-extended-verify-nightly",
+          },
+        },
+      ],
+      metrics: [],
+    });
+
+    // Critical alert wins for hourly-backup; Maintenance wins on warning ties.
+    expect(needsMeSignals(snapshot).map((signal) => signal.id)).toEqual([
+      "alerts:VeleroBackupFailing:-:hourly-backup",
+      "temporal:ci-maintenance:ci-images:blocked",
+      "maintenance:velero-outcome:velero:daily-backup",
+      "temporal:schedule:prod:ci-extended-verify-nightly:failed",
+    ]);
+    // No signal is dropped from its section.
+    expect(findSection(snapshot, "alerts").signals).toHaveLength(4);
+    expect(findSection(snapshot, "maintenance").signals).toHaveLength(4);
+    expect(snapshot.summary).toContain("4 waiting on you");
+  });
+
+  test("suppresses cascading lower-severity PVC alerts from needsMe while keeping independent PVCs", () => {
+    const snapshot = assembleSnapshot({
+      generatedAt,
+      sources: sources(),
+      signals: [
+        {
+          id: "alerts:PVCProjectedFullWithin14Days:media:qbittorrent-hdd-pvc",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "error",
+          needsMe: true,
+          title: "PVC is projected to fill within 14 days",
+          attributes: {
+            alertname: "PVCProjectedFullWithin14Days",
+            namespace: "media",
+            persistentvolumeclaim: "qbittorrent-hdd-pvc",
+          },
+        },
+        {
+          id: "alerts:PVCProjectedFullWithin60Days:media:qbittorrent-hdd-pvc",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "warning",
+          needsMe: true,
+          title: "PVC is projected to fill within 60 days",
+          attributes: {
+            alertname: "PVCProjectedFullWithin60Days",
+            namespace: "media",
+            persistentvolumeclaim: "qbittorrent-hdd-pvc",
+          },
+        },
+        {
+          id: "alerts:KubePersistentVolumeFillingUp:media:qbittorrent-hdd-pvc",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "warning",
+          needsMe: true,
+          title: "PersistentVolume is filling up",
+          attributes: {
+            alertname: "KubePersistentVolumeFillingUp",
+            namespace: "media",
+            persistentvolumeclaim: "qbittorrent-hdd-pvc",
+          },
+        },
+        {
+          id: "alerts:PVCProjectedFullWithin60Days:temporal:pgdata-temporal-postgresql-0",
+          source: "alerts",
+          section: "alerts",
+          kind: "alert",
+          severity: "warning",
+          needsMe: true,
+          title: "PVC is projected to fill within 60 days",
+          attributes: {
+            alertname: "PVCProjectedFullWithin60Days",
+            namespace: "temporal",
+            persistentvolumeclaim: "pgdata-temporal-postgresql-0",
+          },
+        },
+      ],
+      metrics: [],
+    });
+
+    expect(needsMeSignals(snapshot).map((signal) => signal.id)).toEqual([
+      "alerts:PVCProjectedFullWithin14Days:media:qbittorrent-hdd-pvc",
+      "alerts:PVCProjectedFullWithin60Days:temporal:pgdata-temporal-postgresql-0",
+    ]);
+    // All four alerts remain visible in the Alerts section.
+    expect(findSection(snapshot, "alerts").signals).toHaveLength(4);
+  });
+});

@@ -49,6 +49,7 @@ const APPS_YAML = path.join(DIST_DIR, "apps.k8s.yaml");
 // Internal chart repos — skip these (already validated by helm-template.test.ts)
 const INTERNAL_REPOS = [
   "charts.tailnet-1a49.ts.net",
+  "charts.charts.svc.cluster.local",
   "registry-1.docker.io/shepherdjerred",
 ];
 
@@ -233,7 +234,10 @@ function resolveExternalRepoUrl(
   chart: string,
   repoURL: string,
 ): string | undefined {
-  if (repoURL.includes("charts.tailnet-1a49.ts.net")) {
+  if (
+    repoURL.includes("charts.tailnet-1a49.ts.net") ||
+    repoURL.includes("charts.charts.svc.cluster.local")
+  ) {
     return MIRRORED_EXTERNAL_CHARTS[chart];
   }
   return isInternalOrGitRepo(repoURL) ? undefined : repoURL;
@@ -813,7 +817,7 @@ describe("transient helm error classification", () => {
 });
 
 describe("extractExternalCharts discovery and Delivery placeholder binding", () => {
-  it("rewrites mirrored minecraft charts at charts.tailnet-1a49.ts.net while skipping first-party charts", () => {
+  it("rewrites mirrored minecraft charts at charts.tailnet-1a49.ts.net and in-cluster charts Service while skipping first-party charts", () => {
     const fixture = `
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -830,6 +834,18 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
+  name: minecraft-in-cluster
+spec:
+  destination:
+    namespace: minecraft-tsmc
+  source:
+    chart: minecraft
+    repoURL: http://charts.charts.svc.cluster.local:7370
+    targetRevision: 5.4.0
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
   name: tracker
 spec:
   destination:
@@ -837,6 +853,18 @@ spec:
   source:
     chart: tracker
     repoURL: https://charts.tailnet-1a49.ts.net
+    targetRevision: ~2.0.0-0
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tracker-in-cluster
+spec:
+  destination:
+    namespace: tracker
+  source:
+    chart: tracker
+    repoURL: http://charts.charts.svc.cluster.local:7370
     targetRevision: ~2.0.0-0
 ---
 apiVersion: argoproj.io/v1alpha1
@@ -855,6 +883,17 @@ spec:
     expect(extracted).toEqual([
       {
         appName: "minecraft-tsmc",
+        namespace: "minecraft-tsmc",
+        chart: "minecraft",
+        repoURL: "https://itzg.github.io/minecraft-server-charts/",
+        version: "5.4.0",
+        values: undefined,
+        parameters: undefined,
+        releaseName: undefined,
+        isOci: false,
+      },
+      {
+        appName: "minecraft-in-cluster",
         namespace: "minecraft-tsmc",
         chart: "minecraft",
         repoURL: "https://itzg.github.io/minecraft-server-charts/",

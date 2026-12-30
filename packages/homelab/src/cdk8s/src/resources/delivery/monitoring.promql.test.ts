@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { expectPromtoolCheckAndTestPass } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/platform/promtool-fixture.ts";
 import {
   DELIVERY_CONTENT_BARRIER_STUCK_SECONDS,
+  DELIVERY_DESIRED_VERSION_LAG_SECONDS,
   DELIVERY_QUEUE_STALL_SECONDS,
   deliveryAlertRules,
 } from "./monitoring.ts";
@@ -10,6 +11,7 @@ const target = 'namespace="delivery",service="delivery"';
 const ALERTS = new Set([
   "DeliveryRecoveryRequired",
   "DeliveryQueueStalled",
+  "DeliveryDesiredVersionLag",
   "DeliveryRecoveryIntentsPending",
   "DeliveryPlatformLockStranded",
   "DeliveryContentBarrierStuck",
@@ -73,6 +75,21 @@ const wait = (environment: string, values: string, namespace = "delivery") => ({
 });
 const stalled = (environment: string) => ({
   exp_labels: { severity: "warning", environment },
+});
+const desiredLag = (
+  environment: string,
+  values: string,
+  namespace = "delivery",
+) => ({
+  series: `delivery_desired_version_lag_seconds{namespace="${namespace}",service="delivery",environment="${environment}",service_id="${environment.split("/")[0] ?? ""}"}`,
+  values,
+});
+const lagging = (environment: string) => ({
+  exp_labels: {
+    severity: "warning",
+    environment,
+    service_id: environment.split("/")[0] ?? "",
+  },
 });
 const platformLock = (
   environment: string,
@@ -340,6 +357,38 @@ test("stalled-dispatch alerts fire on held targets, queue age and stranded platf
           },
         ],
       },
+      {
+        name: "desired version lag alerts after 2h held for 10m and clears when deployment catches up",
+        interval: "1m",
+        input_series: [
+          desiredLag(
+            "starlight-karma-bot/prod",
+            `${String(DELIVERY_DESIRED_VERSION_LAG_SECONDS - 600)}+60x40`,
+          ),
+          desiredLag(
+            "arcade/prod",
+            `${String(DELIVERY_DESIRED_VERSION_LAG_SECONDS - 600)}+60x15 _x25`,
+          ),
+          desiredLag("blog/prod", "600+60x40"),
+          desiredLag(
+            "other/prod",
+            `${String(DELIVERY_DESIRED_VERSION_LAG_SECONDS - 600)}+60x40`,
+            "elsewhere",
+          ),
+        ],
+        alert_rule_test: [
+          {
+            alertname: "DeliveryDesiredVersionLag",
+            eval_time: "15m",
+            exp_alerts: [],
+          },
+          {
+            alertname: "DeliveryDesiredVersionLag",
+            eval_time: "25m",
+            exp_alerts: [lagging("starlight-karma-bot/prod")],
+          },
+        ],
+      },
       ...recoveryIntentsPromtoolCases(),
       ...promotionSourceHeldPromtoolCases(),
       {
@@ -527,4 +576,18 @@ test("the held promotion source alert says releases wait and an operator can sta
   expect(rule?.annotations.message).toContain(
     "An operator can start a newer release there now",
   );
+});
+
+test("the desired version lag alert names status inspection and the stalled-dispatch runbook", () => {
+  const rule = deliveryAlertRules(true).find(
+    (candidate) => candidate.alert === "DeliveryDesiredVersionLag",
+  );
+  expect(rule?.for).toBe("10m");
+  expect(unescapeHelm(rule?.annotations.summary ?? "")).toContain("2 hours");
+  expect(rule?.annotations.message).toContain("toolkit deploy status --json");
+  expect(rule?.annotations).toMatchObject({
+    runbook_url: expect.stringContaining(
+      "respond-to-a-stalled-delivery-dispatch",
+    ),
+  });
 });
