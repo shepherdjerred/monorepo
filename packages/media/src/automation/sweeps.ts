@@ -71,6 +71,22 @@ async function sweepDuePage(
   };
 }
 
+/**
+ * Page-scoped removal-filter gate for `media-watch`: reads cached status gates
+ * when available and memoizes each gate at most once per page so walking the
+ * library never issues one live Flags snapshot round-trip per item.
+ */
+export function createPageRemovalGate(
+  gates: MediaAutomationContext["gates"],
+): (availability: string) => Promise<boolean> {
+  let quarantineEnabled: Promise<boolean> | undefined;
+  let purgeEnabled: Promise<boolean> | undefined;
+  return (availability: string) =>
+    availability === "quarantined"
+      ? (purgeEnabled ??= (gates.purgeStatus ?? gates.purge)())
+      : (quarantineEnabled ??= (gates.quarantineStatus ?? gates.quarantine)());
+}
+
 async function sweepIntentPage(
   context: MediaAutomationContext,
   input: { kind: "watch" | "due"; cursor: string | null },
@@ -94,14 +110,19 @@ async function sweepIntentPage(
     input.kind === "due"
       ? await artworkBackfillTitles(context, media)
       : new Set<string>();
+  const removalEnabledFor = createPageRemovalGate(context.gates);
   for (const item of media) {
     const intent = defaultIntent(item.intents);
     if (intent === null) throw new Error("Sweep item lost default target");
     await (input.kind === "watch"
-      ? sweepDefaultWatchItem(context, {
-          id: item.id,
-          availability: intent.availability,
-        })
+      ? sweepDefaultWatchItem(
+          context,
+          {
+            id: item.id,
+            availability: intent.availability,
+          },
+          removalEnabledFor,
+        )
       : queueDue(context, item, artwork));
   }
   return {
@@ -114,16 +135,13 @@ async function sweepIntentPage(
 async function sweepDefaultWatchItem(
   context: MediaAutomationContext,
   item: { id: string; availability: string },
+  removalEnabledFor: (availability: string) => Promise<boolean>,
 ) {
   if (item.availability !== "available" && item.availability !== "quarantined")
     return;
   await observeRequesterWatch(context, item.id);
   // A check with removal switched off only records that it is off, for every title every sweep.
-  const removalEnabled =
-    item.availability === "quarantined"
-      ? context.gates.purge
-      : context.gates.quarantine;
-  if (!(await removalEnabled())) return;
+  if (!(await removalEnabledFor(item.availability))) return;
   await queueRetentionCheck(
     context,
     item.id,

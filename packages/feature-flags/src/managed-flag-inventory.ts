@@ -94,3 +94,24 @@ export function managedBooleanDefault(
 export const managedFlagNamespaces = managedFlagInventory.namespaces.map(
   (namespace) => namespace.key,
 );
+
+function collectRuntimeManagedVariantKeys(
+  inventoryValue: ManagedFlagInventory,
+): ReadonlySet<string> {
+  return new Set(
+    inventoryValue.flags
+      .filter((flag) => flag.type === "variant" && flag.runtimeManaged === true)
+      .map((flag) => flag.key),
+  );
+}
+
+const defaultRuntimeManagedVariantKeys =
+  collectRuntimeManagedVariantKeys(managedFlagInventory);
+
+export function runtimeManagedVariantKeys(
+  inventoryValue: ManagedFlagInventory = managedFlagInventory,
+): ReadonlySet<string> {
+  return inventoryValue === managedFlagInventory
+    ? defaultRuntimeManagedVariantKeys
+    : collectRuntimeManagedVariantKeys(inventoryValue);
+}

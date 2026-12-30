@@ -6,6 +6,7 @@ import { variantValueIssues } from "./flag-write-validation.ts";
 import {
   managedFlagInventory,
   managedFlagNamespaces,
+  runtimeManagedVariantKeys,
 } from "./managed-flag-inventory.ts";
 import type { ManagedFlagInventory } from "./managed-flag-schema.ts";
 import { projectDeploymentFlags } from "./project-deployment.ts";
@@ -119,14 +120,24 @@ export function createFlagsMachineFetcher(
   };
 }
 
+function variantIssueEntry(key: string, value: string) {
+  const issues = variantValueIssues(key, value).map(({ path, message }) => ({
+    path,
+    message,
+  }));
+  return issues.length === 0 ? undefined : { key, value, issues };
+}
+
 export function diffProjectedDeploymentFlags(
   deployment: FlagDeployment,
   document: {
     readonly revision: number;
     readonly flags: readonly FlagValue[];
   },
+  inventory: ManagedFlagInventory = managedFlagInventory,
 ) {
-  const declared = projectDeploymentFlags(deployment);
+  const declared = projectDeploymentFlags(deployment, inventory);
+  const runtimeManaged = runtimeManagedVariantKeys(inventory);
   const live = new Map(document.flags.map((flag) => [flag.key, flag]));
   const declaredKeys = new Set(declared.map((flag) => flag.key));
   return {
@@ -138,7 +149,13 @@ export function diffProjectedDeploymentFlags(
       .map((flag) => flag.key),
     drift: declared.flatMap((flag) => {
       const current = live.get(flag.key);
-      return current === undefined || isDeepStrictEqual(current, flag)
+      const skipValueDrift =
+        flag.type === "variant" &&
+        current?.type === "variant" &&
+        runtimeManaged.has(flag.key);
+      return current === undefined ||
+        skipValueDrift ||
+        isDeepStrictEqual(current, flag)
         ? []
         : [{ key: flag.key, live: current, declared: flag }];
     }),
@@ -146,11 +163,7 @@ export function diffProjectedDeploymentFlags(
   };
 }
 
-/**
- * Declared variant flags whose live value fails the key's value schema. Live
- * data is reported, never trusted or thrown on: a bad value written before
- * validation existed must stay visible rather than break the diff.
- */
+/** Declared variant flags whose live value fails the key's value schema. */
 function invalidLiveVariants(
   declared: readonly FlagValue[],
   liveFlags: readonly FlagValue[],
@@ -160,12 +173,8 @@ function invalidLiveVariants(
   );
   return liveFlags.flatMap((flag) => {
     if (flag.type !== "variant" || !declaredVariants.has(flag.key)) return [];
-    const issues = variantValueIssues(flag.key, flag.value).map(
-      ({ path, message }) => ({ path, message }),
-    );
-    return issues.length === 0
-      ? []
-      : [{ key: flag.key, value: flag.value, issues }];
+    const entry = variantIssueEntry(flag.key, flag.value);
+    return entry === undefined ? [] : [entry];
   });
 }
 
@@ -227,6 +236,7 @@ export async function fetchFlagsDeploymentDocument(options: {
 export function describeFlagValueDrift(
   declared: FlagValue,
   live: FlagValue,
+  options?: { readonly runtimeManaged?: boolean },
 ): string[] {
   if (declared.type !== live.type) {
     return [
@@ -234,7 +244,9 @@ export function describeFlagValueDrift(
     ];
   }
   if (declared.type === "variant" && live.type === "variant") {
-    return declared.value === live.value
+    const isRuntimeManaged =
+      options?.runtimeManaged ?? runtimeManagedVariantKeys().has(declared.key);
+    return isRuntimeManaged || declared.value === live.value
       ? []
       : [
           `${declared.key}: expected default ${JSON.stringify(declared.value)}, got ${JSON.stringify(live.value)}`,
@@ -277,9 +289,11 @@ export function describeInvalidFlagValue(entry: {
 export function compareDeploymentFlags(
   liveFlags: readonly FlagValue[],
   expectedFlags: readonly FlagValue[],
+  inventory: ManagedFlagInventory = managedFlagInventory,
 ): DeploymentFlagDrift {
   const expectedByKey = new Map(expectedFlags.map((flag) => [flag.key, flag]));
   const liveByKey = new Map(liveFlags.map((flag) => [flag.key, flag]));
+  const runtimeManaged = runtimeManagedVariantKeys(inventory);
   return {
     missingFlags: expectedFlags
       .filter((flag) => !liveByKey.has(flag.key))
@@ -291,7 +305,16 @@ export function compareDeploymentFlags(
       .toSorted(),
     contractMismatches: expectedFlags.flatMap((expected) => {
       const live = liveByKey.get(expected.key);
-      return live === undefined ? [] : describeFlagValueDrift(expected, live);
+      if (live === undefined) return [];
+      if (
+        expected.type === "variant" &&
+        live.type === "variant" &&
+        runtimeManaged.has(expected.key)
+      ) {
+        const invalid = variantIssueEntry(live.key, live.value);
+        return invalid === undefined ? [] : [describeInvalidFlagValue(invalid)];
+      }
+      return describeFlagValueDrift(expected, live, { runtimeManaged: false });
     }),
   };
 }

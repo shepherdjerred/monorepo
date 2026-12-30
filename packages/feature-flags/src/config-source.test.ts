@@ -47,6 +47,32 @@ function createFlagsTestFetcher(initial: SnapshotBehavior): {
   };
 }
 
+async function initScoutProdSnapshot(enabled = true) {
+  const body = {
+    deployment: "scout/prod",
+    revision: 1,
+    flags: [
+      {
+        type: "boolean",
+        key: NAMES.flag,
+        default: enabled,
+        rollouts: [],
+      },
+    ],
+  };
+  const fake = createFlagsTestFetcher({ kind: "snapshot", body });
+  await initFeatureFlags({
+    environment: { FEATURE_FLAGS_MODE: "disabled" },
+    provider: new FlagsProvider({
+      url: "http://flags.invalid:8080",
+      deployment: "scout/prod",
+      pollIntervalSeconds: 300,
+      fetcher: fake.fetcher,
+    }),
+  });
+  return { body, fake };
+}
+
 describe("flag config source — fresh authority", () => {
   test.each(["uninitialized", "disabled", "static", "outage"])(
     "strict %s configuration cannot authorize writes or hide invalid declared keys",
@@ -120,28 +146,7 @@ describe("flag config source — fresh authority", () => {
   );
 
   test("strict keys share one transport check; a new source observes outage and recovery", async () => {
-    const body = {
-      deployment: "scout/prod",
-      revision: 1,
-      flags: [
-        {
-          type: "boolean",
-          key: NAMES.flag,
-          default: true,
-          rollouts: [],
-        },
-      ],
-    };
-    const fake = createFlagsTestFetcher({ kind: "snapshot", body });
-    await initFeatureFlags({
-      environment: { FEATURE_FLAGS_MODE: "disabled" },
-      provider: new FlagsProvider({
-        url: "http://flags.invalid:8080",
-        deployment: "scout/prod",
-        pollIntervalSeconds: 300,
-        fetcher: fake.fetcher,
-      }),
-    });
+    const { body, fake } = await initScoutProdSnapshot(true);
     const unavailable = vi.fn();
     const createSource = () =>
       createFlagConfigSource({
@@ -172,6 +177,58 @@ describe("flag config source — fresh authority", () => {
     fake.setBehavior({ kind: "snapshot", body });
     await expect(createSource().get(NAMES)).resolves.toEqual({ value: true });
     expect(fake.callCount()).toBe(5);
+  });
+
+  test("freshSnapshotMaxAgeMs shares verified snapshots across sequential sources until expiry", async () => {
+    vi.useFakeTimers();
+    try {
+      const { fake } = await initScoutProdSnapshot(true);
+      // Multiple sequential sources within 5s reuse the boot snapshot.
+      for (let i = 0; i < 10; i++) {
+        await expect(
+          createFlagConfigSource({
+            targetingKey: "service",
+            kinds: { featureOn: "boolean" },
+            requireFreshSnapshot: true,
+            freshSnapshotMaxAgeMs: 5000,
+          }).get(NAMES),
+        ).resolves.toEqual({
+          value: true,
+        });
+      }
+      expect(fake.callCount()).toBe(1);
+
+      // Once 5s elapses, the next source fetches and observes flag changes.
+      fake.setBehavior({
+        kind: "snapshot",
+        body: {
+          deployment: "scout/prod",
+          revision: 2,
+          flags: [
+            {
+              type: "boolean",
+              key: NAMES.flag,
+              default: false,
+              rollouts: [],
+            },
+          ],
+        },
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      await expect(
+        createFlagConfigSource({
+          targetingKey: "service",
+          kinds: { featureOn: "boolean" },
+          requireFreshSnapshot: true,
+          freshSnapshotMaxAgeMs: 5000,
+        }).get(NAMES),
+      ).resolves.toEqual({
+        value: false,
+      });
+      expect(fake.callCount()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

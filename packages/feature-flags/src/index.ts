@@ -412,10 +412,12 @@ export async function numberValue(
 }
 
 /** Opt-in authority check for destructive operations; ordinary evaluations stay cached. */
-export async function refreshFlagSnapshot(): Promise<boolean> {
+export async function refreshFlagSnapshot(options?: {
+  readonly maxAgeMs?: number;
+}): Promise<boolean> {
   const provider = OpenFeature.getProvider(CLIENT_NAME);
   return provider instanceof FlagsProvider
-    ? provider.refreshForEvaluation()
+    ? provider.refreshForEvaluation(options)
     : false;
 }
 

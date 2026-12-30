@@ -612,6 +612,59 @@ describe("FlagsProvider — transport, ETag polling, validation, and shutdown", 
   });
 });
 
+describe("FlagsProvider — bounded fresh refresh", () => {
+  let provider: FlagsProvider | undefined;
+
+  afterEach(async () => {
+    await provider?.onClose();
+    provider = undefined;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test("refreshForEvaluation honours maxAgeMs without masking outages once the window elapses", async () => {
+    vi.useFakeTimers();
+    const server = createFakeFlagsServer();
+    provider = new FlagsProvider({
+      url: "http://flags.invalid:8080",
+      deployment: "scout/prod",
+      pollIntervalSeconds: 300,
+      fetcher: server.fetcher,
+    });
+    await provider.initialize();
+    expect(server.calls).toHaveLength(1);
+
+    // Within maxAgeMs (5s), repeated fresh checks reuse the verified snapshot.
+    await expect(
+      provider.refreshForEvaluation({ maxAgeMs: 5000 }),
+    ).resolves.toBe(true);
+    await vi.advanceTimersByTimeAsync(4999);
+    await expect(
+      provider.refreshForEvaluation({ maxAgeMs: 5000 }),
+    ).resolves.toBe(true);
+    expect(server.calls).toHaveLength(1);
+
+    // Once 5s elapses, the next call performs a conditional refresh.
+    server.setBehavior({ kind: "not-modified", etag: '"1"' });
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(
+      provider.refreshForEvaluation({ maxAgeMs: 5000 }),
+    ).resolves.toBe(true);
+    expect(server.calls).toHaveLength(2);
+
+    // Outage after the window elapses returns false and does not reset the timestamp.
+    server.setBehavior({ kind: "network-error", message: "offline" });
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(
+      provider.refreshForEvaluation({ maxAgeMs: 5000 }),
+    ).resolves.toBe(false);
+    await expect(
+      provider.refreshForEvaluation({ maxAgeMs: 5000 }),
+    ).resolves.toBe(false);
+    expect(server.calls).toHaveLength(4);
+  });
+});
+
 describe("FlagsProvider — validation and shutdown", () => {
   let provider: FlagsProvider | undefined;
 

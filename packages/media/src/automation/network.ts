@@ -3,6 +3,7 @@ import {
   NetworkBootstrapSchema,
   FilesBootstrapSchema,
   DeliveryBootstrapSchema,
+  MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS,
   createGates,
 } from "./network/bootstrap.ts";
 import { createPlexRuntimeFacets } from "./network/plex-facets.ts";
@@ -131,7 +132,9 @@ export async function createMediaNetworkContext(
       category: "media",
     }),
     downloadRoot: config.QBITTORRENT_DOWNLOAD_ROOT,
-    gates: createGates(config.ENVIRONMENT),
+    gates: createGates(config.ENVIRONMENT, {
+      freshSnapshotMaxAgeMs: MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS,
+    }),
     publicOrigin: config.PUBLIC_ORIGIN,
     ...ports,
   };
@@ -191,7 +194,9 @@ export async function createMediaFileRuntime(
     checkpoint,
     publicationExecution: () =>
       capturePublicationExecution(publicationExecution, "publication"),
-    enabled: createGates(config.ENVIRONMENT),
+    enabled: createGates(config.ENVIRONMENT, {
+      freshSnapshotMaxAgeMs: MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS,
+    }),
     verifyPlexExclusion: (root) => verifyStaticPlexIgnoreMarkers(root),
   };
   const activities = createMediaFileActivities(fileContext);
@@ -299,7 +304,9 @@ export async function createMediaNetworkRuntime(
     ),
     ...createLibraryMaintenanceFacets(
       context,
-      createGates(bootstrap.ENVIRONMENT).subtitleMaintenance,
+      createGates(bootstrap.ENVIRONMENT, {
+        freshSnapshotMaxAgeMs: MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS,
+      }).subtitleMaintenance,
     ),
     plexPresentation: presentationActivities(
       context,

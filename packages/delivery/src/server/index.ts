@@ -7,7 +7,10 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
-import { BootstrapSchema, behaviorConfig } from "#infrastructure/config.ts";
+import {
+  BootstrapSchema,
+  createDeliveryRuntimeFlags,
+} from "#infrastructure/config.ts";
 import { createDatabase } from "#infrastructure/database.ts";
 import { Delivery } from "#infrastructure/delivery.ts";
 import { createQualifier } from "#infrastructure/qualification.ts";
@@ -51,30 +54,15 @@ async function startDeliveryServer(): Promise<void> {
     },
   });
   const database = createDatabase(bootstrap.DATABASE_URL);
-  const policy = {
-    executorConcurrency: () =>
-      behaviorConfig(bootstrap.ENVIRONMENT).value("executorConcurrency"),
-    leaseSeconds: () =>
-      behaviorConfig(bootstrap.ENVIRONMENT).value("leaseSeconds"),
-    rollbackWindowDays: () =>
-      behaviorConfig(bootstrap.ENVIRONMENT).value("rollbackWindowDays"),
-    selfHealEnabled: () =>
-      behaviorConfig(bootstrap.ENVIRONMENT).value("selfHealEnabled"),
-    reclaimWindowDays: async () => {
-      const { value, source } = await behaviorConfig(bootstrap.ENVIRONMENT).get(
-        "rollbackWindowDays",
-      );
-      return source === "flag" ? value : undefined;
-    },
-  };
+  const runtimeFlags = createDeliveryRuntimeFlags(bootstrap.ENVIRONMENT);
+  const policy = runtimeFlags.policy;
   const delivery = new Delivery(database, bootstrap.WOODPECKER_REPO_ID);
   delivery.policy = policy;
   const changeFeed = createChangeListener(bootstrap.DATABASE_URL);
   void changeFeed.start();
   const enrichment = createEnrichment({
     database,
-    enabledSources: () =>
-      behaviorConfig(bootstrap.ENVIRONMENT).value("enrichmentSources"),
+    enabledSources: runtimeFlags.enabledSources,
     woodpecker: {
       origin: bootstrap.WOODPECKER_URL,
       repositoryId: bootstrap.WOODPECKER_REPO_ID,
@@ -166,10 +154,8 @@ async function startDeliveryServer(): Promise<void> {
     config: {
       publicOrigin: bootstrap.PUBLIC_ORIGIN,
       machineCredentials: bootstrap.DELIVERY_MACHINE_CREDENTIALS,
-      writesEnabled: () =>
-        behaviorConfig(bootstrap.ENVIRONMENT).value("writesEnabled"),
-      operatorLogins: () =>
-        behaviorConfig(bootstrap.ENVIRONMENT).value("operatorLogins"),
+      writesEnabled: runtimeFlags.writesEnabled,
+      operatorLogins: runtimeFlags.operatorLogins,
       trustedProxyAddresses: createTrustedProxyAddresses(),
       ...policy,
     },

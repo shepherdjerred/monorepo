@@ -101,7 +101,23 @@ function operatorLoginsUnavailableError() {
     "Operator authorization snapshot is temporarily unavailable",
   );
 }
-export function behaviorConfig(stage: string) {
+export type BehaviorConfigOptions = {
+  readonly requireFreshSnapshot?: boolean;
+  readonly freshSnapshotMaxAgeMs?: number;
+};
+
+/**
+ * Bounds sequential fresh-snapshot authority checks on high-frequency Delivery
+ * auth/write paths (`operatorLogins`, `writesEnabled`) so bursts share a
+ * snapshot verified within 5s while still failing closed on outage or revocation.
+ */
+export const DELIVERY_FRESH_SNAPSHOT_MAX_AGE_MS = 5000;
+
+export function behaviorConfig(
+  stage: string,
+  options: BehaviorConfigOptions = {},
+) {
+  const requireFreshSnapshot = options.requireFreshSnapshot ?? true;
   const unavailableFlags = new Set<string>();
   let operatorSourceFailed = false;
   const resolver = defineConfig({
@@ -157,7 +173,10 @@ export function behaviorConfig(stage: string) {
       flag: createFlagConfigSource({
         targetingKey: "delivery",
         attributes: { stage },
-        requireFreshSnapshot: true,
+        requireFreshSnapshot,
+        ...(options.freshSnapshotMaxAgeMs === undefined
+          ? {}
+          : { freshSnapshotMaxAgeMs: options.freshSnapshotMaxAgeMs }),
         onUnavailable: (flag) => {
           unavailableFlags.add(flag);
         },
@@ -240,3 +259,44 @@ export type RuntimeConfig = {
   operatorLogins: () => Promise<string[]>;
   trustedProxyAddresses: () => Promise<string[]>;
 };
+
+/**
+ * Process-scoped runtime flag readers for the Delivery server:
+ * - Operational & read-only tuning (`executorConcurrency`, `leaseSeconds`,
+ *   `rollbackWindowDays`, `selfHealEnabled`, `enrichmentSources`) reads from the
+ *   background-polled snapshot with zero per-call `/snapshot` round-trips.
+ * - High-frequency auth/write guards (`writesEnabled`, `operatorLogins`) use a
+ *   bounded 5s fresh-snapshot window so UI/CI bursts share one check.
+ * - Daily archive reclamation (`reclaimWindowDays`) forces an uncached check.
+ */
+export function createDeliveryRuntimeFlags(stage: string): {
+  readonly policy: DeliveryPolicy;
+  readonly enabledSources: () => Promise<string[]>;
+  readonly writesEnabled: () => Promise<boolean>;
+  readonly operatorLogins: () => Promise<string[]>;
+} {
+  const cached = behaviorConfig(stage, { requireFreshSnapshot: false });
+  const boundedFresh = {
+    requireFreshSnapshot: true,
+    freshSnapshotMaxAgeMs: DELIVERY_FRESH_SNAPSHOT_MAX_AGE_MS,
+  } as const;
+  return {
+    policy: {
+      executorConcurrency: () => cached.value("executorConcurrency"),
+      leaseSeconds: () => cached.value("leaseSeconds"),
+      rollbackWindowDays: () => cached.value("rollbackWindowDays"),
+      selfHealEnabled: () => cached.value("selfHealEnabled"),
+      reclaimWindowDays: async () => {
+        const { value, source } = await behaviorConfig(stage, {
+          requireFreshSnapshot: true,
+        }).get("rollbackWindowDays");
+        return source === "flag" ? value : undefined;
+      },
+    },
+    enabledSources: () => cached.value("enrichmentSources"),
+    writesEnabled: () =>
+      behaviorConfig(stage, boundedFresh).value("writesEnabled"),
+    operatorLogins: () =>
+      behaviorConfig(stage, boundedFresh).value("operatorLogins"),
+  };
+}

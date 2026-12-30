@@ -59,7 +59,9 @@ export type MediaAutomationContext = {
     acquisition: () => Promise<boolean>;
     sourceCleanup: () => Promise<boolean>;
     quarantine: () => Promise<boolean>;
+    quarantineStatus?: () => Promise<boolean>;
     purge: () => Promise<boolean>;
+    purgeStatus?: () => Promise<boolean>;
     capacityObservation?: () => Promise<boolean>;
   };
   publicOrigin: string;
