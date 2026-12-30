@@ -16,6 +16,10 @@ public record TicketConfig(int pageSize, String serverId) {
     if (pageSize < 1 || pageSize > 50) {
       throw new IllegalArgumentException("pageSize must be 1-50");
     }
+    validateServerId(serverId);
+  }
+
+  static void validateServerId(String serverId) {
     if (serverId == null || !SERVER_ID.matcher(serverId).matches()) {
       throw new IllegalArgumentException(
           "serverId must be 1-32 lowercase letters, digits, or dashes");

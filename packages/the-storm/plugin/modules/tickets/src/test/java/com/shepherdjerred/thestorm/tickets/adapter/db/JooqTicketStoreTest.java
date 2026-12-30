@@ -1,11 +1,14 @@
 package com.shepherdjerred.thestorm.tickets.adapter.db;
 
+import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.LegacyTicket;
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.Reconciliation;
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.StagedLink;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
 import com.shepherdjerred.thestorm.tickets.domain.CommentDraft;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
@@ -157,6 +160,90 @@ final class JooqTicketStoreTest {
     assertThatThrownBy(() -> restarted.link(key, remote).get(5, TimeUnit.SECONDS))
         .isInstanceOf(ExecutionException.class)
         .hasRootCauseMessage("Legacy ticket changed before the Support link was saved");
+  }
+
+  @Test
+  void reconciliationPreviewsAndCommitsOnlyTheSelectedServersTickets() throws Exception {
+    var first = insertForLink(store, ALICE, "SUP-71");
+    var second = insertForLink(store, BOB, "SUP-72");
+    var other = insertForLink(new JooqTicketStore(database, "other"), BOB, "SUP-73");
+    var links = new JooqSupportTicketLinks(database);
+    var staged = new Reconciliation("test", List.of(first, second));
+    store
+        .addComment(first.ticket().number(), new CommentDraft(ALICE, false, "public"), NOW)
+        .get(5, TimeUnit.SECONDS);
+    store
+        .addComment(first.ticket().number(), new CommentDraft(BOB, true, "staff"), NOW)
+        .get(5, TimeUnit.SECONDS);
+
+    assertThatThrownBy(() -> new Reconciliation("test", List.of(other)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Staged Support link belongs to another server");
+    assertThatThrownBy(() -> new StagedLink(first.ticket(), other.submissionId(), first.caseId()))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("Support receipt has a different legacy identity");
+    assertThatThrownBy(() ->
+            links.preview(new Reconciliation("test", List.of(first))).get(5, TimeUnit.SECONDS))
+        .hasRootCauseMessage("Staged Support links do not match the server's current tickets");
+
+    var reviewed = links.preview(staged).get(5, TimeUnit.SECONDS);
+    assertThat(links.find(first.ticket()).get(5, TimeUnit.SECONDS)).isEmpty();
+    var committed = links.reconcile(reviewed).get(5, TimeUnit.SECONDS);
+    assertThat(committed)
+        .extracting(thread -> thread.id())
+        .containsExactly(first.caseId(), second.caseId());
+    assertThat(links.reconcile(reviewed).get(5, TimeUnit.SECONDS)).isEqualTo(committed);
+    assertThat(links.find(other.ticket()).get(5, TimeUnit.SECONDS)).isEmpty();
+    assertThat(store.comments(first.ticket().number()).get(5, TimeUnit.SECONDS))
+        .extracting(comment -> comment.staffOnly())
+        .containsExactly(false, true);
+  }
+
+  @Test
+  void reconciliationRejectsAnyChangeToTheSourceIncarnationBeforeCommit() throws Exception {
+    var first = insertForLink(store, ALICE, "SUP-81");
+    var second = insertForLink(store, BOB, "SUP-82");
+    var links = new JooqSupportTicketLinks(database);
+    var reviewed =
+        links.preview(new Reconciliation("test", List.of(first, second))).get(5, TimeUnit.SECONDS);
+    database
+        .write(dsl ->
+            dsl.update(TICKET)
+                .set(TICKET.CREATED_MS, second.ticket().createdMillis() + 1)
+                .where(TICKET.ID.eq(second.ticket().number()))
+                .execute())
+        .get(5, TimeUnit.SECONDS);
+
+    assertThatThrownBy(() -> links.reconcile(reviewed).get(5, TimeUnit.SECONDS))
+        .hasRootCauseMessage("Staged Support links do not match the server's current tickets");
+    assertThat(links.find(first.ticket()).get(5, TimeUnit.SECONDS)).isEmpty();
+    assertThat(links.find(second.ticket()).get(5, TimeUnit.SECONDS)).isEmpty();
+  }
+
+  @Test
+  void reconciliationDoesNotReuseCaseIdsReservedByAnotherServer() throws Exception {
+    var first = insertForLink(store, ALICE, "SUP-91");
+    var second = insertForLink(store, BOB, "SUP-92");
+    var other = insertForLink(new JooqTicketStore(database, "other"), BOB, "SUP-92");
+    var links = new JooqSupportTicketLinks(database);
+    var reviewed =
+        links.preview(new Reconciliation("test", List.of(first, second))).get(5, TimeUnit.SECONDS);
+    links.link(other.ticket(), other.caseId()).get(5, TimeUnit.SECONDS);
+
+    assertThatThrownBy(() -> links.reconcile(reviewed).get(5, TimeUnit.SECONDS))
+        .hasRootCauseMessage("A staged Support link conflicts with an existing link");
+    assertThat(links.find(first.ticket()).get(5, TimeUnit.SECONDS)).isEmpty();
+  }
+
+  private static StagedLink insertForLink(JooqTicketStore store, UUID reporter, String caseId)
+      throws Exception {
+    var inserted =
+        store
+            .insert(
+                new TicketDraft(reporter, TicketCategory.CHAT, "fixture", Optional.empty()), NOW)
+            .get(5, TimeUnit.SECONDS);
+    var key = LegacyTicket.from(inserted);
+    return new StagedLink(key, key.submissionId(), new CaseId(caseId));
   }
 
   @Test

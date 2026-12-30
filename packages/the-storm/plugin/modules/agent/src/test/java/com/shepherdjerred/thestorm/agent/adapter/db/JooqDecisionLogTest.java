@@ -2,14 +2,17 @@ package com.shepherdjerred.thestorm.agent.adapter.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.agent.domain.DecisionAction;
 import com.shepherdjerred.thestorm.agent.domain.DecisionDraft;
 import com.shepherdjerred.thestorm.agent.domain.Offense;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -207,6 +210,35 @@ final class JooqDecisionLogTest {
   }
 
   @Test
+  void playerResetErasesLinkedDecisionsBySubjectAndReviewer() throws Exception {
+    var other = new JooqDecisionLog(database, "other");
+    var subject =
+        log.record(ticketDraft(7, ALICE, DecisionAction.WARN), NOW).get(5, TimeUnit.SECONDS);
+    var overturned =
+        log.record(ticketDraft(7, BOB, DecisionAction.WARN), NOW).get(5, TimeUnit.SECONDS);
+    var endorsed =
+        log.record(ticketDraft(7, BOB, DecisionAction.ALLOW), NOW).get(5, TimeUnit.SECONDS);
+    var retained =
+        log.record(ticketDraft(7, BOB, DecisionAction.ALLOW), NOW).get(5, TimeUnit.SECONDS);
+    var otherServer =
+        other.record(ticketDraft(7, BOB, DecisionAction.ALLOW), NOW).get(5, TimeUnit.SECONDS);
+    assertThat(log.overturn(overturned.id(), ALICE, NOW).get(5, TimeUnit.SECONDS)).isTrue();
+    assertThat(log.endorse(endorsed.id(), ALICE, NOW).get(5, TimeUnit.SECONDS)).isTrue();
+    assertThat(log.decisionsForTicket(7).get(5, TimeUnit.SECONDS))
+        .extracting(AgentDecision::id)
+        .containsExactlyInAnyOrder(subject.id(), overturned.id(), endorsed.id(), retained.id());
+
+    var registry = new PlayerResetRegistry();
+    registry.stateless("core");
+    registry.register("agent", new JooqPlayerReset(database)::reset);
+    registry.complete(Set.of("agent"));
+    registry.reset(ALICE).get(5, TimeUnit.SECONDS);
+
+    assertThat(log.decisionsForTicket(7).get(5, TimeUnit.SECONDS)).containsExactly(retained);
+    assertThat(other.decisionsForTicket(7).get(5, TimeUnit.SECONDS)).containsExactly(otherServer);
+  }
+
+  @Test
   void endorsementsMarkTheDecision() throws Exception {
     var recorded = log.record(draft(ALICE, DecisionAction.MUTE), NOW).get(5, TimeUnit.SECONDS);
 
@@ -270,8 +302,12 @@ final class JooqDecisionLogTest {
   }
 
   private static DecisionDraft ticketDraft(long ticketId, DecisionAction action) {
+    return ticketDraft(ticketId, ALICE, action);
+  }
+
+  private static DecisionDraft ticketDraft(long ticketId, UUID player, DecisionAction action) {
     return new DecisionDraft(
-        ALICE,
+        player,
         Offense.OTHER,
         Optional.of(ticketId),
         "triage",
