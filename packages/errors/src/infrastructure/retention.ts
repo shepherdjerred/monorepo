@@ -129,11 +129,17 @@ export async function runPrismaRetention(
         "deletedIssueCount" | "deletedEventCount" | "sampleIssueIds"
       >
     > => {
-      const stillEligible = await tx.issue.findMany({
-        where: { AND: [where, { id: { in: batchIds } }] },
-        select: { id: true },
-      });
-      const deleteIds = stillEligible.map((row) => row.id);
+      const locked = await tx.$queryRaw<readonly { id: string }[]>`
+        SELECT id
+        FROM issues
+        WHERE id = ANY(${batchIds}::uuid[])
+          AND state::text = ANY(${[...ELIGIBLE_STATES]}::text[])
+          AND tracker_issue_identifier IS NULL
+          AND last_seen < ${cutoff}
+        ORDER BY last_seen ASC, id ASC
+        FOR UPDATE SKIP LOCKED
+      `;
+      const deleteIds = locked.map((row) => row.id);
       if (deleteIds.length === 0) {
         return {
           deletedIssueCount: 0,
@@ -145,6 +151,7 @@ export async function runPrismaRetention(
         by: ["projectId"],
         where: { issueId: { in: deleteIds } },
         _count: { _all: true },
+        orderBy: { projectId: "asc" },
       });
       const deletedEventCount = byProject.reduce(
         (sum, row) => sum + row._count._all,
@@ -154,21 +161,11 @@ export async function runPrismaRetention(
         where: { id: { in: deleteIds } },
       });
       for (const row of byProject) {
-        const project = await tx.project.findUnique({
-          where: { id: row.projectId },
-          select: { storedEventCount: true },
-        });
-        if (project !== null) {
-          await tx.project.update({
-            where: { id: row.projectId },
-            data: {
-              storedEventCount: Math.max(
-                0,
-                project.storedEventCount - row._count._all,
-              ),
-            },
-          });
-        }
+        await tx.$executeRaw`
+          UPDATE projects
+          SET stored_event_count = GREATEST(stored_event_count - ${row._count._all}::int, 0)
+          WHERE id = ${row.projectId}::int
+        `;
       }
       return {
         deletedIssueCount: count,
