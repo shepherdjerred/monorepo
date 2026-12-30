@@ -1,6 +1,6 @@
 /** Which hosts and harnesses go through the gateway, and which went quiet. */
 import { Temporal } from "@js-temporal/polyfill";
-import { StatusMatrix, useNow } from "@shepherdjerred/console-ui";
+import { CopyButton, StatusMatrix, useNow } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
 import { LlmConsoleShell } from "#modules/llm/layout.tsx";
@@ -194,7 +194,17 @@ export function LlmFleetPage(): React.JSX.Element {
           return (
             <>
               <FleetStrip hosts={hosts} now={now} />
-              <Panel title="Host setup" note="as toolkit last reported it">
+              <Panel
+                title="Host setup"
+                note="as toolkit last reported it"
+                actions={
+                  <CopyButton
+                    text="toolkit llm proxy status --json"
+                    label="Copy proxy status CLI"
+                    variant="text"
+                  />
+                }
+              >
                 <HealthMatrix
                   hosts={shown}
                   common={commonVersion(hosts, now)}

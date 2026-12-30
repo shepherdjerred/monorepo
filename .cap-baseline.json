@@ -936,7 +936,7 @@
     "packages/alert-dashboard/src/client/kit/kit-data.tsx": 415,
     "packages/alert-dashboard/src/client/ops/new-service/new-service-page.tsx": 444,
     "packages/alert-dashboard/src/client/ops/ops-ui.tsx": 439,
-    "packages/alert-dashboard/src/client/ops/pages/code-review-page.tsx": 431,
+    "packages/alert-dashboard/src/client/ops/pages/code-review-page.tsx": 428,
     "packages/alert-dashboard/src/client/ops/pages/monorepo-page.tsx": 486,
     "packages/alert-dashboard/src/client/ops/pages/the-storm-page.tsx": 413,
     "packages/alert-dashboard/src/client/ops/service-views/delivery-readiness-panel.tsx": 435,
@@ -1656,7 +1656,6 @@
   "max-lines-per-function": {
     "packages/agents/src/infrastructure/prisma-repository.ts#createPrismaAgentsRepository": 330,
     "packages/alert-dashboard/src/client/ops/new-service/new-service-page.tsx#NewServicePage": 373,
-    "packages/alert-dashboard/src/client/ops/pages/code-review-page.tsx#CodeReviewBody": 237,
     "packages/alert-dashboard/src/modules/llm/fixtures-data.ts#buildFixturePolicies": 229,
     "packages/alert-dashboard/src/modules/tracker/client.tsx#TrackerHomeCard": 237,
     "packages/alert-dashboard/src/modules/tracker/quick-create-dialog.tsx#QuickCreateIssueBody": 218,

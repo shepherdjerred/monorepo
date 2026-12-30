@@ -195,6 +195,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  min-block-size: 24px;
   color: var(--ui-accent);
   font-family: var(--ui-font-mono);
   font-size: 0.76rem;
@@ -637,8 +638,13 @@
 
 .eng-code-review-note {
   margin: 12px 0 0;
-  font-size: 0.85rem;
-  color: var(--ui-text-muted, inherit);
+  font-size: 0.82rem;
+  color: var(--ui-muted);
+}
+
+.eng-code-review-detail-wrap {
+  display: grid;
+  gap: 10px;
 }
 
 .eng-code-review-detail {
@@ -646,12 +652,12 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 10px 18px;
   margin: 0;
-  padding: 12px 4px;
+  padding: 12px 4px 4px;
 }
 
 .eng-code-review-term {
   font-size: 0.75rem;
-  color: var(--ui-text-muted, inherit);
+  color: var(--ui-muted);
 }
 
 .eng-code-review-def {
@@ -734,7 +740,6 @@
     grid-template-columns: 1fr;
   }
 }
-
 @media (forced-colors: active) {
   .eng-inline-track {
     border: 1px solid CanvasText;
@@ -743,21 +748,15 @@
     background: Highlight;
   }
 }
-
 @container content (max-width: 900px) {
   .eng-meters-grid,
   .eng-flow-grid,
-  .eng-rate-limits {
+  .eng-rate-limits,
+  .eng-code-review-detail {
     grid-template-columns: 1fr;
   }
 }
-
 @media (max-width: 600px) {
-  .eng-meters-grid,
-  .eng-flow-grid,
-  .eng-rate-limits {
-    grid-template-columns: 1fr;
-  }
   .eng-callout {
     flex-direction: column;
     gap: 8px;

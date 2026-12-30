@@ -35,6 +35,11 @@
     align-items: center;
     gap: var(--ui-space-1);
   }
+  .llm-breadcrumb a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
+  }
 
   /* Filters, range and gateway state, under the page header. */
   .llm-context {
@@ -306,6 +311,15 @@
   .llm-inspector-body > * {
     min-inline-size: 0;
   }
+  @media (width <= 600px) {
+    .llm-context {
+      gap: var(--ui-space-2);
+    }
+    .llm-context-chips {
+      margin-inline-start: 0;
+    }
+  }
+
   @media (pointer: coarse) {
     .llm-facet,
     .llm-pill,

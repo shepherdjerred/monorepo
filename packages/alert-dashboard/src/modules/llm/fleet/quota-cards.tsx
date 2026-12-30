@@ -1,8 +1,7 @@
 /** The newest quota reading of every account, by the host that read it. */
-import { Chip, State, useNow } from "@shepherdjerred/console-ui";
+import { Chip, RelativeTime, State, useNow } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
-import { age } from "#client/time.ts";
 import { llmQuotasQuery } from "#modules/llm/api.ts";
 import { harnessTitle } from "#modules/llm/presentation.ts";
 import { QuotaWindows } from "#modules/llm/quota-window.tsx";
@@ -44,7 +43,8 @@ export function QuotaCards({
                 </header>
                 <QuotaWindows windows={snapshot.windows} nowMs={nowMs} />
                 <span className="llm-card-foot">
-                  {`Read ${age(snapshot.captured_at)}`}
+                  {"Read "}
+                  <RelativeTime value={snapshot.captured_at} />
                 </span>
               </article>
             ))}

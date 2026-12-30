@@ -1,14 +1,16 @@
 /** One host: what toolkit reports, and every subscription caller seen on it. */
 import { RouterLink } from "@shepherdjerred/console-client";
 import {
+  CopyButton,
   DataTable,
   DescriptionList,
+  RelativeTime,
   State,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 
-import { age, formatInstant } from "#client/time.ts";
+import { formatInstant } from "#client/time.ts";
 import {
   formatInt,
   harnessTitle,
@@ -47,7 +49,7 @@ const COLUMNS: readonly DataTableColumn<FleetHost["harnesses"][number]>[] = [
     key: "seen",
     header: "Last used",
     sortValue: (row) => row.last_seen_at,
-    render: (row) => age(row.last_seen_at),
+    render: (row) => <RelativeTime value={row.last_seen_at} />,
   },
 ];
 
@@ -55,7 +57,12 @@ function reportFacts(beat: NonNullable<FleetHost["heartbeat"]>) {
   return [
     {
       label: "Last report",
-      value: `${formatInstant(beat.last_seen_at)}, ${age(beat.last_seen_at)}`,
+      value: (
+        <>
+          {`${formatInstant(beat.last_seen_at)}, `}
+          <RelativeTime value={beat.last_seen_at} />
+        </>
+      ),
     },
     { label: "Toolkit", value: beat.toolkit_version, mono: true },
     { label: "Gateway proxy", value: beat.proxy_enabled ? "On" : "Off" },
@@ -107,6 +114,7 @@ function HostDetail({ host }: { readonly host: FleetHost }): React.JSX.Element {
           <DataTable
             caption="Subscription use"
             hideCaption
+            stack
             rows={host.harnesses}
             rowKey={(row) => `${row.caller}/${row.provider}`}
             columns={COLUMNS}
@@ -133,7 +141,18 @@ export function HostInspector({
 }): React.JSX.Element {
   const fleet = useQuery(fleetQuery());
   return (
-    <ContextInspector kind="Host" title={name} onClose={onClose}>
+    <ContextInspector
+      kind="Host"
+      title={name}
+      actions={
+        <CopyButton
+          text="toolkit llm proxy status --json"
+          label="Copy proxy CLI"
+          variant="text"
+        />
+      }
+      onClose={onClose}
+    >
       <ReportBlock query={fleet} label="Host">
         {(hosts) => {
           const host = withExpectedHosts(hosts).find(

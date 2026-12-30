@@ -1,13 +1,13 @@
 import {
   Chip,
   DataTable,
+  RelativeTime,
   State,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { age } from "#client/time.ts";
 import { formatInt } from "#modules/llm/presentation.ts";
 import { sessionTurnsQuery } from "#modules/llm/reports/api.ts";
 import type { SessionRow, SessionTurn } from "#modules/llm/reports/schema.ts";
@@ -73,7 +73,9 @@ function TurnRow({
           {`Turn ${String(index + 1)}`}
         </button>
       </th>
-      <td>{age(turn.created_at)}</td>
+      <td>
+        <RelativeTime value={turn.created_at} />
+      </td>
       <td>{turn.model}</td>
       <td className="ui-num">{formatTokens(turn.output_tokens)}</td>
       <td className="ui-num">{formatRatio(split?.hitRate ?? null)}</td>
@@ -211,7 +213,8 @@ function sessionColumns(options: {
             }}
           />
           <small>
-            {`${row.caller ?? "unknown workload"} · ${row.host ?? "unknown host"} · ${age(row.last_turn_at)}`}
+            {`${row.caller ?? "unknown workload"} · ${row.host ?? "unknown host"} · `}
+            <RelativeTime value={row.last_turn_at} />
           </small>
         </span>
       ),
@@ -328,7 +331,7 @@ export function SessionsTable({
         ? {
             searchText: (row: SessionRow) =>
               [row.session_key, row.caller, row.host, ...row.models].join(" "),
-            searchPlaceholder: "Search loaded sessions",
+            searchPlaceholder: "Search loaded sessions (/)",
           }
         : {})}
     />

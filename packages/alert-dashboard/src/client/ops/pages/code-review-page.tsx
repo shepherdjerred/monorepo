@@ -1,7 +1,8 @@
 import { RouterLink } from "@shepherdjerred/console-client";
 import {
-  DataTable,
+  Button,
   FigureStrip,
+  RelativeTime,
   Section as SectionBlock,
   StackedMeter,
   State,
@@ -10,12 +11,8 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { MonorepoCodeReview } from "@shepherdjerred/ops-model/facets.ts";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
-import {
-  APP_HOSTS,
-  temporalWorkflowLink,
-} from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
-import { ExternalLinkIcon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { SeriesChart } from "#client/charts/series-chart.tsx";
@@ -25,16 +22,13 @@ import { facetQuery, isSnapshotUnavailable } from "#client/ops/ops-api.ts";
 import { PageHeading, RangePicker } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import {
-  buildProviderColumns,
-  ProviderDetail,
+  ProviderPoolSection,
   sortedProvidersFor,
   totalAssignmentsFor,
 } from "./code-review-providers.tsx";
 import { formatValue } from "#shared/ops-format";
 import type { SeriesRange } from "#shared/ops-schema";
 import "#styles/engineering.css";
-
-const COORDINATOR_LINK = temporalWorkflowLink("code-review-coordinator");
 
 function resolvePoolCardState(codeReview: MonorepoCodeReview): {
   severity: Severity;
@@ -86,6 +80,61 @@ function resolveCoordinatorCardState(codeReview: MonorepoCodeReview): {
   };
 }
 
+function GateOutcomesSection({
+  outcomes,
+}: {
+  readonly outcomes: MonorepoCodeReview["outcomes7d"];
+}): React.JSX.Element {
+  return (
+    <SectionBlock title="Gate outcomes (7d)">
+      <FigureStrip
+        layout="wrap"
+        label="Gate outcomes (7d)"
+        figures={[
+          {
+            label: "Clean review",
+            value: formatValue(outcomes.clean, "count"),
+          },
+          {
+            label: "Prior-round saved",
+            value: formatValue(outcomes.priorRound, "count"),
+          },
+          {
+            label: "Threads resolved",
+            value: formatValue(outcomes.threadsResolved, "count"),
+          },
+          {
+            label: "Quota-exempt pass",
+            value: formatValue(outcomes.quotaExempt, "count"),
+          },
+          {
+            label: "Timeout fallback",
+            value: formatValue(outcomes.providerTimeout, "count"),
+          },
+          {
+            label: "Skipped",
+            value: formatValue(outcomes.allSkipped, "count"),
+          },
+          {
+            label: "Blocking findings",
+            value: formatValue(outcomes.blockingFindings, "count"),
+          },
+          { label: "P0 veto", value: formatValue(outcomes.p0Veto, "count") },
+          {
+            label: "Review withdrawn",
+            value: formatValue(outcomes.reviewWithdrawn, "count"),
+          },
+        ]}
+      />
+      <p className="eng-code-review-note">
+        Provider and gate figures are 7-day aggregates from the ops snapshot;
+        the charts below follow the selected range. Providers with weight 0 are
+        standby and receive no new assignments.
+      </p>
+    </SectionBlock>
+  );
+}
+
 function CodeReviewBody({
   codeReview,
   range,
@@ -115,15 +164,9 @@ function CodeReviewBody({
     () => totalAssignmentsFor(codeReview),
     [codeReview],
   );
-
   const sortedProviders = useMemo(
     () => sortedProvidersFor(codeReview),
     [codeReview],
-  );
-
-  const columns = useMemo(
-    () => buildProviderColumns(totalAssignments7d),
-    [totalAssignments7d],
   );
 
   return (
@@ -164,11 +207,7 @@ function CodeReviewBody({
                 value: o.quotaExempt,
                 severity: "unknown",
               },
-              {
-                key: "skipped",
-                label: "Skipped",
-                value: o.allSkipped,
-              },
+              { key: "skipped", label: "Skipped", value: o.allSkipped },
               {
                 key: "blocking",
                 label: "Blocking P0/P1",
@@ -222,46 +261,7 @@ function CodeReviewBody({
         />
       </div>
 
-      <SectionBlock title="Gate outcomes (7d)">
-        <FigureStrip
-          layout="wrap"
-          label="Gate outcomes (7d)"
-          figures={[
-            { label: "Clean review", value: formatValue(o.clean, "count") },
-            {
-              label: "Prior-round saved",
-              value: formatValue(o.priorRound, "count"),
-            },
-            {
-              label: "Threads resolved",
-              value: formatValue(o.threadsResolved, "count"),
-            },
-            {
-              label: "Quota-exempt pass",
-              value: formatValue(o.quotaExempt, "count"),
-            },
-            {
-              label: "Timeout fallback",
-              value: formatValue(o.providerTimeout, "count"),
-            },
-            { label: "Skipped", value: formatValue(o.allSkipped, "count") },
-            {
-              label: "Blocking findings",
-              value: formatValue(o.blockingFindings, "count"),
-            },
-            { label: "P0 veto", value: formatValue(o.p0Veto, "count") },
-            {
-              label: "Review withdrawn",
-              value: formatValue(o.reviewWithdrawn, "count"),
-            },
-          ]}
-        />
-        <p className="eng-code-review-note">
-          Provider and gate figures are 7-day aggregates from the ops snapshot;
-          the charts below follow the selected range. Providers with weight 0
-          are standby and receive no new assignments.
-        </p>
-      </SectionBlock>
+      <GateOutcomesSection outcomes={o} />
 
       <SectionBlock
         title="Usage over time"
@@ -285,50 +285,10 @@ function CodeReviewBody({
         </div>
       </SectionBlock>
 
-      <SectionBlock
-        title="Provider pool"
-        actions={
-          <div className="eng-heading-links">
-            <a
-              className="eng-ext-link"
-              href={APP_HOSTS.flags}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Flags weights
-              <ExternalLinkIcon aria-hidden="true" />
-            </a>
-            <a
-              className="eng-ext-link"
-              href={COORDINATOR_LINK.url}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Coordinator workflow
-              <ExternalLinkIcon aria-hidden="true" />
-            </a>
-          </div>
-        }
-      >
-        <DataTable
-          caption="PR code-review provider pool"
-          hideCaption
-          rows={sortedProviders}
-          rowKey={(row) => row.id}
-          rowLabel={(row) => row.displayName}
-          columns={columns}
-          initialCap={10}
-          searchPlaceholder="Search provider or status…"
-          searchText={(row) =>
-            `${row.displayName} ${row.id} ${row.tier} ${row.status}`
-          }
-          exportFilename="code-review-providers"
-          emptyMessage="No PR code-review providers registered."
-          renderExpanded={(row) => (
-            <ProviderDetail row={row} totalAssignments7d={totalAssignments7d} />
-          )}
-        />
-      </SectionBlock>
+      <ProviderPoolSection
+        providers={sortedProviders}
+        totalAssignments7d={totalAssignments7d}
+      />
     </>
   );
 }
@@ -388,12 +348,36 @@ export function MonorepoCodeReviewSummary({
 
 export function CodeReviewPage(): React.JSX.Element {
   const [range, setRange] = useRange("7d");
-  const facet = Loaded.fromQuery(useQuery(facetQuery("monorepo")));
+  const query = useQuery(facetQuery("monorepo"));
+  const facet = Loaded.fromQuery(query);
+  const generatedAt = query.data?.generatedAt ?? null;
 
   return (
     <main className="eng-page">
       <title>Code review · Hub</title>
-      <PageHeading title="Code review" meta="PR review providers & usage" />
+      <PageHeading
+        title="Code review"
+        meta={
+          generatedAt === null ? (
+            "PR review providers & usage"
+          ) : (
+            <>
+              {"PR review providers & usage · updated "}
+              <RelativeTime value={generatedAt} />
+            </>
+          )
+        }
+      >
+        <Button
+          aria-disabled={query.isFetching}
+          onClick={() => {
+            if (!query.isFetching) void query.refetch();
+          }}
+        >
+          <RefreshCwIcon aria-hidden="true" />
+          {query.isFetching ? "Refreshing…" : "Refresh"}
+        </Button>
+      </PageHeading>
       <LoadingBlock
         values={{ facet }}
         fallback={<State kind="loading">Loading Code review…</State>}
@@ -401,7 +385,20 @@ export function CodeReviewPage(): React.JSX.Element {
           isSnapshotUnavailable(errors[0].error) ? (
             <State kind="empty">No Monorepo facet has been ingested yet.</State>
           ) : (
-            <State kind="error">Code review data is unavailable.</State>
+            <State
+              kind="error"
+              action={
+                <Button
+                  onClick={() => {
+                    void query.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              Code review data is unavailable.
+            </State>
           )
         }
       >

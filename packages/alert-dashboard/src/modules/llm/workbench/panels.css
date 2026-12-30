@@ -121,6 +121,9 @@
     font-size: var(--ui-text-sm);
   }
   .llm-panel-actions a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
     color: var(--ui-accent);
   }
 
@@ -402,6 +405,9 @@
     border-block-end: 0;
   }
   .llm-attention a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 24px;
     color: var(--ui-ink);
   }
 
@@ -423,6 +429,9 @@
 
   /* Stacked rows on a phone have the whole width to themselves. */
   @media (width <= 600px) {
+    .llm-panel {
+      margin-inline: var(--ui-space-2);
+    }
     .llm-two-lines[data-end] {
       justify-items: start;
     }

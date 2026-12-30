@@ -187,7 +187,7 @@ export function ModelsTable({
           ...observed.map((usage) => usage.model),
         ].join(" ")
       }
-      searchPlaceholder="Search models"
+      searchPlaceholder="Search models (/)"
       keyboardNavigation
       onCurrentRowChange={onOpen}
       {...(selected === null ? {} : { currentRowKey: selected })}

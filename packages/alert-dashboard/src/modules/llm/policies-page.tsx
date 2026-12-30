@@ -1,4 +1,4 @@
-import { Button } from "@shepherdjerred/console-ui";
+import { Button, CopyButton } from "@shepherdjerred/console-ui";
 import { useQuery } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
 
@@ -108,15 +108,22 @@ export function LlmPoliciesPage(): React.JSX.Element {
         title="Virtual keys"
         note="budgets count API spend, per UTC period"
         actions={
-          <Button
-            variant="primary"
-            onClick={() => {
-              openKey(null);
-            }}
-          >
-            <PlusIcon aria-hidden="true" />
-            New key
-          </Button>
+          <>
+            <CopyButton
+              text="toolkit llm keys plan"
+              label="Copy keys CLI"
+              variant="text"
+            />
+            <Button
+              variant="primary"
+              onClick={() => {
+                openKey(null);
+              }}
+            >
+              <PlusIcon aria-hidden="true" />
+              New key
+            </Button>
+          </>
         }
       >
         <ReportBlock query={keys} label="Virtual keys">
