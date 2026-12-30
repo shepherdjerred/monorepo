@@ -1,5 +1,5 @@
 import type { Chart } from "cdk8s";
-import { EnvValue, Secret, type ISecret, ServiceAccount } from "cdk8s-plus-31";
+import { EnvValue, Secret, type ISecret } from "cdk8s-plus-31";
 import { VIRTUAL_KEYS_DESIRED_STATE } from "@shepherdjerred/llm-policy";
 import {
   GATEWAY_WORKLOADS_VARIABLE,
@@ -20,33 +20,6 @@ import { loadLlmCredentialItems } from "@shepherdjerred/homelab/scripts/platform
  * without a credential.
  */
 const ITEMS = loadLlmCredentialItems();
-
-function federationIdentity(chart: Chart, workload: string) {
-  const identity = ITEMS.anthropicFederation[workload];
-  if (identity === undefined) {
-    throw new Error(
-      `LLM workload ${workload} is not declared in anthropic-federation desired state`,
-    );
-  }
-  if (chart.namespace !== undefined && chart.namespace !== identity.namespace) {
-    throw new Error(
-      `Anthropic identity ${workload} belongs to namespace ${identity.namespace}`,
-    );
-  }
-  return identity;
-}
-
-/** The dedicated pod identity matched by the Anthropic federation rule. */
-export function createAnthropicFederationServiceAccount(
-  chart: Chart,
-  workload: string,
-): ServiceAccount {
-  const identity = federationIdentity(chart, workload);
-  return new ServiceAccount(chart, identity.kubernetes_service_account, {
-    metadata: { name: identity.kubernetes_service_account },
-    automountToken: false,
-  });
-}
 
 const SYNCED = new WeakMap<Chart, Map<string, ISecret>>();
 
