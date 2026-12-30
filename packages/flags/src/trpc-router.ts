@@ -29,6 +29,11 @@ import {
 import { principalOf } from "./auth.ts";
 import { flagsChangeStream, type FlagsChangeBus } from "./live/change-bus.ts";
 import {
+  FlagsMentionsResponseSchema,
+  queryFlagMentions,
+  type FlagsMentionsOptions,
+} from "./mentions/index.ts";
+import {
   ApplyBodySchema,
   CreateMissingBodySchema,
   RetireBodySchema,
@@ -46,6 +51,7 @@ export type FlagsTRPCContext = ConsoleTRPCContext &
     readonly store: FlagsRepository;
     readonly usage: FlagsUsageTracker;
     readonly changes: FlagsChangeBus;
+    readonly mentions: FlagsMentionsOptions;
     /** `X-Flags-Actor`: a machine caller's advisory audit label. */
     readonly actorLabel: string | undefined;
     /** Names the request in the unlabelled-machine-write warning. */
@@ -277,6 +283,24 @@ export const flagsRouter = router({
           before: input.cursor ?? undefined,
           limit: input.limit,
         });
+      }),
+    /** Read-time Tracker & Incidents backlinks for entity refs linked to a flag. */
+    mentions: operatorProcedure
+      .input(
+        DeploymentInputSchema.extend({
+          key: z.string().min(1),
+          limit: z.number().int().min(1).max(200).default(50),
+        }),
+      )
+      .output(FlagsMentionsResponseSchema)
+      .query(async ({ ctx, input }) => {
+        await documentOf(ctx.store, input.deployment);
+        return queryFlagMentions(
+          input.deployment,
+          input.key,
+          input.limit,
+          ctx.mentions,
+        );
       }),
   }),
   /** Every deployment compared with the repository inventory. */

@@ -83,6 +83,17 @@ export function useFlagExceptions() {
   return useQuery(trpc.exceptions.queryOptions());
 }
 
+/** Read-time Tracker & Incidents backlinks for entity refs linked to a flag. */
+export function useFlagMentions(catalog: string, stage: string, key: string) {
+  const trpc = useTRPC();
+  return useQuery(
+    trpc.flags.mentions.queryOptions({
+      deployment: deploymentIdOf(catalog, stage),
+      key,
+    }),
+  );
+}
+
 /**
  * Refetches a key's history and its deployment's metadata, for after a write
  * (or a conflict, which means someone else wrote) changes them.

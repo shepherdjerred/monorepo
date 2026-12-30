@@ -40,6 +40,7 @@ function fakeRouter(handler: FlagsHandler) {
     flags: t.router({
       get: query("flags.get"),
       history: query("flags.history"),
+      mentions: query("flags.mentions"),
     }),
     diff: query("diff"),
     usage: query("usage"),
