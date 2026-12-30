@@ -1,6 +1,7 @@
 /* ---- Hub Reports Explorer & Deep-Dive Inspectors ---- */
 
-.rep-page {
+.rep-page,
+.rep-detail-page {
   display: grid;
   min-width: 0;
 }
@@ -80,7 +81,8 @@
   min-width: 0;
 }
 
-.rep-schedule-row:last-child {
+.rep-schedule-row:last-child,
+.rep-cards-list > :last-child {
   border-bottom: 0;
 }
 
@@ -120,7 +122,8 @@
   white-space: nowrap;
 }
 
-.rep-schedule-activity {
+.rep-schedule-activity,
+.rep-tabpanel {
   min-width: 0;
 }
 
@@ -226,16 +229,6 @@
 }
 
 /* ---- Unified Feed Section ---- */
-
-.rep-feed-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-2);
-  padding-right: var(--ui-gutter);
-}
-
 .rep-feed-controls {
   display: grid;
   gap: 0;
@@ -261,10 +254,6 @@
   border-top: 1px solid var(--ui-line-soft);
   background: var(--ui-head);
   font-size: 0.78rem;
-}
-
-.rep-tabpanel {
-  min-width: 0;
 }
 
 .rep-when-cell,
@@ -318,10 +307,6 @@
 }
 
 /* ---- Deep-Dive Inspector Pages ---- */
-.rep-detail-page {
-  display: grid;
-  min-width: 0;
-}
 
 /* The verdict, outcome and mailbox under the header bar. */
 .rep-heading-badges {
@@ -404,10 +389,6 @@
   border-bottom: 1px solid var(--ui-line-soft);
   min-width: 0;
   scroll-margin-top: 76px;
-}
-
-.rep-cards-list > :last-child {
-  border-bottom: 0;
 }
 
 .rep-receipt-card:target,
@@ -555,6 +536,15 @@
   min-width: 0;
 }
 
+.rep-cmd-row,
+.rep-empty-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
 .rep-email-iframe {
   display: block;
   width: 100%;
@@ -616,5 +606,13 @@
   }
   .rep-filter-bar {
     grid-template-columns: 1fr;
+  }
+  .rep-heading-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .rep-email-iframe {
+    min-height: 400px;
+    height: 65vh;
   }
 }

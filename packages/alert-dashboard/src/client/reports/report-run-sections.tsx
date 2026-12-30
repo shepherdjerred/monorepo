@@ -1,4 +1,5 @@
 import {
+  Button,
   DataTable,
   type DataTableColumn,
   Section,
@@ -54,14 +55,7 @@ function normalizedFindingState(
 function findingSeverityToOps(
   severity: ReportFindingV1["severity"],
 ): "error" | "warning" | "info" {
-  switch (severity) {
-    case "critical":
-      return "error";
-    case "warning":
-      return "warning";
-    case "info":
-      return "info";
-  }
+  return severity === "critical" ? "error" : severity;
 }
 
 function RemediationHeader({
@@ -109,20 +103,14 @@ function RemediationMetaBlock({
 }: {
   readonly rem: ReportRemediationV1;
 }): React.JSX.Element {
-  const entries: readonly (readonly [string, string])[] = [
-    ...(rem.branchName === undefined
-      ? []
-      : ([["Branch", rem.branchName]] as const)),
-    ...(rem.commitSha === undefined
-      ? []
-      : ([["Remediation commit", rem.commitSha.slice(0, 12)]] as const)),
-    ...(rem.resolvedCount === undefined
-      ? []
-      : ([["Resolved", String(rem.resolvedCount)]] as const)),
-    ...(rem.unresolvedCount === undefined
-      ? []
-      : ([["Unresolved", String(rem.unresolvedCount)]] as const)),
-  ];
+  const entries: [string, string][] = [];
+  if (rem.branchName !== undefined) entries.push(["Branch", rem.branchName]);
+  if (rem.commitSha !== undefined)
+    entries.push(["Remediation commit", rem.commitSha.slice(0, 12)]);
+  if (rem.resolvedCount !== undefined)
+    entries.push(["Resolved", String(rem.resolvedCount)]);
+  if (rem.unresolvedCount !== undefined)
+    entries.push(["Unresolved", String(rem.unresolvedCount)]);
 
   return (
     <>
@@ -301,9 +289,18 @@ export function FindingsExplorer(p: {
           Zero findings recorded for this report run.
         </p>
       ) : filtered.length === 0 ? (
-        <p className="rep-panel-sub rep-section-body">
-          No findings match the active filters.
-        </p>
+        <div className="rep-section-body rep-empty-filter-row">
+          <p className="rep-panel-sub">No findings match the active filters.</p>
+          <Button
+            type="button"
+            onClick={() => {
+              setStateFilter("all");
+              setSevFilter("all");
+            }}
+          >
+            Reset finding filters
+          </Button>
+        </div>
       ) : (
         <ul className="rep-cards-list">
           {filtered.map((finding, index) => {
@@ -418,6 +415,7 @@ export function ChecksBreakdown(p: {
         rowLabel={(check) => check.label}
         columns={columns}
         initialCap={25}
+        stack
         emptyMessage="No checks recorded."
       />
     </Section>

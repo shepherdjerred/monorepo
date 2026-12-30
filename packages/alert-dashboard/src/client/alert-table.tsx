@@ -1,7 +1,12 @@
-import { bucketBySeverity, State } from "@shepherdjerred/console-ui";
+import {
+  bucketBySeverity,
+  State,
+  useRowNavigation,
+} from "@shepherdjerred/console-ui";
 import { Temporal } from "@js-temporal/polyfill";
+import { useNavigate } from "@tanstack/react-router";
 import { ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { RouterLink } from "@shepherdjerred/console-client";
 
 import { age, formatInstant } from "./time.ts";
@@ -22,38 +27,16 @@ export type AlertNameGroup = {
   alerts: readonly AlertView[];
 };
 
-export function AlertStateAndOpenedCells({
-  alert,
-}: {
-  readonly alert: AlertView;
-}): React.JSX.Element {
-  return (
-    <>
-      <td data-label="State">
-        <span className="state-chips">
-          <span className="state">{alert.lifecycleState}</span>
-          {alert.suppressionState === "none" ? null : (
-            <span className="suppression">{alert.suppressionState}</span>
-          )}
-        </span>
-      </td>
-      <td className="mono" data-label="Opened">
-        <time dateTime={alert.openedAt}>{formatInstant(alert.openedAt)}</time>
-      </td>
-    </>
-  );
-}
-
 function summarizeAlertGroup(
   alertname: string,
   first: AlertView,
   items: readonly AlertView[],
 ): AlertNameGroup {
-  let highestSeverity = first.severity;
+  let severity = first.severity;
   let newestOpenedAt = first.openedAt;
   for (const item of items.slice(1)) {
-    if (SEVERITY_RANK[item.severity] > SEVERITY_RANK[highestSeverity])
-      highestSeverity = item.severity;
+    if (SEVERITY_RANK[item.severity] > SEVERITY_RANK[severity])
+      severity = item.severity;
     if (
       Temporal.Instant.compare(
         Temporal.Instant.from(item.openedAt),
@@ -62,12 +45,7 @@ function summarizeAlertGroup(
     )
       newestOpenedAt = item.openedAt;
   }
-  return {
-    alertname,
-    severity: highestSeverity,
-    newestOpenedAt,
-    alerts: items,
-  };
+  return { alertname, severity, newestOpenedAt, alerts: items };
 }
 
 export function partitionAlertsByGroup(alerts: readonly AlertView[]): {
@@ -91,23 +69,65 @@ export function partitionAlertsByGroup(alerts: readonly AlertView[]): {
   return { groups, singles };
 }
 
+type AlertTableEntry =
+  | { readonly type: "alert"; readonly alert: AlertView }
+  | { readonly type: "group"; readonly group: AlertNameGroup };
+
+const GROUP_KEY_PREFIX = "group:";
+const ALERT_KEY_PREFIX = "alert:";
 const COLUMNS = ["Alert", "Namespace", "State", "Opened", "Last seen"] as const;
 
-/**
- * One alert as a row: its glyph, its name linking to the detail page with
- * the summary muted under it, then where it fires, its state and its times.
- * `data-label` names each cell for the card layout at phone width.
- */
-function AlertRow({
+function groupNamespaces(group: AlertNameGroup): string {
+  const namespaces = new Set(group.alerts.map((a) => a.namespace ?? "—"));
+  const [only] = namespaces;
+  return only !== undefined && namespaces.size === 1
+    ? only
+    : `${String(namespaces.size)} namespaces`;
+}
+
+function entryRowKeys(
+  entry: AlertTableEntry,
+  openGroups: ReadonlySet<string>,
+): readonly string[] {
+  if (entry.type === "alert") return [`${ALERT_KEY_PREFIX}${entry.alert.id}`];
+  const groupKey = `${GROUP_KEY_PREFIX}${entry.group.alertname}`;
+  return openGroups.has(entry.group.alertname)
+    ? [groupKey, ...entry.group.alerts.map((m) => `${ALERT_KEY_PREFIX}${m.id}`)]
+    : [groupKey];
+}
+
+export function AlertStateAndOpenedCells({
   alert,
-  memberOf,
-  hidden = false,
 }: {
   readonly alert: AlertView;
-  /** The group row this alert sits under, when it is one of several. */
+}): React.JSX.Element {
+  return (
+    <>
+      <td data-label="State">
+        <span className="state-chips">
+          <span className="state">{alert.lifecycleState}</span>
+          {alert.suppressionState === "none" ? null : (
+            <span className="suppression">{alert.suppressionState}</span>
+          )}
+        </span>
+      </td>
+      <td className="mono" data-label="Opened">
+        <time dateTime={alert.openedAt} title={formatInstant(alert.openedAt)}>
+          {age(alert.openedAt)}
+        </time>
+      </td>
+    </>
+  );
+}
+
+function AlertRow(p: {
+  readonly alert: AlertView;
   readonly memberOf?: string;
   readonly hidden?: boolean;
+  readonly isCurrent?: boolean;
+  readonly onSelect?: () => void;
 }): React.JSX.Element {
+  const { alert, memberOf, hidden = false, isCurrent = false, onSelect } = p;
   return (
     <tr
       className={
@@ -116,9 +136,12 @@ function AlertRow({
           : "alert-row ui-table-child ledger-child-row"
       }
       data-alert-id={alert.id}
+      data-row-key={`${ALERT_KEY_PREFIX}${alert.id}`}
       data-sev={LEDGER_TONE[alert.severity]}
+      data-current={isCurrent ? "true" : undefined}
       {...(memberOf === undefined ? {} : { "data-member-of": memberOf })}
       hidden={hidden}
+      onClick={onSelect}
     >
       <th
         scope="row"
@@ -139,42 +162,38 @@ function AlertRow({
       </td>
       <AlertStateAndOpenedCells alert={alert} />
       <td className="mono" data-label="Last seen">
-        <time dateTime={alert.lastSeenAt}>
-          {formatInstant(alert.lastSeenAt)}
+        <time
+          dateTime={alert.lastSeenAt}
+          title={formatInstant(alert.lastSeenAt)}
+        >
+          {age(alert.lastSeenAt)}
         </time>
       </td>
     </tr>
   );
 }
 
-function groupNamespaces(group: AlertNameGroup): string {
-  const namespaces = new Set(
-    group.alerts.map((alert) => alert.namespace ?? "—"),
-  );
-  const [only] = namespaces;
-  return only !== undefined && namespaces.size === 1
-    ? only
-    : `${String(namespaces.size)} namespaces`;
-}
-
-/**
- * Alerts sharing an alertname as one row whose name is the disclosure
- * button, with every occurrence as a row under it. The occurrences stay in
- * the table while closed (hidden), like the `<details>` they replace.
- */
-function AlertGroupRows({
-  group,
-}: {
+function AlertGroupRows(p: {
   readonly group: AlertNameGroup;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly currentKey: string | undefined;
+  readonly onSelectRow: (key: string) => void;
 }): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  const { group, open, onToggle, currentKey, onSelectRow } = p;
   const groupId = `group-${group.alertname}`;
+  const groupRowKey = `${GROUP_KEY_PREFIX}${group.alertname}`;
   return (
     <>
       <tr
         className="alert-group"
         data-group={groupId}
+        data-row-key={groupRowKey}
         data-sev={LEDGER_TONE[group.severity]}
+        data-current={currentKey === groupRowKey ? "true" : undefined}
+        onClick={() => {
+          onSelectRow(groupRowKey);
+        }}
       >
         <th
           scope="row"
@@ -188,9 +207,7 @@ function AlertGroupRows({
               type="button"
               className="alert-group-toggle"
               aria-expanded={open}
-              onClick={() => {
-                setOpen((value) => !value);
-              }}
+              onClick={onToggle}
             >
               <ChevronRightIcon
                 aria-hidden="true"
@@ -210,71 +227,122 @@ function AlertGroupRows({
         <td className="mono" data-label="Opened">
           <span>
             newest{" "}
-            <time dateTime={group.newestOpenedAt}>
+            <time
+              dateTime={group.newestOpenedAt}
+              title={formatInstant(group.newestOpenedAt)}
+            >
               {age(group.newestOpenedAt)}
             </time>
           </span>
         </td>
         <td data-label="Last seen" />
       </tr>
-      {group.alerts.map((alert) => (
-        <AlertRow
-          alert={alert}
-          key={alert.id}
-          memberOf={groupId}
-          hidden={!open}
-        />
-      ))}
+      {group.alerts.map((alert) => {
+        const key = `${ALERT_KEY_PREFIX}${alert.id}`;
+        return (
+          <AlertRow
+            alert={alert}
+            key={alert.id}
+            memberOf={groupId}
+            hidden={!open}
+            isCurrent={currentKey === key}
+            onSelect={() => {
+              onSelectRow(key);
+            }}
+          />
+        );
+      })}
     </>
   );
 }
 
-type Entry =
-  | { readonly type: "alert"; readonly alert: AlertView }
-  | { readonly type: "group"; readonly group: AlertNameGroup };
-
-function entrySeverity(entry: Entry): AlertView["severity"] {
-  return entry.type === "alert" ? entry.alert.severity : entry.group.severity;
-}
-
-function entryCount(entry: Entry): number {
-  return entry.type === "alert" ? 1 : entry.group.alerts.length;
-}
-
-/** Groups and single alerts under one heading row per severity, worst first. */
-function bySeverity(
-  groups: readonly AlertNameGroup[],
-  singles: readonly AlertView[],
-): [AlertView["severity"], Entry[]][] {
-  const entries: Entry[] = [
-    ...groups.map((group) => ({ type: "group" as const, group })),
-    ...singles.map((alert) => ({ type: "alert" as const, alert })),
-  ];
-  return bucketBySeverity(
-    entries,
-    entrySeverity,
-    (severity) => SEVERITY_RANK[severity],
-  );
-}
-
-/**
- * The ledger's alerts as one table under a heading row per severity
- * ("Critical 1"). Alerts that share an alertname collapse into one
- * disclosure row with each occurrence under it.
- */
 export function AlertTable({
   alerts,
   empty = "No alerts match these filters.",
+  emptyAction,
   label = "Alerts",
 }: {
   readonly alerts: readonly AlertView[];
   readonly empty?: string | undefined;
+  readonly emptyAction?: React.ReactNode;
   readonly label?: string;
 }): React.JSX.Element {
-  if (alerts.length === 0) return <State kind="empty">{empty}</State>;
-  const { groups, singles } = partitionAlertsByGroup(alerts);
+  const navigate = useNavigate();
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [currentKey, setCurrentKey] = useState<string | undefined>(undefined);
+  const buckets = useMemo(() => {
+    const { groups, singles } = partitionAlertsByGroup(alerts);
+    const entries: AlertTableEntry[] = [
+      ...groups.map((group) => ({ type: "group" as const, group })),
+      ...singles.map((alert) => ({ type: "alert" as const, alert })),
+    ];
+    return bucketBySeverity(
+      entries,
+      (e) => (e.type === "alert" ? e.alert.severity : e.group.severity),
+      (severity) => SEVERITY_RANK[severity],
+    );
+  }, [alerts]);
+  const visibleRowKeys = useMemo(
+    () =>
+      buckets.flatMap(([, bucket]) =>
+        bucket.flatMap((entry) => entryRowKeys(entry, openGroups)),
+      ),
+    [buckets, openGroups],
+  );
+  const toggleGroup = useCallback((alertname: string) => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(alertname)) next.delete(alertname);
+      else next.add(alertname);
+      return next;
+    });
+  }, []);
+
+  const navRef = useRowNavigation({
+    keys: visibleRowKeys,
+    current: currentKey,
+    onChange: useCallback((key: string) => {
+      setCurrentKey(key);
+      wrapRef.current
+        ?.querySelector<HTMLTableRowElement>(
+          `tr[data-row-key="${CSS.escape(key)}"]`,
+        )
+        ?.scrollIntoView({ block: "nearest" });
+    }, []),
+    onOpen: useCallback(
+      (key: string) => {
+        if (key.startsWith(GROUP_KEY_PREFIX))
+          toggleGroup(key.slice(GROUP_KEY_PREFIX.length));
+        else if (key.startsWith(ALERT_KEY_PREFIX))
+          void navigate({
+            href: `/alerts/${key.slice(ALERT_KEY_PREFIX.length)}`,
+          });
+      },
+      [navigate, toggleGroup],
+    ),
+    enabled: alerts.length > 0,
+  });
+
+  const setContainerRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      wrapRef.current = el;
+      return navRef(el);
+    },
+    [navRef],
+  );
+
+  if (alerts.length === 0)
+    return (
+      <State kind="empty" action={emptyAction}>
+        {empty}
+      </State>
+    );
+
   return (
-    <div className="ledger-table-wrap">
+    <div className="ledger-table-wrap" ref={setContainerRef}>
       <table className="ui-table ledger-table" aria-label={label}>
         <thead>
           <tr>
@@ -285,23 +353,42 @@ export function AlertTable({
             ))}
           </tr>
         </thead>
-        {bySeverity(groups, singles).map(([severity, bucket]) => (
+        {buckets.map(([severity, bucket]) => (
           <tbody key={severity} data-sev={LEDGER_TONE[severity]}>
             <tr className="ui-table-group ledger-group-row">
               <th scope="rowgroup" colSpan={COLUMNS.length}>
                 <AlertSeverity severity={severity} />
                 <span className="ui-count">
-                  {bucket.reduce((sum, entry) => sum + entryCount(entry), 0)}
+                  {bucket.reduce(
+                    (sum, e) =>
+                      sum + (e.type === "alert" ? 1 : e.group.alerts.length),
+                    0,
+                  )}
                 </span>
               </th>
             </tr>
             {bucket.map((entry) =>
               entry.type === "alert" ? (
-                <AlertRow alert={entry.alert} key={entry.alert.id} />
+                <AlertRow
+                  alert={entry.alert}
+                  key={entry.alert.id}
+                  isCurrent={
+                    currentKey === `${ALERT_KEY_PREFIX}${entry.alert.id}`
+                  }
+                  onSelect={() => {
+                    setCurrentKey(`${ALERT_KEY_PREFIX}${entry.alert.id}`);
+                  }}
+                />
               ) : (
                 <AlertGroupRows
                   group={entry.group}
                   key={entry.group.alertname}
+                  open={openGroups.has(entry.group.alertname)}
+                  onToggle={() => {
+                    toggleGroup(entry.group.alertname);
+                  }}
+                  currentKey={currentKey}
+                  onSelectRow={setCurrentKey}
                 />
               ),
             )}

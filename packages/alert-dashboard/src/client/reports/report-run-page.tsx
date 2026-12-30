@@ -5,8 +5,6 @@ import {
   Chip,
 } from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { TOOL_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLinkIcon } from "lucide-react";
@@ -14,7 +12,6 @@ import { useState } from "react";
 
 import { HubBackLink } from "#client/back-link.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
-import { StaleNotice } from "#client/stale-notice.tsx";
 import type { ReportRunDetail } from "#shared/reports-schema";
 import "#styles/engineering.css";
 import "#styles/reports.css";
@@ -23,6 +20,7 @@ import "#styles/visuals.css";
 import {
   DetailViewTabs,
   EmailPreviewPanel,
+  ReportDetailLoader,
   useDetailViewMode,
 } from "./email-preview-panel.tsx";
 import {
@@ -166,30 +164,18 @@ export function ReportRunBody({
 }
 
 function ReportRunLoader({ id }: { readonly id: string }): React.JSX.Element {
-  const detail = Loaded.fromQuery(useQuery(reportRunDetailQuery(id)));
   return (
-    <main className="rep-detail-page">
-      <title>Report run · Hub</title>
-      <LoadingBlock
-        values={{ detail }}
-        fallback={<State kind="loading">Loading report run…</State>}
-        renderError={(errors) =>
-          isReportsNotFound(errors[0].error) ? (
-            <State kind="empty">Report run not found.</State>
-          ) : (
-            <State kind="error">Report run is unavailable.</State>
-          )
-        }
-      >
-        {({ detail: value }, meta) => (
-          <>
-            <title>{`${value.subject} · Hub`}</title>
-            <StaleNotice errors={meta.errors} />
-            <ReportRunBody detail={value} />
-          </>
-        )}
-      </LoadingBlock>
-    </main>
+    <ReportDetailLoader
+      query={useQuery(reportRunDetailQuery(id))}
+      isNotFound={isReportsNotFound}
+      loadingTitle="Report run · Hub"
+      loadingText="Loading report run…"
+      backTo="/reports"
+      backLabel="Reports"
+      notFoundText="Report run not found."
+      unavailableText="Report run is unavailable."
+      renderBody={(detail) => <ReportRunBody detail={detail} />}
+    />
   );
 }
 

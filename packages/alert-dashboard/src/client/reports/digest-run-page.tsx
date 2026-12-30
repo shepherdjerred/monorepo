@@ -1,7 +1,5 @@
 import { Section, State, Chip } from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
-import { Loaded } from "@shepherdjerred/loaded";
-import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import {
   DigestKindSchema,
   type DigestKind,
@@ -17,7 +15,6 @@ import {
   TrendPanel,
 } from "#client/ops/ops-ui.tsx";
 import { SignalList } from "#client/ops/signal-list.tsx";
-import { StaleNotice } from "#client/stale-notice.tsx";
 import type { DigestRunDetail } from "#shared/reports-schema";
 import "#styles/engineering.css";
 import "#styles/reports.css";
@@ -26,6 +23,7 @@ import "#styles/visuals.css";
 import {
   DetailViewTabs,
   EmailPreviewPanel,
+  ReportDetailLoader,
   useDetailViewMode,
 } from "./email-preview-panel.tsx";
 import { digestRunDetailQuery, isReportsNotFound } from "./reports-api.ts";
@@ -163,32 +161,18 @@ function DigestRunLoader(p: {
   readonly kind: DigestKind;
   readonly periodKey: string;
 }): React.JSX.Element {
-  const detail = Loaded.fromQuery(
-    useQuery(digestRunDetailQuery(p.kind, p.periodKey)),
-  );
   return (
-    <main className="rep-detail-page">
-      <title>Digest · Hub</title>
-      <LoadingBlock
-        values={{ detail }}
-        fallback={<State kind="loading">Loading digest…</State>}
-        renderError={(errors) =>
-          isReportsNotFound(errors[0].error) ? (
-            <State kind="empty">Digest archive not found.</State>
-          ) : (
-            <State kind="error">Digest archive is unavailable.</State>
-          )
-        }
-      >
-        {({ detail: value }, meta) => (
-          <>
-            <title>{`${value.subject} · Hub`}</title>
-            <StaleNotice errors={meta.errors} />
-            <DigestRunBody detail={value} />
-          </>
-        )}
-      </LoadingBlock>
-    </main>
+    <ReportDetailLoader
+      query={useQuery(digestRunDetailQuery(p.kind, p.periodKey))}
+      isNotFound={isReportsNotFound}
+      loadingTitle="Digest · Hub"
+      loadingText="Loading digest…"
+      backTo="/reports?tab=digests"
+      backLabel="Reports · Digests"
+      notFoundText="Digest archive not found."
+      unavailableText="Digest archive is unavailable."
+      renderBody={(detail) => <DigestRunBody detail={detail} />}
+    />
   );
 }
 

@@ -1,8 +1,9 @@
-import { FigureStrip, State } from "@shepherdjerred/console-ui";
+import { Button, FigureStrip, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import { useQuery } from "@tanstack/react-query";
+import { RefreshCwIcon } from "lucide-react";
 import {
   useRouteSearch,
   useSearchUpdate,
@@ -112,8 +113,14 @@ export function ReportsPage(): React.JSX.Element {
   const update = useSearchUpdate();
   const feedQuery = useMemo(() => parseReportsFeedParams(search), [search]);
 
-  const overview = Loaded.fromQuery(useQuery(reportsOverviewQuery()));
-  const feed = Loaded.fromQuery(useQuery(reportsFeedQuery(feedQuery)));
+  const overviewQuery = useQuery(reportsOverviewQuery());
+  const feedQueryResult = useQuery(reportsFeedQuery(feedQuery));
+  const overview = Loaded.fromQuery(overviewQuery);
+  const feed = Loaded.fromQuery(feedQueryResult);
+
+  const refetchAll = useCallback(() => {
+    void Promise.all([overviewQuery.refetch(), feedQueryResult.refetch()]);
+  }, [feedQueryResult, overviewQuery]);
 
   const updateQuery = useCallback(
     (patch: Partial<ReportsFeedQueryInput>) => {
@@ -158,12 +165,19 @@ export function ReportsPage(): React.JSX.Element {
       <PageHeading
         meta="Scheduled reports, digests &amp; outbound mail"
         title="Reports"
-      />
+      >
+        <Button aria-label="Refresh reports" onClick={refetchAll}>
+          <RefreshCwIcon aria-hidden="true" /> Refresh
+        </Button>
+      </PageHeading>
       <LoadingBlock
         values={{ overview }}
         fallback={<State kind="loading">Loading reports…</State>}
         renderError={() => (
-          <State kind="error">
+          <State
+            kind="error"
+            action={<Button onClick={refetchAll}>Retry</Button>}
+          >
             Reports and outbound mail history are unavailable.
           </State>
         )}
@@ -198,6 +212,9 @@ export function ReportsPage(): React.JSX.Element {
                 query={feedQuery}
                 onUpdateQuery={updateQuery}
                 onResetFilters={resetFilters}
+                onRetry={() => {
+                  void feedQueryResult.refetch();
+                }}
               />
             </>
           );

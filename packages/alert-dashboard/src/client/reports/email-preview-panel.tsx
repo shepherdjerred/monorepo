@@ -1,14 +1,85 @@
-import { Section, Tabs } from "@shepherdjerred/console-ui";
+import { Button, Section, State, Tabs } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   useRouteSearch,
   useSearchUpdate,
 } from "@shepherdjerred/console-client";
 
+import { HubBackLink } from "#client/back-link.tsx";
+import { StaleNotice } from "#client/stale-notice.tsx";
 import {
   reportDetailSearch,
   type DetailViewMode,
 } from "#client/routes/search.ts";
+
+export function ReportDetailLoader<T extends { readonly subject: string }>({
+  query,
+  isNotFound,
+  loadingTitle,
+  loadingText,
+  backTo,
+  backLabel,
+  notFoundText,
+  unavailableText,
+  renderBody,
+}: {
+  readonly query: UseQueryResult<T>;
+  readonly isNotFound: (error: unknown) => boolean;
+  readonly loadingTitle: string;
+  readonly loadingText: string;
+  readonly backTo: string;
+  readonly backLabel: string;
+  readonly notFoundText: string;
+  readonly unavailableText: string;
+  readonly renderBody: (value: T) => React.JSX.Element;
+}): React.JSX.Element {
+  const detail = Loaded.fromQuery(query);
+  return (
+    <main className="rep-detail-page">
+      <title>{loadingTitle}</title>
+      <LoadingBlock
+        values={{ detail }}
+        fallback={<State kind="loading">{loadingText}</State>}
+        renderError={(errors) =>
+          isNotFound(errors[0].error) ? (
+            <State
+              kind="empty"
+              action={<HubBackLink to={backTo} label={backLabel} />}
+            >
+              {notFoundText}
+            </State>
+          ) : (
+            <State
+              kind="error"
+              action={
+                <Button
+                  onClick={() => {
+                    void query.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            >
+              {unavailableText}
+            </State>
+          )
+        }
+      >
+        {({ detail: value }, meta) => (
+          <>
+            <title>{`${value.subject} · Hub`}</title>
+            <StaleNotice errors={meta.errors} />
+            {renderBody(value)}
+          </>
+        )}
+      </LoadingBlock>
+    </main>
+  );
+}
 
 const DETAIL_VIEW_TABS: readonly {
   readonly id: DetailViewMode;

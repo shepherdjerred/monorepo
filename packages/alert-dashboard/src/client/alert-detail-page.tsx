@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import {
   Button,
   ButtonLink,
+  CopyButton,
   State,
   Section as SectionBlock,
 } from "@shepherdjerred/console-ui";
@@ -13,7 +14,11 @@ import { ExternalLinkIcon, PlusIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { Preview } from "./alerts/alert-detail-previews.tsx";
-import { DeclareIncidentLink } from "./alerts/declare-incident-link.tsx";
+import {
+  AlertMetadataPanel,
+  DeclareIncidentLink,
+} from "./alerts/declare-incident-link.tsx";
+import { alertInspectCommand } from "./alerts/silence-command.ts";
 import { SilencePanel } from "./alerts/silence-panel.tsx";
 import { occurrencePreviewRange } from "./preview-range.ts";
 import { HubBackLink } from "./back-link.tsx";
@@ -31,19 +36,6 @@ import { epochNanosecondsToInstantText } from "#shared/time";
 import { AlertSeverity } from "./ledger-severity.tsx";
 import { PageHeading } from "./ops/ops-ui.tsx";
 
-export function deduplicatedAnnotations(
-  annotations: Readonly<Record<string, string>>,
-  alertSummary: string,
-): readonly (readonly [string, string])[] {
-  const summaryText = annotations["summary"]?.trim();
-  const normalizedAlertSummary = alertSummary.trim();
-  return Object.entries(annotations).filter(([key, value]) => {
-    if (key !== "description") return true;
-    const trimmed = value.trim();
-    return trimmed !== summaryText && trimmed !== normalizedAlertSummary;
-  });
-}
-
 /** An external link drawn as console-ui's 28px button, opening a new tab. */
 function ExternalButton({
   href,
@@ -59,57 +51,68 @@ function ExternalButton({
   );
 }
 
-function AlertMetadataPanel({
+function AlertDetailHeader({
   value,
 }: {
   readonly value: AlertDetail;
 }): React.JSX.Element {
-  const annotations = deduplicatedAnnotations(value.annotations, value.summary);
+  const dashboardUrl = value.annotations["dashboard_url"];
+  const runbookUrl = value.annotations["runbook_url"];
+  const isHouse = value.labels["category"] === "household";
   return (
-    <SectionBlock title="Metadata">
-      <dl className="def-table">
-        <div>
-          <dt>Fingerprint</dt>
-          <dd className="mono">{value.fingerprint}</dd>
-        </div>
-        <div>
-          <dt>Namespace</dt>
-          <dd className="mono">{value.namespace ?? "—"}</dd>
-        </div>
-        <div>
-          <dt>Opened</dt>
-          <dd className="mono">{formatInstant(value.openedAt)}</dd>
-        </div>
-        <div>
-          <dt>Resolved</dt>
-          <dd className="mono">{formatInstant(value.resolvedAt)}</dd>
-        </div>
-        <div>
-          <dt>Last seen</dt>
-          <dd className="mono">{formatInstant(value.lastSeenAt)}</dd>
-        </div>
-        <div>
-          <dt>Resolution source</dt>
-          <dd>{value.resolutionSource ?? "—"}</dd>
-        </div>
-      </dl>
-      <h3 className="def-subhead">Labels</h3>
-      <div className="label-list">
-        {Object.entries(value.labels).map(([key, label]) => (
-          <code key={key}>
-            {key}={label}
-          </code>
-        ))}
-      </div>
-      <h3 className="def-subhead">Annotations</h3>
-      <div className="label-list">
-        {annotations.map(([key, annotation]) => (
-          <code key={key}>
-            {key}={annotation}
-          </code>
-        ))}
-      </div>
-    </SectionBlock>
+    <PageHeading
+      lead={
+        <HubBackLink
+          to={isHouse ? "/house" : "/alerts"}
+          label={isHouse ? "House" : "Active alerts"}
+        />
+      }
+      title={value.alertname}
+      meta={value.summary}
+    >
+      <AlertSeverity severity={value.severity} />
+      <span className="state">{value.lifecycleState}</span>
+      {value.suppressionState === "none" ? null : (
+        <span className="suppression">{value.suppressionState}</span>
+      )}
+      <Button
+        variant="primary"
+        onClick={() => {
+          openQuickCreateIssue({
+            teamKey: "AI",
+            title: `[Alert] ${value.alertname}${value.namespace === null ? "" : ` (${value.namespace})`}: ${value.summary}`,
+            description: [
+              `Alert: **${value.alertname}** (${value.severity})`,
+              `Namespace: \`${value.namespace ?? "—"}\``,
+              `Opened: ${value.openedAt}`,
+              `Hub link: ${APP_HOSTS.hub}/alerts/${value.id}`,
+            ].join("\n"),
+            urgency: value.severity === "critical" ? "high" : "medium",
+            impact: value.severity === "critical" ? "high" : "medium",
+            labels: ["Bug"],
+            contextLabel: `Alert ${value.alertname}`,
+          });
+        }}
+      >
+        <PlusIcon aria-hidden="true" />
+        Create linked issue
+      </Button>
+      <DeclareIncidentLink alert={value} />
+      <CopyButton
+        text={alertInspectCommand(value.id)}
+        label="Copy CLI"
+        variant="text"
+      />
+      {runbookUrl === undefined ? null : (
+        <ExternalButton href={runbookUrl}>Runbook</ExternalButton>
+      )}
+      {dashboardUrl === undefined ? null : (
+        <ExternalButton href={dashboardUrl}>Dashboard</ExternalButton>
+      )}
+      {value.generatorUrl === null ? null : (
+        <ExternalButton href={value.generatorUrl}>Source</ExternalButton>
+      )}
+    </PageHeading>
   );
 }
 
@@ -192,8 +195,25 @@ function AlertDetailContent({
         </main>
       }
       renderError={() => (
-        <main>
-          <State kind="error">Alert not found.</State>
+        <main className="ledger">
+          <title>Alert not found · Hub</title>
+          <State
+            kind="error"
+            action={
+              <div className="state-actions">
+                <HubBackLink to="/alerts" label="Active alerts" />
+                <Button
+                  onClick={() => {
+                    void alert.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              </div>
+            }
+          >
+            Alert not found.
+          </State>
         </main>
       )}
     >
@@ -201,62 +221,10 @@ function AlertDetailContent({
         const value = loadedAlert.pages[0];
         if (value === undefined) throw new Error("Alert detail page was empty");
         const deliveries = loadedAlert.pages.flatMap((page) => page.deliveries);
-        const dashboardUrl = value.annotations["dashboard_url"];
-        const runbookUrl = value.annotations["runbook_url"];
-        const isHouse = value.labels["category"] === "household";
         return (
           <main className="ledger alert-detail">
             <title>{`${value.alertname} · Hub`}</title>
-            <PageHeading
-              lead={
-                <HubBackLink
-                  to={isHouse ? "/house" : "/alerts"}
-                  label={isHouse ? "House" : "Active alerts"}
-                />
-              }
-              title={value.alertname}
-              meta={value.summary}
-            >
-              <AlertSeverity severity={value.severity} />
-              <span className="state">{value.lifecycleState}</span>
-              {value.suppressionState === "none" ? null : (
-                <span className="suppression">{value.suppressionState}</span>
-              )}
-              <Button
-                variant="primary"
-                onClick={() => {
-                  openQuickCreateIssue({
-                    teamKey: "AI",
-                    title: `[Alert] ${value.alertname}${value.namespace === null ? "" : ` (${value.namespace})`}: ${value.summary}`,
-                    description: [
-                      `Alert: **${value.alertname}** (${value.severity})`,
-                      `Namespace: \`${value.namespace ?? "—"}\``,
-                      `Opened: ${value.openedAt}`,
-                      `Hub link: ${APP_HOSTS.hub}/alerts/${value.id}`,
-                    ].join("\n"),
-                    urgency: value.severity === "critical" ? "high" : "medium",
-                    impact: value.severity === "critical" ? "high" : "medium",
-                    labels: ["Bug"],
-                    contextLabel: `Alert ${value.alertname}`,
-                  });
-                }}
-              >
-                <PlusIcon aria-hidden="true" />
-                Create linked issue
-              </Button>
-              <DeclareIncidentLink alert={value} />
-              {runbookUrl === undefined ? null : (
-                <ExternalButton href={runbookUrl}>Runbook</ExternalButton>
-              )}
-              {dashboardUrl === undefined ? null : (
-                <ExternalButton href={dashboardUrl}>Dashboard</ExternalButton>
-              )}
-              {value.generatorUrl === null ? null : (
-                <ExternalButton href={value.generatorUrl}>
-                  Source
-                </ExternalButton>
-              )}
-            </PageHeading>
+            <AlertDetailHeader value={value} />
             <StaleNotice errors={meta.errors} />
             <div className="detail-columns">
               <AlertMetadataPanel value={value} />
@@ -383,9 +351,14 @@ export function AlertDetailPage({
   const id = AlertOccurrenceIdSchema.safeParse(rawId);
   if (id.success) return <AlertDetailContent id={id.data} />;
   return (
-    <main>
+    <main className="ledger">
       <title>Alert not found · Hub</title>
-      <State kind="error">Alert not found.</State>
+      <State
+        kind="error"
+        action={<HubBackLink to="/alerts" label="Active alerts" />}
+      >
+        Alert not found.
+      </State>
     </main>
   );
 }

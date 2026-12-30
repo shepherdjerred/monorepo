@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { silenceCommand } from "./silence-command.ts";
+import {
+  alertInspectCommand,
+  alertsListCommand,
+  silenceCommand,
+} from "./silence-command.ts";
+import { alertsSearch } from "#client/routes/search.ts";
 
 const PREFIX = [
   "kubectl --context admin@torvalds -n prometheus exec",
@@ -59,5 +64,51 @@ describe("silenceCommand", () => {
     for (const value of ["a\u{1B}[201~b", "a\rb", "a\u{0}b", "a\u{9B}b"]) {
       expect(silenceCommand({ id: "alert_1", labels: { value } })).toBeNull();
     }
+  });
+
+  it("supports custom silence durations", () => {
+    const command = silenceCommand(
+      { id: "alert_1", labels: { alertname: "DiskFull" } },
+      "8h",
+    );
+    expect(command).toContain("--duration=8h --author=operator");
+  });
+});
+
+describe("alertInspectCommand and alertsListCommand", () => {
+  it("builds a quoted toolkit alerts show command", () => {
+    expect(alertInspectCommand("alert_1")).toBe(
+      "toolkit alerts show 'alert_1' --json",
+    );
+  });
+
+  it("builds a toolkit alerts list command matching active filters", () => {
+    expect(alertsListCommand("ops", alertsSearch({}))).toBe(
+      "toolkit alerts list --scope ops --suppression none --json",
+    );
+    expect(
+      alertsListCommand(
+        "ops",
+        alertsSearch({
+          state: "resolved",
+          severity: "critical",
+          suppression: "all",
+          q: "disk full",
+        }),
+      ),
+    ).toBe(
+      "toolkit alerts list --scope ops --state resolved --severity critical --search 'disk full' --json",
+    );
+    expect(
+      alertsListCommand(
+        "house",
+        alertsSearch({
+          suppression: "silenced",
+          q: "litter's",
+        }),
+      ),
+    ).toBe(
+      `toolkit alerts list --scope house --suppression silenced --search 'litter'"'"'s' --json`,
+    );
   });
 });

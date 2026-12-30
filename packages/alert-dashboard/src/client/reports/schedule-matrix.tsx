@@ -1,4 +1,4 @@
-import { Button, Chip, Section, Tabs } from "@shepherdjerred/console-ui";
+import { Button, Chip, Section, State, Tabs } from "@shepherdjerred/console-ui";
 import { toneProps } from "#client/visuals/pill.ts";
 import { ExternalLinkIcon, FilterIcon } from "lucide-react";
 import { useMemo } from "react";
@@ -255,16 +255,22 @@ export function ScheduleMatrix(p: {
         </div>
       </div>
 
-      <ul className="rep-schedule-list">
-        {visibleSchedules.map((schedule) => (
-          <ScheduleMatrixRow
-            key={schedule.scheduleId}
-            schedule={schedule}
-            activeScheduleId={selectedScheduleId}
-            onToggleSchedule={onToggleSchedule}
-          />
-        ))}
-      </ul>
+      {visibleSchedules.length === 0 ? (
+        <State kind="empty">
+          No recurring schedules route to this mailbox.
+        </State>
+      ) : (
+        <ul className="rep-schedule-list">
+          {visibleSchedules.map((schedule) => (
+            <ScheduleMatrixRow
+              key={schedule.scheduleId}
+              schedule={schedule}
+              activeScheduleId={selectedScheduleId}
+              onToggleSchedule={onToggleSchedule}
+            />
+          ))}
+        </ul>
+      )}
     </Section>
   );
 }

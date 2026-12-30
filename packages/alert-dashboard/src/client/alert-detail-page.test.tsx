@@ -26,7 +26,7 @@ vi.mock("#client/charts/uplot-chart.tsx", () => ({
     }),
 }));
 
-import { deduplicatedAnnotations } from "./alert-detail-page.tsx";
+import { deduplicatedAnnotations } from "./alerts/declare-incident-link.tsx";
 import { AlertOccurrenceIdSchema } from "#shared/schema";
 import {
   Preview,
@@ -201,13 +201,17 @@ describe("Preview component", () => {
 describe("SilencePanel", () => {
   const id = AlertOccurrenceIdSchema.parse(`alert_${"a".repeat(32)}`);
 
-  it("shows the command it copies", () => {
+  it("shows the command it copies with duration selector", () => {
     const html = renderToStaticMarkup(
       createElement(SilencePanel, {
         alert: { id, labels: { alertname: "DiskFull" } },
       }),
     );
     expect(html).toContain("Copy silence command");
+    expect(html).toContain("Silence duration");
+    expect(html).toContain("1h");
+    expect(html).toContain("2h");
+    expect(html).toContain("24h");
     expect(html).toContain("silence add --duration=2h");
     expect(html).toContain("alertname=&quot;DiskFull&quot;");
   });

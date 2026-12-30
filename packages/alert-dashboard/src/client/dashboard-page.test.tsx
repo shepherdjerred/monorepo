@@ -6,7 +6,7 @@ import {
   filterWatchdogAlerts,
   shouldShowWatchdog,
   watchdogToggleLabel,
-} from "./dashboard-page.tsx";
+} from "./alerts/silence-command.ts";
 import { alertsSearch } from "./routes/search.ts";
 import { AlertViewSchema, type AlertView } from "#shared/schema";
 
@@ -115,6 +115,8 @@ describe("AlertTable multi-occurrence grouping", () => {
 
     const html = renderTable([...storm, single]);
     expect(html).toContain('<tr class="alert-group"');
+    expect(html).toContain('data-row-key="group:TemporalWorkflowFailed"');
+    expect(html).toContain(`data-row-key="alert:${single.id}"`);
     expect(html).toContain("TemporalWorkflowFailed");
     expect(html).toContain("24 occurrences");
     expect(html).toContain('data-sev="error"');
@@ -122,5 +124,17 @@ describe("AlertTable multi-occurrence grouping", () => {
     expect(html).toContain(`/alerts/${storm[0]?.id ?? ""}`);
     expect(html).toContain(`/alerts/${storm[23]?.id ?? ""}`);
     expect(html).toContain(`/alerts/${single.id}`);
+  });
+
+  it("renders empty action inside empty state when provided", () => {
+    const html = renderWithRouter(
+      <AlertTable
+        alerts={[]}
+        empty="Nothing matches."
+        emptyAction={<button type="button">Reset filters</button>}
+      />,
+    );
+    expect(html).toContain("Nothing matches.");
+    expect(html).toContain("Reset filters");
   });
 });
