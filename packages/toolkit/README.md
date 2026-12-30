@@ -652,6 +652,22 @@ toolkit test-engine slow [--window <7|14|30>] [--workspace <name>] [--runner <ru
 
 Every subcommand accepts `--url` and `--json` for machine-readable output.
 
+## Reports
+
+`toolkit reports` queries Hub's read-only reports API (`/api/v1/reports/*`).
+The service URL resolves from `--url`, then `HUB_URL`, defaulting to
+`https://hub.tailnet-1a49.ts.net`.
+
+```bash
+toolkit reports list [--tab <all|reports|digests|agent-tasks|incidents>] [--schedule <id>] [--mailbox <addr>] [--verdict <verdict>] [--delivery <status>] [--has-pr] [--query <text>] [--limit <1..200>] [--json]
+toolkit reports show <RUN_ID> [--body] [--json]
+toolkit reports schedules [--freshness <fresh|stale|empty>] [--stream <temporal-report|ops-digest>] [--json]
+toolkit reports digests [--verdict <verdict>] [--delivery <status>] [--limit <1..200>] [--json]
+toolkit reports digests <daily|weekly> <PERIOD_KEY> [--body] [--json]
+```
+
+Every subcommand accepts `--url` and `--json` for machine-readable output.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,

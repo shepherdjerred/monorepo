@@ -61,6 +61,7 @@ Monorepo workflows:
   charts <list|show|summary|yank|unyank> Inspect and manage first-party Helm charts
   ci-cache <summary|namespaces|entries|purge> Inspect and purge CI build cache namespaces
   test-engine <summary|runs|show|flaky|slow> Inspect CI test runs, flaky tests, and slow tests
+  reports <list|show|schedules|digests> Inspect Hub recurring reports, runs, schedules, and digests
   ops summary [--needs-me]     Summarize the homelab ops snapshot
   scout ops <ACTION>           Operate Scout's durable pipeline without a browser
   promotion <ACTION> [TARGET]  Operate The Storm promotion agents and posting history
@@ -98,17 +99,11 @@ Examples:
   toolkit incident check --system main-ci
   toolkit incident wait --system delivery
   toolkit pr health
-  toolkit share private report.pdf
   toolkit deployed scout/prod
   toolkit ops summary --needs-me
-  toolkit artifacts publish report.pdf
   toolkit gsc query --site sjer.red --since 28d --limit 10
   toolkit edge bots --zone sjer.red --host sjer.red --paths
-  toolkit perf local sjer-red / --preset mobile
-  toolkit seo check https://sjer.red --limit 25
   toolkit insights report sjer.red
-  toolkit audit glitter-boys
   toolkit tend status
-  toolkit expose http 3000
 `);
 }
