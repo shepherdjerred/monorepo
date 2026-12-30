@@ -199,15 +199,24 @@ async function executeScansBatch(
     FOR UPDATE OF s SKIP LOCKED
   `;
   const lockedIds = locked.map((row) => row.id);
-  const deleted =
-    lockedIds.length === 0
-      ? []
-      : await tx.$queryRaw<DeletedRow[]>`
-          DELETE FROM scans s
-          WHERE s.id = ANY(${lockedIds}::uuid[])
-            AND ${where}
-          RETURNING s.id, s.project_id
-        `;
+  let deleted: DeletedRow[] = [];
+  if (lockedIds.length > 0) {
+    // Lock referencing findings in deterministic order so concurrent
+    // updateFinding transactions serialize before re-checking eligibility
+    // and deleting scans.
+    await tx.$queryRaw<IdRow[]>`
+      SELECT f.id FROM findings f
+      WHERE f.scan_id = ANY(${lockedIds}::uuid[])
+      ORDER BY f.id ASC
+      FOR UPDATE
+    `;
+    deleted = await tx.$queryRaw<DeletedRow[]>`
+      DELETE FROM scans s
+      WHERE s.id = ANY(${lockedIds}::uuid[])
+        AND ${where}
+      RETURNING s.id, s.project_id
+    `;
+  }
   const remaining = await tx.$queryRaw<
     ExistsRow[]
   >`SELECT EXISTS (SELECT 1 FROM scans s WHERE ${where}) AS has_more`;
