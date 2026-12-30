@@ -21,6 +21,7 @@ import {
   BatchToolUseBlockSchema,
   type BatchUsageWireSchema,
 } from "./batch-schemas.ts";
+import { rejectGatewayBudgetExceeded } from "./gateway-denial.ts";
 import {
   gatewayAttributionHeaders,
   resolveGatewayConfig,
@@ -343,9 +344,7 @@ export type BatchClient = {
   ) => Promise<BatchOutcome[]>;
 };
 
-function resolveBatchAuth(options: BatchClientOptions): {
-  readonly gateway: ResolvedGatewayConfig;
-} {
+function resolveBatchAuth(options: BatchClientOptions): ResolvedGatewayConfig {
   const gateway = resolveGatewayConfig(
     options.gateway ?? options.credentials?.gateway,
   );
@@ -354,16 +353,17 @@ function resolveBatchAuth(options: BatchClientOptions): {
       "Anthropic batch client requires LLM gateway credentials (set LLM_GATEWAY_URL and LLM_GATEWAY_API_KEY)",
     );
   }
-  return { gateway };
+  return gateway;
 }
 
 export function createAnthropicBatchClient(
   options: BatchClientOptions,
 ): BatchClient {
-  const auth = resolveBatchAuth(options);
-  const base = options.baseUrl ?? `${auth.gateway.url}/anthropic`;
-  const authenticated: RuntimeFetch =
-    options.fetch ?? ((input, init) => fetch(input, init));
+  const gateway = resolveBatchAuth(options);
+  const base = options.baseUrl ?? `${gateway.url}/anthropic`;
+  const authenticated: RuntimeFetch = rejectGatewayBudgetExceeded(
+    options.fetch ?? ((input, init) => fetch(input, init)),
+  );
   const sleep =
     options.sleep ??
     ((milliseconds: number) =>
@@ -375,12 +375,11 @@ export function createAnthropicBatchClient(
     path: string,
     init: { method: string; body?: string },
   ): Promise<Response> {
-    const callerHeader = gatewayAttributionHeaders(auth.gateway);
     const headers: Record<string, string> = {
       "anthropic-version": ANTHROPIC_VERSION,
       "content-type": "application/json",
-      "x-api-key": auth.gateway.apiKey,
-      ...callerHeader,
+      "x-api-key": gateway.apiKey,
+      ...gatewayAttributionHeaders(gateway),
     };
     const response = await authenticated(`${base}${path}`, {
       ...init,

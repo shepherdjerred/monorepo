@@ -23,11 +23,10 @@ import { runCodexAgentTurn } from "#lib/agent-runner/codex.ts";
 import { codexApiAuth } from "#lib/agent-runner/llm-gateway-route.ts";
 import {
   AgentTurnExecutionError,
-  deferredProviderBudget,
   nonRetryableGenerationFailure,
 } from "#lib/agent-runner/errors.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
-import { recordAiProviderBudgetDeferred } from "#observability/metrics-ai-budget.ts";
+import { deferAiProviderBudget } from "#observability/metrics-ai-budget.ts";
 
 const HEARTBEAT_INTERVAL_MS = 10_000;
 
@@ -152,13 +151,17 @@ export async function runSeasonAgent(
     });
   } catch (error: unknown) {
     scoutSeasonRefreshSubprocessExitTotal.inc({ exit_code: "sdk_failed" });
+    const budget = providerBudgetFailure(error);
+    if (
+      budget !== undefined &&
+      !(
+        error instanceof AgentTurnExecutionError && error.possiblyAppliedEffects
+      )
+    ) {
+      throw deferAiProviderBudget("scout-season-refresh", budget);
+    }
     if (error instanceof AgentTurnExecutionError && error.generationStarted) {
       throw nonRetryableGenerationFailure(error, "ScoutSeasonRefresh");
-    }
-    const budget = providerBudgetFailure(error);
-    if (budget !== undefined) {
-      recordAiProviderBudgetDeferred("scout-season-refresh", budget.code);
-      throw deferredProviderBudget(budget);
     }
     throw error;
   } finally {

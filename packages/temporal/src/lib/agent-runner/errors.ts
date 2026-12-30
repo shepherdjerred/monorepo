@@ -1,8 +1,12 @@
 import { ApplicationFailure } from "@temporalio/common";
 import type { ActivityInterceptorsFactory } from "@temporalio/worker";
-import { gatewayDenialFrom } from "@shepherdjerred/llm-runtime";
+import {
+  gatewayBudgetExceededFrom,
+  gatewayDenialFrom,
+} from "@shepherdjerred/llm-runtime";
 import {
   providerBudgetFailure,
+  providerBudgetFromGateway,
   type ProviderBudgetExceeded,
 } from "./provider-budget.ts";
 
@@ -94,7 +98,10 @@ export function agentTurnExecutionError(input: {
   possiblyAppliedEffects: boolean;
   messagePrefix: string;
 }): AgentTurnExecutionError {
-  const cause = gatewayDenialFrom(input.cause) ?? input.cause;
+  const cause =
+    gatewayDenialFrom(input.cause) ??
+    gatewayBudgetExceededFrom(input.cause) ??
+    input.cause;
   const detail = cause instanceof Error ? cause.message : String(cause);
   return new AgentTurnExecutionError(`${input.messagePrefix}: ${detail}`, {
     provider: input.provider,
@@ -143,12 +150,18 @@ export async function failOnGatewayDenial(
       throw error;
     }
     const denial = gatewayDenialFrom(error);
-    if (denial === undefined) throw error;
-    throw ApplicationFailure.create({
-      message: denial.message,
-      type: GATEWAY_DENIAL_FAILURE_TYPE,
-      nonRetryable: true,
-    });
+    if (denial !== undefined) {
+      throw ApplicationFailure.create({
+        message: denial.message,
+        type: GATEWAY_DENIAL_FAILURE_TYPE,
+        nonRetryable: true,
+      });
+    }
+    const budget = gatewayBudgetExceededFrom(error);
+    if (budget !== undefined) {
+      throw deferredProviderBudget(providerBudgetFromGateway(budget));
+    }
+    throw error;
   }
 }
 

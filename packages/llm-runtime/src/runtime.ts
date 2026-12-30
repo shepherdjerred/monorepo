@@ -10,7 +10,10 @@ import {
   type Provider,
 } from "@shepherdjerred/llm-models";
 import { RepositoryOpenTelemetry } from "@shepherdjerred/llm-observability/ai-sdk-telemetry";
-import { rejectGatewayDenials } from "./gateway-denial.ts";
+import {
+  rejectGatewayBudgetExceeded,
+  rejectGatewayDenials,
+} from "./gateway-denial.ts";
 import { gatewayAttributionHeaders, resolveGatewayConfig } from "./gateway.ts";
 import {
   imageMetricsMiddleware,
@@ -19,7 +22,6 @@ import {
 } from "./metrics.ts";
 import { defaultLlmRuntimeLogger } from "./logging.ts";
 import { executeDecision } from "./decisions.ts";
-import type { DecisionRequest, DecisionResult } from "./decision-schemas.ts";
 import type {
   CallOptionsInput,
   LlmRuntimeOptions,
@@ -109,8 +111,10 @@ function createProviderClients(options: LlmRuntimeOptions): {
   const baseFetch: RuntimeFetch | undefined =
     gateway === undefined
       ? options.fetch
-      : rejectGatewayDenials(
-          options.fetch ?? ((input, init) => fetch(input, init)),
+      : rejectGatewayBudgetExceeded(
+          rejectGatewayDenials(
+            options.fetch ?? ((input, init) => fetch(input, init)),
+          ),
         );
   const attribution = gatewayAttributionHeaders(gateway);
   const gatewayHeaders =
@@ -303,7 +307,9 @@ export function createLlmRuntime(options: LlmRuntimeOptions) {
         },
       };
     },
-    decide(input: DecisionRequest): Promise<DecisionResult> {
+    decide(
+      input: Parameters<typeof executeDecision>[1],
+    ): ReturnType<typeof executeDecision> {
       return executeDecision({ options, metrics, logger }, input);
     },
     service: options.service,

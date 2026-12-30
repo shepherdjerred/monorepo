@@ -17,6 +17,10 @@ vi.mock("#lib/agent-runner/callbacks.ts", () => ({
   createTemporalAgentEventHandler: () => vi.fn(),
 }));
 
+import {
+  AgentTurnExecutionError,
+  agentTurnExecutionError,
+} from "#lib/agent-runner/errors.ts";
 import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
 import { readAiProviderBudgetDeferredCount } from "#observability/metrics-ai-budget.ts";
 import { remediationDenyReadPaths } from "#activities/remediation/codex-pr-remediation-git.ts";
@@ -183,4 +187,58 @@ test("provider budget failure increments deferred metric and throws ProviderBudg
     "project_spend_limit_exceeded",
   );
   expect(after).toBe(before + 1);
+});
+
+test("llm-gateway budget_exceeded after turn.started defers instead of failing as billed generation", async () => {
+  vi.stubEnv("TEMPORAL_NAMESPACE", "prod");
+  vi.stubEnv("OPENAI_API_KEY_SCOUT_SEASON_REFRESH", "fixture-scout-season-key");
+  mocks.secrets.mockResolvedValue({ tokens: [], refresh: vi.fn() });
+  mocks.run.mockRejectedValue(
+    agentTurnExecutionError({
+      provider: "codex",
+      cause: new Error(
+        "unexpected status 429 Too Many Requests: budget exceeded: daily budget hard limit ($5.0000) reached for key 'temporal-scout-season-refresh' (spent $5.0100), url: http://llm-gateway:7480/openai/v1/responses",
+      ),
+      generationStarted: true,
+      possiblyAppliedEffects: false,
+      messagePrefix: "Codex Agent SDK run failed",
+    }),
+  );
+  const before = await readAiProviderBudgetDeferredCount(
+    "scout-season-refresh",
+    "budget_exceeded",
+  );
+
+  await expect(runSeasonAgent(input)).rejects.toMatchObject({
+    nonRetryable: true,
+    type: "ProviderBudgetDeferred",
+  });
+
+  const after = await readAiProviderBudgetDeferredCount(
+    "scout-season-refresh",
+    "budget_exceeded",
+  );
+  expect(after).toBe(before + 1);
+});
+
+test("budget_exceeded after possiblyAppliedEffects still throws ScoutSeasonRefreshPossiblyAppliedFailure", async () => {
+  vi.stubEnv("TEMPORAL_NAMESPACE", "prod");
+  vi.stubEnv("OPENAI_API_KEY_SCOUT_SEASON_REFRESH", "fixture-scout-season-key");
+  mocks.secrets.mockResolvedValue({ tokens: [], refresh: vi.fn() });
+  mocks.run.mockRejectedValue(
+    new AgentTurnExecutionError(
+      "Codex Agent SDK run failed: budget exceeded: daily budget hard limit ($5.0000) reached for key 'temporal-scout-season-refresh' (spent $5.0100)",
+      {
+        provider: "codex",
+        generationStarted: true,
+        possiblyAppliedEffects: true,
+        authOrQuotaFailure: true,
+      },
+    ),
+  );
+
+  await expect(runSeasonAgent(input)).rejects.toMatchObject({
+    nonRetryable: true,
+    type: "ScoutSeasonRefreshPossiblyAppliedFailure",
+  });
 });

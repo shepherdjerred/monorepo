@@ -618,3 +618,54 @@ describe("Decisions HTTP adapter", () => {
     expect(calls).toBe(0);
   });
 });
+
+describe("Decisions HTTP adapter llm-gateway budget handling", () => {
+  const gatewayCredentials = {
+    gateway: { url: "https://llm-gateway.test", apiKey: "fixture-key" },
+  };
+
+  it("classifies llm-gateway HTTP 429 budget_exceeded as ProviderBudgetExceeded and leaves rate_limited transient", async () => {
+    const budgetAction = judgeRedditRequest(input(), {
+      credentials: gatewayCredentials,
+      fetcher: () =>
+        Promise.resolve(
+          Response.json(
+            {
+              error: {
+                code: "budget_exceeded",
+                message:
+                  "budget exceeded: monthly budget hard limit ($100.0000) reached for all providers (spent $100.2500)",
+              },
+            },
+            { status: 429 },
+          ),
+        ),
+    });
+    await expect(budgetAction).rejects.toBeInstanceOf(ProviderBudgetExceeded);
+    await expect(budgetAction).rejects.toMatchObject({
+      code: "budget_exceeded",
+      retryAt: null,
+    });
+
+    const rateLimitAction = judgeRedditRequest(input(), {
+      credentials: gatewayCredentials,
+      fetcher: () =>
+        Promise.resolve(
+          Response.json(
+            {
+              error: {
+                code: "rate_limited",
+                message:
+                  "rate limited: RPM limit (60/min) exceeded for key 'temporal-reddit-outreach'",
+              },
+            },
+            { status: 429, headers: { "retry-after": "30" } },
+          ),
+        ),
+    });
+    await expect(rateLimitAction).rejects.toMatchObject({
+      name: "DecisionRateLimit",
+      quotaExhausted: false,
+    });
+  });
+});

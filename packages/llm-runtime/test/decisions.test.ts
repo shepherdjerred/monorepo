@@ -30,6 +30,8 @@ import { withLlmSubjectSpan } from "@shepherdjerred/llm-observability/subject";
 import {
   createLlmRuntime,
   DecisionApiError,
+  GatewayBudgetExceededError,
+  gatewayBudgetExceededFrom,
   DecisionRequestSchema,
   type DecisionRequest,
   type LlmRuntimeLogRecord,
@@ -965,6 +967,14 @@ describe("runtime.decide error handling", () => {
       error: { code: "rate_limit_exceeded", message: "private details" },
       quota: false,
     },
+    {
+      error: {
+        code: "rate_limited",
+        message:
+          "rate limited: RPM limit (60/min) exceeded for key 'decisions'",
+      },
+      quota: false,
+    },
   ])(
     "classifies a 429 without forwarding its body: $error",
     async ({ error, quota }) => {
@@ -991,7 +1001,95 @@ describe("runtime.decide error handling", () => {
       });
     },
   );
+});
 
+async function decideBudgetFailure(message: string): Promise<unknown> {
+  const runtime = createLlmRuntime({
+    credentials: {
+      gateway: { url: "https://llm-gateway.test", apiKey: "gw_test" },
+    },
+    service: "decisions-errors",
+    appName: "Decisions Errors",
+    fetch: () =>
+      Promise.resolve(
+        Response.json(
+          { error: { code: "budget_exceeded", message } },
+          { status: 429 },
+        ),
+      ),
+  });
+  try {
+    await runtime.decide({
+      model: "gpt-6-luna",
+      workload: "test.http-fail",
+      input: "hello",
+      questions: [{ type: "predicate", instructions: "ok?" }],
+    });
+  } catch (error: unknown) {
+    return error;
+  }
+  throw new Error("expected runtime.decide to reject");
+}
+
+describe("runtime.decide llm-gateway budget_exceeded handling", () => {
+  test.each([
+    {
+      scope: "virtual_key",
+      period: "daily",
+      owner: "key 'reddit-outreach'",
+      message:
+        "budget exceeded: daily budget hard limit ($5.0000) reached for key 'reddit-outreach' (spent $5.0200)",
+    },
+    {
+      scope: "provider",
+      period: "monthly",
+      owner: "provider 'openai'",
+      message:
+        "budget exceeded: monthly budget hard limit ($25.0000) reached for provider 'openai' (spent $25.1000)",
+    },
+    {
+      scope: "global",
+      period: "monthly",
+      owner: "all providers",
+      message:
+        "budget exceeded: monthly budget hard limit ($100.0000) reached for all providers (spent $100.2500)",
+    },
+  ] as const)(
+    "recognizes llm-gateway HTTP 429 budget_exceeded ($scope) as quotaExhausted with typed cause",
+    async ({ scope, period, owner, message }) => {
+      const caught = await decideBudgetFailure(message);
+      expect(caught).toBeInstanceOf(DecisionApiError);
+      expect(caught).toMatchObject({
+        kind: "http",
+        status: 429,
+        quotaExhausted: true,
+      });
+      expect(String(caught)).toContain("LLM gateway budget exceeded");
+      const gatewayBudget = gatewayBudgetExceededFrom(caught);
+      expect(gatewayBudget).toBeInstanceOf(GatewayBudgetExceededError);
+      expect(gatewayBudget).toMatchObject({
+        code: "budget_exceeded",
+        scope,
+        period,
+        owner,
+      });
+    },
+  );
+
+  test("recognizes llm-gateway budget_exceeded without leaking unvalidated body text", async () => {
+    const caught = await decideBudgetFailure("private billing diagnostics");
+    expect(caught).toBeInstanceOf(DecisionApiError);
+    expect(caught).toMatchObject({
+      status: 429,
+      quotaExhausted: true,
+      message:
+        "OpenAI Decisions API returned HTTP 429: LLM gateway budget exceeded",
+    });
+    expect(String(caught)).not.toContain("private billing diagnostics");
+  });
+});
+
+describe("runtime.decide sanitized HTTP, transport, parse, and abort failures", () => {
   test("records failure metrics/logs and throws sanitized DecisionApiError on HTTP, transport, parse, and abort failures", async () => {
     const register = new Registry();
     const logs: LlmRuntimeLogRecord[] = [];

@@ -45,9 +45,8 @@ const CORRECTIVE_PROMPT_PREAMBLE =
 const MAX_ISSUE_SUMMARY_CHARS =
   MAX_CORRECTIVE_PROMPT_CHARS - CORRECTIVE_PROMPT_PREAMBLE.length;
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+const errorMessage = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
 
 function apiErrors(error: unknown): readonly APICallError[] {
   if (APICallError.isInstance(error)) return [error];
@@ -56,25 +55,25 @@ function apiErrors(error: unknown): readonly APICallError[] {
     : [];
 }
 
-function isImmediateFailure(error: unknown): boolean {
-  const statuses = new Set<number | undefined>([400, 401, 402, 403, 404, 413]);
-  return apiErrors(error).some((apiError) => statuses.has(apiError.statusCode));
-}
-
-function isTransportFailure(error: unknown): boolean {
+const isImmediateFailure = (error: unknown) =>
+  apiErrors(error).some(
+    ({ statusCode: s, isRetryable }) =>
+      (s !== undefined && [400, 401, 402, 403, 404, 413].includes(s)) ||
+      (s === 429 && !isRetryable),
+  );
+const isTransportFailure = (error: unknown) => {
   const errors = apiErrors(error);
-  if (errors.length === 0) return false;
-  return errors.every((apiError) => {
-    const status = apiError.statusCode;
-    return status === undefined || status === 429 || status >= 500;
-  });
-}
+  return (
+    errors.length > 0 &&
+    errors.every(
+      ({ statusCode: s }) => s === undefined || s === 429 || s >= 500,
+    )
+  );
+};
 
 function findZodError(error: unknown): z.ZodError | undefined {
   if (error instanceof z.ZodError) return error;
-  return error instanceof Error && error.cause !== undefined
-    ? findZodError(error.cause)
-    : undefined;
+  return error instanceof Error ? findZodError(error.cause) : undefined;
 }
 
 function issueSummary(error: unknown): string {
