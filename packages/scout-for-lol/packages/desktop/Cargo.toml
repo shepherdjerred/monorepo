@@ -42,9 +42,9 @@ futures-util = "0.3.31"
 # gpui-kit pins a pre-1.0 GPUI snapshot and ships weekly. All three are exact
 # pins used only by scout-desktop-ui; an upgrade is its own PR, re-checked on
 # Windows. Renovate groups them with automerge off.
-gpui = { package = "gpui-pre", version = "=0.3.14" }
-gpui-kit = "=0.11.0"
-gpui-platform = { package = "gpui-pre-platform", version = "=0.3.14" }
+gpui = { package = "gpui-pre", version = "=0.3.15" }
+gpui-kit = "=0.12.0"
+gpui-platform = { package = "gpui-pre-platform", version = "=0.3.15" }
 hex = "0.4.3"
 minisign-verify = "0.3.0"
 keyring = "4.2.0"
