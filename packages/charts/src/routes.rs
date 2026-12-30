@@ -7,7 +7,7 @@ use axum::extract::{DefaultBodyLimit, MatchedPath, Path, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{get, post};
 use http_body_util::LengthLimitError;
 use serde::Serialize;
 use tokio::fs::File;
@@ -17,17 +17,21 @@ use tower_http::services::ServeDir;
 use tower_http::trace::TraceLayer;
 
 use crate::archive::{MAX_ARCHIVE_BYTES, parse_chart_archive};
-use crate::auth::{BasicAuthCredentials, verify_request_auth};
+use crate::auth::{BasicAuthCredentials, YankToken, verify_request_auth};
 use crate::error::AppError;
 use crate::index_yaml::if_none_match_matches;
 use crate::metrics::AppMetrics;
+use crate::routes_yank::{handle_unyank_chart, handle_yank_chart};
 use crate::storage::{ChartStore, UploadOutcome};
+use crate::yank::ReferenceChecker;
 
 #[derive(Clone)]
 pub struct AppState {
     pub store: ChartStore,
     pub metrics: AppMetrics,
     pub basic_auth: Option<BasicAuthCredentials>,
+    pub yank_token: Option<YankToken>,
+    pub reference_checker: ReferenceChecker,
     pub static_dir: PathBuf,
 }
 
@@ -55,6 +59,11 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/charts/{name}/{version}",
             get(handle_get_chart_version),
+        )
+        .route("/api/charts/{name}/{version}/yank", post(handle_yank_chart))
+        .route(
+            "/api/charts/{name}/{version}/unyank",
+            post(handle_unyank_chart),
         )
         .route("/api/summary", get(handle_summary))
         .fallback(handle_static_fallback)

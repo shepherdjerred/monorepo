@@ -25,6 +25,7 @@ use charts::metrics::AppMetrics;
 use charts::quota::{ENFORCEMENT_FLAG_KEY, QuotaEnforcement, QuotaGate};
 use charts::routes::{AppState, build_router};
 use charts::storage::{ChartStore, UploadOutcome};
+use charts::yank::ReferenceChecker;
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -74,6 +75,8 @@ impl Charts {
             store,
             metrics: metrics.clone(),
             basic_auth: Some(BasicAuthCredentials::new("ci", "pass")),
+            yank_token: None,
+            reference_checker: ReferenceChecker::unconfigured(),
             static_dir: temp.path().join("client"),
         });
         let addr = serve(router.clone()).await?;

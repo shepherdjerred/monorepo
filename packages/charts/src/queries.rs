@@ -42,47 +42,44 @@ fn map_release_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredRelease> {
         content_fingerprint: row.get(7)?,
         created_at: row.get(8)?,
         archive_filename: row.get(9)?,
+        yanked_at: row.get(10)?,
+        yank_reason: row.get(11)?,
     })
 }
 
-pub(crate) fn query_all_releases(conn: &Connection) -> Result<Vec<StoredRelease>, AppError> {
+const RELEASE_COLUMNS: &str = "name, version, app_version, description, api_version, \
+                               digest_hex, size_bytes, content_fingerprint, created_at, \
+                               archive_filename, yanked_at, yank_reason";
+
+fn collect_releases<P: rusqlite::Params>(
+    conn: &Connection,
+    where_clause: &str,
+    params: P,
+) -> Result<Vec<StoredRelease>, AppError> {
+    let sql = format!("SELECT {RELEASE_COLUMNS} FROM chart_releases {where_clause}");
     let mut stmt = conn
-        .prepare(
-            "SELECT name, version, app_version, description, api_version,
-                    digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-             FROM chart_releases",
-        )
+        .prepare(&sql)
         .map_err(|err| AppError::Storage(format!("sqlite prepare failed: {err}")))?;
     let rows = stmt
-        .query_map([], map_release_row)
+        .query_map(params, map_release_row)
         .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row.map_err(|err| AppError::Storage(format!("sqlite row decode failed: {err}")))?);
-    }
-    Ok(out)
+    rows.collect::<Result<Vec<_>, _>>()
+        .map_err(|err| AppError::Storage(format!("sqlite row decode failed: {err}")))
 }
 
-pub(crate) fn query_releases_by_name(
+pub(crate) fn query_all_releases(conn: &Connection) -> Result<Vec<StoredRelease>, AppError> {
+    collect_releases(conn, "", [])
+}
+
+pub(crate) fn query_visible_releases(conn: &Connection) -> Result<Vec<StoredRelease>, AppError> {
+    collect_releases(conn, "WHERE yanked_at IS NULL", [])
+}
+
+pub(crate) fn query_visible_releases_by_name(
     conn: &Connection,
     name: &str,
 ) -> Result<Vec<StoredRelease>, AppError> {
-    let mut stmt = conn
-        .prepare(
-            "SELECT name, version, app_version, description, api_version,
-                    digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-             FROM chart_releases
-             WHERE name = ?1",
-        )
-        .map_err(|err| AppError::Storage(format!("sqlite prepare failed: {err}")))?;
-    let rows = stmt
-        .query_map(params![name], map_release_row)
-        .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row.map_err(|err| AppError::Storage(format!("sqlite row decode failed: {err}")))?);
-    }
-    Ok(out)
+    collect_releases(conn, "WHERE name = ?1 AND yanked_at IS NULL", params![name])
 }
 
 pub(crate) fn query_existing_release(
@@ -90,30 +87,19 @@ pub(crate) fn query_existing_release(
     name: &str,
     version: &str,
 ) -> Result<Option<StoredRelease>, AppError> {
-    conn.query_row(
-        "SELECT name, version, app_version, description, api_version,
-                digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-         FROM chart_releases
-         WHERE name = ?1 AND version = ?2",
-        params![name, version],
-        map_release_row,
-    )
-    .optional()
-    .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))
+    let sql =
+        format!("SELECT {RELEASE_COLUMNS} FROM chart_releases WHERE name = ?1 AND version = ?2");
+    conn.query_row(&sql, params![name, version], map_release_row)
+        .optional()
+        .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))
 }
 
 pub(crate) fn query_release_by_filename(
     conn: &Connection,
     filename: &str,
 ) -> Result<Option<StoredRelease>, AppError> {
-    conn.query_row(
-        "SELECT name, version, app_version, description, api_version,
-                digest_hex, size_bytes, content_fingerprint, created_at, archive_filename
-         FROM chart_releases
-         WHERE archive_filename = ?1",
-        params![filename],
-        map_release_row,
-    )
-    .optional()
-    .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))
+    let sql = format!("SELECT {RELEASE_COLUMNS} FROM chart_releases WHERE archive_filename = ?1");
+    conn.query_row(&sql, params![filename], map_release_row)
+        .optional()
+        .map_err(|err| AppError::Storage(format!("sqlite query failed: {err}")))
 }

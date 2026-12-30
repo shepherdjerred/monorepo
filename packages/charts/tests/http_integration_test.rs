@@ -56,15 +56,15 @@ impl TestServer {
         let quota = 8_589_934_592_u64;
         let store = ChartStore::open(&data_dir, QuotaGate::enforcing(quota))?;
         let metrics = AppMetrics::new(quota);
-
         let app = build_router(AppState {
             store,
             metrics,
             basic_auth: Some(BasicAuthCredentials::new("ci-publisher", "ci-secret")),
+            yank_token: None,
+            reference_checker: charts::yank::ReferenceChecker::unconfigured(),
             static_dir,
         });
         let router = app.clone();
-
         let listener = TcpListener::bind("127.0.0.1:0").await?;
         let addr: SocketAddr = listener.local_addr()?;
         let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();

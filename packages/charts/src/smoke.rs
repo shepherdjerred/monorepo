@@ -17,6 +17,7 @@ use crate::metrics::AppMetrics;
 use crate::quota::QuotaGate;
 use crate::routes::{AppState, build_router};
 use crate::storage::ChartStore;
+use crate::yank::ReferenceChecker;
 
 struct RawHttpResponse {
     status: u16,
@@ -59,6 +60,8 @@ pub async fn run_smoke(static_dir: &Path) -> Result<(), String> {
         store,
         metrics,
         basic_auth,
+        yank_token: None,
+        reference_checker: ReferenceChecker::unconfigured(),
         static_dir: effective_static_dir,
     });
 

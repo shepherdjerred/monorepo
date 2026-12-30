@@ -86,6 +86,8 @@ async fn run_server() -> Result<(), String> {
         data_dir = %config.data_dir.display(),
         static_dir = %config.static_dir.display(),
         basic_auth_enabled = config.basic_auth.is_some(),
+        yank_enabled = config.yank_token.is_some(),
+        reference_check_configured = config.reference_checker.is_configured(),
         "charts registry listening"
     );
 
@@ -93,6 +95,8 @@ async fn run_server() -> Result<(), String> {
         store,
         metrics,
         basic_auth: config.basic_auth,
+        yank_token: config.yank_token,
+        reference_checker: config.reference_checker,
         static_dir: config.static_dir,
     }));
 

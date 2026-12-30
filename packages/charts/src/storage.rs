@@ -9,8 +9,8 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::archive::{ParsedChartArchive, is_valid_archive_filename};
 use crate::data_dir::{
-    DATA_DIR_LOCK_FILE, clean_staging_files, lock_data_dir, probe_staging_dir, sync_directory,
-    write_and_sync_staging,
+    DATA_DIR_LOCK_FILE, DataDirLock, clean_staging_files, lock_data_dir, probe_staging_dir,
+    reconcile_blobs_on_startup, sync_directory, write_and_sync_staging,
 };
 use crate::error::AppError;
 use crate::index_yaml::{
@@ -18,10 +18,11 @@ use crate::index_yaml::{
     classify_chart_version, group_releases_newest_first, render_index_yaml,
 };
 use crate::queries::{
-    query_all_releases, query_catalog_revision, query_existing_release, query_release_by_filename,
-    query_releases_by_name, query_stored_bytes,
+    query_catalog_revision, query_existing_release, query_release_by_filename, query_stored_bytes,
+    query_visible_releases, query_visible_releases_by_name,
 };
 use crate::quota::QuotaGate;
+use crate::storage_yank::migrate_yank_columns;
 
 static STAGING_COUNTER: AtomicU64 = AtomicU64::new(1);
 
@@ -37,6 +38,8 @@ pub struct StoredRelease {
     pub content_fingerprint: Option<String>,
     pub created_at: String,
     pub archive_filename: String,
+    pub yanked_at: Option<String>,
+    pub yank_reason: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,11 +126,14 @@ impl ChartStore {
                content_fingerprint TEXT,
                created_at TEXT NOT NULL,
                archive_filename TEXT NOT NULL UNIQUE,
+               yanked_at TEXT,
+               yank_reason TEXT,
                PRIMARY KEY (name, version)
              );",
         )
         .map_err(|err| AppError::Storage(format!("failed to initialize SQLite schema: {err}")))?;
 
+        migrate_yank_columns(&conn)?;
         reconcile_blobs_on_startup(&conn, &blobs_dir)?;
 
         Ok(Self {
@@ -187,11 +193,7 @@ impl ChartStore {
         parsed: &ParsedChartArchive,
         raw_bytes: &[u8],
     ) -> Result<UploadOutcome, AppError> {
-        let _guard = self.inner.write_gate.lock().await;
-        let lock_path = self.inner.lock_path.clone();
-        let _data_dir_lock = tokio::task::spawn_blocking(move || lock_data_dir(&lock_path))
-            .await
-            .map_err(|err| AppError::Internal(format!("data-dir lock task failed: {err}")))??;
+        let _locks = self.acquire_write_locks().await?;
 
         let existing = {
             let conn = self.lock_db()?;
@@ -311,9 +313,7 @@ impl ChartStore {
             }
         }
 
-        if let Ok(mut cache) = self.inner.index_cache.lock() {
-            *cache = None;
-        }
+        self.invalidate_index_cache();
 
         Ok(UploadOutcome::Created)
     }
@@ -332,8 +332,9 @@ impl ChartStore {
             return Ok(cached.clone());
         }
 
-        let (catalog_revision, rows) = self
-            .read_snapshot(|conn| Ok((query_catalog_revision(conn)?, query_all_releases(conn)?)))?;
+        let (catalog_revision, rows) = self.read_snapshot(|conn| {
+            Ok((query_catalog_revision(conn)?, query_visible_releases(conn)?))
+        })?;
 
         let rendered = render_index_yaml(catalog_revision, rows)?;
         if let Ok(mut cache) = self.inner.index_cache.lock() {
@@ -347,7 +348,7 @@ impl ChartStore {
     ) -> Result<std::collections::BTreeMap<String, Vec<ChartReleaseView>>, AppError> {
         let rows = {
             let conn = self.lock_db()?;
-            query_all_releases(&conn)?
+            query_visible_releases(&conn)?
         };
         Ok(group_releases_newest_first(rows))
     }
@@ -358,7 +359,7 @@ impl ChartStore {
     ) -> Result<Option<Vec<ChartReleaseView>>, AppError> {
         let rows = {
             let conn = self.lock_db()?;
-            query_releases_by_name(&conn, name)?
+            query_visible_releases_by_name(&conn, name)?
         };
         if rows.is_empty() {
             return Ok(None);
@@ -367,13 +368,21 @@ impl ChartStore {
         Ok(grouped.remove(name))
     }
 
+    pub fn get_stored_release(
+        &self,
+        name: &str,
+        version: &str,
+    ) -> Result<Option<StoredRelease>, AppError> {
+        let conn = self.lock_db()?;
+        query_existing_release(&conn, name, version)
+    }
+
     pub fn get_chart_release(
         &self,
         name: &str,
         version: &str,
     ) -> Result<Option<ChartReleaseView>, AppError> {
-        let conn = self.lock_db()?;
-        let row = query_existing_release(&conn, name, version)?;
+        let row = self.get_stored_release(name, version)?;
         Ok(row.as_ref().map(ChartReleaseView::from))
     }
 
@@ -398,11 +407,15 @@ impl ChartStore {
     }
 
     pub fn catalog_summary(&self) -> Result<CatalogSummaryResponse, AppError> {
-        let (catalog_revision, rows) = self
-            .read_snapshot(|conn| Ok((query_catalog_revision(conn)?, query_all_releases(conn)?)))?;
+        let (catalog_revision, rows, total_bytes) = self.read_snapshot(|conn| {
+            Ok((
+                query_catalog_revision(conn)?,
+                query_visible_releases(conn)?,
+                query_stored_bytes(conn)?,
+            ))
+        })?;
 
         let release_count = rows.len();
-        let total_bytes: u64 = rows.iter().map(|r| r.size_bytes).sum();
         let grouped = group_releases_newest_first(rows);
         let chart_count = grouped.len();
 
@@ -460,7 +473,24 @@ impl ChartStore {
         Ok(value)
     }
 
-    fn lock_db(&self) -> Result<std::sync::MutexGuard<'_, Connection>, AppError> {
+    pub(crate) async fn acquire_write_locks(
+        &self,
+    ) -> Result<(tokio::sync::MutexGuard<'_, ()>, DataDirLock), AppError> {
+        let guard = self.inner.write_gate.lock().await;
+        let lock_path = self.inner.lock_path.clone();
+        let data_dir_lock = tokio::task::spawn_blocking(move || lock_data_dir(&lock_path))
+            .await
+            .map_err(|err| AppError::Internal(format!("data-dir lock task failed: {err}")))??;
+        Ok((guard, data_dir_lock))
+    }
+
+    pub(crate) fn invalidate_index_cache(&self) {
+        if let Ok(mut cache) = self.inner.index_cache.lock() {
+            *cache = None;
+        }
+    }
+
+    pub(crate) fn lock_db(&self) -> Result<std::sync::MutexGuard<'_, Connection>, AppError> {
         self.inner
             .db
             .lock()
@@ -468,43 +498,7 @@ impl ChartStore {
     }
 }
 
-fn reconcile_blobs_on_startup(conn: &Connection, blobs_dir: &Path) -> Result<(), AppError> {
-    let rows = query_all_releases(conn)?;
-    for row in rows {
-        if !is_valid_archive_filename(&row.archive_filename) {
-            return Err(AppError::Storage(format!(
-                "corrupt archive_filename '{}' in SQLite for {}@{}",
-                row.archive_filename, row.name, row.version
-            )));
-        }
-        let blob_path = blobs_dir.join(&row.archive_filename);
-        let meta = fs::metadata(&blob_path).map_err(|err| {
-            AppError::Storage(format!(
-                "startup reconciliation failed: missing blob '{}' for {}@{}: {err}",
-                blob_path.display(),
-                row.name,
-                row.version
-            ))
-        })?;
-        if !meta.is_file() {
-            return Err(AppError::Storage(format!(
-                "startup reconciliation failed: '{}' is not a regular file",
-                blob_path.display()
-            )));
-        }
-        if meta.len() != row.size_bytes {
-            return Err(AppError::Storage(format!(
-                "startup reconciliation failed: blob '{}' has size {} bytes, expected {} bytes",
-                blob_path.display(),
-                meta.len(),
-                row.size_bytes
-            )));
-        }
-    }
-    Ok(())
-}
-
-fn current_rfc3339_utc() -> Result<String, AppError> {
+pub(crate) fn current_rfc3339_utc() -> Result<String, AppError> {
     let now = OffsetDateTime::now_utc()
         .replace_nanosecond(0)
         .map_err(|err| AppError::Internal(format!("invalid nanosecond truncation: {err}")))?;
