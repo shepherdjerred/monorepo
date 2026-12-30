@@ -82,7 +82,7 @@ try {
         # Windows PowerShell surfaces native stderr as error records in a pipe.
         # Preserve those lines and use the native exit code to judge the result.
         $ErrorActionPreference = 'Continue'
-        & $winget upgrade --id $id --exact --source winget --scope machine --disable-interactivity --accept-package-agreements --accept-source-agreements 2>&1 |
+        & $winget upgrade --id $id --exact --source winget --scope machine --silent --disable-interactivity --accept-package-agreements --accept-source-agreements 2>&1 |
             ForEach-Object { Add-Content -LiteralPath $TranscriptPath -Value "    $_" -ErrorAction Stop }
         $code = $LASTEXITCODE
         $ErrorActionPreference = 'Stop'

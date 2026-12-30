@@ -157,8 +157,8 @@ directly via `~/.local/bin/bun.exe`) to keep this PC up to date:
    from `packages.yaml` (minus `upgrade_exclude`), and refreshes `~/.local/bin`
    shims if a portable CLI upgraded. A non-elevated run finishes user-scope
    WinGet work, then requests UAC once for eligible machine-scope packages.
-   The elevated pass writes a separate transcript under
-   `~/.local/state/dotfiles-update`. Declining UAC or running without an
+   The elevated pass requests silent installers and writes a transcript
+   under `~/.local/state/dotfiles-update`. Declining UAC or running without an
    interactive Windows session leaves those packages pending.
 3. In parallel, runs `mise upgrade`, the full MSYS2 package upgrade, Fish
    maintenance, direct updaters for non-winget agent
