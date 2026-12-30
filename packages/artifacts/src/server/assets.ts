@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 export type StaticAsset = {
   bytes: Uint8Array<ArrayBuffer>;
@@ -68,7 +69,7 @@ export async function buildBridge(
     const raw = await Bun.file(path.resolve(prebuiltPath)).text();
     return await finalizeBridge(raw, appOrigin);
   }
-  const entry = new URL("../bridge/bridge.ts", import.meta.url).pathname;
+  const entry = fileURLToPath(new URL("../bridge/bridge.ts", import.meta.url));
   const result = await Bun.build({
     entrypoints: [entry],
     target: "browser",
@@ -90,8 +91,9 @@ export type ViewerAssets = {
   get: (file: string) => Promise<StaticAsset | undefined>;
 };
 
-const MERMAID_ENTRY = new URL("../viewer/mermaid-viewer.ts", import.meta.url)
-  .pathname;
+const MERMAID_ENTRY = fileURLToPath(
+  new URL("../viewer/mermaid-viewer.ts", import.meta.url),
+);
 
 /**
  * Bundles the self-hosted Mermaid viewer on first request (it is large) and

@@ -1,7 +1,13 @@
 import { createArtifacts } from "./artifacts.ts";
 import { createBoards } from "./boards.ts";
+import { createEvents } from "./events.ts";
 import { createFeedback } from "./feedback.ts";
 import { createInbox } from "./inbox.ts";
+import {
+  listArtifactsPage,
+  listBoardsPage,
+  listThreadsPage,
+} from "./list-pages.ts";
 import { createMaintenance } from "./maintenance.ts";
 import { createState } from "./state.ts";
 import { createThreads } from "./threads.ts";
@@ -21,6 +27,15 @@ export function createServices(deps: Deps) {
     deps,
     boards: createBoards(deps),
     artifacts: createArtifacts(deps),
+    events: createEvents(deps),
+    pages: {
+      boards: (input: Parameters<typeof listBoardsPage>[1]) =>
+        listBoardsPage(deps, input),
+      artifacts: (input: Parameters<typeof listArtifactsPage>[1]) =>
+        listArtifactsPage(deps, input),
+      threads: (input: Parameters<typeof listThreadsPage>[1]) =>
+        listThreadsPage(deps, input),
+    },
     state: createState(deps),
     threads: createThreads(deps),
     feedback: createFeedback(deps),

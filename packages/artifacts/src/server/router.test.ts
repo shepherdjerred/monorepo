@@ -8,11 +8,16 @@ it("loads the router module: no procedure uses a name tRPC reserves", async () =
   expect(procedures).toEqual(
     expect.arrayContaining([
       "boards.list",
+      "boards.listPage",
       "artifacts.get",
+      "artifacts.listPage",
       "versions.rotateToken",
+      "threads.listPage",
       "threads.reply",
       "feedback.claim",
       "inbox.list",
+      "events.list",
+      "events.live",
       "maintenance.cleanup",
     ]),
   );

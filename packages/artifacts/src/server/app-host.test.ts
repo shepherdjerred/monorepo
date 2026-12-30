@@ -37,8 +37,11 @@ describe("app host: identity", () => {
       for (const path of [
         "/",
         "/trpc/boards.list",
+        "/trpc/events.live",
         "/agent/SKILL.md",
         "/api/uploads",
+        "/api/events/stream",
+        "/api/feedback/stream",
       ]) {
         const response = await get(path, { login, headers: navigation });
         expect(response.status, `${String(login)} ${path}`).toBe(403);
