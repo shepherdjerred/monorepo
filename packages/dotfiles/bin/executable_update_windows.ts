@@ -305,7 +305,7 @@ export async function main(
       summary.pending.push(...winget.pending);
       if (winget.failures.length > 0) {
         summary.failures.push(
-          `Winget upgrades failed for ${winget.failures.length.toString()} package(s):\n${winget.failures.join("\n")}`,
+          `WinGet upgrades failed:\n${winget.failures.join("\n")}`,
         );
       } else if (winget.pending.length === 0) {
         summary.completed.push("WinGet packages");

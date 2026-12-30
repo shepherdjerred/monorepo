@@ -24,6 +24,7 @@ const POWERSHELL = String.raw`C:\Windows\System32\WindowsPowerShell\v1.0\powersh
 
 const LAUNCH = String.raw`
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $sessionId = (Get-Process -Id $PID).SessionId
 $desktop = Get-Process -Name explorer -ErrorAction SilentlyContinue |
     Where-Object { $_.SessionId -eq $sessionId } | Select-Object -First 1
@@ -125,7 +126,15 @@ export async function runElevatedWinget(
     [transcript, `$WorkerCommand = '${worker}'`, LAUNCH].join("\n"),
   );
   const subprocess = Bun.spawn(
-    [POWERSHELL, "-NoProfile", "-NonInteractive", "-EncodedCommand", launcher],
+    [
+      POWERSHELL,
+      "-NoProfile",
+      "-NonInteractive",
+      "-OutputFormat",
+      "Text",
+      "-EncodedCommand",
+      launcher,
+    ],
     {
       stdin: "ignore",
       stdout: "ignore",

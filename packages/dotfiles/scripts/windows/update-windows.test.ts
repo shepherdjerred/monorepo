@@ -545,7 +545,7 @@ chezmoi    twpayne.chezmoi 2.73.0  2.74.2  winget
   };
 
   await expect(main(wrappedDeps, parseCliArgs([]))).rejects.toThrow(
-    "Winget upgrades failed for 1 package(s)",
+    "WinGet upgrades failed",
   );
   // Still upgraded GitHub.cli and ran mise upgrade despite twpayne.chezmoi failing.
   expect(
@@ -732,7 +732,7 @@ GitHub CLI GitHub.cli 2.93.0  2.106.1 winget
   });
 
   await expect(main(deps, parseCliArgs([]))).rejects.toThrow(
-    "Winget upgrades failed for 1 package(s)",
+    "WinGet upgrades failed",
   );
   expect(ranCommands).toContainEqual({
     executable: "winget",
