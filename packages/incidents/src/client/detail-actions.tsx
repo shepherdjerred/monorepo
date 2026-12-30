@@ -9,6 +9,7 @@ import {
   Fieldset,
   FormActions,
   Textarea,
+  toast,
 } from "@shepherdjerred/console-ui";
 import { CheckCircle2Icon, LinkIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
@@ -24,6 +25,7 @@ import {
 } from "#client/format.ts";
 import { required, type ActionProps } from "#client/detail-command.tsx";
 import { ActionDialog, errorMessage, formText } from "#client/ui.tsx";
+import { draftKeyFor, useSessionDraft } from "#client/war-room.tsx";
 
 export function StatusControl({
   incident,
@@ -124,7 +126,9 @@ export function UpdateComposer({
   run,
   report,
 }: ActionProps): React.JSX.Element {
-  const [body, setBody] = useState("");
+  const [body, setBody, clearDraft] = useSessionDraft(
+    draftKeyFor(incident.identifier),
+  );
   const [pending, setPending] = useState(false);
 
   const submit = async (text: string) => {
@@ -137,10 +141,11 @@ export function UpdateComposer({
         expectedRevision: incident.revision,
         body: text,
       });
-      setBody("");
+      clearDraft();
       report({ tone: "ok", text: "Update posted." });
+      toast.notify(`Update posted to ${incident.identifier}`);
     } catch (error: unknown) {
-      // The draft stays in the box, so a stale-revision retry loses nothing.
+      // The draft stays in state and sessionStorage, so a retry loses nothing.
       report({ tone: "error", text: errorMessage(error) });
     } finally {
       setPending(false);
@@ -162,11 +167,26 @@ export function UpdateComposer({
             {(control) => (
               <Textarea
                 {...control}
+                data-incident-update-composer=""
                 rows={3}
                 required
+                placeholder="Share what changed, what was checked, or next steps… (⌘/Ctrl+Enter to post)"
                 value={body}
                 onChange={(event) => {
                   setBody(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (
+                    !pending &&
+                    (event.metaKey || event.ctrlKey) &&
+                    event.key === "Enter"
+                  ) {
+                    const text = body.trim();
+                    if (text !== "") {
+                      event.preventDefault();
+                      void submit(text);
+                    }
+                  }
                 }}
               />
             )}

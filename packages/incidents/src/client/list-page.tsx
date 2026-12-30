@@ -1,12 +1,12 @@
 import {
   ButtonLink,
-  Chip,
   Field,
   FigureStrip,
   FilterBar,
   NavTabs,
   Section,
   State,
+  ToastProvider,
   type Figure,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
@@ -17,6 +17,7 @@ import { useMemo } from "react";
 import {
   RouterLink,
   routerHrefLink,
+  useConsolePaletteNavigate,
   useRouteSearch,
   useSearchUpdate,
 } from "@shepherdjerred/console-client";
@@ -31,23 +32,13 @@ import {
   IncidentLoadError,
   IncidentRefreshWarning,
 } from "#client/data-status.tsx";
-import {
-  describeCommand,
-  formatAge,
-  KIND_LABEL,
-  sortIncidents,
-  systemLabel,
-} from "#client/format.ts";
+import { describeCommand, sortIncidents, systemLabel } from "#client/format.ts";
+import { IncidentTable } from "#client/incident-table.tsx";
 import { ALL_KINDS, incidentListSearch } from "#client/list-search.ts";
 import { useIncidentStream, useNow } from "#client/live.ts";
 import { INCIDENTS_BASE_PATH, incidentPath } from "#client/paths.ts";
-import {
-  ActingAs,
-  IncidentsHeading,
-  IncidentStateCells,
-  IncidentTableFrame,
-  LiveStatus,
-} from "#client/ui.tsx";
+import { ActingAs, IncidentsHeading, LiveStatus } from "#client/ui.tsx";
+import { IncidentShortcutHost } from "#client/war-room.tsx";
 import "./incidents.css";
 
 export type ListPreset = "open" | "maintenance" | "history";
@@ -155,78 +146,6 @@ export function ViewTabs({
   );
 }
 
-export function IncidentTable({
-  incidents,
-  nowMs,
-  caption,
-}: {
-  readonly incidents: readonly IncidentSummary[];
-  readonly nowMs: number;
-  /** The table's accessible name. */
-  readonly caption: string;
-}): React.JSX.Element {
-  if (incidents.length === 0)
-    return <State kind="empty">No incidents match these filters.</State>;
-  return (
-    <IncidentTableFrame
-      caption={caption}
-      trailingHead={
-        <>
-          <th scope="col" className="ui-num">
-            Firing
-          </th>
-          <th scope="col" className="ui-num">
-            Affected
-          </th>
-          <th scope="col" className="ui-num">
-            Age
-          </th>
-        </>
-      }
-    >
-      <tbody>
-        {incidents.map((incident) => (
-          <tr key={incident.id} data-open={isOpenStatus(incident.status)}>
-            <th scope="row" data-wrap>
-              <RouterLink
-                className="ui-row-link"
-                href={incidentPath(incident.number)}
-              >
-                <span className="ui-mono ui-muted">{incident.identifier}</span>{" "}
-                <span
-                  className={
-                    isOpenStatus(incident.status) ? undefined : "ui-muted"
-                  }
-                >
-                  {incident.title}
-                </span>
-              </RouterLink>
-              {incident.kind === "maintenance" ? (
-                <>
-                  {" "}
-                  <Chip>{KIND_LABEL.maintenance}</Chip>
-                </>
-              ) : null}
-            </th>
-            <IncidentStateCells incident={incident} nowMs={nowMs} />
-            <td data-label="Firing signals" className="ui-num">
-              {incident.firingSignals}
-            </td>
-            <td data-label="Affected" className="ui-num">
-              {incident.affectedCount}
-            </td>
-            <td data-label="Age" className="ui-num">
-              <time dateTime={incident.declaredAt}>
-                {formatAge(incident.declaredAt, nowMs)}
-              </time>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </IncidentTableFrame>
-  );
-}
-
 type FilterKey = "kind" | "state" | "system";
 
 function ListFilters({
@@ -304,6 +223,7 @@ function ListFilters({
 function ListPage({ preset }: { readonly preset: ListPreset }) {
   const params = useRouteSearch(incidentListSearch);
   const update = useSearchUpdate();
+  const navigate = useConsolePaletteNavigate();
   const filter = useMemo(() => listFilter(preset, params), [preset, params]);
   const listQuery = useQuery(incidentListQuery(filter));
   const incidents = Loaded.map(
@@ -328,81 +248,103 @@ function ListPage({ preset }: { readonly preset: ListPreset }) {
   const stream = useIncidentStream(null, items !== null);
 
   return (
-    <main>
-      <title>{`${title} · Hub`}</title>
-      <IncidentsHeading
-        title="Incidents"
-        tabs={<ViewTabs current={preset} />}
-        meta={items === null ? undefined : <LiveStatus snapshot={stream} />}
-      >
-        {viewerValue !== undefined && (
-          <ButtonLink
-            variant="primary"
-            render={<RouterLink href={`${INCIDENTS_BASE_PATH}/new`} />}
-          >
-            <PlusIcon aria-hidden="true" />
-            Declare incident
-          </ButtonLink>
-        )}
-      </IncidentsHeading>
-      {viewer.status === "error" && items !== null && (
-        <IncidentLoadError
-          message={`Could not verify incident actions. ${Loaded.messageOf(viewer.errors[0].error)}`}
-          fetching={viewer.fetching}
-          retry={() => {
-            void viewerQueryResult.refetch();
-          }}
-        />
-      )}
-      {items !== null && <FigureStrip figures={listFigures(items, nowMs)} />}
-      <Section title={title} count={items === null ? undefined : items.length}>
-        <ListFilters
-          filter={filter}
-          onChange={change}
-          onReset={
-            hasOverrides
-              ? () => {
-                  update(
-                    { kind: undefined, state: undefined, system: undefined },
-                    { replace: true },
-                  );
-                }
-              : null
-          }
-          end={
-            viewerValue === undefined ? undefined : (
-              <ActingAs viewer={viewerValue} actor={actingActor(viewerValue)} />
-            )
-          }
-        />
-        <LoadingBlock
-          values={{ incidents }}
-          fallback={<State kind="loading">Loading incidents…</State>}
-          renderError={(errors) => (
-            <IncidentLoadError
-              message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
-              fetching={incidents.fetching}
-              retry={() => {
-                void listQuery.refetch();
-              }}
-            />
-          )}
+    <ToastProvider>
+      <IncidentShortcutHost
+        mode="list"
+        onDeclare={() => {
+          navigate(`${INCIDENTS_BASE_PATH}/new`);
+        }}
+      />
+      <main>
+        <title>{`${title} · Hub`}</title>
+        <IncidentsHeading
+          title="Incidents"
+          tabs={<ViewTabs current={preset} />}
+          meta={items === null ? undefined : <LiveStatus snapshot={stream} />}
         >
-          {({ incidents: rows }, meta) => (
-            <>
-              <IncidentRefreshWarning
-                errors={
-                  meta.errors.length === 0 && viewer.status === "degraded"
-                    ? viewer.errors
-                    : meta.errors
-                }
-              />
-              <IncidentTable incidents={rows} nowMs={nowMs} caption={title} />
-            </>
+          {viewerValue !== undefined && (
+            <ButtonLink
+              variant="primary"
+              render={<RouterLink href={`${INCIDENTS_BASE_PATH}/new`} />}
+            >
+              <PlusIcon aria-hidden="true" />
+              Declare incident
+            </ButtonLink>
           )}
-        </LoadingBlock>
-      </Section>
-    </main>
+        </IncidentsHeading>
+        {viewer.status === "error" && items !== null && (
+          <IncidentLoadError
+            message={`Could not verify incident actions. ${Loaded.messageOf(viewer.errors[0].error)}`}
+            fetching={viewer.fetching}
+            retry={() => {
+              void viewerQueryResult.refetch();
+            }}
+          />
+        )}
+        {items !== null && <FigureStrip figures={listFigures(items, nowMs)} />}
+        <Section
+          title={title}
+          count={items === null ? undefined : items.length}
+        >
+          <ListFilters
+            filter={filter}
+            onChange={change}
+            onReset={
+              hasOverrides
+                ? () => {
+                    update(
+                      { kind: undefined, state: undefined, system: undefined },
+                      { replace: true },
+                    );
+                  }
+                : null
+            }
+            end={
+              viewerValue === undefined ? undefined : (
+                <ActingAs
+                  viewer={viewerValue}
+                  actor={actingActor(viewerValue)}
+                />
+              )
+            }
+          />
+          <LoadingBlock
+            values={{ incidents }}
+            fallback={<State kind="loading">Loading incidents…</State>}
+            renderError={(errors) => (
+              <IncidentLoadError
+                message={`Incidents are unavailable: ${Loaded.messageOf(errors[0].error)}`}
+                fetching={incidents.fetching}
+                retry={() => {
+                  void listQuery.refetch();
+                }}
+              />
+            )}
+          >
+            {({ incidents: rows }, meta) => (
+              <>
+                <IncidentRefreshWarning
+                  errors={
+                    meta.errors.length === 0 && viewer.status === "degraded"
+                      ? viewer.errors
+                      : meta.errors
+                  }
+                />
+                <IncidentTable
+                  incidents={rows}
+                  nowMs={nowMs}
+                  caption={title}
+                  exportFilename={`incidents-${preset}`}
+                  onRowOpen={(incident) => {
+                    navigate(incidentPath(incident.number));
+                  }}
+                />
+              </>
+            )}
+          </LoadingBlock>
+        </Section>
+      </main>
+    </ToastProvider>
   );
 }
 
