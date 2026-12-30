@@ -38,6 +38,7 @@ model SupportCase {
   events       SupportEvent[]
   receipts     SupportWriteReceipt[]
   deliveries   SupportDelivery[]
+  scoutHistory ScoutLegacyHistory?
 
   @@unique([product, environment, channel, conversationId])
   @@index([product, state, number])
@@ -45,6 +46,23 @@ model SupportCase {
   @@index([state, dueAt])
   @@index([trackerId])
   @@map("support_cases")
+}
+
+model ScoutLegacyHistory {
+  caseNumber  Int         @id @map("case_number")
+  muted       Boolean
+  metadata    Json
+  supportCase SupportCase @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+
+  @@map("scout_legacy_history")
+}
+
+model ScoutLegacyImport {
+  environment String   @id
+  digest      String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("scout_legacy_imports")
 }
 
 model SupportMessage {

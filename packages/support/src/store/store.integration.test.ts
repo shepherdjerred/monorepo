@@ -9,6 +9,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { PrismaClient } from "#prisma/client.ts";
 import {
   AdapterCaseSchema,
+  caseId,
   DraftSchema,
   InboundSchema,
   ListSchema,
@@ -17,6 +18,10 @@ import {
   type WriteReceipt,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { SupportStore } from "./index.ts";
+import {
+  importScoutHistory,
+  inspectScoutHistory,
+} from "./migration/scout-import.ts";
 
 const packageRoot = path.resolve(import.meta.dirname, "../..");
 let drop: (() => Promise<void>) | undefined;
@@ -90,6 +95,151 @@ function created(result: IngressResult): WriteReceipt {
 function write({ id, revision }: WriteReceipt) {
   return { id, expectedRevision: revision, requestId: crypto.randomUUID() };
 }
+
+test("imports Scout history once without sending or exposing private attachment references", async () => {
+  if (db === undefined) throw new Error("Expected Support database");
+  const createdAt = "2026-10-04T01:02:03.000Z";
+  const repliedAt = "2026-10-05T01:02:03.000Z";
+  const discordId = "100000000000000001";
+  const conversationId = "synthetic-scout-history";
+  const visibility = "requester-and-operator";
+  const baseMessage = {
+    conversationId,
+    discordId,
+    discordUsername: "Synthetic user",
+    authorDiscordId: null,
+    serverId: null,
+    rating: null,
+    source: "WEB",
+    context: {},
+    submissionId: null,
+    discordMessageId: null,
+    discordChannelId: null,
+    readAt: repliedAt,
+    deliveryStatus: null,
+    deliveryCompletedAt: null,
+    visibility,
+  };
+  const snapshot = {
+    version: 1,
+    environment: "beta",
+    conversations: [
+      {
+        id: conversationId,
+        discordId,
+        username: "Synthetic user",
+        status: "WAITING_ON_USER",
+        category: "BUG",
+        muted: true,
+        userReadAt: repliedAt,
+        userReadMessageId: 2,
+        createdAt,
+        lastMessageAt: repliedAt,
+        visibility,
+      },
+    ],
+    messages: [
+      {
+        ...baseMessage,
+        id: 2,
+        direction: "OUTBOUND",
+        body: "Historical reply",
+        createdAt: repliedAt,
+        deliveryStatus: "SENT",
+        deliveryCompletedAt: repliedAt,
+      },
+      {
+        ...baseMessage,
+        id: 1,
+        direction: "INBOUND",
+        body: "Historical report",
+        createdAt,
+      },
+    ],
+    attachments: [
+      {
+        id: "synthetic-screenshot",
+        conversationId,
+        feedbackId: 1,
+        name: "fixture.png",
+        contentType: "image/png",
+        size: 1024,
+        digest: null,
+        objectKey: "private/key",
+        status: "STORED",
+        createdAt,
+        visibility,
+      },
+    ],
+    throttles: [],
+    jobs: [],
+  };
+  const report = inspectScoutHistory(snapshot);
+  await expect(importScoutHistory(db, snapshot, "wrong")).rejects.toThrow(
+    "changed after inspection",
+  );
+  const attempts = await Promise.all([
+    importScoutHistory(db, snapshot, report.digest),
+    importScoutHistory(db, snapshot, report.digest),
+  ]);
+  expect(attempts.filter((attempt) => attempt.created)).toHaveLength(1);
+  const cases = await db.supportCase.findMany({
+    where: { conversationId: `discord:${discordId}` },
+    include: { scoutHistory: true, deliveries: true },
+  });
+  expect(cases).toHaveLength(1);
+  const [row] = cases;
+  if (row === undefined) throw new Error("Expected imported case");
+  expect(row).toMatchObject({
+    kind: "bug",
+    revision: 2,
+    lastInboundRevision: 1,
+    deliveries: [],
+    scoutHistory: { muted: true },
+  });
+  const request = AdapterCaseSchema.parse({
+    ...scout,
+    environment: "beta",
+    channel: "scout-web",
+    requesterId: `discord:${discordId}`,
+    id: caseId(row.number),
+  });
+  const history = await store.requesterGet(request);
+  expect(history.state).toBe("waiting-on-customer");
+  expect(history.updatedAt).toBe(repliedAt);
+  expect(
+    history.messages.map(({ kind, body, createdAt: stamp }) => ({
+      kind,
+      body,
+      stamp,
+    })),
+  ).toEqual([
+    { kind: "inbound", body: "Historical report", stamp: createdAt },
+    { kind: "reply", body: "Historical reply", stamp: repliedAt },
+  ]);
+  expect(JSON.stringify(row.scoutHistory)).not.toContain("private/key");
+  expect(JSON.stringify(history)).not.toContain("synthetic-screenshot");
+  await expect(
+    store.requesterGet({ ...request, requesterId: "other" }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(
+    store.approve(operator, {
+      ...write({ id: request.id, revision: row.revision }),
+      body: "New reply",
+    }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  const revisedSnapshot = {
+    ...snapshot,
+    messages: [
+      { ...snapshot.messages[0], body: "A different reply" },
+      snapshot.messages[1],
+    ],
+  };
+  const revised = inspectScoutHistory(revisedSnapshot);
+  await expect(
+    importScoutHistory(db, revisedSnapshot, revised.digest),
+  ).rejects.toThrow("already been imported");
+});
 
 test("deduplicates concurrent intake and rejects a mismatched event retry", async () => {
   const report = reception();
