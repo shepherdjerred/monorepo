@@ -22,12 +22,17 @@ describe("application image inputs", () => {
     const cache =
       "type=registry,ref=docker.io/shepherdjerred/streambot:buildcache";
     const local = renderBakeConfig().target["streambot"];
+    const disabled = renderBakeConfig({ PUSH_CACHE: "false" }).target[
+      "streambot"
+    ];
     const exporting = renderBakeConfig({ PUSH_CACHE: "true" }).target[
       "streambot"
     ];
     expect(local?.["cache-from"]).toEqual([cache]);
+    expect(disabled?.["cache-from"]).toEqual([cache]);
     expect(exporting?.["cache-from"]).toEqual([cache]);
     expect(local?.["cache-to"]).toEqual([]);
+    expect(disabled?.["cache-to"]).toEqual([]);
     expect(exporting?.["cache-to"]).toEqual([
       `${cache},mode=min,image-manifest=true`,
     ]);
