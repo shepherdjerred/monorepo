@@ -531,7 +531,7 @@
         "packages/feeds": 1,
         "packages/finance": 1,
         "packages/flags": 1,
-        "packages/golink": 1,
+        "packages/golink": 2,
         "packages/homelab": 2,
         "packages/incidents": 3,
         "packages/llm-gateway": 24,

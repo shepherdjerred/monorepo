@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "#generated/prisma/client.ts";
 import { createPrismaManualLinkRepository } from "#infrastructure/db.ts";
 import {
+  AuditHistoryResponseSchema,
   LinkItemSchema,
   LinksDirectoryResponseSchema,
 } from "#shared/contract.ts";
@@ -168,10 +169,45 @@ describe("golink PostgreSQL integration", () => {
     expect(docsEntry?.clicks).toBe(1);
     expect(docsEntry?.lastClickedAt).not.toBeNull();
 
-    const deleteRes = await app.request("http://go.local/api/links/router", {
-      method: "DELETE",
-    });
+    const deleteRes = await app.request(
+      "http://go.local/api/links/router",
+      {
+        method: "DELETE",
+        headers: { "Tailscale-User-Login": "jerred@sjer.red" },
+      },
+      { peerAddress: "127.0.0.1" },
+    );
     expect(deleteRes.status).toBe(200);
     expect(await repo.findByShort("router")).toBeNull();
+
+    const historyRes = await app.request(
+      "http://go.local/api/links/history?limit=1",
+    );
+    expect(historyRes.status).toBe(200);
+    const historyPage1 = AuditHistoryResponseSchema.parse(
+      await historyRes.json(),
+    );
+    expect(historyPage1.events).toHaveLength(1);
+    expect(historyPage1.events[0]).toMatchObject({
+      short: "router",
+      action: "deleted",
+      actor: "jerred@sjer.red",
+    });
+    expect(historyPage1.nextCursor).toBeTypeOf("number");
+
+    const historyPage2Res = await app.request(
+      `http://go.local/api/links/history?limit=1&cursor=${String(historyPage1.nextCursor)}`,
+    );
+    expect(historyPage2Res.status).toBe(200);
+    const historyPage2 = AuditHistoryResponseSchema.parse(
+      await historyPage2Res.json(),
+    );
+    expect(historyPage2.events).toHaveLength(1);
+    expect(historyPage2.events[0]).toMatchObject({
+      short: "docs",
+      action: "created",
+      actor: "jerred@sjer.red",
+    });
+    expect(historyPage2.nextCursor).toBeNull();
   });
 });

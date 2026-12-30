@@ -2,7 +2,9 @@ import {
   createConsoleTRPCClient,
   createConsoleTRPCReact,
 } from "@shepherdjerred/console-client";
+import type { QueryClient } from "@tanstack/react-query";
 import { TRPCClientError } from "@trpc/client";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { z } from "zod";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 
@@ -10,6 +12,54 @@ export const { TRPCProvider, useTRPC } = createConsoleTRPCReact<AppRouter>();
 
 export function createGolinkTRPCClient() {
   return createConsoleTRPCClient<AppRouter>();
+}
+
+/**
+ * Keeps open Golink console sessions in sync with writes from other tabs or
+ * REST/tRPC callers via the `events.changes` SSE stream, resyncing after a
+ * dropped connection recovers.
+ */
+export function connectGolinkLiveUpdates(
+  queryClient: QueryClient,
+  trpcClient: ReturnType<typeof createGolinkTRPCClient>,
+): () => void {
+  const { links } = createTRPCOptionsProxy<AppRouter>({
+    client: trpcClient,
+    queryClient,
+  });
+  const listFilter = links.list.queryFilter();
+  const historyFilter = links.history.queryFilter();
+  const refreshLinks = (): void => {
+    void queryClient.invalidateQueries(listFilter);
+    void queryClient.invalidateQueries(historyFilter);
+  };
+
+  let disconnected = false;
+  const sub = trpcClient.events.changes.subscribe(undefined, {
+    onData: refreshLinks,
+    onConnectionStateChange: ({ state, error }) => {
+      switch (state) {
+        case "connecting": {
+          if (error !== null) disconnected = true;
+          break;
+        }
+        case "pending": {
+          if (disconnected) {
+            disconnected = false;
+            refreshLinks();
+          }
+          break;
+        }
+        case "idle": {
+          break;
+        }
+      }
+    },
+  });
+
+  return () => {
+    sub.unsubscribe();
+  };
 }
 
 const ErrorDataSchema = z.object({

@@ -1,6 +1,7 @@
 import path from "node:path";
 import {
   createConsoleServer,
+  IdentityRejectedError,
   identityOf,
   LOOPBACK_PROXIES,
   readConsoleIndex,
@@ -20,11 +21,13 @@ import {
   type GolinkMetrics,
 } from "#infrastructure/telemetry.ts";
 import {
+  AuditHistoryInputSchema,
   normalizeShortSlug,
   RESERVED_SLUGS,
   UpsertManualLinkInputSchema,
   validateShortSlug,
 } from "#shared/contract.ts";
+import { GolinkChangeBus } from "./change-bus.ts";
 import {
   createLinksService,
   LinksError,
@@ -40,6 +43,7 @@ export type GolinkAppDeps = {
   readonly dynamicAliasesEnabled: () => Promise<boolean>;
   readonly writesEnabled: () => Promise<boolean>;
   readonly metrics?: GolinkMetrics;
+  readonly changes?: GolinkChangeBus;
   readonly clientRoot?: string;
   readonly port?: number;
   readonly hostname?: string;
@@ -138,6 +142,32 @@ function registerRestLinkRoutes(
     return c.json(await links.directory(viewerOf(identity)), 200);
   });
 
+  app.get("/api/links/history", async (c) => {
+    const rawShort = c.req.query("short");
+    const rawLimit = c.req.query("limit");
+    const rawCursor = c.req.query("cursor");
+    const rawBefore = c.req.query("before");
+    if (rawCursor !== undefined && rawBefore !== undefined) {
+      return c.json(
+        { error: "Specify either cursor or before, not both." },
+        400,
+      );
+    }
+    const cursorParam = rawCursor ?? rawBefore;
+    const parsed = AuditHistoryInputSchema.safeParse({
+      ...(rawShort === undefined ? {} : { short: rawShort }),
+      ...(rawLimit === undefined ? {} : { limit: Number(rawLimit) }),
+      ...(cursorParam === undefined ? {} : { cursor: Number(cursorParam) }),
+    });
+    if (!parsed.success) {
+      const message =
+        parsed.error.issues.map((issue) => issue.message).join(" ") ||
+        "Invalid audit history query.";
+      return c.json({ error: message }, 400);
+    }
+    return c.json(await links.history(parsed.data), 200);
+  });
+
   app.post("/api/links", async (c) => {
     if (!(await writesEnabled())) {
       return c.json({ error: "Golink writes are currently disabled." }, 403);
@@ -173,8 +203,9 @@ function registerRestLinkRoutes(
     if (validationError !== null) {
       return c.json({ error: validationError }, 400);
     }
+    const identity = await identityOf(c);
     try {
-      return c.json(await links.remove(short), 200);
+      return c.json(await links.remove(short, viewerOf(identity)), 200);
     } catch (error) {
       return linksErrorResponse(c, error);
     }
@@ -186,8 +217,14 @@ function registerRestLinkRoutes(
 export function createGolinkServer(deps: GolinkAppDeps): ConsoleServer {
   const tailnetDomain = deps.tailnetDomain ?? "tailnet-1a49.ts.net";
   const metrics = deps.metrics ?? createGolinkMetrics();
+  const changes = deps.changes ?? new GolinkChangeBus();
   const clientRoot = deps.clientRoot ?? DEFAULT_CLIENT_ROOT;
-  const links = createLinksService({ ...deps, tailnetDomain, metrics });
+  const links = createLinksService({
+    ...deps,
+    tailnetDomain,
+    metrics,
+    changes,
+  });
 
   const handleRedirect = async (c: GolinkContext): Promise<Response> => {
     const { short, subpath, search } = parseRedirectPath(c.req.url);
@@ -240,6 +277,44 @@ export function createGolinkServer(deps: GolinkAppDeps): ConsoleServer {
     // The in-Pod Tailscale sidecar proxies from loopback; identity headers
     // from any other peer (Prometheus, Temporal) are ignored.
     identity: [tailscaleIdentity({ trustedProxies: LOOPBACK_PROXIES })],
+    middleware: (app) => {
+      // tRPC SSE subscriptions open a 200 stream before createContext or
+      // procedure middleware runs; gate `/trpc/events.changes` here so
+      // anonymous callers receive HTTP 401/403.
+      app.use("/trpc/events.changes", async (c, next) => {
+        let identity;
+        try {
+          identity = await c.var.identity();
+        } catch (error) {
+          if (error instanceof IdentityRejectedError) {
+            return c.json(
+              {
+                error: {
+                  message: error.message,
+                  data: {
+                    code: error.status === 403 ? "FORBIDDEN" : "UNAUTHORIZED",
+                  },
+                },
+              },
+              error.status,
+            );
+          }
+          throw error;
+        }
+        if (identity.kind !== "viewer") {
+          return c.json(
+            {
+              error: {
+                message: "Authenticated Tailscale identity required.",
+                data: { code: "UNAUTHORIZED" },
+              },
+            },
+            401,
+          );
+        }
+        return next();
+      });
+    },
     metrics: {
       registry: metrics.register,
       collect: async () => {
@@ -260,7 +335,7 @@ export function createGolinkServer(deps: GolinkAppDeps): ConsoleServer {
     health: { ready: { database: async () => deps.repo.ping() } },
     trpc: {
       router: golinkRouter,
-      createContext: (input) => ({ ...input, links }),
+      createContext: (input) => ({ ...input, links, changes }),
     },
     staticDir: clientRoot,
     // `/<slug>` is a redirect, so an unknown path is never the SPA shell.
