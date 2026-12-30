@@ -526,6 +526,24 @@
       }
     },
     {
+      "name": "support-drafting",
+      "workload": "support-drafting",
+      "owner": "jerred",
+      "description": "Support operator drafts from general product questions and committed checkout excerpts",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna"],
+      "rpmLimit": 12,
+      "tpmLimit": 60000,
+      "budgets": {
+        "daily": { "softUsd": 0.25, "hardUsd": 1 },
+        "monthly": { "softUsd": 3, "hardUsd": 10 }
+      },
+      "onePassword": {
+        "item": "support-drafting-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
       "name": "orange-categorizer",
       "workload": "orange",
       "owner": "orange",
