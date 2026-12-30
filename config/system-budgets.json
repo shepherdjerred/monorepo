@@ -746,16 +746,16 @@
     "packages/security": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 14307,
-        "modules": 54,
-        "transitivePairs": 342,
-        "edgesPerModule": 3.81,
-        "exports": 384,
+        "sourceLines": 16010,
+        "modules": 61,
+        "transitivePairs": 414,
+        "edgesPerModule": 3.89,
+        "exports": 410,
         "entryPoints": 5,
         "versionedIds": 0,
         "workspaceDeps": 7
       },
-      "reason": null
+      "reason": "Requirement: MB-1143 (E28f) dry-run-first bounded retention policy (prisma-retention.ts, in-memory-retention.ts, retention-contract.ts, tRPC runRetention, and POST /admin/retention). Existing module: none exists in packages/security; retention predicates and row locks are table- and domain-specific to SecurityFinding (findings) and SecurityScan (scans) and cannot be shared across isolated per-app Prisma schemas. Deleted in exchange: nothing — justified because this adds net-new retention capability after #7778 console polish had already left only 2 exports of headroom on the growing baseline."
     },
     "packages/starlight-karma-bot": {
       "mode": "growing",

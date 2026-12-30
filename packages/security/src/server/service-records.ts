@@ -10,7 +10,16 @@ import type {
   ScanSummary,
   UpsertLearningInputSchema,
 } from "#shared/contract.ts";
-import { NotFoundError, ValidationError } from "#infrastructure/repository.ts";
+import type {
+  RunRetentionInputSchema,
+  RunRetentionResult,
+} from "#shared/retention-contract.ts";
+import {
+  NotFoundError,
+  ValidationError,
+  type ProjectRecord,
+  type PruneRetentionResult,
+} from "#infrastructure/repository.ts";
 import { buildLearningSummary, buildScanSummary } from "#server/read-model.ts";
 import {
   publishEvent,
@@ -21,12 +30,95 @@ import {
   type ServiceDeps,
 } from "#server/service-helpers.ts";
 
+const MS_PER_DAY = 86_400_000;
+const RETENTION_SAMPLE_LIMIT = 20;
+
+async function publishRetentionDeletes(
+  deps: ServiceDeps,
+  project: ProjectRecord | null,
+  result: PruneRetentionResult,
+): Promise<void> {
+  const affectedProjectIds = new Set([
+    ...result.findings.affectedProjectIds,
+    ...result.scans.affectedProjectIds,
+  ]);
+  const projectSlugs = new Map<string, string>();
+  for (const projectId of affectedProjectIds) {
+    const found =
+      project?.id === projectId
+        ? project
+        : await deps.repository.findProjectById(projectId);
+    if (found !== null) projectSlugs.set(projectId, found.slug);
+  }
+  const emitCategory = (
+    entity: "finding" | "scan",
+    projectIds: readonly string[],
+  ) => {
+    for (const projectId of projectIds) {
+      const projectSlug = projectSlugs.get(projectId);
+      if (projectSlug !== undefined) {
+        publishEvent(deps, { entity, action: "deleted", projectSlug });
+      }
+    }
+  };
+  emitCategory("finding", result.findings.affectedProjectIds);
+  emitCategory("scan", result.scans.affectedProjectIds);
+}
+
+async function runRetentionImpl(
+  deps: ServiceDeps,
+  input: RunRetentionParsed,
+): Promise<RunRetentionResult> {
+  const { repository, clock } = deps;
+  const now = clock();
+  const project =
+    input.projectSlug === undefined
+      ? null
+      : await requireProject(repository, input.projectSlug);
+  await recordActor(deps, input.actor, now);
+  const cutoff = new Date(now.getTime() - input.retentionDays * MS_PER_DAY);
+  const result = await repository.pruneRetention({
+    ...(project === null ? {} : { projectId: project.id }),
+    cutoff,
+    batchSize: input.batchSize,
+    sampleLimit: RETENTION_SAMPLE_LIMIT,
+    dryRun: input.dryRun,
+    excludeIds: input.excludeIds,
+  });
+
+  if (!input.dryRun) {
+    await publishRetentionDeletes(deps, project, result);
+  }
+
+  return {
+    dryRun: input.dryRun,
+    retentionDays: input.retentionDays,
+    cutoff: cutoff.toISOString(),
+    batchSize: input.batchSize,
+    projectSlug: project?.slug ?? null,
+    scans: {
+      eligibleCount: result.scans.eligibleCount,
+      deletedCount: result.scans.deletedCount,
+      hasMore: result.scans.hasMore,
+      sampleIds: [...result.scans.sampleIds],
+    },
+    findings: {
+      eligibleCount: result.findings.eligibleCount,
+      deletedCount: result.findings.deletedCount,
+      hasMore: result.findings.hasMore,
+      sampleIds: [...result.findings.sampleIds],
+    },
+    hasMore: result.scans.hasMore || result.findings.hasMore,
+  };
+}
+
 type ListScansParsed = z.output<typeof ListScansInputSchema>;
 type LogScanParsed = z.output<typeof LogScanInputSchema>;
 type DeleteScanParsed = z.output<typeof DeleteScanInputSchema>;
 type ListLearningsParsed = z.output<typeof ListLearningsInputSchema>;
 type UpsertLearningParsed = z.output<typeof UpsertLearningInputSchema>;
 type DeleteLearningParsed = z.output<typeof DeleteLearningInputSchema>;
+type RunRetentionParsed = z.output<typeof RunRetentionInputSchema>;
 
 export type ScansAndLearningsService = {
   readonly listScans: (input: ListScansParsed) => Promise<ScanSummary[]>;
@@ -43,6 +135,10 @@ export type ScansAndLearningsService = {
   readonly deleteLearning: (
     input: DeleteLearningParsed,
   ) => Promise<DeleteResult>;
+
+  readonly runRetention: (
+    input: RunRetentionParsed,
+  ) => Promise<RunRetentionResult>;
 };
 
 export function createScansAndLearningsService(
@@ -236,12 +332,11 @@ export function createScansAndLearningsService(
     },
 
     deleteLearning: async (input) => {
-      const now = clock();
       const existing = await repository.findLearningById(input.id);
       if (existing === null)
         throw new NotFoundError(`Learning ${input.id} not found`);
       const project = await requireProjectById(repository, existing.projectId);
-      await recordActor(deps, input.actor, now);
+      await recordActor(deps, input.actor, clock());
       await repository.deleteLearning(existing.id);
       publishEvent(deps, {
         entity: "learning",
@@ -251,5 +346,6 @@ export function createScansAndLearningsService(
       });
       return { deleted: true, id: existing.id };
     },
+    runRetention: (input) => runRetentionImpl(deps, input),
   };
 }

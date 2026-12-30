@@ -273,6 +273,32 @@ export type UpsertLearningData = {
   readonly now: Date;
 };
 
+export type PruneRetentionParams = {
+  readonly projectId?: string;
+  readonly cutoff: Date;
+  readonly batchSize: number;
+  readonly sampleLimit: number;
+  readonly dryRun: boolean;
+  readonly excludeIds: readonly string[];
+};
+
+export type PruneRetentionResult = {
+  readonly scans: {
+    readonly eligibleCount: number;
+    readonly deletedCount: number;
+    readonly hasMore: boolean;
+    readonly sampleIds: readonly string[];
+    readonly affectedProjectIds: readonly string[];
+  };
+  readonly findings: {
+    readonly eligibleCount: number;
+    readonly deletedCount: number;
+    readonly hasMore: boolean;
+    readonly sampleIds: readonly string[];
+    readonly affectedProjectIds: readonly string[];
+  };
+};
+
 export type SecurityRepository = {
   readonly ping: () => Promise<boolean>;
   readonly close: () => Promise<void>;
@@ -361,4 +387,8 @@ export type SecurityRepository = {
     data: UpsertLearningData,
   ) => Promise<LearningRecord>;
   readonly deleteLearning: (id: string) => Promise<void>;
+
+  readonly pruneRetention: (
+    params: PruneRetentionParams,
+  ) => Promise<PruneRetentionResult>;
 };

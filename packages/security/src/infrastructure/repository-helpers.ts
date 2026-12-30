@@ -28,6 +28,7 @@ export type FindingsAndRecordsMethods = Pick<
   | "findLearningById"
   | "upsertLearning"
   | "deleteLearning"
+  | "pruneRetention"
 >;
 
 export function compareFindings(

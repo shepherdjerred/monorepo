@@ -41,6 +41,10 @@ import {
   UpsertSubmoduleInputSchema,
   type ActorInput,
 } from "#shared/contract.ts";
+import {
+  RunRetentionInputSchema,
+  RunRetentionResultSchema,
+} from "#shared/retention-contract.ts";
 import { ResolveFindingRefResultSchema } from "#shared/finding-ref.ts";
 import {
   ConflictError,
@@ -247,6 +251,14 @@ export const securityRouter = t.router({
     .input(AttackSurfaceMapInputSchema)
     .output(AttackSurfaceMapSchema)
     .query(({ ctx, input }) => ctx.service.attackSurfaceMap(input.projectSlug)),
+
+  // Retention
+  runRetention: procedure
+    .input(RunRetentionInputSchema)
+    .output(RunRetentionResultSchema)
+    .mutation(({ ctx, input }) =>
+      ctx.service.runRetention(asViewer(input, ctx.viewer)),
+    ),
 });
 
 export type SecurityRouter = typeof securityRouter;

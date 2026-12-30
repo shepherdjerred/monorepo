@@ -1,3 +1,4 @@
+import { pruneInMemoryRetention } from "#infrastructure/in-memory-retention.ts";
 import type { InMemorySecurityStore } from "#infrastructure/in-memory-state.ts";
 import {
   NotFoundError,
@@ -299,5 +300,8 @@ export function createInMemoryFindingsAndRecords(
         return Promise.reject(new NotFoundError(`Learning ${id} not found`));
       return Promise.resolve();
     },
+
+    pruneRetention: (params) =>
+      Promise.resolve(pruneInMemoryRetention(store, params)),
   };
 }
