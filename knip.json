@@ -637,8 +637,7 @@
         "src/**/*.ts",
         "scripts/**/*.ts",
         "architecture-fixtures/**/*.ts"
-      ],
-      "ignoreBinaries": ["op"]
+      ]
     },
     "packages/leetcode": {
       "entry": ["src/**/*.test.ts"],
@@ -954,8 +953,6 @@
   "ignoreDependencies": ["@prisma/client-runtime-utils"],
   "ignoreBinaries": [
     "cmake",
-    "ffmpeg",
-    "ffprobe",
     "go",
     "golangci-lint",
     "helm",

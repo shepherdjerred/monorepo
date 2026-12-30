@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { once } from "node:events";
 import {
   DriverFeedEncoder,
   H264_CODEC_STRING,
@@ -10,6 +8,7 @@ import {
   type DriverFeedProcessFactory,
   type DriverFeedSourceFormat,
 } from "#src/driver-feed/encoder.ts";
+import type { DriverFeedProcess } from "#src/driver-feed/process-stdin.ts";
 import { silentLogger } from "#src/logger.ts";
 
 /** Mario Kart's SpaghettiKart output: 640x480 BGRA at 30 fps. */
@@ -184,19 +183,37 @@ describe("DriverFeedEncoder lifecycle", () => {
       process.stderr.write("ready\n");
       setInterval(() => {}, 1000);
     `;
-    let spawned: ChildProcessWithoutNullStreams | undefined;
+    let spawned: DriverFeedProcess | undefined;
     const processFactory: DriverFeedProcessFactory = () => {
-      const child = spawn(process.execPath, ["-e", script], {
-        stdio: ["pipe", "pipe", "pipe"],
+      const child = Bun.spawn([process.execPath, "-e", script], {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
         windowsHide: true,
       });
       spawned = child;
       return child;
     };
+    const ready = Promise.withResolvers<boolean>();
+    const logger = {
+      ...silentLogger,
+      error: (message: unknown, ...meta: unknown[]) => {
+        const data = meta[0];
+        if (
+          message === "driver feed ffmpeg" &&
+          typeof data === "object" &&
+          data !== null &&
+          "stderr" in data &&
+          data.stderr === "ready"
+        ) {
+          ready.resolve(true);
+        }
+      },
+    };
     const units: Buffer[] = [];
     const encoder = new DriverFeedEncoder(
       BASE,
-      silentLogger,
+      logger,
       {
         onAccessUnit: (unit) => {
           units.push(unit.bytes);
@@ -208,10 +225,9 @@ describe("DriverFeedEncoder lifecycle", () => {
     encoder.start();
     const child = spawned;
     if (child === undefined) throw new Error("test process was not spawned");
-    await once(child.stderr, "data");
-    const exited = once(child, "exit");
+    await ready.promise;
     encoder.stop();
-    await exited;
+    await child.exited;
 
     expect(units).toHaveLength(0);
     expect(encoder.running).toBe(false);

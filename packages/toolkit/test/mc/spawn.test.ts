@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -45,9 +44,11 @@ describe("awaitDaemonReady", () => {
         `await Bun.write(${JSON.stringify(markerPath)}, JSON.stringify({ parentHwnd, childHwnd }));`,
       ].join("\n");
 
-      const daemon = spawn(process.execPath, ["-e", innerScript], {
+      const daemon = Bun.spawn([process.execPath, "-e", innerScript], {
         detached: true,
-        stdio: "ignore",
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
         windowsHide: true,
       });
       daemon.unref();

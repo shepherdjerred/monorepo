@@ -3,7 +3,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
-import { spawn } from "node:child_process";
 
 type GitValidator = (command: readonly string[]) => Promise<number>;
 type ChangedFilesReader = (
@@ -57,24 +56,25 @@ export async function createTrackedSnapshot(
 ): Promise<string> {
   const snapshot = await mkdtemp(nodePath.join(tmpdir(), "gitleaks-source-"));
   try {
-    const exitCode = await new Promise<number>((resolve, reject) => {
-      const archive = spawn(
+    const archive = Bun.spawn(
+      [
         "bash",
-        [
-          "-o",
-          "pipefail",
-          "-c",
-          'git archive HEAD | tar -xf - -C "$1"',
-          "bash",
-          snapshot,
-        ],
-        { cwd: repository, stdio: "inherit", windowsHide: true },
-      );
-      archive.once("error", reject);
-      archive.once("exit", (code) => {
-        resolve(typeof code === "number" ? code : 1);
-      });
-    });
+        "-o",
+        "pipefail",
+        "-c",
+        'git archive HEAD | tar -xf - -C "$1"',
+        "bash",
+        snapshot,
+      ],
+      {
+        cwd: repository,
+        stdin: "inherit",
+        stdout: "inherit",
+        stderr: "inherit",
+        windowsHide: true,
+      },
+    );
+    const exitCode = await archive.exited;
     if (exitCode !== 0) {
       throw new Error(
         "Could not archive the committed source tree for gitleaks",

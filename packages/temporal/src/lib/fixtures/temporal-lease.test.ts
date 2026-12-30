@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -163,16 +162,15 @@ describe("attachTemporalEnvironmentLease", () => {
       ].join("\n"),
     );
 
-    const worker = spawn(process.execPath, [workerScript], {
+    const worker = Bun.spawn([process.execPath, workerScript], {
       cwd: directory,
-      stdio: "ignore",
+      env: Bun.env,
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
       windowsHide: true,
     });
-    const exitCode = await new Promise<number | null>((resolve) => {
-      worker.once("exit", (code) => {
-        resolve(code);
-      });
-    });
+    const exitCode = await worker.exited;
     expect(exitCode).toBe(2);
 
     const rawPid = await Bun.file(pidFile).text();

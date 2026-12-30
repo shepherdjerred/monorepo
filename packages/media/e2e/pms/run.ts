@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { spawn, type ChildProcess } from "node:child_process";
-import { once } from "node:events";
 import { open, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -10,9 +8,7 @@ import { createPmsWire, readPmsBootstrap, until } from "./http.ts";
 import { assertLibraryWire } from "./assertions.ts";
 import { pmsStartupErrors } from "./startup-errors.ts";
 
-async function stop(child: ChildProcess) {
-  // Spawn failure has no process group to clean. A successful spawn owns exactly this group.
-  if (child.pid === undefined) return;
+async function stop(child: Bun.Subprocess) {
   const pid = child.pid;
   const kill = (signal: NodeJS.Signals) => {
     try {
@@ -24,16 +20,11 @@ async function stop(child: ChildProcess) {
   };
   const exited =
     child.exitCode === null && child.signalCode === null
-      ? once(child, "exit")
+      ? child.exited
       : Promise.resolve();
   kill("SIGTERM");
   const timer = setTimeout(() => {
-    if (
-      child.exitCode === null &&
-      child.signalCode === null &&
-      child.pid !== undefined
-    )
-      kill("SIGKILL");
+    if (child.exitCode === null && child.signalCode === null) kill("SIGKILL");
   }, 10_000);
   try {
     await exited;
@@ -71,9 +62,11 @@ const deadline = AbortSignal.timeout(180_000);
 const wire = createPmsWire(root, deadline);
 // Same binary/environment contract as the official image's services.d/plex/run.
 // Only the child gets these paths. No existing Preferences.xml or tokens are used.
-const child = spawn("/usr/lib/plexmediaserver/Plex Media Server", [], {
+const child = Bun.spawn(["/usr/lib/plexmediaserver/Plex Media Server"], {
   detached: true,
-  stdio: ["ignore", log.fd, log.fd],
+  stdin: "ignore",
+  stdout: log.fd,
+  stderr: log.fd,
   env: {
     PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
     // The official image supplies a writable HOME; the sanitized child must retain that startup requirement.
@@ -88,10 +81,6 @@ const child = spawn("/usr/lib/plexmediaserver/Plex Media Server", [], {
     TMPDIR: transcode,
   },
   windowsHide: true,
-});
-let spawnError: Error | undefined;
-child.on("error", (error) => {
-  spawnError = error;
 });
 const report: Record<string, unknown> = {
   image: manifest.image,
@@ -110,7 +99,6 @@ try {
   await until(
     "PMS local bootstrap",
     async () => {
-      if (spawnError !== undefined) throw spawnError;
       assert.ok(
         child.exitCode === null && child.signalCode === null,
         "PMS exited during local bootstrap",
@@ -153,10 +141,7 @@ try {
   } catch (error) {
     cleanupFailures.push(error);
   }
-  const childReaped =
-    child.pid === undefined ||
-    child.exitCode !== null ||
-    child.signalCode !== null;
+  const childReaped = child.exitCode !== null || child.signalCode !== null;
   if (stopped && childReaped && failures.length > 0) {
     try {
       report["startupErrors"] = await pmsStartupErrors(

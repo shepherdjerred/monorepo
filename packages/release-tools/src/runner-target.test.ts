@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, mkdir, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
 import { Manifest } from "release-please";
 import { LocalGitHub } from "release-please/build/src/local-github.js";
 import {
@@ -21,10 +19,21 @@ import {
   type ReleasePleasePhase,
 } from "./runner.ts";
 
-const execFileAsync = promisify(execFile);
-
 async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync("git", args, { cwd });
+  const proc = Bun.spawn(["git", ...args], {
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+    windowsHide: true,
+  });
+  const stdout = await new Response(proc.stdout).text();
+  const stderr = await new Response(proc.stderr).text();
+  const code = await proc.exited;
+  if (code !== 0) {
+    throw new Error(
+      `git ${args.join(" ")} failed (${String(code)}): ${stderr}`,
+    );
+  }
   return stdout.trim();
 }
 

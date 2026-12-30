@@ -9,7 +9,6 @@ import {
 } from "vitest";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import {
   mkdtemp,
   readFile,
@@ -419,9 +418,9 @@ describe("actual active Delivery archives", () => {
 
   beforeAll(async () => {
     directory = await mkdtemp(path.join(tmpdir(), "delivery-chart-values-"));
-    execFileSync(
-      "bun",
+    const synth = Bun.spawnSync(
       [
+        "bun",
         "-e",
         `import { App } from "cdk8s";
         import { createDeliveryChart } from "./src/cdk8s-charts/platform/delivery.ts";
@@ -442,6 +441,11 @@ describe("actual active Delivery archives", () => {
       ],
       { cwd: cdk, timeout: synthTimeout, windowsHide: true },
     );
+    if (synth.exitCode !== 0) {
+      throw new Error(
+        `Delivery synthesis failed (${String(synth.exitCode)}): ${synth.stderr.toString("utf8")}`,
+      );
+    }
   }, synthTimeout);
 
   afterAll(async () => {
@@ -485,28 +489,32 @@ describe("actual active Delivery archives", () => {
           workerPoolTemplate(await readFile(manifestPath, "utf8"), name),
         ),
       );
-      expect(
-        execFileSync("tar", ["-xOf", archive, `${name}/values.yaml`], {
-          windowsHide: true,
-        }),
-      ).toEqual(values);
-      expect(
-        execFileSync("tar", ["-tzf", archive], {
-          encoding: "utf8",
-          windowsHide: true,
-        }),
-      ).not.toContain("validation.json");
-      const rendered = execFileSync(
-        "helm",
+      const valuesTar = Bun.spawnSync(
+        ["tar", "-xOf", archive, `${name}/values.yaml`],
+        { stdout: "pipe", stderr: "pipe", windowsHide: true },
+      );
+      expect(valuesTar.exitCode).toBe(0);
+      expect(valuesTar.stdout).toEqual(values);
+      const listTar = Bun.spawnSync(["tar", "-tzf", archive], {
+        stdout: "pipe",
+        stderr: "pipe",
+        windowsHide: true,
+      });
+      expect(listTar.exitCode).toBe(0);
+      expect(listTar.stdout.toString("utf8")).not.toContain("validation.json");
+      const helmResult = Bun.spawnSync(
         [
+          "helm",
           "template",
           "selected-image",
           archive,
           "--set-string",
           `${imageValueKey}=${selectedImage}`,
         ],
-        { encoding: "utf8", timeout: 30_000, windowsHide: true },
+        { stdout: "pipe", stderr: "pipe", timeout: 30_000, windowsHide: true },
       );
+      expect(helmResult.exitCode).toBe(0);
+      const rendered = helmResult.stdout.toString("utf8");
       expect(rendered.split(selectedImage)).toHaveLength(imageReferences + 1);
       expect(await readFile(path.join(chartDirectory, "values.yaml"))).toEqual(
         values,

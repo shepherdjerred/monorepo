@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import {
   chmod,
   lstat,
@@ -69,12 +68,13 @@ test("reconcile-mise-shims removes stale ~/.local/bin/mise, prunes broken shims,
     await writeFile(scriptPath, script, "utf8");
     await chmod(scriptPath, 0o755);
 
-    const first = spawnSync("bash", [scriptPath], {
+    const first = Bun.spawnSync(["bash", scriptPath], {
       env: { ...Bun.env, HOME: fakeHome, BREW_MISE_BIN: fakeBrewBin },
-      encoding: "utf8",
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
     });
-    expect(first.status).toBe(0);
+    expect(first.exitCode).toBe(0);
     await expect(lstat(staleMise)).rejects.toThrow();
     await expect(lstat(path.join(shimsDir, "bun"))).rejects.toThrow();
     await expect(lstat(path.join(shimsDir, "typeshare.exe"))).rejects.toThrow();
@@ -83,13 +83,14 @@ test("reconcile-mise-shims removes stale ~/.local/bin/mise, prunes broken shims,
     expect(firstLog.trim()).toBe("reshim --force");
 
     // Second run with clean state is a no-op and does not re-run reshim.
-    const second = spawnSync("bash", [scriptPath], {
+    const second = Bun.spawnSync(["bash", scriptPath], {
       env: { ...Bun.env, HOME: fakeHome, BREW_MISE_BIN: fakeBrewBin },
-      encoding: "utf8",
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
     });
-    expect(second.status).toBe(0);
-    expect(second.stdout.trim()).toBe("");
+    expect(second.exitCode).toBe(0);
+    expect(second.stdout.toString("utf8").trim()).toBe("");
     const secondLog = await readFile(reshimLog, "utf8");
     expect(secondLog.trim()).toBe("reshim --force");
   } finally {

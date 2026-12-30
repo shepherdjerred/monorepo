@@ -1,5 +1,3 @@
-import { spawnSync } from "node:child_process";
-
 import { describe, expect, it } from "vitest";
 
 import type { SessionTurn } from "#modules/llm/reports/schema.ts";
@@ -163,17 +161,21 @@ describe("formatMs", () => {
 
 /** The arguments that curl would get if the command were pasted into a shell. */
 function pastedArguments(command: string): string[] {
-  const shell = spawnSync(
-    "/bin/sh",
-    ["-c", String.raw`curl() { printf '%s\0' "$@"; }` + `\n${command}\n`],
+  const shell = Bun.spawnSync(
+    [
+      "/bin/sh",
+      "-c",
+      String.raw`curl() { printf '%s\0' "$@"; }` + `\n${command}\n`,
+    ],
     {
-      encoding: "utf8",
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
       env: { LLM_GATEWAY_URL: "http://gateway.test", LLM_GATEWAY_KEY: "key" },
     },
   );
-  expect(shell.stderr).toBe("");
-  return shell.stdout.split("\0").slice(0, -1);
+  expect(shell.stderr.toString("utf8")).toBe("");
+  return shell.stdout.toString("utf8").split("\0").slice(0, -1);
 }
 
 describe("buildCurl", () => {

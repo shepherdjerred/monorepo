@@ -12,7 +12,14 @@ const RESTRICTED_NODE_IMPORTS: readonly (readonly [string, string])[] = [
   ["fs", "Use Bun.file() / Bun.write() instead of Node fs."],
   ["node:fs", "Use Bun.file() / Bun.write() instead of Node fs."],
   ["fs/promises", "Use Bun.file() / Bun.write() instead of Node fs/promises."],
-  ["child_process", "Use Bun.spawn() / Bun.$ instead of Node child_process."],
+  [
+    "child_process",
+    "Use Bun.spawn() / Bun.spawnSync() (with windowsHide: true) instead of Node child_process.",
+  ],
+  [
+    "node:child_process",
+    "Use Bun.spawn() / Bun.spawnSync() (with windowsHide: true) instead of Node child_process.",
+  ],
   ["crypto", "Use Bun.CryptoHasher or Web Crypto API instead of Node crypto."],
   ["path", "Use Bun.pathToFileURL or import from 'node:path' if needed."],
 ];

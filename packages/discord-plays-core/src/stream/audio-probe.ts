@@ -1,10 +1,8 @@
-import { spawnSync } from "node:child_process";
-
 /** ffprobe a NUT file and return its opus audio stream packet count (0 if none). */
 export function probeOpusPacketCount(nutPath: string): number {
-  const probe = spawnSync(
-    "ffprobe",
+  const probe = Bun.spawnSync(
     [
+      "ffprobe",
       "-v",
       "error",
       "-select_streams",
@@ -16,9 +14,9 @@ export function probeOpusPacketCount(nutPath: string): number {
       "csv=p=0",
       nutPath,
     ],
-    { encoding: "utf8", windowsHide: true },
+    { stdout: "pipe", stderr: "pipe", windowsHide: true },
   );
-  const line = probe.stdout.trim();
+  const line = probe.stdout.toString("utf8").trim();
   if (!line.includes("opus")) return 0;
   const count = Number(line.split(",").at(-1));
   return Number.isFinite(count) ? count : 0;
@@ -29,9 +27,9 @@ export function decodeNutAudioPcm(
   nutPath: string,
   options: { channels: number; sampleRate: number; maxBuffer?: number },
 ): Buffer {
-  const dec = spawnSync(
-    "ffmpeg",
+  const dec = Bun.spawnSync(
     [
+      "ffmpeg",
       "-v",
       "error",
       "-i",
@@ -47,7 +45,8 @@ export function decodeNutAudioPcm(
       "-",
     ],
     {
-      encoding: "buffer",
+      stdout: "pipe",
+      stderr: "pipe",
       maxBuffer: options.maxBuffer ?? 64 * 1024 * 1024,
       windowsHide: true,
     },

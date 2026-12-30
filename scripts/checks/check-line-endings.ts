@@ -18,8 +18,6 @@
  *   bun scripts/checks/check-line-endings.ts          # full repo
  *   bun scripts/checks/check-line-endings.ts <files>  # specific files
  */
-import { spawnSync } from "node:child_process";
-
 type EolEntry = {
   index: string;
   workTree: string;
@@ -70,21 +68,23 @@ function main(): void {
     cmd.push("--", ...args);
   }
 
-  // maxBuffer: full repo --eol output exceeds the default 1 MiB cap.
-  const result = spawnSync("git", cmd, {
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
+  const result = Bun.spawnSync(["git", ...cmd], {
+    stdout: "pipe",
+    stderr: "pipe",
     windowsHide: true,
   });
-  if (result.status !== 0) {
+  if (result.exitCode !== 0) {
     console.error(
-      `git ls-files --eol failed (status=${String(result.status)}, signal=${String(result.signal)}): ${result.stderr}`,
+      `git ls-files --eol failed (status=${String(result.exitCode)}, signal=${String(result.signalCode)}): ${result.stderr.toString("utf8")}`,
     );
     process.exit(2);
   }
 
   // -z gives NUL-terminated records. Each record is one line.
-  const records = result.stdout.split("\0").filter((r) => r.length > 0);
+  const records = result.stdout
+    .toString("utf8")
+    .split("\0")
+    .filter((r) => r.length > 0);
   const violations: { path: string; reason: string }[] = [];
 
   for (const record of records) {

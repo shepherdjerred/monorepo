@@ -1,5 +1,3 @@
-import { spawnSync } from "node:child_process";
-
 const XCODE_DEVELOPER_DIR = "/Applications/Xcode.app/Contents/Developer";
 
 // SwiftLint crashes on the Command Line Tools that `xcode-select` may point at,
@@ -13,12 +11,14 @@ const swiftEnv = hasXcode
   : Bun.env;
 
 function runPackageScript(script: string): number {
-  const result = spawnSync(process.execPath, ["run", script], {
+  const result = Bun.spawnSync([process.execPath, "run", script], {
     env: swiftEnv,
-    stdio: "inherit",
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
     windowsHide: true,
   });
-  return result.status ?? 1;
+  return result.exitCode ?? 1;
 }
 
 // package.json scripts run in bun's shell. `if` and `>/dev/null` there are
@@ -32,11 +32,15 @@ if (swiftlint !== 0) {
   process.exit(swiftlint);
 }
 
-const swiftFormat = spawnSync("xcrun", ["--find", "swift-format"], {
-  env: swiftEnv,
-  stdio: "ignore",
-  windowsHide: true,
-});
-if (swiftFormat.status === 0) {
-  process.exit(runPackageScript("swift:format"));
+if (Bun.which("xcrun") !== null) {
+  const swiftFormat = Bun.spawnSync(["xcrun", "--find", "swift-format"], {
+    env: swiftEnv,
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+    windowsHide: true,
+  });
+  if (swiftFormat.exitCode === 0) {
+    process.exit(runPackageScript("swift:format"));
+  }
 }

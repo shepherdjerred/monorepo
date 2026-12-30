@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import {
@@ -19,6 +18,7 @@ import { withDaemonStartLock } from "@shepherdjerred/unix-socket-daemon";
 import { repoRoot } from "#lib/deployed/git.ts";
 import {
   attachRunningDaemon,
+  captureStartupStderr,
   cleanDeadDaemonFiles,
   cleanupFailedDaemonStart,
   dailyDaemonLogPath,
@@ -116,7 +116,7 @@ export function ensureMcDaemon(
       await rm(STATE_PATH, { force: true });
 
       // Pipe stderr to capture startup diagnostics until the daemon is ready or exits.
-      const child = spawn(bun, ["run", entry], {
+      const child = Bun.spawn([bun, "run", entry], {
         cwd: root,
         detached: true,
         stdio: ["ignore", "ignore", "pipe"],
@@ -129,16 +129,12 @@ export function ensureMcDaemon(
         windowsHide: true,
       });
 
-      let stderr = "";
-      child.stderr.setEncoding("utf8");
-      child.stderr.on("data", (chunk: string) => {
-        stderr += chunk;
-      });
+      const stderr = captureStartupStderr(child.stderr);
 
       try {
         const status = await awaitDaemonReady(
           () => child.exitCode,
-          () => stderr,
+          stderr.text,
         );
         assertProtocol(status);
         return { status, started: true };
@@ -151,7 +147,7 @@ export function ensureMcDaemon(
         });
         throw error;
       } finally {
-        child.stderr.destroy();
+        await stderr.cancel();
         child.unref();
       }
     },

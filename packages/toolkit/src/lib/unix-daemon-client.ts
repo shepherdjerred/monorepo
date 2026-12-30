@@ -204,3 +204,32 @@ export function shutdownUnixDaemon<
     },
   );
 }
+
+export function captureStartupStderr(
+  stream: ReadableStream<Uint8Array>,
+  maxChars = Number.POSITIVE_INFINITY,
+): { text: () => string; cancel: () => Promise<void> } {
+  let buf = "";
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  void (async () => {
+    try {
+      for (let r = await reader.read(); !r.done; r = await reader.read()) {
+        if (buf.length < maxChars)
+          buf += decoder.decode(r.value, { stream: true });
+      }
+    } catch {
+      /* cancelled */
+    }
+  })();
+  return {
+    text: () => buf,
+    cancel: async () => {
+      try {
+        await reader.cancel();
+      } catch {
+        /* closed */
+      }
+    },
+  };
+}

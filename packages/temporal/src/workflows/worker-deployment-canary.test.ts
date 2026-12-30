@@ -1,9 +1,11 @@
 import { VersioningBehavior } from "@temporalio/common";
-import { execFileSync } from "node:child_process";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
 import { describe, expect, test } from "vitest";
-import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
+import {
+  createLeasedLocalTemporalEnvironment,
+  resolveMiseTemporalExecutable,
+} from "#lib/fixtures/temporal-lease.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import { workflowBundleFor } from "#workflows/testing/test-bundle.ts";
 
@@ -77,10 +79,7 @@ describe("workerDeploymentCanaryWorkflow", () => {
       server: {
         executable: {
           type: "existing-path",
-          path: execFileSync("mise", ["which", "temporal"], {
-            encoding: "utf8",
-            windowsHide: true,
-          }).trim(),
+          path: resolveMiseTemporalExecutable(),
         },
       },
     });

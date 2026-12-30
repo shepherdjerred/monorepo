@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -41,12 +40,20 @@ function changedKeys(config: string, locks = lock) {
 test("only a matching checkout can supply documentation cache inputs", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "doc-input-"));
   try {
-    const run = (...args: string[]) =>
-      execFileSync("git", args, {
+    const run = (...args: string[]) => {
+      const result = Bun.spawnSync(["git", ...args], {
         cwd: directory,
-        encoding: "utf8",
+        stdout: "pipe",
+        stderr: "pipe",
         windowsHide: true,
-      }).trim();
+      });
+      if (result.exitCode !== 0) {
+        throw new Error(
+          `git ${args.join(" ")} failed: ${result.stderr.toString("utf8")}`,
+        );
+      }
+      return result.stdout.toString("utf8").trim();
+    };
     run("init", "--quiet", "--template=");
     run(
       "-c",

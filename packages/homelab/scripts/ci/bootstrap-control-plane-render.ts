@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -92,9 +91,9 @@ export async function renderBootstrapControlPlane(
     const archive = path.join(directory, "original.tgz");
     await Bun.write(archive, bytes, { mode: 0o600 });
     const reference = `${image.uri}:${image.version}@${image.digest}`;
-    const result = spawnSync(
-      "helm",
+    const result = Bun.spawnSync(
       [
+        "helm",
         "template",
         "delivery-control-plane",
         archive,
@@ -106,17 +105,18 @@ export async function renderBootstrapControlPlane(
       {
         cwd: directory,
         env: { PATH: Bun.env["PATH"], HOME: directory },
-        encoding: "utf8",
+        stdout: "pipe",
+        stderr: "pipe",
         timeout: 30_000,
         maxBuffer: 4 * 1024 * 1024,
         windowsHide: true,
       },
     );
-    if (result.status !== 0 || result.error !== undefined)
+    if (result.exitCode !== 0 || result.signalCode !== undefined)
       throw new Error(
         "Cannot render original qualified control-plane chart within its time/output bound",
       );
-    const manifests = parseAllDocuments(result.stdout)
+    const manifests = parseAllDocuments(result.stdout.toString("utf8"))
       .map((doc) => {
         if (doc.errors.length > 0)
           throw new Error("Original control-plane chart rendered invalid YAML");

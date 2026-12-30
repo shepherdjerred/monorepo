@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { AUDIO_CHANNELS, AUDIO_SAMPLE_RATE } from "#src/emulator/constants.ts";
 
 const BYTES_PER_SAMPLE = 2;
@@ -211,15 +210,14 @@ export function buildCalibrationReport(opts: {
 }
 
 function decode(args: readonly string[], maxBuffer: number): Uint8Array {
-  const result = spawnSync("ffmpeg", args, {
-    encoding: "buffer",
+  const result = Bun.spawnSync(["ffmpeg", ...args], {
+    stdout: "pipe",
+    stderr: "pipe",
     maxBuffer,
     windowsHide: true,
   });
-  if (result.status !== 0) {
-    throw new Error(
-      `ffmpeg decode failed: ${Buffer.from(result.stderr).toString("utf8")}`,
-    );
+  if (result.exitCode !== 0) {
+    throw new Error(`ffmpeg decode failed: ${result.stderr.toString("utf8")}`);
   }
   return new Uint8Array(result.stdout);
 }

@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 
@@ -89,25 +88,24 @@ export function findFreeLoopbackPortSync(
   const filtered = candidates.filter(
     (port) => port >= 1 && port <= 65_535 && !excludedPorts.has(port),
   );
-  const result = spawnSync(
-    process.execPath,
-    ["-e", PROBE_SCRIPT, ...filtered.map(String)],
+  const result = Bun.spawnSync(
+    [process.execPath, "-e", PROBE_SCRIPT, ...filtered.map(String)],
     {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
       windowsHide: true,
     },
   );
-  if (result.status !== 0) {
+  if (result.exitCode !== 0) {
     throw new Error(
-      `Failed to allocate a free E2E TCP port: ${result.stderr || "probe exited nonzero"}`,
+      `Failed to allocate a free E2E TCP port: ${result.stderr.toString("utf8") || "probe exited nonzero"}`,
     );
   }
-  const parsed = Number(result.stdout.trim());
+  const stdoutText = result.stdout.toString("utf8");
+  const parsed = Number(stdoutText.trim());
   if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 65_535) {
-    throw new Error(
-      `Invalid port returned by E2E port probe: "${result.stdout}"`,
-    );
+    throw new Error(`Invalid port returned by E2E port probe: "${stdoutText}"`);
   }
   return excludedPorts.has(parsed)
     ? findFreeLoopbackPortSync([parsed + 1], excludedPorts)

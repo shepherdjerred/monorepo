@@ -1,10 +1,12 @@
 import { ApplicationFailure } from "@temporalio/common";
 import { TestWorkflowEnvironment } from "@temporalio/testing";
 import { Worker } from "@temporalio/worker";
-import { execFileSync } from "node:child_process";
 import { describe, expect, test, vi } from "vitest";
 import type { ForumAnnouncement } from "@shepherdjerred/storm-forum/contracts";
-import { createLeasedLocalTemporalEnvironment } from "#lib/fixtures/temporal-lease.ts";
+import {
+  createLeasedLocalTemporalEnvironment,
+  resolveMiseTemporalExecutable,
+} from "#lib/fixtures/temporal-lease.ts";
 import {
   STORM_SEASONAL_SCHEDULE_ID,
   stormSeasonalDate,
@@ -77,10 +79,7 @@ function createSeasonalEnvironment() {
       namespace: "prod",
       executable: {
         type: "existing-path",
-        path: execFileSync("mise", ["which", "temporal"], {
-          encoding: "utf8",
-          windowsHide: true,
-        }).trim(),
+        path: resolveMiseTemporalExecutable(),
       },
     },
   });

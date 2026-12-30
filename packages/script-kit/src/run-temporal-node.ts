@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { access, constants, stat } from "node:fs/promises";
 import path from "node:path";
 import { env } from "node:process";
@@ -40,7 +39,8 @@ async function reapProcessGroup(pid: number | undefined): Promise<void> {
   signalProcessGroup(pid, "SIGKILL");
 }
 
-function exitCodeFromSignal(signal: NodeJS.Signals | null): number {
+function exitCodeFromSignal(signal: NodeJS.Signals | number | null): number {
+  if (typeof signal === "number") return 128 + signal;
   if (signal === "SIGINT") return 130;
   if (signal === "SIGTERM") return 143;
   return signal === "SIGHUP" ? 129 : 1;
@@ -57,25 +57,27 @@ export async function spawnManagedProcessGroup(
   if (executable === undefined) {
     throw new Error("spawnManagedProcessGroup requires a non-empty command.");
   }
-  const child = spawn(executable, args, {
+  const child = Bun.spawn([executable, ...args], {
     cwd: options.cwd,
     env: { ...options.env },
-    stdio: "inherit",
+    stdin: "inherit",
+    stdout: "inherit",
+    stderr: "inherit",
     detached: process.platform !== "win32",
     windowsHide: true,
   });
   const pid = child.pid;
   const forwardSigint = (): void => {
-    if (pid !== undefined) signalProcessGroup(pid, "SIGINT");
+    signalProcessGroup(pid, "SIGINT");
   };
   const forwardSigterm = (): void => {
-    if (pid !== undefined) signalProcessGroup(pid, "SIGTERM");
+    signalProcessGroup(pid, "SIGTERM");
   };
   const forwardSighup = (): void => {
-    if (pid !== undefined) signalProcessGroup(pid, "SIGHUP");
+    signalProcessGroup(pid, "SIGHUP");
   };
   const onParentExit = (): void => {
-    if (pid !== undefined) signalProcessGroup(pid, "SIGKILL");
+    signalProcessGroup(pid, "SIGKILL");
   };
 
   process.on("SIGINT", forwardSigint);
@@ -84,12 +86,10 @@ export async function spawnManagedProcessGroup(
   process.once("exit", onParentExit);
 
   try {
-    return await new Promise<number>((resolve, reject) => {
-      child.once("error", reject);
-      child.once("exit", (code, signal) => {
-        resolve(code ?? exitCodeFromSignal(signal));
-      });
-    });
+    const code = await child.exited;
+    return child.signalCode === null
+      ? code
+      : exitCodeFromSignal(child.signalCode);
   } finally {
     process.off("SIGINT", forwardSigint);
     process.off("SIGTERM", forwardSigterm);

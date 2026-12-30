@@ -14,5 +14,12 @@ export default recommended({
         "custom-rules/require-ts-extensions": "off",
       },
     },
+    {
+      // Published npm package targeting Node.js >=24, where Bun.spawn is unavailable.
+      files: ["src/chart-fetcher.ts"],
+      rules: {
+        "no-restricted-imports": "off",
+      },
+    },
   ],
 });

@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { expect, test } from "vitest";
 import { subtitleDialogue } from "./subtitle-dialogue.ts";
 import { validateSubtitle } from "./subtitle-validation.ts";
@@ -105,41 +104,48 @@ test("long unmatched cues finish through the actual parser inside an independent
   expect(await boundedParserChild(source)).toBe("parsed:20");
 });
 
-function boundedParserChild(source: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      process.execPath,
-      ["--input-type=module", "--eval", source],
-      {
-        env: {},
-        stdio: ["ignore", "pipe", "ignore"],
-        windowsHide: true,
-      },
+async function boundedParserChild(source: string): Promise<string> {
+  const child = Bun.spawn(
+    [process.execPath, "--input-type=module", "--eval", source],
+    {
+      env: {},
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "ignore",
+      windowsHide: true,
+    },
+  );
+  let output = "";
+  let failure: Error | undefined;
+  const deadline = setTimeout(() => {
+    failure ??= new Error(
+      "Actual subtitle parser exceeded its bounded child deadline",
     );
-    let output = "",
-      failure: Error | undefined;
-    const deadline = setTimeout(() => {
-      failure ??= new Error(
-        "Actual subtitle parser exceeded its bounded child deadline",
-      );
-      child.kill("SIGKILL");
-    }, PARSER_CHILD_TIMEOUT_MS);
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: unknown) => {
-      if (typeof chunk !== "string" || output.length + chunk.length > 128) {
-        failure ??= new Error("Unexpected subtitle parser child output");
-        child.kill("SIGKILL");
-      } else output += chunk;
-    });
-    child.once("error", (error) => {
-      failure ??= error;
-    });
-    child.once("close", (code) => {
-      clearTimeout(deadline);
-      if (failure === undefined && code === 0) resolve(output);
-      else {
-        reject(failure ?? new Error(output || "Subtitle parser child failed"));
+    child.kill("SIGKILL");
+  }, PARSER_CHILD_TIMEOUT_MS);
+  const decoder = new TextDecoder();
+  const readStdout = async () => {
+    try {
+      for await (const chunk of child.stdout) {
+        const text = decoder.decode(chunk, { stream: true });
+        if (output.length + text.length > 128) {
+          failure ??= new Error("Unexpected subtitle parser child output");
+          child.kill("SIGKILL");
+          break;
+        }
+        output += text;
       }
-    });
-  });
+    } catch {
+      // Stream closed on kill.
+    }
+  };
+  try {
+    const [, code] = await Promise.all([readStdout(), child.exited]);
+    if (failure === undefined && code === 0 && child.signalCode === null) {
+      return output;
+    }
+    throw failure ?? new Error(output || "Subtitle parser child failed");
+  } finally {
+    clearTimeout(deadline);
+  }
 }

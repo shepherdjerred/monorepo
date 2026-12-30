@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { withDaemonStartLock } from "@shepherdjerred/unix-socket-daemon";
@@ -241,9 +240,9 @@ export function ensureDiscordDaemon(
       }
 
       // Detached + stdio ignore: the daemon writes its own logs to LOGS_DIR.
-      const child = spawn(command, args, {
+      const child = Bun.spawn([command, ...args], {
         detached: true,
-        stdio: "ignore",
+        stdio: ["ignore", "ignore", "ignore"],
         env,
         windowsHide: true,
       });

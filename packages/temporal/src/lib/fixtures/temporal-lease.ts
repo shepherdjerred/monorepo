@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { env } from "node:process";
 import type {
   LocalTestWorkflowEnvironmentOptions,
@@ -152,6 +152,13 @@ export function reapDirectTemporalTestServerChildren(
     }
   }
   return reaped;
+}
+
+export function resolveMiseTemporalExecutable(): string {
+  return execFileSync("mise", ["which", "temporal"], {
+    encoding: "utf8",
+    windowsHide: true,
+  }).trim();
 }
 
 export async function createLeasedLocalTemporalEnvironment(
