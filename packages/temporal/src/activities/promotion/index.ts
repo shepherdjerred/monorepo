@@ -1,4 +1,5 @@
 import { Context } from "@temporalio/activity";
+import { promotionConfig } from "#config/promotion.ts";
 import { deferredProviderBudgetReason } from "#lib/agent-runner/errors.ts";
 import {
   states,
@@ -354,12 +355,16 @@ async function runWithPromotionAccount(input: {
 }
 
 async function collectPromotionDailyReport() {
-  const report = promotionReport(
-    await states(),
-    await solverSpend(),
-    undefined,
-    await readPromotionSpend(),
-  );
+  const config = await promotionConfig();
+  const enabledTargets = config.available
+    ? config.enabled
+      ? config.enabledTargets
+      : []
+    : undefined;
+  const report = promotionReport(await states(), await solverSpend(), {
+    ai: await readPromotionSpend(),
+    ...(enabledTargets === undefined ? {} : { enabledTargets }),
+  });
   const day = promotionSpendDay(new Date(Date.now() - 86_400_000));
   const sweeps = await readRedditSweepDay(promotionStore(), day);
   return await includeStormNewsReport(

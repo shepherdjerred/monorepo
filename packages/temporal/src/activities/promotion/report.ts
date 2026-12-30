@@ -119,19 +119,41 @@ function promotionReportState(state: PromotionState) {
   };
 }
 
+export type PromotionReportOptions = {
+  readonly alertFingerprint?: string;
+  readonly ai?: ReturnType<typeof promotionAiAccounting>;
+  readonly enabledTargets?: readonly string[];
+};
+
 export function promotionReport(
   states: readonly PromotionState[],
   solverMicrousd: number,
-  alertFingerprint?: string,
-  ai?: ReturnType<typeof promotionAiAccounting>,
+  alertOrOptions?: string | PromotionReportOptions,
+  legacyAi?: ReturnType<typeof promotionAiAccounting>,
 ) {
+  const options: PromotionReportOptions =
+    typeof alertOrOptions === "string" || alertOrOptions === undefined
+      ? {
+          ...(alertOrOptions === undefined
+            ? {}
+            : { alertFingerprint: alertOrOptions }),
+          ...(legacyAi === undefined ? {} : { ai: legacyAi }),
+        }
+      : alertOrOptions;
+  const { alertFingerprint, ai, enabledTargets } = options;
   const now = new Date().toISOString();
   const info = Context.current().info;
   if (info.workflowExecution === undefined)
     throw new Error("Promotion reports require a Workflow-owned Activity");
+  const enabledSet =
+    enabledTargets === undefined ? undefined : new Set(enabledTargets);
+  const isEnabled = (targetId: string): boolean =>
+    enabledSet === undefined || enabledSet.has(targetId);
   const stateDetails = states.map((state) => promotionReportState(state));
   const blocked = stateDetails.filter(({ reason }) => reason !== null);
-  const uninspected = states.filter((state) => state.checkedAt === null);
+  const uninspected = states.filter(
+    (state) => isEnabled(state.targetId) && state.checkedAt === null,
+  );
   return ReportEnvelopeV1Schema.parse({
     schemaVersion: 1,
     reportRunId:
@@ -154,26 +176,34 @@ export function promotionReport(
           ? "inconclusive"
           : "clear",
     headline: `${String(states.length)} destinations tracked; ${String(blocked.length)} blocked. Solver spending or reservations this month: $${(solverMicrousd / 1_000_000).toFixed(2)}.${ai === undefined ? "" : ` AI today: $${ai.aiUsd.toFixed(5)} recorded + $${ai.allocatedAiUsd.toFixed(5)} reviewed budget allocation; ${String(ai.unknownAi)} exact costs unknown (${String(ai.unallocatedUnknownAi)} unallocated).`}`,
-    checks: stateDetails.map(({ state, reason, retryAt }) => ({
-      id: state.targetId,
-      label: state.targetId,
-      required: true,
-      status:
-        reason === null
-          ? state.checkedAt === null
-            ? "skipped"
-            : "passed"
-          : "failed",
-      summary: [
-        reason ??
-          `${state.paused ? "Paused" : "Ready"}. Saved schedule deadline ${state.nextEligibleAt ?? "not set"}.`,
-        promotionFailureHistory(state.executionHealth),
-        retryAt === null ? null : `Backoff deadline ${retryAt}.`,
-      ]
-        .filter((part) => part !== null)
-        .join(" "),
-      evidenceReceiptIds: [state.targetId],
-    })),
+    checks: stateDetails.map(({ state, reason, retryAt }) => {
+      const enabled = isEnabled(state.targetId);
+      const statusLabel = enabled
+        ? state.paused
+          ? "Paused"
+          : "Ready"
+        : "Disabled";
+      return {
+        id: state.targetId,
+        label: state.targetId,
+        required: enabled,
+        status:
+          reason === null
+            ? !enabled || state.checkedAt === null
+              ? "skipped"
+              : "passed"
+            : "failed",
+        summary: [
+          reason ??
+            `${statusLabel}. Saved schedule deadline ${state.nextEligibleAt ?? "not set"}.`,
+          promotionFailureHistory(state.executionHealth),
+          retryAt === null ? null : `Backoff deadline ${retryAt}.`,
+        ]
+          .filter((part) => part !== null)
+          .join(" "),
+        evidenceReceiptIds: [state.targetId],
+      };
+    }),
     evidence: stateDetails.map(({ state, reason, retryAt, receipt }) => ({
       id: state.targetId,
       source: "Durable promotion ledger",

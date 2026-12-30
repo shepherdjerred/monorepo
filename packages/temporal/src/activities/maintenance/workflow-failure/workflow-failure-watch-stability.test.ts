@@ -293,6 +293,7 @@ describe("workflow failure stability tracker monotonic non-resurrection", () => 
     expect(posted).toHaveLength(1);
     expect(posted[0]?.labels).toEqual({
       alertname: "TemporalWorkflowFailed",
+      namespace: "temporal",
       severity: "warning",
       workflowType: "deliveryDispatchWorkflow",
       taskQueue: "delivery-workflows",

@@ -3,7 +3,10 @@ import type { DigestKind } from "@shepherdjerred/ops-model/digest.ts";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import { trpcClient } from "#client/trpc.ts";
-import type { ReportsFeedQueryInput } from "#shared/reports-schema";
+import {
+  DEFAULT_REPORTS_FEED_TAB,
+  type ReportsFeedQueryInput,
+} from "#shared/reports-schema";
 
 export class ReportsApiError extends Error {
   constructor(
@@ -26,7 +29,7 @@ const REFRESH_MS = 60_000;
 
 export function buildFeedSearchString(query: ReportsFeedQueryInput): string {
   const params = new URLSearchParams();
-  if (query.tab !== undefined && query.tab !== "all") {
+  if (query.tab !== undefined && query.tab !== DEFAULT_REPORTS_FEED_TAB) {
     params.set("tab", query.tab);
   }
   if (query.scheduleId !== undefined && query.scheduleId.length > 0) {

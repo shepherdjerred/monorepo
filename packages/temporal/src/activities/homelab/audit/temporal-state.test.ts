@@ -246,4 +246,64 @@ describe("Temporal audit recovery evidence", () => {
       ["observing", "info"],
     ]);
   });
+
+  test("groups repeated Temporal failures and observing workflows to prevent 1 MB audit payload bloat", () => {
+    const { scheduleId: _omittedScheduleId, ...unscheduledBase } = failed;
+    const manyRecovered: AuditTemporalExecution[] = Array.from(
+      { length: 400 },
+      (_, index) => ({
+        ...failed,
+        workflowId: `scheduled-action-${String(index)}`,
+        runId: `run-${String(index)}`,
+        startedAt: new Date(now.getTime() - index * 60_000).toISOString(),
+        recoveredBy: "later completed action",
+      }),
+    );
+    const manyActive: AuditTemporalExecution[] = Array.from(
+      { length: 200 },
+      (_, index) => ({
+        ...unscheduledBase,
+        workflowType: "agentTaskWorkflow",
+        workflowId: `agent-task-${String(index)}`,
+        runId: `run-active-${String(index)}`,
+        startedAt: new Date(now.getTime() - index * 60_000).toISOString(),
+      }),
+    );
+    const manyObserving: AuditTemporalExecution[] = Array.from(
+      { length: 100 },
+      (_, index) => ({
+        ...unscheduledBase,
+        workflowType: "agentChatWorkflow",
+        workflowId: `chat-${String(index)}`,
+        runId: `chat-run-${String(index)}`,
+        startedAt: new Date(now.getTime() - index * 60_000).toISOString(),
+        stallReasons: [],
+      }),
+    );
+
+    const findings = temporalFindings(
+      [
+        {
+          namespace: "prod",
+          scheduleCount: 10,
+          failed: [...manyRecovered, ...manyActive],
+          stalled: manyObserving,
+        },
+      ],
+      "temporal-evidence",
+    );
+
+    expect(findings).toHaveLength(3);
+    expect(
+      findings.map((finding) => [finding.state, finding.severity]),
+    ).toEqual([
+      ["recovered", "info"],
+      ["active", "warning"],
+      ["observing", "info"],
+    ]);
+    expect(findings[0]?.detail).toContain("occurrences=400");
+    expect(findings[1]?.detail).toContain("occurrences=200");
+    expect(findings[2]?.detail).toContain("occurrences=100");
+    expect(Buffer.byteLength(JSON.stringify(findings))).toBeLessThan(2000);
+  });
 });

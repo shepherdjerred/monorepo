@@ -89,7 +89,7 @@ describe("Reports URL parsing and formatting helpers", () => {
     });
 
     expect(parseReportsFeedParams({ tab: "invalid" })).toEqual({
-      tab: "all",
+      tab: "reports",
     });
     expect(reportDetailSearch({ view: "email" }).view).toBe("email");
     expect(reportDetailSearch({ view: "inspector" }).view).toBe("inspector");
@@ -141,7 +141,7 @@ describe("ReportsPage and deep-dive inspector rendering", () => {
 
     const html = renderWithRouter("/reports", (client) => {
       client.setQueryData(reportsKeys.overview(), overview);
-      client.setQueryData(reportsKeys.feed({ tab: "all" }), feed);
+      client.setQueryData(reportsKeys.feed({ tab: "reports" }), feed);
     });
 
     expect(html).toContain("<title>Reports · Hub</title>");
@@ -167,7 +167,7 @@ describe("ReportsPage and deep-dive inspector rendering", () => {
       (client) => {
         client.setQueryData(reportsKeys.overview(), overview);
         client.setQueryData(
-          reportsKeys.feed({ tab: "all", mailbox: "scout@sjer.red" }),
+          reportsKeys.feed({ tab: "reports", mailbox: "scout@sjer.red" }),
           scoutFeed,
         );
       },

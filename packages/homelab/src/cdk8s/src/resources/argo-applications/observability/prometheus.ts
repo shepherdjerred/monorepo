@@ -11,7 +11,10 @@ import {
   createGrafanaValues,
   type PrometheusValuesWithBlackbox,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/grafana-values.ts";
-import { createPrometheusResources } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";
+import {
+  ALERTMANAGER_INHIBIT_RULES,
+  createPrometheusResources,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";
 import { createPrometheusExporters } from "@shepherdjerred/homelab/cdk8s/src/resources/cluster-baseline/observability.ts";
 import { ALERTMANAGER_MAIL_SMTP_TLS } from "@shepherdjerred/homelab/cdk8s/src/resources/mail/mail-smtp.ts";
 import { HOMELAB_CA_BUNDLE } from "@shepherdjerred/ops-model/kubernetes/homelab-ca.ts";
@@ -32,6 +35,7 @@ import {
   INCIDENT_ALERT_RECEIVER,
   INCIDENTS_ROUTE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/incidents-alerts.ts";
+import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
 import {
   chartRevision,
   imageDigest,
@@ -50,11 +54,6 @@ const ALERTMANAGER_GLOBAL = {
   smtp_require_tls: ALERTMANAGER_MAIL_SMTP_TLS.smtp_require_tls,
   smtp_tls_config: ALERTMANAGER_MAIL_SMTP_TLS.smtp_tls_config,
 };
-
-const INHIBITED_TEMPORAL_ACTIVITY_ALERTS = [
-  "TemporalWorkflowActivityFailing",
-  "TemporalActivityRetriesExhausted",
-].join("|");
 
 const OPERATOR_EMAIL_CONFIGS = [
   {
@@ -299,49 +298,11 @@ export async function createPrometheusApp(chart: Chart) {
         configMaps: [HOMELAB_CA_BUNDLE],
         volumes: [{ name: "auth-gateway-tmp", emptyDir: {} }],
         containers: [monitoringAuthGateways.alertmanagerContainer],
-        logLevel: "debug",
+        logLevel: "info",
       },
       config: {
         global: ALERTMANAGER_GLOBAL,
-        inhibit_rules: [
-          {
-            source_matchers: ["severity = critical"],
-            target_matchers: ["severity =~ warning|info"],
-            equal: ["namespace", "alertname"],
-          },
-          {
-            source_matchers: ["severity = warning"],
-            target_matchers: ["severity = info"],
-            equal: ["namespace", "alertname"],
-          },
-          {
-            source_matchers: ["alertname = InfoInhibitor"],
-            target_matchers: ["severity = info"],
-            equal: ["namespace"],
-          },
-          {
-            target_matchers: ["alertname = InfoInhibitor"],
-          },
-          {
-            source_matchers: ["alertname = TemporalWorkflowFailed"],
-            target_matchers: ["alertname = TemporalScheduledCurrentFailure"],
-            equal: ["exported_namespace", "schedule_id"],
-          },
-          {
-            source_matchers: ["alertname = TemporalWorkflowFailed"],
-            target_matchers: [
-              `alertname =~ ${INHIBITED_TEMPORAL_ACTIVITY_ALERTS}`,
-            ],
-            equal: ["exported_namespace", "workflowType"],
-          },
-          {
-            source_matchers: [
-              "alertname = TemporalWorkflowFailed",
-              "workflowType = runZfsMaintenanceWorkflow",
-            ],
-            target_matchers: ["alertname = ZfsMaintenanceFailed"],
-          },
-        ],
+        inhibit_rules: ALERTMANAGER_INHIBIT_RULES,
         templates: ["/etc/alertmanager/config/*.tmpl"],
         receivers: alertmanagerReceivers(alertDashboardSecrets.name),
         route: {
@@ -433,7 +394,7 @@ export async function createPrometheusApp(chart: Chart) {
               receiver: "null",
               matchers: [
                 'alertname = "KubeJobFailed"',
-                'namespace = "woodpecker"',
+                `namespace = "${WOODPECKER_CI_NAMESPACE}"`,
               ],
             },
             removedAgentTaskAggregateRoute,

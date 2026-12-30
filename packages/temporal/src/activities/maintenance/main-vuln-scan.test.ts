@@ -2,11 +2,18 @@ import { describe, expect, test } from "vitest";
 import { reportSubject } from "#shared/reports/report-presentation.ts";
 import { ReportEnvelopeV1Schema } from "#shared/reports/report.ts";
 import {
-  buildScanExcerpt,
   buildTrivyImageScanCommand,
   parseTrivyReport,
   scanClusterImages,
 } from "./main-vuln-scan.ts";
+import {
+  buildMainVulnScanActivityResult,
+  buildScanExcerpt,
+  createInMemoryVulnSpillStore,
+  MAIN_VULN_SCAN_SPILL_BUCKET,
+  MAX_INLINE_FIXABLE_IMAGE_VULNS,
+  readSpilledClusterImageVulnerabilities,
+} from "./vuln/spill.ts";
 import {
   buildMainVulnScanFailureReport,
   buildMainVulnScanReport,
@@ -426,6 +433,91 @@ describe("scanClusterImages", () => {
 
     expect(mainVulnFindingFingerprint(second.vulnerabilities[0]!)).toBe(
       "trivy:img:CVE-2026-4444:openssl:docker.io/shepherdjerred/temporal-worker",
+    );
+  });
+});
+
+describe("cluster-image vulnerability S3 spill", () => {
+  test("spills >1 MB of cluster-image CVEs to SeaweedFS S3 and keeps activity result well under 512 KB with exact counts", async () => {
+    const { store, objects } = createInMemoryVulnSpillStore();
+    const imageVulnerabilities: MainVulnScanResult["vulnerabilities"] =
+      Array.from({ length: 2500 }, (_, index) => ({
+        vulnerabilityId: `CVE-2026-${String(10_000 + index)}`,
+        pkgName: `libpkg-${String(index % 50)}`,
+        installedVersion: "1.0.0",
+        ...(index % 3 === 0 ? { fixedVersion: "1.0.1" } : {}),
+        severity: index % 10 === 0 ? "CRITICAL" : "HIGH",
+        target: "debian 12.8",
+        title: `Detailed upstream advisory description ${"x".repeat(250)}`,
+        primaryUrl: `https://avd.aquasec.com/nvd/cve-2026-${String(10_000 + index)}`,
+        source: "image",
+        imageRepo: `ghcr.io/example/service-${String(index % 40)}`,
+        imageDigest: `sha256:${String(index % 40).padStart(64, "a")}`,
+      }));
+    const fsVulnerabilities = [
+      {
+        vulnerabilityId: "CVE-2026-0001",
+        pkgName: "left-pad",
+        installedVersion: "1.3.0",
+        fixedVersion: "1.3.1",
+        severity: "CRITICAL" as const,
+        target: "bun.lock",
+        source: "fs" as const,
+      },
+    ];
+
+    const rawBytes = Buffer.byteLength(
+      JSON.stringify([...fsVulnerabilities, ...imageVulnerabilities]),
+    );
+    expect(rawBytes).toBeGreaterThan(1_000_000);
+
+    const result = await buildMainVulnScanActivityResult({
+      observedAt: "2026-12-26T12:00:00.000Z",
+      repoSha: "d9ea9584e0123456789abcdef0123456789abcde",
+      command: "trivy fs --format json .",
+      exitCode: 0,
+      fsVulnerabilities,
+      imageVulnerabilities,
+      scannedImageCount: 40,
+      warnings: [],
+      spillStore: store,
+    });
+
+    const packedBytes = Buffer.byteLength(JSON.stringify(result));
+    expect(packedBytes).toBeLessThan(50_000);
+    expect(objects.size).toBe(1);
+    expect(result.imageVulnerabilitiesRef).toMatchObject({
+      bucket: MAIN_VULN_SCAN_SPILL_BUCKET,
+      totalCount: 2500,
+      criticalCount: 250,
+      highCount: 2250,
+      groupedCount: 2500,
+      criticalGroupCount: 250,
+      highGroupCount: 2250,
+    });
+    // Keeps all FS vulnerabilities plus a bounded fixable image subset inline.
+    expect(result.vulnerabilities.filter((v) => v.source === "fs")).toEqual(
+      fsVulnerabilities,
+    );
+    expect(
+      result.vulnerabilities.filter((v) => v.source === "image"),
+    ).toHaveLength(MAX_INLINE_FIXABLE_IMAGE_VULNS);
+    expect(countCriticalVulnerabilities(result)).toBe(251);
+
+    // Round-trip read recovers every spilled vulnerability.
+    const hydrated = await readSpilledClusterImageVulnerabilities(
+      result.imageVulnerabilitiesRef!,
+      store,
+    );
+    expect(hydrated).toEqual(imageVulnerabilities);
+
+    // Report counts stay exact and findings stay bounded.
+    const report = buildMainVulnScanReport("2026-12-26T11:55:00.000Z", result);
+    expect(report.headline).toContain("251 CRITICAL and 2250 HIGH");
+    expect(report.headline).toContain("2501 affected package/target rows");
+    expect(report.findings).toHaveLength(1 + MAX_INLINE_FIXABLE_IMAGE_VULNS);
+    expect(report.limitations.join("\n")).toContain(
+      `s3://${MAIN_VULN_SCAN_SPILL_BUCKET}/${result.imageVulnerabilitiesRef!.key}`,
     );
   });
 });

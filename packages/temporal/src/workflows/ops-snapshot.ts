@@ -6,7 +6,10 @@ import {
   proxyActivities,
 } from "@temporalio/workflow";
 import type { OpsActivities } from "#activities/ops/ops-activities.ts";
-import type { OpsPublishSummary } from "#activities/ops/ops-publish.ts";
+import type {
+  OpsCollectorOutcome,
+  OpsPublishSummary,
+} from "#activities/ops/ops-publish.ts";
 import type { OpsSnapshotTransportOutcome } from "#activities/ops/facets/renovate-snapshot-transport.ts";
 import type { SourceId } from "@shepherdjerred/ops-model/snapshot.ts";
 import type { DigestKind as OpsDigestKind } from "@shepherdjerred/ops-model/digest.ts";
@@ -15,7 +18,12 @@ import { FIRST_PARTY_OUTAGE_RETRY } from "#workflows/infra/first-party-retry.ts"
 
 type CollectorName = Exclude<
   Extract<keyof OpsActivities, `collectOps${string}`>,
-  "collectOpsRenovatePacked"
+  "collectOpsRenovatePacked" | `collectOpsPacked${string}`
+>;
+
+type PackedCollectorName = Extract<
+  keyof OpsActivities,
+  `collectOpsPacked${string}`
 >;
 
 /**
@@ -23,24 +31,28 @@ type CollectorName = Exclude<
  * Every `SourceId` must appear exactly once; the publish Activity rejects a
  * snapshot that misses a source, and a unit test checks this list.
  */
-export const OPS_COLLECTORS: readonly (readonly [SourceId, CollectorName])[] = [
-  ["alerts", "collectOpsAlerts"],
-  ["kubernetes", "collectOpsKubernetes"],
-  ["argocd", "collectOpsArgocd"],
-  ["talos", "collectOpsTalos"],
-  ["ci", "collectOpsCi"],
-  ["github", "collectOpsGithub"],
-  ["renovate", "collectOpsRenovate"],
-  ["tracker", "collectOpsTracker"],
-  ["experiments", "collectOpsExperiments"],
-  ["bugsink", "collectOpsBugsink"],
-  ["analytics", "collectOpsAnalytics"],
-  ["probes", "collectOpsProbes"],
-  ["logs", "collectOpsLogs"],
-  ["traces", "collectOpsTraces"],
-  ["maintenance", "collectOpsMaintenance"],
-  ["temporal", "collectOpsTemporal"],
-  ["ai", "collectOpsAi"],
+export const OPS_COLLECTORS: readonly (readonly [
+  SourceId,
+  CollectorName,
+  PackedCollectorName,
+])[] = [
+  ["alerts", "collectOpsAlerts", "collectOpsPackedAlerts"],
+  ["kubernetes", "collectOpsKubernetes", "collectOpsPackedKubernetes"],
+  ["argocd", "collectOpsArgocd", "collectOpsPackedArgocd"],
+  ["talos", "collectOpsTalos", "collectOpsPackedTalos"],
+  ["ci", "collectOpsCi", "collectOpsPackedCi"],
+  ["github", "collectOpsGithub", "collectOpsPackedGithub"],
+  ["renovate", "collectOpsRenovate", "collectOpsPackedRenovate"],
+  ["tracker", "collectOpsTracker", "collectOpsPackedTracker"],
+  ["experiments", "collectOpsExperiments", "collectOpsPackedExperiments"],
+  ["bugsink", "collectOpsBugsink", "collectOpsPackedBugsink"],
+  ["analytics", "collectOpsAnalytics", "collectOpsPackedAnalytics"],
+  ["probes", "collectOpsProbes", "collectOpsPackedProbes"],
+  ["logs", "collectOpsLogs", "collectOpsPackedLogs"],
+  ["traces", "collectOpsTraces", "collectOpsPackedTraces"],
+  ["maintenance", "collectOpsMaintenance", "collectOpsPackedMaintenance"],
+  ["temporal", "collectOpsTemporal", "collectOpsPackedTemporal"],
+  ["ai", "collectOpsAi", "collectOpsPackedAi"],
 ];
 
 // A snapshot is superseded every five minutes, so a collector gets one quick
@@ -85,8 +97,27 @@ function failureReason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function runCollectorSafely<T>(
+  source: SourceId,
+  collect: () => Promise<T | null>,
+): Promise<T | { source: SourceId; ok: false; error: string } | null> {
+  try {
+    return await collect();
+  } catch (error: unknown) {
+    if (isCancellation(error)) {
+      throw error;
+    }
+    return {
+      source,
+      ok: false,
+      error: failureReason(error),
+    };
+  }
+}
+
 export const OPS_EXPERIMENTS_PATCH = "ops-experiments-collector";
 const OPS_RENOVATE_TRANSPORT_PATCH = "ops-renovate-packed-facet";
+export const OPS_ALL_PACKED_TRANSPORT_PATCH = "ops-all-packed-outcomes";
 
 export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
   deprecatePatch("ops-isolated-activity-queue");
@@ -96,37 +127,46 @@ export async function runOpsSnapshot(): Promise<OpsPublishSummary> {
   deprecatePatch("ops-analytics-source");
   const collectExperiments = patched(OPS_EXPERIMENTS_PATCH);
   const packRenovate = patched(OPS_RENOVATE_TRANSPORT_PATCH);
-  const outcomes = await Promise.all(
-    OPS_COLLECTORS.filter(
-      ([source]) => source !== "experiments" || collectExperiments,
-    ).map(
-      async ([
-        source,
-        collector,
-      ]): Promise<OpsSnapshotTransportOutcome | null> => {
-        try {
-          if (source === "renovate" && packRenovate) {
-            return await collectors.collectOpsRenovatePacked();
-          }
+  const packAll = patched(OPS_ALL_PACKED_TRANSPORT_PATCH);
+  const activeCollectors = OPS_COLLECTORS.filter(
+    ([source]) => source !== "experiments" || collectExperiments,
+  );
+  if (packAll || packRenovate) {
+    const outcomes = await Promise.all(
+      activeCollectors.map(
+        ([
+          source,
+          collector,
+          packedCollector,
+        ]): Promise<OpsSnapshotTransportOutcome | null> =>
+          runCollectorSafely<OpsSnapshotTransportOutcome>(source, async () => {
+            if (packAll) {
+              return await collectors[packedCollector]();
+            }
+            if (source === "renovate") {
+              return await collectors.collectOpsRenovatePacked();
+            }
+            const result = await collectors[collector]();
+            return result === null ? null : { source, ok: true, result };
+          }),
+      ),
+    );
+    return await assembleAndPublishPackedOpsSnapshot({
+      outcomes: outcomes.filter((outcome) => outcome !== null),
+    });
+  }
+  const legacyOutcomes = await Promise.all(
+    activeCollectors.map(
+      ([source, collector]): Promise<OpsCollectorOutcome | null> =>
+        runCollectorSafely<OpsCollectorOutcome>(source, async () => {
           const result = await collectors[collector]();
           return result === null ? null : { source, ok: true, result };
-        } catch (error: unknown) {
-          if (isCancellation(error)) {
-            throw error;
-          }
-          return {
-            source,
-            ok: false,
-            error: failureReason(error),
-          };
-        }
-      },
+        }),
     ),
   );
-  const input = { outcomes: outcomes.filter((outcome) => outcome !== null) };
-  return packRenovate
-    ? await assembleAndPublishPackedOpsSnapshot(input)
-    : await assembleAndPublishOpsSnapshot(input);
+  return await assembleAndPublishOpsSnapshot({
+    outcomes: legacyOutcomes.filter((outcome) => outcome !== null),
+  });
 }
 
 export async function runOpsDigest(input: { kind: OpsDigestKind }) {

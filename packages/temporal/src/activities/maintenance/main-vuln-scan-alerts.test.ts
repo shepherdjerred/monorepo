@@ -5,6 +5,10 @@ import {
   type HubSecurityFindingSummary,
 } from "#lib/security/client.ts";
 import { syncMainVulnFindingsToHubSecurity } from "./main-vuln-scan-alerts.ts";
+import {
+  createInMemoryVulnSpillStore,
+  spillClusterImageVulnerabilities,
+} from "./vuln/spill.ts";
 import type { MainVulnScanResult } from "#shared/reports/main-vuln-scan-report.ts";
 
 const REPO_SHA = "d9ea9584e0123456789abcdef0123456789abcde";
@@ -273,5 +277,107 @@ describe("syncMainVulnFindingsToHubSecurity project bootstrap", () => {
     expect(upsertProject).toHaveBeenCalledTimes(1);
     expect(summary.hubSynced).toBe(true);
     expect(summary.activeCriticalCount).toBe(0);
+  });
+
+  test("hydrates spilled cluster-image vulnerabilities from SeaweedFS S3 when imageVulnerabilitiesRef is present", async () => {
+    const { store: spillStore } = createInMemoryVulnSpillStore();
+
+    const spilledImageVulns = [
+      {
+        vulnerabilityId: "CVE-2026-8001",
+        pkgName: "openssl",
+        installedVersion: "3.0.0",
+        fixedVersion: "3.0.1",
+        severity: "CRITICAL" as const,
+        target: "debian 12",
+        source: "image" as const,
+        imageRepo: "docker.io/shepherdjerred/temporal-worker",
+      },
+      {
+        vulnerabilityId: "CVE-2026-8002",
+        pkgName: "curl",
+        installedVersion: "8.0.0",
+        severity: "HIGH" as const,
+        target: "debian 12",
+        source: "image" as const,
+        imageRepo: "ghcr.io/siderolabs/talos",
+      },
+    ];
+    const spilled = await spillClusterImageVulnerabilities({
+      observedAt: "2026-12-26T12:00:00.000Z",
+      repoSha: REPO_SHA,
+      vulnerabilities: spilledImageVulns,
+      store: spillStore,
+    });
+
+    const upsertedFingerprints: string[] = [];
+    const client: HubSecurityClient = {
+      upsertProject: vi.fn(),
+      logScan: vi.fn(async (input) => ({
+        id: "scan-spill-1",
+        projectSlug: input.projectSlug,
+        kind: input.kind,
+        title: input.title,
+        commit: input.commit ?? null,
+        scope: input.scope ?? null,
+        summary: input.summary ?? null,
+      })),
+      upsertFinding: vi.fn(async (input) => {
+        if (input.fingerprint !== undefined) {
+          upsertedFingerprints.push(input.fingerprint);
+        }
+        return {
+          id: `f-${String(upsertedFingerprints.length)}`,
+          number: upsertedFingerprints.length,
+          identifier: `SEC-${String(upsertedFingerprints.length)}`,
+          projectSlug: "monorepo",
+          fingerprint: input.fingerprint ?? null,
+          title: input.title,
+          severity: input.severity,
+          category: input.category,
+          status: "open" as const,
+          commit: REPO_SHA,
+        };
+      }),
+      listFindings: vi.fn(async () => []),
+      updateFinding: vi.fn(),
+    };
+
+    const summary = await syncMainVulnFindingsToHubSecurity(
+      {
+        result: makeScanResult(
+          [
+            {
+              vulnerabilityId: "CVE-2026-0001",
+              pkgName: "left-pad",
+              installedVersion: "1.0.0",
+              severity: "HIGH",
+              target: "bun.lock",
+              source: "fs",
+            },
+            // Only the fixable subset is inline, while the unfixable curl CVE is only in S3.
+            ...spilled.inlineSubset,
+          ],
+          {
+            scannedImageCount: 2,
+            imageVulnerabilitiesRef: spilled.ref,
+          },
+        ),
+      },
+      { client, spillStore },
+    );
+
+    expect(summary).toEqual({
+      activeCriticalCount: 1,
+      suppressedCriticalCount: 0,
+      syncedCount: 3,
+      suppressedFingerprints: [],
+      hubSynced: true,
+    });
+    expect(upsertedFingerprints).toEqual([
+      "trivy:fs:CVE-2026-0001:left-pad:bun.lock",
+      "trivy:img:CVE-2026-8001:openssl:docker.io/shepherdjerred/temporal-worker",
+      "trivy:img:CVE-2026-8002:curl:ghcr.io/siderolabs/talos",
+    ]);
   });
 });

@@ -30,11 +30,36 @@ export type MainVulnScanVulnerability = {
   imageRepo?: string;
 };
 
+export type MainVulnScanSpillRef = {
+  /** SeaweedFS S3 bucket holding the spilled cluster-image vulnerability list. */
+  bucket: string;
+  /** Object key for the spilled JSON payload. */
+  key: string;
+  /** Raw cluster-image vulnerability row count in the spilled payload. */
+  totalCount: number;
+  /** Raw CRITICAL cluster-image rows in the spilled payload. */
+  criticalCount: number;
+  /** Raw HIGH cluster-image rows in the spilled payload. */
+  highCount: number;
+  /** Deduplicated advisory/package/version group count across spilled image rows. */
+  groupedCount: number;
+  /** Deduplicated CRITICAL image advisory group count. */
+  criticalGroupCount: number;
+  /** Deduplicated HIGH image advisory group count. */
+  highGroupCount: number;
+};
+
 export type MainVulnScanResult = {
   observedAt: string;
   repoSha: string;
   command: string;
   exitCode: number;
+  /**
+   * Inline vulnerabilities returned through Temporal history. When
+   * `imageVulnerabilitiesRef` is set, this contains all FS vulnerabilities plus
+   * a bounded fixable cluster-image subset to stay well below Temporal's
+   * 512 KB payload warning threshold.
+   */
   vulnerabilities: MainVulnScanVulnerability[];
   /** Bounded evidence excerpt (vulnerability ids per target). */
   excerpt: string;
@@ -42,6 +67,8 @@ export type MainVulnScanResult = {
   scannedImageCount?: number;
   /** Non-fatal scan warnings (e.g. unreachable cluster images). */
   warnings?: string[];
+  /** SeaweedFS S3 reference to the full cluster-image vulnerability payload. */
+  imageVulnerabilitiesRef?: MainVulnScanSpillRef;
 };
 
 export type SyncMainVulnFindingsInput = {
@@ -137,11 +164,22 @@ function findingDetail(vulnerability: GroupedVulnerability): string {
 }
 
 export function countCriticalVulnerabilities(
-  result: Pick<MainVulnScanResult, "vulnerabilities">,
+  result: Pick<
+    MainVulnScanResult,
+    "vulnerabilities" | "imageVulnerabilitiesRef"
+  >,
 ): number {
-  return groupVulnerabilities(result.vulnerabilities).filter(
-    (vulnerability) => vulnerability.severity === "CRITICAL",
-  ).length;
+  if (result.imageVulnerabilitiesRef === undefined) {
+    return groupVulnerabilities(result.vulnerabilities).filter(
+      (vulnerability) => vulnerability.severity === "CRITICAL",
+    ).length;
+  }
+  const fsCritical = groupVulnerabilities(
+    result.vulnerabilities.filter(
+      (vulnerability) => vulnerability.source !== "image",
+    ),
+  ).filter((vulnerability) => vulnerability.severity === "CRITICAL").length;
+  return fsCritical + result.imageVulnerabilitiesRef.criticalGroupCount;
 }
 
 /** Trivy severity → report severity. HIGH warns, CRITICAL pages. */
@@ -215,9 +253,16 @@ function buildScanHeadline(params: {
 function buildScanLimitations(
   result: MainVulnScanResult,
   remediation: ReportRemediationV1 | undefined,
+  inlineImageGroupCount: number,
 ): string[] {
+  const spillRef = result.imageVulnerabilitiesRef;
   return [
     "Scan covers HIGH/CRITICAL vulnerability findings only (scanners=vuln; node_modules and sandbox skipped; .trivyignore applies).",
+    ...(spillRef === undefined
+      ? []
+      : [
+          `Full cluster-image vulnerability list (${String(spillRef.groupedCount)} grouped advisories across ${String(spillRef.totalCount)} rows) archived at s3://${spillRef.bucket}/${spillRef.key} and synced to Hub Security; ${String(inlineImageGroupCount)} fixable image advisories included inline.`,
+        ]),
     ...(result.warnings ?? []),
     ...(remediation?.outcome === "partial" && remediation.summary !== undefined
       ? [remediation.summary]
@@ -230,9 +275,27 @@ export function buildMainVulnScanReport(
   result: MainVulnScanResult,
   remediation?: ReportRemediationV1,
 ): ActivityReportInput {
-  const groups = groupVulnerabilities(result.vulnerabilities);
-  const total = groups.length;
-  const affectedRows = result.vulnerabilities.length;
+  const spillRef = result.imageVulnerabilitiesRef;
+  const fsVulnerabilities =
+    spillRef === undefined
+      ? result.vulnerabilities
+      : result.vulnerabilities.filter((v) => v.source !== "image");
+  const inlineImageVulnerabilities =
+    spillRef === undefined
+      ? []
+      : result.vulnerabilities.filter((v) => v.source === "image");
+  const fsGroups = groupVulnerabilities(fsVulnerabilities);
+  const inlineImageGroups = groupVulnerabilities(inlineImageVulnerabilities);
+  const groups =
+    spillRef === undefined ? fsGroups : [...fsGroups, ...inlineImageGroups];
+  const total =
+    spillRef === undefined
+      ? fsGroups.length
+      : fsGroups.length + spillRef.groupedCount;
+  const affectedRows =
+    spillRef === undefined
+      ? result.vulnerabilities.length
+      : fsVulnerabilities.length + spillRef.totalCount;
   const critical = countCriticalVulnerabilities(result);
   const high = total - critical;
   const clean = total === 0;
@@ -290,7 +353,11 @@ export function buildMainVulnScanReport(
       detail: findingDetail(vulnerability),
       evidenceReceiptIds: [SCAN_RECEIPT_ID],
     })),
-    limitations: buildScanLimitations(result, remediation),
+    limitations: buildScanLimitations(
+      result,
+      remediation,
+      inlineImageGroups.length,
+    ),
     actions: vulnerabilityActions(clean, remediation),
     ...(remediation === undefined ? {} : { remediation }),
     provenance: {

@@ -326,6 +326,43 @@ async function validateAndRenderOpsTemplate(
   }
 }
 
+const CROSS_ALERT_INHIBIT_EXPECTATIONS: readonly (readonly [
+  string,
+  string,
+  readonly string[],
+])[] = [
+  [
+    "alertname = TemporalWorkflowFailed",
+    "alertname = TemporalScheduledCurrentFailure",
+    ["exported_namespace", "schedule_id"],
+  ],
+  [
+    "alertname = TemporalWorkflowFailed",
+    `alertname =~ ${["TemporalWorkflowActivityFailing", "TemporalActivityRetriesExhausted"].join("|")}`,
+    ["exported_namespace", "workflowType"],
+  ],
+  [
+    "alertname = PVCProjectedFullWithin14Days",
+    "alertname = PVCProjectedFullWithin60Days",
+    ["namespace", "persistentvolumeclaim"],
+  ],
+  [
+    "alertname = ZfsPVCStorageCritical",
+    "alertname =~ ZfsPVCStorageHigh|PVCStorageHigh",
+    ["namespace", "persistentvolumeclaim"],
+  ],
+  [
+    "alertname = ZfsPVCStorageHigh",
+    "alertname = PVCStorageHigh",
+    ["namespace", "persistentvolumeclaim"],
+  ],
+  [
+    "alertname = ZfsPoolCapacityCritical",
+    "alertname = ZfsPoolCapacityHigh",
+    ["node", "zpool_name"],
+  ],
+];
+
 describe("rendered Alerts receiver", () => {
   beforeAll(async () => {
     renderedApps = await renderApps();
@@ -409,24 +446,10 @@ describe("rendered Alerts receiver", () => {
     expect(ledgerOnly["email_configs"]).toBeUndefined();
   });
 
-  it("inhibits redundant Temporal schedule, activity, and ZFS alerts when TemporalWorkflowFailed fires", () => {
-    const activityTarget = [
-      "TemporalWorkflowActivityFailing",
-      "TemporalActivityRetriesExhausted",
-    ].join("|");
+  it("inhibits redundant Temporal and storage alerts from higher-severity peers", () => {
     const inhibitRules = findInhibitRules(renderedApps);
     expect(inhibitRules).toEqual(
       expect.arrayContaining([
-        {
-          source_matchers: ["alertname = TemporalWorkflowFailed"],
-          target_matchers: ["alertname = TemporalScheduledCurrentFailure"],
-          equal: ["exported_namespace", "schedule_id"],
-        },
-        {
-          source_matchers: ["alertname = TemporalWorkflowFailed"],
-          target_matchers: [`alertname =~ ${activityTarget}`],
-          equal: ["exported_namespace", "workflowType"],
-        },
         {
           source_matchers: [
             "alertname = TemporalWorkflowFailed",
@@ -434,8 +457,26 @@ describe("rendered Alerts receiver", () => {
           ],
           target_matchers: ["alertname = ZfsMaintenanceFailed"],
         },
+        ...CROSS_ALERT_INHIBIT_EXPECTATIONS.map(([source, target, equal]) => ({
+          source_matchers: [source],
+          target_matchers: [target],
+          equal: [...equal],
+        })),
       ]),
     );
+  });
+
+  it("sets Alertmanager logLevel to info", () => {
+    const spec = onlyRecord(
+      findRecords(
+        renderedApps,
+        (candidate) =>
+          candidate["listenLocal"] === true &&
+          typeof candidate["logLevel"] === "string",
+      ),
+      "alertmanagerSpec",
+    );
+    expect(spec["logLevel"]).toBe("info");
   });
 
   it("renders Hub Editorial HTML, subject, and text from the post-Helm ops-email.tmpl", async () => {
@@ -603,6 +644,23 @@ describe("Alerts route selection", () => {
         alertname: "AlertmanagerConfigInconsistent",
         namespace: "monitoring",
         severity: "critical",
+      }),
+    ).toBe("alerts");
+  });
+
+  it("silences KubeJobFailed only in woodpecker-ci and still pages for other namespaces", () => {
+    expect(
+      resolveReceiver(route, {
+        alertname: "KubeJobFailed",
+        namespace: "woodpecker-ci",
+        severity: "warning",
+      }),
+    ).toBe("null");
+    expect(
+      resolveReceiver(route, {
+        alertname: "KubeJobFailed",
+        namespace: "woodpecker",
+        severity: "warning",
       }),
     ).toBe("alerts");
   });

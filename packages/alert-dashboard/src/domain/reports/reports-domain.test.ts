@@ -261,6 +261,12 @@ describe("reports email rendering and feed filtering", () => {
     ];
 
     expect(
+      filterAndSortFeedItems(items, ReportsFeedQuerySchema.parse({})).map(
+        (item) => item.id,
+      ),
+    ).toEqual(["r1"]);
+
+    expect(
       filterAndSortFeedItems(
         items,
         ReportsFeedQuerySchema.parse({ tab: "all" }),

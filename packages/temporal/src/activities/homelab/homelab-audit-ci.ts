@@ -16,6 +16,12 @@ import type {
  * log.
  */
 
+const goNullableArray = <T extends z.ZodType>(item: T) =>
+  z
+    .array(item)
+    .nullable()
+    .transform((value) => value ?? []);
+
 const StepSchema = z.looseObject({
   id: z.number().int(),
   name: z.string(),
@@ -25,7 +31,9 @@ const StepSchema = z.looseObject({
 const WorkflowSchema = z.looseObject({
   name: z.string(),
   state: z.string(),
-  children: z.array(StepSchema).default([]),
+  children: goNullableArray(StepSchema)
+    .optional()
+    .transform((value) => value ?? []),
 });
 
 const PipelineSummarySchema = z.looseObject({
@@ -35,15 +43,18 @@ const PipelineSummarySchema = z.looseObject({
   created: z.number().int().nonnegative(),
 });
 
-const PipelineSummariesSchema = z.array(PipelineSummarySchema);
+const PipelineSummariesSchema = goNullableArray(PipelineSummarySchema);
 
 const PipelineDetailSchema = PipelineSummarySchema.extend({
-  workflows: z.array(WorkflowSchema).default([]),
+  workflows: goNullableArray(WorkflowSchema)
+    .optional()
+    .transform((value) => value ?? []),
 });
 
 /**
- * Go serializes log []byte as standard base64, or null for a nil byte slice.
- * Reject noncanonical encodings rather than silently discarding corrupt bytes.
+ * Go serializes log []byte as standard base64, or null for a nil byte slice,
+ * and nil Go slices as JSON null. Reject noncanonical encodings rather than
+ * silently discarding corrupt bytes.
  */
 const LogEntrySchema = z.looseObject({
   data: z
@@ -54,7 +65,7 @@ const LogEntrySchema = z.looseObject({
     )
     .nullable(),
 });
-const LogSchema = z.array(LogEntrySchema);
+const LogSchema = goNullableArray(LogEntrySchema);
 
 type Pipeline = z.infer<typeof PipelineDetailSchema>;
 type Finding = ReportEnvelopeV1["findings"][number];

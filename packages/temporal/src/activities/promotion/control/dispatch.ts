@@ -147,7 +147,16 @@ export async function inspectPromotionTick(scheduled = false) {
             report: promotionReport(
               promotionAlertStates(state, snapshots),
               spend,
-              fingerprint,
+              {
+                alertFingerprint: fingerprint,
+                ...(config.available
+                  ? {
+                      enabledTargets: config.enabled
+                        ? config.enabledTargets
+                        : [],
+                    }
+                  : {}),
+              },
             ),
           },
         ];

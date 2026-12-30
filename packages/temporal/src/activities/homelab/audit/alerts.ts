@@ -24,20 +24,30 @@ const PrometheusAlertSchema = z.object({
     .catchall(z.string()),
 });
 
+const IGNORED_PROMETHEUS_LABELS = new Set([
+  "__name__",
+  "alertstate",
+  "prometheus",
+  "prometheus_replica",
+]);
+
 function alertIdentity(labels: Record<string, string>): string {
   // Alertmanager adds HA routing labels; ALERTS adds its series metadata.
   // Keep all condition labels, including pod/workload/instance, so distinct
   // causes are never merged merely because their alert names match.
-  const ignored = new Set([
-    "__name__",
-    "alertstate",
-    "prometheus",
-    "prometheus_replica",
-  ]);
   const identity = Object.entries(labels)
-    .filter(([key]) => !ignored.has(key))
+    .filter(([key]) => !IGNORED_PROMETHEUS_LABELS.has(key))
     .toSorted(([left], [right]) => left.localeCompare(right));
   return `alert:${createHash("sha256").update(JSON.stringify(identity)).digest("hex")}`;
+}
+
+function compactMetricDetail(metric: Record<string, string>): string {
+  const filtered = Object.fromEntries(
+    Object.entries(metric).filter(
+      ([key]) => !IGNORED_PROMETHEUS_LABELS.has(key),
+    ),
+  );
+  return JSON.stringify(filtered).slice(0, 600);
 }
 
 function severity(
@@ -61,7 +71,7 @@ export function interpretPrometheusAlerts(result: readonly unknown[]): {
       state: "active",
       severity: severity(metric.severity, metric.alertname),
       summary: `${metric.alertname}: firing`,
-      detail: JSON.stringify(metric),
+      detail: compactMetricDetail(metric),
       evidenceReceiptIds: [],
     })),
   };
@@ -119,4 +129,68 @@ export function deduplicateAuditFindings(findings: Finding[]): Finding[] {
     });
   }
   return [...unique.values(), ...unkeyed];
+}
+
+const MAX_AUDIT_FINDINGS = 200;
+const MAX_FINDING_DETAIL_CHARS = 1000;
+const FINDING_SEVERITY_RANK: Record<Finding["severity"], number> = {
+  critical: 0,
+  warning: 1,
+  info: 2,
+};
+
+/**
+ * Keeps `collectHomelabAuditEvidence` comfortably below Temporal's 512 KB
+ * payload warning threshold even during alert or workload storms, retaining
+ * highest-severity findings first and summarizing any trimmed tail.
+ */
+export function trimAuditFindings(
+  findings: readonly Finding[],
+  maxFindings = MAX_AUDIT_FINDINGS,
+): Finding[] {
+  const bounded = findings.map((finding) =>
+    finding.detail !== undefined &&
+    finding.detail.length > MAX_FINDING_DETAIL_CHARS
+      ? {
+          ...finding,
+          detail: `${finding.detail.slice(0, MAX_FINDING_DETAIL_CHARS - 1)}…`,
+        }
+      : finding,
+  );
+  if (bounded.length <= maxFindings) {
+    return bounded;
+  }
+  const ranked = bounded
+    .map((finding, index) => ({ finding, index }))
+    .toSorted(
+      (left, right) =>
+        FINDING_SEVERITY_RANK[left.finding.severity] -
+          FINDING_SEVERITY_RANK[right.finding.severity] ||
+        left.index - right.index,
+    );
+  const keepCount = Math.max(0, maxFindings - 1);
+  const kept = ranked.slice(0, keepCount).map(({ finding }) => finding);
+  const omitted = ranked.slice(keepCount).map(({ finding }) => finding);
+  const omittedCritical = omitted.filter(
+    (finding) => finding.severity === "critical",
+  ).length;
+  const omittedWarning = omitted.filter(
+    (finding) => finding.severity === "warning",
+  ).length;
+  const omittedInfo = omitted.length - omittedCritical - omittedWarning;
+  return [
+    ...kept,
+    {
+      id: "homelab-audit/findings-trimmed",
+      severity:
+        omittedCritical > 0
+          ? "critical"
+          : omittedWarning > 0
+            ? "warning"
+            : "info",
+      summary: `${omitted.length.toString()} additional audit findings omitted to stay within payload bounds`,
+      detail: `Omitted breakdown: critical=${omittedCritical.toString()}, warning=${omittedWarning.toString()}, info=${omittedInfo.toString()}`,
+      evidenceReceiptIds: [],
+    },
+  ];
 }

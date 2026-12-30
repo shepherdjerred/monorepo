@@ -127,6 +127,12 @@ it("isolates source caches on disposable NVMe claims and mounts them in maintena
   }
   expect(deployment).toContain("woodpecker-tool-cache");
   expect(deployment).toContain("/woodpecker/tool-cache");
+  expect(deployment).toContain("ci-seaweedfs-credentials");
+  expect(deployment).toContain("SEAWEEDFS_HANDOFF_ACCESS_KEY_ID");
+  const maintenanceNetpol = JSON.stringify(
+    find("NetworkPolicy", "temporal-maintenance-worker-netpol"),
+  );
+  expect(maintenanceNetpol).toContain("seaweedfs");
   const gcConfigMap = JSON.stringify(
     find("ConfigMap", "woodpecker-bun-cache-gc"),
   );

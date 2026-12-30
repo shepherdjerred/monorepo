@@ -313,6 +313,18 @@ describe("memory leak alerts", () => {
 });
 
 describe("predictive PVC capacity alerts", () => {
+  it("excludes buildkitd-cache-liskov from PVCStorageHigh while keeping generic PVCs covered", () => {
+    const rule = getResourceMonitoringRuleGroups()
+      .find((group) => group.name === "resource-disk-monitoring")
+      ?.rules?.find((candidate) => candidate.alert === "PVCStorageHigh");
+    expect(rule).toBeDefined();
+    expect(rule?.expr.value).toBe(
+      '((kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) > 0.9) unless on (namespace, persistentvolumeclaim) kubelet_volume_stats_used_bytes{namespace="buildkitd",persistentvolumeclaim="buildkitd-cache-liskov"}',
+    );
+    expect(rule?.for).toBe("10m");
+    expect(rule?.labels?.["severity"]).toBe("warning");
+  });
+
   it("deduplicates kubelet series, applies a 50% floor only to 60d warnings, and keeps 14d critical unconditional", () => {
     const rules = getResourceMonitoringRuleGroups().find(
       (group) => group.name === "resource-disk-monitoring",

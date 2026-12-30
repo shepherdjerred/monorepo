@@ -58,7 +58,7 @@ function closedExecutions(
   const {
     workflowIdPrefix = "wf",
     runIdPrefix = "run",
-    type = () => "syncGolinks",
+    type = (index: number) => `syncGolinks-${String(index)}`,
     statusName = "FAILED",
   } = options;
   return Array.from({ length: count }, (_, index) => ({
@@ -699,7 +699,7 @@ describe("workflow failure watch checkpoints", () => {
       {
         workflowId: checkpointCursor.workflowId,
         runId: checkpointCursor.runId,
-        type: "syncGolinks",
+        type: "syncGolinksNewest",
         taskQueue: "default",
         startTime: new Date("2026-07-30T17:35:00.000Z"),
         closeTime: new Date("2026-07-30T17:41:00.000Z"),
@@ -708,7 +708,7 @@ describe("workflow failure watch checkpoints", () => {
       {
         workflowId: "wf-same-millisecond",
         runId: "run-same-millisecond",
-        type: "syncGolinks",
+        type: "syncGolinksSameMs",
         taskQueue: "default",
         startTime: new Date("2026-07-30T17:20:00.000Z"),
         closeTime: checkpointCursor.closeTime,
@@ -717,7 +717,7 @@ describe("workflow failure watch checkpoints", () => {
       {
         workflowId: "wf-old",
         runId: "run-old",
-        type: "syncGolinks",
+        type: "syncGolinksOld",
         taskQueue: "default",
         startTime: new Date("2026-07-30T16:55:00.000Z"),
         closeTime: new Date("2026-07-30T17:00:00.000Z"),
@@ -757,9 +757,9 @@ describe("workflow failure watch checkpoints", () => {
     expect(query).not.toContain("StartTime");
     expect(query).not.toContain("RunId");
     expect(pageSize).toBe(100);
-    expect(calls[0]?.alerts.map((alert) => alert.labels["workflowId"])).toEqual(
-      ["wf-same-millisecond", "wf-old"],
-    );
+    expect(
+      calls[0]?.alerts.map((alert) => alert.annotations["workflowId"]),
+    ).toEqual(["wf-same-millisecond", "wf-old"]);
     expect(checkpoints.at(-1)).toEqual({
       detailedAlertsConsumed: 2,
       cursor: {
@@ -779,7 +779,7 @@ describe("workflow failure watch checkpoints", () => {
     const executions = Array.from({ length: 25 }, (_, index) => ({
       workflowId: `wf-cohort-${String(index)}`,
       runId: `run-${String(index).padStart(2, "0")}`,
-      type: "syncGolinks",
+      type: `syncGolinks-${String(index)}`,
       taskQueue: "default",
       startTime,
       closeTime,
@@ -818,7 +818,7 @@ describe("workflow failure watch checkpoints", () => {
       errored: 0,
       overflowed: false,
     });
-    expect(calls[0]?.alerts.map((alert) => alert.labels["runId"])).toEqual(
+    expect(calls[0]?.alerts.map((alert) => alert.annotations["runId"])).toEqual(
       Array.from(
         { length: 9 },
         (_, index) => `run-${String(index + 16).padStart(2, "0")}`,
@@ -874,7 +874,9 @@ describe("pollWorkflowFailuresOnce", () => {
     });
     expect(calls.length).toBe(1);
     expect(calls[0]?.alerts.length).toBe(2);
-    const workflowIds = calls[0]?.alerts.map((a) => a.labels["workflowId"]);
+    const workflowIds = calls[0]?.alerts.map(
+      (a) => a.annotations["workflowId"],
+    );
     expect(workflowIds).toEqual(["wf-1", "wf-2"]);
     expect(calls[0]?.alerts[0]?.annotations["description"]).not.toContain(
       "timeoutClassification",
@@ -969,7 +971,9 @@ describe("pollWorkflowFailuresOnce failure handling", () => {
       overflowed: false,
     });
     expect(scenario.calls[0]?.alerts.length).toBe(1);
-    expect(scenario.calls[0]?.alerts[0]?.labels["workflowId"]).toBe("wf-1");
+    expect(scenario.calls[0]?.alerts[0]?.annotations["workflowId"]).toBe(
+      "wf-1",
+    );
   });
 
   it("throws when every execution in a non-empty batch fails detail extraction", async () => {
@@ -1024,7 +1028,9 @@ describe("rpc timeouts", () => {
       errored: 1,
       overflowed: false,
     });
-    expect(scenario.calls[0]?.alerts[0]?.labels["workflowId"]).toBe("wf-1");
+    expect(scenario.calls[0]?.alerts[0]?.annotations["workflowId"]).toBe(
+      "wf-1",
+    );
   });
 
   it("throws a systematic failure when every detail fetch hangs", async () => {
@@ -1090,7 +1096,8 @@ describe("workflow failure overflow", () => {
     const executions = closedExecutions(101, {
       workflowIdPrefix: "wf-overflow",
       runIdPrefix: "run-overflow",
-      type: (index) => (index % 2 === 0 ? "syncGolinks" : "agentTaskWorkflow"),
+      type: (index) =>
+        index === 100 ? "syncGolinks" : `agentTaskWorkflow-${String(index)}`,
       statusName: "TIMED_OUT",
     });
     const client = clientForExecutions(executions, () =>

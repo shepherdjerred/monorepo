@@ -38,7 +38,7 @@ import type { WorkflowTaskFailureReporter } from "./workflow-task-failure-batch.
  * full lookback and applies a conservative checkpoint because the public
  * visibility iterator does not expose a precision-safe page token. Safe to overlap
  * polls because Alertmanager dedups by label set (`schedule_id` for recurring
- * schedules, `workflowId` + `runId` for ad-hoc executions).
+ * schedules, `(temporalNamespace, workflowType, taskQueue)` for ad-hoc executions).
  */
 
 const COMPONENT = "temporal-failure-watch";

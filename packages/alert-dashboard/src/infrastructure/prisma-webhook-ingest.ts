@@ -38,8 +38,8 @@ function resolvedAt(alert: WebhookAlert): bigint | null {
     : null;
 }
 
-function isEligible(alert: WebhookAlert): boolean {
-  return isEligibleEmailAlert(alert.status, alert.labels);
+function isEligible(alert: WebhookAlert, suppressEmail: boolean): boolean {
+  return !suppressEmail && isEligibleEmailAlert(alert.status, alert.labels);
 }
 
 async function createOccurrence(input: {
@@ -48,10 +48,12 @@ async function createOccurrence(input: {
   id: string;
   startedAtNs: bigint;
   receivedAtNs: bigint;
+  suppressEmail: boolean;
 }): Promise<IngestedAlert> {
-  const { transaction, alert, id, startedAtNs, receivedAtNs } = input;
+  const { transaction, alert, id, startedAtNs, receivedAtNs, suppressEmail } =
+    input;
   const alertResolvedAtNs = resolvedAt(alert);
-  const eligible = isEligible(alert);
+  const eligible = isEligible(alert, suppressEmail);
   const notifyHa =
     alert.status === "firing" && isEligibleHouseAlert(alert.labels);
   const occurrence = await transaction.alertOccurrence.create({
@@ -188,12 +190,20 @@ type UpdateOccurrenceInput = {
   existing: AlertOccurrence;
   startedAtNs: bigint;
   receivedAtNs: bigint;
+  suppressEmail: boolean;
 };
 
 async function updateOccurrence(
   input: UpdateOccurrenceInput,
 ): Promise<IngestedAlert> {
-  const { transaction, alert, existing, startedAtNs, receivedAtNs } = input;
+  const {
+    transaction,
+    alert,
+    existing,
+    startedAtNs,
+    receivedAtNs,
+    suppressEmail,
+  } = input;
   const alertResolvedAtNs = resolvedAt(alert);
   const shouldReopen = shouldReopenOccurrence(
     alertResolvedAtNs,
@@ -208,7 +218,7 @@ async function updateOccurrence(
       ? existing.resolvedAtNs + 1n
       : receivedAtNs;
   const shouldNotify =
-    isEligible(alert) &&
+    isEligible(alert, suppressEmail) &&
     (existing.lifecycleState === "open" || shouldReopen) &&
     existing.firstNotifiedAtNs === null;
   const shouldNotifyHa = shouldQueueWebhookHaNotify(
@@ -291,7 +301,9 @@ export async function ingestWebhookAlert(
   transaction: Prisma.TransactionClient,
   alert: WebhookAlert,
   receivedAtNs: bigint,
+  options?: { readonly suppressEmail?: boolean },
 ): Promise<IngestedAlert> {
+  const suppressEmail = options?.suppressEmail === true;
   if (shouldSkipLedgerAlert({ labels: alert.labels })) {
     return { opened: 0, resolved: 0, notified: null };
   }
@@ -314,6 +326,7 @@ export async function ingestWebhookAlert(
       id,
       startedAtNs,
       receivedAtNs,
+      suppressEmail,
     });
   }
   return updateOccurrence({
@@ -322,5 +335,6 @@ export async function ingestWebhookAlert(
     existing,
     startedAtNs,
     receivedAtNs,
+    suppressEmail,
   });
 }

@@ -85,6 +85,49 @@ describe("Woodpecker log wire format", () => {
     expect(result.findings[0]?.detail).toContain("first line\nfailure cause");
   });
 
+  test("normalizes JSON null Go slices for empty logs, pipeline lists, workflows, and step children", async () => {
+    const nullLogResult = await collectFailedLog(null);
+    expect(nullLogResult.check.status).toBe("passed");
+    expect(nullLogResult.limitation).toBeUndefined();
+    expect(nullLogResult.findings[0]?.detail).toContain(
+      "empty failed-step log",
+    );
+
+    const nullPipelinesResult = await collectCiMainWith({
+      now: NOW,
+      pipelineUrl,
+      request: () => Promise.resolve(null),
+    });
+    expect(nullPipelinesResult.check.status).toBe("passed");
+    expect(nullPipelinesResult.limitation).toBeUndefined();
+    expect(nullPipelinesResult.findings[0]?.id).toBe(
+      "ci-main/no-pipelines-in-24h",
+    );
+
+    const nullNestedResult = await collectCiMainWith({
+      now: NOW,
+      pipelineUrl,
+      request: (path) =>
+        Promise.resolve(
+          path.includes("/pipelines?")
+            ? [summary(104, "success"), summary(103, "success")]
+            : path.endsWith("/104")
+              ? { ...summary(104, "success"), workflows: null }
+              : {
+                  ...summary(103, "success"),
+                  workflows: [
+                    { name: "verify", state: "success", children: null },
+                  ],
+                },
+        ),
+    });
+    expect(nullNestedResult.check.status).toBe("passed");
+    expect(nullNestedResult.limitation).toBeUndefined();
+    expect(nullNestedResult.check.summary).toContain(
+      "0 failed of 2 main pipelines",
+    );
+  });
+
   test.each(["not base64!", "Zg=", "Zh==", "raw café", [65, 66], 4])(
     "fails collection on corrupt or unknown wire data %j",
     async (data) => {

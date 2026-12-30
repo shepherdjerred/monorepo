@@ -6,6 +6,7 @@ import {
   prometheusCount,
   PrometheusResultSchema,
 } from "./homelab-audit-collectors.ts";
+import { trimAuditFindings } from "./audit/alerts.ts";
 import { collectTemporalNamespaceWithDeps } from "./audit/temporal-health.ts";
 import { temporalHealthQueries } from "./audit/temporal-queries.ts";
 import { interpretKubernetesWorkloads } from "./homelab-audit-kubernetes.ts";
@@ -194,6 +195,31 @@ describe("homelab audit collector interpretation", () => {
       execution: "partial",
       verdict: "inconclusive",
     });
+  });
+
+  test("caps unbounded audit findings while preserving higher severities and truncating oversized details", () => {
+    const noisyFindings = [
+      ...Array.from({ length: 250 }, (_, index) => ({
+        id: `info-${String(index)}`,
+        severity: "info" as const,
+        summary: `Info ${String(index)}`,
+        detail: "x".repeat(2000),
+        evidenceReceiptIds: ["e"],
+      })),
+      {
+        id: "crit-1",
+        severity: "critical" as const,
+        summary: "Critical finding",
+        detail: "y".repeat(2000),
+        evidenceReceiptIds: ["e"],
+      },
+    ];
+    const trimmed = trimAuditFindings(noisyFindings, 50);
+    expect(trimmed).toHaveLength(50);
+    expect(trimmed[0]?.id).toBe("crit-1");
+    expect(trimmed[0]?.detail?.length).toBeLessThanOrEqual(1000);
+    expect(trimmed.at(-1)?.id).toBe("homelab-audit/findings-trimmed");
+    expect(trimmed.at(-1)?.summary).toContain("202 additional audit findings");
   });
 });
 

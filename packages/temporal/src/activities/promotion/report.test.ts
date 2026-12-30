@@ -116,6 +116,7 @@ describe("promotion operator reports", () => {
     expect(report.execution).toBe("partial");
     expect(report.verdict).toBe("inconclusive");
     expect(report.checks[0]?.status).toBe("skipped");
+    expect(report.checks[0]?.required).toBe(true);
   });
   it.each([
     { stopReason: "logged-out", needsRestoration: true },
@@ -209,5 +210,48 @@ describe("promotion operator reports", () => {
         blockedReason: "The login form rejected the request",
       }),
     ).toBe(promotionAlertFingerprint(sustained));
+  });
+});
+
+describe("promotion disabled targets handling", () => {
+  it("excludes disabled destinations from uninspected and marks them required: false so healthy runs report complete", async () => {
+    const environment = new MockActivityEnvironment();
+    const checkedAt = "2026-11-21T05:00:00Z";
+    const enabledChecked = { ...initialPromotionState("pmc", 900), checkedAt };
+    const disabledUninspected = initialPromotionState("topg", 900);
+    const result = await environment.run(() =>
+      Promise.resolve(
+        promotionReport([enabledChecked, disabledUninspected], 10_000, {
+          enabledTargets: ["pmc"],
+        }),
+      ),
+    );
+    const report = parseReportEnvelope(result);
+    expect(report.execution).toBe("complete");
+    expect(report.verdict).toBe("clear");
+    expect(report.checks).toEqual([
+      expect.objectContaining({ id: "pmc", required: true, status: "passed" }),
+      expect.objectContaining({
+        id: "topg",
+        required: false,
+        status: "skipped",
+      }),
+    ]);
+    expect(report.checks[1]?.summary).toContain("Disabled.");
+
+    const enabledUninspected = await environment.run(() =>
+      Promise.resolve(
+        promotionReport(
+          [initialPromotionState("pmc", 900), disabledUninspected],
+          10_000,
+          { enabledTargets: ["pmc"] },
+        ),
+      ),
+    );
+    const partialReport = parseReportEnvelope(enabledUninspected);
+    expect(partialReport.execution).toBe("partial");
+    expect(partialReport.verdict).toBe("inconclusive");
+    expect(partialReport.checks[0]?.required).toBe(true);
+    expect(partialReport.checks[1]?.required).toBe(false);
   });
 });

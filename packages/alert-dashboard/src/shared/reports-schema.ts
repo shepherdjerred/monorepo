@@ -104,8 +104,10 @@ export type ReportFeedDeliveryStatus = z.infer<
   typeof ReportFeedDeliveryStatusSchema
 >;
 
+export const DEFAULT_REPORTS_FEED_TAB = "reports" as const;
+
 export const ReportsFeedQuerySchema = z.object({
-  tab: ReportsFeedTabSchema.default("all"),
+  tab: ReportsFeedTabSchema.default(DEFAULT_REPORTS_FEED_TAB),
   scheduleId: z.string().min(1).max(120).optional(),
   mailbox: z.string().min(1).max(160).optional(),
   verdict: ReportVerdictSchema.optional(),

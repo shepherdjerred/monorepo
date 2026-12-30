@@ -417,32 +417,6 @@ describe("PostgreSQL alert ledger", () => {
     ).toHaveLength(1);
   });
 
-  it("persists Alertmanager truncation evidence on webhook deliveries", async () => {
-    const payload = AlertmanagerWebhookSchema.parse({
-      ...webhook("fingerprint-truncated", "firing"),
-      truncatedAlerts: 37,
-    });
-    await pgFixture.repository.ingestWebhook(
-      input(payload, "2026-08-08T18:00:01Z", true),
-    );
-    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
-    const id = alerts.items[0]?.id;
-    if (id === undefined) throw new Error("expected a truncated occurrence");
-
-    const detail = await pgFixture.repository.getAlert({ id, limit: 10 });
-
-    expect(detail?.deliveries[0]?.truncatedAlerts).toBe(37);
-    await pgFixture.repository.ingestWebhook(
-      input(payload, "2026-08-08T18:00:02Z", true),
-    );
-    const outbox = await pgFixture.prisma.emailOutbox.findMany({
-      orderBy: { createdAtNs: "asc" },
-      select: { occurrenceIds: true },
-    });
-    expect(outbox).toHaveLength(2);
-    expect(outbox[1]?.occurrenceIds).toEqual([]);
-  });
-
   it("serializes concurrent snapshot and webhook discovery", async () => {
     const snapshot = AlertmanagerSnapshotAlertSchema.parse({
       annotations: { summary: "Concurrent observation" },
@@ -583,6 +557,62 @@ describe("PostgreSQL alert ledger", () => {
     const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
     expect(alerts.items[0]?.lifecycleState).toBe("resolved");
     expect(alerts.items[0]?.resolutionSource).toBe("webhook");
+  });
+});
+
+describe("PostgreSQL alert ledger receiver email suppression", () => {
+  it("persists Alertmanager truncation evidence on webhook deliveries without sending truncation-only emails", async () => {
+    const payload = AlertmanagerWebhookSchema.parse({
+      ...webhook("fingerprint-truncated", "firing"),
+      truncatedAlerts: 37,
+    });
+    const first = await pgFixture.repository.ingestWebhook(
+      input(payload, "2026-08-08T18:00:01Z", true),
+    );
+    expect(first.emailQueued).toBe(true);
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
+    const id = alerts.items[0]?.id;
+    if (id === undefined) throw new Error("expected a truncated occurrence");
+
+    const detail = await pgFixture.repository.getAlert({ id, limit: 10 });
+
+    expect(detail?.deliveries[0]?.truncatedAlerts).toBe(37);
+    const repeat = await pgFixture.repository.ingestWebhook(
+      input(payload, "2026-08-08T18:00:02Z", true),
+    );
+    expect(repeat.emailQueued).toBe(false);
+    const outbox = await pgFixture.prisma.emailOutbox.findMany({
+      orderBy: { createdAtNs: "asc" },
+      select: { occurrenceIds: true },
+    });
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]?.occurrenceIds).toEqual([id]);
+  });
+
+  it("suppresses incident emails for alerts-ledger-only receiver deliveries while still persisting ledger occurrences", async () => {
+    const payload = AlertmanagerWebhookSchema.parse({
+      ...webhook("fingerprint-ledger-only", "firing"),
+      receiver: "alerts-ledger-only",
+      truncatedAlerts: 5,
+    });
+    const result = await pgFixture.repository.ingestWebhook(
+      input(payload, "2026-08-08T18:00:01Z", true),
+    );
+    expect(result).toMatchObject({
+      opened: 1,
+      resolved: 0,
+      emailQueued: false,
+    });
+    const alerts = await pgFixture.repository.listAlerts({ limit: 10 });
+    expect(alerts.items).toHaveLength(1);
+    expect(
+      await pgFixture.prisma.emailOutbox.findMany({ select: { id: true } }),
+    ).toEqual([]);
+    const row = await pgFixture.prisma.alertOccurrence.findFirst({
+      where: { fingerprint: "fingerprint-ledger-only" },
+      select: { firstNotifiedAtNs: true },
+    });
+    expect(row?.firstNotifiedAtNs).toBeNull();
   });
 });
 

@@ -157,10 +157,12 @@ export function shouldResolveScheduledFailureEarly(
 
 /**
  * Pure builder — no I/O. Recurring schedules collapse onto a stable
- * `schedule_id` label set (keeping the latest execution's `workflowId`/`runId`
- * in annotations), while ad-hoc executions retain `workflowId` and `runId` in
- * `labels` so distinct unscheduled failures remain independent. Every alert
- * stamps `exported_namespace` alongside `temporalNamespace` so Alertmanager
+ * `schedule_id` label set, and ad-hoc executions group by
+ * `(temporalNamespace, workflowType, taskQueue)` — both keep the latest
+ * execution's `workflowId`/`runId` in `annotations` so repeated failures
+ * update one alert instead of fanning out per run. Every alert stamps
+ * `namespace: "temporal"` (for Alertmanager `group_by: ["namespace", "alertname"]`)
+ * and `exported_namespace` alongside `temporalNamespace` so Alertmanager
  * `inhibit_rules` can join directly against Prometheus series.
  */
 export function buildWorkflowFailureAlert(
@@ -175,16 +177,16 @@ export function buildWorkflowFailureAlert(
     scheduleId === undefined
       ? {
           alertname: "TemporalWorkflowFailed",
+          namespace: "temporal",
           severity: "warning",
           workflowType: execution.workflowType,
           taskQueue: execution.taskQueue,
           temporalNamespace: execution.temporalNamespace,
           exported_namespace: execution.temporalNamespace,
-          workflowId: execution.workflowId,
-          runId: execution.runId,
         }
       : {
           alertname: "TemporalWorkflowFailed",
+          namespace: "temporal",
           severity: "warning",
           workflowType: execution.workflowType,
           taskQueue: execution.taskQueue,
@@ -244,16 +246,13 @@ export function buildWorkflowFailureAlert(
     ? now.toISOString()
     : new Date(execution.closeTime.getTime() + ttlMs).toISOString();
 
-  const annotations: Record<string, string> =
-    scheduleId === undefined
-      ? { summary, description, message: description }
-      : {
-          summary,
-          description,
-          message: description,
-          workflowId: execution.workflowId,
-          runId: execution.runId,
-        };
+  const annotations: Record<string, string> = {
+    summary,
+    description,
+    message: description,
+    workflowId: execution.workflowId,
+    runId: execution.runId,
+  };
 
   return {
     labels,
