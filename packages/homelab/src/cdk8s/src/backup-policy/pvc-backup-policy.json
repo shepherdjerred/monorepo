@@ -767,6 +767,12 @@
     "reason": "Finance PostgreSQL database (accounts, transactions, net worth history, budgets, and financial planning state)"
   },
   {
+    "namespace": "mailbox",
+    "name": "pgdata-mailbox-postgresql-0",
+    "backup": "enabled",
+    "reason": "Mailbox PostgreSQL database (synced IMAP message index, consumer tokens, and folder cursors)"
+  },
+  {
     "namespace": "support",
     "name": "pgdata-support-postgresql-0",
     "backup": "enabled",

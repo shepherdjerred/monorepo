@@ -597,6 +597,16 @@
       }
     }
   },
+  "mailbox": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "mailbox",
+        "source": "packages/mailbox/src/observability.ts"
+      }
+    }
+  },
   "feeds": {
     "kind": "components",
     "components": {

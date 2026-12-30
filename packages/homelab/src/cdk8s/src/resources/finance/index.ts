@@ -15,6 +15,7 @@ import {
   otlpEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { MAILBOX_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/mailbox/index.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 
 /**
@@ -65,7 +66,12 @@ export function createFinanceDeployment(chart: Chart) {
         key: "SIMPLEFIN_ACCESS_URL",
       }),
     },
-    extraEgress: [flagsEgress(), otlpEgress(), externalHttpsEgressRule()],
+    extraEgress: [
+      flagsEgress(),
+      otlpEgress(),
+      externalHttpsEgressRule(),
+      { to: [MAILBOX_ENDPOINT.peer()], ports: [MAILBOX_ENDPOINT.tcp()] },
+    ],
     extraIngressPeers: [
       { podSelector: { matchLabels: { app: "finance-collector" } } },
     ],

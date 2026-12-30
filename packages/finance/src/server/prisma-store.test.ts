@@ -946,6 +946,37 @@ describe("PrismaFinanceStore", () => {
   });
 });
 
+describe("PrismaFinanceStore WalletFeed account normalization", () => {
+  it("normalizes non-breaking whitespace in WalletFeed accountId to match existing Apple Card", async () => {
+    const fake = createFakeFinancePrisma();
+    const store = new PrismaFinanceStore(fake.prisma, {
+      clock: () => new Date("2026-12-30T12:00:00.000Z"),
+    });
+
+    const appleCard = await fake.prisma.account.create({
+      data: {
+        name: "Apple Card",
+        type: "credit_card",
+        isAsset: false,
+      },
+    });
+
+    const ingested = await store.ingestWalletFeed({
+      id: "wf-nbsp-1",
+      accountId: "Apple\u{00A0}Card",
+      merchant: "Apple Store",
+      amount: -49.99,
+      category: "Electronics",
+      occurredAt: "2026-12-30T10:00:00.000Z",
+    });
+
+    expect(ingested.accepted).toBe(true);
+    expect(fake.state.accounts.size).toBe(1);
+    const tx = fake.state.transactions.get(ingested.transactionId);
+    expect(tx?.accountId).toBe(appleCard.id);
+  });
+});
+
 describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
   it("uses only the latest balance snapshot per account per month for historical net worth", async () => {
     const fake = createFakeFinancePrisma();

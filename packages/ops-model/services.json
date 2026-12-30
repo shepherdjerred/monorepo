@@ -20,6 +20,7 @@
     "golink": "golink/prod",
     "llm-gateway": "llm-gateway/prod",
     "mail": "outbound-mail/prod",
+    "mailbox": "mailbox/prod",
     "media": "streambot/prod",
     "media-app": "media/prod",
     "minecraft-tsmc": "minecraft/tsmc",
@@ -1157,15 +1158,20 @@
       "package": "mailbox",
       "aliases": [],
       "namespaces": ["mailbox"],
-      "argoApps": [],
-      "charts": ["mailbox"],
-      "rootReleaseExclusions": { "mailbox": "inactive" },
+      "argoApps": ["mailbox"],
+      "charts": [],
       "images": ["mailbox"],
       "bootstrapImages": [],
       "bugsinkProjects": ["mailbox"],
       "analyticsSites": [],
       "grafanaDashboards": [],
-      "deploy": []
+      "deploy": [
+        {
+          "name": "prod",
+          "versionKey": "shepherdjerred/mailbox",
+          "argoApp": "mailbox"
+        }
+      ]
     },
     {
       "id": "support",

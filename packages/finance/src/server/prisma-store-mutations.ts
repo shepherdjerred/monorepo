@@ -256,19 +256,22 @@ async function resolveWalletFeedAccount(
   tx: FinancePrismaTx,
   accountRef: string | undefined,
 ) {
-  if (accountRef === undefined) {
+  const normalized = accountRef?.replaceAll(/\s+/gu, " ").trim();
+  const ref =
+    normalized === undefined || normalized === "" ? undefined : normalized;
+  if (ref === undefined) {
     const defaultCard = await tx.account.findFirst({
       where: { name: "Apple Card" },
     });
     if (defaultCard !== null) return defaultCard;
   } else {
-    const byId = await tx.account.findFirst({ where: { id: accountRef } });
-    if (byId !== null) return byId;
-    const byName = await tx.account.findFirst({ where: { name: accountRef } });
-    if (byName !== null) return byName;
+    const existing =
+      (await tx.account.findFirst({ where: { id: ref } })) ??
+      (await tx.account.findFirst({ where: { name: ref } }));
+    if (existing !== null) return existing;
   }
 
-  const accountName = accountRef ?? "Apple Card";
+  const accountName = ref ?? "Apple Card";
   const lower = accountName.toLowerCase();
   const isCashOrSavings = lower.includes("cash") || lower.includes("saving");
   const accountType = lower.includes("saving")

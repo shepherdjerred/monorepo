@@ -25,6 +25,7 @@ export const TRACE_ENTRY_POINTS: ReadonlyMap<string, string> = new Map([
   ["golink", "packages/golink/src/server/index.ts"],
   ["llm-gateway", "packages/llm-gateway/src/main.rs"],
   ["mail", "packages/mail/src/index.ts"],
+  ["mailbox", "packages/mailbox/src/index.ts"],
   ["orange", "packages/orange/src/index.ts"],
   ["scout-for-lol", "packages/scout-for-lol/packages/backend/src/index.ts"],
   ["starlight-karma-bot", "packages/starlight-karma-bot/scripts/start.ts"],

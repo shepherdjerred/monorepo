@@ -1,0 +1,12 @@
+{
+  "kind": "argocd",
+  "application": "mailbox",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "mailbox",
+  "chartComponent": "chart:mailbox",
+  "namespace": "mailbox",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.mailbox": "image:mailbox"
+  }
+}
