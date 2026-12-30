@@ -22,7 +22,6 @@ import {
 } from "./metrics.ts";
 import { defaultLlmRuntimeLogger } from "./logging.ts";
 import { executeDecision } from "./decisions.ts";
-import type { DecisionRequest, DecisionResult } from "./decision-schemas.ts";
 import type {
   CallOptionsInput,
   LlmRuntimeOptions,
@@ -308,7 +307,9 @@ export function createLlmRuntime(options: LlmRuntimeOptions) {
         },
       };
     },
-    decide(input: DecisionRequest): Promise<DecisionResult> {
+    decide(
+      input: Parameters<typeof executeDecision>[1],
+    ): ReturnType<typeof executeDecision> {
       return executeDecision({ options, metrics, logger }, input);
     },
     service: options.service,
