@@ -36,9 +36,7 @@ Monorepo workflows:
   browser <COMMAND>           First-party browser automation daemon (session, open, snap, click, screenshot, doctor)
   incident <COMMAND>          Shared-system incidents: check, wait, take, declare, resolve
   security <COMMAND>          Hub security attack surface: summary, projects, points, findings, stale
-  agent <COMMAND>             Central Agent Registry: whoami, ls, discover, show,
-                              transcript, plan, ownership, orphans, reach, send,
-                              link, daemon, identity-hook, backfill
+  agent <COMMAND>             Central Agent Registry (whoami, ls, discover, show, transcript, plan, ownership, orphans, reach, send, link, daemon)
   ci wait [PR]                Block until merge readiness or an actionable blocker
   ci wait --main              Block until main's own verifying run passes or fails
   ci explain|main|load        Failure evidence, main health, and CI capacity
@@ -46,13 +44,11 @@ Monorepo workflows:
   pr health [PR_NUMBER]        Check merge, exact-head Woodpecker CI, and review
   pr land [PR]                 Wait for exact-head readiness, then squash-merge
   pr asset [PR] <FILE|DIR...>  Upload review media to public.sjer.red
-  share <public|private> <PATH...>  Share files by URL (private = tailnet-only;
-                               public = world-readable, only when asked)
+  share <public|private> <PATH...> Share files by URL (private = tailnet-only; public = world-readable)
   monarch <status|ls|download|cat> Download and inspect daily Monarch exports from SeaweedFS
   finance <auth|status|import-monarch> On-demand finance auth, connector status, and Monarch CSV import
   pr review <ACTION> <PR>      Inspect or resolve review-provider findings
-  pr orphans|claim|unclaim|handoff
-                               Audit, claim, release, or hand off PR ownership
+  pr orphans|claim|unclaim|handoff Audit, claim, release, or hand off PR ownership
   deployed [SELECTOR]          Trace a commit or service to the live homelab
   deploy <COMMAND>            Select, promote, approve, and inspect releases
   service <new|activate>      Scaffold a Hub module or hosted service, or activate a prepared one
@@ -63,6 +59,7 @@ Monorepo workflows:
   golink <list|get|upsert|delete> Manage first-party go/ short links
   charts <list|show|summary|yank|unyank> Inspect and manage first-party Helm charts
   ci-cache <summary|namespaces|entries|purge> Inspect and purge CI build cache namespaces
+  test-engine <summary|runs|show|flaky|slow> Inspect CI test runs, flaky tests, and slow tests
   ops summary [--needs-me]     Summarize the homelab ops snapshot
   scout ops <ACTION>           Operate Scout's durable pipeline without a browser
   promotion <ACTION> [TARGET]  Operate The Storm promotion agents and posting history
@@ -104,7 +101,6 @@ Examples:
   toolkit deployed scout/prod
   toolkit ops summary --needs-me
   toolkit artifacts publish report.pdf
-  toolkit artifacts wait
   toolkit gsc query --site sjer.red --since 28d --limit 10
   toolkit edge bots --zone sjer.red --host sjer.red --paths
   toolkit perf local sjer-red / --preset mobile
