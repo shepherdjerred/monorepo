@@ -21,7 +21,7 @@ final class AdminShopClosuresTest {
   private final List<String> logged = new ArrayList<>();
 
   @Test
-  void goodsReservedForPlayersCloseUnderOneLineAndNoError() {
+  void goodsReservedForPlayersCloseUnderOneLineAndStaySilentWhenAlreadyClosed() {
     registry.add(admin(1, "diamond", ShopPrices.buyOnly(500)));
     registry.add(admin(2, "diamond_block", ShopPrices.buyOnly(500)));
 
@@ -29,16 +29,24 @@ final class AdminShopClosuresTest {
 
     assertThat(registry.closed()).containsOnlyKeys(1L, 2L);
     assertThat(logged).containsExactly("info");
+
+    logged.clear();
+    assertThat(closures().closeAll()).hasSize(2);
+    assertThat(logged).isEmpty();
   }
 
   @Test
-  void aPriceLoopIsStillAnError() {
+  void aPriceLoopLogsAWarningOnceAndNeverErrors() {
     registry.add(admin(1, "coal", ShopPrices.buyOnly(1)));
     registry.add(admin(2, "coal", ShopPrices.sellOnly(60)));
 
-    assertThat(closures().closeAll()).isNotEmpty();
+    var first = closures().closeAll();
+    assertThat(first).isNotEmpty();
+    assertThat(logged).isNotEmpty().containsOnly("warn");
 
-    assertThat(logged).isNotEmpty().containsOnly("error");
+    logged.clear();
+    assertThat(closures().closeAll()).containsExactlyElementsOf(first);
+    assertThat(logged).isEmpty();
   }
 
   private AdminShopClosures closures() {

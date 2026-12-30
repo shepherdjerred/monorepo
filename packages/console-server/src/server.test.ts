@@ -2,7 +2,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { TRPCError } from "@trpc/server";
 import { HTTPException } from "hono/http-exception";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createConsoleClient } from "./caller.ts";
 import { identityOf } from "./context.ts";
@@ -163,14 +163,43 @@ describe("health", () => {
     ]);
   });
 
-  it("treats a throwing check as not ready and reports it", async () => {
-    const { app, reported } = harness({
-      ready: async () => {
-        throw new Error("db down");
-      },
+  it("treats a throwing check as not ready, logs a warning, records metrics, and skips Errors reporting", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {
+      // Captured by spy assertions below.
     });
-    expect(await statusOf(app.request("/readyz"))).toBe(503);
-    expect(reported).toHaveLength(1);
+    try {
+      const { app, reported } = harness({
+        ready: async () => {
+          throw new Error("db down");
+        },
+      });
+      const response = await app.request("/readyz", {
+        headers: { "x-request-id": "ready-req-1" },
+      });
+      expect([response.status, await response.text()]).toEqual([
+        503,
+        "not ready",
+      ]);
+      expect(reported).toHaveLength(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      const rawLine = warn.mock.calls[0]?.[0];
+      expect(typeof rawLine).toBe("string");
+      expect(JSON.parse(String(rawLine))).toEqual({
+        level: "warn",
+        message: "readiness_check_failed",
+        service: "demo-app",
+        requestId: "ready-req-1",
+        check: "database",
+        error: "db down",
+      });
+      const scrape = await app.request("/metrics");
+      const metrics = await scrape.text();
+      expect(metrics).toContain(
+        'demo_app_http_request_duration_seconds_count{service="demo-app",method="GET",route="/readyz",status="503"} 1',
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

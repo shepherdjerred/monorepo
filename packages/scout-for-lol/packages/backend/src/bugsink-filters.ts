@@ -5,6 +5,7 @@ import { ZodError } from "zod";
 import {
   endpointTemplate,
   isExpectedUpstreamError,
+  isRetryableAttemptOneRiot429,
   RiotHttpError,
 } from "#src/league/api/client/errors.ts";
 import { LlmBudgetExceeded } from "#src/lib/llm-budget.ts";
@@ -213,5 +214,13 @@ export function prepareScoutServerError(
     ...currentActivityTags(),
     ...filtered.tags,
   };
+  if (
+    isRetryableAttemptOneRiot429(
+      hint.originalException,
+      filtered.tags["attempt"] ?? currentActivityTags()["attempt"],
+    )
+  ) {
+    return null;
+  }
   return prepareServerError(filtered, hint);
 }

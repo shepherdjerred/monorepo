@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
-import { computeFingerprints } from "#domain/fingerprint.ts";
-import { messagePattern } from "#domain/message-pattern.ts";
+import {
+  computeFingerprints,
+  extractIssueSummary,
+} from "#domain/fingerprint.ts";
+import {
+  messagePattern,
+  normalizeRetainedWorkerNames,
+} from "#domain/message-pattern.ts";
 
 function group(payload: Record<string, unknown>) {
   return computeFingerprints(normalizeSentryEventPayload(payload));
@@ -34,6 +40,18 @@ describe("messagePattern", () => {
     ["GET https://a.example/x?id=1 failed", "GET <url> failed"],
     ["Code P2028 deadbeef facade", "Code P2028 deadbeef facade"],
     ["Line one\n  line two", "Line one line two"],
+    [
+      "temporal/delivery-wf-retained-0b284ab5934f ran out of memory",
+      "temporal/delivery-wf-retained-<id> ran out of memory",
+    ],
+    [
+      "scout-beta-delivery-wf-retained-aaaaaaaaaaaa keeps crashing",
+      "scout-beta-delivery-wf-retained-<id> keeps crashing",
+    ],
+    [
+      "temporal/delivery-wf-retained-000000000001 was killed",
+      "temporal/delivery-wf-retained-<id> was killed",
+    ],
   ])("reads %j as %j", (message, pattern) => {
     expect(messagePattern(message)).toBe(pattern);
   });
@@ -149,5 +167,310 @@ describe("grouping events without a stack", () => {
     expect(aot.fingerprint).toBe(preAot.fingerprint);
     expect(aot.previousFingerprint).not.toBeNull();
     expect(aot.previousFingerprint).toBe(preAot.previousFingerprint);
+  });
+});
+
+function prismaBunEvent(options: {
+  readonly type?: string;
+  readonly value: string;
+  readonly tags?: Record<string, string>;
+  readonly frames?: readonly Record<string, unknown>[];
+}) {
+  return {
+    exception: {
+      values: [
+        {
+          type: options.type ?? "PrismaClientKnownRequestError",
+          value: options.value,
+          stacktrace: {
+            frames: options.frames ?? [
+              {
+                filename: "node_modules/@prisma/client/runtime/client.js",
+                function: "ei",
+                in_app: false,
+              },
+              {
+                filename: "/$bunfs/root/server",
+                function: "processTicksAndRejections",
+                in_app: false,
+              },
+            ],
+          },
+        },
+      ],
+    },
+    tags: options.tags ?? {},
+  };
+}
+
+describe("Prisma 7 Bun zero-in-app-frame fingerprinting", () => {
+  it("groups identical zero-in-app-frame DB error classes across shifting Bun frames and dynamic IDs", () => {
+    const first = group(
+      prismaBunEvent({
+        value:
+          "Database error. Code: `25006`. Message: `cannot execute INSERT in a read-only transaction`",
+        tags: {
+          prismaCode: "P2039",
+          postgresCode: "25006",
+          operation: "heartbeatBatch",
+        },
+        frames: [
+          {
+            filename: "node_modules/@prisma/client/runtime/client.js",
+            function: "ei",
+            in_app: false,
+          },
+        ],
+      }),
+    );
+    const second = group(
+      prismaBunEvent({
+        value:
+          "Database error. Code: `25006`. Message: `cannot execute INSERT in a read-only transaction`",
+        tags: {
+          prismaCode: "P2039",
+          postgresCode: "25006",
+          operation: "heartbeatBatch",
+        },
+        frames: [
+          {
+            filename: "/$bunfs/root/agents-server",
+            function: "ti",
+            in_app: false,
+          },
+        ],
+      }),
+    );
+    const stackless = group(
+      prismaBunEvent({
+        value:
+          "Database error. Code: `25006`. Message: `cannot execute INSERT in a read-only transaction`",
+        tags: {
+          prismaCode: "P2039",
+          postgresCode: "25006",
+          operation: "heartbeatBatch",
+        },
+        frames: [],
+      }),
+    );
+
+    expect(first.fingerprint).toBe(second.fingerprint);
+    expect(first.fingerprint).toBe(stackless.fingerprint);
+    expect(first.previousFingerprint).toBeNull();
+  });
+
+  it("splits distinct prismaCode, postgresCode, operation, and message classes on identical runtime stacks", () => {
+    const base = group(
+      prismaBunEvent({
+        value: "Transaction failed due to a write conflict or a deadlock",
+        tags: {
+          prismaCode: "P2034",
+          postgresCode: "40001",
+          operation: "heartbeatBatch",
+        },
+      }),
+    ).fingerprint;
+
+    const differentPrismaCode = group(
+      prismaBunEvent({
+        value: "Transaction failed due to a write conflict or a deadlock",
+        tags: {
+          prismaCode: "P2002",
+          postgresCode: "40001",
+          operation: "heartbeatBatch",
+        },
+      }),
+    ).fingerprint;
+
+    const differentPostgresCode = group(
+      prismaBunEvent({
+        value: "Transaction failed due to a write conflict or a deadlock",
+        tags: {
+          prismaCode: "P2034",
+          postgresCode: "25006",
+          operation: "heartbeatBatch",
+        },
+      }),
+    ).fingerprint;
+
+    const differentOperation = group(
+      prismaBunEvent({
+        value: "Transaction failed due to a write conflict or a deadlock",
+        tags: {
+          prismaCode: "P2034",
+          postgresCode: "40001",
+          operation: "upsertPlan",
+        },
+      }),
+    ).fingerprint;
+
+    const differentMessage = group(
+      prismaBunEvent({
+        value: "cannot execute INSERT in a read-only transaction",
+        tags: {
+          prismaCode: "P2034",
+          postgresCode: "40001",
+          operation: "heartbeatBatch",
+        },
+      }),
+    ).fingerprint;
+
+    expect(differentPrismaCode).not.toBe(base);
+    expect(differentPostgresCode).not.toBe(base);
+    expect(differentOperation).not.toBe(base);
+    expect(differentMessage).not.toBe(base);
+  });
+
+  it("handles untagged zero-in-app-frame PrismaClientInitializationError cleanly", () => {
+    const a = group(
+      prismaBunEvent({
+        type: "PrismaClientInitializationError",
+        value: "Can't reach database server at `pg-rw.internal`:`5432`",
+        tags: { operation: "listAgents" },
+      }),
+    );
+    const b = group(
+      prismaBunEvent({
+        type: "PrismaClientInitializationError",
+        value: "Can't reach database server at `pg-ro.internal`:`5432`",
+        tags: { operation: "listAgents" },
+        frames: [
+          { filename: "/$bunfs/root/server", function: "x", in_app: false },
+        ],
+      }),
+    );
+    expect(a.fingerprint).toBe(b.fingerprint);
+    expect(a.previousFingerprint).toBeNull();
+  });
+
+  it("keeps in-app frame grouping when Prisma errors include in-app frames", () => {
+    const withInAppA = group(
+      prismaBunEvent({
+        value: "write conflict A",
+        tags: { prismaCode: "P2034", operation: "heartbeatBatch" },
+        frames: [
+          {
+            filename: "packages/agents/src/infrastructure/prisma-repository.ts",
+            function: "heartbeatBatch",
+            in_app: true,
+          },
+          {
+            filename: "node_modules/@prisma/client/runtime/client.js",
+            function: "ei",
+            in_app: false,
+          },
+        ],
+      }),
+    );
+    const withInAppB = group(
+      prismaBunEvent({
+        value: "write conflict B",
+        tags: { prismaCode: "P2002", operation: "otherOp" },
+        frames: [
+          {
+            filename: "packages/agents/src/infrastructure/prisma-repository.ts",
+            function: "heartbeatBatch",
+            in_app: true,
+          },
+        ],
+      }),
+    );
+    expect(withInAppA.fingerprint).toBe(withInAppB.fingerprint);
+  });
+});
+
+describe("retained workflow worker normalization", () => {
+  it("normalizes delivery-wf-retained-<hex> names across ContainerFault fingerprints and titles", () => {
+    const workers = [
+      "delivery-wf-retained-0b284ab5934f",
+      "delivery-wf-retained-cc39fe6dcb6a",
+      "delivery-wf-retained-aaaaaaaaaaaa",
+      "delivery-wf-retained-000000000001",
+    ];
+    const events = workers.map((container) =>
+      normalizeSentryEventPayload({
+        exception: {
+          values: [
+            {
+              type: "ContainerFault",
+              value: `temporal/${container} ran out of memory`,
+            },
+          ],
+        },
+        tags: {
+          component: "container-fault-watch",
+          operation: "OOMKilled",
+          namespace: "temporal",
+          container,
+        },
+        fingerprint: ["container-fault", "temporal", container, "OOMKilled"],
+      }),
+    );
+
+    const fingerprints = events.map(
+      (event) => computeFingerprints(event).fingerprint,
+    );
+    expect(new Set(fingerprints).size).toBe(1);
+
+    for (const event of events) {
+      expect(extractIssueSummary(event)).toEqual({
+        type: "ContainerFault",
+        value: "temporal/delivery-wf-retained-<id> ran out of memory",
+        transaction: "",
+        level: "error",
+      });
+    }
+
+    const otherReason = computeFingerprints(
+      normalizeSentryEventPayload({
+        exception: {
+          values: [
+            {
+              type: "ContainerFault",
+              value:
+                "temporal/delivery-wf-retained-0b284ab5934f keeps crashing",
+            },
+          ],
+        },
+        fingerprint: [
+          "container-fault",
+          "temporal",
+          "delivery-wf-retained-0b284ab5934f",
+          "CrashLoopBackOff",
+        ],
+      }),
+    ).fingerprint;
+    expect(otherReason).not.toBe(fingerprints[0]);
+
+    const otherNamespace = computeFingerprints(
+      normalizeSentryEventPayload({
+        exception: {
+          values: [
+            {
+              type: "ContainerFault",
+              value:
+                "scout-beta/delivery-wf-retained-0b284ab5934f ran out of memory",
+            },
+          ],
+        },
+        fingerprint: [
+          "container-fault",
+          "scout-beta",
+          "delivery-wf-retained-0b284ab5934f",
+          "OOMKilled",
+        ],
+      }),
+    ).fingerprint;
+    expect(otherNamespace).not.toBe(fingerprints[0]);
+  });
+
+  it("normalizes prefixed retained worker deployment names idempotently", () => {
+    const normalized = normalizeRetainedWorkerNames(
+      "scout-beta-delivery-wf-retained-0b284ab5934f-5696c57dd9-7qwjv",
+    );
+    expect(normalized).toBe(
+      "scout-beta-delivery-wf-retained-<id>-5696c57dd9-7qwjv",
+    );
+    expect(normalizeRetainedWorkerNames(normalized)).toBe(normalized);
   });
 });

@@ -5,6 +5,7 @@ import {
   DEFAULT_WRITE_CONFLICT_MAX_RETRIES,
   computeWriteConflictBackoffMs,
   createAgentsDatabase,
+  isRetryableTransactionError,
   retryAgentWriteConflict,
 } from "#infrastructure/prisma-transaction.ts";
 
@@ -15,10 +16,15 @@ function stubMethod(target: object, key: string, impl: unknown): void {
   Reflect.set(target, key, impl);
 }
 
-function makeKnownError(code: string, message = `error ${code}`) {
+function makeKnownError(
+  code: string,
+  message = `error ${code}`,
+  meta?: Record<string, unknown>,
+) {
   return new Prisma.PrismaClientKnownRequestError(message, {
     code,
     clientVersion: "test",
+    ...(meta === undefined ? {} : { meta }),
   });
 }
 
@@ -287,6 +293,121 @@ describe("retryAgentWriteConflict", () => {
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(sleep).not.toHaveBeenCalled();
     expect(delays).toEqual([]);
+  });
+
+  it("retries transient PostgreSQL 25006 read_only_sql_transaction errors during failover", async () => {
+    const adapterReadOnly = makeKnownError(
+      "P2039",
+      "Database error. Code: `25006`. Message: `cannot execute INSERT in a read-only transaction`",
+      {
+        driverAdapterError: {
+          cause: {
+            kind: "postgres",
+            originalCode: "25006",
+            code: "25006",
+            originalMessage: "cannot execute INSERT in a read-only transaction",
+          },
+        },
+      },
+    );
+    const rawReadOnly = makeKnownError("P2010", "Raw query failed", {
+      code: "25006",
+    });
+    const pgReadOnly = Object.assign(
+      new Error("cannot execute UPDATE in a read-only transaction"),
+      { code: "25006" },
+    );
+    const unknownReadOnly = new Prisma.PrismaClientUnknownRequestError(
+      "ERROR: cannot execute DELETE in a read-only transaction",
+      { clientVersion: "test" },
+    );
+
+    const delays: number[] = [];
+    const prisma = createAgentsDatabase(UNUSED_DB_URL);
+    const transaction = vi
+      .spyOn(prisma, "$transaction")
+      .mockRejectedValueOnce(adapterReadOnly)
+      .mockRejectedValueOnce(rawReadOnly)
+      .mockRejectedValueOnce(pgReadOnly)
+      .mockRejectedValueOnce(unknownReadOnly)
+      .mockResolvedValueOnce("recovered");
+
+    const result = await retryAgentWriteConflict(
+      prisma,
+      async () => "recovered",
+      {
+        random: () => 0,
+        sleep: async (ms) => {
+          delays.push(ms);
+        },
+      },
+    );
+
+    expect(result).toBe("recovered");
+    expect(transaction).toHaveBeenCalledTimes(5);
+    expect(delays).toEqual([25, 50, 100, 125]);
+  });
+
+  it("classifies transient failover/serialization SQLSTATEs and rejects non-transient database errors", () => {
+    expect(
+      isRetryableTransactionError(
+        makeKnownError("P2010", "serialization", {
+          driverAdapterError: { cause: { originalCode: "40001" } },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionError(
+        makeKnownError("P2010", "deadlock", {
+          driverAdapterError: { cause: { originalCode: "40P01" } },
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionError(
+        new Error("wrapped", {
+          cause: Object.assign(new Error("read-only"), { code: "25006" }),
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableTransactionError(
+        makeKnownError("P2039", "unique violation", {
+          driverAdapterError: { cause: { originalCode: "23505" } },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionError(
+        makeKnownError("P2010", "undefined table", { code: "42P01" }),
+      ),
+    ).toBe(false);
+    expect(
+      isRetryableTransactionError(makeKnownError("P2002", "unique constraint")),
+    ).toBe(false);
+  });
+
+  it("exhausts all 4 retries and throws when 25006 persists", async () => {
+    const readOnly = makeKnownError("P2039", "read-only transaction", {
+      driverAdapterError: { cause: { originalCode: "25006" } },
+    });
+    const delays: number[] = [];
+    const prisma = createAgentsDatabase(UNUSED_DB_URL);
+    const transaction = vi
+      .spyOn(prisma, "$transaction")
+      .mockRejectedValue(readOnly);
+
+    await expect(
+      retryAgentWriteConflict(prisma, async () => "never", {
+        random: () => 0,
+        sleep: async (ms) => {
+          delays.push(ms);
+        },
+      }),
+    ).rejects.toBe(readOnly);
+
+    expect(transaction).toHaveBeenCalledTimes(5);
+    expect(delays).toEqual([25, 50, 100, 125]);
   });
 });
 

@@ -20,7 +20,8 @@ final class AdminShopClosures {
 
   /**
    * Closes every disallowed admin shop and returns them. A price loop is a catalog mistake, so each
-   * one is an error. Goods reserved for player shops are a standing rule: they share one line.
+   * newly closed one logs a warning once. Goods reserved for player shops are a standing rule: they
+   * share one line when first closed.
    */
   List<SignShop> closeAll() {
     var closed = new ArrayList<SignShop>();
@@ -32,11 +33,11 @@ final class AdminShopClosures {
             var why = problem.describe();
             if (registry.closure(shop.id()).isEmpty()) {
               registry.close(shop.id(), why);
-            }
-            if (problem instanceof CreationProblem.PlayerTradeOnly) {
-              playerTradeOnly.add(shop.id());
-            } else {
-              logger.error("Closed admin shop {} at {}: {}", shop.id(), shop.sign(), why);
+              if (problem instanceof CreationProblem.PlayerTradeOnly) {
+                playerTradeOnly.add(shop.id());
+              } else {
+                logger.warn("Closed admin shop {} at {}: {}", shop.id(), shop.sign(), why);
+              }
             }
             closed.add(shop);
           });
