@@ -25,6 +25,7 @@ import {
   isReconcilableDynamicAgentTaskSchedule,
 } from "./reconciliation/orphan-detection.ts";
 import { buildScheduleState } from "./schedule-state.ts";
+import { expectActiveSchedulePreservesOperatorHold } from "./reconciliation/schedule-state.test-support.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
   buildExecutionStartMetadata,
@@ -108,7 +109,7 @@ test("weekly Storm drafting retires its bootstrap pause and preserves operator h
   expect(buildScheduleState(schedule, {}, operatorHold)).toEqual(operatorHold);
 });
 
-test("Reddit outreach is registered on a five-minute interval and starts paused", () => {
+test("Reddit outreach is registered active on a five-minute interval and preserves operator holds", () => {
   const schedule = findScheduleById("the-storm-reddit-outreach");
   expect(schedule).toMatchObject({
     workflowType: "runStormRedditOutreach",
@@ -117,10 +118,7 @@ test("Reddit outreach is registered on a five-minute interval and starts paused"
     catchupWindow: "1 minute",
     workflowExecutionTimeout: "15 minutes",
   });
-  expect(buildScheduleState(schedule, {})).toEqual({
-    paused: true,
-    note: schedule.initialPauseNote,
-  });
+  expectActiveSchedulePreservesOperatorHold(schedule);
 });
 
 test("every declared schedule workflow is exported by the workflow bundle", () => {
@@ -176,7 +174,7 @@ describe("central Workflow schedule routing", () => {
 });
 
 describe("central schedule routing", () => {
-  test("Delivery bootstrap installs an explicitly paused dedicated dispatch Schedule", () => {
+  test("Delivery dispatch runs on its dedicated Schedule and preserves operator holds", () => {
     const schedule = findScheduleById("delivery-dispatch");
     expect(schedule).toMatchObject({
       namespace: "prod",
@@ -187,9 +185,8 @@ describe("central schedule routing", () => {
       workflowExecutionTimeout: "3 minutes",
       catchupWindow: "5 minutes",
     });
-    expect(buildScheduleState(schedule, {}, undefined, false)).toEqual({
-      paused: true,
-      note: "Awaiting Delivery service activation, executor credentials and compatible Workflow workers",
+    expectActiveSchedulePreservesOperatorHold(schedule, {
+      validateEnvironment: false,
     });
   });
 
@@ -428,7 +425,7 @@ test("Flags inventory sync starts on the shared Workflow queue", () => {
   });
 });
 
-test("Merge requires explicit cutover and preserves the pause across worker rollouts", () => {
+test("Merge registers active and preserves operator holds across worker rollouts", () => {
   const schedule = findScheduleById("merge-tick");
   expect(schedule).toMatchObject({
     workflowType: "runMergeTick",
@@ -437,12 +434,7 @@ test("Merge requires explicit cutover and preserves the pause across worker roll
     timing: { kind: "interval", every: "30 seconds" },
     catchupWindow: "1 minute",
   });
-  const initial = buildScheduleState(schedule, {});
-  expect(initial).toEqual({
-    paused: true,
-    note: expect.stringContaining("explicit cutover"),
-  });
-  expect(buildScheduleState(schedule, {}, initial)).toEqual(initial);
+  expectActiveSchedulePreservesOperatorHold(schedule);
   expect(buildScheduleState(schedule, {}, { paused: false })).toEqual({
     paused: false,
   });
@@ -489,51 +481,25 @@ test("external account monitoring polls every 6 hours on the shared Workflow que
 test.each([
   "ci-maintenance-dispatch",
   "the-storm-rwf-recording-archive",
+  "the-storm-shop-reconciliation",
   "artifacts-cleanup",
   "container-fault-watch",
   "hub-retention-purge",
   "storm-staff-retention",
   "starlight-karma-recap",
   "delivery-artifact-retention",
-])("%s starts paused until its new Workflow is deployed", (scheduleId) => {
-  const schedule = findScheduleById(scheduleId);
-  expect(schedule.initialPauseNote).toContain("100% candidate traffic");
-  expect(buildScheduleState(schedule, {})).toEqual({
-    paused: true,
-    note: schedule.initialPauseNote,
-  });
-  expect(
-    buildScheduleState(
-      schedule,
-      {},
-      { paused: false, note: "Canary accepted" },
-    ),
-  ).toEqual({
-    paused: false,
-  });
-});
+  "storm-forum-prod-housekeeping",
+])(
+  "%s registers active and preserves operator holds across redeploys",
+  (scheduleId) => {
+    expectActiveSchedulePreservesOperatorHold(findScheduleById(scheduleId));
+  },
+);
 
-test("billed LLM cost remains paused until the candidate receives all Workflow traffic", () => {
-  // Stable workers do not register this Workflow, so its schedule must remain
-  // paused until the candidate receives 100% of traffic.
-  const initialPauseNote = findScheduleById(
-    "llm-billed-cost-hourly",
-  )?.initialPauseNote;
-  expect(initialPauseNote).toContain("100% candidate traffic");
-  expect(initialPauseNote).toContain(
-    "stable workers do not register this Workflow",
-  );
+test("billed LLM cost registers active and preserves operator holds", () => {
   const schedule = findScheduleById("llm-billed-cost-hourly");
-  expect(
-    buildScheduleState(
-      schedule,
-      {},
-      {
-        paused: true,
-        note: "Awaiting Workflow candidate promotion with runLlmBilledCostReconciliation",
-      },
-    ),
-  ).toEqual({ paused: true, note: initialPauseNote });
+  expect(schedule.initialPauseNote).toBeUndefined();
+  expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
   expect(
     buildScheduleState(
       schedule,
@@ -600,7 +566,7 @@ describe("ops overview schedules", () => {
     });
   });
 
-  test("renovate-delta-enrichment runs every 30 minutes and starts paused until cutover", () => {
+  test("renovate-delta-enrichment runs every 30 minutes and registers active", () => {
     const schedule = findScheduleById("renovate-delta-enrichment");
     expect(schedule).toMatchObject({
       workflowType: "runRenovateDeltaEnrichment",
@@ -613,22 +579,8 @@ describe("ops overview schedules", () => {
       taskQueue: TASK_QUEUES.WORKFLOWS,
       overlap: ScheduleOverlapPolicy.SKIP,
       workflowExecutionTimeout: "15 minutes",
-      initialPauseNote:
-        "Awaiting 100% candidate traffic for runRenovateDeltaEnrichment; stable workers do not register this Workflow",
     });
-    expect(buildScheduleState(schedule, {})).toEqual({
-      paused: true,
-      note: schedule.initialPauseNote,
-    });
-    expect(
-      buildScheduleState(
-        schedule,
-        {},
-        { paused: false, note: "Candidate promoted to 100%" },
-      ),
-    ).toEqual({
-      paused: false,
-    });
+    expectActiveSchedulePreservesOperatorHold(schedule);
   });
 });
 
@@ -813,8 +765,28 @@ test("retired Scout MVP tally refresh schedules have no active producer in eithe
   }
 });
 
+test("retired Storm forum beta housekeeping schedule is deleted while prod stays active", () => {
+  expect(
+    SCHEDULES.some(
+      (schedule) => schedule.id === "storm-forum-beta-housekeeping",
+    ),
+  ).toBe(false);
+  expect(DELETED_SCHEDULES).toContainEqual({
+    id: "storm-forum-beta-housekeeping",
+    namespace: "prod",
+  });
+  const prodSchedule = findScheduleById("storm-forum-prod-housekeeping");
+  expect(prodSchedule).toMatchObject({
+    namespace: "prod",
+    workflowType: "maintainStormForumWorkflow",
+    args: ["prod"],
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+  });
+  expect(prodSchedule.initialPauseNote).toBeUndefined();
+});
+
 describe("Glitter context refresh schedule", () => {
-  test("uses the Workflow queue and remains paused through credential setup", () => {
+  test("uses the Workflow queue, pauses without credentials, and registers active once configured", () => {
     const schedule = findScheduleById("glitter-context-refresh-weekly");
     expect(schedule.taskQueue).toBe(TASK_QUEUES.WORKFLOWS);
     expect(schedule.timing).toEqual({
@@ -826,22 +798,23 @@ describe("Glitter context refresh schedule", () => {
     expect(schedule.workflowExecutionTimeout).toBe("15 hours");
     expect(schedule.requiredEnvironment).toContain("LLM_GATEWAY_API_KEY");
     expect(schedule.requiredEnvironment).not.toContain("OPENAI_API_KEY");
+    expect(schedule.initialPauseNote).toBeUndefined();
     expect(buildScheduleState(schedule, {}).paused).toBe(true);
     expect(
       buildScheduleState(schedule, configuredEnvironment(schedule)),
-    ).toEqual({
-      paused: true,
-      note: "Awaiting credentialed dry-run against the first approved complete snapshot",
-    });
+    ).toEqual({ paused: false });
   });
 
-  test("preserves the operator unpause after acceptance", () => {
+  test("preserves an operator hold after configuration", () => {
     const schedule = findScheduleById("glitter-context-refresh-weekly");
+    const operatorHold = { paused: true, note: "Paused by operator" };
     expect(
-      buildScheduleState(schedule, configuredEnvironment(schedule), {
-        paused: false,
-      }),
-    ).toEqual({ paused: false });
+      buildScheduleState(
+        schedule,
+        configuredEnvironment(schedule),
+        operatorHold,
+      ),
+    ).toEqual(operatorHold);
   });
 });
 

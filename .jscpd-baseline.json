@@ -1448,14 +1448,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/temporal/src/schedules/scout-crawl-frontier-prune.test.ts|packages/temporal/src/schedules/scout-rank-refresh.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
-    "packages/temporal/src/schedules/scout-crawl-frontier-prune.test.ts|packages/temporal/src/schedules/scout-schedule-state.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/temporal/src/shared/agent/agent-task-evidence.test.ts|packages/temporal/src/shared/agent/agent-task-evidence.test.ts": {
       "clones": 1,
       "tokens": 66

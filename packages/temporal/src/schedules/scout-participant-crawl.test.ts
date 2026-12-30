@@ -38,15 +38,17 @@ describe("Scout participant crawl schedule", () => {
     },
   );
 
-  test.each(["beta", "prod"] as const)("is created paused on %s", (stage) => {
-    expect(crawlSchedule(stage).initialPauseNote ?? "").not.toBe("");
+  test.each(["beta", "prod"] as const)("registers active on %s", (stage) => {
+    expect(crawlSchedule(stage).initialPauseNote).toBeUndefined();
   });
 
   test.each(["beta", "prod"] as const)(
-    "reconciliation clears the crawl pause on %s",
+    "reconciliation clears the retired crawl pause on %s",
     (stage) => {
       const schedule = crawlSchedule(stage);
-      expect(schedule.retiredPauseNotes).toContain(schedule.initialPauseNote);
+      expect(schedule.retiredPauseNotes).toContain(
+        "Paused until the Scout beta worker bundle exports scoutParticipantCrawlWorkflow and the crawl is enabled",
+      );
     },
   );
 

@@ -13,6 +13,4 @@ export const ARTIFACTS_CLEANUP_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "1 hour",
   workflowExecutionTimeout: "30 minutes",
   memo: "Expire upload sessions, purge archived and idle artifact boards, delete unreferenced blobs and prune events",
-  initialPauseNote:
-    "Awaiting artifacts activation and 100% candidate traffic for runArtifactsCleanup; stable workers do not register this Workflow",
 };

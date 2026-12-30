@@ -5,9 +5,6 @@ import { describe, expect, test } from "vitest";
 import { SCHEDULES } from "./schedule-definitions.ts";
 import { buildScheduleState } from "./schedule-state.ts";
 
-const PAUSE_NOTE =
-  "Paused until the matching Scout Temporal feature family is enabled and legacy work is drained";
-
 describe("Scout progression and V2 pipeline reconciliation schedules", () => {
   test.each(["beta", "prod"] as const)(
     "retires %s's legacy delivery owner while retaining domain reconciliation",
@@ -63,9 +60,7 @@ describe("Scout progression and V2 pipeline reconciliation schedules", () => {
         overlap: ScheduleOverlapPolicy.SKIP,
         catchupWindow: "5 minutes",
       });
-      expect(pipeline?.initialPauseNote).toBe(
-        stage === "beta" ? undefined : PAUSE_NOTE,
-      );
+      expect(pipeline?.initialPauseNote).toBeUndefined();
       expect(
         scoutPipelineReconciliationInputCodec.parse(pipeline?.args[0]),
       ).toEqual({ stage, trigger: "schedule" });

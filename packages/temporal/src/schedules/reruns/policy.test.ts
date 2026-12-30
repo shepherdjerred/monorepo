@@ -108,5 +108,5 @@ test("the maintenance schedule keeps the check interval the budget assumes", () 
   const starts = Array.from({ length: 12 }, () => slots.next().getTime());
   for (const [index, start] of starts.slice(1).entries())
     expect(start - (starts[index] ?? 0)).toBe(RERUN_CHECK_INTERVAL_MS);
-  expect(SCHEDULE_RERUNS_SCHEDULE.initialPauseNote).toBeDefined();
+  expect(SCHEDULE_RERUNS_SCHEDULE.initialPauseNote).toBeUndefined();
 });

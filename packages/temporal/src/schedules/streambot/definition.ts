@@ -13,8 +13,6 @@ export const STREAMBOT_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "2 minutes",
     catchupWindow: "1 minute",
-    initialPauseNote:
-      "Awaiting Streambot scheduling listener, dedicated worker and credentials",
     memo: "Reconcile explicitly scheduled LoL series against live matches, listeners and playback ownership",
   },
   {

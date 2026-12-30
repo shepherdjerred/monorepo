@@ -13,6 +13,4 @@ export const HUB_RETENTION_PURGE_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "1 hour",
   workflowExecutionTimeout: "5 minutes",
   memo: "Purge expired webhook delivery and ops snapshot rows in Hub (alert-dashboard)",
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runHubRetentionPurge; stable workers do not register this Workflow",
 };

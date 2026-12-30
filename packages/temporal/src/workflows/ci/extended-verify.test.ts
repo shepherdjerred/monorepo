@@ -286,7 +286,7 @@ const redNight: Run = {
 };
 
 describe("CI extended verify Workflow", () => {
-  test("nightly declaration is paused, SKIP and credentialless on the Workflow queue", () => {
+  test("nightly declaration is active, SKIP and credentialless on the Workflow queue", () => {
     expect(CI_EXTENDED_VERIFY_SCHEDULE).toMatchObject({
       namespace: "prod",
       id: "ci-extended-verify-nightly",
@@ -295,9 +295,8 @@ describe("CI extended verify Workflow", () => {
       overlap: "SKIP",
       timing: { expression: "0 2 * * *", timezone: "America/Los_Angeles" },
       workflowExecutionTimeout: "7 hours",
-      initialPauseNote:
-        "Awaiting 100% candidate traffic for runCiExtendedVerifyWorkflow; stable workers do not register this Workflow",
     });
+    expect(CI_EXTENDED_VERIFY_SCHEDULE.initialPauseNote).toBeUndefined();
     expect(CI_EXTENDED_VERIFY_SCHEDULE.requiredEnvironment).toBeUndefined();
     expect(CI_EXTENDED_VERIFY_SCHEDULE.catchupWindow).toBeUndefined();
   });

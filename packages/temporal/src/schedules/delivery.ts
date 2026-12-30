@@ -12,8 +12,6 @@ export const DELIVERY_DISPATCH_SCHEDULE: ScheduleDefinition = {
   overlap: ScheduleOverlapPolicy.SKIP,
   workflowExecutionTimeout: "3 minutes",
   catchupWindow: "5 minutes",
-  initialPauseNote:
-    "Awaiting Delivery service activation, executor credentials and compatible Workflow workers",
   memo: "Repair unacknowledged PostgreSQL delivery outbox rows with stable Workflow IDs",
 };
 

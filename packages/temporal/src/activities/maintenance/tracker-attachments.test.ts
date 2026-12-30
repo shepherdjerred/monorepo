@@ -64,12 +64,12 @@ test("treats the intentional write freeze as paused and surfaces server failures
   await expect(cleanupTrackerAttachments()).rejects.toThrow();
 });
 
-test("registers paused with bounded overlapping and catchup behavior", () => {
+test("registers active with bounded overlapping and catchup behavior", () => {
   expect(TRACKER_ATTACHMENT_SCHEDULE).toMatchObject({
     namespace: "prod",
     timing: { kind: "interval", every: "1 hour" },
     taskQueue: "monorepo-workflows",
     catchupWindow: "1 hour",
   });
-  expect(TRACKER_ATTACHMENT_SCHEDULE.initialPauseNote).toContain("100%");
+  expect(TRACKER_ATTACHMENT_SCHEDULE.initialPauseNote).toBeUndefined();
 });

@@ -17,8 +17,6 @@ const DELIVERY_ARTIFACT_RETENTION_SCHEDULE: ScheduleDefinition = {
   overlap: ScheduleOverlapPolicy.SKIP,
   workflowExecutionTimeout: "6 hours",
   memo: "Daily retention of the delivery-artifacts bucket: Delivery decides which archives are still referenced; reports only until the mode flag is delete",
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runDeliveryArtifactRetention; stable workers do not register this Workflow",
 };
 
 /** The two passes that delete from SeaweedFS, each reporting until its flag. */

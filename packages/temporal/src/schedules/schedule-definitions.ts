@@ -386,8 +386,6 @@ export const SCHEDULES: ScheduleDefinition[] = schedulesInNamespace("prod", [
     // a late first-attempt failure does not strand the paid run.
     workflowExecutionTimeout: "15 hours",
     memo: "Weekly GPT-5.6 Luna extraction and synthesis of shared Glitter style cards plus evidence-backed relationship history from the verified corpus",
-    initialPauseNote:
-      "Awaiting credentialed dry-run against the first approved complete snapshot",
     requiredEnvironment: [
       glitterGuildProfile().bucketEnv,
       ...DISCORD_ARCHIVE_SHARED_STORAGE_ENV,

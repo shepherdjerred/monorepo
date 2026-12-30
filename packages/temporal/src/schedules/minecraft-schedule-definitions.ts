@@ -62,8 +62,6 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "4 hours",
     memo: "Publish only the exact reviewed Storm news and settle per-destination receipts",
-    initialPauseNote:
-      "Awaiting production approved-draft publication acceptance",
   },
   {
     id: "the-storm-reddit-outreach",
@@ -75,8 +73,6 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "1 minute",
     workflowExecutionTimeout: "15 minutes",
     memo: "Match recent Minecraft server requests and reply within the Pacific daily limit",
-    initialPauseNote:
-      "Awaiting signed-in incremental Reddit outreach preview acceptance",
   },
   {
     id: "the-storm-promotion-dispatch",
@@ -92,8 +88,6 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "1 minute",
     workflowExecutionTimeout: "8 hours",
     memo: "Dispatch eligible promotion targets; durable claims and buffered posting limits prevent duplicate actions",
-    initialPauseNote:
-      "Awaiting promotion worker provisioning and eligible live canary acceptance",
   },
   {
     id: "the-storm-promotion-daily",
@@ -109,8 +103,6 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "1 hour",
     workflowExecutionTimeout: "10 minutes",
     memo: "Email promotion receipts, blocked destinations, next eligibility and monthly solver spending",
-    initialPauseNote:
-      "Awaiting promotion worker provisioning and report acceptance",
   },
   {
     id: "the-storm-shop-reconciliation",
@@ -122,8 +114,6 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "12 minutes",
     memo: "Recover expired shop rentals and interrupted placements; skip hibernated servers without waking them",
-    initialPauseNote:
-      "Awaiting real-server recovery rehearsal and live plugin acceptance",
   },
   {
     id: "the-storm-seasonal-fountain",
@@ -163,7 +153,5 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "2 hours",
     memo: "Archive finished Red Warfare recordings to object storage and mark them so the plugin may prune them; skip hibernated servers without waking them",
-    initialPauseNote:
-      "Awaiting 100% candidate traffic for runRwfRecordingArchiveWorkflow and a successful recording archive canary",
   },
 ]);

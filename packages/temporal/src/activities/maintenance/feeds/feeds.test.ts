@@ -51,7 +51,7 @@ describe("triggerFeedsRefreshWithDeps", () => {
     expect(result.newEntries).toBe(12);
   });
 
-  test("declares feeds-refresh schedule on 30-minute cadence with initial candidate pause note", () => {
+  test("declares feeds-refresh schedule active on 30-minute cadence", () => {
     const schedule = EARLY_SCHEDULES.find(
       (item) => item.id === "feeds-refresh",
     );
@@ -67,6 +67,6 @@ describe("triggerFeedsRefreshWithDeps", () => {
       catchupWindow: "5 minutes",
       workflowExecutionTimeout: "5 minutes",
     });
-    expect(schedule?.initialPauseNote).toContain("100% candidate traffic");
+    expect(schedule?.initialPauseNote).toBeUndefined();
   });
 });

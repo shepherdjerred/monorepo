@@ -42,7 +42,6 @@ export const MEDIA_SCHEDULES: ScheduleDefinition[] = [
     overlap: ScheduleOverlapPolicy.SKIP,
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "10 minutes",
-    initialPauseNote: "Awaiting media database and compatible workers",
     memo: "Dispatch durable media commands",
   },
   {

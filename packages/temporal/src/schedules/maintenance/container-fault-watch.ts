@@ -14,6 +14,4 @@ export const CONTAINER_FAULT_WATCH_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "5 minutes",
   workflowExecutionTimeout: "4 minutes",
   memo: "Report first-party containers that ran out of memory, crashed or are stuck to Errors",
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runContainerFaultWatch; stable workers do not register this Workflow",
 };
