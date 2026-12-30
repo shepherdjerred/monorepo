@@ -538,6 +538,15 @@
   },
   "packageRules": [
     {
+      "description": "global.json selects an exact MSTest SDK. NuGet range versioning can treat the latest release as already installed.",
+      "matchManagers": ["nuget"],
+      "matchDepTypes": ["msbuild-sdk"],
+      "matchFileNames": ["global.json"],
+      "matchPackageNames": ["MSTest.Sdk"],
+      "versioning": "semver",
+      "rangeStrategy": "bump"
+    },
+    {
       "matchDepNames": [
         "git-ecosystem/git-credential-manager",
         "sublimehq/package_control"

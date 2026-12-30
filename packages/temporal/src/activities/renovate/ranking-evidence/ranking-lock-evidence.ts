@@ -152,16 +152,28 @@ export function installedVersionEvidence(
     return parsed;
   };
 
+  function resolveNuget(input: LockOccurrence) {
+    // MSBuild resolves the SDK before restoring project PackageReferences.
+    // The SDK itself has no entry in packages.lock.json.
+    if (input.filePath === "global.json" && input.depType === "msbuild-sdk") {
+      return input.currentValue != null &&
+        nugetExactVersion.test(input.currentValue)
+        ? input.currentValue
+        : null;
+    }
+    if (path.posix.basename(input.filePath) === centralPackagesFile) {
+      return nugetInstalledVersion(
+        input,
+        centralLocks.get(input.filePath) ?? [],
+      );
+    }
+    const lock = projects.get(input.filePath);
+    return lock === undefined ? null : nugetInstalledVersion(input, [lock]);
+  }
+
   return (input) => {
     if (input.manager === "nuget" && input.datasource === "nuget") {
-      if (path.posix.basename(input.filePath) === centralPackagesFile) {
-        return nugetInstalledVersion(
-          input,
-          centralLocks.get(input.filePath) ?? [],
-        );
-      }
-      const lock = projects.get(input.filePath);
-      return lock === undefined ? null : nugetInstalledVersion(input, [lock]);
+      return resolveNuget(input);
     }
     if (input.datasource !== "npm") return;
     if (
