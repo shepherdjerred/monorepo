@@ -1,6 +1,7 @@
 import { createConsoleClient } from "@shepherdjerred/console-server/caller";
 import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
+import type { FetchIssueMentions } from "#infrastructure/mentions-client.ts";
 import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
 import { createAdminServer } from "#server/admin-app.ts";
@@ -13,13 +14,19 @@ const VIEWER = {
   "Tailscale-User-Name": "Jerred Shepherd",
 };
 
-async function setup(options: { readonly machineToken?: string } = {}) {
+async function setup(
+  options: {
+    readonly machineToken?: string;
+    readonly fetchMentions?: FetchIssueMentions;
+  } = {},
+) {
   const repo = createInMemoryErrorsRepository();
   await repo.seedCanonicalProjects();
   let ticket = 800;
   const server = createAdminServer({
     repo,
     machineToken: options.machineToken,
+    fetchMentions: options.fetchMentions,
     trackerCreationEnabled: () => Promise.resolve(true),
     trackerClient: {
       issueUrlForIdentifier: (id) => `https://tracker.example/issues/${id}`,
@@ -295,5 +302,65 @@ describe("errors tRPC router", () => {
     expect(metrics).toMatch(
       /errors_http_request_duration_seconds_count\{[^}]*route="\/trpc\/\*"[^}]*\} 1/u,
     );
+  });
+});
+
+describe("errors tRPC router mentions", () => {
+  it("queries read-time backlinks by canonical ERR-N short ID for UUID or ERR-N inputs", async () => {
+    const calls: { ref: string; limit: number }[] = [];
+    const { caller } = await setup({
+      fetchMentions: (ref, limit) => {
+        calls.push({ ref, limit });
+        return Promise.resolve({
+          ref,
+          items: [
+            {
+              identifier: "AI-412",
+              kind: "tracker-issue",
+              title: "Fix tRPC crash",
+              status: "Todo",
+              url: "https://tracker.tailnet-1a49.ts.net/issues/AI-412",
+              reasons: ["mention"],
+              snippet: `Linked to ${ref}`,
+              updatedAt: "2026-12-29T10:00:00.000Z",
+            },
+          ],
+          sources: [
+            { source: "tracker-issues", status: "ok" },
+            {
+              source: "incidents",
+              status: "unavailable",
+              error: "Timed out after 2500ms",
+            },
+          ],
+        });
+      },
+    });
+
+    const list = await caller().issues.list.query({ project: "scout-for-lol" });
+    const issue = list.items[0];
+    if (issue === undefined) throw new Error("Expected ingested issue");
+
+    const byUuid = await caller().issues.mentions.query({
+      id: issue.id,
+      limit: 20,
+    });
+    const byShortId = await caller().issues.mentions.query({ id: "ERR-1" });
+
+    expect(calls).toEqual([
+      { ref: "ERR-1", limit: 20 },
+      { ref: "ERR-1", limit: 50 },
+    ]);
+    expect(byUuid.ref).toBe("ERR-1");
+    expect(byUuid.items[0]?.identifier).toBe("AI-412");
+    expect(byShortId.sources).toContainEqual({
+      source: "incidents",
+      status: "unavailable",
+      error: "Timed out after 2500ms",
+    });
+
+    await expect(
+      caller().issues.mentions.query({ id: "ERR-9999" }),
+    ).rejects.toSatisfy((error) => codeOf(error) === "NOT_FOUND");
   });
 });

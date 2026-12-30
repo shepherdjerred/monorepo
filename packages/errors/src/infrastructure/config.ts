@@ -33,6 +33,7 @@ export const BootstrapSchema = z.object({
     .url()
     .default("http://tracker.tracker.svc.cluster.local:7351"),
   TRACKER_PUBLIC_URL: z.url().default(DEFAULT_TRACKER_BASE_URL),
+  INCIDENTS_API_URL: optionalHttpUrl,
   MAIL_API_URL: optionalHttpUrl,
   MAIL_API_TOKEN: optionalNonEmptyString,
   MAIL_FROM: z.string().min(3).default("Errors <errors@sjer.red>"),

@@ -1,3 +1,4 @@
+import type { FetchIssueMentions } from "#infrastructure/mentions-client.ts";
 import type { ErrorsRepository } from "#infrastructure/repository-types.ts";
 import type { TrackerIssueClient } from "#infrastructure/tracker-client.ts";
 import {
@@ -14,6 +15,7 @@ export type AdminApiDeps = {
   readonly repo: ErrorsRepository;
   readonly trackerClient: TrackerIssueClient | null;
   readonly trackerCreationEnabled: () => Promise<boolean>;
+  readonly fetchMentions?: FetchIssueMentions | undefined;
   readonly machineToken?: string | undefined;
   readonly consolePublicOrigin?: string | undefined;
 };

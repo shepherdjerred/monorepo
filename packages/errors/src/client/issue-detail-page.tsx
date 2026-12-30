@@ -34,6 +34,7 @@ import {
 } from "#shared/contract.ts";
 import { issueTriage } from "./format.ts";
 import { IssueDetailView } from "./issue-detail-view.tsx";
+import { useIssueMentions } from "./mentioned-in.tsx";
 import { useInvalidateTriage, useTRPC } from "./trpc.ts";
 
 /** An issue the reader may not see or that is gone: retrying cannot help. */
@@ -210,20 +211,18 @@ export function IssueDetailPage({
     trpc.issues.get.queryOptions(
       { id: issueId },
       {
-        retry: (failureCount, error) =>
-          !UNAVAILABLE_CODES.has(trpcErrorCode(error) ?? "") &&
-          failureCount < 1,
+        retry: (n, err) =>
+          !UNAVAILABLE_CODES.has(trpcErrorCode(err) ?? "") && n < 1,
       },
     ),
   );
-
   const eventsQuery = useQuery(
     trpc.issues.events.queryOptions({
       id: issueId,
       limit: DEFAULT_RETENTION_MAX_EVENTS,
     }),
   );
-
+  const mentions = useIssueMentions(issueId);
   const specificEventQuery = useQuery(
     trpc.events.get.queryOptions(
       selectedEventId === undefined ? skipToken : { id: selectedEventId },
@@ -352,6 +351,7 @@ export function IssueDetailPage({
               issue={issue}
               activeEvent={activeEvent}
               events={Loaded.getOrElse(events, null)?.items ?? []}
+              {...mentions}
               isMutating={
                 stateMutation.isPending ||
                 undoStateMutation.isPending ||

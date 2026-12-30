@@ -73,6 +73,35 @@
 .er-tags {
   padding: var(--ui-space-2) var(--ui-gutter) var(--ui-space-3);
 }
+.er-mentions-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.er-mention-row {
+  display: grid;
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-2) var(--ui-gutter);
+  border-top: 1px solid var(--ui-line-soft);
+}
+.er-mention-row:first-child {
+  border-top: 0;
+}
+.er-mention-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+.er-mention-title {
+  color: var(--ui-ink);
+  font-weight: var(--ui-weight-strong);
+  overflow-wrap: anywhere;
+}
+.er-mention-snippet {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 
 /* Stacktrace: exception head, then frames divided by hairlines. */
 .er-exception-head {

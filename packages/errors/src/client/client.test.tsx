@@ -516,6 +516,72 @@ describe("IssueDetailView & stacktrace grouping", () => {
     expect(html).toContain("Create AI Issue");
     expect(html).not.toContain("Open AI-");
   });
+
+  test("renders Mentioned in backlinks with EntityChip, RichText, and unavailable warnings", () => {
+    const populated = renderWithRouter(
+      <IssueDetailView
+        issue={SAMPLE_ISSUE_DETAIL}
+        activeEvent={SAMPLE_EVENT}
+        events={SAMPLE_EVENTS_LIST}
+        mentions={{
+          ref: "ERR-42",
+          items: [
+            {
+              identifier: "AI-412",
+              kind: "tracker-issue",
+              title: "Fix match loader null dereference",
+              status: "In Progress",
+              url: "https://tracker.tailnet-1a49.ts.net/issues/AI-412",
+              reasons: ["mention"],
+              snippet: "Investigated alongside INC-9",
+              updatedAt: "2026-12-29T10:00:00.000Z",
+            },
+          ],
+          sources: [
+            { source: "tracker-issues", status: "ok" },
+            {
+              source: "incidents",
+              status: "unavailable",
+              error: "Timed out after 2500ms",
+            },
+          ],
+        }}
+        nowMs={NOW_MS}
+        onUpdateState={noop}
+        onOpenCreateTrackerDialog={noop}
+      />,
+    );
+    expect(populated).toContain("Mentioned in");
+    expect(populated).toContain("Issue AI-412");
+    expect(populated).toContain("Fix match loader null dereference");
+    expect(populated).toContain("INC-9");
+    expect(populated).toContain("Partial results");
+    expect(populated).toContain("incidents (Timed out after 2500ms)");
+
+    const unavailableEmpty = renderWithRouter(
+      <IssueDetailView
+        issue={SAMPLE_ISSUE_DETAIL}
+        activeEvent={SAMPLE_EVENT}
+        events={SAMPLE_EVENTS_LIST}
+        mentions={{
+          ref: "ERR-42",
+          items: [],
+          sources: [
+            {
+              source: "tracker",
+              status: "unavailable",
+              error: "HTTP 503 from tracker",
+            },
+          ],
+        }}
+        nowMs={NOW_MS}
+        onUpdateState={noop}
+        onOpenCreateTrackerDialog={noop}
+      />,
+    );
+    expect(unavailableEmpty).toContain("tracker (HTTP 503 from tracker)");
+    expect(unavailableEmpty).not.toContain("Not mentioned elsewhere yet.");
+  });
 });
 
 describe("ProjectsView & ReleasesView", () => {

@@ -19,6 +19,7 @@ import {
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import type { IssueDetail, IssueState } from "#shared/contract.ts";
 import type { EventDetail, EventListItem } from "#shared/event-contract.ts";
+import type { IssueMentionsResponse } from "#shared/mentions-contract.ts";
 import {
   issueSeverity,
   issueStateLabel,
@@ -26,6 +27,7 @@ import {
   trackerIssueUrl,
 } from "./format.ts";
 import { RouterLink, routerHrefLink } from "@shepherdjerred/console-client";
+import { MentionedInSection } from "./mentioned-in.tsx";
 import { errorsShortcuts } from "./shortcuts.ts";
 import { EventInspectorPanels } from "./stacktrace-panel.tsx";
 
@@ -233,6 +235,9 @@ export type IssueDetailViewProps = {
   readonly issue: IssueDetail;
   readonly activeEvent: EventDetail | null;
   readonly events: readonly EventListItem[];
+  readonly mentions?: IssueMentionsResponse | undefined;
+  readonly mentionsLoading?: boolean;
+  readonly mentionsError?: string | null;
   readonly isMutating?: boolean;
   readonly actionError?: string | null;
   readonly nowMs?: number | undefined;
@@ -248,6 +253,9 @@ export function IssueDetailView(
     issue,
     activeEvent,
     events,
+    mentions,
+    mentionsLoading = false,
+    mentionsError = null,
     isMutating = false,
     actionError = null,
     nowMs,
@@ -361,6 +369,11 @@ export function IssueDetailView(
 
       <FigureStrip figures={figures} />
       <IssueDetails issue={issue} activeEvent={activeEvent} />
+      <MentionedInSection
+        mentions={mentions}
+        loading={mentionsLoading}
+        error={mentionsError}
+      />
       <EventOccurrenceToolbar
         issueId={issueRef}
         activeEvent={activeEvent}

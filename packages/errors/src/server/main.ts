@@ -12,6 +12,7 @@ import {
   createMailOutboxClient,
   dispatchPendingOutbox,
 } from "#infrastructure/mail-outbox.ts";
+import { createMentionsClient } from "#infrastructure/mentions-client.ts";
 import {
   createErrorsMetrics,
   initializeTelemetry,
@@ -88,6 +89,11 @@ const trackerClient = createTrackerIssueClient({
   publicUrl: config.TRACKER_PUBLIC_URL,
 });
 
+const fetchMentions = createMentionsClient({
+  trackerApiUrl: config.TRACKER_API_URL,
+  incidentsApiUrl: config.INCIDENTS_API_URL,
+});
+
 const sharedRateLimiter = createIngestRateLimiter();
 
 let outboxFlushInFlight = false;
@@ -156,6 +162,7 @@ const ingestServer =
 const adminServer = createAdminServer({
   repo,
   trackerClient,
+  fetchMentions,
   trackerCreationEnabled: () => behavior.value("trackerCreationEnabled"),
   ingestEnabled: () => behavior.value("ingestEnabled"),
   rateLimiter: sharedRateLimiter,
