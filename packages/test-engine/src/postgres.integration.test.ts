@@ -65,6 +65,12 @@ async function assertParityWithInMemory(
     ),
   });
 
+  for (const trigger of [undefined, "main", "pr"] as const) {
+    expect(await repo.getOverviewExecutionStats(14, trigger)).toEqual(
+      await memRepo.getOverviewExecutionStats(14, trigger),
+    );
+  }
+
   const pgMatrix = await repo.getReadinessMatrix(14);
   const memMatrix = await memRepo.getReadinessMatrix(14);
   const stripMatrixIds = (rows: typeof pgMatrix) =>
@@ -344,8 +350,10 @@ describe("test-engine PostgreSQL integration", () => {
     expect(overview.totalRuns).toBe(3);
     expect(overview.passedRuns).toBe(2);
     expect(overview.failedRuns).toBe(1);
-    expect(overview.flakyTestCount).toBe(1);
     expect(overview.latestLineCoveragePct).toBe(83.9);
+    expect(await repo.getOverviewExecutionStats(14)).toMatchObject({
+      flakyTestCount: 1,
+    });
 
     const flakes = await repo.listFlakyTests({ windowDays: 14 });
     expect(flakes).toHaveLength(1);

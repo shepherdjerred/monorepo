@@ -1,6 +1,7 @@
 import {
   createTRPCClient,
   httpBatchLink,
+  httpLink,
   httpSubscriptionLink,
   splitLink,
   TRPCClientError,
@@ -12,10 +13,17 @@ import { z } from "zod";
 export type ConsoleTRPCClientOptions = {
   /** @default "/trpc", same origin */
   readonly url?: string;
+  /**
+   * Sends queries made together as one request. The response waits for the
+   * slowest of them, and cancelling one does not stop it on the server, so turn
+   * this off where a page mixes quick queries with slow ones.
+   * @default true
+   */
+  readonly batch?: boolean;
 };
 
 /**
- * The browser's tRPC client: queries and mutations batch over HTTP,
+ * The browser's tRPC client: queries and mutations batch over HTTP by default,
  * subscriptions stream over SSE (`httpSubscriptionLink`, as Hub does).
  */
 export function createConsoleTRPCClient<TRouter extends AnyTRPCRouter>(
@@ -27,7 +35,10 @@ export function createConsoleTRPCClient<TRouter extends AnyTRPCRouter>(
       splitLink({
         condition: (operation) => operation.type === "subscription",
         true: httpSubscriptionLink({ url }),
-        false: httpBatchLink<AnyTRPCRouter>({ url }),
+        false:
+          options.batch === false
+            ? httpLink({ url })
+            : httpBatchLink<AnyTRPCRouter>({ url }),
       }),
     ],
   });

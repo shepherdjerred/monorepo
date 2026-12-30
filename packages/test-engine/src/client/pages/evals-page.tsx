@@ -5,7 +5,6 @@ import {
   Banner,
   Chip,
   DataTable,
-  FigureStrip,
   HeaderBar,
   RelativeTime,
   Section,
@@ -13,7 +12,6 @@ import {
   State,
   StatusGlyph,
   Tabs,
-  formatCount,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
@@ -25,11 +23,13 @@ import {
   evalStatusSeverity,
   formatEvalMetric,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import { countFor } from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   EvalSuiteSummary,
   WindowDays,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 import { EvalRunDetailExpanded } from "./eval-run-detail.tsx";
+import { EvalsSummaryStrip } from "./evals-summary-strip.tsx";
 
 const CADENCE_TABS: readonly {
   readonly value: string;
@@ -149,20 +149,13 @@ export function EvalsPage(): React.JSX.Element {
       ? allSuites
       : allSuites.filter((suite) => suite.cadence === cadenceFilter);
 
-  const passingCount = allSuites.filter(
-    (suite) => suite.latestStatus === "passed",
-  ).length;
   const staleSuites = allSuites.filter((suite) => suite.stale);
-  const scheduledCount = allSuites.filter(
-    (suite) => suite.cadence === "scheduled",
-  ).length;
-  const manualCount = allSuites.length - scheduledCount;
 
   return (
     <>
       <HeaderBar
         title="Evals"
-        meta={`${String(allSuites.length)} suites · Last ${String(windowDays)} days`}
+        meta={`${Loaded.getOrElse(suitesQuery, undefined) === undefined ? "" : `${String(allSuites.length)} suites · `}Last ${String(windowDays)} days`}
         tabs={
           <WindowTabs
             value={windowDays}
@@ -173,41 +166,7 @@ export function EvalsPage(): React.JSX.Element {
         }
       />
       <main id="main" className="te-stack">
-        <FigureStrip
-          label="Eval suite summary"
-          figures={[
-            {
-              label: "Eval suites",
-              value: formatCount(allSuites.length),
-              hint: `${String(scheduledCount)} scheduled · ${String(manualCount)} manual`,
-            },
-            {
-              label: "Passing",
-              value:
-                allSuites.length === 0
-                  ? "—"
-                  : `${String(passingCount)}/${String(allSuites.length)}`,
-              severity:
-                allSuites.length === 0
-                  ? "unknown"
-                  : passingCount === allSuites.length
-                    ? "ok"
-                    : "error",
-            },
-            {
-              label: "Stale (>7d)",
-              value: formatCount(staleSuites.length),
-              severity: staleSuites.length === 0 ? "ok" : "warning",
-            },
-            {
-              label: "Total runs",
-              value: formatCount(
-                allSuites.reduce((sum, suite) => sum + suite.runCount, 0),
-              ),
-              hint: `Last ${String(windowDays)} days`,
-            },
-          ]}
-        />
+        <EvalsSummaryStrip query={suitesQuery} windowDays={windowDays} />
 
         {staleSuites.length > 0 ? (
           <Banner severity="warning">
@@ -217,7 +176,10 @@ export function EvalsPage(): React.JSX.Element {
           </Banner>
         ) : null}
 
-        <Section title="Eval suites" count={filteredSuites.length}>
+        <Section
+          title="Eval suites"
+          count={countFor(suitesQuery, filteredSuites.length)}
+        >
           <div className="te-filter-strip">
             <Tabs
               label="Filter by cadence"

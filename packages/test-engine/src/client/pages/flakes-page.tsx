@@ -16,7 +16,10 @@ import {
   relativeTimeColumn,
 } from "@shepherdjerred/test-engine/client/columns.tsx";
 import { TestCaseContextMenu } from "@shepherdjerred/test-engine/client/row-context-menu.tsx";
-import { useTRPC } from "@shepherdjerred/test-engine/client/trpc.ts";
+import {
+  CANCELLABLE,
+  useTRPC,
+} from "@shepherdjerred/test-engine/client/trpc.ts";
 import {
   WindowTabs,
   TableQueryNotices,
@@ -25,6 +28,10 @@ import {
   formatMs,
   formatPct,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  countFor,
+  figuresFor,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   FlakyTestRow,
   WindowDays,
@@ -52,12 +59,15 @@ export function FlakesPage(): React.JSX.Element {
 
   const flakes = Loaded.fromQuery(
     useQuery(
-      trpc.flakes.list.queryOptions({
-        windowDays,
-        workspace: search.workspace,
-        runner: search.runner,
-        limit: 100,
-      }),
+      trpc.flakes.list.queryOptions(
+        {
+          windowDays,
+          workspace: search.workspace,
+          runner: search.runner,
+          limit: 100,
+        },
+        CANCELLABLE,
+      ),
     ),
   );
 
@@ -97,7 +107,7 @@ export function FlakesPage(): React.JSX.Element {
       <main id="main" className="te-stack">
         <FigureStrip
           label="Flaky test summary"
-          figures={[
+          figures={figuresFor(flakes, [
             {
               label: "Flaky test cases",
               value: formatCount(rows.length),
@@ -112,10 +122,13 @@ export function FlakesPage(): React.JSX.Element {
               value: rows.length === 0 ? "—" : formatPct(highestRate),
               severity: rows.length === 0 ? "ok" : flakeSeverity(highestRate),
             },
-          ]}
+          ])}
         />
 
-        <Section title="Flaky test leaderboard" count={rows.length}>
+        <Section
+          title="Flaky test leaderboard"
+          count={countFor(flakes, rows.length)}
+        >
           <TableQueryNotices
             value={flakes}
             noun="flaky tests"

@@ -21,14 +21,20 @@ import {
   formatDeltaPct,
   formatPct,
 } from "@shepherdjerred/test-engine/client/ui-helpers.tsx";
+import {
+  countFor,
+  figuresFor,
+} from "@shepherdjerred/test-engine/client/query-state.tsx";
 import type {
   CoverageScope,
   CoverageScopeSummary,
   CoverageTrendPoint,
+  OverviewSummary,
   WindowDays,
   WorkspaceCoverageComparisonRow,
 } from "@shepherdjerred/test-engine/shared/ingest-schema.ts";
 import { COVERAGE_COLUMNS } from "./coverage-columns.tsx";
+import { CoverageSummaryStrip } from "./coverage-summary-strip.tsx";
 
 export type CoverageTab = CoverageScope | "compare";
 
@@ -53,58 +59,6 @@ const WORKSPACE_COLUMNS = workspaceCoverageColumns({
   showLineCounts: true,
 });
 
-function CoverageSummaryStrip({
-  scopeLabel,
-  latest,
-  workspaceCount,
-  snapshotCount,
-}: {
-  readonly scopeLabel: string;
-  readonly latest: CoverageTrendPoint | undefined;
-  readonly workspaceCount: number;
-  readonly snapshotCount: number;
-}): React.JSX.Element {
-  return (
-    <FigureStrip
-      label={`${scopeLabel} coverage summary`}
-      figures={[
-        {
-          label: `${scopeLabel} lines`,
-          value: formatPct(latest?.linePct ?? null),
-          hint:
-            latest === undefined
-              ? "No runs"
-              : `${formatCount(latest.linesCovered)} / ${formatCount(latest.linesTotal)}`,
-          severity: coverageSeverity(latest?.linePct ?? null),
-        },
-        {
-          label: "Functions",
-          value: formatPct(latest?.functionPct ?? null),
-          hint:
-            latest === undefined
-              ? undefined
-              : `${formatCount(latest.functionsCovered)} / ${formatCount(latest.functionsTotal)}`,
-          severity: coverageSeverity(latest?.functionPct ?? null),
-        },
-        {
-          label: "Branches",
-          value: formatPct(latest?.branchPct ?? null),
-          hint:
-            latest === undefined
-              ? undefined
-              : `${formatCount(latest.branchesCovered)} / ${formatCount(latest.branchesTotal)}`,
-          severity: coverageSeverity(latest?.branchPct ?? null),
-        },
-        {
-          label: "Workspaces",
-          value: formatCount(workspaceCount),
-          hint: `${String(snapshotCount)} snapshots`,
-        },
-      ]}
-    />
-  );
-}
-
 function scopeSummaryFigure(
   label: string,
   item: CoverageScopeSummary | undefined,
@@ -123,10 +77,10 @@ function scopeSummaryFigure(
 
 function CompareAllScopesView({
   windowDays,
-  scopes,
+  summary,
 }: {
   readonly windowDays: WindowDays;
-  readonly scopes: readonly CoverageScopeSummary[];
+  readonly summary: Loaded<OverviewSummary>;
 }): React.JSX.Element {
   const trpc = useTRPC();
   const comparison = Loaded.fromQuery(
@@ -136,6 +90,7 @@ function CompareAllScopesView({
     comparison,
     [],
   );
+  const scopes = Loaded.getOrElse(summary, undefined)?.coverageByScope ?? [];
   const unit = scopes.find((item) => item.scope === "unit");
   const browser = scopes.find((item) => item.scope === "browser");
   const extended = scopes.find((item) => item.scope === "extended");
@@ -145,20 +100,24 @@ function CompareAllScopesView({
       <FigureStrip
         label="3-scope nightly coverage summary"
         figures={[
-          scopeSummaryFigure("Unit scope", unit),
-          scopeSummaryFigure("Browser scope", browser),
-          scopeSummaryFigure("Extended scope", extended),
-          {
-            label: "Covered workspaces",
-            value: formatCount(rows.length),
-            hint: "Across all 3 scopes",
-          },
+          ...figuresFor(summary, [
+            scopeSummaryFigure("Unit scope", unit),
+            scopeSummaryFigure("Browser scope", browser),
+            scopeSummaryFigure("Extended scope", extended),
+          ]),
+          ...figuresFor(comparison, [
+            {
+              label: "Covered workspaces",
+              value: formatCount(rows.length),
+              hint: "Across all 3 scopes",
+            },
+          ]),
         ]}
       />
 
       <Section
         title="Side-by-side workspace coverage"
-        count={rows.length}
+        count={countFor(comparison, rows.length)}
         actions={
           <span className="te-subtle">
             Nightly scopes remain isolated so trends never mix
@@ -223,14 +182,13 @@ function SingleScopeCoverageView({
     <>
       <CoverageSummaryStrip
         scopeLabel={scopeLabel}
-        latest={latest}
-        workspaceCount={wsRows.length}
-        snapshotCount={trendPoints.length}
+        trends={trends}
+        workspaces={workspaces}
       />
 
       <Section
         title={`${scopeLabel} coverage by workspace`}
-        count={wsRows.length}
+        count={countFor(workspaces, wsRows.length)}
       >
         <LoadedRegion
           value={workspaces}
@@ -263,7 +221,7 @@ function SingleScopeCoverageView({
 
       <Section
         title={`${scopeLabel} coverage history`}
-        count={trendPoints.length}
+        count={countFor(trends, trendPoints.length)}
       >
         <LoadedRegion
           value={trends}
@@ -316,7 +274,9 @@ export function CoveragePage(): React.JSX.Element {
   const windowDays: WindowDays = search.window;
   const activeScope: CoverageTab = search.scope;
 
-  const summary = useQuery(trpc.overview.summary.queryOptions({ windowDays }));
+  const summary = Loaded.fromQuery(
+    useQuery(trpc.overview.summary.queryOptions({ windowDays })),
+  );
 
   const setWindow = (next: WindowDays): void => {
     void navigate({
@@ -353,10 +313,7 @@ export function CoveragePage(): React.JSX.Element {
         </div>
 
         {activeScope === "compare" ? (
-          <CompareAllScopesView
-            windowDays={windowDays}
-            scopes={summary.data?.coverageByScope ?? []}
-          />
+          <CompareAllScopesView windowDays={windowDays} summary={summary} />
         ) : (
           <SingleScopeCoverageView
             windowDays={windowDays}

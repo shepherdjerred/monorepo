@@ -900,16 +900,16 @@
     "packages/test-engine": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 10588,
-        "modules": 45,
-        "transitivePairs": 266,
-        "edgesPerModule": 2.98,
-        "exports": 248,
+        "sourceLines": 12262,
+        "modules": 63,
+        "transitivePairs": 453,
+        "edgesPerModule": 3.29,
+        "exports": 282,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 11
+        "workspaceDeps": 12
       },
-      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3b) compiles packages/test-engine into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) rather than duplicating migration logic; src/smoke.ts only wires test-engine-specific bootstrap and /healthz probing that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/test-engine/Dockerfile, the test-engine inline probe in ci/scripts/images/smoke-app-in-image.ts, and the bunx prisma migrate deploy init command in homelab cdk8s."
+      "reason": "1. Requirement: AI-2082 — stop slow Test Engine console pages from timing out at 60 s and blocking each other by splitting Overview panels, cancelling PostgreSQL reads on client abort, deduplicating concurrent reads, and rendering honest loading/failed/degraded figures. 2. Existing modules: packages/console-client and @shepherdjerred/loaded are reused for unbatched tRPC transport and LoadedRegion/TableQueryNotices; packages/test-engine/src/ingest.ts already had an inline upload concurrency semaphore, which is extracted into src/concurrency-limiter.ts so both ingest and reads share it, while PostgreSQL statement cancellation (pg_cancel_backend) and execution-read SQL belong to Test Engine's Prisma/pg boundary with no shared monorepo module. 3. Deleted in exchange: removed the inline semaphore in src/ingest.ts, the monolithic full-table-sorting queries in src/repository-prisma-queries.ts, and inline summary-card markup in overview-page.tsx, coverage-page.tsx, evals-page.tsx, and workspaces-page.tsx; remaining net growth comes from the new read-cancellation/shared-read modules and extracted summary strips."
     },
     "packages/test-postgres": {
       "mode": "growing",
