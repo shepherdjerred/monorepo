@@ -2,7 +2,6 @@ package sjer.red.openai.memoryallocator;
 
 /**
  * PROBLEM: Memory Allocator
- * SOURCE: From Shuxin
  * <p>
  * PART 1: Basic Alloc/Free (First-Fit)
  * - MemoryAllocatorP1(int totalSize) — memory range [0, totalSize)

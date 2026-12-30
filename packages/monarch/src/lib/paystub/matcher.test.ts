@@ -3,7 +3,7 @@ import { matchPayslips, grossChangePercent } from "./matcher.ts";
 import type { Payslip } from "./types.ts";
 import type { MonarchTransaction } from "../monarch/types.ts";
 
-function payslip(payDate: string, netPay: number, grossPay = 8000): Payslip {
+function payslip(payDate: string, netPay: number, grossPay = 6000): Payslip {
   return {
     payDate,
     periodStart: payDate,
@@ -32,7 +32,7 @@ function deposit(
     pending: false,
     date,
     hideFromReports: false,
-    plaidName: "PINTEREST PAYROLL",
+    plaidName: "ACME CORP PAYROLL",
     notes: "",
     isRecurring: false,
     reviewStatus: "none",
@@ -41,8 +41,8 @@ function deposit(
     createdAt: date,
     updatedAt: date,
     category: { id: "c", name: "Paychecks" },
-    merchant: { id: "m", name: "Pinterest Inc", transactionsCount: 1 },
-    account: { id: "a", displayName: "SoFi Checking" },
+    merchant: { id: "m", name: "Acme Corp", transactionsCount: 1 },
+    account: { id: "a", displayName: "Example Checking" },
     tags: [],
     ...overrides,
   };
@@ -51,8 +51,8 @@ function deposit(
 describe("matchPayslips", () => {
   test("matches a deposit to the payslip with the same net", () => {
     const result = matchPayslips(
-      [deposit("2026-09-15", 6122.11)],
-      [payslip("2026-09-15", 6122.11)],
+      [deposit("2026-09-15", 4500.25)],
+      [payslip("2026-09-15", 4500.25)],
     );
     expect(result.matched).toHaveLength(1);
     expect(result.amountMismatches).toHaveLength(0);
@@ -60,16 +60,16 @@ describe("matchPayslips", () => {
 
   test("allows a few days of direct-deposit drift", () => {
     const result = matchPayslips(
-      [deposit("2026-09-17", 6122.11)],
-      [payslip("2026-09-15", 6122.11)],
+      [deposit("2026-09-17", 4500.25)],
+      [payslip("2026-09-15", 4500.25)],
     );
     expect(result.matched).toHaveLength(1);
   });
 
   test("does not match beyond the window", () => {
     const result = matchPayslips(
-      [deposit("2026-09-22", 6122.11)],
-      [payslip("2026-09-15", 6122.11)],
+      [deposit("2026-09-22", 4500.25)],
+      [payslip("2026-09-15", 4500.25)],
     );
     expect(result.matched).toHaveLength(0);
     expect(result.unmatchedTransactions).toHaveLength(1);
@@ -77,21 +77,21 @@ describe("matchPayslips", () => {
 
   test("a deposit that differs from net is surfaced, not matched", () => {
     const result = matchPayslips(
-      [deposit("2026-09-15", 6000)],
-      [payslip("2026-09-15", 6122.11)],
+      [deposit("2026-09-15", 4400)],
+      [payslip("2026-09-15", 4500.25)],
     );
     expect(result.matched).toHaveLength(0);
     expect(result.amountMismatches).toHaveLength(1);
-    expect(result.amountMismatches[0]?.payslip.netPay).toBe(6122.11);
+    expect(result.amountMismatches[0]?.payslip.netPay).toBe(4500.25);
   });
 
   test("ignores outgoing amounts and already-split transactions", () => {
     const result = matchPayslips(
       [
-        deposit("2026-09-15", -6122.11),
-        deposit("2026-09-15", 6122.11, { isSplitTransaction: true }),
+        deposit("2026-09-15", -4500.25),
+        deposit("2026-09-15", 4500.25, { isSplitTransaction: true }),
       ],
-      [payslip("2026-09-15", 6122.11)],
+      [payslip("2026-09-15", 4500.25)],
     );
     expect(result.matched).toHaveLength(0);
   });
@@ -105,14 +105,14 @@ describe("matchPayslips", () => {
   });
 
   test("reports payslips with no corresponding deposit", () => {
-    const result = matchPayslips([], [payslip("2026-09-15", 6122.11)]);
+    const result = matchPayslips([], [payslip("2026-09-15", 4500.25)]);
     expect(result.unmatchedPayslips).toHaveLength(1);
   });
 
   test("a payslip that nets to zero is not a missing deposit", () => {
     // An equity release: the shares are the payment and withholding takes the
     // rest, so no money ever reaches the account.
-    const result = matchPayslips([], [payslip("2026-06-23", 0, 51_060.13)]);
+    const result = matchPayslips([], [payslip("2026-06-23", 0, 20_000)]);
     expect(result.unmatchedPayslips).toHaveLength(0);
   });
 });
@@ -120,24 +120,24 @@ describe("matchPayslips", () => {
 describe("grossChangePercent", () => {
   test("reports a raise", () => {
     const change = grossChangePercent(
-      payslip("2026-09-15", 6000, 8645),
-      payslip("2026-08-31", 6000, 8000),
+      payslip("2026-09-15", 4500, 6500),
+      payslip("2026-08-31", 4500, 6000),
     );
-    expect(change).toBeCloseTo(8.06, 1);
+    expect(change).toBeCloseTo(8.33, 1);
   });
 
   test("ignores noise below half a percent", () => {
     expect(
       grossChangePercent(
-        payslip("2026-09-15", 6000, 8000),
-        payslip("2026-08-31", 6000, 8010),
+        payslip("2026-09-15", 4500, 6000),
+        payslip("2026-08-31", 4500, 6010),
       ),
     ).toBeUndefined();
   });
 
   test("has nothing to compare for the first payslip", () => {
     expect(
-      grossChangePercent(payslip("2026-09-15", 6000, 8000), undefined),
+      grossChangePercent(payslip("2026-09-15", 4500, 6000), undefined),
     ).toBeUndefined();
   });
 });
@@ -148,16 +148,16 @@ describe("matchPayslips — two payslips on one pay date", () => {
     // each is deposited separately. Retiring the pay date on the first match
     // left the second deposit unmatched even though its net agreed exactly.
     const result = matchPayslips(
-      [deposit("2026-09-15", 6122.11), deposit("2026-09-15", 1840.5)],
+      [deposit("2026-09-15", 4500.25), deposit("2026-09-15", 1200.5)],
       [
-        payslip("2026-09-15", 6122.11),
-        { ...payslip("2026-09-15", 1840.5, 2500), sourcePage: 2 },
+        payslip("2026-09-15", 4500.25),
+        { ...payslip("2026-09-15", 1200.5, 1800), sourcePage: 2 },
       ],
     );
 
     expect(
       result.matched.map((m) => m.transaction.amount).sort((a, b) => a - b),
-    ).toEqual([1840.5, 6122.11]);
+    ).toEqual([1200.5, 4500.25]);
     expect(result.unmatchedTransactions).toHaveLength(0);
     expect(result.unmatchedPayslips).toHaveLength(0);
   });

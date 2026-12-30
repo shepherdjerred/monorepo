@@ -16,11 +16,11 @@ import type { LoanBalance, LoanPayment } from "./types.ts";
 // mail.
 
 const SERVICER = /upstart/i;
-// Loan ids seen: IC4218953, L1025211, FW2087434.
+// Loan id prefixes seen: IC*, L*, FW* (e.g. IC1000001, L1000001, FW1000001).
 const LOAN_ID = /loan\s+(IC\d+|L\d{5,}|FW\d+)/i;
 const LOAN_ID_LABELLED = /Loan ID:\s*(\S+)/i;
 const OUTSTANDING = /Total outstanding principal[:\s]*\$([\d,]+\.\d{2})/i;
-// "Your automatic payment of $1,254.90 on September 5, 2026 has been
+// "Your automatic payment of $1,000.50 on September 5, 2026 has been
 // processed", and the one-time variant "We have applied a payment of $15 on
 // July 24, 2026".
 const PAYMENT =

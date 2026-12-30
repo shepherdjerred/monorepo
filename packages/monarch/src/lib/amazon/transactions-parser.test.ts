@@ -12,7 +12,7 @@ function dateRow(text: string): TransactionRow {
 function txnRow(
   amountText: string,
   orderText = "Order #112-1234567-1234567",
-  paymentMethod = "Amazon Visa ending in 8620",
+  paymentMethod = "Amazon Visa ending in 0000",
 ): TransactionRow {
   return { kind: "txn", amountText, paymentMethod, orderText };
 }
@@ -30,7 +30,7 @@ describe("foldTransactionRows", () => {
       {
         date: "2026-09-13",
         amount: 213.77,
-        description: "Amazon Visa ending in 8620",
+        description: "Amazon Visa ending in 0000",
       },
     ]);
     expect(folded.byOrder.get("112-7654321-7654321")?.[0]?.date).toBe(
@@ -104,26 +104,26 @@ describe("transactionRowsFromLinkText", () => {
   // signed amount, then the status.
   test("parses a charged transaction link", () => {
     const rows = transactionRowsFromLinkText(
-      "Nov 9, 2026·AMZN Mktp US\nPrime Visa••••8620\nOrder #112-0943984-8705017\n-$6.58\nCharged",
+      "Nov 9, 2026·AMZN Mktp US\nPrime Visa••••0000\nOrder #112-0000001-0000001\n-$6.58\nCharged",
     );
     const folded = foldTransactionRows(rows);
-    expect(folded.byOrder.get("112-0943984-8705017")).toEqual([
-      { date: "2026-11-09", amount: 6.58, description: "Prime Visa••••8620" },
+    expect(folded.byOrder.get("112-0000001-0000001")).toEqual([
+      { date: "2026-11-09", amount: 6.58, description: "Prime Visa••••0000" },
     ]);
     expect(folded.oldestDate).toBe("2026-11-09");
   });
 
   test("parses a refund as money back", () => {
     const rows = transactionRowsFromLinkText(
-      "Nov 7, 2026·AMZN Mktp US\nPlatinum Card®••••1008\nOrder #112-8419012-7032205\n+$18.78\nRefunded",
+      "Nov 7, 2026·AMZN Mktp US\nPlatinum Card®••••1111\nOrder #112-0000002-0000002\n+$18.78\nRefunded",
     );
     const folded = foldTransactionRows(rows);
-    expect(folded.byOrder.get("112-8419012-7032205")?.[0]?.amount).toBe(-18.78);
+    expect(folded.byOrder.get("112-0000002-0000002")?.[0]?.amount).toBe(-18.78);
   });
 
   test("gift-card movements still skip", () => {
     const rows = transactionRowsFromLinkText(
-      "Nov 3, 2026·Amazon.com\nAmazon Gift Card\nOrder #112-9866095-4455458\n-$66.20\nCharged",
+      "Nov 3, 2026·Amazon.com\nAmazon Gift Card\nOrder #112-0000003-0000003\n-$66.20\nCharged",
     );
     const folded = foldTransactionRows(rows);
     expect(folded.byOrder.size).toBe(0);

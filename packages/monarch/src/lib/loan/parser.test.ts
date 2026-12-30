@@ -3,28 +3,28 @@ import { parseLoanEmail } from "./parser.ts";
 
 // The servicer's real wording, flattened the way the mail parser hands it over.
 const REMINDER =
-  "Hi Jerred, Your next payment is $1,254.90. Loan ID: IC7213772 " +
+  "Hi Alex, Your next payment is $1,000.50. Loan ID: IC1000001 " +
   "Payment scheduled: September 5, 2026 Payment due date: September 5, 2026 " +
-  "Total outstanding principal: $17,830.97 Estimated months until fully " +
+  "Total outstanding principal: $12,500.25 Estimated months until fully " +
   "repaid*: 16 * Based on your currently scheduled payments.";
 
 const CONFIRMATION =
-  "Hi Jerred, Thank you for your payment on loan IC7213772. Your automatic " +
-  "payment of $1,254.90 on September 5, 2026 has been processed from SoFi " +
-  "savings: x-9151. You have 16 months left until your loan is fully paid off.";
+  "Hi Alex, Thank you for your payment on loan IC1000001. Your automatic " +
+  "payment of $1,000.50 on September 5, 2026 has been processed from Example " +
+  "savings: x-0001. You have 16 months left until your loan is fully paid off.";
 
 const ONE_TIME =
-  "Hi Jerred, Thank you for the payment on your loan IC7213772. We have " +
-  "applied a payment of $15 on July 24, 2026 to your ICCU loan. Your SoFi " +
-  "savings: x-9151 bank account has been debited.";
+  "Hi Alex, Thank you for the payment on your loan IC1000001. We have " +
+  "applied a payment of $15 on July 24, 2026 to your personal loan. Your Example " +
+  "savings: x-0001 bank account has been debited.";
 
 describe("parseLoanEmail", () => {
   test("reads the outstanding principal from a monthly reminder", () => {
     expect(parseLoanEmail(REMINDER, "2026-08-29").balances).toEqual([
       {
-        loanId: "IC7213772",
+        loanId: "IC1000001",
         asOf: "2026-08-29",
-        outstandingPrincipal: 17_830.97,
+        outstandingPrincipal: 12_500.25,
       },
     ]);
   });
@@ -39,13 +39,13 @@ describe("parseLoanEmail", () => {
 
   test("reads a scheduled payment confirmation", () => {
     expect(parseLoanEmail(CONFIRMATION, "2026-09-08").payments).toEqual([
-      { loanId: "IC7213772", date: "2026-09-05", amount: 1254.9 },
+      { loanId: "IC1000001", date: "2026-09-05", amount: 1000.5 },
     ]);
   });
 
   test("reads a one-time payment with no cents", () => {
     expect(parseLoanEmail(ONE_TIME, "2026-07-24").payments).toEqual([
-      { loanId: "IC7213772", date: "2026-07-24", amount: 15 },
+      { loanId: "IC1000001", date: "2026-07-24", amount: 15 },
     ]);
   });
 
@@ -58,7 +58,7 @@ describe("parseLoanEmail", () => {
 
   test("ignores servicer mail that names no loan", () => {
     expect(
-      parseLoanEmail("Jerred, curious about applying for a second loan?", "x"),
+      parseLoanEmail("Alex, curious about applying for a second loan?", "x"),
     ).toEqual({});
   });
 

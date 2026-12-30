@@ -1,5 +1,5 @@
 // One completed sale, as the broker's realized gain/loss export states it.
-// The basis is the part no bank line can ever carry: $25,943.70 arriving in
+// The basis is the part no bank line can ever carry: $10,000.00 arriving in
 // checking says nothing about whether the shares that produced it were sold
 // at a gain or a loss.
 export type ShareSale = {

@@ -185,23 +185,23 @@ describe("USAA extractor", () => {
       excerptText: "",
       rawBody: [
         "Statement Date: 02/20/2026",
-        "Draft Amount on Mar. 7 th   $333.99",
-        "WA Auto 7101  01/15/26 to 07/15/26  1,288.31  257.66",
-        "WA Renters Insurance 001  07/21/25 to 07/21/26  356.59  71.32",
+        "Draft Amount on Mar. 7 th   $253.99",
+        "WA Auto 0001  01/15/26 to 07/15/26  1,200.00  200.00",
+        "WA Renters Insurance 001  07/21/25 to 07/21/26  300.00  50.00",
       ].join("\n"),
     };
 
     const stmt = parseUsaaEmail(email);
     expect(stmt).not.toBeNull();
     expect(stmt?.draftDate).toBe("2026-03-07");
-    expect(stmt?.totalAmountCents).toBe(33_399n);
-    expect(stmt?.autoAmountCents).toBe(25_766n);
-    expect(stmt?.rentersAmountCents).toBe(7132n);
+    expect(stmt?.totalAmountCents).toBe(25_399n);
+    expect(stmt?.autoAmountCents).toBe(20_000n);
+    expect(stmt?.rentersAmountCents).toBe(5000n);
 
     const tx: EnrichmentTransactionInput = {
       id: "tx-usaa-1",
       date: "2026-03-08",
-      amountCents: -33_399n,
+      amountCents: -25_399n,
       merchant: "USAA P&C AUTOPAY",
       accountName: "Checking",
       status: "posted",
@@ -211,14 +211,14 @@ describe("USAA extractor", () => {
     expect(matches).toHaveLength(1);
     const splits = matches[0]?.splits ?? [];
     expect(splits).toHaveLength(2);
-    expect(sumCents(splits.map((s) => s.amountCents))).toBe(-33_399n);
+    expect(sumCents(splits.map((s) => s.amountCents))).toBe(-25_399n);
     expect(splits[0]?.category).toBe("Auto Insurance");
     expect(splits[1]?.category).toBe("Renters Insurance");
 
     if (stmt !== null) {
       expect(
-        sumCents(buildUsaaSplits(-32_898n, stmt).map((s) => s.amountCents)),
-      ).toBe(-32_898n);
+        sumCents(buildUsaaSplits(-25_000n, stmt).map((s) => s.amountCents)),
+      ).toBe(-25_000n);
     }
   });
 });
@@ -467,26 +467,26 @@ describe("Schwab Equity RSU extractor", () => {
 describe("Loan Statement extractor (Audi Financial + Edfinancial)", () => {
   it("parses Type3 glyph-spaced Audi Financial text and conserves exact P&I split sum", () => {
     const glyphText = [
-      "A c c o u n t  N u m b e r : 9 8 7 6 5 4 3 2 1",
-      "Pa ym en t Re c e iv e d 0 8 /0 1 /2 0 2 6 $ 1, 5 1 6. 3 6",
-      "P r i n c i p a l $ 9 2 8. 6 8",
-      "I n t e r e s t $ 5 8 7. 6 8",
-      "C u r r e n t B a l a n c e * * $ 3 4, 2 1 0. 1 2",
+      "A c c o u n t  N u m b e r : 0 0 0 0 1 2 3 4 5 6",
+      "Pa ym en t Re c e iv e d 0 8 /0 1 /2 0 2 6 $ 1, 2 5 0. 5 0",
+      "P r i n c i p a l $ 7 5 0. 3 0",
+      "I n t e r e s t $ 5 0 0. 2 0",
+      "C u r r e n t B a l a n c e * * $ 2 5, 0 0 0. 0 0",
     ].join("\n");
 
     const stmt = parseAudiFinancialStatementText(glyphText);
     expect(stmt).not.toBeNull();
     expect(stmt?.servicer).toBe("audi-financial");
-    expect(stmt?.principalCents).toBe(92_868n);
-    expect(stmt?.interestCents).toBe(58_768n);
-    expect(stmt?.paymentAmountCents).toBe(151_636n);
+    expect(stmt?.principalCents).toBe(75_030n);
+    expect(stmt?.interestCents).toBe(50_020n);
+    expect(stmt?.paymentAmountCents).toBe(125_050n);
 
     if (stmt !== null) {
-      const splits = buildLoanSplits(-151_636n, stmt);
+      const splits = buildLoanSplits(-125_050n, stmt);
       expect(splits).toHaveLength(2);
-      expect(sumCents(splits.map((s) => s.amountCents))).toBe(-151_636n);
-      expect(splits[0]?.amountCents).toBe(-92_868n);
-      expect(splits[1]?.amountCents).toBe(-58_768n);
+      expect(sumCents(splits.map((s) => s.amountCents))).toBe(-125_050n);
+      expect(splits[0]?.amountCents).toBe(-75_030n);
+      expect(splits[1]?.amountCents).toBe(-50_020n);
     }
   });
 
@@ -494,17 +494,17 @@ describe("Loan Statement extractor (Audi Financial + Edfinancial)", () => {
     const csv = [
       "<!DOCTYPE html>Date,Description,Principal,Interest,Fees,Total",
       '01/10/2025,DISBURSEMENT,"$10,000.00",$0.00,$0.00,"$10,000.00"',
-      "07/20/2026,PAYMENT,-$100.00,-$91.91,$0.00,-$191.91",
-      "07/20/2026,PAYMENT,$100.00,$91.91,$0.00,$191.91",
-      "07/20/2026,PAYMENT,-$92.75,-$99.16,$0.00,-$191.91",
+      "07/20/2026,PAYMENT,-$100.00,-$100.00,$0.00,-$200.00",
+      "07/20/2026,PAYMENT,$100.00,$100.00,$0.00,$200.00",
+      "07/20/2026,PAYMENT,-$110.25,-$89.75,$0.00,-$200.00",
     ].join("\n");
 
     const csvStmts = parseEdfinancialCsv(csv);
     expect(csvStmts).toHaveLength(1);
-    expect(csvStmts[0]?.principalCents).toBe(9275n);
-    expect(csvStmts[0]?.interestCents).toBe(9916n);
-    expect(csvStmts[0]?.paymentAmountCents).toBe(19_191n);
-    expect(csvStmts[0]?.balanceAfterCents).toBe(990_725n);
+    expect(csvStmts[0]?.principalCents).toBe(11_025n);
+    expect(csvStmts[0]?.interestCents).toBe(8975n);
+    expect(csvStmts[0]?.paymentAmountCents).toBe(20_000n);
+    expect(csvStmts[0]?.balanceAfterCents).toBe(988_975n);
 
     const email: EnrichmentEmailInput = {
       id: "email-edf-1",
@@ -513,10 +513,10 @@ describe("Loan Statement extractor (Audi Financial + Edfinancial)", () => {
       receivedAt: "2026-07-20T09:00:00Z",
       excerptText: [
         "Payment Date: 07/20/2026",
-        "Total Payment: $191.91",
-        "Applied to Principal: $92.75",
-        "Applied to Interest: $99.16",
-        "Remaining Balance: $9,907.25",
+        "Total Payment: $200.00",
+        "Applied to Principal: $110.25",
+        "Applied to Interest: $89.75",
+        "Remaining Balance: $9,889.75",
       ].join("\n"),
     };
 
@@ -526,7 +526,7 @@ describe("Loan Statement extractor (Audi Financial + Edfinancial)", () => {
     const tx: EnrichmentTransactionInput = {
       id: "tx-edf-1",
       date: "2026-07-21",
-      amountCents: -19_191n,
+      amountCents: -20_000n,
       merchant: "EDFINANCIAL SVCS ACH",
       accountName: "Checking",
       status: "posted",
@@ -538,7 +538,7 @@ describe("Loan Statement extractor (Audi Financial + Edfinancial)", () => {
     );
     expect(matches).toHaveLength(1);
     expect(sumCents((matches[0]?.splits ?? []).map((s) => s.amountCents))).toBe(
-      -19_191n,
+      -20_000n,
     );
   });
 

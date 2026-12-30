@@ -142,7 +142,7 @@ const CATEGORY_METADATA: Record<
       "Healthcare costs including doctor visits, pharmacy, therapy, dental, and vision.",
     examples: [
       "Amazon Pharmacy",
-      "Shelterwood Collective (therapy)",
+      "counseling and therapy practices",
       "doctor visits",
       "dental",
     ],
@@ -193,7 +193,7 @@ const CATEGORY_METADATA: Record<
   Income: {
     description: "Employment income, freelance income, and sales proceeds.",
     examples: [
-      "Pinterest payroll",
+      "employer payroll",
       "eBay sales",
       "freelance payments",
       "salary deposits",

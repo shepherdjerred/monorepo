@@ -11,7 +11,7 @@ import type { LoanBalance, LoanGap, LoanPayment, LoanSplit } from "./types.ts";
 // The whole difficulty is attribution. Several loans can be open at once and
 // the bank records every payment under one merchant, so differencing one
 // loan's balances against another loan's payment produces nonsense — it
-// produced $725.62 of principal against a $526.74 payment, which is what
+// produced $700.00 of principal against a $500.00 payment, which is what
 // prompted the guards below. Payments therefore arrive already named to a
 // loan, and each loan is reduced on its own.
 

@@ -4,10 +4,10 @@ import type { LoanSplit } from "./types.ts";
 // Audi Financial Services account statements.
 //
 // The statement states the split outright — "Payment Received 08/01/2025
-// $1,516.36 / Principal $928.68 / Interest $587.68" — so nothing is derived.
+// $1,250.50 / Principal $750.30 / Interest $500.20" — so nothing is derived.
 // The difficulty is the rendering: these PDFs use Type3 fonts and extract one
 // glyph at a time, so a line arrives as "Pa ym en t Re c e iv e d 0 8 /0 1 /2 0
-// 2 5 $ 1, 5 1 6. 3 6". Whitespace therefore carries no meaning here and is
+// 2 5 $ 1, 2 5 0. 5 0". Whitespace therefore carries no meaning here and is
 // removed before anything is matched, rather than being guessed at.
 
 const ACCOUNT = /AccountNumber:(\d{6,})/;

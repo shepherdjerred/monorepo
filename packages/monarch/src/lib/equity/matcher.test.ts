@@ -9,18 +9,18 @@ function award(
 ): VestAward {
   return {
     awardDate: "2024-10-10",
-    awardId: "200947983",
+    awardId: "900000001",
     quantity,
-    fairMarketValue: 20,
-    sharesWithheldForTaxes: Math.round(quantity * 0.45),
-    netSharesDeposited: quantity - Math.round(quantity * 0.45),
-    taxes: quantity * 20 * 0.45,
+    fairMarketValue: 25,
+    sharesWithheldForTaxes: Math.round(quantity * 0.4),
+    netSharesDeposited: quantity - Math.round(quantity * 0.4),
+    taxes: quantity * 25 * 0.4,
     ...overrides,
   };
 }
 
 function event(vestDate: string, awards: VestAward[]): VestEvent {
-  return { vestDate, symbol: "PINS", awards };
+  return { vestDate, symbol: "ACME", awards };
 }
 
 function lapseRow(
@@ -34,7 +34,7 @@ function lapseRow(
     pending: false,
     date,
     hideFromReports: false,
-    plaidName: "PINTEREST INC CLASS A",
+    plaidName: "ACME CORP CLASS A",
     notes: "",
     isRecurring: false,
     reviewStatus: "none",
@@ -43,8 +43,8 @@ function lapseRow(
     createdAt: date,
     updatedAt: date,
     category: { id: "c", name: "Dividends & Capital Gains" },
-    merchant: { id: "m", name: "Pinterest Inc Class A", transactionsCount: 1 },
-    account: { id: "a", displayName: "Individual ...284" },
+    merchant: { id: "m", name: "Acme Corp Class A", transactionsCount: 1 },
+    account: { id: "a", displayName: "Individual ...001" },
     tags: [],
     ...overrides,
   };
@@ -54,7 +54,7 @@ describe("matchVestEvents", () => {
   test("claims every settlement row that follows a vest date", () => {
     const result = matchVestEvents(
       [lapseRow("2026-06-22", 0), lapseRow("2026-06-22", 1)],
-      [event("2026-06-20", [award(711), award(213)])],
+      [event("2026-06-20", [award(400), award(200)])],
     );
     expect(result.matched).toHaveLength(1);
     expect(result.matched[0]?.transactions).toHaveLength(2);
@@ -64,7 +64,7 @@ describe("matchVestEvents", () => {
   test("does not reach backwards: shares settle after the vest", () => {
     const result = matchVestEvents(
       [lapseRow("2026-06-19")],
-      [event("2026-06-20", [award(711)])],
+      [event("2026-06-20", [award(400)])],
     );
     expect(result.matched).toHaveLength(0);
     expect(result.unmatchedEvents).toHaveLength(1);
@@ -74,7 +74,7 @@ describe("matchVestEvents", () => {
   test("keeps quarterly vests apart", () => {
     const result = matchVestEvents(
       [lapseRow("2026-03-23"), lapseRow("2026-06-22")],
-      [event("2026-03-20", [award(213)]), event("2026-06-20", [award(711)])],
+      [event("2026-03-20", [award(200)]), event("2026-06-20", [award(400)])],
     );
     expect(result.matched).toHaveLength(2);
     expect(result.matched[0]?.transactions[0]?.date).toBe("2026-03-23");
@@ -84,7 +84,7 @@ describe("matchVestEvents", () => {
   test("a row count that disagrees with the award count is surfaced", () => {
     const result = matchVestEvents(
       [lapseRow("2026-06-22")],
-      [event("2026-06-20", [award(711), award(213)])],
+      [event("2026-06-20", [award(400), award(200)])],
     );
     expect(result.matched).toHaveLength(1);
     expect(result.countMismatches).toHaveLength(1);
@@ -92,8 +92,8 @@ describe("matchVestEvents", () => {
 
   test("ignores rows that moved cash", () => {
     const result = matchVestEvents(
-      [lapseRow("2026-06-22", 0, { amount: 25_000 })],
-      [event("2026-06-20", [award(711)])],
+      [lapseRow("2026-06-22", 0, { amount: 10_000 })],
+      [event("2026-06-20", [award(400)])],
     );
     expect(result.matched).toHaveLength(0);
   });
@@ -103,24 +103,24 @@ describe("vestTotals", () => {
   test("adds up the awards released that day", () => {
     const totals = vestTotals(
       event("2026-06-20", [
-        award(711, {
-          fairMarketValue: 20.27,
-          sharesWithheldForTaxes: 324,
-          netSharesDeposited: 387,
-          taxes: 6567.48,
+        award(400, {
+          fairMarketValue: 25.5,
+          sharesWithheldForTaxes: 160,
+          netSharesDeposited: 240,
+          taxes: 4080,
         }),
-        award(213, {
-          fairMarketValue: 20.27,
-          sharesWithheldForTaxes: 97,
-          netSharesDeposited: 116,
-          taxes: 1966.19,
+        award(200, {
+          fairMarketValue: 25.5,
+          sharesWithheldForTaxes: 80,
+          netSharesDeposited: 120,
+          taxes: 2040,
         }),
       ]),
     );
-    expect(totals.shares).toBe(924);
-    expect(totals.grossValue).toBeCloseTo(18_729.48, 2);
-    expect(totals.sharesWithheld).toBe(421);
-    expect(totals.netShares).toBe(503);
-    expect(totals.taxes).toBeCloseTo(8533.67, 2);
+    expect(totals.shares).toBe(600);
+    expect(totals.grossValue).toBeCloseTo(15_300, 2);
+    expect(totals.sharesWithheld).toBe(240);
+    expect(totals.netShares).toBe(360);
+    expect(totals.taxes).toBeCloseTo(6120, 2);
   });
 });

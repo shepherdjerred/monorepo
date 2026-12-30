@@ -2,7 +2,6 @@ package sjer.red.openai.infectionsimulation;
 
 /**
  * PROBLEM: Infection Simulation (Grid BFS)
- * SOURCE: From Shuxin
  * <p>
  * PART 1: Basic Infection Spread
  * - int simulate(char[][] grid) — return number of days until equilibrium

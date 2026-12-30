@@ -15,38 +15,38 @@ function payments(loanId: string, points: [string, number][]): LoanPayment[] {
 }
 
 describe("deriveLoanSchedule", () => {
-  // Real figures from the servicer's own statements. The principal share
-  // rising month over month is the amortization curve.
+  // Synthetic amortization figures. The principal share rising month over
+  // month reflects a typical amortization curve.
   test("splits a payment the way the balance says it was applied", () => {
     const { splits, gaps } = deriveLoanSchedule(
-      balances("L1025211", [
-        ["2022-06-30", 21_500],
-        ["2022-07-30", 21_247.94],
-        ["2022-08-30", 21_000.72],
+      balances("LN-10001", [
+        ["2022-06-30", 20_000],
+        ["2022-07-30", 19_699.5],
+        ["2022-08-30", 19_394.25],
       ]),
-      payments("L1025211", [
-        ["2022-07-22", 526.74],
-        ["2022-08-22", 526.74],
+      payments("LN-10001", [
+        ["2022-07-22", 500.25],
+        ["2022-08-22", 500.25],
       ]),
     );
     expect(gaps).toHaveLength(0);
     expect(splits).toEqual([
       {
-        loanId: "L1025211",
+        loanId: "LN-10001",
         date: "2022-07-22",
-        amount: 526.74,
-        principal: 252.06,
-        interest: 274.68,
-        balanceAfter: 21_247.94,
+        amount: 500.25,
+        principal: 300.5,
+        interest: 199.75,
+        balanceAfter: 19_699.5,
         origin: "derived",
       },
       {
-        loanId: "L1025211",
+        loanId: "LN-10001",
         date: "2022-08-22",
-        amount: 526.74,
-        principal: 247.22,
-        interest: 279.52,
-        balanceAfter: 21_000.72,
+        amount: 500.25,
+        principal: 305.25,
+        interest: 195,
+        balanceAfter: 19_394.25,
         origin: "derived",
       },
     ]);
@@ -54,17 +54,17 @@ describe("deriveLoanSchedule", () => {
 
   test("the legs always sum to the payment", () => {
     const { splits } = deriveLoanSchedule(
-      balances("IC7213772", [
-        ["2026-07-29", 18_896.05],
-        ["2026-08-29", 17_830.97],
+      balances("LN-10002", [
+        ["2026-07-29", 15_000.5],
+        ["2026-08-29", 14_150.25],
       ]),
-      payments("IC7213772", [["2026-08-04", 1254.9]]),
+      payments("LN-10002", [["2026-08-04", 1000.5]]),
     );
     const [split] = splits;
-    expect(split?.principal).toBe(1065.08);
-    expect(split?.interest).toBe(189.82);
+    expect(split?.principal).toBe(850.25);
+    expect(split?.interest).toBe(150.25);
     expect((split?.principal ?? 0) + (split?.interest ?? 0)).toBeCloseTo(
-      1254.9,
+      1000.5,
       2,
     );
   });
@@ -73,13 +73,13 @@ describe("deriveLoanSchedule", () => {
     // A lump payment alongside the scheduled one: the two share a single
     // balance drop and there is no honest way to divide it.
     const { splits, gaps } = deriveLoanSchedule(
-      balances("IC7213772", [
-        ["2026-06-01", 48_000],
-        ["2026-07-01", 17_000],
+      balances("LN-10002", [
+        ["2026-06-01", 20_000],
+        ["2026-07-01", 14_000],
       ]),
-      payments("IC7213772", [
-        ["2026-06-25", 30_000],
-        ["2026-06-05", 1254.9],
+      payments("LN-10002", [
+        ["2026-06-25", 5000],
+        ["2026-06-05", 1000.5],
       ]),
     );
     expect(splits).toHaveLength(0);
@@ -103,11 +103,11 @@ describe("deriveLoanSchedule", () => {
   // impossible, and an earlier draft happily reported negative interest.
   test("never reports principal larger than the payment", () => {
     const { splits, gaps } = deriveLoanSchedule(
-      balances("IC4218953", [
-        ["2025-08-21", 18_343.67],
-        ["2025-09-21", 17_618.05],
+      balances("LN-10003", [
+        ["2025-08-21", 15_000],
+        ["2025-09-21", 14_300],
       ]),
-      payments("IC4218953", [["2025-09-10", 526.74]]),
+      payments("LN-10003", [["2025-09-10", 500]]),
     );
     expect(splits).toHaveLength(0);
     expect(gaps[0]?.reason).toContain("exceeds");

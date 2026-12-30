@@ -13,8 +13,8 @@ from the Homelab 1Password item `pinterest-ads-api` (`PINTEREST_CLIENT_ID`,
 
 ## Hard budget rule: $10/day max across ALL campaigns
 
-Jerred's personal Pinterest employee ad allowance is **$10.00/day total across
-the entire ad account** (all `ACTIVE` campaigns and `ACTIVE` ad groups combined).
+Hard budget cap is **$10.00/day total across the entire ad account** (all
+`ACTIVE` campaigns and `ACTIVE` ad groups combined).
 
 - **Never exceed $10.00/day combined active daily spend cap** across all active
   campaigns/ad groups.

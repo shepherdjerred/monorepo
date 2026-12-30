@@ -9,7 +9,7 @@ The exercise stays in the sandbox, outside the root Bun workspace, Turbo tasks, 
 The local commands below require the dependencies declared in `site/package.json` to be available. The repository's root install does not provision this sandbox site's toolchain.
 
 ```sh
-cd sandbox/practice/pinterest-internal/02_build_your_own_react/site
+cd sandbox/practice/mini-react-didact/02_build_your_own_react/site
 bun run generate
 bun run build
 bun run typecheck

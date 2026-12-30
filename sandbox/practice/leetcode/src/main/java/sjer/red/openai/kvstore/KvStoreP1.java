@@ -4,7 +4,6 @@ import java.util.HashMap;
 
 /**
  * PROBLEM: In-Memory KV Store with Recovery
- * SOURCE: From Shuxin
  * <p>
  * PART 1: Basic Get/Put/Delete
  * - put(key, value) — store a key-value pair

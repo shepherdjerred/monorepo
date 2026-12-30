@@ -2,7 +2,6 @@ package sjer.red.openai.socialnetwork;
 
 /**
  * PROBLEM: Social Network (Follow System with Snapshot)
- * SOURCE: From Shuxin
  * <p>
  * PART 1: Follow/Unfollow with Snapshots
  * - follow(int a, int b) — user a follows user b
