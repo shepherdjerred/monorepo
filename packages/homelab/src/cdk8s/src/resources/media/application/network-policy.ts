@@ -15,6 +15,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import { MEDIA_APPLICATION_LABEL } from "./environment.ts";
+import { supportAdapterEgress } from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
 import {
   BROWSER_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
@@ -62,6 +63,7 @@ export function createMediaApplicationNetworkPolicies(
           to: [LLM_GATEWAY_ENDPOINT.peer()],
           ports: [LLM_GATEWAY_ENDPOINT.tcp()],
         },
+        ...supportAdapterEgress(),
       ],
     },
   });

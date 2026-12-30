@@ -12,6 +12,11 @@ function emptyStringToUndefined(value: unknown): unknown {
   return value === "" ? undefined : value;
 }
 
+const optionalToken = z.preprocess(
+  emptyStringToUndefined,
+  z.string().min(32).optional(),
+);
+
 export const BootstrapSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: z.coerce.number().int().min(0).max(65_535).default(7486),
@@ -21,14 +26,10 @@ export const BootstrapSchema = z.object({
     .httpUrl()
     .refine((value) => new URL(value).origin === value)
     .optional(),
-  SUPPORT_AGENT_TOKEN: z.preprocess(
-    emptyStringToUndefined,
-    z.string().min(32).optional(),
-  ),
-  SUPPORT_HUB_TOKEN: z.preprocess(
-    emptyStringToUndefined,
-    z.string().min(32).optional(),
-  ),
+  SUPPORT_AGENT_TOKEN: optionalToken,
+  SUPPORT_HUB_TOKEN: optionalToken,
+  SUPPORT_MEDIA_TOKEN: optionalToken,
+  SUPPORT_STREAMBOT_TOKEN: optionalToken,
   SUPPORT_ADAPTER_CREDENTIALS: z.preprocess(
     emptyStringToUndefined,
     z.string().optional(),
@@ -59,6 +60,26 @@ export function machineCredentials(config: Bootstrap) {
     } catch {
       throw new Error("Invalid Support adapter credential configuration");
     }
+  }
+  if (config.SUPPORT_MEDIA_TOKEN !== undefined) {
+    adapters.push({
+      id: "media",
+      token: config.SUPPORT_MEDIA_TOKEN,
+      grants: [{ product: "media", environment: "prod", channel: "media" }],
+    });
+  }
+  if (config.SUPPORT_STREAMBOT_TOKEN !== undefined) {
+    adapters.push({
+      id: "streambot",
+      token: config.SUPPORT_STREAMBOT_TOKEN,
+      grants: [
+        {
+          product: "streambot",
+          environment: "prod",
+          channel: "streambot-web",
+        },
+      ],
+    });
   }
   return [
     ...(config.SUPPORT_AGENT_TOKEN === undefined

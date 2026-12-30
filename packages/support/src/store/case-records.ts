@@ -9,6 +9,7 @@ import {
   PrioritySchema,
   productContexts,
   ProductSchema,
+  RequesterMediaContextSchema,
   StateSchema,
   type CaseDetail,
   type CaseSummary,
@@ -75,6 +76,8 @@ export function summarize(row: SummaryRow): CaseSummary {
 
 export const caseHistorySelect = {
   number: true,
+  product: true,
+  context: true,
   title: true,
   state: true,
   createdAt: true,
@@ -97,6 +100,9 @@ export function requesterHistory(row: HistoryRow): RequesterCase {
     state: StateSchema.parse(row.state),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    ...(row.product === "media"
+      ? { media: RequesterMediaContextSchema.parse(row.context) }
+      : {}),
     messages: row.messages.map((message) => {
       const { kind } = message;
       if (kind !== "inbound" && kind !== "reply") {

@@ -48,6 +48,12 @@ export const SUPPORT_ENDPOINT = defineEndpoint({
   portName: "http",
 });
 
+export function supportAdapterEgress(enabled: boolean = SUPPORT_ACTIVE) {
+  return enabled
+    ? [{ to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] }]
+    : [];
+}
+
 function supportPassword(chart: Chart, name: string, itemId: string): EnvValue {
   const item = onePasswordSecret(chart, name, itemId);
   return EnvValue.fromSecretValue({
@@ -103,6 +109,16 @@ export function createSupportDeployment(chart: Chart) {
             "suu3ajzokypztrvdrhd5knlpwy",
           ),
           SUPPORT_HUB_TOKEN: supportHubToken(chart),
+          SUPPORT_MEDIA_TOKEN: supportPassword(
+            chart,
+            "media-support",
+            "mmyllbczdnfb4ltsxmav52og7u",
+          ),
+          SUPPORT_STREAMBOT_TOKEN: supportPassword(
+            chart,
+            "streambot-support",
+            "o3vuu6wqvzdw7tulqsdpfv4efa",
+          ),
           ...flagsEnv({ deployment: "support/prod" }),
           ...telemetryEnv({ serviceName: "support" }),
           ...errorsEnv({
@@ -132,10 +148,23 @@ export function createSupportDeployment(chart: Chart) {
           blackboxProbeIngressRule(SUPPORT_ENDPOINT.port),
           {
             from: [
+              {
+                ...nsPeer("media"),
+                podSelector: { matchLabels: { app: "media-api" } },
+              },
+            ],
+            ports: [SUPPORT_ENDPOINT.tcp()],
+          },
+          {
+            from: [
               nsPeer("tailscale"),
               {
                 ...nsPeer("alert-dashboard"),
                 podSelector: { matchLabels: { app: "alert-dashboard" } },
+              },
+              {
+                ...nsPeer("media"),
+                podSelector: { matchLabels: { app: "streambot" } },
               },
             ],
             ports: [tcp(SUPPORT_ENDPOINT.port)],

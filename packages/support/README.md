@@ -31,7 +31,7 @@ bun run --cwd packages/support build
 bun run --cwd packages/support start
 ```
 
-The service accepts `SUPPORT_AGENT_TOKEN` for Toolkit and `SUPPORT_HUB_TOKEN` for counts. Product grants come from `SUPPORT_ADAPTER_CREDENTIALS`, a credential-only JSON array with an `id`, a `token` and a `grants` list of product, environment and channel triples per entry. Never put credential values in fixture files or version control. `SUPPORT_INGRESS_IDENTITY_DIR` locates the projected identity for verifying the Tailscale proxy. `SUPPORT_BSK_PUBLIC_ORIGIN` selects the separate public form host.
+The service accepts `SUPPORT_AGENT_TOKEN` for Toolkit and `SUPPORT_HUB_TOKEN` for counts. The Media and Streambot adapter credentials each authorize only the matching production intake channel. Homelab projects them individually from 1Password. Extra adapter grants can come from `SUPPORT_ADAPTER_CREDENTIALS`, a credential-only JSON array with an `id`, a `token` and a `grants` list of product, environment and channel triples per entry. Never put credential values in fixture files or version control. `SUPPORT_INGRESS_IDENTITY_DIR` locates the projected identity for verifying the Tailscale proxy. `SUPPORT_BSK_PUBLIC_ORIGIN` selects the separate public form host.
 
 ## Verification
 

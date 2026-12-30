@@ -12,6 +12,7 @@ import {
   Volume,
 } from "cdk8s-plus-31";
 import { FirstPartyWorker } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/worker.ts";
+import type { FirstPartyNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/workload-parts.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { analyticsCaptureDestination } from "@shepherdjerred/homelab/cdk8s/src/misc/analytics.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -41,6 +42,7 @@ import {
   STREAMBOT_BUSY_INGRESS_POLICY,
   STREAMBOT_METRICS_SERVICE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/streambot/busy-gate.ts";
+import { supportAdapterEgress } from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
 import {
   discordVoiceRtpEgressRule,
   dnsEgressRule,
@@ -88,6 +90,39 @@ function streambotBrowserBindings(chart: Chart) {
         to: [BROWSER_ENDPOINT.namespacePeer()],
         ports: [BROWSER_ENDPOINT.tcp()],
       },
+    ],
+  };
+}
+
+function streambotEgressPolicy(
+  browserEgress: ReturnType<typeof streambotBrowserBindings>["egress"],
+): FirstPartyNetworkPolicy {
+  return {
+    name: "streambot-egress-policy",
+    selects: "app",
+    egress: [
+      dnsEgressRule(),
+      // Intra-namespace Plex API (`PLEX_BASE_URL`).
+      { to: [{ podSelector: {} }], ports: [tcp(32_400)] },
+      flagsEgress(),
+      ...browserEgress,
+      seaweedfsEgress(),
+      otlpEgress(),
+      lokiOtlpEgress(),
+      llmGatewayEgress(),
+      {
+        to: [ANALYTICS_INGEST_ENDPOINT.peer()],
+        ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
+      },
+      {
+        to: [ERRORS_INGEST_ENDPOINT.peer()],
+        ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+      },
+      ...supportAdapterEgress(),
+      // Discord API/gateway, OpenAI, TMDB, yt-dlp, and public error ingest.
+      publicWebEgressRule(),
+      // Discord voice/video RTP to public endpoints only.
+      discordVoiceRtpEgressRule(),
     ],
   };
 }
@@ -392,33 +427,7 @@ export function createStreambotDeployment(
     // tailnet ranges closed to public web and Discord voice RTP traffic.
     policies: [
       STREAMBOT_BUSY_INGRESS_POLICY,
-      {
-        name: "streambot-egress-policy",
-        selects: "app",
-        egress: [
-          dnsEgressRule(),
-          // Intra-namespace Plex API (`PLEX_BASE_URL`).
-          { to: [{ podSelector: {} }], ports: [tcp(32_400)] },
-          flagsEgress(),
-          ...browserBindings.egress,
-          seaweedfsEgress(),
-          otlpEgress(),
-          lokiOtlpEgress(),
-          llmGatewayEgress(),
-          {
-            to: [ANALYTICS_INGEST_ENDPOINT.peer()],
-            ports: [ANALYTICS_INGEST_ENDPOINT.tcp()],
-          },
-          {
-            to: [ERRORS_INGEST_ENDPOINT.peer()],
-            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-          },
-          // Discord API/gateway, OpenAI, TMDB, yt-dlp, and public error ingest.
-          publicWebEgressRule(),
-          // Discord voice/video RTP to public endpoints only.
-          discordVoiceRtpEgressRule(),
-        ],
-      },
+      streambotEgressPolicy(browserBindings.egress),
     ],
   });
 
