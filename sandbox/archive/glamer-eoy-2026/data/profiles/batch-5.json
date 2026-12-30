@@ -1,0 +1,68 @@
+{
+  "powsilco": {
+    "guessedAge": "24",
+    "guessedGender": "Woman",
+    "guessedLocation": "Coastal metro suburb with brutal traffic",
+    "guessedJob": "UX researcher with color-coded budget spreadsheets",
+    "guessedCar": "White Mazda CX-5 packed with totes",
+    "guessedRelationship": "Cozy long-term partner negotiating weekend logistics",
+    "guessed2amOrder": "Asleep by eleven; rare soup dumplings",
+    "confidencePct": 76,
+    "deductionNote": "All-lowercase delivery, zero caps, and a 4% night-owl rate scream calm pragmatist showing up at 8 p.m. to optimize plans."
+  },
+  "brian": {
+    "guessedAge": "27",
+    "guessedGender": "Man",
+    "guessedLocation": "Quiet suburb near a driving range",
+    "guessedJob": "Accountant logging off at 4 p.m.",
+    "guessedCar": "Silver Civic with spotless floor mats",
+    "guessedRelationship": "Chill single saving bandwidth for birthdays",
+    "guessed2amOrder": "Glass of water, then straight back",
+    "confidencePct": 82,
+    "deductionNote": "Zero late-night messages, a 4 p.m. spike, and 3.1-word polite check-ins radiate peak 9-to-5 spectator-lurker who spams birthday cat emojis."
+  },
+  "penusbutter": {
+    "guessedAge": "24",
+    "guessedGender": "Man",
+    "guessedLocation": "Commuter town beside a 24-hour gym",
+    "guessedJob": "Logistics lead booting PC at dusk",
+    "guessedCar": "Matte-black WRX with rolling shaker bottle",
+    "guessedRelationship": "Single, or dating a saint",
+    "guessed2amOrder": "Double-protein burrito bowl for the macros",
+    "confidencePct": 79,
+    "deductionNote": "Confining all 110 clipped messages to one gaming channel with 8 p.m. 'flexx???' pings screams competitive gym-bro walkie-talkie energy."
+  },
+  "daepie1016": {
+    "guessedAge": "26",
+    "guessedGender": "Man",
+    "guessedLocation": "Up-and-coming suburb south of downtown",
+    "guessedJob": "Product manager coordinating on lunch breaks",
+    "guessedCar": "Gray RAV4 Hybrid; default carpool driver",
+    "guessedRelationship": "Happily coupled; hosting dinner parties",
+    "guessed2amOrder": "Carpool ramen run, tip pre-calculated",
+    "confidencePct": 81,
+    "deductionNote": "Noon activity spikes, warm laughs, and morning-after photo drops scream lunch-break social director keeping the whole friend group alive."
+  },
+  "necr-sism": {
+    "guessedAge": "22",
+    "guessedGender": "Woman",
+    "guessedLocation": "Overcast Pacific Northwest college town",
+    "guessedJob": "Design student gaming only over summer",
+    "guessedCar": "Sticker-bombed 2017 Crosstrek, spotless interior",
+    "guessedRelationship": "Loyal duo partner hanging with friends",
+    "guessed2amOrder": "Iced matcha or 10 p.m. quesadilla",
+    "confidencePct": 68,
+    "deductionNote": "100% squad queues strictly during summer break, Seraphine support, and 67 control wards radiate peak gentle-goth conscientiousness."
+  },
+  "jeffery": {
+    "guessedAge": "23",
+    "guessedGender": "Man",
+    "guessedLocation": "West Coast apartment, glowing dual monitors",
+    "guessedJob": "Junior engineer using gaming as cardio",
+    "guessedCar": "Curbed Honda Accord driven with optimism",
+    "guessedRelationship": "Single; allergic to mains and wards",
+    "guessed2amOrder": "Spicy chicken sandwich, fries, crispy Sprite",
+    "confidencePct": 64,
+    "deductionNote": "126 'On My Way' pings, zero danger pings, and 9.5 deaths across 20 champions prove Jeffery sprints into every sketchy fight."
+  }
+}

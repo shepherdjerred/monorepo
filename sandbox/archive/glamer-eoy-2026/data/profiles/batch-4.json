@@ -1,0 +1,68 @@
+{
+  "kevin": {
+    "guessedAge": "26",
+    "guessedGender": "Male",
+    "guessedLocation": "Blackout-curtain apartment with desk-side mini-fridge",
+    "guessedJob": "Backend engineer with zero morning standups",
+    "guessedCar": "Gray Civic Hatchback, curbed front-right rim",
+    "guessedRelationship": "Single since August's 526-game relapse",
+    "guessed2amOrder": "Spicy chicken meal, eaten one-handed",
+    "confidencePct": 72,
+    "deductionNote": "Detonated 526 solo games from August onward with 6,518 question-mark pings and zero danger pings—pure 2 a.m. lone-wolf jungler interrogation."
+  },
+  "francesca": {
+    "guessedAge": "25",
+    "guessedGender": "Female",
+    "guessedLocation": "Sunlit suburban home, strict bedtime",
+    "guessedJob": "Pediatric nurse clocking out at three",
+    "guessedCar": "Spotless white RAV4 stocked with chargers",
+    "guessedRelationship": "Happily partnered; fiercely dependable group mom",
+    "guessed2amOrder": "Asleep since 9:45; 8 p.m. boba",
+    "confidencePct": 77,
+    "deductionNote": "505 afternoon Support games, 0% late-night play, and 6,511 control wards scream neurotic caretaker refusing to let friends facecheck."
+  },
+  "spencer": {
+    "guessedAge": "28",
+    "guessedGender": "Male",
+    "guessedLocation": "Quiet cul-de-sac with stocked garage freezer",
+    "guessedJob": "Clockwork 9-to-5 corporate accountant",
+    "guessedCar": "Silver Subaru Crosstrek, Costco card clipped",
+    "guessedRelationship": "Ride-or-die duo partner (486/494 games)",
+    "guessed2amOrder": "Asleep by ten; 9:30 drive-thru burrito",
+    "confidencePct": 85,
+    "deductionNote": "486 evening ranked duos, 2,222 'assist me' pings, and just 9 control wards expose a right-click optimist allergic to vision taxes."
+  },
+  "iminatunnel": {
+    "guessedAge": "29",
+    "guessedGender": "Male",
+    "guessedLocation": "Sunbelt suburb glued to sports radio",
+    "guessedJob": "Sales exec firing takes between calls",
+    "guessedCar": "Midsize pickup, faded team license frame",
+    "guessedRelationship": "Happily settled; strict 10 p.m. curfew",
+    "guessed2amOrder": "Unreachable past ten; halftime taco plate",
+    "confidencePct": 76,
+    "deductionNote": "510 daytime-only dispatches peaking at 3 p.m. with zero late-night posts prove he treats group-chat sports debate as a 9-to-5."
+  },
+  "rowel": {
+    "guessedAge": "27",
+    "guessedGender": "Male",
+    "guessedLocation": "Metro apartment near a 24-hour drive-thru",
+    "guessedJob": "IT specialist vanishing every crunch month",
+    "guessedCar": "Dark blue WRX for midnight runs",
+    "guessedRelationship": "Taken; only cleared for 10 p.m. 5-stacks",
+    "guessed2amOrder": "Double cheeseburger combo and 20-piece nuggets",
+    "confidencePct": 74,
+    "deductionNote": "100% Jungle across 289 games and 98% squad queues—a midnight tank martyr locking 45%-WR Zac 99 times for the team."
+  },
+  "skiup": {
+    "guessedAge": "29",
+    "guessedGender": "Male",
+    "guessedLocation": "Walkable mid-rise above overpriced coffee",
+    "guessedJob": "Analytics lead speaking in bullet points",
+    "guessedCar": "Dark-gray hatchback, spotless cupholders",
+    "guessedRelationship": "Low-drama relationship; color-coded weekend calendar",
+    "guessed2amOrder": "9:30 spicy bowl after waiver wires",
+    "confidencePct": 79,
+    "deductionNote": "Zero ALL-CAPS all year, 5.6-word averages, and 65 pointed questions scream composed evening strategist running Discord like executive Slack."
+  }
+}

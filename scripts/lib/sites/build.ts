@@ -181,8 +181,9 @@ const DEPLOY_SITES: readonly DeploySite[] = [
     distDir: "packages/glitter-boys/dist",
     target: "s3",
     immutablePrefixes: ["_astro/"],
-    // Native release publication owns this prefix independently of Astro builds.
-    extraExcludes: ["launcher/*"],
+    // Native release publication owns `launcher/*`, and archived EOY Wrapped
+    // bundles live under `wrapped/*` independently of Astro builds.
+    extraExcludes: ["launcher/*", "wrapped/*"],
   },
   {
     bucket: "glitter-boys-ppl",

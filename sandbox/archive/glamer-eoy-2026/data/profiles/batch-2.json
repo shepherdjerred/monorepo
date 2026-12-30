@@ -1,0 +1,68 @@
+{
+  "zach": {
+    "guessedAge": "29–32",
+    "guessedGender": "Man",
+    "guessedLocation": "Sunlit West Coast apartment near overpriced coffee",
+    "guessedJob": "Remote PM queueing during 'focus time'",
+    "guessedCar": "Forest-green SUV with unused roof rack",
+    "guessedRelationship": "Hinge ghost—actually just asleep by 10:30pm",
+    "guessed2amOrder": "None—asleep since 10:45pm with white noise",
+    "confidencePct": 86,
+    "deductionNote": "58.1% gray-screen time across 449 Arena games with 0.2 pings/game and zero caps is peak deadpan lunch-break zen."
+  },
+  "irfan": {
+    "guessedAge": "26–29",
+    "guessedGender": "Man",
+    "guessedLocation": "Suburban townhouse with fiber and guarded thermostat",
+    "guessedJob": "Financial Analyst logging off at 5:01pm",
+    "guessedCar": "Spotless gray sedan, permanent level-two seat warmers",
+    "guessedRelationship": "Single—refuses leaving the house after 7pm",
+    "guessed2amOrder": "Cold spicy wings and sparkling water",
+    "confidencePct": 88,
+    "deductionNote": "135 questions, 5pm spikes, and 100% premade lobbies scream cautious homebody who vets every draft from the backline."
+  },
+  "wanye": {
+    "guessedAge": "24–27",
+    "guessedGender": "Man",
+    "guessedLocation": "Minimalist studio, blackout curtains, zero throw pillows",
+    "guessedJob": "Night-shift ER Nurse or Line Cook",
+    "guessedCar": "Matte-black tinted hatchback with loud exhaust",
+    "guessedRelationship": "Unbothered bachelor split-pushing alone at 2:15am",
+    "guessed2amOrder": "Double bacon cheeseburger eaten in silence",
+    "confidencePct": 91,
+    "deductionNote": "60 terse messages with zero laughs alongside 409 late-night Top juggernaut games is pure stoic, post-shift bruiser energy."
+  },
+  "nicole": {
+    "guessedAge": "24–27",
+    "guessedGender": "Woman",
+    "guessedLocation": "Commuter-belt apartment near three boba shops",
+    "guessedJob": "Ops Coordinator running chat like Slack",
+    "guessedCar": "Pearl-white crossover, iced matcha, three totes",
+    "guessedRelationship": "Long-term—runs the calendar and duo's macro",
+    "guessed2amOrder": "Spicy ramen with egg and stashed pastry",
+    "confidencePct": 89,
+    "deductionNote": "643 rapid 3pm bursts plus 4 control wards and 4.1 question-mark pings per game scream relentless afternoon micromanager."
+  },
+  "dan": {
+    "guessedAge": "22–25",
+    "guessedGender": "Man",
+    "guessedLocation": "Shared college-buddy apartment with monitor LEDs",
+    "guessedJob": "Junior Engineer hitting queue by 8pm",
+    "guessedCar": "Scuffed silver sedan playing moody indie R&B",
+    "guessedRelationship": "Single—happily drives friends to 6am flights",
+    "guessed2amOrder": "Garlic knots and brown-sugar milk tea",
+    "confidencePct": 85,
+    "deductionNote": "Quiet 8pm check-ins, a 54.5% winrate, and 4,763 On-My-Way pings prove he's the wholesome carry who tilts last."
+  },
+  "lisa": {
+    "guessedAge": "26–30",
+    "guessedGender": "Woman",
+    "guessedLocation": "Spotless plant condo with strict sleep schedule",
+    "guessedJob": "Clinical Pharmacist thriving on zero small-talk",
+    "guessedCar": "Clutter-free silver hatchback, tires rotated early",
+    "guessedRelationship": "Telepathic long-term duo sharing one brain-cell",
+    "guessed2amOrder": "None—deep REM after 8:45pm chamomile tea",
+    "confidencePct": 93,
+    "deductionNote": "Eight Discord messages all year but 4,271 control wards and 6,497 question-mark pings scream hyper-organized, passive-aggressive Rift ghost."
+  }
+}
