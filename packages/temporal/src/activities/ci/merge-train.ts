@@ -10,21 +10,24 @@ import {
   type MergeTrainResult,
   type MergeTrainWork,
 } from "@shepherdjerred/ops-model/merge-train.ts";
-import {
-  MERGE_RELEASE,
-  type MergeRelease,
-} from "@shepherdjerred/ops-model/merge-release.ts";
+import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
 import {
   createGitHubAppInstallationToken,
   resolveGitHubAppSlug,
 } from "#lib/github-app-token.ts";
 import { z } from "zod";
 import { log } from "#observability/log.ts";
-import { observeMergeMainWithEvidence } from "./merge-main.ts";
+import type { AncestorChecker } from "@shepherdjerred/ops-model/merge/main-proof.ts";
+import {
+  backfillCoveredTrainMainProofs,
+  MERGE_STALE_MAIN_CAPABILITY_HEADER,
+  observeLandedTrain,
+  runBestEffortClaimSideEffect,
+} from "./merge-main-backfill.ts";
 import { maybeAutoRebaseEvictedTrainMembers } from "./merge-bot-rebase.ts";
 import {
-  MergeWorkerCredentialsSchema,
   postMergeHubFromDeps,
+  resolveActiveMergeWorker,
   spawnToolkitTrain,
   type ActiveMergeRelease,
   type MergeWorkerCredentials,
@@ -50,6 +53,7 @@ export type MergeTrainDeps = {
   release?: MergeRelease;
   execute?: TrainAdapter;
   verifyPolicy?: typeof verifyMergePolicy;
+  isAncestor?: AncestorChecker;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
 };
@@ -84,6 +88,9 @@ function postHubTrain(
     label: "Merge train " + action.replace(/\?.*/u, ""),
     body,
     token,
+    ...(action === CLAIM_TRAIN
+      ? { headers: { ...MERGE_STALE_MAIN_CAPABILITY_HEADER } }
+      : {}),
     allowNotFoundWork: action.startsWith("claim"),
     retryTransient: action === CLAIM_TRAIN,
   });
@@ -249,74 +256,6 @@ async function runTrainAdapter(
   }
 }
 
-function missingLanding(work: MergeTrainWork): MergeTrainOutcome {
-  // Hub ends such a train as failed on its own. This settles one that an
-  // older Hub left waiting for a main proof that cannot exist.
-  return {
-    kind: "landed",
-    reason: "No batch from this train landed on main.",
-    memberResults: work.members.map((member) => ({
-      batchId: member.batchId,
-      status:
-        member.status === "landed"
-          ? "landed"
-          : member.status === "needs_action"
-            ? "needs_action"
-            : "aborted",
-      commits: member.landedCommits,
-      githubRequestId: member.githubRequestId,
-      ...(member.reason === undefined ? {} : { reason: member.reason }),
-    })),
-  };
-}
-
-async function observeLandedTrain(
-  work: MergeTrainWork,
-  landedAt: string,
-  env: MergeWorkerCredentials,
-  deps: MergeTrainDeps,
-): Promise<MergeTrainOutcome> {
-  const landedMembers = work.members.filter(
-    (member) => member.status === "landed" && member.landedCommits.length > 0,
-  );
-  const commits = landedMembers.flatMap((member) => member.landedCommits);
-  if (commits.length === 0) return missingLanding(work);
-  const { outcome: proof, mainWorkflows } = await observeMergeMainWithEvidence({
-    commits,
-    landedAt,
-    token: env.MERGE_WOODPECKER_TOKEN,
-    signal: deps.signal,
-    ...(deps.request === undefined ? {} : { request: deps.request }),
-  });
-  const memberResults = landedMembers.map((member) => ({
-    batchId: member.batchId,
-    status: "landed" as const,
-    commits: member.landedCommits,
-    githubRequestId: member.githubRequestId,
-  }));
-  if (proof.kind === "merged" && proof.mainPipeline !== undefined) {
-    return {
-      kind: "merged",
-      memberResults,
-      mainPipeline: proof.mainPipeline,
-      ...(mainWorkflows !== undefined && work.evidenceEnabled === true
-        ? { mainWorkflows }
-        : {}),
-    };
-  }
-  return {
-    kind: "landed",
-    reason:
-      proof.kind === "landed"
-        ? proof.reason
-        : "Waiting for main CI proof on landed Merge Train tip.",
-    memberResults,
-    ...(proof.kind === "landed" && proof.mainPipeline !== undefined
-      ? { mainPipeline: proof.mainPipeline }
-      : {}),
-  };
-}
-
 async function consumeTrainLease(
   work: MergeTrainWork,
   env: MergeWorkerCredentials,
@@ -342,23 +281,21 @@ export async function claimAndRunMergeTrainImpl(
   resultId: string,
   deps: MergeTrainDeps,
 ): Promise<MergeTrainResult | null> {
-  const release = deps.release ?? MERGE_RELEASE;
-  if (release.stage !== "active") return null;
-  const configured = MergeWorkerCredentialsSchema.safeParse(deps.env);
-  if (!configured.success) {
-    throw ApplicationFailure.nonRetryable(
-      "Incomplete Merge worker credentials",
-      "MergeConfigurationError",
-    );
-  }
-  const env = configured.data;
-  const { work } = MergeTrainClaimResponseSchema.parse(
+  const active = resolveActiveMergeWorker(deps);
+  if (active === null) return null;
+  const { release, env } = active;
+  const { work, staleMainProofs } = MergeTrainClaimResponseSchema.parse(
     await postHubTrain(
       CLAIM_TRAIN,
       { requestId },
       env.MERGE_WORKER_TOKEN,
       deps,
     ),
+  );
+  await runBestEffortClaimSideEffect(
+    staleMainProofs,
+    (items) => backfillCoveredTrainMainProofs(items, env, deps),
+    deps.signal,
   );
   if (work === null) return null;
   const outcome = await consumeTrainLease(work, env, deps, release);

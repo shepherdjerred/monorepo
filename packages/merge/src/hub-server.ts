@@ -2,7 +2,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import {
   MergeBotRebaseCheckpointRequestSchema,
   MergeBotRetrySchema,
-  MergeClaimSchema,
   MergeIdSchema,
   MergeMutationSchema,
   MergePriorityRequestSchema,
@@ -14,8 +13,6 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import {
   MergeTrainIdSchema,
-  MergeTrainProgressSchema,
-  MergeTrainResultSchema,
   type MergeTrainConfig,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import {
@@ -30,6 +27,7 @@ import { z } from "zod";
 import { MergeError } from "./scheduler.ts";
 import { renderMergeMetrics } from "./metrics.ts";
 import { repairHints } from "./train/repair-hints.ts";
+import { registerInternalTrainAndCoverageRoutes } from "./train/internal-routes.ts";
 import { MergeStore } from "./store.ts";
 import { readTiming } from "./timing.ts";
 import { readActivity } from "./activity/activity.ts";
@@ -218,50 +216,10 @@ function register(app: Hono, store: MergeStore, options: MergeServerOptions) {
       await store.botRetry(await body(context, MergeBotRetrySchema)),
     ),
   );
-  app.post("/internal/v1/claim", async (context) =>
-    context.json(await store.claim(await body(context, MergeClaimSchema))),
-  );
   app.post("/internal/v1/result", async (context) =>
     context.json(await store.result(await body(context, MergeResultSchema))),
   );
-  app.post("/internal/v1/train/claim", async (context) => {
-    const claim = await store.trainClaim(
-      await body(context, MergeClaimSchema),
-      context.req.query("recordsLanding") === "1",
-      context.req.query("refill") === "1",
-    );
-    // Work and results both use strict schemas. Old workers never ask for
-    // optional fields, and old Hubs never grant them during a rolling upgrade.
-    if (claim.work === null) return context.json(claim);
-    const { work } = claim;
-    return context.json({
-      work: {
-        ...work,
-        ...(context.req.query("splitHints") === "1" && work.kind === "verify"
-          ? { splitHintsEnabled: true }
-          : {}),
-        ...(context.req.query("evidence") === "1" &&
-        (work.kind === "verify" ||
-          work.kind === "land" ||
-          work.kind === "reconcile")
-          ? { evidenceEnabled: true }
-          : {}),
-      },
-    });
-  });
-  app.post("/internal/v1/train/progress", async (context) =>
-    context.json(
-      await store.trainProgress(await body(context, MergeTrainProgressSchema)),
-    ),
-  );
-  app.post("/internal/v1/train/result", async (context) =>
-    context.json(
-      await store.trainResult(await body(context, MergeTrainResultSchema)),
-    ),
-  );
-  app.get("/internal/v1/trains", async (context) =>
-    context.json(await store.listTrains()),
-  );
+  registerInternalTrainAndCoverageRoutes(app, store);
 
   const operator = async (context: Context) => {
     const actor = await options.verifyOperator?.(context.req.raw);

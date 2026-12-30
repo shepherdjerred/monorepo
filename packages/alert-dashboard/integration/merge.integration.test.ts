@@ -3,6 +3,7 @@ import {
   MergeStatusSchema,
   MergeListSchema,
   MergeTimingSchema,
+  type MergeMainPipeline,
   type MergeOutcome,
   type MergeWork,
 } from "@shepherdjerred/ops-model/merge.ts";
@@ -469,35 +470,58 @@ test("landing releases main and wakes observers independently of exact-tip publi
   expect(settled.landedAt).toBe(landed.landedAt);
 });
 
+async function seedMergedMainProof(
+  fixture: Awaited<ReturnType<typeof setup>>,
+  options: {
+    pr: number;
+    commitPad: string;
+    pipeline: MergeMainPipeline;
+  },
+) {
+  const { first, sql } = fixture;
+  const { id } = await first.status(base, single(options.pr));
+  await first.report(await first.work("prepare"), ready);
+  const commits = [
+    String(options.pr).padStart(40, options.commitPad).slice(0, 40),
+  ];
+  await first.report(await first.work("dispatch"), {
+    kind: "landed",
+    commits,
+    reason: "Waiting",
+  });
+  await sql`UPDATE merge_batches SET available_at = now() WHERE id = ${id}`;
+  const settled = await first.report(await first.work("reconcile"), {
+    kind: "merged",
+    commits,
+    mainPipeline: options.pipeline,
+  });
+  expect(settled.needsAction).toBe(true);
+  return id;
+}
+
 test("migrateMerge clears legacy proof-scan-limit ambiguous rows while preserving competing verdicts", async () => {
   await using fixture = await setup();
   const { first, sql } = fixture;
-  const finishAmbiguous = async (pr: number, reason: string) => {
-    const { id } = await first.status(base, single(pr));
-    await first.report(await first.work("prepare"), ready);
-    const commits = [String(pr).padStart(40, "a").slice(0, 40)];
-    await first.report(await first.work("dispatch"), {
-      kind: "landed",
-      commits,
-      reason: "Waiting",
-    });
-    await sql`UPDATE merge_batches SET available_at = now() WHERE id = ${id}`;
-    const settled = await first.report(await first.work("reconcile"), {
-      kind: "merged",
-      commits,
-      mainPipeline: { ...mainPipeline, status: "ambiguous", reason },
-    });
-    expect(settled.needsAction).toBe(true);
-    return id;
-  };
-  const scanLimitId = await finishAmbiguous(
-    30,
-    "Main push history exceeds the proof scan limit. Inspect Woodpecker directly.",
-  );
-  const competingId = await finishAmbiguous(
-    31,
-    "Competing exact main push verdicts. Inspect all publication attempts.",
-  );
+  const scanLimitId = await seedMergedMainProof(fixture, {
+    pr: 30,
+    commitPad: "a",
+    pipeline: {
+      ...mainPipeline,
+      status: "ambiguous",
+      reason:
+        "Main push history exceeds the proof scan limit. Inspect Woodpecker directly.",
+    },
+  });
+  const competingId = await seedMergedMainProof(fixture, {
+    pr: 31,
+    commitPad: "a",
+    pipeline: {
+      ...mainPipeline,
+      status: "ambiguous",
+      reason:
+        "Competing exact main push verdicts. Inspect all publication attempts.",
+    },
+  });
   await migrateMerge(sql);
   await migrateMerge(sql);
   expect(await first.status(`${base}/${scanLimitId}`)).toMatchObject({
@@ -506,4 +530,167 @@ test("migrateMerge clears legacy proof-scan-limit ambiguous rows while preservin
   expect(await first.status(`${base}/${competingId}`)).toMatchObject({
     needsAction: true,
   });
+});
+
+test("stale failed merged rows rotate across backfill ticks and clear idempotently via covered-main", async () => {
+  await using fixture = await setup();
+  const { first, second } = fixture;
+  const finishMerged = (
+    pr: number,
+    status: "failed" | "ambiguous",
+    pipelineId?: number,
+  ) =>
+    seedMergedMainProof(fixture, {
+      pr,
+      commitPad: "c",
+      pipeline: {
+        ...mainPipeline,
+        ...(pipelineId === undefined
+          ? { id: undefined, url: undefined, urls: [] }
+          : {
+              id: pipelineId,
+              url: woodpeckerPipelineLink(pipelineId).url,
+              urls: [woodpeckerPipelineLink(pipelineId).url],
+            }),
+        status,
+        reason:
+          status === "failed"
+            ? "Exact main push did not finish successfully (failure)"
+            : "Competing exact main push verdicts. Inspect all publication attempts.",
+      },
+    });
+
+  // Seed 6 historical merged:failed rows with pipeline IDs, 1 without a pipeline ID (NULLS LAST), and 1 ambiguous row.
+  const failedIds: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    failedIds.push(await finishMerged(50 + i, "failed", 100 + i));
+  }
+  const nullPipelineId = await finishMerged(56, "failed");
+  const ambiguousId = await finishMerged(70, "ambiguous", 99);
+
+  // Legacy worker without capability header never sees staleMainProofs or advances the cursor.
+  const legacyClaim = await first.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    auth,
+  );
+  expect(legacyClaim.status).toBe(200);
+  expect(
+    MergeClaimResponseSchema.parse(await legacyClaim.json()).staleMainProofs,
+  ).toBeUndefined();
+
+  const capableHeaders = {
+    ...auth,
+    "X-Merge-Capabilities": "stale-main-proofs",
+  };
+
+  // Capable worker sees at most 5 merged:failed rows (oldest pipeline first), never ambiguous.
+  const capableClaim = await first.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(capableClaim.status).toBe(200);
+  expect(
+    MergeClaimResponseSchema.parse(
+      await capableClaim.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual(failedIds.slice(0, 5));
+
+  // Even when none of the oldest 5 rows are cleared, the next claim (even on a second Hub replica)
+  // advances past them via the persisted cursor so newer and NULL-pipeline-ID rows are not starved.
+  const rotatedClaim = await second.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(rotatedClaim.status).toBe(200);
+  expect(
+    MergeClaimResponseSchema.parse(
+      await rotatedClaim.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual([failedIds[5], nullPipelineId]);
+
+  // After reaching the end of the backlog, the following claim wraps back to the beginning.
+  const wrappedClaim = await first.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(wrappedClaim.status).toBe(200);
+  expect(
+    MergeClaimResponseSchema.parse(
+      await wrappedClaim.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual(failedIds.slice(0, 5));
+
+  // Clearing a failed row preserves original mainPipeline evidence and flips needsAction to false.
+  const coveredBy = {
+    id: 200,
+    url: woodpeckerPipelineLink(200).url,
+    commit: "e".repeat(40),
+  };
+  const coverRequestId = uuid();
+  const coveredRes = await first.post(
+    internal + "/covered-main",
+    { requestId: coverRequestId, id: failedIds[0], coveredBy },
+    auth,
+  );
+  expect(coveredRes.status).toBe(200);
+  const covered = MergeStatusSchema.parse(await coveredRes.json());
+  expect(covered.needsAction).toBe(false);
+  expect(covered.mainPipeline).toMatchObject({
+    id: 100,
+    url: woodpeckerPipelineLink(100).url,
+    urls: [woodpeckerPipelineLink(100).url],
+    status: "covered-by-later-main",
+    coveredBy,
+    reason:
+      "Covered by later green main pipeline #200 (was: Exact main push did not finish successfully (failure))",
+  });
+
+  // Replay with same requestId and repeat with new requestId are both idempotent.
+  const replayRes = await first.post(
+    internal + "/covered-main",
+    { requestId: coverRequestId, id: failedIds[0], coveredBy },
+    auth,
+  );
+  expect(replayRes.status).toBe(200);
+  const repeatRes = await first.post(
+    internal + "/covered-main",
+    { requestId: uuid(), id: failedIds[0], coveredBy },
+    auth,
+  );
+  expect(repeatRes.status).toBe(200);
+
+  // Ambiguous rows are never cleared through covered-main.
+  const ambiguousRes = await first.post(
+    internal + "/covered-main",
+    { requestId: uuid(), id: ambiguousId, coveredBy },
+    auth,
+  );
+  expect(ambiguousRes.status).toBe(409);
+
+  // Continuing from the persisted cursor surfaces the remaining tail, then wraps to the remaining head.
+  const tailClaim = await first.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(
+    MergeClaimResponseSchema.parse(await tailClaim.json()).staleMainProofs?.map(
+      (item) => item.id,
+    ),
+  ).toEqual([failedIds[5], nullPipelineId]);
+
+  const headAfterClear = await first.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(
+    MergeClaimResponseSchema.parse(
+      await headAfterClear.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual(failedIds.slice(1, 6));
 });

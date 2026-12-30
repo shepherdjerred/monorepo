@@ -1,4 +1,4 @@
-//! Migration 0021: what budgets count for turns whose cost is unknown.
+//! Migration 0023: what budgets count for turns whose cost is unknown.
 
 use super::spend_totals::{TestResult, assert_totals_agree, budget_sums, create_key, unpriced};
 use super::*;
@@ -37,7 +37,7 @@ async fn sums(store: &PostgresStore, key: Uuid) -> TestResult<Vec<f64>> {
 async fn postgres_estimates_migration_does_not_deadlock_with_a_budget_check() -> TestResult {
     let schema = IsolatedSchema::create().await?;
     let pool = schema.pool().await?;
-    migrations::run_through(&pool, 20).await?;
+    migrations::run_through(&pool, 22).await?;
     let waiting = async |count: i64| -> TestResult {
         let query = "SELECT COUNT(*) FROM pg_locks WHERE NOT granted \
                      AND relation IN ('spend_events'::regclass, 'counted_spend'::regclass)";
@@ -53,7 +53,7 @@ async fn postgres_estimates_migration_does_not_deadlock_with_a_budget_check() ->
         .execute(&mut *read)
         .await?;
     let migrating = pool.clone();
-    let migration = tokio::spawn(async move { migrations::run_through(&migrating, 21).await });
+    let migration = tokio::spawn(async move { migrations::run_through(&migrating, 23).await });
     waiting(1).await?;
     let checking = pool.clone();
     let check = tokio::spawn(async move {

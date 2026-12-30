@@ -67,15 +67,25 @@ const activeGroupLabels: Partial<Record<MergeTrainState, string>> = {
   unknown: "Unconfirmed",
   assembling: "Grouping",
 };
+type MainPipelineStatus = NonNullable<MergeStatus["mainPipeline"]>["status"];
+const mergedMainLabels: Partial<Record<MainPipelineStatus, string>> = {
+  success: "Published",
+  superseded: "On main · superseded",
+  "covered-by-later-main": "On main · covered",
+};
+const isMainProofCleared = (status: MainPipelineStatus | undefined) =>
+  status !== undefined && mergedMainLabels[status] !== undefined;
+
 export function statusText(batch: MergeStatus, train?: MergeTrainStatus) {
   if (train && batch.trainId === train.id) {
     const label = activeGroupLabels[train.state];
     if (label !== undefined) return label;
   }
-  if (batch.state === "merged" && batch.mainPipeline?.status === "success")
-    return "Published";
-  if (batch.state === "merged" && batch.mainPipeline?.status === "superseded")
-    return "On main · superseded";
+  const mainLabel =
+    batch.state === "merged" && batch.mainPipeline !== undefined
+      ? mergedMainLabels[batch.mainPipeline.status]
+      : undefined;
+  if (mainLabel !== undefined) return mainLabel;
   return batch.state === "merged" && group(batch) === "attention"
     ? "Check main CI"
     : labels[batch.state];
@@ -86,8 +96,7 @@ export function group(batch: MergeStatus) {
   if (batch.state === "landed") return "waiting";
   if (
     batch.state === "merged" &&
-    batch.mainPipeline?.status !== "success" &&
-    batch.mainPipeline?.status !== "superseded"
+    !isMainProofCleared(batch.mainPipeline?.status)
   )
     return "attention";
   return batch.terminal ? "finished" : "waiting";
@@ -117,10 +126,7 @@ export function phaseStatus(batch: MergeStatus, phase: Phase): PhaseStatus {
   if (phase === "merge") return landingPhase(batch.state);
   if (batch.state === "landed") return "active";
   if (batch.state !== "merged") return "pending";
-  return batch.mainPipeline?.status === "success" ||
-    batch.mainPipeline?.status === "superseded"
-    ? "done"
-    : "attention";
+  return isMainProofCleared(batch.mainPipeline?.status) ? "done" : "attention";
 }
 
 function landingPhase(state: MergeState): PhaseStatus {

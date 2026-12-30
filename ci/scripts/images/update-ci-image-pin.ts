@@ -13,7 +13,6 @@ import {
 } from "../../../scripts/lib/maintenance-pr.ts";
 import {
   ciImageDefinition,
-  ciImageSourceFingerprint,
   type CiImageDefinition,
 } from "./build-ci-image-core.ts";
 import {
@@ -22,7 +21,6 @@ import {
   type CiImagePromotionOutcome,
 } from "./ci-image-promotion-outcome.ts";
 import {
-  checkedOutSourceCommand,
   ciImagePromotionFiles,
   isCurrentSourceCandidate,
   localPromotionDecision,
@@ -41,6 +39,10 @@ import {
   type CiImagePinState,
   type LocalPromotionDecision,
 } from "./update-ci-image-pin-core.ts";
+import {
+  currentMainSourceFingerprint,
+  sourceFingerprintAtRevision,
+} from "./maintenance/source-fingerprint.ts";
 import { runtimeGateSkips } from "./update-ci-image-pin-runtime.ts";
 import {
   MONOREPO_REPO,
@@ -257,25 +259,6 @@ async function preparePlaywrightPromotion(
   }
 }
 
-async function sourceFingerprintAtRevision(
-  cloneDir: string,
-  definition: CiImageDefinition,
-  revision: string,
-  env: Record<string, string>,
-): Promise<string> {
-  const fingerprint = await ciImageSourceFingerprint(
-    definition,
-    async (path) => {
-      const source = await run(
-        [...checkedOutSourceCommand(cloneDir, revision, path)],
-        { env, capture: true, echoCapturedStdout: false },
-      );
-      return new TextEncoder().encode(source.stdout);
-    },
-  );
-  return `sha256:${fingerprint}`;
-}
-
 async function promote(
   candidatePath: string,
   dryRun: boolean,
@@ -349,13 +332,17 @@ async function promote(
       return declined("candidate is older than the committed pin");
     }
 
-    const mainSourceFingerprint = await sourceFingerprintAtRevision(
+    const rawMainFingerprint = await sourceFingerprintAtRevision(
       cloneDir,
       definition,
       "origin/main",
       auth.env,
     );
-    if (!isCurrentSourceCandidate(candidateState, mainSourceFingerprint)) {
+    const mainSourceFingerprint = currentMainSourceFingerprint(
+      candidateState,
+      rawMainFingerprint,
+    );
+    if (mainSourceFingerprint === undefined) {
       // A superseded-source candidate establishes nothing about the current
       // pin's currency, so it must not retire a possibly-legitimate pending
       // promotion; leave any pending PR untouched.

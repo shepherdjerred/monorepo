@@ -1,6 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { ApplicationFailure } from "@temporalio/common";
-import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
+import {
+  MERGE_RELEASE,
+  type MergeRelease,
+} from "@shepherdjerred/ops-model/merge-release.ts";
 import {
   MergeTrainDispatchSchema,
   MergeTrainOutcomeSchema,
@@ -21,6 +24,22 @@ export type MergeWorkerCredentials = z.infer<
   typeof MergeWorkerCredentialsSchema
 >;
 export type ActiveMergeRelease = Extract<MergeRelease, { stage: "active" }>;
+
+export function resolveActiveMergeWorker(deps: {
+  env: Readonly<Record<string, string | undefined>>;
+  release?: MergeRelease;
+}): { release: ActiveMergeRelease; env: MergeWorkerCredentials } | null {
+  const release = deps.release ?? MERGE_RELEASE;
+  if (release.stage !== "active") return null;
+  const configured = MergeWorkerCredentialsSchema.safeParse(deps.env);
+  if (!configured.success) {
+    throw ApplicationFailure.nonRetryable(
+      "Incomplete Merge worker credentials",
+      "MergeConfigurationError",
+    );
+  }
+  return { release, env: configured.data };
+}
 
 export function mergeAppTokenRequest(
   env: Pick<
@@ -53,6 +72,7 @@ export type MergeHubCallOptions = {
   label: string;
   body: unknown;
   token: string;
+  headers?: Record<string, string>;
   allowNotFoundWork?: boolean;
   /** Retry transient connection / 502-504 errors strictly on idempotent calls (e.g. Hub claim). */
   retryTransient?: boolean;
@@ -267,6 +287,7 @@ async function callMergeHub(options: {
   path: string;
   label: string;
   token: string;
+  headers?: Record<string, string>;
   body?: unknown;
   notFoundValue?: unknown;
   retryTransient?: boolean;
@@ -279,6 +300,7 @@ async function callMergeHub(options: {
   const url = new URL(options.path, base);
   const headers: Record<string, string> = {
     Authorization: "Bearer " + options.token,
+    ...options.headers,
   };
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";

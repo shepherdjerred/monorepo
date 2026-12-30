@@ -629,3 +629,97 @@ test("never retries 4xx Hub rejections on claim or transient errors on non-claim
   expect(refusedResult).toHaveBeenCalledTimes(1);
   expect(sleep).not.toHaveBeenCalled();
 });
+
+test("claim tick advertises stale-main-proofs capability and backfills covered historical merged rows", async () => {
+  const now = new Date().toISOString();
+  const failedCommit = "d".repeat(40);
+  const greenCommit = "e".repeat(40);
+  const staleBatch = {
+    ...batch,
+    id: "MB-88",
+    state: "merged" as const,
+    terminal: true,
+    needsAction: true,
+    reason: null,
+    commits: [failedCommit],
+    mainPipeline: {
+      status: "failed" as const,
+      id: 20,
+      url: "https://woodpecker.sjer.red/repos/1/pipeline/20",
+      urls: ["https://woodpecker.sjer.red/repos/1/pipeline/20"],
+      reason: "Exact main push did not finish successfully (failure)",
+      duplicateCount: 0,
+    },
+    queuePosition: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  let sawCapabilityHeader = false;
+  const coveredPosts: unknown[] = [];
+  const request = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith("/api/merge/internal/v1/claim")) {
+      sawCapabilityHeader =
+        new Headers(init.headers).get("X-Merge-Capabilities") ===
+        "stale-main-proofs";
+      return Response.json({ work: null, staleMainProofs: [staleBatch] });
+    }
+    if (url.startsWith("https://woodpecker.sjer.red/api/repos/1/pipelines")) {
+      const greenRun = {
+        number: 25,
+        event: "push",
+        branch: "main",
+        ref: "refs/heads/main",
+        status: "success",
+        commit: greenCommit,
+        message: "later green",
+        started: 1,
+        finished: 2,
+        created: 1,
+        author: "merger[bot]",
+        forge_url: "",
+        workflows: [
+          { pid: 1, name: "verify", state: "success" },
+          { pid: 2, name: "delivery-publish", state: "success" },
+        ],
+      };
+      return url.includes("?")
+        ? Response.json([greenRun])
+        : Response.json(greenRun);
+    }
+    if (url.endsWith("/api/merge/internal/v1/covered-main")) {
+      const raw = typeof init.body === "string" ? init.body : "";
+      coveredPosts.push(JSON.parse(raw));
+      return Response.json({
+        ...staleBatch,
+        needsAction: false,
+        mainPipeline: {
+          ...staleBatch.mainPipeline,
+          status: "covered-by-later-main",
+        },
+      });
+    }
+    throw new Error(`Unexpected backfill claim request: ${url}`);
+  });
+
+  expect(
+    await claimAndRunMergeImpl(crypto.randomUUID(), crypto.randomUUID(), {
+      env,
+      signal,
+      request,
+      isAncestor: async (anc, desc) =>
+        anc === failedCommit && desc === greenCommit,
+      release: fixtureMergeRelease(),
+    }),
+  ).toBeNull();
+  expect(sawCapabilityHeader).toBe(true);
+  expect(coveredPosts).toEqual([
+    expect.objectContaining({
+      id: "MB-88",
+      coveredBy: {
+        id: 25,
+        url: "https://woodpecker.sjer.red/repos/1/pipeline/25",
+        commit: greenCommit,
+      },
+    }),
+  ]);
+});

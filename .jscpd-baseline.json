@@ -1288,10 +1288,6 @@
       "clones": 1,
       "tokens": 90
     },
-    "packages/temporal/src/activities/ci/merge-train.ts|packages/temporal/src/activities/ci/merge.ts": {
-      "clones": 1,
-      "tokens": 66
-    },
     "packages/temporal/src/activities/delivery/model/worker-retirement.test.ts|packages/temporal/src/activities/delivery/workers/read-only-stage-failure.test.ts": {
       "clones": 1,
       "tokens": 67
@@ -1445,8 +1441,8 @@
       "tokens": 66
     },
     "packages/temporal/src/shared/ci-maintenance.ts|packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts": {
-      "clones": 7,
-      "tokens": 1190
+      "clones": 3,
+      "tokens": 400
     },
     "packages/temporal/src/shared/ci/code-review.ts|packages/temporal/src/shared/schemas.ts": {
       "clones": 1,
@@ -1462,7 +1458,7 @@
     },
     "packages/temporal/src/workflows/ci/fixtures/ci-maintenance-before-inspection-tracking.ts|packages/temporal/src/workflows/ci/maintenance.ts": {
       "clones": 4,
-      "tokens": 602
+      "tokens": 531
     },
     "packages/temporal/src/workflows/ci/main-vuln-scan.test.ts|packages/temporal/src/workflows/link-rot-scan.test.ts": {
       "clones": 1,

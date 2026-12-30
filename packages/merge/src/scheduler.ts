@@ -1,4 +1,5 @@
 import type {
+  MergeMainCoverageTarget,
   MergeMutation,
   MergeOutcome,
   MergeState,
@@ -33,8 +34,9 @@ export function waitSatisfied(status: MergeStatus, after: number): boolean {
   return status.terminal || (status.needsAction && status.attempt > after);
 }
 
-/** Superseded intermediate main pushes are covered by a later main push and are
- * not actionable; failed, missing, and ambiguous main proofs still require review. */
+/** Superseded intermediate main pushes and failed pushes later covered by a
+ * green main push are not actionable; uncovered failed, missing, and ambiguous
+ * main proofs still require review. */
 export function batchNeedsAction(
   change: Pick<MergeStatus, "state" | "mainPipeline">,
 ): boolean {
@@ -44,8 +46,42 @@ export function batchNeedsAction(
     (change.state === "merged" &&
       change.mainPipeline !== undefined &&
       change.mainPipeline.status !== "success" &&
-      change.mainPipeline.status !== "superseded")
+      change.mainPipeline.status !== "superseded" &&
+      change.mainPipeline.status !== "covered-by-later-main")
   );
+}
+
+/** Transitions a merged batch whose exact main push failed to
+ * `covered-by-later-main` once a later green main push covers its commits,
+ * preserving the original failure evidence for auditability. */
+export function markCoveredByLaterMain(
+  status: MergeStatus,
+  coveredBy: MergeMainCoverageTarget,
+): MergeStatus {
+  if (
+    status.state !== "merged" ||
+    status.mainPipeline?.status !== "failed" ||
+    status.commits.length === 0
+  ) {
+    throw new MergeError(
+      "Only a merged batch with a failed main pipeline can be marked covered",
+    );
+  }
+  const original = status.mainPipeline;
+  const reason =
+    `Covered by later green main pipeline #${String(coveredBy.id)} (was: ${original.reason})`.slice(
+      0,
+      2000,
+    );
+  return {
+    ...status,
+    mainPipeline: {
+      ...original,
+      status: "covered-by-later-main",
+      reason,
+      coveredBy,
+    },
+  };
 }
 
 /** Only an explicit, fresh retry may change a frozen head. */

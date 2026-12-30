@@ -1,6 +1,7 @@
 import {
   MergeStatusSchema,
   MergeWorkSchema,
+  type MergeStatus,
 } from "@shepherdjerred/ops-model/merge.ts";
 import { SQL } from "bun";
 import { z } from "zod";
@@ -158,4 +159,14 @@ export async function readList(sql: SQL, needsAction: boolean) {
     items: rows.slice(0, 200).map((row) => fromRow(row).status),
     truncated: rows.length > 200,
   };
+}
+
+export async function listPendingBotRebases(sql: SQL): Promise<MergeStatus[]> {
+  const rows = await sql<unknown[]>`
+    SELECT *, NULL::integer AS position FROM merge_batches
+    WHERE state = 'needs-action'
+      AND snapshot->'botRebasePending' IS NOT NULL
+    ORDER BY id
+    LIMIT 5`;
+  return rows.map((row) => fromRow(row).status);
 }

@@ -9,6 +9,7 @@ import {
 } from "#shared/ci-maintenance.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 import {
+  AUTO_UNBLOCK_ON_NEW_FINGERPRINT_PATCH,
   GOLDEN_RAM_PATCH,
   GOLDEN_RAM_RENEWAL_PATCH,
   RAM_TRIM_ON_FULL_PATCH,
@@ -198,6 +199,7 @@ test("an execution recorded before the RAM kind replays, then seeds the RAM gold
         expect(patchIds(history)).toEqual([
           INSPECTION_TRACKING_PATCH,
           BOUNDED_STALLS_PATCH,
+          AUTO_UNBLOCK_ON_NEW_FINGERPRINT_PATCH,
           GOLDEN_RAM_PATCH,
           GOLDEN_RAM_RENEWAL_PATCH,
           RAM_TRIM_PATCH,

@@ -5,6 +5,7 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import { migrateMerge } from "@shepherdjerred/merge/migrate";
 import {
+  MergeTrainClaimResponseSchema,
   MergeTrainListSchema,
   MergeTrainStatusSchema,
   type MergeTrainOutcome,
@@ -1177,4 +1178,163 @@ test("main proof does not block a rejected batch that was already retried", asyn
     attempt: rejected.attempt + 1,
     reason: null,
   });
+});
+
+async function seedFailedMergedTrain(
+  fx: Awaited<ReturnType<typeof setup>>,
+  options: {
+    pr: number;
+    commit: string;
+    verifyPipelineId: number;
+    mainPipelineId: number;
+    cleanBranch?: boolean;
+  },
+) {
+  const [batch] = await queueForTrain(fx, [options.pr]);
+  if (!batch) throw new Error("Expected batch");
+  const assemble = await fx.claimTrain();
+  if (!assemble) throw new Error("Expected assemble");
+  await fx.reportTrain(assemble, {
+    kind: "assembled",
+    baseSha: "1".repeat(40),
+    branchName: `merge-train/${assemble.id}-a1`,
+    trainSha: "2".repeat(40),
+    included: [{ batchId: batch.id, expectedTreeSha: "3".repeat(40) }],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const verify = await fx.claimTrain();
+  if (!verify) throw new Error("Expected verify");
+  await fx.reportTrain(verify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(options.verifyPipelineId).url,
+  });
+  const land = await fx.claimTrain();
+  if (!land) throw new Error("Expected land");
+  await fx.reportTrain(land, {
+    kind: "landed",
+    reason: "Waiting for main proof",
+    memberResults: [
+      { batchId: batch.id, status: "landed", commits: [options.commit] },
+    ],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const reconcile = await fx.claimTrain();
+  if (!reconcile) throw new Error("Expected reconcile");
+  const failed = await fx.reportTrain(reconcile, {
+    kind: "merged",
+    memberResults: [
+      { batchId: batch.id, status: "landed", commits: [options.commit] },
+    ],
+    mainPipeline: {
+      id: options.mainPipelineId,
+      url: woodpeckerPipelineLink(options.mainPipelineId).url,
+      urls: [woodpeckerPipelineLink(options.mainPipelineId).url],
+      status: "failed",
+      duplicateCount: 0,
+      reason: "Exact main push did not finish successfully (failure)",
+    },
+  });
+  if (options.cleanBranch === true) {
+    await fx.sql`UPDATE merge_trains SET branch_cleaned = true WHERE id = ${assemble.id}`;
+  }
+  return { batch, train: failed };
+}
+
+test("stale failed merged trains are surfaced bounded on train/claim and clear landed member batches via train/covered-main", async () => {
+  await using fx = await setup({ trainFirst: true });
+  const { batch, train: failed } = await seedFailedMergedTrain(fx, {
+    pr: 701,
+    commit: "7".repeat(40),
+    verifyPipelineId: 700,
+    mainPipelineId: 701,
+  });
+  expect(failed.needsAction).toBe(true);
+
+  // Without capability header, staleMainProofs is omitted.
+  const legacyRes = await fx.post(
+    `${internal}/train/claim`,
+    { requestId: uuid() },
+    auth,
+  );
+  expect(legacyRes.status).toBe(200);
+  expect(
+    MergeTrainClaimResponseSchema.parse(await legacyRes.json()).staleMainProofs,
+  ).toBeUndefined();
+
+  // With capability header, the failed merged train is returned.
+  const capableRes = await fx.post(
+    `${internal}/train/claim`,
+    { requestId: uuid() },
+    { ...auth, "X-Merge-Capabilities": "stale-main-proofs" },
+  );
+  expect(capableRes.status).toBe(200);
+  expect(
+    MergeTrainClaimResponseSchema.parse(
+      await capableRes.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual([failed.id]);
+
+  // Marking the train covered clears both the train and its landed member batch while preserving failure evidence.
+  const coveredBy = {
+    id: 710,
+    url: woodpeckerPipelineLink(710).url,
+    commit: "8".repeat(40),
+  };
+  const coverRes = await fx.post(
+    `${internal}/train/covered-main`,
+    { requestId: uuid(), id: failed.id, coveredBy },
+    auth,
+  );
+  expect(coverRes.status).toBe(200);
+  const coveredTrain = MergeTrainStatusSchema.parse(await coverRes.json());
+  expect(coveredTrain.needsAction).toBe(false);
+  expect(coveredTrain.mainPipeline).toMatchObject({
+    id: 701,
+    status: "covered-by-later-main",
+    coveredBy,
+  });
+
+  const batchRes = await fx.app.request(`${base}/${batch.id}`, {
+    headers: operator,
+  });
+  const coveredBatch = MergeStatusSchema.parse(await batchRes.json());
+  expect(coveredBatch.needsAction).toBe(false);
+  expect(coveredBatch.mainPipeline).toMatchObject({
+    id: 701,
+    status: "covered-by-later-main",
+    coveredBy,
+  });
+});
+
+test("stale failed merged trains rotate across train/claim ticks when oldest rows remain uncovered", async () => {
+  await using fx = await setup({ trainFirst: true });
+  const trainIds: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const { train } = await seedFailedMergedTrain(fx, {
+      pr: 750 + i,
+      commit: String(750 + i).padStart(40, "a"),
+      verifyPipelineId: 750 + i,
+      mainPipelineId: 800 + i,
+      cleanBranch: true,
+    });
+    trainIds.push(train.id);
+  }
+
+  const headers = { ...auth, "X-Merge-Capabilities": "stale-main-proofs" };
+  const claimPage = async () => {
+    const res = await fx.post(
+      `${internal}/train/claim`,
+      { requestId: uuid() },
+      headers,
+    );
+    expect(res.status).toBe(200);
+    return MergeTrainClaimResponseSchema.parse(
+      await res.json(),
+    ).staleMainProofs?.map((item) => item.id);
+  };
+
+  expect(await claimPage()).toEqual(trainIds.slice(0, 5));
+  expect(await claimPage()).toEqual([trainIds[5]]);
+  expect(await claimPage()).toEqual(trainIds.slice(0, 5));
 });

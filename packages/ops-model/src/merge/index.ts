@@ -148,6 +148,15 @@ const evidence = {
     .strictObject({ startedAt: z.iso.datetime(), finishedAt: z.iso.datetime() })
     .optional(),
 };
+export const MergeMainCoverageTargetSchema = z.strictObject({
+  id: positive,
+  url: z.url({ protocol: /^https$/u }),
+  commit: sha,
+});
+export type MergeMainCoverageTarget = z.infer<
+  typeof MergeMainCoverageTargetSchema
+>;
+
 export const MergeMainPipelineSchema = z.strictObject({
   status: z.enum([
     "success",
@@ -155,6 +164,7 @@ export const MergeMainPipelineSchema = z.strictObject({
     "ambiguous",
     "missing",
     "superseded",
+    "covered-by-later-main",
     "pending",
   ]),
   id: positive.optional(),
@@ -162,8 +172,27 @@ export const MergeMainPipelineSchema = z.strictObject({
   urls: z.array(z.url({ protocol: /^https$/u })).max(100),
   reason,
   duplicateCount: z.int().nonnegative(),
+  coveredBy: MergeMainCoverageTargetSchema.optional(),
 });
 export type MergeMainPipeline = z.infer<typeof MergeMainPipelineSchema>;
+
+export const MergeMainCoverageRequestSchema = z.strictObject({
+  requestId,
+  id: MergeIdSchema,
+  coveredBy: MergeMainCoverageTargetSchema,
+});
+export type MergeMainCoverageRequest = z.infer<
+  typeof MergeMainCoverageRequestSchema
+>;
+
+export const MergeTrainMainCoverageRequestSchema = z.strictObject({
+  requestId,
+  id: trainId.unwrap(),
+  coveredBy: MergeMainCoverageTargetSchema,
+});
+export type MergeTrainMainCoverageRequest = z.infer<
+  typeof MergeTrainMainCoverageRequestSchema
+>;
 
 export const MergeStateSchema = z.enum([
   "queued",
@@ -284,6 +313,7 @@ export type MergeClaim = z.infer<typeof MergeClaimSchema>;
 export const MergeClaimResponseSchema = z.strictObject({
   work: MergeWorkSchema.nullable(),
   pendingBotRebases: z.array(MergeStatusSchema).max(10).optional(),
+  staleMainProofs: z.array(MergeStatusSchema).max(10).optional(),
 });
 export type MergeClaimResponse = z.infer<typeof MergeClaimResponseSchema>;
 

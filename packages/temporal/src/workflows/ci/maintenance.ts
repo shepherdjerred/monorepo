@@ -32,6 +32,10 @@ import {
   type MaintenanceRequest,
   type MaintenanceState,
 } from "#shared/ci-maintenance.ts";
+import {
+  clearBlockedMaintenanceStream,
+  unblockAdvancedMaintenanceStreams,
+} from "@shepherdjerred/ops-model/temporal/ci-maintenance-retries.ts";
 import { evaluateRamPoolTrim } from "#shared/ci-ram/ci-ram-pool-trim.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
 
@@ -67,6 +71,13 @@ export const RAM_TRIM_PATCH = "ci-maintenance-ram-trim-v1";
  * RAM route is `full`, so an over-reservation pool reclaims new drift promptly.
  */
 export const RAM_TRIM_ON_FULL_PATCH = "ci-maintenance-ram-trim-on-full-v1";
+/**
+ * Automatically unblocks a stream blocked on a failed source fingerprint once
+ * `origin/main` advances to a new fingerprint, bounded per stream so persistent
+ * faults still block for an operator. Pre-patch histories replay without it.
+ */
+export const AUTO_UNBLOCK_ON_NEW_FINGERPRINT_PATCH =
+  "ci-maintenance-auto-unblock-fingerprint-v1";
 
 const reads = proxyActivities<CiMaintenanceActivities>({
   taskQueue: TASK_QUEUES.REPO_AUTOMATION,
@@ -391,9 +402,7 @@ export async function runCiMaintenanceCoordinator(
       state.pending === null &&
       state.blocked[kind]?.requestId === requestId
     ) {
-      state.blocked = Object.fromEntries(
-        Object.entries(state.blocked).filter(([key]) => key !== kind),
-      );
+      clearBlockedMaintenanceStream(state, kind);
       requested = true;
     }
   });
@@ -414,6 +423,9 @@ export async function runCiMaintenanceCoordinator(
       const observation = await reads.inspectCiMaintenance(state.pending);
       const policy: MaintenancePolicy = {
         bounded: patched(CI_MAINTENANCE_BOUNDED_PATCH),
+        autoUnblockOnNewFingerprint: patched(
+          AUTO_UNBLOCK_ON_NEW_FINGERPRINT_PATCH,
+        ),
       };
       recordMaintenanceObservation(state, observation, policy);
       await ageOutQueuedRequest(state, observation, policy);
@@ -421,11 +433,12 @@ export async function runCiMaintenanceCoordinator(
       await selectGoldenRamSnapshot(state);
       if (!observation.enabled || state.pending !== null || observation.busy)
         continue;
-      const candidate = await submittableCandidate(
+      const candidates = await withGoldenRamCandidate(
         state,
-        await withGoldenRamCandidate(state, observation.candidates),
-        policy,
+        observation.candidates,
       );
+      unblockAdvancedMaintenanceStreams(state, candidates, policy);
+      const candidate = await submittableCandidate(state, candidates, policy);
       if (candidate === undefined) continue;
       state.pending = newMaintenanceRequest(candidate, observation, policy);
       try {

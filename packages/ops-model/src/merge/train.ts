@@ -235,6 +235,7 @@ export type MergeTrainWork = z.infer<typeof MergeTrainWorkSchema>;
 
 export const MergeTrainClaimResponseSchema = z.strictObject({
   work: MergeTrainWorkSchema.nullable(),
+  staleMainProofs: z.array(MergeTrainStatusSchema).max(10).optional(),
 });
 export type MergeTrainClaimResponse = z.infer<
   typeof MergeTrainClaimResponseSchema

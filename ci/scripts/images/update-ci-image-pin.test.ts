@@ -29,6 +29,11 @@ import {
   stateFromCandidate,
   verifyDigestFile,
 } from "./update-ci-image-pin-core.ts";
+import {
+  isMissingGitPathResult,
+  sourceFingerprintAtRevisionWith,
+  type GitCommandOutput,
+} from "./maintenance/source-fingerprint.ts";
 
 const PLAYWRIGHT_CLIENTS = new Set([
   "playwright",
@@ -608,6 +613,15 @@ describe("local promotion decision", () => {
   });
 });
 
+function runGitSync(command: readonly string[]): GitCommandOutput {
+  const result = Bun.spawnSync([...command], { windowsHide: true });
+  return {
+    exitCode: result.exitCode ?? 1,
+    stdout: result.stdout.toString(),
+    stderr: result.stderr.toString(),
+  };
+}
+
 describe("main-side source fingerprint", () => {
   test("reads sources with checkout conversions so CRLF files match the build", async () => {
     const repository = await mkdtemp(path.join(tmpdir(), "ci-image-pin-eol-"));
@@ -649,6 +663,138 @@ describe("main-side source fingerprint", () => {
       ).stdout;
       expect(new TextDecoder().decode(checkedOut)).toBe("one\r\ntwo\r\n");
       expect(new TextDecoder().decode(fromCommand)).toBe("one\r\ntwo\r\n");
+    } finally {
+      await rm(repository, { recursive: true, force: true });
+    }
+  });
+
+  test("treats git cat-file exit 128 for deleted or moved source files on main as superseded", async () => {
+    const repository = await mkdtemp(
+      path.join(tmpdir(), "ci-image-pin-deleted-"),
+    );
+    const git = (...args: string[]): void => {
+      const result = runGitSync(["git", "-C", repository, ...args]);
+      if (result.exitCode !== 0) {
+        throw new Error(result.stderr);
+      }
+    };
+    const definition = {
+      name: "ci-base" as const,
+      repository: "docker.io/shepherdjerred/ci-base",
+      dockerfile: "ci/ci-image/Dockerfile",
+      digestFile: "ci/ci-image/DIGEST",
+      stateFile: "ci/ci-image/STATE.json",
+      branch: "chore/ci-base-pin-pending",
+      sourceFiles: ["Dockerfile", "android-sdk.sh"],
+    };
+    try {
+      git("init", "--quiet");
+      await Bun.write(path.join(repository, "Dockerfile"), "FROM scratch\n");
+      await Bun.write(path.join(repository, "android-sdk.sh"), "#!/bin/sh\n");
+      git("add", ".");
+      git(
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "--quiet",
+        "-m",
+        "initial",
+      );
+
+      const initialFingerprint = await sourceFingerprintAtRevisionWith(
+        repository,
+        definition,
+        "HEAD",
+        async (command) => runGitSync(command),
+      );
+      expect(initialFingerprint).toMatch(/^sha256:[\da-f]{64}$/);
+
+      // Delete an input file on main (pipeline #32395 android-sdk.sh failure).
+      await rm(path.join(repository, "android-sdk.sh"));
+      git("add", "-A");
+      git(
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "--quiet",
+        "-m",
+        "remove android-sdk.sh",
+      );
+      expect(
+        await sourceFingerprintAtRevisionWith(
+          repository,
+          definition,
+          "HEAD",
+          async (command) => runGitSync(command),
+        ),
+      ).toBeUndefined();
+
+      // Moving/renaming an input file also exits 128 on the old path.
+      await Bun.write(
+        path.join(repository, "android-sdk-v2.sh"),
+        "#!/bin/sh\n",
+      );
+      git("add", "-A");
+      git(
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "--quiet",
+        "-m",
+        "move android-sdk.sh",
+      );
+      expect(
+        await sourceFingerprintAtRevisionWith(
+          repository,
+          definition,
+          "HEAD",
+          async (command) => runGitSync(command),
+        ),
+      ).toBeUndefined();
+
+      // A missing revision itself still fails loudly rather than reading superseded.
+      await expect(
+        sourceFingerprintAtRevisionWith(
+          repository,
+          definition,
+          "refs/heads/does-not-exist",
+          async (command) => runGitSync(command),
+        ),
+      ).rejects.toThrow("Could not resolve revision");
+
+      expect(
+        isMissingGitPathResult({
+          exitCode: 128,
+          stderr:
+            "fatal: path 'ci/scripts/android-sdk.sh' does not exist in 'origin/main'\n",
+        }),
+      ).toBe(true);
+      expect(
+        isMissingGitPathResult({
+          exitCode: 128,
+          stderr:
+            "fatal: path 'ci/scripts/android-sdk.sh' exists on disk, but not in 'origin/main'\n",
+        }),
+      ).toBe(true);
+      expect(
+        isMissingGitPathResult({
+          exitCode: 128,
+          stderr: "fatal: not a git repository\n",
+        }),
+      ).toBe(false);
+      expect(
+        isMissingGitPathResult({
+          exitCode: 1,
+          stderr:
+            "fatal: path 'ci/scripts/android-sdk.sh' does not exist in 'origin/main'\n",
+        }),
+      ).toBe(false);
     } finally {
       await rm(repository, { recursive: true, force: true });
     }

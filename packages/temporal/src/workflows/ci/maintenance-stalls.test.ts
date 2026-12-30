@@ -31,6 +31,7 @@ const beforeTrackingPath = new URL(
   import.meta.url,
 ).pathname;
 const BOUNDED_PATCH = "ci-maintenance-bounded-stalls-v1";
+const AUTO_UNBLOCK_PATCH = "ci-maintenance-auto-unblock-fingerprint-v1";
 const TRACKING_PATCH = "ci-maintenance-inspection-tracking-v1";
 const GOLDEN_RAM_PATCH = "ci-maintenance-golden-ram-v1";
 const RAM_TRIM_PATCH = "ci-maintenance-ram-trim-v1";
@@ -40,6 +41,7 @@ const clockStart = Date.parse("2026-11-27T04:00:00.000Z");
 
 type FakeWoodpecker = {
   minutes: number;
+  fingerprintVersion: number;
   receipt: MaintenanceObservation["pending"];
   submitted: MaintenanceRequest[];
   /** What the queue evidence shows when the coordinator checks a long-queued request. */
@@ -61,6 +63,7 @@ function fakeMaintenance(
 ) {
   const world: FakeWoodpecker = {
     minutes: 0,
+    fingerprintVersion: 1,
     receipt: null,
     submitted: [],
     queue: "backlog",
@@ -87,7 +90,7 @@ function fakeMaintenance(
             ? kinds.map((kind) => ({
                 kind,
                 source,
-                fingerprint: `${kind}-v1`,
+                fingerprint: `${kind}-v${String(world.fingerprintVersion)}`,
                 frozen: false,
               }))
             : [],
@@ -123,9 +126,9 @@ function fakeMaintenance(
           };
     },
   };
-  const settle = (status: string) => {
+  const settle = (status: string, startedWork = false) => {
     if (world.receipt === null) throw new Error("Nothing was submitted");
-    world.receipt = { ...world.receipt, status, startedWork: false };
+    world.receipt = { ...world.receipt, status, startedWork };
   };
   return { world, activities, settle };
 }
@@ -361,6 +364,7 @@ test("an upgraded coordinator replays its unbounded retries, then blocks after s
     expect(await patchMarkers(handle)).toEqual([
       TRACKING_PATCH,
       BOUNDED_PATCH,
+      AUTO_UNBLOCK_PATCH,
       RAM_TRIM_PATCH,
       RAM_TRIM_ON_FULL_PATCH,
       GOLDEN_RAM_PATCH,
@@ -383,7 +387,7 @@ async function withCoordinator(
   kinds: readonly CiMaintenanceKind[],
   run: (input: {
     world: FakeWoodpecker;
-    settle: (status: string) => void;
+    settle: (status: string, startedWork?: boolean) => void;
     coordinator: ReturnType<typeof coordinatorDriver>;
     handle: WorkflowHandle;
     upgrade: () => Promise<void>;
@@ -669,6 +673,7 @@ test("a coordinator that has never completed an inspection pages once it is trac
         RAM_TRIM_PATCH,
         RAM_TRIM_ON_FULL_PATCH,
         BOUNDED_PATCH,
+        AUTO_UNBLOCK_PATCH,
       ]);
     },
     { recordedBy: beforeTrackingPath, inspection: "truncated" },
@@ -736,6 +741,7 @@ test("an upgrade over a coordinator that has inspected replays, and its last ins
         TRACKING_PATCH,
         RAM_TRIM_PATCH,
         RAM_TRIM_ON_FULL_PATCH,
+        AUTO_UNBLOCK_PATCH,
       ]);
     },
     { recordedBy: beforeTrackingPath },
@@ -831,4 +837,83 @@ test("a tick publishes health beside the wake, tolerates an unregistered health 
   } finally {
     await environment.teardown();
   }
+}, 120_000);
+
+test("a blocked stream auto-unblocks on advancing fingerprints up to its bound, replays cleanly, and resets on manual retry", async () => {
+  await withCoordinator(
+    ["ci-images"],
+    async ({ world, settle, coordinator, handle }) => {
+      // Initial submission (ci-images-v1) fails after starting work -> blocks with fingerprint.
+      expect(world.submitted).toHaveLength(1);
+      expect(world.submitted[0]?.fingerprint).toBe("ci-images-v1");
+      settle("failure", true);
+      world.minutes += 5;
+      expect(await coordinator.tick()).toMatchObject({
+        pending: null,
+        blocked: {
+          "ci-images": {
+            requestId: world.submitted[0]?.requestId,
+            fingerprint: "ci-images-v1",
+          },
+        },
+      });
+
+      // Same fingerprint on next tick stays blocked.
+      world.minutes += 5;
+      await coordinator.tick();
+      expect(world.submitted).toHaveLength(1);
+
+      // Advance through 3 consecutive new fingerprints that all fail (v2, v3, v4).
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        world.fingerprintVersion = attempt + 1;
+        world.minutes += 5;
+        const resubmitted = await coordinator.tick();
+        expect(resubmitted).toMatchObject({
+          blocked: {},
+          fingerprintUnblocks: { "ci-images": attempt },
+          pending: { fingerprint: `ci-images-v${String(attempt + 1)}` },
+        });
+        expect(world.submitted).toHaveLength(attempt + 1);
+        settle("failure", true);
+        world.minutes += 5;
+        expect(await coordinator.tick()).toMatchObject({
+          pending: null,
+          blocked: {
+            "ci-images": {
+              fingerprint: `ci-images-v${String(attempt + 1)}`,
+            },
+          },
+          fingerprintUnblocks: { "ci-images": attempt },
+        });
+      }
+
+      // 4th new fingerprint (v5) exceeds the bound -> stays blocked for operator.
+      world.fingerprintVersion = 5;
+      world.minutes += 5;
+      const capped = await coordinator.tick();
+      expect(capped).toMatchObject({
+        pending: null,
+        blocked: { "ci-images": { fingerprint: "ci-images-v4" } },
+        fingerprintUnblocks: { "ci-images": 3 },
+      });
+      expect(world.submitted).toHaveLength(4);
+
+      // Explicit operator maintenanceRetry clears the block and restores the budget.
+      const lastFailedId = world.submitted.at(-1)?.requestId;
+      if (lastFailedId === undefined) throw new Error("Missing failed request");
+      await handle.signal("maintenanceRetry", {
+        kind: "ci-images",
+        requestId: lastFailedId,
+      });
+      world.minutes += 5;
+      const afterManual = await coordinator.tick();
+      expect(afterManual).toMatchObject({
+        blocked: {},
+        fingerprintUnblocks: {},
+        pending: { fingerprint: "ci-images-v5" },
+      });
+      expect(world.submitted).toHaveLength(5);
+      expect(await patchMarkers(handle)).toContain(AUTO_UNBLOCK_PATCH);
+    },
+  );
 }, 120_000);
