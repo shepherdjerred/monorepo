@@ -56,6 +56,7 @@ class LoggedInTestClient extends DiscordUserGatewayClient {
       id: "300",
       username: "stream",
       tag: "stream",
+      mfaEnabled: false,
     };
   }
 }
