@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use crate::auth::BasicAuthCredentials;
+use crate::auth::{BasicAuthCredentials, YankToken};
 use crate::error::AppError;
 use crate::quota::QuotaEnforcement;
+use crate::yank::{ReferenceCheckEndpoint, ReferenceChecker};
 
 pub const DEFAULT_HOST: &str = "0.0.0.0";
 pub const DEFAULT_PORT: u16 = 7370;
@@ -21,6 +22,8 @@ pub struct Config {
     pub quota_bytes: u64,
     pub quota_enforcement: QuotaEnforcement,
     pub basic_auth: Option<BasicAuthCredentials>,
+    pub yank_token: Option<YankToken>,
+    pub reference_checker: ReferenceChecker,
 }
 
 impl Config {
@@ -53,6 +56,8 @@ impl Config {
         )?;
 
         let basic_auth = resolve_basic_auth()?;
+        let yank_token = resolve_yank_token(basic_auth.as_ref())?;
+        let reference_checker = resolve_reference_checker()?;
 
         Ok(Self {
             host,
@@ -62,6 +67,8 @@ impl Config {
             quota_bytes,
             quota_enforcement,
             basic_auth,
+            yank_token,
+            reference_checker,
         })
     }
 }
@@ -82,27 +89,8 @@ pub fn resolve_static_dir(configured: Option<&str>) -> PathBuf {
 
 fn resolve_basic_auth() -> Result<Option<BasicAuthCredentials>, AppError> {
     let user = non_empty_env("CHARTS_BASIC_AUTH_USER");
-    let pass_env = non_empty_env("CHARTS_BASIC_AUTH_PASS");
-    let pass_file = non_empty_env("CHARTS_BASIC_AUTH_PASS_FILE");
-
-    let password = match (pass_env, pass_file) {
-        (Some(pass), _) => Some(pass),
-        (None, Some(file_path)) => {
-            let raw = std::fs::read_to_string(&file_path).map_err(|err| {
-                AppError::Config(format!(
-                    "failed to read CHARTS_BASIC_AUTH_PASS_FILE '{file_path}': {err}"
-                ))
-            })?;
-            let trimmed = raw.trim_end_matches(['\r', '\n']).to_owned();
-            if trimmed.is_empty() {
-                return Err(AppError::Config(format!(
-                    "CHARTS_BASIC_AUTH_PASS_FILE '{file_path}' is empty"
-                )));
-            }
-            Some(trimmed)
-        }
-        (None, None) => None,
-    };
+    let password =
+        resolve_secret_env_or_file("CHARTS_BASIC_AUTH_PASS", "CHARTS_BASIC_AUTH_PASS_FILE")?;
 
     match (user, password) {
         (Some(u), Some(p)) => Ok(Some(BasicAuthCredentials::new(&u, &p))),
@@ -113,6 +101,97 @@ fn resolve_basic_auth() -> Result<Option<BasicAuthCredentials>, AppError> {
         (None, Some(_)) => Err(AppError::Config(
             "CHARTS_BASIC_AUTH_PASS is set without CHARTS_BASIC_AUTH_USER".to_owned(),
         )),
+    }
+}
+
+fn resolve_yank_token(
+    basic_auth: Option<&BasicAuthCredentials>,
+) -> Result<Option<YankToken>, AppError> {
+    let Some(secret) = resolve_secret_env_or_file("CHARTS_YANK_TOKEN", "CHARTS_YANK_TOKEN_FILE")?
+    else {
+        return Ok(None);
+    };
+    let token = YankToken::new(&secret);
+    if let Some(basic) = basic_auth
+        && token.matches_basic_auth(basic)
+    {
+        return Err(AppError::Config(
+            "CHARTS_YANK_TOKEN must be distinct from CHARTS_BASIC_AUTH_PASS".to_owned(),
+        ));
+    }
+    Ok(Some(token))
+}
+
+fn resolve_reference_checker() -> Result<ReferenceChecker, AppError> {
+    let unified_url = non_empty_env("CHARTS_REFERENCE_CHECK_URL");
+    let delivery_url = non_empty_env("CHARTS_DELIVERY_REF_CHECK_URL");
+    let argo_url = non_empty_env("CHARTS_ARGO_REF_CHECK_URL");
+
+    let mut endpoints = Vec::new();
+    if let Some(url) = unified_url {
+        let token = resolve_secret_env_or_file(
+            "CHARTS_REFERENCE_CHECK_TOKEN",
+            "CHARTS_REFERENCE_CHECK_TOKEN_FILE",
+        )?;
+        endpoints.push(ReferenceCheckEndpoint::new("reference-check", url, token));
+    }
+
+    match (delivery_url, argo_url) {
+        (Some(d_url), Some(a_url)) => {
+            let d_token = resolve_secret_env_or_file(
+                "CHARTS_DELIVERY_REF_CHECK_TOKEN",
+                "CHARTS_DELIVERY_REF_CHECK_TOKEN_FILE",
+            )?;
+            let a_token = resolve_secret_env_or_file(
+                "CHARTS_ARGO_REF_CHECK_TOKEN",
+                "CHARTS_ARGO_REF_CHECK_TOKEN_FILE",
+            )?;
+            endpoints.push(ReferenceCheckEndpoint::new("delivery", d_url, d_token));
+            endpoints.push(ReferenceCheckEndpoint::new("argo", a_url, a_token));
+        }
+        (Some(_), None) => {
+            return Err(AppError::Config(
+                "CHARTS_DELIVERY_REF_CHECK_URL is set without CHARTS_ARGO_REF_CHECK_URL".to_owned(),
+            ));
+        }
+        (None, Some(_)) => {
+            return Err(AppError::Config(
+                "CHARTS_ARGO_REF_CHECK_URL is set without CHARTS_DELIVERY_REF_CHECK_URL".to_owned(),
+            ));
+        }
+        (None, None) => {}
+    }
+
+    if endpoints.is_empty() {
+        Ok(ReferenceChecker::unconfigured())
+    } else {
+        Ok(ReferenceChecker::from_endpoints(endpoints))
+    }
+}
+
+fn resolve_secret_env_or_file(
+    env_name: &str,
+    file_env_name: &str,
+) -> Result<Option<String>, AppError> {
+    let env_val = non_empty_env(env_name);
+    let file_val = non_empty_env(file_env_name);
+    match (env_val, file_val) {
+        (Some(secret), _) => Ok(Some(secret)),
+        (None, Some(file_path)) => {
+            let raw = std::fs::read_to_string(&file_path).map_err(|err| {
+                AppError::Config(format!(
+                    "failed to read {file_env_name} '{file_path}': {err}"
+                ))
+            })?;
+            let trimmed = raw.trim_end_matches(['\r', '\n']).to_owned();
+            if trimmed.is_empty() {
+                return Err(AppError::Config(format!(
+                    "{file_env_name} '{file_path}' is empty"
+                )));
+            }
+            Ok(Some(trimmed))
+        }
+        (None, None) => Ok(None),
     }
 }
 

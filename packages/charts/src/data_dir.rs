@@ -5,7 +5,11 @@ use std::fs::{self, File};
 use std::io::{ErrorKind, Write as _};
 use std::path::Path;
 
+use rusqlite::Connection;
+
+use crate::archive::is_valid_archive_filename;
 use crate::error::AppError;
+use crate::queries::query_all_releases;
 
 const PROBE_EXTENSION: &str = "probe";
 
@@ -127,6 +131,7 @@ pub(crate) fn write_and_sync_staging(
     Ok(())
 }
 
+#[cfg(unix)]
 pub(crate) fn sync_directory(dir: &Path) -> Result<(), AppError> {
     let handle = File::open(dir).map_err(|err| {
         AppError::Storage(format!(
@@ -140,4 +145,48 @@ pub(crate) fn sync_directory(dir: &Path) -> Result<(), AppError> {
             dir.display()
         ))
     })
+}
+
+#[cfg(not(unix))]
+pub(crate) fn sync_directory(_dir: &Path) -> Result<(), AppError> {
+    Ok(())
+}
+
+pub(crate) fn reconcile_blobs_on_startup(
+    conn: &Connection,
+    blobs_dir: &Path,
+) -> Result<(), AppError> {
+    let rows = query_all_releases(conn)?;
+    for row in rows {
+        if !is_valid_archive_filename(&row.archive_filename) {
+            return Err(AppError::Storage(format!(
+                "corrupt archive_filename '{}' in SQLite for {}@{}",
+                row.archive_filename, row.name, row.version
+            )));
+        }
+        let blob_path = blobs_dir.join(&row.archive_filename);
+        let meta = fs::metadata(&blob_path).map_err(|err| {
+            AppError::Storage(format!(
+                "startup reconciliation failed: missing blob '{}' for {}@{}: {err}",
+                blob_path.display(),
+                row.name,
+                row.version
+            ))
+        })?;
+        if !meta.is_file() {
+            return Err(AppError::Storage(format!(
+                "startup reconciliation failed: '{}' is not a regular file",
+                blob_path.display()
+            )));
+        }
+        if meta.len() != row.size_bytes {
+            return Err(AppError::Storage(format!(
+                "startup reconciliation failed: blob '{}' has size {} bytes, expected {} bytes",
+                blob_path.display(),
+                meta.len(),
+                row.size_bytes
+            )));
+        }
+    }
+    Ok(())
 }

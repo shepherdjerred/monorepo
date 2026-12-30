@@ -23,10 +23,21 @@ pub struct ChartReleaseView {
     pub size_bytes: u64,
     #[serde(rename = "contentFingerprint")]
     pub content_fingerprint: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub yanked: Option<bool>,
+    #[serde(rename = "yankedAt", skip_serializing_if = "Option::is_none", default)]
+    pub yanked_at: Option<String>,
+    #[serde(
+        rename = "yankReason",
+        skip_serializing_if = "Option::is_none",
+        default
+    )]
+    pub yank_reason: Option<String>,
 }
 
 impl From<&StoredRelease> for ChartReleaseView {
     fn from(row: &StoredRelease) -> Self {
+        let is_yanked = row.yanked_at.is_some();
         Self {
             name: row.name.clone(),
             version: row.version.clone(),
@@ -38,6 +49,9 @@ impl From<&StoredRelease> for ChartReleaseView {
             created: row.created_at.clone(),
             size_bytes: row.size_bytes,
             content_fingerprint: row.content_fingerprint.clone(),
+            yanked: is_yanked.then_some(true),
+            yanked_at: row.yanked_at.clone(),
+            yank_reason: row.yank_reason.clone(),
         }
     }
 }

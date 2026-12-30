@@ -4,10 +4,6 @@
       "clones": 2,
       "tokens": 264
     },
-    "packages/charts/src/queries.rs|packages/charts/src/queries.rs": {
-      "clones": 1,
-      "tokens": 77
-    },
     "packages/charts/src/reporting.rs|packages/ci-cache/src/reporting.rs": {
       "clones": 2,
       "tokens": 200
