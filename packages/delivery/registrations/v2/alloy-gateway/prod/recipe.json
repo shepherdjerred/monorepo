@@ -1,5 +1,5 @@
 {
-  "id": "alloy-gateway/prod/5",
+  "id": "alloy-gateway/prod/6",
   "definition": {
     "kind": "compound",
     "subRecipes": [
@@ -99,7 +99,7 @@
           },
           "chartComponent": "chart:alloy",
           "artifactParameters": {
-            "image.tag": { "component": "image:alloy", "format": "tag-digest" }
+            "image.digest": { "component": "image:alloy", "format": "digest" }
           },
           "runner": { "service": "ci", "component": "image:ci-base" },
           "steps": [

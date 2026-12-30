@@ -189,10 +189,10 @@ export const ACQUIRED_IMAGE_PARAMETERS: Readonly<
     "operator.version": "image:onepassword-operator",
   },
   alloy: {
-    "image.tag": "image:alloy",
+    "image.digest": "image:alloy",
   },
   "alloy-gateway": {
-    "image.tag": "image:alloy",
+    "image.digest": "image:alloy",
   },
   argocd: {
     "dex.image.tag": "image:dex",

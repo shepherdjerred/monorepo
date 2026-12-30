@@ -83,7 +83,7 @@ The bounded promotion operator below preserves API server resources.
 
 **Current settings**:
 
-- `machine.kernel.modules`: `iTCO_wdt` + `iTCO_vendor_support`, `heartbeat=60`/`nowayout=1`. Feasibility confirmed live 2026-07: the module is already auto-loaded by the kernel (Intel Z790-class chipset TCO controller) and `/sys/class/watchdog/watchdog0` already exists (`identity=iTCO_wdt`, `state=inactive`, default `timeout=30`). This pins the load explicitly for reproducibility.
+- `machine.kernel.modules`: `iTCO_wdt`, `heartbeat=60`/`nowayout=1`. Feasibility confirmed live 2026-07: the module is already auto-loaded by the kernel (Intel Z790-class chipset TCO controller) and `/sys/class/watchdog/watchdog0` already exists (`identity=iTCO_wdt`, `state=inactive`, default `timeout=30`). This pins the load explicitly for reproducibility (`iTCO_vendor_support` is not built into the Talos kernel and must not be listed).
 - `WatchdogTimerConfig`: `device: /dev/watchdog0`, `timeout: 3m0s`.
 
 **Applied**: live on torvalds 2026-07-10 via full-document `talosctl apply-config --mode=no-reboot` (also deduped a pre-existing, unrelated `i915`/`zfs` `kernel.modules` duplication found live in the same list — see `zfs.yaml` above). Verified: `talosctl -n torvalds get watchdogtimerstatus` shows `owner: runtime.WatchdogTimerController` (Talos's own controller, i.e. `machined`, is doing the petting — the desired behavior) with `feedInterval: 1m0s` against the `3m0s` timeout. Node observed stable (no reboot, `talosctl health` clean) for the full 3-minute timeout window post-apply and after.

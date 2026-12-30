@@ -103,6 +103,64 @@ function deployAndAccept(versionSetId: string, approve = false) {
   return acceptedDeployment(context, versionSetId, approve);
 }
 
+/**
+ * Record an accepted unapproved `retire-host` deployment carrying the monitor
+ * state of the deployment it follows (H1, W1). Backdates `previous` slightly
+ * when needed so `previous.finishedAt < retired.finishedAt < Date.now()`,
+ * ensuring later deployments always sort strictly after the retirement.
+ */
+async function acceptRetireHost(previousId: string) {
+  const db = context.cluster.database;
+  const previous = await db.deployment.findUniqueOrThrow({
+    where: { id: previousId },
+  });
+  const env = await db.environment.findUniqueOrThrow({
+    where: { id: previous.environmentId },
+  });
+  const retiredAt = new Date(Date.now() - 1000);
+  const previousAt = new Date(retiredAt.getTime() - 1000);
+  if ((previous.finishedAt?.getTime() ?? 0) >= retiredAt.getTime()) {
+    await db.deployment.update({
+      where: { id: previous.id },
+      data: {
+        createdAt: previousAt,
+        startedAt: previousAt,
+        finishedAt: previousAt,
+      },
+    });
+  }
+  const retired = await db.deployment.create({
+    data: {
+      id: crypto.randomUUID(),
+      requestId: `retire/${crypto.randomUUID()}`,
+      environmentId: previous.environmentId,
+      serviceId: previous.serviceId,
+      versionSetRevisionId: previous.versionSetRevisionId,
+      previousAcceptedVersionSetRevisionId: previous.versionSetRevisionId,
+      previousAcceptedDeploymentId: previous.id,
+      pipelineRevisionId: previous.pipelineRevisionId,
+      configurationId: previous.configurationId,
+      catalogRevision: previous.catalogRevision,
+      expectedGeneration: env.generation,
+      kind: "retire-host",
+      automatic: true,
+      status: "succeeded",
+      requestedBy: testExecutor.id,
+      monitorState: previous.monitorState,
+      monitorSettledAt: previous.monitorSettledAt,
+      monitorAlarmedAt: previous.monitorAlarmedAt,
+      createdAt: retiredAt,
+      startedAt: retiredAt,
+      finishedAt: retiredAt,
+    },
+  });
+  await db.environment.update({
+    where: { id: env.id },
+    data: { acceptedDeploymentId: retired.id },
+  });
+  return retired;
+}
+
 function firing(activeAt: string) {
   return {
     alertname: "ArcadeErrors",
@@ -322,6 +380,138 @@ describe("monitor (4.19)", () => {
     ).toBe(1);
     expect(await context.delivery.monitorStatus("arcade/prod")).toMatchObject({
       state: "alarmed",
+    });
+  });
+});
+
+describe("restoration and monitor status across host retirements", () => {
+  beforeEach(async () => {
+    await context.cluster.database.deployment.deleteMany({});
+  });
+
+  test.each([
+    {
+      label: "after the release already settled",
+      settleOn: "baseline" as const,
+      buildNumber: 5,
+    },
+    {
+      label: "while the retirement itself settles the carried watch",
+      settleOn: "retirement" as const,
+      buildNumber: 6,
+    },
+  ])(
+    "restoration ignores unapproved retire-host rows $label (W1, H5, W2)",
+    async ({ settleOn, buildNumber }) => {
+      const db = context.cluster.database;
+      await declareMonitoredRecipe("automatic");
+      await db.environment.update({
+        where: { id: "arcade/prod" },
+        data: { approvalPolicy: "required" },
+      });
+      const baseline = await deployAndAccept(
+        context.fixture.versionSet.id,
+        true,
+      );
+      if (settleOn === "baseline") {
+        await context.delivery.observeMonitor(
+          baseline.id,
+          observation({ requests: 500 }),
+          testExecutor,
+        );
+      }
+      const retired = await acceptRetireHost(baseline.id);
+      if (settleOn === "retirement") {
+        await context.delivery.observeMonitor(
+          retired.id,
+          observation({ requests: 500 }),
+          testExecutor,
+        );
+      }
+      const newer = await deployAndAccept(await publish(buildNumber), true);
+      const newerRow = await db.deployment.findUniqueOrThrow({
+        where: { id: newer.id },
+      });
+      expect(retired.finishedAt?.getTime()).toBeLessThan(
+        newerRow.finishedAt?.getTime() ?? 0,
+      );
+      await context.delivery.observeMonitor(
+        newer.id,
+        observation({ requests: 0, critical: true }),
+        testExecutor,
+      );
+      const rollback = await context.delivery.requestMonitorRollback(
+        newer.id,
+        testExecutor,
+      );
+      expect(rollback).toMatchObject({
+        kind: "rollback",
+        status: "queued",
+        restoredDeploymentId: baseline.id,
+        versionSetRevisionId: baseline.versionSetRevisionId,
+      });
+      const granted = await db.approval.findUniqueOrThrow({
+        where: { deploymentId: rollback?.id ?? "" },
+      });
+      expect(granted).toMatchObject({
+        status: "granted",
+        actor: testOperator.id,
+        restorationOfDeploymentId: baseline.id,
+      });
+      expect(
+        await db.audit.count({
+          where: { entityId: newer.id, action: "monitor.held" },
+        }),
+      ).toBe(0);
+    },
+  );
+
+  test("a recorded monitor.held stops repeated hold ticks across reconciles and host retirements", async () => {
+    await declareMonitoredRecipe("automatic");
+    const accepted = await deployAndAccept(context.fixture.versionSet.id);
+    await context.delivery.observeMonitor(
+      accepted.id,
+      observation({ requests: 0, critical: true }),
+      testExecutor,
+    );
+    // First reconcile records one hold decision because no earlier settled target exists.
+    const firstTick = await context.delivery.reconcile(
+      ["arcade/prod"],
+      testExecutor,
+    );
+    expect(firstTick.deployments).toEqual([]);
+    expect(
+      await context.cluster.database.audit.count({
+        where: { entityId: accepted.id, action: "monitor.held" },
+      }),
+    ).toBe(1);
+    // A subsequent host retirement carries the alarmed watch; reconcile and
+    // direct rollback calls must short-circuit on the anchor's hold decision
+    // without writing another monitor.held audit entry.
+    const retired = await acceptRetireHost(accepted.id);
+    const secondTick = await context.delivery.reconcile(
+      ["arcade/prod"],
+      testExecutor,
+    );
+    expect(secondTick.deployments).toEqual([]);
+    expect(
+      await context.delivery.requestMonitorRollback(retired.id, testExecutor),
+    ).toBeNull();
+    expect(
+      await context.cluster.database.audit.count({
+        where: { action: "monitor.held" },
+      }),
+    ).toBe(1);
+    // monitorStatus still surfaces the anchor's observations and firing alarm.
+    expect(await context.delivery.monitorStatus("arcade/prod")).toMatchObject({
+      deploymentId: accepted.id,
+      state: "alarmed",
+      observations: 1,
+      latestObservation: {
+        deploymentId: accepted.id,
+        outcome: "alarmed",
+        alarms: [expect.objectContaining({ alertname: "ArcadeErrors" })],
+      },
     });
   });
 });

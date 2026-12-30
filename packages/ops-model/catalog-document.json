@@ -4556,8 +4556,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "alloy/prod/4",
-      "configurationRevisionId": "alloy/prod/5"
+      "recipeRevisionId": "alloy/prod/5",
+      "configurationRevisionId": "alloy/prod/6"
     },
     {
       "id": "alloy-gateway/prod",
@@ -4565,8 +4565,8 @@
       "lifecycle": "active",
       "approvalPolicy": "none",
       "automatic": true,
-      "recipeRevisionId": "alloy-gateway/prod/5",
-      "configurationRevisionId": "alloy-gateway/prod/10"
+      "recipeRevisionId": "alloy-gateway/prod/6",
+      "configurationRevisionId": "alloy-gateway/prod/11"
     },
     {
       "id": "promtail/prod",

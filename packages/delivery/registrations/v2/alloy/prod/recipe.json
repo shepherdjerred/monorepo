@@ -1,5 +1,5 @@
 {
-  "id": "alloy/prod/4",
+  "id": "alloy/prod/5",
   "definition": {
     "kind": "kubernetes-application",
     "application": {
@@ -25,7 +25,7 @@
     },
     "chartComponent": "chart:alloy",
     "artifactParameters": {
-      "image.tag": { "component": "image:alloy", "format": "tag-digest" }
+      "image.digest": { "component": "image:alloy", "format": "digest" }
     },
     "runner": { "service": "ci", "component": "image:ci-base" },
     "steps": [

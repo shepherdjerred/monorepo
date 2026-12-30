@@ -89,22 +89,23 @@ export async function acceptanceMonitor(
 }
 
 /**
- * The deployment whose acceptance started the watch `row` carries. A host
- * retirement changes no selection and carries the watch it follows (W1), so a
- * chain of them walks back to the deployment that introduced the selection.
- * Its claim is the instant alarms count from (W2) and its acceptance starts
- * the evidence window (W4).
+ * The chain of accepted deployments carrying the same watch, newest first
+ * (`[row, ..., anchor]`). A host retirement changes no selection and carries
+ * the watch it follows (W1), so a chain of them walks back to the deployment
+ * that introduced the selection. Its claim is the instant alarms count from
+ * (W2) and its acceptance starts the evidence window (W4).
  */
-export async function watchAnchor(
+export async function watchChain(
   tx: Transaction | Database,
   row: Deployment,
-): Promise<Deployment> {
+): Promise<Deployment[]> {
+  const chain: Deployment[] = [row];
   let anchor = row;
   while (anchor.kind === "retire-host") {
     if (anchor.previousAcceptedDeploymentId === null) {
       // Only a retirement from before the model v2 migration lacks its
       // predecessor; the migration settled it `unmonitored` where accepted.
-      if (anchor.monitorState === "unmonitored") return anchor;
+      if (anchor.monitorState === "unmonitored") return chain;
       throw new Error(
         `Host retirement ${anchor.id} records no accepted deployment it follows`,
       );
@@ -113,7 +114,7 @@ export async function watchAnchor(
       where: { id: anchor.previousAcceptedDeploymentId },
     });
     // `acceptanceMonitor` started a new watch at this retirement.
-    if (previous.monitorState === null) return anchor;
+    if (previous.monitorState === null) return chain;
     if (
       previous.environmentId !== anchor.environmentId ||
       previous.versionSetRevisionId !== anchor.versionSetRevisionId
@@ -121,9 +122,21 @@ export async function watchAnchor(
       throw new Error(
         `Host retirement ${anchor.id} follows ${previous.id} of another selection`,
       );
+    chain.push(previous);
     anchor = previous;
   }
-  return anchor;
+  return chain;
+}
+
+/**
+ * The deployment whose acceptance started the watch `row` carries (W1, W2, W4).
+ */
+export async function watchAnchor(
+  tx: Transaction | Database,
+  row: Deployment,
+): Promise<Deployment> {
+  const chain = await watchChain(tx, row);
+  return chain.at(-1) ?? row;
 }
 
 /**
@@ -396,19 +409,32 @@ export async function monitorStatus(
     where: { id: env.acceptedDeploymentId },
   });
   const monitor = await recipeMonitor(this.database, row.pipelineRevisionId);
-  const anchor = await watchAnchor(this.database, row);
-  // Observations are the accepted deployment's own evidence (V3).
-  const [observations, latest] = await Promise.all([
+  const chain = await watchChain(this.database, row);
+  const anchor = chain.at(-1) ?? row;
+  const watchIds = chain.map((entry) => entry.id);
+  // Observations stay attached to the deployment that recorded them (V3),
+  // while monitor status spans the carried watch across host retirements (W1)
+  // so an alarmed or watching selection does not drop to 0 observations when
+  // a host retires.
+  const [observations, latestByDeployment] = await Promise.all([
     this.database.monitorObservation.count({
-      where: { deploymentId: row.id },
+      where: { deploymentId: { in: watchIds } },
     }),
-    this.database.monitorObservation.findFirst({
-      where: { deploymentId: row.id },
-      orderBy: { sequence: "desc" },
+    this.database.monitorObservation.findMany({
+      where: { deploymentId: { in: watchIds } },
+      orderBy: [{ deploymentId: "asc" }, { sequence: "desc" }],
+      distinct: ["deploymentId"],
     }),
   ]);
+  const latestMap = new Map(
+    latestByDeployment.map((entry) => [entry.deploymentId, entry]),
+  );
+  const latest =
+    chain
+      .map((entry) => latestMap.get(entry.id))
+      .find((entry) => entry !== undefined) ?? null;
   return MonitorStatusSchema.parse({
-    deploymentId: row.id,
+    deploymentId: latest?.deploymentId ?? row.id,
     // The instant `partitionAlarms` counts alarms from: the claim of the
     // deployment that started the watch (W1, W2).
     claimedAt: required(anchor.startedAt, "Claim time").toISOString(),

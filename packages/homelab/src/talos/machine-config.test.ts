@@ -449,7 +449,6 @@ test("kernel modules have one source owner and retain ZFS and watchdog parameter
   expect(modules).toEqual([
     { name: "i915" },
     { name: "iTCO_wdt", parameters: ["heartbeat=60", "nowayout=1"] },
-    { name: "iTCO_vendor_support" },
     {
       name: "zfs",
       parameters: ["zfs_arc_max=17179869184", "zfs_arc_min=8589934592"],
