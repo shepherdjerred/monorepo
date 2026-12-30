@@ -303,3 +303,9 @@ async fn memory_store_session_usage_namespaces_identity_kinds() -> Result<(), Ga
     assert!(rows.iter().all(|r| r.turn_count == 1));
     Ok(())
 }
+
+#[path = "db_usage_tests/parity_tests.rs"]
+mod parity_tests;
+#[cfg(feature = "postgres-tests")]
+#[path = "db_usage_tests/postgres_tests.rs"]
+mod postgres_tests;
