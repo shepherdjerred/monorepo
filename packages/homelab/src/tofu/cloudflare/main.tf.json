@@ -580,6 +580,17 @@
         "type": "CNAME",
         "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
       },
+      "better_skill_capped_com_cname_support": {
+        "content": "3cbdc9a6-9e79-412d-8fe1-60117fecd4d3.cfargotunnel.com",
+        "depends_on": [
+          "cloudflare_ruleset.better_skill_capped_feedback_rate_limit"
+        ],
+        "name": "support",
+        "proxied": true,
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
+      },
       "better_skill_capped_com_www": {
         "content": "100::",
         "depends_on": [
@@ -3104,6 +3115,27 @@
             "description": "Redirect www.better-skill-capped.com to better-skill-capped.com",
             "expression": "(http.host eq \"www.better-skill-capped.com\")",
             "ref": "www_better_skill_capped_com_to_apex"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"
+      },
+      "better_skill_capped_feedback_rate_limit": {
+        "kind": "zone",
+        "name": "Better Skill Capped feedback",
+        "phase": "http_ratelimit",
+        "rules": [
+          {
+            "action": "block",
+            "description": "Limit submissions to the Better Skill Capped feedback form",
+            "enabled": true,
+            "expression": "http.request.uri.path eq \"/submit-bsk-feedback\"",
+            "ratelimit": {
+              "characteristics": ["cf.colo.id", "ip.src"],
+              "mitigation_timeout": 10,
+              "period": 10,
+              "requests_per_period": 3
+            },
+            "ref": "bsk_feedback_per_ip"
           }
         ],
         "zone_id": "${cloudflare_zone.better_skill_capped_com.id}"

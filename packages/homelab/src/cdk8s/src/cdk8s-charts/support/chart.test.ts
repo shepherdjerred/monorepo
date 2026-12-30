@@ -26,6 +26,54 @@ test("an activated service renders its workload", () => {
       "NetworkPolicy",
       "Service",
       "Ingress",
+      "TunnelBinding",
+    ]),
+  );
+});
+
+test("routes the Better Skill Capped feedback hostname to Support", () => {
+  expect(createSupportChart(new App(), true).toJson()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        kind: "Service",
+        metadata: expect.objectContaining({ name: "support-bsk-feedback" }),
+        spec: expect.objectContaining({
+          ports: [expect.objectContaining({ port: 7491 })],
+        }),
+      }),
+      expect.objectContaining({
+        kind: "TunnelBinding",
+        subjects: [
+          expect.objectContaining({
+            kind: "Service",
+            name: "support-bsk-feedback",
+            spec: expect.objectContaining({
+              fqdn: "support.better-skill-capped.com",
+            }),
+          }),
+        ],
+      }),
+      expect.objectContaining({
+        kind: "NetworkPolicy",
+        metadata: expect.objectContaining({ name: "support-app-netpol" }),
+        spec: expect.objectContaining({
+          ingress: expect.arrayContaining([
+            {
+              from: [
+                {
+                  namespaceSelector: {
+                    matchLabels: {
+                      "kubernetes.io/metadata.name":
+                        "cloudflare-operator-system",
+                    },
+                  },
+                },
+              ],
+              ports: [{ port: 7491, protocol: "TCP" }],
+            },
+          ]),
+        }),
+      }),
     ]),
   );
 });

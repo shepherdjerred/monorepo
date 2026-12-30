@@ -18,7 +18,7 @@ Product adapters use credentials scoped to a product, environment and channel. T
 
 Product web replies appear in requester history. Discord and GitHub use the approved delivery queue. A claim that loses contact settles as unknown when it expires. Delivery workers should reconcile a possible send before trying another. A new inbound message invalidates a pending draft and unsent delivery.
 
-The dedicated Better Skill Capped form host accepts anonymous reports with a case receipt. Configure the public origin independently of the operator console. It serves only the anonymous form.
+The dedicated Better Skill Capped host accepts anonymous reports and returns a case receipt. Cloudflare routes it to a separate form-only listener and rate limits the submission path. For local development, set `SUPPORT_BSK_PUBLIC_ORIGIN` to the form origin and use `SUPPORT_BSK_PORT` if you need to override its default port (7491).
 
 ## Local setup
 

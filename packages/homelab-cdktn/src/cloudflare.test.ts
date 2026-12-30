@@ -60,14 +60,14 @@ describe("cloudflare stack", () => {
       ),
     ).toEqual({
       cloudflare_ct_alerting: 10,
-      // 89 application records and 208 of the ten baselines.
-      cloudflare_dns_record: 297,
+      // 90 application records and 208 of the ten baselines.
+      cloudflare_dns_record: 298,
       cloudflare_managed_transforms: 1,
       cloudflare_r2_bucket: 4,
       cloudflare_r2_bucket_lifecycle: 4,
       cloudflare_r2_custom_domain: 2,
       cloudflare_r2_managed_domain: 4,
-      cloudflare_ruleset: 14,
+      cloudflare_ruleset: 15,
       cloudflare_tiered_cache: 5,
       cloudflare_turnstile_widget: 1,
       cloudflare_zone: 10,
@@ -84,6 +84,7 @@ describe("cloudflare stack", () => {
     ).toEqual([
       "better_skill_capped_com_static_cache",
       "better_skill_capped_com_www_redirect",
+      "better_skill_capped_feedback_rate_limit",
       "bulk_redirects",
       "clauderon_com_redirect",
       "discord_plays_pokemon_com_redirect",
@@ -297,8 +298,8 @@ describe("cloudflare records and redirects", () => {
     const tunnel = Object.entries(records ?? {}).filter(
       ([, record]) => record["content"] === TUNNEL,
     );
-    // 41 application hostnames and each zone's MTA-STS policy host.
-    expect(tunnel).toHaveLength(51);
+    // 42 application hostnames and each zone's MTA-STS policy host.
+    expect(tunnel).toHaveLength(52);
     for (const [name, record] of tunnel)
       expect(record, name).toMatchObject({
         type: "CNAME",
@@ -312,6 +313,13 @@ describe("cloudflare records and redirects", () => {
       type: "CNAME",
       content: TUNNEL,
       proxied: true,
+    });
+    expect(records?.["better_skill_capped_com_cname_support"]).toMatchObject({
+      depends_on: [
+        "cloudflare_ruleset.better_skill_capped_feedback_rate_limit",
+      ],
+      name: "support",
+      zone_id: zoneId("better-skill-capped.com"),
     });
     expect(
       Object.entries(records ?? {})

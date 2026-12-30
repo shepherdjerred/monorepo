@@ -1,5 +1,6 @@
 import type { Chart } from "cdk8s";
-import { EnvValue, Secret } from "cdk8s-plus-31";
+import { EnvValue, Secret, Service } from "cdk8s-plus-31";
+import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { smallConsoleResources } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/console-resources.ts";
 import {
@@ -19,6 +20,7 @@ import {
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   blackboxProbeIngressRule,
+  cloudflareTunnelIngressRule,
   dnsEgressRule,
   flagsEgress,
   kubernetesApiEgressRule,
@@ -29,7 +31,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
-import { tailnetService } from "homelab/src/platform-model.ts";
+import {
+  publicHostnameOfService,
+  tailnetService,
+} from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -47,6 +52,8 @@ export const SUPPORT_ENDPOINT = defineEndpoint({
   port: 7486,
   portName: "http",
 });
+const feedbackService = "support-bsk-feedback";
+const feedbackPort = 7491;
 
 function supportPassword(chart: Chart, name: string, itemId: string): EnvValue {
   const item = onePasswordSecret(chart, name, itemId);
@@ -62,6 +69,7 @@ export function supportHubToken(chart: Chart): EnvValue {
 }
 
 export function createSupportDeployment(chart: Chart) {
+  const feedback = publicHostnameOfService(feedbackService);
   const database = singleAppDatabase(chart, {
     app: "support",
     provision: true,
@@ -97,6 +105,10 @@ export function createSupportDeployment(chart: Chart) {
           ...bunServerEnv(7486),
           ENVIRONMENT: EnvValue.fromValue("production"),
           SUPPORT_INGRESS_IDENTITY_DIR: EnvValue.fromValue(ingressIdentityDir),
+          SUPPORT_BSK_PUBLIC_ORIGIN: EnvValue.fromValue(
+            `https://${feedback.hostname}`,
+          ),
+          SUPPORT_BSK_PORT: EnvValue.fromValue(String(feedbackPort)),
           SUPPORT_AGENT_TOKEN: supportPassword(
             chart,
             "support-toolkit",
@@ -130,6 +142,8 @@ export function createSupportDeployment(chart: Chart) {
         ingress: [
           prometheusIngressRule([SUPPORT_ENDPOINT.port]),
           blackboxProbeIngressRule(SUPPORT_ENDPOINT.port),
+          blackboxProbeIngressRule(feedbackPort),
+          cloudflareTunnelIngressRule([feedbackPort]),
           {
             from: [
               nsPeer("tailscale"),
@@ -154,6 +168,16 @@ export function createSupportDeployment(chart: Chart) {
         ],
       },
     ],
+  });
+  new Service(chart, "support-bsk-feedback-service", {
+    metadata: { name: feedbackService },
+    selector: service.deployment,
+    ports: [{ name: "http", port: feedbackPort }],
+  });
+  createCloudflareTunnelBinding(chart, "support-bsk-tunnel", {
+    hostname: feedback,
+    serviceName: feedbackService,
+    port: feedbackPort,
   });
   createTailscaleIngressObserver(service.deployment, {
     accountConstructId: "support-ingress-observer-account",

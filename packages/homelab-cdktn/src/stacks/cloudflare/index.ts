@@ -1,11 +1,13 @@
 import type { Construct } from "constructs";
 import { TerraformVariable } from "cdktn";
 import type { TerraformStack } from "cdktn";
+import { publicHostnameOfService } from "homelab/src/platform-model.ts";
 import { CloudflareProvider } from "#generated/providers/cloudflare/provider/index.ts";
 import { Ruleset } from "#generated/providers/cloudflare/ruleset/index.ts";
 import { HttpProvider } from "#generated/providers/http/provider/index.ts";
 import { HomelabStack } from "#src/homelab-stack.ts";
 import { domainBaseline } from "#src/stacks/cloudflare/baseline.ts";
+import { bskFeedbackRateLimit } from "#src/stacks/cloudflare/bsk-feedback.ts";
 import { buckets } from "#src/stacks/cloudflare/buckets.ts";
 import {
   smallerZones,
@@ -52,7 +54,13 @@ export class CloudflareStack extends HomelabStack {
     new HttpProvider(this, "http");
 
     const managed = zones(this, accountId);
-    modelTunnelCnames(this, managed);
+    const feedback = publicHostnameOfService("support-bsk-feedback");
+    const feedbackLimit = bskFeedbackRateLimit(
+      this,
+      managed["better-skill-capped.com"],
+    );
+    // Publish the form's hostname only after the rate limit is in place.
+    modelTunnelCnames(this, managed, { [feedback.hostname]: feedbackLimit });
     staticCaches(this, managed);
     smallerZones(this, managed);
     wwwApexRedirects(this, managed);

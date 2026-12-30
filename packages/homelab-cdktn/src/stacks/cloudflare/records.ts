@@ -22,7 +22,12 @@ export function cname(
   stack: TerraformStack,
   id: string,
   zone: Zone,
-  record: { name: string; content: string; proxied: boolean },
+  record: {
+    name: string;
+    content: string;
+    proxied: boolean;
+    dependsOn?: ITerraformDependable[];
+  },
 ): DnsRecord {
   return new DnsRecord(stack, id, {
     zoneId: zone.id,
@@ -31,17 +36,8 @@ export function cname(
     type: "CNAME",
     content: record.content,
     proxied: record.proxied,
+    ...(record.dependsOn === undefined ? {} : { dependsOn: record.dependsOn }),
   });
-}
-
-/** Proxied CNAMEs to the tunnel, as resource name to record name. */
-export function tunnelCnames(
-  stack: TerraformStack,
-  zone: Zone,
-  records: Readonly<Record<string, string>>,
-): void {
-  for (const [id, name] of Object.entries(records))
-    cname(stack, id, zone, { name, content: TUNNEL, proxied: true });
 }
 
 /**

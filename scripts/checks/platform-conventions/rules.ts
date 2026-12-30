@@ -282,6 +282,7 @@ export const NON_ANALYTICS_PUBLIC_HOSTS: ReadonlyMap<string, string> = new Map([
   ["plex.sjer.red", "Upstream Plex media streaming server"],
   ["pr-bot.sjer.red", "Temporal GitHub webhook receiver (API only)"],
   ["seerr.sjer.red", "Upstream Seerr media request app"],
+  ["support.better-skill-capped.com", "Anonymous support feedback form"],
   ["t.sjer.red", "First-party Analytics ingest endpoint (API only)"],
   [
     "temporal-agent-tasks.sjer.red",

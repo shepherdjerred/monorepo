@@ -15,6 +15,7 @@ function emptyStringToUndefined(value: unknown): unknown {
 export const BootstrapSchema = z.object({
   HOST: z.string().min(1).default("0.0.0.0"),
   PORT: z.coerce.number().int().min(0).max(65_535).default(7486),
+  SUPPORT_BSK_PORT: z.coerce.number().int().min(0).max(65_535).default(7491),
   DATABASE_URL: z.url(),
   SUPPORT_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
   SUPPORT_BSK_PUBLIC_ORIGIN: z

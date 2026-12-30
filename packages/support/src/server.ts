@@ -8,7 +8,6 @@ import {
   type MachineCredential,
   type TrustedProxies,
 } from "@shepherdjerred/console-server";
-import { createBskFeedback } from "./adapters/bsk-feedback.ts";
 import { appRouter } from "./router.ts";
 import type { SupportStore } from "./store/index.ts";
 
@@ -18,7 +17,6 @@ export type AppOptions = {
   readonly port?: number;
   readonly hostname?: string;
   readonly browserOrigin?: string;
-  readonly bskOrigin?: string;
   readonly trustedProxies?: TrustedProxies;
   readonly repliesEnabled?: () => Promise<boolean>;
   readonly credentials?: readonly MachineCredential[];
@@ -27,15 +25,6 @@ export type AppOptions = {
 };
 
 export function createApp(options: AppOptions): ConsoleServer {
-  const bsk =
-    options.bskOrigin === undefined
-      ? undefined
-      : {
-          host: new URL(options.bskOrigin).host,
-          app: createBskFeedback(options.bskOrigin, (event) =>
-            options.store.ingest(event),
-          ),
-        };
   const operatorIdentity = tailscaleIdentity({
     trustedProxies: options.trustedProxies ?? LOOPBACK_PROXIES,
     required: true,
@@ -52,15 +41,6 @@ export function createApp(options: AppOptions): ConsoleServer {
       operatorIdentity,
     ],
     errorReporting: consoleErrorReportingFromEnv(),
-    ...(bsk === undefined
-      ? {}
-      : {
-          otherHosts: (request) =>
-            (request.headers.get("host") ?? new URL(request.url).host) ===
-            bsk.host
-              ? (incoming) => bsk.app.fetch(incoming)
-              : undefined,
-        }),
     maxRequestBodySize: 128 * 1024,
     trpc: {
       router: appRouter,

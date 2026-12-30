@@ -5,7 +5,7 @@ const origin = "https://support.better-skill-capped.example";
 const requestId = "a9ab0531-9351-4299-b670-b46b478d7733";
 
 function report(from = origin) {
-  return new Request(`${origin}/`, {
+  return new Request(`${origin}/submit-bsk-feedback`, {
     method: "POST",
     headers: { origin: from },
     body: new URLSearchParams({
@@ -46,12 +46,30 @@ test("anonymous feedback sends the same source event on retry and returns a rece
   ]);
 });
 
-test("the public form checks origin and does not serve operator endpoints", async () => {
+test("the public listener only serves the feedback form, styles, and submission", async () => {
   const intake = vi.fn();
   const app = createBskFeedback(origin, intake);
+  const form = await app.fetch(new Request(origin));
+  expect(form.status).toBe(200);
+  expect(form.headers.get("referrer-policy")).toBe("same-origin");
+  expect(await form.text()).toContain('action="/submit-bsk-feedback"');
+  const css = await app.fetch(new Request(`${origin}/form.css`));
+  expect(css.headers.get("content-type")).toContain("text/css");
   const crossOrigin = await app.fetch(report("https://example.org"));
-  const operatorPath = await app.request("/trpc/list");
   expect(crossOrigin.status).toBe(403);
-  expect(operatorPath.status).toBe(404);
+
+  // The public listener cannot reach console routes even with a private Host.
+  for (const path of [
+    "/trpc/whoami",
+    "/healthz",
+    "/readyz",
+    "/metrics",
+    "/submit-bsk-feedback",
+  ]) {
+    const response = await app.fetch(
+      new Request(`https://operator.example${path}`),
+    );
+    expect(response.status).toBe(404);
+  }
   expect(intake).not.toHaveBeenCalled();
 });
