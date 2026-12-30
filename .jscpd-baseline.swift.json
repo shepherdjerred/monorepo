@@ -90,7 +90,7 @@
     },
     "packages/tasks-for-obsidian/ios/Facet/FacetIOSWatchTransport.swift|packages/tasks-for-obsidian/ios/FacetWatch/WatchTaskSyncTransport.swift": {
       "clones": 2,
-      "tokens": 216
+      "tokens": 288
     },
     "scripts/onepassword/enroll-service-account.swift|scripts/onepassword/enroll-workstation-secret.swift": {
       "clones": 3,

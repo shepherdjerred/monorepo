@@ -392,10 +392,13 @@
       "source": "https://registry.npmjs.org/%40vitest%2Fcoverage-istanbul"
     },
     "npm:jscpd": {
-      "version": "5.4.3",
-      "released": "2026-11-08T06:53:40.360Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://registry.npmjs.org/jscpd"
+      "version": "5.5.0",
+      "released": "2026-12-28T09:50:26.883Z",
+      "adopted": "2026-12-30T20:35:04.765Z",
+      "source": "https://registry.npmjs.org/jscpd",
+      "exception": {
+        "kind": "targeted"
+      }
     },
     "npm:knip": {
       "version": "6.55.0",
@@ -440,9 +443,9 @@
       "source": "https://registry.npmjs.org/squawk-cli"
     },
     "npm:turbo": {
-      "version": "2.11.14",
-      "released": "2026-12-06T08:17:32.498Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
+      "version": "2.11.18",
+      "released": "2026-12-28T22:22:12.809Z",
+      "adopted": "2026-12-30T20:35:04.765Z",
       "source": "https://registry.npmjs.org/turbo",
       "exception": {
         "kind": "targeted"

@@ -10,7 +10,7 @@
     },
     "packages/cross-compilers-site/src/pages/macos.astro|packages/cross-compilers-site/src/pages/windows.astro": {
       "clones": 4,
-      "tokens": 332
+      "tokens": 343
     },
     "packages/landing-pages/src/pages/the-storm/about.astro|packages/landing-pages/src/pages/the-storm/index.astro": {
       "clones": 1,

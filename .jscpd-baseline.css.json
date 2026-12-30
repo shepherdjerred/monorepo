@@ -38,11 +38,11 @@
     },
     "packages/artifacts/src/client/styles/viewers.css|packages/console-ui/src/styles/components/picker.css": {
       "clones": 1,
-      "tokens": 84
+      "tokens": 85
     },
     "packages/artifacts/src/client/styles/viewers.css|packages/tracker/src/client/styles/controls.css": {
       "clones": 1,
-      "tokens": 84
+      "tokens": 85
     },
     "packages/console-ui/src/styles/components/base.css|packages/console-ui/src/styles/components/controls.css": {
       "clones": 1,
@@ -64,6 +64,10 @@
       "clones": 1,
       "tokens": 82
     },
+    "packages/console-ui/src/styles/components/combobox.css|packages/console-ui/src/styles/components/palette.css": {
+      "clones": 1,
+      "tokens": 81
+    },
     "packages/console-ui/src/styles/components/dialog.css|packages/console-ui/src/styles/components/sheet.css": {
       "clones": 1,
       "tokens": 78
@@ -82,7 +86,7 @@
     },
     "packages/console-ui/src/styles/components/picker.css|packages/tracker/src/client/styles/controls.css": {
       "clones": 1,
-      "tokens": 73
+      "tokens": 92
     },
     "packages/console-ui/src/styles/components/rail.css|packages/console-ui/src/styles/components/rail.css": {
       "clones": 1,
@@ -166,11 +170,11 @@
     },
     "packages/storm-stats/src/client/styles/tokens.css|packages/storm-stats/src/client/styles/tokens.css": {
       "clones": 1,
-      "tokens": 241
+      "tokens": 211
     },
     "packages/storm-theme/assets/effects.css|packages/storm-theme/src/styles.css": {
       "clones": 1,
-      "tokens": 432
+      "tokens": 431
     },
     "packages/storm-theme/assets/layout.css|packages/storm-theme/src/layout.css": {
       "clones": 1,
@@ -190,7 +194,7 @@
     },
     "packages/tasknotes-web/src/ui/wave4.css|packages/tasknotes-web/src/ui/wave4.css": {
       "clones": 2,
-      "tokens": 170
+      "tokens": 169
     },
     "packages/tracker/src/client/dispatch/dispatch.css|packages/tracker/src/client/dispatch/dispatch.css": {
       "clones": 1,
