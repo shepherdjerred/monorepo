@@ -76,6 +76,99 @@ describe("collectTsconfigErrors", () => {
     ]);
   });
 
+  test.each([
+    "strict",
+    "noUncheckedIndexedAccess",
+    "exactOptionalPropertyTypes",
+    "verbatimModuleSyntax",
+  ] as const)(
+    "rejects weakening compilerOptions.%s to false in an intermediate local base config",
+    async (flag) => {
+      await writeJson("packages/chained/tsconfig.base.json", {
+        extends: "../../tsconfig.base.json",
+        compilerOptions: { [flag]: false },
+      });
+      await writeJson("packages/chained/tsconfig.json", {
+        extends: "./tsconfig.base.json",
+      });
+
+      expect(await collectTsconfigErrors(root, ["packages/chained"])).toEqual([
+        `packages/chained/tsconfig.json weakens compilerOptions.${flag} to false via packages/chained/tsconfig.base.json`,
+      ]);
+    },
+  );
+
+  test("allows an intermediate local base weakening when the leaf tsconfig overrides it back to true", async () => {
+    await writeJson("packages/restored/tsconfig.base.json", {
+      extends: "../../tsconfig.base.json",
+      compilerOptions: { noUncheckedIndexedAccess: false },
+    });
+    await writeJson("packages/restored/tsconfig.json", {
+      extends: "./tsconfig.base.json",
+      compilerOptions: { noUncheckedIndexedAccess: true },
+    });
+
+    expect(await collectTsconfigErrors(root, ["packages/restored"])).toEqual(
+      [],
+    );
+  });
+
+  test("allows an earlier weakening in extends array when a later approved base restores it", async () => {
+    await writeJson("packages/restored-by-base/tsconfig.weak.json", {
+      compilerOptions: { strict: false },
+    });
+    await writeJson("packages/restored-by-base/tsconfig.json", {
+      extends: ["./tsconfig.weak.json", "../../tsconfig.base.json"],
+    });
+
+    await writeJson("packages/restored-via-intermediate/tsconfig.weak.json", {
+      compilerOptions: { strict: false },
+    });
+    await writeJson("packages/restored-via-intermediate/tsconfig.strict.json", {
+      extends: "../../tsconfig.base.json",
+    });
+    await writeJson("packages/restored-via-intermediate/tsconfig.json", {
+      extends: ["./tsconfig.weak.json", "./tsconfig.strict.json"],
+    });
+
+    expect(
+      await collectTsconfigErrors(root, [
+        "packages/restored-by-base",
+        "packages/restored-via-intermediate",
+      ]),
+    ).toEqual([]);
+  });
+
+  test("preserves explicitly permitted homelab exactOptionalPropertyTypes exception while catching other weakenings", async () => {
+    await writeJson("packages/homelab/tsconfig.base.json", {
+      compilerOptions: {
+        strict: true,
+        noUncheckedIndexedAccess: true,
+        exactOptionalPropertyTypes: false,
+      },
+    });
+    await writeJson("packages/homelab-cdktn/tsconfig.json", {
+      extends: "../homelab/tsconfig.base.json",
+    });
+
+    expect(
+      await collectTsconfigErrors(root, ["packages/homelab-cdktn"]),
+    ).toEqual([]);
+
+    await writeJson("packages/homelab/tsconfig.base.json", {
+      compilerOptions: {
+        strict: false,
+        exactOptionalPropertyTypes: false,
+      },
+    });
+
+    expect(
+      await collectTsconfigErrors(root, ["packages/homelab-cdktn"]),
+    ).toEqual([
+      "packages/homelab-cdktn/tsconfig.json weakens compilerOptions.strict to false via packages/homelab/tsconfig.base.json",
+    ]);
+  });
+
   test("rejects a standalone tsconfig that drops extends", async () => {
     await writeJson("packages/standalone/tsconfig.json", {
       compilerOptions: { strict: true, noEmit: true },
@@ -108,7 +201,9 @@ describe("collectTsconfigErrors", () => {
       "stale standalone tsconfig allowlist entry packages/discord-video-stream: remove it from STANDALONE_TSCONFIG_ALLOWLIST",
     ]);
   });
+});
 
+describe("findComplianceErrors tsconfig strictness integration", () => {
   test("compliance-check fails on negative fixtures that weaken strictness or drop extends", async () => {
     await writeJson("package.json", {
       workspaces: ["packages/bad-weak", "packages/bad-standalone"],

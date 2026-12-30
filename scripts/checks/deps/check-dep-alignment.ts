@@ -253,6 +253,7 @@ function newSpecLocationsErrors(
   liveSpecs: Readonly<Record<string, readonly string[]>>,
   baseSpecs: Readonly<Record<string, readonly string[]>>,
 ): string[] {
+  const allBaselinedLocations = new Set(Object.values(baseSpecs).flat());
   return Object.entries(liveSpecs).flatMap(([spec, liveLocs]) => {
     const baseLocs = baseSpecs[spec];
     if (baseLocs === undefined) {
@@ -260,9 +261,8 @@ function newSpecLocationsErrors(
         `[divergent] "${depName}" gained a new divergent spec "${spec}" at ${liveLocs.join(", ")}`,
       ];
     }
-    const baseSet = new Set(baseLocs);
     return liveLocs
-      .filter((loc) => !baseSet.has(loc))
+      .filter((loc) => !allBaselinedLocations.has(loc))
       .map(
         (loc) =>
           `[divergent] "${depName}" added a new workspace location ${loc} with divergent spec "${spec}"`,
@@ -361,7 +361,7 @@ function reportErrors(header: string, errors: readonly string[]): number {
   return 1;
 }
 
-async function runWriteShrink(root: string): Promise<number> {
+export async function runWriteShrink(root: string): Promise<number> {
   const { snapshot, manifestErrors } = await scanLiveAlignment(root);
   if (manifestErrors.length > 0) {
     return reportErrors("check-dep-alignment: FAIL", manifestErrors);

@@ -77,6 +77,22 @@ describe("runBaselinesGate (compliant & probes)", () => {
         'const server = createConsoleServer({ service: "console-app" });',
         "server.start();",
       ].join("\n"),
+      "packages/console-empty-opts/package.json": JSON.stringify({
+        name: "console-empty-opts",
+      }),
+      "packages/console-empty-opts/src/index.ts": [
+        'import { createConsoleServer } from "@shepherdjerred/console-server";',
+        'const server = createConsoleServer({ service: "console-empty-opts" });',
+        "server.start({});",
+      ].join("\n"),
+      "packages/console-explicit-signals/package.json": JSON.stringify({
+        name: "console-explicit-signals",
+      }),
+      "packages/console-explicit-signals/src/index.ts": [
+        'import { createConsoleServer } from "@shepherdjerred/console-server";',
+        'const server = createConsoleServer({ service: "console-explicit-signals" });',
+        "server.start({ handleSignals: true });",
+      ].join("\n"),
       "packages/worker/package.json": JSON.stringify({ name: "worker" }),
       "packages/worker/src/index.ts": "export const worker = true;\n",
       "packages/static-web/package.json": JSON.stringify({
@@ -88,6 +104,11 @@ describe("runBaselinesGate (compliant & probes)", () => {
     const report = await runStrictBaselines(root, [
       { workspace: "packages/api", workloadClass: "hosted-web" },
       { workspace: "packages/console-app", workloadClass: "console" },
+      { workspace: "packages/console-empty-opts", workloadClass: "console" },
+      {
+        workspace: "packages/console-explicit-signals",
+        workloadClass: "console",
+      },
       {
         workspace: "packages/worker",
         workloadClass: "hosted-worker",
@@ -198,16 +219,54 @@ describe("runBaselinesGate (shutdown, prisma & stale allowlists)", () => {
         'import { createConsoleServer } from "@shepherdjerred/console-server";',
         'createConsoleServer({ service: "unused-dep" }).start();',
       ].join("\n"),
+      "packages/smoke-only-migrator/package.json": JSON.stringify({
+        name: "smoke-only-migrator",
+        dependencies: { "@shepherdjerred/prisma-migrator": "workspace:*" },
+      }),
+      "packages/smoke-only-migrator/prisma/schema.prisma":
+        'datasource db { provider = "postgresql" }\n',
+      "packages/smoke-only-migrator/src/index.ts": [
+        'import { createConsoleServer } from "@shepherdjerred/console-server";',
+        'createConsoleServer({ service: "smoke-only-migrator" }).start();',
+      ].join("\n"),
+      "packages/smoke-only-migrator/src/smoke.ts": [
+        'import { assertMigrationsPresent } from "@shepherdjerred/prisma-migrator";',
+        "export { assertMigrationsPresent };",
+      ].join("\n"),
+      "packages/fixture-only-migrator/package.json": JSON.stringify({
+        name: "fixture-only-migrator",
+        dependencies: { "@shepherdjerred/prisma-migrator": "workspace:*" },
+      }),
+      "packages/fixture-only-migrator/prisma/schema.prisma":
+        'datasource db { provider = "postgresql" }\n',
+      "packages/fixture-only-migrator/src/index.ts": [
+        'import { createConsoleServer } from "@shepherdjerred/console-server";',
+        'createConsoleServer({ service: "fixture-only-migrator" }).start();',
+      ].join("\n"),
+      "packages/fixture-only-migrator/src/fixtures/seed.ts": [
+        'import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";',
+        "export { runCliPrismaMigrations };",
+      ].join("\n"),
     });
 
     const report = await runStrictBaselines(root, [
       { workspace: "packages/raw-prisma", workloadClass: "hosted-web" },
       { workspace: "packages/unused-dep", workloadClass: "hosted-web" },
+      {
+        workspace: "packages/smoke-only-migrator",
+        workloadClass: "hosted-web",
+      },
+      {
+        workspace: "packages/fixture-only-migrator",
+        workloadClass: "hosted-web",
+      },
     ]);
 
     expect(report.ok).toBe(false);
     expect(report.violations).toEqual([
+      "prisma-migrator: unexpected violation packages/fixture-only-migrator",
       "prisma-migrator: unexpected violation packages/raw-prisma",
+      "prisma-migrator: unexpected violation packages/smoke-only-migrator",
       "prisma-migrator: unexpected violation packages/unused-dep",
     ]);
   });

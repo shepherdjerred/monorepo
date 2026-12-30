@@ -39,7 +39,8 @@ function isProductionSource(relPath: string): boolean {
 
 const CONSOLE_SERVER_IMPORT_RE = /["']@shepherdjerred\/console-server["']/u;
 const CONSOLE_SERVER_CALL_RE = /\bcreateConsoleServer\s*\(/u;
-const CONSOLE_SERVER_START_RE = /\.start\s*\(\s*\)/u;
+const CONSOLE_SERVER_START_RE =
+  /\.start\s*\(\s*(?:\{\s*(?:handleSignals\s*:\s*true\s*(?:,\s*)?)?\}\s*)?\)/u;
 const HEALTHZ_RE = /["'`]\/healthz["'`]/u;
 const READYZ_RE = /["'`]\/readyz["'`]/u;
 const DIRECT_SIGTERM_RE =
@@ -139,6 +140,7 @@ async function usesPrismaMigrator(
   const files = await scanFiles(
     root,
     `${workspace}/{src,scripts}/**/*.{ts,tsx}`,
+    isProductionSource,
   );
   for (const relPath of files) {
     const code = stripComments(
