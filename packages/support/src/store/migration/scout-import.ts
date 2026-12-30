@@ -157,7 +157,7 @@ async function importConversation(
       state: states[conversation.status],
       revision,
       lastInboundRevision,
-      scoutReadSequence,
+      scoutReadSequence: BigInt(scoutReadSequence),
       createdAt: conversation.createdAt,
       updatedAt: conversation.lastMessageAt,
       messages: {

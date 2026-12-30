@@ -1,3 +1,6 @@
+SET LOCAL lock_timeout = '2s';
+SET LOCAL statement_timeout = '5s';
+
 CREATE TABLE "scout_sender_policy" (
     "environment" TEXT NOT NULL,
     "requester_id" TEXT NOT NULL,
@@ -9,7 +12,7 @@ CREATE TABLE "scout_sender_policy" (
 );
 
 ALTER TABLE "support_cases"
-ADD COLUMN "scout_read_sequence" INTEGER NOT NULL DEFAULT 0;
+ADD COLUMN "scout_read_sequence" BIGINT NOT NULL DEFAULT 0;
 
 ALTER TABLE "support_messages"
 ADD COLUMN "scout_details" JSONB;

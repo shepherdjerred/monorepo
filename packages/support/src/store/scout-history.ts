@@ -89,10 +89,11 @@ export async function scoutConversation(
           nextBefore: null,
         };
       }
+      // The checkpoint only stores values from the integer message sequence.
       const unreadReplies = await tx.supportMessage.count({
         where: {
           caseNumber: row.number,
-          sequence: { gt: row.scoutReadSequence },
+          sequence: { gt: Number(row.scoutReadSequence) },
           kind: "reply",
         },
       });
@@ -167,13 +168,14 @@ export async function scoutMarkRead(
     });
     if (message === null)
       throw new SupportStoreError("NOT_FOUND", "No such message");
+    const sequence = BigInt(message.sequence);
     await tx.supportCase.updateMany({
       where: {
         number: row.number,
-        scoutReadSequence: { lt: message.sequence },
+        scoutReadSequence: { lt: sequence },
       },
       data: {
-        scoutReadSequence: message.sequence,
+        scoutReadSequence: sequence,
         updatedAt: message.supportCase.updatedAt,
       },
     });

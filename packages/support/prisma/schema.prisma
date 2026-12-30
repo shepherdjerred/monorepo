@@ -28,7 +28,7 @@ model SupportCase {
   suggestedTrackerId  String?   @map("suggested_tracker_id")
   dueAt               DateTime? @map("due_at") @db.Timestamptz(6)
   lastInboundRevision Int       @default(1) @map("last_inbound_revision")
-  scoutReadSequence   Int       @default(0) @map("scout_read_sequence")
+  scoutReadSequence   BigInt    @default(0) @map("scout_read_sequence")
   deliveryProblem     Boolean   @default(false) @map("delivery_problem")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
