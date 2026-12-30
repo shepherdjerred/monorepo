@@ -32,27 +32,15 @@ export const TOOLKIT_BUILD_INPUT_PATHS = [
   "packages/browser/src/protocol",
 ] as const;
 
-const NON_RUNTIME_PATH_PATTERNS = [
-  /\.(?:test|spec)\.[cm]?[jt]sx?$/u,
-  /(?:^|\/)(?:__tests__|__snapshots__|fixtures|testing)\//u,
-] as const;
+const NON_RUNTIME_RE =
+  /\.(?:test|spec)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|__snapshots__|fixtures|testing)\//u;
 
-/**
- * Runtime files bundled into the compiled `toolkit` binary.
- * Excludes co-located tests, fixtures, and Markdown docs outside
- * `packages/toolkit/skills/` (whose `SKILL.md` files are bundled assets).
- */
+/** Runtime files bundled into the compiled `toolkit` binary (excludes tests, fixtures, and non-skill Markdown). */
 export function isToolkitBuildInputFile(filePath: string): boolean {
-  if (NON_RUNTIME_PATH_PATTERNS.some((pattern) => pattern.test(filePath))) {
-    return false;
-  }
-  if (
-    /\.md$/iu.test(filePath) &&
-    !filePath.startsWith("packages/toolkit/skills/")
-  ) {
-    return false;
-  }
-  return true;
+  if (NON_RUNTIME_RE.test(filePath)) return false;
+  return (
+    !/\.md$/iu.test(filePath) || filePath.startsWith("packages/toolkit/skills/")
+  );
 }
 
 export function buildLsTreeArgs(ref: string): readonly string[] {
@@ -87,31 +75,23 @@ export function defaultGitSyncRunner(
   }
 }
 
-export function filterInputTreeLines(lsTreeOutput: string): string {
-  return lsTreeOutput
+export function computeInputTreeDigest(lsTreeOutput: string): string {
+  const filtered = lsTreeOutput
     .split("\n")
     .map((line) => line.trimEnd())
     .filter((line) => {
       if (line.length === 0) return false;
-      const tabIndex = line.indexOf("\t");
-      if (tabIndex === -1) return true;
-      return isToolkitBuildInputFile(line.slice(tabIndex + 1));
+      const tab = line.indexOf("\t");
+      return tab === -1 || isToolkitBuildInputFile(line.slice(tab + 1));
     })
     .join("\n");
-}
-
-export function computeInputTreeDigest(lsTreeOutput: string): string {
-  return new Bun.CryptoHasher("sha256")
-    .update(filterInputTreeLines(lsTreeOutput))
-    .digest("hex");
+  return new Bun.CryptoHasher("sha256").update(filtered).digest("hex");
 }
 
 export function buildDefineFlags(
   stamp?: ToolkitBuildStamp | null,
 ): readonly string[] {
-  if (stamp == null) {
-    return [];
-  }
+  if (stamp == null) return [];
   return [
     "--define",
     `TOOLKIT_BUILD_COMMIT=${JSON.stringify(stamp.commit)}`,
@@ -132,18 +112,12 @@ export function resolveToolkitBuildStamp(
   const runGit = options.runGit ?? defaultGitSyncRunner;
   const topRes = runGit(["rev-parse", "--show-toplevel"], cwd);
   const repoRoot = topRes.stdout.trim();
-  if (topRes.exitCode !== 0 || repoRoot.length === 0) {
-    return null;
-  }
+  if (topRes.exitCode !== 0 || repoRoot.length === 0) return null;
   const headRes = runGit(["rev-parse", "HEAD"], repoRoot);
   const commit = headRes.stdout.trim();
-  if (headRes.exitCode !== 0 || commit.length === 0) {
-    return null;
-  }
+  if (headRes.exitCode !== 0 || commit.length === 0) return null;
   const treeRes = runGit(buildLsTreeArgs("HEAD"), repoRoot);
-  if (treeRes.exitCode !== 0 || treeRes.stdout.trim().length === 0) {
-    return null;
-  }
+  if (treeRes.exitCode !== 0 || treeRes.stdout.trim().length === 0) return null;
   return {
     commit,
     inputDigest: computeInputTreeDigest(treeRes.stdout),

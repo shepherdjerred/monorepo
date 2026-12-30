@@ -6,13 +6,7 @@ import {
   UpstreamError,
   type Fetch,
 } from "./http.ts";
-import {
-  ForumPageSchema,
-  PageSchema,
-  ProjectListSchema,
-  accumulateProjectCounts,
-  mapTrackerIssue,
-} from "./tracker/schemas.ts";
+import { trackerSchemas } from "./tracker/schemas.ts";
 
 export type TrackerStateType =
   | "triage"
@@ -139,7 +133,7 @@ export class TrackerClient {
     const cursors = new Set<string>();
     let cursor: string | undefined;
     for (let page = 1; page <= MAX_PAGES; page += 1) {
-      const parsed = PageSchema.safeParse(
+      const parsed = trackerSchemas.PageSchema.safeParse(
         await this.#client.issues.list.query({
           states: [...states],
           labels: [],
@@ -164,7 +158,7 @@ export class TrackerClient {
         ) {
           return issues;
         }
-        issues.push(mapTrackerIssue(raw, this.#publicUrl));
+        issues.push(trackerSchemas.mapTrackerIssue(raw, this.#publicUrl));
       }
       const next = parsed.data.nextCursor;
       if (next === null) {
@@ -187,7 +181,7 @@ export class TrackerClient {
     const cursors = new Set<string>();
     let cursor: string | undefined;
     for (let page = 1; page <= MAX_PAGES; page += 1) {
-      const parsed = ForumPageSchema.safeParse(
+      const parsed = trackerSchemas.ForumPageSchema.safeParse(
         await this.#client.forum.list.query({
           kind,
           state,
@@ -304,7 +298,8 @@ export class TrackerClient {
       this.openIssues(),
       this.#listIssuesByStates(["completed"], "created"),
     ]);
-    const parsedProjects = ProjectListSchema.safeParse(rawProjects);
+    const parsedProjects =
+      trackerSchemas.ProjectListSchema.safeParse(rawProjects);
     if (!parsedProjects.success) {
       throw new UpstreamError(
         "tracker",
@@ -312,7 +307,7 @@ export class TrackerClient {
       );
     }
 
-    const countsBySlug = accumulateProjectCounts(
+    const countsBySlug = trackerSchemas.accumulateProjectCounts(
       parsedProjects.data,
       open,
       completed,

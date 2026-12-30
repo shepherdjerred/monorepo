@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const StateTypeEnumSchema = z.enum([
+const StateTypeEnumSchema = z.enum([
   "triage",
   "backlog",
   "unstarted",
@@ -10,7 +10,7 @@ export const StateTypeEnumSchema = z.enum([
   "duplicate",
 ]);
 
-export const IssueSchema = z.object({
+const IssueSchema = z.object({
   id: z.string().min(1),
   identifier: z.string().min(1),
   title: z.string(),
@@ -30,7 +30,7 @@ export const IssueSchema = z.object({
   state: z.object({ type: StateTypeEnumSchema }),
 });
 
-export const PageSchema = z.object({
+const PageSchema = z.object({
   items: z.array(IssueSchema),
   nextCursor: z.string().nullable(),
 });
@@ -54,12 +54,12 @@ const ForumPostItemSchema = z.object({
   lastActivityAt: z.iso.datetime(),
 });
 
-export const ForumPageSchema = z.object({
+const ForumPageSchema = z.object({
   items: z.array(ForumPostItemSchema),
   nextCursor: z.string().nullable(),
 });
 
-export const ProjectListSchema = z.array(
+const ProjectListSchema = z.array(
   z.object({
     id: z.string().min(1),
     slug: z.string().min(1),
@@ -67,7 +67,7 @@ export const ProjectListSchema = z.array(
   }),
 );
 
-export function accumulateProjectCounts(
+function accumulateProjectCounts(
   projects: readonly { id: string; slug: string; name: string }[],
   open: readonly { projectSlug?: string }[],
   completed: readonly {
@@ -110,7 +110,7 @@ export function accumulateProjectCounts(
   return countsBySlug;
 }
 
-export function mapTrackerIssue(
+function mapTrackerIssue(
   issue: z.infer<typeof IssueSchema>,
   publicUrl: string,
 ) {
@@ -141,3 +141,11 @@ export function mapTrackerIssue(
     url: `${publicUrl}/issues/${issue.identifier}`,
   };
 }
+
+export const trackerSchemas = {
+  PageSchema,
+  ForumPageSchema,
+  ProjectListSchema,
+  accumulateProjectCounts,
+  mapTrackerIssue,
+};
