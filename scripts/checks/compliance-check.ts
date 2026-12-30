@@ -13,6 +13,7 @@ import { collectArchitectureOptInErrors } from "./compliance/architecture-opt-in
 import { collectCargoProfileErrors } from "./compliance/cargo-profile.ts";
 import { collectKnipGenerateSyncErrors } from "./compliance/knip-sync.ts";
 import { collectRecipeCompatibilityErrors } from "./compliance/recipe-compatibility.ts";
+import { collectTsconfigErrors } from "./compliance/tsconfig-strictness.ts";
 import { collectTypeScriptToolchainErrors } from "./compliance/typescript-toolchain.ts";
 import { collectVersionCatalogCompatibilityErrors } from "./compliance/version-catalog-compatibility.ts";
 import { collectUncoveredListErrors } from "./script-coverage/repository.ts";
@@ -190,6 +191,7 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
   errors.push(...(await collectArchitectureGapErrors(root, packages.keys())));
   errors.push(...(await collectKnipGenerateSyncErrors(root, packages)));
   errors.push(...(await collectCargoProfileErrors(root, packages)));
+  errors.push(...(await collectTsconfigErrors(root, packages.keys())));
   return errors;
 }
 

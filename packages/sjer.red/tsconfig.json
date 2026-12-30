@@ -2,6 +2,7 @@
   "extends": "astro/tsconfigs/strictest",
   "compilerOptions": {
     "ignoreDeprecations": "6.0",
+    "noUncheckedIndexedAccess": true,
     "paths": {
       "@src/*": ["./src/*"],
       "@components/*": ["./src/components/*"],

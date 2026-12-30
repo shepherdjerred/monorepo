@@ -262,7 +262,10 @@ describe("findComplianceErrors", () => {
       }),
     );
     await mkdir(`${root}/packages/new`, { recursive: true });
-    await Bun.write(`${root}/packages/new/tsconfig.json`, "{}");
+    await Bun.write(
+      `${root}/packages/new/tsconfig.json`,
+      JSON.stringify({ extends: "../../tsconfig.base.json" }),
+    );
     await Bun.write(
       `${root}/packages/new/package.json`,
       JSON.stringify({
