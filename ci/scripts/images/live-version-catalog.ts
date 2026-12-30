@@ -144,3 +144,26 @@ export async function lastSuccessfulImageReleaseCommit(
     ? commit
     : undefined;
 }
+
+/**
+ * Resolve the comparison base for `--affected`: prefer an explicit
+ * `CI_CHANGED_BASE` (such as a `merge-train/*` parent SHA) when it is a valid
+ * ancestor commit, falling back to `git merge-base origin/main HEAD`.
+ */
+export async function resolveAffectedImageBase(
+  currentCommit: string,
+  executor: LiveCatalogExecutor,
+  environment: Readonly<Record<string, string | undefined>> = Bun.env,
+): Promise<string | undefined> {
+  const changedBase = environment["CI_CHANGED_BASE"]?.trim();
+  if (
+    changedBase !== undefined &&
+    changedBase !== "" &&
+    !changedBase.startsWith("-") &&
+    (await ensureAncestor(changedBase, currentCommit, executor, false))
+  ) {
+    return changedBase;
+  }
+  const result = await executor(["git", "merge-base", "origin/main", "HEAD"]);
+  return result.exitCode === 0 ? result.stdout.trim() : undefined;
+}

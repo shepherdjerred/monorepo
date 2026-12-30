@@ -69,6 +69,7 @@ const TRAIN_HISTORY_STEPS = new Set([
   "semgrep",
   "tofu-validate",
   "train-gates",
+  "train-image-smoke",
 ]);
 
 // These producers use the checked-out files and immutable pipeline identity.

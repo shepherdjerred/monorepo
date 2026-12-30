@@ -36,6 +36,7 @@ import { scoutDesignAuditPullRequestSteps } from "#src/pipeline/lanes/scout-desi
 import { siteSteps } from "#src/pipeline/lanes/sites.ts";
 import { prGateSteps } from "#src/pipeline/lanes/pr-gates.ts";
 import { trainGatesStep } from "#src/pipeline/lanes/train-gates.ts";
+import { trainImageSmokeStep } from "#src/pipeline/lanes/train-image-smoke.ts";
 import {
   TURBO_CACHE_TOKEN,
   TURBO_REMOTE_CACHE_ENVIRONMENT,
@@ -182,7 +183,30 @@ export type PipelineInputs = {
   readonly verifyFailFast?: boolean;
   /** Verify covers every root gate. A single trusted PR needs no attribution. */
   readonly trustedSinglePrTrain?: boolean;
+  /** Enables partition-scoped Playwright gates on `merge-train/*` (EXP-214). */
+  readonly mergeTrainBrowserGateEnabled?: boolean;
+  /** Enables affected non-push Docker/AOT smoke builds on `merge-train/*` (EXP-214). */
+  readonly mergeTrainImageSmokeEnabled?: boolean;
 };
+
+function mergeTrainExtraSteps(
+  images: CiImages,
+  options: {
+    readonly mergeTrainBase: string | undefined;
+    readonly trustedSinglePrTrain: boolean;
+    readonly mergeTrainImageSmokeEnabled: boolean;
+  },
+): CiStep[] {
+  const { mergeTrainBase, trustedSinglePrTrain, mergeTrainImageSmokeEnabled } =
+    options;
+  if (mergeTrainBase === undefined) return [];
+  return [
+    ...(trustedSinglePrTrain ? [] : [trainGatesStep(images, mergeTrainBase)]),
+    ...(mergeTrainImageSmokeEnabled
+      ? [trainImageSmokeStep(images, mergeTrainBase)]
+      : []),
+  ];
+}
 
 export function buildPipelineSteps({
   stack,
@@ -197,6 +221,8 @@ export function buildPipelineSteps({
   verifyResources = TURBO_VERIFY_TIER,
   verifyFailFast = false,
   trustedSinglePrTrain = false,
+  mergeTrainBrowserGateEnabled = false,
+  mergeTrainImageSmokeEnabled = false,
 }: PipelineInputs): CiStep[] {
   const sharedEnvironment = {
     CI_CHANGED_BASE: changedBase,
@@ -250,10 +276,12 @@ export function buildPipelineSteps({
     ...tofuValidationSteps(images),
     ...tofuArchiveSteps(images),
     ...npmPackageArchiveSteps(images),
-    ...playwrightSteps(images, changedBase, true, {
+    ...playwrightSteps(images, changedBase, mergeTrainBase === undefined, {
       stack,
       mergeTrainBase,
       browserBase,
+      partitioned: true,
+      mergeTrainBrowserGateEnabled,
     }),
     ...catalogReconcileSteps(images),
     ...artifactPublicationSteps(images, sharedEnvironment),
@@ -269,9 +297,11 @@ export function buildPipelineSteps({
     // deliberately unclaimed, so the lane cannot pass here (AI-375). Operators
     // run it through reproduction/pms-runner.
     ...prGateSteps(images),
-    ...(mergeTrainBase === undefined || trustedSinglePrTrain
-      ? []
-      : [trainGatesStep(images, mergeTrainBase)]),
+    ...mergeTrainExtraSteps(images, {
+      mergeTrainBase,
+      trustedSinglePrTrain,
+      mergeTrainImageSmokeEnabled,
+    }),
   ];
 
   // Each workflow has its own container and environment. The in-step

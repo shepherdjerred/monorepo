@@ -23,6 +23,7 @@ import {
   TEST_ENGINE_INGEST_ENVIRONMENT,
   TEST_ENGINE_INGEST_TOKEN,
 } from "#src/pipeline/test-engine-ingest.ts";
+import { MERGE_TRAIN_BROWSER_PARTITION_INCLUDE } from "#src/pipeline/lanes/playwright-train-paths.ts";
 
 const BROWSER_RUNNER =
   "bun --no-install ci/scripts/selection/run-playwright.ts";
@@ -45,9 +46,10 @@ export const BROWSER_WORKFLOWS = [
  * workflow provides the tested site bundles. Each package keeps its
  * Playwright and Vitest browser-mode suites in the same partition.
  *
- * Merge trains use the same three workflows, selected only when a member
- * changes `ci/ci-playwright/**`. A new image invalidates every cached result,
- * and one pod cannot run every suite uncached within the limit (AI-2194).
+ * Merge trains use the same three partitioned workflows (without publishing
+ * site bundles). With `woodpecker-merge-train-browser-gate-enabled` on, each
+ * partition triggers on its own affected browser/console globs; with the kill
+ * switch off, all three fall back to `ci/ci-playwright/**` only (AI-2194).
  *
  * Playwright image promotion PRs and owner benchmarks keep the full browser
  * workflow. Other PRs do not run this lane.
@@ -60,26 +62,36 @@ export function playwrightSteps(
     readonly stack?: StackVerification | undefined;
     readonly mergeTrainBase?: string | undefined;
     readonly browserBase?: string | undefined;
+    readonly partitioned?: boolean | undefined;
+    readonly mergeTrainBrowserGateEnabled?: boolean | undefined;
   },
 ): CiStep[] {
-  const primary = browserStep("playwright-e2e", images, changedBase, {
-    publishArtifacts,
-    stack: verification?.stack,
+  const partitioned =
+    verification?.partitioned ??
+    (publishArtifacts || verification?.mergeTrainBase !== undefined);
+  const shared = {
     mergeTrainBase: verification?.mergeTrainBase,
     browserBase: verification?.browserBase,
+    mergeTrainBrowserGateEnabled: verification?.mergeTrainBrowserGateEnabled,
+  };
+  const primary = browserStep("playwright-e2e", images, changedBase, {
+    publishArtifacts,
+    partitioned,
+    stack: verification?.stack,
+    ...shared,
   });
-  return publishArtifacts
+  return partitioned
     ? [
         primary,
         browserStep(APPS_BROWSER_WORKFLOW, images, changedBase, {
           publishArtifacts: false,
-          mergeTrainBase: verification?.mergeTrainBase,
-          browserBase: verification?.browserBase,
+          partitioned: true,
+          ...shared,
         }),
         browserStep(MEDIA_BROWSER_WORKFLOW, images, changedBase, {
           publishArtifacts: false,
-          mergeTrainBase: verification?.mergeTrainBase,
-          browserBase: verification?.browserBase,
+          partitioned: true,
+          ...shared,
         }),
       ]
     : [primary];
@@ -111,14 +123,12 @@ function browserPartitionConfig(
   partitioned: boolean,
 ): {
   readonly label: string;
-  readonly secondary: boolean;
   readonly command: string;
   readonly historicalSource: string | undefined;
 } {
   if (key === MEDIA_BROWSER_WORKFLOW) {
     return {
       label: "playwright e2e (Media, TaskNotes and Delivery)",
-      secondary: true,
       command: `${BROWSER_RUNNER} --partition media`,
       historicalSource: `if [ ! -f ${PARTITION_MODULE} ]; then echo 'This source predates browser partitioning. The paired browser workflow runs the full selection.'; exit 0; fi`,
     };
@@ -126,7 +136,6 @@ function browserPartitionConfig(
   if (key === APPS_BROWSER_WORKFLOW) {
     return {
       label: "playwright e2e (Apps)",
-      secondary: true,
       command: `${BROWSER_RUNNER} --partition apps`,
       historicalSource: `if [ ! -f ${PARTITION_MODULE} ] || ! grep -q '"apps"' ${PARTITION_MODULE}; then echo 'This source predates the apps browser partition. The paired primary workflow runs those targets.'; exit 0; fi`,
     };
@@ -136,10 +145,22 @@ function browserPartitionConfig(
     : BROWSER_RUNNER;
   return {
     label: "playwright e2e",
-    secondary: false,
     command,
     historicalSource: undefined,
   };
+}
+
+function pullRequestIncludeFor(
+  key: BrowserWorkflowKey,
+  mergeTrainBase: string | undefined,
+  mergeTrainBrowserGateEnabled: boolean,
+): readonly string[] | undefined {
+  if (mergeTrainBase === undefined) {
+    return key === "playwright-e2e" ? ["ci/ci-playwright/**"] : undefined;
+  }
+  return mergeTrainBrowserGateEnabled
+    ? MERGE_TRAIN_BROWSER_PARTITION_INCLUDE[key]
+    : ["ci/ci-playwright/**"];
 }
 
 function browserStep(
@@ -152,6 +173,7 @@ function browserStep(
     stack,
     mergeTrainBase,
     browserBase,
+    mergeTrainBrowserGateEnabled = false,
   }: {
     publishArtifacts: boolean;
     /** Run only the primary partition when the secondary workflows are present. */
@@ -159,10 +181,18 @@ function browserStep(
     stack?: StackVerification | undefined;
     mergeTrainBase?: string | undefined;
     browserBase?: string | undefined;
+    mergeTrainBrowserGateEnabled?: boolean | undefined;
   },
 ): CiStep {
-  const { label, secondary, command, historicalSource } =
-    browserPartitionConfig(key, partitioned);
+  const { label, command, historicalSource } = browserPartitionConfig(
+    key,
+    partitioned,
+  );
+  const pullRequestInclude = pullRequestIncludeFor(
+    key,
+    mergeTrainBase,
+    mergeTrainBrowserGateEnabled,
+  );
   return {
     key,
     label,
@@ -173,11 +203,10 @@ function browserStep(
     // and bumps the @playwright/test pins, and the candidate digest is the
     // image this lane runs. Not keyed on bun.lock or package.json, which
     // would bring the lane back for most pull requests.
-    // The secondary partitions join it on merge trains, whose primary workflow
-    // runs only its own partition; a promotion PR's primary runs everything.
-    ...(secondary && mergeTrainBase === undefined
-      ? {}
-      : { pullRequestInclude: ["ci/ci-playwright/**"] }),
+    // On merge trains, each partition uses either its partition-scoped globs
+    // (when woodpecker-merge-train-browser-gate-enabled is on) or
+    // ci/ci-playwright/** alone.
+    ...(pullRequestInclude === undefined ? {} : { pullRequestInclude }),
     image: images.playwright,
     environment: {
       CI_CHANGED_BASE: changedBase,

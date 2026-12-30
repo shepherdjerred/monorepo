@@ -1,7 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
-import { MERGE_RELEASE } from "@shepherdjerred/ops-model/merge-release.ts";
 import { createApp } from "#src/app.ts";
 import { MergeTrainRejectedError } from "#src/errors.ts";
 import {
@@ -19,31 +18,18 @@ import {
   createTestSigningKeyPair,
   TEST_CATALOG_JSON,
 } from "#test-signed-request";
-
-const MERGE_BOT =
-  MERGE_RELEASE.stage === "prepared"
-    ? "shepherdjerred-merge[bot]"
-    : MERGE_RELEASE.appLogin;
-const BASE_SHA = "a".repeat(40);
-const TRAIN_SHA = "f".repeat(40);
-const PR1_SHA = "1".repeat(40);
-const PR2_SHA = "2".repeat(40);
+import {
+  BASE_SHA,
+  MERGE_BOT,
+  PR1_SHA,
+  PR2_SHA,
+  RELEASE_ONLY_SECRETS,
+  TRAIN_SHA,
+  workflowData,
+} from "./merge-train-fixtures.ts";
 
 const { publicKey, privateKey } = createTestSigningKeyPair();
 const CATALOG_JSON = TEST_CATALOG_JSON;
-
-const RELEASE_ONLY_SECRETS = [
-  "DOCKERHUB_USERNAME",
-  "DOCKERHUB_PUBLISH_TOKEN",
-  "DOCKERHUB_READ_CONFIG_JSON",
-  "NPM_TOKEN",
-  "CHARTMUSEUM_USERNAME",
-  "CHARTMUSEUM_PASSWORD",
-  "DELIVERY_ARCHIVE_PUBLISHER_ACCESS_KEY_ID",
-  "DELIVERY_ARCHIVE_PUBLISHER_SECRET_ACCESS_KEY",
-  "SEAWEEDFS_SITES_ACCESS_KEY_ID",
-  "ARGOCD_AUTH_TOKEN",
-];
 
 function trainMessage(overrides?: {
   trainId?: string;
@@ -399,13 +385,6 @@ async function signedTrainConfigs(
   const response = await app.request(await signedRequest());
   expect(response.status).toBe(200);
   return ConfigResponseSchema.parse(await response.json()).configs;
-}
-
-function workflowData(
-  configs: readonly { readonly name: string; readonly data: string }[],
-  key: string,
-): string | undefined {
-  return configs.find((item) => item.name === `.woodpecker/${key}.yaml`)?.data;
 }
 
 const APP_AUDITS = ["scout-design-audit-app-1", "scout-design-audit-app-2"];

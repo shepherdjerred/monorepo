@@ -464,7 +464,7 @@ test("rejects malformed release artifact coordinates instead of narrowing image 
   ).rejects.toThrow("Image release pipeline must be a positive safe integer");
 });
 
-test("selects affected image targets from the merge base", async () => {
+test("selects affected image targets from the merge base when CI_CHANGED_BASE is unset", async () => {
   const commands: string[][] = [];
   const executor: CommandExecutor = async (command) => {
     commands.push([...command]);
@@ -474,7 +474,11 @@ test("selects affected image targets from the merge base", async () => {
   };
 
   expect(
-    await selectedTargets({ affected: true, push: false }, "current", executor),
+    await selectedTargets(
+      { affected: true, push: false, environment: {} },
+      "current",
+      executor,
+    ),
   ).toEqual({
     targets: ["streambot"],
     fallbackReason: "",
@@ -490,10 +494,91 @@ test("selects affected image targets from the merge base", async () => {
   ]);
 });
 
+test("uses CI_CHANGED_BASE directly for --affected when it is a valid ancestor", async () => {
+  const baseSha = "a".repeat(40);
+  const headSha = "f".repeat(40);
+  const commands: string[][] = [];
+  const executor: CommandExecutor = async (command) => {
+    commands.push([...command]);
+    if (command[0] === "bun") return commandResult(0, '["tracker"]\n');
+    return commandResult(0);
+  };
+
+  expect(
+    await selectedTargets(
+      {
+        affected: true,
+        push: false,
+        environment: { CI_CHANGED_BASE: baseSha },
+      },
+      headSha,
+      executor,
+    ),
+  ).toEqual({
+    targets: ["tracker"],
+    fallbackReason: "",
+  });
+  expect(commands).toEqual([
+    ["git", "cat-file", "-e", `${baseSha}^{commit}`],
+    ["git", "merge-base", "--is-ancestor", baseSha, headSha],
+    [
+      "bun",
+      "--no-install",
+      "ci/scripts/selectors/select-image-targets.ts",
+      "--base",
+      baseSha,
+      "--reasons-out",
+      "image-selection-report.json",
+    ],
+  ]);
+});
+
+test("falls back to git merge-base when CI_CHANGED_BASE is not an ancestor", async () => {
+  const badBase = "b".repeat(40);
+  const headSha = "f".repeat(40);
+  const commands: string[][] = [];
+  const executor: CommandExecutor = async (command) => {
+    commands.push([...command]);
+    if (command[1] === "cat-file") return commandResult(1);
+    if (command[1] === "merge-base" && command[2] === "origin/main") {
+      return commandResult(0, "origin-main-base\n");
+    }
+    return commandResult(0, '["media"]\n');
+  };
+
+  expect(
+    await selectedTargets(
+      {
+        affected: true,
+        push: false,
+        environment: { CI_CHANGED_BASE: badBase },
+      },
+      headSha,
+      executor,
+    ),
+  ).toEqual({
+    targets: ["media"],
+    fallbackReason: "",
+  });
+  expect(commands).toEqual([
+    ["git", "cat-file", "-e", `${badBase}^{commit}`],
+    ["git", "merge-base", "origin/main", "HEAD"],
+    [
+      "bun",
+      "--no-install",
+      "ci/scripts/selectors/select-image-targets.ts",
+      "--base",
+      "origin-main-base",
+      "--reasons-out",
+      "image-selection-report.json",
+    ],
+  ]);
+});
+
 test("falls back to all images when target selection fails", async () => {
   expect(
     await selectedTargets(
-      { affected: true, push: false },
+      { affected: true, push: false, environment: {} },
       "current",
       targetSelectionFailureExecutor,
     ),
@@ -503,7 +588,7 @@ test("falls back to all images when target selection fails", async () => {
   });
   expect(
     await selectedTargets(
-      { affected: false, push: false },
+      { affected: false, push: false, environment: {} },
       "current",
       targetSelectionFailureExecutor,
     ),

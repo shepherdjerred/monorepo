@@ -8,6 +8,7 @@ import { TEST_IDENTITY, TEST_IMAGES, testPipelineSteps } from "#test-identity";
 import { cacheSourceSteps } from "#src/pipeline/source-cache.ts";
 import { emitWorkflow } from "#src/pipeline/emit.ts";
 import { trainGatesStep } from "#src/pipeline/lanes/train-gates.ts";
+import { trainImageSmokeStep } from "#src/pipeline/lanes/train-image-smoke.ts";
 import { publishCompactGolden } from "#src/checkout/compact-golden.ts";
 import { git, verifyObjects } from "#src/checkout/git.ts";
 import {
@@ -258,6 +259,7 @@ test("trusted trains request recent history only for checks with bounded history
   const steps = [
     ...testPipelineSteps(),
     trainGatesStep(TEST_IMAGES, TEST_IDENTITY.commit),
+    trainImageSmokeStep(TEST_IMAGES, TEST_IDENTITY.commit),
   ];
   const options = {
     enabled: true,
@@ -274,6 +276,7 @@ test("trusted trains request recent history only for checks with bounded history
     "semgrep",
     "tofu-validate",
     "train-gates",
+    "train-image-smoke",
   ];
   const pages = ["playwright-e2e", "verify"];
   const isolated = cacheSourceSteps(steps, {

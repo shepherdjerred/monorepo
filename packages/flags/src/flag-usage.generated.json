@@ -3303,7 +3303,23 @@
         "count": 1
       }
     ],
+    "woodpecker-merge-train-browser-gate-enabled": [
+      {
+        "package": "@shepherdjerred/woodpecker-config-extension",
+        "file": "packages/woodpecker-config-extension/src/performance-config.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
     "woodpecker-merge-train-first-enabled": [
+      {
+        "package": "@shepherdjerred/woodpecker-config-extension",
+        "file": "packages/woodpecker-config-extension/src/performance-config.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
+    "woodpecker-merge-train-image-smoke-enabled": [
       {
         "package": "@shepherdjerred/woodpecker-config-extension",
         "file": "packages/woodpecker-config-extension/src/performance-config.ts",
