@@ -15,4 +15,4 @@ In a beta server with Dares enabled, use `/dare text:<what they should achieve>`
 
 You can cancel before activation. Change lifecycle and progress DMs from **Dares → Settings**.
 
-See the [Dares reference](/reference/dares/) for states and confirmation rules.
+See the [Dares reference](/docs/reference/dares/) for states and confirmation rules.
