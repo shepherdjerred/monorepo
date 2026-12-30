@@ -6,6 +6,7 @@ import { parseChatGptJson } from "#src/import/chatgpt-parser.ts";
 import { parseClaudeJson } from "#src/import/claude-parser.ts";
 import {
   isAutomatedScheduledPrompt,
+  parseGeminiActivityHtml,
   parseGeminiActivityJson,
 } from "#src/import/gemini-parser.ts";
 import { createImportTestHarness } from "#src/import/import-fixtures.test-support.ts";
@@ -194,9 +195,55 @@ describe("Gemini thread grouping by details[].url and automated scheduled action
         'Automated scheduled action execution: "Daily Digest"',
       ),
     ).toBe(true);
+    expect(
+      isAutomatedScheduledPrompt(
+        'Explain "Automated scheduled action execution:" in this log',
+      ),
+    ).toBe(false);
     expect(isAutomatedScheduledPrompt("Explain Raft consensus election")).toBe(
       false,
     );
+  });
+
+  it("keeps distinct automated IDs on same timestamp/prompt and reads HTML chat URLs only from caption metadata", () => {
+    const autoRecords = [
+      makeGeminiRecord(
+        'Live Prompt <Automated scheduled action execution: "Heartbeat">',
+        "2026-01-12T08:00:00Z",
+        "Run 1",
+        { url: "https://gemini.google.com/app/000000000000aaaa" },
+      ),
+      makeGeminiRecord(
+        'Live Prompt <Automated scheduled action execution: "Heartbeat">',
+        "2026-01-12T08:00:00Z",
+        "Run 2",
+        { url: "https://gemini.google.com/app/000000000000bbbb" },
+      ),
+      makeGeminiRecord(
+        'Live Prompt <Automated scheduled action execution: "Heartbeat">',
+        "2026-01-12T08:00:00Z",
+        "URL-less 1",
+      ),
+      makeGeminiRecord(
+        'Live Prompt <Automated scheduled action execution: "Heartbeat">',
+        "2026-01-12T08:00:00Z",
+        "URL-less 2",
+      ),
+    ];
+    const autoParsed = parseGeminiActivityJson(JSON.stringify(autoRecords));
+    expect(
+      new Set(autoParsed.conversations.map((c) => c.externalId)).size,
+    ).toBe(4);
+
+    const html = [
+      '<div class="outer-cell"><div class="content-cell mdl-typography--body-1">Prompted See https://gemini.google.com/app/000000000000cccc<br>Jan 1, 2026, 1:00:00 PM UTC<br><p>One</p></div><div class="content-cell mdl-typography--caption"><a href="https://gemini.google.com/app/000000000000aaaa">Chat</a></div></div>',
+      '<div class="outer-cell"><div class="content-cell mdl-typography--body-1">Prompted Also https://gemini.google.com/app/000000000000cccc<br>Jan 3, 2026, 1:00:00 PM UTC<br><p>Two</p></div><div class="content-cell mdl-typography--caption"><a href="https://gemini.google.com/app/000000000000bbbb">Chat</a></div></div>',
+    ].join("");
+    const htmlParsed = parseGeminiActivityHtml(html);
+    expect(htmlParsed.conversations.map((c) => c.externalId)).toEqual([
+      "gemini-app-000000000000aaaa",
+      "gemini-app-000000000000bbbb",
+    ]);
   });
 
   it("separates distinct chat URLs 2m apart, merges same URL 3h apart, archives isolated Heartbeats, and uses 10m fallback for URL-less prompts", async () => {

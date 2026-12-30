@@ -221,7 +221,9 @@ export function useMessageJump(
     const target = container?.querySelector<HTMLElement>(
       `[data-msg-id="${CSS.escape(msgId)}"]`,
     );
-    if (container && target) scrollTargetInContainer(container, target, true);
+    const scroller =
+      target?.closest<HTMLElement>(".iris-transcript-scroll") ?? container;
+    if (scroller && target) scrollTargetInContainer(scroller, target, true);
     setActiveId(msgId);
     announceStatus("Jumped to message.");
     const timer = setTimeout(() => {

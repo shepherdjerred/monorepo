@@ -13,27 +13,16 @@ import {
 const FALLBACK_CLUSTER_WINDOW_MS = 10 * 60 * 1000;
 const GEMINI_APP_URL_RE = /gemini\.google\.com\/app\/([a-f0-9]+)/iu;
 
-const GeminiSafeHtmlSchema = z.object({
-  html: z.string().nullish(),
-});
-
-const GeminiSubtitleSchema = z.object({
-  name: z.string().nullish(),
-});
-
-const GeminiDetailSchema = z.object({
-  name: z.string().nullish(),
-  url: z.string().nullish(),
-});
-
 const GeminiActivityRecordSchema = z.object({
   header: z.string().nullish(),
   title: z.string().nullish(),
   time: z.string().nullish(),
   products: z.array(z.string()).nullish(),
-  safeHtmlItem: z.array(GeminiSafeHtmlSchema).nullish(),
-  subtitles: z.array(GeminiSubtitleSchema).nullish(),
-  details: z.array(GeminiDetailSchema).nullish(),
+  safeHtmlItem: z.array(z.object({ html: z.string().nullish() })).nullish(),
+  subtitles: z.array(z.object({ name: z.string().nullish() })).nullish(),
+  details: z
+    .array(z.object({ name: z.string().nullish(), url: z.string().nullish() }))
+    .nullish(),
 });
 
 type GeminiActivityRecord = z.infer<typeof GeminiActivityRecordSchema>;
@@ -69,7 +58,7 @@ export function isAutomatedScheduledPrompt(prompt: string): boolean {
   const trimmed = prompt.trim();
   return (
     /^Live Prompt\s*<Automated scheduled action/iu.test(trimmed) ||
-    /Automated scheduled action execution:/iu.test(trimmed)
+    /^<?Automated scheduled action execution:/iu.test(trimmed)
   );
 }
 
@@ -112,24 +101,19 @@ export function stripHtmlToText(html: string): string {
 }
 
 function isGeminiOrBardRecord(record: GeminiActivityRecord): boolean {
-  const header = record.header ?? "";
-  if (/gemini|bard/iu.test(header)) return true;
-  if ((record.products ?? []).some((prod) => /gemini|bard/iu.test(prod))) {
-    return true;
-  }
-  const title = record.title ?? "";
-  return /^prompted\b/iu.test(title);
+  return (
+    /gemini|bard/iu.test(record.header ?? "") ||
+    (record.products ?? []).some((prod) => /gemini|bard/iu.test(prod)) ||
+    /^prompted\b/iu.test(record.title ?? "")
+  );
 }
 
 function extractPromptFromTitle(rawTitle: string): string | null {
   const trimmed = rawTitle.trim();
-  if (trimmed === "") return null;
   const prefixMatch = /^(?:prompted|asked)\s*:?\s*/iu.exec(trimmed);
-  if (prefixMatch !== null) {
-    const rest = trimmed.slice(prefixMatch[0].length).trim();
-    return rest === "" ? null : rest;
-  }
-  return null;
+  if (prefixMatch === null) return null;
+  const rest = trimmed.slice(prefixMatch[0].length).trim();
+  return rest === "" ? null : rest;
 }
 
 function extractResponseFromRecord(record: GeminiActivityRecord): string {
@@ -230,6 +214,23 @@ function clusterUntaggedEntries(
   );
 }
 
+function buildAutomatedConversations(
+  entries: readonly GeminiTurnEntry[],
+): readonly ImportedConversation[] {
+  const seenIds = new Map<string, number>();
+  return [...entries].sort(compareGeminiEntries).map((entry) => {
+    const idSeed =
+      entry.chatId === null
+        ? `${entry.createdAt}\0${entry.prompt}`
+        : `${entry.createdAt}\0${entry.chatId}\0${entry.prompt}`;
+    const baseId = `gemini-auto-${sha256Hex(idSeed).slice(0, 32)}`;
+    const count = (seenIds.get(baseId) ?? 0) + 1;
+    seenIds.set(baseId, count);
+    const externalId = count === 1 ? baseId : `${baseId}-${String(count)}`;
+    return buildClusterConversation([entry], { externalId, archived: true });
+  });
+}
+
 function clusterGeminiEntries(
   entries: readonly GeminiTurnEntry[],
 ): readonly ImportedConversation[] {
@@ -251,12 +252,7 @@ function clusterGeminiEntries(
   }
 
   const conversations: ImportedConversation[] = [
-    ...[...automatedEntries].sort(compareGeminiEntries).map((entry) =>
-      buildClusterConversation([entry], {
-        externalId: `gemini-auto-${sha256Hex(`${entry.createdAt}\0${entry.prompt}`).slice(0, 32)}`,
-        archived: true,
-      }),
-    ),
+    ...buildAutomatedConversations(automatedEntries),
     ...[...byChatId.entries()].map(([chatId, group]) =>
       buildClusterConversation([...group].sort(compareGeminiEntries), {
         externalId: `gemini-app-${chatId}`,
@@ -362,6 +358,10 @@ function parseHtmlActivityCard(
     }
   }
 
+  const captionMatch =
+    /<div[^>]*class="[^"]*mdl-typography--caption[^"]*"[^>]*>([\s\S]*?)<\/div>/iu.exec(
+      cardHtml,
+    );
   const createdAt =
     timestampMs === null ? fallbackIso : new Date(timestampMs).toISOString();
   const response = lines.slice(responseStartIdx).join("\n").trim();
@@ -370,7 +370,7 @@ function parseHtmlActivityCard(
     response,
     createdAt,
     timestampMs: Date.parse(createdAt),
-    chatId: extractGeminiChatIdFromText(cardHtml),
+    chatId: extractGeminiChatIdFromText(captionMatch?.[1]),
     automated: isAutomatedScheduledPrompt(prompt),
   };
 }
