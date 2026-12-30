@@ -41,7 +41,7 @@
         "versionedIds": 6,
         "workspaceDeps": 23
       },
-      "reason": "Freeze packages/alert-dashboard (Hub) at its exact current live baseline (87,467 sourceLines, 460 modules, 9,363 transitivePairs, 23 workspaceDeps) so Hub cannot silently grow via 10% growing headroom while its cross-service imports are extracted."
+      "reason": "1. Requirement: freeze packages/alert-dashboard (Hub) at its current live main measurement (87,467 sourceLines, 9,363 transitivePairs, 1,915 exports) so Hub can no longer grow under the 10% growing margin (effective sourceLines ceiling drops from 95,527 to 88,341). This PR makes zero changes to packages/alert-dashboard; the baseline bump from 86,843 / 9,361 / 1,912 solely reflects already-merged main code that previously sat within the 10% growing margin and is required by check-system-budgets --write for the frozen row to pass. 2. Existing module: not applicable because this PR adds no code or modules to packages/alert-dashboard — config/system-budgets.json is the single system-budget registry checked by scripts/checks/system-budgets.ts, and packages/alert-dashboard is the existing Hub package being frozen in place. 3. Deleted in exchange: nothing in packages/alert-dashboard is deleted in this PR because this PR adds zero code to packages/alert-dashboard and strictly lowers its effective ceilings by replacing the 10% growing margin with the 1% frozen margin (~7,186 fewer allowed source lines); extraction and deletion of Hub's cross-service imports is tracked separately once the freeze prevents further drift."
     },
     "packages/analytics": {
       "mode": "growing",
