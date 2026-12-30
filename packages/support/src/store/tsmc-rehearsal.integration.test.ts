@@ -9,11 +9,10 @@ import { createMigratedTestDatabase } from "@shepherdjerred/test-postgres";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { PrismaClient } from "#prisma/client.ts";
 import { SupportStore } from "./index.ts";
-import { tsmcLegacySubmissionId } from "./tsmc-cases.ts";
-import { importTsmcHistory, inspectTsmcHistory } from "./tsmc-import.ts";
+import { prepareTsmcCases } from "./tsmc-cases.ts";
+import { importTsmcHistory, inspectTsmcHistory } from "./tsmc-history.ts";
 import { tsmcHistoryScope } from "./tsmc-migration-access.ts";
-import type { TsmcSnapshot } from "./tsmc-snapshot.ts";
-import { readTsmcHistory } from "./tsmc-source.ts";
+import { readTsmcHistory, type TsmcSnapshot } from "./tsmc-snapshot.ts";
 
 const packageRoot = path.resolve(import.meta.dirname, "../..");
 const modules = path.resolve(packageRoot, "../the-storm/plugin/modules");
@@ -165,14 +164,27 @@ test("reads only the selected server and generates the Java legacy alias", () =>
   expect(snapshot.tickets.map(({ id }) => id)).toEqual([42, 43]);
   expect(snapshot.comments.map(({ id }) => id)).toEqual([71, 72, 73, 74, 76]);
   expect(snapshot.decisions.map(({ id }) => id)).toEqual([91]);
-  const ticket = { id: 42, server: scope.server, created_ms: createdMs };
-  expect(tsmcLegacySubmissionId(ticket)).toBe(legacyId);
+  const aliases = prepareTsmcCases(snapshot);
   expect(
-    tsmcLegacySubmissionId({ ...ticket, created_ms: createdMs + 1 }),
-  ).not.toBe(legacyId);
-  expect(tsmcLegacySubmissionId({ ...ticket, server: "creative" })).not.toBe(
-    legacyId,
-  );
+    aliases.find(({ history }) => history.legacyNumber === 42)?.history
+      .privateEvidence.submissionId,
+  ).toBe(legacyId);
+  for (const changed of [
+    { created_ms: createdMs + 1 },
+    { server: "creative" },
+  ]) {
+    const changedTickets = snapshot.tickets.map((ticket) => ({
+      ...ticket,
+      ...changed,
+    }));
+    const changedAliases = prepareTsmcCases({
+      ...snapshot,
+      tickets: changedTickets,
+    });
+    expect(
+      changedAliases.map(({ history }) => history.privateEvidence.submissionId),
+    ).not.toContain(legacyId);
+  }
 });
 
 test("rejects cross-server, cross-stage and normal channel credentials", async () => {
@@ -377,7 +389,11 @@ test("rolls back an entire server snapshot when a canonical case already exists"
   const overlapping = beta.tickets.find(({ id }) => id === 43);
   if (overlapping === undefined)
     throw new Error("Missing overlapping ticket fixture");
-  const conversationId = `tsmc:survival:ticket:${tsmcLegacySubmissionId(overlapping)}`;
+  const prepared = prepareTsmcCases(beta).find(
+    ({ history }) => history.legacyNumber === overlapping.id,
+  );
+  if (prepared === undefined) throw new Error("Missing prepared fixture");
+  const { conversationId } = prepared.case;
   await db.supportCase.create({
     data: {
       product: "tsmc",

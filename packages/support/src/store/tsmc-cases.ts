@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
-import type { TsmcSnapshot, TsmcTicket } from "./tsmc-snapshot.ts";
+import type { TsmcSnapshot } from "./tsmc-snapshot.ts";
+
+type TsmcTicket = TsmcSnapshot["tickets"][number];
 
 /** Same ticket source identity as SupportTicketLinks.LegacyTicket in Java. */
-export function tsmcLegacySubmissionId(
+function tsmcLegacySubmissionId(
   ticket: Pick<TsmcTicket, "server" | "id" | "created_ms">,
 ) {
   const name = `tsmc:legacy:${ticket.server}:${String(ticket.id)}:${String(ticket.created_ms)}`;
