@@ -17,6 +17,12 @@ import {
   type RequesterHistorySchema,
   type WatchSchema,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import {
+  scoutInbound,
+  type ScoutConversationSchema,
+  type ScoutIntakeSchema,
+  type ScoutMarkReadSchema,
+} from "@shepherdjerred/ops-model/support/scout.ts";
 import type { z } from "zod";
 import {
   agentSummarySelect,
@@ -30,6 +36,7 @@ import { CaseWrites } from "./case-writes.ts";
 import { claimDelivery, updateDelivery } from "./delivery.ts";
 import { ingest, requesterGet, requesterList } from "./inbound.ts";
 import { SupportStoreError } from "./primitives.ts";
+import { scoutConversation, scoutMarkRead } from "./scout-history.ts";
 
 function searchScope(
   actor: Principal,
@@ -198,6 +205,22 @@ export class SupportStore extends CaseWrites {
   }
   requesterGet(input: z.output<typeof AdapterCaseSchema>) {
     return requesterGet(this.db, input);
+  }
+  scoutConversation(input: z.output<typeof ScoutConversationSchema>) {
+    return scoutConversation(this.db, input);
+  }
+  scoutMarkRead(input: z.output<typeof ScoutMarkReadSchema>) {
+    return scoutMarkRead(this.db, input);
+  }
+  scoutIngest(input: z.output<typeof ScoutIntakeSchema>) {
+    if (input.attachmentIds.length > 0 || input.discordAttachments.length > 0) {
+      throw new SupportStoreError(
+        "BAD_REQUEST",
+        "Send Scout screenshots through the current Scout inbox",
+      );
+    }
+    const { body, details } = scoutInbound(input);
+    return ingest(this.db, body, details);
   }
   claimDelivery(input: z.output<typeof DeliveryClaimSchema>) {
     return claimDelivery(this.db, input);
