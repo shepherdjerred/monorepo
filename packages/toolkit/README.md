@@ -579,6 +579,23 @@ and optional `summary`. Use deployed code evidence and generic topics when
 case text is restricted. The operator reviews draft text and Tracker link
 proposals in Support before any customer reply or engineering link is applied.
 
+## Golink
+
+`toolkit golink` lists, inspects, creates/updates, and deletes first-party `go/`
+short links over `@shepherdjerred/golink`'s tailnet tRPC API (`/trpc`,
+credentialless over Tailscale ingress). The service URL resolves from `--url`,
+then `GOLINK_URL`, defaulting to `https://go.tailnet-1a49.ts.net`.
+
+```bash
+toolkit golink list [--kind <manual|ingress|site|alias|shortcut>] [--q <text>] [--json]
+toolkit golink get <SHORT> [--json]
+toolkit golink upsert <SHORT> <TARGET_URL> [--json]
+toolkit golink delete <SHORT> [--json]
+```
+
+Every subcommand accepts `--url` and `--json`. Writes (`upsert` and `delete`)
+require `golink-writes-enabled` on the server.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,
