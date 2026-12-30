@@ -46,6 +46,10 @@ public final class SupportTicketClient implements SupportTickets, AutoCloseable 
     Environment(String id) {
       this.id = id;
     }
+
+    String id() {
+      return id;
+    }
   }
 
   /**
@@ -149,7 +153,7 @@ public final class SupportTicketClient implements SupportTickets, AutoCloseable 
         .createObjectNode()
         .put("product", "tsmc")
         .put("channel", "minecraft")
-        .put("environment", environment.id)
+        .put("environment", environment.id())
         .put("requesterId", settings.serverId() + ":" + playerId);
   }
 

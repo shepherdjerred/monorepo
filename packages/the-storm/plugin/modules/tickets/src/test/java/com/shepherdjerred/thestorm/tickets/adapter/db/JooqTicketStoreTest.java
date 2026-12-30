@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.result.Result;
+import com.shepherdjerred.thestorm.tickets.adapter.http.SupportImportReceipt;
+import com.shepherdjerred.thestorm.tickets.adapter.http.SupportTicketClient.Environment;
 import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.LegacyTicket;
 import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.Reconciliation;
 import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.StagedLink;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
+import com.shepherdjerred.thestorm.tickets.app.TicketConfig;
 import com.shepherdjerred.thestorm.tickets.domain.CommentDraft;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
 import com.shepherdjerred.thestorm.tickets.domain.TicketCategory;
@@ -168,7 +171,18 @@ final class JooqTicketStoreTest {
     var second = insertForLink(store, BOB, "SUP-72");
     var other = insertForLink(new JooqTicketStore(database, "other"), BOB, "SUP-73");
     var links = new JooqSupportTicketLinks(database);
-    var staged = new Reconciliation("test", List.of(first, second));
+    var digest = "a".repeat(64);
+    var config = new TicketConfig(10, "test");
+    var response =
+        """
+        {"result":{"data":{
+          "environment":"beta","server":"test","digest":"%s",
+          "ticketCount":2,"replayed":false,"links":[%s,%s]
+        }}}
+        """
+            .formatted(digest, receiptLink(first), receiptLink(second));
+    var staged = SupportImportReceipt.read(response, Environment.BETA, config, digest);
+    assertThat(staged.links()).containsExactly(first, second);
     store
         .addComment(first.ticket().number(), new CommentDraft(ALICE, false, "public"), NOW)
         .get(5, TimeUnit.SECONDS);
@@ -179,6 +193,19 @@ final class JooqTicketStoreTest {
     assertThatThrownBy(() -> new Reconciliation("test", List.of(other)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Staged Support link belongs to another server");
+    assertThatThrownBy(
+            () -> SupportImportReceipt.read(response, Environment.PRODUCTION, config, digest))
+        .hasMessage("Support import receipt does not match the reviewed server snapshot");
+    assertThatThrownBy(
+            () -> SupportImportReceipt.read(response, Environment.BETA, config, "b".repeat(64)))
+        .hasMessage("Support import receipt does not match the reviewed server snapshot");
+    assertThatThrownBy(() ->
+            SupportImportReceipt.read(
+                response.replace("\"ticketCount\":2", "\"ticketCount\":3"),
+                Environment.BETA,
+                config,
+                digest))
+        .hasMessage("Support import receipt has incomplete ticket links");
     assertThatThrownBy(() -> new StagedLink(first.ticket(), other.submissionId(), first.caseId()))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage("Support receipt has a different legacy identity");
@@ -197,6 +224,17 @@ final class JooqTicketStoreTest {
     assertThat(store.comments(first.ticket().number()).get(5, TimeUnit.SECONDS))
         .extracting(comment -> comment.staffOnly())
         .containsExactly(false, true);
+  }
+
+  private static String receiptLink(StagedLink link) {
+    return """
+    {"legacyNumber":%d,"createdMillis":%d,"submissionId":"%s","caseId":"%s"}
+    """
+        .formatted(
+            link.ticket().number(),
+            link.ticket().createdMillis(),
+            link.submissionId(),
+            link.caseId().value());
   }
 
   @Test
