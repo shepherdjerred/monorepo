@@ -1,3 +1,4 @@
+import type { Deployment } from "#generated/prisma/client.ts";
 import { DeliveryError } from "#domain/error.ts";
 import {
   deliveryWorkflowId,
@@ -16,6 +17,7 @@ import {
 } from "#infrastructure/delivery-records.ts";
 import { ACCEPTING_KINDS } from "#infrastructure/selection/source-acceptance.ts";
 import { rollbackCandidates } from "#infrastructure/selection/candidates.ts";
+import { watchAnchor, watchChain } from "./monitor.ts";
 
 type Row = {
   id: string;
@@ -26,12 +28,61 @@ type Row = {
   finishedAt: Date | null;
 };
 
+type DeploymentWithApproval = Deployment & {
+  approval: {
+    status: string;
+    actor: string | null;
+    reason: string | null;
+  } | null;
+};
+
+export type AlarmedWatchScope = {
+  anchor: Deployment;
+  deploymentIds: string[];
+};
+
 function sameSelection(left: Row, right: Row) {
   return (
     left.versionSetRevisionId === right.versionSetRevisionId &&
     left.pipelineRevisionId === right.pipelineRevisionId &&
     left.configurationId === right.configurationId
   );
+}
+
+/**
+ * Every deployment id in the alarmed watch chain (`[alarmed, ..., anchor]`),
+ * so rollback requests and hold decisions are idempotent across host
+ * retirements that carry an already-alarmed watch (W1, W2).
+ */
+export async function alarmedWatchScope(
+  database: DeliveryContext["database"],
+  alarmed: Deployment,
+): Promise<AlarmedWatchScope> {
+  const chain = await watchChain(database, alarmed);
+  return {
+    anchor: chain.at(-1) ?? alarmed,
+    deploymentIds: chain.map((entry) => entry.id),
+  };
+}
+
+/**
+ * The selection-introducing deployment behind `row` (W1). A `retire-host`
+ * changes no selection and is exempt from approval (H1), so automatic
+ * restoration never targets the retirement row itself; instead it resolves
+ * back to the watch anchor that introduced (and holds any approval for) the
+ * settled selection.
+ */
+async function selectionSource(
+  database: DeliveryContext["database"],
+  row: DeploymentWithApproval,
+): Promise<DeploymentWithApproval | null> {
+  if (row.kind !== "retire-host") return row;
+  const anchor = await watchAnchor(database, row);
+  if (anchor.kind === "retire-host") return null;
+  return database.deployment.findUnique({
+    where: { id: anchor.id },
+    include: { approval: true },
+  });
 }
 
 /** The last settled selection D9 permits, newest first; null holds the environment. */
@@ -57,28 +108,37 @@ async function restorationTarget(this: DeliveryContext, alarmed: Row) {
     orderBy: [{ finishedAt: "desc" }, { createdAt: "desc" }],
     include: { approval: true },
   });
-  return (
-    earlier.find(
-      (row) => eligible.has(row.id) && !sameSelection(row, alarmed),
-    ) ?? null
-  );
+  const seen = new Set<string>();
+  for (const row of earlier) {
+    const target = await selectionSource(this.database, row);
+    if (target?.status !== "succeeded") continue;
+    if (seen.has(target.id)) continue;
+    seen.add(target.id);
+    if (eligible.has(target.id) && !sameSelection(target, alarmed)) {
+      return target;
+    }
+  }
+  return null;
 }
 
 async function hold(
   this: DeliveryContext,
-  alarmed: Row,
+  scope: AlarmedWatchScope,
   actor: Principal,
   reason: string,
 ) {
   await this.database.$transaction(async (tx) => {
-    await lock(tx, `deployment:${alarmed.id}`);
+    await lock(tx, `deployment:${scope.anchor.id}`);
     const held = await tx.audit.findFirst({
-      where: { entityId: alarmed.id, action: "monitor.held" },
+      where: {
+        entityId: { in: scope.deploymentIds },
+        action: "monitor.held",
+      },
     });
     if (held === null)
       await audit(tx, actor, {
         action: "monitor.held",
-        entityId: alarmed.id,
+        entityId: scope.anchor.id,
         requestId: id(),
         metadata: { reason },
       });
@@ -91,7 +151,7 @@ async function hold(
  * settled selection D9 permits, authorised by a restoration approval that
  * carries the restored selection's own approver where policy requires one.
  * With no permitted candidate the environment is held for an operator.
- * Idempotent: the request id names the alarmed deployment.
+ * Idempotent: the request id and hold record name the alarmed watch anchor.
  */
 export async function requestMonitorRollback(
   this: DeliveryContext,
@@ -122,11 +182,20 @@ export async function requestMonitorRollback(
     ).definition,
   );
   if (monitor?.policy !== "automatic") return null;
+  const scope = await alarmedWatchScope(this.database, alarmed);
+  const alreadyHeld = await this.database.audit.findFirst({
+    where: {
+      entityId: { in: scope.deploymentIds },
+      action: "monitor.held",
+    },
+    select: { id: true },
+  });
+  if (alreadyHeld !== null) return null;
   const target = await restorationTarget.call(this, alarmed);
   if (target === null)
     return hold.call(
       this,
-      alarmed,
+      scope,
       actor,
       "no settled selection is a permitted rollback candidate",
     );
@@ -134,19 +203,27 @@ export async function requestMonitorRollback(
   if (env.approvalPolicy === "required" && grant?.status !== "granted")
     return hold.call(
       this,
-      alarmed,
+      scope,
       actor,
       `restoration target ${target.id} was never approved`,
     );
+  const existingRequest = await this.database.request.findFirst({
+    where: {
+      id: {
+        in: scope.deploymentIds.map((entry) => `monitor/${entry}/rollback`),
+      },
+    },
+    select: { id: true },
+  });
   const deployment = await createDeployment.call(
     this,
     {
-      requestId: `monitor/${alarmed.id}/rollback`,
+      requestId: existingRequest?.id ?? `monitor/${scope.anchor.id}/rollback`,
       environmentId: env.id,
       expectedGeneration: env.generation,
       kind: "rollback",
       selectionDeploymentId: target.id,
-      message: `Automatic rollback after ${alarmed.id} alarmed`,
+      message: `Automatic rollback after ${scope.anchor.id} alarmed`,
     },
     actor,
     true,

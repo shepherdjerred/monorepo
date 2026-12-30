@@ -727,14 +727,19 @@ test("a chain of host retirements keeps the original watch (W1)", async () => {
   expect(await suite.delivery.watchingMonitors()).toMatchObject([
     { deploymentId: second.id, acceptedAt: acceptedAt.toISOString() },
   ]);
-  // Observations stay the evidence of the retirement that took them (V3).
+  // Observations stay attached to the retirement that recorded them (V3),
+  // while monitor status spans the carried watch across host retirements (W1).
   expect(
     await suite.delivery.monitorStatus(accepted.environmentId),
   ).toMatchObject({
-    deploymentId: second.id,
+    deploymentId: first.id,
     claimedAt: claimedAt.toISOString(),
     state: "watching",
-    observations: 0,
+    observations: 1,
+    latestObservation: {
+      deploymentId: first.id,
+      outcome: "watching",
+    },
   });
   const { observation: alarmed } = await suite.delivery.observeMonitor(
     second.id,
@@ -742,6 +747,46 @@ test("a chain of host retirements keeps the original watch (W1)", async () => {
     testExecutor,
   );
   expect(alarmed.outcome).toBe("alarmed");
+  expect(
+    await suite.delivery.monitorStatus(accepted.environmentId),
+  ).toMatchObject({
+    deploymentId: second.id,
+    claimedAt: claimedAt.toISOString(),
+    state: "alarmed",
+    observations: 2,
+    latestObservation: {
+      deploymentId: second.id,
+      outcome: "alarmed",
+    },
+  });
+});
+
+test("a host retirement after an alarmed watch preserves the anchor's observations in monitorStatus", async () => {
+  const { workerA, workerC, accepted } = await watchingPool();
+  const { observation: fired } = await suite.delivery.observeMonitor(
+    accepted.id,
+    observation([sinceClaim]),
+    testExecutor,
+  );
+  expect(fired.outcome).toBe("alarmed");
+  const retired = await retire(workerA, workerC.buildId);
+  expect(retired).toMatchObject({
+    previousAcceptedDeploymentId: accepted.id,
+    monitorState: "alarmed",
+  });
+  expect(
+    await suite.delivery.monitorStatus(accepted.environmentId),
+  ).toMatchObject({
+    deploymentId: accepted.id,
+    claimedAt: claimedAt.toISOString(),
+    state: "alarmed",
+    observations: 1,
+    latestObservation: {
+      deploymentId: accepted.id,
+      outcome: "alarmed",
+      alarms: [expect.objectContaining({ alertname: "TemporalWorkerErrors" })],
+    },
+  });
 });
 
 test("an accepted retirement from before model v2 anchors its own unmonitored watch", async () => {

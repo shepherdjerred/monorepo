@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { App, Chart } from "cdk8s";
 import { parseAllDocuments } from "yaml";
 import { z } from "zod";
+import { createAlloyApp } from "./alloy.ts";
 import {
   ALLOY_GATEWAY_CONFIG,
   createAlloyGatewayApp,
@@ -10,6 +11,11 @@ import {
 const PortSchema = z.looseObject({ name: z.string(), port: z.number() });
 const EnvSchema = z.looseObject({ name: z.string() });
 
+const ImageValuesSchema = z.object({
+  tag: z.string(),
+  digest: z.string(),
+});
+
 const ApplicationSchema = z.object({
   kind: z.literal("Application"),
   metadata: z.object({ name: z.literal("alloy-gateway") }),
@@ -17,10 +23,25 @@ const ApplicationSchema = z.object({
     source: z.object({
       helm: z.object({
         valuesObject: z.object({
+          image: ImageValuesSchema,
           alloy: z.object({
             extraPorts: z.array(PortSchema),
             extraEnv: z.array(EnvSchema),
           }),
+        }),
+      }),
+    }),
+  }),
+});
+
+const AlloyImageApplicationSchema = z.object({
+  kind: z.literal("Application"),
+  metadata: z.object({ name: z.enum(["alloy", "alloy-gateway"]) }),
+  spec: z.object({
+    source: z.object({
+      helm: z.object({
+        valuesObject: z.object({
+          image: ImageValuesSchema,
         }),
       }),
     }),
@@ -167,5 +188,27 @@ describe("Alloy gateway stateless Tempo forwarder", () => {
         (entry) => entry.name,
       ),
     ).toEqual(["PROMETHEUS_WRITE_TOKEN"]);
+  });
+
+  it("splits grafana/alloy tag and digest for both alloy and alloy-gateway so app.kubernetes.io/version stays a valid label", () => {
+    const app = new App();
+    const chart = new Chart(app, "test-alloy-images");
+    createAlloyApp(chart);
+    createAlloyGatewayApp(chart);
+    const applications = parseAllDocuments(app.synthYaml())
+      .map((document) =>
+        AlloyImageApplicationSchema.safeParse(document.toJS() as unknown),
+      )
+      .flatMap((result) => (result.success ? [result.data] : []));
+    expect(applications.map((item) => item.metadata.name).toSorted()).toEqual([
+      "alloy",
+      "alloy-gateway",
+    ]);
+    for (const application of applications) {
+      const { tag, digest } = application.spec.source.helm.valuesObject.image;
+      expect(tag).not.toContain("@");
+      expect(tag).not.toContain(":");
+      expect(digest).toMatch(/^sha256:[a-f0-9]{64}$/u);
+    }
   });
 });

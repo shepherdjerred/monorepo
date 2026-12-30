@@ -75,6 +75,8 @@ export const SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS: Readonly<
   "sjer-red": "Static site, rebuilt from the repository",
   "statically-typed": "Static site, rebuilt from the repository",
   "stocks-sjer-red": "Static site, rebuilt from the repository",
+  "streambot-voice-captures":
+    "Ephemeral Streambot voice-path diagnostic captures (90-day lifecycle expiry; intentionally not backed up offsite)",
   "tempo-traces":
     "Short-lived Tempo trace blocks (~25 GiB/day; compactor-managed retention)",
   "test-engine":

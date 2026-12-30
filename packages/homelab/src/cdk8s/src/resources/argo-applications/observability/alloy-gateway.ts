@@ -18,8 +18,8 @@ import { PROMETHEUS_GATEWAY_PORT } from "@shepherdjerred/homelab/cdk8s/src/resou
 import type { HelmValuesForChart } from "@shepherdjerred/homelab/cdk8s/src/misc/typed-helm-parameters.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 import {
-  catalogPin,
   chartRevision,
+  imageDigest,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 /** OTLP/HTTP metrics port published on the tailnet as `otlp-metrics`. */
@@ -198,9 +198,7 @@ export function createAlloyGatewayApp(chart: Chart) {
   const monitoringAuth = createAlloyGatewayResources(chart);
 
   const alloyGatewayValues: HelmValuesForChart<"alloy"> = {
-    image: {
-      tag: catalogPin("grafana/alloy"),
-    },
+    image: imageDigest("grafana/alloy"),
     // Deterministic resource/Service names regardless of helm fullname logic:
     // producers address http://alloy-gateway.alloy-gateway.svc.cluster.local:4318.
     fullnameOverride: "alloy-gateway",

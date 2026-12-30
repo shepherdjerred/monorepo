@@ -21,6 +21,9 @@
 # armed-and-petted-by-something-other-than-machined watchdog won't correctly fire when
 # machined itself starves.
 # See the original investigation.
+# Note: `iTCO_vendor_support` is intentionally omitted — it is not built into
+# the Talos kernel, so declaring it causes KernelModuleSpecController to log a
+# modprobe failure every 60s. `iTCO_wdt` alone drives `/dev/watchdog0`.
 machine:
   kernel:
     modules:
@@ -28,7 +31,6 @@ machine:
         parameters:
           - heartbeat=60
           - nowayout=1
-      - name: iTCO_vendor_support
 ---
 apiVersion: v1alpha1
 kind: WatchdogTimerConfig

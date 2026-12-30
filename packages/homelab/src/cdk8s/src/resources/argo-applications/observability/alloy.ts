@@ -11,8 +11,8 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { helmApplication } from "@shepherdjerred/homelab/cdk8s/src/misc/argo/application.ts";
 import {
-  catalogPin,
   chartRevision,
+  imageDigest,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/image-pins.ts";
 
 // Grafana Alloy River config: eBPF-sample every pod on the local node kernel-side
@@ -120,9 +120,7 @@ export function createAlloyApp(chart: Chart) {
   createAlloyNetworkPolicy(chart);
 
   const alloyValues: HelmValuesForChart<"alloy"> = {
-    image: {
-      tag: catalogPin("grafana/alloy"),
-    },
+    image: imageDigest("grafana/alloy"),
     controller: {
       type: "daemonset",
       // eBPF reads host PIDs from /proc; share the host PID namespace.

@@ -188,13 +188,15 @@ describe("SeaweedFS backup to Backblaze", () => {
       "private-sjer-red",
       "public-sjer-red",
       "scout-prod",
-      "streambot-voice-captures",
       "tracker-attachments",
     ]) {
       expect(Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)).not.toContain(
         bucket,
       );
     }
+    expect(Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)).toContain(
+      "streambot-voice-captures",
+    );
     expect(Object.keys(SEAWEEDFS_BACKUP_EXCLUDED_BUCKETS)).toContain(
       "tempo-traces",
     );

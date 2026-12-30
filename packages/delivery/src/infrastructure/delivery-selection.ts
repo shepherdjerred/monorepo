@@ -6,7 +6,10 @@ import {
 } from "#shared/model/record-contract.ts";
 import { audit, lock, wire } from "./delivery-records.ts";
 import type { DeliveryContext } from "./delivery-context.ts";
-import { requestMonitorRollback } from "./monitor/restoration.ts";
+import {
+  alarmedWatchScope,
+  requestMonitorRollback,
+} from "./monitor/restoration.ts";
 import { openAutomaticRecoveryIntents } from "./execution/auto-recovery.ts";
 import { id, automaticTarget, type Transaction } from "./delivery-data.ts";
 import { reconcilePlatform } from "./platform/selection.ts";
@@ -147,12 +150,26 @@ async function restoreAlarmed(
       environmentId: { in: enabledEnvironments },
       acceptedBy: { some: {} },
     },
-    select: { id: true },
   })) {
-    const asked = await this.database.request.findUnique({
-      where: { id: `monitor/${alarmed.id}/rollback` },
-    });
-    if (asked !== null) continue;
+    const { deploymentIds } = await alarmedWatchScope(this.database, alarmed);
+    const [asked, held] = await Promise.all([
+      this.database.request.findFirst({
+        where: {
+          id: {
+            in: deploymentIds.map((entry) => `monitor/${entry}/rollback`),
+          },
+        },
+        select: { id: true },
+      }),
+      this.database.audit.findFirst({
+        where: {
+          entityId: { in: deploymentIds },
+          action: "monitor.held",
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (asked !== null || held !== null) continue;
     try {
       const rollback = await requestMonitorRollback.call(
         this,
