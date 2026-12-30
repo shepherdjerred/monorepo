@@ -61,6 +61,7 @@ Monorepo workflows:
   alerts <list|show>           Query the durable alert ledger
   mail <list|show|retry|cancel> Inspect, retry, or cancel Mail outbox messages
   golink <list|get|upsert|delete> Manage first-party go/ short links
+  charts <list|show|summary|yank|unyank> Inspect and manage first-party Helm charts
   ops summary [--needs-me]     Summarize the homelab ops snapshot
   scout ops <ACTION>           Operate Scout's durable pipeline without a browser
   promotion <ACTION> [TARGET]  Operate The Storm promotion agents and posting history

@@ -598,6 +598,25 @@ toolkit golink delete <SHORT> [--json]
 Every subcommand accepts `--url` and `--json`. Writes (`upsert` and `delete`)
 require `golink-writes-enabled` on the server.
 
+## Charts
+
+`toolkit charts` inspects and manages first-party Helm chart releases hosted by
+`@shepherdjerred/charts`. The service URL resolves from `--url`, then
+`CHARTS_URL`, defaulting to `https://charts.tailnet-1a49.ts.net`.
+
+```bash
+toolkit charts list [--query <text>] [--json]
+toolkit charts show <NAME> [VERSION] [--json]
+toolkit charts summary [--json]
+toolkit charts yank <NAME> <VERSION> [--reason <text>] [--execute] [--force] [--json]
+toolkit charts unyank <NAME> <VERSION> [--execute] [--json]
+```
+
+Every subcommand accepts `--url` and `--json`. `yank` and `unyank` default to
+dry-run (`dryRun: true`); pass `--execute` (or `--no-dry-run`) to apply the
+mutation, and provide the dedicated Bearer token in `CHARTS_YANK_TOKEN`
+(separate from the upload Basic Auth credential).
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,
