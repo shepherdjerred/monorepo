@@ -4,6 +4,7 @@ import {
   createPrismaErrorsRepository,
 } from "#infrastructure/db.ts";
 import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";
+import { createMentionsClient } from "#infrastructure/mentions-client.ts";
 import { createErrorsMetrics } from "#infrastructure/telemetry.ts";
 import { createTrackerIssueClient } from "#infrastructure/tracker-client.ts";
 import { createAdminServer } from "#server/admin-app.ts";
@@ -69,10 +70,20 @@ const trackerClient = useFixture
         Bun.env["TRACKER_PUBLIC_URL"]?.trim() ?? DEFAULT_TRACKER_BASE_URL,
     });
 
+const fetchMentions = useFixture
+  ? undefined
+  : createMentionsClient({
+      trackerApiUrl:
+        Bun.env["TRACKER_API_URL"]?.trim() ??
+        "http://tracker.tracker.svc.cluster.local:7351",
+      incidentsApiUrl: Bun.env["INCIDENTS_API_URL"]?.trim(),
+    });
+
 const metrics = createErrorsMetrics();
 const adminServer = createAdminServer({
   repo,
   trackerClient,
+  fetchMentions,
   trackerCreationEnabled: () => Promise.resolve(true),
   ingestEnabled: () => Promise.resolve(true),
   consolePublicOrigin,

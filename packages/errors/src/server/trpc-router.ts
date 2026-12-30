@@ -43,6 +43,10 @@ import {
   EventDetailSchema,
   EventListResponseSchema,
 } from "#shared/event-contract.ts";
+import {
+  IssueMentionsInputSchema,
+  IssueMentionsResponseSchema,
+} from "#shared/mentions-contract.ts";
 
 /** The scope the machine token carries; every mutation needs it. */
 export const ERRORS_WRITE_SCOPE = "errors:write";
@@ -171,6 +175,20 @@ export const errorsRouter = router({
       .query(async ({ ctx, input: { id, ...page } }) =>
         found(await ctx.deps.repo.listEvents(id, page), "Issue not found."),
       ),
+    mentions: publicProcedure
+      .input(IssueMentionsInputSchema)
+      .output(IssueMentionsResponseSchema)
+      .query(async ({ ctx, input }) => {
+        const issue = found(
+          await ctx.deps.repo.getIssue(input.id),
+          "Issue not found.",
+        );
+        const ref = issue.identifier;
+        if (ref === undefined || ctx.deps.fetchMentions === undefined) {
+          return { ref: ref ?? issue.id, items: [], sources: [] };
+        }
+        return ctx.deps.fetchMentions(ref, input.limit);
+      }),
     updateState: writeProcedure
       .input(UpdateIssueStateRequestSchema)
       .output(IssueDetailSchema)

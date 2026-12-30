@@ -270,16 +270,16 @@
     "packages/errors": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 14309,
-        "modules": 71,
-        "transitivePairs": 867,
-        "edgesPerModule": 3.39,
-        "exports": 412,
+        "sourceLines": 16085,
+        "modules": 77,
+        "transitivePairs": 997,
+        "edgesPerModule": 3.49,
+        "exports": 434,
         "entryPoints": 3,
         "versionedIds": 2,
         "workspaceDeps": 14
       },
-      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3a) compiles packages/errors into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) and @shepherdjerred/console-server (verifyConsoleSpaSmoke) rather than duplicating migration or SPA smoke logic; src/server/smoke.ts only wires errors-specific dual-listener (admin + ingest) probes and PrismaClient instantiation that no shared module can own. 3. Deleted in exchange: deleted ci/scripts/images/smoke/errors-postgres.ts, the throwaway PostgreSQL smoke stage in packages/errors/Dockerfile, and the inline errors probe script in ci/scripts/images/smoke-app-in-image.ts."
+      "reason": "1. Requirement: Plan v5 D22b read-time 'Mentioned in' backlinks on Errors issues keyed by ERR-N short IDs (issues.mentions tRPC query, bounded localOnly=1 Tracker/Incidents backlink fetch with partial-failure unavailable reporting, and issue detail UI). 2. Existing modules: reuses @shepherdjerred/console-client (EntityChip, RichText) and @shepherdjerred/console-ui (Banner, Chip, Section, State) for rendering; no shared cross-package HTTP backlink fetcher exists without coupling errors to Tracker/Incidents internals, so src/infrastructure/mentions-client.ts holds only the bounded localOnly=1 fetch and merge adapter. 3. Deleted in exchange: nothing deleted in packages/errors because read-time backlink evaluation avoids adding a write-time link table/migration, and packages/errors entered this PR at 15712/15739 sourceLines (27 lines of headroom)."
     },
     "packages/experiments": {
       "mode": "growing",
