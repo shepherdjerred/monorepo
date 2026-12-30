@@ -281,6 +281,9 @@ export async function bootAlertDashboardServer() {
     digests,
     reports,
     opsIngestToken: config.OPS_INGEST_TOKEN,
+    ...(config.SUPPORT_HUB_TOKEN === undefined
+      ? {}
+      : { supportToken: config.SUPPORT_HUB_TOKEN }),
     ciDashboard: {
       repository: ciRepository,
       enabled: ciDashboardEnabled,

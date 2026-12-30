@@ -49,12 +49,17 @@
     "voice:keywords:generate": "bun run scripts/voice-keywords-generate.ts",
     "e2e:local": "bun run e2e/local.ts",
     "typecheck": "bun --no-install run tsrs --noEmit && bun --no-install run tsrs --project src/web/client/tsconfig.json --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && stylelint --max-warnings 0 \"src/**/*.css\"",
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/streambot:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t streambot:dev -f Dockerfile ../..",
     "docker:build:smoke": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/streambot:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --target smoke --load -t streambot:smoke -f Dockerfile ../..",
     "smoke": "bun run scripts/smoke.ts",
     "ytmusic:probe": "bun scripts/ytmusic-probe.ts",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "stylelint": {
+    "extends": [
+      "stylelint-config-recommended"
+    ]
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1001.0",
@@ -73,6 +78,7 @@
     "@shepherdjerred/analytics-client": "workspace:*",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/discord-stream-lifecycle": "workspace:*",
     "@shepherdjerred/discord-user-gateway": "workspace:*",
     "@shepherdjerred/discord-video-stream": "workspace:*",
@@ -98,6 +104,7 @@
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
+    "@shepherdjerred/support": "workspace:*",
     "@types/bun": "1.5.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -106,6 +113,8 @@
     "@vitest/coverage-istanbul": "5.1.2",
     "openai": "7.65.0",
     "playwright": "1.65.2",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
     "tsrs": "catalog:",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",

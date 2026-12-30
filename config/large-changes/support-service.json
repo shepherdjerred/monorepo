@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "The first publishable Support image needs its PostgreSQL schema, validated case and delivery contracts, operator inbox, and image registration together. A database-only release could neither serve operator health nor let operators review scoped drafts; a UI-only release would have no durable case state. The Toolkit fixture exercises the service contract from a caller without needing a live deployment. The private image repository was registered separately, production activation is a separate release, and the Media, Scout, and TSMC adapter changes are retained separately from this service release.",
+  "addedSourceLines": 6578,
+  "createdWorkspaces": ["packages/support"],
+  "checks": {
+    "bun run verify": {
+      "result": "The six-package scoped run passed all 80 tasks before removing the dormant TSMC adapter. A rerun after the TSMC split passed 79 tasks, including Support tests. Two unchanged Toolkit fleet heartbeat tests reached their five-second timeouts in the full Toolkit test group. An unfiltered run exited 127 in the unrelated Resume build because this host lacks xelatex."
+    },
+    "bun run verify:extended": {
+      "result": "Ran the Support PostgreSQL integration tests with a disposable database and focused Streambot adapter tests. The nightly runs the complete extended tier."
+    },
+    "bun run e2e:affected": {
+      "result": "Passed five Support Chromium tests, exercised the real local database from the operator browser at desktop and mobile sizes, and verified Streambot's report form and requester history against fixtures. The mobile reply review test also verified that a subsequent agent draft appears in the same open case. A Chromium Hub fixture displayed the Support tile at desktop size and opened its inspector at mobile size. The four Hub Home Playwright layout cases passed at desktop and phone widths with live updates enabled."
+    }
+  }
+}

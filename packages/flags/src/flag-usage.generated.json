@@ -2447,6 +2447,14 @@
         "count": 1
       }
     ],
+    "support-replies-enabled": [
+      {
+        "package": "@shepherdjerred/support",
+        "file": "packages/support/src/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "tasknotes-voice-notes-enabled": [
       {
         "package": "tasknotes-server",

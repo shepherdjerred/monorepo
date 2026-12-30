@@ -494,6 +494,14 @@ gate. Pause, resume, and play-now also respect the existing assistant gate.
 See the [web remote explanation](../docs/wiki/src/content/docs/explanation/streambot-web-remote.md)
 and [activation guide](../docs/wiki/src/content/docs/how-to/enable-streambot-web-remote.md).
 
+When the Support connection is configured, signed-in users can open **Support**
+in the remote to file a report or see replies to their own cases. Attaching
+playback context is optional and includes only the item's opaque reference
+and playback position. Streambot sends requests using its
+`SUPPORT_STREAMBOT_TOKEN` credential. The default connection goes to the
+in-cluster Support service. For local development, pair the token with a
+`SUPPORT_URL` override.
+
 The assistant adds pause, resume, restart, previous, play-now, richer subtitle
 selection, favorites, saved queues, “my usual,” and local-series continuation.
 The matching slash groups are `/stream playback`, `/stream history`, and

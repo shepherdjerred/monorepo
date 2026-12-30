@@ -3,6 +3,23 @@ import {
   type WebRoom,
 } from "@shepherdjerred/streambot/web/shared/contracts.ts";
 
+export function discordFixtureFetch(
+  guilds: readonly { id: string }[],
+  user: { readonly id: string; readonly username: string },
+): typeof fetch {
+  return Object.assign(
+    (target: string | URL | Request) => {
+      const url = target instanceof Request ? target.url : target.toString();
+      if (url.endsWith("/oauth2/token"))
+        return Promise.resolve(Response.json({ access_token: "fixture-only" }));
+      return url.endsWith("/users/@me/guilds")
+        ? Promise.resolve(Response.json(guilds.map(({ id }) => ({ id }))))
+        : Promise.resolve(Response.json(user));
+    },
+    { preconnect: fetch.preconnect },
+  );
+}
+
 /** Reads `GET /api/room` as the signed-in viewer, the way the remote does. */
 export function roomReader(
   handler: (request: Request) => Promise<Response>,

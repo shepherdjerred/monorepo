@@ -67,6 +67,12 @@ function browserConfigFromEnv(env: Record<string, string | undefined>) {
   };
 }
 
+function supportConfigFromEnv(env: EnvLookup) {
+  const token = str(env["SUPPORT_STREAMBOT_TOKEN"]);
+  const url = str(env["SUPPORT_URL"]);
+  return token === undefined && url === undefined ? undefined : { token, url };
+}
+
 export function loadConfig(env: EnvLookup = Bun.env): Config {
   const raw = {
     scheduling:
@@ -81,6 +87,7 @@ export function loadConfig(env: EnvLookup = Bun.env): Config {
       str(env["PLEX_TOKEN"]) === undefined
         ? undefined
         : { baseUrl: str(env["PLEX_BASE_URL"]), token: str(env["PLEX_TOKEN"]) },
+    support: supportConfigFromEnv(env),
     web:
       str(env["WEB_PUBLIC_ORIGIN"]) === undefined &&
       str(env["DISCORD_CLIENT_SECRET"]) === undefined

@@ -339,48 +339,42 @@ async function main(): Promise<void> {
           playbackAvailable ? schedules : undefined,
           sports,
         );
-  const web =
-    config.web === undefined
-      ? undefined
-      : await startWebServer({
-          bootstrap: config.web,
-          bugsink,
-          stateDir: config.state.dir,
-          applicationId: () => commandBot.web.webApplicationId(),
-          plexPostersEnabled,
-          playback: {
-            ...(schedules === undefined ? {} : { schedules }),
-            music,
-            musicSearch: createMusicSearchProviders(
-              {
-                "youtube-music": new YouTubeMusicProvider(),
-                musicbrainz: new MusicBrainzProvider(musicCatalog),
-              },
-              musicSearchProviderName,
-            ),
-            expandPlaylist: (url, signal, progress) =>
-              expandPlaylist(config, url, signal, progress),
-            expandPlaylistWithMetadata: (url, signal) =>
-              expandPlaylistWithMetadata(config, url, signal),
-            sessions,
-            bot: commandBot.web,
-            featureGate: mediaFeatureGate,
-            webEnabled: webUiEnabled,
-            catalog: webCatalog,
-            announce: (channelId, message) =>
-              commandBot.announce(channelId, message),
-            commands: {
-              config,
-              library: () => library,
-              discovery,
-              history,
-              sports,
-              featureGate: mediaFeatureGate,
-              resolvePlaySource: (source, signal) =>
-                resolveSource(config, source, signal, { sportsResolver, lol }),
-            },
-          },
-        });
+  const web = await startWebServer(config, {
+    bugsink,
+    applicationId: () => commandBot.web.webApplicationId(),
+    plexPostersEnabled,
+    playback: {
+      ...(schedules === undefined ? {} : { schedules }),
+      music,
+      musicSearch: createMusicSearchProviders(
+        {
+          "youtube-music": new YouTubeMusicProvider(),
+          musicbrainz: new MusicBrainzProvider(musicCatalog),
+        },
+        musicSearchProviderName,
+      ),
+      expandPlaylist: (url, signal, progress) =>
+        expandPlaylist(config, url, signal, progress),
+      expandPlaylistWithMetadata: (url, signal) =>
+        expandPlaylistWithMetadata(config, url, signal),
+      sessions,
+      bot: commandBot.web,
+      featureGate: mediaFeatureGate,
+      webEnabled: webUiEnabled,
+      catalog: webCatalog,
+      announce: (channelId, message) => commandBot.announce(channelId, message),
+      commands: {
+        config,
+        library: () => library,
+        discovery,
+        history,
+        sports,
+        featureGate: mediaFeatureGate,
+        resolvePlaySource: (source, signal) =>
+          resolveSource(config, source, signal, { sportsResolver, lol }),
+      },
+    },
+  });
   logger.info("streambot ready");
 
   let shuttingDown = false;

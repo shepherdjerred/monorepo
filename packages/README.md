@@ -50,6 +50,8 @@ hold only scoped invariants that agents must keep in context.
 | [finance](finance/) | Finance (web, bun) |
 | [mailbox](mailbox/) | Mailbox (web, bun) |
 
+| [support](support/) | Support (console, bun) |
+
 ## Discord streaming
 
 | Package                                               | Description                                                                     |

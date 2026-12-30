@@ -40,7 +40,8 @@
         "orange",
         "antispam",
         "finance",
-        "mailbox"
+        "mailbox",
+        "support"
       ]
     },
     "infra": {
@@ -522,6 +523,19 @@
       ],
       "cache-from": [
         "type=registry,ref=docker.io/shepherdjerred/mailbox:buildcache"
+      ],
+      "cache-to": []
+    },
+    "support": {
+      "inherits": [
+        "_app"
+      ],
+      "dockerfile": "packages/support/Dockerfile",
+      "tags": [
+        "support:dev"
+      ],
+      "cache-from": [
+        "type=registry,ref=docker.io/shepherdjerred/support:buildcache"
       ],
       "cache-to": []
     },

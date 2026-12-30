@@ -25,6 +25,7 @@ export const MeSchema = z.strictObject({
   user: IdentitySchema,
   guilds: z.array(GuildSchema),
   csrfToken: z.string(),
+  supportAvailable: z.boolean().optional(),
   /** Random pseudonym for usage analytics; `null` only when the id store is full. */
   analyticsId: z.uuid().nullable(),
   /**

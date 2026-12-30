@@ -33,7 +33,8 @@
     "orange": "@shepherdjerred/orange",
     "antispam": "@shepherdjerred/antispam",
     "finance": "@shepherdjerred/finance",
-    "mailbox": "@shepherdjerred/mailbox"
+    "mailbox": "@shepherdjerred/mailbox",
+    "support": "@shepherdjerred/support"
   },
   "infrastructure": [
     "buildkitd",

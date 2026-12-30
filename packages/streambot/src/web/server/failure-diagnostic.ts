@@ -64,6 +64,7 @@ const ENDPOINTS = new Set([
   "/api/auth/discord/callback",
   "/api/auth/logout",
   "/api/me",
+  "/api/support",
   "/api/commands",
   "/api/subtitles",
   "/api/room",

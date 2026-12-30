@@ -103,6 +103,12 @@ export const CONSOLES: readonly ConsoleDefinition[] = [
     kind: "typescript",
   },
   {
+    id: "support",
+    label: "Support",
+    directory: "packages/support",
+    kind: "typescript",
+  },
+  {
     id: "console-ui",
     label: "console-ui",
     directory: "packages/console-ui",

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: support
+description: "Support"
+type: application
+version: "$version"
+appVersion: "$appVersion"

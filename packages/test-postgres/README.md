@@ -1,6 +1,6 @@
 # `@shepherdjerred/test-postgres`
 
-Shared local PostgreSQL 18 test harness for monorepo packages (`delivery`, `golink`, `media`, `scout-for-lol`, `tasknotes-server`, and `tracker`).
+Shared local PostgreSQL 18 test harness for monorepo packages, including Delivery, Go Link, Media, Scout, Support, TaskNotes, and Tracker.
 
 ## Responsibilities
 

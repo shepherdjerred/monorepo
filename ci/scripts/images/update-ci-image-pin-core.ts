@@ -22,9 +22,8 @@ const devTargets = (
 ): readonly PlaywrightPackageTarget[] =>
   paths.map((path) => ({ path, section: "devDependencies", dependency }));
 
-// Any manifest pinning a Playwright client exactly must be listed here so image
-// promotions keep every package's `Page` types in lockstep (the workspace
-// coverage test rejects unlisted exact pins).
+// List every exact Playwright pin here so image promotions keep the workspace's
+// `Page` types in lockstep. The coverage test rejects unlisted exact pins.
 export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
   {
     path: "packages/arcade/packages/backend/package.json",
@@ -74,6 +73,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/security/package.json",
     "packages/storm-livemap/package.json",
     "packages/streambot/package.json",
+    "packages/support/package.json",
     "packages/tracker/package.json",
   ]),
 ];
@@ -390,15 +390,14 @@ export function serializedState(state: CiImagePinState): string {
 }
 
 export function playwrightVersionFromDockerfile(source: string): string {
-  const versions = [...source.matchAll(PLAYWRIGHT_IMAGE_PATTERN)].map(
-    (match) => match[1],
-  );
-  if (versions.length !== 1 || versions[0] === undefined) {
+  const matches = [...source.matchAll(PLAYWRIGHT_IMAGE_PATTERN)];
+  const version = matches[0]?.[1];
+  if (version === undefined || matches.length !== 1) {
     throw new Error(
       "ci-playwright Dockerfile must contain exactly one immutable official Playwright noble image",
     );
   }
-  return versions[0];
+  return version;
 }
 
 export function parsePlaywrightVersionFile(source: string): string {

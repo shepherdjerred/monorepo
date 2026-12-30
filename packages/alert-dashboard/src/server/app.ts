@@ -35,6 +35,7 @@ import { opsErrorResponse, registerOpsRoutes } from "#server/ops-routes";
 import { reportRequestFailure } from "#server/platform/error-reports";
 import { mountModules, type ServerModule } from "#server/platform/module";
 import { registerReportRoutes } from "#server/report-routes";
+import { registerSupportRoutes } from "#server/support-routes";
 import {
   createSearchHandlers,
   registerSearchRoutes,
@@ -57,6 +58,7 @@ type AppOptions = {
   digests: DigestService;
   reports: ReportService;
   opsIngestToken: string;
+  supportToken?: string;
   ciDashboard?: CiDashboardOptions;
   /** The live grouping flag; the declared default applies when left out. */
   hubGraphsEnabled?: () => Promise<boolean>;
@@ -232,6 +234,7 @@ export function createApp(options: AppOptions): Hono {
   app.all("/trpc/*", handleTrpc);
 
   registerOpsRoutes(app, options);
+  registerSupportRoutes(app, options.supportToken, options.verifyHubOperator);
   registerSearchRoutes(app, searchOptions, searchHandlers);
   registerInvestigateRoutes(app, investigateOptions, investigateHandlers);
   if (ciDashboardHandlers !== undefined && options.ciDashboard !== undefined) {

@@ -6,6 +6,7 @@ import {
   WorkflowNotFoundError,
 } from "@temporalio/common";
 import { buildWebhookApp } from "./github-webhook.ts";
+import type { SupportEventSink } from "./github/support-forward.ts";
 import {
   startPrCodeReviewFromWebhook,
   stopPrCodeReviewFromWebhook,
@@ -100,6 +101,35 @@ async function closedPrScenario(merged: boolean) {
   );
   return { cancel, cancelCalls, response };
 }
+
+it("forwards only authenticated support event payloads", async () => {
+  const forward = vi.fn<SupportEventSink>().mockResolvedValue(undefined);
+  const app = buildWebhookApp(SECRET, { forwardSupportEvent: forward });
+  const payload = { action: "created", issue: { number: 42 } };
+  const invalid = await postWebhook(app, payload, {
+    event: "issue_comment",
+    sign: false,
+  });
+  expect(invalid.status).toBe(401);
+  expect(forward).not.toHaveBeenCalled();
+  const valid = await postWebhook(app, payload, { event: "issue_comment" });
+  expect(valid.status).toBe(200);
+  expect(forward).toHaveBeenCalledExactlyOnceWith("issue_comment", payload);
+});
+
+it("returns an error when Support could not durably accept an event", async () => {
+  const app = buildWebhookApp(SECRET, {
+    forwardSupportEvent: async () => {
+      throw new Error("offline");
+    },
+  });
+  const response = await postWebhook(
+    app,
+    { action: "opened" },
+    { event: "issues" },
+  );
+  expect(response.status).toBe(503);
+});
 
 describe("buildWebhookApp signature verification", () => {
   it("returns 401 when X-Hub-Signature-256 is missing", async () => {

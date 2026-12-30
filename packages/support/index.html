@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#ecede6"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#111210"
+    />
+    <title>Support</title>
+    <script>
+      (function () {
+        try {
+          var m = document.cookie.match(
+            /(?:^|;\s*)ops-theme=(light|dark)(?:;|$)/,
+          );
+          var p = (m && m[1]) || localStorage.getItem("ops-theme");
+          var t =
+            p === "light" || p === "dark"
+              ? p
+              : matchMedia("(prefers-color-scheme:dark)").matches
+                ? "dark"
+                : "light";
+          document.documentElement.dataset.theme = t;
+        } catch {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/client/main.tsx"></script>
+  </body>
+</html>

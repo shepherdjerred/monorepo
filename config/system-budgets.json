@@ -32,16 +32,16 @@
     "packages/alert-dashboard": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 82056,
-        "modules": 437,
-        "transitivePairs": 8509,
-        "edgesPerModule": 3.6,
-        "exports": 1823,
+        "sourceLines": 86843,
+        "modules": 460,
+        "transitivePairs": 9361,
+        "edgesPerModule": 3.59,
+        "exports": 1912,
         "entryPoints": 1,
         "versionedIds": 6,
-        "workspaceDeps": 22
+        "workspaceDeps": 23
       },
-      "reason": "Requirement: replace the legacy Hub /ai and /llm views with the unified /llm/* Variation D workbench (overview, traces/sessions, spend/bills/credits, policies/keys/budgets, model catalog, fleet parity, and multi-value filters). Reuse: shares @shepherdjerred/llm-policy for desired-state drift, @shepherdjerred/console-ui primitives, and one shared workbench facet-rail/search/uPlot stack across all /llm/* pages. Deleted in exchange: retired the legacy /ai page and its routes, deleted direct-trace-inspector.tsx, overview-sections.tsx, overview-page.browser.test.tsx, and removed 3 duplicated CSS blocks between agents.css and llm.css (-240 CSS clone tokens)."
+      "reason": "Hub operators need aggregate Support queue counts alongside other attention signals. The chips and authenticated counts route share one response schema and reuse Hub operator verification and console UI primitives. The measured baseline includes the separately merged Hub entity search expansion that consumed the remaining dependency headroom."
     },
     "packages/analytics": {
       "mode": "growing",
@@ -564,30 +564,30 @@
     "packages/ops-clients": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 11492,
-        "modules": 44,
-        "transitivePairs": 56,
-        "edgesPerModule": 1.18,
-        "exports": 432,
+        "sourceLines": 12211,
+        "modules": 51,
+        "transitivePairs": 72,
+        "edgesPerModule": 1.2,
+        "exports": 451,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 5
+        "workspaceDeps": 8
       },
-      "reason": null
+      "reason": "Toolkit operators and agents need an authenticated Support client. Like the existing Tracker SDK, it reuses the service router's types via a development dependency. The runtime reuses the shared console client and agent identity libraries to preserve timeouts, bearer authentication, and attribution. This replaces the standalone Support transport in Toolkit."
     },
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 12890,
-        "modules": 83,
-        "transitivePairs": 144,
-        "edgesPerModule": 0.92,
-        "exports": 843,
-        "entryPoints": 21,
+        "sourceLines": 14264,
+        "modules": 90,
+        "transitivePairs": 166,
+        "edgesPerModule": 0.97,
+        "exports": 928,
+        "entryPoints": 22,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "Hub, Temporal and toolkit need shared validation for the activity response and the optional evidence that records main checks and stale passes. The existing Merge list and train status schemas are reused for current state. They cannot represent cross-attempt run intervals or separately negotiated worker diagnostics. Nothing is deleted in exchange because older Hub and worker versions still exchange the existing list, claim and result payloads during rollout."
+      "reason": "Support, its product adapters, and Toolkit need one case API contract without Toolkit depending on the hosted implementation. The existing service catalog identifies Support but cannot define its request and response shapes. The Support workspace's former standalone schema implementation is replaced by a re-export of this shared contract."
     },
     "packages/orange": {
       "mode": "growing",
@@ -816,16 +816,30 @@
     "packages/streambot": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 66728,
-        "modules": 401,
-        "transitivePairs": 19123,
-        "edgesPerModule": 4.86,
-        "exports": 1681,
+        "sourceLines": 67308,
+        "modules": 406,
+        "transitivePairs": 19540,
+        "edgesPerModule": 4.88,
+        "exports": 1696,
         "entryPoints": 2,
         "versionedIds": 1,
+        "workspaceDeps": 16
+      },
+      "reason": "The authenticated Streambot feedback surface uses shared Support router types and the console transport to reuse request deadlines and authentication, with remote authentication as the requester authority."
+    },
+    "packages/support": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 4453,
+        "modules": 26,
+        "transitivePairs": 172,
+        "edgesPerModule": 2.08,
+        "exports": 72,
+        "entryPoints": 1,
+        "versionedIds": 0,
         "workspaceDeps": 13
       },
-      "reason": null
+      "reason": "Support owns the API, operator console, and durable case and delivery stores together. This row records the measured first release with private adapters and deployment tooling."
     },
     "packages/tasknotes-server": {
       "mode": "growing",

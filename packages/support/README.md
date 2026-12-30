@@ -1,0 +1,47 @@
+# Support (`@shepherdjerred/support`)
+
+Support stores product cases, private notes, agent drafts, approved replies and their delivery records in PostgreSQL. The operator console listens on port 7486 behind Tailscale. Its tRPC API serves the console, Toolkit and authenticated product adapters.
+
+The API schemas and wire types live in `@shepherdjerred/ops-model/support/contract.ts` so callers can validate requests independently of the service runtime. Toolkit uses the typed client in `@shepherdjerred/ops-clients/support/client.ts`.
+
+## Work a case
+
+Open the queue by product or by the next action. An agent can claim, classify and draft from Toolkit. Inspect the source revision and edit the reply before approving it. A Support case ID can link to an existing Tracker issue. Agent suggestions wait for an operator to confirm the link.
+
+Case links use `/?case=SUP-N`. Hub reads only operator-authorized queue counts and links to filters such as `/?view=drafts`.
+
+## Access and delivery
+
+The operator login comes from the verified Tailscale ingress proxy. Browser writes also check the origin. Agent grants expose case metadata and hide requester names, message bodies, private notes and diagnostics. Native agent headers record attribution. The agent credential grants no operator role.
+
+Product adapters use credentials scoped to a product, environment and channel. They submit authenticated requester IDs and source event IDs. Matching replays return the stored receipt. On the GitHub channel, the signed webhook bridge forwards labeled public Scout issues opened by external users. Support can queue a human-approved comment for the original issue. Issue creation is outside its API.
+
+Product web replies appear in requester history. Discord and GitHub use the approved delivery queue. A claim that loses contact settles as unknown when it expires. Delivery workers should reconcile a possible send before trying another. A new inbound message invalidates a pending draft and unsent delivery.
+
+The dedicated Better Skill Capped form host accepts anonymous reports with a case receipt. Configure the public origin independently of the operator console. It serves only the anonymous form.
+
+## Local setup
+
+Use a disposable PostgreSQL database. `DATABASE_URL` points to it and `FEATURE_FLAGS_MODE=disabled` selects code defaults for local work. Generate the Prisma client and migrate the database before starting the service.
+
+```sh
+bun run --cwd packages/support generate
+bun run --cwd packages/support migrate:deploy
+bun run --cwd packages/support build
+bun run --cwd packages/support start
+```
+
+The service accepts `SUPPORT_AGENT_TOKEN` for Toolkit and `SUPPORT_HUB_TOKEN` for counts. Product grants come from `SUPPORT_ADAPTER_CREDENTIALS`, a credential-only JSON array with an `id`, a `token` and a `grants` list of product, environment and channel triples per entry. Never put credential values in fixture files or version control. `SUPPORT_INGRESS_IDENTITY_DIR` locates the projected identity for verifying the Tailscale proxy. `SUPPORT_BSK_PUBLIC_ORIGIN` selects the separate public form host.
+
+## Verification
+
+```bash
+bunx turbo run build typecheck test lint --filter=@shepherdjerred/support
+bun run --cwd packages/support test:extended
+```
+
+## Endpoints
+
+- `GET /healthz` — liveness probe
+- `GET /readyz` — readiness probe
+- `GET /metrics` — Prometheus metrics

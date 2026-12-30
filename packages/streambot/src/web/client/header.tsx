@@ -87,6 +87,7 @@ function Account() {
 }
 
 export function Header() {
+  const { me } = useRemote();
   return (
     <header className="header">
       <div className="header-inner">
@@ -102,6 +103,11 @@ export function Header() {
               {label}
             </NavLink>
           ))}
+          {me.supportAvailable === true && (
+            <NavLink to="/support" className="nav-link">
+              Support
+            </NavLink>
+          )}
         </nav>
       </div>
     </header>

@@ -1,0 +1,113 @@
+import { defineConfig } from "@shepherdjerred/config";
+import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
+import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
+import { z } from "zod";
+import { adapterScope, agentScope, hubScope } from "./access.ts";
+import {
+  AdapterScopeSchema,
+  ProductSchema,
+} from "@shepherdjerred/ops-model/support/contract.ts";
+
+function emptyStringToUndefined(value: unknown): unknown {
+  return value === "" ? undefined : value;
+}
+
+export const BootstrapSchema = z.object({
+  HOST: z.string().min(1).default("0.0.0.0"),
+  PORT: z.coerce.number().int().min(0).max(65_535).default(7486),
+  DATABASE_URL: z.url(),
+  SUPPORT_INGRESS_IDENTITY_DIR: z.string().min(1).optional(),
+  SUPPORT_BSK_PUBLIC_ORIGIN: z
+    .httpUrl()
+    .refine((value) => new URL(value).origin === value)
+    .optional(),
+  SUPPORT_AGENT_TOKEN: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(32).optional(),
+  ),
+  SUPPORT_HUB_TOKEN: z.preprocess(
+    emptyStringToUndefined,
+    z.string().min(32).optional(),
+  ),
+  SUPPORT_ADAPTER_CREDENTIALS: z.preprocess(
+    emptyStringToUndefined,
+    z.string().optional(),
+  ),
+});
+export type Bootstrap = z.infer<typeof BootstrapSchema>;
+
+export function loadBootstrap(
+  env: Readonly<Record<string, string | undefined>> = Bun.env,
+): Bootstrap {
+  return BootstrapSchema.parse(env);
+}
+
+const adapterCredentials = z.array(
+  z.object({
+    id: z.string().min(1),
+    token: z.string().min(32),
+    grants: z.array(AdapterScopeSchema).min(1),
+  }),
+);
+
+export function machineCredentials(config: Bootstrap) {
+  const configured = config.SUPPORT_ADAPTER_CREDENTIALS;
+  let adapters: z.infer<typeof adapterCredentials> = [];
+  if (configured !== undefined) {
+    try {
+      adapters = adapterCredentials.parse(JSON.parse(configured));
+    } catch {
+      throw new Error("Invalid Support adapter credential configuration");
+    }
+  }
+  return [
+    ...(config.SUPPORT_AGENT_TOKEN === undefined
+      ? []
+      : [
+          {
+            id: "support-toolkit",
+            token: config.SUPPORT_AGENT_TOKEN,
+            scopes: [
+              agentScope,
+              ...ProductSchema.options.map(
+                (product) => `support:product:${product}`,
+              ),
+            ],
+          },
+        ]),
+    ...(config.SUPPORT_HUB_TOKEN === undefined
+      ? []
+      : [
+          {
+            id: "support-hub",
+            token: config.SUPPORT_HUB_TOKEN,
+            scopes: [hubScope],
+          },
+        ]),
+    ...adapters.map(({ id, token, grants }) => ({
+      id,
+      token,
+      scopes: grants.map((grant) => adapterScope(grant)),
+    })),
+  ];
+}
+
+export function createBehaviorConfig() {
+  const replies = "support-replies-enabled";
+  return defineConfig({
+    sources: {
+      flag: createFlagConfigSource({
+        targetingKey: "support",
+        kinds: { [replies]: "boolean" },
+      }),
+    },
+    definition: {
+      repliesEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        names: { flag: replies },
+        default: managedBooleanDefault(replies),
+      },
+    },
+  });
+}

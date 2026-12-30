@@ -335,6 +335,12 @@
       "kind": "product",
       "package": "mailbox",
       "aliases": []
+    },
+    {
+      "id": "support",
+      "title": "Support",
+      "kind": "product",
+      "package": "support"
     }
   ],
   "services": [
@@ -3735,6 +3741,35 @@
           "mailbox": "inactive"
         },
         "charts": ["mailbox"]
+      }
+    },
+    {
+      "id": "support",
+      "title": "Support",
+      "package": "support",
+      "lifecycle": "active",
+      "selfHosted": false,
+      "group": "support",
+      "components": [
+        {
+          "name": "image:support",
+          "producer": "first-party"
+        },
+        {
+          "name": "chart:support",
+          "producer": "first-party"
+        }
+      ],
+      "ops": {
+        "kind": "product",
+        "namespaces": ["support"],
+        "bugsinkProjects": ["support"]
+      },
+      "legacy": {
+        "rootReleaseExclusions": {
+          "support": "inactive"
+        },
+        "charts": ["support"]
       }
     }
   ],

@@ -109,6 +109,8 @@ import { createFinanceApp } from "@shepherdjerred/homelab/cdk8s/src/resources/ar
 
 import { createMailboxApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/mailbox/index.ts";
 
+import { createSupportApp } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/apps/support/index.ts";
+
 export async function createAppsChart(app: App) {
   const chart = new Chart(app, "apps", {
     namespace: "argocd",
@@ -232,6 +234,8 @@ export async function createAppsChart(app: App) {
   createFinanceApp(chart);
 
   createMailboxApp(chart);
+
+  createSupportApp(chart);
 
   // ArgoCD AppProject
   createProject(chart);

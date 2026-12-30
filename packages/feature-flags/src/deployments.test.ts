@@ -7,7 +7,10 @@ describe("flag deployments", () => {
     const selectors = flagDeployments.map(
       (deployment) => `${deployment.catalog}/${deployment.stage}`,
     );
-    expect(flagDeployments).toHaveLength(30);
+    expect(flagDeployments).toHaveLength(31);
+    expect(flagDeploymentForSelector("support", "prod")?.id).toBe(
+      "support/prod",
+    );
     expect(ids).toEqual([...ids].toSorted());
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(selectors).size).toBe(selectors.length);

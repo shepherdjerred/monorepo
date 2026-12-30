@@ -209,6 +209,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/discord-video-stream \
   packages/voice-assistant \
   packages/config \
+  packages/console-server \
   packages/analytics-client \
   packages/bugsink-config \
   packages/text \

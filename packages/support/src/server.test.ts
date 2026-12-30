@@ -1,0 +1,181 @@
+import {
+  AGENT_IDENTITY_HEADER,
+  encodeAgentIdentityHeader,
+} from "@shepherdjerred/agent-identity/schema";
+import { afterAll, expect, test } from "vitest";
+import { PrismaClient } from "#prisma/client.ts";
+import { adapterScope, agentScope, hubScope } from "./access.ts";
+import { createDatabaseAdapter } from "./db.ts";
+import { createApp } from "./server.ts";
+import { SupportStore } from "./store/index.ts";
+
+const origin = "https://support.tailnet-1a49.ts.net";
+const login = "shepherdjerred@gmail.com";
+const agentToken = "agent-token-for-local-tests";
+const countsToken = "counts-token-for-local-tests";
+const mediaToken = "media-token-for-local-tests";
+const db = new PrismaClient({
+  adapter: createDatabaseAdapter("postgresql://localhost/support_unused"),
+});
+const server = createApp({
+  store: new SupportStore(db),
+  credentials: [
+    {
+      id: "toolkit",
+      token: agentToken,
+      scopes: [agentScope, "support:product:scout"],
+    },
+    { id: "hub", token: countsToken, scopes: [hubScope] },
+    {
+      id: "media-prod",
+      token: mediaToken,
+      scopes: [
+        adapterScope({
+          product: "media",
+          channel: "media",
+          environment: "prod",
+        }),
+      ],
+    },
+  ],
+});
+afterAll(async () => {
+  await db.$disconnect();
+});
+
+function rpc(
+  path: string,
+  {
+    input,
+    bearer,
+    peer = "127.0.0.1",
+    viewer,
+    attributed = false,
+    from,
+  }: {
+    input?: unknown;
+    bearer?: string;
+    peer?: string;
+    viewer?: string;
+    attributed?: boolean;
+    from?: string;
+  } = {},
+): Promise<Response> {
+  const headers = new Headers();
+  if (bearer !== undefined) headers.set("Authorization", `Bearer ${bearer}`);
+  if (viewer !== undefined) headers.set("Tailscale-User-Login", viewer);
+  if (from !== undefined) headers.set("Origin", from);
+  if (input !== undefined) headers.set("Content-Type", "application/json");
+  if (attributed) {
+    headers.set(
+      AGENT_IDENTITY_HEADER,
+      encodeAgentIdentityHeader({
+        kind: "agent",
+        key: "codex:local-support-test",
+        name: "Local Support test",
+      }),
+    );
+  }
+  return server.fetch(
+    new Request(`${origin}/trpc/${path}`, {
+      headers,
+      ...(input === undefined
+        ? {}
+        : { method: "POST", body: JSON.stringify(input) }),
+    }),
+    peer,
+  );
+}
+
+test("reports liveness, readiness, and metrics", async () => {
+  for (const route of ["/healthz", "/readyz", "/metrics"]) {
+    const response = await server.app.request(route);
+    expect(response.status).toBe(200);
+  }
+});
+
+test("accepts only the operator from the private proxy", async () => {
+  const requests = [
+    [{ viewer: login }, 200],
+    [{ viewer: login, peer: "10.0.0.20" }, 401],
+    [{ viewer: "viewer@example.com" }, 403],
+    [{ viewer: login, bearer: "invalid" }, 401],
+    [{}, 403],
+  ] as const;
+  for (const [options, status] of requests) {
+    const response = await rpc("whoami", options);
+    expect(response.status).toBe(status);
+  }
+});
+
+test("requires a same-origin operator mutation", async () => {
+  const response = await rpc("approve", {
+    viewer: login,
+    from: "https://unrelated.example",
+    input: {
+      id: "SUP-1",
+      body: "Reply",
+      expectedRevision: 1,
+      requestId: "approve-1",
+    },
+  });
+  expect(response.status).toBe(403);
+});
+
+test("separates agent attribution from operator authority", async () => {
+  const me = await rpc("whoami", {
+    bearer: agentToken,
+    viewer: login,
+    attributed: true,
+  });
+  expect(me.headers.get("cache-control")).toBe("private, no-store");
+  expect(await me.json()).toMatchObject({
+    result: {
+      data: {
+        role: "agent",
+        id: "codex:local-support-test",
+        products: ["scout"],
+      },
+    },
+  });
+  const input = {
+    id: "SUP-1",
+    body: "Reply",
+    expectedRevision: 1,
+    requestId: "approve-1",
+  };
+  const approve = await rpc("approve", {
+    bearer: agentToken,
+    viewer: login,
+    attributed: true,
+    input,
+  });
+  const note = await rpc("note", { bearer: agentToken, input });
+  expect(approve.status).toBe(403);
+  expect(note.status).toBe(403);
+});
+
+test("keeps count credentials out of case APIs and stops agents from calling adapters", async () => {
+  const countsViewer = await rpc("whoami", { bearer: countsToken });
+  expect(countsViewer.status).toBe(401);
+  const input = {
+    product: "scout",
+    channel: "scout-discord",
+    environment: "prod",
+    eventId: "event",
+    conversationId: "conversation",
+    requesterId: "member",
+    requester: "Member",
+    title: "Scout",
+    body: "Example",
+  };
+  for (const bearer of [agentToken, mediaToken]) {
+    const response = await rpc("adapters.ingest", { bearer, input });
+    expect(response.status).toBe(403);
+  }
+});
+
+test("answers 404 for an unknown API route", async () => {
+  const response = await server.app.request("/api/missing");
+  expect(response.status).toBe(404);
+});

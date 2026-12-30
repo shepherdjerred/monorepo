@@ -9,6 +9,7 @@ import type {
 import { useAttentionFilter } from "./attention-filter.ts";
 import type { AttentionFilter } from "#client/routes/search.ts";
 import { SignalList } from "./signal-list.tsx";
+import { SupportQueueChips } from "./support/queue-chips.tsx";
 
 const PANEL_ID = "needs-attention";
 
@@ -88,6 +89,7 @@ export function AttentionPanel({
           : `${String(signals.length)} waiting on you`
       }
     >
+      <SupportQueueChips />
       {/* Keyed so a list expanded under one filter starts capped under the other. */}
       <SignalList
         key={filter}

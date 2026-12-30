@@ -50,6 +50,10 @@ export const SUBCOMMAND_HANDLERS = new Map<
     () => import("./handlers/tracker.ts").then((m) => m.handleTrackerCommand),
   ],
   [
+    "support",
+    () => import("./commands/support.ts").then((m) => m.handleSupportCommand),
+  ],
+  [
     "experiments",
     () =>
       import("./handlers/experiments/index.ts").then(

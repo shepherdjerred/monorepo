@@ -165,8 +165,22 @@ async function open(page: Page, budget: PageBudget): Promise<void> {
   await expect(
     page.locator(budget.readySelector ?? ".signal").first(),
   ).toBeVisible();
-  // Charts fetch their series after the snapshot; measure the settled page.
-  await page.waitForLoadState("networkidle");
+  if (budget.maxHeightWithoutRegion !== undefined) {
+    await expect(
+      page.getByRole("region", { name: budget.maxHeightWithoutRegion.name }),
+    ).toBeVisible();
+  }
+  if (budget.maxTrendsTop !== undefined) {
+    await expect(page.getByRole("heading", { name: "Trends" })).toBeVisible();
+  }
+  // Measure after chart placeholders and font metrics settle. The live
+  // EventSource may keep a connection open throughout the check.
+  await expect(page.locator(".chart-placeholder[aria-busy=true]")).toHaveCount(
+    0,
+  );
+  await page.evaluate(async () => {
+    await globalThis.document.fonts.ready;
+  });
 }
 
 function documentSize(page: Page): Promise<{

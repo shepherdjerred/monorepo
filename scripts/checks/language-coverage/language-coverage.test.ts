@@ -622,7 +622,59 @@ const context: ReachContext = {
     ],
   ]),
   phpstanPaths: new Map([["packages/forum", ["addon"]]]),
+  helmChartMetadata: new Set(),
 };
+
+describe("workspace markup and database lint coverage", () => {
+  test.each([
+    [
+      'stylelint --max-warnings 0 "src/**/*.css"',
+      "src/client/inbox.css",
+      "css",
+      "Stylelint",
+    ],
+    [
+      "html-validate --max-warnings 0 index.html",
+      "index.html",
+      "html",
+      "HTML Validate",
+    ],
+    [
+      "uvx --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations",
+      "prisma/migrations/0001_init/migration.sql",
+      "sql",
+      "SQLFluff",
+    ],
+  ] as const)(
+    "tracks the named targets of %s",
+    (command, target, type, tool) => {
+      const withCommand = {
+        ...context,
+        workspace: () => ({ dir: "packages/app", commands: [command] }),
+      };
+      expect(
+        toolsReaching(`packages/app/${target}`, type, "lint", withCommand),
+      ).toEqual([tool]);
+      expect(
+        toolsReaching(
+          `packages/app/uncovered/${target}`,
+          type,
+          "lint",
+          withCommand,
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  test("credits Helm only for metadata staged by chart lint", () => {
+    const chart = "packages/homelab/src/cdk8s/helm/support/Chart.yaml";
+    const linted = { ...context, helmChartMetadata: new Set([chart]) };
+    expect(toolsReaching(chart, "yaml", "lint", linted)).toEqual(["helm lint"]);
+    expect(
+      toolsReaching(chart.replace("Chart", "values"), "yaml", "lint", linted),
+    ).toEqual([]);
+  });
+});
 
 describe("owners", () => {
   test("only credits production Storm migrations when CI runs their SQLite check", () => {

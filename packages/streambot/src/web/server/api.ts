@@ -17,7 +17,8 @@ import {
   requestBudget,
   type RequestBudget,
 } from "./search/request-budget.ts";
-import { WebError, requestInput } from "./errors.ts";
+import { WebError, readRequestInput } from "./errors.ts";
+import { supportResponse, type WebSupport } from "./support.ts";
 import { SongArtwork } from "@shepherdjerred/streambot/music/song-artwork.ts";
 import { historyResponse } from "./history.ts";
 import { MusicError } from "@shepherdjerred/streambot/music/errors.ts";
@@ -41,7 +42,6 @@ import {
   webMethod,
   type WebFailure,
 } from "./telemetry.ts";
-import { usageAnalytics } from "@shepherdjerred/streambot/observability/product-analytics.ts";
 import {
   observeSearchV2,
   recordCommandUsage,
@@ -49,6 +49,7 @@ import {
   runObservedCommand,
 } from "./usage/observation.ts";
 import { contentSecurityPolicy } from "./http/csp.ts";
+import { sessionSummary } from "./http/session-summary.ts";
 import {
   browserBugsink,
   type BugsinkReporting,
@@ -61,23 +62,21 @@ import {
 
 const log = logger.child("web");
 
-async function readCommand(request: Request) {
-  let value: unknown;
-  try {
-    value = await request.json();
-  } catch (error) {
-    if (error instanceof SyntaxError)
-      throw new WebError(
-        400,
-        "invalid_request",
-        "Check your input and try again.",
-      );
-    throw error;
-  }
-  return requestInput(CommandSchema, value);
+function connectArtwork({ playback, store, bootstrap }: WebHandlerOptions) {
+  playback.deps.catalog.artwork.connect({
+    secret: bootstrap.clientSecret,
+    songs: new SongArtwork(store.songArtwork, {
+      releaseGroups: async (artist, title, signal) => {
+        const catalog = playback.deps.music?.catalog;
+        return catalog === undefined
+          ? []
+          : await catalog.songReleaseGroups(artist, title, signal);
+      },
+    }),
+  });
 }
 
-export function createWebHandler(deps: {
+type WebHandlerOptions = {
   bootstrap: WebBootstrap;
   /**
    * The server's own Bugsink reporting. Browsers get it (and the CSP allows its origin) only when
@@ -88,26 +87,19 @@ export function createWebHandler(deps: {
   playback: WebPlayback;
   applicationId: () => string;
   assetsDir: string;
+  support?: WebSupport | undefined;
   fetch?: typeof fetch;
   plexPostersEnabled?: (guildId: string, userId: string) => Promise<boolean>;
-}) {
+};
+
+export function createWebHandler(deps: WebHandlerOptions) {
   const auth = new WebAuth({
     bootstrap: deps.bootstrap,
     applicationId: deps.applicationId,
     store: deps.store,
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   });
-  deps.playback.deps.catalog.artwork.connect({
-    secret: deps.bootstrap.clientSecret,
-    songs: new SongArtwork(deps.store.songArtwork, {
-      releaseGroups: async (artist, title, signal) => {
-        const catalog = deps.playback.deps.music?.catalog;
-        return catalog === undefined
-          ? []
-          : await catalog.songReleaseGroups(artist, title, signal);
-      },
-    }),
-  });
+  connectArtwork(deps);
   const actions = new WebActions(deps.playback);
   const music = new WebMusic(deps.playback);
   const room = new WebRoomRoutes(
@@ -117,6 +109,10 @@ export function createWebHandler(deps: {
   );
   const search = new WebSearch(deps.playback, music);
   const bugsink = browserBugsink(deps.bugsink);
+  const describeSession = sessionSummary(auth, deps.playback, {
+    bugsink,
+    supportAvailable: deps.support !== undefined,
+  });
   const csp = contentSecurityPolicy({
     analytics:
       new URL(deps.bootstrap.publicOrigin).host === ANALYTICS_SITE.hostname,
@@ -132,8 +128,6 @@ export function createWebHandler(deps: {
     url: URL,
     session: WebSession,
   ): Promise<Response> {
-    limitRequests(session.key, requestBudget(url.pathname));
-    if (request.method === "POST") auth.mutation(request, session);
     if (
       ["/api/sports/schedules", "/api/sports/schedules/cancel"].includes(
         url.pathname,
@@ -144,16 +138,6 @@ export function createWebHandler(deps: {
     if (url.pathname === "/api/auth/logout" && request.method === "POST") {
       room.streams.closeSession(session.key);
       return auth.logout(request);
-    }
-    if (url.pathname === "/api/me" && request.method === "GET") {
-      return Response.json({
-        user: session.identity,
-        guilds: deps.playback.deps.bot.webGuilds(session.identity.guildIds),
-        csrfToken: auth.csrfToken(request, session),
-        analyticsId:
-          usageAnalytics().browserAnalyticsId(session.identity.userId) ?? null,
-        bugsink,
-      });
     }
     const roomResponse = await room.handle(request, url, session, () =>
       auth.session(request),
@@ -169,7 +153,7 @@ export function createWebHandler(deps: {
       return Response.json(
         await actions.subtitles(
           session,
-          await readCommand(request),
+          await readRequestInput(CommandSchema, request),
           request.signal,
         ),
       );
@@ -178,6 +162,17 @@ export function createWebHandler(deps: {
     if (request.method !== "GET")
       throw new WebError(405, "method", "This method is not supported.");
     return await browseMedia(request, url, session);
+  }
+
+  async function webApi(request: Request, url: URL): Promise<Response> {
+    const session = auth.session(request);
+    limitRequests(session.key, requestBudget(url.pathname));
+    if (request.method === "POST") auth.mutation(request, session);
+    if (url.pathname === "/api/me" && request.method === "GET")
+      return describeSession(request, session);
+    return url.pathname === "/api/support"
+      ? await supportResponse(deps.support, request, session)
+      : await authenticated(request, url, session);
   }
 
   /** One span, metric sample and log line per command; the failure still propagates unchanged. */
@@ -190,7 +185,7 @@ export function createWebHandler(deps: {
       let input: WebCommand | undefined;
       let failure: WebFailure | undefined;
       try {
-        input = await readCommand(request);
+        input = await readRequestInput(CommandSchema, request);
         span.setAttribute("streambot.web.action", input.action);
         const command = input;
         return await runObservedCommand(session, command, () =>
@@ -345,8 +340,7 @@ export function createWebHandler(deps: {
       url.pathname === "/api/auth/discord/callback"
     )
       return await observedLogin(request);
-    if (url.pathname.startsWith("/api/"))
-      return await authenticated(request, url, auth.session(request));
+    if (url.pathname.startsWith("/api/")) return await webApi(request, url);
     if (request.method !== "GET")
       throw new WebError(405, "method", "This method is not supported.");
     return await serveWebAsset(url, deps.assetsDir);

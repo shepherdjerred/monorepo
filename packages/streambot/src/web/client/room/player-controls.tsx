@@ -263,7 +263,7 @@ export function PlayerControls(props: {
           <button
             type="button"
             className="btn btn-icon"
-            aria-label="Subtitles"
+            aria-label="CC subtitles"
             title="Subtitles"
             onClick={props.onSubtitles}
           >

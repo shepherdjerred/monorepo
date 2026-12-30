@@ -122,6 +122,24 @@ export const ConfigSchema = z.strictObject({
       port: z.number().int().min(1).max(65_535).default(8081),
     })
     .optional(),
+  support: z
+    .strictObject({
+      url: z
+        .url({ protocol: /^https?$/u })
+        .refine((value) => {
+          const url = new URL(value);
+          return (
+            url.username === "" &&
+            url.password === "" &&
+            url.pathname === "/" &&
+            url.search === "" &&
+            url.hash === ""
+          );
+        })
+        .default("http://support.support.svc.cluster.local:7486"),
+      token: z.string().min(32),
+    })
+    .optional(),
   web: z
     .strictObject({
       publicOrigin: z.url().refine((value) => {

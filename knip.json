@@ -751,6 +751,12 @@
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },
+    "packages/support": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"],
+      // The CI toolchain supplies uvx for the pinned SQLFluff runner.
+      "ignoreBinaries": ["uvx"]
+    },
     "packages/feature-flags": {
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]

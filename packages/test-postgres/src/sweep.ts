@@ -94,6 +94,7 @@ export const TEST_DATABASE_PREFIXES = [
   "delivery",
   "llm_gateway",
   "media",
+  "support",
   "tracker",
 ] as const;
 

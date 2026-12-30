@@ -1,0 +1,135 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  runtime      = "bun"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model SupportCase {
+  number              Int       @id @default(autoincrement())
+  revision            Int       @default(1)
+  product             String
+  environment         String
+  channel             String
+  conversationId      String    @map("conversation_id")
+  requesterId         String?   @map("requester_id")
+  requester           String
+  title               String
+  context             Json
+  kind                String
+  state               String
+  priority            String    @default("normal")
+  owner               String?
+  trackerId           String?   @map("tracker_id")
+  suggestedTrackerId  String?   @map("suggested_tracker_id")
+  dueAt               DateTime? @map("due_at") @db.Timestamptz(6)
+  lastInboundRevision Int       @default(1) @map("last_inbound_revision")
+  deliveryProblem     Boolean   @default(false) @map("delivery_problem")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  messages     SupportMessage[]
+  draft        SupportDraft?
+  sourceEvents SupportSourceEvent[]
+  events       SupportEvent[]
+  receipts     SupportWriteReceipt[]
+  deliveries   SupportDelivery[]
+
+  @@unique([product, environment, channel, conversationId])
+  @@index([product, state, number])
+  @@index([product, environment, channel, requesterId, number])
+  @@index([state, dueAt])
+  @@index([trackerId])
+  @@map("support_cases")
+}
+
+model SupportMessage {
+  id          String           @id @default(uuid()) @db.Uuid
+  caseNumber  Int              @map("case_number")
+  sequence    Int
+  kind        String
+  body        String
+  author      String
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  supportCase SupportCase      @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+  delivery    SupportDelivery?
+
+  @@unique([caseNumber, sequence])
+  @@map("support_messages")
+}
+
+model SupportDraft {
+  caseNumber             Int         @id @map("case_number")
+  body                   String
+  author                 String
+  topic                  String?
+  evidence               Json
+  basedOnInboundRevision Int         @map("based_on_inbound_revision")
+  supportCase            SupportCase @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+
+  @@map("support_drafts")
+}
+
+model SupportSourceEvent {
+  key         String       @id
+  signature   String?
+  caseNumber  Int?         @map("case_number")
+  revision    Int
+  supportCase SupportCase? @relation(fields: [caseNumber], references: [number], onDelete: SetNull)
+
+  @@index([caseNumber])
+  @@map("support_source_events")
+}
+
+model SupportEvent {
+  cursor      Int         @id @default(autoincrement())
+  caseNumber  Int         @map("case_number")
+  revision    Int
+  type        String
+  actor       String
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  supportCase SupportCase @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+
+  @@index([caseNumber, cursor])
+  @@map("support_events")
+}
+
+model SupportWriteReceipt {
+  actor       String
+  requestId   String      @map("request_id")
+  signature   String
+  caseNumber  Int         @map("case_number")
+  revision    Int
+  supportCase SupportCase @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+
+  @@id([actor, requestId])
+  @@index([caseNumber])
+  @@map("support_write_receipts")
+}
+
+model SupportDelivery {
+  id              String         @id @default(uuid()) @db.Uuid
+  caseNumber      Int            @map("case_number")
+  messageId       String         @unique @map("message_id") @db.Uuid
+  product         String
+  environment     String
+  channel         String
+  conversationId  String         @map("conversation_id")
+  requesterId     String         @map("requester_id")
+  state           String         @default("pending")
+  attemptId       String?        @map("attempt_id") @db.Uuid
+  attemptKey      String?        @unique @map("attempt_key")
+  externalReceipt String?        @map("external_receipt")
+  claimedAt       DateTime?      @map("claimed_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  supportCase     SupportCase    @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+  message         SupportMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([product, environment, channel, state, createdAt, id])
+  @@index([caseNumber, createdAt])
+  @@map("support_deliveries")
+}

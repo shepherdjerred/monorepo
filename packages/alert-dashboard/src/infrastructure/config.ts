@@ -68,6 +68,7 @@ const EnvironmentSchema = z
       .string()
       .regex(/^postgres(?:ql)?:\/\//u, "must be a postgres:// URL"),
     OPS_INGEST_TOKEN: z.string().min(32),
+    SUPPORT_HUB_TOKEN: z.string().min(32).optional(),
     PROMOTION_STATUS_URL: z
       .url()
       .default("http://promotion-status.temporal.svc.cluster.local:7343"),

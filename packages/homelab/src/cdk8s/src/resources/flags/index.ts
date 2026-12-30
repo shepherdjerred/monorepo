@@ -14,6 +14,7 @@ import {
   KubeRoleBinding,
 } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { smallConsoleResources } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/console-resources.ts";
 import {
   prismaMigrateInitContainer,
   type SingleAppDatabase,
@@ -215,10 +216,7 @@ export function createFlagsDeployment(
         server: {
           image: firstPartyImageRecipe("flags"),
           securityContext: restrictedContainer(1000),
-          resources: {
-            cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
-            memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
-          },
+          resources: smallConsoleResources(),
           envVariables: {
             ...database.env,
             // Bun writes runtime state under $HOME; the root filesystem is
