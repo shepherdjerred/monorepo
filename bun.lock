@@ -161,6 +161,7 @@
         "@shepherdjerred/architecture": "workspace:*",
         "@shepherdjerred/console-client": "workspace:*",
         "@shepherdjerred/console-ui": "workspace:*",
+        "@shepherdjerred/loaded": "workspace:*",
         "@shepherdjerred/oxlint-config": "workspace:*",
         "@shepherdjerred/test-postgres": "workspace:*",
         "@tanstack/react-query": "catalog:",

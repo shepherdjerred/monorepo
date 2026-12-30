@@ -132,6 +132,9 @@ export function TopPagesAndReferrers({
           columns={PAGE_COLUMNS}
           defaultSort={{ key: "pageviews", direction: "descending" }}
           initialCap={10}
+          stack
+          keyboardNavigation
+          exportFilename="analytics-top-pages"
           emptyMessage="No pageviews recorded in this window."
         />
       </Section>
@@ -145,6 +148,9 @@ export function TopPagesAndReferrers({
           columns={REFERRER_COLUMNS}
           defaultSort={{ key: "pageviews", direction: "descending" }}
           initialCap={10}
+          stack
+          keyboardNavigation
+          exportFilename="analytics-top-referrers"
           emptyMessage="No external referrers in this window."
         />
       </Section>

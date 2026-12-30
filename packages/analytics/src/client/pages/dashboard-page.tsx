@@ -12,8 +12,10 @@ import {
   Tabs,
   type Figure,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { useSearchUpdate } from "@shepherdjerred/console-client";
 import { useSiteOptions } from "#client/components/filters.tsx";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import { UplotChart } from "#client/components/uplot-chart.tsx";
 import {
   DynamicResultTable,
@@ -26,7 +28,7 @@ import {
   formatPercent,
   formatUsd,
 } from "#client/format.ts";
-import { errorMessage, useTRPC } from "#client/trpc.ts";
+import { useTRPC } from "#client/trpc.ts";
 import {
   BUILTIN_DASHBOARD_MAP,
   type DashboardId,
@@ -149,6 +151,7 @@ export function DashboardPage({
 
   return (
     <main id="main" className="an-main">
+      <title>{`${meta.name} · Analytics`}</title>
       <HeaderBar
         title={meta.name}
         titleId="main-heading"
@@ -193,59 +196,39 @@ export function DashboardPage({
         }
       />
 
-      {dashboard.isError && dashboard.data !== undefined ? (
-        <Banner
-          severity="warning"
-          role="status"
-          actions={
-            <Button
-              onClick={() => {
-                void dashboard.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          Showing cached dashboard. Refresh failed:{" "}
-          {errorMessage(dashboard.error, "Unable to refresh dashboard.")}
-        </Banner>
-      ) : null}
+      <LoadedRegion
+        state={Loaded.fromQuery(dashboard)}
+        loadingMessage={`Loading ${meta.name}…`}
+        errorFallback={`Failed to load ${meta.name}.`}
+        stalePrefix="Showing cached dashboard. Refresh failed"
+        onRetry={() => {
+          void dashboard.refetch();
+        }}
+      >
+        {(data) => (
+          <>
+            {data.notice === undefined ? null : (
+              <Banner severity="warning" role="status">
+                {data.notice}
+              </Banner>
+            )}
 
-      {dashboard.data?.notice === undefined ? null : (
-        <Banner severity="warning" role="status">
-          {dashboard.data.notice}
-        </Banner>
-      )}
-
-      {dashboard.isPending ? (
-        <State kind="loading">Loading {meta.name}…</State>
-      ) : dashboard.data === undefined ? (
-        <State
-          kind="error"
-          action={
-            <Button
-              onClick={() => {
-                void dashboard.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          {errorMessage(dashboard.error, `Failed to load ${meta.name}.`)}
-        </State>
-      ) : dashboard.data.tiles.length === 0 ? (
-        <State kind="empty">This dashboard has no tiles for this window.</State>
-      ) : (
-        dashboard.data.tiles.map((tile) => (
-          <DashboardTileView
-            key={tile.id}
-            tile={tile}
-            dashboardId={dashboardId}
-          />
-        ))
-      )}
+            {data.tiles.length === 0 ? (
+              <State kind="empty">
+                This dashboard has no tiles for this window.
+              </State>
+            ) : (
+              data.tiles.map((tile) => (
+                <DashboardTileView
+                  key={tile.id}
+                  tile={tile}
+                  dashboardId={dashboardId}
+                />
+              ))
+            )}
+          </>
+        )}
+      </LoadedRegion>
     </main>
   );
 }

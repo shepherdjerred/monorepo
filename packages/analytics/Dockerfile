@@ -32,7 +32,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/analytics'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json config/analytics-sites.json packages/analytics packages/analytics-client packages/console-server packages/bugsink-config packages/console-client packages/console-ui packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/prisma-migrator ./
+COPY --parents tsconfig.base.json config/analytics-sites.json packages/analytics packages/analytics-client packages/console-server packages/bugsink-config packages/console-client packages/console-ui packages/loaded packages/ops-model packages/config packages/feature-flags packages/oxlint-config packages/prisma-migrator ./
 RUN cd packages/analytics-client && bun run build
 RUN cd packages/analytics && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/analytics packages/analytics/src/index.ts

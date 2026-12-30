@@ -6,23 +6,20 @@ import {
   Field,
   Section,
   Select,
-  State,
   type DataTableColumn,
   type PickerOption,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import {
   TrendIntervalSchema,
   type TrendInterval,
   type TrendMath,
 } from "#shared/contract.ts";
 import { SiteFilterField } from "#client/components/filters.tsx";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import { UplotChart } from "#client/components/uplot-chart.tsx";
 import { formatInteger } from "#client/format.ts";
-import {
-  ExploreQueryError,
-  ExploreStaleBanner,
-  type ExplorePanelProps,
-} from "#client/pages/explore-shared.tsx";
+import type { ExplorePanelProps } from "#client/pages/explore-shared.tsx";
 import { useTRPC } from "#client/trpc.ts";
 
 const ExploreMathSchema = z.enum([
@@ -227,56 +224,48 @@ export function ExploreTrendsPanel({
         </Field>
       </div>
 
-      {query.isError && query.data !== undefined ? (
-        <ExploreStaleBanner
-          prefix="Showing previous trend results"
-          error={query.error}
-          onRetry={() => {
-            void query.refetch();
-          }}
-        />
-      ) : null}
+      <LoadedRegion
+        state={Loaded.fromQuery(query)}
+        loadingMessage="Running trend query…"
+        errorFallback="Trend query failed."
+        stalePrefix="Showing previous trend results"
+        onRetry={() => {
+          void query.refetch();
+        }}
+      >
+        {(data) => (
+          <>
+            <Section
+              title="Trend Chart"
+              count={`${String(data.series.length)} series`}
+            >
+              <UplotChart
+                buckets={data.buckets}
+                series={data.series.map((s) => ({
+                  label: s.label,
+                  values: s.values,
+                }))}
+                display={breakdown === "" ? "line" : "stacked_bar"}
+                label={`Trend chart for ${selectedEvent}`}
+              />
+            </Section>
 
-      {query.isPending ? (
-        <State kind="loading">Running trend query…</State>
-      ) : query.data === undefined ? (
-        <ExploreQueryError
-          error={query.error}
-          fallback="Trend query failed."
-          onRetry={() => {
-            void query.refetch();
-          }}
-        />
-      ) : (
-        <>
-          <Section
-            title="Trend Chart"
-            count={`${String(query.data.series.length)} series`}
-          >
-            <UplotChart
-              buckets={query.data.buckets}
-              series={query.data.series.map((s) => ({
-                label: s.label,
-                values: s.values,
-              }))}
-              display={breakdown === "" ? "line" : "stacked_bar"}
-              label={`Trend chart for ${selectedEvent}`}
-            />
-          </Section>
-
-          <Section title="Series Breakdown" count={summaryRows.length}>
-            <DataTable
-              caption="Trend breakdown"
-              hideCaption
-              rows={summaryRows}
-              rowKey={(row) => row.key}
-              columns={TREND_COLUMNS}
-              defaultSort={{ key: "total", direction: "descending" }}
-              exportFilename="analytics-trends"
-            />
-          </Section>
-        </>
-      )}
+            <Section title="Series Breakdown" count={summaryRows.length}>
+              <DataTable
+                caption="Trend breakdown"
+                hideCaption
+                rows={summaryRows}
+                rowKey={(row) => row.key}
+                columns={TREND_COLUMNS}
+                defaultSort={{ key: "total", direction: "descending" }}
+                stack
+                keyboardNavigation
+                exportFilename="analytics-trends"
+              />
+            </Section>
+          </>
+        )}
+      </LoadedRegion>
     </>
   );
 }

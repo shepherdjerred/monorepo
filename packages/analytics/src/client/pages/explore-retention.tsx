@@ -4,16 +4,13 @@ import {
   Field,
   Section,
   Select,
-  State,
   type PickerOption,
 } from "@shepherdjerred/console-ui";
+import { Loaded } from "@shepherdjerred/loaded";
 import { SiteFilterField } from "#client/components/filters.tsx";
+import { LoadedRegion } from "#client/components/query-region.tsx";
 import { RetentionMatrix } from "#client/components/visuals.tsx";
-import {
-  ExploreQueryError,
-  ExploreStaleBanner,
-  type ExplorePanelProps,
-} from "#client/pages/explore-shared.tsx";
+import type { ExplorePanelProps } from "#client/pages/explore-shared.tsx";
 import { useTRPC } from "#client/trpc.ts";
 
 const PERIOD_OPTIONS: readonly PickerOption[] = [
@@ -135,31 +132,21 @@ export function ExploreRetentionPanel({
         />
       </div>
 
-      {query.isError && query.data !== undefined ? (
-        <ExploreStaleBanner
-          prefix="Showing previous retention matrix"
-          error={query.error}
-          onRetry={() => {
-            void query.refetch();
-          }}
-        />
-      ) : null}
-
-      <Section title="Cohort Retention Matrix" count={period}>
-        {query.isPending ? (
-          <State kind="loading">Computing retention cohorts…</State>
-        ) : query.data === undefined ? (
-          <ExploreQueryError
-            error={query.error}
-            fallback="Retention query failed."
-            onRetry={() => {
-              void query.refetch();
-            }}
-          />
-        ) : (
-          <RetentionMatrix data={query.data} />
+      <LoadedRegion
+        state={Loaded.fromQuery(query)}
+        loadingMessage="Computing retention cohorts…"
+        errorFallback="Retention query failed."
+        stalePrefix="Showing previous retention matrix"
+        onRetry={() => {
+          void query.refetch();
+        }}
+      >
+        {(data) => (
+          <Section title="Cohort Retention Matrix" count={period}>
+            <RetentionMatrix data={data} />
+          </Section>
         )}
-      </Section>
+      </LoadedRegion>
     </>
   );
 }
