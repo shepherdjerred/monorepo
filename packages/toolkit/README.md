@@ -636,6 +636,22 @@ Every subcommand accepts `--url` and `--json`. `purge` defaults to dry-run
 `--confirm-namespace <NAMESPACE>` matching `<NAMESPACE>` when `--execute` is
 passed.
 
+## Test Engine
+
+`toolkit test-engine` queries `@shepherdjerred/test-engine` over tRPC (`/trpc`).
+The service URL resolves from `--url`, then `TEST_ENGINE_URL`, defaulting to
+`https://tests.tailnet-1a49.ts.net`.
+
+```bash
+toolkit test-engine summary [--window <7|14|30>] [--trigger <pr|main|nightly|local>] [--json]
+toolkit test-engine runs [--workflow <name>] [--branch <name>] [--status <status>] [--test-class <class>] [--trigger <trigger>] [--limit <1..200>] [--json]
+toolkit test-engine show <RUN_ID> [--json]
+toolkit test-engine flaky [--window <7|14|30>] [--workspace <name>] [--runner <runner>] [--limit <1..200>] [--json]
+toolkit test-engine slow [--window <7|14|30>] [--workspace <name>] [--runner <runner>] [--limit <1..200>] [--json]
+```
+
+Every subcommand accepts `--url` and `--json` for machine-readable output.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,
