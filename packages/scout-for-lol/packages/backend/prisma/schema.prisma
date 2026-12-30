@@ -1407,6 +1407,12 @@ model SupportSenderThrottle {
   lastFailureNoticeAt DateTime?
 }
 
+/// Singleton used by the database legacy support write guards.
+model ScoutLegacySupportWriteGate {
+  id     Int     @id
+  frozen Boolean @default(false)
+}
+
 enum SupportAttachmentStatus {
   PENDING
   STORED

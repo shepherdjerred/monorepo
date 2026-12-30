@@ -222,12 +222,34 @@ async function deliverSupportNotification(job: SupportJob): Promise<void> {
   );
 }
 
+async function deleteSupportJobObject(job: SupportJob): Promise<void> {
+  const { objectKey } = job;
+  if (objectKey === null) throw new Error("Object deletion has no key");
+
+  await prisma.$transaction(
+    async (tx) => {
+      // Keep the outbox write guard locked across the object deletion and
+      // verify the claim still belongs to this attempt before doing I/O.
+      const claim = await tx.supportJob.updateMany({
+        where: { id: job.id, status: "SENDING", attempts: job.attempts + 1 },
+        data: { status: "SENDING" },
+      });
+      if (claim.count === 0) return;
+      await deleteScreenshotObject(objectKey);
+      await tx.supportJob.update({
+        where: { id: job.id },
+        data: { status: "SENT" },
+      });
+    },
+    { timeout: 30_000 },
+  );
+}
+
 async function executeSupportJob(job: SupportJob): Promise<void> {
   switch (job.kind) {
     case "DELETE_OBJECT":
-      if (job.objectKey === null) throw new Error("Object deletion has no key");
-      await deleteScreenshotObject(job.objectKey);
-      break;
+      await deleteSupportJobObject(job);
+      return;
     case "ARCHIVE":
       if (job.attachmentId === null) {
         await prisma.supportJob.update({

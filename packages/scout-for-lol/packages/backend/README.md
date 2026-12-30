@@ -136,6 +136,29 @@ the permanent form, and existing occasional outreach route to this conversation;
 GitHub issues and personal developer DMs are not support entrypoints. The
 community Discord is optional and is not mirrored into private support.
 
+### Freeze legacy support writes for an export
+
+Verify that every Scout support worker runs the release with the database write
+guards and that older support activities have exited. Let legacy notification,
+archive, and deletion jobs finish before switching writers. A successful freeze
+waits for legacy writes already in progress to commit and leaves reads and
+Explore image cleanup available.
+
+From an authenticated SQL session in the intended Scout database, run:
+
+```sql
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SET LOCAL lock_timeout = '5s';
+SELECT scout_set_legacy_support_write_freeze(TRUE);
+COMMIT;
+```
+
+The freeze reports counts and aborts if it finds pending jobs, replies, or
+screenshots. Resolve those items before retrying. Export the legacy data only
+after the freeze commits. To resume legacy writes, first restore legacy routing
+and reconcile any cases accepted by the new writer, then run
+`SELECT scout_set_legacy_support_write_freeze(FALSE);`.
+
 ## Operations console
 
 The operations console (`/app/operations`) operates the durable pipeline:
