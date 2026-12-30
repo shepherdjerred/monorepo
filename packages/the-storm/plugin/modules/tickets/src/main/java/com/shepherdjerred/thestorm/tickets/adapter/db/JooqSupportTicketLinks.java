@@ -1,0 +1,72 @@
+package com.shepherdjerred.thestorm.tickets.adapter.db;
+
+import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET;
+import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_SUPPORT_LINK;
+
+import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks;
+import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
+import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseThread;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import org.jooq.Condition;
+
+/** Stores only the local record identity and the assigned Support case ID. */
+public final class JooqSupportTicketLinks implements SupportTicketLinks {
+
+  private final StormDatabase database;
+
+  public JooqSupportTicketLinks(StormDatabase database) {
+    this.database = database;
+  }
+
+  @Override
+  public CompletableFuture<Optional<CaseThread>> find(LegacyTicket ticket) {
+    return database.read(dsl ->
+        dsl.selectFrom(TICKET_SUPPORT_LINK)
+            .where(matches(ticket))
+            .fetchOptional()
+            .map(row -> new CaseThread(new CaseId(row.getCaseId()), ticket.submissionId())));
+  }
+
+  @Override
+  public CompletableFuture<CaseThread> link(LegacyTicket ticket, CaseId remote) {
+    return database.write(dsl -> {
+      var original =
+          dsl.fetchExists(
+              TICKET,
+              TICKET
+                  .SERVER
+                  .eq(ticket.server())
+                  .and(TICKET.ID.eq(ticket.number()))
+                  .and(TICKET.CREATED_MS.eq(ticket.createdMillis())));
+      if (!original) {
+        throw new IllegalStateException("Legacy ticket changed before the Support link was saved");
+      }
+      dsl.insertInto(TICKET_SUPPORT_LINK)
+          .set(TICKET_SUPPORT_LINK.SERVER, ticket.server())
+          .set(TICKET_SUPPORT_LINK.LEGACY_ID, ticket.number())
+          .set(TICKET_SUPPORT_LINK.LEGACY_CREATED_MS, ticket.createdMillis())
+          .set(TICKET_SUPPORT_LINK.CASE_ID, remote.value())
+          .onConflict(
+              TICKET_SUPPORT_LINK.SERVER,
+              TICKET_SUPPORT_LINK.LEGACY_ID,
+              TICKET_SUPPORT_LINK.LEGACY_CREATED_MS)
+          .doNothing()
+          .execute();
+      var stored = dsl.selectFrom(TICKET_SUPPORT_LINK).where(matches(ticket)).fetchSingle();
+      if (!stored.getCaseId().equals(remote.value())) {
+        throw new IllegalStateException("Legacy ticket already has a different Support case");
+      }
+      return new CaseThread(remote, ticket.submissionId());
+    });
+  }
+
+  private static Condition matches(LegacyTicket ticket) {
+    return TICKET_SUPPORT_LINK
+        .SERVER
+        .eq(ticket.server())
+        .and(TICKET_SUPPORT_LINK.LEGACY_ID.eq(ticket.number()))
+        .and(TICKET_SUPPORT_LINK.LEGACY_CREATED_MS.eq(ticket.createdMillis()));
+  }
+}

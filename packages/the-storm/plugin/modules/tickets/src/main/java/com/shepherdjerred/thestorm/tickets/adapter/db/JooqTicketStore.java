@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.tickets.adapter.db;
 
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET;
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_COMMENT;
+import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_ID_COUNTER;
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_TRIAGE;
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_TRIAGE_DUPLICATE;
 
@@ -27,7 +28,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
-import org.jooq.impl.DSL;
 
 /**
  * {@link TicketStore} over the ticket tables in the shared SQLite database. Every ticket carries
@@ -47,7 +47,7 @@ public final class JooqTicketStore implements TicketStore {
   @Override
   public CompletableFuture<Ticket> insert(TicketDraft draft, Instant at) {
     return database.write(dsl -> {
-      var id = nextTicketId(dsl);
+      var id = nextId(dsl, "ticket");
       dsl.insertInto(TICKET)
           .set(TICKET.ID, id)
           .set(TICKET.REPORTER, draft.reporter().toString())
@@ -113,7 +113,7 @@ public final class JooqTicketStore implements TicketStore {
   public CompletableFuture<TicketComment> addComment(
       long ticketId, CommentDraft draft, Instant at) {
     return database.write(dsl -> {
-      var id = nextCommentId(dsl);
+      var id = nextId(dsl, "comment");
       dsl.insertInto(TICKET_COMMENT)
           .set(TICKET_COMMENT.ID, id)
           .set(TICKET_COMMENT.TICKET_ID, Math.toIntExact(ticketId))
@@ -162,23 +162,17 @@ public final class JooqTicketStore implements TicketStore {
         .thenAccept(done -> {});
   }
 
-  private static int nextTicketId(DSLContext dsl) {
-    return maxId(dsl, TICKET.ID) + 1;
-  }
-
-  private static int nextCommentId(DSLContext dsl) {
-    return maxId(dsl, TICKET_COMMENT.ID) + 1;
-  }
-
-  private static int maxId(DSLContext dsl, org.jooq.TableField<?, Integer> column) {
-    var max =
-        dsl.select(DSL.coalesce(DSL.max(column), 0))
-            .from(column.getTable())
-            .fetchOneInto(Integer.class);
-    if (max == null) {
-      throw new IllegalStateException("coalesced max id came back null");
+  private static int nextId(DSLContext dsl, String kind) {
+    var id =
+        dsl.update(TICKET_ID_COUNTER)
+            .set(TICKET_ID_COUNTER.LAST_ID, TICKET_ID_COUNTER.LAST_ID.plus(1))
+            .where(TICKET_ID_COUNTER.KIND.eq(kind))
+            .returningResult(TICKET_ID_COUNTER.LAST_ID)
+            .fetchOne(TICKET_ID_COUNTER.LAST_ID);
+    if (id == null) {
+      throw new IllegalStateException("Missing ticket ID counter");
     }
-    return max;
+    return id;
   }
 
   private static Map<Integer, Triage> triagesByTicket(DSLContext dsl) {

@@ -5,11 +5,13 @@ import com.shepherdjerred.thestorm.core.module.StormModule;
 import com.shepherdjerred.thestorm.core.players.PlayerDirectory;
 import com.shepherdjerred.thestorm.core.players.PlayerNames;
 import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
+import com.shepherdjerred.thestorm.tickets.adapter.db.JooqSupportTicketLinks;
 import com.shepherdjerred.thestorm.tickets.adapter.db.JooqTicketStore;
 import com.shepherdjerred.thestorm.tickets.adapter.discord.TicketDiscordCommand;
 import com.shepherdjerred.thestorm.tickets.adapter.discord.TicketDiscordPosts;
 import com.shepherdjerred.thestorm.tickets.adapter.paper.TicketCommands;
 import com.shepherdjerred.thestorm.tickets.adapter.paper.TicketRuntime;
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks;
 import com.shepherdjerred.thestorm.tickets.app.TicketConfig;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
 import com.shepherdjerred.thestorm.tickets.app.TicketService;
@@ -49,6 +51,9 @@ public final class TicketsModule implements StormModule {
         new TicketRuntime(context.plugin().getServer(), context.scheduler(), context.logger());
     var commands = new TicketCommands(service, PlayerNames.from(context), config, runtime);
     context.services().provide(TicketService.class, service);
+    context
+        .services()
+        .provide(SupportTicketLinks.class, new JooqSupportTicketLinks(context.database()));
     context
         .services()
         .find(DiscordRelay.class)
