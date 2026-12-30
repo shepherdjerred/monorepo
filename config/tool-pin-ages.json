@@ -302,9 +302,9 @@
       "source": "https://github.com/AlexanderGrooff/mermaid-ascii/releases/tag/1.6.2"
     },
     "dotfiles-windows-mise:pypi:jc": {
-      "version": "1.26.2",
-      "released": "2026-10-29T21:58:27.118Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
+      "version": "1.26.3",
+      "released": "2026-11-29T01:47:55.763Z",
+      "adopted": "2026-12-30T20:33:05.879Z",
       "source": "mise ls-remote pypi:jc --json"
     },
     "dotfiles-windows-mise:jq": {
@@ -455,10 +455,10 @@
       "source": "https://registry.npmjs.org/vitest"
     },
     "dotnet-tool:csharpier": {
-      "version": "1.4.1",
-      "released": "2026-11-20T22:01:03.453Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://api.nuget.org/v3/registration5-gz-semver2/csharpier/1.4.1.json"
+      "version": "1.4.2",
+      "released": "2026-11-28T02:25:32.820Z",
+      "adopted": "2026-12-30T20:33:05.879Z",
+      "source": "https://api.nuget.org/v3/registration5-gz-semver2/csharpier/1.4.2.json"
     },
     "dotnet-tool:xamlstyler.console": {
       "version": "3.2501.8",

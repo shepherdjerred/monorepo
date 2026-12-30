@@ -4,7 +4,7 @@
 "aqua:ast-grep/ast-grep" = "0.51.3"
 "aqua:temporalio/cli" = "1.10.1"
 "github:AlexanderGrooff/mermaid-ascii" = "1.6.2"
-"pypi:jc" = "1.26.2"
+"pypi:jc" = "1.26.3"
 jq = "1.8.2"
 duckdb = "2.0.1"
 node = "lts"
