@@ -5,6 +5,11 @@ import {
   type ConsoleTelemetryRow,
 } from "#infrastructure/repository.ts";
 import { DAY_MS, percentile } from "#infrastructure/time-helpers.ts";
+import {
+  buildRetentionResult,
+  type RetentionPruneRequest,
+  type RetentionPruneResult,
+} from "#shared/retention-contract.ts";
 
 type Rows = [ConsoleTelemetryRow, ...ConsoleTelemetryRow[]];
 
@@ -52,7 +57,12 @@ export function inMemoryConsoleTelemetry(): Pick<
   | "recordConsoleTelemetry"
   | "getConsoleLatency"
   | "deleteExpiredConsoleTelemetry"
-> {
+> & {
+  readonly pruneConsoleTelemetry: (
+    input: RetentionPruneRequest,
+    now: Date,
+  ) => RetentionPruneResult;
+} {
   const store = new Map<string, ConsoleTelemetryRow>();
   return {
     recordConsoleTelemetry: (rows) => {
@@ -102,6 +112,40 @@ export function inMemoryConsoleTelemetry(): Pick<
         if (row.occurredAt.getTime() < cutoff) store.delete(row.id);
       }
       return Promise.resolve(before - store.size);
+    },
+    pruneConsoleTelemetry: (input, now) => {
+      const retentionDays =
+        input.retentionDays ?? CONSOLE_TELEMETRY_RETENTION_DAYS;
+      const cutoff = new Date(now.getTime() - retentionDays * DAY_MS);
+      const excludedConsoles = new Set(input.excludedConsoles);
+      const excludedIds = new Set(input.excludedIds);
+      const eligible = [...store.values()]
+        .filter(
+          (row) =>
+            row.occurredAt < cutoff &&
+            !excludedConsoles.has(row.console) &&
+            !excludedIds.has(row.id),
+        )
+        .toSorted(
+          (a, b) =>
+            a.occurredAt.getTime() - b.occurredAt.getTime() ||
+            a.id.localeCompare(b.id),
+        );
+      const batch = eligible.slice(0, input.batchSize);
+      const deletedCount = input.dryRun
+        ? 0
+        : batch.filter((row) => store.delete(row.id)).length;
+      return buildRetentionResult({
+        target: "console_telemetry",
+        dryRun: input.dryRun,
+        retentionDays,
+        cutoff,
+        batchSize: input.batchSize,
+        matchedCount: batch.length,
+        deletedCount,
+        hasMore: eligible.length > input.batchSize,
+        ids: batch.map((row) => row.id),
+      });
     },
   };
 }

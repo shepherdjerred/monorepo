@@ -25,6 +25,7 @@ import {
   StormDiscordInvitesSyncPayloadSchema,
   type StormDiscordInvitesSyncPayload,
 } from "#shared/ingest-contract.ts";
+import { RetentionPruneRequestSchema } from "#shared/retention-contract.ts";
 import { mountConsoleTelemetry } from "./console-telemetry-route.ts";
 import { appRouter } from "./router.ts";
 
@@ -118,6 +119,7 @@ async function parseInternalJsonBody<T extends z.ZodType>(
   c: Context,
   expectedToken: string | undefined,
   schema: T,
+  options?: { readonly allowEmpty?: boolean },
 ): Promise<
   | { readonly ok: true; readonly data: z.infer<T> }
   | { readonly ok: false; readonly response: Response }
@@ -125,11 +127,22 @@ async function parseInternalJsonBody<T extends z.ZodType>(
   const auth = verifyBearerToken(c, expectedToken);
   if (!auth.ok) return auth;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await c.req.json();
-  } catch {
-    return { ok: false, response: c.json({ error: "invalid_json" }, 400) };
+  let rawBody: unknown = {};
+  if (options?.allowEmpty === true) {
+    const text = await c.req.text();
+    if (text.trim().length > 0) {
+      try {
+        rawBody = JSON.parse(text);
+      } catch {
+        return { ok: false, response: c.json({ error: "invalid_json" }, 400) };
+      }
+    }
+  } else {
+    try {
+      rawBody = await c.req.json();
+    } catch {
+      return { ok: false, response: c.json({ error: "invalid_json" }, 400) };
+    }
   }
 
   const parsed = schema.safeParse(rawBody);
@@ -209,35 +222,19 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
       });
 
       app.post("/api/v1/internal/maintenance", async (c) => {
-        const auth = verifyBearerToken(c, deps.internalToken);
-        if (!auth.ok) return auth.response;
-
-        let rawBody: unknown = {};
-        const text = await c.req.text();
-        if (text.trim().length > 0) {
-          try {
-            rawBody = JSON.parse(text);
-          } catch {
-            return c.json({ error: "invalid_json" }, 400);
-          }
-        }
-
-        const parsed = MaintenanceRequestSchema.safeParse(rawBody);
-        if (!parsed.success) {
-          return c.json(
-            {
-              error: "validation_failed",
-              issues: parsed.error.issues.map((i) => i.message),
-            },
-            400,
-          );
-        }
+        const body = await parseInternalJsonBody(
+          c,
+          deps.internalToken,
+          MaintenanceRequestSchema,
+          { allowEmpty: true },
+        );
+        if (!body.ok) return body.response;
 
         const partitionsCreated = await deps.repo.ensurePartitions(
-          parsed.data.monthsAhead,
+          body.data.monthsAhead,
         );
         const partitionsDropped = await deps.repo.dropExpiredPartitions(
-          parsed.data.retentionMonths,
+          body.data.retentionMonths,
         );
         const consoleTelemetryDeleted =
           await deps.repo.deleteExpiredConsoleTelemetry();
@@ -249,7 +246,7 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
           }),
         );
         const rollupsRefreshed = await deps.repo.refreshDailyRollups(
-          parsed.data.rollupDays,
+          body.data.rollupDays,
         );
 
         return c.json(
@@ -261,6 +258,32 @@ export function createAdminServer(deps: AdminServerDeps): ConsoleServer {
           },
           200,
         );
+      });
+
+      app.post("/api/v1/internal/retention", async (c) => {
+        const body = await parseInternalJsonBody(
+          c,
+          deps.internalToken,
+          RetentionPruneRequestSchema,
+          { allowEmpty: true },
+        );
+        if (!body.ok) return body.response;
+
+        const result = await deps.repo.pruneRetention(body.data);
+        console.warn(
+          JSON.stringify({
+            level: "info",
+            message: "analytics_retention_run",
+            target: result.target,
+            dryRun: result.dryRun,
+            retentionDays: result.retentionDays,
+            batchSize: result.batchSize,
+            matchedCount: result.matchedCount,
+            deletedCount: result.deletedCount,
+            hasMore: result.hasMore,
+          }),
+        );
+        return c.json(result, 200);
       });
 
       app.post("/api/v1/internal/storm-discord-invites", async (c) => {

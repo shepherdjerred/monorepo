@@ -32,6 +32,7 @@ import {
   prismaGetWebsiteBreakdowns,
 } from "./prisma-overview.ts";
 import { prismaGetPinterestAttribution } from "./prisma-pinterest.ts";
+import { prismaPruneRetention } from "./prisma-retention.ts";
 import {
   prismaGetDiscordArchiveStats,
   prismaReplaceDiscordArchiveDailyStats,
@@ -108,6 +109,7 @@ export function createPrismaAnalyticsRepository(
     getDiscordArchiveStats: (guildKey) =>
       prismaGetDiscordArchiveStats(pool, guildKey),
     ...prismaConsoleTelemetry(pool),
+    pruneRetention: (input, now) => prismaPruneRetention(prisma, input, now),
     ensurePartitions: (monthsAhead) =>
       prismaEnsurePartitions(pool, monthsAhead),
     dropExpiredPartitions: (retentionMonths, now) =>

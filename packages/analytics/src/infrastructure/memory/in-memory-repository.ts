@@ -1,5 +1,12 @@
 import type { PublicSite } from "#shared/contract.ts";
+import {
+  buildRetentionResult,
+  DEFAULT_EVENTS_RETENTION_DAYS,
+  type RetentionPruneRequest,
+  type RetentionPruneResult,
+} from "#shared/retention-contract.ts";
 import { buildBuiltinDashboard } from "#infrastructure/dashboard-builder.ts";
+import { DAY_MS } from "#infrastructure/time-helpers.ts";
 import { inMemoryAiReferrals } from "./in-memory-ai-referrals.ts";
 import {
   inMemoryFunnel,
@@ -28,8 +35,66 @@ import {
 import { inMemoryConsoleTelemetry } from "./in-memory-console-telemetry.ts";
 import { inMemoryPinterestAttribution } from "./in-memory-pinterest.ts";
 import { presentedWriteTokenAccepted } from "#domain/write-token.ts";
-import { applyPersonAction, createInMemoryStore } from "./in-memory-store.ts";
+import {
+  applyPersonAction,
+  createInMemoryStore,
+  type InMemoryStore,
+} from "./in-memory-store.ts";
 import type { AnalyticsRepository } from "#infrastructure/repository.ts";
+
+function inMemoryPruneEvents(
+  store: InMemoryStore,
+  input: RetentionPruneRequest,
+  now: Date,
+): RetentionPruneResult {
+  const retentionDays = input.retentionDays ?? DEFAULT_EVENTS_RETENTION_DAYS;
+  const cutoff = new Date(now.getTime() - retentionDays * DAY_MS);
+  const excludedSiteKeys = new Set(input.excludedSiteKeys);
+  const excludedIds = new Set(input.excludedIds);
+  const eligible = store.events
+    .filter(
+      (ev) =>
+        ev.occurredAt < cutoff &&
+        (input.siteKey === undefined || ev.siteKey === input.siteKey) &&
+        !excludedSiteKeys.has(ev.siteKey) &&
+        !excludedIds.has(ev.id),
+    )
+    .toSorted(
+      (a, b) =>
+        a.occurredAt.getTime() - b.occurredAt.getTime() ||
+        a.id.localeCompare(b.id),
+    );
+  const hasMore = eligible.length > input.batchSize;
+  const batch = hasMore ? eligible.slice(0, input.batchSize) : eligible;
+  let deletedCount = 0;
+  if (!input.dryRun && batch.length > 0) {
+    const toDelete = new Set(
+      batch.map((ev) => `${ev.id}\u0000${ev.occurredAt.toISOString()}`),
+    );
+    const kept = store.events.filter((ev) => {
+      const key = `${ev.id}\u0000${ev.occurredAt.toISOString()}`;
+      if (!toDelete.has(key)) return true;
+      deletedCount += 1;
+      if (ev.insertId !== null) {
+        store.dedupeKeys.delete(`${ev.siteKey}\u0000${ev.insertId}`);
+      }
+      return false;
+    });
+    store.events.length = 0;
+    store.events.push(...kept);
+  }
+  return buildRetentionResult({
+    target: "events",
+    dryRun: input.dryRun,
+    retentionDays,
+    cutoff,
+    batchSize: input.batchSize,
+    matchedCount: batch.length,
+    deletedCount,
+    hasMore,
+    ids: batch.map((ev) => ev.id),
+  });
+}
 
 export type InMemoryRepositoryOptions = {
   readonly healthy?: () => boolean;
@@ -40,6 +105,8 @@ export function createInMemoryAnalyticsRepository(
 ): AnalyticsRepository {
   const healthyFn = options.healthy ?? (() => true);
   const store = createInMemoryStore();
+  const { pruneConsoleTelemetry, ...consoleTelemetryRepo } =
+    inMemoryConsoleTelemetry();
 
   const repo: AnalyticsRepository = {
     ping: () => Promise.resolve(healthyFn()),
@@ -182,7 +249,13 @@ export function createInMemoryAnalyticsRepository(
       Promise.resolve(
         inMemoryDiscordArchiveStats(store.discordArchive, guildKey),
       ),
-    ...inMemoryConsoleTelemetry(),
+    ...consoleTelemetryRepo,
+    pruneRetention: (input, now = new Date()) =>
+      Promise.resolve(
+        input.target === "console_telemetry"
+          ? pruneConsoleTelemetry(input, now)
+          : inMemoryPruneEvents(store, input, now),
+      ),
     ensurePartitions: () => Promise.resolve(0),
     dropExpiredPartitions: () => Promise.resolve([]),
     refreshDailyRollups: () => Promise.resolve(0),
