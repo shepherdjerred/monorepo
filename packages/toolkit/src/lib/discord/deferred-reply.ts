@@ -1,17 +1,12 @@
-import {
-  Message as UserMessage,
-  type Client as UserClient,
-  type PartialMessage as UserPartialMessage,
-} from "discord.js-selfbot-v13";
 import type { IpcMessage } from "#lib/discord/ipc.ts";
+import type { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
 
 export function isDeferredReply(message: IpcMessage): boolean {
   return message.content.length === 0 && message.embeds.length === 0;
 }
 
 export function createUserMessageUpdateWatcher(
-  user: UserClient,
-  mapMessage: (message: UserMessage) => IpcMessage,
+  user: ToolkitDiscordUserClient,
 ): {
   waitFor: (
     reply: IpcMessage,
@@ -24,22 +19,10 @@ export function createUserMessageUpdateWatcher(
     replyId: string;
     finish: (message: IpcMessage) => void;
   } | null = null;
-  const listener = async (
-    _oldMessage: UserMessage | UserPartialMessage,
-    newMessage: UserMessage | UserPartialMessage,
-  ): Promise<void> => {
-    try {
-      const fetched =
-        newMessage instanceof UserMessage
-          ? newMessage
-          : await newMessage.fetch();
-      const mapped = mapMessage(fetched);
-      updatedMessages.set(mapped.id, mapped);
-      if (activeWait?.replyId === mapped.id) {
-        activeWait.finish(mapped);
-      }
-    } catch {
-      // The message may have been removed before a partial update was fetched.
+  const listener = (mapped: IpcMessage): void => {
+    updatedMessages.set(mapped.id, mapped);
+    if (activeWait?.replyId === mapped.id) {
+      activeWait.finish(mapped);
     }
   };
   user.on("messageUpdate", listener);

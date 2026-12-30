@@ -1,6 +1,7 @@
 import { z } from "zod";
-import type { Client as UserClient } from "discord.js-selfbot-v13";
 import { DaemonError } from "#lib/discord/error.ts";
+import type { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
+import { isGuildTextChannelType } from "#lib/discord/user-permissions.ts";
 
 const RequestSchema = z.strictObject({
   guildId: z.string().regex(/^\d+$/),
@@ -46,37 +47,33 @@ export async function editOwnDiscordMessage(input: {
 }
 
 export async function handleEditOwnMessage(
-  user: UserClient | null,
+  user: ToolkitDiscordUserClient | null,
   body: unknown,
 ) {
   const request = RequestSchema.parse(body);
   if (user?.user == null)
     throw new DaemonError("User session required for editing");
-  const channel = await user.channels.fetch(request.channelId);
-  if (channel?.isText() !== true)
+  const channel = await user.fetchChannel(request.channelId);
+  if (!isGuildTextChannelType(channel.type))
     throw new DaemonError("Assigned text channel required for editing");
-  let message = await channel.messages.fetch(request.messageId, {
-    cache: false,
-    force: true,
-  });
   return await editOwnDiscordMessage({
     request,
     selfId: user.user.id,
     read: async () => {
-      message = await channel.messages.fetch(request.messageId, {
-        cache: false,
-        force: true,
-      });
+      const message = await user.fetchRawMessage(
+        request.channelId,
+        request.messageId,
+      );
       return {
         id: message.id,
-        guildId: message.guildId,
-        channelId: message.channelId,
+        guildId: message.guild_id ?? channel.guild_id ?? null,
+        channelId: message.channel_id,
         authorId: message.author.id,
         content: message.content,
       };
     },
     edit: async (content) => {
-      await message.edit(content);
+      await user.editMessage(request.channelId, request.messageId, content);
     },
   });
 }

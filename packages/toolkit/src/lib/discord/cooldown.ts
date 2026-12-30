@@ -1,4 +1,4 @@
-import { RateLimitError } from "discord.js-selfbot-v13";
+import { DiscordRateLimitError } from "@shepherdjerred/discord-user-gateway/rest";
 import { DaemonError } from "#lib/discord/error.ts";
 
 /** Only the SDK's rejected mutation can establish that no effect occurred. */
@@ -39,7 +39,7 @@ export function throwDiscordWriteError(
   expectedPath: string,
 ): never {
   if (
-    error instanceof RateLimitError &&
+    error instanceof DiscordRateLimitError &&
     error.method.toLowerCase() === "post" &&
     error.path === expectedPath &&
     Number.isFinite(error.timeout) &&

@@ -1,12 +1,8 @@
-import {
-  Client as UserClient,
-  Message as UserMessage,
-  type PartialMessage as UserPartialMessage,
-} from "discord.js-selfbot-v13";
 import { isDeferredReply } from "#lib/discord/deferred-reply.ts";
-import { mapUserMessage } from "#lib/discord/handlers.ts";
 import { messageMatches } from "#lib/discord/message-match.ts";
 import type { DirectSlashResponse, IpcMessage } from "#lib/discord/ipc.ts";
+import { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
+import { isGuildTextChannelType } from "#lib/discord/user-permissions.ts";
 
 export type DirectSlashGateway = {
   connect: (
@@ -73,52 +69,20 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function handleMessageUpdate(
-  newMessage: UserMessage | UserPartialMessage,
-  onMessageUpdate: (message: IpcMessage) => void,
-): Promise<void> {
-  try {
-    const message =
-      newMessage instanceof UserMessage ? newMessage : await newMessage.fetch();
-    onMessageUpdate(mapUserMessage(message));
-  } catch {
-    // The message may have been removed before a partial update was fetched.
-  }
-}
-
 export class SelfbotDirectSlashGateway implements DirectSlashGateway {
-  readonly #client = new UserClient();
-  #messageListener: ((message: UserMessage) => void) | null = null;
-  #messageUpdateListener:
-    | ((
-        oldMessage: UserMessage | UserPartialMessage,
-        newMessage: UserMessage | UserPartialMessage,
-      ) => void)
-    | null = null;
+  readonly #client = new ToolkitDiscordUserClient();
+  #messageListener: ((message: IpcMessage) => void) | null = null;
+  #messageUpdateListener: ((message: IpcMessage) => void) | null = null;
 
   async connect(
     token: string,
     onMessage: (message: IpcMessage) => void,
   ): Promise<string> {
-    this.#messageListener = (message: UserMessage): void => {
-      onMessage(mapUserMessage(message));
+    this.#messageListener = (message: IpcMessage): void => {
+      onMessage(message);
     };
     this.#client.on("messageCreate", this.#messageListener);
-
-    const ready = new Promise<void>((resolve, reject) => {
-      const onReady = (): void => {
-        this.#client.off("error", onError);
-        resolve();
-      };
-      const onError = (error: Error): void => {
-        this.#client.off("ready", onReady);
-        reject(error);
-      };
-      this.#client.once("ready", onReady);
-      this.#client.once("error", onError);
-    });
     await this.#client.login(token);
-    await ready;
     const user = this.#client.user;
     if (user === null) {
       throw new Error("Discord user gateway became ready without a user");
@@ -133,20 +97,21 @@ export class SelfbotDirectSlashGateway implements DirectSlashGateway {
     args: string[];
     onMessageUpdate: (message: IpcMessage) => void;
   }): Promise<IpcMessage | null> {
-    const channel = await this.#client.channels.fetch(params.channelId);
-    if (channel?.isText() !== true) {
+    const channel = await this.#client.fetchChannel(params.channelId);
+    if (!isGuildTextChannelType(channel.type)) {
       throw new Error(`Channel ${params.channelId} is not a user text channel`);
     }
-    this.#messageUpdateListener = (_oldMessage, newMessage): void => {
-      void handleMessageUpdate(newMessage, params.onMessageUpdate);
+    this.#messageUpdateListener = (message): void => {
+      params.onMessageUpdate(message);
     };
     this.#client.on("messageUpdate", this.#messageUpdateListener);
-    const result = await channel.sendSlash(
-      params.botId,
-      params.command,
-      ...params.args,
-    );
-    return result instanceof UserMessage ? mapUserMessage(result) : null;
+    return await this.#client.sendSlash({
+      channelId: params.channelId,
+      ...(channel.guild_id === undefined ? {} : { guildId: channel.guild_id }),
+      botId: params.botId,
+      command: params.command,
+      args: params.args,
+    });
   }
 
   close(): void {

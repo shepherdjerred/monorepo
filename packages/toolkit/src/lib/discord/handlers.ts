@@ -4,10 +4,6 @@ import {
   Events,
   type Message as BotMessage,
 } from "discord.js";
-import {
-  type Client as UserClient,
-  Message as UserMessage,
-} from "discord.js-selfbot-v13";
 import { createUserMessageUpdateWatcher } from "#lib/discord/deferred-reply.ts";
 import { DaemonError } from "#lib/discord/error.ts";
 import {
@@ -18,6 +14,16 @@ import { userChannelInfo } from "#lib/discord/channel.ts";
 import { userApplicationCommands } from "#lib/discord/application-commands.ts";
 import { handleEditOwnMessage } from "#lib/discord/edit-own-message.ts";
 import { messageMatches } from "#lib/discord/message-match.ts";
+import type { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
+import {
+  mapDiscordEmbeds,
+  mapRawDiscordMessage,
+} from "#lib/discord/user-schemas.ts";
+import {
+  channelTypeName,
+  isGuildTextChannelType,
+  isVoiceChannelType,
+} from "#lib/discord/user-permissions.ts";
 import {
   ReadRequestSchema,
   SendRequestSchema,
@@ -33,7 +39,7 @@ export type VoicePresence = { guildId: string; channelId: string };
 
 export type DaemonContext = {
   bot: BotClient | null;
-  user: UserClient | null;
+  user: ToolkitDiscordUserClient | null;
   voice: VoicePresence | null;
   startedAt: string;
   ttlSeconds: number;
@@ -82,14 +88,7 @@ function mapDiscordMessage(message: DiscordMessageLike): IpcMessage {
     authorIsBot: message.author.bot,
     content: message.content,
     createdAt: message.createdAt.toISOString(),
-    embeds: message.embeds.map((embed) => ({
-      title: embed.title ?? null,
-      description: embed.description ?? null,
-      fields: embed.fields.map((field) => ({
-        name: field.name,
-        value: field.value,
-      })),
-    })),
+    embeds: mapDiscordEmbeds(message.embeds),
     attachments: [...message.attachments.values()].map((attachment) => ({
       name: attachment.name ?? "attachment",
       url: attachment.url,
@@ -103,10 +102,6 @@ function mapDiscordMessage(message: DiscordMessageLike): IpcMessage {
 }
 
 export function mapBotMessage(message: BotMessage): IpcMessage {
-  return mapDiscordMessage(message);
-}
-
-export function mapUserMessage(message: UserMessage): IpcMessage {
   return mapDiscordMessage(message);
 }
 
@@ -147,15 +142,15 @@ async function requireBotChannel(ctx: DaemonContext, channelId: string) {
   throw new DaemonError(`Channel ${channelId} is not a bot text channel`);
 }
 
-async function requireUserChannel(ctx: DaemonContext, channelId: string) {
+async function requireUserTextChannel(ctx: DaemonContext, channelId: string) {
   if (ctx.user === null) {
     throw new DaemonError(
       "This command needs a userbot identity (DISCORD_USER_TOKEN)",
     );
   }
-  const channel = await ctx.user.channels.fetch(channelId);
-  if (channel?.isText() === true) {
-    return channel;
+  const channel = await ctx.user.fetchChannel(channelId);
+  if (isGuildTextChannelType(channel.type)) {
+    return { user: ctx.user, channel };
   }
   throw new DaemonError(`Channel ${channelId} is not a userbot text channel`);
 }
@@ -171,9 +166,9 @@ async function handleSend(ctx: DaemonContext, body: unknown): Promise<unknown> {
     }
     throw new DaemonError(`Channel ${request.channelId} is not sendable`);
   }
-  const channel = await requireUserChannel(ctx, request.channelId);
-  const sent = await channel
-    .send(request.content)
+  const { user } = await requireUserTextChannel(ctx, request.channelId);
+  const sent = await user
+    .sendMessage(request.channelId, request.content)
     .catch((error: unknown) =>
       throwDiscordWriteError(error, `/channels/${request.channelId}/messages`),
     );
@@ -202,23 +197,18 @@ async function handleRead(ctx: DaemonContext, body: unknown): Promise<unknown> {
       .map((message) => mapBotMessage(message));
     return { messages };
   }
-  const channel = await requireUserChannel(ctx, request.channelId);
+  const { user } = await requireUserTextChannel(ctx, request.channelId);
   if (request.messageId !== undefined)
     return {
       messages: [
-        mapUserMessage(
-          await channel.messages.fetch(request.messageId, {
-            force: true,
-            cache: false,
-          }),
+        mapRawDiscordMessage(
+          await user.fetchRawMessage(request.channelId, request.messageId),
         ),
       ],
     };
-  const fetched = await channel.messages.fetch({ limit: request.limit });
-  const messages = [...fetched.values()]
-    .toSorted((a, b) => a.createdTimestamp - b.createdTimestamp)
-    .map((message) => mapUserMessage(message));
-  return { messages };
+  return {
+    messages: await user.fetchMessages(request.channelId, request.limit),
+  };
 }
 
 function handleWait(ctx: DaemonContext, body: unknown): Promise<unknown> {
@@ -254,8 +244,7 @@ function handleWait(ctx: DaemonContext, body: unknown): Promise<unknown> {
       finish(null);
     } else {
       const user = ctx.user;
-      const listener = (message: UserMessage): void => {
-        const mapped = mapUserMessage(message);
+      const listener = (mapped: IpcMessage): void => {
         if (messageMatches(mapped, request)) {
           finish(mapped);
         }
@@ -273,21 +262,26 @@ async function handleSlash(
   body: unknown,
 ): Promise<unknown> {
   const request = SlashRequestSchema.parse(body);
-  const channel = await requireUserChannel(ctx, request.channelId);
-  const user = ctx.user;
-  if (user === null) {
-    throw new DaemonError(
-      "This command needs a userbot identity (DISCORD_USER_TOKEN)",
-    );
-  }
-  const watcher = createUserMessageUpdateWatcher(user, mapUserMessage);
+  const { user, channel } = await requireUserTextChannel(
+    ctx,
+    request.channelId,
+  );
+  const watcher = createUserMessageUpdateWatcher(user);
   try {
-    const result = await channel
-      .sendSlash(request.botId, request.command, ...request.args)
+    const reply = await user
+      .sendSlash({
+        channelId: request.channelId,
+        ...(channel.guild_id === undefined
+          ? {}
+          : { guildId: channel.guild_id }),
+        botId: request.botId,
+        command: request.command,
+        args: request.args,
+        timeoutMs: request.timeoutSeconds * 1000,
+      })
       .catch((error: unknown) =>
         throwDiscordWriteError(error, "/interactions"),
       );
-    const reply = result instanceof UserMessage ? mapUserMessage(result) : null;
     if (reply === null || reply.content.length > 0 || reply.embeds.length > 0) {
       return { invoked: true, reply };
     }
@@ -310,13 +304,13 @@ async function handleVoiceJoin(
       "voice join needs a userbot identity (DISCORD_USER_TOKEN)",
     );
   }
-  const channel = await ctx.user.channels.fetch(request.channelId);
-  if (channel?.isVoice() !== true) {
+  const channel = await ctx.user.fetchChannel(request.channelId);
+  if (!isVoiceChannelType(channel.type) || channel.guild_id === undefined) {
     throw new DaemonError(
       `Channel ${request.channelId} is not a guild voice channel`,
     );
   }
-  const guildId = channel.guildId;
+  const guildId = channel.guild_id;
   // Gateway presence-only join (op 4) — no media handshake. The selfbot's
   // built-in joinChannel negotiates deprecated voice encryption and times out.
   ctx.user.ws.broadcast({
@@ -381,13 +375,7 @@ function handleGuilds(ctx: DaemonContext): unknown {
           id: guild.id,
           name: guild.name,
         }));
-  const userGuilds =
-    ctx.user === null
-      ? []
-      : [...ctx.user.guilds.cache.values()].map((guild) => ({
-          id: guild.id,
-          name: guild.name,
-        }));
+  const userGuilds = ctx.user === null ? [] : ctx.user.listGuilds();
   return { bot: botGuilds, user: userGuilds };
 }
 
@@ -409,12 +397,18 @@ async function handleChannels(
     return { channels };
   }
   if (ctx.user !== null) {
-    const guild = await ctx.user.guilds.fetch(guildId);
-    const channels = [...guild.channels.cache.values()].map((channel) => ({
+    const fetched = await ctx.user.fetchGuildChannels(guildId);
+    const byId = new Map(
+      fetched.map((channel) => [channel.id, channel.name ?? null]),
+    );
+    const channels = fetched.map((channel) => ({
       id: channel.id,
-      name: channel.name,
-      type: channel.type,
-      parentName: channel.parent?.name ?? null,
+      name: channel.name ?? "",
+      type: channelTypeName(channel.type),
+      parentName:
+        channel.parent_id === undefined || channel.parent_id === null
+          ? null
+          : (byId.get(channel.parent_id) ?? null),
     }));
     return { channels };
   }
