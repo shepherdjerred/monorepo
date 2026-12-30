@@ -34,7 +34,7 @@ import { lanePriorTipPlanSource } from "#src/tips/plan-sources.ts";
 import { TIP_PROMPT_VERSION } from "#src/tips/prompt.ts";
 import { createTipStore } from "#src/tips/store.ts";
 import { createWikiClient } from "#src/tips/wiki.ts";
-import { DEFAULT_TIP_MODEL, createLlmTipModel } from "../tips-model.ts";
+import { DEFAULT_TIP_MODEL, createLlmTipModel } from "#scripts/tips-model.ts";
 
 const GENERATED_DIRECTORY = `${import.meta.dir}/../../src/tips/generated`;
 const CACHE_DIRECTORY = `${import.meta.dir}/../../.tips-cache`;

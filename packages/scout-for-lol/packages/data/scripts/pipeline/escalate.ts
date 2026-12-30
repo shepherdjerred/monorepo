@@ -6,7 +6,7 @@
 
 import { JudgeDraftSchema } from "#src/tips/eval/judge.ts";
 import { lookupWikiPage } from "#src/tips/wiki.ts";
-import type { BatchJob } from "../tips-batch.ts";
+import type { BatchJob } from "#scripts/tips-batch.ts";
 import { runJobs } from "./draft.ts";
 import {
   type Context,

@@ -6,7 +6,7 @@
 
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { select } from "../sample/review-set.ts";
+import { select } from "#scripts/sample/review-set.ts";
 import { escalateCombos, generateCombos, referenceCombos } from "./combos.ts";
 import { createContext } from "./context.ts";
 import type { UnitState } from "./state.ts";

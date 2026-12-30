@@ -6,7 +6,7 @@
 
 import { verdictFromScores } from "#src/tips/eval/decisions.ts";
 import { mapPool } from "#src/tips/pool.ts";
-import type { DecisionTipInput } from "../decisions/client.ts";
+import type { DecisionTipInput } from "#scripts/decisions/client.ts";
 
 const DECISIONS_CONCURRENCY = 8;
 import {

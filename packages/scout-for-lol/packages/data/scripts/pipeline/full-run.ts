@@ -173,12 +173,12 @@ function plannedUnits(): PlannedUnit[] {
   return [
     ...work.general.map((entry) => ({
       lane: entry.lane,
-      championIds: [entry.championId as number],
+      championIds: [Number(entry.championId)],
       games: entry.games,
     })),
     ...work.matchups.map((unit) => ({
       lane: unit.lane,
-      championIds: [...unit.championIds] as number[],
+      championIds: unit.championIds.map(Number),
       games: unit.games,
     })),
   ].toSorted((left, right) => right.games - left.games);

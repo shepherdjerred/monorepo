@@ -5,7 +5,7 @@
 //   judge-report.ts   (reads the committed reports, the Decisions verdicts and
 //                        the Sonnet verdicts; writes src/tips/eval/eval-decisions.md)
 
-import { writeFormatted } from "../tips-eval/write-formatted.ts";
+import { writeFormatted } from "#scripts/tips-eval/write-formatted.ts";
 import {
   DECISIONS_PATH,
   DecisionsFileSchema,
