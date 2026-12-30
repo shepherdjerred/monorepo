@@ -3,6 +3,7 @@ import {
   collect,
   compare,
   deviationsFor,
+  errorBoundaryDeviationsFor,
   renderTable,
 } from "./check-console-stack.ts";
 import {
@@ -226,6 +227,77 @@ describe("renderTable", () => {
     expect(table).toContain("react-router");
     expect(table).toContain("until the router PR");
     expect(table).toMatch(/Clean\s+-\s+-\s+on the standard/);
+  });
+});
+
+describe("errorBoundaryDeviationsFor", () => {
+  test("passes when an operator console wires ConsoleRouteError on createRouter", () => {
+    const deviations = errorBoundaryDeviationsFor(typescriptConsole, [
+      {
+        path: "packages/demo/src/client/router.tsx",
+        content: `
+          import { ConsoleRouteError } from "@shepherdjerred/console-client";
+          import { createRouter } from "@tanstack/react-router";
+          export const router = createRouter({
+            routeTree,
+            defaultErrorComponent: ConsoleRouteError,
+          });
+        `,
+      },
+    ]);
+    expect(deviations).toEqual([]);
+  });
+
+  test("fails when a console omits ConsoleErrorBoundary and defaultErrorComponent", () => {
+    const deviations = errorBoundaryDeviationsFor(typescriptConsole, [
+      {
+        path: "packages/demo/src/client/router.tsx",
+        content: `
+          import { createRouter } from "@tanstack/react-router";
+          export const router = createRouter({ routeTree });
+        `,
+      },
+    ]);
+    expect(deviations).toEqual([
+      expect.objectContaining({
+        app: "demo",
+        kind: "missing",
+        library: "ConsoleErrorBoundary",
+      }),
+    ]);
+    expect(deviations[0]?.rule).toContain("ConsoleRouteError");
+    expect(deviations[0]?.rule).toContain("defaultErrorComponent");
+  });
+
+  test("fails when createRouter sets a custom defaultErrorComponent without wiring ConsoleErrorBoundary", () => {
+    const deviations = errorBoundaryDeviationsFor(typescriptConsole, [
+      {
+        path: "packages/demo/src/client/router.tsx",
+        content: `
+          import { createRouter } from "@tanstack/react-router";
+          export const router = createRouter({
+            routeTree,
+            defaultErrorComponent: CustomError,
+          });
+        `,
+      },
+    ]);
+    expect(deviations).toEqual([
+      expect.objectContaining({
+        app: "demo",
+        kind: "missing",
+        library: "ConsoleErrorBoundary",
+      }),
+    ]);
+  });
+
+  test("skips shared-ui packages", () => {
+    expect(
+      errorBoundaryDeviationsFor(
+        { ...typescriptConsole, kind: "shared-ui" },
+        [],
+      ),
+    ).toEqual([]);
   });
 });
 

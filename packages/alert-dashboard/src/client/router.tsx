@@ -1,4 +1,5 @@
 import {
+  ConsoleRouteError,
   focusOnNavigate,
   useRouteSearch,
 } from "@shepherdjerred/console-client";
@@ -65,15 +66,6 @@ function NotFoundPage(): React.JSX.Element {
   return (
     <main>
       <State kind="empty">Page not found.</State>
-    </main>
-  );
-}
-
-/** A page that failed to render: the shell and its navigation stay. */
-function RouteError(): React.JSX.Element {
-  return (
-    <main>
-      <State kind="error">Something went wrong.</State>
     </main>
   );
 }
@@ -396,7 +388,7 @@ export function createHubRouter(history?: RouterHistory) {
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
     scrollRestoration: true,
-    defaultErrorComponent: RouteError,
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   checkNavTargets(registry, new Set(Object.keys(router.routesByPath)));

@@ -9,6 +9,7 @@ import {
 import { PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
+  ConsoleRouteError,
   focusOnNavigate,
   hubFederatedSearch,
   routerHrefLink,
@@ -366,6 +367,7 @@ const routeTree = rootRoute.addChildren([homeRoute]);
 export function createAppRouter(history?: RouterHistory) {
   const router = createRouter({
     routeTree,
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router, (event) => {

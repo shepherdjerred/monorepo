@@ -16,6 +16,7 @@ import {
   type ThemeStore,
 } from "@shepherdjerred/console-ui";
 import {
+  ConsoleRouteError,
   RouterLink,
   focusOnNavigate,
   searchText as SearchTextSchema,
@@ -291,6 +292,7 @@ export function createAppRouter(
     routeTree,
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
 

@@ -196,6 +196,96 @@ export function renderTable(
   ].join("\n");
 }
 
+const CLIENT_SOURCE_PATTERNS = [
+  "src/client/**/*.{ts,tsx}",
+  "src/browser/**/*.{ts,tsx}",
+  "client/**/*.{ts,tsx}",
+] as const;
+
+const IGNORED_CLIENT_FILE =
+  /\.(?:test|spec|test-support)\.|\/(?:test-router|test-mount|browser-harness)\.tsx$/;
+
+const SHARED_BOUNDARY_RE = /\b(?:ConsoleErrorBoundary|ConsoleRouteError)\b/;
+const CREATE_ROUTER_RE = /\bcreateRouter\s*\(/;
+const DEFAULT_ERROR_COMPONENT_RE = /\bdefaultErrorComponent\s*:/;
+
+export type ClientSource = {
+  readonly path: string;
+  readonly content: string;
+};
+
+/**
+ * Every operator console must wire the shared `ConsoleErrorBoundary` or
+ * `ConsoleRouteError` from `@shepherdjerred/console-client` and configure
+ * `defaultErrorComponent` on its TanStack Router instance so route or render
+ * failures never collapse into a white screen.
+ */
+export function errorBoundaryDeviationsFor(
+  definition: ConsoleDefinition,
+  sources: readonly ClientSource[],
+): Deviation[] {
+  if (definition.kind === "shared-ui") return [];
+  const productionSources = sources.filter(
+    (source) => !IGNORED_CLIENT_FILE.test(source.path),
+  );
+  const hasSharedBoundary = productionSources.some((source) =>
+    SHARED_BOUNDARY_RE.test(source.content),
+  );
+  const routersMissingDefault = productionSources.filter(
+    (source) =>
+      CREATE_ROUTER_RE.test(source.content) &&
+      !DEFAULT_ERROR_COMPONENT_RE.test(source.content),
+  );
+  if (hasSharedBoundary && routersMissingDefault.length === 0) {
+    return [];
+  }
+  const reasons: string[] = [];
+  if (!hasSharedBoundary) {
+    reasons.push(
+      "wire ConsoleRouteError or ConsoleErrorBoundary from @shepherdjerred/console-client",
+    );
+  }
+  if (routersMissingDefault.length > 0) {
+    const paths = routersMissingDefault.map((source) => source.path).join(", ");
+    reasons.push(`set defaultErrorComponent on createRouter() in ${paths}`);
+  }
+  return [
+    {
+      app: definition.id,
+      kind: "missing",
+      library: "ConsoleErrorBoundary",
+      rule: `the standard requires error boundary wiring: ${reasons.join("; ")}`,
+    },
+  ];
+}
+
+async function readClientSources(
+  root: string,
+  directory: string,
+): Promise<ClientSource[]> {
+  const baseDir = `${root}/${directory}`;
+  const seen = new Set<string>();
+  const sources: ClientSource[] = [];
+  for (const pattern of CLIENT_SOURCE_PATTERNS) {
+    const glob = new Bun.Glob(pattern);
+    for await (const relativePath of glob.scan({
+      cwd: baseDir,
+      onlyFiles: true,
+    })) {
+      const normalized = relativePath.replaceAll("\\", "/");
+      if (seen.has(normalized) || IGNORED_CLIENT_FILE.test(normalized)) {
+        continue;
+      }
+      seen.add(normalized);
+      sources.push({
+        path: `${directory}/${normalized}`,
+        content: await Bun.file(`${baseDir}/${normalized}`).text(),
+      });
+    }
+  }
+  return sources;
+}
+
 async function readPackage(path: string): Promise<PackageJson> {
   return PackageJsonSchema.parse(await Bun.file(path).json());
 }
@@ -217,6 +307,14 @@ export async function collect(root: string): Promise<{
         catalog,
       ),
     );
+    if (definition.kind !== "shared-ui") {
+      deviations.push(
+        ...errorBoundaryDeviationsFor(
+          definition,
+          await readClientSources(root, definition.directory),
+        ),
+      );
+    }
     if (
       definition.kind === "rust-client" &&
       !(await Bun.file(`${root}/${definition.directory}/Cargo.toml`).exists())

@@ -10,6 +10,7 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import {
+  ConsoleRouteError,
   focusOnNavigate,
   useRouteSearch,
 } from "@shepherdjerred/console-client";
@@ -200,6 +201,7 @@ export function createFeedsRouter(theme: ThemeStore, history?: RouterHistory) {
     notFoundMode: "root",
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router);

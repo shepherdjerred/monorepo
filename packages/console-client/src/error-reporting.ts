@@ -54,8 +54,18 @@ export function initConsoleBrowserErrors(options: {
   });
 }
 
-/** React boundaries consume caught errors, so pass them to the SDK explicitly. */
+const reportedErrors = new WeakSet<object>();
+
+/**
+ * React boundaries consume caught errors, so pass them to the SDK explicitly.
+ * Deduplicates object errors so a boundary's `componentDidCatch` and React's
+ * `createRoot({ onCaughtError })` do not report the same exception twice.
+ */
 export function reportCaughtConsoleError(error: unknown): void {
+  if (typeof error === "object" && error !== null) {
+    if (reportedErrors.has(error)) return;
+    reportedErrors.add(error);
+  }
   Sentry.captureException(error);
   console.error(error);
 }

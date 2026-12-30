@@ -1,4 +1,7 @@
-import { focusOnNavigate } from "@shepherdjerred/console-client";
+import {
+  ConsoleRouteError,
+  focusOnNavigate,
+} from "@shepherdjerred/console-client";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
 import {
   createRootRoute,
@@ -88,6 +91,7 @@ export function createMailRouter(theme: ThemeStore, history?: RouterHistory) {
     // schema as typed and a string is written back unquoted (`?q=1234`).
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   // A new page of the outbox starts at its title, like a new route; a filter

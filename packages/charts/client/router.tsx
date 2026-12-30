@@ -10,7 +10,10 @@ import {
   type RouterHistory,
 } from "@tanstack/react-router";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
-import { focusOnNavigate } from "@shepherdjerred/console-client";
+import {
+  ConsoleRouteError,
+  focusOnNavigate,
+} from "@shepherdjerred/console-client";
 import { z } from "zod";
 import { App } from "./app.tsx";
 import { validateCatalogSearch } from "./model.ts";
@@ -54,6 +57,7 @@ export function createChartsRouter(theme: ThemeStore, history?: RouterHistory) {
     // reaches the schema as typed, and a string is written back unquoted.
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router);

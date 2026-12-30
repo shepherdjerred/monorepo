@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import type { ThemeStore } from "@shepherdjerred/console-ui";
 import {
+  ConsoleRouteError,
   focusOnNavigate,
   searchText,
   zodSearch,
@@ -93,6 +94,7 @@ export function createGolinkRouter(theme: ThemeStore, history?: RouterHistory) {
     // of the query-string decoder, and a string is written back unquoted.
     parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
+    defaultErrorComponent: ConsoleRouteError,
     ...(history === undefined ? {} : { history }),
   });
   focusOnNavigate(router);
