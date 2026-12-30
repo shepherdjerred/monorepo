@@ -41,6 +41,9 @@ export async function lockSupportSender(
   discordId: DiscordAccountId,
 ): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`support:${discordId}`}))`;
+  // Keep the gate locked across Discord sends and screenshot puts, including
+  // work that already had a claim before the operator requested the freeze.
+  await tx.$executeRaw`SELECT scout_require_legacy_support_writes_open()`;
 }
 
 export async function readSupportSenderThrottle(
