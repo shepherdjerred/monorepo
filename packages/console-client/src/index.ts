@@ -77,3 +77,11 @@ export {
   type ConsoleErrorBoundaryProps,
   type ConsoleErrorFallbackProps,
 } from "./error-boundary.tsx";
+export {
+  MentionedInSection,
+  RemoteMentionedInSection,
+  type MentionedInData,
+  type MentionedInItem,
+  type MentionedInSectionProps,
+  type MentionedInSource,
+} from "./mentioned-in.tsx";
