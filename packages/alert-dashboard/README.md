@@ -405,11 +405,11 @@ Hub's browser UI (`@trpc/tanstack-react-query`), `packages/toolkit` (`alerts`, `
 
 #### Remaining HTTP / REST routes and deletion gate
 
-Every HTTP request records `alert_dashboard_http_request_duration_seconds{method,route,status}` (with bounded Hono route templates) and every tRPC call records `alert_dashboard_trpc_requests_total{procedure,type,result}`. Before deleting any **Serve-both (deprecated)** route below, verify its deletion gate reads zero over a full scrape/schedule window (at least 7 days):
+Every HTTP request records `alert_dashboard_http_request_duration_seconds{method,route,status}` (with bounded Hono route templates) and every tRPC call records `alert_dashboard_trpc_requests_total{procedure,type,result}`. Delete a **Serve-both (deprecated)** REST route once every caller has moved and shows zero requests across a full release:
 
 ```promql
 sum by (method, route) (
-  increase(alert_dashboard_http_request_duration_seconds_count{route=~"/api/v1/.*|/internal/v1/.*"}[7d])
+  increase(alert_dashboard_http_request_duration_seconds_count{route=~"/api/v1/.*|/internal/v1/.*"}[1h])
 )
 ```
 

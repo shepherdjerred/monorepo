@@ -13,6 +13,7 @@ import type { ComponentType } from "react";
 import { z } from "zod";
 
 const SecurityProjectParams = z.object({ project: z.string() });
+const SecurityFindingRefParams = z.object({ ref: z.string() });
 const SecurityFindingParams = z.object({
   project: z.string(),
   ref: z.string(),
@@ -45,6 +46,11 @@ function SecurityFindingDetailRoute(): React.JSX.Element {
   return (
     <SecurityPages.FindingDetailPage projectSlug={project} findingRef={ref} />
   );
+}
+
+function SecurityFindingRefRoute(): React.JSX.Element {
+  const { ref } = useSecurityParams(SecurityFindingRefParams);
+  return <SecurityPages.FindingRefPage findingRef={ref} />;
 }
 
 function SecurityProjectScansRoute(): React.JSX.Element {
@@ -80,6 +86,11 @@ export function createSecurityRoutes<TRoot extends AnyRootRoute>(
       path: "/security/findings",
       validateSearch: securityFindingsSearch,
       component: securityPage(SecurityPages.AllFindingsPage),
+    }),
+    createRoute({
+      getParentRoute,
+      path: "/security/findings/$ref",
+      component: SecurityFindingRefRoute,
     }),
     createRoute({
       getParentRoute,
