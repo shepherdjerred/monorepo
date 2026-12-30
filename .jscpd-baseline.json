@@ -544,10 +544,6 @@
       "clones": 1,
       "tokens": 68
     },
-    "packages/mail/src/migration/sqlite-to-postgres.ts|packages/mail/src/migration/verify-sqlite-import.ts": {
-      "clones": 1,
-      "tokens": 67
-    },
     "packages/mail/src/server/metrics.ts|packages/storm-stats/src/server/metrics.ts": {
       "clones": 1,
       "tokens": 69

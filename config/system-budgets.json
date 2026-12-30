@@ -466,11 +466,11 @@
     "packages/mail": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 10929,
-        "modules": 62,
-        "transitivePairs": 465,
-        "edgesPerModule": 3,
-        "exports": 315,
+        "sourceLines": 10097,
+        "modules": 57,
+        "transitivePairs": 420,
+        "edgesPerModule": 2.91,
+        "exports": 298,
         "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 11

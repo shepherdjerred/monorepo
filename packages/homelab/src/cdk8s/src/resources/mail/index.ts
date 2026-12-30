@@ -1,12 +1,6 @@
 import type { Chart } from "cdk8s";
 import { Duration, Size } from "cdk8s";
-import {
-  Cpu,
-  DeploymentStrategy,
-  EnvValue,
-  Secret,
-  Volume,
-} from "cdk8s-plus-31";
+import { Cpu, DeploymentStrategy, EnvValue, Secret } from "cdk8s-plus-31";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
@@ -24,11 +18,7 @@ import {
   flagsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import {
-  FirstPartyWebService,
-  type FirstPartyInitContainer,
-} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
-import { ZfsNvmeVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-nvme-volume.ts";
+import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
   alertmanagerPeer,
   blackboxProbeIngressRule,
@@ -50,9 +40,6 @@ import {
 
 export const MAIL_ACTIVE = true;
 
-const MAIL_DATA_PATH = "/var/lib/mail";
-const MAIL_SQLITE_PATH = `${MAIL_DATA_PATH}/mail.sqlite`;
-
 /**
  * A stopping pod finishes the message it is sending: one killed mid-send is
  * requeued and sent twice. An upstream that stalls costs up to 15 s to connect,
@@ -61,50 +48,11 @@ const MAIL_SQLITE_PATH = `${MAIL_DATA_PATH}/mail.sqlite`;
  */
 const STOP_GRACE_PERIOD = Duration.seconds(90);
 
-/**
- * Copies Mail's SQLite outbox and raw MIME payloads into PostgreSQL and
- * verifies row-count, SHA-256 raw-byte, and read-path parity before the server
- * starts. The Recreate strategy stops the previous pod first so the SQLite PVC
- * is quiescent, and the volume is mounted read-only. Once PostgreSQL holds the
- * cutover marker, this container exits 0 without touching SQLite.
- */
-function buildMailSqliteImportContainer(
-  dbEnv: Record<string, EnvValue>,
-): FirstPartyInitContainer {
-  return {
-    name: "sqlite-import",
-    image: firstPartyImageRecipe("mail"),
-    command: [
-      "/usr/local/bin/mail",
-      "--import-sqlite",
-      "--from",
-      MAIL_SQLITE_PATH,
-      "--cutover",
-    ],
-    securityContext: restrictedContainer(1000),
-    resources: {
-      cpu: { request: Cpu.millis(100), limit: Cpu.millis(2000) },
-      memory: { request: Size.mebibytes(256), limit: Size.gibibytes(2) },
-    },
-    envVariables: { ...dbEnv, HOME: EnvValue.fromValue("/tmp") },
-  };
-}
-
 export function createMailDeployment(
   chart: Chart,
   database: SingleAppDatabase,
 ) {
   const smtpTlsVolume = createMailSmtpTlsVolume(chart);
-  // Preserved read-only for the one-shot SQLite -> PostgreSQL cutover import;
-  // removed in step 2 once live cutover parity and a Velero backup succeed.
-  const mailDataVolume = new ZfsNvmeVolume(chart, "mail-data", {
-    storage: Size.gibibytes(2),
-  });
-  const sqliteSourceVolume = Volume.fromPersistentVolumeClaim(
-    chart,
-    "mail-data-volume",
-    mailDataVolume.claim,
-  );
 
   const webService = new FirstPartyWebService(chart, "mail-web-service", {
     name: "mail",
@@ -136,7 +84,6 @@ export function createMailDeployment(
             dbEnv: database.env,
             command: ["/usr/local/bin/mail", "--migrate"],
           }),
-          buildMailSqliteImportContainer(database.env),
         ],
         server: {
           image: firstPartyImageRecipe("mail"),
@@ -254,16 +201,6 @@ export function createMailDeployment(
         ],
       },
     ],
-  });
-
-  const sqliteImportContainer = webService.deployment.initContainers.find(
-    (container) => container.name === "sqlite-import",
-  );
-  if (sqliteImportContainer === undefined) {
-    throw new Error("Expected sqlite-import init container on mail Deployment");
-  }
-  sqliteImportContainer.mount(MAIL_DATA_PATH, sqliteSourceVolume, {
-    readOnly: true,
   });
 
   const serverContainer = webService.deployment.containers[0];

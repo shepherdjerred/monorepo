@@ -70,7 +70,7 @@ per caller, and `mail_http_request_duration_seconds_count{route="…"}` /
 ### Outbox & Fastmail Relay State Machine
 
 1. **Ingress & Deduplication**: Callers submit structured payloads (`POST /v1/messages` validated with `SendMessageRequestSchema` in `src/shared/contract.ts`) or raw RFC 5322 MIME messages over `STARTTLS` SMTP (`:25`, parsed with `postal-mime`). When an `idempotencyKey` is supplied on `:7371`, duplicate submissions for the same caller return the existing message receipt with `deduplicated: true`.
-2. **Durable Queue (`queued`)**: Accepted messages are written into PostgreSQL (`messages` table, with exact raw RFC 5322 MIME bytes in `raw_mime` `BYTEA`, normalized headers, envelope sender/recipients, and `next_attempt_at`). Unit tests and pre-cutover fallback can still run in-memory/SQLite when `DATABASE_URL` is unset.
+2. **Durable Queue (`queued`)**: Accepted messages are written into PostgreSQL (`messages` table, with exact raw RFC 5322 MIME bytes in `raw_mime` `BYTEA`, normalized headers, envelope sender/recipients, and `next_attempt_at`). Unit tests can still run in-memory/SQLite when `DATABASE_URL` is unset.
 3. **Relay Drain (`sending` -> `sent` | `retrying` | `failed`)**:
    - While Flags boolean flag `mail-relay-enabled` is `true`, the background relay worker atomically claims due `queued` / `retrying` rows (`FOR UPDATE SKIP LOCKED` -> `status = "sending"`) and submits them to Fastmail (`smtp.fastmail.com:587`).
    - Every upstream SMTP attempt is recorded in `delivery_attempts` (`attemptNumber`, `startedAt`, `finishedAt`, `durationMs`, `outcome`, `smtpCode`, `smtpResponse`, `error`).
@@ -83,11 +83,9 @@ per caller, and `mail_http_request_duration_seconds_count{route="…"}` /
    - **Bounded batches & window**: `retentionDays` overrides the `mail-settings` default (`30`) within `1..3650`, and `batchSize` bounds each call (default `100`, max `500`). Repeat calls while `hasMore` is `true` to drain a backlog.
    - **Per-call exclusions**: Supply `excludeIds` (up to `1000` message IDs) to protect specific rows during a sweep. `excludeIds` applies **only to that individual call**, not to subsequent automatic pruning or later manual runs.
 
-### PostgreSQL Storage, Prisma Migrations, and SQLite Cutover
+### PostgreSQL Storage & Prisma Migrations
 
-- **Schema & Migrations**: Defined in `prisma/schema.prisma` (`messages`, `delivery_attempts`, and `meta`) with checked-in SQL migrations under `prisma/migrations/`. The `prisma-migrate` init container runs `bunx --no-install prisma migrate deploy` before every server start.
-- **One-Shot Verified Cutover (`src/migration/import-sqlite.ts`)**: Runs as the `sqlite-import` init container right after `prisma-migrate` with the legacy `mail-data` PVC mounted **read-only** at `/var/lib/mail`. Because Mail uses `DeploymentStrategy.recreate()`, the previous SQLite pod stops first; the importer stages a private copy of `mail.sqlite` (plus any `-wal`/`-shm` sidecars) in `/tmp`, copies every row and raw MIME `BYTEA` payload in one PostgreSQL transaction, advances `delivery_attempts_id_seq`, and verifies row counts, per-message and aggregate SHA-256 raw-byte parity, and every repository read path before writing `meta.storage_cutover`. Subsequent restarts see the cutover marker and exit `0` immediately without touching SQLite or overwriting PostgreSQL.
-- **Step-2 Cleanup Gate**: The legacy `mail-data` PVC and SQLite store/importer stay in place until live cutover parity and a fresh Velero backup of `pgdata-mail-postgresql-0` are verified. Once verified, step 2 removes the SQLite store, the `sqlite-import` init container, and the `mail-data` claim.
+- **Schema & Migrations**: Defined in `prisma/schema.prisma` (`messages`, `delivery_attempts`, and `meta`) with checked-in SQL migrations under `prisma/migrations/`. The `prisma-migrate` init container runs `/usr/local/bin/mail --migrate` before every server start.
 
 ## Configuration & Feature Flags
 
@@ -146,6 +144,6 @@ bun run start           # Run the Bun mail broker entrypoint (src/index.ts)
 bun run build           # Build production client assets into dist/client
 bun run typecheck       # Run native TypeScript strict typecheck
 bun run test            # Run Vitest unit suites under src/ (excludes PostgreSQL integration suites)
-bun run test:extended   # Run PostgreSQL contract and SQLite->PostgreSQL cutover parity suites
+bun run test:extended   # Run PostgreSQL contract suite
 bun run lint            # Run Oxlint with zero warnings allowed
 ```

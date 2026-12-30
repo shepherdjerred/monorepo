@@ -683,12 +683,6 @@
     "reason": "Storm player and gameplay analytics SQLite ledger"
   },
   {
-    "namespace": "mail",
-    "name": "mail-data",
-    "backup": "disabled",
-    "reason": "Retired legacy SQLite volume retained read-only after PostgreSQL cutover; live state is backed up via pgdata-mail-postgresql-0"
-  },
-  {
     "namespace": "charts",
     "name": "charts-data",
     "backup": "enabled",

@@ -17,8 +17,7 @@ export function createMailChart(app: App, active = MAIL_ACTIVE) {
   });
   if (!active) return closeActivationGate(chart);
   new Namespace(chart, "mail-namespace", { metadata: { name: "mail" } });
-  // Mail serves from its own PostgreSQL cluster after a verified one-shot
-  // cutover import from the read-only mail-data SQLite PVC.
+  // Mail serves from its own PostgreSQL cluster.
   const database = singleAppDatabase(chart, {
     app: "mail",
     provision: true,
