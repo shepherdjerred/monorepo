@@ -13,6 +13,8 @@ import {
 } from "#infrastructure/config.ts";
 import { createInteractiveSearchService } from "#infrastructure/interactive-search/service.ts";
 import { createMediaIssuesService } from "#infrastructure/issues/service.ts";
+import { createMediaSupportAdapter } from "#infrastructure/issues/support-adapter.ts";
+import { createMediaSupportReporter } from "#infrastructure/issues/support-reporter.ts";
 import { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
 import { PrismaLibraryApplication } from "#infrastructure/library/views/library.ts";
 import { PrismaRemovalHistoryApplication } from "#infrastructure/library/views/removals.ts";
@@ -48,6 +50,26 @@ import { IDLE_TIMEOUT_SECONDS } from "./idle-timeout.ts";
 import { createOperatorApp } from "./operator/app.ts";
 
 type MediaCore = Awaited<ReturnType<typeof buildMediaCore>>;
+
+function mediaSupportDependencies(
+  database: MediaCore["database"],
+  bootstrap: MediaBootstrap,
+) {
+  const { MEDIA_SUPPORT_URL: url, MEDIA_SUPPORT_TOKEN: token } = bootstrap;
+  if (url === undefined || token === undefined) return {};
+  return {
+    supportIssues: createMediaSupportReporter(
+      database,
+      createMediaSupportAdapter({
+        url,
+        token,
+        environment: bootstrap.ENVIRONMENT === "production" ? "prod" : "beta",
+        timeoutMs: 5000,
+      }),
+      bootstrap.PUBLIC_ORIGIN,
+    ),
+  };
+}
 
 function startHttpListeners(input: {
   bootstrap: MediaBootstrap;
@@ -282,6 +304,7 @@ export async function startMediaServer(): Promise<void> {
       decisionClient: createMediaVariantDecisionClient(),
     }),
     issues: createMediaIssuesService(database),
+    ...mediaSupportDependencies(database, bootstrap),
     publicOrigin: bootstrap.PUBLIC_ORIGIN,
     ...requestGates,
   });

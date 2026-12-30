@@ -1,8 +1,15 @@
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { tailnetService } from "homelab/src/platform-model.ts";
 import { ApiObject, type Chart, JsonPatch, Size } from "cdk8s";
-import { Cpu, DeploymentStrategy, EnvValue, type ISecret } from "cdk8s-plus-31";
+import {
+  Cpu,
+  DeploymentStrategy,
+  EnvValue,
+  Secret,
+  type ISecret,
+} from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
+import { SUPPORT_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { errorsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import type { SingleAppDatabase } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
@@ -17,6 +24,7 @@ import {
   mediaFeatureFlagEnvironment,
 } from "./environment.ts";
 import { llmDedicatedKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 
 /**
  * The artwork cache's volume: the claim name is the backup policy's
@@ -46,6 +54,12 @@ export function createMediaApi(
   const securityContext = restrictedContainer(1000);
   const database = props.database.env;
   const serviceAccount = createMediaOperatorAccounts(chart);
+  const supportToken = onePasswordSecret(
+    chart,
+    "media-support",
+    "mmyllbczdnfb4ltsxmav52og7u",
+    { name: "media-support" },
+  );
   const service = new FirstPartyWebService(chart, "media-api-web-service", {
     name: "media-api",
     port: 7352,
@@ -129,6 +143,15 @@ export function createMediaApi(
             `http://${props.plexServiceName}:32400`,
           ),
           MEDIA_OPERATOR_TOKEN_REVIEW: EnvValue.fromValue("true"),
+          MEDIA_SUPPORT_URL: EnvValue.fromValue(SUPPORT_ENDPOINT.url),
+          MEDIA_SUPPORT_TOKEN: EnvValue.fromSecretValue({
+            secret: Secret.fromSecretName(
+              chart,
+              "media-support-secret",
+              supportToken.name,
+            ),
+            key: "password",
+          }),
           HOME: EnvValue.fromValue("/tmp"),
           MEDIA_ARTWORK_CACHE_DIR: EnvValue.fromValue(ARTWORK_CACHE_PATH),
           ...llmDedicatedKeyEnvVars(chart, "media-api"),

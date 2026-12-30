@@ -107,7 +107,8 @@ export function ManageIssueCard({
     },
   });
 
-  const nextStates = allowedNextIssueStates(issue.state);
+  const editable = user.issueWriter === undefined;
+  const nextStates = editable ? allowedNextIssueStates(issue.state) : [];
 
   function triggerTransition(nextState: IssueState) {
     const trimmedNote = ownerNote.trim();
@@ -195,6 +196,7 @@ export function ManageIssueCard({
                 className={cx("textarea")}
                 rows={2}
                 value={ownerNote}
+                readOnly={!editable}
                 onChange={(event) => {
                   setOwnerNote(event.target.value);
                 }}
@@ -210,6 +212,7 @@ export function ManageIssueCard({
                 className={cx("textarea")}
                 rows={2}
                 value={resolutionSummary}
+                readOnly={!editable}
                 onChange={(event) => {
                   setResolutionSummary(event.target.value);
                 }}
@@ -222,6 +225,7 @@ export function ManageIssueCard({
             <Button
               variant="secondary"
               disabled={
+                !editable ||
                 updateMutation.isPending ||
                 (ownerNote.trim().length === 0 &&
                   resolutionSummary.trim().length === 0)

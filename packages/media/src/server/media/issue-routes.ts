@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { MediaActor } from "#application/auth.ts";
+import { MediaError } from "#application/errors.ts";
 import { parseInput, readJson } from "#server/validation.ts";
 import {
   CreateMediaIssueRequestSchema,
@@ -38,8 +39,19 @@ function nonEmptyQuery(value: string | undefined): string | undefined {
 export function registerIssueRoutes(
   app: Hono<{ Variables: { actor: MediaActor; requestId: string } }>,
   port: MediaIssuesPort,
+  mode: "read-only" | "read-write" = "read-write",
 ): void {
+  function requireWritable(): void {
+    if (mode === "read-only") {
+      throw new MediaError(
+        "legacy_issues_read_only",
+        "Media reports now use Support. Refresh to continue.",
+        409,
+      );
+    }
+  }
   app.post("/api/v1/media/:id/issues", async (c) => {
+    requireWritable();
     const input = parseInput(
       CreateMediaIssueRequestSchema,
       await readJson(c.req.raw),
@@ -65,6 +77,7 @@ export function registerIssueRoutes(
   );
 
   app.patch("/api/v1/issues/:id", async (c) => {
+    requireWritable();
     const input = parseInput(
       UpdateMediaIssueRequestSchema,
       await readJson(c.req.raw),

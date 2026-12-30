@@ -33,6 +33,7 @@ ENV VITE_RELEASE=${VERSION}
 ENV VITE_ERRORS_DSN=${VITE_ERRORS_DSN}
 # Notifications send through the mail client (`@shepherdjerred/mail/sender`) and
 # variant matching calls `@shepherdjerred/llm-runtime` through `llm-gateway`.
+# The Support client needs the router and its direct type imports during AOT.
 COPY --parents \
   tsconfig.base.json \
   packages/media \
@@ -41,6 +42,11 @@ COPY --parents \
   packages/oxlint-config \
   packages/loaded \
   packages/console-server/src \
+  packages/ops-clients/src/support \
+  packages/ops-model/src/support \
+  packages/support/src/router.ts \
+  packages/support/src/code-drafts/generate.ts \
+  packages/support/src/store/index.ts \
   packages/bugsink-config \
   packages/mail/src/sender \
   packages/mail/src/shared \

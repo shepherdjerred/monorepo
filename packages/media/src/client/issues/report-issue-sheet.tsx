@@ -3,13 +3,16 @@ import { useMutation } from "@tanstack/react-query";
 import { FlagIcon } from "lucide-react";
 import type { IssueCategory } from "#domain/issues/state-machine.ts";
 import type { MediaUser } from "#shared/contract.ts";
-import type { MediaIssueSummary } from "#shared/issues/contract.ts";
 import { queryClient } from "#client/api.ts";
 import { Button } from "#client/ui/button.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Callout } from "#client/ui/feedback.tsx";
 import { Sheet, SheetActions, SheetBody } from "#client/ui/sheet.tsx";
-import { submitMediaIssue } from "./issue-api.ts";
+import {
+  reportIssue,
+  supportHistoryKey,
+  type ReportConfirmation,
+} from "./issue-api.ts";
 import {
   CategoryFieldset,
   SeriesScopeFields,
@@ -56,12 +59,10 @@ function resolveReportScope(
 export function ReportIssueForm({
   user,
   target,
-  onSubmitted,
   onCancel,
 }: {
   user: MediaUser;
   target: ReportIssueTarget;
-  onSubmitted?: (issue: MediaIssueSummary) => void;
   onCancel?: () => void;
 }) {
   const formId = useId();
@@ -80,7 +81,7 @@ export function ReportIssueForm({
   const [episodeText, setEpisodeText] = useState(
     target.episodeNumber == null ? "" : String(target.episodeNumber),
   );
-  const [created, setCreated] = useState<MediaIssueSummary | null>(null);
+  const [created, setCreated] = useState<ReportConfirmation | null>(null);
   const descriptionError = touched ? validateDescription(description) : null;
 
   const mutation = useMutation({
@@ -90,21 +91,28 @@ export function ReportIssueForm({
         seasonText,
         episodeText,
       );
-      return submitMediaIssue({
-        actorId: user.id,
-        mediaId: target.mediaId,
-        body: {
-          category,
-          description: description.trim(),
-          ...(seasonNumber === undefined ? {} : { seasonNumber }),
-          ...(episodeNumber === undefined ? {} : { episodeNumber }),
+      return reportIssue(
+        {
+          actorId: user.id,
+          mediaId: target.mediaId,
+          body: {
+            category,
+            description: description.trim(),
+            ...(seasonNumber === undefined ? {} : { seasonNumber }),
+            ...(episodeNumber === undefined ? {} : { episodeNumber }),
+          },
         },
-      });
+        user.issueWriter,
+      );
     },
-    onSuccess: async (issue) => {
-      setCreated(issue);
-      onSubmitted?.(issue);
-      await queryClient.invalidateQueries({ queryKey: ["issues"] });
+    onSuccess: async (confirmation) => {
+      setCreated(confirmation);
+      await queryClient.invalidateQueries({
+        queryKey:
+          confirmation.kind === "support"
+            ? supportHistoryKey(user.id)
+            : ["issues"],
+      });
     },
   });
 
@@ -153,8 +161,10 @@ export function ReportIssueForm({
             </label>
             <p className={cx("hint")} id={descriptionHelpId}>
               Include timestamps, subtitle language, or playback symptoms if you
-              have them. Current file and transfer diagnostics are attached
-              automatically.
+              have them.{" "}
+              {user.issueWriter === "support"
+                ? "The title and episode context are included."
+                : "Current file and transfer diagnostics are attached automatically."}
             </p>
             <textarea
               ref={descriptionRef}

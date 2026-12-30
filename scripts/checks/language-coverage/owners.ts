@@ -165,7 +165,7 @@ export const TOOLS: readonly Tool[] = [
   workspaceTargetLinter(
     "SQLFluff",
     "sql",
-    /^uvx --from sqlfluff==\d+\.\d+\.\d+ sqlfluff lint --dialect postgres --templater raw --rules core (.+)$/u,
+    /^(?:uvx|uv tool run) --from sqlfluff==\d+\.\d+\.\d+ sqlfluff lint --dialect postgres --templater raw --rules core (.+)$/u,
   ),
   {
     name: "helm lint",

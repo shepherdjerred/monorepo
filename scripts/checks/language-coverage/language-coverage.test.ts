@@ -645,6 +645,12 @@ describe("workspace markup and database lint coverage", () => {
       "sql",
       "SQLFluff",
     ],
+    [
+      "uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/0001_init",
+      "prisma/migrations/0001_init/migration.sql",
+      "sql",
+      "SQLFluff",
+    ],
   ] as const)(
     "tracks the named targets of %s",
     (command, target, type, tool) => {

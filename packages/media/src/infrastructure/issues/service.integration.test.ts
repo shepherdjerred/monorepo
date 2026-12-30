@@ -1,4 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  InboundSchema,
+  type Inbound,
+} from "@shepherdjerred/ops-model/support/contract.ts";
+import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
 import type { Database } from "#infrastructure/database.ts";
@@ -9,6 +14,8 @@ import {
   listMediaIssues,
   updateMediaIssue,
 } from "./service.ts";
+import { createMediaSupportAdapter } from "./support-adapter.ts";
+import { createMediaSupportReporter } from "./support-reporter.ts";
 
 let pg: Awaited<ReturnType<typeof startMediaTestPostgres>>;
 let db: Database;
@@ -17,6 +24,137 @@ let owner: MediaActor;
 let memberA: MediaActor;
 let memberB: MediaActor;
 let movieId: string;
+
+test("captures private Support diagnostics and replays an unchanged payload after an ambiguous response", async () => {
+  const legacyCount = await db.mediaIssue.count();
+  const sent: Inbound[] = [];
+  let caseDeleted = false;
+  const adapter = createMediaSupportAdapter({
+    url: "http://support.example",
+    token: "local-test-token",
+    environment: "beta",
+    async fetch(input, init) {
+      const request = new Request(input, init);
+      if (request.method === "GET") {
+        return caseDeleted
+          ? Response.json(
+              [
+                {
+                  error: {
+                    code: -32_004,
+                    message: "Not found",
+                    data: { code: "NOT_FOUND" },
+                  },
+                },
+              ],
+              { status: 404 },
+            )
+          : Response.json([
+              {
+                result: {
+                  data: {
+                    id: "SUP-41",
+                    title: "Quality · Dune: Part Two",
+                    state: "investigating",
+                    createdAt: "2026-12-28T02:00:00.000Z",
+                    updatedAt: "2026-12-28T02:00:00.000Z",
+                    messages: [],
+                  },
+                },
+              },
+            ]);
+      }
+      const body: unknown = await request.json();
+      const batch = Object.values(
+        z.record(z.string(), InboundSchema).parse(body),
+      );
+      sent.push(...batch);
+      if (sent.length === 1) throw new Error("Response was lost");
+      return Response.json(
+        batch.map(() => ({
+          result: { data: { id: "SUP-41", revision: 1 } },
+        })),
+      );
+    },
+  });
+  const reporter = createMediaSupportReporter(
+    db,
+    adapter,
+    "https://media.example.test",
+  );
+  const report = {
+    actor: memberA,
+    mediaId: movieId,
+    requestId: "test-report",
+    request: { category: "quality", description: "Dark scenes are pixelated." },
+  } as const;
+  await expect(
+    reporter.report({ ...report, mediaId: crypto.randomUUID() }),
+  ).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(sent).toEqual([]);
+  await expect(reporter.report(report)).rejects.toMatchObject({ status: 503 });
+  const record = await db.mediaSupportReport.findUniqueOrThrow({
+    where: {
+      requesterId_requestId: {
+        requesterId: memberA.id,
+        requestId: report.requestId,
+      },
+    },
+  });
+  await expect(reporter.diagnostics(memberA, record.id)).rejects.toMatchObject({
+    status: 403,
+  });
+  expect(record.payload).not.toHaveProperty("body");
+  await expect(reporter.diagnostics(owner, record.id)).rejects.toMatchObject({
+    status: 404,
+  });
+  await Promise.all([
+    expect(
+      reporter.report({
+        ...report,
+        actor: { ...memberA, displayName: "Renamed reporter" },
+      }),
+    ).resolves.toEqual({ id: "SUP-41", revision: 1 }),
+    expect(reporter.report(report)).resolves.toEqual({
+      id: "SUP-41",
+      revision: 1,
+    }),
+  ]);
+  await expect(
+    reporter.report({
+      ...report,
+      request: { ...report.request, description: "Different report" },
+    }),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(sent).toEqual([
+    expect.objectContaining({
+      title: "Quality · Dune: Part Two",
+      context: {
+        mediaId: movieId,
+        title: "Dune: Part Two",
+        category: "Quality",
+        diagnosticRef: `https://media.example.test/api/v1/admin/support/diagnostics/${record.id}`,
+      },
+      requesterId: memberA.id,
+      body: report.request.description,
+    }),
+    sent[0],
+    sent[0],
+  ]);
+  expect(
+    await db.mediaSupportReport.count({ where: { requesterId: memberA.id } }),
+  ).toBe(1);
+  await expect(reporter.diagnostics(owner, record.id)).resolves.toMatchObject({
+    target: { mediaId: movieId, title: "Dune: Part Two" },
+  });
+  caseDeleted = true;
+  await expect(reporter.diagnostics(owner, record.id)).rejects.toMatchObject({
+    status: 404,
+  });
+  expect(await db.mediaIssue.count()).toBe(legacyCount);
+});
 
 beforeAll(async () => {
   pg = await startMediaTestPostgres();

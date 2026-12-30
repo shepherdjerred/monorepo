@@ -110,6 +110,7 @@ test("active media-app chart preserves every live Kubernetes object name, immuta
     "OnePasswordItem/media-media-radarr-credential",
     "ServiceAccount/media-operator",
     "ServiceAccount/media-api",
+    "OnePasswordItem/media-support",
     "Deployment/media-media-api",
     "OnePasswordItem/media-api-llm-gateway",
     "PersistentVolumeClaim/media-artwork-cache",
@@ -604,7 +605,7 @@ test("declares protected PostgreSQL and denies files worker external network acc
   expect(ports).not.toContain(6443);
 });
 
-test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to api and network workers only", () => {
+test("scopes LLM Gateway to the API and network worker and Support to the API only", () => {
   const manifests = resources();
   expect(manifests.filter((resource) => resource.kind === "Role")).toEqual([]);
   expect(
@@ -624,6 +625,7 @@ test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to
       rule.ports.map((port) => port.port),
     );
     expect(ports).toContain(7480);
+    expect(ports.includes(7486)).toBe(name === "media-media-api-netpol");
     if (name === "media-media-network-netpol") {
       expect(ports).not.toContain(6443);
     }
@@ -637,6 +639,7 @@ test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to
     (rule) => rule.ports.map((port) => port.port),
   );
   expect(filesPorts).not.toContain(7480);
+  expect(filesPorts).not.toContain(7486);
 
   const EnvSchema = z.object({
     template: z.object({
@@ -678,6 +681,23 @@ test("omits retired legacy-observer RBAC and wires LLM Gateway env and egress to
   expect(envFor("media-media-files").map((entry) => entry.name)).not.toContain(
     "LLM_GATEWAY_API_KEY",
   );
+  expect(envFor("media-media-api")).toEqual(
+    expect.arrayContaining([
+      {
+        name: "MEDIA_SUPPORT_URL",
+        value: "http://support.support.svc.cluster.local:7486",
+      },
+      {
+        name: "MEDIA_SUPPORT_TOKEN",
+        valueFrom: { secretKeyRef: { name: "media-support", key: "password" } },
+      },
+    ]),
+  );
+  for (const worker of ["media-media-network", "media-media-files"]) {
+    expect(
+      envFor(worker).some(({ name }) => name.startsWith("MEDIA_SUPPORT_")),
+    ).toBe(false);
+  }
 });
 
 test("limits Media operator authentication to a credential mounted only in the API", () => {

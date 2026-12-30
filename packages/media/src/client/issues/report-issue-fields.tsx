@@ -6,11 +6,11 @@ import {
   type IssueCategory,
 } from "#domain/issues/state-machine.ts";
 import type { MediaKind, MediaUser } from "#shared/contract.ts";
-import type { MediaIssueSummary } from "#shared/issues/contract.ts";
 import { Button } from "#client/ui/button.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Callout } from "#client/ui/feedback.tsx";
 import { SheetActions, SheetBody } from "#client/ui/sheet.tsx";
+import type { ReportConfirmation } from "./issue-api.ts";
 import styles from "./issues.module.css";
 
 const cx = classNames(styles);
@@ -150,23 +150,30 @@ export function SubmittedConfirmation({
   onDone,
 }: {
   user: MediaUser;
-  created: MediaIssueSummary;
+  created: ReportConfirmation;
   onDone?: () => void;
 }) {
-  const destination = user.role === "owner" ? "/manage/issues" : "/issues";
+  const ownerQueue = created.kind === "media" && user.role === "owner";
+  const destination = ownerQueue ? "/manage/issues" : "/issues";
   return (
     <>
       <SheetBody>
         <Callout tone="ok" title="Issue reported">
-          <p>
-            Thanks — your{" "}
-            {ISSUE_CATEGORY_INFO[created.category].label.toLowerCase()} report
-            for <strong>{created.mediaTitle}</strong> was saved with a
-            diagnostic snapshot for investigation.
-          </p>
+          {created.kind === "support" ? (
+            <p>
+              Support case <strong>{created.id}</strong> was created.
+            </p>
+          ) : (
+            <p>
+              Thanks — your{" "}
+              {ISSUE_CATEGORY_INFO[created.issue.category].label.toLowerCase()}{" "}
+              report for <strong>{created.issue.mediaTitle}</strong> was saved
+              with a diagnostic snapshot for investigation.
+            </p>
+          )}
           <p>
             <Link to={destination}>
-              {user.role === "owner"
+              {ownerQueue
                 ? "Open owner issues queue"
                 : "View my reported issues"}
             </Link>

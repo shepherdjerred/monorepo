@@ -1,17 +1,19 @@
 import { Hono } from "hono";
-import { etag } from "hono/etag";
 import { registerAcquisitionRoutes } from "./media/acquisition-routes.ts";
 import { registerEditionCommandRoutes } from "./media/edition-routes.ts";
 import {
   registerInteractiveSearchRoutes,
   type InteractiveSearchPort,
 } from "./media/interactive-search-routes.ts";
+import type { MediaIssuesPort } from "./media/issue-routes.ts";
 import {
-  registerIssueRoutes,
-  type MediaIssuesPort,
-} from "./media/issue-routes.ts";
+  reporterProfile,
+  registerIssueWriterRoutes,
+  type MediaSupportIssuesPort,
+} from "./media/support-routes.ts";
 import { registerVariantRoutes } from "./media/variant-routes.ts";
 import { mediaRequestContext } from "./http/request-context.ts";
+import { registerConditionalJsonCache } from "./http/conditional-json.ts";
 import { registerAuthRateLimits } from "./http/rate-limit.ts";
 import { mediaRequestBodyLimit } from "./request-body-limit.ts";
 import { registerNotificationActions } from "./notification-actions.ts";
@@ -114,6 +116,7 @@ export type MediaAppDependencies = Parameters<typeof mediaRequestContext>[0] & {
   subtitleReplace: SubtitleReplacementPort;
   interactiveSearch?: InteractiveSearchPort;
   issues?: MediaIssuesPort;
+  supportIssues?: MediaSupportIssuesPort;
   publicOrigin: string;
   authRateLimitClock?: () => number;
   requestsEnabled: () => Promise<boolean>;
@@ -124,26 +127,13 @@ const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** A page opens with this read, and drops what it cached when access changed. */
 const ME = "/api/v1/me";
 type MediaHono = Hono<{ Variables: { actor: MediaActor; requestId: string } }>;
-function registerConditionalJsonCache(app: MediaHono) {
-  const weakEtag = etag({ weak: true });
-  for (const route of [
-    "/api/v1/catalog/discover",
-    "/api/v1/catalog/:kind/:id",
-    "/api/v1/playback/statistics",
-    "/api/v1/admin/quality-guide/formats",
-  ]) {
-    app.get(route, weakEtag, async (c, next) => {
-      await next();
-      if (!c.res.ok) return;
-      c.header("Cache-Control", "private, no-cache");
-      c.header("Vary", "Cookie");
-    });
-  }
-}
 function registerOptionalReadRoutes(
   app: MediaHono,
   dependencies: MediaAppDependencies,
 ) {
+  app.get(ME, (c) =>
+    c.json(reporterProfile(c.get("actor"), dependencies.supportIssues)),
+  );
   registerConditionalJsonCache(app);
   if (dependencies.playback !== undefined)
     registerPlaybackRoutes(app, dependencies.playback);
@@ -165,8 +155,7 @@ function registerOptionalReadRoutes(
     registerQualityGuideRoutes(app, dependencies.qualityGuide);
   if (dependencies.interactiveSearch !== undefined)
     registerInteractiveSearchRoutes(app, dependencies.interactiveSearch);
-  if (dependencies.issues !== undefined)
-    registerIssueRoutes(app, dependencies.issues);
+  registerIssueWriterRoutes(app, dependencies);
 }
 
 export function createMediaApp(dependencies: MediaAppDependencies) {
@@ -234,7 +223,7 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
     deleteCookie(c, loginName, cookie);
     return c.json({
       status: "authenticated",
-      user: result.actor,
+      user: reporterProfile(result.actor, dependencies.supportIssues),
       csrfToken: result.csrfToken,
     });
   });
@@ -256,7 +245,6 @@ export function createMediaApp(dependencies: MediaAppDependencies) {
       );
     await next();
   });
-  app.get(ME, (c) => c.json(c.get("actor")));
   registerDownloadsRoute(app, dependencies.downloadsEnabled);
   registerOptionalReadRoutes(app, dependencies);
   registerCapacityRoutes(app, dependencies.capacityAdmin);

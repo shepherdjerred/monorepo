@@ -7,7 +7,10 @@ import {
   AGENT_IDENTITY_HEADER,
   encodeAgentIdentityHeader,
 } from "@shepherdjerred/agent-identity/schema";
-import { createConsoleClient } from "@shepherdjerred/console-server/caller";
+import {
+  createConsoleClient,
+  type ConsoleClientOptions,
+} from "@shepherdjerred/console-server/caller";
 import type { AppRouter } from "@shepherdjerred/support/router";
 import { isTRPCClientError, type TRPCClient } from "@trpc/client";
 import { z } from "zod";
@@ -118,6 +121,21 @@ export function supportClient({
       return fetchSupport(input, { ...init, headers });
     },
   });
+}
+
+export type SupportAdapterClientOptions = Omit<
+  ConsoleClientOptions,
+  "token" | "endpoint"
+> & {
+  readonly token: string;
+};
+
+export function supportAdapterClient(options: SupportAdapterClientOptions) {
+  return createConsoleClient<AppRouter>({
+    ...options,
+    url: supportBaseUrl(options.url),
+    fetch: options.fetch ?? fetchSupport,
+  }).adapters;
 }
 
 export function supportApiError(error: unknown): Error {
