@@ -46,6 +46,9 @@ export const DELETED_SCHEDULE_IDS = [
   // Images now install OS packages from one dated archive
   // (ci/scripts/apt-snapshot.sh), so nothing rebuilds them to refresh packages.
   "image-os-package-refresh-weekly",
+  // The `storm-forum-beta` namespace is empty/retired; only prod runs
+  // `maintainStormForumWorkflow` via `storm-forum-prod-housekeeping`.
+  "storm-forum-beta-housekeeping",
 ] as const;
 
 /**

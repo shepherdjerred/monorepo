@@ -17,6 +17,4 @@ export const BROWSER_FRESHNESS_CHECK_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "1 hour",
   workflowExecutionTimeout: "5 minutes",
   memo: "Weekly browser freshness check: compare Chromium/uBOL pins against upstream stable and run cluster doctor",
-  initialPauseNote:
-    "Awaiting worker deployment carrying runBrowserFreshnessCheck and browser/prod activation",
 };

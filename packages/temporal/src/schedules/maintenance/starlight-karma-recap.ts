@@ -13,6 +13,4 @@ export const STARLIGHT_KARMA_RECAP_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "1 minute",
   workflowExecutionTimeout: "1 minute",
   memo: "Trigger due weekly/monthly karma recap passes on Starlight Karma Bot",
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runStarlightKarmaRecap; stable workers do not register this Workflow",
 };

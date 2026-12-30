@@ -13,6 +13,4 @@ export const TRACKER_ATTACHMENT_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "1 hour",
   workflowExecutionTimeout: "1 hour",
   memo: "Expire up to 100 uncommitted tracker attachments older than 24 hours",
-  initialPauseNote:
-    "Awaiting tracker activation and 100% compatible Workflow worker traffic",
 };

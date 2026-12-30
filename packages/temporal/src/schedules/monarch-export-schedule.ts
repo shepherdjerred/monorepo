@@ -18,8 +18,6 @@ export const MONARCH_EXPORT_SCHEDULE: ScheduleDefinition = {
   overlap: ScheduleOverlapPolicy.SKIP,
   workflowExecutionTimeout: "45 minutes",
   memo: "Daily Monarch Money transactions and account balance history export to SeaweedFS monarch-exports",
-  initialPauseNote:
-    "Awaiting SeaweedFS monarch-exports bucket apply and first credentialed dry-run",
 };
 
 /**

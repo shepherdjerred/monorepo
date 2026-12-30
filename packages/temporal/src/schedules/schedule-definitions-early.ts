@@ -21,8 +21,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "5 minutes",
     memo: "Reconcile Delivery builds/deployments into packages/agents transitive links and sweep stale agents",
-    initialPauseNote:
-      "Awaiting published packages/agents service, AGENTS_SCHEDULER_TOKEN, and a compatible workflow worker",
   },
   {
     namespace: "beta",
@@ -50,11 +48,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "10 minutes",
     memo: "Hourly billed-spend reconciliation from the OpenAI and Anthropic cost reports, per project and workspace",
-    // Registered paused: stable workers do not register this Workflow, so a
-    // schedule run could reach an incompatible stable worker and fail before
-    // the candidate receives 100% of traffic. Unpause once it reaches 100%.
-    initialPauseNote:
-      "Awaiting 100% candidate traffic for runLlmBilledCostReconciliation; stable workers do not register this Workflow",
   },
   {
     id: "llm-billed-cost-weekly",
@@ -65,8 +58,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "10 minutes",
     memo: "Replay the preceding 62 UTC days of provider billing to reconcile late corrections",
-    initialPauseNote:
-      "Awaiting a compatible billing worker and verification of hourly gateway ledger ingestion",
   },
   {
     id: "external-account-monitoring",
@@ -128,8 +119,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     catchupWindow: "5 minutes",
     workflowExecutionTimeout: "5 minutes",
     memo: "Every-30-minute @shepherdjerred/feeds upstream RSS/Atom refresh",
-    initialPauseNote:
-      "Awaiting 100% candidate traffic for runFeedsRefreshWorkflow; stable workers do not register this Workflow",
   },
   {
     id: "orange-rank-snapshot",
@@ -333,8 +322,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "15 minutes",
     memo: "Every-30-minute Renovate dependency version-delta synthesis and S3 index update",
-    initialPauseNote:
-      "Awaiting 100% candidate traffic for runRenovateDeltaEnrichment; stable workers do not register this Workflow",
   },
   {
     id: "renovate-ranking-daily",
@@ -348,8 +335,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     taskQueue: TASK_QUEUES.WORKFLOWS,
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "2 hours",
-    initialPauseNote:
-      "Requires Renovate lookup canary on the registered repo worker and Hub readback",
     memo: "Rank the complete daily Renovate backlog for Hub and bundle dispatch",
   },
   {
@@ -390,8 +375,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "3 minutes",
     memo: "Settle Anthropic batch usage in the LLM gateway ledger",
-    initialPauseNote:
-      "Approve rollout after the scoped reconciliation credential and gateway endpoint are verified",
   },
   {
     id: "llm-price-backfill",
@@ -402,8 +385,6 @@ export const EARLY_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "2 hours",
     memo: "Price LLM turns whose model joined the catalog after they ran",
-    initialPauseNote:
-      "Approve after repeated turns are marked and the dry run from POST /admin/v1/finance/backfill is reviewed. Do not apply prices by hand before that either",
   },
   {
     id: "llm-budget-totals-check",

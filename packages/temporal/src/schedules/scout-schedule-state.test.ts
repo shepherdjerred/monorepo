@@ -53,6 +53,24 @@ describe("declared beta Scout schedule activation", () => {
       }
     }
   });
+  test("scout-prod-clash-snapshot stays initially paused while active prod schedules register unpaused", () => {
+    const clashProd = SCOUT_SCHEDULES.find(
+      (candidate) => candidate.id === "scout-prod-clash-snapshot",
+    );
+    expect(clashProd?.initialPauseNote).toBe(retiredNotes[0]);
+    expect(buildScheduleState(clashProd ?? {}, {})).toEqual({
+      paused: true,
+      note: retiredNotes[0],
+    });
+    for (const schedule of SCOUT_SCHEDULES.filter(
+      (candidate) =>
+        candidate.namespace === "prod" &&
+        candidate.id !== "scout-prod-clash-snapshot",
+    )) {
+      expect(schedule.initialPauseNote).toBeUndefined();
+      expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
+    }
+  });
 });
 
 function crawl(stage: "beta" | "prod") {
@@ -63,14 +81,26 @@ function crawl(stage: "beta" | "prod") {
   return schedule;
 }
 
+const CRAWL_RETIRED_PAUSE_NOTE =
+  "Paused until the Scout beta worker bundle exports scoutParticipantCrawlWorkflow and the crawl is enabled";
+
 describe("participant crawl schedule activation", () => {
   test.each(["beta", "prod"] as const)(
-    "reconciliation clears the created pause on %s",
+    "registers active and clears legacy crawl pause on %s",
     (stage) => {
       const schedule = crawl(stage);
-      const created = buildScheduleState(schedule, {});
-      expect(created.paused).toBe(true);
-      expect(buildScheduleState(schedule, {}, created)).toEqual({
+      expect(schedule.initialPauseNote).toBeUndefined();
+      expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
+      expect(
+        buildScheduleState(
+          schedule,
+          {},
+          {
+            paused: true,
+            note: CRAWL_RETIRED_PAUSE_NOTE,
+          },
+        ),
+      ).toEqual({
         paused: false,
       });
     },
@@ -87,13 +117,13 @@ describe("participant crawl schedule activation", () => {
     }
   });
 
-  test("another production schedule keeps the crawl's pause", () => {
-    const created = buildScheduleState(crawl("prod"), {});
+  test("another production schedule keeps the crawl's legacy pause note", () => {
+    const legacy = { paused: true, note: CRAWL_RETIRED_PAUSE_NOTE };
     const other = SCOUT_SCHEDULES.find(
       (candidate) => candidate.id === "scout-prod-postmatch-discovery",
     );
     if (other === undefined) throw new Error("no postmatch schedule");
-    expect(buildScheduleState(other, {}, created)).toEqual(created);
+    expect(buildScheduleState(other, {}, legacy)).toEqual(legacy);
   });
 });
 

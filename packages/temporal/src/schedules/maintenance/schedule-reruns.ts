@@ -19,6 +19,4 @@ export const SCHEDULE_RERUNS_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "5 minutes",
   workflowExecutionTimeout: "10 minutes",
   memo: "Runs an opted-in schedule again after a transient failure, within its declared budget",
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runScheduleReruns; stable workers do not register this Workflow",
 };

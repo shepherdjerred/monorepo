@@ -19,9 +19,4 @@ export const CI_WORKSPACE_REAPER_SCHEDULE: ScheduleDefinition = {
   // reap starts.
   workflowExecutionTimeout: "1 hour",
   memo: "Every-15-minute deletion of Woodpecker step pods and workspace claims older than any workflow",
-  // Registered paused: stable workers do not register this Workflow, so a run
-  // could reach an incompatible stable worker. Unpause once the candidate
-  // carrying it receives 100% of traffic.
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runCiWorkspaceReaperWorkflow; stable workers do not register this Workflow",
 };

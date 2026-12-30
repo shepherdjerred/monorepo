@@ -15,6 +15,4 @@ export const ETCD_SNAPSHOT_SCHEDULE: ScheduleDefinition = {
   // prunes with 3 minutes of backoff.
   workflowExecutionTimeout: "2 hours",
   memo: "Six-hourly encrypted etcd snapshot to Backblaze, kept for 14 days",
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runEtcdSnapshotWorkflow; stable workers do not register this Workflow",
 };

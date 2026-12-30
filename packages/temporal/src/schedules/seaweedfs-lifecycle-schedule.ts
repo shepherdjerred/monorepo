@@ -18,6 +18,4 @@ export const SEAWEEDFS_LIFECYCLE_SCHEDULE: ScheduleDefinition = {
   // chunks; the daily cadence and SKIP overlap make the wide ceiling harmless.
   workflowExecutionTimeout: "12 hours",
   memo: "Daily enforcement of every SeaweedFS lifecycle Expiration rule, which SeaweedFS stores but never applies; reports only until the mode flag is delete",
-  initialPauseNote:
-    "Awaiting dry-run report review and the seaweedfs-lifecycle-enforcer-mode delete flag",
 };

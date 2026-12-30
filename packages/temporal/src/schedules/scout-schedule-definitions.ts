@@ -36,12 +36,11 @@ const CRAWL_FRONTIER_PRUNE_PAUSE_NOTE =
 const RANK_REFRESH_PAUSE_NOTE =
   "Paused until the Scout worker bundle exports scoutRankRefreshWorkflow and the rank refresh is enabled";
 
-// A schedule that sets `clearsPauseInEveryStage` has its own created pause
-// cleared by reconciliation in both stages (the crawl, its frontier prune, and
-// the rank refresh): both worker bundles export the workflows, and each
-// activity is gated by its flag (`scout-participant-crawl-enabled`,
-// `scout-rank-refresh-enabled`) per stage. Every other Scout schedule's
-// migration pauses are retired on beta only.
+// A schedule that sets `retiredPauseNote` clears that exact legacy rollout
+// pause in both stages (the crawl, its frontier prune, and the rank refresh):
+// both worker bundles export the workflows, and each activity is gated by its
+// flag (`scout-participant-crawl-enabled`, `scout-rank-refresh-enabled`) per
+// stage. Every other Scout schedule's migration pauses are retired on beta only.
 const BETA_RETIRED_PAUSE_NOTES = [
   CRAWL_PAUSE_NOTE,
   CRAWL_FRONTIER_PRUNE_PAUSE_NOTE,
@@ -68,21 +67,20 @@ type ScoutIntervalSchedule = ScoutSchedule & {
   readonly every: ScoutInterval;
   readonly catchupWindow?: "1 minute" | "5 minutes" | "1 hour";
   readonly offset?: "5 minutes";
-  readonly initiallyActive?: true;
-  /** Created paused in every stage, with this note. */
-  readonly pauseNote?: string;
-  /** Reconciliation clears `pauseNote` in every stage, not on beta only. */
-  readonly clearsPauseInEveryStage?: true;
+  /** Created paused in `prod` only, with this note. */
+  readonly prodInitialPauseNote?: string;
+  /** Exact legacy rollout pause note reconciliation may clear in both stages. */
+  readonly retiredPauseNote?: string;
 };
 
 type ScoutCronSchedule = ScoutSchedule & {
   readonly expression: string;
   readonly timezone?: string;
   readonly catchupWindow?: "1 hour" | "12 hours";
-  /** Created paused in every stage, with this note. */
-  readonly pauseNote?: string;
-  /** Reconciliation clears `pauseNote` in every stage, not on beta only. */
-  readonly clearsPauseInEveryStage?: true;
+  /** Created paused in `prod` only, with this note. */
+  readonly prodInitialPauseNote?: string;
+  /** Exact legacy rollout pause note reconciliation may clear in both stages. */
+  readonly retiredPauseNote?: string;
 };
 
 function retiredPauseNotes(
@@ -90,9 +88,17 @@ function retiredPauseNotes(
   schedule: ScoutIntervalSchedule | ScoutCronSchedule,
 ): Pick<ScheduleDefinition, "retiredPauseNotes"> {
   if (stage === "beta") return { retiredPauseNotes: BETA_RETIRED_PAUSE_NOTES };
-  return schedule.clearsPauseInEveryStage === true &&
-    schedule.pauseNote !== undefined
-    ? { retiredPauseNotes: [schedule.pauseNote] }
+  return schedule.retiredPauseNote === undefined
+    ? {}
+    : { retiredPauseNotes: [schedule.retiredPauseNote] };
+}
+
+function initialPauseNote(
+  stage: ScoutStage,
+  schedule: ScoutIntervalSchedule | ScoutCronSchedule,
+): Pick<ScheduleDefinition, "initialPauseNote"> {
+  return stage === "prod" && schedule.prodInitialPauseNote !== undefined
+    ? { initialPauseNote: schedule.prodInitialPauseNote }
     : {};
 }
 
@@ -119,11 +125,7 @@ function intervalSchedule(
     catchupWindow: schedule.catchupWindow ?? CATCHUP_RELAXED,
     memo: `Scout ${stage} ${schedule.name}`,
     ...retiredPauseNotes(stage, schedule),
-    ...(schedule.pauseNote === undefined
-      ? stage === "beta" || schedule.initiallyActive
-        ? {}
-        : { initialPauseNote: INITIAL_PAUSE_NOTE }
-      : { initialPauseNote: schedule.pauseNote }),
+    ...initialPauseNote(stage, schedule),
   };
 }
 
@@ -146,11 +148,7 @@ function cronSchedule(
     catchupWindow: schedule.catchupWindow ?? CATCHUP_RELAXED,
     memo: `Scout ${stage} ${schedule.name}`,
     ...retiredPauseNotes(stage, schedule),
-    ...(schedule.pauseNote === undefined
-      ? stage === "beta"
-        ? {}
-        : { initialPauseNote: INITIAL_PAUSE_NOTE }
-      : { initialPauseNote: schedule.pauseNote }),
+    ...initialPauseNote(stage, schedule),
   };
 }
 
@@ -178,13 +176,9 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
       catchupWindow: CATCHUP_TIGHT,
     }),
     intervalSchedule(stage, {
-      // Schedules deploy with the central worker, independently of the Scout
-      // images, so nothing orders this schedule's first tick after the routed
-      // bundle exports the workflow. It is created paused in both stages and
-      // reconciliation clears the pause in both. The crawl itself stays a
-      // no-op in a stage until its flag is on there.
-      pauseNote: CRAWL_PAUSE_NOTE,
-      clearsPauseInEveryStage: true,
+      // Both Scout worker bundles export the workflow and the crawl itself
+      // stays gated by `scout-participant-crawl-enabled` per stage.
+      retiredPauseNote: CRAWL_PAUSE_NOTE,
       name: "participant-crawl",
       workflowType: SCOUT_WORKFLOW_NAMES.participantCrawl,
       args: [{ stage, trigger: "schedule" }],
@@ -192,11 +186,8 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
       catchupWindow: CATCHUP_LIVE,
     }),
     intervalSchedule(stage, {
-      // Bounds the crawl's work queue (`CrawlFrontier`). It is created paused
-      // for the same reason as the crawl, and reconciliation clears the pause
-      // in both stages.
-      pauseNote: CRAWL_FRONTIER_PRUNE_PAUSE_NOTE,
-      clearsPauseInEveryStage: true,
+      // Bounds the crawl's work queue (`CrawlFrontier`).
+      retiredPauseNote: CRAWL_FRONTIER_PRUNE_PAUSE_NOTE,
       name: "crawl-frontier-prune",
       workflowType: SCOUT_WORKFLOW_NAMES.crawlFrontierPrune,
       args: [{ stage, trigger: "schedule" }],
@@ -234,7 +225,6 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
       args: [{ stage, kind: "support-inbox" }],
       every: "1 minute",
       catchupWindow: CATCHUP_TIGHT,
-      initiallyActive: true,
     }),
     intervalSchedule(stage, {
       name: "competition-refresh",
@@ -247,6 +237,7 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
       workflowType: "scoutBackgroundJobWorkflow",
       args: [{ stage, kind: "clash-snapshot" }],
       every: "15 minutes",
+      prodInitialPauseNote: INITIAL_PAUSE_NOTE,
     }),
     intervalSchedule(stage, {
       name: "competition-scheduled-updates",
@@ -279,7 +270,6 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
       args: [{ stage, kind: "progression-reconciliation" }],
       every: "1 minute",
       catchupWindow: CATCHUP_TIGHT,
-      initiallyActive: true,
     }),
     intervalSchedule(stage, {
       name: "report-lake-fold",
@@ -298,11 +288,9 @@ function schedulesForStage(stage: ScoutStage): ScheduleDefinition[] {
     cronSchedule(stage, {
       // Refreshes the current rank of tracked players with no rank evidence in
       // the last seven days. Riot calls run at backfill priority on the
-      // background queue, as the other backfills do. It is created paused for
-      // the same reason as the crawl, and reconciliation clears the pause in
-      // both stages. The `scout-rank-refresh-enabled` flag is the kill switch.
-      pauseNote: RANK_REFRESH_PAUSE_NOTE,
-      clearsPauseInEveryStage: true,
+      // background queue, as the other backfills do. The
+      // `scout-rank-refresh-enabled` flag is the kill switch.
+      retiredPauseNote: RANK_REFRESH_PAUSE_NOTE,
       name: "rank-refresh",
       workflowType: SCOUT_WORKFLOW_NAMES.rankRefresh,
       args: [{ stage, trigger: "schedule" }],

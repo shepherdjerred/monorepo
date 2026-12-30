@@ -37,19 +37,26 @@ describe("Scout rank refresh schedule", () => {
     },
   );
 
-  test.each(["beta", "prod"] as const)("is created paused on %s", (stage) => {
-    expect(rankRefreshSchedule(stage).initialPauseNote ?? "").toContain(
-      "scoutRankRefreshWorkflow",
-    );
+  test.each(["beta", "prod"] as const)("registers active on %s", (stage) => {
+    const schedule = rankRefreshSchedule(stage);
+    expect(schedule.initialPauseNote).toBeUndefined();
+    expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
   });
 
   test.each(["beta", "prod"] as const)(
-    "reconciliation clears the created pause on %s",
+    "reconciliation clears the retired rollout pause on %s",
     (stage) => {
       const schedule = rankRefreshSchedule(stage);
-      const created = buildScheduleState(schedule, {});
-      expect(created.paused).toBe(true);
-      expect(buildScheduleState(schedule, {}, created)).toEqual({
+      expect(
+        buildScheduleState(
+          schedule,
+          {},
+          {
+            paused: true,
+            note: "Paused until the Scout worker bundle exports scoutRankRefreshWorkflow and the rank refresh is enabled",
+          },
+        ),
+      ).toEqual({
         paused: false,
       });
     },

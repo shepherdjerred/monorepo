@@ -14,6 +14,4 @@ export const STORM_STAFF_RETENTION_SCHEDULE: ScheduleDefinition = {
   catchupWindow: "1 hour",
   workflowExecutionTimeout: "3 hours",
   memo: "Expire Storm Stats safety records older than 30 days; the storm-stats-staff-retention-mode flag chooses off, report or delete",
-  initialPauseNote:
-    "Awaiting 100% candidate traffic for runStormStaffRetention; stable workers do not register this Workflow",
 };
