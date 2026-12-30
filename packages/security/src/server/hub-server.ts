@@ -18,6 +18,11 @@ import {
 } from "#server/event-bus.ts";
 import { seedFixtureSecurityData } from "#server/fixture-seed.ts";
 import {
+  createFindingMentionsFetcher,
+  type FetchFindingMentions,
+  type MentionsFetch,
+} from "#server/mentions.ts";
+import {
   securityRouter,
   type SecurityContext,
   type SecurityRouter,
@@ -42,6 +47,11 @@ export type SecurityHubServerOptions = (
 ) & {
   readonly clock?: () => Date;
   readonly heartbeatMs?: number;
+  readonly trackerApiUrl?: string | undefined;
+  readonly incidentsApiUrl?: string | undefined;
+  readonly mentionsTimeoutMs?: number | undefined;
+  readonly mentionsFetch?: MentionsFetch | undefined;
+  readonly fetchFindingMentions?: FetchFindingMentions | undefined;
 };
 
 export type SecurityHubServer = {
@@ -67,11 +77,27 @@ export function createSecurityHubServer(
           createSecurityDatabase(options.databaseUrl),
         );
   const bus = createSecurityEventBus();
+  const fetchFindingMentions =
+    options.fetchFindingMentions ??
+    createFindingMentionsFetcher({
+      trackerApiUrl:
+        options.trackerApiUrl ??
+        Bun.env["TRACKER_API_URL"] ??
+        Bun.env["TRACKER_INTERNAL_URL"] ??
+        Bun.env["TRACKER_URL"],
+      incidentsApiUrl:
+        options.incidentsApiUrl ??
+        Bun.env["INCIDENTS_API_URL"] ??
+        Bun.env["INCIDENTS_URL"],
+      timeoutMs: options.mentionsTimeoutMs,
+      fetchImpl: options.mentionsFetch,
+    });
   const service = createSecurityService({
     repository,
     bus,
     clock: options.clock ?? (() => new Date()),
     newId: () => crypto.randomUUID(),
+    fetchFindingMentions,
   });
   return {
     id: SECURITY_MODULE_ID,
@@ -113,6 +139,8 @@ export async function createSecurityFixtureHubServer(
   let seedNow: Date | null = null;
   const server = createSecurityHubServer({
     ...options,
+    trackerApiUrl: options.trackerApiUrl ?? "",
+    incidentsApiUrl: options.incidentsApiUrl ?? "",
     repository: createInMemorySecurityRepository(),
     clock: () => seedNow ?? clock(),
   });

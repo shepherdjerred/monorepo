@@ -9,7 +9,11 @@ import {
   type UpdateFindingInputSchema,
   type UpsertFindingInputSchema,
 } from "#shared/contract.ts";
-import type { ResolveFindingRefResult } from "#shared/finding-ref.ts";
+import type {
+  FindingMentionsInputSchema,
+  FindingMentionsResult,
+  ResolveFindingRefResult,
+} from "#shared/finding-ref.ts";
 import {
   NotFoundError,
   ValidationError,
@@ -31,6 +35,7 @@ import {
 } from "#server/service-helpers.ts";
 
 type ListFindingsParsed = z.output<typeof ListFindingsInputSchema>;
+type FindingMentionsParsed = z.output<typeof FindingMentionsInputSchema>;
 type UpsertFindingParsed = z.output<typeof UpsertFindingInputSchema>;
 type UpdateFindingParsed = z.output<typeof UpdateFindingInputSchema>;
 type DeleteFindingParsed = z.output<typeof DeleteFindingInputSchema>;
@@ -41,6 +46,9 @@ export type FindingsService = {
   ) => Promise<FindingSummary[]>;
   readonly getFinding: (ref: string) => Promise<FindingDetail>;
   readonly resolveFindingRef: (ref: string) => Promise<ResolveFindingRefResult>;
+  readonly findingMentions: (
+    input: FindingMentionsParsed,
+  ) => Promise<FindingMentionsResult>;
   readonly upsertFinding: (
     input: UpsertFindingParsed,
   ) => Promise<FindingDetail>;
@@ -176,6 +184,15 @@ export function createFindingsService(deps: ServiceDeps): FindingsService {
         projectSlug: project.slug,
         path: `/security/${encodeURIComponent(project.slug)}/findings/${encodeURIComponent(identifier)}`,
       };
+    },
+
+    findingMentions: async (input) => {
+      const finding = await requireFindingByRef(repository, input.ref);
+      const identifier = findingIdentifier(finding.number);
+      if (deps.fetchFindingMentions === undefined) {
+        return { ref: identifier, items: [], sources: [] };
+      }
+      return deps.fetchFindingMentions(identifier, input.limit);
     },
 
     upsertFinding: async (input) => {

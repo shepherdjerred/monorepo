@@ -20,6 +20,7 @@ import {
   type SubmoduleRecord,
 } from "#infrastructure/repository.ts";
 import type { SecurityEventBus } from "#server/event-bus.ts";
+import type { FetchFindingMentions } from "#server/mentions.ts";
 import {
   buildFindingDetail,
   buildFindingSummary,
@@ -33,6 +34,7 @@ export type ServiceDeps = {
   readonly bus: SecurityEventBus;
   readonly clock: () => Date;
   readonly newId: () => string;
+  readonly fetchFindingMentions?: FetchFindingMentions | undefined;
 };
 
 const UUID_PATTERN =

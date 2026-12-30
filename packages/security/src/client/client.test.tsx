@@ -633,3 +633,88 @@ describe("security console polish: FK links, context menu, shortcuts, and draft 
     }).not.toThrow();
   });
 });
+
+describe("finding detail Mentioned in backlinks", () => {
+  it("renders Mentioned in backlinks with EntityChip, RichText, and unavailable warnings", () => {
+    const finding = makeFindingDetail({ identifier: "SEC-12" });
+    const withMentions = render(
+      <FindingDetailView
+        finding={finding}
+        projectSlug="monorepo"
+        mentions={{
+          ref: "SEC-12",
+          items: [
+            {
+              kind: "tracker-issue",
+              identifier: "AI-402",
+              title: "Harden auth proxy headers",
+              url: "https://tracker.tailnet-1a49.ts.net/issues/AI-402",
+              status: "In Progress",
+              updatedAt: "2026-12-30T07:00:00.000Z",
+              snippet: "Tracks remediation for SEC-12 and INC-19.",
+              reasons: ["mention"],
+            },
+          ],
+          sources: [{ source: "tracker", status: "ok" }],
+        }}
+        onStatusChange={noop}
+        statusPending={false}
+        statusError={null}
+        onOpenEdit={noop}
+        onOpenLearning={noop}
+        onOpenDelete={noop}
+      />,
+    );
+    expect(withMentions).toContain("Mentioned in");
+    expect(withMentions).toContain("AI-402");
+    expect(withMentions).toContain("Harden auth proxy headers");
+    expect(withMentions).toContain("INC-19");
+
+    const partialUnavailable = render(
+      <FindingDetailView
+        finding={finding}
+        projectSlug="monorepo"
+        mentions={{
+          ref: "SEC-12",
+          items: [],
+          sources: [
+            {
+              source: "tracker",
+              status: "unavailable",
+              error: "Timed out after 2500ms",
+            },
+            { source: "incidents", status: "ok" },
+          ],
+        }}
+        onStatusChange={noop}
+        statusPending={false}
+        statusError={null}
+        onOpenEdit={noop}
+        onOpenLearning={noop}
+        onOpenDelete={noop}
+      />,
+    );
+    expect(partialUnavailable).toContain("Partial results");
+    expect(partialUnavailable).toContain("tracker: Timed out after 2500ms");
+    expect(partialUnavailable).not.toContain("Not mentioned elsewhere yet.");
+
+    const emptyOk = render(
+      <FindingDetailView
+        finding={finding}
+        projectSlug="monorepo"
+        mentions={{
+          ref: "SEC-12",
+          items: [],
+          sources: [{ source: "tracker", status: "ok" }],
+        }}
+        onStatusChange={noop}
+        statusPending={false}
+        statusError={null}
+        onOpenEdit={noop}
+        onOpenLearning={noop}
+        onOpenDelete={noop}
+      />,
+    );
+    expect(emptyOk).toContain("Not mentioned elsewhere yet.");
+  });
+});

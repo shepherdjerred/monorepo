@@ -16,6 +16,7 @@ import {
   type SecurityRepository,
 } from "#infrastructure/repository.ts";
 import type { SecurityEventBus } from "#server/event-bus.ts";
+import type { FetchFindingMentions } from "#server/mentions.ts";
 import { buildSubmoduleSummary } from "#server/read-model.ts";
 import {
   createFindingsService,
@@ -46,6 +47,7 @@ export type SecurityServiceOptions = {
   readonly bus: SecurityEventBus;
   readonly clock: () => Date;
   readonly newId: () => string;
+  readonly fetchFindingMentions?: FetchFindingMentions | undefined;
 };
 
 export type SecurityService = PointsService &

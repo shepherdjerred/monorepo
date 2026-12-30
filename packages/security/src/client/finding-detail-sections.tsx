@@ -15,8 +15,40 @@ import {
 } from "@shepherdjerred/console-ui";
 import { RouterLink } from "@shepherdjerred/console-client";
 import { useMemo, useState } from "react";
-import { formatPointLocation, laneLabel } from "#client/format.ts";
+import type { FindingDetail } from "#shared/contract.ts";
+import type { LearningInitialValues } from "#client/dialogs/secondary-dialogs.tsx";
+import {
+  FINDING_STATUS_LABEL,
+  formatPointLocation,
+  laneLabel,
+} from "#client/format.ts";
 import { errorMessage, PointStatusChip, useNotesDraft } from "#client/ui.tsx";
+
+export function learningDraftFromFinding(
+  finding: FindingDetail,
+): LearningInitialValues {
+  const statusTag =
+    finding.status === "false_positive"
+      ? "false-positive"
+      : finding.status === "accepted_risk"
+        ? "accepted-risk"
+        : finding.category;
+  const bodyLines = [
+    `Derived from **${finding.identifier}** (${FINDING_STATUS_LABEL[finding.status]}).`,
+    "",
+    finding.description.trim() === ""
+      ? finding.impact
+      : finding.description.trim(),
+  ];
+  return {
+    submoduleSlug: finding.submoduleSlug,
+    title: `${finding.identifier}: ${finding.title}`,
+    body: bodyLines.join("\n"),
+    tags: [statusTag, finding.category].filter(
+      (tag, index, list) => tag.length > 0 && list.indexOf(tag) === index,
+    ),
+  };
+}
 
 export function AuditNotesSection({
   notes,

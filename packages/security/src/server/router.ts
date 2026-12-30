@@ -45,7 +45,11 @@ import {
   RunRetentionInputSchema,
   RunRetentionResultSchema,
 } from "#shared/retention-contract.ts";
-import { ResolveFindingRefResultSchema } from "#shared/finding-ref.ts";
+import {
+  FindingMentionsInputSchema,
+  FindingMentionsResultSchema,
+  ResolveFindingRefResultSchema,
+} from "#shared/finding-ref.ts";
 import {
   ConflictError,
   NotFoundError,
@@ -187,6 +191,10 @@ export const securityRouter = t.router({
     .input(GetFindingInputSchema)
     .output(ResolveFindingRefResultSchema)
     .query(({ ctx, input }) => ctx.service.resolveFindingRef(input.ref)),
+  findingMentions: procedure
+    .input(FindingMentionsInputSchema)
+    .output(FindingMentionsResultSchema)
+    .query(({ ctx, input }) => ctx.service.findingMentions(input)),
   upsertFinding: procedure
     .input(UpsertFindingInputSchema)
     .output(FindingDetailSchema)
