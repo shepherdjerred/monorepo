@@ -52,6 +52,7 @@ import {
 
 export type CreateTemporalWorkerDeploymentProps = {
   serverServiceName: string;
+  supportGitHubActive: boolean;
 };
 
 export function createTemporalWorkerDeployment(
@@ -286,7 +287,7 @@ export function createTemporalWorkerDeployment(
 
   const { gatewayDeployment, homeDeployment, reportsDeployment } =
     createTemporalIngressWorkers(chart, {
-      serverServiceName: props.serverServiceName,
+      ...props,
       secret,
       photonSecret,
     });

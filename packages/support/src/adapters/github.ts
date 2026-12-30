@@ -4,16 +4,13 @@ import {
   type Environment,
   type Inbound,
 } from "@shepherdjerred/ops-model/support/contract.ts";
-
-const REPOSITORY = "shepherdjerred/monorepo";
-export const SCOUT_SUPPORT_LABEL = "scout-support";
+import {
+  isExternalGitHubUser,
+  scoutIssueUrl,
+  SCOUT_SUPPORT_LABEL,
+  SCOUT_SUPPORT_REPOSITORY,
+} from "@shepherdjerred/ops-model/support/github.ts";
 const MAX_BODY_LENGTH = 8000;
-const EXTERNAL_ASSOCIATIONS = new Set([
-  "CONTRIBUTOR",
-  "FIRST_TIMER",
-  "FIRST_TIME_CONTRIBUTOR",
-  "NONE",
-]);
 
 const IdentitySchema = z.object({
   id: z.number().int().positive(),
@@ -61,27 +58,13 @@ type PublicEntry = {
   readonly body: string | null;
 };
 
-function externalPerson(
-  user: z.infer<typeof IdentitySchema>,
-  association: string,
-): boolean {
-  return (
-    user.type === "User" &&
-    user.login.toLowerCase() !== "shepherdjerred" &&
-    EXTERNAL_ASSOCIATIONS.has(association)
-  );
-}
-
-function eligibleIssue(
-  event: z.infer<typeof EnvelopeSchema>,
-  label: string,
-): boolean {
+function eligibleIssue(event: z.infer<typeof EnvelopeSchema>): boolean {
   const { issue, repository } = event;
   return (
-    repository.full_name.toLowerCase() === REPOSITORY &&
+    repository.full_name.toLowerCase() === SCOUT_SUPPORT_REPOSITORY &&
     issue.pull_request === undefined &&
-    issue.labels.some((entry) => entry.name === label) &&
-    externalPerson(issue.user, issue.author_association)
+    issue.labels.some((entry) => entry.name === SCOUT_SUPPORT_LABEL) &&
+    isExternalGitHubUser(issue.user, issue.author_association)
   );
 }
 
@@ -97,10 +80,11 @@ function boundBody(
   return text.slice(0, MAX_BODY_LENGTH - more.length).toWellFormed() + more;
 }
 
-function openingEntry(payload: unknown, label: string): PublicEntry | null {
+function openingEntry(payload: unknown): PublicEntry | null {
   const event = IssueEventSchema.safeParse(payload).data;
-  if (event === undefined || !eligibleIssue(event, label)) return null;
-  if (event.action === "labeled" && event.label?.name !== label) return null;
+  if (event === undefined || !eligibleIssue(event)) return null;
+  if (event.action === "labeled" && event.label?.name !== SCOUT_SUPPORT_LABEL)
+    return null;
   return {
     issue: event.issue,
     entryId: "opened",
@@ -109,11 +93,12 @@ function openingEntry(payload: unknown, label: string): PublicEntry | null {
   };
 }
 
-function commentEntry(payload: unknown, label: string): PublicEntry | null {
+function commentEntry(payload: unknown): PublicEntry | null {
   const event = CommentEventSchema.safeParse(payload).data;
-  if (event === undefined || !eligibleIssue(event, label)) return null;
+  if (event === undefined || !eligibleIssue(event)) return null;
   const { comment } = event;
-  if (!externalPerson(comment.user, comment.author_association)) return null;
+  if (!isExternalGitHubUser(comment.user, comment.author_association))
+    return null;
   return {
     issue: event.issue,
     entryId: `comment:${String(comment.id)}`,
@@ -132,24 +117,22 @@ export function mapGitHubSupportEvent(input: {
   readonly event: string;
   readonly payload: unknown;
   readonly environment: Environment;
-  readonly label?: string;
 }): Inbound | null {
-  const label = input.label ?? SCOUT_SUPPORT_LABEL;
   const entry =
     input.event === "issues"
-      ? openingEntry(input.payload, label)
+      ? openingEntry(input.payload)
       : input.event === "issue_comment"
-        ? commentEntry(input.payload, label)
+        ? commentEntry(input.payload)
         : null;
   if (entry === null) return null;
   const { issue, entryId, author, body } = entry;
-  const conversationId = `https://github.com/${REPOSITORY}/issues/${String(issue.number)}`;
+  const conversationId = scoutIssueUrl(issue.number);
   const title = issue.title.slice(0, 120).toWellFormed().trim();
   return InboundSchema.parse({
     product: "scout",
     channel: "github-issue",
     environment: input.environment,
-    eventId: `github:${REPOSITORY}:${String(issue.number)}:${entryId}`,
+    eventId: `github:${SCOUT_SUPPORT_REPOSITORY}:${String(issue.number)}:${entryId}`,
     conversationId,
     requesterId: `github:user:${String(issue.user.id)}`,
     requester: issue.user.login,

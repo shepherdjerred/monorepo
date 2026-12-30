@@ -5,6 +5,7 @@ import {
 import { afterAll, expect, test } from "vitest";
 import { PrismaClient } from "#prisma/client.ts";
 import { adapterScope, agentScope, hubScope } from "./access.ts";
+import { loadBootstrap, machineCredentials } from "./config.ts";
 import { createDatabaseAdapter } from "./db.ts";
 import { createApp } from "./server.ts";
 import { SupportStore } from "./store/index.ts";
@@ -14,11 +15,19 @@ const login = "shepherdjerred@gmail.com";
 const agentToken = "agent-token-for-local-tests";
 const countsToken = "counts-token-for-local-tests";
 const mediaToken = "media-token-for-local-tests";
+const githubIngestToken = "github-ingest-credential-for-local-tests";
+const githubDeliveryToken = "github-delivery-credential-for-local-tests";
+const github = {
+  product: "scout",
+  channel: "github-issue",
+  environment: "prod",
+};
 const db = new PrismaClient({
   adapter: createDatabaseAdapter("postgresql://localhost/support_unused"),
 });
 const server = createApp({
   store: new SupportStore(db),
+  repliesEnabled: () => Promise.resolve(false),
   credentials: [
     {
       id: "toolkit",
@@ -37,6 +46,13 @@ const server = createApp({
         }),
       ],
     },
+    ...machineCredentials(
+      loadBootstrap({
+        DATABASE_URL: "postgresql://localhost/support_unused",
+        SUPPORT_GITHUB_INGEST_TOKEN: githubIngestToken,
+        SUPPORT_GITHUB_DELIVERY_TOKEN: githubDeliveryToken,
+      }),
+    ),
   ],
 });
 
@@ -218,4 +234,33 @@ test("keeps count credentials out of case APIs and stops agents from calling ada
 test("answers 404 for an unknown API route", async () => {
   const response = await server.app.request("/api/missing");
   expect(response.status).toBe(404);
+});
+
+test("separates authenticated GitHub inlet from approved reply delivery", async () => {
+  const event = { environment: "prod", event: "issues", payload: {} };
+  const claim = { ...github, requestId: "claim", workerId: "github-delivery" };
+  const settlement = {
+    ...github,
+    id: "47db94d9-8d66-41e4-9afb-cc5bc22751b0",
+    attemptId: "b258dd98-22c6-4c50-968f-71157803fd68",
+    state: "unknown",
+  };
+  const checks = [
+    ["adapters.githubEvent", githubIngestToken, event, 200],
+    ["adapters.githubEvent", githubDeliveryToken, event, 403],
+    ["adapters.claimDelivery", githubIngestToken, claim, 403],
+    ["adapters.updateDelivery", githubIngestToken, settlement, 403],
+    // Only the delivery grant reaches the reply pause check.
+    ["adapters.claimDelivery", githubDeliveryToken, claim, 503],
+    [
+      "adapters.githubEvent",
+      githubIngestToken,
+      { ...event, environment: "beta" },
+      403,
+    ],
+  ] as const;
+  for (const [path, bearer, input, status] of checks) {
+    const response = await rpc(path, { bearer, input });
+    expect(response.status, path).toBe(status);
+  }
 });

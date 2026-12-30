@@ -60,9 +60,11 @@ import { renovateProposalActivities } from "#activities/renovate/proposal.ts";
 import { mergeActivities } from "#activities/ci/merge.ts";
 import { etcdSnapshotActivities } from "#activities/infra/etcd-snapshot/activity.ts";
 import { renovateVerificationActivities } from "#activities/renovate/native-verification/activity.ts";
+import { deliverSupportGitHubReply } from "#activities/support/github-delivery.ts";
 
 export type QueueWorkerRole =
   | "streambot"
+  | "support-github"
   | "agent"
   | "control"
   | "delivery"
@@ -105,6 +107,13 @@ const ACTIVITY_WORKER_DEFINITIONS: readonly ActivityWorkerDefinition[] = [
     role: "streambot",
     taskQueue: TASK_QUEUES.STREAMBOT,
     activities: { reconcileStreambotPlayback, refreshStreambotSportsListings },
+    maxConcurrentActivityTaskExecutions: 1,
+  },
+  {
+    kind: "activity",
+    role: "support-github",
+    taskQueue: TASK_QUEUES.SUPPORT_GITHUB,
+    activities: { deliverSupportGitHubReply },
     maxConcurrentActivityTaskExecutions: 1,
   },
   {

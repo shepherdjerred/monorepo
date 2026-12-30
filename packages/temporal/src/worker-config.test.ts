@@ -40,6 +40,21 @@ function activityNamesFor(
 }
 
 describe("Temporal worker role contracts", () => {
+  it("registers public Support replies on the dedicated GitHub queue only", () => {
+    const owners = QUEUE_WORKER_DEFINITIONS.filter(
+      (definition) =>
+        definition.kind === "activity" &&
+        Object.hasOwn(definition.activities, "deliverSupportGitHubReply"),
+    );
+    expect(owners).toMatchObject([
+      {
+        kind: "activity",
+        role: "support-github",
+        taskQueue: TASK_QUEUES.SUPPORT_GITHUB,
+        maxConcurrentActivityTaskExecutions: 1,
+      },
+    ]);
+  });
   it("isolates Delivery orchestration from central pollers and all effect capabilities", () => {
     expect(getWorkerRoleContract("delivery-workflows")).toMatchObject({
       workers: [

@@ -36,6 +36,10 @@ import {
   tailnetService,
 } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import {
+  SUPPORT_GITHUB_WORKER_COMPONENT,
+  supportGitHubBridgeCredentials,
+} from "./github-credentials.ts";
 
 /**
  * Activation gate. While it is false the chart publishes an inactive marker
@@ -74,7 +78,10 @@ export function supportHubToken(chart: Chart): EnvValue {
   return supportPassword(chart, "support-hub", "jddrtotkmqtc3kaavdgs4drtni");
 }
 
-export function createSupportDeployment(chart: Chart) {
+export function createSupportDeployment(
+  chart: Chart,
+  supportGitHubActive: boolean,
+) {
   const feedback = publicHostnameOfService(feedbackService);
   const database = singleAppDatabase(chart, {
     app: "support",
@@ -131,6 +138,12 @@ export function createSupportDeployment(chart: Chart) {
             "streambot-support",
             "o3vuu6wqvzdw7tulqsdpfv4efa",
           ),
+          ...(supportGitHubActive
+            ? supportGitHubBridgeCredentials(chart, [
+                "SUPPORT_GITHUB_INGEST_TOKEN",
+                "SUPPORT_GITHUB_DELIVERY_TOKEN",
+              ])
+            : {}),
           ...flagsEnv({ deployment: "support/prod" }),
           ...telemetryEnv({ serviceName: "support" }),
           ...errorsEnv({
@@ -180,6 +193,14 @@ export function createSupportDeployment(chart: Chart) {
                 ...nsPeer("media"),
                 podSelector: { matchLabels: { app: "streambot" } },
               },
+              ...(supportGitHubActive
+                ? ["gateway", SUPPORT_GITHUB_WORKER_COMPONENT].map(
+                    (component) => ({
+                      ...nsPeer("temporal"),
+                      podSelector: { matchLabels: { component } },
+                    }),
+                  )
+                : []),
             ],
             ports: [tcp(SUPPORT_ENDPOINT.port)],
           },
@@ -208,6 +229,12 @@ export function createSupportDeployment(chart: Chart) {
     serviceName: feedbackService,
     port: feedbackPort,
   });
+  if (supportGitHubActive) {
+    service.deployment.metadata.addAnnotation(
+      "operator.1password.io/auto-restart",
+      "true",
+    );
+  }
   createTailscaleIngressObserver(service.deployment, {
     accountConstructId: "support-ingress-observer-account",
     accountName: "support-ingress-observer",

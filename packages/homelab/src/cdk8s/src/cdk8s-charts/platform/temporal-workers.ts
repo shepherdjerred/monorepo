@@ -8,10 +8,15 @@ import { createTemporalWorkerDeployment } from "@shepherdjerred/homelab/cdk8s/sr
 import { createStreambotWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/streambot-worker.ts";
 import { createTemporalAgentWorkerNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/agent-worker-network-policy.ts";
 import { createTemporalWorkerNetworkPolicies } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/worker-network-policies.ts";
+import { createSupportGitHubWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/support/github-worker.ts";
+import { SUPPORT_GITHUB_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/support/github-credentials.ts";
 
 const TEMPORAL_SERVER_SERVICE_NAME = "temporal-temporal-server-service";
 
-export function createTemporalWorkersChart(app: App): Chart {
+export function createTemporalWorkersChart(
+  app: App,
+  supportGitHubActive = SUPPORT_GITHUB_ACTIVE,
+): Chart {
   const chart = new Chart(app, "temporal-workers", {
     namespace: "temporal",
     disableResourceNameHashes: true,
@@ -19,6 +24,7 @@ export function createTemporalWorkersChart(app: App): Chart {
 
   createTemporalWorkerDeployment(chart, {
     serverServiceName: TEMPORAL_SERVER_SERVICE_NAME,
+    supportGitHubActive,
   });
   createTemporalEtcdBackupWorker(chart, {
     serverServiceName: TEMPORAL_SERVER_SERVICE_NAME,
@@ -27,6 +33,8 @@ export function createTemporalWorkersChart(app: App): Chart {
   createMergeWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
   createTemporalAgentWorkerNetworkPolicy(chart);
   createStreambotWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
+  if (supportGitHubActive)
+    createSupportGitHubWorker(chart, TEMPORAL_SERVER_SERVICE_NAME);
   createTemporalWorkerNetworkPolicies(chart);
   // Adopt `temporal`'s `cdk8s.io/metadata.addr` selectors so every split worker
   // Deployment (including retained central workflow hosts cloned from the

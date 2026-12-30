@@ -13,8 +13,14 @@ import {
 export const agentScope = "support:agent";
 export const hubScope = "support:counts";
 
-export function adapterScope(input: AdapterScope): string {
-  return `support:adapter:${input.product}:${input.environment}:${input.channel}`;
+export type GitHubAdapterPurpose = "ingest" | "delivery";
+
+export function adapterScope(
+  input: AdapterScope,
+  purpose?: GitHubAdapterPurpose,
+): string {
+  const scope = `support:adapter:${input.product}:${input.environment}:${input.channel}`;
+  return purpose === undefined ? scope : `${scope}:${purpose}`;
 }
 
 function attribution(request: Request): string | null {
@@ -70,10 +76,11 @@ export function requireOperator(actor: Principal): void {
 export function requireAdapter(
   identity: ConsoleIdentity,
   scope: AdapterScope,
+  purpose?: GitHubAdapterPurpose,
 ): void {
   if (
     identity.kind !== "machine" ||
-    !identity.scopes.includes(adapterScope(scope))
+    !identity.scopes.includes(adapterScope(scope, purpose))
   ) {
     throw new TRPCError({
       code: "FORBIDDEN",

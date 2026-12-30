@@ -396,16 +396,16 @@
     "packages/homelab/src/cdk8s": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 73356,
-        "modules": 577,
-        "transitivePairs": 17692,
-        "edgesPerModule": 3.42,
-        "exports": 1689,
+        "sourceLines": 73564,
+        "modules": 579,
+        "transitivePairs": 17826,
+        "edgesPerModule": 3.43,
+        "exports": 1694,
         "entryPoints": 0,
         "versionedIds": 8,
         "workspaceDeps": 13
       },
-      "reason": "1. Requirement: Wave 5B adds Starlight Karma Bot Prometheus alert rules (starlight-karma-bot/monitoring.ts registered in prometheus.ts), DeliveryDesiredVersionLag alert rule, and IN_CLUSTER_CHARTS_REPOSITORY contract support on top of recent main growth that brought packages/homelab/src/cdk8s 23 transitivePairs over its growing ceiling. 2. Reuse: reuses existing escapePrometheusTemplate, PrometheusRuleSpecGroups, and catalog-targets Monitor definitions. 3. Compacted in exchange: consolidated starlightKarmaBotMonitor to a single live-health-checks query without fixed bake timers and shared test helpers across beta/prod monitor tests."
+      "reason": "AI-2638 adds the first human-approved Support reply path to GitHub. It reuses the signed Temporal gateway for intake and the shared domain-worker construct for a separate queue with the only GitHub Issues write credential. The workload also needs scoped secret projections and reciprocal network policies. The earlier integration could only accept issue events, so there is no reply worker to retire."
     },
     "packages/homelab/src/helm-types": {
       "mode": "growing",

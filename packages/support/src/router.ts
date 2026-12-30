@@ -99,11 +99,15 @@ const adapters = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      requireAdapter(ctx.identity, {
-        product: "scout",
-        channel: "github-issue",
-        environment: input.environment,
-      });
+      requireAdapter(
+        ctx.identity,
+        {
+          product: "scout",
+          channel: "github-issue",
+          environment: input.environment,
+        },
+        "ingest",
+      );
       const inbound = mapGitHubSupportEvent(input);
       return inbound === null ? null : perform(() => ctx.store.ingest(inbound));
     }),
@@ -120,7 +124,11 @@ const adapters = router({
   claimDelivery: publicProcedure
     .input(DeliveryClaimSchema)
     .mutation(async ({ ctx, input }) => {
-      requireAdapter(ctx.identity, input);
+      requireAdapter(
+        ctx.identity,
+        input,
+        input.channel === "github-issue" ? "delivery" : undefined,
+      );
       await requireRepliesEnabled(ctx);
       const workerId =
         ctx.identity.kind === "machine" ? ctx.identity.id : input.workerId;
@@ -129,7 +137,11 @@ const adapters = router({
   updateDelivery: publicProcedure
     .input(DeliveryUpdateSchema)
     .mutation(({ ctx, input }) => {
-      requireAdapter(ctx.identity, input);
+      requireAdapter(
+        ctx.identity,
+        input,
+        input.channel === "github-issue" ? "delivery" : undefined,
+      );
       return perform(() => ctx.store.updateDelivery(input));
     }),
 });

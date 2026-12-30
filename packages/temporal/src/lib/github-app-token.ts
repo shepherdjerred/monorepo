@@ -17,6 +17,7 @@ export type GitHubAppTokenDeps = {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly permissions?:
     | Readonly<Record<string, "read">>
+    | { readonly issues: "write" }
     | { readonly contents: "write"; readonly pull_requests: "read" | "write" };
   readonly repositories?: readonly string[];
 };
@@ -239,6 +240,7 @@ export async function createGitHubAppInstallationToken(
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${jwt}`,
+      "Content-Type": "application/json",
       "X-GitHub-Api-Version": GITHUB_API_VERSION,
     },
     body: JSON.stringify({
