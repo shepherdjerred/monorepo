@@ -24,6 +24,7 @@ export const GATEWAY_WORKLOADS = [
   "scout-beta-voice",
   "media-api",
   "media-network",
+  "support-drafting",
   "orange-categorizer",
   "storm-brain-v2",
   "streambot-voice",
