@@ -49,15 +49,20 @@ const label = z.string().trim().min(1).max(120);
 const contextField = z.string().trim().min(1).max(240);
 const sourceKey = z.string().trim().min(1).max(256);
 
+export const RequesterMediaContextSchema = z.object({
+  mediaId: contextField.optional(),
+  title: contextField.optional(),
+  episode: contextField.optional(),
+  category: contextField.optional(),
+});
+
 export const productContexts = {
   scout: z.strictObject({
     server: contextField.optional(),
     category: contextField.optional(),
   }),
   media: z.strictObject({
-    title: contextField.optional(),
-    episode: contextField.optional(),
-    category: contextField.optional(),
+    ...RequesterMediaContextSchema.shape,
     position: contextField.optional(),
     diagnosticRef: contextField.optional(),
   }),
@@ -327,20 +332,24 @@ export type CaseEvents = {
   nextCursor: number;
 };
 
-export type RequesterCase = {
-  id: string;
-  title: string;
-  state: CaseState;
-  createdAt: string;
-  updatedAt: string;
-  messages: {
-    id: string;
-    kind: "inbound" | "reply";
-    body: string;
-    author: string;
-    createdAt: string;
-  }[];
-};
+export const RequesterCaseSchema = z.object({
+  id: CaseIdSchema,
+  title: z.string(),
+  state: StateSchema,
+  createdAt: isoDate,
+  updatedAt: isoDate,
+  media: RequesterMediaContextSchema.optional(),
+  messages: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(["inbound", "reply"]),
+      body: z.string(),
+      author: z.string(),
+      createdAt: isoDate,
+    }),
+  ),
+});
+export type RequesterCase = z.infer<typeof RequesterCaseSchema>;
 
 export type DeliveryWork = {
   id: string;

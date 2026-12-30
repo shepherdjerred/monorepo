@@ -4,6 +4,7 @@ import {
   CaseIdSchema,
   CreateSchema,
   InboundSchema,
+  RequesterMediaContextSchema,
 } from "./contract.ts";
 
 test("validates structured context against the selected product", () => {
@@ -59,6 +60,22 @@ test("scopes adapter input and keeps anonymous intake one-way", () => {
   expect(
     AdapterCaseSchema.safeParse({ ...anonymous, id: "SUP-42" }).success,
   ).toBe(false);
+});
+
+test("keeps the diagnostic reference out of requester Media context", () => {
+  const context = {
+    mediaId: "media-fixture",
+    title: "Fixture series",
+    episode: "Season 2, episode 3",
+    category: "Subtitles",
+  };
+  expect(
+    RequesterMediaContextSchema.parse({
+      ...context,
+      diagnosticRef: "private-diagnostic-reference",
+      position: "00:40",
+    }),
+  ).toEqual(context);
 });
 
 test("restricts case references to positive PostgreSQL integer keys", () => {
