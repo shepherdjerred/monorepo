@@ -48,6 +48,12 @@ export const SUPPORT_ENDPOINT = defineEndpoint({
   portName: "http",
 });
 
+export function supportAdapterEgress(enabled: boolean = SUPPORT_ACTIVE) {
+  return enabled
+    ? [{ to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] }]
+    : [];
+}
+
 function supportPassword(chart: Chart, name: string, itemId: string): EnvValue {
   const item = onePasswordSecret(chart, name, itemId);
   return EnvValue.fromSecretValue({
