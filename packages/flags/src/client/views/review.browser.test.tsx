@@ -311,6 +311,15 @@ function stubApi(
       case "flags.history": {
         return { entries: [], nextBefore: null, auditStartedAt: AUDIT_START };
       }
+      case "flags.mentions": {
+        return {
+          deployment: deploymentOf(call),
+          key: "",
+          refs: [],
+          items: [],
+          sources: [],
+        };
+      }
       default: {
         return refuse("NOT_FOUND", `${call.path} is not served here`);
       }

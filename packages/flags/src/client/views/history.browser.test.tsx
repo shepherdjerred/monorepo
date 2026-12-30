@@ -283,6 +283,15 @@ function serve(call: FlagsCall): unknown {
     case "flags.history": {
       return historyPage(call);
     }
+    case "flags.mentions": {
+      return {
+        deployment: deploymentOf(call),
+        key: "",
+        refs: [],
+        items: [],
+        sources: [],
+      };
+    }
     case "deployments.metadata": {
       return (
         metadata[deploymentOf(call)] ??

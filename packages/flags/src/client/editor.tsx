@@ -34,6 +34,7 @@ import { FlagsPolish } from "./polish.tsx";
 import { flagsShortcuts } from "./shortcuts.ts";
 import { FlagFacts } from "./views/flag-meta.tsx";
 import { HistoryPanel } from "./views/history-panel.tsx";
+import { MentionedInPanel } from "./views/mentioned-in-panel.tsx";
 import { UsagePanel } from "./views/usage-panel.tsx";
 
 const MODES = [
@@ -57,6 +58,11 @@ type JsonState = {
 type ServerIssues = {
   readonly forDraft: FlagValue;
   readonly issues: readonly EditorIssue[];
+};
+
+type FlagConflict = {
+  readonly revision: number;
+  readonly flag: FlagValue | undefined;
 };
 
 function reviewBlocker(
@@ -98,10 +104,7 @@ export function Editor({
     undefined,
   );
   const [error, setError] = useState<string | undefined>(undefined);
-  const [conflict, setConflict] = useState<
-    | { readonly revision: number; readonly flag: FlagValue | undefined }
-    | undefined
-  >(undefined);
+  const [conflict, setConflict] = useState<FlagConflict | undefined>(undefined);
   const [saved, setSaved] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const saving = useRef(false);
@@ -328,6 +331,9 @@ export function Editor({
           </div>
         </form>
         <UsagePanel catalog={catalog} stage={stage} flagKey={flagKey} />
+        {/* Read-time Tracker & Incidents backlinks for linked inventory refs. */}
+        {/* Shown below read sites and above audit history on the flag detail view. */}
+        <MentionedInPanel catalog={catalog} stage={stage} flagKey={flagKey} />
         <HistoryPanel
           catalog={catalog}
           stage={stage}

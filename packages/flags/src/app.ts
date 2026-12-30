@@ -28,6 +28,10 @@ import {
   type FlagsAuthConfig,
 } from "./auth.ts";
 import { FlagsChangeBus } from "./live/change-bus.ts";
+import {
+  mentionsOptionsFromEnv,
+  type FlagsMentionsOptions,
+} from "./mentions/index.ts";
 import { drainMiddleware, type FlagsDrain } from "./drain.ts";
 import {
   attachErrorHandler,
@@ -81,6 +85,8 @@ export type FlagsAppDependencies = {
   readonly usage?: FlagsUsageTracker;
   /** Publishes committed management writes to live subscribers. */
   readonly changes?: FlagsChangeBus;
+  /** Upstream Tracker/Incidents backlink configuration for `flags.mentions`. */
+  readonly mentions?: FlagsMentionsOptions;
   /** @default 7360 */
   readonly port?: number;
   readonly hostname?: string;
@@ -383,6 +389,7 @@ export function createFlagsServer(
         store,
         usage,
         changes,
+        mentions: dependencies.mentions ?? mentionsOptionsFromEnv(),
         actorLabel: input.request.headers.get(FLAGS_ACTOR_HEADER) ?? undefined,
         requestPath: new URL(input.request.url).pathname,
         evaluation: evaluationContext({

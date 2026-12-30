@@ -136,6 +136,15 @@ function serve(call: FlagsCall): unknown {
     case "flags.history": {
       return { entries: [], nextBefore: null, auditStartedAt: SINCE };
     }
+    case "flags.mentions": {
+      return {
+        deployment: deploymentOf(call),
+        key: "",
+        refs: [],
+        items: [],
+        sources: [],
+      };
+    }
     case "deployments.get": {
       return (
         documents[deploymentOf(call)] ??
