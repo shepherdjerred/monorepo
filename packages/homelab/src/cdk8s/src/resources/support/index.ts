@@ -179,6 +179,20 @@ export function createSupportDeployment(
           },
           {
             from: [
+              {
+                ...nsPeer("minecraft-tsmc"),
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/instance": "minecraft-tsmc",
+                    "app.kubernetes.io/name": "minecraft",
+                  },
+                },
+              },
+            ],
+            ports: [SUPPORT_ENDPOINT.tcp()],
+          },
+          {
+            from: [
               nsPeer("tailscale"),
               {
                 ...nsPeer("alert-dashboard"),
