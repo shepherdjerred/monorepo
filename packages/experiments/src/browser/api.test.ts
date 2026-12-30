@@ -20,6 +20,8 @@ const { plan, originalPlan, originalReviewDate, timeline, ...summary } = {
   decidedAt: null,
   isDue: false,
   decision: null,
+  evidenceCount: 0,
+  lastEvidenceAt: null,
   plan: {
     change: "",
     hypothesis: "",

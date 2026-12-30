@@ -4,7 +4,6 @@ import type { z } from "zod";
 import {
   ExperimentEventSchema,
   ExperimentRetention,
-  ExperimentSchema,
   formatExperimentIdentifier,
   parseExperimentIdentifier,
   type Experiment,
@@ -13,10 +12,10 @@ import {
 import {
   isDue,
   revisionConflict,
-  summaryOf,
   type ExperimentState,
   type ExperimentWriteContext,
 } from "./domain.ts";
+import { PostgresEvidence } from "./postgres-evidence.ts";
 import {
   checkFingerprint,
   fingerprintOf,
@@ -26,11 +25,6 @@ import {
   type ExperimentWrite,
 } from "./store.ts";
 
-const ExperimentSnapshotSchema = ExperimentSchema.omit({
-  identifier: true,
-  timeline: true,
-});
-const ExperimentStateSchema = ExperimentSnapshotSchema.omit({ isDue: true });
 type Queries = Pick<
   Prisma.TransactionClient,
   "experimentRecord" | "experimentMutation"
@@ -83,12 +77,11 @@ async function replay(
   });
   if (receipt === null) return null;
   checkFingerprint(receipt, fingerprint);
-  const saved = ExperimentSnapshotSchema.parse(receipt.result);
-  return {
-    ...saved,
-    identifier: formatExperimentIdentifier(receipt.experiment.number),
-    timeline: await timeline(queries, saved.id, saved.revision),
-  };
+  return PostgresEvidence.hydrateReplaySnapshot(
+    receipt.result,
+    receipt.experiment.number,
+    (id, rev) => timeline(queries, id, rev),
+  );
 }
 
 async function transact(
@@ -120,7 +113,9 @@ async function transact(
       }
       const { state, event } = nextMutation(
         write,
-        row === null ? undefined : ExperimentStateSchema.parse(row.state),
+        await PostgresEvidence.hydrateStoredState(row, (id, rev) =>
+          timeline(tx, id, rev),
+        ),
         context,
       );
       const projection = projectedState(state);
@@ -344,25 +339,19 @@ export function createPostgresExperimentStore(
           view === "due" ? { reviewDate: "asc" } : { updatedAt: "desc" },
           { id: "asc" },
         ],
-        select: { state: true, number: true },
+        select: { id: true, state: true, number: true },
       });
-      return rows.map(({ state, number }) => ({
-        ...summaryOf(ExperimentStateSchema.parse(state), today),
-        identifier: formatExperimentIdentifier(number),
-      }));
+      return PostgresEvidence.hydrateListSummaries(db, rows, today);
     },
     async find(id, today) {
       const row = await db.experimentRecord.findUnique({
         where: whereForRef(id),
       });
-      if (row === null) return null;
-      const state = ExperimentStateSchema.parse(row.state);
-      return {
-        ...state,
-        identifier: formatExperimentIdentifier(row.number),
-        isDue: isDue(state, today),
-        timeline: await timeline(db, row.id, state.revision),
-      };
+      return row === null
+        ? null
+        : PostgresEvidence.hydrateExperimentRecord(row, today, (expId, rev) =>
+            timeline(db, expId, rev),
+          );
     },
     countDue: (today) => db.experimentRecord.count({ where: dueOn(today) }),
     write: (write, context) => transact(db, write, context),

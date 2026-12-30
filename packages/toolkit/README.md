@@ -420,11 +420,12 @@ toolkit experiments discard <ID> --expected-revision <REV> [--reason "Invalid pr
 toolkit experiments amend <ID> --expected-revision <REV> --file amendment.json
 toolkit experiments link <ID> --expected-revision <REV> (--file link.json | --tracker AI-123 | --flag scout/prod:dares_enabled | --link-url https://... --label "PR #123")
 toolkit experiments evidence <ID> --expected-revision <REV> (--file evidence.json | --note "Observed -35% write IOPS" [--link-url https://... --label "Grafana"])
-toolkit experiments review <ID> --expected-revision <REV> (--file review.json | --outcome keep --rationale "Met criteria" [--review-date YYYY-MM-DD])
+toolkit experiments handoff <ID> --expected-revision <REV> (--file handoff.json | --to <ACTOR> [--note "Session ending"])
+toolkit experiments review <ID> --expected-revision <REV> (--file review.json | --outcome keep --rationale "Met criteria" [--review-date YYYY-MM-DD] [--waive-evidence "Reason"])
 ```
 
 Supply an action-specific JSON object through a file or `--file -` for stdin, or
-use the inline flags on `discard`, `link`, `evidence`, and `review` (pass either `--file`
+use the inline flags on `discard`, `link`, `evidence`, `handoff`, and `review` (pass either `--file`
 or inline flags, not both). `create` accepts a `title`, optional `owner`
 (defaults to the current session actor when omitted; `--owner` overrides),
 optional `reviewDate` in `YYYY-MM-DD` format, and an optional `plan`. Supply
@@ -433,14 +434,15 @@ optional `reviewDate` in `YYYY-MM-DD` format, and an optional `plan`. Supply
 `create` to validate the plan locally and start the experiment immediately.
 `plan.baseline` and `plan.guardrails` are optional.
 
-| Action     | JSON input                                                                                                                                                                                            |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `edit`     | The draft fields to change.                                                                                                                                                                           |
-| `discard`  | Optional `reason` explaining why the draft was discarded.                                                                                                                                             |
-| `amend`    | `rationale` and a `plan` containing the fields to amend.                                                                                                                                              |
-| `link`     | `link` with one of `{"kind":"tracker","issue":"AI-123"}`, `{"kind":"flag","deployment":"scout/prod","key":"dares_enabled"}`, or `{"kind":"url","label":"Measurements","url":"https://example.com/"}`. |
-| `evidence` | A `note` and optional `link` or `flagChange`. A flag receipt contains `deployment`, `key`, `before`, `after`, `revision`, and `changedAt`.                                                            |
-| `review`   | An `outcome` of `keep`, `revert`, `inconclusive`, or `extend`, and a `rationale`. Include a later `reviewDate` for `extend`.                                                                          |
+| Action     | JSON input                                                                                                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `edit`     | The draft fields to change.                                                                                                                                                                                    |
+| `discard`  | Optional `reason` explaining why the draft was discarded.                                                                                                                                                      |
+| `amend`    | `rationale` and a `plan` containing the fields to amend.                                                                                                                                                       |
+| `link`     | `link` with one of `{"kind":"tracker","issue":"AI-123"}`, `{"kind":"flag","deployment":"scout/prod","key":"dares_enabled"}`, or `{"kind":"url","label":"Measurements","url":"https://example.com/"}`.          |
+| `evidence` | A `note` and optional `link` or `flagChange`. A flag receipt contains `deployment`, `key`, `before`, `after`, `revision`, and `changedAt`.                                                                     |
+| `handoff`  | `toOwner` (new owner actor key or operator name) and optional `note`. Transfers ownership atomically with revision checking.                                                                                   |
+| `review`   | An `outcome` of `keep`, `revert`, `inconclusive`, or `extend`, and a `rationale`. Include a later `reviewDate` for `extend`. `keep` and `revert` require at least one evidence entry or `waiveEvidenceReason`. |
 
 Use the latest revision from `show` for a new edit. If a write loses its
 response, retry with the same `--request-id <UUID>`, revision, and payload.

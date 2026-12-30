@@ -26,7 +26,15 @@ export type ExperimentsUpstream = {
 };
 
 const REQUEST_TIMEOUT_MS = 5000;
-const ACTIONS = new Set(["start", "amend", "link", "evidence", "review"]);
+const ACTIONS = new Set([
+  "start",
+  "discard",
+  "amend",
+  "link",
+  "evidence",
+  "handoff",
+  "review",
+]);
 /** The tRPC procedures the browser may call, as the API's router names them. */
 const PROCEDURES = new Set(
   [
@@ -35,9 +43,11 @@ const PROCEDURES = new Set(
     "create",
     "edit",
     "start",
+    "discard",
     "amend",
     "link",
     "evidence",
+    "handoff",
     "review",
   ].map((name) => `experiments.${name}`),
 );

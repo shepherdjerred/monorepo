@@ -86,6 +86,15 @@ export function volumeMetrics(readings: VolumeReadings): FixtureMetric[] {
       [m.trackerOpen, "Open issues", reading(212)],
       [m.trackerTriage, "In triage", reading(5, "info")],
     ]),
+    ...placed("work", "experiments", [
+      [m.experimentsRunning, "Running experiments", reading(12)],
+      [m.experimentsDue, "Experiments due for review", reading(2, "info")],
+      [
+        m.experimentsMissingEvidence,
+        "Running without evidence",
+        reading(3, "info"),
+      ],
+    ]),
     ...placed("errors", "bugsink", [
       [m.bugsinkUnresolved, "Unresolved errors", reading(38)],
     ]),

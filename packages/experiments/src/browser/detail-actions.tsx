@@ -10,6 +10,7 @@ import {
 import type { Experiment } from "@shepherdjerred/experiments/contract";
 import {
   EvidenceFields,
+  HandoffFields,
   LinkFields,
   ReviewFields,
   readFlagChange,
@@ -51,6 +52,11 @@ export const ACTIONS = {
     title: "Add evidence",
     submit: "Save evidence",
     success: "Evidence added.",
+  },
+  handoff: {
+    title: "Hand off owner",
+    submit: "Transfer ownership",
+    success: "Ownership handed off.",
   },
   review: {
     title: "Record decision",
@@ -113,6 +119,8 @@ function ActionFields({
       return (
         <EvidenceFields draft={draft} onDraftFieldChange={onDraftFieldChange} />
       );
+    case "handoff":
+      return <HandoffFields experiment={experiment} />;
     case "review":
       return (
         <ReviewFields
@@ -148,14 +156,23 @@ function actionPayload(
         ...(flagChange === undefined ? {} : { flagChange }),
       };
     }
+    case "handoff": {
+      const note = fieldText(form, "note");
+      return {
+        toOwner: fieldText(form, "toOwner"),
+        ...(note === "" ? {} : { note }),
+      };
+    }
     case "review": {
       const outcome = fieldText(form, "outcome");
+      const waiveEvidenceReason = fieldText(form, "waiveEvidenceReason");
       return {
         outcome,
         rationale: fieldText(form, "rationale"),
         ...(outcome === "extend"
           ? { reviewDate: fieldText(form, "reviewDate") }
           : {}),
+        ...(waiveEvidenceReason === "" ? {} : { waiveEvidenceReason }),
       };
     }
   }

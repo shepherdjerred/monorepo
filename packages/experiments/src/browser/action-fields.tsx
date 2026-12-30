@@ -223,6 +223,26 @@ const OUTCOME_OPTIONS = (
   ["keep", "revert", "inconclusive", "extend"] as const
 ).map((value) => ({ value, label: DECISIONS[value] }));
 
+export function HandoffFields({
+  experiment,
+}: {
+  readonly experiment: Experiment;
+}) {
+  return (
+    <>
+      <TextInput
+        label="New owner"
+        name="toOwner"
+        hint={`Currently owned by ${experiment.owner}. Supply the next operator or agent actor key.`}
+        required
+        maxLength={200}
+        spellCheck={false}
+      />
+      <TextArea label="Handoff note (optional)" name="note" />
+    </>
+  );
+}
+
 export function ReviewFields({
   experiment,
   draft,
@@ -235,6 +255,9 @@ export function ReviewFields({
       ? undefined
       : draft["outcome"],
   );
+  const needsWaiver =
+    experiment.evidenceCount === 0 &&
+    (outcome === "keep" || outcome === "revert");
   return (
     <>
       <Fieldset legend="Outcome">
@@ -270,6 +293,15 @@ export function ReviewFields({
         required
         defaultValue={draft?.["rationale"]}
       />
+      {needsWaiver && (
+        <TextArea
+          label="Evidence waiver reason"
+          name="waiveEvidenceReason"
+          hint="No evidence is recorded yet. Add evidence first, or explain why this decision waives the evidence requirement."
+          required
+          defaultValue={draft?.["waiveEvidenceReason"]}
+        />
+      )}
     </>
   );
 }

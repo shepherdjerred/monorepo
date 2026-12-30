@@ -10,6 +10,7 @@ import {
   type ExperimentPlan,
   ExperimentPlanSchema,
   type ExperimentSummary,
+  type HandoffExperimentSchema,
   type LinkExperimentSchema,
   type ReviewExperimentSchema,
   type StartExperimentSchema,
@@ -23,6 +24,7 @@ export type ExperimentCommand =
   | { kind: "amend"; input: z.infer<typeof AmendExperimentSchema> }
   | { kind: "link"; input: z.infer<typeof LinkExperimentSchema> }
   | { kind: "evidence"; input: z.infer<typeof EvidenceExperimentSchema> }
+  | { kind: "handoff"; input: z.infer<typeof HandoffExperimentSchema> }
   | { kind: "review"; input: z.infer<typeof ReviewExperimentSchema> };
 
 export type ExperimentState = Omit<
@@ -41,7 +43,7 @@ export type ExperimentWriteContext = {
 
 export class ExperimentFailure extends Error {
   constructor(
-    readonly status: 404 | 409 | 422,
+    readonly status: 400 | 404 | 409 | 422,
     readonly code: string,
     message: string,
   ) {
@@ -127,6 +129,21 @@ export function summaryOf(
   return { ...summary, isDue: isDue(state, today) };
 }
 
+export function evidenceStatsFromTimeline(events: readonly ExperimentEvent[]): {
+  evidenceCount: number;
+  lastEvidenceAt: string | null;
+} {
+  let evidenceCount = 0;
+  let lastEvidenceAt: string | null = null;
+  for (const event of events) {
+    if (event.kind === "evidence") {
+      evidenceCount += 1;
+      lastEvidenceAt = event.at;
+    }
+  }
+  return { evidenceCount, lastEvidenceAt };
+}
+
 export function createExperiment(
   id: string,
   input: CreateInput,
@@ -149,6 +166,8 @@ export function createExperiment(
       updatedAt: at,
       startedAt: null,
       decidedAt: null,
+      evidenceCount: 0,
+      lastEvidenceAt: null,
     },
     event: { kind: "created", actor, at, revision: 1 },
   };
@@ -236,6 +255,8 @@ export function applyExperimentCommand(
       };
     case "evidence":
       return recordEvidence(state, command.input, entry);
+    case "handoff":
+      return handoffExperiment(state, command.input, entry);
     case "review":
       return reviewExperiment(state, command.input, entry, today);
   }
@@ -264,7 +285,11 @@ function recordEvidence(
 ): ExperimentMutation {
   requireStatus(state.status, "running");
   return {
-    state,
+    state: {
+      ...state,
+      evidenceCount: state.evidenceCount + 1,
+      lastEvidenceAt: entry.at,
+    },
     event: {
       ...entry,
       kind: "evidence",
@@ -275,9 +300,46 @@ function recordEvidence(
   };
 }
 
+function handoffExperiment(
+  state: ExperimentState,
+  { toOwner, note }: z.infer<typeof HandoffExperimentSchema>,
+  entry: Pick<ExperimentEvent, "actor" | "at" | "revision">,
+): ExperimentMutation {
+  if (state.status !== "draft" && state.status !== "running") {
+    throw new ExperimentFailure(
+      409,
+      "invalid_state",
+      "Only draft and running experiments can be handed off",
+    );
+  }
+  if (toOwner === state.owner) {
+    throw new ExperimentFailure(
+      422,
+      "same_owner",
+      `Experiment is already owned by ${state.owner}`,
+    );
+  }
+  const fromOwner = state.owner;
+  return {
+    state: { ...state, owner: toOwner },
+    event: {
+      ...entry,
+      kind: "handoff",
+      fromOwner,
+      toOwner,
+      ...(note === undefined ? {} : { note }),
+    },
+  };
+}
+
 function reviewExperiment(
   state: ExperimentState,
-  { outcome, rationale, reviewDate }: z.infer<typeof ReviewExperimentSchema>,
+  {
+    outcome,
+    rationale,
+    reviewDate,
+    waiveEvidenceReason,
+  }: z.infer<typeof ReviewExperimentSchema>,
   entry: Pick<ExperimentEvent, "actor" | "at" | "revision">,
   today: string,
 ): ExperimentMutation {
@@ -299,6 +361,17 @@ function reviewExperiment(
       event: { ...entry, kind: "review", outcome, rationale, reviewDate },
     };
   }
+  if (
+    waiveEvidenceReason === undefined &&
+    state.evidenceCount < 1 &&
+    (outcome === "keep" || outcome === "revert")
+  ) {
+    throw new ExperimentFailure(
+      400,
+      "evidence_required",
+      `Cannot decide "${outcome}" without at least one recorded evidence entry. Record evidence first or supply waiveEvidenceReason (--waive-evidence).`,
+    );
+  }
   return {
     state: {
       ...state,
@@ -306,7 +379,13 @@ function reviewExperiment(
       decidedAt: entry.at,
       decision: outcome,
     },
-    event: { ...entry, kind: "review", outcome, rationale },
+    event: {
+      ...entry,
+      kind: "review",
+      outcome,
+      rationale,
+      ...(waiveEvidenceReason === undefined ? {} : { waiveEvidenceReason }),
+    },
   };
 }
 

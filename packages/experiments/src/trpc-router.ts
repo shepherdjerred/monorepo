@@ -13,6 +13,7 @@ import {
   ExperimentListQuerySchema,
   ExperimentRefSchema,
   ExperimentRetention,
+  HandoffExperimentSchema,
   LinkExperimentSchema,
   ReviewExperimentSchema,
   StartExperimentSchema,
@@ -29,6 +30,7 @@ export type ExperimentsTRPCContext = ConsoleTRPCContext & {
 };
 
 const FAILURE_CODES = {
+  400: "BAD_REQUEST",
   404: "NOT_FOUND",
   409: "CONFLICT",
   422: "UNPROCESSABLE_CONTENT",
@@ -145,6 +147,11 @@ export const experimentsRouter = router({
       .input(commandInput(EvidenceExperimentSchema))
       .mutation(({ ctx, input: { id, input } }) =>
         commit(ctx, { id, command: { kind: "evidence", input } }),
+      ),
+    handoff: operatorProcedure
+      .input(commandInput(HandoffExperimentSchema))
+      .mutation(({ ctx, input: { id, input } }) =>
+        commit(ctx, { id, command: { kind: "handoff", input } }),
       ),
     review: operatorProcedure
       .input(commandInput(ReviewExperimentSchema))

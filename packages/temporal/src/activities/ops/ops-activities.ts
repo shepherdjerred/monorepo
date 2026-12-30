@@ -67,7 +67,7 @@ import {
 } from "./sources/in-cluster-kubernetes.ts";
 import { collectTemporalSchedules } from "./temporal-schedules-collector.ts";
 import { collectCiMaintenanceBlockedSignals } from "./ci-maintenance/ci-maintenance-ops.ts";
-import { collectExperiments } from "./experiments/collector.ts";
+import { collectExperimentsWithNudges } from "./experiments/collector.ts";
 import {
   packRenovateOutcome,
   unpackRenovateOutcome,
@@ -356,7 +356,7 @@ export const opsActivities = {
     const baseUrl = optionalEnvironment("EXPERIMENTS_INTERNAL_URL");
     return baseUrl === undefined
       ? null
-      : await timed("experiments", () => collectExperiments(baseUrl));
+      : await timed("experiments", () => collectExperimentsWithNudges(baseUrl));
   },
   async collectOpsBugsink(): Promise<OpsSourceResult> {
     return await timed("bugsink", (context) =>

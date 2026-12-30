@@ -21,6 +21,8 @@ export type InlineFlagValues = {
   readonly rationale?: string | undefined;
   readonly reason?: string | undefined;
   readonly "review-date"?: string | undefined;
+  readonly to?: string | undefined;
+  readonly "waive-evidence"?: string | undefined;
 };
 
 const ALL_INLINE_KEYS = [
@@ -33,6 +35,8 @@ const ALL_INLINE_KEYS = [
   "rationale",
   "reason",
   "review-date",
+  "to",
+  "waive-evidence",
 ] as const;
 
 type InlineFlagKey = (typeof ALL_INLINE_KEYS)[number];
@@ -49,7 +53,13 @@ const ALLOWED_INLINE_KEYS: Readonly<
     "link-url",
     "label",
   ]),
-  review: new Set<InlineFlagKey>(["outcome", "rationale", "review-date"]),
+  handoff: new Set<InlineFlagKey>(["to", "note"]),
+  review: new Set<InlineFlagKey>([
+    "outcome",
+    "rationale",
+    "review-date",
+    "waive-evidence",
+  ]),
 };
 
 const REQUIRED_START_PLAN_FIELDS = [
@@ -95,7 +105,7 @@ export function assertSubcommandFlags(
   const allowed = ALLOWED_INLINE_KEYS[subcommand];
   if (allowed === undefined) {
     throw new Error(
-      "Inline payload flags are only supported for discard, link, evidence, and review.",
+      "Inline payload flags are only supported for discard, link, evidence, handoff, and review.",
     );
   }
   const disallowed = presentInline.filter((key) => !allowed.has(key));
@@ -148,40 +158,65 @@ function parseFlagLink(raw: string): Record<string, unknown> {
   };
 }
 
+function buildEvidencePayload(
+  values: InlineFlagValues,
+): Record<string, unknown> {
+  if (values.note === undefined) {
+    throw new Error("Supply --file <path|-> or --note <text>.");
+  }
+  const link = parseInlineLink(values, false);
+  return link === undefined
+    ? { note: values.note }
+    : { note: values.note, link };
+}
+
+function buildHandoffPayload(
+  values: InlineFlagValues,
+): Record<string, unknown> {
+  if (values.to === undefined) {
+    throw new Error("Supply --file <path|-> or --to <actor>.");
+  }
+  return values.note === undefined
+    ? { toOwner: values.to }
+    : { toOwner: values.to, note: values.note };
+}
+
+function buildReviewPayload(values: InlineFlagValues): Record<string, unknown> {
+  if (values.outcome === undefined || values.rationale === undefined) {
+    throw new Error(
+      "Supply --file <path|-> or both --outcome <keep|revert|inconclusive|extend> and --rationale <text>.",
+    );
+  }
+  return {
+    outcome: values.outcome,
+    rationale: values.rationale,
+    ...(values["review-date"] === undefined
+      ? {}
+      : { reviewDate: values["review-date"] }),
+    ...(values["waive-evidence"] === undefined
+      ? {}
+      : { waiveEvidenceReason: values["waive-evidence"] }),
+  };
+}
+
 export function buildInlinePayload(
   subcommand: string,
   values: InlineFlagValues,
 ): Record<string, unknown> {
-  if (subcommand === "discard") {
-    return values.reason === undefined ? {} : { reason: values.reason };
-  }
-  if (subcommand === "link") {
-    return { link: parseInlineLink(values, true) };
-  }
-  if (subcommand === "evidence") {
-    if (values.note === undefined) {
-      throw new Error("Supply --file <path|-> or --note <text>.");
-    }
-    const link = parseInlineLink(values, false);
-    return link === undefined
-      ? { note: values.note }
-      : { note: values.note, link };
-  }
-  if (subcommand === "review") {
-    if (values.outcome === undefined || values.rationale === undefined) {
+  switch (subcommand) {
+    case "discard":
+      return values.reason === undefined ? {} : { reason: values.reason };
+    case "link":
+      return { link: parseInlineLink(values, true) };
+    case "evidence":
+      return buildEvidencePayload(values);
+    case "handoff":
+      return buildHandoffPayload(values);
+    case "review":
+      return buildReviewPayload(values);
+    default:
       throw new Error(
-        "Supply --file <path|-> or both --outcome <keep|revert|inconclusive|extend> and --rationale <text>.",
+        `Inline flags are not supported for ${subcommand}. Supply --file <path|->.`,
       );
-    }
-    return values["review-date"] === undefined
-      ? { outcome: values.outcome, rationale: values.rationale }
-      : {
-          outcome: values.outcome,
-          rationale: values.rationale,
-          reviewDate: values["review-date"],
-        };
   }
-  throw new Error(
-    `Inline flags are not supported for ${subcommand}. Supply --file <path|->.`,
-  );
 }

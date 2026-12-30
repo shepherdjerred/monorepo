@@ -154,10 +154,18 @@ export const ExperimentEventSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({
     ...attribution,
+    kind: z.literal("handoff"),
+    fromOwner: headline,
+    toOwner: headline,
+    note: requiredText.optional(),
+  }),
+  z.strictObject({
+    ...attribution,
     kind: z.literal("review"),
     outcome: ExperimentReviewOutcomeSchema,
     rationale: requiredText,
     reviewDate: date.optional(),
+    waiveEvidenceReason: requiredText.optional(),
   }),
 ]);
 
@@ -175,6 +183,8 @@ export const ExperimentSummarySchema = z.strictObject({
   decidedAt: timestamp.nullable(),
   isDue: z.boolean(),
   decision: ExperimentDecisionSchema.nullable(),
+  evidenceCount: z.int().nonnegative(),
+  lastEvidenceAt: timestamp.nullable(),
 });
 
 export const ExperimentSchema = ExperimentSummarySchema.extend({
@@ -243,25 +253,56 @@ export const EvidenceExperimentSchema = z.strictObject({
   link: ExperimentLinkSchema.optional(),
   flagChange: FlagChangeSchema.optional(),
 });
+export const HandoffExperimentSchema = z.strictObject({
+  ...mutation,
+  toOwner: headline,
+  note: requiredText.optional(),
+});
 export const ReviewExperimentSchema = z
   .strictObject({
     ...mutation,
     outcome: ExperimentReviewOutcomeSchema,
     rationale: requiredText,
     reviewDate: date.optional(),
+    waiveEvidenceReason: requiredText.optional(),
   })
   .refine(
     ({ outcome, reviewDate }) =>
       (outcome === "extend") === (reviewDate !== undefined),
     "Provide a review date only when extending the experiment",
+  )
+  .refine(
+    ({ outcome, waiveEvidenceReason }) =>
+      waiveEvidenceReason === undefined ||
+      outcome === "keep" ||
+      outcome === "revert",
+    "Evidence waiver is only valid for keep or revert decisions",
   );
 
 export const ExperimentErrorSchema = z.strictObject({
   error: z.string(),
   code: z.string(),
 });
+const REVIEW_SUMMARY_DUE_LIMIT = 20;
+const DueExperimentSummarySchema = z.strictObject({
+  id: ExperimentIdSchema,
+  identifier: ExperimentIdentifierSchema.optional(),
+  title: headline,
+  owner: headline,
+  reviewDate: date,
+  evidenceCount: z.int().nonnegative(),
+  lastEvidenceAt: timestamp.nullable(),
+  overdueDays: z.int().nonnegative(),
+});
 export const ExperimentReviewSummarySchema = z.strictObject({
   dueCount: z.int().nonnegative(),
+  runningCount: z.int().nonnegative(),
+  missingEvidenceCount: z.int().nonnegative(),
+  dueMissingEvidenceCount: z.int().nonnegative(),
+  dueExperiments: z
+    .array(DueExperimentSummarySchema)
+    .max(REVIEW_SUMMARY_DUE_LIMIT),
+  dueTruncated: z.boolean(),
 });
 
 const DAY_MS = 86_400_000;

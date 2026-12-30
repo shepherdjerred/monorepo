@@ -5,6 +5,7 @@ export const WAKEUP_EVENT_KINDS = [
   "merge-needs-action",
   "pr-merge-conflict",
   "pr-ready-unqueued",
+  "experiment-due-review",
 ] as const;
 export const WakeupEventKindSchema = z.enum(WAKEUP_EVENT_KINDS);
 export type WakeupEventKind = z.infer<typeof WakeupEventKindSchema>;
