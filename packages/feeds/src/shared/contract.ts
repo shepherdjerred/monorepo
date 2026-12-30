@@ -220,3 +220,25 @@ export const PollRunSummarySchema = z.strictObject({
   durationMs: z.number().int().nonnegative(),
 });
 export type PollRunSummary = z.infer<typeof PollRunSummarySchema>;
+
+export const RetentionRunInputSchema = z.strictObject({
+  dryRun: z.boolean().default(true),
+  retentionDays: z.number().int().min(1).max(3650).default(120),
+  batchSize: z.number().int().min(1).max(500).default(100),
+  keepLatestPerFeed: z.number().int().min(1).max(5000).default(1),
+  excludeIds: z.array(z.number().int().positive()).max(1000).default([]),
+});
+export type RetentionRunInput = z.infer<typeof RetentionRunInputSchema>;
+
+export const RetentionRunResultSchema = z.strictObject({
+  dryRun: z.boolean(),
+  retentionDays: z.number().int().min(1),
+  cutoffPublishedAt: z.number().int().nonnegative(),
+  batchSize: z.number().int().min(1).max(500),
+  keepLatestPerFeed: z.number().int().min(1),
+  matchedCount: z.number().int().nonnegative(),
+  deletedCount: z.number().int().nonnegative(),
+  hasMore: z.boolean(),
+  sampleIds: z.array(z.number().int().positive()).max(20),
+});
+export type RetentionRunResult = z.infer<typeof RetentionRunResultSchema>;

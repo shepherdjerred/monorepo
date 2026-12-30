@@ -13,6 +13,7 @@ export type FeedsRouteLabel =
   | "readyz"
   | "metrics"
   | "internal_refresh"
+  | "internal_retention"
   | "trpc"
   | "greader_login"
   | "greader_token"
@@ -27,6 +28,7 @@ export type FeedsRouteLabel =
   | "v1_entries"
   | "v1_feeds"
   | "v1_refresh"
+  | "v1_admin_retention"
   | "assets"
   | "client"
   | "other";
@@ -72,8 +74,10 @@ const EXACT_CONSOLE_ROUTES: Readonly<Record<string, FeedsRouteLabel>> = {
   "/readyz": "readyz",
   "/metrics": "metrics",
   "/internal/refresh": "internal_refresh",
+  "/internal/retention": "internal_retention",
   "/api/v1/summary": "v1_summary",
   "/api/v1/refresh": "v1_refresh",
+  "/api/v1/admin/retention": "v1_admin_retention",
 };
 
 function classifyGreaderRoute(path: string): FeedsRouteLabel | undefined {

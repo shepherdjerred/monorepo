@@ -91,6 +91,7 @@ export type StartServerOptions = {
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly shouldRefresh?: (() => Promise<boolean>) | undefined;
   readonly fetchFeed?: CreateFeedsPollerDeps["fetchFeed"] | undefined;
+  readonly nowSeconds?: (() => number) | undefined;
   readonly reportError?: ReportError | undefined;
   /** A store to serve instead of connecting to `DATABASE_URL` (tests). */
   readonly store?: FeedsRepository | undefined;
@@ -239,6 +240,7 @@ export async function startServer(
       hostname,
       idleTimeout: CONSOLE_SERVER_IDLE_TIMEOUT_SECONDS,
       metrics,
+      nowSeconds: options.nowSeconds,
       reportError: options.reportError,
       ...(clientReady ? { clientRoot } : {}),
     });

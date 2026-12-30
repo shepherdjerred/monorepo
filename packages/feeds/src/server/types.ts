@@ -10,6 +10,7 @@ import type {
   FeedsListResponse,
   MarkAllReadBody,
   PollRunSummary,
+  RetentionRunResult,
   SummaryResponse,
   UpdateEntriesStateBody,
   UpdateUserFeedBody,
@@ -143,6 +144,15 @@ export type PruneOptions = {
   readonly nowSeconds?: number | undefined;
 };
 
+export type RetentionExecutionInput = {
+  readonly dryRun: boolean;
+  readonly retentionDays: number;
+  readonly batchSize: number;
+  readonly keepLatestPerFeed: number;
+  readonly excludeIds: readonly number[];
+  readonly nowSeconds: number;
+};
+
 export type ReaderSessionInput = {
   readonly tokenSha256: string;
   readonly username: string;
@@ -171,6 +181,9 @@ export type FeedsRepository = {
     readonly pruned: number;
   }>;
   pruneOldEntries: (options?: PruneOptions) => Promise<number>;
+  runEntryRetention: (
+    input: RetentionExecutionInput,
+  ) => Promise<RetentionRunResult>;
 
   // Poller reads & writes
   listFeedsForPoll: (nowSeconds: number) => Promise<readonly StoredFeed[]>;

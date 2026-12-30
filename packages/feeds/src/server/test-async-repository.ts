@@ -26,6 +26,7 @@ export function asyncFeedsRepository(
     }),
     reconcileCatalog: lift((feeds) => store.reconcileCatalog(feeds)),
     pruneOldEntries: lift((options) => store.pruneOldEntries(options)),
+    runEntryRetention: lift((input) => store.runEntryRetention(input)),
     listFeedsForPoll: lift((now: number) => store.listFeedsForPoll(now)),
     getFeedById: lift((id: number) => store.getFeedById(id)),
     getFeedByUrl: lift((url: string) => store.getFeedByUrl(url)),

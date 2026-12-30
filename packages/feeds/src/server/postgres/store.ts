@@ -8,6 +8,7 @@ import type {
   FeedSource,
   FeedsListResponse,
   MarkAllReadBody,
+  RetentionRunResult,
   SummaryResponse,
   UpdateEntriesStateBody,
   UpdateUserFeedBody,
@@ -37,6 +38,7 @@ import {
   querySummary,
 } from "./queries.ts";
 import { reconcileCatalog } from "./reconcile.ts";
+import { runEntryRetention } from "./retention.ts";
 import {
   createFeedsPrismaClient,
   getFeedById,
@@ -66,6 +68,7 @@ import type {
   ReaderSessionInput,
   ReaderStreamIdsPage,
   ReaderStreamQuery,
+  RetentionExecutionInput,
   StoredCategory,
   StoredEntry,
   StoredFeed,
@@ -166,14 +169,18 @@ export class PostgresFeedsStore implements FeedsRepository {
     );
   }
 
+  async runEntryRetention(
+    input: RetentionExecutionInput,
+  ): Promise<RetentionRunResult> {
+    return await runEntryRetention(this.#inTransaction, this.prisma, input);
+  }
+
   async listFeedsForPoll(nowSeconds: number): Promise<readonly StoredFeed[]> {
     return await listFeedsForPoll(this.prisma, nowSeconds);
   }
-
   async getFeedById(id: number): Promise<StoredFeed | undefined> {
     return await getFeedById(this.prisma, id);
   }
-
   async getFeedByUrl(url: string): Promise<StoredFeed | undefined> {
     return await getFeedByUrl(this.prisma, url);
   }
@@ -392,38 +399,31 @@ export class PostgresFeedsStore implements FeedsRepository {
   async subscriptionsEtag(): Promise<string> {
     return await subscriptionsEtagFrom(this.prisma);
   }
-
   async listAllFeeds(): Promise<readonly StoredFeed[]> {
     return await listAllFeeds(this.prisma);
   }
-
   async listAllCategories(): Promise<readonly StoredCategory[]> {
     return await listAllCategories(this.prisma);
   }
-
   async queryReaderStreamIds(
     query: ReaderStreamQuery,
   ): Promise<ReaderStreamIdsPage> {
     return await queryReaderStreamIds(this.prisma, query);
   }
-
   async getEntriesByIds(
     ids: readonly number[],
   ): Promise<readonly StoredEntry[]> {
     return await getEntriesByIds(this.prisma, ids);
   }
-
   async editEntryTags(input: EditEntryTagsInput): Promise<number> {
     return await this.#write(async (tx) => await editEntryTags(tx, input));
   }
-
   async renameUserCategory(
     oldLabel: string,
     newLabel: string,
   ): Promise<OkMutationResult> {
     return await renameUserCategory(this.#inTransaction, oldLabel, newLabel);
   }
-
   async deleteUserCategory(label: string): Promise<OkMutationResult> {
     return await deleteUserCategory(this.#inTransaction, label);
   }

@@ -9,6 +9,7 @@ import {
   buildStubUserFeedRecord,
   createNoopConsoleQueries,
   createStubReaderSessions,
+  emptyRetentionResult,
 } from "./test-repo-stub.ts";
 import type {
   FeedsPoller,
@@ -319,6 +320,7 @@ function createInMemoryReaderWorld(initialNow: number) {
     },
     reconcileCatalog: () => ({ upserted: 0, pruned: 0 }),
     pruneOldEntries: () => 0,
+    runEntryRetention: emptyRetentionResult,
     listFeedsForPoll: () => [...feeds.values()],
     getFeedById: (id) => feeds.get(id),
     getFeedByUrl: (url) => [...feeds.values()].find((f) => f.url === url),

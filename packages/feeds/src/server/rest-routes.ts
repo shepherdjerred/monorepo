@@ -6,8 +6,10 @@ import {
   CreateUserFeedBodySchema,
   EntryViewSchema,
   MarkAllReadBodySchema,
+  RetentionRunInputSchema,
   UpdateEntriesStateBodySchema,
   UpdateUserFeedBodySchema,
+  type RetentionRunInput,
 } from "@shepherdjerred/feeds/shared/contract.ts";
 import type { FeedsService } from "./service.ts";
 import type { StoreMutationFailure } from "./types.ts";
@@ -56,6 +58,23 @@ function mutationFailureResponse(
   }
 }
 
+export async function parseRetentionRequest(
+  request: Request,
+): Promise<RetentionRunInput> {
+  const rawText = await request.text();
+  const rawBody = rawText.trim();
+  if (rawBody.length === 0) {
+    return RetentionRunInputSchema.parse({});
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody) as unknown;
+  } catch {
+    throw new HTTPException(400, { message: "request body is not JSON" });
+  }
+  return parseOrBadRequest(RetentionRunInputSchema, payload);
+}
+
 /**
  * Compatibility REST routes (`/api/v1/*`). The browser uses `/trpc`; these stay
  * beside tRPC calling the same `FeedsService` handlers until their request
@@ -92,6 +111,11 @@ export function registerConsoleV1Routes(
   app.post("/api/v1/refresh", async (c) =>
     c.json(await service.refreshConsole()),
   );
+
+  app.post("/api/v1/admin/retention", async (c) => {
+    const body = await parseRetentionRequest(c.req.raw);
+    return c.json(await service.runRetention(body));
+  });
 
   app.get("/api/v1/feeds", async (c) => c.json(await service.listFeeds()));
 
