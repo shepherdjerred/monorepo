@@ -224,7 +224,9 @@ test("verified tagged images supersede older digest alternatives only when the e
     filePath: file,
     manager: "custom.regex",
     datasource: "docker",
-    packageName: "demo",
+    packageName: "demo-pin",
+    lookupName: "demo",
+    registryUrl: "https://docker.io/",
     targetValue: "2.2.1",
     digest,
   };
@@ -245,12 +247,25 @@ test("verified tagged images supersede older digest alternatives only when the e
           managed: true,
           datasource: "docker",
           packageName: "demo",
+          registryUrl: "https://docker.io",
           versioning: "docker",
         },
         category: "upstream",
         artifactType: "image",
         name: "demo-pin",
         value: "2.2.1@" + digest,
+      },
+      {
+        management: {
+          managed: true,
+          datasource: "docker",
+          registryUrl: "https://docker.io",
+          versioning: "docker",
+        },
+        category: "upstream",
+        artifactType: "image",
+        name: "demo",
+        value: "2.2.1-glibc@sha256:" + "3".repeat(64),
       },
     ],
   });
@@ -266,6 +281,11 @@ test("verified tagged images supersede older digest alternatives only when the e
   });
   const stale = await reconcile(input, mismatch);
   expect(stale.counts.unresolved).toBe(2);
+  const moved = await reconcile(
+    input,
+    tree({ [file]: catalog.replace("docker.io", "quay.io") }),
+  );
+  expect(moved.counts.unresolved).toBe(2);
   const advisory = {
     ...candidate,
     securityAdvisory: { ids: ["test"], source: "osv", maxSeverity: "HIGH" },
@@ -298,6 +318,102 @@ test("verified tagged images supersede older digest alternatives only when the e
   await expect(reconcile(unpinned, read, decision)).rejects.toThrow(
     "Invalid registry evidence",
   );
+});
+
+test.each([true, false])(
+  "source pins verify their tag and require missing digest evidence (managed %s)",
+  async (managed) => {
+    const file = "packages/version-catalog/src/catalog.json";
+    const digest = managed ? "a".repeat(40) : "sha256:" + "b".repeat(64);
+    const source = {
+      ...target,
+      filePath: file,
+      packageName: "example/tool",
+      manager: "custom.regex",
+      datasource: "github-releases",
+      targetValue: "2.2.1",
+    };
+    const catalog = JSON.stringify({
+      $schema: "schema.json",
+      schemaVersion: 1,
+      entries: [
+        {
+          name: source.packageName,
+          management: managed
+            ? { managed, datasource: source.datasource, versioning: "semver" }
+            : { managed },
+          category: "upstream",
+          artifactType: "source",
+          value: source.targetValue + "@" + digest,
+        },
+      ],
+    });
+    const read = tree({ [file]: catalog });
+    const input = snapshot({ ...candidate, targets: [source] });
+    const evidence = {
+      baseSha,
+      decisions: {
+        wiki: { status: "applied", evidence: "release checksum verified" },
+      },
+    };
+    const missing = await reconcile(input, read);
+    const verified = await reconcile(input, read, evidence);
+    const stale = await reconcile(
+      input,
+      tree({ [file]: catalog.replace("2.2.1", "2.2.0") }),
+      evidence,
+    );
+    const ranked = snapshot({ ...candidate, targets: [{ ...source, digest }] });
+    const match = await reconcile(ranked, read);
+    const mismatch = await reconcile(
+      ranked,
+      tree({ [file]: catalog.replace(digest, "c".repeat(40)) }),
+      evidence,
+    );
+    expect(missing.counts.unresolved).toBe(1);
+    expect(verified.counts.applied).toBe(1);
+    expect(stale.counts.unresolved).toBe(1);
+    expect(match.counts.applied).toBe(1);
+    expect(mismatch.counts.unresolved).toBe(1);
+  },
+);
+
+test("Helm index digests are separate from the catalog version", async () => {
+  const file = "packages/version-catalog/src/catalog.json";
+  const pin = {
+    ...target,
+    filePath: file,
+    packageName: "demo",
+    manager: "custom.regex",
+    datasource: "helm",
+    targetValue: "2.2.1",
+    digest: "a".repeat(64),
+  };
+  const catalog = JSON.stringify({
+    $schema: "schema.json",
+    schemaVersion: 1,
+    entries: [
+      {
+        name: pin.packageName,
+        management: {
+          managed: true,
+          datasource: pin.datasource,
+          versioning: "semver",
+        },
+        category: "upstream",
+        artifactType: "helm-chart",
+        value: pin.targetValue,
+      },
+    ],
+  });
+  const input = snapshot({ ...candidate, targets: [pin] });
+  const match = await reconcile(input, tree({ [file]: catalog }));
+  const stale = await reconcile(
+    input,
+    tree({ [file]: catalog.replace("2.2.1", "2.2.0") }),
+  );
+  expect(match.counts.applied).toBe(1);
+  expect(stale.counts.unresolved).toBe(1);
 });
 
 test("manual targets and advisories require decisions while waiting routine alternatives stay separate", async () => {

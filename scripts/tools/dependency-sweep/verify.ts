@@ -1,6 +1,7 @@
 import type { RenovateTarget } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { renovateTargetToVersion } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import {
+  type VersionCatalogEntry,
   parseVersionCatalogText,
   upstreamName,
 } from "@shepherdjerred/version-catalog";
@@ -39,23 +40,57 @@ function pythonVersions(text: string, name: string) {
   );
 }
 
-function catalogIssues(text: string, target: RenovateTarget) {
-  const entries = parseVersionCatalogText(text).entries.filter(
-    (entry) =>
-      entry.management.managed &&
-      entry.management.datasource === target.datasource &&
-      upstreamName(entry) === (target.lookupName ?? target.packageName),
+function sourcePinIssues(value: string, tag: string, managed: boolean) {
+  const checksum = managed ? /^[a-f0-9]{40}$/u : /^sha256:[a-f0-9]{64}$/u;
+  const prefix = tag + "@";
+  if (!value.startsWith(prefix) || !checksum.test(value.slice(prefix.length)))
+    return ["missing or stale source pin"];
+  return;
+}
+
+function catalogSourceMatches(
+  entry: VersionCatalogEntry,
+  target: RenovateTarget,
+) {
+  const { management } = entry;
+  if (!management.managed) return entry.artifactType === "source";
+  return (
+    management.datasource === target.datasource &&
+    upstreamName(entry) === (target.lookupName ?? target.packageName) &&
+    (target.registryUrl === undefined ||
+      target.registryUrl.replace(/\/+$/u, "") ===
+        management.registryUrl?.replace(/\/+$/u, ""))
   );
+}
+
+function catalogIssues(text: string, target: RenovateTarget) {
+  const entry = parseVersionCatalogText(text).entries.find(
+    (row) => row.name === target.packageName,
+  );
+  if (!entry) return ["missing pin"];
+  const { management, value } = entry;
+  if (!catalogSourceMatches(entry, target))
+    return ["catalog source does not match ranked target"];
   if (target.datasource === "docker" && target.digest === null)
     return ["missing ranked image digest"];
+  // The release lookup may omit the source commit or binary checksum.
+  // Check the version here and require independent evidence for its digest.
+  if (
+    entry.artifactType === "source" &&
+    target.digest === null &&
+    (value.includes("@") ||
+      !management.managed ||
+      target.currentDigest !== null)
+  ) {
+    return sourcePinIssues(value, target.targetValue, management.managed);
+  }
+  // Helm repository checksums belong to the upstream index. Only OCI
+  // charts store their digest alongside the version in the catalog.
   const expected =
-    target.datasource === "docker" && target.digest !== null
-      ? `${target.targetValue}@${target.digest}`
-      : target.targetValue;
-  return exact(
-    entries.map((entry) => entry.value),
-    expected,
-  );
+    target.digest === null || target.datasource === "helm"
+      ? target.targetValue
+      : `${target.targetValue}@${target.digest}`;
+  return exact([value], expected);
 }
 
 // Undefined means that the target needs ecosystem-native verification. An
