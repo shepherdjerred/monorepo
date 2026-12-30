@@ -4326,7 +4326,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tofu-anthropic/prod/1",
-      "configurationRevisionId": "tofu-anthropic/prod/9"
+      "configurationRevisionId": "tofu-anthropic/prod/10"
     },
     {
       "id": "tofu-anthropic-federation/prod",
