@@ -46,20 +46,26 @@ function pendingUpdates(facet: RenovateFacet): number {
   }).length;
 }
 
-export function mapRenovateQueue(
+function scanWarnings(
   facet: RenovateFacet,
   now: Date,
-): OpsCollection {
+  links: SignalInput["links"],
+): SignalInput[] {
   const { ranking, latestAttempt } = facet;
   const snapshot = ranking?.snapshot;
-  const links = [
-    {
-      kind: "hub" as const,
-      label: "Dependency updates",
-      url: `${APP_HOSTS.hub}/renovate`,
-    },
-  ];
   const signals: SignalInput[] = [];
+  if (facet.mergeHistoryAvailable === false) {
+    signals.push({
+      id: "renovate:merge-history",
+      source: "renovate",
+      section: "delivery",
+      kind: "renovate-merge-history",
+      severity: "warning",
+      needsMe: false,
+      title: "Recent dependency merges are unavailable from GitHub",
+      links,
+    });
+  }
   const title = scanCoverageTitle(facet, now);
   if (title !== undefined) {
     signals.push({
@@ -77,6 +83,21 @@ export function mapRenovateQueue(
       links,
     });
   }
+  return signals;
+}
+
+export function mapRenovateQueue(
+  facet: RenovateFacet,
+  now: Date,
+): OpsCollection {
+  const links = [
+    {
+      kind: "hub" as const,
+      label: "Dependency updates",
+      url: `${APP_HOSTS.hub}/renovate`,
+    },
+  ];
+  const signals = scanWarnings(facet, now, links);
   const approvals = facet.items.filter(
     (item) =>
       item.state === "awaiting-approval" && item.exactHeadApproved === false,

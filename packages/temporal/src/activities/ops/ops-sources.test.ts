@@ -4,7 +4,14 @@ import { PrometheusClient } from "@shepherdjerred/ops-clients/prometheus.ts";
 import type { RenovateRankedQueue } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import { register } from "#observability/metrics.ts";
 import { recordVeleroOutcomes } from "#observability/metrics-velero.ts";
+import {
+  packCollectorOutcome,
+  packRenovateOutcome,
+  unpackCollectorOutcome,
+} from "./facets/renovate-snapshot-transport.ts";
+import type { OpsSourceResult } from "./ops-types.ts";
 import { MAINTENANCE_QUERIES } from "./maintenance.ts";
+import { buildOpsIngest } from "./ops-publish.ts";
 import {
   collectMaintenance,
   collectRenovate,
@@ -78,7 +85,7 @@ describe("ops source collectors", () => {
     ).toBe(true);
   });
 
-  test("renovate sets the pending-update gauge by state", async () => {
+  test.each([true, false])("renovate history=%s", async (available) => {
     const github = new GitHubClient({
       owner: "shepherdjerred",
       name: "monorepo",
@@ -86,6 +93,9 @@ describe("ops source collectors", () => {
       fetch: (_input, init) => {
         const body = typeof init?.body === "string" ? init.body : "";
         expect(body).not.toContain("IssueSearch");
+        if (!available && body.includes("MergedPullRequests")) {
+          return Promise.resolve(new Response(null, { status: 503 }));
+        }
         const data = {
           repository: {
             pullRequests: {
@@ -107,14 +117,38 @@ describe("ops source collectors", () => {
       },
       dispositions: {},
     };
+    const now = new Date("2026-11-26T20:00:00.000Z");
     const result = await collectRenovate(github, {
-      now: new Date("2026-11-26T20:00:00.000Z"),
+      now,
       readEnrichment: () => Promise.resolve({}),
       readRanking: () => Promise.resolve(ranking),
     });
     expect(result.signals.map((signal) => signal.id)).toEqual([
+      ...(available ? [] : ["renovate:merge-history"]),
       "renovate:scan-coverage",
     ]);
+    const source: OpsSourceResult = {
+      ...result,
+      status: {
+        source: "renovate",
+        ok: true,
+        observedAt: now.toISOString(),
+        durationMs: 1,
+      },
+    };
+    for (const packed of [
+      packCollectorOutcome("renovate", source),
+      packRenovateOutcome(source),
+    ]) {
+      const ingest = buildOpsIngest({
+        outcomes: [unpackCollectorOutcome(packed)],
+        now,
+        lastSuccess: new Map(),
+        secrets: [],
+      });
+      expect(ingest.facets?.renovate?.mergeHistoryAvailable).toBe(available);
+      expect(ingest.facets?.renovate?.ranking).toEqual(ranking);
+    }
     expect("counts" in result).toBe(false);
     expect(result.facets?.renovate?.counts["awaiting-approval"]).toBe(0);
     expect(result.facets?.renovate?.ranking).toEqual(ranking);

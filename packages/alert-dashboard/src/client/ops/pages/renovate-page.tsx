@@ -143,27 +143,33 @@ function RenovateHistory(props: {
           <StackedMeter block label="Update-type mix" segments={updateTypes} />
         </div>
       </div>
-      <details
-        className="eng-renovate-disclosure"
-        open={openMerges || undefined}
-      >
-        <summary className="eng-renovate-summary">
-          Recent merges ({renovate.recentMerged.length})
-        </summary>
-        <DataTable
-          caption="Recently merged dependency pull requests"
-          rows={renovate.recentMerged}
-          rowKey={(row) => String(row.number)}
-          columns={MERGED_COLUMNS}
-          initialCap={20}
-          searchPlaceholder="Search merged PRs…"
-          searchText={(row) =>
-            `${String(row.number)} ${row.title} ${row.branch ?? ""}`
-          }
-          exportFilename="renovate-recent-merges"
-          emptyMessage="No recent dependency merges recorded."
-        />
-      </details>
+      {renovate.mergeHistoryAvailable === false ? (
+        <State kind="error">
+          Recent dependency merges are unavailable from GitHub.
+        </State>
+      ) : (
+        <details
+          className="eng-renovate-disclosure"
+          open={openMerges || undefined}
+        >
+          <summary className="eng-renovate-summary">
+            Recent merges ({renovate.recentMerged.length})
+          </summary>
+          <DataTable
+            caption="Recently merged dependency pull requests"
+            rows={renovate.recentMerged}
+            rowKey={(row) => String(row.number)}
+            columns={MERGED_COLUMNS}
+            initialCap={20}
+            searchPlaceholder="Search merged PRs…"
+            searchText={(row) =>
+              `${String(row.number)} ${row.title} ${row.branch ?? ""}`
+            }
+            exportFilename="renovate-recent-merges"
+            emptyMessage="No recent dependency merges recorded."
+          />
+        </details>
+      )}
     </SectionBlock>
   );
 }

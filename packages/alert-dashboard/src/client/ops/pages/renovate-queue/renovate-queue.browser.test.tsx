@@ -105,6 +105,7 @@ async function openQueue(url: string, flag: "on" | "failed" = "on") {
   };
   return {
     router,
+    container,
     isOpen: (name: string) =>
       twist(name).getAttribute("aria-expanded") === "true",
     click: async (name: string) => {
@@ -123,6 +124,18 @@ async function openQueue(url: string, flag: "on" | "failed" = "on") {
 }
 
 describe("the grouped queue while it is open", () => {
+  it("keeps updates visible while recent GitHub merges are unavailable", async () => {
+    const queue = await openQueue("/renovate");
+    const message = "Recent dependency merges are unavailable from GitHub.";
+    await queue.refresh({ ...scan(), mergeHistoryAvailable: false });
+    expect(queue.container.textContent).toContain(message);
+    expect(queue.container.textContent).not.toContain("Recent merges (0)");
+    expect(queue.container.querySelector("tr[data-key]")).not.toBeNull();
+    await queue.refresh({ ...scan(), mergeHistoryAvailable: true });
+    expect(queue.container.textContent).not.toContain(message);
+    expect(queue.container.textContent).toContain("Recent merges (0)");
+  });
+
   it("keeps a row open when a refresh lands any one of its updates", async () => {
     const queue = await openQueue("/renovate");
     await queue.click("@telemetry/*");
