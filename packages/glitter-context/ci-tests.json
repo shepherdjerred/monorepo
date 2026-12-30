@@ -3,11 +3,6 @@
   "package": "@shepherdjerred/glitter-context",
   "steps": [
     {
-      "runner": "command",
-      "name": "generate",
-      "command": ["bun", "run", "scripts/generate.ts"]
-    },
-    {
       "runner": "vitest",
       "args": ["test"]
     },

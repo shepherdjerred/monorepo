@@ -1,0 +1,24 @@
+{
+  "$schema": "../../schema/generation-state.schema.json",
+  "schemaVersion": 1,
+  "relationshipSourceSnapshotChecksum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "relationshipRefreshedAt": "2026-01-01T00:00:00.000Z",
+  "relationshipEvaluationSnapshotChecksum": null,
+  "relationshipEvaluationCursor": null,
+  "people": [
+    {
+      "personId": "alice",
+      "lastMessageId": "200000000000000030",
+      "sourceSnapshotChecksum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "messageCount": 30,
+      "refreshedAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "personId": "bob",
+      "lastMessageId": "200000000000000010",
+      "sourceSnapshotChecksum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "messageCount": 10,
+      "refreshedAt": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

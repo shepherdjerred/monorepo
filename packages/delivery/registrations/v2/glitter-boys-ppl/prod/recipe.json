@@ -1,10 +1,10 @@
 {
-  "id": "glitter-boys-ppl/prod/1",
+  "id": "glitter-boys-ppl/prod/2",
   "definition": {
     "archiveComponent": "archive:glitter-boys-ppl",
     "bucket": "glitter-boys-ppl",
     "immutablePrefixes": [],
-    "extraExcludes": [],
+    "extraExcludes": ["context-data.js"],
     "entrypoints": ["index.html"],
     "verification": {
       "url": "https://ppl.glitter-boys.com/",

@@ -8,34 +8,39 @@ relationships are styled distinctly.
 
 ## Data source
 
-All graph data comes from the workspace package
-[`@shepherdjerred/glitter-context`](../glitter-context/): the build imports its
-`people` and `currentRelationships` exports and inlines them as a frozen
-`globalThis.GLITTER_CONTEXT` object in `dist/context-data.js`. People without a
-current relationship are included as isolated nodes. There is no runtime data
-fetching — the site is fully static.
+Live graph data (`people.json` and `relationships.json`) lives in private
+SeaweedFS S3 under `s3://glitter-discord-corpus/context/current/`, verified
+against `manifest.json` via [`@shepherdjerred/glitter-context`](../glitter-context/).
+Real friend-group data is never committed to this public repository.
+
+- `bun run build` (`--skip-context-data`) — builds the public static app shell
+  (`index.html`, `link-layout.js`, `errors.js`) for CI archives. Delivery syncs
+  the shell to `s3://glitter-boys-ppl` with `extraExcludes: ["context-data.js"]`
+  so the live `context-data.js` object is preserved without exposing private S3
+  credentials to CI.
+- `bun run build:s3` (`--s3`) — fetches verified live `people.json` and
+  `relationships.json` from private S3 (using `GLITTER_CONTEXT_S3_*`,
+  `DISCORD_ARCHIVE_S3_*`, `AWS_*`, or `--profile seaweedfs`) and emits
+  `dist/context-data.js`. Fails loudly if credentials are missing or S3 fails.
+- `bun run build:fixture` (`--fixture`) — explicitly builds a local preview
+  `dist/context-data.js` from `@shepherdjerred/glitter-context/fixtures`
+  synthetic data.
 
 ## Structure
 
-- `public/index.html` — the entire app: styles, controls, and the D3 rendering
-  script (D3 is loaded from the d3js.org CDN)
-- `scripts/build.ts` — copies `index.html` to `dist/` and generates
-  `dist/context-data.js` from glitter-context
-- `test/build.test.ts` — asserts the current-relationship semantics of the
-  underlying data (history collapses to one current edge per pair)
+- `public/index.html` — D3 rendering page consuming `globalThis.GLITTER_CONTEXT`
+- `public/link-layout.js` — parallel edge offset layout
+- `scripts/build.ts` — static shell + S3/fixture `dist/context-data.js` builder
+- `test/build.test.ts` — asserts current-relationship projection and link layout
 
 ## Commands
 
 ```bash
-bun run build    # build dist/ (requires glitter-context's dist; see below)
-bun run test     # bun run test test
-bun run lint     # oxlint-run . over scripts/ and test/
-bun run typecheck # tsc --noEmit over scripts/, test/ and public/*.js (checkJs)
-bun run deploy   # bun ../../scripts/release/deploy-site.ts glitter
+bun run build          # build static shell dist/ (CI & Delivery archive)
+bun run build:s3       # build full dist/ with live context-data.js from private S3
+bun run build:fixture  # build local preview dist/ with synthetic fixtures
+bun run test           # vitest unit tests
+bun run lint           # oxlint + architecture checks
+bun run typecheck      # tsc --noEmit
+bun run deploy         # bun ../../scripts/release/deploy-site.ts glitter
 ```
-
-`build` imports `@shepherdjerred/glitter-context`, whose `dist/` is gitignored
-and not produced by `bun install` — on a clean checkout run
-`bun run --cwd ../glitter-context build` first. The `deploy` script does this
-automatically, then syncs `dist/` to the `glitter-boys-ppl` S3 bucket serving
-ppl.glitter-boys.com.

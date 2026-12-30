@@ -1,9 +1,9 @@
 import { describe, expect, test, vi } from "vitest";
+import { loadSyntheticGlitterContext } from "@shepherdjerred/glitter-context/fixtures";
 import {
   GenerationStateDocumentSchema,
   PeopleDocumentSchema,
   RelationshipsDocumentSchema,
-  StyleCardSchema,
 } from "@shepherdjerred/glitter-context/schema";
 import {
   CurrentMessageSchema,
@@ -21,7 +21,7 @@ import {
 
 const SNAPSHOT_SHA = "a".repeat(64);
 const CREATED_AT = "2026-08-30T12:00:00.000Z";
-const PERSON_ID = "aaron";
+const PERSON_ID = "alice";
 const DISCORD_ID = String(10n ** 17n);
 
 function message(index: number): CurrentMessage {
@@ -38,8 +38,8 @@ function message(index: number): CurrentMessage {
     messageId,
     author: {
       id: DISCORD_ID,
-      username: "aaron",
-      globalName: "Aaron",
+      username: "alice",
+      globalName: "Alice",
       discriminator: "0",
       bot: false,
       avatar: null,
@@ -92,11 +92,12 @@ function corpus(messages: CurrentMessage[]) {
 }
 
 async function existingCard() {
-  return StyleCardSchema.parse(
-    await Bun.file(
-      `${import.meta.dir}/../../../../../../glitter-context/data/style-cards/aaron_style.json`,
-    ).json(),
-  );
+  const fixture = await loadSyntheticGlitterContext();
+  const card = fixture.getStyleCard(PERSON_ID);
+  if (card === undefined) {
+    throw new Error(`missing synthetic fixture style card for ${PERSON_ID}`);
+  }
+  return card;
 }
 
 function commonDocuments(relationshipSnapshot: string | null) {
@@ -106,7 +107,7 @@ function commonDocuments(relationshipSnapshot: string | null) {
       people: [
         {
           id: PERSON_ID,
-          displayName: "Aaron",
+          displayName: "Alice",
           kind: "person",
           aliases: [],
           discordUserIds: [DISCORD_ID],

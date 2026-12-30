@@ -1,0 +1,63 @@
+{
+  "$schema": "../../schema/relationships.schema.json",
+  "schemaVersion": 1,
+  "events": [
+    {
+      "id": "alice-bob-roommates",
+      "sourceId": "alice",
+      "targetId": "bob",
+      "kind": "social",
+      "label": "Roommates",
+      "direction": "undirected",
+      "status": "historical",
+      "effectiveAt": "2024-01-15",
+      "recordedAt": "2024-01-15T00:00:00.000Z",
+      "supersedesEventId": null,
+      "provenance": [
+        {
+          "kind": "maintainer-assertion",
+          "reference": "synthetic fixture seed",
+          "messageIds": []
+        }
+      ]
+    },
+    {
+      "id": "alice-bob-neighbors",
+      "sourceId": "alice",
+      "targetId": "bob",
+      "kind": "social",
+      "label": "Neighbors",
+      "direction": "undirected",
+      "status": "current",
+      "effectiveAt": "2025-06-01",
+      "recordedAt": "2025-06-01T00:00:00.000Z",
+      "supersedesEventId": "alice-bob-roommates",
+      "provenance": [
+        {
+          "kind": "corpus-evidence",
+          "reference": "synthetic corpus snapshot",
+          "messageIds": ["200000000000000001"]
+        }
+      ]
+    },
+    {
+      "id": "alice-group-example",
+      "sourceId": "alice",
+      "targetId": "group-example",
+      "kind": "membership",
+      "label": "Member",
+      "direction": "source-to-target",
+      "status": "current",
+      "effectiveAt": null,
+      "recordedAt": "2024-01-01T00:00:00.000Z",
+      "supersedesEventId": null,
+      "provenance": [
+        {
+          "kind": "maintainer-assertion",
+          "reference": "synthetic fixture seed",
+          "messageIds": []
+        }
+      ]
+    }
+  ]
+}

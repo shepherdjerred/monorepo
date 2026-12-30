@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { GLITTER_CONTEXT_SNAPSHOTS_PREFIX } from "@shepherdjerred/glitter-context";
 import { z } from "zod/v4";
 
 export function glitterContextProposalChecksum(
@@ -27,13 +28,13 @@ export function glitterContextProposalChecksum(
 
 export function glitterContextRunIdentity(rawRunId: string): {
   runId: string;
-  tempDir: string;
-  branch: string;
+  snapshotVersion: string;
+  snapshotPrefix: string;
 } {
   const runId = z.uuid().parse(rawRunId);
   return {
     runId,
-    tempDir: `/tmp/glitter-context-refresh-${runId}`,
-    branch: `chore/glitter-context-refresh-${runId}`,
+    snapshotVersion: runId,
+    snapshotPrefix: `${GLITTER_CONTEXT_SNAPSHOTS_PREFIX}/${runId}`,
   };
 }

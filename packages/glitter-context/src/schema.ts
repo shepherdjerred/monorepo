@@ -355,3 +355,32 @@ export const FriendContextResultSchema = z.strictObject({
   truncated: z.boolean(),
 });
 export type FriendContextResult = z.infer<typeof FriendContextResultSchema>;
+
+export const GLITTER_CONTEXT_CORE_FILES = [
+  "generation-state.json",
+  "lore.json",
+  "people.json",
+  "relationships.json",
+] as const;
+
+export const STYLE_CARD_REL_PATH_PATTERN =
+  /^style-cards\/([a-z0-9]+(?:-[a-z0-9]+)*)_style\.json$/u;
+
+export const GlitterContextManifestFileSchema = z.strictObject({
+  sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+  bytes: z.number().int().nonnegative(),
+});
+export type GlitterContextManifestFile = z.infer<
+  typeof GlitterContextManifestFileSchema
+>;
+
+export const GlitterContextManifestSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  version: z.string().min(1),
+  uploadedAt: IsoInstantSchema,
+  source: z.string().min(1).optional(),
+  files: z.record(z.string().min(1), GlitterContextManifestFileSchema),
+});
+export type GlitterContextManifest = z.infer<
+  typeof GlitterContextManifestSchema
+>;

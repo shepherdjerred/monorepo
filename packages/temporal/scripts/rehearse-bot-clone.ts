@@ -187,77 +187,51 @@ async function rehearseScoutWorkspace(repoDir: string): Promise<void> {
 
 async function rehearseGlitterContextRefresh(repoDir: string): Promise<void> {
   console.error(
-    "[rehearsal] glitter-context: deterministic generated package + path scope",
+    "[rehearsal] glitter-context: build + deterministic S3 bundle serialization + path scope",
   );
   await buildGlitterContext(repoDir);
-  const { GenerationStateDocumentSchema } =
-    await import("@shepherdjerred/glitter-context/schema");
-  const statePath = `${repoDir}/packages/glitter-context/data/generation-state.json`;
-  const generatedPath = `${repoDir}/packages/glitter-context/src/generated-data.ts`;
-  const originalState = await Bun.file(statePath).text();
-  const originalGenerated = await Bun.file(generatedPath).text();
-  const state = GenerationStateDocumentSchema.parse(JSON.parse(originalState));
-  state.relationshipRefreshedAt = "2026-01-01T00:00:00.000Z";
-  await Bun.write(statePath, `${JSON.stringify(state, null, 2)}\n`);
-
-  const packageDir = `${repoDir}/packages/glitter-context`;
-  await runCommand(["bun", "run", "scripts/generate.ts"], { cwd: packageDir });
-  await runCommand(
-    [
-      "bunx",
-      "oxfmt",
-      "--write",
-      "data/generation-state.json",
-      "src/generated-data.ts",
-    ],
-    { cwd: packageDir },
-  );
-  const firstState = await Bun.file(statePath).text();
-  const firstGenerated = await Bun.file(generatedPath).text();
-  await runCommand(["bun", "run", "scripts/generate.ts"], { cwd: packageDir });
-  await runCommand(
-    [
-      "bunx",
-      "oxfmt",
-      "--write",
-      "data/generation-state.json",
-      "src/generated-data.ts",
-    ],
-    { cwd: packageDir },
-  );
-  if (
-    (await Bun.file(statePath).text()) !== firstState ||
-    (await Bun.file(generatedPath).text()) !== firstGenerated
-  ) {
-    throw new Error("Glitter context generation is not byte-idempotent");
+  const { buildGlitterContextSerializedFiles } =
+    await import("@shepherdjerred/glitter-context");
+  const { loadSyntheticGlitterContext } =
+    await import("@shepherdjerred/glitter-context/fixtures");
+  const fixture = await loadSyntheticGlitterContext();
+  const rawBundle = {
+    peopleDocument: fixture.peopleDocument,
+    relationshipsDocument: fixture.relationshipsDocument,
+    loreDocument: fixture.loreDocument,
+    generationStateDocument: {
+      ...fixture.generationStateDocument,
+      relationshipRefreshedAt: "2026-01-01T00:00:00.000Z",
+    },
+    styleCards: fixture.styleCards,
+  };
+  const firstFiles = buildGlitterContextSerializedFiles(rawBundle);
+  const secondFiles = buildGlitterContextSerializedFiles(rawBundle);
+  if (firstFiles.size !== secondFiles.size) {
+    throw new Error("Glitter context serialization file count drifted");
   }
-  const status = await runCommand(["git", "status", "--porcelain"], {
-    cwd: repoDir,
-    trimStdout: false,
-  });
-  const changed = status
-    .split("\n")
-    .filter((line) => line.length > 3)
-    .map((line) => line.slice(3));
-  const disallowed = changed.filter(
-    (path) => !isAllowedGlitterContextRefreshPath(path),
-  );
-  if (disallowed.length > 0) {
-    throw new Error(
-      `Glitter context rehearsal changed disallowed paths: ${disallowed.join(", ")}`,
-    );
+  for (const [relPath, bytes] of firstFiles) {
+    const second = secondFiles.get(relPath);
+    if (
+      second === undefined ||
+      second.byteLength !== bytes.byteLength ||
+      !bytes.every((byte, index) => byte === second[index])
+    ) {
+      throw new Error(
+        `Glitter context serialization is not byte-idempotent for ${relPath}`,
+      );
+    }
   }
   if (
+    isAllowedGlitterContextRefreshPath("people.json") ||
+    isAllowedGlitterContextRefreshPath("lore.json") ||
     isAllowedGlitterContextRefreshPath("packages/temporal/package.json") ||
-    !isAllowedGlitterContextRefreshPath(
-      "packages/glitter-context/data/style-cards/virmel_style.json",
-    )
+    !isAllowedGlitterContextRefreshPath("generation-state.json") ||
+    !isAllowedGlitterContextRefreshPath("relationships.json") ||
+    !isAllowedGlitterContextRefreshPath("style-cards/alice_style.json")
   ) {
     throw new Error("Glitter context refresh path allowlist is invalid");
   }
-
-  await Bun.write(statePath, originalState);
-  await Bun.write(generatedPath, originalGenerated);
   console.error("[rehearsal] glitter-context: idempotence + path scope OK");
 }
 

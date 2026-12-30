@@ -200,6 +200,8 @@ const DEPLOY_SITES: readonly DeploySite[] = [
     distDir: "packages/glitter/dist",
     target: "s3",
     immutablePrefixes: [],
+    // Live graph data (`context-data.js`) is built from private S3 outside public CI.
+    extraExcludes: ["context-data.js"],
   },
   {
     bucket: "ts-mc-docs",

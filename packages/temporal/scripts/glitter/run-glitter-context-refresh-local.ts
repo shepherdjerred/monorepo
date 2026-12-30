@@ -9,8 +9,8 @@
  * paid for.
  *
  * Requires the DISCORD_ARCHIVE_S3_* credentials, GLITTER_CORPUS_S3_BUCKET, and
- * LLM_GATEWAY_URL with LLM_GATEWAY_API_KEY. A non-dry run additionally opens a pull request and needs
- * the GITHUB_APP_* credentials.
+ * LLM_GATEWAY_URL with LLM_GATEWAY_API_KEY. A non-dry run publishes validated
+ * context updates and a versioned snapshot back to private S3.
  */
 import { gatewayCredentialsFromEnv } from "@shepherdjerred/llm-runtime/credentials";
 import { MockActivityEnvironment } from "@temporalio/testing";

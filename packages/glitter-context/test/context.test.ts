@@ -1,19 +1,39 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
-  currentRelationships,
-  friendGroupHistory,
-  getFriendContext,
-  getPerson,
-  getRelationshipHistory,
-  getStyleCard,
-  listStyleCardNames,
-  people,
-  relationshipEvents,
-  relationshipContextText,
-  resolvePersonReference,
+  GLITTER_CONTEXT_DEFAULT_BUCKET,
+  GLITTER_CONTEXT_DEFAULT_ENDPOINT,
+  GLITTER_CONTEXT_DEFAULT_PREFIX,
+  GLITTER_CONTEXT_DEFAULT_REGION,
+  createFriendContextResolver,
+  createSignedGlitterContextStore,
+  loadGlitterContextFromDir,
+  loadGlitterContextFromS3,
+  loadGlitterContextFromStore,
+  loadGlitterGraphFromDir,
+  loadGlitterGraphFromS3,
+  loadGlitterGraphFromStore,
+  parseGlitterContextBundle,
+  parseGlitterGraphBundle,
+  publishGlitterContextToS3,
+  publishGlitterContextToStore,
+  resolveGlitterContextS3ConfigFromEnv,
   styleCardToPromptContext,
+  type GlitterContextObjectStore,
 } from "#src/index.ts";
-import { StyleCardV2Schema } from "#src/schema.ts";
+import {
+  SYNTHETIC_FIXTURES_DIR,
+  loadSyntheticGlitterContext,
+  loadSyntheticGlitterGraph,
+} from "#src/fixtures.ts";
+import {
+  GlitterContextManifestSchema,
+  PeopleDocumentSchema,
+  RelationshipsDocumentSchema,
+  StyleCardV2Schema,
+} from "#src/schema.ts";
 
 function createV2StyleCard() {
   return {
@@ -71,154 +91,191 @@ function createV2StyleCard() {
   };
 }
 
-describe("Glitter context", () => {
-  test("loads the canonical 13 style cards and resolves aliases", () => {
-    expect(listStyleCardNames()).toEqual([
-      "aaron",
-      "brian",
-      "caitlyn",
-      "colin",
-      "danny",
-      "edward",
-      "hirza",
-      "irfan",
-      "jerred",
-      "long",
-      "richard",
-      "ryan",
-      "virmel",
-    ]);
-    expect(getStyleCard("NekoRyan")?.author).toBe("Ryan");
-    expect(getStyleCard("gex")?.author).toBe("Aaron");
-  });
+function createMemoryStore(): {
+  objects: Map<string, Uint8Array>;
+  store: GlitterContextObjectStore;
+} {
+  const objects = new Map<string, Uint8Array>();
+  return {
+    objects,
+    store: {
+      getObjectBytes: (key) => Promise.resolve(objects.get(key)),
+      putObjectBytes: (key, body) => {
+        objects.set(key, new Uint8Array(body));
+        return Promise.resolve();
+      },
+    },
+  };
+}
 
-  test("keeps relationship history while projecting the current graph", () => {
-    const history = getRelationshipHistory("caitlyn", "richard");
-    expect(history.map((event) => event.label)).toEqual(["Dating", "Exes"]);
+function createMockS3Fetch(
+  objects: Map<string, Uint8Array>,
+): (request: Request) => Promise<Response> {
+  return async (request: Request): Promise<Response> => {
+    const url = new URL(request.url);
+    const segments = url.pathname.replace(/^\/+/u, "").split("/");
+    const key = segments
+      .slice(1)
+      .map((segment) => decodeURIComponent(segment))
+      .join("/");
+    if (request.method === "GET") {
+      const bytes = objects.get(key);
+      if (bytes === undefined) {
+        return new Response("Not Found", { status: 404 });
+      }
+      return new Response(new Uint8Array(bytes), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (request.method === "PUT") {
+      objects.set(key, new Uint8Array(await request.arrayBuffer()));
+      return new Response("", { status: 200 });
+    }
+    return new Response("Method Not Allowed", { status: 405 });
+  };
+}
+
+describe("Glitter context synthetic fixtures and bundle parsing", () => {
+  test("loads synthetic fixtures from disk and resolves aliases, relationships, and style cards", async () => {
+    const bundle = await loadSyntheticGlitterContext();
+
+    expect(bundle.listStyleCardNames()).toEqual(["alice", "bob"]);
+    expect(bundle.getPerson("Ace")?.id).toBe("alice");
+    expect(bundle.getPerson("Bobby")?.id).toBe("bob");
+    expect(bundle.getPerson("Chuck")?.id).toBe("charlie");
+    expect(bundle.getPerson("Crew")?.kind).toBe("group");
+    expect(bundle.getPerson("nobody")).toBeUndefined();
+
+    expect(bundle.getStyleCard("Ace")?.author).toBe("Alice");
+    expect(bundle.getStyleCard("nobody")).toBeUndefined();
+    expect(bundle.getStylePromptContext("alice")?.quotes).toHaveLength(20);
+    expect(bundle.getStylePromptContext("bob")).toBeUndefined();
+    expect(bundle.getStylePromptContext("nobody")).toBeUndefined();
+
+    const history = bundle.getRelationshipHistory("alice", "bob");
+    expect(history.map((event) => event.label)).toEqual([
+      "Roommates",
+      "Neighbors",
+    ]);
     expect(history.map((event) => event.status)).toEqual([
       "historical",
       "current",
     ]);
-    expect(
-      currentRelationships.find(
-        (event) => event.sourceId === "caitlyn" && event.targetId === "richard",
-      )?.label,
-    ).toBe("Exes");
-    expect(relationshipContextText()).toContain("Caitlyn ↔ Richard (Exes)");
+    expect(bundle.getRelationshipHistory("bob", "alice")).toHaveLength(2);
+    expect(bundle.relationshipContextText()).toContain(
+      "Alice ↔ Bob (Neighbors)",
+    );
+    expect(bundle.relationshipContextText()).toContain(
+      "Alice → Example Crew (Member)",
+    );
   });
 
-  test("records the requested relationship updates", () => {
-    expect(getPerson("Alucard")?.id).toBe("alucard");
-    expect(getPerson("Rowel")?.id).toBe("rowel");
-    expect(getPerson("Kendrick")?.id).toBe("kendrick");
-    expect(getPerson("aznboi")?.id).toBe("aznboi");
-    expect(getPerson("Grillmaster Alyza")?.id).toBe("alyza");
-    expect(getPerson("Alyza")?.id).toBe("alyza");
-    expect(getPerson("Brian")?.id).toBe("brian");
-    expect(getPerson("Bryan")?.id).toBe("bryan");
-    expect(getPerson("Nicole")?.id).toBe("nicole");
-    expect(getPerson("Wanye")?.id).toBe("wanye");
-
-    expect(
-      getRelationshipHistory("bryan", "caitlyn").map((event) => event.label),
-    ).toEqual(["Dating", "Exes"]);
-    expect(
-      getRelationshipHistory("danny", "hannah").map((event) => event.label),
-    ).toEqual(["WWU", "Dating", "Exes"]);
-    expect(getPerson("WWU")?.kind).toBe("group");
-    expect(
-      currentRelationships.filter(
-        (event) => event.sourceId === "danny" && event.targetId === "hannah",
-      ),
-    ).toMatchObject([{ kind: "romantic", label: "Exes" }]);
-    expect(
-      currentRelationships.filter(
-        (event) =>
-          event.targetId === "group-wwu" &&
-          ["danny", "hannah"].includes(event.sourceId),
-      ),
-    ).toHaveLength(2);
-    expect(
-      currentRelationships.find(
-        (event) =>
-          event.sourceId === "irfan" && event.targetId === "indonesian-wife",
-      )?.label,
-    ).toBe("Married");
-    expect(
-      currentRelationships.find(
-        (event) =>
-          event.sourceId === "brian" && event.targetId === "vietnamese-wife",
-      )?.label,
-    ).toBe("Married");
-    expect(
-      currentRelationships.find(
-        (event) => event.sourceId === "nikki" && event.targetId === "edward",
-      )?.label,
-    ).toBe("Dating");
-    expect(
-      currentRelationships.find(
-        (event) => event.sourceId === "hirza" && event.targetId === "nicole",
-      )?.label,
-    ).toBe("Dating");
-    expect(
-      getRelationshipHistory("olivia", "teddy").map((event) => event.label),
-    ).toEqual(["Dating", "Exes"]);
-    expect(
-      getRelationshipHistory("olivia", "joel").map((event) => event.label),
-    ).toEqual(["Dating", "Exes"]);
-    expect(
-      currentRelationships.filter(
-        (event) =>
-          event.kind === "romantic" &&
-          event.label === "Dating" &&
-          (event.sourceId === "olivia" || event.targetId === "olivia"),
-      ),
-    ).toHaveLength(0);
-    expect(
-      currentRelationships.filter(
-        (event) =>
-          event.kind === "romantic" &&
-          event.label === "Exes" &&
-          (event.sourceId === "olivia" || event.targetId === "olivia"),
-      ),
-    ).toHaveLength(2);
-  });
-
-  test("all relationship events reference known people", () => {
-    const personIds = new Set(people.map((person) => person.id));
-    for (const event of relationshipEvents) {
-      expect(personIds.has(event.sourceId)).toBe(true);
-      expect(personIds.has(event.targetId)).toBe(true);
-    }
-    expect(getPerson("NekoRyan")?.id).toBe("ryan");
-  });
-
-  test("assembles bounded just-in-time context from canonical data", () => {
-    expect(resolvePersonReference("gex")).toMatchObject({
+  test("assembles bounded just-in-time context from a loaded bundle", async () => {
+    const bundle = await loadSyntheticGlitterContext();
+    expect(bundle.resolvePersonReference("ace")).toMatchObject({
       status: "matched",
-      person: { id: "aaron" },
+      person: { id: "alice" },
     });
 
-    const context = getFriendContext({
-      message: "What happened with Gex and NekoRyan on the Vancouver trip?",
-      characterBudget: 8000,
+    const context = bundle.getFriendContext({
+      message: "What happened with Alice and Bob at Summit Trail?",
+      characterBudget: 4000,
       maxLoreSections: 4,
     });
-
     expect(context.people.map(({ person }) => person.id)).toEqual([
-      "aaron",
-      "ryan",
+      "alice",
+      "bob",
     ]);
     expect(
       context.loreSections.some(({ markdown }) =>
-        markdown.includes("Vancouver trip"),
+        markdown.includes("Summit Trail"),
       ),
     ).toBe(true);
     expect(context.characterCount).toBe(context.contextText.length);
-    expect(context.characterCount).toBeLessThanOrEqual(8000);
-    expect(context.contextText).not.toBe(friendGroupHistory);
+    expect(context.contextText).not.toBe(bundle.friendGroupHistory);
   });
 
+  test("loads graph-only subset from directory and rejects missing files", async () => {
+    const graph = await loadSyntheticGlitterGraph();
+    expect(graph.people.map((person) => person.id)).toEqual([
+      "alice",
+      "bob",
+      "charlie",
+      "group-example",
+    ]);
+    expect(graph.currentRelationships).toHaveLength(2);
+
+    const directGraph = await loadGlitterGraphFromDir(SYNTHETIC_FIXTURES_DIR);
+    expect(directGraph.people).toEqual(graph.people);
+
+    const emptyDir = await mkdtemp(path.join(tmpdir(), "glitter-ctx-empty-"));
+    try {
+      await expect(loadGlitterContextFromDir(emptyDir)).rejects.toThrow(
+        "Glitter context file not found",
+      );
+    } finally {
+      await rm(emptyDir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects unknown cross-references across relationships, style cards, and generation state", async () => {
+    const bundle = await loadSyntheticGlitterContext();
+
+    expect(() =>
+      parseGlitterGraphBundle({
+        peopleDocument: bundle.peopleDocument,
+        relationshipsDocument: {
+          ...bundle.relationshipsDocument,
+          events: [
+            {
+              ...bundle.relationshipsDocument.events[0],
+              id: "bad-rel",
+              targetId: "ghost",
+              supersedesEventId: null,
+            },
+          ],
+        },
+      }),
+    ).toThrow("references an unknown person");
+
+    expect(() =>
+      parseGlitterContextBundle({
+        peopleDocument: bundle.peopleDocument,
+        relationshipsDocument: bundle.relationshipsDocument,
+        loreDocument: bundle.loreDocument,
+        generationStateDocument: bundle.generationStateDocument,
+        styleCards: {
+          ...bundle.styleCards,
+          ghost: createV2StyleCard(),
+        },
+      }),
+    ).toThrow("style card references an unknown person: ghost");
+
+    expect(() =>
+      parseGlitterContextBundle({
+        peopleDocument: bundle.peopleDocument,
+        relationshipsDocument: bundle.relationshipsDocument,
+        loreDocument: bundle.loreDocument,
+        generationStateDocument: {
+          ...bundle.generationStateDocument,
+          people: [
+            {
+              personId: "ghost",
+              lastMessageId: null,
+              sourceSnapshotChecksum: null,
+              messageCount: 0,
+              refreshedAt: null,
+            },
+          ],
+        },
+        styleCards: bundle.styleCards,
+      }),
+    ).toThrow("generation state references an unknown person: ghost");
+  });
+});
+
+describe("Glitter context V2 style-card validation", () => {
   test("validates V2 cardinality and projects the complete prompt context", () => {
     const styleCard = StyleCardV2Schema.parse(createV2StyleCard());
     const context = styleCardToPromptContext(styleCard);
@@ -256,6 +313,333 @@ describe("Glitter context", () => {
           ...styleCard.situational_examples,
           happy_or_excited: ["happy-1", "happy-2"],
         },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("Glitter context S3 store and manifest verification", () => {
+  test("resolves S3 config from env and fails loudly when credentials are missing", () => {
+    expect(() => resolveGlitterContextS3ConfigFromEnv({})).toThrow(
+      "Missing Glitter context S3 credentials",
+    );
+
+    const temporalEnv = resolveGlitterContextS3ConfigFromEnv({
+      DISCORD_ARCHIVE_S3_ENDPOINT: "http://seaweedfs.local:8333",
+      DISCORD_ARCHIVE_S3_ACCESS_KEY_ID: "key-temporal",
+      DISCORD_ARCHIVE_S3_SECRET_ACCESS_KEY: "secret-temporal",
+      GLITTER_CORPUS_S3_BUCKET: "custom-bucket",
+    });
+    expect(temporalEnv).toEqual({
+      endpoint: "http://seaweedfs.local:8333",
+      bucket: "custom-bucket",
+      prefix: GLITTER_CONTEXT_DEFAULT_PREFIX,
+      region: GLITTER_CONTEXT_DEFAULT_REGION,
+      accessKeyId: "key-temporal",
+      secretAccessKey: "secret-temporal",
+      forcePathStyle: true,
+    });
+
+    const explicitEnv = resolveGlitterContextS3ConfigFromEnv({
+      GLITTER_CONTEXT_S3_ACCESS_KEY_ID: "key-explicit",
+      GLITTER_CONTEXT_S3_SECRET_ACCESS_KEY: "secret-explicit",
+      GLITTER_CONTEXT_S3_SESSION_TOKEN: "session-token",
+    });
+    expect(explicitEnv).toMatchObject({
+      endpoint: GLITTER_CONTEXT_DEFAULT_ENDPOINT,
+      bucket: GLITTER_CONTEXT_DEFAULT_BUCKET,
+      sessionToken: "session-token",
+    });
+  });
+
+  test("publishes snapshot + current manifests and verifies round-trip loads via signed S3 requests", async () => {
+    const fixture = await loadSyntheticGlitterContext();
+    const objects = new Map<string, Uint8Array>();
+    const config = {
+      endpoint: "https://s3.example.test",
+      bucket: "glitter-discord-corpus",
+      accessKeyId: "test-key",
+      secretAccessKey: "test-secret",
+      fetch: createMockS3Fetch(objects),
+    };
+
+    const published = await publishGlitterContextToS3({
+      ...config,
+      bundle: {
+        peopleDocument: fixture.peopleDocument,
+        relationshipsDocument: fixture.relationshipsDocument,
+        loreDocument: fixture.loreDocument,
+        generationStateDocument: fixture.generationStateDocument,
+        styleCards: fixture.styleCards,
+      },
+      version: "2026-12-30T00-00-00Z",
+      uploadedAt: "2026-12-30T00:00:00.000Z",
+      source: "unit-test",
+    });
+
+    expect(published.snapshotPrefix).toBe(
+      "context/snapshots/2026-12-30T00-00-00Z",
+    );
+    expect(published.currentPrefix).toBe("context/current");
+    expect(Object.keys(published.manifest.files).toSorted()).toEqual([
+      "generation-state.json",
+      "lore.json",
+      "people.json",
+      "relationships.json",
+      "style-cards/alice_style.json",
+      "style-cards/bob_style.json",
+    ]);
+
+    const loaded = await loadGlitterContextFromS3(config);
+    expect(loaded.manifest.version).toBe("2026-12-30T00-00-00Z");
+    expect(loaded.listStyleCardNames()).toEqual(["alice", "bob"]);
+    expect(loaded.people).toEqual(fixture.people);
+
+    const loadedGraph = await loadGlitterGraphFromS3(config);
+    expect(loadedGraph.people).toEqual(fixture.people);
+    expect(loadedGraph.currentRelationships).toEqual(
+      fixture.currentRelationships,
+    );
+  });
+});
+
+describe("Glitter context S3 failure modes and schema uniqueness", () => {
+  test("fails closed on missing manifest, missing files, corrupted bytes, unexpected entries, and readback errors", async () => {
+    const fixture = await loadSyntheticGlitterContext();
+    const { objects, store } = createMemoryStore();
+
+    await expect(loadGlitterContextFromStore({ store })).rejects.toThrow(
+      "Missing Glitter context manifest",
+    );
+
+    await publishGlitterContextToStore({
+      store,
+      bundle: {
+        peopleDocument: fixture.peopleDocument,
+        relationshipsDocument: fixture.relationshipsDocument,
+        loreDocument: fixture.loreDocument,
+        generationStateDocument: fixture.generationStateDocument,
+        styleCards: fixture.styleCards,
+      },
+      version: "v1",
+      uploadedAt: "2026-12-30T00:00:00.000Z",
+      source: "unit-test",
+    });
+
+    // Tamper with people.json bytes -> checksum mismatch
+    const originalPeople = objects.get("context/current/people.json");
+    objects.set(
+      "context/current/people.json",
+      new TextEncoder().encode('{"tampered":true}'),
+    );
+    await expect(loadGlitterGraphFromStore({ store })).rejects.toThrow(
+      "Checksum mismatch",
+    );
+    if (originalPeople !== undefined) {
+      objects.set("context/current/people.json", originalPeople);
+    }
+
+    // Delete people.json -> missing object
+    objects.delete("context/current/people.json");
+    await expect(loadGlitterGraphFromStore({ store })).rejects.toThrow(
+      "Missing Glitter context object",
+    );
+    if (originalPeople !== undefined) {
+      objects.set("context/current/people.json", originalPeople);
+    }
+
+    // Corrupt manifest JSON
+    const originalManifest = objects.get("context/current/manifest.json");
+    objects.set(
+      "context/current/manifest.json",
+      new TextEncoder().encode("{not-json"),
+    );
+    await expect(loadGlitterContextFromStore({ store })).rejects.toThrow(
+      "Invalid JSON",
+    );
+
+    // Unexpected file in manifest
+    if (originalManifest !== undefined) {
+      const parsed = GlitterContextManifestSchema.parse(
+        JSON.parse(new TextDecoder().decode(originalManifest)),
+      );
+      const filesWithUnexpected = {
+        ...parsed.files,
+        "unexpected.json": {
+          sha256: "a".repeat(64),
+          bytes: 2,
+        },
+      };
+      objects.set(
+        "context/current/manifest.json",
+        new TextEncoder().encode(
+          JSON.stringify({ ...parsed, files: filesWithUnexpected }),
+        ),
+      );
+      await expect(loadGlitterContextFromStore({ store })).rejects.toThrow(
+        "Unexpected file in Glitter context manifest",
+      );
+
+      // Missing required core file in manifest
+      const { "lore.json": _omittedLore, ...filesWithoutLore } = parsed.files;
+      objects.set(
+        "context/current/manifest.json",
+        new TextEncoder().encode(
+          JSON.stringify({ ...parsed, files: filesWithoutLore }),
+        ),
+      );
+      await expect(loadGlitterContextFromStore({ store })).rejects.toThrow(
+        "is missing required file lore.json",
+      );
+    }
+
+    // Read-only store refuses writes
+    const readOnlyStore: GlitterContextObjectStore = {
+      getObjectBytes: () => Promise.resolve(undefined),
+    };
+    await expect(
+      publishGlitterContextToStore({
+        store: readOnlyStore,
+        bundle: {
+          peopleDocument: fixture.peopleDocument,
+          relationshipsDocument: fixture.relationshipsDocument,
+          loreDocument: fixture.loreDocument,
+          generationStateDocument: fixture.generationStateDocument,
+          styleCards: fixture.styleCards,
+        },
+        version: "v2",
+        uploadedAt: "2026-12-30T00:00:00.000Z",
+        source: "unit-test",
+      }),
+    ).rejects.toThrow("does not support writes");
+
+    // Signed store HTTP 404 + error handling
+    const missingStore = createSignedGlitterContextStore({
+      endpoint: "https://s3.example.test",
+      bucket: "glitter-discord-corpus",
+      accessKeyId: "k",
+      secretAccessKey: "s",
+      fetch: async () => new Response("Not Found", { status: 404 }),
+    });
+    expect(await missingStore.getObjectBytes("missing.json")).toBeUndefined();
+
+    const errorStore = createSignedGlitterContextStore({
+      endpoint: "https://s3.example.test",
+      bucket: "glitter-discord-corpus",
+      accessKeyId: "k",
+      secretAccessKey: "s",
+      fetch: async () => new Response("AccessDenied", { status: 403 }),
+    });
+    await expect(errorStore.getObjectBytes("k")).rejects.toThrow("HTTP 403");
+    await expect(
+      errorStore.putObjectBytes?.("k", new Uint8Array([1]), "application/json"),
+    ).rejects.toThrow("HTTP 403");
+
+    // Readback disappearance and corruption after write
+    const vanishingStore: GlitterContextObjectStore = {
+      getObjectBytes: () => Promise.resolve(undefined),
+      putObjectBytes: () => Promise.resolve(),
+    };
+    await expect(
+      publishGlitterContextToStore({
+        store: vanishingStore,
+        bundle: {
+          peopleDocument: fixture.peopleDocument,
+          relationshipsDocument: fixture.relationshipsDocument,
+          loreDocument: fixture.loreDocument,
+          generationStateDocument: fixture.generationStateDocument,
+          styleCards: fixture.styleCards,
+        },
+        version: "v3",
+        uploadedAt: "2026-12-30T00:00:00.000Z",
+        source: "unit-test",
+      }),
+    ).rejects.toThrow("disappeared after write");
+
+    const corruptingStore: GlitterContextObjectStore = {
+      getObjectBytes: () =>
+        Promise.resolve(new TextEncoder().encode('{"corrupted":true}')),
+      putObjectBytes: () => Promise.resolve(),
+    };
+    await expect(
+      publishGlitterContextToStore({
+        store: corruptingStore,
+        bundle: {
+          peopleDocument: fixture.peopleDocument,
+          relationshipsDocument: fixture.relationshipsDocument,
+          loreDocument: fixture.loreDocument,
+          generationStateDocument: fixture.generationStateDocument,
+          styleCards: fixture.styleCards,
+        },
+        version: "v4",
+        uploadedAt: "2026-12-30T00:00:00.000Z",
+        source: "unit-test",
+      }),
+    ).rejects.toThrow("readback mismatch");
+  });
+});
+
+describe("Glitter context schema uniqueness", () => {
+  test("enforces unique people, aliases, Discord IDs, relationship IDs, and resolver entrypoint", async () => {
+    const fixture = await loadSyntheticGlitterContext();
+    const resolver = createFriendContextResolver({
+      peopleDocument: fixture.peopleDocument,
+      relationshipsDocument: fixture.relationshipsDocument,
+      loreDocument: fixture.loreDocument,
+    });
+    expect(resolver.resolvePersonReference("alice")).toMatchObject({
+      status: "matched",
+      person: { id: "alice" },
+    });
+
+    const firstPerson = fixture.peopleDocument.people[0];
+    if (firstPerson === undefined) {
+      throw new Error("missing synthetic fixture person");
+    }
+    expect(
+      PeopleDocumentSchema.safeParse({
+        schemaVersion: 1,
+        people: [firstPerson, firstPerson],
+      }).success,
+    ).toBe(false);
+    expect(
+      PeopleDocumentSchema.safeParse({
+        schemaVersion: 1,
+        people: [
+          firstPerson,
+          { ...firstPerson, id: "alice-two", displayName: "Alice Two" },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      PeopleDocumentSchema.safeParse({
+        schemaVersion: 1,
+        people: [
+          firstPerson,
+          {
+            ...firstPerson,
+            id: "alice-two",
+            displayName: "Alice Two",
+            aliases: [],
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    const firstEvent = fixture.relationshipsDocument.events[0];
+    if (firstEvent === undefined) {
+      throw new Error("missing synthetic fixture event");
+    }
+    expect(
+      RelationshipsDocumentSchema.safeParse({
+        schemaVersion: 1,
+        events: [firstEvent, firstEvent],
+      }).success,
+    ).toBe(false);
+    expect(
+      RelationshipsDocumentSchema.safeParse({
+        schemaVersion: 1,
+        events: [{ ...firstEvent, supersedesEventId: "nonexistent-event" }],
       }).success,
     ).toBe(false);
   });

@@ -1,9 +1,6 @@
 import { open, stat } from "node:fs/promises";
 import { generateText } from "ai";
-import {
-  getFriendContext,
-  getStylePromptContext,
-} from "../../../../packages/glitter-context/src/index.ts";
+import type { GlitterContextBundle } from "../../../../packages/glitter-context/src/index.ts";
 import {
   assertModelId,
   getModel,
@@ -44,6 +41,7 @@ export type BuildBotReplyPromptOptions = {
   speakerName: string;
   message: string;
   recentHistory?: readonly ChatHistoryEntry[];
+  contextBundle?: GlitterContextBundle;
 };
 
 export type BuiltBotReplyPrompt = {
@@ -72,6 +70,7 @@ export type ChatBridgeConfig = {
   port: number;
   rconPassword: string;
   personas: readonly GlitterBotPersona[];
+  contextBundle?: GlitterContextBundle;
   runtime?: LlmRuntime;
   pollIntervalMs?: number;
   perUserCooldownMs?: number;
@@ -110,9 +109,15 @@ function formatSummary(summary: string | readonly string[]): string {
 export function buildBotReplyPrompt(
   options: BuildBotReplyPromptOptions,
 ): BuiltBotReplyPrompt {
-  const { persona, speakerName, message, recentHistory = [] } = options;
-  const styleContext = getStylePromptContext(persona.id);
-  const friendContext = getFriendContext({
+  const {
+    persona,
+    speakerName,
+    message,
+    recentHistory = [],
+    contextBundle,
+  } = options;
+  const styleContext = contextBundle?.getStylePromptContext(persona.id);
+  const friendContext = contextBundle?.getFriendContext({
     message,
     references: [persona.id, speakerName],
     characterBudget: 1600,
@@ -142,7 +147,10 @@ export function buildBotReplyPrompt(
     );
   }
 
-  if (friendContext.contextText.trim().length > 0) {
+  if (
+    friendContext !== undefined &&
+    friendContext.contextText.trim().length > 0
+  ) {
     instructionParts.push(
       `Friend-group context:\n${friendContext.contextText}`,
     );
@@ -336,6 +344,9 @@ export async function startChatBridge(
       speakerName: parsed.playerName,
       message: parsed.message,
       recentHistory,
+      ...(config.contextBundle === undefined
+        ? {}
+        : { contextBundle: config.contextBundle }),
       runtime,
       model: modelId,
     });

@@ -1,17 +1,12 @@
-const PACKAGE_PATH = "packages/glitter-context";
+import { STYLE_CARD_REL_PATH_PATTERN } from "@shepherdjerred/glitter-context/schema";
 
-export const GLITTER_GENERATION_STATE_PATH = `${PACKAGE_PATH}/data/generation-state.json`;
-export const GLITTER_PEOPLE_PATH = `${PACKAGE_PATH}/data/people.json`;
-export const GLITTER_RELATIONSHIPS_PATH = `${PACKAGE_PATH}/data/relationships.json`;
-export const GLITTER_GENERATED_DATA_PATH = `${PACKAGE_PATH}/src/generated-data.ts`;
+const GLITTER_GENERATION_STATE_PATH = "generation-state.json";
+const GLITTER_RELATIONSHIPS_PATH = "relationships.json";
 
-export function isAllowedGlitterContextRefreshPath(path: string): boolean {
+export function isAllowedGlitterContextRefreshPath(relPath: string): boolean {
   return (
-    path === GLITTER_GENERATION_STATE_PATH ||
-    path === GLITTER_RELATIONSHIPS_PATH ||
-    path === GLITTER_GENERATED_DATA_PATH ||
-    /^packages\/glitter-context\/data\/style-cards\/[a-z0-9-]+_style\.json$/u.test(
-      path,
-    )
+    relPath === GLITTER_GENERATION_STATE_PATH ||
+    relPath === GLITTER_RELATIONSHIPS_PATH ||
+    STYLE_CARD_REL_PATH_PATTERN.test(relPath)
   );
 }

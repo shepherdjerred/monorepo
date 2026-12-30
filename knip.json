@@ -356,13 +356,14 @@
     "packages/glitter-context": {
       "entry": [
         "src/index.ts",
-        // Published as the "./schema" subpath, which consumers resolve through
-        // dist/. Knip cannot map that back to source, so declare it here.
+        // Published as subpath exports ("./schema", "./fixtures"), which
+        // consumers resolve through dist/. Knip cannot map those back to
+        // source, so declare them here.
         "src/schema.ts",
-        "test/**/*.ts",
-        "scripts/**/*.ts"
+        "src/fixtures.ts",
+        "test/**/*.ts"
       ],
-      "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+      "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/llm-observability": {
       "entry": ["test/**/*.ts"],
