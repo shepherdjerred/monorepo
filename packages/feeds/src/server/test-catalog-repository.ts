@@ -8,6 +8,7 @@ import {
 import {
   createNoopConsoleQueries,
   createStubReaderSessions,
+  emptyRetentionResult,
 } from "./test-repo-stub.ts";
 import type { FeedsRepository, StoredCategory, StoredFeed } from "./types.ts";
 
@@ -81,6 +82,7 @@ export function createCatalogTestRepository(): FeedsRepository {
       return { upserted: declared.length, pruned: 0 };
     },
     pruneOldEntries: () => 0,
+    runEntryRetention: emptyRetentionResult,
     listFeedsForPoll: () => [...feeds.values()],
     getFeedById: (id) => feeds.get(id),
     getFeedByUrl: (url) => [...feeds.values()].find((feed) => feed.url === url),

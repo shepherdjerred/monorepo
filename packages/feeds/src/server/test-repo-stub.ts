@@ -1,6 +1,9 @@
-import type { CreateUserFeedBody } from "@shepherdjerred/feeds/shared/contract.ts";
+import type {
+  CreateUserFeedBody,
+  RetentionRunResult,
+} from "@shepherdjerred/feeds/shared/contract.ts";
 import type { SyncFeedsRepository } from "./test-async-repository.ts";
-import type { StoredFeed } from "./types.ts";
+import type { RetentionExecutionInput, StoredFeed } from "./types.ts";
 
 export function createStubReaderSessions(): Pick<
   SyncFeedsRepository,
@@ -57,6 +60,25 @@ export function buildStubUserFeedRecord(
     lastError: null,
     consecutiveFailures: 0,
     nextPollAfter: null,
+  };
+}
+
+export function emptyRetentionResult(
+  input: RetentionExecutionInput,
+): RetentionRunResult {
+  return {
+    dryRun: input.dryRun,
+    retentionDays: input.retentionDays,
+    cutoffPublishedAt: Math.max(
+      0,
+      input.nowSeconds - input.retentionDays * 86_400,
+    ),
+    batchSize: input.batchSize,
+    keepLatestPerFeed: input.keepLatestPerFeed,
+    matchedCount: 0,
+    deletedCount: 0,
+    hasMore: false,
+    sampleIds: [],
   };
 }
 

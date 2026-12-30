@@ -5,6 +5,7 @@ import type { SafeFetchOptions, SafeFetchResult } from "./ssrf.ts";
 import {
   buildStubUserFeedRecord,
   createNoopConsoleQueries,
+  emptyRetentionResult,
 } from "./test-repo-stub.ts";
 import {
   asyncFeedsRepository,
@@ -34,6 +35,7 @@ function createFakeStore(initialFeeds: readonly StoredFeed[] = []) {
       prunedCalls += 1;
       return 0;
     },
+    runEntryRetention: emptyRetentionResult,
     listFeedsForPoll: (now) =>
       [...feeds.values()].filter(
         (f) => f.nextPollAfter === null || f.nextPollAfter <= now,

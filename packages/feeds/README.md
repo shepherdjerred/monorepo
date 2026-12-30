@@ -31,6 +31,18 @@ One contract suite (`src/server/contract/`) defines the store's behaviour and ru
 
 Search matches titles and authors. PostgreSQL stores a tsvector literal built by `src/server/search/search-tokens.ts`, which tokenizes exactly as SQLite FTS5's `unicode61` tokenizer did (its per-code-point table, `unicode61-table.json`, is checked against SQLite for every code point by `search-tokens.test.ts`; `bun run generate:unicode61` rewrites it). The same query therefore returns the same entries that FTS5 did, newest first.
 
+## Retention
+
+Entry retention is dry-run-first and runs in bounded batches on the primary listener only:
+
+- **Entry points:**
+  - Operator console: `POST /api/v1/admin/retention` and tRPC `retention.run` (Tailscale operator identity + same-origin `Origin` checks).
+  - Machine/automation: `POST /internal/retention` and tRPC `internal.retention` (`Authorization: Bearer $FEEDS_MACHINE_TOKEN`).
+  - The public Reader API listener (`FEEDS_READER_PORT`) does **not** expose any retention endpoint (all retention paths return `404`).
+- **Dry-run preview first:** `dryRun` defaults to `true` (including on empty POST bodies `{}` / `""`), running a read-only `SELECT` without acquiring row locks or deleting rows. Preview `matchedCount`, `hasMore`, and bounded `sampleIds` (up to 20 IDs) before passing `dryRun: false`.
+- **Bounded batches & protections:** Live runs (`dryRun: false`) lock up to `batchSize` rows (default `100`, max `500`) inside a PostgreSQL transaction with `FOR UPDATE SKIP LOCKED`, re-verify eligibility under the lock before `DELETE`, and return `hasMore` so callers can drain iteratively. Only read, unstarred entries older than `retentionDays` (default `120`, range `1..3650`) are eligible; unread entries, starred entries, and at least the latest `keepLatestPerFeed` entries of every feed (default `1`, range `1..5000`) are always protected.
+- **Per-call exclusions:** `excludeIds` (up to `1000` positive entry IDs) excludes those entries from **that individual call only**; pass them again on subsequent batch calls if you want them skipped across a multi-batch drain.
+
 ## Commands
 
 ```bash

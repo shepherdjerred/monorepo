@@ -29,7 +29,10 @@ import {
   type FeedsMetrics,
   type FeedsSurface,
 } from "./metrics.ts";
-import { registerConsoleV1Routes } from "./rest-routes.ts";
+import {
+  parseRetentionRequest,
+  registerConsoleV1Routes,
+} from "./rest-routes.ts";
 import { createFeedsService } from "./service.ts";
 import { feedsRouter } from "./trpc-router.ts";
 import type { FeedsPoller, FeedsRepository } from "./types.ts";
@@ -172,7 +175,7 @@ function feedsMachineIdentity(auth: FeedsAuthConfig): IdentityScheme {
     return Promise.resolve({
       kind: "machine",
       id: "machine",
-      scopes: ["refresh"],
+      scopes: ["refresh", "retention"],
     });
   };
 }
@@ -200,6 +203,7 @@ function isConsoleAuthExemptPath(pathname: string): boolean {
     pathname === "/readyz" ||
     pathname === "/metrics" ||
     pathname === "/internal/refresh" ||
+    pathname === "/internal/retention" ||
     pathname === "/trpc" ||
     pathname.startsWith("/trpc/") ||
     pathname === "/api/greader.php" ||
@@ -220,7 +224,12 @@ export function createFeedsConsoleServer(
   const { store, poller, auth, clientRoot } = dependencies;
   const metrics = dependencies.metrics ?? createFeedsMetrics();
   const registry = createConsoleRegistry("feeds");
-  const service = createFeedsService({ store, poller, metrics });
+  const service = createFeedsService({
+    store,
+    poller,
+    metrics,
+    nowSeconds: dependencies.nowSeconds,
+  });
 
   return createConsoleServer({
     name: "feeds",
@@ -301,6 +310,18 @@ export function createFeedsConsoleServer(
           return c.json({ error: principal.error }, principal.status);
         }
         return c.json(await service.refreshInternal());
+      });
+      app.post("/internal/retention", async (c) => {
+        const principal = authenticateMachine(c.req.raw, auth);
+        if ("status" in principal) {
+          reportRejectedMachine({
+            operation: "retention-auth",
+            route: "/internal/retention",
+          });
+          return c.json({ error: principal.error }, principal.status);
+        }
+        const body = await parseRetentionRequest(c.req.raw);
+        return c.json(await service.runRetention(body));
       });
       app.all("/internal/*", (c) => c.json({ error: "Not found" }, 404));
 

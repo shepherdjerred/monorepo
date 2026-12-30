@@ -13,6 +13,8 @@ import {
   FeedsListResponseSchema,
   MarkAllReadBodySchema,
   PollRunSummarySchema,
+  RetentionRunInputSchema,
+  RetentionRunResultSchema,
   SummaryResponseSchema,
   UpdateEntriesStateBodySchema,
   UpdatedCountResponseSchema,
@@ -98,10 +100,20 @@ export const feedsRouter = router({
       .output(PollRunSummarySchema)
       .mutation(({ ctx }) => ctx.service.refreshConsole()),
   }),
+  retention: router({
+    run: viewerProcedure
+      .input(RetentionRunInputSchema)
+      .output(RetentionRunResultSchema)
+      .mutation(({ ctx, input }) => ctx.service.runRetention(input)),
+  }),
   internal: router({
     refresh: machineProcedure("refresh")
       .output(PollRunSummarySchema)
       .mutation(({ ctx }) => ctx.service.refreshInternal()),
+    retention: machineProcedure("retention")
+      .input(RetentionRunInputSchema)
+      .output(RetentionRunResultSchema)
+      .mutation(({ ctx, input }) => ctx.service.runRetention(input)),
   }),
 });
 

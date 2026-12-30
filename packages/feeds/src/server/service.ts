@@ -7,6 +7,8 @@ import type {
   FeedsListResponse,
   MarkAllReadBody,
   PollRunSummary,
+  RetentionRunInput,
+  RetentionRunResult,
   SummaryResponse,
   UpdateEntriesStateBody,
   UpdatedCountResponse,
@@ -47,6 +49,9 @@ export type FeedsService = {
   readonly deleteUserFeed: (
     id: number,
   ) => Promise<FeedsServiceResult<DeletedResponse>>;
+  readonly runRetention: (
+    input: RetentionRunInput,
+  ) => Promise<RetentionRunResult>;
 };
 
 async function backgroundRefreshFeed(
@@ -72,8 +77,11 @@ export function createFeedsService(deps: {
   readonly store: FeedsRepository;
   readonly poller: FeedsPoller;
   readonly metrics: FeedsMetrics;
+  readonly nowSeconds?: (() => number) | undefined;
 }): FeedsService {
   const { store, poller, metrics } = deps;
+  const getNowSeconds =
+    deps.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
 
   return {
     summary: () => store.summary(),
@@ -139,5 +147,14 @@ export function createFeedsService(deps: {
       const deleted = await store.deleteUserFeed(id);
       return deleted.ok ? { ok: true, data: { deleted: true } } : deleted;
     },
+    runRetention: (input) =>
+      store.runEntryRetention({
+        dryRun: input.dryRun,
+        retentionDays: input.retentionDays,
+        batchSize: input.batchSize,
+        keepLatestPerFeed: input.keepLatestPerFeed,
+        excludeIds: input.excludeIds,
+        nowSeconds: getNowSeconds(),
+      }),
   };
 }
