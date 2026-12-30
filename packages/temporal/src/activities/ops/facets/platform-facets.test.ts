@@ -1,6 +1,9 @@
 import { WorkflowNotFoundError } from "@temporalio/client";
-import { describe, expect, test } from "vitest";
-import { LokiClient } from "@shepherdjerred/ops-clients/loki.ts";
+import { describe, expect, test, vi } from "vitest";
+import {
+  LokiClient,
+  NAMESPACE_BYTES_24H_QUERY,
+} from "@shepherdjerred/ops-clients/loki.ts";
 import { PrometheusClient } from "@shepherdjerred/ops-clients/prometheus.ts";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
 import {
@@ -582,22 +585,7 @@ describe("observability and temporal facets", () => {
       loki,
       grafanaUrl: "http://grafana:3000",
       grafanaApiKey: "gf-key",
-      fetchImpl: (input) => {
-        const url = String(input);
-        return Promise.resolve(
-          Response.json(
-            url.includes("/api/search")
-              ? [
-                  {
-                    uid: "zfs-dashboard",
-                    title: "ZFS Storage",
-                    folderTitle: "Storage",
-                  },
-                ]
-              : [{}, {}, {}],
-          ),
-        );
-      },
+      fetchImpl: createMockGrafanaFetch,
       now,
     });
 
@@ -685,5 +673,214 @@ describe("observability and temporal facets", () => {
       paused: 0,
       failing: 0,
     });
+  });
+});
+
+function createMockGrafanaFetch(
+  input: string | URL | Request,
+): Promise<Response> {
+  const url =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.href
+        : input.url;
+  return Promise.resolve(
+    Response.json(
+      url.includes("/api/search")
+        ? [
+            {
+              uid: "zfs-dashboard",
+              title: "ZFS Storage",
+              folderTitle: "Storage",
+            },
+          ]
+        : [{}, {}, {}],
+    ),
+  );
+}
+
+function createHangingVolumeLoki(input: {
+  namespace: string;
+  reason: string;
+  count: string;
+  rulesCount: number;
+}): LokiClient {
+  return new LokiClient({
+    baseUrl: "http://loki:3100",
+    fetch: (request) => {
+      const url = new URL(String(request));
+      if (url.pathname.includes("/loki/api/v1/rules")) {
+        return Promise.resolve(
+          Response.json({
+            data: {
+              groups: [
+                { rules: Array.from({ length: input.rulesCount }, () => ({})) },
+              ],
+            },
+          }),
+        );
+      }
+      if (url.searchParams.get("query") === NAMESPACE_BYTES_24H_QUERY) {
+        return Promise.withResolvers<Response>().promise;
+      }
+      return Promise.resolve(
+        Response.json({
+          status: "success",
+          data: {
+            resultType: "vector",
+            result: [
+              {
+                metric: { namespace: input.namespace, reason: input.reason },
+                value: [1, input.count],
+              },
+            ],
+          },
+        }),
+      );
+    },
+  });
+}
+
+describe("observability facet per-query timeouts", () => {
+  test("returns warningEvents1h and healthy sources when namespaceVolume24h hangs", async () => {
+    const warnings: string[] = [];
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation((msg) => {
+      warnings.push(String(msg));
+    });
+    try {
+      const prometheus = createMockPrometheus((q) => {
+        if (q.includes("prometheus_tsdb_head_series")) {
+          return [{ metric: {}, value: [1, "150000"] }];
+        }
+        return q.startsWith(
+          "sum by (service) (rate(traces_spanmetrics_calls_total[5m]))",
+        )
+          ? [{ metric: { service: "tracker" }, value: [1, "3.45"] }]
+          : [];
+      });
+
+      const loki = createHangingVolumeLoki({
+        namespace: "temporal",
+        reason: "BackOff",
+        count: "5",
+        rulesCount: 2,
+      });
+
+      const startedAt = Date.now();
+      const facet = await collectObservabilityFacet({
+        prometheus,
+        loki,
+        grafanaUrl: "http://grafana:3000",
+        grafanaApiKey: "gf-key",
+        fetchImpl: createMockGrafanaFetch,
+        now,
+        queryTimeoutMs: 50,
+      });
+      const elapsedMs = Date.now() - startedAt;
+
+      expect(elapsedMs).toBeLessThan(1000);
+      expect(ObservabilityFacetSchema.safeParse(facet).success).toBe(true);
+      expect(facet.loki.ingestedBytes24h).toBeNull();
+      expect(facet.loki.noisyNamespaces).toEqual([]);
+      expect(facet.loki.warningEvents).toEqual([
+        { namespace: "temporal", reason: "BackOff", count1h: 5 },
+      ]);
+      expect(facet.loki.rulerRulesCount).toBe(2);
+      expect(facet.prometheus.headSeries).toBe(150_000);
+      expect(facet.tempo.servicesRed[0]).toMatchObject({
+        service: "tracker",
+        spanRate: 3.45,
+      });
+      expect(facet.grafana).toMatchObject({
+        datasourcesCount: 3,
+        dashboardsCount: 1,
+      });
+      expect(
+        warnings.some(
+          (line) =>
+            line.includes('"source":"loki"') &&
+            line.includes('"operation":"namespaceVolume24h"') &&
+            line.includes('"unavailable":true'),
+        ),
+      ).toBe(true);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  test("default per-query timeout settles strictly before 12s auxiliary timeout", async () => {
+    vi.useFakeTimers();
+    const warnings: string[] = [];
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation((msg) => {
+      warnings.push(String(msg));
+    });
+    try {
+      const loki = createHangingVolumeLoki({
+        namespace: "hub",
+        reason: "Unhealthy",
+        count: "3",
+        rulesCount: 1,
+      });
+
+      const pending = collectObservabilityFacet({
+        loki,
+        grafanaUrl: "",
+        now,
+      });
+
+      await vi.advanceTimersByTimeAsync(8000);
+      const facet = await pending;
+
+      expect(ObservabilityFacetSchema.safeParse(facet).success).toBe(true);
+      expect(facet.loki.ingestedBytes24h).toBeNull();
+      expect(facet.loki.warningEvents).toEqual([
+        { namespace: "hub", reason: "Unhealthy", count1h: 3 },
+      ]);
+      expect(facet.loki.rulerRulesCount).toBe(1);
+    } finally {
+      warnSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  test("aborts hanging Grafana fetches and preserves Prometheus", async () => {
+    const warnings: string[] = [];
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation((msg) => {
+      warnings.push(String(msg));
+    });
+    try {
+      let abortedCount = 0;
+      const prometheus = createMockPrometheus((q) =>
+        q.includes("prometheus_tsdb_head_series")
+          ? [{ metric: {}, value: [1, "42000"] }]
+          : [],
+      );
+
+      const facet = await collectObservabilityFacet({
+        prometheus,
+        grafanaUrl: "http://grafana:3000",
+        grafanaApiKey: "gf-key",
+        fetchImpl: (_input, init) =>
+          new Promise<Response>(() => {
+            init?.signal?.addEventListener("abort", () => {
+              abortedCount += 1;
+            });
+          }),
+        now,
+        queryTimeoutMs: 40,
+      });
+
+      expect(ObservabilityFacetSchema.safeParse(facet).success).toBe(true);
+      expect(abortedCount).toBe(2);
+      expect(facet.grafana).toEqual({
+        datasourcesCount: 0,
+        dashboardsCount: 0,
+        dashboards: [],
+      });
+      expect(facet.prometheus.headSeries).toBe(42_000);
+    } finally {
+      warnSpy.mockRestore();
+    }
   });
 });

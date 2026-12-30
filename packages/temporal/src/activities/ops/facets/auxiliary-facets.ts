@@ -11,24 +11,42 @@ import { collectGolinkFacet } from "./golink-facet.ts";
 import { collectMonorepoFacet } from "./monorepo-facet.ts";
 import { collectObservabilityFacet } from "./observability-facet.ts";
 import { collectTailscaleFacet } from "./tailscale-facet.ts";
+import { createStructuredLogger } from "#observability/logging.ts";
 
+const log = createStructuredLogger("ops.auxiliary-facets");
 const AUX_FACET_TIMEOUT_MS = 12_000;
 
 async function settledTimeout<T>(
+  label: string,
   operation: () => Promise<T>,
   timeoutMs = AUX_FACET_TIMEOUT_MS,
 ): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutSentinel = Symbol("timeout");
   try {
-    return await Promise.race([
+    const result = await Promise.race([
       operation(),
-      new Promise<undefined>((resolve) => {
+      new Promise<typeof timeoutSentinel>((resolve) => {
         timer = setTimeout(() => {
-          resolve(undefined);
+          resolve(timeoutSentinel);
         }, timeoutMs);
       }),
     ]);
-  } catch {
+    if (result === timeoutSentinel) {
+      log("warning", "Auxiliary facet timed out; omitting facet", {
+        facet: label,
+        timeoutMs,
+        unavailable: true,
+      });
+      return undefined;
+    }
+    return result;
+  } catch (error) {
+    log("warning", "Auxiliary facet failed; omitting facet", {
+      facet: label,
+      unavailable: true,
+      error: error instanceof Error ? error.message : String(error),
+    });
     return undefined;
   } finally {
     if (timer !== undefined) {
@@ -63,28 +81,28 @@ export async function collectAuxiliaryFacets(input: {
   const sharedPods =
     k8s === undefined
       ? undefined
-      : await settledTimeout(() => k8s.listPods(), 6000);
+      : await settledTimeout("sharedPods", () => k8s.listPods(), 6000);
 
   const [flags, cloudflare, tailscale, golink, cluster, observability] =
     await Promise.all([
-      settledTimeout(() => collectFlagsFacet({ now })),
-      settledTimeout(() => collectCloudflareFacet({ now })),
-      settledTimeout(() =>
+      settledTimeout("flags", () => collectFlagsFacet({ now })),
+      settledTimeout("cloudflare", () => collectCloudflareFacet({ now })),
+      settledTimeout("tailscale", () =>
         collectTailscaleFacet({
           services,
           ...(sharedPods === undefined ? {} : { pods: sharedPods }),
           now,
         }),
       ),
-      settledTimeout(() => collectGolinkFacet()),
-      settledTimeout(() =>
+      settledTimeout("golink", () => collectGolinkFacet()),
+      settledTimeout("cluster", () =>
         collectClusterFacet({
           services,
           ...(k8s === undefined ? {} : { kubernetes: k8s }),
           ...(prom === undefined ? {} : { prometheus: prom }),
         }),
       ),
-      settledTimeout(() =>
+      settledTimeout("observability", () =>
         collectObservabilityFacet({
           ...(prom === undefined ? {} : { prometheus: prom }),
           ...(loki === undefined ? {} : { loki }),
@@ -93,7 +111,7 @@ export async function collectAuxiliaryFacets(input: {
       ),
     ]);
 
-  const monorepoFacet = await settledTimeout(() =>
+  const monorepoFacet = await settledTimeout("monorepo", () =>
     collectMonorepoFacet({
       services,
       now,
