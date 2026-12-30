@@ -53,19 +53,32 @@ describe("declared beta Scout schedule activation", () => {
       }
     }
   });
-  test("scout-prod-clash-snapshot stays initially paused while active prod schedules register unpaused", () => {
-    const clashProd = SCOUT_SCHEDULES.find(
-      (candidate) => candidate.id === "scout-prod-clash-snapshot",
-    );
-    expect(clashProd?.initialPauseNote).toBe(retiredNotes[0]);
-    expect(buildScheduleState(clashProd ?? {}, {})).toEqual({
-      paused: true,
-      note: retiredNotes[0],
-    });
+  const initialProdPauses = {
+    "scout-prod-clash-snapshot": retiredNotes[0],
+    "support-github-replies":
+      "Awaiting the dedicated GitHub reply worker and scoped credentials",
+  };
+
+  test.each(Object.entries(initialProdPauses))(
+    "%s registers paused and stays paused on reconciliation",
+    (id, note) => {
+      const schedule = SCOUT_SCHEDULES.find(
+        (candidate) => candidate.namespace === "prod" && candidate.id === id,
+      );
+      if (schedule === undefined)
+        throw new Error(`Missing prod schedule ${id}`);
+      expect(schedule.initialPauseNote).toBe(note);
+      const paused = { paused: true, note };
+      expect(buildScheduleState(schedule, {})).toEqual(paused);
+      expect(buildScheduleState(schedule, {}, paused)).toEqual(paused);
+    },
+  );
+
+  test("all other Scout prod schedules register active", () => {
     for (const schedule of SCOUT_SCHEDULES.filter(
       (candidate) =>
         candidate.namespace === "prod" &&
-        candidate.id !== "scout-prod-clash-snapshot",
+        !Object.hasOwn(initialProdPauses, candidate.id),
     )) {
       expect(schedule.initialPauseNote).toBeUndefined();
       expect(buildScheduleState(schedule, {})).toEqual({ paused: false });
