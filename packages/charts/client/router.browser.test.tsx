@@ -1,4 +1,5 @@
 import "@shepherdjerred/console-ui/styles/index.css";
+import "./styles.css";
 // A router without a document runs in server mode, which skips route loading.
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClientProvider } from "@tanstack/react-query";

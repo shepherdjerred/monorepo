@@ -52,6 +52,11 @@
   gap: var(--ui-space-2);
 }
 
+.ch-chart-head > .ui-twist {
+  width: 24px;
+  height: 24px;
+}
+
 .ch-chart-meta {
   display: grid;
   gap: 1px;
