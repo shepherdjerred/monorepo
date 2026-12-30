@@ -1212,6 +1212,7 @@
       "ignoreBinaries swift @ .": "legacy: unreviewed",
       "ignoreBinaries swiftlint @ .": "legacy: unreviewed",
       "ignoreBinaries uv @ .": "legacy: unreviewed",
+      "ignoreBinaries uvx @ packages/scout-for-lol/packages/backend": "uvx is supplied by the pinned CI image and runs the versioned SQLFluff migration linter",
       "ignoreBinaries uvx @ packages/support": "uvx is supplied by the pinned CI toolchain and runs the versioned SQLFluff migration linter",
       "ignoreBinaries xcodegen @ .": "legacy: unreviewed",
       "ignoreBinaries xelatex @ packages/resume": "installed by the resume CI image",
