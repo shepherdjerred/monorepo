@@ -78,11 +78,11 @@ RUN bun build packages/homelab/scripts/argocd/argocd.ts --target=bun --outfile=p
 FROM build AS workflow-bundles
 COPY --parents \
   packages/temporal packages/media packages/temporal-observability packages/better-skill-capped-manifest \
-  packages/the-storm/package.json packages/the-storm/promotion/ \
+  packages/the-storm/package.json packages/the-storm/promotion/ packages/the-storm/tools/changelogs/ \
   packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
-  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml \
+  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml packages/the-storm/server/owned/plugins/TheStorm/updates.json \
   packages/delivery/src/shared packages/delivery/src/domain/error.ts \
   packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts \
   packages/config packages/bugsink-config packages/text packages/feature-flags packages/code-review \
@@ -515,7 +515,7 @@ COPY --parents --exclude=**/*.test.ts packages/homelab/scripts/argocd/*.ts packa
 # Scoped source closure (toolkit ships only as the compiled binary below).
 COPY --parents \
   tsconfig.base.json packages/temporal packages/media scripts/lib \
-  packages/the-storm/package.json packages/the-storm/promotion/ \
+  packages/the-storm/package.json packages/the-storm/promotion/ packages/the-storm/tools/changelogs/ \
   packages/delivery/src/shared packages/delivery/src/domain/error.ts \
   packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts \
   packages/homelab/scripts/helm/helm-release-core.ts packages/homelab/src/application-release-contract.ts \
@@ -531,7 +531,7 @@ COPY --parents \
   packages/homelab/scripts/canonical-json.ts \
   packages/the-storm/server/owned/plugins/TheStorm/plot-reconcile.json packages/the-storm/server/owned/plugins/TheStorm/fountain-reconcile.json \
   packages/the-storm/server/owned/plugins/TheStorm/rwf-archive.json \
-  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml \
+  packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml packages/the-storm/server/owned/plugins/TheStorm/updates.json \
   packages/homelab/src/apple-apps.ts packages/homelab/src/apple-apps-schemas.ts packages/homelab/src/apple-apps.json \
   packages/homelab/src/domain-registry.ts packages/homelab/src/domain-registry.json packages/homelab/src/node-addresses.ts \
   packages/temporal-observability packages/better-skill-capped-manifest \
