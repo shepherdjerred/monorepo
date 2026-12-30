@@ -28,6 +28,37 @@ Continuous eviction enforces per-namespace TTLs (`14d` for `turbo:*` and
 `sccache:pr`; `30d` for `gradle:main` and `sccache:trusted`) and byte watermarks
 (`850 GiB` high watermark -> `780 GiB` low watermark against a `1 TiB` quota).
 
+## Admin Namespace Purge
+
+`POST /api/admin/purge` (authenticated with Bearer `TURBO_TOKEN`) purges a
+single cache namespace in bounded batches (`batchSize` defaults to `500`, capped
+at `2000`) so large namespaces never stall cache serving:
+
+- **Explicit namespace required:** `namespace` must be a single non-empty,
+  non-wildcard namespace (e.g. `turbo:monorepo`, `gradle:main`,
+  `sccache:pr`). Wildcards (`*`, `?`), `all`, and path traversal segments are
+  rejected with `400 Bad Request`.
+- **Dry-run by default:** `dryRun` defaults to `true`. Dry runs delete zero
+  blobs and return `matchedEntries`, `matchedBytes`, `hasMore`, and up to `20`
+  `sampleKeys`.
+- **Explicit confirmation:** Setting `"dryRun": false` requires
+  `"confirmNamespace"` matching `"namespace"`; requests without matching
+  confirmation are rejected with `400 Bad Request` and delete zero blobs.
+
+```bash
+# 1. Dry-run first (dryRun defaults to true)
+curl -fsS -X POST https://ci-cache.tailnet-1a49.ts.net/api/admin/purge \
+  -H "Authorization: Bearer $TURBO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"namespace":"turbo:monorepo-pull-request"}'
+
+# 2. Execute bounded batch purge; repeat while hasMore is true
+curl -fsS -X POST https://ci-cache.tailnet-1a49.ts.net/api/admin/purge \
+  -H "Authorization: Bearer $TURBO_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"namespace":"turbo:monorepo-pull-request","dryRun":false,"confirmNamespace":"turbo:monorepo-pull-request","batchSize":500}'
+```
+
 ## Console releases
 
 The server puts the image's `VERSION` in the `ci-cache-release` meta tag

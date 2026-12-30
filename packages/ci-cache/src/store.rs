@@ -194,7 +194,7 @@ pub fn now_unix_millis() -> i64 {
         .map_or(0, |dur| i64::try_from(dur.as_millis()).unwrap_or(i64::MAX))
 }
 
-fn hour_bucket(unix_secs: i64) -> i64 {
+pub(crate) fn hour_bucket(unix_secs: i64) -> i64 {
     unix_secs - unix_secs.rem_euclid(3600)
 }
 
@@ -332,7 +332,7 @@ impl CacheStore {
         self.blobs_dir.join(ns_slug).join(prefix2).join(key_hash)
     }
 
-    fn next_reader(&self) -> Arc<Mutex<Connection>> {
+    pub(crate) fn next_reader(&self) -> Arc<Mutex<Connection>> {
         let idx = self
             .reader_cursor
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -878,7 +878,7 @@ impl CacheStore {
         Ok(outcome)
     }
 
-    async fn delete_batch(
+    pub(crate) async fn delete_batch(
         &self,
         items: &[(String, String, String)],
         bucket: i64,

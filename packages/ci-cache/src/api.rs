@@ -4,11 +4,16 @@ use std::sync::Arc;
 use axum::Json;
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::{StatusCode, Uri, header};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
+use serde::{Deserialize, Serialize};
 
 use crate::AppState;
+use crate::auth::{bearer_unauthorized_response, verify_bearer};
 use crate::config::{RELEASE_MARKER, Release};
+use crate::purge::{DEFAULT_PURGE_BATCH_SIZE, MAX_PURGE_BATCH_SIZE, PurgeOutcome};
+
+const MAX_PURGE_BODY_BYTES: usize = 16 * 1024;
 
 pub async fn healthz() -> impl IntoResponse {
     (
@@ -72,6 +77,183 @@ pub async fn summary(State(state): State<Arc<AppState>>) -> Response {
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(serde_json::json!({ "error": "summary unavailable" })),
+            )
+                .into_response()
+        }
+    }
+}
+
+fn default_dry_run() -> bool {
+    true
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PurgeRequest {
+    #[serde(default)]
+    namespace: Option<String>,
+    #[serde(default = "default_dry_run")]
+    dry_run: bool,
+    #[serde(default)]
+    confirm_namespace: Option<String>,
+    #[serde(default)]
+    batch_size: Option<usize>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PurgeResponse {
+    namespace: String,
+    dry_run: bool,
+    batch_size: usize,
+    matched_entries: u64,
+    matched_bytes: u64,
+    deleted_entries: u64,
+    deleted_bytes: u64,
+    remaining_entries: u64,
+    has_more: bool,
+    sample_keys: Vec<String>,
+}
+
+struct ValidatedPurge {
+    namespace: String,
+    dry_run: bool,
+    batch_size: usize,
+}
+
+fn is_valid_purge_namespace(namespace: &str) -> bool {
+    !namespace.is_empty()
+        && namespace.len() <= 128
+        && !namespace.eq_ignore_ascii_case("all")
+        && !namespace.contains("..")
+        && namespace
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'-' | b'_' | b'.'))
+}
+
+fn bad_request_json(message: &'static str) -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({ "error": message })),
+    )
+        .into_response()
+}
+
+fn validate_purge_request(req: PurgeRequest) -> Result<ValidatedPurge, &'static str> {
+    let Some(namespace) = req.namespace else {
+        return Err("namespace is required and must be a single non-wildcard namespace");
+    };
+    if !is_valid_purge_namespace(&namespace) {
+        return Err("namespace is required and must be a single non-wildcard namespace");
+    }
+    let batch_size = match req.batch_size {
+        Some(0) => return Err("batchSize must be at least 1"),
+        Some(requested) => requested.min(MAX_PURGE_BATCH_SIZE),
+        None => DEFAULT_PURGE_BATCH_SIZE,
+    };
+    if !req.dry_run && req.confirm_namespace.as_deref() != Some(namespace.as_str()) {
+        return Err("confirmNamespace must match namespace when dryRun is false");
+    }
+    Ok(ValidatedPurge {
+        namespace,
+        dry_run: req.dry_run,
+        batch_size,
+    })
+}
+
+fn purge_response(validated: &ValidatedPurge, outcome: PurgeOutcome) -> Response {
+    (
+        StatusCode::OK,
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(PurgeResponse {
+            namespace: validated.namespace.clone(),
+            dry_run: validated.dry_run,
+            batch_size: validated.batch_size,
+            matched_entries: outcome.matched_entries,
+            matched_bytes: outcome.matched_bytes,
+            deleted_entries: outcome.deleted_entries,
+            deleted_bytes: outcome.deleted_bytes,
+            remaining_entries: outcome.remaining_entries,
+            has_more: outcome.has_more,
+            sample_keys: outcome.sample_keys,
+        }),
+    )
+        .into_response()
+}
+
+pub async fn purge_namespace(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    if !verify_bearer(&headers, state.config.turbo_token.as_deref()) {
+        return bearer_unauthorized_response();
+    }
+    let bytes = match axum::body::to_bytes(body, MAX_PURGE_BODY_BYTES).await {
+        Ok(b) => b,
+        Err(_) => {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                Json(serde_json::json!({ "error": "purge request payload too large" })),
+            )
+                .into_response();
+        }
+    };
+    let req: PurgeRequest = match serde_json::from_slice(&bytes) {
+        Ok(parsed) => parsed,
+        Err(_) => return bad_request_json("invalid purge request json"),
+    };
+    let validated = match validate_purge_request(req) {
+        Ok(v) => v,
+        Err(msg) => return bad_request_json(msg),
+    };
+
+    let result = if validated.dry_run {
+        state
+            .store
+            .dry_run_purge_namespace(&validated.namespace, validated.batch_size)
+            .await
+    } else {
+        state
+            .store
+            .purge_namespace_batch(&validated.namespace, validated.batch_size)
+            .await
+    };
+
+    match result {
+        Ok(outcome) => {
+            let metric_outcome = if validated.dry_run {
+                "dry_run"
+            } else {
+                state.metrics.record_evictions(
+                    &validated.namespace,
+                    "purge",
+                    outcome.deleted_entries,
+                );
+                tracing::info!(
+                    namespace = %validated.namespace,
+                    batch_size = validated.batch_size,
+                    deleted_entries = outcome.deleted_entries,
+                    deleted_bytes = outcome.deleted_bytes,
+                    remaining_entries = outcome.remaining_entries,
+                    has_more = outcome.has_more,
+                    "purged cache namespace batch"
+                );
+                "purged"
+            };
+            state
+                .metrics
+                .record_request("admin", &validated.namespace, "purge", metric_outcome);
+            purge_response(&validated, outcome)
+        }
+        Err(err) => {
+            tracing::error!(error = %err, namespace = %validated.namespace, "admin purge failed");
+            state
+                .metrics
+                .record_request("admin", &validated.namespace, "purge", "error");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": "purge failed" })),
             )
                 .into_response()
         }
