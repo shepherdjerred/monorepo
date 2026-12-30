@@ -32,7 +32,10 @@ export async function runAnalyticsSmoke(
   const migrationCount = await assertMigrationsPresent(options.migrationsDir);
   const catalog = await loadSitesCatalog(options.sitesConfigPath);
   const metrics = createAnalyticsMetrics();
-  const rateLimiter = createIngestRateLimiter({ dailyRowLimit: 250_000 });
+  const rateLimiter = createIngestRateLimiter({
+    dailyRowLimit: 250_000,
+    now: () => Date.now(),
+  });
   const repo = createPrismaAnalyticsRepository(
     createDatabaseHandle(SMOKE_DATABASE_URL),
   );

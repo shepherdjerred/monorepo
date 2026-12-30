@@ -12,6 +12,7 @@ function state(number: number, stackId = `pr-${String(number)}`) {
       previous: undefined,
       pausedReason: undefined,
       model: "openai/gpt-5",
+      now: "2026-08-08T20:00:00.000Z",
     },
   ).state;
 }

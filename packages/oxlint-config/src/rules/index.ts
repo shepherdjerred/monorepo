@@ -18,7 +18,10 @@ import { requireContainerResources } from "./require-container-resources.js";
 import { namingConvention } from "./naming-convention.js";
 import { noRelativePackages } from "./no-relative-packages.js";
 import { noRestrictedSyntax } from "./no-restricted-syntax.js";
-import { noUnsafeSecurityPatterns } from "./no-unsafe-security-patterns.js";
+import {
+  noNondeterministicDomain,
+  noUnsafeSecurityPatterns,
+} from "./no-unsafe-security-patterns.js";
 import { requireWindowsHide } from "./require-windows-hide.js";
 
 /**
@@ -54,6 +57,7 @@ export const customRulesPlugin = {
     "no-relative-packages": noRelativePackages,
     "no-restricted-syntax": noRestrictedSyntax,
     "no-unsafe-security-patterns": noUnsafeSecurityPatterns,
+    "no-nondeterministic-domain": noNondeterministicDomain,
     "require-windows-hide": requireWindowsHide,
   },
 };

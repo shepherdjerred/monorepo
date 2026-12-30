@@ -16,7 +16,7 @@ export type IngestRateLimiter = {
   readonly consume: (input: {
     readonly projectId: number;
     readonly ip: string;
-    readonly nowMs?: number | undefined;
+    readonly nowMs: number;
   }) => RateLimitDecision;
 };
 
@@ -89,7 +89,7 @@ export function createIngestRateLimiter(
 
   return {
     consume: ({ projectId, ip, nowMs }) => {
-      const now = nowMs ?? Date.now();
+      const now = nowMs;
       const projectKey = String(projectId);
       const ipKey = `${projectKey}:${ip}`;
 
@@ -126,7 +126,7 @@ export function createIngestRateLimiter(
 
 export type UnprovenRequestGate = {
   /** Takes one attempt, or refuses when none is left. */
-  readonly take: (ip: string, nowMs?: number) => RateLimitDecision;
+  readonly take: (ip: string, nowMs: number) => RateLimitDecision;
   /** Gives the attempt back once the request proves its key. */
   readonly giveBack: (ip: string) => void;
 };
@@ -152,7 +152,7 @@ export function createUnprovenRequestGate(options?: {
   const ipBuckets = new Map<string, TokenBucket>();
 
   return {
-    take: (ip, nowMs = Date.now()) => {
+    take: (ip, nowMs) => {
       const bucket = getOrCreateBucket(ipBuckets, ip, ipBurst, {
         nowMs,
         maxEntries,

@@ -7,6 +7,8 @@ import {
 } from "./normalize-helpers.ts";
 import { normalizeNativeEvent } from "./normalize.ts";
 
+const FIXED_NOW = new Date("2026-11-15T12:00:00.000Z");
+
 describe("normalize", () => {
   const allowedHosts = new Set(["scout-for-lol.com", "sjer.red"]);
   const hostToSiteKey = new Map([
@@ -39,6 +41,7 @@ describe("normalize", () => {
         userAgent:
           "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
         geoHeaders: { cfIpCountry: "US", cfIpCity: "Seattle" },
+        now: FIXED_NOW,
       },
     );
 
@@ -66,7 +69,7 @@ describe("normalize", () => {
         host: "localhost:5173",
         stage: "prod",
       },
-      { allowedHosts },
+      { allowedHosts, now: FIXED_NOW },
     );
     expect(localDrop).toEqual({
       status: "dropped",
@@ -80,7 +83,7 @@ describe("normalize", () => {
         host: "evil.example.com",
         stage: "prod",
       },
-      { allowedHosts },
+      { allowedHosts, now: FIXED_NOW },
     );
     expect(foreignDrop).toEqual({
       status: "dropped",
@@ -104,7 +107,7 @@ describe("normalize", () => {
           click_count: 5,
         },
       },
-      { allowedHosts, hostToSiteKey },
+      { allowedHosts, hostToSiteKey, now: FIXED_NOW },
     );
 
     expect(result.status).toBe("accepted");
@@ -130,7 +133,7 @@ describe("normalize", () => {
         source: "backend",
         properties: hugeProps,
       },
-      {},
+      { now: FIXED_NOW },
     );
     expect(result.status).toBe("accepted");
     if (result.status !== "accepted") return;
@@ -166,7 +169,7 @@ describe("normalize referrer domains", () => {
           utm_source: "chatgpt.com",
         },
       },
-      { allowedHosts, hostToSiteKey },
+      { allowedHosts, hostToSiteKey, now: FIXED_NOW },
     );
 
     expect(nativeRes.status).toBe("accepted");
@@ -186,7 +189,7 @@ describe("normalize referrer domains", () => {
           $referring_domain: "claude.ai",
         },
       },
-      { allowedHosts, hostToSiteKey },
+      { allowedHosts, hostToSiteKey, now: FIXED_NOW },
     );
     expect(explicitPrecedence.status).toBe("accepted");
     if (explicitPrecedence.status !== "accepted") return;
@@ -202,7 +205,7 @@ describe("normalize referrer domains", () => {
           $referring_domain: "claude.ai",
         },
       },
-      { allowedHosts, hostToSiteKey },
+      { allowedHosts, hostToSiteKey, now: FIXED_NOW },
     );
     expect(referringFallback.status).toBe("accepted");
     if (referringFallback.status !== "accepted") return;

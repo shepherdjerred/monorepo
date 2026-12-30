@@ -13,18 +13,21 @@ describe("Pinterest install event reporting", () => {
   it("reports self-reported versioned install events separately from unavailable historical attribution", async () => {
     const now = new Date("2026-12-05T18:00:00Z");
     const repo = createInMemoryAnalyticsRepository();
-    const normalized = normalizeNativeEvent({
-      event: "guild_install_attributed",
-      distinctId: "normalized",
-      properties: {
-        site_key: "scout-prod",
-        stage: "prod",
-        source: "scout-backend",
-        utm_source: "pinterest",
-        utm_campaign: "winter",
-        pinterest_attribution_version: 1,
+    const normalized = normalizeNativeEvent(
+      {
+        event: "guild_install_attributed",
+        distinctId: "normalized",
+        properties: {
+          site_key: "scout-prod",
+          stage: "prod",
+          source: "scout-backend",
+          utm_source: "pinterest",
+          utm_campaign: "winter",
+          pinterest_attribution_version: 1,
+        },
       },
-    });
+      { now },
+    );
     expect(normalized.status).toBe("accepted");
     if (normalized.status !== "accepted") throw new Error("event was dropped");
     expect(normalized.event.utmSource).toBe("pinterest");
@@ -447,27 +450,33 @@ describe("organic SEO Gemini exclusion", () => {
     const now = new Date("2026-12-05T18:00:00.000Z");
     const repo = createInMemoryAnalyticsRepository();
     const events = [
-      normalizeNativeEvent({
-        event: "$pageview",
-        distinctId: "org_1",
-        insertId: "org_1",
-        timestamp: "2026-12-05T14:00:00.000Z",
-        siteKey: "sjer-red",
-        host: "sjer.red",
-        pathname: "/blog/a",
-        referrerDomain: "www.google.com",
-      }),
-      normalizeNativeEvent({
-        event: "$pageview",
-        distinctId: "gem_utm_1",
-        insertId: "gem_utm_1",
-        timestamp: "2026-12-05T15:00:00.000Z",
-        siteKey: "sjer-red",
-        host: "sjer.red",
-        pathname: "/blog/a",
-        referrerDomain: "www.google.com",
-        utmSource: " Gemini ",
-      }),
+      normalizeNativeEvent(
+        {
+          event: "$pageview",
+          distinctId: "org_1",
+          insertId: "org_1",
+          timestamp: "2026-12-05T14:00:00.000Z",
+          siteKey: "sjer-red",
+          host: "sjer.red",
+          pathname: "/blog/a",
+          referrerDomain: "www.google.com",
+        },
+        { now },
+      ),
+      normalizeNativeEvent(
+        {
+          event: "$pageview",
+          distinctId: "gem_utm_1",
+          insertId: "gem_utm_1",
+          timestamp: "2026-12-05T15:00:00.000Z",
+          siteKey: "sjer-red",
+          host: "sjer.red",
+          pathname: "/blog/a",
+          referrerDomain: "www.google.com",
+          utmSource: " Gemini ",
+        },
+        { now },
+      ),
     ].flatMap((res) => (res.status === "accepted" ? [res.event] : []));
     await repo.ingestEvents(events, []);
 
@@ -518,15 +527,18 @@ describe("friction hotspots", () => {
       // Recorded before the client sent the page.
       { tag: "td" },
     ].map((properties, index) =>
-      normalizeNativeEvent({
-        event: "$rageclick",
-        distinctId: "visitor",
-        sessionId: "session",
-        insertId: `friction-${String(index)}`,
-        timestamp: "2026-12-24T17:00:00.000Z",
-        siteKey: "ts-mc",
-        properties,
-      }),
+      normalizeNativeEvent(
+        {
+          event: "$rageclick",
+          distinctId: "visitor",
+          sessionId: "session",
+          insertId: `friction-${String(index)}`,
+          timestamp: "2026-12-24T17:00:00.000Z",
+          siteKey: "ts-mc",
+          properties,
+        },
+        { now },
+      ),
     );
     await repo.ingestEvents(
       events.flatMap((r) => (r.status === "accepted" ? [r.event] : [])),

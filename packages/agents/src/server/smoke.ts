@@ -29,6 +29,7 @@ export async function runAgentsSmoke(migrationsDir: string): Promise<void> {
     workers: [],
     enabled: false,
     autoIntakeEnabled: false,
+    now: () => new Date(),
   });
 
   const consoleServer = createAgentsServer({

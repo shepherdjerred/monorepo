@@ -50,12 +50,15 @@ describe("calendar catalog semantics", () => {
       normalizeMovieReleases([], { originalYear: 2015, today: "2026-12-22" }),
     ).toEqual([]);
     expect(() =>
-      normalizeMovieReleases([
-        {
-          iso_3166_1: "US",
-          release_dates: [{ type: 4, release_date: "2026-02-31T00:00:00Z" }],
-        },
-      ]),
+      normalizeMovieReleases(
+        [
+          {
+            iso_3166_1: "US",
+            release_dates: [{ type: 4, release_date: "2026-02-31T00:00:00Z" }],
+          },
+        ],
+        { today: "2026-12-22" },
+      ),
     ).toThrow();
   });
   test("only known TMDB terminal states count as terminal", () => {

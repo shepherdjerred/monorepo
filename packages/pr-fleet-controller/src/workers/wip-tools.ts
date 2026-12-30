@@ -1,7 +1,6 @@
 import { tool as defineTool } from "ai";
 import { z } from "zod";
 import { captureTelemetryOperation } from "#runtime/telemetry.ts";
-import { currentTimestamp } from "#domain/fleet-logic.ts";
 import {
   collectInheritedWipEvidence,
   invalidateInheritedWipInspection,
@@ -333,7 +332,7 @@ export function createWorkerWipTools(options: {
               pr: pr.identity.number,
               headSha: pr.identity.headSha,
               generation: pr.agentGeneration,
-              createdAt: currentTimestamp(),
+              createdAt: new Date().toISOString(),
             });
             captureTelemetryOperation("operator.question.asked", () => {
               telemetry?.record(

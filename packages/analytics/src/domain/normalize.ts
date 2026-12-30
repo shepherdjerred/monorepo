@@ -94,7 +94,7 @@ export type NormalizeContext = {
   readonly hostToSiteKey?: ReadonlyMap<string, string> | undefined;
   readonly userAgent?: string | null | undefined;
   readonly geoHeaders?: GeoIpHeaders | undefined;
-  readonly now?: Date | undefined;
+  readonly now: Date;
 };
 
 function buildPersonAction(input: {
@@ -321,9 +321,9 @@ export function resolveNativeEventSource(
 /** Normalizes a native `/v1/capture` event. */
 export function normalizeNativeEvent(
   raw: NativeCaptureEvent,
-  ctx: NormalizeContext = {},
+  ctx: NormalizeContext,
 ): NormalizationResult {
-  const now = ctx.now ?? new Date();
+  const { now } = ctx;
   const props = readRecord(raw.properties);
   const { setProperties, setOnceProperties } = mergeSetProps(
     props,

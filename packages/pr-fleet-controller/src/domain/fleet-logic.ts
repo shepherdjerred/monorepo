@@ -12,10 +12,6 @@ export type RefreshedPr = {
   stackId: string;
 };
 
-export function currentTimestamp(): string {
-  return new Date().toISOString();
-}
-
 export function classify(
   identity: PrIdentity,
   evidence: ReadinessEvidence,
@@ -123,9 +119,10 @@ export function buildPrState(
     pausedReason: string | undefined;
     model: string;
     operatorRequest?: OperatorInputRequest | null;
+    now: string;
   },
 ): { state: PrState; change: string | null } {
-  const { previous, pausedReason, model } = options;
+  const { previous, pausedReason, model, now: timestamp } = options;
   const operatorRequest =
     options.operatorRequest === undefined
       ? (previous?.operatorRequest ?? null)
@@ -141,7 +138,6 @@ export function buildPrState(
     previous.identity.headSha !== item.identity.headSha;
   const changedClassification =
     previous !== undefined && previous.classification !== classification;
-  const timestamp = currentTimestamp();
   const prNumber = String(item.identity.number);
   const retained = retainedPrState(
     previous,

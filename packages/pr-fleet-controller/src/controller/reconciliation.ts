@@ -75,6 +75,7 @@ export function reconcilePrStates(
       pausedReason: store.pausedReasons.get(item.identity.number),
       model,
       operatorRequest: operatorRequest ?? null,
+      now: new Date().toISOString(),
     });
     store.prs.set(item.identity.number, reconciled.state);
     const headChanged =

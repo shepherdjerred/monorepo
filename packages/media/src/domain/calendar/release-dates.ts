@@ -20,7 +20,7 @@ export type NormalizeMovieReleasesOptions = {
   /** Original release year of the movie (e.g. 2006 for The Prestige). */
   originalYear?: number | null;
   /** Civil date (YYYY-MM-DD) used to determine whether a movie is historical. */
-  today?: string;
+  today: string;
 };
 
 type MovieReleaseKind = MovieReleaseDate["kind"];
@@ -37,10 +37,6 @@ function movieReleaseKind(type: number): MovieReleaseKind | null {
     default:
       return null;
   }
-}
-
-function defaultTodayUtc(): string {
-  return new Date().toISOString().slice(0, 10);
 }
 
 /** True when a dated release falls more than 2 years after the film's original year. */
@@ -82,9 +78,9 @@ export function isHistoricalMovieRelease(input: {
  */
 export function normalizeMovieReleases(
   rows: readonly TmdbCountryReleaseDates[],
-  options: NormalizeMovieReleasesOptions = {},
+  options: NormalizeMovieReleasesOptions,
 ): MovieReleaseDate[] {
-  const today = options.today ?? defaultTodayUtc();
+  const { today } = options;
   const originalYear = options.originalYear ?? null;
   const earliestByKind = collectEarliestUsDates(rows, originalYear);
   const dated: MovieReleaseDate[] = [...earliestByKind.entries()].map(

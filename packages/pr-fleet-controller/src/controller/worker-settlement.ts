@@ -1,9 +1,12 @@
 import type { ControllerTelemetry } from "#runtime/telemetry.ts";
-import { currentTimestamp } from "#domain/fleet-logic.ts";
 import { WorktreeHeadChangedError } from "#workers/inherited-wip.ts";
 import type { FleetObserver } from "#domain/ports.ts";
 import type { PrState, WorkerResult } from "#domain/schemas.ts";
 import type { FleetStore } from "#domain/state.ts";
+
+function currentTimestamp(): string {
+  return new Date().toISOString();
+}
 
 type WorkerSettlement = {
   store: FleetStore;

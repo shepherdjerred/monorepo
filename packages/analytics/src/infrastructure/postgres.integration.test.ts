@@ -12,6 +12,8 @@ import {
 } from "#infrastructure/memory/fixture-web-events.ts";
 
 const FIXED_NOW = new Date("2026-12-05T18:00:00.000Z");
+const normalizeEvent = (raw: Parameters<typeof normalizeNativeEvent>[0]) =>
+  normalizeNativeEvent(raw, { now: FIXED_NOW });
 
 let dbHandle: OwnedTestDatabaseHandle | undefined;
 let pgHandle: PrismaDatabaseHandle | undefined;
@@ -77,7 +79,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
     expect(seeded).toBe(3);
 
     const initial = [
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "$pageview",
         distinctId: "anon_visitor_1",
         sessionId: "sess_pg_1",
@@ -92,7 +94,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
         dwellMs: 22_000,
         maxScrollPct: 80,
       }),
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "get_started_click",
         distinctId: "anon_visitor_1",
         sessionId: "sess_pg_1",
@@ -104,7 +106,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
         utmSource: "pinterest",
         utmCampaign: "scout-q4",
       }),
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "$rageclick",
         distinctId: "anon_visitor_1",
         sessionId: "sess_pg_1",
@@ -115,7 +117,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
         pathname: "/pricing",
         properties: { selector: "button.install-btn", text: "must-strip" },
       }),
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "$web_vitals",
         distinctId: "anon_visitor_1",
         sessionId: "sess_pg_1",
@@ -138,7 +140,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
       duplicates: 4,
     });
 
-    const identifyNorm = normalizeNativeEvent({
+    const identifyNorm = normalizeEvent({
       event: "$identify",
       distinct_id: "discord_user_1",
       timestamp: "2026-12-05T16:10:00.000Z",
@@ -149,7 +151,7 @@ describe("analytics PostgreSQL 18 — partitions, dedupe, and $identify merge", 
         $set: { tier: "pro" },
       },
     });
-    const installNorm = normalizeNativeEvent({
+    const installNorm = normalizeEvent({
       event: "guild_installed",
       distinct_id: "discord_user_1",
       timestamp: "2026-12-05T16:10:00.000Z",
@@ -215,7 +217,7 @@ describe("analytics PostgreSQL 18 — friction hotspots", () => {
       { tag: "td" },
       {},
     ].map((properties, index) =>
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "$rageclick",
         distinctId: "friction_visitor",
         sessionId: "sess_friction",
@@ -257,7 +259,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
   it("computes Storm Pacific-midnight Monday cohorts, Pinterest attribution, dashboards, friction, timeline, and enforces analytics_ro sandbox", async () => {
     const { r, pg } = requireRepo();
     const stormEvents = [
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "storm_session_started",
         distinct_id: "mc_alice",
         timestamp: "2026-11-17T01:00:00.000Z",
@@ -270,7 +272,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "storm_playtime_recorded",
         distinct_id: "mc_alice",
         timestamp: "2026-11-17T01:30:00.000Z",
@@ -286,7 +288,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "storm_session_ended",
         distinct_id: "mc_alice",
         timestamp: "2026-11-17T01:30:01.000Z",
@@ -301,7 +303,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "storm_session_started",
         distinct_id: "mc_alice",
         timestamp: "2026-11-24T01:00:00.000Z",
@@ -314,7 +316,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
           first_seen_at: "2026-11-17T01:00:00.000Z",
         },
       }),
-      normalizeNativeEvent({
+      normalizeEvent({
         event: "storm_session_started",
         distinct_id: "mc_bob",
         timestamp: "2026-11-17T02:00:00.000Z",
@@ -467,7 +469,7 @@ describe("analytics PostgreSQL 18 — Pacific retention, attribution, dashboards
 
 function buildPgAiReferralEvents() {
   return [
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_ai_1",
       sessionId: "pg_ai_s1",
@@ -478,7 +480,7 @@ function buildPgAiReferralEvents() {
       pathname: "/blog/homelab",
       properties: { $referrer_domain: "WWW.ChatGPT.com" },
     }),
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_ai_2",
       sessionId: "pg_ai_s2",
@@ -489,7 +491,7 @@ function buildPgAiReferralEvents() {
       pathname: "/blog/homelab",
       utmSource: "chatgpt.com",
     }),
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_ai_3",
       sessionId: "pg_ai_s3",
@@ -501,7 +503,7 @@ function buildPgAiReferralEvents() {
       referrerDomain: "chatgpt.com",
       utmSource: "chatgpt",
     }),
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_ai_4",
       sessionId: "pg_ai_s4",
@@ -512,7 +514,7 @@ function buildPgAiReferralEvents() {
       pathname: "/blog/search",
       referrerDomain: "docs.perplexity.ai",
     }),
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_ai_5",
       sessionId: "pg_ai_s5",
@@ -523,7 +525,7 @@ function buildPgAiReferralEvents() {
       pathname: "/blog/ai",
       referrerDomain: "gemini.google.com",
     }),
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_ai_6",
       sessionId: "pg_ai_s6",
@@ -535,7 +537,7 @@ function buildPgAiReferralEvents() {
       referrerDomain: "www.google.com",
       utmSource: " Gemini ",
     }),
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_organic_1",
       sessionId: "pg_org_s1",
@@ -546,7 +548,7 @@ function buildPgAiReferralEvents() {
       pathname: "/blog/ai",
       referrerDomain: "www.google.com",
     }),
-    normalizeNativeEvent({
+    normalizeEvent({
       event: "$pageview",
       distinctId: "pg_spoof_1",
       sessionId: "pg_spoof_s1",

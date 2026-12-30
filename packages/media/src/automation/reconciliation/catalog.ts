@@ -209,6 +209,7 @@ async function refreshMovieCalendar(
       artwork: catalogArtwork(movie),
       releaseDates: normalizeMovieReleases(movie.release_dates?.results ?? [], {
         originalYear,
+        today: new Date().toISOString().slice(0, 10),
       }),
     });
     await tx.$executeRaw`UPDATE "Operation" SET result = COALESCE(result, '{}'::jsonb) || '{"movieCalendarComplete":true}'::jsonb WHERE id = ${input.operationId}`;

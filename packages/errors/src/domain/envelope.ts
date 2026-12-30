@@ -62,6 +62,7 @@ export type ParseEnvelopeOptions = {
   readonly authorizationHeader?: string | undefined;
   readonly querySentryKey?: string | undefined;
   readonly contentType?: string | undefined;
+  readonly now?: Date | undefined;
 };
 
 function isOutputTooLargeError(error: unknown): boolean {
@@ -311,6 +312,7 @@ function parseEnvelopeItems(options: {
   readonly decoder: TextDecoder;
   readonly fallbackEventId: string | undefined;
   readonly fallbackSdk: NormalizedSdkInfo | null;
+  readonly fallbackNow?: Date | undefined;
 }): {
   readonly event: NormalizedSentryEvent | null;
   readonly ignoredItemTypes: string[];
@@ -353,6 +355,7 @@ function parseEnvelopeItems(options: {
           eventObj,
           options.fallbackEventId,
           options.fallbackSdk,
+          options.fallbackNow,
         );
       }
     } else {
@@ -404,15 +407,13 @@ export function parseSentryEnvelope(
     remainingTrimmed.length === 0 &&
     looksLikeStandaloneEventObject(firstObj)
   ) {
-    return {
-      publicKey,
-      event: normalizeSentryEventPayload(
-        firstObj,
-        envelopeHeader.event_id,
-        fallbackSdk,
-      ),
-      ignoredItemTypes: [],
-    };
+    const standaloneEvent = normalizeSentryEventPayload(
+      firstObj,
+      envelopeHeader.event_id,
+      fallbackSdk,
+      options?.now,
+    );
+    return { publicKey, event: standaloneEvent, ignoredItemTypes: [] };
   }
 
   const items = parseEnvelopeItems({
@@ -421,10 +422,7 @@ export function parseSentryEnvelope(
     decoder,
     fallbackEventId: envelopeHeader.event_id,
     fallbackSdk,
+    fallbackNow: options?.now,
   });
-  return {
-    publicKey,
-    event: items.event,
-    ignoredItemTypes: items.ignoredItemTypes,
-  };
+  return { publicKey, ...items };
 }
