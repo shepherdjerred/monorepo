@@ -17,9 +17,7 @@ export function createFlagsChart(app: App, active = FLAGS_ACTIVE) {
   });
   if (!active) return closeActivationGate(chart);
   new Namespace(chart, "flags-namespace", { metadata: { name: "flags" } });
-  // Flags serves from its own PostgreSQL cluster. Its data comes from the
-  // SQLite file on flags-data through the verified cutover import that runs
-  // before the server (packages/flags/src/migration).
+  // Flags serves from its own PostgreSQL cluster.
   const database = singleAppDatabase(chart, {
     app: "flags",
     provision: true,

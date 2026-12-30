@@ -124,7 +124,6 @@ it.each([
   ["stash", "stash-media"],
   ["stash", "stash-generated"],
   ["alert-dashboard", "alert-dashboard-data"],
-  ["flags", "flags-data"],
   ["media", "streambot-subs-cache-pvc"],
   ["media", "streambot-music-pvc"],
 ] as const)(

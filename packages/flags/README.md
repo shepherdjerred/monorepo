@@ -10,9 +10,7 @@ value-schema registry in `@shepherdjerred/feature-flags`.
 `FLAGS_ACTIVE` is `true`, so Delivery deploys `flags/prod` on its own PostgreSQL
 cluster (`flags-postgresql`, 32Gi `zfs-ssd-lz4`, backed up by Velero as
 `pgdata-flags-postgresql-0`) through Prisma 7 (`@prisma/adapter-pg`) as the
-authoritative feature-flag service. During the SQLite-to-PostgreSQL cutover
-(step 1), the legacy `flags-data` volume stays mounted read-only at
-`/var/lib/flags` for the one-shot verified importer.
+authoritative feature-flag service.
 
 ## Releases
 
@@ -54,8 +52,7 @@ evaluation listener (`7361`).
   whole pool. Connections in use are never closed, writes are never repeated,
   and a refused connection or a cancelled statement is not retried. While
   PostgreSQL does not answer at all, a read fails with a 500 after 8.5 s, and
-  at once when connections are refused. The SQLite importer runs without these
-  limits.
+  at once when connections are refused.
 - **Slow database.** The first run of a repeated read is not cancelled, so it
   finishes, or PostgreSQL cancels it at 5 s, and whichever run answers first is
   used. If the first run turns out to have been alive, or the repeat gets no
@@ -331,7 +328,7 @@ already stored in the database is left alone across restarts. Namespace and
 environment pairs that no deployment reads, including unused beta copies, are
 reported and not seeded.
 
-## Storage, Prisma migrations, and SQLite cutover
+## Storage and Prisma migrations
 
 When `FLAGS_DATABASE_URL` or `DATABASE_URL` is set, the server opens
 `PostgresFlagsStore` (`src/postgres-store.ts`) against PostgreSQL via Prisma 7
@@ -346,23 +343,6 @@ it falls back to the SQLite `FlagStore` on `FLAGS_DATABASE_PATH` (default
   regenerate `generated/prisma`, and `bun run migrate:deploy` (run by the
   `prisma-migrate` init container before the server starts) to apply migrations
   under `prisma/migrations/`.
-- **One-shot cutover importer:** `src/migration/import-sqlite.ts` copies every
-  table from `/var/lib/flags/flags.sqlite` (staging a local temporary copy so
-  the source PVC stays mounted `readOnly: true` even in WAL mode) into
-  PostgreSQL in a single transaction, advances the `flag_audit` sequence to the
-  SQLite high-water mark, and verifies row-by-row table parity plus every
-  application read path (`src/migration/verify-sqlite-import.ts`).
-  - Rehearsal (without `--cutover`): replaces PostgreSQL rows, prints a JSON
-    parity report, and refuses to run once `store_meta.storage_cutover` exists.
-  - Cutover (`--cutover`, run by the `sqlite-import` init container after
-    `prisma-migrate`): stops on any parity mismatch without writing the marker
-    (failing pod start and leaving SQLite untouched). Once verified, it writes
-    `store_meta.storage_cutover`; subsequent restarts see the marker and exit
-    without writing.
-- **Step 2 cleanup gate:** Do not delete the `flags-data` PVC, SQLite fallback,
-  or `sqlite-import` init container until production runs on `flags-postgresql`,
-  the `storage_cutover` marker and live read/write parity are verified, and a
-  scheduled Velero backup of `pgdata-flags-postgresql-0` has succeeded.
 
 ## Audit
 
@@ -399,9 +379,8 @@ typecheck:
 
 `src/migrations.ts` holds the numbered, additive SQLite steps (`PRAGMA
 user_version`, re-checked under `BEGIN IMMEDIATE`) used when the store runs in
-SQLite fallback mode (unit tests) and verified by the cutover importer before
-reading a legacy SQLite file. Production PostgreSQL schema changes use Prisma
-migrations under `prisma/migrations/` instead.
+SQLite fallback mode (unit tests). Production PostgreSQL schema changes use
+Prisma migrations under `prisma/migrations/` instead.
 
 ### Legacy added dates
 
