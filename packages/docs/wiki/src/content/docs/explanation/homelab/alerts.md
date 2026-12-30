@@ -114,15 +114,10 @@ PostgreSQL removes process-local write locking and the second raw SQLite file
 for the LLM trace index, unifies backup and migration tooling across all
 consoles, and lets Hub's web server run with no local data volume mount.
 
-During step 1 of the cutover, the deployment keeps the `Recreate` strategy and
-mounts the legacy `alert-dashboard-data` PVC `readOnly: true` exclusively on a
-one-shot `sqlite-import` init container (after `prisma-migrate`). The importer
-stages the legacy SQLite file (`alert-dashboard.db`,
-including `-wal`/`-shm` companions) into `/tmp`, copies all 14 tables in one
-PostgreSQL transaction, verifies exact row counts, field-level spot checks, and
-Hub read-path parity, and records a `sqlite_cutover_state` completion marker so
-subsequent restarts skip the import. Step 2 removes the legacy PVC only after
-live parity and a Velero backup of the volume are confirmed.
+Hub completed its one-shot SQLite-to-PostgreSQL cutover (`sqlite_cutover_state`
+recorded in PostgreSQL with parity verified), and the legacy
+`alert-dashboard-data` PVC mount and `sqlite-import` init container have been
+removed from the Deployment.
 
 ## Operator workflow after activation
 

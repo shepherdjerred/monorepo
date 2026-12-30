@@ -8,7 +8,6 @@ import { migrateMerge } from "@shepherdjerred/merge/migrate";
 import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
 import { z } from "zod";
 
-import { runHubSqliteCutoverCli } from "#infrastructure/migration/sqlite-import";
 import { bootAlertDashboardServer } from "#server/main";
 import { reconcileAndPublish } from "#server/reconciliation";
 import { serializedWorker } from "#server/serialized-worker";
@@ -113,10 +112,6 @@ if (process.argv.includes("--smoke")) {
   } finally {
     await database.close();
   }
-} else if (process.argv.includes("--import-sqlite")) {
-  await runHubSqliteCutoverCli(
-    process.argv.slice(2).filter((arg) => arg !== "--import-sqlite"),
-  );
 } else {
   await startAlertDashboardMain();
 }

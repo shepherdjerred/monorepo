@@ -30,7 +30,6 @@
       "tier": "extended",
       "args": [
         "integration/postgres.integration.test.ts",
-        "integration/sqlite-import.integration.test.ts",
         "--testTimeout",
         "60000",
         "--hookTimeout",

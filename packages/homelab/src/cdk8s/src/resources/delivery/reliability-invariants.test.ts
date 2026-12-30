@@ -341,25 +341,9 @@ describe("CDK8s reliability manifest invariants", () => {
     ).toBe(60);
   });
 
-  it("gives every sqlite-import container across all synthesized charts at least a 2Gi memory limit", () => {
+  it("renders no retired sqlite-import containers across all synthesized charts", () => {
     const discovered = findSqliteImportContainers(charts);
 
-    expect(discovered.map((entry) => entry.chart).sort()).toEqual(
-      expect.arrayContaining(["alert-dashboard"]),
-    );
-    for (const entry of discovered) {
-      expect(
-        entry.memoryLimit,
-        `${entry.chart}/${entry.workload} sqlite-import must declare resources.limits.memory`,
-      ).toBeDefined();
-      if (entry.memoryLimit === undefined) {
-        continue;
-      }
-      const memoryLimitBytes = parseKubernetesMemoryBytes(entry.memoryLimit);
-      expect(
-        memoryLimitBytes,
-        `${entry.chart}/${entry.workload} sqlite-import memory limit (${entry.memoryLimit}) must be >= 2Gi`,
-      ).toBeGreaterThanOrEqual(TWO_GIB_BYTES);
-    }
+    expect(discovered).toEqual([]);
   });
 });

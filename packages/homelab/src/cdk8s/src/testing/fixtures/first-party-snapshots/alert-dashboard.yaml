@@ -895,56 +895,6 @@ spec:
               name: tmp
         - command:
             - /usr/local/bin/alert-dashboard
-            - --import-sqlite
-          env:
-            - name: TZ
-              value: America/Los_Angeles
-            - name: DB_USER
-              valueFrom:
-                secretKeyRef:
-                  key: username
-                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
-            - name: DB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  key: password
-                  name: alert-dashboard.alert-dashboard-postgresql.credentials.postgresql.acid.zalan.do
-            - name: DATABASE_URL
-              value: postgresql://$(DB_USER):$(DB_PASSWORD)@alert-dashboard-postgresql:5432/alert_dashboard_db
-            - name: LEGACY_SQLITE_PATH
-              value: /data/alert-dashboard.db
-            - name: HOME
-              value: /tmp
-          image: '{{ required `Delivery requires image:alert-dashboard` (get (get (.Values.delivery | default dict) "images" | default dict) "alert-dashboard") }}'
-          imagePullPolicy: Always
-          name: sqlite-import
-          resources:
-            limits:
-              cpu: 2000m
-              memory: 2048Mi
-            requests:
-              cpu: 100m
-              memory: 256Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-            privileged: false
-            readOnlyRootFilesystem: true
-            runAsGroup: 1000
-            runAsNonRoot: true
-            runAsUser: 1000
-            seccompProfile:
-              type: RuntimeDefault
-          volumeMounts:
-            - mountPath: /tmp
-              name: tmp
-            - mountPath: /data
-              name: pvc-alert-dashboard-data
-              readOnly: true
-        - command:
-            - /usr/local/bin/alert-dashboard
             - --migrate-incidents
           env:
             - name: TZ
@@ -1090,10 +1040,6 @@ spec:
       volumes:
         - emptyDir: {}
           name: tmp
-        - name: pvc-alert-dashboard-data
-          persistentVolumeClaim:
-            claimName: alert-dashboard-data
-            readOnly: false
         - name: ingress-observer
           projected:
             defaultMode: 288
@@ -1516,23 +1462,6 @@ spec:
   policyTypes:
     - Ingress
     - Egress
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: alert-dashboard-data
-  namespace: alert-dashboard
-  labels:
-    velero.io/backup: disabled
-    velero.io/exclude-from-backup: "true"
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 64Gi
-  storageClassName: zfs-ssd
-  volumeMode: Filesystem
 ---
 apiVersion: v1
 kind: ServiceAccount

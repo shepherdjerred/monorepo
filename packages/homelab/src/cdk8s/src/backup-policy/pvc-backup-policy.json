@@ -109,12 +109,6 @@
   },
   {
     "namespace": "alert-dashboard",
-    "name": "alert-dashboard-data",
-    "backup": "disabled",
-    "reason": "Retired legacy SQLite volume retained read-only after PostgreSQL cutover; live state is backed up via pgdata-alert-dashboard-postgresql-0"
-  },
-  {
-    "namespace": "alert-dashboard",
     "name": "pgdata-alert-dashboard-postgresql-0",
     "backup": "enabled",
     "reason": "Hub PostgreSQL database (alert ledger, ops snapshots, facets, reports, digests, and LLM trace archive index)"

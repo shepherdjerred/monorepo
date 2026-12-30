@@ -12,7 +12,6 @@
  * Never add to this list. A new claim gets lz4 by default.
  */
 export const ZFS_NVME_UNCOMPRESSED_CLAIMS: ReadonlySet<string> = new Set([
-  "alert-dashboard/alert-dashboard-data",
   "arcade/arcade-assets",
   "arcade/arcade-database",
   "arcade/arcade-edge-data",

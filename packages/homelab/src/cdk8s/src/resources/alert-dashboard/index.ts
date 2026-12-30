@@ -2,11 +2,6 @@ import {
   buildAlertDashboardNetworkPolicy,
   type AlertDashboardDatabases,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/alert-dashboard/network-policy.ts";
-import {
-  attachLegacySqliteVolume,
-  prismaMigrateContainer,
-  sqliteImportContainer,
-} from "@shepherdjerred/homelab/cdk8s/src/resources/alert-dashboard/sqlite-import.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 import { hubMergeResources } from "@shepherdjerred/homelab/cdk8s/src/resources/merge/hub.ts";
 import {
@@ -42,7 +37,10 @@ import {
   otelEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
-import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
+import {
+  type FirstPartyInitContainer,
+  FirstPartyWebService,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import { PROMETHEUS_VAULT_ITEM_ID } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/observability/prometheus-resources.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import {
@@ -62,6 +60,29 @@ import { llmGatewayToken } from "@shepherdjerred/homelab/cdk8s/src/misc/llm/gate
 
 const IMAGE = firstPartyImageRecipe("alert-dashboard");
 const HUB_INGRESS_IDENTITY_DIR = "/var/run/hub-experiments-ingress";
+
+/** Builds one Prisma migration init container for a Hub database module. */
+function prismaMigrateContainer(options: {
+  readonly image: string;
+  readonly name: string;
+  readonly migrateFlag:
+    | "--migrate"
+    | "--migrate-incidents"
+    | "--migrate-security";
+  readonly env: Record<string, EnvValue>;
+}): FirstPartyInitContainer {
+  return {
+    name: options.name,
+    image: options.image,
+    command: ["/usr/local/bin/alert-dashboard", options.migrateFlag],
+    resources: {
+      cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },
+      memory: { request: Size.mebibytes(64), limit: Size.mebibytes(256) },
+    },
+    securityContext: restrictedContainer(1000),
+    envVariables: { ...options.env, HOME: EnvValue.fromValue("/tmp") },
+  };
+}
 
 function supportEnv(
   chart: Chart,
@@ -184,7 +205,6 @@ function buildHubContainers(
         migrateFlag: "--migrate",
         env: hubDatabase.env,
       }),
-      sqliteImportContainer(IMAGE, hubDatabase.env),
       prismaMigrateContainer({
         image: IMAGE,
         name: "incidents-prisma-migrate",
@@ -339,9 +359,7 @@ export function createAlertDashboardDeployment(
       metadata: { labels: { app: "alert-dashboard" } },
       // Surge one pod so the outgoing instance serves until the replacement is
       // Ready, preventing rollout ECONNREFUSED errors in Temporal collectors.
-      // Safe after PG18 migration #6395: only the sqlite-import init container
-      // mounts the legacy PVC read-only and exits early once the cutover marker
-      // is present.
+      // Safe after PG18 migration #6395: Hub's containers mount no local PVC.
       strategy: DeploymentStrategy.rollingUpdate({
         maxSurge: PercentOrAbsolute.absolute(1),
         maxUnavailable: PercentOrAbsolute.absolute(0),
@@ -372,8 +390,6 @@ export function createAlertDashboardDeployment(
       ),
     ],
   });
-  attachLegacySqliteVolume(chart, web.deployment);
-
   if (agentsEnabled || experimentsHubConfig.active) {
     createTailscaleIngressObserver(web.deployment, {
       accountConstructId: "hub-experiments-ingress-observer-account",

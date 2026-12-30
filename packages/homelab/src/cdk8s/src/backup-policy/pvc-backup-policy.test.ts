@@ -123,11 +123,10 @@ it("excludes Media's artwork cache from Velero; the API refetches it from TMDB",
 it.each([
   ["stash", "stash-media"],
   ["stash", "stash-generated"],
-  ["alert-dashboard", "alert-dashboard-data"],
   ["media", "streambot-subs-cache-pvc"],
   ["media", "streambot-music-pvc"],
 ] as const)(
-  "excludes bulk media, rebuildable cache, and retired legacy SQLite PVC %s/%s from Velero",
+  "excludes bulk media and rebuildable cache PVC %s/%s from Velero",
   (namespace, name) => {
     expect(getPvcBackupLabels(getPvcBackupPolicy(namespace, name))).toEqual({
       "velero.io/backup": "disabled",
