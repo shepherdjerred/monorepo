@@ -29,6 +29,7 @@ export const CONSOLES = [
     ],
     procedures: [
       "overview.summary",
+      "overview.executions",
       "overview.matrix",
       "overview.workspaces",
       "flakes.list",
