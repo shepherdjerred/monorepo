@@ -1,7 +1,6 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, Volume, type VolumeMount } from "cdk8s-plus-31";
 import { dockerHubPullSecretName } from "@shepherdjerred/homelab/cdk8s/src/dockerhub-pull-secrets.ts";
-import { seaweedfsS3 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 export type MaintenanceSecretMounts = {
   readonly envVariables: Readonly<Record<string, EnvValue>>;
@@ -11,6 +10,7 @@ export type MaintenanceSecretMounts = {
 export function createMaintenanceSecretMounts(
   chart: Chart,
   namespace: string,
+  s3: { readonly endpoint: string; readonly region: string },
 ): MaintenanceSecretMounts {
   const turboCacheSecret = Secret.fromSecretName(
     chart,
@@ -45,8 +45,8 @@ export function createMaintenanceSecretMounts(
         "/run/secrets/turbo-cache/token",
       ),
       DOCKER_CONFIG: EnvValue.fromValue("/etc/trivy-docker"),
-      S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
-      S3_REGION: EnvValue.fromValue(seaweedfsS3.region),
+      S3_ENDPOINT: EnvValue.fromValue(s3.endpoint),
+      S3_REGION: EnvValue.fromValue(s3.region),
       S3_FORCE_PATH_STYLE: EnvValue.fromValue("true"),
       AWS_ACCESS_KEY_ID: EnvValue.fromSecretValue({
         secret: seaweedfsHandoffSecret,

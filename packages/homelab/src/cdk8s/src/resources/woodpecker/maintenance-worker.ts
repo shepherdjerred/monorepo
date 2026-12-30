@@ -39,7 +39,10 @@ import {
   WOODPECKER_UV_CACHE_CLAIM,
   WOODPECKER_UV_CACHE_PATH,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
-import { telemetryEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import {
+  seaweedfsS3,
+  telemetryEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 /**
  * Temporal worker that maintains the CI caches in place.
@@ -164,10 +167,14 @@ function kometaSecretFileEnvironment() {
   };
 }
 
+function maintenanceSecretMounts(chart: Chart) {
+  return createMaintenanceSecretMounts(chart, NAMESPACE, seaweedfsS3);
+}
+
 export function createWoodpeckerMaintenanceWorker(chart: Chart): void {
   const config = createKometaConfig(chart);
   const secrets = createKometaSecrets(chart);
-  const secretMounts = createMaintenanceSecretMounts(chart, NAMESPACE);
+  const secretMounts = maintenanceSecretMounts(chart);
   const bunCache = Volume.fromPersistentVolumeClaim(
     chart,
     "temporal-maintenance-bun-cache-volume",
