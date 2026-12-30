@@ -76,6 +76,15 @@ hold only scoped invariants that agents must keep in context.
 | [tasknotes-windows](tasknotes-windows/)   | Facet for Windows — native WinUI 3 app with SQLite sync           |
 | [tasks-for-obsidian](tasks-for-obsidian/) | Facet for iOS — native SwiftUI app and widget over `TaskNotesKit` |
 
+## Iris
+
+| Package                         | Description                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| [iris-daemon](iris-daemon/)     | Personal assistant daemon combining `iris-brain`, Seatbelt sandbox, and approvals  |
+| [iris-protocol](iris-protocol/) | Shared Zod 4 wire contracts for Iris messages, stream events, UI nodes, and broker |
+| [iris-ui](iris-ui/)             | Streaming JSX compiler, Web Worker sandbox, and safe Markdown renderer for Iris    |
+| [iris-web](iris-web/)           | Iris web frontend served by `iris-daemon` with Home stream, topics, and approvals  |
+
 ## Websites
 
 | Package                                         | Description                                                    |
