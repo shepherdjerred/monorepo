@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import {
+  ExperimentRetention,
   formatExperimentIdentifier,
   parseExperimentIdentifier,
   type CreateExperimentSchema,
@@ -34,6 +35,10 @@ export type ExperimentStore = {
     write: ExperimentWrite,
     context: ExperimentWriteContext,
   ) => Promise<Experiment>;
+  prune: (
+    input: z.output<typeof ExperimentRetention.input>,
+    now: Date,
+  ) => Promise<z.infer<typeof ExperimentRetention.result>>;
   ping: () => Promise<boolean>;
   close: () => Promise<void>;
 };
@@ -90,6 +95,25 @@ export function createMemoryExperimentStore(): ExperimentStore {
       return byNumber.get(parsed);
     }
     return ref.toLowerCase();
+  }
+
+  function deleteBatch(batch: readonly Experiment[]): void {
+    const deletedIds = new Set(batch.map((experiment) => experiment.id));
+    for (const experiment of batch) {
+      records.delete(experiment.id);
+      const parsedNumber =
+        experiment.identifier === undefined
+          ? null
+          : parseExperimentIdentifier(experiment.identifier);
+      if (parsedNumber !== null) {
+        byNumber.delete(parsedNumber);
+      }
+    }
+    for (const [reqId, entry] of receipts.entries()) {
+      if (deletedIds.has(entry.result.id)) {
+        receipts.delete(reqId);
+      }
+    }
   }
 
   return {
@@ -177,6 +201,47 @@ export function createMemoryExperimentStore(): ExperimentStore {
         receipts.set(requestId, { fingerprint, result });
         return result;
       }),
+    prune(input, now) {
+      const cutoff = ExperimentRetention.cutoff(now, input.retentionDays);
+      const excluded = ExperimentRetention.parseExcluded(input.excludeIds);
+      const eligible = [...records.values()]
+        .filter((e) =>
+          ExperimentRetention.isEligible(
+            {
+              id: e.id,
+              number:
+                e.identifier === undefined
+                  ? null
+                  : parseExperimentIdentifier(e.identifier),
+              status: e.status,
+              updatedAt: e.updatedAt,
+              timeline: e.timeline,
+            },
+            cutoff,
+            excluded,
+          ),
+        )
+        .toSorted(
+          (a, b) =>
+            Date.parse(a.updatedAt) - Date.parse(b.updatedAt) ||
+            a.id.localeCompare(b.id),
+        );
+      const hasMore = eligible.length > input.batchSize;
+      const batch = hasMore ? eligible.slice(0, input.batchSize) : eligible;
+      if (!input.dryRun && batch.length > 0) deleteBatch(batch);
+      return Promise.resolve({
+        dryRun: input.dryRun,
+        cutoff: cutoff.toISOString(),
+        retentionDays: input.retentionDays,
+        batchSize: input.batchSize,
+        candidateCount: batch.length,
+        deletedCount: input.dryRun ? 0 : batch.length,
+        hasMore,
+        sampleIds: batch
+          .slice(0, ExperimentRetention.sampleLimit)
+          .map((e) => e.id),
+      });
+    },
     ping: () => Promise.resolve(true),
     close: () => Promise.resolve(),
   };

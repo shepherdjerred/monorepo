@@ -1,11 +1,14 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "#generated/prisma/client.ts";
+import type { z } from "zod";
 import {
   ExperimentEventSchema,
+  ExperimentRetention,
   ExperimentSchema,
   formatExperimentIdentifier,
   parseExperimentIdentifier,
   type Experiment,
+  type ExperimentEvent,
 } from "./contract.ts";
 import {
   isDue,
@@ -171,6 +174,132 @@ async function transact(
   }
 }
 
+type LockedRow = {
+  id: string;
+  number: number;
+  status: Experiment["status"];
+  updated_at: Date;
+};
+
+function retentionWhereSql(
+  cutoff: Date,
+  ids: readonly string[],
+  numbers: readonly number[],
+): Prisma.Sql {
+  const idSql =
+    ids.length > 0
+      ? Prisma.sql`AND e."id" NOT IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`
+      : Prisma.empty;
+  const numSql =
+    numbers.length > 0
+      ? Prisma.sql`AND e."number" NOT IN (${Prisma.join(numbers)})`
+      : Prisma.empty;
+  return Prisma.sql`
+    e."status" IN ('decided'::"ExperimentStatus", 'discarded'::"ExperimentStatus")
+    AND e."updated_at" < ${cutoff} ${idSql} ${numSql}
+    AND NOT EXISTS (
+      SELECT 1 FROM "experiment_mutations" m
+      WHERE m."experiment_id" = e."id" AND (
+        m."event"->>'kind' = 'link'
+        OR (m."event"->>'kind' = 'evidence' AND (
+          jsonb_typeof(m."event"->'link') = 'object'
+          OR jsonb_typeof(m."event"->'flagChange') = 'object'
+        ))
+      )
+    )`;
+}
+
+async function pruneExperiments(
+  db: PrismaClient,
+  input: z.output<typeof ExperimentRetention.input>,
+  now: Date,
+): Promise<z.infer<typeof ExperimentRetention.result>> {
+  const cutoff = ExperimentRetention.cutoff(now, input.retentionDays);
+  const excluded = ExperimentRetention.parseExcluded(input.excludeIds);
+  const where = retentionWhereSql(
+    cutoff,
+    [...excluded.ids],
+    [...excluded.numbers],
+  );
+  const base = {
+    dryRun: input.dryRun,
+    cutoff: cutoff.toISOString(),
+    retentionDays: input.retentionDays,
+    batchSize: input.batchSize,
+  };
+  if (input.dryRun) {
+    const rows = await db.$queryRaw<Pick<LockedRow, "id">[]>(
+      Prisma.sql`SELECT e."id" FROM "experiments" e WHERE ${where}
+        ORDER BY e."updated_at" ASC, e."id" ASC LIMIT ${input.batchSize + 1}`,
+    );
+    const hasMore = rows.length > input.batchSize;
+    const batch = hasMore ? rows.slice(0, input.batchSize) : rows;
+    return {
+      ...base,
+      candidateCount: batch.length,
+      deletedCount: 0,
+      hasMore,
+      sampleIds: batch
+        .slice(0, ExperimentRetention.sampleLimit)
+        .map((r) => r.id),
+    };
+  }
+  return db.$transaction(async (tx) => {
+    const locked = await tx.$queryRaw<LockedRow[]>(Prisma.sql`
+      SELECT e."id", e."number", e."status"::text AS "status", e."updated_at"
+      FROM "experiments" e WHERE ${where}
+      ORDER BY e."updated_at" ASC, e."id" ASC LIMIT ${input.batchSize}
+      FOR UPDATE SKIP LOCKED`);
+    const timelines = new Map<string, ExperimentEvent[]>();
+    if (locked.length > 0) {
+      const muts = await tx.experimentMutation.findMany({
+        where: { experimentId: { in: locked.map((r) => r.id) } },
+        select: { experimentId: true, event: true },
+      });
+      for (const m of muts) {
+        const list = timelines.get(m.experimentId) ?? [];
+        list.push(ExperimentEventSchema.parse(m.event));
+        timelines.set(m.experimentId, list);
+      }
+    }
+    const eligibleIds = locked
+      .filter((r) =>
+        ExperimentRetention.isEligible(
+          {
+            id: r.id,
+            number: r.number,
+            status: r.status,
+            updatedAt: r.updated_at,
+            timeline: timelines.get(r.id) ?? [],
+          },
+          cutoff,
+          excluded,
+        ),
+      )
+      .map((r) => r.id);
+    let deletedCount = 0;
+    if (eligibleIds.length > 0) {
+      await tx.experimentMutation.deleteMany({
+        where: { experimentId: { in: eligibleIds } },
+      });
+      const deleted = await tx.experimentRecord.deleteMany({
+        where: { id: { in: eligibleIds } },
+      });
+      deletedCount = deleted.count;
+    }
+    const remaining = await tx.$queryRaw<Pick<LockedRow, "id">[]>(
+      Prisma.sql`SELECT e."id" FROM "experiments" e WHERE ${where} LIMIT 1`,
+    );
+    return {
+      ...base,
+      candidateCount: eligibleIds.length,
+      deletedCount,
+      hasMore: remaining.length > 0,
+      sampleIds: eligibleIds.slice(0, ExperimentRetention.sampleLimit),
+    };
+  });
+}
+
 export function createPostgresExperimentStore(
   connectionString: string,
 ): ExperimentStore {
@@ -237,6 +366,7 @@ export function createPostgresExperimentStore(
     },
     countDue: (today) => db.experimentRecord.count({ where: dueOn(today) }),
     write: (write, context) => transact(db, write, context),
+    prune: (input, now) => pruneExperiments(db, input, now),
     async ping() {
       try {
         await db.experimentRecord.findFirst({ select: { id: true } });

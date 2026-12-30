@@ -264,6 +264,72 @@ export const ExperimentReviewSummarySchema = z.strictObject({
   dueCount: z.int().nonnegative(),
 });
 
+const DAY_MS = 86_400_000;
+const RetentionInputSchema = z.strictObject({
+  dryRun: z.boolean().default(true),
+  retentionDays: z.int().min(1).max(3650).default(90),
+  batchSize: z.int().min(1).max(500).default(100),
+  excludeIds: z.array(ExperimentRefSchema).max(500).default([]),
+});
+const RetentionResultSchema = z.strictObject({
+  dryRun: z.boolean(),
+  cutoff: timestamp,
+  retentionDays: z.int().min(1).max(3650),
+  batchSize: z.int().min(1).max(500),
+  candidateCount: z.int().nonnegative(),
+  deletedCount: z.int().nonnegative(),
+  hasMore: z.boolean(),
+  sampleIds: z.array(ExperimentIdSchema),
+});
+
+export const ExperimentRetention = {
+  input: RetentionInputSchema,
+  result: RetentionResultSchema,
+  sampleLimit: 20,
+  cutoff: (now: Date, days: number) => new Date(now.getTime() - days * DAY_MS),
+  parseExcluded(refs: readonly string[]) {
+    const ids = new Set<string>();
+    const numbers = new Set<number>();
+    for (const ref of refs) {
+      const n = parseExperimentIdentifier(ref);
+      if (n === null) ids.add(ref.toLowerCase());
+      else numbers.add(n);
+    }
+    return { ids, numbers };
+  },
+  isEligible(
+    row: {
+      id: string;
+      number?: number | null;
+      status: z.infer<typeof ExperimentStatusSchema>;
+      updatedAt: Date | string;
+      timeline: readonly z.infer<typeof ExperimentEventSchema>[];
+    },
+    cutoff: Date,
+    excluded: { ids: ReadonlySet<string>; numbers: ReadonlySet<number> },
+  ): boolean {
+    if (row.status !== "decided" && row.status !== "discarded") return false;
+    const ms =
+      row.updatedAt instanceof Date
+        ? row.updatedAt.getTime()
+        : Date.parse(row.updatedAt);
+    if (!Number.isFinite(ms) || ms >= cutoff.getTime()) return false;
+    if (excluded.ids.has(row.id.toLowerCase())) return false;
+    if (
+      row.number !== undefined &&
+      row.number !== null &&
+      excluded.numbers.has(row.number)
+    )
+      return false;
+    return !row.timeline.some(
+      (e) =>
+        e.kind === "link" ||
+        (e.kind === "evidence" &&
+          (e.link !== undefined || e.flagChange !== undefined)),
+    );
+  },
+};
+
 export type Experiment = z.infer<typeof ExperimentSchema>;
 export type ExperimentSummary = z.infer<typeof ExperimentSummarySchema>;
 export type ExperimentPlan = z.infer<typeof ExperimentPlanSchema>;

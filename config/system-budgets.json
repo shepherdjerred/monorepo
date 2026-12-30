@@ -284,16 +284,16 @@
     "packages/experiments": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4372,
-        "modules": 27,
-        "transitivePairs": 147,
-        "edgesPerModule": 2.48,
-        "exports": 117,
+        "sourceLines": 5600,
+        "modules": 29,
+        "transitivePairs": 157,
+        "edgesPerModule": 2.52,
+        "exports": 127,
         "entryPoints": 8,
         "versionedIds": 0,
         "workspaceDeps": 13
       },
-      "reason": "1. Requirement: Bun 1.5 AOT rollout (Wave 3a) compiles packages/experiments into a standalone debian:trixie-slim binary with built-in --migrate and --smoke modes. 2. Existing modules: reuses @shepherdjerred/prisma-migrator (runCliPrismaMigrations) and @shepherdjerred/console-server (verifyConsoleSpaSmoke) rather than duplicating migration or SPA smoke logic; src/smoke.ts only wires experiments-specific bootstrap and PrismaClient instantiation that no shared module can own. 3. Deleted in exchange: deleted the runtime oven/bun + node_modules + Prisma CLI layers from packages/experiments/Dockerfile and the bunx prisma migrate deploy init command in homelab cdk8s; nothing inside packages/experiments/src can be deleted because the prior image ran an external shell smoke script."
+      "reason": "1. Requirement: Re-baseline growing packages/experiments after #7798 console polish (5331/5372 sourceLines on origin/main) and E28d dry-run-first bounded retention policy (REST + tRPC + PostgreSQL FOR UPDATE SKIP LOCKED transaction with active/linked record protection). 2. Existing modules: extends existing contract.ts, store.ts, postgres.ts, app.ts, and trpc-router.ts with zero new source modules and a single bundled ExperimentRetention export (exports 127). 3. Deleted in exchange: net-new retention capability with zero schema migrations; no existing retention code existed to remove."
     },
     "packages/feature-flags": {
       "mode": "growing",
