@@ -2,7 +2,7 @@ import type { AgentRecord } from "@shepherdjerred/agents/contract";
 import type { FleetOverview } from "@shepherdjerred/browser/fleet-contract";
 import type { SessionInfo, TabInfo } from "@shepherdjerred/browser/contract";
 import type { AppRouter } from "@shepherdjerred/browser/trpc-contract";
-import { Chip, Section, State } from "@shepherdjerred/console-ui";
+import { Button, Chip, Section, State } from "@shepherdjerred/console-ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { createTRPCClient, httpBatchLink } from "@trpc/client";
@@ -73,12 +73,20 @@ function renderSessionsBody(options: {
   readonly isPending: boolean;
   readonly isError: boolean;
   readonly matched: readonly MatchedSession[];
+  readonly onRetry: () => void;
 }): React.JSX.Element {
   if (options.isPending) {
     return <State kind="loading">Checking browser sessions…</State>;
   }
   if (options.isError) {
-    return <State kind="empty">Browser fleet is unavailable right now.</State>;
+    return (
+      <State
+        kind="error"
+        action={<Button onClick={options.onRetry}>Retry</Button>}
+      >
+        Browser fleet is unavailable right now.
+      </State>
+    );
   }
   if (options.matched.length === 0) {
     return (
@@ -145,6 +153,9 @@ export function HubAgentBrowserSessions({
         isPending: query.isPending,
         isError: query.isError,
         matched,
+        onRetry: () => {
+          void query.refetch();
+        },
       })}
     </Section>
   );

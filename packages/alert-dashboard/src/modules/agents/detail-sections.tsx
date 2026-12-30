@@ -338,9 +338,12 @@ export function HubPlansTab({
             }}
             fallback={<State kind="loading">Loading preserved plan…</State>}
             renderError={(errors) => (
-              <State kind="error">
-                {`Failed to load plan: ${Loaded.messageOf(errors[0].error)}`}
-              </State>
+              <QueryErrorState
+                message={`Failed to load plan: ${Loaded.messageOf(errors[0].error)}`}
+                onRetry={() => {
+                  void contentQuery.refetch();
+                }}
+              />
             )}
           >
             {({ content }, meta) => (

@@ -15,7 +15,10 @@ import {
 import { useRouteSearch } from "@shepherdjerred/console-client";
 import {
   BackLink,
+  Button,
   Chip,
+  CopyButton,
+  RelativeTime,
   State,
   StatusGlyph,
   Tabs,
@@ -25,6 +28,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { RefreshCwIcon } from "lucide-react";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { StaleNotice } from "#client/stale-notice.tsx";
@@ -118,6 +122,11 @@ export function AgentDetailPageView({
               <PageHeading
                 title={displayName}
                 lead={backLead}
+                meta={
+                  <>
+                    Seen <RelativeTime value={profile.agent.lastActivityAt} />
+                  </>
+                }
                 tabs={
                   <Tabs
                     label="Agent sections"
@@ -159,6 +168,25 @@ export function AgentDetailPageView({
                   >
                     Browsers
                   </Link>
+                  <CopyButton
+                    text={profile.agent.key}
+                    label="Copy key"
+                    variant="text"
+                  />
+                  <CopyButton
+                    text={`toolkit agent show ${profile.agent.key} --json`}
+                    label="Copy CLI"
+                    variant="text"
+                  />
+                  <Button
+                    onClick={() => {
+                      void profileQuery.refetch();
+                    }}
+                    aria-label="Refresh agent profile"
+                  >
+                    <RefreshCwIcon size={14} aria-hidden="true" />
+                    Refresh
+                  </Button>
                 </span>
               </PageHeading>
 

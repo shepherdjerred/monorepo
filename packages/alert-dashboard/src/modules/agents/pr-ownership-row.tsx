@@ -7,7 +7,7 @@ import {
   AGENT_STATUS_LABEL,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
-import { Chip } from "@shepherdjerred/console-ui";
+import { Chip, RelativeTime } from "@shepherdjerred/console-ui";
 import { Link } from "@tanstack/react-router";
 
 import { CopyCommandButton } from "./copy-command-button.tsx";
@@ -172,6 +172,9 @@ export function PrOwnershipRow({
       <div className="hub-agents-row-head">
         <div className="hub-agents-chips">
           <span className="hub-agents-muted">{entry.reason}</span>
+          <span className="hub-agents-muted">
+            Updated <RelativeTime value={entry.pr.updatedAt} />
+          </span>
           <code className="hub-agents-key">{entry.pr.branch}</code>
           <PrOwnerChips entry={entry} />
         </div>

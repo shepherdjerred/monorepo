@@ -4,11 +4,13 @@ import type {
   AgentRecord,
   AgentUsageSummary,
   HerdrPriorityLevel,
+  ListAgentsOutput,
 } from "@shepherdjerred/agents/contract";
 import {
   AGENT_STATUS_LABEL,
   buildReachCommand,
   buildSendCommand,
+  formatMachineGroupLabel,
   prioritySeverity,
   statusSeverity,
 } from "@shepherdjerred/agents/format";
@@ -18,12 +20,19 @@ import {
   formatTopLinkLabel,
   readAgentHerdrMeta,
 } from "@shepherdjerred/agents/usage-format";
-import { AgentMetaChips } from "@shepherdjerred/agents/ui";
+import {
+  AgentMetaChips,
+  groupAgentsByMachine,
+} from "@shepherdjerred/agents/ui";
 import { AgentUsageChip } from "@shepherdjerred/agents/usage-ui";
 import {
+  Button,
   Chip,
   CopyButton,
+  FigureStrip,
   RelativeTime,
+  Section,
+  State,
   StatusGlyph,
 } from "@shepherdjerred/console-ui";
 import { Link } from "@tanstack/react-router";
@@ -75,18 +84,22 @@ function buildCountItems(counts: AgentLinkCounts | undefined) {
   ].filter((item) => item.count > 0);
 }
 
-export function HubAgentRow({
+function HubAgentRow({
   agent,
   counts,
   priority,
   topLinks,
   usage,
+  isCurrent = false,
+  onSelect,
 }: {
   readonly agent: AgentRecord;
   readonly counts: AgentLinkCounts | undefined;
   readonly priority: HerdrPriorityLevel | undefined;
   readonly topLinks: readonly AgentLinkSummary[] | undefined;
   readonly usage: AgentUsageSummary | undefined;
+  readonly isCurrent?: boolean | undefined;
+  readonly onSelect?: (() => void) | undefined;
 }): React.JSX.Element {
   const reachCmd = buildReachCommand(agent);
   const sendCmd = buildSendCommand(agent);
@@ -96,7 +109,12 @@ export function HubAgentRow({
   const countItems = buildCountItems(counts);
 
   return (
-    <li className="hub-agents-row">
+    <li
+      className="hub-agents-row"
+      data-agent-key={agent.key}
+      data-current={isCurrent ? "true" : undefined}
+      onClick={onSelect}
+    >
       <div className="hub-agents-row-head">
         <div className="hub-agents-identity">
           <StatusGlyph
@@ -191,5 +209,130 @@ export function HubAgentRow({
         </div>
       </div>
     </li>
+  );
+}
+
+function AgentRowsList({
+  agents,
+  list,
+  currentKey,
+  onSelectKey,
+}: {
+  readonly agents: readonly AgentRecord[];
+  readonly list: ListAgentsOutput;
+  readonly currentKey: string | undefined;
+  readonly onSelectKey: (key: string) => void;
+}): React.JSX.Element {
+  return (
+    <ul className="hub-agents-list">
+      {agents.map((agent) => (
+        <HubAgentRow
+          key={agent.key}
+          agent={agent}
+          counts={list.countsByKey[agent.key]}
+          priority={list.prioritiesByKey[agent.key]}
+          topLinks={list.topLinksByKey[agent.key]}
+          usage={list.usageByKey[agent.key]}
+          isCurrent={currentKey === agent.key}
+          onSelect={() => {
+            onSelectKey(agent.key);
+          }}
+        />
+      ))}
+    </ul>
+  );
+}
+
+export function FleetResultsBody({
+  list,
+  items,
+  groupBy,
+  note,
+  hasFilters,
+  currentKey,
+  onSelectKey,
+  onClearFilters,
+}: {
+  readonly list: ListAgentsOutput;
+  readonly items: readonly AgentRecord[];
+  readonly groupBy: "machine" | "none";
+  readonly note: string | null;
+  readonly hasFilters: boolean;
+  readonly currentKey: string | undefined;
+  readonly onSelectKey: (key: string) => void;
+  readonly onClearFilters: () => void;
+}): React.JSX.Element {
+  const groups = groupAgentsByMachine(items);
+  const liveCount = items.filter(
+    (agent) =>
+      agent.status === "active" ||
+      agent.status === "idle" ||
+      agent.status === "blocked",
+  ).length;
+  const attentionCount = items.filter(
+    (agent) => agent.status === "blocked" || agent.status === "stale",
+  ).length;
+
+  return (
+    <>
+      <FigureStrip
+        label="Fleet summary"
+        figures={[
+          {
+            label: "Shown",
+            value: items.length,
+            hint: `of ${String(list.total)} total`,
+          },
+          {
+            label: "Live",
+            value: liveCount,
+            severity: liveCount > 0 ? "ok" : "unknown",
+          },
+          { label: "Machines", value: groups.length },
+          {
+            label: "Blocked / stale",
+            value: attentionCount,
+            severity: attentionCount > 0 ? "warning" : "ok",
+          },
+        ]}
+      />
+      {note === null ? null : (
+        <State
+          kind="empty"
+          action={
+            hasFilters && items.length === 0 ? (
+              <Button onClick={onClearFilters}>Clear filters</Button>
+            ) : undefined
+          }
+        >
+          {note}
+        </State>
+      )}
+      {items.length === 0 ? null : groupBy === "machine" ? (
+        groups.map(({ group, agents }) => (
+          <Section
+            key={group}
+            title={formatMachineGroupLabel(group)}
+            count={agents.length}
+          >
+            <AgentRowsList
+              agents={agents}
+              list={list}
+              currentKey={currentKey}
+              onSelectKey={onSelectKey}
+            />
+          </Section>
+        ))
+      ) : (
+        <Section title="Agents" count={items.length}>
+          <AgentRowsList
+            agents={items}
+            list={list}
+            currentKey={currentKey}
+            onSelectKey={onSelectKey}
+          />
+        </Section>
+      )}
+    </>
   );
 }

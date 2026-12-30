@@ -10,12 +10,20 @@ import {
   QueryErrorState,
 } from "@shepherdjerred/agents/ui";
 import { useRouteSearch } from "@shepherdjerred/console-client";
-import { FigureStrip, Section, State } from "@shepherdjerred/console-ui";
+import {
+  Button,
+  CopyButton,
+  isEditableTarget,
+  RelativeTime,
+  State,
+  useRowNavigation,
+} from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { RefreshCwIcon } from "lucide-react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { useHubGraphsEnabled } from "#client/platform/hub-graphs.ts";
@@ -27,8 +35,12 @@ import {
   type AgentsFleetSearch,
 } from "./api.ts";
 import { HubDispatchStrip } from "./dispatch-strip.tsx";
-import { HubAgentRow } from "./fleet-row.tsx";
-import { FleetFilterToolbar, type InitiatorCounts } from "./fleet-toolbar.tsx";
+import { FleetResultsBody } from "./fleet-row.tsx";
+import {
+  countActiveFilters,
+  FleetFilterToolbar,
+  type InitiatorCounts,
+} from "./fleet-toolbar.tsx";
 import { HubOrphansSection } from "./orphans-section.tsx";
 import "./agents.css";
 
@@ -40,20 +52,68 @@ const HUB_AGENT_VIEWS = [
   { to: "/llm", label: "LLM Console" },
 ] as const;
 
+export function buildFleetLsCommand(search: AgentsFleetSearch): string {
+  const parts = ["toolkit", "agent", "ls"];
+  if ((search.scope ?? "live") === "live" && search.status === undefined) {
+    parts.push("--active");
+  }
+  if (search.machine !== undefined) {
+    parts.push("--machine", search.machine);
+  }
+  if (search.harness !== undefined) {
+    parts.push("--harness", search.harness);
+  }
+  parts.push("--json");
+  return parts.join(" ");
+}
+
+function shouldFocusSearch(event: KeyboardEvent): boolean {
+  const modified = event.ctrlKey || event.metaKey || event.altKey;
+  return (
+    event.key === "/" &&
+    !event.defaultPrevented &&
+    !modified &&
+    !isEditableTarget(event.target)
+  );
+}
+
 export function HubAgentsShell({
   title,
   tabs,
+  meta,
+  actions,
   children,
 }: {
   readonly title: string;
   readonly tabs?: ReactNode;
+  readonly meta?: ReactNode;
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
 }): React.JSX.Element {
   const graphsEnabled = useHubGraphsEnabled();
+  const mainRef = useCallback((container: HTMLElement | null) => {
+    if (container === null) return;
+    const listener = (event: KeyboardEvent): void => {
+      if (!shouldFocusSearch(event)) return;
+      const input = container.querySelector<HTMLInputElement>(
+        'input[type="search"]',
+      );
+      if (input === null) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    };
+    container.ownerDocument.addEventListener("keydown", listener);
+    return () => {
+      container.ownerDocument.removeEventListener("keydown", listener);
+    };
+  }, []);
   return (
-    <main className="hub-agents-page">
+    <main ref={mainRef} className="hub-agents-page">
       <title>{`${title} · Hub`}</title>
-      <PageHeading title={title} tabs={tabs} />
+      <PageHeading title={title} tabs={tabs} meta={meta}>
+        {actions}
+      </PageHeading>
       <nav aria-label="Agents views" className="hub-agents-nav">
         {HUB_AGENT_VIEWS.filter(
           (view) => graphsEnabled || view.to !== "/agents/graph",
@@ -131,6 +191,8 @@ function useInitiatorCounts(
 export function AgentsFleetPageView(): React.JSX.Element {
   const search = useRouteSearch(agentsFleetSearch);
   const navigate = useNavigate();
+  const listWrapRef = useRef<HTMLDivElement | null>(null);
+  const [currentKey, setCurrentKey] = useState<string | undefined>(undefined);
 
   const scope = search.scope ?? "live";
   const groupBy = search.groupBy ?? "machine";
@@ -159,7 +221,67 @@ export function AgentsFleetPageView(): React.JSX.Element {
     });
   }
 
+  function clearFilters(): void {
+    updateSearch({
+      machine: undefined,
+      harness: undefined,
+      status: undefined,
+      initiator: undefined,
+      q: undefined,
+    });
+  }
+
   const initiatorCounts = useInitiatorCounts(search);
+  const visibleItems = filterByMachine(
+    listQuery.data?.items ?? [],
+    search.machine,
+  );
+  const orderedKeys =
+    groupBy === "machine"
+      ? groupAgentsByMachine(visibleItems).flatMap(({ agents }) =>
+          agents.map((agent) => agent.key),
+        )
+      : visibleItems.map((agent) => agent.key);
+
+  const navRef = useRowNavigation({
+    keys: orderedKeys,
+    current: currentKey,
+    onChange: useCallback((key: string) => {
+      setCurrentKey(key);
+      const rows =
+        listWrapRef.current?.querySelectorAll<HTMLLIElement>(
+          "li[data-agent-key]",
+        );
+      if (rows === undefined) return;
+      for (const row of rows) {
+        if (row.dataset["agentKey"] === key) {
+          row.scrollIntoView({ block: "nearest" });
+          break;
+        }
+      }
+    }, []),
+    onOpen: useCallback(
+      (key: string) => {
+        void navigate({
+          to: "/agents/$key",
+          params: { key },
+          search: { tab: "overview" },
+        });
+      },
+      [navigate],
+    ),
+  });
+
+  const setListContainerRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      listWrapRef.current = node;
+      return navRef(node);
+    },
+    [navRef],
+  );
+
+  const cliCommand = buildFleetLsCommand(search);
+  const hasFilters = countActiveFilters(search) > 0;
 
   return (
     <HubAgentsShell
@@ -175,6 +297,27 @@ export function AgentsFleetPageView(): React.JSX.Element {
           }}
         />
       }
+      meta={
+        listQuery.dataUpdatedAt > 0 ? (
+          <>
+            Updated <RelativeTime value={listQuery.dataUpdatedAt} />
+          </>
+        ) : undefined
+      }
+      actions={
+        <span className="hub-agents-chips">
+          <CopyButton text={cliCommand} label="Copy CLI" variant="text" />
+          <Button
+            onClick={() => {
+              void listQuery.refetch();
+            }}
+            aria-label="Refresh agent fleet"
+          >
+            <RefreshCwIcon size={14} aria-hidden="true" />
+            Refresh
+          </Button>
+        </span>
+      }
     >
       <FleetFilterToolbar
         search={search}
@@ -187,97 +330,44 @@ export function AgentsFleetPageView(): React.JSX.Element {
 
       <HubDispatchStrip />
 
-      <LoadingBlock
-        values={{ list: Loaded.fromQuery(listQuery, ["fleet"]) }}
-        fallback={<State kind="loading">Loading agent fleet…</State>}
-        renderError={(errors) => (
-          <QueryErrorState
-            message={`Unable to load agents: ${Loaded.messageOf(errors[0].error)}`}
-            onRetry={() => {
-              void listQuery.refetch();
-            }}
-          />
-        )}
-      >
-        {({ list }, meta) => {
-          const items = filterByMachine(list.items, search.machine);
-          const groups = groupAgentsByMachine(items);
-          const note = filterNote(search.machine, {
-            matches: items.length,
-            loaded: list.items.length,
-            total: list.total,
-          });
-          const liveCount = items.filter(
-            (agent) =>
-              agent.status === "active" ||
-              agent.status === "idle" ||
-              agent.status === "blocked",
-          ).length;
-          const attentionCount = items.filter(
-            (agent) => agent.status === "blocked" || agent.status === "stale",
-          ).length;
-
-          const renderAgentRows = (
-            agents: readonly (typeof items)[number][],
-          ) => (
-            <ul className="hub-agents-list">
-              {agents.map((agent) => (
-                <HubAgentRow
-                  key={agent.key}
-                  agent={agent}
-                  counts={list.countsByKey[agent.key]}
-                  priority={list.prioritiesByKey[agent.key]}
-                  topLinks={list.topLinksByKey[agent.key]}
-                  usage={list.usageByKey[agent.key]}
+      <div ref={setListContainerRef}>
+        <LoadingBlock
+          values={{ list: Loaded.fromQuery(listQuery, ["fleet"]) }}
+          fallback={<State kind="loading">Loading agent fleet…</State>}
+          renderError={(errors) => (
+            <QueryErrorState
+              message={`Unable to load agents: ${Loaded.messageOf(errors[0].error)}`}
+              onRetry={() => {
+                void listQuery.refetch();
+              }}
+            />
+          )}
+        >
+          {({ list }, meta) => {
+            const items = filterByMachine(list.items, search.machine);
+            const note = filterNote(search.machine, {
+              matches: items.length,
+              loaded: list.items.length,
+              total: list.total,
+            });
+            return (
+              <>
+                <StaleNotice errors={meta.errors} label="Agents fleet" />
+                <FleetResultsBody
+                  list={list}
+                  items={items}
+                  groupBy={groupBy}
+                  note={note}
+                  hasFilters={hasFilters}
+                  currentKey={currentKey}
+                  onSelectKey={setCurrentKey}
+                  onClearFilters={clearFilters}
                 />
-              ))}
-            </ul>
-          );
-
-          return (
-            <>
-              <StaleNotice errors={meta.errors} label="Agents fleet" />
-              <FigureStrip
-                label="Fleet summary"
-                figures={[
-                  {
-                    label: "Shown",
-                    value: items.length,
-                    hint: `of ${String(list.total)} total`,
-                  },
-                  {
-                    label: "Live",
-                    value: liveCount,
-                    severity: liveCount > 0 ? "ok" : "unknown",
-                  },
-                  { label: "Machines", value: groups.length },
-                  {
-                    label: "Blocked / stale",
-                    value: attentionCount,
-                    severity: attentionCount > 0 ? "warning" : "ok",
-                  },
-                ]}
-              />
-              {note === null ? null : <State kind="empty">{note}</State>}
-              {items.length === 0 ? null : groupBy === "machine" ? (
-                groups.map(({ group, agents }) => (
-                  <Section
-                    key={group}
-                    title={formatMachineGroupLabel(group)}
-                    count={agents.length}
-                  >
-                    {renderAgentRows(agents)}
-                  </Section>
-                ))
-              ) : (
-                <Section title="Agents" count={items.length}>
-                  {renderAgentRows(items)}
-                </Section>
-              )}
-            </>
-          );
-        }}
-      </LoadingBlock>
+              </>
+            );
+          }}
+        </LoadingBlock>
+      </div>
       <HubOrphansSection />
     </HubAgentsShell>
   );

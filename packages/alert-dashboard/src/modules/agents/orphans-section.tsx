@@ -4,7 +4,7 @@ import type {
 } from "@shepherdjerred/agents/contract";
 import { AGENT_STATUS_LABEL } from "@shepherdjerred/agents/format";
 import { QueryErrorState } from "@shepherdjerred/agents/ui";
-import { Chip, Section, State } from "@shepherdjerred/console-ui";
+import { Chip, CopyButton, Section, State } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -80,7 +80,18 @@ function WorktreeOrphanList({
   readonly items: readonly WorktreeOrphan[];
 }): React.JSX.Element {
   return (
-    <Section title="Worktrees" headingLevel={3} count={items.length}>
+    <Section
+      title="Worktrees"
+      headingLevel={3}
+      count={items.length}
+      actions={
+        <CopyButton
+          text="toolkit agent orphans --kind worktree --json"
+          label="Copy CLI"
+          variant="text"
+        />
+      }
+    >
       {items.length === 0 ? (
         <State kind="empty">No orphan worktrees.</State>
       ) : (
@@ -93,6 +104,10 @@ function WorktreeOrphanList({
               <div className="hub-agents-row-head">
                 <div className="hub-agents-identity">
                   <code className="hub-agents-key">{item.path}</code>
+                  <CopyButton
+                    text={item.path}
+                    label={`Copy path ${item.path}`}
+                  />
                   <Chip>{item.hostname}</Chip>
                   <OwningAgentLink agentKey={item.agentKey} />
                 </div>
