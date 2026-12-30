@@ -339,3 +339,99 @@ async fn refreshes_budget_utilization_ratios_and_clears_stale_series()
     pipeline.finish(TELEMETRY_LIMIT).await;
     Ok(())
 }
+
+async fn seed_virtual_key_budget(
+    store: &MemoryStore,
+    index: usize,
+    spend_usd: f64,
+) -> Result<(), GatewayError> {
+    use crate::attribution::{NewSpendEvent, build_spend_event};
+    use crate::types::CreateVirtualKeyInput;
+
+    let name = format!("vk-{index:03}");
+    let key = store
+        .create_virtual_key(
+            CreateVirtualKeyInput {
+                name: name.clone(),
+                workload: "test".to_owned(),
+                owner: "jerred".to_owned(),
+                ..Default::default()
+            },
+            format!("gw_{index:03}"),
+            format!("hash_{index:03}"),
+        )
+        .await?;
+    store
+        .upsert_budget(key.id, BudgetPeriod::Daily, None, 10.0)
+        .await?;
+    if spend_usd > 0.0 {
+        store
+            .record_spend(build_spend_event(NewSpendEvent {
+                caller: &CallerContext {
+                    virtual_key_id: Some(key.id),
+                    caller: name,
+                    host: "cluster".to_owned(),
+                    ..Default::default()
+                },
+                trace_id: None,
+                billing_mode: BillingMode::Api,
+                provider: Provider::Openai,
+                model: "gpt-6-luna".to_owned(),
+                usage: NormalizedUsage::default(),
+                cost_usd: spend_usd,
+                cost_basis: Some(CostBasis::Catalog),
+                status_code: 200,
+                duration_ms: 100,
+                created_at: Utc::now(),
+            }))
+            .await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn budget_utilization_isolates_caller_limiter_and_takes_max_on_overflow()
+-> Result<(), Box<dyn std::error::Error>> {
+    let store = Arc::new(MemoryStore::new());
+    let pipeline = test_pipeline(store.clone())?;
+
+    // Saturate the request-caller label limiter (256 slots) before scraping budgets.
+    for i in 0..260 {
+        pipeline.metrics().record_budget_rejected(
+            &format!("ephemeral-caller-{i}"),
+            Provider::Openai,
+            RejectionReason::BudgetDaily,
+        );
+    }
+
+    // First add 256 virtual keys and scrape so `budget_targets` fills all 256 slots cleanly,
+    // proving request callers did not crowd out configured virtual-key budget targets.
+    for i in 0..256 {
+        seed_virtual_key_budget(&store, i, if i == 0 { 2.5 } else { 0.0 }).await?;
+    }
+
+    let first = pipeline.scrape_metrics().await?;
+    assert!(
+        first.contains(
+            r#"gateway_budget_utilization_ratio{scope="virtual_key",target="vk-000",period="daily"} 0.25"#
+        ),
+        "virtual key target must not be crowded out by request callers"
+    );
+
+    // Add two more keys that deterministically overflow into `target="other"` with ratios
+    // 0.95 and 0.1; the aggregated gauge must keep the maximum ratio regardless of iteration order.
+    for (i, spend) in [(256, 9.5), (257, 1.0)] {
+        seed_virtual_key_budget(&store, i, spend).await?;
+    }
+
+    let second = pipeline.scrape_metrics().await?;
+    assert!(
+        second.contains(
+            r#"gateway_budget_utilization_ratio{scope="virtual_key",target="other",period="daily"} 0.95"#
+        ),
+        "overflowing virtual keys must aggregate by max ratio: {second}"
+    );
+
+    pipeline.finish(TELEMETRY_LIMIT).await;
+    Ok(())
+}

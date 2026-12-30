@@ -318,6 +318,151 @@ describe("categorization throttle backoff", () => {
   });
 });
 
+describe("categorization throttle backoff edge cases", () => {
+  test("continues exponential backoff without resetting when probe succeeds but drain throttles", async () => {
+    let clockMs = Date.parse("2026-12-30T00:00:00.000Z");
+    let phase: "throttle-all" | "probe-ok-then-throttle" = "throttle-all";
+    let probeCalls = 0;
+
+    const { categorizer, evaluate, reportError } = setup({
+      now: () => new Date(clockMs),
+      evaluate: (input) => {
+        if (phase === "throttle-all") {
+          return Promise.reject(createThrottleError());
+        }
+        probeCalls += 1;
+        if (probeCalls === 1) {
+          return fixtureEvaluator(input);
+        }
+        return Promise.reject(createThrottleError());
+      },
+    });
+
+    // Cycle 1 engages 5m backoff (consecutiveCycles = 1).
+    const first = await categorizer.runCycle();
+    expect(first.skippedByBackoff).toBe(true);
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    // After 5m, probe story 1 succeeds, then drain hits throttling.
+    // Must continue progression to 10m (consecutiveCycles = 2), NOT reset to 5m.
+    clockMs += INITIAL_THROTTLE_BACKOFF_MS;
+    phase = "probe-ok-then-throttle";
+    const partial = await categorizer.runCycle();
+    expect(partial.skippedByBackoff).toBe(true);
+    expect(partial.evaluatedStories).toBe(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+
+    // At +6m (past 5m but within 10m), cycle must still be backed off.
+    const callsAfterPartial = evaluate.mock.calls.length;
+    clockMs += INITIAL_THROTTLE_BACKOFF_MS + 60_000;
+    const stillBackedOff = await categorizer.runCycle();
+    expect(stillBackedOff.skippedByBackoff).toBe(true);
+    expect(stillBackedOff.scannedStories).toBe(0);
+    expect(evaluate.mock.calls.length).toBe(callsAfterPartial);
+  });
+
+  test("stays in probe mode if a probe cycle ends before any LLM evaluation succeeds", async () => {
+    let clockMs = Date.parse("2026-12-30T00:00:00.000Z");
+    let throttled = false;
+
+    const { categorizer, evaluate, metrics, store } = setup({
+      now: () => new Date(clockMs),
+      evaluate: (input) =>
+        throttled
+          ? Promise.reject(createThrottleError())
+          : fixtureEvaluator(input),
+    });
+
+    // Score all current stories so subsequent cycles have nothing to evaluate.
+    await categorizer.runCycle();
+
+    // Add a custom rule and throttle on the next cycle to enter 5m backoff.
+    const alice = await account(store);
+    const rule = await store.createCustomCategoryRule(alice.id, {
+      name: "Compilers",
+      promptText: "compilers",
+    });
+    throttled = true;
+    const engaged = await categorizer.runCycle();
+    expect(engaged.skippedByBackoff).toBe(true);
+
+    // Delete the rule so the probe cycle finds zero missing predicates to evaluate.
+    await store.deleteCustomCategoryRule(alice.id, rule.id);
+    clockMs += INITIAL_THROTTLE_BACKOFF_MS;
+    const emptyProbe = await categorizer.runCycle();
+    expect(emptyProbe.evaluatedStories).toBe(0);
+    expect(await metrics.register.metrics()).toContain(
+      'orange_categorization_backoff_active{service="orange"} 1',
+    );
+
+    // Add another rule; next cycle must still probe with a single call, not full concurrency.
+    await store.createCustomCategoryRule(alice.id, {
+      name: "OS",
+      promptText: "operating systems",
+    });
+    const callsBeforeNextProbe = evaluate.mock.calls.length;
+    const stillProbing = await categorizer.runCycle();
+    expect(stillProbing.skippedByBackoff).toBe(true);
+    expect(evaluate.mock.calls.length).toBe(callsBeforeNextProbe + 1);
+  });
+
+  test("concurrent backfill worker success after a throttled sibling does not clear backoff", async () => {
+    const clockMs = Date.parse("2026-12-30T00:00:00.000Z");
+    let releaseSlowWorker: (() => void) | undefined;
+    const slowWorkerGate = new Promise<void>((resolve) => {
+      releaseSlowWorker = resolve;
+    });
+    let markSlowStarted: (() => void) | undefined;
+    const slowWorkerStarted = new Promise<void>((resolve) => {
+      markSlowStarted = resolve;
+    });
+    let markThrottled: (() => void) | undefined;
+    const siblingThrottled = new Promise<void>((resolve) => {
+      markThrottled = resolve;
+    });
+    let backfillEvalIndex = 0;
+    let inBackfill = false;
+
+    const { categorizer, evaluate, reportError, store } = setup({
+      now: () => new Date(clockMs),
+      evaluate: async (input) => {
+        if (!inBackfill) return fixtureEvaluator(input);
+        backfillEvalIndex += 1;
+        if (backfillEvalIndex === 1) {
+          markSlowStarted?.();
+          await slowWorkerGate;
+          return fixtureEvaluator(input);
+        }
+        throw createThrottleError();
+      },
+    });
+    reportError.mockImplementationOnce(() => {
+      markThrottled?.();
+    });
+
+    await categorizer.runCycle();
+    const alice = await account(store);
+    const rule = await store.createCustomCategoryRule(alice.id, {
+      name: "Distributed",
+      promptText: "distributed systems",
+    });
+
+    inBackfill = true;
+    expect(await categorizer.backfillRule(alice.id, rule)).toBe("started");
+    await Promise.all([slowWorkerStarted, siblingThrottled]);
+    // Now let the slower in-flight worker resolve successfully.
+    releaseSlowWorker?.();
+    await categorizer.idle();
+
+    // Backoff engaged by worker 2 must remain active for the next cycle.
+    const callsAfterBackfill = evaluate.mock.calls.length;
+    const nextCycle = await categorizer.runCycle();
+    expect(nextCycle.skippedByBackoff).toBe(true);
+    expect(nextCycle.scannedStories).toBe(0);
+    expect(evaluate.mock.calls.length).toBe(callsAfterBackfill);
+  });
+});
+
 describe("custom category backfill", () => {
   test("scores recent stories at once, up to three times an hour", async () => {
     const { categorizer, store } = setup();

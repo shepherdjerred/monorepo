@@ -224,7 +224,6 @@ async function executeCycle(
         drainRemaining: (rest) => forEachUntil(rest, shouldStop, processStory),
         hasEvaluated: () => cycle.evaluated > 0,
         isThrottled: () => cycle.throttled,
-        hasFailures: () => failures.length > 0,
         onRecovered: backoff.reset,
       })
     : forEachUntil(stories, shouldStop, processStory));
@@ -266,7 +265,11 @@ async function runRuleBackfill(
   const state = { stopped: false, throttled: false };
   await forEachUntil(
     [...enrichments.values()],
-    () => ctx.isStopping() || state.stopped || state.throttled,
+    () =>
+      ctx.isStopping() ||
+      state.stopped ||
+      state.throttled ||
+      ctx.backoff.isBackedOff(ctx.now().getTime()),
     async (enrichment) => {
       try {
         await ctx.scorer.scoreStory(
@@ -274,14 +277,18 @@ async function runRuleBackfill(
           enrichment,
           missingFor(enrichment.hnItemId),
         );
-        ctx.backoff.reset();
         const budget = await ctx.spendStatus();
         state.stopped ||= budget.customPaused;
       } catch (error) {
         if (isThrottledError(error)) {
           const firstInBackfill = !state.throttled;
           state.throttled = true;
-          if (firstInBackfill && ctx.backoff.engage(ctx.now().getTime())) {
+          const nowMs = ctx.now().getTime();
+          if (
+            firstInBackfill &&
+            !ctx.backoff.isBackedOff(nowMs) &&
+            ctx.backoff.engage(nowMs)
+          ) {
             ctx.deps.reportError(error);
           }
           return;
@@ -349,7 +356,8 @@ export function createCategorizer(deps: CategorizerDeps): Categorizer {
         !enabled ||
         !customEnabled ||
         budget.customPaused ||
-        backoff.isBackedOff(nowMs)
+        backoff.isBackedOff(nowMs) ||
+        backoff.isProbing()
       ) {
         return "paused";
       }

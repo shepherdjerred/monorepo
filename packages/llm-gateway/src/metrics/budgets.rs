@@ -39,15 +39,23 @@ impl GatewayMetrics {
     }
 
     fn replace_budget_utilizations(&self, samples: Vec<BudgetUtilizationSample>) {
-        let mut active = HashSet::with_capacity(samples.len());
+        let mut aggregated: HashMap<BudgetUtilizationLabels, f64> =
+            HashMap::with_capacity(samples.len());
         for sample in samples {
             if !sample.ratio.is_finite() || sample.ratio < 0.0 {
                 continue;
             }
             let labels = self.budget_utilization_label(sample.scope, &sample.target, sample.period);
+            aggregated
+                .entry(labels)
+                .and_modify(|existing| *existing = existing.max(sample.ratio))
+                .or_insert(sample.ratio);
+        }
+        let mut active = HashSet::with_capacity(aggregated.len());
+        for (labels, ratio) in aggregated {
             self.budget_utilization_ratio
                 .get_or_create(&labels)
-                .set(sample.ratio);
+                .set(ratio);
             active.insert(labels);
         }
         let mut tracked = self
@@ -67,7 +75,7 @@ impl GatewayMetrics {
         period: BudgetPeriod,
     ) -> BudgetUtilizationLabels {
         let target = match scope {
-            BudgetScope::VirtualKey => self.callers.bound(target, true),
+            BudgetScope::VirtualKey => self.budget_targets.bound(target, true),
             BudgetScope::Provider | BudgetScope::Global => non_empty_label(target),
         };
         BudgetUtilizationLabels {

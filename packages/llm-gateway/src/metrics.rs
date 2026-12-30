@@ -62,6 +62,7 @@ pub struct GatewayMetrics {
     body_cuts: BodyCuts,
     models: LabelLimiter,
     callers: LabelLimiter,
+    budget_targets: LabelLimiter,
     tiers: LabelLimiter,
 }
 
@@ -196,6 +197,7 @@ impl GatewayMetrics {
             body_cuts,
             models: LabelLimiter::default(),
             callers: LabelLimiter::default(),
+            budget_targets: LabelLimiter::default(),
             tiers: LabelLimiter::default(),
         }
     }

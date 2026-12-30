@@ -57,6 +57,8 @@ export function createThrottleBackoff(metrics: HnMetrics): ThrottleBackoff {
 /**
  * Half-open probe: evaluates stories serially until one succeeds (then drains
  * the rest concurrently) or throttling re-engages after a single probe request.
+ * Recovery is declared only after at least one story is evaluated and the
+ * probe-and-drain pass finishes without throttling.
  */
 export async function runProbeThenDrain(input: {
   readonly stories: readonly UpstreamStory[];
@@ -65,7 +67,6 @@ export async function runProbeThenDrain(input: {
   readonly drainRemaining: (stories: readonly UpstreamStory[]) => Promise<void>;
   readonly hasEvaluated: () => boolean;
   readonly isThrottled: () => boolean;
-  readonly hasFailures: () => boolean;
   readonly onRecovered: () => void;
 }): Promise<void> {
   let nextIndex = 0;
@@ -75,16 +76,12 @@ export async function runProbeThenDrain(input: {
     if (story === undefined) break;
     await input.processStory(story);
     if (!input.isThrottled() && input.hasEvaluated()) {
-      input.onRecovered();
       break;
     }
   }
-  if (input.isThrottled()) return;
-  if (input.hasEvaluated()) {
-    await input.drainRemaining(input.stories.slice(nextIndex));
-    return;
-  }
-  if (!input.hasFailures()) {
+  if (input.isThrottled() || !input.hasEvaluated()) return;
+  await input.drainRemaining(input.stories.slice(nextIndex));
+  if (!input.isThrottled()) {
     input.onRecovered();
   }
 }
