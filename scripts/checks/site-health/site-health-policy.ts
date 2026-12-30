@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PUBLIC_DYNAMIC_SITE_POLICIES } from "./public-dynamic-sites.ts";
 
 export const PublicStaticSitePolicySchema = z.strictObject({
   kind: z.literal("public-static"),
@@ -321,27 +322,7 @@ export const SITE_HEALTH_POLICY: readonly SiteHealthPolicyEntry[] =
       manifest: "/site.webmanifest",
     },
 
-    // Public dynamic sites
-    {
-      kind: "public-dynamic",
-      hostname: "ts-mc.net",
-      packageDir: "packages/storm-forum",
-      robotsTxt: true,
-      sitemap: "/sitemap.xml",
-      cspRequired: true,
-      real404: true,
-      changePasswordWellKnown: true,
-    },
-    {
-      kind: "public-dynamic",
-      hostname: "stats.ts-mc.net",
-      packageDir: "packages/storm-stats",
-      robotsTxt: true,
-      sitemap: null,
-      cspRequired: true,
-      real404: true,
-      changePasswordWellKnown: false,
-    },
+    ...PUBLIC_DYNAMIC_SITE_POLICIES,
 
     // Hidden static sites
     {

@@ -1631,7 +1631,7 @@
     "scripts/checks/site-health/check-built-site-health.ts": 494,
     "scripts/checks/site-health/check-site-health-infra.ts": 427,
     "scripts/checks/site-health/check-site-health-sources.ts": 472,
-    "scripts/checks/site-health/site-health-policy.ts": 449,
+    "scripts/checks/site-health/site-health-policy.ts": 431,
     "scripts/checks/web/check-react-suspense.ts": 447,
     "scripts/ci/merge-guard/impact-model.ts": 498,
     "scripts/ci/merge-guard/measure-merge-guard-impact.ts": 424,
