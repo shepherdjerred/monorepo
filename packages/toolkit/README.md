@@ -617,6 +617,25 @@ dry-run (`dryRun: true`); pass `--execute` (or `--no-dry-run`) to apply the
 mutation, and provide the dedicated Bearer token in `CHARTS_YANK_TOKEN`
 (separate from the upload Basic Auth credential).
 
+## CI Cache
+
+`toolkit ci-cache` inspects and purges namespaces in `@shepherdjerred/ci-cache`.
+The service URL resolves from `--url`, then `CI_CACHE_URL`, defaulting to
+`https://ci-cache.tailnet-1a49.ts.net`.
+
+```bash
+toolkit ci-cache summary [--json]
+toolkit ci-cache namespaces [--json]
+toolkit ci-cache entries [--namespace <ns>] [--sort largest|recent] [--limit <n>] [--json]
+toolkit ci-cache purge <NAMESPACE> [--batch-size <n>] [--execute] [--confirm-namespace <ns>] [--json]
+```
+
+Every subcommand accepts `--url` and `--json`. `purge` defaults to dry-run
+(`dryRun: true`), rejects wildcard namespaces (`*` or `all`), requires
+`TURBO_TOKEN` as `Authorization: Bearer`, and requires
+`--confirm-namespace <NAMESPACE>` matching `<NAMESPACE>` when `--execute` is
+passed.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,
