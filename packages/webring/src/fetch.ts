@@ -5,6 +5,7 @@ import {
   type Source,
   type ResultEntry,
   FeedEntrySchema,
+  isHttpUrl,
   type Configuration,
 } from "./types.ts";
 import * as R from "remeda";
@@ -128,6 +129,9 @@ export async function fetch(
   const parser = new Parser();
 
   try {
+    if (!isHttpUrl(source.url)) {
+      throw new Error("Source URL must use http:// or https:// scheme");
+    }
     const feed = await parser.parseURL(source.url);
 
     const firstItem = R.pipe(
@@ -165,7 +169,12 @@ export async function fetch(
                     const href = attribs["href"];
                     if (href !== undefined) {
                       try {
-                        attribs["href"] = new URL(href, firstItem.link).href;
+                        const resolved = new URL(href, firstItem.link).href;
+                        if (isHttpUrl(resolved)) {
+                          attribs["href"] = resolved;
+                        } else {
+                          delete attribs["href"];
+                        }
                       } catch {
                         // A malformed external link must not discard the post.
                         delete attribs["href"];

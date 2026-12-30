@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "vitest";
-import type { Configuration } from "./types.ts";
+import { FeedEntrySchema, SourceSchema, type Configuration } from "./types.ts";
 import { run } from "./index.ts";
 import { tmpdir } from "node:os";
 import { mkdtemp } from "node:fs/promises";
@@ -37,6 +37,16 @@ const server = Bun.serve({
           <item><title>Emoji</title><link>${url.origin}/posts/latest/</link>
           <pubDate>Fri, 02 Oct 2026 00:00:00 GMT</pubDate>
           <description>${"a".repeat(9)}😀🇯🇵 tail</description>
+          </item></channel></rss>`,
+        { headers: { "Content-Type": "application/rss+xml" } },
+      );
+    }
+    if (url.pathname === "/unsafe-link.xml") {
+      return new Response(
+        `<rss version="2.0"><channel><title>Unsafe</title>
+          <item><title>XSS</title><link>javascript:alert(1)</link>
+          <pubDate>Fri, 02 Oct 2026 00:00:00 GMT</pubDate>
+          <description>hello</description>
           </item></channel></rss>`,
         { headers: { "Content-Type": "application/rss+xml" } },
       );
@@ -162,6 +172,52 @@ test("it should fetch an RSS feed with caching", async () => {
   const result = await run(config);
   const string = normalizeSnapshotPorts(result);
   expect(string).toMatchSnapshot();
+});
+
+test("rejects non-http(s) URL schemes in sources and feed entries", async () => {
+  const unsafeUrls = [
+    ["javascript", "alert(1)"].join(":"),
+    ["JAVASCRIPT", "alert(1)"].join(":"),
+    "data:text/html,<script>alert(1)</script>",
+    "file:///etc/passwd",
+  ];
+  for (const url of unsafeUrls) {
+    expect(SourceSchema.safeParse({ title: "Bad", url }).success).toBe(false);
+    expect(
+      FeedEntrySchema.safeParse({
+        title: "Bad",
+        link: url,
+        pubDate: "Fri, 02 Oct 2026 00:00:00 GMT",
+      }).success,
+    ).toBe(false);
+  }
+
+  for (const url of ["https://example.com/feed.xml", "http://example.com/"]) {
+    expect(SourceSchema.safeParse({ title: "Good", url }).success).toBe(true);
+    expect(
+      FeedEntrySchema.safeParse({
+        title: "Good",
+        link: url,
+        pubDate: "Fri, 02 Oct 2026 00:00:00 GMT",
+      }).success,
+    ).toBe(true);
+  }
+
+  const unsafeFeedResult = await run({
+    sources: [{ title: "Unsafe", url: createUrl("unsafe-link.xml") }],
+    number: 1,
+    truncate: 300,
+  });
+  expect(unsafeFeedResult).toHaveLength(0);
+
+  const unsafeSourceResult = await run({
+    sources: [
+      { title: "Bad source", url: ["javascript", "alert(1)"].join(":") },
+    ],
+    number: 1,
+    truncate: 300,
+  });
+  expect(unsafeSourceResult).toHaveLength(0);
 });
 
 // https://sdorra.dev/posts/2024-02-12-vitest-tmpdir

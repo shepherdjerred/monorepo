@@ -17,7 +17,7 @@ import {
   type NormalizedBalance,
   type NormalizedTransaction,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
-import { fetchAndParseJson } from "./http.ts";
+import { assertSafeHttpsUrl, fetchAndParseJson } from "./http.ts";
 
 const ADAPTER_KEY = "simplefin";
 
@@ -77,15 +77,11 @@ function parseAccessUrl(accessUrl: string): {
   readonly baseUrl: string;
   readonly authHeader: string;
 } {
-  let parsed: URL;
-  try {
-    parsed = new URL(accessUrl);
-  } catch {
-    throw new ConnectorAuthError("needs_auth", {
-      adapterKey: ADAPTER_KEY,
-      message: "Invalid SimpleFIN access URL",
-    });
-  }
+  const parsed = assertSafeHttpsUrl({
+    rawUrl: accessUrl,
+    adapterKey: ADAPTER_KEY,
+    endpoint: "parseAccessUrl",
+  });
   const username = decodeURIComponent(parsed.username);
   const password = decodeURIComponent(parsed.password);
   if (username === "" || password === "") {
@@ -113,15 +109,16 @@ export async function claimSetupToken(
   const claimUrl = Buffer.from(setupToken.trim(), "base64")
     .toString("utf8")
     .trim();
-  if (!claimUrl.startsWith("https://") && !claimUrl.startsWith("http://")) {
-    throw new ConnectorAuthError("needs_auth", {
-      adapterKey: ADAPTER_KEY,
-      endpoint: "claimSetupToken",
-      message: "Decoded SimpleFIN setup token is not a valid HTTP(S) claim URL",
-    });
-  }
+  assertSafeHttpsUrl({
+    rawUrl: claimUrl,
+    adapterKey: ADAPTER_KEY,
+    endpoint: "claimSetupToken",
+  });
 
-  const response = await fetchImpl(claimUrl, { method: "POST" });
+  const response = await fetchImpl(claimUrl, {
+    method: "POST",
+    redirect: "error",
+  });
   if (response.status === 401 || response.status === 403) {
     throw new ConnectorAuthError("needs_auth", {
       adapterKey: ADAPTER_KEY,

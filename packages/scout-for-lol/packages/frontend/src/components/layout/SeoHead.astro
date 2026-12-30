@@ -32,6 +32,12 @@ type Props = {
 const { title, description, image, noindex = false, jsonLd } = Astro.props;
 const extraSchemas =
   jsonLd === undefined ? [] : Array.isArray(jsonLd) ? jsonLd : [jsonLd];
+const serializeJsonLd = (value: unknown): string =>
+  JSON.stringify(value)
+    .replaceAll("<", String.raw`\u003c`)
+    .replaceAll(">", String.raw`\u003e`)
+    .replaceAll("\u{2028}", String.raw`\u2028`)
+    .replaceAll("\u{2029}", String.raw`\u2029`);
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 
@@ -121,7 +127,7 @@ const structuredData = {
   <script
     is:inline
     type="application/ld+json"
-    set:html={JSON.stringify(structuredData)}
+    set:html={serializeJsonLd(structuredData)}
   ></script>
 )}
 {!noindex &&
@@ -129,6 +135,6 @@ const structuredData = {
     <script
       is:inline
       type="application/ld+json"
-      set:html={JSON.stringify(schema)}
+      set:html={serializeJsonLd(schema)}
     ></script>
   ))}
