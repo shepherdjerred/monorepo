@@ -16,6 +16,7 @@ export const VERIFY_TASKS = [
   "check-large-change",
   "check-react-suspense",
   "check-floating-deps",
+  "check-dep-alignment",
   "check-patched-deps",
   "check-ci-env",
   "check-ci-admission-budget",

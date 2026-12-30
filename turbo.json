@@ -409,10 +409,21 @@
         "scripts/checks/deps/check-floating-deps.ts"
       ]
     },
+    "//#check-dep-alignment": {
+      "inputs": [
+        "package.json",
+        "packages/**/package.json",
+        "scripts/package.json",
+        "config/dep-alignment-baseline.json",
+        "!**/node_modules/**",
+        "scripts/checks/deps/check-dep-alignment.ts"
+      ]
+    },
     "//#check-patched-deps": {
       "inputs": [
         "package.json",
         "bun.lock",
+        "config/dep-overrides.json",
         "patches/**",
         "packages/**/patches/*.patch",
         "scripts/checks/deps/check-patched-deps.ts",

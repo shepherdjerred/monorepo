@@ -1,0 +1,1130 @@
+{
+  "$comment": "Shrink-only baseline for scripts/checks/deps/check-dep-alignment.ts. Never add entries or widen specs; remove entries as workspaces converge onto catalog: or a single spec.",
+  "nonCatalogUsages": {
+    "@axe-core/playwright": {
+      "packages/media/package.json#devDependencies": "4.14.1",
+      "packages/scout-for-lol/packages/design-audit/package.json#devDependencies": "^4.14.1"
+    },
+    "@base-ui/react": {
+      "packages/better-skill-capped/package.json#dependencies": "^1.7.0"
+    },
+    "@hono/bun": {
+      "packages/console-server/package.json#dependencies": "^1.0.1",
+      "packages/media/package.json#dependencies": "^1.0.1"
+    },
+    "@prisma/adapter-pg": {
+      "packages/incidents/package.json#dependencies": "7.10.1",
+      "packages/media/package.json#dependencies": "7.10.1",
+      "packages/scout-for-lol/packages/backend/package.json#dependencies": "7.10.1",
+      "packages/tasknotes-server/package.json#dependencies": "7.10.1"
+    },
+    "@prisma/client": {
+      "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies": "^7.10.1",
+      "packages/incidents/package.json#dependencies": "^7.10.1",
+      "packages/media/package.json#dependencies": "^7.10.1",
+      "packages/scout-for-lol/packages/backend/package.json#dependencies": "^7.10.1",
+      "packages/starlight-karma-bot/package.json#dependencies": "^7.10.1",
+      "packages/tasknotes-server/package.json#dependencies": "^7.10.1"
+    },
+    "@tanstack/react-form": {
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^1.33.5"
+    },
+    "@tanstack/react-query": {
+      "packages/arcade/packages/frontend/package.json#dependencies": "^5.70.0",
+      "packages/better-skill-capped/package.json#dependencies": "^5.101.4",
+      "packages/console-client/package.json#dependencies": "^5.101.2",
+      "packages/discord-plays-web/package.json#dependencies": "^5.70.0",
+      "packages/incidents/package.json#dependencies": "^5.101.2",
+      "packages/loaded/package.json#devDependencies": "^5.101.2",
+      "packages/loaded/package.json#peerDependencies": "^5.101.2",
+      "packages/media/package.json#dependencies": "^5.101.2",
+      "packages/pr-fleet-controller/packages/web/package.json#dependencies": "^5.101.2",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^5.62.0",
+      "packages/scout-for-lol/packages/frontend/package.json#dependencies": "^5.101.2"
+    },
+    "@tanstack/react-router": {
+      "packages/better-skill-capped/package.json#dependencies": "^1.170.46",
+      "packages/console-client/package.json#dependencies": "1.170.46"
+    },
+    "@trpc/client": {
+      "packages/console-client/package.json#dependencies": "^11.18.0",
+      "packages/console-server/package.json#dependencies": "^11.18.0",
+      "packages/ops-clients/package.json#dependencies": "^11.17.0",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^11.17.0",
+      "packages/temporal/package.json#dependencies": "^11.18.0",
+      "packages/toolkit/package.json#dependencies": "^11.17.0"
+    },
+    "@trpc/server": {
+      "packages/console-client/package.json#dependencies": "^11.18.0",
+      "packages/console-server/package.json#dependencies": "^11.18.0",
+      "packages/incidents/package.json#dependencies": "^11.18.0",
+      "packages/scout-for-lol/packages/backend/package.json#dependencies": "11",
+      "packages/toolkit/package.json#devDependencies": "^11.18.0"
+    },
+    "@trpc/tanstack-react-query": {
+      "packages/console-client/package.json#dependencies": "^11.18.0",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^11.17.0"
+    },
+    "@types/react": {
+      "packages/arcade/packages/frontend/package.json#devDependencies": "^19.3.0",
+      "packages/astro-opengraph-images/package.json#devDependencies": "^19.3.0",
+      "packages/better-skill-capped/package.json#devDependencies": "^19.3.0",
+      "packages/console-client/package.json#devDependencies": "^19.3.0",
+      "packages/discord-plays-web/package.json#devDependencies": "^19.3.0",
+      "packages/glitter-boys/package.json#devDependencies": "^19.3.0",
+      "packages/incidents/package.json#devDependencies": "^19.3.0",
+      "packages/loaded/package.json#devDependencies": "^19.3.0",
+      "packages/media/package.json#devDependencies": "^19.3.0",
+      "packages/pr-fleet-controller/packages/web/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/packages/app/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/packages/design-system/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/packages/frontend/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/packages/report/package.json#devDependencies": "^19.3.0",
+      "packages/storm-stats/package.json#devDependencies": "^19.3.0",
+      "packages/streambot/package.json#devDependencies": "^19.3.0",
+      "packages/tasknotes-web/package.json#devDependencies": "^19.3.0"
+    },
+    "@types/react-dom": {
+      "packages/arcade/packages/frontend/package.json#devDependencies": "^19.3.0",
+      "packages/better-skill-capped/package.json#devDependencies": "^19.3.0",
+      "packages/console-client/package.json#devDependencies": "^19.3.0",
+      "packages/discord-plays-web/package.json#devDependencies": "^19.3.0",
+      "packages/incidents/package.json#devDependencies": "^19.3.0",
+      "packages/loaded/package.json#devDependencies": "^19.3.0",
+      "packages/media/package.json#devDependencies": "^19.3.0",
+      "packages/pr-fleet-controller/packages/web/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/packages/app/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/packages/design-system/package.json#devDependencies": "^19.3.0",
+      "packages/scout-for-lol/packages/frontend/package.json#devDependencies": "^19.3.0",
+      "packages/storm-stats/package.json#devDependencies": "^19.3.0",
+      "packages/streambot/package.json#devDependencies": "^19.3.0",
+      "packages/tasknotes-web/package.json#devDependencies": "^19.3.0"
+    },
+    "@vitejs/plugin-react": {
+      "packages/better-skill-capped/package.json#devDependencies": "^6.0.1",
+      "packages/discord-plays-web/package.json#dependencies": "^6.0.1",
+      "packages/media/package.json#devDependencies": "^6.0.1",
+      "packages/pr-fleet-controller/packages/web/package.json#devDependencies": "^6.0.1",
+      "packages/scout-for-lol/packages/app/package.json#devDependencies": "^6.0.0",
+      "packages/storm-stats/package.json#devDependencies": "^6.0.1",
+      "packages/streambot/package.json#devDependencies": "^6.0.1",
+      "packages/tasknotes-web/package.json#devDependencies": "^6.0.1"
+    },
+    "@vitest/coverage-istanbul": {
+      "packages/arcade/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/arcade/packages/frontend/package.json#devDependencies": "5.1.2",
+      "packages/architecture/package.json#devDependencies": "5.1.2",
+      "packages/astro-opengraph-images/package.json#devDependencies": "5.1.2",
+      "packages/better-skill-capped/package.json#devDependencies": "5.1.2",
+      "packages/bugsink-config/package.json#devDependencies": "5.1.2",
+      "packages/code-review/package.json#devDependencies": "5.1.2",
+      "packages/config/package.json#devDependencies": "5.1.2",
+      "packages/console-client/package.json#devDependencies": "5.1.2",
+      "packages/console-server/package.json#devDependencies": "5.1.2",
+      "packages/cooklang-for-obsidian/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-core/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-mario-kart/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-mario-kart/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-pokemon/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-pokemon/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-web/package.json#devDependencies": "5.1.2",
+      "packages/discord-stream-lifecycle/package.json#devDependencies": "5.1.2",
+      "packages/discord-video-stream/package.json#devDependencies": "5.1.2",
+      "packages/docs/wiki/package.json#devDependencies": "5.1.2",
+      "packages/dotfiles/package.json#devDependencies": "5.1.2",
+      "packages/facet-protocol/package.json#devDependencies": "5.1.2",
+      "packages/feature-flags/package.json#devDependencies": "5.1.2",
+      "packages/glitter-boys/package.json#devDependencies": "5.1.2",
+      "packages/glitter-context/package.json#devDependencies": "5.1.2",
+      "packages/glitter/package.json#devDependencies": "5.1.2",
+      "packages/home-assistant/package.json#devDependencies": "5.1.2",
+      "packages/homelab/package.json#devDependencies": "5.1.2",
+      "packages/homelab/src/cdk8s/package.json#devDependencies": "5.1.2",
+      "packages/homelab/src/helm-types/package.json#devDependencies": "5.1.2",
+      "packages/incidents/package.json#devDependencies": "5.1.2",
+      "packages/leetcode/package.json#devDependencies": "5.1.2",
+      "packages/llm-models/package.json#devDependencies": "5.1.2",
+      "packages/llm-observability/package.json#devDependencies": "5.1.2",
+      "packages/llm-runtime/package.json#devDependencies": "5.1.2",
+      "packages/loaded/package.json#devDependencies": "5.1.2",
+      "packages/media/package.json#devDependencies": "5.1.2",
+      "packages/monarch/package.json#devDependencies": "5.1.2",
+      "packages/ops-clients/package.json#devDependencies": "5.1.2",
+      "packages/pr-fleet-controller/package.json#devDependencies": "5.1.2",
+      "packages/pr-fleet-controller/packages/web/package.json#devDependencies": "5.1.2",
+      "packages/release-tools/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/app/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/data/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/design-audit/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/design-system/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/docs-site/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/domain/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/frontend/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/report/package.json#devDependencies": "5.1.2",
+      "packages/script-kit/package.json#devDependencies": "5.1.2",
+      "packages/starlight-karma-bot/package.json#devDependencies": "5.1.2",
+      "packages/statically-typed/package.json#devDependencies": "5.1.2",
+      "packages/storm-account/package.json#devDependencies": "5.1.2",
+      "packages/storm-brain/package.json#devDependencies": "5.1.2",
+      "packages/storm-forum/package.json#devDependencies": "5.1.2",
+      "packages/storm-stats/package.json#devDependencies": "5.1.2",
+      "packages/storm-theme/package.json#devDependencies": "5.1.2",
+      "packages/streambot/package.json#devDependencies": "5.1.2",
+      "packages/tasknotes-macos/package.json#devDependencies": "5.1.2",
+      "packages/tasknotes-server/package.json#devDependencies": "5.1.2",
+      "packages/tasknotes-web/package.json#devDependencies": "5.1.2",
+      "packages/tasks-for-obsidian/package.json#devDependencies": "5.1.2",
+      "packages/temporal/package.json#devDependencies": "5.1.2",
+      "packages/test-postgres/package.json#devDependencies": "5.1.2",
+      "packages/text/package.json#devDependencies": "5.1.2",
+      "packages/toolkit/package.json#devDependencies": "5.1.2",
+      "packages/version-catalog/package.json#devDependencies": "5.1.2",
+      "packages/webring/package.json#devDependencies": "5.1.2",
+      "packages/windows-cross-compiler/package.json#devDependencies": "5.1.2",
+      "packages/woodpecker-config-extension/package.json#devDependencies": "5.1.2",
+      "scripts/package.json#devDependencies": "5.1.2"
+    },
+    "clsx": {
+      "packages/better-skill-capped/package.json#dependencies": "^2.1.1",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^2.1.1",
+      "packages/scout-for-lol/packages/design-system/package.json#dependencies": "^2.1.1",
+      "packages/scout-for-lol/packages/frontend/package.json#dependencies": "^2.1.1"
+    },
+    "hono": {
+      "packages/console-server/package.json#dependencies": "^4.12.18",
+      "packages/incidents/package.json#dependencies": "^4.12.18",
+      "packages/media/package.json#dependencies": "^4.12.18",
+      "packages/storm-brain/package.json#dependencies": "^4.12.18",
+      "packages/storm-stats/package.json#dependencies": "^4.12.18",
+      "packages/tasknotes-server/package.json#dependencies": "^4.12.18",
+      "packages/temporal/package.json#dependencies": "^4.12.18",
+      "packages/toolkit/package.json#devDependencies": "^4.12.18",
+      "packages/woodpecker-config-extension/package.json#dependencies": "^4.12.18"
+    },
+    "lucide-react": {
+      "packages/better-skill-capped/package.json#dependencies": "^1.31.0",
+      "packages/incidents/package.json#dependencies": "^1.14.0",
+      "packages/media/package.json#dependencies": "^1.14.0",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^1.14.0",
+      "packages/scout-for-lol/packages/design-system/package.json#dependencies": "^1.14.0",
+      "packages/storm-stats/package.json#dependencies": "^1.14.0"
+    },
+    "monaco-editor": {
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^0.58.0"
+    },
+    "prisma": {
+      "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies": "^7.10.1",
+      "packages/incidents/package.json#dependencies": "^7.10.1",
+      "packages/media/package.json#dependencies": "^7.10.1",
+      "packages/scout-for-lol/packages/backend/package.json#dependencies": "^7.10.1",
+      "packages/starlight-karma-bot/package.json#dependencies": "7.10.1",
+      "packages/tasknotes-server/package.json#dependencies": "^7.10.1"
+    },
+    "react": {
+      "packages/arcade/packages/frontend/package.json#dependencies": "19.3.1",
+      "packages/astro-opengraph-images/package.json#dependencies": "19.3.1",
+      "packages/better-skill-capped/package.json#dependencies": "19.3.1",
+      "packages/console-client/package.json#devDependencies": "19.3.1",
+      "packages/console-client/package.json#peerDependencies": "19.3.1",
+      "packages/discord-plays-web/package.json#dependencies": "19.3.1",
+      "packages/glitter-boys/package.json#dependencies": "19.3.1",
+      "packages/incidents/package.json#dependencies": "19.3.1",
+      "packages/loaded/package.json#devDependencies": "19.3.1",
+      "packages/loaded/package.json#peerDependencies": "19.3.1",
+      "packages/media/package.json#dependencies": "19.3.1",
+      "packages/pr-fleet-controller/packages/web/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/design-system/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/design-system/package.json#peerDependencies": "19.3.1",
+      "packages/scout-for-lol/packages/docs-site/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/frontend/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/report/package.json#dependencies": "19.3.1",
+      "packages/storm-stats/package.json#dependencies": "19.3.1",
+      "packages/streambot/package.json#dependencies": "19.3.1",
+      "packages/tasknotes-web/package.json#dependencies": "19.3.1"
+    },
+    "react-dom": {
+      "packages/arcade/packages/frontend/package.json#dependencies": "19.3.1",
+      "packages/better-skill-capped/package.json#dependencies": "19.3.1",
+      "packages/console-client/package.json#devDependencies": "19.3.1",
+      "packages/console-client/package.json#peerDependencies": "19.3.1",
+      "packages/discord-plays-web/package.json#dependencies": "19.3.1",
+      "packages/incidents/package.json#dependencies": "19.3.1",
+      "packages/loaded/package.json#devDependencies": "19.3.1",
+      "packages/media/package.json#dependencies": "19.3.1",
+      "packages/pr-fleet-controller/packages/web/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/design-system/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/design-system/package.json#peerDependencies": "19.3.1",
+      "packages/scout-for-lol/packages/docs-site/package.json#dependencies": "19.3.1",
+      "packages/scout-for-lol/packages/frontend/package.json#dependencies": "19.3.1",
+      "packages/storm-stats/package.json#dependencies": "19.3.1",
+      "packages/streambot/package.json#dependencies": "19.3.1",
+      "packages/tasknotes-web/package.json#dependencies": "19.3.1"
+    },
+    "react-markdown": {
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^10.1.0",
+      "packages/scout-for-lol/packages/design-system/package.json#dependencies": "^10.1.0",
+      "packages/tasknotes-web/package.json#dependencies": "^10.1.0"
+    },
+    "remark-gfm": {
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^4.0.1",
+      "packages/scout-for-lol/packages/design-system/package.json#dependencies": "^4.0.1",
+      "packages/tasknotes-web/package.json#dependencies": "^4.0.1"
+    },
+    "typescript": {
+      "packages/arcade/packages/backend/package.json#devDependencies": "^6.0.3",
+      "packages/arcade/packages/common/package.json#devDependencies": "^6.0.3",
+      "packages/arcade/packages/frontend/package.json#devDependencies": "^6.0.3",
+      "packages/architecture/package.json#devDependencies": "^6.0.3",
+      "packages/astro-opengraph-images/package.json#devDependencies": "^6.0.3",
+      "packages/better-skill-capped-manifest/package.json#devDependencies": "^6.0.3",
+      "packages/better-skill-capped/package.json#dependencies": "^6.0.3",
+      "packages/bugsink-config/package.json#devDependencies": "^6.0.3",
+      "packages/code-review/package.json#devDependencies": "^6.0.3",
+      "packages/config/package.json#devDependencies": "^6.0.3",
+      "packages/console-client/package.json#devDependencies": "^6.0.3",
+      "packages/console-server/package.json#devDependencies": "^6.0.3",
+      "packages/cooklang-for-obsidian/package.json#devDependencies": "^6.0.3",
+      "packages/cooklang-rich-preview/package.json#devDependencies": "^6.0.3",
+      "packages/cross-compilers-site/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-core/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-mario-kart/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-mario-kart/packages/backend/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-mario-kart/packages/common/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-pokemon/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-pokemon/packages/backend/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-pokemon/packages/common/package.json#devDependencies": "^6.0.3",
+      "packages/discord-plays-web/package.json#devDependencies": "^6.0.3",
+      "packages/discord-stream-lifecycle/package.json#devDependencies": "^6.0.3",
+      "packages/discord-video-stream/package.json#devDependencies": "^6.0.3",
+      "packages/docs/wiki/package.json#devDependencies": "^6.0.3",
+      "packages/dotfiles/package.json#devDependencies": "^6.0.3",
+      "packages/facet-protocol/package.json#devDependencies": "^6.0.3",
+      "packages/feature-flags/package.json#devDependencies": "^6.0.3",
+      "packages/glitter-boys-launcher/package.json#devDependencies": "^6.0.3",
+      "packages/glitter-boys/package.json#devDependencies": "^6.0.3",
+      "packages/glitter-context/package.json#devDependencies": "^6.0.3",
+      "packages/glitter/package.json#devDependencies": "^6.0.3",
+      "packages/home-assistant/package.json#devDependencies": "^6.0.3",
+      "packages/homelab/package.json#devDependencies": "^6.0.3",
+      "packages/homelab/src/cdk8s/package.json#devDependencies": "^6.0.3",
+      "packages/incidents/package.json#devDependencies": "^6.0.3",
+      "packages/landing-pages/package.json#devDependencies": "^6.0.3",
+      "packages/leetcode/package.json#devDependencies": "^6.0.3",
+      "packages/llm-models/package.json#devDependencies": "^6.0.3",
+      "packages/llm-observability/package.json#devDependencies": "^6.0.3",
+      "packages/llm-policy/package.json#devDependencies": "^6.0.3",
+      "packages/llm-runtime/package.json#devDependencies": "^6.0.3",
+      "packages/loaded/package.json#devDependencies": "^6.0.3",
+      "packages/mc-build/package.json#devDependencies": "^6.0.3",
+      "packages/mc-harness/package.json#devDependencies": "^6.0.3",
+      "packages/media/package.json#devDependencies": "^6.0.3",
+      "packages/monarch/package.json#devDependencies": "^6.0.3",
+      "packages/native-release/package.json#devDependencies": "^6.0.3",
+      "packages/ops-clients/package.json#devDependencies": "^6.0.3",
+      "packages/pr-fleet-controller/package.json#devDependencies": "^6.0.3",
+      "packages/pr-fleet-controller/packages/web/package.json#devDependencies": "^6.0.3",
+      "packages/release-tools/package.json#devDependencies": "^6.0.3",
+      "packages/s3-signed-request/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/app/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/backend/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/data/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/design-audit/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/design-system/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/desktop/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/docs-site/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/domain/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/frontend/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/report/package.json#devDependencies": "^6.0.3",
+      "packages/scout-for-lol/packages/temporal/package.json#devDependencies": "^6.0.3",
+      "packages/script-kit/package.json#devDependencies": "^6.0.3",
+      "packages/sjer.red/package.json#devDependencies": "^6.0.3",
+      "packages/starlight-karma-bot/package.json#devDependencies": "^6.0.3",
+      "packages/statically-typed/package.json#devDependencies": "^6.0.3",
+      "packages/stocks-sjer-red/package.json#devDependencies": "^6.0.3",
+      "packages/storm-brain/package.json#devDependencies": "^6.0.3",
+      "packages/storm-forum/package.json#devDependencies": "^6.0.3",
+      "packages/storm-stats/package.json#devDependencies": "^6.0.3",
+      "packages/storm-theme/package.json#devDependencies": "^6.0.3",
+      "packages/streambot/package.json#devDependencies": "^6.0.3",
+      "packages/tasknotes-macos/package.json#devDependencies": "^6.0.3",
+      "packages/tasknotes-server/package.json#devDependencies": "^6.0.3",
+      "packages/tasknotes-web/package.json#devDependencies": "^6.0.3",
+      "packages/tasknotes-windows/package.json#devDependencies": "^6.0.3",
+      "packages/tasks-for-obsidian/package.json#devDependencies": "^6.0.3",
+      "packages/temporal-observability/package.json#devDependencies": "^6.0.3",
+      "packages/temporal/package.json#devDependencies": "^6.0.3",
+      "packages/test-postgres/package.json#devDependencies": "^6.0.3",
+      "packages/text/package.json#devDependencies": "^6.0.3",
+      "packages/the-storm/package.json#devDependencies": "^6.0.3",
+      "packages/toolkit/package.json#devDependencies": "^6.0.3",
+      "packages/ts-mc-docs/package.json#devDependencies": "^6.0.3",
+      "packages/unix-socket-daemon/package.json#devDependencies": "^6.0.3",
+      "packages/version-catalog/package.json#devDependencies": "^6.0.3",
+      "packages/voice-assistant/package.json#devDependencies": "^6.0.3",
+      "packages/webring/package.json#devDependencies": "^6.0.3",
+      "packages/windows-cross-compiler/package.json#devDependencies": "^6.0.3",
+      "packages/woodpecker-config-extension/package.json#devDependencies": "^6.0.3",
+      "scripts/package.json#devDependencies": "^6.0.3"
+    },
+    "vite": {
+      "packages/arcade/packages/frontend/package.json#devDependencies": "^8.0.11",
+      "packages/better-skill-capped/package.json#devDependencies": "^8.0.11",
+      "packages/discord-plays-web/package.json#dependencies": "^8.0.11",
+      "packages/incidents/package.json#devDependencies": "^8.0.11",
+      "packages/media/package.json#devDependencies": "^8.0.11",
+      "packages/pr-fleet-controller/packages/web/package.json#devDependencies": "^8.0.11",
+      "packages/scout-for-lol/packages/app/package.json#devDependencies": "^8.0.0",
+      "packages/scout-for-lol/packages/design-system/package.json#devDependencies": "^8.0.11",
+      "packages/sjer.red/package.json#devDependencies": "^8.0.0",
+      "packages/stocks-sjer-red/package.json#devDependencies": "^8.0.0",
+      "packages/storm-stats/package.json#devDependencies": "^8.0.11",
+      "packages/streambot/package.json#devDependencies": "^8.0.11",
+      "packages/tasknotes-web/package.json#devDependencies": "^8.0.11"
+    },
+    "vitest": {
+      "packages/arcade/package.json#devDependencies": "5.1.2",
+      "packages/arcade/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/arcade/packages/common/package.json#devDependencies": "5.1.2",
+      "packages/arcade/packages/frontend/package.json#devDependencies": "5.1.2",
+      "packages/architecture/package.json#devDependencies": "5.1.2",
+      "packages/astro-opengraph-images/package.json#devDependencies": "5.1.2",
+      "packages/better-skill-capped/package.json#devDependencies": "5.1.2",
+      "packages/bugsink-config/package.json#devDependencies": "5.1.2",
+      "packages/code-review/package.json#devDependencies": "5.1.2",
+      "packages/config/package.json#devDependencies": "5.1.2",
+      "packages/console-client/package.json#devDependencies": "5.1.2",
+      "packages/console-server/package.json#devDependencies": "5.1.2",
+      "packages/cooklang-for-obsidian/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-core/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-mario-kart/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-mario-kart/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-pokemon/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-pokemon/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/discord-plays-web/package.json#devDependencies": "5.1.2",
+      "packages/discord-stream-lifecycle/package.json#devDependencies": "5.1.2",
+      "packages/discord-video-stream/package.json#devDependencies": "5.1.2",
+      "packages/docs/wiki/package.json#devDependencies": "5.1.2",
+      "packages/dotfiles/package.json#devDependencies": "5.1.2",
+      "packages/facet-protocol/package.json#devDependencies": "5.1.2",
+      "packages/feature-flags/package.json#devDependencies": "5.1.2",
+      "packages/glitter-boys-launcher/package.json#devDependencies": "5.1.2",
+      "packages/glitter-boys/package.json#devDependencies": "5.1.2",
+      "packages/glitter-context/package.json#devDependencies": "5.1.2",
+      "packages/glitter/package.json#devDependencies": "5.1.2",
+      "packages/home-assistant/package.json#devDependencies": "5.1.2",
+      "packages/homelab-cdktn/package.json#devDependencies": "5.1.2",
+      "packages/homelab/package.json#devDependencies": "5.1.2",
+      "packages/homelab/src/cdk8s/package.json#devDependencies": "5.1.2",
+      "packages/homelab/src/helm-types/package.json#devDependencies": "5.1.2",
+      "packages/incidents/package.json#devDependencies": "5.1.2",
+      "packages/leetcode/package.json#devDependencies": "5.1.2",
+      "packages/llm-models/package.json#devDependencies": "5.1.2",
+      "packages/llm-observability/package.json#devDependencies": "5.1.2",
+      "packages/llm-policy/package.json#devDependencies": "5.1.2",
+      "packages/llm-runtime/package.json#devDependencies": "5.1.2",
+      "packages/loaded/package.json#devDependencies": "5.1.2",
+      "packages/mc-build/package.json#devDependencies": "5.1.2",
+      "packages/mc-harness/package.json#devDependencies": "5.1.2",
+      "packages/media/package.json#devDependencies": "5.1.2",
+      "packages/monarch/package.json#devDependencies": "5.1.2",
+      "packages/native-release/package.json#devDependencies": "5.1.2",
+      "packages/ops-clients/package.json#devDependencies": "5.1.2",
+      "packages/pr-fleet-controller/package.json#devDependencies": "5.1.2",
+      "packages/pr-fleet-controller/packages/web/package.json#devDependencies": "5.1.2",
+      "packages/release-tools/package.json#devDependencies": "5.1.2",
+      "packages/s3-signed-request/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/app/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/backend/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/data/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/design-audit/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/design-system/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/desktop/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/docs-site/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/domain/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/frontend/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/report/package.json#devDependencies": "5.1.2",
+      "packages/scout-for-lol/packages/temporal/package.json#devDependencies": "5.1.2",
+      "packages/script-kit/package.json#devDependencies": "5.1.2",
+      "packages/starlight-karma-bot/package.json#devDependencies": "5.1.2",
+      "packages/statically-typed/package.json#devDependencies": "5.1.2",
+      "packages/storm-brain/package.json#devDependencies": "5.1.2",
+      "packages/storm-forum/package.json#devDependencies": "5.1.2",
+      "packages/storm-stats/package.json#devDependencies": "5.1.2",
+      "packages/storm-theme/package.json#devDependencies": "5.1.2",
+      "packages/streambot/package.json#devDependencies": "5.1.2",
+      "packages/tasknotes-macos/package.json#devDependencies": "5.1.2",
+      "packages/tasknotes-server/package.json#devDependencies": "5.1.2",
+      "packages/tasknotes-web/package.json#devDependencies": "5.1.2",
+      "packages/tasknotes-windows/package.json#devDependencies": "5.1.2",
+      "packages/tasks-for-obsidian/package.json#devDependencies": "5.1.2",
+      "packages/temporal-observability/package.json#devDependencies": "5.1.2",
+      "packages/temporal/package.json#devDependencies": "5.1.2",
+      "packages/test-postgres/package.json#devDependencies": "5.1.2",
+      "packages/text/package.json#devDependencies": "5.1.2",
+      "packages/the-storm/package.json#devDependencies": "5.1.2",
+      "packages/toolkit/package.json#devDependencies": "5.1.2",
+      "packages/unix-socket-daemon/package.json#devDependencies": "5.1.2",
+      "packages/version-catalog/package.json#devDependencies": "5.1.2",
+      "packages/voice-assistant/package.json#devDependencies": "5.1.2",
+      "packages/webring/package.json#devDependencies": "5.1.2",
+      "packages/windows-cross-compiler/package.json#devDependencies": "5.1.2",
+      "packages/woodpecker-config-extension/package.json#devDependencies": "5.1.2",
+      "scripts/package.json#devDependencies": "5.1.2"
+    },
+    "zod": {
+      "packages/arcade/package.json#devDependencies": "^4.4.3",
+      "packages/arcade/packages/backend/package.json#dependencies": "^4.4.3",
+      "packages/arcade/packages/common/package.json#dependencies": "^4.4.3",
+      "packages/arcade/packages/frontend/package.json#dependencies": "^4.4.3",
+      "packages/architecture/package.json#dependencies": "^4.4.3",
+      "packages/better-skill-capped-manifest/package.json#dependencies": "^4.4.3",
+      "packages/better-skill-capped/package.json#dependencies": "^4.4.3",
+      "packages/bugsink-config/package.json#dependencies": "^4.4.3",
+      "packages/code-review/package.json#dependencies": "^4.4.3",
+      "packages/config/package.json#dependencies": "^4.4.3",
+      "packages/console-client/package.json#dependencies": "^4.4.3",
+      "packages/console-server/package.json#dependencies": "^4.4.3",
+      "packages/discord-plays-core/package.json#dependencies": "^4.4.3",
+      "packages/discord-plays-mario-kart/package.json#devDependencies": "^4.4.3",
+      "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies": "^4.4.3",
+      "packages/discord-plays-mario-kart/packages/common/package.json#dependencies": "^4.4.3",
+      "packages/discord-plays-pokemon/package.json#devDependencies": "^4.4.3",
+      "packages/discord-plays-pokemon/packages/backend/package.json#dependencies": "^4.4.3",
+      "packages/discord-plays-pokemon/packages/common/package.json#dependencies": "^4.4.3",
+      "packages/dotfiles/package.json#devDependencies": "^4.4.3",
+      "packages/facet-protocol/package.json#devDependencies": "^4.4.3",
+      "packages/feature-flags/package.json#dependencies": "^4.4.3",
+      "packages/glitter-boys-launcher/package.json#dependencies": "^4.4.3",
+      "packages/glitter-context/package.json#dependencies": "^4.4.3",
+      "packages/home-assistant/package.json#dependencies": "^4.4.3",
+      "packages/homelab-cdktn/package.json#dependencies": "^4.4.3",
+      "packages/homelab/package.json#dependencies": "^4.4.3",
+      "packages/homelab/src/cdk8s/package.json#dependencies": "^4.4.3",
+      "packages/homelab/src/helm-types/package.json#dependencies": "^4.4.3",
+      "packages/incidents/package.json#dependencies": "^4.4.3",
+      "packages/leetcode/package.json#dependencies": "^4.4.3",
+      "packages/llm-models/package.json#dependencies": "^4.4.3",
+      "packages/llm-observability/package.json#dependencies": "^4.4.3",
+      "packages/llm-policy/package.json#dependencies": "^4.4.3",
+      "packages/llm-runtime/package.json#dependencies": "^4.4.3",
+      "packages/mc-build/package.json#dependencies": "^4.4.3",
+      "packages/mc-harness/package.json#dependencies": "^4.4.3",
+      "packages/media/package.json#dependencies": "^4.4.3",
+      "packages/monarch/package.json#dependencies": "^4.4.3",
+      "packages/native-release/package.json#dependencies": "^4.4.3",
+      "packages/ops-clients/package.json#dependencies": "^4.4.3",
+      "packages/pr-fleet-controller/package.json#dependencies": "^4.4.3",
+      "packages/pr-fleet-controller/packages/web/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/app/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/backend/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/data/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/design-system/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/desktop/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/domain/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/frontend/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/report/package.json#dependencies": "^4.4.3",
+      "packages/scout-for-lol/packages/temporal/package.json#dependencies": "^4.4.3",
+      "packages/script-kit/package.json#dependencies": "^4.4.3",
+      "packages/sjer.red/package.json#dependencies": "^4.4.3",
+      "packages/starlight-karma-bot/package.json#dependencies": "^4.4.3",
+      "packages/stocks-sjer-red/package.json#dependencies": "^4.4.3",
+      "packages/storm-brain/package.json#dependencies": "^4.4.3",
+      "packages/storm-forum/package.json#dependencies": "^4.4.3",
+      "packages/storm-stats/package.json#dependencies": "^4.4.3",
+      "packages/storm-theme/package.json#dependencies": "^4.4.3",
+      "packages/streambot/package.json#dependencies": "^4.4.3",
+      "packages/tasknotes-server/package.json#dependencies": "^4.4.3",
+      "packages/tasknotes-web/package.json#dependencies": "^4.4.3",
+      "packages/tasknotes-windows/package.json#devDependencies": "^4.4.3",
+      "packages/temporal-observability/package.json#dependencies": "^4.4.3",
+      "packages/temporal/package.json#dependencies": "^4.4.3",
+      "packages/test-postgres/package.json#dependencies": "^4.4.3",
+      "packages/the-storm/package.json#dependencies": "^4.4.3",
+      "packages/toolkit/package.json#dependencies": "^4.4.3",
+      "packages/version-catalog/package.json#dependencies": "^4.4.3",
+      "packages/voice-assistant/package.json#dependencies": "^4.4.3",
+      "packages/webring/package.json#dependencies": "^4.4.3",
+      "packages/woodpecker-config-extension/package.json#dependencies": "^4.4.3",
+      "scripts/package.json#dependencies": "^4.4.3"
+    }
+  },
+  "divergentSpecs": {
+    "@astrojs/check": {
+      "^0.9.10": [
+        "packages/docs/wiki/package.json#dependencies",
+        "packages/glitter-boys/package.json#dependencies",
+        "packages/landing-pages/package.json#dependencies",
+        "packages/scout-for-lol/packages/docs-site/package.json#devDependencies",
+        "packages/ts-mc-docs/package.json#dependencies"
+      ],
+      "^0.9.4": [
+        "packages/scout-for-lol/packages/frontend/package.json#devDependencies"
+      ],
+      "^0.9.8": [
+        "packages/cooklang-rich-preview/package.json#devDependencies",
+        "packages/cross-compilers-site/package.json#devDependencies",
+        "packages/sjer.red/package.json#dependencies",
+        "packages/stocks-sjer-red/package.json#dependencies"
+      ]
+    },
+    "@astrojs/sitemap": {
+      "^3.7.2": [
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies",
+        "packages/sjer.red/package.json#dependencies"
+      ],
+      "^3.7.3": [
+        "packages/cooklang-rich-preview/package.json#dependencies",
+        "packages/cross-compilers-site/package.json#dependencies",
+        "packages/docs/wiki/package.json#dependencies",
+        "packages/glitter-boys/package.json#dependencies",
+        "packages/landing-pages/package.json#dependencies",
+        "packages/scout-for-lol/packages/docs-site/package.json#dependencies",
+        "packages/ts-mc-docs/package.json#dependencies"
+      ]
+    },
+    "@axe-core/playwright": {
+      "^4.14.1": [
+        "packages/scout-for-lol/packages/design-audit/package.json#devDependencies"
+      ],
+      "4.14.1": ["packages/media/package.json#devDependencies"]
+    },
+    "@fontsource-variable/lora": {
+      "^5.2.8": ["packages/sjer.red/package.json#dependencies"],
+      "^5.3.0": ["packages/landing-pages/package.json#dependencies"]
+    },
+    "@iconify-json/heroicons": {
+      "^1.2.1": [
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies"
+      ],
+      "^1.2.3": [
+        "packages/cooklang-rich-preview/package.json#dependencies",
+        "packages/cross-compilers-site/package.json#dependencies"
+      ]
+    },
+    "@opentelemetry/context-async-hooks": {
+      "^2.12.0": [
+        "packages/antispam/package.json#dependencies",
+        "packages/finance/package.json#dependencies",
+        "packages/mailbox/package.json#dependencies"
+      ],
+      "^3.1.1": [
+        "packages/alert-dashboard/package.json#dependencies",
+        "packages/bugsink-config/package.json#dependencies",
+        "packages/discord-plays-core/package.json#dependencies",
+        "packages/errors/package.json#dependencies",
+        "packages/golink/package.json#dependencies",
+        "packages/llm-observability/package.json#devDependencies",
+        "packages/orange/package.json#dependencies",
+        "packages/pr-fleet-controller/package.json#dependencies",
+        "packages/scout-for-lol/packages/backend/package.json#dependencies",
+        "packages/tracker/package.json#dependencies"
+      ]
+    },
+    "@opentelemetry/exporter-trace-otlp-http": {
+      "^0.223.2": [
+        "packages/antispam/package.json#dependencies",
+        "packages/finance/package.json#dependencies",
+        "packages/mailbox/package.json#dependencies"
+      ],
+      "^0.301.2": [
+        "packages/alert-dashboard/package.json#dependencies",
+        "packages/bugsink-config/package.json#dependencies",
+        "packages/discord-plays-core/package.json#dependencies",
+        "packages/errors/package.json#dependencies",
+        "packages/golink/package.json#dependencies",
+        "packages/orange/package.json#dependencies",
+        "packages/scout-for-lol/packages/backend/package.json#dependencies",
+        "packages/streambot/package.json#dependencies",
+        "packages/temporal/package.json#dependencies",
+        "packages/tracker/package.json#dependencies"
+      ]
+    },
+    "@opentelemetry/resources": {
+      "^2.12.0": [
+        "packages/antispam/package.json#dependencies",
+        "packages/finance/package.json#dependencies",
+        "packages/mailbox/package.json#dependencies"
+      ],
+      "^3.1.1": [
+        "packages/alert-dashboard/package.json#dependencies",
+        "packages/bugsink-config/package.json#dependencies",
+        "packages/discord-plays-core/package.json#dependencies",
+        "packages/errors/package.json#dependencies",
+        "packages/golink/package.json#dependencies",
+        "packages/llm-observability/package.json#devDependencies",
+        "packages/orange/package.json#dependencies",
+        "packages/pr-fleet-controller/package.json#dependencies",
+        "packages/streambot/package.json#dependencies",
+        "packages/temporal-observability/package.json#dependencies",
+        "packages/tracker/package.json#dependencies"
+      ]
+    },
+    "@opentelemetry/sdk-node": {
+      "^0.223.2": [
+        "packages/antispam/package.json#dependencies",
+        "packages/finance/package.json#dependencies",
+        "packages/mailbox/package.json#dependencies"
+      ],
+      "^0.301.2": [
+        "packages/alert-dashboard/package.json#dependencies",
+        "packages/bugsink-config/package.json#dependencies",
+        "packages/discord-plays-core/package.json#dependencies",
+        "packages/errors/package.json#dependencies",
+        "packages/golink/package.json#dependencies",
+        "packages/orange/package.json#dependencies",
+        "packages/scout-for-lol/packages/backend/package.json#dependencies",
+        "packages/streambot/package.json#dependencies",
+        "packages/temporal/package.json#dependencies",
+        "packages/tracker/package.json#dependencies"
+      ]
+    },
+    "@opentelemetry/semantic-conventions": {
+      "^1.40.0": [
+        "packages/antispam/package.json#dependencies",
+        "packages/finance/package.json#dependencies",
+        "packages/mailbox/package.json#dependencies"
+      ],
+      "^1.45.0": [
+        "packages/alert-dashboard/package.json#dependencies",
+        "packages/bugsink-config/package.json#dependencies",
+        "packages/discord-plays-core/package.json#dependencies",
+        "packages/errors/package.json#dependencies",
+        "packages/golink/package.json#dependencies",
+        "packages/orange/package.json#dependencies",
+        "packages/streambot/package.json#dependencies",
+        "packages/temporal-observability/package.json#dependencies",
+        "packages/tracker/package.json#dependencies"
+      ]
+    },
+    "@playwright/test": {
+      "^1.61.1": ["packages/docs/wiki/package.json#devDependencies"],
+      "1.65.2": [
+        "packages/alert-dashboard/package.json#devDependencies",
+        "packages/artifacts/package.json#devDependencies",
+        "packages/delivery/package.json#devDependencies",
+        "packages/media/package.json#devDependencies",
+        "packages/orange/package.json#devDependencies",
+        "packages/scout-for-lol/packages/design-audit/package.json#devDependencies",
+        "packages/sjer.red/package.json#devDependencies",
+        "packages/tasknotes-web/package.json#devDependencies",
+        "packages/tracker/package.json#devDependencies"
+      ]
+    },
+    "@tailwindcss/typography": {
+      "^0.5.16": [
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies"
+      ],
+      "^0.5.19": ["packages/sjer.red/package.json#dependencies"]
+    },
+    "@tailwindcss/vite": {
+      "^4.0.17": ["packages/discord-plays-web/package.json#dependencies"],
+      "^4.1.11": [
+        "packages/scout-for-lol/packages/app/package.json#devDependencies"
+      ],
+      "^4.2.4": [
+        "packages/better-skill-capped/package.json#devDependencies",
+        "packages/cooklang-rich-preview/package.json#dependencies",
+        "packages/cross-compilers-site/package.json#dependencies",
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies",
+        "packages/sjer.red/package.json#dependencies",
+        "packages/stocks-sjer-red/package.json#dependencies"
+      ]
+    },
+    "@tanstack/react-query": {
+      "^5.101.2": [
+        "packages/console-client/package.json#dependencies",
+        "packages/incidents/package.json#dependencies",
+        "packages/loaded/package.json#devDependencies",
+        "packages/loaded/package.json#peerDependencies",
+        "packages/media/package.json#dependencies",
+        "packages/pr-fleet-controller/packages/web/package.json#dependencies",
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies"
+      ],
+      "^5.101.4": ["packages/better-skill-capped/package.json#dependencies"],
+      "^5.62.0": [
+        "packages/scout-for-lol/packages/app/package.json#dependencies"
+      ],
+      "^5.70.0": [
+        "packages/arcade/packages/frontend/package.json#dependencies",
+        "packages/discord-plays-web/package.json#dependencies"
+      ]
+    },
+    "@tanstack/react-router": {
+      "^1.170.46": ["packages/better-skill-capped/package.json#dependencies"],
+      "1.170.46": ["packages/console-client/package.json#dependencies"]
+    },
+    "@trpc/client": {
+      "^11.17.0": [
+        "packages/ops-clients/package.json#dependencies",
+        "packages/scout-for-lol/packages/app/package.json#dependencies",
+        "packages/toolkit/package.json#dependencies"
+      ],
+      "^11.18.0": [
+        "packages/console-client/package.json#dependencies",
+        "packages/console-server/package.json#dependencies",
+        "packages/temporal/package.json#dependencies"
+      ]
+    },
+    "@trpc/server": {
+      "11": [
+        "packages/scout-for-lol/packages/backend/package.json#dependencies"
+      ],
+      "^11.18.0": [
+        "packages/console-client/package.json#dependencies",
+        "packages/console-server/package.json#dependencies",
+        "packages/incidents/package.json#dependencies",
+        "packages/toolkit/package.json#devDependencies"
+      ]
+    },
+    "@trpc/tanstack-react-query": {
+      "^11.17.0": [
+        "packages/scout-for-lol/packages/app/package.json#dependencies"
+      ],
+      "^11.18.0": ["packages/console-client/package.json#dependencies"]
+    },
+    "@tsconfig/node-lts": {
+      "^24.0.0": ["packages/llm-policy/package.json#devDependencies"],
+      "^26.0.1": [
+        "packages/agent-identity/package.json#devDependencies",
+        "packages/analytics-client/package.json#devDependencies",
+        "packages/architecture/package.json#devDependencies",
+        "packages/better-skill-capped-manifest/package.json#devDependencies",
+        "packages/bugsink-config/package.json#devDependencies",
+        "packages/config/package.json#devDependencies",
+        "packages/console-audit/package.json#devDependencies",
+        "packages/console-client/package.json#devDependencies",
+        "packages/console-server/package.json#devDependencies",
+        "packages/console-ui/package.json#devDependencies",
+        "packages/facet-protocol/package.json#devDependencies",
+        "packages/feature-flags/package.json#devDependencies",
+        "packages/glitter-boys-launcher/package.json#devDependencies",
+        "packages/glitter-context/package.json#devDependencies",
+        "packages/glitter/package.json#devDependencies",
+        "packages/llm-models/package.json#devDependencies",
+        "packages/llm-observability/package.json#devDependencies",
+        "packages/llm-runtime/package.json#devDependencies",
+        "packages/loaded/package.json#devDependencies",
+        "packages/native-release/package.json#devDependencies",
+        "packages/ops-clients/package.json#devDependencies",
+        "packages/ops-model/package.json#devDependencies",
+        "packages/pr-fleet-controller/package.json#devDependencies",
+        "packages/release-tools/package.json#devDependencies",
+        "packages/s3-signed-request/package.json#devDependencies",
+        "packages/storm-brain/package.json#devDependencies",
+        "packages/storm-forum/package.json#devDependencies",
+        "packages/storm-theme/package.json#devDependencies",
+        "packages/tasknotes-macos/package.json#devDependencies",
+        "packages/tasknotes-windows/package.json#devDependencies",
+        "packages/temporal-observability/package.json#devDependencies",
+        "packages/temporal/package.json#devDependencies",
+        "packages/text/package.json#devDependencies",
+        "packages/version-catalog/package.json#devDependencies",
+        "packages/voice-assistant/package.json#devDependencies",
+        "packages/windows-cross-compiler/package.json#devDependencies",
+        "packages/woodpecker-config-extension/package.json#devDependencies"
+      ]
+    },
+    "@types/bun": {
+      "^1.5.0": [
+        "packages/agent-identity/package.json#devDependencies",
+        "packages/config/package.json#devDependencies",
+        "packages/feature-flags/package.json#devDependencies",
+        "packages/ops-clients/package.json#devDependencies",
+        "packages/ops-model/package.json#devDependencies",
+        "packages/scout-for-lol/packages/design-audit/package.json#devDependencies"
+      ],
+      "1.5.0": [
+        "packages/agents/package.json#devDependencies",
+        "packages/alert-dashboard/package.json#devDependencies",
+        "packages/analytics-client/package.json#devDependencies",
+        "packages/analytics/package.json#devDependencies",
+        "packages/antispam/package.json#devDependencies",
+        "packages/arcade/package.json#devDependencies",
+        "packages/arcade/packages/backend/package.json#devDependencies",
+        "packages/architecture/package.json#devDependencies",
+        "packages/artifacts/package.json#devDependencies",
+        "packages/astro-opengraph-images/package.json#devDependencies",
+        "packages/better-skill-capped-manifest/package.json#devDependencies",
+        "packages/better-skill-capped/package.json#devDependencies",
+        "packages/browser/package.json#devDependencies",
+        "packages/bugsink-config/package.json#devDependencies",
+        "packages/charts/package.json#devDependencies",
+        "packages/ci-cache/package.json#devDependencies",
+        "packages/code-review/package.json#devDependencies",
+        "packages/console-audit/package.json#devDependencies",
+        "packages/console-client/package.json#devDependencies",
+        "packages/console-server/package.json#devDependencies",
+        "packages/console-ui/package.json#devDependencies",
+        "packages/delivery/package.json#devDependencies",
+        "packages/discord-plays-core/package.json#devDependencies",
+        "packages/discord-plays-mario-kart/package.json#devDependencies",
+        "packages/discord-plays-mario-kart/packages/backend/package.json#devDependencies",
+        "packages/discord-plays-pokemon/package.json#devDependencies",
+        "packages/discord-plays-pokemon/packages/backend/package.json#devDependencies",
+        "packages/discord-stream-lifecycle/package.json#devDependencies",
+        "packages/discord-user-gateway/package.json#devDependencies",
+        "packages/discord-video-stream/package.json#devDependencies",
+        "packages/docs/wiki/package.json#devDependencies",
+        "packages/dotfiles/package.json#devDependencies",
+        "packages/errors/package.json#devDependencies",
+        "packages/experiments/package.json#devDependencies",
+        "packages/facet-protocol/package.json#devDependencies",
+        "packages/feeds/package.json#devDependencies",
+        "packages/finance/package.json#devDependencies",
+        "packages/flags/package.json#devDependencies",
+        "packages/glitter-boys-launcher/package.json#devDependencies",
+        "packages/glitter-boys/package.json#devDependencies",
+        "packages/glitter-context/package.json#devDependencies",
+        "packages/glitter/package.json#devDependencies",
+        "packages/golink/package.json#devDependencies",
+        "packages/home-assistant/package.json#devDependencies",
+        "packages/homelab-cdktn/package.json#devDependencies",
+        "packages/homelab/package.json#devDependencies",
+        "packages/homelab/src/cdk8s/package.json#devDependencies",
+        "packages/homelab/src/helm-types/package.json#devDependencies",
+        "packages/incidents/package.json#devDependencies",
+        "packages/landing-pages/package.json#devDependencies",
+        "packages/leetcode/package.json#devDependencies",
+        "packages/llm-models/package.json#devDependencies",
+        "packages/llm-observability/package.json#devDependencies",
+        "packages/llm-policy/package.json#devDependencies",
+        "packages/llm-runtime/package.json#devDependencies",
+        "packages/loaded/package.json#devDependencies",
+        "packages/mail/package.json#devDependencies",
+        "packages/mailbox/package.json#devDependencies",
+        "packages/mc-build/package.json#devDependencies",
+        "packages/mc-harness/package.json#devDependencies",
+        "packages/media/package.json#devDependencies",
+        "packages/merge/package.json#devDependencies",
+        "packages/native-release/package.json#devDependencies",
+        "packages/orange/package.json#devDependencies",
+        "packages/pr-fleet-controller/package.json#devDependencies",
+        "packages/pr-fleet-controller/packages/web/package.json#devDependencies",
+        "packages/prisma-migrator/package.json#devDependencies",
+        "packages/release-tools/package.json#devDependencies",
+        "packages/s3-signed-request/package.json#devDependencies",
+        "packages/scout-for-lol/package.json#devDependencies",
+        "packages/scout-for-lol/packages/design-system/package.json#devDependencies",
+        "packages/scout-for-lol/packages/docs-site/package.json#devDependencies",
+        "packages/script-kit/package.json#devDependencies",
+        "packages/security/package.json#devDependencies",
+        "packages/sjer.red/package.json#devDependencies",
+        "packages/starlight-karma-bot/package.json#devDependencies",
+        "packages/statically-typed/package.json#devDependencies",
+        "packages/stocks-sjer-red/package.json#devDependencies",
+        "packages/storm-account/package.json#devDependencies",
+        "packages/storm-brain/package.json#devDependencies",
+        "packages/storm-forum/package.json#devDependencies",
+        "packages/storm-livemap/package.json#devDependencies",
+        "packages/storm-stats/package.json#devDependencies",
+        "packages/storm-theme/package.json#devDependencies",
+        "packages/streambot/package.json#devDependencies",
+        "packages/support/package.json#devDependencies",
+        "packages/tasknotes-macos/package.json#devDependencies",
+        "packages/tasknotes-server/package.json#devDependencies",
+        "packages/tasknotes-web/package.json#devDependencies",
+        "packages/tasknotes-windows/package.json#devDependencies",
+        "packages/tasks-for-obsidian/package.json#devDependencies",
+        "packages/temporal-observability/package.json#devDependencies",
+        "packages/temporal/package.json#devDependencies",
+        "packages/test-engine/package.json#devDependencies",
+        "packages/test-postgres/package.json#devDependencies",
+        "packages/text/package.json#devDependencies",
+        "packages/the-storm/package.json#devDependencies",
+        "packages/toolkit/package.json#devDependencies",
+        "packages/tracker/package.json#devDependencies",
+        "packages/ts-mc-docs/package.json#devDependencies",
+        "packages/unix-socket-daemon/package.json#devDependencies",
+        "packages/version-catalog/package.json#devDependencies",
+        "packages/voice-assistant/package.json#devDependencies",
+        "packages/webring/package.json#devDependencies",
+        "packages/windows-cross-compiler/package.json#devDependencies",
+        "packages/woodpecker-config-extension/package.json#devDependencies",
+        "scripts/package.json#devDependencies"
+      ]
+    },
+    "@vitejs/plugin-react": {
+      "^6.0.0": [
+        "packages/scout-for-lol/packages/app/package.json#devDependencies"
+      ],
+      "^6.0.1": [
+        "packages/better-skill-capped/package.json#devDependencies",
+        "packages/discord-plays-web/package.json#dependencies",
+        "packages/media/package.json#devDependencies",
+        "packages/pr-fleet-controller/packages/web/package.json#devDependencies",
+        "packages/storm-stats/package.json#devDependencies",
+        "packages/streambot/package.json#devDependencies",
+        "packages/tasknotes-web/package.json#devDependencies"
+      ]
+    },
+    "astro-icon": {
+      "^1.1.1": [
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies"
+      ],
+      "^1.1.5": [
+        "packages/cooklang-rich-preview/package.json#dependencies",
+        "packages/cross-compilers-site/package.json#dependencies",
+        "packages/sjer.red/package.json#dependencies"
+      ]
+    },
+    "constructs": {
+      "^10.6.0": ["packages/homelab/src/cdk8s/package.json#dependencies"],
+      "10.8.1": ["packages/homelab-cdktn/package.json#dependencies"]
+    },
+    "discord.js": {
+      "^14": ["packages/toolkit/package.json#dependencies"],
+      "^14.26.4": [
+        "packages/arcade/packages/backend/package.json#dependencies",
+        "packages/discord-plays-core/package.json#dependencies",
+        "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies",
+        "packages/discord-stream-lifecycle/package.json#devDependencies",
+        "packages/discord-stream-lifecycle/package.json#peerDependencies",
+        "packages/scout-for-lol/packages/backend/package.json#dependencies",
+        "packages/streambot/package.json#dependencies"
+      ],
+      "^14.27.0": [
+        "packages/discord-plays-pokemon/packages/backend/package.json#dependencies",
+        "packages/starlight-karma-bot/package.json#dependencies",
+        "packages/temporal/package.json#dependencies"
+      ]
+    },
+    "fflate": {
+      "^0.8.3": [
+        "packages/delivery/package.json#dependencies",
+        "packages/temporal/package.json#dependencies"
+      ],
+      "0.8.3": [
+        "packages/artifacts/package.json#dependencies",
+        "packages/mc-build/package.json#dependencies"
+      ]
+    },
+    "lucide-react": {
+      "^1.14.0": [
+        "packages/incidents/package.json#dependencies",
+        "packages/media/package.json#dependencies",
+        "packages/scout-for-lol/packages/app/package.json#dependencies",
+        "packages/scout-for-lol/packages/design-system/package.json#dependencies",
+        "packages/storm-stats/package.json#dependencies"
+      ],
+      "^1.31.0": ["packages/better-skill-capped/package.json#dependencies"]
+    },
+    "mermaid": {
+      "^12.0.0": ["packages/docs/wiki/package.json#dependencies"],
+      "12.3.0": ["packages/artifacts/package.json#dependencies"]
+    },
+    "pdfjs-dist": {
+      "^6.4.299": ["packages/artifacts/package.json#dependencies"],
+      "^6.5.438": ["packages/monarch/package.json#dependencies"]
+    },
+    "prisma": {
+      "^7.10.1": [
+        "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies",
+        "packages/incidents/package.json#dependencies",
+        "packages/media/package.json#dependencies",
+        "packages/scout-for-lol/packages/backend/package.json#dependencies",
+        "packages/tasknotes-server/package.json#dependencies"
+      ],
+      "7.10.1": ["packages/starlight-karma-bot/package.json#dependencies"]
+    },
+    "remeda": {
+      "^2.21.2": [
+        "packages/scout-for-lol/packages/backend/package.json#dependencies",
+        "packages/scout-for-lol/packages/data/package.json#dependencies",
+        "packages/scout-for-lol/packages/report/package.json#dependencies"
+      ],
+      "^2.33.7": [
+        "packages/sjer.red/package.json#dependencies",
+        "packages/webring/package.json#dependencies"
+      ]
+    },
+    "sharp": {
+      "^0.35.0": [
+        "packages/glitter-boys/package.json#dependencies",
+        "packages/landing-pages/package.json#dependencies",
+        "packages/ts-mc-docs/package.json#dependencies"
+      ],
+      "^0.35.5": [
+        "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies",
+        "packages/discord-video-stream/package.json#dependencies",
+        "packages/docs/wiki/package.json#dependencies",
+        "packages/media/package.json#dependencies",
+        "packages/scout-for-lol/packages/data/package.json#devDependencies",
+        "packages/scout-for-lol/packages/docs-site/package.json#dependencies",
+        "packages/scout-for-lol/packages/frontend/package.json#devDependencies",
+        "packages/sjer.red/package.json#dependencies"
+      ],
+      "0.35.5": [
+        "packages/browser/package.json#dependencies",
+        "packages/mc-build/package.json#dependencies",
+        "packages/mc-harness/package.json#dependencies"
+      ]
+    },
+    "smol-toml": {
+      "^1.9.1": ["packages/config/package.json#dependencies"],
+      "1.9.1": ["packages/discord-plays-core/package.json#dependencies"]
+    },
+    "tailwind-merge": {
+      "^3.4.0": [
+        "packages/scout-for-lol/packages/app/package.json#dependencies",
+        "packages/scout-for-lol/packages/design-system/package.json#dependencies",
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies"
+      ],
+      "^3.6.0": ["packages/better-skill-capped/package.json#dependencies"]
+    },
+    "tailwindcss": {
+      "^4.0.0": [
+        "packages/scout-for-lol/packages/frontend/package.json#dependencies"
+      ],
+      "^4.1.11": [
+        "packages/scout-for-lol/packages/app/package.json#devDependencies"
+      ],
+      "^4.2.4": [
+        "packages/better-skill-capped/package.json#devDependencies",
+        "packages/cooklang-rich-preview/package.json#dependencies",
+        "packages/cross-compilers-site/package.json#dependencies",
+        "packages/sjer.red/package.json#dependencies",
+        "packages/stocks-sjer-red/package.json#dependencies"
+      ]
+    },
+    "ts-pattern": {
+      "^5.7.0": [
+        "packages/scout-for-lol/packages/app/package.json#dependencies",
+        "packages/scout-for-lol/packages/backend/package.json#dependencies",
+        "packages/scout-for-lol/packages/data/package.json#dependencies",
+        "packages/scout-for-lol/packages/report/package.json#dependencies"
+      ],
+      "^5.9.0": [
+        "packages/homelab/src/cdk8s/package.json#dependencies",
+        "packages/sjer.red/package.json#dependencies"
+      ]
+    },
+    "vite": {
+      "^8.0.0": [
+        "packages/scout-for-lol/packages/app/package.json#devDependencies",
+        "packages/sjer.red/package.json#devDependencies",
+        "packages/stocks-sjer-red/package.json#devDependencies"
+      ],
+      "^8.0.11": [
+        "packages/arcade/packages/frontend/package.json#devDependencies",
+        "packages/better-skill-capped/package.json#devDependencies",
+        "packages/discord-plays-web/package.json#dependencies",
+        "packages/incidents/package.json#devDependencies",
+        "packages/media/package.json#devDependencies",
+        "packages/pr-fleet-controller/packages/web/package.json#devDependencies",
+        "packages/scout-for-lol/packages/design-system/package.json#devDependencies",
+        "packages/storm-stats/package.json#devDependencies",
+        "packages/streambot/package.json#devDependencies",
+        "packages/tasknotes-web/package.json#devDependencies"
+      ]
+    }
+  }
+}
