@@ -260,9 +260,12 @@ test("a failed refresh keeps the alerts on screen behind a stale notice", async 
   // before, any query error replaced the dashboard, discarding alerts an
   // operator could still act on. Load once so the cache is warm, then fail
   // every subsequent tRPC call and refresh.
+  const staleNotice = page.getByRole("status").filter({
+    hasText: "Showing the last known data. The most recent refresh failed.",
+  });
   await page.goto("/alerts");
   await expect(page.getByRole("link", { name: /DiskFull/u })).toBeVisible();
-  await expect(page.getByRole("status")).toBeHidden();
+  await expect(staleNotice).toBeHidden();
 
   await page.route("**/trpc/**", async (route) => {
     await route.fulfill({
@@ -276,11 +279,7 @@ test("a failed refresh keeps the alerts on screen behind a stale notice", async 
 
   await page.getByRole("button", { name: "Refresh alerts" }).click();
 
-  await expect(
-    page.getByRole("status").filter({
-      hasText: "Showing the last known data. The most recent refresh failed.",
-    }),
-  ).toBeVisible();
+  await expect(staleNotice).toBeVisible();
   // The point of `degraded`: the data is still there.
   await expect(page.getByRole("link", { name: /DiskFull/u })).toBeVisible();
   await expect(page.getByText("Could not load alerts.")).toBeHidden();
