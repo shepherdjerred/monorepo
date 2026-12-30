@@ -67,21 +67,45 @@ where
         .map_err(|err| GatewayError::Storage(format!("decode {col}: {err}")))
 }
 
-pub(crate) async fn summarize_session_usage_pg(
-    pool: &PgPool,
-    query: SessionUsageQuery,
-) -> Result<Vec<SessionUsageSummary>, GatewayError> {
-    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new(
-        "WITH filtered AS ( \
+fn push_summarize_session_usage_query(
+    builder: &mut QueryBuilder<Postgres>,
+    query: &SessionUsageQuery,
+) {
+    // Single-pass aggregation over `counted_spend`: pack `(created_at UTC, trace_id, id)` into a
+    // byte-ordered (`COLLATE "C"`) key so `MAX(...)` picks the latest row per group without
+    // materializing a double-referenced CTE or externally sorting every row. `right(..., 36)`
+    // extracts the fixed-width UUID tail even if `trace_id` ever contains `chr(31)`.
+    builder.push(
+        "WITH aggregated AS ( \
            SELECT CASE \
                     WHEN launch_id IS NOT NULL THEN 'launch:' || launch_id \
                     WHEN agent_key IS NOT NULL THEN 'agent:' || agent_key \
                     WHEN session_id IS NOT NULL THEN 'session:' || session_id \
                     ELSE 'terminal:' || host || ':' || hc_terminal \
                   END AS group_key, \
-                  launch_id, agent_key, session_id, host, hc_terminal, provider, caller, \
-                  billing_mode, model, input_tokens, cached_input_tokens, cache_read_tokens, \
-                  cache_write_tokens, output_tokens, reasoning_tokens, cost_usd, created_at, trace_id \
+                  COUNT(*)::BIGINT AS turn_count, \
+                  COALESCE(SUM(input_tokens), 0)::BIGINT AS input_tokens, \
+                  COALESCE(SUM(cached_input_tokens), 0)::BIGINT AS cached_input_tokens, \
+                  COALESCE(SUM(cache_read_tokens), 0)::BIGINT AS cache_read_tokens, \
+                  COALESCE(SUM(cache_write_tokens), 0)::BIGINT AS cache_write_tokens, \
+                  COALESCE(SUM(output_tokens), 0)::BIGINT AS output_tokens, \
+                  COALESCE(SUM(reasoning_tokens), 0)::BIGINT AS reasoning_tokens, \
+                  COALESCE(SUM(cost_usd), 0.0)::DOUBLE PRECISION AS cost_usd, \
+                  MAX(created_at) AS last_turn_at, \
+                  MAX(launch_id) AS any_launch_id, \
+                  MAX(agent_key) AS any_agent_key, \
+                  MAX(session_id) AS any_session_id, \
+                  MAX(hc_terminal) AS any_hc_terminal, \
+                  right( \
+                    MAX( \
+                      (to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') \
+                       || chr(31) \
+                       || CASE WHEN trace_id IS NULL THEN '0' ELSE '1' || trace_id END \
+                       || chr(31) \
+                       || id::text) COLLATE \"C\" \
+                    ), \
+                    36 \
+                  )::uuid AS latest_id \
            FROM counted_spend \
            WHERE created_at >= ",
     );
@@ -95,47 +119,34 @@ pub(crate) async fn summarize_session_usage_pg(
         builder.push_bind(host.clone());
     }
 
-    push_identity_filters(&mut builder, &query);
+    push_identity_filters(builder, query);
 
+    builder.push(" GROUP BY 1 ORDER BY last_turn_at DESC LIMIT ");
+    let limit = query.limit.clamp(1, MAX_SESSION_USAGE_LIMIT);
+    builder.push_bind(limit);
     builder.push(
-        " ), aggregated AS ( \
-            SELECT group_key, \
-                   COUNT(*)::BIGINT AS turn_count, \
-                   COALESCE(SUM(input_tokens), 0)::BIGINT AS input_tokens, \
-                   COALESCE(SUM(cached_input_tokens), 0)::BIGINT AS cached_input_tokens, \
-                   COALESCE(SUM(cache_read_tokens), 0)::BIGINT AS cache_read_tokens, \
-                   COALESCE(SUM(cache_write_tokens), 0)::BIGINT AS cache_write_tokens, \
-                   COALESCE(SUM(output_tokens), 0)::BIGINT AS output_tokens, \
-                   COALESCE(SUM(reasoning_tokens), 0)::BIGINT AS reasoning_tokens, \
-                   COALESCE(SUM(cost_usd), 0.0)::DOUBLE PRECISION AS cost_usd, \
-                   MAX(created_at) AS last_turn_at, \
-                   MAX(launch_id) AS any_launch_id, \
-                   MAX(agent_key) AS any_agent_key, \
-                   MAX(session_id) AS any_session_id, \
-                   MAX(hc_terminal) AS any_hc_terminal \
-            FROM filtered GROUP BY group_key \
-          ), latest AS ( \
-            SELECT DISTINCT ON (group_key) \
-                   group_key, launch_id, agent_key, session_id, host, hc_terminal, \
-                   provider, caller, billing_mode, model AS latest_model, trace_id AS last_trace_id \
-            FROM filtered \
-            ORDER BY group_key, created_at DESC, trace_id DESC NULLS LAST \
-          ) \
+        " ) \
           SELECT COALESCE(l.launch_id, a.any_launch_id) AS launch_id, \
                  COALESCE(l.agent_key, a.any_agent_key) AS agent_key, \
                  COALESCE(l.session_id, a.any_session_id) AS session_id, \
                  l.host, \
                  COALESCE(l.hc_terminal, a.any_hc_terminal) AS hc_terminal, \
-                 l.provider, l.caller, l.billing_mode, l.latest_model, \
+                 l.provider, l.caller, l.billing_mode, l.model AS latest_model, \
                  a.turn_count, a.input_tokens, a.cached_input_tokens, \
                  a.cache_read_tokens, a.cache_write_tokens, a.output_tokens, \
-                 a.reasoning_tokens, a.cost_usd, a.last_turn_at, l.last_trace_id \
+                 a.reasoning_tokens, a.cost_usd, a.last_turn_at, l.trace_id AS last_trace_id \
           FROM aggregated a \
-          JOIN latest l ON l.group_key = a.group_key \
-          ORDER BY a.last_turn_at DESC LIMIT ",
+          JOIN spend_events l ON l.id = a.latest_id \
+          ORDER BY a.last_turn_at DESC",
     );
-    let limit = query.limit.clamp(1, MAX_SESSION_USAGE_LIMIT);
-    builder.push_bind(limit);
+}
+
+pub(crate) async fn summarize_session_usage_pg(
+    pool: &PgPool,
+    query: SessionUsageQuery,
+) -> Result<Vec<SessionUsageSummary>, GatewayError> {
+    let mut builder: QueryBuilder<Postgres> = QueryBuilder::new("");
+    push_summarize_session_usage_query(&mut builder, &query);
 
     let rows = report(pool, "summarize_session_usage", async |conn| {
         builder.build().fetch_all(conn).await
