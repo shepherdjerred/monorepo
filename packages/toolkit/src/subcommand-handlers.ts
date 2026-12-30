@@ -57,6 +57,10 @@ export const SUBCOMMAND_HANDLERS = new Map(
       ),
     "ci-cache": () =>
       import("@shepherdjerred/ops-clients/ci-cache/cli.ts").then((m) => m.cli),
+    "code-review": () =>
+      import("@shepherdjerred/ops-clients/code-review/cli.ts").then(
+        (m) => m.cli,
+      ),
     "test-engine": () =>
       import("@shepherdjerred/ops-clients/test-engine/cli.ts").then(
         (m) => m.cli,

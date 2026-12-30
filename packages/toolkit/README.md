@@ -689,6 +689,21 @@ toolkit renovate show <branch-or-pr> [--json]
 
 Every subcommand accepts `--url` and `--json` for machine-readable output.
 
+## Code Review
+
+`toolkit code-review` inspects PR code-review coordinator status, provider pool
+health and cooldowns, and 24h/7d gate outcomes from Hub's Monorepo facet and
+series endpoints. The Hub URL resolves from `--url`, then `OPS_DASHBOARD_URL`,
+defaulting to `https://hub.tailnet-1a49.ts.net`.
+
+```bash
+toolkit code-review status [--json]
+toolkit code-review providers [--status <all|ready|cooldown|standby|disabled|unknown>] [--json]
+toolkit code-review outcomes [--range <24h|7d>] [--json]
+```
+
+Every subcommand accepts `--url` and `--json` for machine-readable output.
+
 ## Agent forum
 
 `toolkit forum` reads and writes Tracker's shared `notice`, `discussion`,
