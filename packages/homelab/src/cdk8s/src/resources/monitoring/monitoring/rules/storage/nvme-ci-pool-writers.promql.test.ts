@@ -133,9 +133,17 @@ test("CI pool writes are attributed to the writer that owns each dataset", async
           "pvc-cache",
         ),
         poolClaim("restore/woodpecker-bun-cache", "zfs-ssd-lz4", "pvc-cache"),
-        // workspaces: two volumes created inside the window and gone within the
-        // hour. The first wrote 2 GB before its first scrape, so its last value
-        // (5 GB) is the whole lifetime, where increase() would say 3 GB.
+        // workspaces (golden): lives on zfs-ssd-lz4 rather than ci-workspace,
+        // 72 GB/day, and must classify as workspaces rather than inflating caches.
+        poolDataset("pvc-golden", growing(200 * GB, 0.25 * GB)),
+        poolClaim(
+          "woodpecker-ci/woodpecker-workspace-golden",
+          "zfs-ssd-lz4",
+          "pvc-golden",
+        ),
+        // workspaces (ephemeral): two volumes created inside the window and gone
+        // within the hour. The first wrote 2 GB before its first scrape, so its
+        // last value (5 GB) is the whole lifetime, where increase() would say 3 GB.
         poolDataset("pvc-ws1", `_x336 ${String(2 * GB)}+${String(0.5 * GB)}x6`),
         poolClaim(
           "woodpecker-ci/wp-01aaa-0-default",
@@ -167,7 +175,8 @@ test("CI pool writes are attributed to the writer that owns each dataset", async
             // is 3 GB.
             { labels: '{writer="delivery"}', value: 244 },
             { labels: '{writer="other"}', value: 29 },
-            { labels: '{writer="workspaces"}', value: 80 },
+            // 72 GB from the golden workspace claim + 8 GB from ephemeral claims.
+            { labels: '{writer="workspaces"}', value: 800 },
           ],
         },
       ],
@@ -202,6 +211,85 @@ test("a node-exporter restart mid-window does not lose the first half of a datas
           // 143.5 GB before the restart plus 144.5 GB after, with the
           // extrapolation to the window edges; max() would give 144.5 GB.
           exp_samples: [{ labels: '{writer="buildkit"}', value: 2880 }],
+        },
+      ],
+    },
+  );
+}, 30_000);
+
+test("golden workspace claims classify as workspaces without tripping CIPoolCacheWritesRegressed", async () => {
+  const { recording, alerts } = writerRules();
+  const cacheAlert = alerts.find(
+    (rule) => rule.alert === "CIPoolCacheWritesRegressed",
+  );
+  if (cacheAlert === undefined) {
+    throw new Error("Missing CIPoolCacheWritesRegressed alert");
+  }
+
+  await expectPromtoolPass(
+    "nvme-ci-pool-writers-golden-",
+    [
+      { record: recording.record, expr: recording.expr.value },
+      {
+        alert: cacheAlert.alert,
+        expr: cacheAlert.expr.value,
+        for: cacheAlert.for,
+        labels: cacheAlert.labels,
+      },
+    ],
+    {
+      input_series: [
+        // 90 GB/day (above the 70 GB caches threshold) on woodpecker-workspace-golden
+        // and 14.4 GB/day on a suffixed golden variant: both belong to workspaces.
+        poolDataset("pvc-golden", growing(200 * GB, 0.3125 * GB)),
+        poolClaim(
+          "woodpecker-ci/woodpecker-workspace-golden",
+          "zfs-ssd-lz4",
+          "pvc-golden",
+        ),
+        poolDataset("pvc-golden-2", growing(100 * GB, 0.05 * GB)),
+        poolClaim(
+          "woodpecker-ci/woodpecker-workspace-golden-next",
+          "zfs-ssd-lz4",
+          "pvc-golden-2",
+        ),
+        // Same claim name outside woodpecker-ci still falls through to caches,
+        // along with regular CI caches (28.8 + 14.4 = 43.2 GB/day < 70 GB).
+        poolDataset("pvc-other-golden", growing(50 * GB, 0.05 * GB)),
+        poolClaim(
+          "other-ns/woodpecker-workspace-golden",
+          "zfs-ssd-lz4",
+          "pvc-other-golden",
+        ),
+        poolDataset("pvc-cache", growing(300 * GB, 0.1 * GB)),
+        poolClaim(
+          "woodpecker-ci/woodpecker-bun-cache",
+          "zfs-ssd-lz4",
+          "pvc-cache",
+        ),
+        // Two claims in the same namespace naming the same volume must not
+        // fail group_left(namespace, storageclass, persistentvolumeclaim).
+        poolClaim(
+          "woodpecker-ci/woodpecker-bun-cache-restore",
+          "zfs-ssd-lz4",
+          "pvc-cache",
+        ),
+      ],
+      promql_expr_test: [
+        {
+          expr: `round(${CI_POOL_WRITER_LOGICAL_BYTES_24H} / 1e8)`,
+          eval_time: "30h",
+          exp_samples: [
+            { labels: '{writer="caches"}', value: 432 },
+            { labels: '{writer="workspaces"}', value: 1044 },
+          ],
+        },
+      ],
+      alert_rule_test: [
+        {
+          eval_time: "30h",
+          alertname: "CIPoolCacheWritesRegressed",
+          exp_alerts: [],
         },
       ],
     },

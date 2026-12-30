@@ -15,7 +15,10 @@ export function productionBakeEnvironment(
     GIT_SHA: identity.gitSha,
     CANDIDATE_ID: identity.candidateId,
     CONTRACT_HASH: identity.contractHash,
-    PUSH_CACHE: "true",
+    // AI-2338: Skip registry buildcache export; the persistent
+    // buildkitd-cache-liskov local cache already retains intermediate layers,
+    // while Bake keeps cache-from for cold-start fallback after a cache wipe.
+    PUSH_CACHE: "false",
     PUSH_IMAGES: "true",
   };
 }

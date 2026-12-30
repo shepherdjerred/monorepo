@@ -7,6 +7,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/nodes.ts";
 import { CI_WORKSPACE_STORAGE_CLASS } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/storage-classes.ts";
 import { WOODPECKER_CI_NAMESPACE } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/woodpecker-credentials.ts";
+import { WOODPECKER_WORKSPACE_GOLDEN_CLAIM } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/caches.ts";
 
 // nvme_* metrics are keyed by `device` (e.g. nvme0n1) — the kernel's NVMe
 // enumeration name, which is NOT stable across reboots or slot changes. The
@@ -91,7 +92,8 @@ export const CI_POOL_WRITER_LOGICAL_BYTES_24H =
 /**
  * Who writes to the CI pool (liskov `zfspv-pool-nvme`), classified by the claim
  * that owns each dataset:
- *  - workspaces: claims of the `ci-workspace` class in the CI namespace
+ *  - workspaces: claims of the `ci-workspace` class and
+ *    `woodpecker-workspace-golden` golden workspace claims in the CI namespace
  *  - buildkit: claims in the `buildkitd` namespace
  *  - delivery: claims in any `delivery-*` namespace (stage and platform jobs)
  *  - caches: every other claim (Bun, Go, Cargo, Turbo and similar caches)
@@ -273,16 +275,15 @@ const ciClaimSteps = `label_replace(max by (persistentvolumeclaim, label_ci_sjer
 function ciPoolWritesByWriter(node: string, zpool: string): string {
   const dataset = `node_zfs_zpool_dataset_nwritten{node="${node}",zpool="${zpool}"}`;
   const scrapedBeforeWindow = `max by (dataset) (count_over_time(${dataset}[24h] offset 24h))`;
-  const datasetWrites = `(
-  (sum by (dataset) (increase(${dataset}[24h])) and on (dataset) ${scrapedBeforeWindow})
+  const datasetWrites = `((sum by (dataset) (increase(${dataset}[24h])) and on (dataset) ${scrapedBeforeWindow})
   or
-  (max by (dataset) (max_over_time(${dataset}[24h])) unless on (dataset) ${scrapedBeforeWindow})
-)`;
+  (max by (dataset) (max_over_time(${dataset}[24h])) unless on (dataset) ${scrapedBeforeWindow}))`;
   const withVolume = `label_replace(${datasetWrites}, "volumename", "$1", "dataset", "[^/]+/(.+)")`;
-  const claims = `topk by (volumename) (1, max by (volumename, namespace, storageclass) (last_over_time(kube_persistentvolumeclaim_info{volumename!=""}[24h])))`;
-  const claimed = `label_join(${withVolume} * on (volumename) group_left (namespace, storageclass) ${claims}, "claim_class", "/", "namespace", "storageclass")`;
+  const claims = `topk by (volumename) (1, max by (volumename, namespace, storageclass, persistentvolumeclaim) (last_over_time(kube_persistentvolumeclaim_info{volumename!=""}[24h])))`;
+  const claimed = `label_join(${withVolume} * on (volumename) group_left (namespace, storageclass, persistentvolumeclaim) ${claims}, "claim_class", "/", "namespace", "storageclass", "persistentvolumeclaim")`;
+  const workspacePattern = `${WOODPECKER_CI_NAMESPACE}/(${CI_WORKSPACE_STORAGE_CLASS}/.*|[^/]*/${WOODPECKER_WORKSPACE_GOLDEN_CLAIM}.*)`;
   const writers = [
-    ["workspaces", `${WOODPECKER_CI_NAMESPACE}/${CI_WORKSPACE_STORAGE_CLASS}`],
+    ["workspaces", workspacePattern],
     ["buildkit", "buildkitd/.*"],
     ["delivery", "delivery-[^/]*/.*"],
   ] as const satisfies readonly (readonly [CiPoolWriter, string])[];

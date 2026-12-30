@@ -28,6 +28,7 @@ import { parseStringArray } from "../../../scripts/lib/json.ts";
 import type { BuildxCommandResult } from "./bake-retry.ts";
 import { TransientError } from "../../../scripts/lib/transient-error.ts";
 import { productionBakeEnvironment } from "./production-bake-environment.ts";
+import { renderBakeConfig } from "./bake/config.ts";
 import { ALL_IMAGE_TARGETS } from "./image-targets.ts";
 import {
   caddyfileEntitlementArguments,
@@ -218,30 +219,37 @@ test("grants caddyfile read access to smoke and push bakes", () => {
 });
 
 test("resolves Bake with the production image environment", () => {
-  expect(
-    productionBakeEnvironment(
-      {
-        KEEP: "value",
-        PUSH_CACHE: "false",
-        PUSH_IMAGES: "false",
-        VERSION: "dev",
-      },
-      {
-        version: "42",
-        gitSha: "commit",
-        contractHash: "contract",
-        candidateId: "commit-42",
-      },
-    ),
-  ).toEqual({
+  const env = productionBakeEnvironment(
+    {
+      KEEP: "value",
+      PUSH_CACHE: "true",
+      PUSH_IMAGES: "false",
+      VERSION: "dev",
+    },
+    {
+      version: "42",
+      gitSha: "commit",
+      contractHash: "contract",
+      candidateId: "commit-42",
+    },
+  );
+  expect(env).toEqual({
     KEEP: "value",
     VERSION: "42",
     GIT_SHA: "commit",
     CANDIDATE_ID: "commit-42",
     CONTRACT_HASH: "contract",
-    PUSH_CACHE: "true",
+    PUSH_CACHE: "false",
     PUSH_IMAGES: "true",
   });
+  const bake = renderBakeConfig(env);
+  expect(bake.target["streambot"]?.["cache-from"]).toEqual([
+    "type=registry,ref=docker.io/shepherdjerred/streambot:buildcache",
+  ]);
+  expect(bake.target["streambot"]?.["cache-to"]).toEqual([]);
+  expect(bake.target["_app"]?.output).toEqual([
+    "type=image,rewrite-timestamp=true",
+  ]);
 });
 
 test("expands the infra group into invokable targets", () => {
@@ -966,6 +974,10 @@ test("smokes exact candidates, reuses identical runtime fingerprints, and tags c
     '"docker.io/shepherdjerred/streambot:candidate-commit-42"',
   );
   expect(inputs[0]).toContain('"type=image,rewrite-timestamp=true"');
+  expect(inputs[0]).toContain(
+    '"type=registry,ref=docker.io/shepherdjerred/streambot:buildcache"',
+  );
+  expect(inputs[0]).not.toContain("mode=min,image-manifest=true");
   expect(commands[0]).not.toContain("--no-cache");
   const tags = commands.filter((command) => command.includes("imagetools"));
   expect(tags.map((command) => command.slice(-2))).toEqual([
