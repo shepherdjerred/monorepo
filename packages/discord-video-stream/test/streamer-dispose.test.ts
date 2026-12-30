@@ -23,15 +23,21 @@ class FakeGatewaySocket extends EventTarget {
 }
 
 async function createLoggedInClient(userId: string) {
-  let socket: FakeGatewaySocket | undefined;
+  let resolveSocket: ((socket: FakeGatewaySocket) => void) | undefined;
+  const socketReady = new Promise<FakeGatewaySocket>((resolve) => {
+    resolveSocket = resolve;
+  });
   const client = new DiscordUserGatewayClient({
+    clientBuildNumber: 700_817,
+    gatewayUrl: "wss://gateway.discord.gg",
     createWebSocket: () => {
-      socket = new FakeGatewaySocket();
+      const socket = new FakeGatewaySocket();
+      resolveSocket?.(socket);
       return socket;
     },
   });
   const loggingIn = client.login("test-token");
-  if (socket === undefined) throw new Error("Missing fake gateway socket");
+  const socket = await socketReady;
   socket.receiveJson({ op: 10, d: { heartbeat_interval: 60_000 } });
   socket.receiveJson({
     op: 0,
