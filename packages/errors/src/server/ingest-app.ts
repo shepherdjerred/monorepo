@@ -170,6 +170,7 @@ async function decodeIncomingEnvelope(
     const parsed = parseSentryEnvelope(decompressed, {
       ...requestCredentials(c),
       contentType: c.req.header("Content-Type"),
+      now: new Date(),
     });
     return { ok: true, parsed };
   } catch (error) {
@@ -234,7 +235,7 @@ async function proveByEnvelope(
     }
   | { readonly ok: false; readonly response: Response }
 > {
-  const attempt = runtime.unprovenGate.take(ip);
+  const attempt = runtime.unprovenGate.take(ip, Date.now());
   if (!attempt.allowed) {
     runtime.metrics.ingestEventsTotal.inc({ status: "unauthorized" });
     return { ok: false, response: rateLimited(c, attempt) };
@@ -317,7 +318,11 @@ export async function handleEnvelopePost(
     ({ project, parsed } = proof);
   }
 
-  const rateDecision = runtime.rateLimiter.consume({ projectId, ip });
+  const rateDecision = runtime.rateLimiter.consume({
+    projectId,
+    ip,
+    nowMs: Date.now(),
+  });
   if (!rateDecision.allowed) {
     runtime.metrics.ingestEventsTotal.inc({ status: "rate_limited" });
     return rateLimited(c, rateDecision);

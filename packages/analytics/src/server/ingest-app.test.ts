@@ -173,6 +173,7 @@ describe("analytics ingest app — filtering, bots, dev hosts, and limits", () =
     const rateLimiter = createIngestRateLimiter({
       ipCapacity: 1,
       ipRefillPerSec: 0.001,
+      now: () => Date.now(),
     });
     const app = createIngestApp({ repo, catalog, rateLimiter });
 

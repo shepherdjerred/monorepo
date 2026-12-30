@@ -1,9 +1,20 @@
 import type { DummyRuleMap } from "oxlint";
 
+const rulesOf = (
+  names: string,
+  level: "error" | "off",
+  prefix = "",
+): DummyRuleMap =>
+  Object.fromEntries(names.split(" ").map((n) => [`${prefix}${n}`, level]));
+
+const TS_SIMPLE_ERROR_RULES =
+  "no-array-delete no-base-to-string no-confusing-void-expression no-deprecated no-duplicate-enum-values no-duplicate-type-constituents no-dynamic-delete no-empty-object-type no-explicit-any no-extra-non-null-assertion no-extraneous-class no-floating-promises no-for-in-array no-generated-empty-object-type no-implied-eval no-invalid-void-type no-meaningless-void-operator no-misused-new no-misused-promises no-misused-spread no-mixed-enums no-namespace no-non-null-asserted-nullish-coalescing no-non-null-asserted-optional-chain no-non-null-assertion no-redundant-type-constituents no-require-imports no-this-alias no-unnecessary-boolean-literal-compare no-unnecessary-condition no-unnecessary-template-expression no-unnecessary-type-arguments no-unnecessary-type-assertion no-unnecessary-type-constraint no-unnecessary-type-conversion no-unnecessary-type-parameters no-unsafe-argument no-unsafe-assignment no-unsafe-call no-unsafe-class-instance-assignment no-unsafe-declaration-merging no-unsafe-enum-assignment no-unsafe-enum-comparison no-unsafe-function-type no-unsafe-member-access no-unsafe-return no-unsafe-unary-minus no-useless-default-assignment no-wrapper-object-types only-throw-error prefer-as-const prefer-literal-enum-member prefer-namespace-keyword prefer-promise-reject-errors prefer-reduce-type-parameter prefer-return-this-type";
+
 /**
  * TypeScript strict + stylistic + type-aware rules (native Oxlint + tsgolint).
  */
 export const typescriptRules: DummyRuleMap = {
+  ...rulesOf(TS_SIMPLE_ERROR_RULES, "error", "typescript/"),
   "typescript/await-thenable": "error",
   "typescript/ban-ts-comment": [
     "error",
@@ -14,62 +25,6 @@ export const typescriptRules: DummyRuleMap = {
       minimumDescriptionLength: 10,
     },
   ],
-  "typescript/no-array-delete": "error",
-  "typescript/no-base-to-string": "error",
-  "typescript/no-confusing-void-expression": "error",
-  "typescript/no-deprecated": "error",
-  "typescript/no-duplicate-enum-values": "error",
-  "typescript/no-duplicate-type-constituents": "error",
-  "typescript/no-dynamic-delete": "error",
-  "typescript/no-empty-object-type": "error",
-  "typescript/no-explicit-any": "error",
-  "typescript/no-extra-non-null-assertion": "error",
-  "typescript/no-extraneous-class": "error",
-  "typescript/no-floating-promises": "error",
-  "typescript/no-for-in-array": "error",
-  "typescript/no-generated-empty-object-type": "error",
-  "typescript/no-implied-eval": "error",
-  "typescript/no-invalid-void-type": "error",
-  "typescript/no-meaningless-void-operator": "error",
-  "typescript/no-misused-new": "error",
-  "typescript/no-misused-promises": "error",
-  "typescript/no-misused-spread": "error",
-  "typescript/no-mixed-enums": "error",
-  "typescript/no-namespace": "error",
-  "typescript/no-non-null-asserted-nullish-coalescing": "error",
-  "typescript/no-non-null-asserted-optional-chain": "error",
-  "typescript/no-non-null-assertion": "error",
-  "typescript/no-redundant-type-constituents": "error",
-  "typescript/no-require-imports": "error",
-  "typescript/no-this-alias": "error",
-  "typescript/no-unnecessary-boolean-literal-compare": "error",
-  "typescript/no-unnecessary-condition": "error",
-  "typescript/no-unnecessary-template-expression": "error",
-  "typescript/no-unnecessary-type-arguments": "error",
-  "typescript/no-unnecessary-type-assertion": "error",
-  "typescript/no-unnecessary-type-constraint": "error",
-  "typescript/no-unnecessary-type-conversion": "error",
-  "typescript/no-unnecessary-type-parameters": "error",
-  "typescript/no-unsafe-argument": "error",
-  "typescript/no-unsafe-assignment": "error",
-  "typescript/no-unsafe-call": "error",
-  "typescript/no-unsafe-class-instance-assignment": "error",
-  "typescript/no-unsafe-declaration-merging": "error",
-  "typescript/no-unsafe-enum-assignment": "error",
-  "typescript/no-unsafe-enum-comparison": "error",
-  "typescript/no-unsafe-function-type": "error",
-  "typescript/no-unsafe-member-access": "error",
-  "typescript/no-unsafe-return": "error",
-  "typescript/no-unsafe-unary-minus": "error",
-  "typescript/no-useless-default-assignment": "error",
-  "typescript/no-wrapper-object-types": "error",
-  "typescript/only-throw-error": "error",
-  "typescript/prefer-as-const": "error",
-  "typescript/prefer-literal-enum-member": "error",
-  "typescript/prefer-namespace-keyword": "error",
-  "typescript/prefer-promise-reject-errors": "error",
-  "typescript/prefer-reduce-type-parameter": "error",
-  "typescript/prefer-return-this-type": "error",
   "typescript/related-getter-setter-pairs": "error",
   "typescript/require-await": "error",
   "typescript/restrict-plus-operands": [
@@ -139,28 +94,15 @@ export const typescriptRules: DummyRuleMap = {
   "typescript/method-signature-style": ["error", "property"],
 };
 
+const DISABLED_CORE_RULES =
+  "constructor-super getter-return no-class-assign no-const-assign no-dupe-class-members no-dupe-keys no-func-assign no-import-assign no-new-native-nonconstructor no-obj-calls no-redeclare no-setter-return no-this-before-super no-undef no-unreachable no-unsafe-negation no-with";
+
 /**
  * Core rules disabled on TypeScript files where TypeScript itself checks them.
  */
 export const typescriptFileDisabledCoreRules: DummyRuleMap = {
-  "constructor-super": "off",
-  "getter-return": "off",
-  "no-class-assign": "off",
-  "no-const-assign": "off",
-  "no-dupe-class-members": "off",
-  "no-dupe-keys": "off",
-  "no-func-assign": "off",
-  "no-import-assign": "off",
-  "no-new-native-nonconstructor": "off",
-  "no-obj-calls": "off",
-  "no-redeclare": "off",
-  "no-setter-return": "off",
-  "no-this-before-super": "off",
-  "no-undef": "off",
-  "no-unreachable": "off",
-  "no-unsafe-negation": "off",
+  ...rulesOf(DISABLED_CORE_RULES, "off"),
   "no-var": "error",
-  "no-with": "off",
   "prefer-const": "error",
   "prefer-rest-params": "error",
   "prefer-spread": "error",

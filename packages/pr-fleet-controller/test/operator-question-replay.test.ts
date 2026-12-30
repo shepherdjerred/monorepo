@@ -73,6 +73,7 @@ describe("operator question replay", () => {
         previous: undefined,
         pausedReason: undefined,
         model: "openai/gpt-5.6-terra",
+        now: "2026-08-08T20:00:00.000Z",
       },
     ).state;
     return {
@@ -232,6 +233,7 @@ test("replay rejects a snapshot request that differs from the asked request", as
       previous: undefined,
       pausedReason: undefined,
       model: "openai/gpt-5.6-terra",
+      now: "2026-08-08T20:00:00.000Z",
     },
   ).state;
   const alteredSnapshot: FleetSnapshot = {

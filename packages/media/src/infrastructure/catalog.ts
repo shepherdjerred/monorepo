@@ -350,7 +350,7 @@ export class TmdbCatalogApplication implements CatalogApplication {
           artwork: catalogArtwork(movie),
           releaseDates: normalizeMovieReleases(
             movie.release_dates?.results ?? [],
-            { originalYear },
+            { originalYear, today: new Date().toISOString().slice(0, 10) },
           ),
         }),
       );

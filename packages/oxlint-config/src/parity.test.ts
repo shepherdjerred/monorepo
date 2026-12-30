@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -127,6 +127,7 @@ async function runRecommendedOxlint(
   try {
     const configPath = path.join(tmpDir, ".oxlintrc.json");
     const targetPath = path.join(tmpDir, fileName);
+    mkdirSync(path.dirname(targetPath), { recursive: true });
     writeFileSync(configPath, JSON.stringify(config));
     writeFileSync(targetPath, source);
     const result = await spawnOxlintProcess({
@@ -306,5 +307,30 @@ describe("Zero-baseline security lint gates", () => {
     );
     expect(output).toContain("Do not assign to `.innerHTML`");
     expect(output).toContain("Do not assign to `.outerHTML`");
+  });
+
+  it("enables custom-rules/no-nondeterministic-domain and rejects seeded domain violations", async () => {
+    expect(
+      recommended({ typeAware: false }).rules?.[
+        "custom-rules/no-nondeterministic-domain"
+      ],
+    ).toBe("error");
+    const bad = await runRecommendedOxlint(
+      "src/domain/seeded.ts",
+      "export const f = () => [new Date(), Date.now(), Math.random()];\n",
+    );
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.output).toContain("Do not call zero-arg new Date()");
+    expect(bad.output).toContain("Do not call Date.now()");
+    expect(bad.output).toContain("Do not call Math.random()");
+    const okDomain = await runRecommendedOxlint(
+      "src/domain/ok.ts",
+      "export const f = (ms: number) => new Date(ms);\n",
+    );
+    const okServer = await runRecommendedOxlint(
+      "src/server/ok.ts",
+      "export const f = () => [new Date(), Date.now(), Math.random()];\n",
+    );
+    expect([okDomain.exitCode, okServer.exitCode]).toEqual([0, 0]);
   });
 });

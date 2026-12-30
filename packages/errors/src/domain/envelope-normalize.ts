@@ -114,9 +114,9 @@ function dateFromEpochNumber(raw: number): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function normalizeTimestamp(raw: unknown): Date {
+function normalizeTimestamp(raw: unknown, fallbackNow: Date): Date {
   if (typeof raw === "number") {
-    return dateFromEpochNumber(raw) ?? new Date();
+    return dateFromEpochNumber(raw) ?? fallbackNow;
   }
   if (typeof raw === "string" && raw.trim().length > 0) {
     const fromNumeric = dateFromEpochNumber(Number(raw));
@@ -128,7 +128,7 @@ function normalizeTimestamp(raw: unknown): Date {
       return isoDate;
     }
   }
-  return new Date();
+  return fallbackNow;
 }
 
 function normalizeLevel(raw: unknown): string {
@@ -236,7 +236,10 @@ function normalizeExceptions(
   return exceptions;
 }
 
-function normalizeBreadcrumbs(rawBreadcrumbs: unknown): NormalizedBreadcrumb[] {
+function normalizeBreadcrumbs(
+  rawBreadcrumbs: unknown,
+  fallbackNow: Date,
+): NormalizedBreadcrumb[] {
   let rawList: unknown[] = [];
   if (Array.isArray(rawBreadcrumbs)) {
     rawList = rawBreadcrumbs;
@@ -254,7 +257,7 @@ function normalizeBreadcrumbs(rawBreadcrumbs: unknown): NormalizedBreadcrumb[] {
       const rawTs = obj["timestamp"];
       let timestamp: string | null = null;
       if (typeof rawTs === "number" && Number.isFinite(rawTs)) {
-        timestamp = normalizeTimestamp(rawTs).toISOString();
+        timestamp = normalizeTimestamp(rawTs, fallbackNow).toISOString();
       } else if (typeof rawTs === "string" && rawTs.trim().length > 0) {
         timestamp = rawTs.trim();
       }
@@ -343,6 +346,7 @@ export function normalizeSentryEventPayload(
   rawPayload: Record<string, unknown>,
   fallbackEventId?: string,
   fallbackSdk: NormalizedSdkInfo | null = null,
+  fallbackNow: Date = new Date(0),
 ): NormalizedSentryEvent {
   const eventId =
     asNonEmptyString(rawPayload["event_id"]) ??
@@ -362,7 +366,7 @@ export function normalizeSentryEventPayload(
 
   return {
     eventId,
-    timestamp: normalizeTimestamp(rawPayload["timestamp"]),
+    timestamp: normalizeTimestamp(rawPayload["timestamp"], fallbackNow),
     level: normalizeLevel(rawPayload["level"]),
     platform: asNonEmptyString(rawPayload["platform"]),
     release: asNonEmptyString(rawPayload["release"]),
@@ -371,7 +375,7 @@ export function normalizeSentryEventPayload(
     message,
     fingerprint: asStringArray(rawPayload["fingerprint"]),
     exceptions: normalizeExceptions(rawPayload, message),
-    breadcrumbs: normalizeBreadcrumbs(rawPayload["breadcrumbs"]),
+    breadcrumbs: normalizeBreadcrumbs(rawPayload["breadcrumbs"], fallbackNow),
     tags: normalizeTags(rawPayload["tags"]),
     contexts: asPlainObject(rawPayload["contexts"]) ?? {},
     request: asPlainObject(rawPayload["request"]),

@@ -44,6 +44,7 @@ export async function startAnalyticsService(): Promise<void> {
   const dailyRowLimit = await behavior.value("dailyRowLimit");
   const rateLimiter = createIngestRateLimiter({
     dailyRowLimit,
+    now: () => Date.now(),
   });
 
   const repo = createPrismaAnalyticsRepository(

@@ -18,13 +18,20 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -72,6 +79,30 @@ final class ArchitectureTest {
           .because(
               "a domain may use the JDK, core.result and its own module's domain and app value"
                   + " types, nothing else");
+
+  @ArchTest
+  static final ArchRule DOMAIN_IS_DETERMINISTIC =
+      noClasses()
+          .that()
+          .resideInAPackage("..domain..")
+          .should()
+          .callMethod(System.class, "currentTimeMillis")
+          .orShould()
+          .callMethod(System.class, "nanoTime")
+          .orShould()
+          .callMethod(Math.class, "random")
+          .orShould()
+          .callMethod(ThreadLocalRandom.class, "current")
+          .orShould()
+          .callMethod(UUID.class, "randomUUID")
+          .orShould()
+          .callMethodWhere(systemClockCall())
+          .orShould()
+          .callConstructorWhere(unseededRandomConstructor())
+          .allowEmptyShould(true)
+          .because(
+              "pure domain logic must be deterministic: accept timestamps, Clock, or seeded RNG"
+                  + " from the caller instead of reading the system clock or unseeded randomness");
 
   @ArchTest
   static final ArchRule CITIZENS_STAYS_IN_ITS_ADAPTERS =
@@ -237,6 +268,37 @@ final class ArchitectureTest {
       @Override
       public boolean test(JavaConstructorCall call) {
         return owners.stream().anyMatch(call.getTargetOwner()::isEquivalentTo);
+      }
+    };
+  }
+
+  /** System-clock {@code java.time.*.now()} / {@code now(ZoneId)} and {@code Clock.system*}. */
+  private static DescribedPredicate<JavaMethodCall> systemClockCall() {
+    return new DescribedPredicate<>("read the system clock via java.time") {
+      @Override
+      public boolean test(JavaMethodCall call) {
+        var owner = call.getTargetOwner();
+        if (owner.isEquivalentTo(Clock.class) && call.getName().startsWith("system")) {
+          return true;
+        }
+        if (!owner.getPackageName().startsWith("java.time") || !call.getName().equals("now")) {
+          return false;
+        }
+        var params = call.getTarget().getRawParameterTypes();
+        return params.isEmpty()
+            || (params.size() == 1 && params.get(0).isEquivalentTo(ZoneId.class));
+      }
+    };
+  }
+
+  /** Zero-arg constructors of {@link Random}, {@link SplittableRandom} and {@link SecureRandom}. */
+  private static DescribedPredicate<JavaConstructorCall> unseededRandomConstructor() {
+    var owners = Set.of(Random.class, SplittableRandom.class, SecureRandom.class);
+    return new DescribedPredicate<>("construct an unseeded RNG") {
+      @Override
+      public boolean test(JavaConstructorCall call) {
+        return call.getTarget().getRawParameterTypes().isEmpty()
+            && owners.stream().anyMatch(call.getTargetOwner()::isEquivalentTo);
       }
     };
   }

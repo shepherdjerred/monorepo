@@ -73,6 +73,7 @@ export async function main(
       workers: config.dispatch.workers,
       enabled: config.dispatch.enabled,
       autoIntakeEnabled: config.dispatch.autoIntakeEnabled,
+      now: () => new Date(),
     });
   } else {
     if (config.databaseUrl === undefined) {
@@ -113,6 +114,7 @@ export async function main(
       workers: config.dispatch.workers,
       enabled: config.dispatch.enabled,
       autoIntakeEnabled: config.dispatch.autoIntakeEnabled,
+      now: () => new Date(),
     });
   }
 

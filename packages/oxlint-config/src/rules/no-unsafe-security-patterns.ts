@@ -22,6 +22,7 @@ const UNSAFE_RAW_SQL_METHODS = new Set([
   "$executeRawUnsafe",
 ]);
 const UNSAFE_HTML_PROPERTIES = new Set(["innerHTML", "outerHTML"]);
+const DOMAIN_PATH_RE = /(?:^|[/\\])domain[/\\].*\.[cm]?tsx?$/u;
 const TEST_OR_FIXTURE_PATH_RE =
   /\.(?:test|spec|test-fixtures)\.[cm]?[jt]sx?$|(?:^|[/\\])(?:test|tests|testing|integration|__tests__|__fixtures__)[/\\]|[/\\]test-database\.[cm]?[jt]s$/u;
 
@@ -36,6 +37,13 @@ const propName = (member: TSESTree.MemberExpression): string | null =>
     : member.computed
       ? strLit(member.property)
       : null;
+
+const isGlobalIdent = (node: TSESTree.Node, name: string): boolean =>
+  (node.type === AST_NODE_TYPES.Identifier && node.name === name) ||
+  (node.type === AST_NODE_TYPES.MemberExpression &&
+    node.object.type === AST_NODE_TYPES.Identifier &&
+    node.object.name === "globalThis" &&
+    propName(node) === name);
 
 const isInterpolated = (node: TSESTree.Node): boolean =>
   (node.type === AST_NODE_TYPES.TemplateLiteral &&
@@ -76,7 +84,6 @@ export const noUnsafeSecurityPatterns = createRule({
   },
   create(context) {
     if (TEST_OR_FIXTURE_PATH_RE.test(context.filename)) return {};
-
     return {
       CallExpression(node: TSESTree.CallExpression) {
         const { callee } = node;
@@ -99,7 +106,6 @@ export const noUnsafeSecurityPatterns = createRule({
           });
         }
       },
-
       ArrayExpression(node: TSESTree.ArrayExpression) {
         if (node.elements.length < 3 || isK8sProbeCommand(node)) return;
         const [first = null, second = null, third = null] = node.elements;
@@ -123,7 +129,6 @@ export const noUnsafeSecurityPatterns = createRule({
           });
         }
       },
-
       Property(node: TSESTree.Property) {
         const isMode =
           (!node.computed &&
@@ -140,7 +145,6 @@ export const noUnsafeSecurityPatterns = createRule({
           context.report({ node, messageId: "noWorldWritableMode" });
         }
       },
-
       AssignmentExpression(node: TSESTree.AssignmentExpression) {
         if (node.left.type !== AST_NODE_TYPES.MemberExpression) return;
         const name = propName(node.left);
@@ -150,6 +154,59 @@ export const noUnsafeSecurityPatterns = createRule({
             messageId: "noInnerHtmlAssignment",
             data: { property: name },
           });
+        }
+      },
+    };
+  },
+});
+
+export const noNondeterministicDomain = createRule({
+  name: "no-nondeterministic-domain",
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Disallow zero-arg new Date(), Date.now(), and Math.random() in pure domain files.",
+    },
+    messages: {
+      noCurrentDate:
+        "Do not call zero-arg new Date() in pure domain code — inject a Date, timestamp, or clock (new Date(ms) is allowed).",
+      noDateNow:
+        "Do not call Date.now() in pure domain code — inject a timestamp or clock.",
+      noMathRandom:
+        "Do not call Math.random() in pure domain code — inject a seeded RNG or random function.",
+    },
+    schema: [],
+    defaultOptions: [],
+  },
+  create(context) {
+    if (
+      !DOMAIN_PATH_RE.test(context.filename) ||
+      TEST_OR_FIXTURE_PATH_RE.test(context.filename)
+    ) {
+      return {};
+    }
+    return {
+      NewExpression(node: TSESTree.NewExpression) {
+        if (node.arguments.length === 0 && isGlobalIdent(node.callee, "Date")) {
+          context.report({ node, messageId: "noCurrentDate" });
+        }
+      },
+      CallExpression(node: TSESTree.CallExpression) {
+        const { callee } = node;
+        if (node.arguments.length === 0 && isGlobalIdent(callee, "Date")) {
+          context.report({ node, messageId: "noCurrentDate" });
+          return;
+        }
+        if (callee.type !== AST_NODE_TYPES.MemberExpression) return;
+        const method = propName(callee);
+        if (method === "now" && isGlobalIdent(callee.object, "Date")) {
+          context.report({ node, messageId: "noDateNow" });
+        } else if (
+          method === "random" &&
+          isGlobalIdent(callee.object, "Math")
+        ) {
+          context.report({ node, messageId: "noMathRandom" });
         }
       },
     };

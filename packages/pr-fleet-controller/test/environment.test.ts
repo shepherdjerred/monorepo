@@ -497,6 +497,23 @@ test("inherited WIP keeps untracked contents out of evidence and bounds diffs", 
   }
 });
 
+function buildRestackInitialState(headSha: string) {
+  const prIdentity = identity(88, { headSha });
+  return buildPrState(
+    {
+      identity: prIdentity,
+      evidence: evidence(prIdentity),
+      stackId: "pr-88",
+    },
+    {
+      previous: undefined,
+      pausedReason: undefined,
+      model: "openai/gpt-5.6-terra",
+      now: "2026-08-08T20:00:00.000Z",
+    },
+  ).state;
+}
+
 test("restack lifecycle cleans startup failures and revalidates publication", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "pr-fleet-restack-"));
   const runGit = async (args: string[]): Promise<string> => {
@@ -528,19 +545,7 @@ test("restack lifecycle cleans startup failures and revalidates publication", as
       "test: initialize fixture",
     ]);
     const headSha = await runGit(["rev-parse", "HEAD"]);
-    const prIdentity = identity(88, { headSha });
-    const initial = buildPrState(
-      {
-        identity: prIdentity,
-        evidence: evidence(prIdentity),
-        stackId: "pr-88",
-      },
-      {
-        previous: undefined,
-        pausedReason: undefined,
-        model: "openai/gpt-5.6-terra",
-      },
-    ).state;
+    const initial = buildRestackInitialState(headSha);
     const pr = PrStateSchema.parse({
       ...initial,
       worktree: directory,

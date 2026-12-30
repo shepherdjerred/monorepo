@@ -115,6 +115,7 @@ export async function handleIngestCheckInPost(
   const rateDecision = runtime.rateLimiter.consume({
     projectId,
     ip: helpers.extractClientIp(c),
+    nowMs: Date.now(),
   });
   if (!rateDecision.allowed) {
     return helpers.rateLimited(c, rateDecision);

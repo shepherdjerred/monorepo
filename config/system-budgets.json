@@ -606,16 +606,16 @@
     "packages/oxlint-config": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 7001,
-        "modules": 40,
-        "transitivePairs": 70,
-        "edgesPerModule": 1.1,
-        "exports": 112,
+        "sourceLines": 8002,
+        "modules": 44,
+        "transitivePairs": 85,
+        "edgesPerModule": 1.14,
+        "exports": 103,
         "entryPoints": 3,
         "versionedIds": 0,
         "workspaceDeps": 0
       },
-      "reason": null
+      "reason": "Adds the custom no-nondeterministic-domain rule and its RuleTester unit test file to enforce pure domain clock and RNG determinism across workspaces; prior merged rules had consumed the +1000 growing headroom above the 7001-line baseline, bringing total sourceLines to 8002 (1 line over ceiling)."
     },
     "packages/pr-fleet-controller": {
       "mode": "growing",

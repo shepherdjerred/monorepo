@@ -22,8 +22,8 @@ export type IngestRateLimiterOptions = {
   readonly globalRefillPerSec?: number;
   /** Max ingested rows per UTC day before circuit breaker trips. @default 250000 */
   readonly dailyRowLimit?: number;
-  /** Clock override for deterministic tests. */
-  readonly now?: () => number;
+  /** Clock function returning current epoch milliseconds. */
+  readonly now: () => number;
 };
 
 type TokenBucket = {
@@ -62,14 +62,14 @@ export type IngestRateLimiter = {
  * - Enforces per-IP token bucket, global event token bucket, and a daily row circuit breaker.
  */
 export function createIngestRateLimiter(
-  options: IngestRateLimiterOptions = {},
+  options: IngestRateLimiterOptions,
 ): IngestRateLimiter {
   const ipCapacity = options.ipCapacity ?? 120;
   const ipRefillPerSec = options.ipRefillPerSec ?? 20;
   const globalCapacity = options.globalCapacity ?? 2000;
   const globalRefillPerSec = options.globalRefillPerSec ?? 500;
   const dailyRowLimit = options.dailyRowLimit ?? 250_000;
-  const nowFn = options.now ?? (() => Date.now());
+  const nowFn = options.now;
 
   let saltHour = Math.floor(nowFn() / HOUR_MS);
   let salt = randomBytes(32);

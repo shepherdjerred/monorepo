@@ -47,7 +47,7 @@ export type DispatchControllerOptions = {
   readonly workers: readonly RuntimeWorkerConfig[];
   readonly enabled?: boolean | undefined;
   readonly autoIntakeEnabled?: boolean | undefined;
-  readonly now?: (() => Date) | undefined;
+  readonly now: () => Date;
 };
 
 export type CancelDispatchResult = {
@@ -77,7 +77,7 @@ export class DispatchController {
     this.workers = options.workers;
     this.enabled = options.enabled ?? true;
     this.autoIntakeEnabled = options.autoIntakeEnabled ?? false;
-    this.now = options.now ?? (() => new Date());
+    this.now = options.now;
     this.incidentSweep = new IncidentSweepDriver(
       this.runtime,
       this.workers,

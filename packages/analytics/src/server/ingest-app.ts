@@ -259,13 +259,16 @@ async function handleNativeCapture(
 
 export function createIngestApp(deps: IngestAppDeps): Hono {
   const app = new Hono();
+  const clock = deps.now ?? (() => new Date());
   const runtime: IngestRuntime = {
     repo: deps.repo,
     catalog: deps.catalog,
     ingestEnabled: deps.ingestEnabled ?? (() => Promise.resolve(true)),
-    rateLimiter: deps.rateLimiter ?? createIngestRateLimiter(),
+    rateLimiter:
+      deps.rateLimiter ??
+      createIngestRateLimiter({ now: () => clock().getTime() }),
     metrics: deps.metrics ?? createAnalyticsMetrics(),
-    now: deps.now ?? (() => new Date()),
+    now: clock,
   };
 
   app.use(secureHeaders({ crossOriginResourcePolicy: false }));

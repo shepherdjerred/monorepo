@@ -44,6 +44,7 @@ export function createConsoleLimiters(
       globalCapacity: 500,
       globalRefillPerSec: 10,
       dailyRowLimit,
+      now: () => Date.now(),
     });
     limiters.set(consoleId, limiter);
     return limiter;
