@@ -4,6 +4,7 @@ pub mod config;
 pub mod evictor;
 pub mod gradle;
 pub mod metrics;
+pub mod purge;
 pub mod sccache;
 pub mod smoke;
 pub mod store;
@@ -69,6 +70,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/readyz", get(api::readyz))
         .route("/metrics", get(api::metrics))
         .route("/api/summary", get(api::summary))
+        .route("/api/admin/purge", post(api::purge_namespace))
         .route("/v8/artifacts/status", get(turbo::status))
         .route("/v8/artifacts/events", post(turbo::post_events))
         .route(
