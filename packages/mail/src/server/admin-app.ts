@@ -7,6 +7,7 @@ import {
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import {
+  AdminRetentionInputSchema,
   AdminStatusFilterSchema,
   MESSAGE_STATUSES,
 } from "@shepherdjerred/mail/shared/contract.ts";
@@ -15,6 +16,7 @@ import {
   listFilter,
   readAdminOverview,
   retryAdminMessage,
+  runAdminRetention,
   type AdminDependencies,
   type CancelOutcome,
   type RetryOutcome,
@@ -138,6 +140,32 @@ function registerAdminRestRoutes(
       c,
       await cancelAdminMessage(deps, c.req.param("id"), reason),
     );
+  });
+
+  app.post("/api/admin/retention", async (c) => {
+    let rawInput: unknown = {};
+    const rawBody = await c.req.text();
+    if (rawBody.trim().length > 0) {
+      try {
+        rawInput = JSON.parse(rawBody);
+      } catch {
+        return c.json({ error: "Invalid JSON body" }, 400);
+      }
+    }
+    const parsed = AdminRetentionInputSchema.safeParse(rawInput);
+    if (!parsed.success) {
+      return c.json(
+        {
+          error: "Invalid retention request",
+          issues: parsed.error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          })),
+        },
+        400,
+      );
+    }
+    return c.json(await runAdminRetention(deps, parsed.data), 200);
   });
 
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

@@ -1,6 +1,7 @@
 import type {
   AdminCancelResponse,
   AdminOverviewResponse,
+  AdminRetentionResponse,
   AdminRetryResponse,
 } from "@shepherdjerred/mail/shared/contract.ts";
 import type { MailSettings } from "./config.ts";
@@ -119,4 +120,28 @@ export async function cancelAdminMessage(
     };
   }
   return { kind: "ok", response: { message: cancelled.message } };
+}
+
+/** Runs a dry-run-first, bounded-batch retention sweep over terminal records. */
+export async function runAdminRetention(
+  deps: AdminDependencies,
+  input: {
+    readonly dryRun?: boolean;
+    readonly retentionDays?: number | undefined;
+    readonly batchSize?: number;
+    readonly excludeIds?: readonly string[];
+  } = {},
+): Promise<AdminRetentionResponse> {
+  let retentionDays = input.retentionDays;
+  if (retentionDays === undefined) {
+    const settings = await deps.getSettings();
+    retentionDays = settings.retentionDays;
+  }
+  return await deps.store.runRetention({
+    retentionDays,
+    nowIso: (deps.now ?? (() => new Date()))().toISOString(),
+    dryRun: input.dryRun ?? true,
+    ...(input.batchSize === undefined ? {} : { batchSize: input.batchSize }),
+    ...(input.excludeIds === undefined ? {} : { excludeIds: input.excludeIds }),
+  });
 }

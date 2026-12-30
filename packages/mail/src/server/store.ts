@@ -4,6 +4,7 @@ import type {
   AdminMessageSummary,
   AdminMessagesResponse,
   AdminOverviewResponse,
+  AdminRetentionResponse,
   MessageReceiptResponse,
   MessageStatus,
 } from "@shepherdjerred/mail/shared/contract.ts";
@@ -22,11 +23,11 @@ import {
   queryMessageList,
   queryStatusCounts,
   retrySqliteMessage,
+  runSqliteRetention,
 } from "./store-queries.ts";
 import {
   MAIL_DEFAULT_PRUNE_LIMIT,
   MAIL_DEFAULT_RETENTION_DAYS,
-  MAIL_MS_PER_DAY,
   normalizeIdempotencyKey,
   resolveAttemptTransition,
   type CancelMessageOptions,
@@ -39,6 +40,7 @@ import {
   type MailStoreOpenOptions,
   type RecordAttemptInput,
   type RelayOverviewMetadata,
+  type RetentionRunOptions,
   type RetryMessageResult,
 } from "./store-types.ts";
 
@@ -122,28 +124,21 @@ export class MailStore implements MailRepository {
     return result.changes;
   }
 
+  runRetention(options: RetentionRunOptions): AdminRetentionResponse {
+    return runSqliteRetention(this.#db, options);
+  }
+
   pruneExpired(
     retentionDays: number,
     nowIso = new Date().toISOString(),
     limit = MAIL_DEFAULT_PRUNE_LIMIT,
   ): number {
-    if (retentionDays <= 0 || limit <= 0) {
-      return 0;
-    }
-    const cutoffIso = new Date(
-      new Date(nowIso).getTime() - retentionDays * MAIL_MS_PER_DAY,
-    ).toISOString();
-    const result = this.#db.run(
-      `DELETE FROM messages
-       WHERE id IN (
-         SELECT id FROM messages
-         WHERE status IN ('sent', 'failed') AND created_at < ?
-         ORDER BY created_at ASC
-         LIMIT ?
-       )`,
-      [cutoffIso, limit],
-    );
-    return result.changes;
+    return this.runRetention({
+      retentionDays,
+      nowIso,
+      batchSize: limit,
+      dryRun: false,
+    }).deletedCount;
   }
 
   findByIdempotencyKey(
