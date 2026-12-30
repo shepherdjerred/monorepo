@@ -113,6 +113,44 @@ describe("Hub's Experiments adapter", () => {
     expect(upstream).toHaveBeenCalledTimes(2);
   });
 
+  it("forwards discard via both REST action and tRPC procedure", async () => {
+    const upstream = vi.fn<NonNullable<ExperimentsUpstream["fetch"]>>(
+      async () => Response.json({ status: "discarded", revision: 2 }),
+    );
+    const app = appFor({
+      origin: "http://experiments:7408",
+      token: "service-token",
+      verifyOperator: async () => ({ login: "real-operator" }),
+      fetch: upstream,
+    });
+    const restBody = JSON.stringify({
+      expectedRevision: 1,
+      reason: "Superseded",
+    });
+    const restRes = await app.request(`/api/experiments/${ID}/discard`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: restBody,
+    });
+    expect(restRes.status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0].toString()).toBe(
+      `http://experiments:7408/api/v1/experiments/${ID}/discard`,
+    );
+
+    const trpcBody = JSON.stringify({
+      0: { id: ID, input: { expectedRevision: 1 } },
+    });
+    const trpcRes = await app.request(
+      "/api/experiments/trpc/experiments.discard?batch=1",
+      { method: "POST", body: trpcBody },
+    );
+    expect(trpcRes.status).toBe(200);
+    expect(upstream.mock.calls[1]?.[0].toString()).toBe(
+      "http://experiments:7408/api/v1/experiments/trpc/experiments.discard?batch=1",
+    );
+    expect(upstream).toHaveBeenCalledTimes(2);
+  });
+
   it("rejects denied and undeclared operations before fetching upstream", async () => {
     const upstream = vi.fn<NonNullable<ExperimentsUpstream["fetch"]>>();
     const app = appFor({

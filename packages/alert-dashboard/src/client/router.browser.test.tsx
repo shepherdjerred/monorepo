@@ -108,6 +108,7 @@ describe("Hub's route tree", () => {
         "/llm/fleet",
         "/security",
         "/security/findings",
+        "/security/findings/$ref",
         "/security/$project",
         "/security/$project/findings",
         "/security/$project/findings/$ref",
@@ -168,6 +169,10 @@ describe("Hub's route tree", () => {
     });
     await expect(resolve("/security/findings")).resolves.toMatchObject({
       routeId: "/security/findings",
+    });
+    await expect(resolve("/security/findings/SEC-1")).resolves.toMatchObject({
+      routeId: "/security/findings/$ref",
+      params: { ref: "SEC-1" },
     });
     await expect(resolve("/security/monorepo/scans")).resolves.toMatchObject({
       routeId: "/security/$project/scans",
