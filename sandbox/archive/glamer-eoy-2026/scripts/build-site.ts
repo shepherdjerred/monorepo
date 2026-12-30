@@ -282,17 +282,6 @@ body.full-view #bgTex { opacity: 0; }
 }
 /* Slide surfaces stay transparent-friendly so the fixed canvas paints the theme + FX cleanly */
 .deck-shell { background: transparent; }
-.slides-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-body.full-view .slides-stage {
-  flex: none;
-  overflow: visible;
-}
 .slide { background: transparent !important; }
 body.s-bone-bg { background: var(--bone); }
 body.s-mist-bg { background: var(--mist); }
@@ -684,20 +673,6 @@ body.deck-page:not(.full-view) {
 }
 .progress-seg.done::before { background: rgba(245, 241, 232, 0.62); }
 .progress-seg.active::before { height: 6px; background: var(--tangerine); }
-.progress-seg:hover,
-.progress-seg:focus-visible {
-  flex: 2.2;
-  outline: none;
-}
-.progress-seg:hover::before,
-.progress-seg:focus-visible::before {
-  height: 11px;
-  background: var(--bone);
-}
-.progress-seg.active:hover::before,
-.progress-seg.active:focus-visible::before {
-  background: var(--tangerine);
-}
 .progress-seg::after {
   content: attr(data-label);
   position: absolute;
@@ -722,16 +697,32 @@ body.deck-page:not(.full-view) {
 }
 .progress-seg:first-child::after { left: 0; transform: translateY(-4px); }
 .progress-seg:last-child::after { left: auto; right: 0; transform: translateY(-4px); }
-.progress-seg:hover::after,
-.progress-seg:focus-visible::after {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-.progress-seg:first-child:hover::after,
-.progress-seg:first-child:focus-visible::after,
-.progress-seg:last-child:hover::after,
-.progress-seg:last-child:focus-visible::after {
-  transform: translateY(0);
+@media (hover: hover) and (pointer: fine) {
+  .progress-seg:hover,
+  .progress-seg:focus-visible {
+    flex: 2.2;
+    outline: none;
+  }
+  .progress-seg:hover::before,
+  .progress-seg:focus-visible::before {
+    height: 11px;
+    background: var(--bone);
+  }
+  .progress-seg.active:hover::before,
+  .progress-seg.active:focus-visible::before {
+    background: var(--tangerine);
+  }
+  .progress-seg:hover::after,
+  .progress-seg:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .progress-seg:first-child:hover::after,
+  .progress-seg:first-child:focus-visible::after,
+  .progress-seg:last-child:hover::after,
+  .progress-seg:last-child:focus-visible::after {
+    transform: translateY(0);
+  }
 }
 
 .topbar-row {
@@ -759,19 +750,9 @@ body.deck-page:not(.full-view) {
 }
 .top-btn:hover { background: var(--bone); color: var(--ink); }
 
-.slides-stage { flex: 1; display: flex; flex-direction: column; }
+.slides-stage { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+body.full-view .slides-stage { flex: none; overflow: visible; }
 
-.slides-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-body.full-view .slides-stage {
-  flex: none;
-  overflow: visible;
-}
 .slide {
   display: none;
   flex: 1 1 auto;
@@ -822,18 +803,7 @@ body.full-view .deck-topbar {
 }
 body.full-view .progress-track,
 body.full-view .deck-nav { display: none; }
-body.full-view .slides-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-body.full-view .slides-stage {
-  flex: none;
-  overflow: visible;
-}
-.slide {
+body.full-view .slide {
   display: flex;
   flex: none;
   min-height: auto;
@@ -1439,18 +1409,7 @@ body.full-view .slides-stage {
 @media (max-width: 880px) {
   .hero-split, .art-split, .jojo-split, .mut-layout, .cmp-body { grid-template-columns: 1fr; }
   .ledger-strip { grid-template-columns: repeat(2, 1fr); }
-  .slides-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-body.full-view .slides-stage {
-  flex: none;
-  overflow: visible;
-}
-.slide { padding: 24px 18px 34px; }
+  .slide { padding: 24px 18px 34px; }
 }
 @media (max-width: 680px) {
   .hide-mobile { display: none !important; }
@@ -1460,18 +1419,7 @@ body.full-view .slides-stage {
   .topbar-row { gap: 6px; font-size: 10.5px; }
   .top-btn { padding: 4px 8px; font-size: 10px; white-space: nowrap; }
   .top-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 135px; }
-  .slides-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-body.full-view .slides-stage {
-  flex: none;
-  overflow: visible;
-}
-.slide { padding: 18px 16px 28px; }
+  .slide { padding: 18px 16px 28px; }
   .slide-inner { gap: 16px; }
   .p-giant { font-size: clamp(2.7rem, 12vw, 4.2rem); }
   .p-h2 { font-size: clamp(1.6rem, 7vw, 2.3rem); }
@@ -1543,11 +1491,14 @@ const DECK_JS = `
     const curTitle = slides[current]?.getAttribute("data-title") || "";
     if (counter) counter.textContent = (current + 1) + " / " + slides.length + (curTitle ? " · " + curTitle : "");
     if (prevBtn) prevBtn.disabled = current === 0;
-    if (nextBtn) nextBtn.textContent = current === slides.length - 1 ? "Back to Start ↺" : "Next Slide →";
+    if (nextBtn) {
+      nextBtn.disabled = current === slides.length - 1;
+      nextBtn.textContent = current === slides.length - 1 ? "End of Deck" : "Next Slide →";
+    }
     const activeSlide = slides[current];
     if (activeSlide) {
       const theme = Array.from(activeSlide.classList).find((c) => c.startsWith("s-")) || "s-bone";
-      document.body.className = (document.body.classList.contains("full-view") ? "full-view " : "") + theme + "-bg";
+      document.body.className = "deck-page " + (document.body.classList.contains("full-view") ? "full-view " : "") + theme + "-bg";
       const texEl = document.getElementById("bgTex");
       if (texEl) {
         const isDark = theme === "s-navy" || theme === "s-jojo" || theme === "s-obsidian" || theme === "s-pine";
@@ -1564,15 +1515,6 @@ const DECK_JS = `
 
   // Spotify-style left/right edge tap zones on the slide stage
   const stage = document.querySelector(".slides-stage");
-  stage?.addEventListener("click", (e) => {
-    if (document.body.classList.contains("full-view")) return;
-    if (window.getSelection && String(window.getSelection()).length > 0) return;
-    if (e.target.closest("a, button, input, select, .mut-card, [data-no-tap]")) return;
-    const x = e.clientX;
-    if (x < window.innerWidth * 0.28) prev();
-    else if (x > window.innerWidth * 0.32) next();
-  });
-
   // Client-side PNG Trading Card exporter (1080x1350 Discord/IG ready, with embedded portrait)
   const dlBtn = document.getElementById("downloadCardBtn");
   dlBtn?.addEventListener("click", () => {
@@ -1630,11 +1572,11 @@ const DECK_JS = `
     a.href = c.toDataURL("image/png");
     a.click();
   });
-  const next = () => show(current === slides.length - 1 ? 0 : current + 1);
+  const next = () => { if (current < slides.length - 1) show(current + 1); };
   const prev = () => { if (current > 0) show(current - 1); };
   prevBtn?.addEventListener("click", prev);
   nextBtn?.addEventListener("click", next);
-  segs.forEach((seg, i) => seg.addEventListener("click", () => show(i)));
+  segs.forEach((seg, i) => seg.addEventListener("click", () => { show(i); seg.blur(); }));
 
   function toggleFull() {
     const isFull = document.body.classList.toggle("full-view");
@@ -2047,9 +1989,7 @@ fs.writeFileSync(path.join(SITE_DIR, "index.js"), INDEX_JS.trim() + "\n");
 fs.writeFileSync(path.join(SITE_DIR, "bg-fx.js"), BG_FX_JS.trim() + "\n");
 fs.writeFileSync(path.join(SITE_DIR, "sfx.js"), SFX_JS.trim() + "\n");
 
-const FONTS_LINK = `<link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" />`;
+const FONTS_LINK = `<link rel="stylesheet" href="./assets/fonts/fonts.css?v=2" />`;
 
 const CARD_ACCENTS = ["#f07427", "#1a163d", "#102a1d", "#c82829", "#16a34a", "#b48a3e"];
 
@@ -2670,7 +2610,7 @@ for (let pIdx = 0; pIdx < stats.people.length; pIdx++) {
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>${esc(p.displayName)} — Glamer 2026 Wrapped</title>
   ${FONTS_LINK}
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=22" />
 </head>
 <body class="deck-page s-bone-bg" data-bg-theme="s-bone">
   <div id="bgTex" data-light="./assets/bgs/${esc(p.slug)}-light.jpg" data-dark="./assets/bgs/${esc(p.slug)}-dark.jpg" aria-hidden="true"></div>
@@ -2714,7 +2654,7 @@ for (let pIdx = 0; pIdx < stats.people.length; pIdx++) {
   </div>
   <script src="./bg-fx.js"></script>
   <script src="./sfx.js"></script>
-  <script src="./deck.js"></script>
+  <script src="./deck.js?v=24"></script>
 </body>
 </html>
 `;
@@ -2730,7 +2670,7 @@ const indexHtml = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Glamer 2026 Wrapped</title>
   ${FONTS_LINK}
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=22" />
 </head>
 <body class="s-bone-bg" data-bg-theme="s-bone">
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
@@ -2860,7 +2800,7 @@ const yearbookHtml = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>2026 Glamer Yearbook Awards</title>
   ${FONTS_LINK}
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=22" />
 </head>
 <body class="s-bone-bg" data-bg-theme="s-bone">
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
@@ -2964,7 +2904,7 @@ const compareHtml = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Head-to-Head Compare — Glamer 2026 Wrapped</title>
   ${FONTS_LINK}
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=22" />
 </head>
 <body class="s-bone-bg" data-bg-theme="s-bone">
   <canvas id="bgCanvas" aria-hidden="true"></canvas>
