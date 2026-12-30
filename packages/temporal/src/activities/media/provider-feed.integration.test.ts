@@ -41,7 +41,7 @@ test("native source outbox executes matching on the real Network worker and repl
       activities: {
         matchProviderFeedSource: (input: typeof scenario.input) => {
           expect(Context.current().info.startToCloseTimeoutMs).toBe(120_000);
-          expect(Context.current().info.scheduleToCloseTimeoutMs).toBe(180_000);
+          expect(Context.current().info.scheduleToCloseTimeoutMs).toBe(600_000);
           return scenario.matchProviderFeedSource(input);
         },
         finishMediaOperation: scenario.finishMediaOperation,

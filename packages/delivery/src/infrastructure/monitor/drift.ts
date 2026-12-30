@@ -13,7 +13,11 @@ import { lock, required, wire } from "#infrastructure/delivery-records.ts";
 import { DRIFT_EVIDENCE_PREFIX } from "#shared/evidence/scope.ts";
 
 /** Accepted deployments whose recipe asks ArgoCD to self-heal the accepted source (T4). */
-export async function selfHealing(this: DeliveryContext) {
+export async function selfHealing(
+  this: DeliveryContext,
+  options: { includeProject?: boolean } = {},
+) {
+  const includeProject = options.includeProject ?? true;
   const environments = await this.database.environment.findMany({
     where: { acceptedDeploymentId: { not: null }, lifecycle: "active" },
     include: { acceptedDeployment: true, service: true },
@@ -42,6 +46,7 @@ export async function selfHealing(this: DeliveryContext) {
           deploymentId: accepted.id,
           environmentId: env.id,
           application: application.name,
+          ...(includeProject ? { project: application.project } : {}),
           acceptedAt,
         }),
       );

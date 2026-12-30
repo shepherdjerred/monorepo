@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { ImageComponentNameSchema } from "@shepherdjerred/ops-model/catalog-document-shape.ts";
+import {
+  AppProjectNameSchema,
+  ImageComponentNameSchema,
+} from "@shepherdjerred/ops-model/catalog-document-shape.ts";
 import { IdentifierSchema } from "#shared/artifact-contract.ts";
 
 /**
@@ -129,6 +132,7 @@ export const SelfHealingSchema = z.strictObject({
   deploymentId: IdentifierSchema,
   environmentId: IdentifierSchema,
   application: z.string().min(1),
+  project: AppProjectNameSchema.optional(),
   acceptedAt: z.iso.datetime(),
 });
 /** A self-heal ArgoCD ran after acceptance: drift the accepted state reverted (T4). */

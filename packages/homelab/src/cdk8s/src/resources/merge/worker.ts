@@ -15,7 +15,10 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
-import { createTemporalDomainWorker } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
+import {
+  createTemporalDomainWorker,
+  statelessWorkerRollingUpdate,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/workers/domain-worker.ts";
 import { MERGE_COMPONENT, mergeWorkerAuth } from "./release.ts";
 import {
   MERGE_RELEASE,
@@ -50,6 +53,8 @@ export function createMergeWorker(
   createTemporalDomainWorker(chart, {
     name,
     component: MERGE_COMPONENT,
+    // Stateless activity worker (zero PVCs; Hub serializes single-use leases).
+    strategy: statelessWorkerRollingUpdate(),
     automountServiceAccountToken: false,
     cpuRequest: Cpu.millis(100),
     cpuLimit: Cpu.millis(500),

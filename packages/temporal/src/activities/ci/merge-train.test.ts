@@ -807,3 +807,29 @@ test.each([
     );
   },
 );
+
+test("retries transient ECONNREFUSED and 502/503/504 strictly on idempotent Hub train claim", async () => {
+  const sleep = vi.fn(async () => {
+    /* instant test backoff */
+  });
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(
+      Object.assign(new Error("connect ECONNREFUSED"), {
+        code: "ECONNREFUSED",
+      }),
+    )
+    .mockResolvedValueOnce(new Response("bad gateway", { status: 502 }))
+    .mockResolvedValueOnce(Response.json({ work: null }));
+
+  const result = await claimAndRunMergeTrainImpl(requestId, resultId, {
+    env,
+    signal,
+    release,
+    request,
+    sleep,
+  });
+  expect(result).toBeNull();
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(sleep).toHaveBeenCalledTimes(2);
+});

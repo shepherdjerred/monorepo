@@ -56,7 +56,10 @@ export async function runScoutTipRefresh(
     return await executeChild(runScoutTipPatch, {
       args: [{ ...policy, dataDragonVersion }],
       workflowId: `scout-tip-refresh-patch/${dataDragonVersion}`,
-      workflowIdReusePolicy: WorkflowIdReusePolicy.REJECT_DUPLICATE,
+      // Allow retrying a patch whose previous attempt failed or was terminated
+      // (for example by a WorkerShutdown during a deploy) while still rejecting
+      // duplicate runs after a completed refresh.
+      workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
       workflowExecutionTimeout: "95 minutes",
     });
   } catch (error) {

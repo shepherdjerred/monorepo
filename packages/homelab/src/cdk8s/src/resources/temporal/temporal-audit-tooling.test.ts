@@ -527,7 +527,10 @@ describe("Temporal domain worker isolation", () => {
       {
         deployment: reports,
         component: "reports-worker",
-        strategy: { type: "Recreate" },
+        strategy: {
+          type: "RollingUpdate",
+          rollingUpdate: { maxSurge: 1, maxUnavailable: 0 },
+        },
         serviceAccountName: "temporal-reports-worker",
         resources: { requests: { cpu: "100m", memory: "352Mi" } },
       },

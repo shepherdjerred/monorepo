@@ -115,6 +115,17 @@ export async function mediaExecutionCall<T>(
   } catch (error) {
     if (error instanceof CancelledFailure)
       throw new CancelledFailure("Media Activity cancelled");
+    if (error instanceof Error && error.name === "CorruptFilePlanError") {
+      throw withSafeCause(
+        ApplicationFailure.create({
+          message: "Media file plan is corrupt; requires owner review",
+          type: "CorruptFilePlanError",
+          nonRetryable: true,
+          details: [{ schemaVersion: 1, code: "corrupt_file_plan" }],
+        }),
+        error,
+      );
+    }
     const diagnostic = mediaExecutionDiagnostic(error);
     throw withSafeCause(
       ApplicationFailure.create({

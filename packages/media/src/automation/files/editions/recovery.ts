@@ -4,7 +4,7 @@ import { preparePublicationProof } from "#automation/files/content-proof.ts";
 import { recoverObsoletePublication } from "#automation/files/recovery.ts";
 import {
   FileGuardError,
-  FilePlanSchema,
+  parseFilePlan,
   type FileContext,
 } from "#automation/files/types.ts";
 
@@ -29,7 +29,7 @@ export async function compensateRejectedCut(
     attempt.state === "obsolete"
   )
     return;
-  const plan = FilePlanSchema.parse(attempt.filePlan);
+  const plan = parseFilePlan(attempt.filePlan);
   const prepared = await preparePublicationProof(context, plan);
   await context.db.$transaction(
     async (tx) => {
@@ -39,8 +39,7 @@ export async function compensateRejectedCut(
       });
       if (current.state === "imported" || current.state === "obsolete") return;
       if (
-        JSON.stringify(FilePlanSchema.parse(current.filePlan)) !==
-        JSON.stringify(plan)
+        JSON.stringify(parseFilePlan(current.filePlan)) !== JSON.stringify(plan)
       )
         throw new FileGuardError("recovery_plan_changed");
       await recoverObsoletePublication({

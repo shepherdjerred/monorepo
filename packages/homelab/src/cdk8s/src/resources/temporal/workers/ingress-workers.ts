@@ -9,7 +9,10 @@ import {
   PercentOrAbsolute,
   Pods,
 } from "cdk8s-plus-31";
-import { createTemporalDomainWorker } from "./domain-worker.ts";
+import {
+  createTemporalDomainWorker,
+  statelessWorkerRollingUpdate,
+} from "./domain-worker.ts";
 import { sleepWebhookEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/http-services.ts";
 import { temporalRuntimeEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/runtime-env.ts";
 import { createTemporalWorkerHttpServices } from "./worker-http-services.ts";
@@ -104,6 +107,11 @@ export function createTemporalIngressWorkers(
     }),
   );
 
+  // Keeps the default Recreate strategy: runs the singleton Home Assistant
+  // WebSocket event bridge (`runsEventBridge: true`), whose in-process
+  // handlers directly execute non-idempotent HA REST actions (Hue room
+  // toggles, bedroom sleep toggle, Audi engine button) that would double-fire
+  // across overlapping pods.
   const homeDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-home-worker",
     component: "home-worker",
@@ -127,6 +135,7 @@ export function createTemporalIngressWorkers(
   const reportsDeployment = createTemporalDomainWorker(chart, {
     name: "temporal-reports-worker",
     component: "reports-worker",
+    strategy: statelessWorkerRollingUpdate(),
     cpuRequest: Cpu.millis(100),
     memoryRequest: Size.mebibytes(352),
     envVariables: {

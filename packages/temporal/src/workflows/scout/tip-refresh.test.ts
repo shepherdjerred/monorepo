@@ -112,17 +112,30 @@ describe("Scout tip refresh", () => {
 
         version = DataDragonTipVersion.parse("16.11.2");
         refresh.mockImplementationOnce(() => {
-          throw new Error("Ambiguous provider failure");
+          throw new Error("WorkerShutdown during rollout");
         });
         await expect(
           start(2).then((handle) => handle.result()),
         ).rejects.toThrow();
+        // ALLOW_DUPLICATE_FAILED_ONLY lets a failed/terminated patch run retry
+        // instead of permanently poisoning the Data Dragon version.
+        const retried = await start(2);
+        await expect(retried.result()).resolves.toMatchObject({
+          reason: "no-diff",
+          dataDragonVersion: "16.11.2",
+        });
+        expect(refresh).toHaveBeenCalledTimes(3);
+        await Worker.runReplayHistory(
+          { workflowBundle },
+          await retried.fetchHistory(),
+        );
+        // Once the patch completes cleanly, duplicates are still rejected.
         await expect(
           start(2).then((handle) => handle.result()),
         ).resolves.toMatchObject({
           reason: "already-attempted",
         });
-        expect(refresh).toHaveBeenCalledTimes(2);
+        expect(refresh).toHaveBeenCalledTimes(3);
       });
     } finally {
       await environment.teardown();

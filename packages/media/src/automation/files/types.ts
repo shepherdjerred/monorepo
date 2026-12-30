@@ -71,6 +71,24 @@ export class FileGuardError extends Error {
     this.name = "FileGuardError";
   }
 }
+export class CorruptFilePlanError extends Error {
+  readonly reason = "needs_owner_review" as const;
+
+  constructor(cause?: unknown) {
+    super(
+      "Acquisition attempt filePlan failed schema validation",
+      cause === undefined ? undefined : { cause },
+    );
+    this.name = "CorruptFilePlanError";
+  }
+}
+export function parseFilePlan(raw: unknown): FilePlanEntry[] {
+  const parsed = FilePlanSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new CorruptFilePlanError(parsed.error);
+  }
+  return parsed.data;
+}
 export function now(context: FileContext): Date {
   return context.now?.() ?? new Date();
 }

@@ -34,6 +34,13 @@ test("one isolated Merge poller uses scoped grants without database or Kubernete
   expect(deployments[0]).toMatchObject({
     spec: {
       replicas: 1,
+      strategy: {
+        type: "RollingUpdate",
+        rollingUpdate: {
+          maxSurge: 1,
+          maxUnavailable: 0,
+        },
+      },
       template: {
         metadata: { labels: { component: "merge-worker" } },
         spec: {

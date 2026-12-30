@@ -2,9 +2,6 @@ import {
   continueAsNew,
   executeChild,
   sleep,
-  CancellationScope,
-  ContinueAsNew,
-  isCancellation,
   workflowInfo,
   patched,
 } from "@temporalio/workflow";
@@ -20,6 +17,7 @@ import {
   finishOrAwaitUpgradeProof,
   network,
   reason,
+  withRecoveryCheckpoint,
   writes,
 } from "./acquisition/activities.ts";
 import { stageAcquisition } from "./acquisition/staging.ts";
@@ -61,27 +59,6 @@ export async function acquireMediaReleaseWorkflow(
   input: MediaAttemptOperation & { submitted?: boolean },
 ): Promise<MediaWorkflowResult> {
   return withRecoveryCheckpoint(input.operationId, () => acquire(input));
-}
-
-async function withRecoveryCheckpoint(
-  operationId: string,
-  work: () => Promise<MediaWorkflowResult>,
-): Promise<MediaWorkflowResult> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof ContinueAsNew) throw error;
-    await CancellationScope.nonCancellable(() =>
-      network.finishMediaOperation({
-        operationId,
-        status: "reconciling",
-        reason: isCancellation(error)
-          ? "acquisition_cancelled"
-          : "acquisition_failed",
-      }),
-    );
-    throw error;
-  }
 }
 
 async function acquire(

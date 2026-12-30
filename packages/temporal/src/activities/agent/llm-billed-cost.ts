@@ -107,6 +107,29 @@ function errorForProvider(provider: BillingProvider, error: unknown): Error {
   });
 }
 
+function describeErrorChain(error: unknown, maxDepth = 4): string {
+  const parts: string[] = [];
+  let current: unknown = error;
+  for (let depth = 0; current !== undefined && depth < maxDepth; depth++) {
+    if (current instanceof Error) {
+      const message = current.message.trim();
+      if (message.length > 0 && parts.at(-1) !== message) {
+        parts.push(message);
+      }
+      current = current.cause;
+    } else if (typeof current === "string") {
+      const message = current.trim();
+      if (message.length > 0 && parts.at(-1) !== message) {
+        parts.push(message);
+      }
+      break;
+    } else {
+      break;
+    }
+  }
+  return parts.length > 0 ? parts.join(": ") : "unknown error";
+}
+
 function assertBillingComplete(errors: Error[]): void {
   const permanentError = errors.find(
     (error) =>
@@ -114,8 +137,9 @@ function assertBillingComplete(errors: Error[]): void {
   );
   if (permanentError !== undefined) throw permanentError;
   if (errors.length > 0) {
-    // Temporal serializes the aggregate's message without its child errors.
-    const stages = errors.map((error) => error.message).join(", ");
+    // Temporal serializes the aggregate's message without its child errors, so
+    // include each stage and its inner cause chain directly in the message.
+    const stages = errors.map((error) => describeErrorChain(error)).join("; ");
     throw new AggregateError(
       errors,
       `LLM billing reconciliation incomplete (${stages})`,
