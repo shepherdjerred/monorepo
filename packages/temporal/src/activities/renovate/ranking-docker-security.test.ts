@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, test } from "vitest";
+import { FullCatalogSchema } from "#activities/remediation/version-catalog-schema.ts";
 import {
   matchGitHubRepoAdvisories,
   readGitHubRepoAdvisories,
@@ -349,6 +351,11 @@ describe("Trivy Docker image transitive CVE diffing", () => {
     expect(dockerImageRef(target.target, "target")).toBe(targetRef);
 
     const runTrivy: TrivyCommandRunner = async (args) => {
+      const backend = args.indexOf("--cache-backend");
+      expect(args.slice(backend, backend + 2)).toEqual([
+        "--cache-backend",
+        "memory",
+      ]);
       const ref = args.at(-1);
       if (ref === currentRef) {
         return {
@@ -509,6 +516,36 @@ describe("Trivy Docker image transitive CVE diffing", () => {
 });
 
 describe("Trivy Docker image scan fail-soft and filtering", () => {
+  test("keeps the image filter aligned with every managed OCI catalog entry", async () => {
+    const file = new URL(
+      "../../../../version-catalog/src/catalog.json",
+      import.meta.url,
+    );
+    const catalog = FullCatalogSchema.parse(
+      JSON.parse(await readFile(file, "utf8")),
+    );
+    const entries = catalog.entries.flatMap(
+      ({ name, management, artifactType }) => {
+        if (!management.managed || management.datasource !== "docker")
+          return [];
+        const { target } = makeDockerTarget({
+          depName: management.packageName ?? name,
+          registryUrl: management.registryUrl ?? "https://docker.io",
+          currentValue: "1.0.0",
+          newVersion: "1.1.0",
+        });
+        const expected =
+          artifactType === "image" &&
+          management.registryUrl !== "https://factory.talos.dev";
+        expect(dockerImageRef(target, "current") !== undefined, name).toBe(
+          expected,
+        );
+        return [name];
+      },
+    );
+    expect(entries.length).toBeGreaterThan(0);
+  });
+
   test("fails soft with a diagnostic warning when trivy binary is unavailable", async () => {
     const target = makeDockerTarget({
       depName: "home-assistant/home-assistant",
@@ -541,7 +578,24 @@ describe("Trivy Docker image scan fail-soft and filtering", () => {
       trivyDbMetadataPath: "/nonexistent/trivy/metadata.json",
     });
     expect(impacts.size).toBe(0);
-    expect(warnings).toEqual(["Trivy image CVE scan failed for 2 images."]);
+    expect(warnings).toEqual([
+      "Trivy image CVE scan failed for 2 of 2 image references (0 timed out, 2 command failures, 0 invalid reports).",
+    ]);
+  });
+
+  test("counts malformed reports per unique image without leaking their content", async () => {
+    const target = makeDockerTarget({
+      depName: "library/nginx",
+      currentValue: "1.31.0",
+      newVersion: "1.31.1",
+    });
+    const result = await scanDockerImageAdvisories([target, target], {
+      runTrivy: () =>
+        Promise.resolve({ exitCode: 0, stdout: "malformed fixture" }),
+    });
+    expect(result.warnings).toEqual([
+      "Trivy image CVE scan failed for 2 of 2 image references (0 timed out, 0 command failures, 2 invalid reports).",
+    ]);
   });
 
   test("skips OCI Helm charts and non-catalog Docker targets", async () => {
@@ -552,6 +606,18 @@ describe("Trivy Docker image scan fail-soft and filtering", () => {
       currentValue: "0.20.8",
       newVersion: "0.20.9",
     });
+    const ghcrCharts = [
+      "argoproj/argo-helm/argo-cd",
+      "grafana/helm-charts/pyroscope",
+      "itzg/minecraft-server-charts/mc-router",
+    ].map((depName) =>
+      makeDockerTarget({
+        depName,
+        registryUrl: "https://ghcr.io/",
+        currentValue: "1.0.0",
+        newVersion: "1.1.0",
+      }),
+    );
     const dockerfileTarget = makeDockerTarget({
       depName: "library/nginx",
       filePath: "packages/example/Dockerfile",
@@ -565,7 +631,7 @@ describe("Trivy Docker image scan fail-soft and filtering", () => {
     };
 
     const { impacts, warnings } = await scanDockerImageAdvisories(
-      [chartTarget, dockerfileTarget],
+      [chartTarget, ...ghcrCharts, dockerfileTarget],
       { runTrivy },
     );
     expect(calls).toBe(0);
