@@ -267,7 +267,7 @@ describe("Home Assistant event routing", () => {
       rest,
     )({
       data: {
-        entity_id: "person.shuxin",
+        entity_id: "person.guest",
         old_state: { state: "home" },
         new_state: { state: "not_home" },
       },

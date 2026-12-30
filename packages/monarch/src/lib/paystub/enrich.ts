@@ -38,8 +38,8 @@ export async function enrichPaystub(
 
   // Regular payroll only, for the same reason matchPayslips uses it: a
   // supplemental equity release nets to zero and its gross is the whole share
-  // value, so comparing an $8,000 paycheck against a $51,000 equity slip
-  // reports a spurious -84% change. Sorted by pay date, then by page so two
+  // value, so comparing a $6,000 paycheck against a $20,000 equity slip
+  // reports a spurious -70% change. Sorted by pay date, then by page so two
   // slips on one date still order deterministically.
   const priorSeries = payslips
     .filter((p) => p.netPay > 0)

@@ -2,7 +2,6 @@ package sjer.red.openai.shardrebalancing;
 
 /**
  * PROBLEM: Overlapping Key Range (Shard Rebalancing)
- * SOURCE: From Shuxin
  * <p>
  * PART 1: Add/Remove Shards, Count Overlaps
  * - addShard(shard) — add a shard with an id, start, and end range

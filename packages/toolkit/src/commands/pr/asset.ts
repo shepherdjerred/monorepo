@@ -58,7 +58,7 @@ export function resolveAssetProfile(
 }
 
 const USAGE =
-  "Usage: toolkit pr asset [pr-number] <file|dir...> [--markdown] [--profile <name>] (default profile: agent-share)";
+  "Usage: toolkit pr asset [pr-number] <file|dir...> [--markdown] [--profile <name>] (public.sjer.red, world-readable; default profile: agent-share)";
 
 export type PlannedInput = {
   uploads: PlannedUpload[];
@@ -321,6 +321,9 @@ export async function assetCommand(
     if (client === null) {
       return;
     }
+    console.error(
+      "Note: uploading to world-readable public.sjer.red — ensure files contain no secrets or live personal data.",
+    );
     for (const input of inputs) {
       for (const upload of input.uploads) {
         await uploadObject(client, PUBLIC_BUCKET, upload);

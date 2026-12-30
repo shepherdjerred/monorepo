@@ -292,7 +292,7 @@ forwards game traffic over IPv4. Temporal maintains the address records.
 Keep these aliases IPv4-only while Bedrock relies on those forwards.
 
 `buckets.ts` owns the private R2 archive bucket `jerred-archives` and its
-private counterpart for Pinterest work archives, `pinterest-archives`. Each
+private counterpart for personal work archives, `pinterest-archives`. Each
 bucket declaration prevents destruction; each lifecycle rule
 removes only abandoned multipart uploads after seven days and never expires
 completed archives. The `personal-archives-r2` entry in `cloudflare-tokens`

@@ -4,7 +4,6 @@ import java.util.List;
 
 /**
  * PROBLEM: Message Tree (Threaded Comments)
- * SOURCE: From Shuxin
  * <p>
  * PART 1: Add, Get, Get Replies
  * - addMessage(id, parentId, content) — add a message; parentId null means root message

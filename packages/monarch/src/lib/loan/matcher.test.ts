@@ -42,7 +42,7 @@ function payment(
     updatedAt: date,
     category: { id: "c", name: "Loan Repayment" },
     merchant: { id: "m", name: "Upstart", transactionsCount: 41 },
-    account: { id: "a", displayName: "SoFi Checking" },
+    account: { id: "a", displayName: "Example Checking" },
     tags: [],
     ...overrides,
   };
@@ -51,19 +51,19 @@ function payment(
 describe("matchLoanPayments", () => {
   test("pairs a payment with the servicer's split for that day", () => {
     const result = matchLoanPayments(
-      [payment("t1", "2026-09-05", 1254.9)],
-      [split("IC7213772", "2026-09-05", 1254.9, 1065.08)],
+      [payment("t1", "2026-09-05", 1000.5)],
+      [split("LN-10001", "2026-09-05", 1000.5, 850.25)],
     );
 
     expect(result.matched).toHaveLength(1);
-    expect(result.matched[0]?.split.loanId).toBe("IC7213772");
+    expect(result.matched[0]?.split.loanId).toBe("LN-10001");
     expect(result.unmatched).toHaveLength(0);
   });
 
   test("never re-splits a transaction a previous run already split", () => {
     const result = matchLoanPayments(
-      [payment("t1", "2026-09-05", 1254.9, { isSplitTransaction: true })],
-      [split("IC7213772", "2026-09-05", 1254.9)],
+      [payment("t1", "2026-09-05", 1000.5, { isSplitTransaction: true })],
+      [split("LN-10001", "2026-09-05", 1000.5)],
     );
 
     expect(result.matched).toHaveLength(0);
@@ -72,15 +72,15 @@ describe("matchLoanPayments", () => {
 });
 
 describe("matchLoanPayments — concurrent loans of equal payment", () => {
-  // Five Upstart loans ran at once, all recorded under one merchant, several
-  // with the same monthly amount. Choosing between them wrongly writes another
-  // loan's id, principal and interest onto the transaction.
+  // Multiple loans can run at once under one merchant, several with the same
+  // monthly amount. Choosing between them wrongly writes another loan's id,
+  // principal and interest onto the transaction.
   test("refuses a payment that two loans explain equally well", () => {
     const result = matchLoanPayments(
-      [payment("t-mid", "2026-09-04", 526.74)],
+      [payment("t-mid", "2026-09-04", 500.25)],
       [
-        split("L1025211", "2026-09-03", 526.74),
-        split("L2088417", "2026-09-05", 526.74),
+        split("LN-10002", "2026-09-03", 500.25),
+        split("LN-10003", "2026-09-05", 500.25),
       ],
     );
 
@@ -94,20 +94,20 @@ describe("matchLoanPayments — concurrent loans of equal payment", () => {
     // exactly, forcing that payment onto the other loan.
     const result = matchLoanPayments(
       [
-        payment("t-sep-02", "2026-09-02", 526.74),
-        payment("t-sep-05", "2026-09-05", 526.74),
+        payment("t-sep-02", "2026-09-02", 500.25),
+        payment("t-sep-05", "2026-09-05", 500.25),
       ],
       [
-        split("L1025211", "2026-09-01", 526.74),
-        split("L2088417", "2026-09-05", 526.74),
+        split("LN-10002", "2026-09-01", 500.25),
+        split("LN-10003", "2026-09-05", 500.25),
       ],
     );
 
     expect(
       result.matched.map((m) => [m.transaction.id, m.split.loanId]),
     ).toEqual([
-      ["t-sep-02", "L1025211"],
-      ["t-sep-05", "L2088417"],
+      ["t-sep-02", "LN-10002"],
+      ["t-sep-05", "LN-10003"],
     ]);
   });
 });
@@ -119,10 +119,10 @@ describe("matchLoanPayments — two payments on one loan", () => {
     // both sit the same distance away. Their principal and interest differ, so
     // choosing either is a guess with a number attached.
     const result = matchLoanPayments(
-      [payment("t-mid", "2026-09-07", 526.74)],
+      [payment("t-mid", "2026-09-07", 500.25)],
       [
-        split("L1025211", "2026-09-01", 526.74, 250),
-        split("L1025211", "2026-09-13", 526.74, 260),
+        split("LN-10002", "2026-09-01", 500.25, 250),
+        split("LN-10002", "2026-09-13", 500.25, 260),
       ],
     );
 

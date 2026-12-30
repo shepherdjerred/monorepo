@@ -103,6 +103,7 @@ packages/tasks-for-obsidian/ios/build/
 *.db
 *.sqlite
 *.sqlite3
+sandbox/**/prisma/*.db
 
 # Exception: the frozen schema-v1 run-bundle fixture is a committed compatibility
 # guard, and its digests are recorded in the bundle's summary.json

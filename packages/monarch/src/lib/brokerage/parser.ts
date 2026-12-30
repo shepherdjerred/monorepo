@@ -21,7 +21,7 @@ function parseUsDate(raw: string): string | undefined {
     : `${match[3] ?? ""}-${match[1] ?? ""}-${match[2] ?? ""}`;
 }
 
-// Schwab writes money as "-$25943.70", "$1,372" or "--" for absent.
+// Schwab writes money as "-$10000.00", "$1,000" or "--" for absent.
 function parseMoney(raw: string): number | undefined {
   const cleaned = raw.replaceAll("$", "").replaceAll(",", "").trim();
   if (cleaned === "" || cleaned === "--") return undefined;

@@ -4,7 +4,7 @@ import type { VestAward, VestEvent } from "./types.ts";
 // Schwab's Equity Award Center transaction export.
 //
 // The file is two interleaved row shapes under one header: a parent row
-// ("06/20/2026","Lapse","PINS","Restricted Stock Lapse","711",…) followed by a
+// ("06/20/2026","Lapse","ACME","Restricted Stock Lapse","400",…) followed by a
 // detail row whose leading columns are blank and whose award columns carry the
 // grant. A detail row is therefore only meaningful in the context of the
 // parent above it, which is why this is a stateful scan rather than a map.

@@ -7,8 +7,8 @@ describe("parseCsvRow", () => {
   });
 
   test("keeps commas inside quotes", () => {
-    expect(parseCsvRow('"Shepherd, Jerred","$1,234.56"')).toEqual([
-      "Shepherd, Jerred",
+    expect(parseCsvRow('"Rivera, Alex","$1,234.56"')).toEqual([
+      "Rivera, Alex",
       "$1,234.56",
     ]);
   });

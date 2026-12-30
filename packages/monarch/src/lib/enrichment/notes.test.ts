@@ -8,21 +8,21 @@ describe("buildEnrichmentNote", () => {
     const note = buildEnrichmentNote({
       vest: {
         vestDate: "2026-06-20",
-        symbol: "PINS",
+        symbol: "ACME",
         awardCount: 3,
-        shares: 2519,
-        fairMarketValue: 20.27,
-        grossValue: 51_060.13,
-        sharesWithheld: 1147,
-        netShares: 1372,
-        taxes: 23_249.69,
+        shares: 2400,
+        fairMarketValue: 25.5,
+        grossValue: 61_200,
+        sharesWithheld: 1100,
+        netShares: 1300,
+        taxes: 28_050,
       },
       enrichmentSource: "equity",
     });
     expect(note).toBe(
-      `${NOTE_PREFIX}RSU vest 2026-06-20: 3 awards, 2,519 sh @ $20.27 = ` +
-        `$51,060.13 gross; 1,147 sh withheld for taxes ($23,249.69); ` +
-        `1,372 net shares`,
+      `${NOTE_PREFIX}RSU vest 2026-06-20: 3 awards, 2,400 sh @ $25.50 = ` +
+        `$61,200.00 gross; 1,100 sh withheld for taxes ($28,050.00); ` +
+        `1,300 net shares`,
     );
   });
 
@@ -30,18 +30,18 @@ describe("buildEnrichmentNote", () => {
     const note = buildEnrichmentNote({
       vest: {
         vestDate: "2025-03-20",
-        symbol: "PINS",
+        symbol: "ACME",
         awardCount: 1,
-        shares: 1077,
-        fairMarketValue: 31.42,
-        grossValue: 33_839.34,
-        sharesWithheld: 327,
-        netShares: 750,
-        taxes: 10_274.34,
+        shares: 1000,
+        fairMarketValue: 30,
+        grossValue: 30_000,
+        sharesWithheld: 300,
+        netShares: 700,
+        taxes: 9000,
       },
       enrichmentSource: "equity",
     });
-    expect(note).toContain("1 award, 1,077 sh");
+    expect(note).toContain("1 award, 1,000 sh");
   });
 
   test("a paystub note names the unusual earnings and skips routine salary", () => {
@@ -49,68 +49,68 @@ describe("buildEnrichmentNote", () => {
       payslip: {
         periodStart: "2026-09-01",
         periodEnd: "2026-09-15",
-        grossPay: 12_345.67,
-        netPay: 6122.11,
-        employeeTaxes: 3456.78,
-        preTaxDeductions: 1200,
+        grossPay: 9500.5,
+        netPay: 5200.25,
+        employeeTaxes: 2500.25,
+        preTaxDeductions: 1000,
         earnings: [
-          { label: "Regular Salary Pay", amount: 8000 },
-          { label: "Sign on Bonus", amount: 4345.67 },
+          { label: "Regular Salary Pay", amount: 6000 },
+          { label: "Sign on Bonus", amount: 3500.5 },
         ],
         taxes: [],
         deductions: [],
-        grossChangePercent: 8.1,
+        grossChangePercent: 5.5,
       },
       enrichmentSource: "paystub",
     });
-    expect(note).toContain("gross $12,345.67 -> net $6,122.11");
-    expect(note).toContain("incl. Sign on Bonus $4,345.67");
+    expect(note).toContain("gross $9,500.50 -> net $5,200.25");
+    expect(note).toContain("incl. Sign on Bonus $3,500.50");
     expect(note).not.toContain("Regular Salary");
-    expect(note).toContain("gross +8.1% vs prior");
+    expect(note).toContain("gross +5.5% vs prior");
   });
 
   test("formats Amazon items", () => {
     const note = buildEnrichmentNote({
       items: [
-        { title: "Anker Charger", price: 77.37 },
-        { title: "LED Face Mask", price: 385.82 },
+        { title: "USB-C Charger", price: 25.5 },
+        { title: "Desk Lamp", price: 45 },
       ],
       enrichmentSource: "amazon",
     });
     expect(note).toBe(
-      `${NOTE_PREFIX}Amazon: Anker Charger ($77.37), LED Face Mask ($385.82)`,
+      `${NOTE_PREFIX}Amazon: USB-C Charger ($25.50), Desk Lamp ($45.00)`,
     );
   });
 
   test("labels Costco items as Costco", () => {
     const note = buildEnrichmentNote({
-      items: [{ title: "TOPGOLF POSA", price: 79.99 }],
+      items: [{ title: "GIFT CARD PACK", price: 79.99 }],
       enrichmentSource: "costco",
     });
-    expect(note).toContain("Costco: TOPGOLF POSA");
+    expect(note).toContain("Costco: GIFT CARD PACK");
   });
 
   test("formats Bilt bill breakdown", () => {
     const note = buildEnrichmentNote({
       billBreakdown: [
-        { serviceType: "Rent", amount: -4000 },
-        { serviceType: "Water", amount: -55.5 },
+        { serviceType: "Rent", amount: -2500 },
+        { serviceType: "Water", amount: -50 },
       ],
       enrichmentSource: "bilt",
     });
-    expect(note).toBe(`${NOTE_PREFIX}Bilt bill: Rent $4,000.00; Water $55.50`);
+    expect(note).toBe(`${NOTE_PREFIX}Bilt bill: Rent $2,500.00; Water $50.00`);
   });
 
   test("formats USAA insurance lines", () => {
     const note = buildEnrichmentNote({
       insuranceLines: [
-        { policyType: "Auto Insurance", amount: 149.88 },
-        { policyType: "Renters Insurance", amount: 80.7 },
+        { policyType: "Auto Insurance", amount: 150 },
+        { policyType: "Renters Insurance", amount: 50 },
       ],
       enrichmentSource: "usaa",
     });
     expect(note).toBe(
-      `${NOTE_PREFIX}USAA: Auto Insurance $149.88; Renters Insurance $80.70`,
+      `${NOTE_PREFIX}USAA: Auto Insurance $150.00; Renters Insurance $50.00`,
     );
   });
 

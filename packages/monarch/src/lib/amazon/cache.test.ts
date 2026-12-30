@@ -116,16 +116,16 @@ describe("parseAmazonCache", () => {
     scrapedAt: "2025-12-30T00:00:00.000Z",
     orders: [
       {
-        orderId: "112-7044975-8414647",
+        orderId: "112-0000001-0000001",
         date: "2025-12-30",
         total: 9.92,
         items: [
           {
-            title: "Chestnut Cutter",
+            title: "Kitchen Widget",
             price: 8.99,
             quantity: 1,
             orderDate: "2025-12-30",
-            orderId: "112-7044975-8414647",
+            orderId: "112-0000001-0000001",
           },
         ],
       },
@@ -140,7 +140,7 @@ describe("parseAmazonCache", () => {
     expect(cache.version).toBe(2);
     expect(cache.orders).toHaveLength(1);
     expect(cache.orders[0]?.charges).toEqual([]);
-    expect(cache.orders[0]?.items[0]?.title).toBe("Chestnut Cutter");
+    expect(cache.orders[0]?.items[0]?.title).toBe("Kitchen Widget");
   });
 
   test("the migrated cache satisfies the schema the loader enforces", () => {

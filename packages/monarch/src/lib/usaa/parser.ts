@@ -76,7 +76,7 @@ function parseDraftDate(
 }
 
 function parseDraftAmount(text: string): number | undefined {
-  // "Draft Amount on Mar. 7 th   $328.98"
+  // "Draft Amount on Mar. 7 th   $250.00"
   const match =
     /Draft Amount on \w{3}\.\s*\d{1,2}\s*(?:st|nd|rd|th)\s+\$?([\d,]+\.\d{2})/.exec(
       text,
@@ -87,9 +87,9 @@ function parseDraftAmount(text: string): number | undefined {
 }
 
 function parseAutoAmount(text: string): number | undefined {
-  // "WA Auto 7101  01/15/26   to 07/15/26   1,288.31   257.66"
+  // "WA Auto 0001  01/15/26   to 07/15/26   1,200.00   200.00"
   const match =
-    /WA Auto 7101\s+\d{2}\/\d{2}\/\d{2}\s+to\s+\d{2}\/\d{2}\/\d{2}\s+[\d,]+\.\d{2}\s+([\d,]+\.\d{2})/.exec(
+    /WA Auto \d+\s+\d{2}\/\d{2}\/\d{2}\s+to\s+\d{2}\/\d{2}\/\d{2}\s+[\d,]+\.\d{2}\s+([\d,]+\.\d{2})/.exec(
       text,
     );
   return match?.[1] === undefined
@@ -98,9 +98,9 @@ function parseAutoAmount(text: string): number | undefined {
 }
 
 function parseRentersAmount(text: string): number | undefined {
-  // "WA Renters Insurance 001  07/21/25   to 07/21/26   356.59   71.32"
+  // "WA Renters Insurance 001  07/21/25   to 07/21/26   300.00   50.00"
   const match =
-    /WA Renters Insurance 001\s+\d{2}\/\d{2}\/\d{2}\s+to\s+\d{2}\/\d{2}\/\d{2}\s+[\d,]+\.\d{2}\s+([\d,]+\.\d{2})/.exec(
+    /WA Renters Insurance \d+\s+\d{2}\/\d{2}\/\d{2}\s+to\s+\d{2}\/\d{2}\/\d{2}\s+[\d,]+\.\d{2}\s+([\d,]+\.\d{2})/.exec(
       text,
     );
   return match?.[1] === undefined

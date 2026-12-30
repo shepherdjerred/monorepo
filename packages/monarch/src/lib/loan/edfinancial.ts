@@ -9,10 +9,7 @@ import type { LoanSplit } from "./types.ts";
 // header line, so the header is found rather than assumed to be first. And a
 // servicer correction appears as two rows on one date — a reversal with
 // positive amounts and the corrected payment — which only reconcile when the
-// date is netted. Measured over the whole file, netting by date makes
-// principal + interest equal the total on all 35 dates, and leaves the
-// 2025-07-20 correction at $92.75 + $99.16 = $191.91, in line with its
-// neighbours.
+// date is netted so principal + interest reconciles with the net total paid.
 
 const HEADER_FIELD = "Date";
 const PAYMENT = "PAYMENT";

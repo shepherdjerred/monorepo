@@ -101,7 +101,6 @@ homekit:
         - binary_sensor.front_door_*
         - binary_sensor.*_connection
         - switch.adaptive_lighting_*
-        - sensor.the_victor_229_*
         - sensor.average_*
         - sensor.current_bill*
         - sensor.typical_monthly*

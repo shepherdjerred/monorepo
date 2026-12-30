@@ -163,6 +163,7 @@ describe("assetCommand GIF rendering", () => {
     );
     expect(errors[1]).toContain("brew install agg");
     expect(errors[1]).toContain("Nothing was uploaded.");
+    expect(errors).toHaveLength(2);
     expect(log).not.toHaveBeenCalled();
     expect(renderedGifPath).toBeDefined();
     await expect(
@@ -223,6 +224,7 @@ describe("assetCommand uploads", () => {
   }[];
   let profiles: string[];
   let lines: string[];
+  let errors: string[];
 
   const createClient = (profile: string): Promise<ObjectStore> => {
     profiles.push(profile);
@@ -243,10 +245,14 @@ describe("assetCommand uploads", () => {
     sent = [];
     profiles = [];
     lines = [];
+    errors = [];
     vi.stubEnv("AWS_PROFILE", "");
     vi.stubEnv("AWS_ACCESS_KEY_ID", "");
     vi.spyOn(console, "log").mockImplementation((message: unknown) => {
       lines.push(String(message));
+    });
+    vi.spyOn(console, "error").mockImplementation((message: unknown) => {
+      errors.push(String(message));
     });
   });
 
@@ -271,6 +277,9 @@ describe("assetCommand uploads", () => {
     });
     expect(sent[0]?.cacheControl).toBeUndefined();
     expect(lines).toEqual([`${PUBLIC_HOST}/pr/assets/9/after.png`]);
+    expect(errors).toEqual([
+      "Note: uploading to world-readable public.sjer.red — ensure files contain no secrets or live personal data.",
+    ]);
   });
 
   test("an explicit --profile wins over the default", async () => {
@@ -293,18 +302,24 @@ describe("assetCommand uploads", () => {
     expect(lines).toEqual([
       `[demo (demo site)](${PUBLIC_HOST}/pr/assets/9/demo/index.html)`,
     ]);
+    expect(errors).toEqual([
+      "Note: uploading to world-readable public.sjer.red — ensure files contain no secrets or live personal data.",
+    ]);
   });
 
-  test("a directory without index.html still exits 1", async () => {
+  test("a directory without index.html still exits 1 without emitting upload notice", async () => {
     const site = path.join(dir, "bare");
     await mkdir(site);
     await writeFile(path.join(site, "a.txt"), "x");
-    vi.spyOn(console, "error").mockImplementation(() => {
-      /* silence */
-    });
     await assetCommand("9", [site], { createClient });
     expect(process.exitCode).toBe(1);
     expect(sent).toEqual([]);
+    expect(lines).toEqual([]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("has no root index.html");
+    expect(errors.join("\n")).not.toContain(
+      "uploading to world-readable public.sjer.red",
+    );
   });
 });
 

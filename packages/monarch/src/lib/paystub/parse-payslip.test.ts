@@ -32,9 +32,9 @@ type PageOptions = {
 };
 
 const DEFAULTS: PageOptions = {
-  earningsTotal: "8,046.67",
-  summaryTax: "1,954.56",
-  taxSectionTotal: "1,954.56",
+  earningsTotal: "5,100.50",
+  summaryTax: "1,250.50",
+  taxSectionTotal: "1,250.50",
 };
 
 function payslipPage(
@@ -45,7 +45,7 @@ function payslipPage(
   return [
     line([37, "Name", 30], [338, "Pay Period Begin", 70]),
     line(
-      [37, "Jerred Shepherd", 70],
+      [37, "Alex Rivera", 70],
       [357, "10/01/2024", 45],
       [422, "10/15/2024", 45],
       [487, "10/15/2024", 45],
@@ -54,11 +54,11 @@ function payslipPage(
     line(
       [37, "Current", 35],
       [202, "0.00", 20],
-      [261, "8,066.67", 25],
-      [338, "541.01", 25],
+      [261, "5,120.50", 25],
+      [338, "500.00", 25],
       [405, options.summaryTax, 25],
       [490, "0.00", 20],
-      [548, "5,630.38", 25],
+      [548, "3,370.00", 25],
     ),
     line([189, "Earnings", 40], [449, "Employee Taxes", 60]),
     line(
@@ -73,21 +73,21 @@ function payslipPage(
     line(
       [38, "Earnings", 40],
       [256, options.earningsTotal, 30],
-      [330, "31,963.34", 40],
+      [330, "15,101.00", 40],
       [374, "Employee Taxes", 60],
       [501, options.taxSectionTotal, 27],
-      [544, "8,948.56", 30],
+      [544, "5,002.00", 30],
     ),
     line([276, "Pre Tax Deductions", 80]),
     line([37, "Description", 50], [505, "Amount", 23], [561, "YTD", 15]),
-    line([37, "401(k)", 30], [508, "475.01", 20], [554, "475.01", 20]),
-    line([37, "Dental", 30], [515, "5.00", 13], [557, "10.00", 16]),
-    line([37, "Medical", 35], [512, "59.50", 16], [554, "119.00", 20]),
-    line([37, "Vision", 30], [515, "1.50", 13], [561, "3.00", 13]),
+    line([37, "401(k)", 30], [508, "400.25", 20], [554, "400.25", 20]),
+    line([37, "Dental", 30], [515, "10.00", 13], [557, "20.00", 16]),
+    line([37, "Medical", 35], [512, "84.50", 16], [554, "169.00", 20]),
+    line([37, "Vision", 30], [515, "5.25", 13], [561, "10.50", 13]),
     line(
       [38, "Pre Tax Deductions", 80],
-      [506, "541.01", 22],
-      [553, "607.01", 22],
+      [506, "500.00", 22],
+      [553, "599.75", 22],
     ),
     line([137, "Employer Paid Benefits", 90], [356, "Taxable Wages", 60]),
   ];
@@ -96,18 +96,18 @@ function payslipPage(
 const TAX_ROWS: Cell[][] = [
   [
     [373, "Social Security", 60],
-    [508, "496.65", 20],
-    [548, "1,976.01", 25],
+    [508, "320.25", 20],
+    [548, "1,281.00", 25],
   ],
   [
     [373, "Medicare", 40],
-    [508, "116.15", 20],
-    [554, "462.13", 20],
+    [508, "79.75", 20],
+    [554, "319.00", 20],
   ],
   [
     [373, "Federal Withholding", 80],
-    [502, "1,341.76", 26],
-    [548, "6,341.36", 25],
+    [502, "850.50", 26],
+    [548, "3,402.00", 25],
   ],
 ];
 
@@ -122,19 +122,19 @@ function earningsAndTaxes(earnings: Cell[][]): PdfLine[] {
 
 const CONNECTIVITY: Cell[] = [
   [37, "Connectivity Reimbursement", 120],
-  [261, "130.00", 25],
-  [330, "130.00", 25],
+  [261, "100.00", 25],
+  [330, "100.00", 25],
 ];
 const SALARY: Cell[] = [
   [37, "Regular Salary Pay", 80],
-  [256, "7,916.67", 30],
-  [330, "15,833.34", 40],
+  [256, "5,000.50", 30],
+  [330, "10,001.00", 40],
 ];
 // A one-time payment that did not recur: the current-period cell is not
 // printed at all, and only the year-to-date figure appears.
 const SIGN_ON_BONUS_YTD_ONLY: Cell[] = [
   [37, "Sign on Bonus", 60],
-  [330, "15,000.00", 40],
+  [330, "5,000.00", 40],
 ];
 
 describe("parsePayslipPage", () => {
@@ -144,12 +144,12 @@ describe("parsePayslipPage", () => {
       1,
     );
     expect(page.earnings).toEqual([
-      { label: "Connectivity Reimbursement", amount: 130 },
-      { label: "Regular Salary Pay", amount: 7916.67 },
+      { label: "Connectivity Reimbursement", amount: 100 },
+      { label: "Regular Salary Pay", amount: 5000.5 },
     ]);
     expect(page.payDate).toBe("2024-10-15");
-    expect(page.grossPay).toBe(8066.67);
-    expect(page.netPay).toBe(5630.38);
+    expect(page.grossPay).toBe(5120.5);
+    expect(page.netPay).toBe(3370);
   });
 
   test("a row that paid nothing this period is left out entirely", () => {
@@ -161,11 +161,11 @@ describe("parsePayslipPage", () => {
       ),
       1,
     );
-    // The $15,000 is the running total of a bonus paid in an earlier period.
+    // The $5,000 is the running total of a bonus paid in an earlier period.
     // Reading it here would report a signing bonus on every paycheck.
     expect(page.earnings.map((e) => e.label)).not.toContain("Sign on Bonus");
     expect(page.earnings.reduce((sum, e) => sum + e.amount, 0)).toBeCloseTo(
-      8046.67,
+      5100.5,
       2,
     );
   });
@@ -176,15 +176,15 @@ describe("parsePayslipPage", () => {
       1,
     );
     expect(page.taxes).toEqual([
-      { label: "Social Security", amount: 496.65 },
-      { label: "Medicare", amount: 116.15 },
-      { label: "Federal Withholding", amount: 1341.76 },
+      { label: "Social Security", amount: 320.25 },
+      { label: "Medicare", amount: 79.75 },
+      { label: "Federal Withholding", amount: 850.5 },
     ]);
     expect(page.deductions).toEqual([
-      { label: "401(k)", amount: 475.01 },
-      { label: "Dental", amount: 5 },
-      { label: "Medical", amount: 59.5 },
-      { label: "Vision", amount: 1.5 },
+      { label: "401(k)", amount: 400.25 },
+      { label: "Dental", amount: 10 },
+      { label: "Medical", amount: 84.5 },
+      { label: "Vision", amount: 5.25 },
     ]);
   });
 
@@ -208,7 +208,7 @@ describe("parsePayslipPage", () => {
         payslipColumns(
           payslipPage(earningsAndTaxes([CONNECTIVITY, SALARY]), {
             ...DEFAULTS,
-            taxSectionTotal: "1,865.83",
+            taxSectionTotal: "1,100.00",
           }),
         ),
         1,
