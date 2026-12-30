@@ -1,0 +1,10 @@
+{
+  "id": "mailbox/prod",
+  "serviceId": "mailbox",
+  "name": "prod",
+  "application": "mailbox",
+  "pipelineRevisionId": "mailbox/prod/1",
+  "configurationRevision": "mailbox/prod/1",
+  "configuration": {},
+  "automatic": true
+}

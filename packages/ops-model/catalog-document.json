@@ -3732,16 +3732,19 @@
         "kind": "product",
         "aliases": [],
         "namespaces": ["mailbox"],
-        "argoApps": [],
+        "argoApps": ["mailbox"],
         "bugsinkProjects": ["mailbox"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "mailbox": "inactive"
-        },
-        "charts": ["mailbox"]
+        "deploy": [
+          {
+            "name": "prod",
+            "versionKey": "shepherdjerred/mailbox",
+            "argoApp": "mailbox"
+          }
+        ]
       }
     },
     {
@@ -4314,7 +4317,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/5",
-      "configurationRevisionId": "argocd/prod/49"
+      "configurationRevisionId": "argocd/prod/50"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -4792,6 +4795,15 @@
       "automatic": true,
       "recipeRevisionId": "support/prod/2",
       "configurationRevisionId": "support/prod/1"
+    },
+    {
+      "id": "mailbox/prod",
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "mailbox/prod/2",
+      "configurationRevisionId": "mailbox/prod/1"
     }
   ],
   "edges": [
@@ -5743,6 +5755,41 @@
     {
       "dependent": "loki/prod",
       "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "mailbox/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "mailbox/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "mailbox/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "mailbox/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "mailbox/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "mailbox/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "mailbox/prod",
+      "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
     {
@@ -7062,6 +7109,7 @@
       "golink": "golink/prod",
       "llm-gateway": "llm-gateway/prod",
       "mail": "outbound-mail/prod",
+      "mailbox": "mailbox/prod",
       "media": "streambot/prod",
       "media-app": "media/prod",
       "minecraft-tsmc": "minecraft/tsmc",

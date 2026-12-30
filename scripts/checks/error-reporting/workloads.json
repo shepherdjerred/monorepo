@@ -46,11 +46,6 @@
     "project": "hub",
     "source": "packages/macos-machine-vitals/Sources/VitalsCore/MachineVitalsErrorReporting.swift"
   },
-  "packages/mailbox": {
-    "kind": "project",
-    "project": "mailbox",
-    "source": "packages/mailbox/src/index.ts"
-  },
   "packages/media": {
     "kind": "unverified",
     "reason": "Media server and worker Errors wiring is in progress in PR #7348."

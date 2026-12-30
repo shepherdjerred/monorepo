@@ -1,4 +1,5 @@
 import type { Chart } from "cdk8s";
+import { EnvValue, Secret } from "cdk8s-plus-31";
 import {
   defineEndpoint,
   ERRORS_INGEST_ENDPOINT,
@@ -9,16 +10,22 @@ import {
   telemetryEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
+  externalHttpsEgressRule,
   flagsEgress,
+  nsPeer,
   otlpEgress,
+  publicAddressPeer,
+  tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 
 /**
  * Activation gate. While it is false the chart publishes an inactive marker
  * and the root renders no Argo Application, so nothing deploys. Activating the
  * service is a reviewed change of its own: run `toolkit service activate mailbox`.
  */
-export const MAILBOX_ACTIVE = false;
+export const MAILBOX_ACTIVE = true;
 
 export const MAILBOX_ENDPOINT = defineEndpoint({
   namespace: "mailbox",
@@ -28,14 +35,58 @@ export const MAILBOX_ENDPOINT = defineEndpoint({
 });
 
 export function createMailboxDeployment(chart: Chart) {
+  const credentialsItem = onePasswordSecret(
+    chart,
+    "mailbox-credentials",
+    "Mailbox-Automation",
+    { name: "mailbox-credentials" },
+  );
+  const credentialsSecret = Secret.fromSecretName(
+    chart,
+    "mailbox-credentials-secret",
+    credentialsItem.name,
+  );
+
   return createPreparedPrismaWebService(chart, {
     app: "mailbox",
     endpoint: MAILBOX_ENDPOINT,
     bugsinkDsn: `http://b20183a8e58abf7a14cb0e3076140af5@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/53`,
+    tailscaleHost: tailnetService("mailbox"),
     extraEnv: {
       ...flagsEnv({ deployment: "mailbox/prod" }),
       ...telemetryEnv({ serviceName: "mailbox" }),
+      MAILBOX_FINANCE_TOKEN: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "MAILBOX_FINANCE_TOKEN",
+      }),
+      FASTMAIL_EMAIL: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "FASTMAIL_EMAIL",
+      }),
+      FASTMAIL_APP_PASSWORD: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "FASTMAIL_APP_PASSWORD",
+      }),
+      GMAIL_EMAIL: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "GMAIL_EMAIL",
+      }),
+      GMAIL_APP_PASSWORD: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "GMAIL_APP_PASSWORD",
+      }),
     },
-    extraEgress: [flagsEgress(), otlpEgress()],
+    extraEgress: [
+      flagsEgress(),
+      otlpEgress(),
+      externalHttpsEgressRule(),
+      { to: [publicAddressPeer()], ports: [tcp(993)] },
+    ],
+    extraIngressPeers: [
+      {
+        ...nsPeer("finance"),
+        podSelector: { matchLabels: { app: "finance" } },
+      },
+    ],
   });
 }
