@@ -7,10 +7,11 @@
     ".": "./src/index.ts",
     "./error-reporting": "./src/error-reporting.ts",
     "./hub-search": "./src/hub-search.ts",
+    "./telemetry": "./src/telemetry.ts",
     "./testing": "./src/testing.tsx"
   },
   "scripts": {
-    "build": "bun build ./src/index.ts ./src/testing.tsx --target browser --outdir dist --external react --external react-dom --external react/jsx-runtime",
+    "build": "bun build ./src/index.ts ./src/telemetry.ts ./src/testing.tsx --target browser --outdir dist --external react --external react-dom --external react/jsx-runtime",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",

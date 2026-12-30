@@ -9,6 +9,7 @@ import {
 import type { AnyTRPCRouter } from "@trpc/server";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import { z } from "zod";
+import { createConsoleTelemetryLink } from "./telemetry-trpc.ts";
 
 export type ConsoleTRPCClientOptions = {
   /** @default "/trpc", same origin */
@@ -30,15 +31,16 @@ export function createConsoleTRPCClient<TRouter extends AnyTRPCRouter>(
   options: ConsoleTRPCClientOptions = {},
 ) {
   const url = options.url ?? "/trpc";
+  const batched = options.batch !== false;
   return createTRPCClient<TRouter>({
     links: [
+      createConsoleTelemetryLink<TRouter>({ batched }),
       splitLink({
         condition: (operation) => operation.type === "subscription",
         true: httpSubscriptionLink({ url }),
-        false:
-          options.batch === false
-            ? httpLink({ url })
-            : httpBatchLink<AnyTRPCRouter>({ url }),
+        false: batched
+          ? httpBatchLink<AnyTRPCRouter>({ url })
+          : httpLink({ url }),
       }),
     ],
   });
