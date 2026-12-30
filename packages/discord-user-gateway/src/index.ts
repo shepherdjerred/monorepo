@@ -1,5 +1,12 @@
+import { createNativeWebSocket, resolveLoginBootstrap } from "./bootstrap.ts";
 import { GatewaySessionState } from "./dispatch.ts";
 import { GatewayEventHub, type GatewayEventListenerMap } from "./events.ts";
+import {
+  DEFAULT_CLIENT_BUILD_NUMBER,
+  buildClientProperties,
+  buildGatewayUpgradeHeaders,
+  type DiscordClientProperties,
+} from "./fingerprint.ts";
 import { GatewayTransport } from "./gateway.ts";
 import {
   DEFAULT_GATEWAY_URL,
@@ -22,7 +29,7 @@ import {
   type GuildCacheView,
   type ShardDisconnectEvent,
 } from "./protocol.ts";
-import { postStreamPreview } from "./rest.ts";
+import { discordRestRequest, postStreamPreview } from "./rest.ts";
 
 type PendingLogin = {
   readonly resolve: (token: string) => void;
@@ -38,19 +45,23 @@ export class DiscordGatewayCloseError extends Error {
 }
 
 /**
- * Minimal Discord Gateway v9 client for user accounts (voice + Go-Live).
+ * Minimal Discord Gateway v9 client for user accounts (voice + Go-Live + REST).
  * Uses native `WebSocket`, native `fetch`, and `zod` with zero other runtime deps.
  */
 export class DiscordUserGatewayClient {
   private readonly events = new GatewayEventHub();
   private readonly state = new GatewaySessionState();
+  private readonly explicitGatewayUrl: string | undefined;
   private readonly gatewayUrl: string;
   private readonly apiBaseUrl: string;
   private readonly fetchImpl: GatewayFetchLike | undefined;
+  private readonly resolveBuildNumber: (() => Promise<number>) | undefined;
   private readonly transport: GatewayTransport;
 
   private pendingLogin: PendingLogin | null = null;
   private activeToken: string | null = null;
+  private activeProperties: DiscordClientProperties | null = null;
+  private activeGatewayUrl: string;
   private shouldResume = false;
   private destroyed = false;
   private invalidated = false;
@@ -61,11 +72,14 @@ export class DiscordUserGatewayClient {
   readonly guilds: { readonly cache: GuildCacheView };
 
   constructor(options: GatewayClientOptions = {}) {
+    this.explicitGatewayUrl = options.gatewayUrl;
     this.gatewayUrl = options.gatewayUrl ?? DEFAULT_GATEWAY_URL;
+    this.activeGatewayUrl = this.gatewayUrl;
     this.apiBaseUrl = options.apiBaseUrl ?? DISCORD_API_BASE_URL;
     this.fetchImpl = options.fetchImpl;
+    this.resolveBuildNumber = options.resolveBuildNumber;
     this.transport = new GatewayTransport({
-      createWebSocket: options.createWebSocket ?? ((url) => new WebSocket(url)),
+      createWebSocket: options.createWebSocket ?? createNativeWebSocket,
       reconnectDelayMs: options.reconnectDelayMs ?? DEFAULT_RECONNECT_DELAY_MS,
       getSequence: () => this.state.lastSequence,
       onMessage: (raw) => {
@@ -80,6 +94,7 @@ export class DiscordUserGatewayClient {
       onZombie: () => {
         this.triggerResumeReconnect("Heartbeat ACK timed out");
       },
+      ...(options.random === undefined ? {} : { random: options.random }),
     });
     this.ws = {
       broadcast: (payload) => {
@@ -95,6 +110,14 @@ export class DiscordUserGatewayClient {
 
   get token(): string | null {
     return this.activeToken;
+  }
+
+  get sessionId(): string | null {
+    return this.state.sessionId;
+  }
+
+  get clientProperties(): DiscordClientProperties | null {
+    return this.activeProperties;
   }
 
   guildIds(): readonly string[] {
@@ -133,6 +156,29 @@ export class DiscordUserGatewayClient {
     this.transport.sendJson({ op, d });
   }
 
+  async restRequest(params: {
+    readonly path: string;
+    readonly method?: string;
+    readonly body?: unknown;
+    readonly auth?: boolean;
+    readonly route?: string;
+  }): Promise<unknown> {
+    const includeAuth = params.auth !== false;
+    if (includeAuth && this.activeToken === null) {
+      throw new Error("Discord gateway client is not logged in");
+    }
+    return await discordRestRequest({
+      ...params,
+      apiBaseUrl: this.apiBaseUrl,
+      ...(includeAuth &&
+        this.activeToken !== null && { token: this.activeToken }),
+      ...(this.activeProperties !== null && {
+        properties: this.activeProperties,
+      }),
+      ...(this.fetchImpl !== undefined && { fetchImpl: this.fetchImpl }),
+    });
+  }
+
   async postStreamPreview(
     streamKey: string,
     thumbnailDataUrl: string,
@@ -145,15 +191,16 @@ export class DiscordUserGatewayClient {
       streamKey,
       thumbnailDataUrl,
       apiBaseUrl: this.apiBaseUrl,
-      ...(this.fetchImpl === undefined ? {} : { fetchImpl: this.fetchImpl }),
+      ...(this.activeProperties !== null && {
+        properties: this.activeProperties,
+      }),
+      ...(this.fetchImpl !== undefined && { fetchImpl: this.fetchImpl }),
     });
   }
 
-  login(token: string): Promise<string> {
+  async login(token: string): Promise<string> {
     if (token.trim().length === 0) {
-      return Promise.reject(
-        new Error("Discord gateway token must not be empty"),
-      );
+      throw new Error("Discord gateway token must not be empty");
     }
     this.transport.stop(1000, "Restarting login");
     this.state.resetAll();
@@ -161,9 +208,30 @@ export class DiscordUserGatewayClient {
     this.destroyed = false;
     this.invalidated = false;
     this.activeToken = token;
-    return new Promise<string>((resolve, reject) => {
+
+    const bootstrap = await resolveLoginBootstrap({
+      token,
+      explicitGatewayUrl: this.explicitGatewayUrl,
+      fallbackGatewayUrl: this.gatewayUrl,
+      apiBaseUrl: this.apiBaseUrl,
+      fetchImpl: this.fetchImpl,
+      resolveBuildNumber: this.resolveBuildNumber,
+      onError: (error) => {
+        this.events.emitError(error);
+      },
+    });
+    if (this.isDestroyed()) throw new Error("Discord gateway client destroyed");
+    if (!bootstrap.ok) {
+      const error = new DiscordGatewayCloseError(4004);
+      this.invalidateSession(error);
+      throw error;
+    }
+
+    this.activeProperties = bootstrap.properties;
+    this.activeGatewayUrl = bootstrap.gatewayUrl;
+    return await new Promise<string>((resolve, reject) => {
       this.pendingLogin = { resolve, reject };
-      this.connect(this.gatewayUrl);
+      this.connect(bootstrap.gatewayUrl);
     });
   }
 
@@ -174,9 +242,17 @@ export class DiscordUserGatewayClient {
     this.events.clear();
   }
 
+  private isDestroyed(): boolean {
+    return this.destroyed;
+  }
+
   private connect(url: string): void {
     if (this.destroyed || this.invalidated) return;
-    this.transport.connect(url);
+    const headers =
+      this.activeProperties === null
+        ? undefined
+        : buildGatewayUpgradeHeaders(this.activeProperties);
+    this.transport.connect(url, headers);
   }
 
   private handleRawMessage(raw: string): void {
@@ -197,33 +273,26 @@ export class DiscordUserGatewayClient {
 
   private routeOpcode(payload: GatewayPayload): void {
     switch (payload.op) {
-      case GATEWAY_OPCODES.HELLO: {
+      case GATEWAY_OPCODES.HELLO:
         this.handleHello(payload.d);
         break;
-      }
-      case GATEWAY_OPCODES.HEARTBEAT: {
+      case GATEWAY_OPCODES.HEARTBEAT:
         this.transport.heartbeat.sendImmediate();
         break;
-      }
-      case GATEWAY_OPCODES.HEARTBEAT_ACK: {
+      case GATEWAY_OPCODES.HEARTBEAT_ACK:
         this.transport.heartbeat.acknowledge();
         break;
-      }
-      case GATEWAY_OPCODES.DISPATCH: {
+      case GATEWAY_OPCODES.DISPATCH:
         this.handleDispatch(payload);
         break;
-      }
-      case GATEWAY_OPCODES.RECONNECT: {
+      case GATEWAY_OPCODES.RECONNECT:
         this.triggerResumeReconnect("Gateway requested reconnect");
         break;
-      }
-      case GATEWAY_OPCODES.INVALID_SESSION: {
+      case GATEWAY_OPCODES.INVALID_SESSION:
         this.handleInvalidSession(payload.d);
         break;
-      }
-      default: {
+      default:
         break;
-      }
     }
   }
 
@@ -237,43 +306,35 @@ export class DiscordUserGatewayClient {
     }
     this.transport.heartbeat.start(parsed.data.heartbeat_interval);
     if (this.activeToken === null) return;
-    const handshake =
+    const properties =
+      this.activeProperties ??
+      buildClientProperties(DEFAULT_CLIENT_BUILD_NUMBER);
+    this.transport.sendJson(
       this.shouldResume && this.state.sessionId !== null
         ? buildResumePayload({
             token: this.activeToken,
             sessionId: this.state.sessionId,
             seq: this.state.lastSequence,
           })
-        : buildIdentifyPayload(this.activeToken);
-    this.transport.sendJson(handshake);
+        : buildIdentifyPayload(this.activeToken, properties),
+    );
   }
 
   private handleDispatch(payload: GatewayPayload): void {
     const eventName = payload.t;
     if (typeof eventName !== "string") return;
-    switch (eventName) {
-      case "READY": {
-        const result = this.state.applyReady(payload.d);
-        if (!result.ok) {
-          this.events.emitError(result.error);
-          return;
-        }
-        this.shouldResume = false;
-        this.events.emitReady();
-        this.resolvePendingLogin();
-        break;
+    if (eventName === "READY") {
+      const result = this.state.applyReady(payload.d);
+      if (!result.ok) {
+        this.events.emitError(result.error);
+        return;
       }
-      case "GUILD_CREATE": {
-        this.state.applyGuildCreate(payload.d);
-        break;
-      }
-      case "GUILD_DELETE": {
-        this.state.applyGuildDelete(payload.d);
-        break;
-      }
-      default: {
-        break;
-      }
+      this.shouldResume = false;
+      this.events.emitReady();
+      this.resolvePendingLogin();
+    } else {
+      if (eventName === "GUILD_CREATE") this.state.applyGuildCreate(payload.d);
+      if (eventName === "GUILD_DELETE") this.state.applyGuildDelete(payload.d);
     }
     this.events.emitRaw({
       t: eventName,
@@ -311,8 +372,8 @@ export class DiscordUserGatewayClient {
   private scheduleReconnect(): void {
     if (this.destroyed || this.invalidated) return;
     const targetUrl = this.shouldResume
-      ? buildResumeUrl(this.state.resumeGatewayUrl, this.gatewayUrl)
-      : this.gatewayUrl;
+      ? buildResumeUrl(this.state.resumeGatewayUrl, this.activeGatewayUrl)
+      : this.activeGatewayUrl;
     this.transport.scheduleReconnect(() => {
       this.connect(targetUrl);
     });
@@ -333,7 +394,6 @@ export class DiscordUserGatewayClient {
     this.pendingLogin = null;
     resolve(this.activeToken);
   }
-
   private rejectPendingLogin(error: Error): void {
     if (this.pendingLogin === null) return;
     const { reject } = this.pendingLogin;

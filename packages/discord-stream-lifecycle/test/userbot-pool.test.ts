@@ -134,4 +134,43 @@ describe("UserbotPool", () => {
     }
     expect(pool.busyCount()).toBe(0);
   });
+
+  it("evicts a userbot when its gateway invalidates post-READY and notifies onChange", async () => {
+    const invalidators = new Map<string, () => void>();
+    const sizes: number[] = [];
+    const pool = new UserbotPool({
+      tokens: ["t1", "t2"],
+      onChange: (size) => {
+        sizes.push(size);
+      },
+      factory: (token) => ({
+        ...makeFakeUserbot({
+          userId: token,
+          guildIds: token === "t1" ? ["guild-A"] : ["guild-B"],
+        }),
+        onInvalidated: (listener) => {
+          invalidators.set(token, listener);
+          return () => {
+            invalidators.delete(token);
+          };
+        },
+      }),
+    });
+
+    await pool.start();
+    expect(pool.size()).toBe(2);
+    expect(sizes).toEqual([2]);
+
+    invalidators.get("t1")?.();
+    expect(pool.size()).toBe(1);
+    expect(pool.canServe("guild-A")).toBe(false);
+    expect(pool.capacityFor("guild-A")).toBe(0);
+    expect(pool.acquire("guild-A")).toBeNull();
+    expect(pool.canServe("guild-B")).toBe(true);
+    expect(pool.userIds()).toEqual(new Set(["t2"]));
+    expect(sizes).toEqual([2, 1]);
+
+    await pool.destroy();
+    expect(sizes).toEqual([2, 1, 0]);
+  });
 });

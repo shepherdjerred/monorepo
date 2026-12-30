@@ -1,6 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { UserbotPool } from "@shepherdjerred/discord-stream-lifecycle/pool/userbot-pool";
+import { createDiscordAuthRejectionError } from "@shepherdjerred/discord-stream-lifecycle/pool/selfbot-client";
 import { readCredentials, startArcadePool } from "#src/credentials.ts";
 import { createRuntimeConfigs, runtimeDefaults } from "#src/runtime-config.ts";
 
@@ -90,6 +91,22 @@ describe("Arcade credential ownership", () => {
         excluded,
       ),
     ).rejects.toThrow("duplicate Discord accounts");
+    expect(excluded.size).toBe(0);
+  });
+
+  it("degrades playback cleanly when Discord rejects every streaming login with 4004", async () => {
+    const pool = new UserbotPool({
+      tokens: ["bad-a", "bad-b"],
+      factory: () => ({
+        login: () => Promise.reject(createDiscordAuthRejectionError()),
+        destroy: () => Promise.resolve(),
+        userId: () => "unused",
+        guildIds: () => [],
+      }),
+    });
+    const excluded = new Set<string>();
+    await expect(startArcadePool(pool, excluded)).resolves.toBe(false);
+    expect(pool.size()).toBe(0);
     expect(excluded.size).toBe(0);
   });
 

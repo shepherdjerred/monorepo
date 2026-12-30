@@ -1,5 +1,5 @@
 import { UserbotPool as SharedUserbotPool } from "@shepherdjerred/discord-stream-lifecycle/pool/userbot-pool";
-import { DiscordGatewayCloseError } from "@shepherdjerred/discord-user-gateway";
+import { isDiscordAuthRejection } from "@shepherdjerred/discord-stream-lifecycle/pool/selfbot-client";
 import type { Config } from "@shepherdjerred/streambot/config/schema.ts";
 import { StreambotStreamer } from "@shepherdjerred/streambot/streamer/streamer.ts";
 import type { StreamerLike } from "@shepherdjerred/streambot/streamer/streamer-types.ts";
@@ -44,6 +44,7 @@ export type StreamerFactory = (
  */
 export class UserbotPool implements UserbotProvider {
   private readonly inner: SharedUserbotPool<StreamerLike>;
+  private onChangeListener: ((size: number) => void) | undefined;
 
   constructor(
     tokens: readonly UserToken[],
@@ -54,6 +55,9 @@ export class UserbotPool implements UserbotProvider {
     this.inner = new SharedUserbotPool<StreamerLike>({
       tokens,
       factory: (token) => createStreamer(UserTokenSchema.parse(token), config),
+      onChange: (size) => {
+        this.onChangeListener?.(size);
+      },
       logger: {
         info: (message, metadata) => {
           log.info(message, metadata);
@@ -65,11 +69,9 @@ export class UserbotPool implements UserbotProvider {
     });
   }
 
-  async start(): Promise<boolean> {
-    await this.inner.start(
-      (error) =>
-        error instanceof DiscordGatewayCloseError && error.code === 4004,
-    );
+  async start(onChange?: (size: number) => void): Promise<boolean> {
+    this.onChangeListener = onChange;
+    await this.inner.start(isDiscordAuthRejection);
     const available = this.inner.size() > 0;
     if (!available) {
       log.error(

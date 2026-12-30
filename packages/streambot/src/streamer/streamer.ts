@@ -60,7 +60,10 @@ import type {
   StreamObserverFactory,
 } from "@shepherdjerred/streambot/streamer/streamer-types.ts";
 import type { joinStreamerVoice } from "@shepherdjerred/streambot/streamer/join-voice.ts";
-import { observeUserbotGateway } from "@shepherdjerred/streambot/streamer/gateway-observability.ts";
+import {
+  destroyUserbotClient,
+  observeUserbotGateway,
+} from "@shepherdjerred/streambot/streamer/gateway-observability.ts";
 import { runStreamWithFallback } from "@shepherdjerred/streambot/streamer/run-stream.ts";
 import { seekPlayer } from "@shepherdjerred/streambot/streamer/seek-player.ts";
 const log = logger.child("streamer");
@@ -75,6 +78,7 @@ const log = logger.child("streamer");
  */
 export class StreambotStreamer implements StreamerLike {
   private readonly client: DiscordUserGatewayClient;
+  readonly onInvalidated: (listener: () => void) => () => void;
   private readonly streamer: Streamer;
   /** This userbot's account token (one per pool entry). */
   private readonly userToken: UserToken;
@@ -154,7 +158,7 @@ export class StreambotStreamer implements StreamerLike {
     this.assistantTransport =
       shared?.owner.assistantTransport ??
       new AssistantTransport(() => this.mixer.openAssistantAudio());
-    if (shared === undefined) observeUserbotGateway(this.client);
+    this.onInvalidated = observeUserbotGateway(this.client, shared?.owner);
   }
 
   createPlaybackHandle(transport: "music" | "video"): StreamerLike {
@@ -192,29 +196,16 @@ export class StreambotStreamer implements StreamerLike {
     }
     return id;
   }
-  /** Guild ids this userbot is a member of (snapshot of the gateway cache after {@link login}). */
   guildIds(): GuildId[] {
     return [...this.client.guilds.cache.keys()].map((id) =>
       GuildIdSchema.parse(id),
     );
   }
-
-  async destroy(): Promise<void> {
+  destroy(): Promise<void> {
     this.safeStop();
-    if (this.sharedOwner !== undefined) return;
-    try {
-      this.client.destroy();
-    } catch (error) {
-      log.warn("client destroy failed", { error: getErrorMessage(error) });
-    }
-    await Promise.resolve();
+    if (this.sharedOwner === undefined) destroyUserbotClient(this.client);
+    return Promise.resolve();
   }
-  /**
-   * Apply a volume percentage (0-200). True when it reached live audio — a music segment, where the
-   * mixer scales the samples themselves. False for Go Live, whose gain is fixed for the life of a
-   * segment by the `audioVolume` its ffmpeg command was built with, and therefore takes effect on
-   * the next item rather than this one.
-   */
   setVolume(percent: number): Promise<boolean> {
     return this.transport === "video"
       ? Promise.resolve(false)

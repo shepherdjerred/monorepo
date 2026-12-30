@@ -26,6 +26,7 @@ import {
   stopMetricsServer,
   featureFlagMetrics,
 } from "@shepherdjerred/streambot/observability/metrics.ts";
+import { setUserbotPoolReady } from "@shepherdjerred/streambot/observability/pool-metrics.ts";
 import { setActiveRoomSource } from "@shepherdjerred/streambot/observability/metrics-http.ts";
 import { startGpuCollector } from "@shepherdjerred/streambot/observability/gpu-collector.ts";
 import {
@@ -224,9 +225,8 @@ async function main(): Promise<void> {
   const plexArtwork =
     config.plex === undefined ? undefined : new PlexArtwork(config.plex);
 
-  // Log every userbot in and snapshot guild membership before anything tries to acquire one.
   const pool = new UserbotPool(config.discord.userTokens, config);
-  const playbackAvailable = await pool.start();
+  const playbackAvailable = await pool.start(setUserbotPoolReady);
 
   // The command bot resolves sessions lazily so it can be constructed before the SessionManager
   // (which needs the bot's `announce`), breaking the wiring cycle.

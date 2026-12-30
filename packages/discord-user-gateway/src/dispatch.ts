@@ -53,6 +53,7 @@ export class GatewaySessionState {
       id: user.id,
       username: user.username,
       tag: formatUserTag(user),
+      mfaEnabled: user.mfa_enabled ?? false,
     };
     this.sessionId = sessionId;
     this.resumeGatewayUrl = resumeUrl ?? null;

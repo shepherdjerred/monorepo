@@ -11,6 +11,8 @@ export type PooledUserbot = {
   userId: () => string;
   /** Guilds this userbot is a member of (snapshot taken at login). */
   guildIds: () => readonly string[];
+  /** Subscribe to post-READY non-resumable gateway invalidation; returns unsubscribe. */
+  onInvalidated?: (listener: () => void) => () => void;
   /** Log out + drop sockets. Idempotent. */
   destroy: () => Promise<void>;
 };

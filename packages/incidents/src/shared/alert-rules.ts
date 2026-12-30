@@ -22,6 +22,8 @@ export const INCIDENT_ALERTNAMES = [
   "MergeConfigExtensionErrors",
   "MergeTickStale",
   "MergeQueueBacklogGrowing",
+  "ArcadeUserbotPoolEmpty",
+  "StreambotUserbotPoolEmpty",
 ] as const;
 export type IncidentAlertname = (typeof INCIDENT_ALERTNAMES)[number];
 
@@ -123,6 +125,22 @@ export const INCIDENT_ALERT_RULES: Readonly<
       "Multiple queued PR batches have waited over 2 hours while main CI is green, signaling degraded merge throughput.",
     exitCondition:
       "The queued Merge backlog drains below threshold and MergeQueueBacklogGrowing has resolved.",
+  },
+  ArcadeUserbotPoolEmpty: {
+    system: "other",
+    severity: "sev2",
+    reason:
+      "Arcade has zero logged-in Discord streaming userbots, so no playable Discord game stream can start.",
+    exitCondition:
+      "At least one Arcade streaming userbot is logged in (arcade_userbot_pool_ready >= 1) and ArcadeUserbotPoolEmpty has resolved.",
+  },
+  StreambotUserbotPoolEmpty: {
+    system: "other",
+    severity: "sev2",
+    reason:
+      "Streambot has zero logged-in Discord playback userbots, so scheduled and ad-hoc Discord playback is unavailable.",
+    exitCondition:
+      "At least one Streambot playback userbot is logged in (streambot_userbot_pool_ready >= 1) and StreambotUserbotPoolEmpty has resolved.",
   },
 };
 

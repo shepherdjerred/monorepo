@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DiscordClientProperties } from "./fingerprint.ts";
 
 export const DEFAULT_GATEWAY_URL =
   "wss://gateway.discord.gg/?v=9&encoding=json";
@@ -49,6 +50,7 @@ export const ReadyUserSchema = z.object({
   id: z.string().min(1),
   username: z.string(),
   discriminator: z.string().optional(),
+  mfa_enabled: z.boolean().optional(),
 });
 
 export const ReadyGuildSchema = z.object({
@@ -77,6 +79,7 @@ export type GatewayUser = {
   readonly id: string;
   readonly username: string;
   readonly tag: string;
+  readonly mfaEnabled: boolean;
 };
 
 export type GatewayDispatchPayload = {
@@ -119,7 +122,10 @@ export type GatewaySocketLike = {
   ) => void;
 };
 
-export type GatewayWebSocketFactory = (url: string) => GatewaySocketLike;
+export type GatewayWebSocketFactory = (
+  url: string,
+  headers?: Readonly<Record<string, string>>,
+) => GatewaySocketLike;
 
 export type GatewayFetchLike = (
   input: string,
@@ -132,6 +138,8 @@ export type GatewayClientOptions = {
   readonly createWebSocket?: GatewayWebSocketFactory;
   readonly fetchImpl?: GatewayFetchLike;
   readonly reconnectDelayMs?: number;
+  readonly resolveBuildNumber?: () => Promise<number>;
+  readonly random?: () => number;
 };
 
 export function formatUserTag(user: {
@@ -148,18 +156,26 @@ export function formatUserTag(user: {
   return `${user.username}#${user.discriminator}`;
 }
 
-export function buildIdentifyPayload(token: string): GatewayWsBroadcastPayload {
+export function buildIdentifyPayload(
+  token: string,
+  properties: DiscordClientProperties,
+): GatewayWsBroadcastPayload {
   return {
     op: GATEWAY_OPCODES.IDENTIFY,
     d: {
       token,
-      capabilities: 16_381,
-      properties: {
-        os: "Linux",
-        browser: "Chrome",
-        device: "",
+      capabilities: 0,
+      properties,
+      presence: {
+        status: "online",
+        since: 0,
+        activities: [],
+        afk: false,
       },
       compress: false,
+      client_state: {
+        guild_versions: {},
+      },
     },
   };
 }

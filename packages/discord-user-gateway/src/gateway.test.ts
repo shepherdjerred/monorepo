@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DiscordUserGatewayClient } from "./index.ts";
 import {
+  DEFAULT_GATEWAY_URL,
   GATEWAY_OPCODES,
   WS_READY_STATE_OPEN,
   type GatewayDispatchPayload,
@@ -11,12 +12,14 @@ import {
 class FakeWebSocket extends EventTarget implements GatewaySocketLike {
   readyState = WS_READY_STATE_OPEN;
   readonly url: string;
+  readonly headers: Readonly<Record<string, string>> | undefined;
   readonly sent: unknown[] = [];
   readonly closeCalls: { code?: number; reason?: string }[] = [];
 
-  constructor(url: string) {
+  constructor(url: string, headers?: Readonly<Record<string, string>>) {
     super();
     this.url = url;
+    this.headers = headers;
   }
 
   send(data: string): void {
@@ -49,12 +52,20 @@ class FakeWebSocket extends EventTarget implements GatewaySocketLike {
   }
 }
 
+async function flushMicrotasks(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
 function createHarness(reconnectDelayMs = 10) {
   const sockets: FakeWebSocket[] = [];
   const client = new DiscordUserGatewayClient({
+    gatewayUrl: DEFAULT_GATEWAY_URL,
     reconnectDelayMs,
-    createWebSocket: (url) => {
-      const socket = new FakeWebSocket(url);
+    resolveBuildNumber: () => Promise.resolve(700_817),
+    random: () => 0.5,
+    createWebSocket: (url, headers) => {
+      const socket = new FakeWebSocket(url, headers);
       sockets.push(socket);
       return socket;
     },
@@ -106,8 +117,13 @@ describe("DiscordUserGatewayClient", () => {
     client.once("ready", readySpy);
 
     const loginPromise = client.login("user-token-1");
+    await flushMicrotasks();
     expect(sockets).toHaveLength(1);
     const socket = sockets[0]!;
+    expect(socket.headers).toMatchObject({
+      Origin: "https://discord.com",
+    });
+    expect(socket.headers?.["User-Agent"]).toContain("Chrome/");
 
     completeHandshake(socket, { discriminator: "0", guildIds: ["g1", "g2"] });
     const returnedToken = await loginPromise;
@@ -116,13 +132,25 @@ describe("DiscordUserGatewayClient", () => {
     expect(readySpy).toHaveBeenCalledTimes(1);
     expect(socket.sent[0]).toMatchObject({
       op: GATEWAY_OPCODES.IDENTIFY,
-      d: { token: "user-token-1" },
+      d: {
+        token: "user-token-1",
+        capabilities: 0,
+        properties: {
+          os: "Linux",
+          browser: "Chrome",
+          client_build_number: 700_817,
+          release_channel: "stable",
+        },
+        client_state: { guild_versions: {} },
+      },
     });
     expect(client.token).toBe("user-token-1");
+    expect(client.sessionId).toBe("sess-abc");
     expect(client.user).toEqual({
       id: "user-123",
       username: "streamer",
       tag: "streamer",
+      mfaEnabled: false,
     });
     expect(client.guildIds()).toEqual(["g1", "g2"]);
     expect(client.guilds.cache.size).toBe(2);
@@ -135,6 +163,7 @@ describe("DiscordUserGatewayClient", () => {
   it("formats legacy discriminators in user.tag", async () => {
     const { client, sockets } = createHarness();
     const loginPromise = client.login("user-token-2");
+    await flushMicrotasks();
     completeHandshake(sockets[0]!, { discriminator: "4321" });
     await loginPromise;
 
@@ -151,6 +180,7 @@ describe("DiscordUserGatewayClient", () => {
     client.on("raw", onRaw);
 
     const loginPromise = client.login("user-token-3");
+    await flushMicrotasks();
     const socket = sockets[0]!;
     completeHandshake(socket, { guildIds: ["g1"] });
     await loginPromise;
@@ -208,6 +238,7 @@ describe("DiscordUserGatewayClient", () => {
   it("sends opcodes via sendOpcode and ws.broadcast", async () => {
     const { client, sockets } = createHarness();
     const loginPromise = client.login("user-token-4");
+    await flushMicrotasks();
     const socket = sockets[0]!;
     completeHandshake(socket);
     await loginPromise;
@@ -257,11 +288,12 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     vi.useRealTimers();
   });
 
-  it("detects missed HEARTBEAT_ACK and reconnects with RESUME", async () => {
+  it("detects missed HEARTBEAT_ACK and reconnects with RESUME (with initial jitter)", async () => {
     vi.useFakeTimers();
     const { client, sockets } = createHarness(50);
 
     const loginPromise = client.login("user-token-5");
+    await flushMicrotasks();
     const firstSocket = sockets[0]!;
     completeHandshake(firstSocket, {
       heartbeatInterval: 100,
@@ -270,15 +302,15 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     });
     await loginPromise;
 
-    // First heartbeat -> ACK received
-    vi.advanceTimersByTime(100);
+    // First heartbeat fires after initial jitter (100 * 0.5 = 50ms) -> ACK received
+    vi.advanceTimersByTime(50);
     expect(firstSocket.sent.at(-1)).toEqual({
       op: GATEWAY_OPCODES.HEARTBEAT,
       d: 1,
     });
     firstSocket.receiveJson({ op: GATEWAY_OPCODES.HEARTBEAT_ACK, d: null });
 
-    // Second heartbeat -> NO ACK
+    // Second heartbeat fires 100ms later -> NO ACK
     vi.advanceTimersByTime(100);
     expect(firstSocket.sent.at(-1)).toEqual({
       op: GATEWAY_OPCODES.HEARTBEAT,
@@ -322,6 +354,7 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     });
 
     const loginPromise = client.login("user-token-6");
+    await flushMicrotasks();
     completeHandshake(sockets[0]!, { sessionId: "sess-7" });
     await loginPromise;
 
@@ -364,6 +397,7 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     client.on("invalidated", invalidatedSpy);
 
     const loginPromise = client.login("user-token-7");
+    await flushMicrotasks();
     sockets[0]!.receiveJson({
       op: GATEWAY_OPCODES.HELLO,
       d: { heartbeat_interval: 1000 },
@@ -388,6 +422,7 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     client.on("invalidated", invalidatedSpy);
 
     const loginPromise = client.login("bad-token");
+    await flushMicrotasks();
     sockets[0]!.emitClose(4004, "Authentication failed", false);
 
     await expect(loginPromise).rejects.toMatchObject({
@@ -412,6 +447,7 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     }).not.toThrow();
 
     const loginPromise = client.login("user-token-8");
+    await flushMicrotasks();
     client.destroy();
     client.destroy();
 
@@ -428,6 +464,7 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     });
 
     const loginPromise = client.login("user-token-9");
+    await flushMicrotasks();
     sockets[0]!.emitError();
     completeHandshake(sockets[0]!);
     await loginPromise;
