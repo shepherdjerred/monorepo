@@ -40,6 +40,14 @@ function flagsReviewInput(file: string): boolean {
   );
 }
 
+function mailOutboxInput(file: string): boolean {
+  return (
+    file === "packages/mail/src/client/router.browser.test.tsx" ||
+    file === "packages/mail/vitest.browser.config.ts" ||
+    (file.startsWith("packages/mail/src/client/") && clientSource(file))
+  );
+}
+
 function mediaClientInput(file: string): boolean {
   return (
     file.startsWith("packages/media/src/client/") ||
@@ -117,6 +125,12 @@ const checks = [
     name: "@shepherdjerred/flags",
     script: "test:browser:review",
     matches: flagsReviewInput,
+  },
+  {
+    directory: "packages/mail",
+    name: "@shepherdjerred/mail",
+    script: "test:browser:outbox",
+    matches: mailOutboxInput,
   },
   // A JS-only entry change can put component CSS before the layer declaration.
   { directory: "packages/media", script: "build", matches: mediaClientInput },

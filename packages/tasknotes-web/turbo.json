@@ -3,6 +3,11 @@
   "extends": ["//"],
   "tasks": {
     "test:e2e": {
+      // Playwright builds the web client and starts the server from source.
+      // Hash its workspace dependencies without compiling the standalone server.
+      "dependsOn": ["$TURBO_EXTENDS$", "tasknotes-server#browser:inputs"],
+      "cache": true,
+      "env": ["CI", "CI_PLAYWRIGHT_IMAGE", "CI_REPORTING_BUILD_ID"],
       "passThroughEnv": ["$TURBO_EXTENDS$", "PLAYWRIGHT_BROWSERS_PATH"]
     }
   }

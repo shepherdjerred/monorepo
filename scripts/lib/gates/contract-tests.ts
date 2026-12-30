@@ -92,10 +92,8 @@ type Suite = {
 };
 
 function fileContract(test: string, ...inputs: string[]): Group {
-  return {
-    tests: new Set([test]),
-    affected: (file) => file === test || inputs.includes(file),
-  };
+  const watched = new Set([test, ...inputs]);
+  return { tests: new Set([test]), affected: (file) => watched.has(file) };
 }
 
 const TEMPORAL = "packages/temporal";
@@ -143,6 +141,12 @@ const SUITES: readonly Suite[] = [
     cwd: "scripts",
     groups: [
       { tests: SELECTOR_TESTS, affected: affectsImageSelectors },
+      fileContract(
+        "scripts/checks/check-ai-architecture.test.ts",
+        "scripts/checks/check-ai-architecture.ts",
+        "scripts/checks/ai/provider-credential-wiring.ts",
+        "scripts/checks/ai/provider-endpoint-paths.ts",
+      ),
       fileContract(
         "scripts/lib/gates/release-metadata.test.ts",
         "scripts/lib/npm-release-eligibility.ts",
@@ -380,14 +384,11 @@ export function* contractRuns(tasks: readonly string[]) {
   }
 }
 
-const Report = z.object({
-  testResults: z.array(
-    z.object({
-      name: z.string(),
-      status: z.enum(["passed", "failed"]),
-    }),
-  ),
+const TestResult = z.object({
+  name: z.string(),
+  status: z.enum(["passed", "failed"]),
 });
+const Report = z.object({ testResults: z.array(TestResult) });
 
 export function contractFailures(
   root: string,

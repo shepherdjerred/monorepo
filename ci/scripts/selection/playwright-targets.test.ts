@@ -180,6 +180,20 @@ function packages(
 }
 
 describe("Playwright partition assignment", () => {
+  test("the shared port resolver selects every Playwright harness", async () => {
+    const selection = await selectPlaywrightTargets(
+      ["scripts/lib/e2e/e2e-port.ts"],
+      ".",
+      workspaces,
+    );
+    const e2e = PLAYWRIGHT_TARGETS.filter((target) =>
+      playwrightTasks(target).includes("test:e2e"),
+    );
+    expect(packages(selection)).toEqual(
+      expect.arrayContaining(e2e.map((target) => target.package)),
+    );
+    expect(selection.globalReason).toBeNull();
+  });
   test.each([
     {
       changed: ["packages/delivery/src/client/app.tsx"],

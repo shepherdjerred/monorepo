@@ -53,8 +53,26 @@
         "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
       ]
     },
+    // The shell fixture supplies its own feed, identity and Hub responses.
+    "test:browser": {
+      "cache": true,
+      "env": [
+        "CI",
+        "CI_COLLECT_COVERAGE",
+        "CI_PLAYWRIGHT_IMAGE",
+        "CI_REPORTING_BUILD_ID"
+      ]
+    },
+    // Both harnesses seed private databases. The port subprocess and the
+    // server's catalog import are outside the workspace build inputs.
     "test:e2e": {
       "dependsOn": ["build", "generate", "^build"],
+      "cache": true,
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/version-catalog/src/catalog.json"
+      ],
+      "env": ["CI", "CI_PLAYWRIGHT_IMAGE", "CI_REPORTING_BUILD_ID"],
       "passThroughEnv": ["PLAYWRIGHT_BROWSERS_PATH"]
     },
     "test:e2e:filters": {
