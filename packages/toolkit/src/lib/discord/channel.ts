@@ -1,38 +1,70 @@
-import type { Client as UserClient } from "discord.js-selfbot-v13";
 import { DaemonError } from "#lib/discord/error.ts";
+import type { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
+import {
+  PERM_ADMINISTRATOR,
+  PERM_MANAGE_GUILD,
+  PERM_MANAGE_MESSAGES,
+  PERM_SEND_MESSAGES,
+  PERM_SEND_MESSAGES_IN_THREADS,
+  PERM_USE_APPLICATION_COMMANDS,
+  PERM_VIEW_CHANNEL,
+  channelTypeName,
+  computeChannelPermissions,
+  hasPermission,
+  isGuildTextChannelType,
+  isThreadChannelType,
+} from "#lib/discord/user-permissions.ts";
 
 export async function userChannelInfo(
-  client: UserClient | null,
+  client: ToolkitDiscordUserClient | null,
   channelId: string,
 ) {
   const user = client?.user;
   if (client === null || user == null)
     throw new DaemonError("User session is not ready");
-  const channel = await client.channels.fetch(channelId);
-  if (channel === null || !channel.isText() || !("guildId" in channel))
+  const channel = await client.fetchChannel(channelId);
+  if (channel.guild_id === undefined || !isGuildTextChannelType(channel.type)) {
     throw new DaemonError("Guild text channels only");
-  const permissions = channel.permissionsFor(user);
+  }
+  const guildId = channel.guild_id;
+  const [guild, member, roles] = await Promise.all([
+    client.fetchGuild(guildId),
+    client.fetchGuildMember(guildId, user.id),
+    client.fetchGuildRoles(guildId),
+  ]);
+  const bitfield = computeChannelPermissions({
+    ownerId: guild.owner_id,
+    userId: user.id,
+    guildId,
+    roles,
+    memberRoleIds: member.roles,
+    overwrites: channel.permission_overwrites,
+  });
+  const mfaLevel = guild.mfa_level === 1 ? "ELEVATED" : "NONE";
   return {
     id: channel.id,
-    guildId: channel.guildId,
-    name: channel.name,
-    type: channel.type,
-    canView: permissions?.has("VIEW_CHANNEL") === true,
-    canUseApplicationCommands:
-      permissions?.has("USE_APPLICATION_COMMANDS") === true,
-    canManageServer: permissions?.has("MANAGE_GUILD") === true,
+    guildId,
+    name: channel.name ?? "",
+    type: channelTypeName(channel.type),
+    canView: hasPermission(bitfield, PERM_VIEW_CHANNEL),
+    canUseApplicationCommands: hasPermission(
+      bitfield,
+      PERM_USE_APPLICATION_COMMANDS,
+    ),
+    canManageServer: hasPermission(bitfield, PERM_MANAGE_GUILD),
     canManageMessages:
-      permissions?.has("MANAGE_MESSAGES") === true &&
-      (channel.guild.mfaLevel !== "ELEVATED" || user.mfaEnabled),
-    moderationMfaLevel: channel.guild.mfaLevel,
+      hasPermission(bitfield, PERM_MANAGE_MESSAGES) &&
+      (mfaLevel !== "ELEVATED" || user.mfaEnabled),
+    moderationMfaLevel: mfaLevel,
     accountMfaEnabled: user.mfaEnabled,
-    administrator: permissions?.has("ADMINISTRATOR") === true,
-    memberPermissions: permissions?.bitfield.toString() ?? null,
-    canSend:
-      permissions?.has(
-        channel.isThread() ? "SEND_MESSAGES_IN_THREADS" : "SEND_MESSAGES",
-      ) === true,
-    slowmodeSeconds:
-      "rateLimitPerUser" in channel ? channel.rateLimitPerUser : 0,
+    administrator: hasPermission(bitfield, PERM_ADMINISTRATOR),
+    memberPermissions: bitfield.toString(),
+    canSend: hasPermission(
+      bitfield,
+      isThreadChannelType(channel.type)
+        ? PERM_SEND_MESSAGES_IN_THREADS
+        : PERM_SEND_MESSAGES,
+    ),
+    slowmodeSeconds: channel.rate_limit_per_user ?? 0,
   };
 }

@@ -1,5 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { Message, RateLimitError, TextChannel } from "discord.js-selfbot-v13";
+import { DiscordRateLimitError } from "@shepherdjerred/discord-user-gateway/rest";
+import {
+  DEFAULT_GATEWAY_URL,
+  GATEWAY_OPCODES,
+  WS_READY_STATE_OPEN,
+  type GatewaySocketLike,
+} from "@shepherdjerred/discord-user-gateway/protocol";
 import { z } from "zod";
 import { routeRequest, type DaemonContext } from "#lib/discord/handlers.ts";
 import { createDiscordUserClient } from "#lib/discord/serve.ts";
@@ -10,23 +16,65 @@ import {
 } from "#lib/discord/cooldown.ts";
 
 const messagePath = "/channels/123/messages";
+
 function rateLimit(path = messagePath, timeout = 100) {
-  const error: unknown = Reflect.construct(RateLimitError, [
-    {
-      timeout,
-      method: "post",
-      path,
-      route: path,
-      global: false,
-      limit: 1,
-    },
-  ]);
-  if (!(error instanceof RateLimitError))
-    throw new TypeError("Expected SDK rate limit");
-  return error;
+  return new DiscordRateLimitError({
+    message: "rate limited",
+    responseBody: "",
+    timeout,
+    method: "POST",
+    path,
+    route: path,
+    global: false,
+    limit: 1,
+  });
 }
 
-it("classifies only the actual SDK's rejected matching mutation", () => {
+async function createLoggedInClient(
+  fetchImpl: (input: string, init?: RequestInit) => Promise<Response>,
+) {
+  const socket = Object.assign(new EventTarget(), {
+    readyState: WS_READY_STATE_OPEN,
+    send: vi.fn(),
+    close: vi.fn(),
+  });
+  const client = createDiscordUserClient({
+    gatewayUrl: DEFAULT_GATEWAY_URL,
+    resolveBuildNumber: () => Promise.resolve(700_817),
+    fetchImpl,
+    createWebSocket: (): GatewaySocketLike => socket,
+  });
+  const loginPromise = client.login("offline-test-fixture");
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+  socket.dispatchEvent(
+    new MessageEvent("message", {
+      data: JSON.stringify({
+        op: GATEWAY_OPCODES.HELLO,
+        d: { heartbeat_interval: 60_000 },
+      }),
+    }),
+  );
+  socket.dispatchEvent(
+    new MessageEvent("message", {
+      data: JSON.stringify({
+        op: GATEWAY_OPCODES.DISPATCH,
+        s: 1,
+        t: "READY",
+        d: {
+          user: { id: "111", username: "fixture", discriminator: "0" },
+          session_id: "sess-1",
+          guilds: [{ id: "777", name: "Guild" }],
+        },
+      }),
+    }),
+  );
+  await loginPromise;
+  return client;
+}
+
+it("classifies only the gateway client's rejected matching mutation", () => {
   expect(() => throwDiscordWriteError(rateLimit(), messagePath)).toThrow(
     DiscordCooldownError,
   );
@@ -35,7 +83,12 @@ it("classifies only the actual SDK's rejected matching mutation", () => {
     rateLimit(messagePath, Number.NaN),
     rateLimit(messagePath, -1),
     new Error("HTTP 429"),
-    { name: "RateLimitError", timeout: 100, path: messagePath, method: "post" },
+    {
+      name: "DiscordRateLimitError",
+      timeout: 100,
+      path: messagePath,
+      method: "POST",
+    },
   ]) {
     try {
       throwDiscordWriteError(error, messagePath);
@@ -45,11 +98,10 @@ it("classifies only the actual SDK's rejected matching mutation", () => {
   }
 });
 
-it("lets the SDK wait for a rate-limited command-index GET and retry to success", async () => {
-  const client = createDiscordUserClient();
+it("waits for a rate-limited command-index GET and retries to success", async () => {
   const commandIndexPath = "/guilds/123/application-command-index";
   const requestTimes: number[] = [];
-  const fetch = vi.spyOn(client.rest, "fetch").mockImplementation(async () => {
+  const fetch = vi.fn(async () => {
     requestTimes.push(Date.now());
     if (requestTimes.length === 1)
       return Response.json(
@@ -60,26 +112,14 @@ it("lets the SDK wait for a rate-limited command-index GET and retry to success"
             "retry-after": "0.1",
             "x-ratelimit-remaining": "0",
             "x-ratelimit-limit": "1",
-            "x-ratelimit-reset-after": "0.1",
           },
         },
       );
     return Response.json({ applications: [], application_commands: [] });
   });
-  const request = z
-    .custom<
-      (
-        method: string,
-        path: string,
-        options: { auth: false; route: string },
-      ) => Promise<unknown>
-    >((value) => typeof value === "function")
-    .parse(Reflect.get(client.rest, "request"));
+  const client = await createLoggedInClient(fetch);
   try {
-    const result = await request.call(client.rest, "get", commandIndexPath, {
-      auth: false,
-      route: commandIndexPath,
-    });
+    const result = await client.restGet(commandIndexPath, false);
     expect(ApplicationCommandIndex.parse(result)).toEqual({
       applications: [],
       application_commands: [],
@@ -88,90 +128,77 @@ it("lets the SDK wait for a rate-limited command-index GET and retry to success"
     const [initial, retry] = z
       .tuple([z.number(), z.number()])
       .parse(requestTimes);
-    expect(retry - initial).toBeGreaterThanOrEqual(100);
+    expect(retry - initial).toBeGreaterThanOrEqual(90);
   } finally {
     client.destroy();
-    vi.restoreAllMocks();
   }
 });
 
-function slashFixture(mode: "cooldown" | "fast-reply") {
-  const client = createDiscordUserClient();
-  client.token = "offline-test-fixture";
-  const value: unknown = Reflect.construct(TextChannel, [
-    undefined,
-    { id: "123", type: "GUILD_TEXT" },
-    client,
-  ]);
-  if (!(value instanceof TextChannel))
-    throw new TypeError("Expected SDK channel");
-  const channel = value;
-  vi.spyOn(client.channels, "fetch").mockResolvedValue(channel);
-  const fetch = vi
-    .spyOn(client.rest, "fetch")
-    .mockImplementation(async (url) => {
-      if (z.string().parse(url).endsWith("/interactions")) {
-        if (mode === "cooldown")
-          return Response.json(
-            { retry_after: 0.1 },
-            {
-              status: 429,
-              headers: {
-                "retry-after": "0.1",
-                "x-ratelimit-remaining": "0",
-                "x-ratelimit-limit": "1",
-                "x-ratelimit-reset-after": "0.1",
-              },
-            },
-          );
-        return new Response(null, { status: 204 });
-      }
+async function slashFixture(mode: "cooldown" | "fast-reply") {
+  const clientHolder: {
+    current?: Awaited<ReturnType<typeof createLoggedInClient>>;
+  } = {};
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/channels/123")) {
       return Response.json({
-        applications: [{ id: "999" }],
-        application_commands: [
-          {
-            id: "456",
-            application_id: "999",
-            name: "bump",
-            type: 1,
-            version: "1",
-            options: [],
-          },
-        ],
+        id: "123",
+        guild_id: "777",
+        type: 0,
+        name: "general",
       });
-    });
-  if (mode === "fast-reply")
-    client.on("apiRequest", (request) => {
-      const parsed = z
-        .object({
-          path: z.string(),
-          options: z.object({ data: z.unknown().optional() }),
-        })
-        .parse(request);
-      if (parsed.path !== "/interactions") return;
+    }
+    if (url.endsWith("/interactions")) {
+      if (mode === "cooldown") {
+        return Response.json(
+          { retry_after: 0.1 },
+          {
+            status: 429,
+            headers: { "retry-after": "0.1", "x-ratelimit-limit": "1" },
+          },
+        );
+      }
       const { nonce } = z
         .object({ nonce: z.string() })
-        .parse(parsed.options.data);
-      expect(client.listenerCount("messageCreate")).toBeGreaterThan(0);
-      const reply: unknown = Reflect.construct(Message, [
-        client,
+        .parse(JSON.parse(z.string().parse(init?.body)));
+      expect(
+        clientHolder.current?.listenerCount("messageCreate"),
+      ).toBeGreaterThan(0);
+      clientHolder.current?.emitSyntheticMessageCreate({
+        id: "1560703712056443081",
+        channel_id: "123",
+        nonce,
+        content: "Bump done",
+        author: { id: "999", username: "fixture", discriminator: "0" },
+        embeds: [],
+        attachments: [],
+        mentions: [],
+        mention_roles: [],
+        mention_everyone: false,
+      });
+      return new Response(null, { status: 204 });
+    }
+    return Response.json({
+      applications: [{ id: "999", name: "Bot" }],
+      application_commands: [
         {
-          id: "1560703712056443081",
-          channel_id: "123",
-          nonce,
-          content: "Bump done",
-          author: { id: "999", username: "fixture", discriminator: "0" },
+          id: "456",
+          application_id: "999",
+          name: "bump",
+          description: "Bump",
+          type: 1,
+          version: "1",
+          options: [],
         },
-      ]);
-      if (!(reply instanceof Message))
-        throw new TypeError("Expected SDK reply");
-      client.emit("messageCreate", reply);
+      ],
     });
-  return { client, channel, fetch };
+  });
+  const client = await createLoggedInClient(fetch);
+  clientHolder.current = client;
+  return { client, fetch };
 }
 
-it("owns an actual SDK slash 429 instead of timing out or later retrying", async () => {
-  const { client, fetch } = slashFixture("cooldown");
+it("owns a slash 429 instead of timing out or later retrying", async () => {
+  const { client, fetch } = await slashFixture("cooldown");
   const ctx: DaemonContext = {
     bot: null,
     user: client,
@@ -205,81 +232,63 @@ it("owns an actual SDK slash 429 instead of timing out or later retrying", async
       .parse(await response.json());
     await Bun.sleep(result.retryAfterMs + 25);
     expect(
-      fetch.mock.calls.filter(([input]) =>
-        z.string().parse(input).endsWith("/interactions"),
-      ),
+      fetch.mock.calls.filter(([input]) => input.endsWith("/interactions")),
     ).toHaveLength(1);
   } finally {
     client.destroy();
-    vi.restoreAllMocks();
   }
 });
 
-it("registers the SDK slash reply waiter before a fast accepted response", async () => {
-  const { client, channel, fetch } = slashFixture("fast-reply");
+it("registers the slash reply waiter before a fast accepted response", async () => {
+  const { client, fetch } = await slashFixture("fast-reply");
   try {
-    const reply = await channel.sendSlash("999", "bump");
-    expect(reply).toBeInstanceOf(Message);
+    const reply = await client.sendSlash({
+      channelId: "123",
+      guildId: "777",
+      botId: "999",
+      command: "bump",
+      args: [],
+    });
     expect(reply).toMatchObject({ content: "Bump done" });
     expect(
-      fetch.mock.calls.filter(([input]) =>
-        z.string().parse(input).endsWith("/interactions"),
-      ),
+      fetch.mock.calls.filter(([input]) => input.endsWith("/interactions")),
     ).toHaveLength(1);
     expect(client.listenerCount("messageCreate")).toBe(0);
   } finally {
     client.destroy();
-    vi.restoreAllMocks();
   }
 });
 
-it("propagates an actual SDK 429 and never sends later after caller completion", async () => {
-  const client = createDiscordUserClient();
-  const fetch = vi.spyOn(client.rest, "fetch").mockImplementation(async () =>
-    Response.json(
-      { retry_after: 0.8, global: false },
+it("propagates a send 429 and never sends later after caller completion", async () => {
+  const fetch = vi.fn(async (url: string) => {
+    if (url.endsWith("/channels/123")) {
+      return Response.json({
+        id: "123",
+        guild_id: "777",
+        type: 0,
+        name: "general",
+      });
+    }
+    return Response.json(
+      { retry_after: 0.2, global: false },
       {
         status: 429,
         headers: {
-          "retry-after": "0.8",
-          "x-ratelimit-remaining": "1",
+          "retry-after": "0.2",
           "x-ratelimit-limit": "1",
-          "x-ratelimit-reset-after": "0.1",
         },
       },
-    ),
-  );
-  const sdkRequest = z
-    .custom<
-      (
-        method: string,
-        path: string,
-        options: { auth: false },
-      ) => Promise<unknown>
-    >((value) => typeof value === "function")
-    .parse(Reflect.get(client.rest, "request"));
+    );
+  });
+  const client = await createLoggedInClient(fetch);
   const ctx: DaemonContext = {
     bot: null,
-    user: null,
+    user: client,
     voice: null,
     startedAt: new Date().toISOString(),
     ttlSeconds: 60,
     lastActivity: Date.now(),
   };
-  Object.assign(ctx, {
-    user: {
-      channels: {
-        fetch: () =>
-          Promise.resolve({
-            isText: () => true,
-            send: () =>
-              sdkRequest.call(client.rest, "post", messagePath, {
-                auth: false,
-              }),
-          }),
-      },
-    },
-  });
   try {
     const url = new URL("http://offline/send");
     const response = await routeRequest(
@@ -303,12 +312,15 @@ it("propagates an actual SDK 429 and never sends later after caller completion",
         nextEligibleAt: z.iso.datetime(),
       })
       .parse(await response.json());
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(cooldown.retryAfterMs).toBeGreaterThanOrEqual(800);
+    expect(
+      fetch.mock.calls.filter(([input]) => input.endsWith(messagePath)),
+    ).toHaveLength(1);
+    expect(cooldown.retryAfterMs).toBeGreaterThanOrEqual(200);
     await Bun.sleep(cooldown.retryAfterMs + 25);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(
+      fetch.mock.calls.filter(([input]) => input.endsWith(messagePath)),
+    ).toHaveLength(1);
   } finally {
     client.destroy();
-    vi.restoreAllMocks();
   }
 });

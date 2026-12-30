@@ -1,63 +1,43 @@
-import { Client } from "discord.js-selfbot-v13";
-import { z } from "zod";
+import {
+  buildClientProperties,
+  buildDiscordRestHeaders,
+  resolveLiveClientBuildNumber,
+} from "@shepherdjerred/discord-user-gateway/fingerprint";
 
-type Endpoint = {
-  post: (options: {
-    auth: false;
-    versioned: true;
-    data: unknown;
-  }) => Promise<unknown>;
-};
-const ApiNode = z.custom<object>(
-  (value) =>
-    (typeof value === "object" && value !== null) ||
-    typeof value === "function",
-);
-function authenticationEndpoint(api: unknown, path: string[]): Endpoint {
-  let node: unknown = api;
-  for (const part of path) node = Reflect.get(ApiNode.parse(node), part);
-  return z
-    .custom<Endpoint>(
-      (value) =>
-        typeof Reflect.get(ApiNode.parse(value), "post") === "function",
-    )
-    .parse(node);
-}
+const ALLOWED_AUTH_URLS = new Set([
+  "https://discord.com/api/v9/auth/login",
+  "https://discord.com/api/v9/auth/mfa/totp",
+]);
 
-/** Use the SDK's HTTP session and client context for the two login endpoints. */
+/** Use `@shepherdjerred/discord-user-gateway`'s live client fingerprint for Discord auth endpoints. */
 export function discordAuthenticationTransport(
   api = "https://discord.com/api",
 ) {
-  const client = new Client({
-    retryLimit: 0,
-    // The SDK's default solver throws and hides that Discord asked for a captcha.
-    captchaRetryLimit: 0,
-    restRequestTimeout: 30_000,
-    http: { api },
-  });
-  const login = authenticationEndpoint(client.api, ["auth", "login"]);
-  const totp = authenticationEndpoint(client.api, ["auth", "mfa", "totp"]);
+  const baseApi = api.replace(/\/+$/, "");
   return {
     request: async (url: string, init: RequestInit): Promise<Response> => {
-      const endpoint =
-        url === "https://discord.com/api/v9/auth/login"
-          ? login
-          : url === "https://discord.com/api/v9/auth/mfa/totp"
-            ? totp
-            : undefined;
       if (
-        endpoint === undefined ||
+        !ALLOWED_AUTH_URLS.has(url) ||
         init.method !== "POST" ||
         typeof init.body !== "string"
-      )
+      ) {
         throw new Error("Unsupported Discord authentication request");
-      const data: unknown = JSON.parse(init.body);
-      return Response.json(
-        await endpoint.post({ auth: false, versioned: true, data }),
-      );
+      }
+      const buildNumber = await resolveLiveClientBuildNumber();
+      const properties = buildClientProperties(buildNumber);
+      const headers = buildDiscordRestHeaders({
+        properties,
+        contentType: "application/json",
+      });
+      const targetUrl = url.replace("https://discord.com/api", baseApi);
+      return await fetch(targetUrl, {
+        method: "POST",
+        headers,
+        body: init.body,
+      });
     },
     close: () => {
-      client.destroy();
+      /* stateless fetch transport */
     },
   };
 }

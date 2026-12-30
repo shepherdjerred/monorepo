@@ -121,7 +121,7 @@ COPY --parents \
   packages/toolkit \
   packages/agent-identity packages/bugsink-config \
   packages/code-review \
-  packages/config \
+  packages/config packages/discord-user-gateway \
   packages/feature-flags \
   packages/llm-models packages/llm-policy \
   packages/ops-clients \
@@ -144,7 +144,7 @@ COPY --parents \
   packages/version-catalog/package.json \
   packages/version-catalog/src \
   ./
-RUN cd packages/toolkit && bun build ./src/index.ts --compile --external ffmpeg-static --outfile=/usr/local/bin/toolkit \
+RUN bun run --cwd packages/discord-user-gateway build && cd packages/toolkit && bun build ./src/index.ts --compile --external ffmpeg-static --outfile=/usr/local/bin/toolkit \
     && chmod +x /usr/local/bin/toolkit \
     && toolkit --version
 

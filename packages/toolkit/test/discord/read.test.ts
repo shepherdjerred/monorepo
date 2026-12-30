@@ -4,7 +4,7 @@ import { ReadResponseSchema } from "#lib/discord/ipc.ts";
 
 function createDualIdentityContext(
   botChannel: unknown,
-  userChannel: unknown,
+  userClient: unknown,
 ): DaemonContext {
   const ctx: DaemonContext = {
     bot: null,
@@ -16,7 +16,7 @@ function createDualIdentityContext(
   };
   Object.assign(ctx, {
     bot: { channels: { fetch: vi.fn().mockResolvedValue(botChannel) } },
-    user: { channels: { fetch: vi.fn().mockResolvedValue(userChannel) } },
+    user: userClient,
   });
   return ctx;
 }
@@ -33,31 +33,27 @@ function postRead(ctx: DaemonContext, payload: Record<string, unknown>) {
 
 describe("discord read handler", () => {
   test("uses user identity when explicitly requested even when bot is present", async () => {
-    const mockUserChannel = {
-      isText: () => true,
-      messages: {
-        fetch: vi.fn().mockResolvedValue(
-          new Map([
-            [
-              "m1",
-              {
-                id: "m1",
-                channelId: "c1",
-                author: { id: "u1", tag: "user#1", bot: false },
-                content: "user visible message",
-                createdAt: new Date("2026-06-12T00:00:00Z"),
-                embeds: [],
-                attachments: new Map(),
-                mentions: {
-                  users: new Map(),
-                  roles: new Map(),
-                  everyone: false,
-                },
-              },
-            ],
-          ]),
-        ),
+    const fetchMessages = vi.fn().mockResolvedValue([
+      {
+        id: "m1",
+        channelId: "c1",
+        authorId: "u1",
+        authorTag: "user#1",
+        authorIsBot: false,
+        content: "user visible message",
+        createdAt: "2026-06-12T00:00:00.000Z",
+        embeds: [],
+        attachments: [],
+        mentionUserIds: [],
+        mentionRoleIds: [],
+        mentionsEveryone: false,
       },
+    ]);
+    const mockUserClient = {
+      fetchChannel: vi
+        .fn()
+        .mockResolvedValue({ id: "c1", guild_id: "g1", type: 0 }),
+      fetchMessages,
     };
 
     const mockBotChannel = {
@@ -67,14 +63,14 @@ describe("discord read handler", () => {
       },
     };
 
-    const ctx = createDualIdentityContext(mockBotChannel, mockUserChannel);
+    const ctx = createDualIdentityContext(mockBotChannel, mockUserClient);
     const res = await postRead(ctx, { channelId: "c1", limit: 10, as: "user" });
 
     expect(res.status).toBe(200);
     const body = ReadResponseSchema.parse(await res.json());
     expect(body.messages).toHaveLength(1);
     expect(body.messages[0]?.content).toBe("user visible message");
-    expect(mockUserChannel.messages.fetch).toHaveBeenCalledWith({ limit: 10 });
+    expect(fetchMessages).toHaveBeenCalledWith("c1", 10);
     expect(mockBotChannel.messages.fetch).not.toHaveBeenCalled();
   });
 
@@ -86,18 +82,19 @@ describe("discord read handler", () => {
       },
     };
 
-    const mockUserChannel = {
-      isText: () => true,
-      messages: {
-        fetch: vi.fn().mockResolvedValue(new Map()),
-      },
+    const fetchMessages = vi.fn().mockResolvedValue([]);
+    const mockUserClient = {
+      fetchChannel: vi
+        .fn()
+        .mockResolvedValue({ id: "c1", guild_id: "g1", type: 0 }),
+      fetchMessages,
     };
 
-    const ctx = createDualIdentityContext(mockBotChannel, mockUserChannel);
+    const ctx = createDualIdentityContext(mockBotChannel, mockUserClient);
     const res = await postRead(ctx, { channelId: "c1", limit: 5 });
 
     expect(res.status).toBe(200);
     expect(mockBotChannel.messages.fetch).toHaveBeenCalledWith({ limit: 5 });
-    expect(mockUserChannel.messages.fetch).not.toHaveBeenCalled();
+    expect(fetchMessages).not.toHaveBeenCalled();
   });
 });

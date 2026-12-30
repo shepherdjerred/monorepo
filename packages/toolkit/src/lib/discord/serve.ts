@@ -5,7 +5,8 @@ import {
   serveUnixDaemon,
 } from "@shepherdjerred/unix-socket-daemon";
 import { Client as BotClient, Events, GatewayIntentBits } from "discord.js";
-import { Client as UserClient } from "discord.js-selfbot-v13";
+import { ToolkitDiscordUserClient } from "#lib/discord/user-client.ts";
+import type { GatewayClientOptions } from "@shepherdjerred/discord-user-gateway/protocol";
 import { withinDiscordCaller } from "#lib/discord/caller-lifetime.ts";
 import {
   discordPasswordToken,
@@ -72,22 +73,20 @@ async function loginBot(token: string): Promise<BotClient> {
   return bot;
 }
 
-export function createDiscordUserClient(): UserClient {
-  return new UserClient({
-    retryLimit: 0,
-    restRequestTimeout: 20_000,
-    rejectOnRateLimit: ({ method }) => method.toLowerCase() !== "get",
-  });
+export function createDiscordUserClient(
+  options?: GatewayClientOptions,
+): ToolkitDiscordUserClient {
+  return new ToolkitDiscordUserClient(options);
 }
 
-async function loginUser(token: string): Promise<UserClient> {
+async function loginUser(token: string): Promise<ToolkitDiscordUserClient> {
   const user = createDiscordUserClient();
   user.on("error", (error) => {
     errors.report(error, "user-client");
     logLine("user client error", { error: getErrorMessage(error) });
   });
   try {
-    await Promise.all([waitForReady(user, "user"), user.login(token)]);
+    await user.login(token);
   } catch (error) {
     user.destroy();
     throw new DiscordLoginError(discordGatewayFailure(error));
@@ -96,7 +95,7 @@ async function loginUser(token: string): Promise<UserClient> {
   return user;
 }
 
-async function loginUserWithPassword(): Promise<UserClient> {
+async function loginUserWithPassword(): Promise<ToolkitDiscordUserClient> {
   const email = Bun.env["DISCORD_USER_EMAIL"],
     password = Bun.env["DISCORD_USER_PASSWORD"],
     otpCode = Bun.env["DISCORD_USER_OTP_CODE"];
@@ -118,7 +117,7 @@ async function loginUserWithPassword(): Promise<UserClient> {
       undefined,
       otpCode,
     );
-    await Promise.all([waitForReady(user, "user"), user.login(token)]);
+    await user.login(token);
     logLine("user ready", { tag: user.user?.tag });
     return user;
   } catch (error) {

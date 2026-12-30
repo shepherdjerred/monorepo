@@ -942,16 +942,16 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 107557,
-        "modules": 520,
-        "transitivePairs": 7800,
-        "edgesPerModule": 2.94,
-        "exports": 2816,
+        "sourceLines": 109189,
+        "modules": 528,
+        "transitivePairs": 7903,
+        "edgesPerModule": 2.95,
+        "exports": 2850,
         "entryPoints": 1,
         "versionedIds": 2,
-        "workspaceDeps": 25
+        "workspaceDeps": 26
       },
-      "reason": "Agents need workbook creation, exact-revision reads and updates, input requests, and CSV/XLSX interchange. Commands reuse the existing Artifacts client and error handling and keep workbook validation and file encoders in Artifacts. The duplicate help-command registry and its public constants are removed. Unknown-command diagnostics now use the actual dispatch registry."
+      "reason": "Replaced archived third-party discord.js-selfbot-v13@3.7.1 with internal @shepherdjerred/discord-user-gateway wrapper (user-client.ts, user-permissions.ts, user-schemas.ts) so all Discord user-account clients share dynamic live build_number resolution and Chrome Web fingerprinting."
     },
     "packages/tracker": {
       "mode": "growing",
