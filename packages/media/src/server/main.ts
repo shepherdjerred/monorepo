@@ -247,13 +247,7 @@ export async function startMediaServer(): Promise<void> {
           return { movie: movie.value, series: series.value };
         },
       }),
-      enabled: async () => {
-        const result = await mediaBehaviorConfig(
-          bootstrap.ENVIRONMENT,
-          true,
-        ).get("plexEventHintsEnabled");
-        return result.value;
-      },
+      enabled: () => Promise.resolve(false),
       secret: bootstrap.PLEX_WEBHOOK_SECRET,
     },
     numberingAdmin: new PrismaNumberingAdministration(database, tmdbClient),

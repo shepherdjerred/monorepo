@@ -950,11 +950,7 @@
     },
     "packages/the-storm/plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsBondingGateTest.java|packages/the-storm/plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsChatGateTest.java": {
       "clones": 1,
-      "tokens": 139
-    },
-    "packages/the-storm/plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsChatGateTest.java|packages/the-storm/plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsLearningGateTest.java": {
-      "clones": 1,
-      "tokens": 189
+      "tokens": 124
     },
     "packages/the-storm/plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/app/DirectorTest.java|packages/the-storm/plugin/modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/domain/director/ReturningDraftTest.java": {
       "clones": 1,

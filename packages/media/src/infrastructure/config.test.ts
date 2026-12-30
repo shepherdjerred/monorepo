@@ -47,9 +47,7 @@ test("defaults enable requests and acquisition while destructive and optional ga
     "sourceCleanupEnabled",
     "quarantineEnabled",
     "purgeEnabled",
-    "sharedAnnouncementsEnabled",
     "personalDiscordEnabled",
-    "sharedAnnouncementsUpgrades",
   ] as const) {
     expect(await config.get(key)).toMatchObject({ value: false });
   }

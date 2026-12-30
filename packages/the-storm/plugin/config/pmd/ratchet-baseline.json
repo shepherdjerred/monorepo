@@ -129,7 +129,6 @@
     "modules/tracks/src/main/java/com/shepherdjerred/thestorm/tracks/app/PurchaseService.java": 1
   },
   "CatchReturnsLiteral": {
-    "core/src/main/java/com/shepherdjerred/thestorm/core/flags/FlagsClient.java": 1,
     "modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/adapter/db/JooqArenaStatsRead.java": 1,
     "modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/grim/CreativeAnticheat.java": 1,
     "modules/creative/src/main/java/com/shepherdjerred/thestorm/creative/adapter/worldedit/CreativeEdits.java": 1,
@@ -702,7 +701,6 @@
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/world/TraversalState.java": 1,
     "modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/domain/world/WorldSnapshot.java": 1,
     "modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/FakeMatch.java": 1,
-    "modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsBondingGateTest.java": 1,
     "modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/domain/reflex/KitScene.java": 1,
     "modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/domain/reflex/ReflexTest.java": 1,
     "modules/sndbots/src/test/java/com/shepherdjerred/thestorm/sndbots/domain/tactics/AggroTest.java": 1,

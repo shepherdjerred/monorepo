@@ -648,8 +648,8 @@ describe("The Storm production gameplay rollout", () => {
     ["the-storm-staff-tools-enabled", "the-storm"],
     ["the-storm-identity-enabled", "the-storm"],
     ["the-storm-letters-enabled", "the-storm"],
-    ["the-storm-rwf-candidate-visits-enabled", "the-storm"],
-    ["the-storm-rwf-host-settings-enabled", "the-storm"],
+    ["the-storm-snd-candidate-visits-enabled", "the-storm"],
+    ["the-storm-snd-host-settings-enabled", "the-storm"],
     ["the-storm-rwf-recording-archive-enabled", "temporal"],
     ["the-storm-grave-labels-enabled", "the-storm"],
     ["the-storm-game-announcements-enabled", "the-storm"],
@@ -674,41 +674,63 @@ describe("The Storm production gameplay rollout", () => {
 });
 
 describe("Red Warfare Search and Destroy rollout", () => {
-  test.each(["beta", "prod"])(
-    "projects canonical flags with the legacy values in %s",
-    (environment) => {
-      const flags = materializeManagedNamespaceEnvironment(
-        managedFlagInventory,
-        environment,
-        "the-storm",
-      );
-      const legacy = flags.filter(
+  test("retires all 15 legacy rwf/rwfbots alias keys and unused media flags in prod", () => {
+    const stormFlags = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "the-storm",
+    );
+    expect(
+      stormFlags.filter(
         (flag) =>
           flag.key.startsWith("the-storm-rwf-") ||
           flag.key.startsWith("the-storm-rwfbots-"),
-      );
-      expect(legacy).toHaveLength(15);
-      for (const flag of legacy) {
-        const key = flag.key
-          .replace("the-storm-rwfbots-", "the-storm-sndbots-")
-          .replace("the-storm-rwf-", "the-storm-snd-");
-        expect(flags.find((candidate) => candidate.key === key)).toMatchObject({
-          type: flag.type,
-          default: flag.default,
-          rollouts: flag.rollouts,
-          rules: flag.rules,
-          thresholdRollouts: flag.thresholdRollouts,
-        });
-      }
-      expect(
-        flags.find((flag) => flag.key === "the-storm-sndbots-learning-enabled")
-          ?.default,
-      ).toBe(false);
-    },
-  );
+      ),
+    ).toEqual([]);
+    for (const key of [
+      "the-storm-rwf-enabled",
+      "the-storm-rwf-kits-enabled",
+      "the-storm-rwf-killstreaks-enabled",
+      "the-storm-rwf-candidate-visits-enabled",
+      "the-storm-rwf-host-settings-enabled",
+      "the-storm-rwf-match-flow-enabled",
+      "the-storm-rwf-carry-over-enabled",
+      "the-storm-rwf-death-feed-enabled",
+      "the-storm-rwf-team-chat-enabled",
+      "the-storm-rwf-spectator-tools-enabled",
+      "the-storm-rwf-bomb-effects-enabled",
+      "the-storm-rwf-stats-enabled",
+      "the-storm-rwfbots-chat-enabled",
+      "the-storm-rwfbots-learning-enabled",
+      "the-storm-rwfbots-bonding-enabled",
+    ]) {
+      expect(retiredFlagDeclarations).toContainEqual({
+        environment: "prod",
+        namespace: "the-storm",
+        key,
+      });
+    }
+    const mediaFlags = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      "media",
+    );
+    for (const key of [
+      "media-plex-event-hints-enabled",
+      "media-shared-announcements-enabled",
+      "media-shared-announcements-upgrades",
+    ]) {
+      expect(mediaFlags.some((flag) => flag.key === key)).toBe(false);
+      expect(retiredFlagDeclarations).toContainEqual({
+        environment: "prod",
+        namespace: "media",
+        key,
+      });
+    }
+  });
 
   test("opens /snd join in production while the fallback stays off", () => {
-    const key = "the-storm-rwf-enabled";
+    const key = "the-storm-snd-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
     ).toMatchObject({
@@ -722,12 +744,12 @@ describe("Red Warfare Search and Destroy rollout", () => {
   });
 
   test("lets bots talk in production while the fallback stays silent", () => {
-    const key = "the-storm-rwfbots-chat-enabled";
+    const key = "the-storm-sndbots-chat-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
     ).toMatchObject({
       namespace: "the-storm",
-      source: "the-storm-rwfbots-chat",
+      source: "the-storm-sndbots-chat",
       type: "boolean",
       default: false,
       rollouts: [],
@@ -737,12 +759,12 @@ describe("Red Warfare Search and Destroy rollout", () => {
   });
 
   test("keeps learned Trooper control off until its accepted bundle is shipped", () => {
-    const key = "the-storm-rwfbots-learning-enabled";
+    const key = "the-storm-sndbots-learning-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
     ).toMatchObject({
       namespace: "the-storm",
-      source: "the-storm-rwfbots-learning",
+      source: "the-storm-sndbots-learning",
       type: "boolean",
       default: false,
       rollouts: [],
@@ -761,11 +783,11 @@ describe("Red Warfare Search and Destroy rollout", () => {
   test("enables bot-player bonding globally in beta and production", () => {
     assertGloballyEnabledBooleanFlag(
       "the-storm",
-      "the-storm-rwfbots-bonding-enabled",
+      "the-storm-sndbots-bonding-enabled",
       {
         owner: "the-storm",
         namespace: "the-storm",
-        source: "the-storm-rwfbots-bonding",
+        source: "the-storm-sndbots-bonding",
       },
     );
   });

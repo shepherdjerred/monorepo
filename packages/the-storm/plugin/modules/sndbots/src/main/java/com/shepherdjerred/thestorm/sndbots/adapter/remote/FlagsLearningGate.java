@@ -26,7 +26,7 @@ public final class FlagsLearningGate implements LearningGate {
     evaluationContext.put("map", context.map());
     evaluationContext.put("world", context.world());
     return client
-        .evaluateCompatible(FLAG_KEY, "the-storm-rwfbots-learning-enabled", evaluationContext)
+        .evaluate(FLAG_KEY, evaluationContext)
         .thenApply(enabled -> new Decision(enabled, Source.FLAGS))
         .exceptionally(failure -> {
           var cause = FlagProviderUnavailableException.unwrap(failure);

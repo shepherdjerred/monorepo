@@ -30,8 +30,7 @@ public final class FlagsSndGate implements JoinGate, AutoCloseable {
 
   @Override
   public CompletableFuture<Boolean> allows(UUID player) {
-    return client.evaluateCompatible(
-        FLAG_KEY, "the-storm-rwf-enabled", Map.of("user", player.toString(), "world", world));
+    return client.evaluate(FLAG_KEY, Map.of("user", player.toString(), "world", world));
   }
 
   @Override

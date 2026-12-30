@@ -286,4 +286,99 @@ export const retiredFlagDeclarations = [
   // remain in beta or production.
   { environment: "beta", namespace: "scout", key: "mvp_votes_enabled" },
   { environment: "prod", namespace: "scout", key: "mvp_votes_enabled" },
+  // Unused Media flags confirmed for removal (AI-2419); media is a prod-only
+  // active deployment.
+  {
+    environment: "prod",
+    namespace: "media",
+    key: "media-plex-event-hints-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "media",
+    key: "media-shared-announcements-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "media",
+    key: "media-shared-announcements-upgrades",
+  },
+  // Legacy Red Warfare (rwf/rwfbots) rename aliases superseded by canonical
+  // the-storm-snd* / the-storm-sndbots* keys; the-storm is a prod-only active
+  // deployment (minecraft/tsmc).
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-kits-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-killstreaks-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-candidate-visits-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-host-settings-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-match-flow-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-carry-over-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-death-feed-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-team-chat-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-spectator-tools-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-bomb-effects-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwf-stats-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwfbots-chat-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwfbots-learning-enabled",
+  },
+  {
+    environment: "prod",
+    namespace: "the-storm",
+    key: "the-storm-rwfbots-bonding-enabled",
+  },
 ] as const;
