@@ -68,6 +68,7 @@ await execute(["php", "/opt/storm-forum/test/error-details.php"]);
 await execute(["php", "/opt/storm-forum/test/error-attribution.php"]);
 await execute(["php", "/opt/storm-forum/test/missing-records.php"]);
 await execute(["php", "/opt/storm-forum/test/unreadable-files.php"]);
+await execute(["php", "/opt/storm-forum/test/recovery-and-catalog.php"]);
 await execute(["php", "/opt/storm-forum/test/strict-types.php"]);
 await execute(["php", "/opt/storm-forum/test/minecraft.php"]);
 for (const [setup, expectedStatus] of [

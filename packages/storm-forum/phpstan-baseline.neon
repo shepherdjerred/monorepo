@@ -1225,12 +1225,6 @@ parameters:
 			path: addon/Storm/Forum/Entity/User.php
 
 		-
-			rawMessage: Cannot access offset 'node:recovery' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Listener.php
-
-		-
 			rawMessage: Cannot access offset 'smtpHost' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
 			count: 2
@@ -2745,84 +2739,12 @@ parameters:
 		-
 			rawMessage: 'Argument of an invalid type mixed supplied for foreach, only iterables are supported.'
 			identifier: foreach.nonIterable
-			count: 2
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'contentLogos' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'dark'|'light' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'decoration' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'desktop' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'effect' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
 			count: 1
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
 		-
 			rawMessage: Cannot access offset 'id' on mixed.
 			identifier: offsetAccess.nonOffsetAccessible
-			count: 3
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'logos' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'mobile' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'name' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'palettes' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'scenery' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot access offset 'window' on mixed.
-			identifier: offsetAccess.nonOffsetAccessible
-			count: 2
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Cannot use array destructuring on mixed.
-			identifier: offsetAccess.nonArray
 			count: 1
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
@@ -2854,48 +2776,6 @@ parameters:
 			rawMessage: 'Only booleans are allowed in a negated boolean, int|false given.'
 			identifier: booleanNot.exprNotBoolean
 			count: 4
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Only booleans are allowed in an if condition, array<int, string> given.'
-			identifier: if.condNotBoolean
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Only booleans are allowed in ||, array<int, string> given on the left side.'
-			identifier: booleanOr.leftNotBoolean
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Only booleans are allowed in ||, array<int<0, max>, int|string> given on the right side.'
-			identifier: booleanOr.rightNotBoolean
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Parameter #1 $array of function array_keys expects array, mixed given.'
-			identifier: argument.type
-			count: 2
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Parameter #1 $path of closure expects string, mixed given.'
-			identifier: argument.type
-			count: 5
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: 'Parameter #2 $subject of function preg_match expects string, mixed given.'
-			identifier: argument.type
-			count: 1
-			path: addon/Storm/Forum/Service/ThemeCatalog.php
-
-		-
-			rawMessage: Possibly invalid array key type mixed.
-			identifier: offsetAccess.invalidOffset
-			count: 2
 			path: addon/Storm/Forum/Service/ThemeCatalog.php
 
 		-
