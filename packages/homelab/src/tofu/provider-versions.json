@@ -39,7 +39,7 @@
     {
       "registryUrl": "https://registry.opentofu.org",
       "source": "devopsarr/radarr",
-      "version": "2.5.0",
+      "version": "2.6.0",
       "bindings": true
     },
     {
