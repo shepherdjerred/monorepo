@@ -10,7 +10,7 @@ Layered clean architecture enforced by `architecture.config.ts` and `check-archi
 - `src/domain/` — Pure bot filtering, UA parsing, GeoIP extraction, event normalization, rate limiting, and read-only SQL validation.
 - `src/infrastructure/` — PostgreSQL (Prisma) and in-memory repositories, dashboard builders, Prometheus metrics, and fixture seeding.
 - `src/server/` — Dual-listener Hono/Bun servers:
-  - **Admin / Console (`PORT`, default `7460`)**: Tailnet-authenticated SPA, tRPC API (`/trpc`), Prometheus `/metrics`, `/healthz` + `/readyz`, and bearer-authenticated internal endpoints (`/api/v1/internal/pinterest-sync`, `/api/v1/internal/maintenance`, `/api/v1/internal/storm-discord-invites`, and the Discord archive routes below). It also accepts [console telemetry](#console-telemetry).
+  - **Admin / Console (`PORT`, default `7460`)**: Tailnet-authenticated SPA, tRPC API (`/trpc`), Prometheus `/metrics`, `/healthz` + `/readyz`, and bearer-authenticated internal endpoints (`/api/v1/internal/pinterest-sync`, `/api/v1/internal/maintenance`, `/api/v1/internal/retention`, `/api/v1/internal/storm-discord-invites`, and the Discord archive routes below). It also accepts [console telemetry](#console-telemetry).
   - **Public Ingest (`ANALYTICS_INGEST_PORT`, default `7461`)**: Publicly reachable ingest endpoints (`/v1/capture` and the tracker bundle `/t.js`).
 - `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, TanStack Router (code-based, Zod-validated search params), TanStack Query + tRPC, TanStack Table, and `uPlot`. Imports `#shared/*` only.
 
@@ -129,6 +129,33 @@ Both routes use the `ANALYTICS_INTERNAL_TOKEN` bearer and return `400 validation
 - `POST /api/v1/internal/discord-archive-members` (`DiscordArchiveMembersSyncPayload`): upserts a chunk of at most 1000 members, marks them seen in `snapshotId`, and clears `left_at`. The producer sends `final: true` with the last chunk of a snapshot; members of the guild not seen in `snapshotId` and not already marked left then get `left_at = capturedAt`. Returns `{ upserted, markedLeft }`.
 
 The `storm-product` dashboard reads `tsmc` for its Discord tiles (members and active chatters, messages per day, joins and leaves per day, top channels). Windows are fixed UTC-day windows (90 days for trends, 30 for top channels, 7 and 30 for active members) ending at the latest archived day, independent of the dashboard window selector; the tiles render empty until the first daily sync has landed. `--fixture` mode seeds 90 days of archive data.
+
+## Retention Policy
+
+`POST /api/v1/internal/retention` (admin listener only, bearer-authenticated with `ANALYTICS_INTERNAL_TOKEN`) prunes expired raw transient telemetry rows in bounded batches. Schemas live in `src/shared/retention-contract.ts` (`RetentionPruneRequestSchema`, `RetentionPruneResultSchema`).
+
+- **Dry-run first:** `dryRun` defaults to `true`. Sending an empty body (`{}`) or omitting `dryRun` never deletes rows; it returns `matchedCount`, `deletedCount: 0`, `hasMore`, and up to 20 deterministic `sampleIds` (oldest `occurred_at` first). Pass `"dryRun": false` explicitly to delete.
+- **Eligible targets:** Only raw transient tables are eligible:
+  - `events` (default target, default `retentionDays: 365`, range `1..3650`)
+  - `console_telemetry` (default `retentionDays: 90`, range `1..3650`)
+- **Protected tables (never deleted):** `sites`, `persons`, `person_distinct_ids`, `daily_site_rollups`, `pinterest_entities`, `pinterest_daily_metrics`, `discord_guild_daily`, `discord_channel_daily`, `discord_author_daily`, and `discord_member`. Built-in dashboards and site configurations are never affected.
+- **Exclusions & scoping:** Filter `events` to one site with `siteKey`, protect sites with `excludedSiteKeys` (`events` only), protect consoles with `excludedConsoles` (`console_telemetry` only), and protect specific row UUIDs with `excludedIds`. Mismatched scope fields (such as `excludedSiteKeys` on `console_telemetry`) fail validation with `400 validation_failed`.
+- **Bounded per-call draining:** Each call processes at most `batchSize` rows (default `500`, max `5000`) and reports `hasMore: true` when additional eligible rows remain. Repeat the call until `hasMore` is `false` to drain a backlog safely.
+- **Concurrency semantics:** Live deletions (`dryRun: false`) run inside a single `prisma.$transaction`, lock candidate rows with `FOR UPDATE SKIP LOCKED`, and re-verify every eligibility predicate (`occurred_at < cutoff` and all scope/exclusion filters) in the `DELETE ... RETURNING` statement under the held lock. Dry runs execute a read-only `SELECT` without acquiring row locks.
+
+```bash
+# 1. Preview expired raw events (dry-run default)
+curl -X POST https://analytics.tailnet-1a49.ts.net/api/v1/internal/retention \
+  -H "Authorization: Bearer $ANALYTICS_INTERNAL_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"target":"events","retentionDays":365,"batchSize":500,"excludedSiteKeys":["ts-mc"]}'
+
+# 2. Delete one bounded batch (repeat while hasMore is true)
+curl -X POST https://analytics.tailnet-1a49.ts.net/api/v1/internal/retention \
+  -H "Authorization: Bearer $ANALYTICS_INTERNAL_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"target":"events","retentionDays":365,"batchSize":500,"excludedSiteKeys":["ts-mc"],"dryRun":false}'
+```
 
 ## Local Development (`--fixture` Mode)
 

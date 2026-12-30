@@ -10,6 +10,7 @@
         "src/infrastructure/memory/in-memory-repository.test.ts",
         "src/infrastructure/memory/in-memory-storm.test.ts",
         "src/infrastructure/prisma/prisma-analytics.test.ts",
+        "src/infrastructure/prisma/prisma-retention.test.ts",
         "src/server",
         "src/client",
         "src/architecture-boundaries.test.ts",

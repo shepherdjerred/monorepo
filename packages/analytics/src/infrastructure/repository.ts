@@ -36,6 +36,10 @@ import type {
   PinterestSyncResult,
 } from "#shared/ingest-contract.ts";
 import type {
+  RetentionPruneRequest,
+  RetentionPruneResult,
+} from "#shared/retention-contract.ts";
+import type {
   DashboardInput,
   DashboardOutput,
   DashboardTableCell,
@@ -273,6 +277,10 @@ export type AnalyticsRepository = {
     now?: Date,
   ) => Promise<ConsoleLatency>;
   readonly deleteExpiredConsoleTelemetry: (now?: Date) => Promise<number>;
+  readonly pruneRetention: (
+    input: RetentionPruneRequest,
+    now?: Date,
+  ) => Promise<RetentionPruneResult>;
   readonly ensurePartitions: (monthsAhead: number) => Promise<number>;
   readonly dropExpiredPartitions: (
     retentionMonths: number,
