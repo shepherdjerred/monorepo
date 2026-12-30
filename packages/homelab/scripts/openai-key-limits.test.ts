@@ -14,29 +14,23 @@ async function desiredState(): Promise<Record<string, unknown>> {
 }
 
 describe("OpenAI key spending limits", () => {
-  test("defines independent budgets and endpoint scopes for local callers", async () => {
+  test("binds the sole llm-gateway service account to its monthly spend limit", async () => {
     const state = platformDesiredStateVariables(await desiredState(), "openai");
-    expect(state.openai_service_accounts).toMatchObject({
-      "herdr-naming": {
-        project_key: "herdr-naming",
-        key_scopes: ["api.responses.write"],
-      },
-      "scout-local": {
-        project_key: "scout-local",
-        key_scopes: ["api.decisions.write", "api.responses.write"],
+    expect(Object.keys(state.openai_service_accounts)).toEqual([
+      "llm-gateway-2026-12",
+    ]);
+    expect(state.openai_project_api_key_spend_limits).toEqual({
+      "llm-gateway-2026-12": {
+        service_account_key: "llm-gateway-2026-12",
+        project_spend_limit_key: "llm-gateway-monthly",
       },
     });
-    for (const unit of ["herdr-naming", "scout-local"]) {
-      expect(state.openai_project_api_key_spend_limits).toMatchObject({
-        [unit]: {
-          service_account_key: unit,
-          project_spend_limit_key: `${unit}-monthly`,
-        },
-      });
-      expect(state.openai_project_spend_limits).toMatchObject({
-        [`${unit}-monthly`]: { project_key: unit, threshold_amount: 1000 },
-      });
-    }
+    expect(state.openai_project_spend_limits).toMatchObject({
+      "llm-gateway-monthly": {
+        project_key: "llm-gateway",
+        threshold_amount: 20_000,
+      },
+    });
   });
 
   test("rejects empty scope lists and duplicate endpoint permissions", () => {
@@ -72,7 +66,7 @@ describe("OpenAI key spending limits", () => {
   test("rejects missing project caps and duplicate API keys", async () => {
     const desired = await desiredState();
     const first = {
-      project_spend_limit_key: "temporal-monthly",
+      project_spend_limit_key: "llm-gateway-monthly",
       api_key_id: "key_existing",
     };
     desired.openai_project_api_key_spend_limits = {
@@ -82,6 +76,10 @@ describe("OpenAI key spending limits", () => {
     expect(() => platformDesiredStateVariables(desired, "openai")).toThrow(
       "Must reference a declared project spend limit",
     );
+    desired.openai_project_api_key_spend_limits = {
+      original: first,
+      duplicate: first,
+    };
     expect(() => platformDesiredStateVariables(desired, "openai")).toThrow(
       "An API key may have only one spend limit",
     );
@@ -89,9 +87,9 @@ describe("OpenAI key spending limits", () => {
 
   test("binds generated keys to the spend limit of the same project", async () => {
     const desired = await desiredState();
-    const account = "temporal-prod-2026-09";
+    const account = "llm-gateway-2026-12";
     const generated = {
-      project_spend_limit_key: "temporal-monthly",
+      project_spend_limit_key: "llm-gateway-monthly",
       service_account_key: account,
     };
     desired.openai_project_api_key_spend_limits = { generated };
@@ -99,8 +97,22 @@ describe("OpenAI key spending limits", () => {
       platformDesiredStateVariables(desired, "openai")
         .openai_project_api_key_spend_limits,
     ).toEqual({ generated });
+    const RecordSchema = z.record(z.string(), z.unknown());
+    desired.openai_projects = {
+      ...RecordSchema.parse(desired.openai_projects),
+      other: { name: "Other" },
+    };
+    desired.openai_project_spend_limits = {
+      ...RecordSchema.parse(desired.openai_project_spend_limits),
+      "other-monthly": {
+        project_key: "other",
+        threshold_amount: 1000,
+        currency: "USD",
+        interval: "month",
+      },
+    };
     desired.openai_project_api_key_spend_limits = {
-      otherProject: { ...generated, project_spend_limit_key: "misc-monthly" },
+      otherProject: { ...generated, project_spend_limit_key: "other-monthly" },
     };
     expect(() => platformDesiredStateVariables(desired, "openai")).toThrow(
       "Must reference a declared service account in the project that owns this spend limit",
