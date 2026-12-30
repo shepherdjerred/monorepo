@@ -27,6 +27,10 @@ describe("Temporal Monarch export isolation boundary", () => {
       "ENVIRONMENT",
       "ERRORS_DSN",
       "FEATURE_FLAGS_MODE",
+      "FINANCE_API_URL",
+      "FINANCE_INTERNAL_TOKEN",
+      "MAILBOX_API_URL",
+      "MAILBOX_READ_ONLY_TOKEN",
       "MONARCH_EXPORT_S3_BUCKET",
       "MONARCH_SESSION_FILE",
       "OTEL_EXPORTER_OTLP_ENDPOINT",
@@ -89,6 +93,15 @@ describe("Temporal Monarch export isolation boundary", () => {
       "temporal-workers-seaweedfs-netpol",
     );
     expect(JSON.stringify(seaweed.spec)).toContain("monarch-worker");
+
+    const financeNetpol = findTemporalResource(
+      synthesized,
+      "NetworkPolicy",
+      "temporal-monarch-finance-netpol",
+    );
+    const financeNetpolJson = JSON.stringify(financeNetpol.spec);
+    expect(financeNetpolJson).toContain("7495");
+    expect(financeNetpolJson).toContain("7496");
 
     const flags = findTemporalResource(
       synthesized,

@@ -1223,6 +1223,14 @@
         "count": 1
       }
     ],
+    "mailbox-sync-enabled": [
+      {
+        "package": "@shepherdjerred/mailbox",
+        "file": "packages/mailbox/src/sync/live-poller.ts",
+        "kind": "call-argument",
+        "count": 1
+      }
+    ],
     "media-acquisition-enabled": [
       {
         "package": "@shepherdjerred/media",
@@ -3338,7 +3346,6 @@
   },
   "unreferenced": [
     "finance-sync-enabled",
-    "mailbox-sync-enabled",
     "scout_support_central_intake_enabled",
     "support-code-drafts-enabled"
   ]

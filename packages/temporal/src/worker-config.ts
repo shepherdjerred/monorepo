@@ -369,10 +369,16 @@ function roleOwnsDefinition(
   if (definition.kind === "workflow") {
     return role === definition.role;
   }
-  return role === "glitter"
-    ? definition.role === "discord-archive" ||
-        definition.role === "glitter-context"
-    : role === definition.role;
+  if (role === "glitter") {
+    return (
+      definition.role === "discord-archive" ||
+      definition.role === "glitter-context"
+    );
+  }
+  if (role === "monarch") {
+    return definition.role === "monarch" || definition.role === "finance";
+  }
+  return role === definition.role;
 }
 
 export type WorkerRoleContract = {

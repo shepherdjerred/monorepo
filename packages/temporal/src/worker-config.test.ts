@@ -155,6 +155,14 @@ describe("Temporal worker role contracts", () => {
     ).toEqual([TASK_QUEUES.DISCORD_ARCHIVE, TASK_QUEUES.GLITTER_CONTEXT]);
   });
 
+  it("polls both monarch and finance activity queues on the monarch worker role", () => {
+    expect(
+      getWorkerRoleContract("monarch").workers.map(
+        (definition) => definition.taskQueue,
+      ),
+    ).toEqual([TASK_QUEUES.MONARCH, TASK_QUEUES.FINANCE]);
+  });
+
   it("keeps embedded Scout Workflow queues out of central workers", () => {
     expect(
       getWorkerRoleContract("scout").workers.map(

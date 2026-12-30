@@ -37,6 +37,9 @@ async function upsertPrismaAccount(
     (await tx.account.findFirst({ where: { externalId: acc.externalId } })) ??
     (await tx.account.findFirst({ where: { name: acc.name } }));
 
+  const keepExistingType =
+    existing !== null && existing.type !== "other" && prismaType === "other";
+
   const saved =
     existing === null
       ? await tx.account.create({
@@ -55,8 +58,8 @@ async function upsertPrismaAccount(
       : await tx.account.update({
           where: { id: existing.id },
           data: {
-            type: prismaType,
-            isAsset,
+            type: keepExistingType ? existing.type : prismaType,
+            isAsset: keepExistingType ? existing.isAsset : isAsset,
             balanceCents,
             externalId: acc.externalId,
             institutionName: acc.institutionName,

@@ -1,11 +1,14 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
 import { Cpu, EnvValue, Secret, type ISecret, Volume } from "cdk8s-plus-31";
+import { KubeNetworkPolicy } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
   seaweedfsS3,
   telemetryEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { FINANCE_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/finance/index.ts";
+import { MAILBOX_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/mailbox/index.ts";
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
@@ -29,6 +32,28 @@ export function createTemporalMonarchWorker(
     chart,
     "temporal-monarch-session-secret",
     monarchSessionItem.name,
+  );
+  const financeCredentialsItem = onePasswordSecret(
+    chart,
+    "temporal-finance-credentials-1p",
+    "Finances-Automation",
+    { name: "temporal-finance-credentials" },
+  );
+  const financeCredentialsSecret = Secret.fromSecretName(
+    chart,
+    "temporal-finance-credentials-secret",
+    financeCredentialsItem.name,
+  );
+  const mailboxCredentialsItem = onePasswordSecret(
+    chart,
+    "temporal-mailbox-credentials-1p",
+    "Mailbox-Automation",
+    { name: "temporal-mailbox-credentials" },
+  );
+  const mailboxCredentialsSecret = Secret.fromSecretName(
+    chart,
+    "temporal-mailbox-credentials-secret",
+    mailboxCredentialsItem.name,
   );
   const monarchSessionVolume = Volume.fromSecret(
     chart,
@@ -75,6 +100,16 @@ export function createTemporalMonarchWorker(
       MONARCH_SESSION_FILE: EnvValue.fromValue(
         "/run/secrets/monarch/session.json",
       ),
+      FINANCE_API_URL: EnvValue.fromValue(FINANCE_ENDPOINT.url),
+      MAILBOX_API_URL: EnvValue.fromValue(MAILBOX_ENDPOINT.url),
+      FINANCE_INTERNAL_TOKEN: EnvValue.fromSecretValue({
+        secret: financeCredentialsSecret,
+        key: "FINANCE_INTERNAL_TOKEN",
+      }),
+      MAILBOX_READ_ONLY_TOKEN: EnvValue.fromSecretValue({
+        secret: mailboxCredentialsSecret,
+        key: "MAILBOX_FINANCE_TOKEN",
+      }),
     },
     volumeMounts: [
       {
@@ -89,5 +124,27 @@ export function createTemporalMonarchWorker(
     "operator.1password.io/auto-restart",
     "true",
   );
+
+  // The monarch worker also serves the finance task queue, calling Finance
+  // internal sync/enrichment endpoints and Mailbox's read-only event stream.
+  // Matching ingress rules live in `resources/finance` and `resources/mailbox`.
+  new KubeNetworkPolicy(chart, "temporal-monarch-finance-netpol", {
+    metadata: { name: "temporal-monarch-finance-netpol" },
+    spec: {
+      podSelector: { matchLabels: { component: "monarch-worker" } },
+      policyTypes: ["Egress"],
+      egress: [
+        {
+          to: [FINANCE_ENDPOINT.peer()],
+          ports: [FINANCE_ENDPOINT.tcp()],
+        },
+        {
+          to: [MAILBOX_ENDPOINT.peer()],
+          ports: [MAILBOX_ENDPOINT.tcp()],
+        },
+      ],
+    },
+  });
+
   return deployment;
 }

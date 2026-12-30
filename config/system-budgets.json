@@ -494,16 +494,16 @@
     "packages/mailbox": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 3746,
-        "modules": 21,
-        "transitivePairs": 50,
-        "edgesPerModule": 1.76,
-        "exports": 111,
+        "sourceLines": 4536,
+        "modules": 25,
+        "transitivePairs": 74,
+        "edgesPerModule": 2,
+        "exports": 129,
         "entryPoints": 1,
         "versionedIds": 0,
-        "workspaceDeps": 5
+        "workspaceDeps": 6
       },
-      "reason": "Requirement: deliver the standalone mailbox IMAP ingestion and archival service (5-provider IMAP IDLE/MOVE sync, S3 raw archive, monotonic eventSeq feed, and scoped read-only consumer tokens) supplying vendor receipts to finance enrichment. Existing module: packages/mail is outbound transactional email only (SMTP/Resend sending), not multi-provider inbound IMAP IDLE/MOVE synchronization, archival, or event-cursor streaming. Deleted in exchange: nothing deleted in this PR because no inbound IMAP ingestion service existed previously and packages/mail continues to own outbound transactional email."
+      "reason": "Requirement: deliver the standalone mailbox IMAP ingestion and archival service (5-provider IMAP IDLE/MOVE sync, zero-dependency node:tls IMAP driver and wire parser, MAILBOX_FINANCE_TOKEN bootstrap, flag-gated Fastmail/Gmail live poller, S3 raw archive, monotonic eventSeq feed, and scoped read-only consumer tokens) supplying vendor receipts to finance enrichment. Existing module: packages/mail is outbound transactional email only (SMTP/Resend sending), not multi-provider inbound IMAP IDLE/MOVE synchronization, archival, or event-cursor streaming. Deleted in exchange: nothing deleted in this PR because no inbound IMAP ingestion service existed previously and packages/mail continues to own outbound transactional email."
     },
     "packages/mc-build": {
       "mode": "growing",

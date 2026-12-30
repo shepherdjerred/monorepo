@@ -12,6 +12,7 @@ import {
 import {
   externalHttpsEgressRule,
   flagsEgress,
+  nsPeer,
   otlpEgress,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -74,6 +75,10 @@ export function createFinanceDeployment(chart: Chart) {
     ],
     extraIngressPeers: [
       { podSelector: { matchLabels: { app: "finance-collector" } } },
+      {
+        ...nsPeer("temporal"),
+        podSelector: { matchLabels: { component: "monarch-worker" } },
+      },
     ],
   });
 }
