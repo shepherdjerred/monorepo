@@ -97,6 +97,10 @@ pre-commit:
                   glob: "{packages/**/migration/**/*.ts,scripts/checks/migration/**}"
                   run: bun scripts/checks/migration/check-migration-pagination.ts
 
+                - name: check-prisma-schemas
+                  glob: "{**/*.prisma,**/prisma/migrations/**/*.sql,config/prisma-*-baseline.json,scripts/checks/prisma/**}"
+                  run: bun scripts/checks/prisma/check-prisma-schemas.ts
+
                 - name: compliance-check
                   run: bun scripts/checks/compliance-check.ts
 

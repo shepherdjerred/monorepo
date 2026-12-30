@@ -85,6 +85,7 @@
     "ruff": "bun scripts/tools/ruff-check.ts",
     "pyright": "bun scripts/tools/pyright-check.ts",
     "check-prisma-schemas": "bun scripts/checks/prisma/check-prisma-schemas.ts",
+    "squawk": "squawk",
     "check-flyway-migrations": "bun scripts/checks/flyway/check-flyway-migrations.ts",
     "tunnel-dns-coverage": "bun scripts/checks/ci/check-tunnel-dns-coverage.ts",
     "check-suppressions": "bun scripts/checks/check-suppressions.ts --ci",
@@ -121,6 +122,7 @@
     "markdownlint-cli2": "^0.24.2",
     "oxfmt": "0.82.0",
     "pyright": "1.1.414",
+    "squawk-cli": "2.74.0",
     "turbo": "2.11.14",
     "vitest": "5.1.2"
   },

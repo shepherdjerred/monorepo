@@ -1,0 +1,1780 @@
+{
+  "files": {
+    "packages/agents/prisma/migrations/20261206000000_init/migration.sql": {
+      "prefer-bigint-over-int": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/agents/prisma/migrations/20261217000000_drop_brim_tables/migration.sql": {
+      "ban-drop-table": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/agents/prisma/migrations/20261222000000_add_agent_wakeups/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/agents/prisma/migrations/20261222000000_initiator_and_worker_vitals/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/agents/prisma/migrations/20261222120000_agent_assignments/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/agents/prisma/migrations/20261225200000_worker_vitals_memory_pressure/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/agents/prisma/migrations/20261226190000_worker_vitals_extended/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/alert-dashboard/prisma/migrations/20261216000000_init/migration.sql": {
+      "prefer-bigint-over-int": 21,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/alert-dashboard/prisma/migrations/20261222000000_drop_legacy_trace_archive/migration.sql": {
+      "ban-drop-table": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/analytics/prisma/migrations/20261205000000_init/migration.sql": {
+      "prefer-bigint-over-int": 12,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/analytics/prisma/migrations/20261216000000_discord_archive_daily_stats/migration.sql": {
+      "prefer-bigint-over-int": 10,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/analytics/prisma/migrations/20261224000000_console_telemetry/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/antispam/prisma/migrations/0001_init/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/artifacts/prisma/migrations/20261125000000_init/migration.sql": {
+      "prefer-bigint-over-int": 6,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 22,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/artifacts/prisma/migrations/20261221120000_add_artifact_state/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/artifacts/prisma/migrations/20261222140000_add_board_description/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/artifacts/prisma/migrations/20261228233000_add_workbook/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 1,
+      "require-enum-value-ordering": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261016000000_delivery/migration.sql": {
+      "prefer-bigint-over-int": 6,
+      "prefer-timestamp-tz": 21,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261017000000_worker_pool/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261017010000_artifact_origins_recovery/migration.sql": {
+      "ban-drop-not-null": 3,
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 3,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261017030000_platform_and_minecraft_recovery/migration.sql": {
+      "adding-foreign-key-constraint": 2,
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261017040000_control_plane_upgrades/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261017050000_forum_baselines/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261017060000_platform_recovery/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261017070000_trmnl_repair/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261018000000_content_recovery/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261018120000_delivery_hub/migration.sql": {
+      "prefer-timestamp-tz": 2,
+      "require-concurrent-index-creation": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261021000000_retained_attested_replicated_artifacts/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 3,
+      "prefer-bigint-over-int": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261022000000_model_v2/migration.sql": {
+      "adding-foreign-key-constraint": 13,
+      "adding-not-nullable-field": 6,
+      "ban-drop-column": 9,
+      "ban-drop-constraint": 5,
+      "ban-drop-default": 1,
+      "ban-drop-not-null": 2,
+      "ban-drop-table": 6,
+      "constraint-missing-not-valid": 27,
+      "prefer-bigint-over-int": 5,
+      "prefer-timestamp-tz": 17,
+      "require-concurrent-index-creation": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261119000000_source_commits/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 1
+    },
+    "packages/delivery/prisma/migrations/20261123183000_hub_query_indexes/migration.sql": {
+      "require-concurrent-index-creation": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261123203000_hub_execution_indexes/migration.sql": {
+      "require-concurrent-index-creation": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261125000000_drop_replication_and_restore_hold/migration.sql": {
+      "ban-drop-column": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261128230000_qualified_reference_trigger/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 2,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261129000000_image_refresh_intents/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261206000000_drop_trmnl_repair_column/migration.sql": {
+      "ban-drop-column": 1,
+      "ban-drop-constraint": 1,
+      "require-concurrent-index-deletion": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261216000000_catalog_state_and_active_app_unique/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 2,
+      "require-concurrent-index-deletion": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/delivery/prisma/migrations/20261226000000_deployment_prune_selected/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/errors/prisma/migrations/20261124000000_init/migration.sql": {
+      "prefer-bigint-over-int": 11,
+      "prefer-identity": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/errors/prisma/migrations/20261225000000_keep_200_events/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/errors/prisma/migrations/20261226000000_add_issue_number/migration.sql": {
+      "adding-not-nullable-field": 1,
+      "prefer-bigint-over-int": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/errors/prisma/migrations/20261226000000_checkins_selftest_sourcemaps/migration.sql": {
+      "prefer-bigint-over-int": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/experiments/prisma/migrations/20261126180000_initial/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/experiments/prisma/migrations/20261226210000_add_discarded_status/migration.sql": {
+      "require-enum-value-ordering": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/experiments/prisma/migrations/20261227000000_add_experiment_number/migration.sql": {
+      "adding-not-nullable-field": 1,
+      "prefer-bigint-over-int": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/feeds/prisma/migrations/20261128000000_init/migration.sql": {
+      "prefer-bigint-over-int": 7,
+      "prefer-identity": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/finance/prisma/migrations/0001_init/migration.sql": {
+      "prefer-bigint-over-int": 6,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/flags/prisma/migrations/20261216000000_init/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-identity": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/golink/prisma/migrations/20261120000000_init/migration.sql": {
+      "prefer-bigint-over-int": 1
+    },
+    "packages/golink/prisma/migrations/20261230000000_manual_link_audit/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-identity": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/incidents/prisma/migrations/20261126000000_init/migration.sql": {
+      "prefer-bigint-over-int": 5,
+      "prefer-identity": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/incidents/prisma/migrations/20261126180154_signal_watermarks/migration.sql": {
+      "prefer-bigint-over-int": 1
+    },
+    "packages/incidents/prisma/migrations/20261226000000_incident_links_kind_ref_index/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/mail/prisma/migrations/20261216000000_init/migration.sql": {
+      "prefer-bigint-over-int": 7,
+      "prefer-identity": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/mailbox/prisma/migrations/0001_init/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-identity": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000000_initial/migration.sql": {
+      "prefer-bigint-over-int": 17,
+      "prefer-timestamp-tz": 45,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000100_notification_preferences/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000200_provider_execution/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000300_acquisition_coordinator/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000400_reconciliation_coverage/migration.sql": {
+      "prefer-bigint-over-int": 7,
+      "prefer-timestamp-tz": 8,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000500_migration_proofs_cleanup/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 10,
+      "prefer-timestamp-tz": 15,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000600_migration_bundles/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000700_handoff_authority/migration.sql": {
+      "constraint-missing-not-valid": 3,
+      "prefer-bigint-over-int": 15,
+      "prefer-timestamp-tz": 15,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000800_notification_attempts/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 3,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017000900_subtitle_authority/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 6,
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001000_recovery_reconciliation/migration.sql": {
+      "prefer-bigint-over-int": 5,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001100_native_recovery/migration.sql": {
+      "prefer-bigint-over-int": 6,
+      "prefer-timestamp-tz": 7,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001200_subtitle_replacement/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 8,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001300_household_reconciliation/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001400_native_quarantine/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001500_acquisition_identity/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001600_visibility/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017001700_default_edition_scope/migration.sql": {
+      "adding-foreign-key-constraint": 14,
+      "adding-serial-primary-key-field": 4,
+      "ban-drop-constraint": 8,
+      "constraint-missing-not-valid": 16,
+      "prefer-bigint-over-int": 2,
+      "require-concurrent-index-creation": 8,
+      "require-concurrent-index-deletion": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1,
+      "transaction-nesting": 2
+    },
+    "packages/media/prisma/migrations/20261017001800_capacity_observation/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 8
+    },
+    "packages/media/prisma/migrations/20261017001900_watch_observation_fence/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002000_native_archive_cleanup/migration.sql": {
+      "ban-drop-constraint": 2,
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002100_publication_compensation/migration.sql": {
+      "ban-drop-constraint": 2,
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002200_movie_edition_choice/migration.sql": {
+      "adding-foreign-key-constraint": 2,
+      "constraint-missing-not-valid": 4,
+      "prefer-bigint-over-int": 6,
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002300_plex_association_binding/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 8,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002400_movie_release_assessment/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002500_movie_file_plan/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002600_movie_publication/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002700_movie_plex_publication/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002800_movie_subtitle_installation/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017002900_movie_library_physical_parent/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003000_library_plex_edition_edits/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003100_library_plex_physical_parent/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003200_library_plex_binding/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003300_movie_notification_scope/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003400_movie_caption_notification/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003500_provider_feed_sources/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003600_library_management_acquisition/migration.sql": {
+      "ban-drop-constraint": 1,
+      "ban-drop-not-null": 1,
+      "constraint-missing-not-valid": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003700_library_episode_acquisition/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003800_library_series_policy/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017003900_library_batch_management/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004000_movie_quarantine_receipt/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004100_movie_restore_receipt/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004200_movie_restore_caption_parent/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004300_movie_restore_plex_receipt/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004400_movie_removal_notices/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004500_movie_retry_renewal/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004600_movie_intervention_notices/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004700_movie_retry_continuation/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004800_series_pack_interpretation/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017004900_movie_transfer_reuse/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005000_movie_subtitle_replacement/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005100_series_pack_staging/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005200_series_pack_publication/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005300_movie_history_review/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005400_movie_rollback/migration.sql": {
+      "renaming-object": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005500_series_pack_native_compensation/migration.sql": {
+      "ban-drop-constraint": 2,
+      "constraint-missing-not-valid": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005600_command_utc_birth/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005700_parallel_runtime_proof/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005800_managed_storage_approval/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261017005900_movie_inventory_parent/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261114000100_household_library/migration.sql": {
+      "prefer-bigint-over-int": 7,
+      "prefer-timestamp-tz": 16,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261114000200_provider_availability/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261114000300_passive_library_parent/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261114000400_automatic_subtitle_parent/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261114000500_request_completion_fence/migration.sql": {
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261114000600_prepared_subtitle_receipt/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261114000700_media_artwork/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261122000100_plex_historical_view/migration.sql": {
+      "prefer-bigint-over-int": 4,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261122000200_seerr_request_approval/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261127000100_quality_profile_retirement/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261129000100_movie_release_parser_v5/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261212000100_plex_presentation_asset/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 2
+    },
+    "packages/media/prisma/migrations/20261216000100_transfer_recovery/migration.sql": {
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000100_wave0_storage_authority_ttl/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000200_wave1_drop_proof_triggers/migration.sql": {
+      "ban-drop-function": 229,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000300_wave2a_drop_plex_exclusion/migration.sql": {
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000400_wave2c1_drop_native_recovery_subsystems/migration.sql": {
+      "ban-drop-function": 18,
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000500_wave2d_drop_handoff_and_storage_authority/migration.sql": {
+      "ban-drop-column": 27,
+      "ban-drop-constraint": 3,
+      "ban-drop-default": 2,
+      "ban-drop-function": 2,
+      "ban-drop-table": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000600_wave2b_drop_migration_wizard/migration.sql": {
+      "ban-drop-constraint": 1,
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000700_wave2c2_drop_recovery_holds_and_legacy_claims/migration.sql": {
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000800_wave1c_drop_plex_deadline_validation/migration.sql": {
+      "ban-drop-function": 1,
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221000900_wave3a1_drop_movie_editions_v4/migration.sql": {
+      "ban-drop-column": 5,
+      "ban-drop-constraint": 8,
+      "ban-drop-table": 3,
+      "require-concurrent-index-deletion": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221001000_wave3a2_collapse_subtitle_replacement/migration.sql": {
+      "ban-drop-function": 3,
+      "ban-drop-table": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221001100_wave3b_plaintext_variant_and_decisions/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221001200_wave4_simplify_plex_binding/migration.sql": {
+      "ban-drop-function": 7,
+      "ban-drop-table": 12,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221001300_wave5_2_media_issues/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221001400_wave5_3_sensible_notifications/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221001500_wave5_5_watch_history/migration.sql": {
+      "prefer-bigint-over-int": 6,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261221001600_watch_state_completion/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261224000100_request_new_episodes/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261224000300_series_title_distinct/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261224000400_legacy_handover/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261225000100_inventory_part_key/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261225000100_playback_rejections/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261225000200_epoch_defaults/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261226000050_release_date_media_index/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261226000100_drop_epoch_columns/migration.sql": {
+      "ban-drop-column": 10,
+      "ban-drop-table": 1,
+      "constraint-missing-not-valid": 3,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261228000100_user_can_keep_permanent/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261228220000_capacity_downloads_role/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261228233000_read_indexes_and_added_at/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 12,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/media/prisma/migrations/20261229000000_plex_login_expires_index/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/orange/prisma/migrations/0001_init/migration.sql": {
+      "prefer-bigint-over-int": 13,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/orange/prisma/migrations/0002_categorization_and_mirrors/migration.sql": {
+      "prefer-bigint-over-int": 10,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/orange/prisma/migrations/0003_front_page_at/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/orange/prisma/migrations/0004_saved_excerpt/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/orange/prisma/migrations/0005_saved_item_story_id/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260820000000_postgresql_baseline/migration.sql": {
+      "prefer-bigint-over-int": 92,
+      "prefer-identity": 30,
+      "prefer-timestamp-tz": 113,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260821000000_bryan_bucks_prematch_earning_phase/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260821000000_postmatch_message_ids/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260822000000_user_last_seen_at/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260822000001_install_attribution/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260823000000_tournament_lobbies/migration.sql": {
+      "prefer-bigint-over-int": 8,
+      "prefer-identity": 2,
+      "prefer-timestamp-tz": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260823000001_competition_builder_v2/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260823000001_initial_match_history_import/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 13,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824000000_consumer_player_fuzzy_search/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824000000_weekly_parlays/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "identifier-too-long": 1,
+      "prefer-bigint-over-int": 20,
+      "prefer-identity": 5,
+      "prefer-timestamp-tz": 22,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824000002_competition_queue_variants/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824010000_bucks_analytics_identity/migration.sql": {
+      "adding-not-nullable-field": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824020000_bucks_analytics_backfill_events/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824030000_bucks_analytics_ledger_outbox/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824040000_bucks_notification_preferences/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824040000_scout_temporal_work/migration.sql": {
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824050000_report_schedule_outbox/migration.sql": {
+      "prefer-bigint-over-int": 4,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824055000_report_delivery_intent/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824057500_report_temporal_execution/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824060000_scout_interactive_runs/migration.sql": {
+      "prefer-timestamp-tz": 6,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824070000_scout_effect_claims/migration.sql": {
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260824080000_report_run_delivery_destination/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260829000000_bucks_weekly_leaderboard_snapshot/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260829000000_defer_peek_column_drop/migration.sql": {
+      "ban-drop-not-null": 1,
+      "require-concurrent-index-deletion": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260829000000_tournament_lobby_provisioning/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260829010000_custom_nights/migration.sql": {
+      "prefer-bigint-over-int": 12,
+      "prefer-timestamp-tz": 22,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260830000000_bucks_dares/migration.sql": {
+      "prefer-bigint-over-int": 16,
+      "prefer-identity": 4,
+      "prefer-timestamp-tz": 15,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260830000000_remove_bucks_prediction/migration.sql": {
+      "ban-drop-column": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260830220000_terminal_temporal_work/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260901000000_scoutql_dare_v2/migration.sql": {
+      "prefer-bigint-over-int": 23,
+      "prefer-identity": 5,
+      "prefer-timestamp-tz": 20,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260901000500_dare_v2_callout_refresh/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260901010000_dare_v2_compiled_scoutql/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260903000000_dare_notifications/migration.sql": {
+      "identifier-too-long": 1,
+      "prefer-bigint-over-int": 4,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 10,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260903010000_dare_activation/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 6,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260904000000_confirmation_intent/migration.sql": {
+      "ban-drop-table": 1,
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260904000000_interactive_run_progress/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260904071334_competitive_progression/migration.sql": {
+      "prefer-bigint-over-int": 39,
+      "prefer-timestamp-tz": 74,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260905000000_duel_series_match_window/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260906000000_reconciliation_completed_checkpoint/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260907000000_durable_match_operational_facts/migration.sql": {
+      "prefer-bigint-over-int": 11,
+      "prefer-identity": 2,
+      "prefer-timestamp-tz": 22,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260907010000_explore_match_cards/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260907120000_dare_list_copy/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260913000000_puuid_key_map/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260913120000_puuid_key_migration_state/migration.sql": {
+      "prefer-bigint-over-int": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260913140000_remove_weekly_parlays/migration.sql": {
+      "ban-drop-column": 1,
+      "ban-drop-constraint": 1,
+      "ban-drop-table": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260913150000_feature_tip_impressions/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260913180000_puuid_key_map_applied_at/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260913200000_drop_duel_riot_approval/migration.sql": {
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260913200000_remove_desktop_client/migration.sql": {
+      "ban-drop-table": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1,
+      "transaction-nesting": 2
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260914000000_explore_conversation_origin/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260914010000_explore_spoken_content/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260915010000_puuid_key_transition_state/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260916000000_workflow_start_request_key/migration.sql": {
+      "adding-not-nullable-field": 1,
+      "adding-serial-primary-key-field": 1,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-concurrent-index-creation": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260916010000_match_observation_delivery_mode/migration.sql": {
+      "adding-not-nullable-field": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260917071500_notification_intent_delivery_shape/migration.sql": {
+      "adding-not-nullable-field": 2,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 4,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260919000000_champion_mastery_snapshot/migration.sql": {
+      "prefer-timestamp-tz": 3
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260919090000_match_settlement_announcement/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260920000000_clash_snapshot/migration.sql": {
+      "prefer-bigint-over-int": 9,
+      "prefer-identity": 3,
+      "prefer-timestamp-tz": 9,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260920000000_explore_message_guild_ids/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260920000000_match_mvp_votes/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260920010000_match_mvp_contest_report_refs/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260920120000_match_mvp_vote_query_columns/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260920130000_scout_client_ingress/migration.sql": {
+      "prefer-bigint-over-int": 4,
+      "prefer-timestamp-tz": 19,
+      "require-concurrent-index-creation": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1,
+      "transaction-nesting": 2
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260920140000_clash_history/migration.sql": {
+      "prefer-bigint-over-int": 5,
+      "prefer-identity": 2,
+      "prefer-timestamp-tz": 9,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260925000000_post_match_poll_claim_renewal/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260926000000_prematch_pass_claim/migration.sql": {
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260926010000_explore_loadout_cards/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260926120000_match_mvp_tally_refresh/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 6,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260927000000_notification_intent_retired_audience/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260927010000_notification_intent_hall_record_break_kind/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260927043000_match_mvp_refresh_requeue_generation/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260930000000_notification_intent_subject_union/migration.sql": {
+      "ban-drop-constraint": 1,
+      "ban-drop-not-null": 1,
+      "constraint-missing-not-valid": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260930010000_match_mvp_report_target_ownership/migration.sql": {
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260930020000_notification_intent_duel_status_kind/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20260930030000_notification_intent_dare_status_kind/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261001000000_report_delivery_chunks/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 6,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261003000000_explore_inspection/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261003000000_league_identity_alias/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261003000000_support_inbox/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 3,
+      "require-concurrent-index-creation": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261003000001_explore_spending/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261003010000_support_conversations/migration.sql": {
+      "adding-foreign-key-constraint": 2,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 4,
+      "prefer-timestamp-tz": 10,
+      "require-concurrent-index-creation": 1,
+      "require-enum-value-ordering": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261003234545_drop_legacy_import_and_tournament_models/migration.sql": {
+      "ban-drop-column": 3,
+      "ban-drop-constraint": 3,
+      "ban-drop-table": 6,
+      "require-concurrent-index-deletion": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261004000000_dares_v3_only/migration.sql": {
+      "ban-drop-constraint": 7,
+      "ban-drop-table": 4,
+      "constraint-missing-not-valid": 3,
+      "renaming-object": 30,
+      "renaming-table": 6,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261004000000_support_sender_throttle/migration.sql": {
+      "prefer-timestamp-tz": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261007000000_drop_active_game_and_prematch_pass/migration.sql": {
+      "ban-drop-column": 3,
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261008120000_match_observation_data_source/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261011230000_bot_state_backfilled_through/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261012000000_scout_client_clash_entities/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261012001000_scout_client_game_results/migration.sql": {
+      "prefer-bigint-over-int": 3,
+      "prefer-identity": 1,
+      "prefer-timestamp-tz": 3,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261012002000_scout_client_replay_platform/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261012003000_scout_client_raw_archive/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "prefer-timestamp-tz": 3,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261013000000_durable_product_operations/migration.sql": {
+      "ban-drop-constraint": 2,
+      "constraint-missing-not-valid": 3,
+      "prefer-bigint-over-int": 5,
+      "prefer-timestamp-tz": 6,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261013220000_match_evidence_admission/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-timestamp-tz": 11,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261017200000_drop_effect_claims_and_dare_notification_outbox/migration.sql": {
+      "ban-drop-table": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261018050000_match_report_snapshot/migration.sql": {
+      "prefer-timestamp-tz": 2
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261022000000_explore_attachments/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261025230000_standalone_free_dares/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 16,
+      "prefer-identity": 5,
+      "prefer-timestamp-tz": 24,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1,
+      "transaction-nesting": 2
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261026000000_retire_match_ai_reviews/migration.sql": {
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261026200000_drop_retired_economy/migration.sql": {
+      "ban-drop-constraint": 19,
+      "ban-drop-table": 21,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1,
+      "transaction-nesting": 2
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261027010000_purge_retired_economy_metadata/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1,
+      "transaction-nesting": 2
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261107140000_riot_account_notifications/migration.sql": {
+      "prefer-timestamp-tz": 8,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261110100000_match_evidence_recovery_abandoned/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261111100000_league_identity_alias_attempts/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261113120000_clash_game_identity/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-timestamp-tz": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114120000_scout_client_scopes/migration.sql": {
+      "constraint-missing-not-valid": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114140000_explore_conversation_origin_check/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114160000_scout_client_scope_upgrade/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114180000_participant_crawl_foundation/migration.sql": {
+      "prefer-bigint-over-int": 6,
+      "prefer-timestamp-tz": 11,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114200000_participant_crawl_erasure/migration.sql": {
+      "constraint-missing-not-valid": 1,
+      "prefer-bigint-over-int": 3,
+      "prefer-timestamp-tz": 4,
+      "require-concurrent-index-creation": 3,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114200000_scout_client_live_game_recording_kind/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114200000_scout_coach_turn/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114210000_scout_coach_options/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 3,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261114220000_scout_coach_voice_turn/migration.sql": {
+      "ban-drop-constraint": 3,
+      "constraint-missing-not-valid": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261119000000_scout_coach_artifact/migration.sql": {
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 1,
+      "prefer-timestamp-tz": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261119220000_scout_coach_trigger_receipt/migration.sql": {
+      "ban-drop-constraint": 2,
+      "constraint-missing-not-valid": 3,
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261125000000_install_attribution_token_pkey/migration.sql": {
+      "ban-drop-default": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261126190000_crawl_frontier_claim_index/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261126190100_crawl_match_visited_puuid_index/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261126190200_crawl_frontier_retired_column_defaults/migration.sql": {
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261127010000_scout_live_game_roster/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 6,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261127050000_hall_record_rankings/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261127200000_crawl_frontier_drop_retired/migration.sql": {
+      "ban-drop-column": 4,
+      "require-concurrent-index-deletion": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261128020000_match_receipt_writer_git_sha/migration.sql": {
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261128020100_match_receipt_writer_git_sha_index/migration.sql": {
+      "prefer-robust-stmts": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261205000000_drop_scout_operator_audit_event/migration.sql": {
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261206000000_simplify_support_and_guild_install_schema/migration.sql": {
+      "ban-drop-column": 9,
+      "ban-drop-table": 1,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 1,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261218000000_drop_scout_orchestration_cutover_and_temporal_work/migration.sql": {
+      "ban-drop-table": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/scout-for-lol/packages/backend/prisma/migrations/20261229000000_legacy_support_write_freeze/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1,
+      "transaction-nesting": 2
+    },
+    "packages/security/prisma/migrations/20261207000000_init/migration.sql": {
+      "prefer-bigint-over-int": 6,
+      "prefer-identity": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/support/prisma/migrations/0001_init/migration.sql": {
+      "prefer-bigint-over-int": 15,
+      "prefer-identity": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/support/prisma/migrations/0002_scout_legacy_import/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tasknotes-server/prisma/migrations/20261118000000_init_and_sync_seq/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 17,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tasknotes-server/prisma/migrations/20261121000100_task_schedule/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tasknotes-server/prisma/migrations/20261121223000_task_comments/migration.sql": {
+      "prefer-timestamp-tz": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tasknotes-server/prisma/migrations/20261122190000_api_tokens_and_audit/migration.sql": {
+      "prefer-timestamp-tz": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tasknotes-server/prisma/migrations/20261207000000_retire_reminders/migration.sql": {
+      "ban-drop-table": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tasknotes-server/prisma/migrations/20261207000000_voice_notes/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 4,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/test-engine/prisma/migrations/20261206000000_init/migration.sql": {
+      "prefer-bigint-over-int": 17,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/test-engine/prisma/migrations/20261215000000_classification_coverage_scopes_and_evals/migration.sql": {
+      "prefer-bigint-over-int": 2,
+      "require-concurrent-index-creation": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/test-engine/prisma/migrations/20261222000000_test_executions_created_at_idx/migration.sql": {
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/test-engine/prisma/migrations/20261225110000_execution_summaries/migration.sql": {
+      "prefer-bigint-over-int": 13,
+      "prefer-bigint-over-smallint": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261012000000_initial/migration.sql": {
+      "prefer-bigint-over-int": 10,
+      "prefer-timestamp-tz": 14,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261109000000_live_updates/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261111000000_subissues_due_dates_views/migration.sql": {
+      "adding-foreign-key-constraint": 1,
+      "constraint-missing-not-valid": 2,
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 2,
+      "require-concurrent-index-creation": 1,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261114000000_forum/migration.sql": {
+      "prefer-bigint-over-int": 1,
+      "prefer-timestamp-tz": 5,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261115000000_forum_v2_enums/migration.sql": {
+      "require-enum-value-ordering": 2,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261115000100_forum_v2/migration.sql": {
+      "adding-field-with-default": 2,
+      "adding-foreign-key-constraint": 8,
+      "adding-not-nullable-field": 1,
+      "ban-drop-constraint": 1,
+      "constraint-missing-not-valid": 16,
+      "prefer-bigint-over-int": 4,
+      "prefer-timestamp-tz": 12,
+      "require-concurrent-index-creation": 10,
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261118000000_issue_sizing_fields/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    },
+    "packages/tracker/prisma/migrations/20261220000000_issue_kind/migration.sql": {
+      "require-lock-timeout": 1,
+      "require-statement-timeout": 1
+    }
+  }
+}

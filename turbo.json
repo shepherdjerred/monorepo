@@ -1292,7 +1292,9 @@
     "//#check-prisma-schemas": {
       "cache": false,
       "inputs": [
-        "scripts/checks/prisma/check-prisma-schemas.ts",
+        "scripts/checks/prisma/**",
+        "config/prisma-fk-index-baseline.json",
+        "config/prisma-squawk-baseline.json",
         "scripts/lib/run.ts"
       ]
     },
