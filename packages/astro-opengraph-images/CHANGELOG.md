@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.20.5](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.4...astro-opengraph-images-v1.20.5) (2026-12-27)
+
+Rendering reliability and packaging improvements for Open Graph image generation.
+
+- Image generation now respects Astro's configured base path, bounds concurrent page rendering, and closes each page's JSDOM window, reducing memory growth on large sites ([d68489b](https://github.com/shepherdjerred/monorepo/commit/d68489b84c8999a423e9d6364f322c88dde2d719))
+- The `custom-property` preset truncates text at complete grapheme clusters so emoji, flags, and combining marks remain intact ([d68489b](https://github.com/shepherdjerred/monorepo/commit/d68489b84c8999a423e9d6364f322c88dde2d719))
+- Runtime dependencies `jsdom`, `react`, and `satori` updated to `^31.0.1`, `19.3.1`, and `^0.63.2`; the `./types.js` export now points TypeScript consumers at `src/types.ts` ([d68489b](https://github.com/shepherdjerred/monorepo/commit/d68489b84c8999a423e9d6364f322c88dde2d719))
+
 ## [1.20.4](https://github.com/shepherdjerred/monorepo/compare/astro-opengraph-images-v1.20.3...astro-opengraph-images-v1.20.4) (2026-10-09)
 
 Small rendering compatibility and dependency improvements for the built-in presets.
