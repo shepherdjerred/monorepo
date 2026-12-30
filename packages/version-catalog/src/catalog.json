@@ -651,7 +651,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "1.57.1@sha256:0dd5d379e0930a912a96e12e082ff7d379f8dcef874dd9b6eae7c71387279ae2",
+      "value": "1.59.0@sha256:a981ed3a7bf2cc52c573af1e905dd7b9844a33dfd598e6be32d104cc68a935d8",
       "component": true
     },
     {
