@@ -1,6 +1,6 @@
 import * as bugsink from "@shepherdjerred/bugsink-config/server";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
@@ -22,9 +22,9 @@ export function initializeObservability(config: Bootstrap): void {
   }
 
   const trimmed = endpoint.endsWith("/") ? endpoint.slice(0, -1) : endpoint;
-  const spanProcessor = new BatchSpanProcessor(
-    new OTLPTraceExporter({ url: `${trimmed}/v1/traces` }),
-  );
+  const spanProcessor = new BatchSpanProcessor({
+    exporter: new OTLPTraceExporter({ url: `${trimmed}/v1/traces` }),
+  });
   const resource = resourceFromAttributes({ [ATTR_SERVICE_NAME]: "finance" });
   const contextManager = new AsyncLocalStorageContextManager();
 

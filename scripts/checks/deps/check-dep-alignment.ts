@@ -9,7 +9,6 @@
  * Pre-existing divergences live in the shrink-only `config/dep-alignment-baseline.json`.
  */
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 export const BASELINE_FILE = "config/dep-alignment-baseline.json";
@@ -57,6 +56,7 @@ export type LiveAlignmentSnapshot = {
 };
 
 type ManifestScanContext = {
+  readonly manifestErrors: string[];
   readonly catalog: Readonly<Record<string, string>>;
   readonly nonCatalogUsages: Map<string, Map<string, string>>;
   readonly specsByDep: Map<string, Map<string, string[]>>;
@@ -77,13 +77,13 @@ export function readRootWorkspaceConfig(manifestText: string): {
   catalog: Record<string, string>;
 } {
   const parsed = RootManifestSchema.parse(JSON.parse(manifestText));
-  const patterns = Array.isArray(parsed.workspaces)
-    ? parsed.workspaces
-    : parsed.workspaces.packages;
-  const nestedCatalog = Array.isArray(parsed.workspaces)
-    ? {}
-    : (parsed.workspaces.catalog ?? {});
-  return { patterns, catalog: { ...nestedCatalog, ...parsed.catalog } };
+  const { workspaces, catalog } = parsed;
+  if (Array.isArray(workspaces))
+    return { patterns: workspaces, catalog: catalog ?? {} };
+  return {
+    patterns: workspaces.packages,
+    catalog: { ...workspaces.catalog, ...catalog },
+  };
 }
 
 async function workspaceDirectories(
@@ -113,6 +113,12 @@ function recordFieldDeps(
   context: ManifestScanContext,
 ): void {
   for (const [depName, spec] of Object.entries(deps)) {
+    // A renamed SDK can escape the same-name divergence check entirely.
+    if (depName === "@opentelemetry/sdk-trace-base") {
+      context.manifestErrors.push(
+        `${locationPrefix} still declares ${depName}. Use @opentelemetry/sdk-trace with the v3 processor options.`,
+      );
+    }
     if (spec.startsWith("workspace:")) continue;
     if (!isRootManifest && spec !== "catalog:" && depName in context.catalog) {
       const byLocation =
@@ -157,18 +163,18 @@ export async function scanLiveAlignment(
   const { patterns, catalog } = readRootWorkspaceConfig(rootManifestText);
   const directories = await workspaceDirectories(root, patterns);
   const context: ManifestScanContext = {
+    manifestErrors: [],
     catalog,
     nonCatalogUsages: new Map<string, Map<string, string>>(),
     specsByDep: new Map<string, Map<string, string[]>>(),
   };
-  const manifestErrors: string[] = [];
 
   recordManifestDeps("package.json", rootManifestText, true, context);
   for (const directory of directories) {
     const relativePath = `${directory}/package.json`;
     const file = Bun.file(`${root}/${relativePath}`);
     if (!(await file.exists())) {
-      manifestErrors.push(
+      context.manifestErrors.push(
         `${relativePath} is listed in root workspaces but does not exist`,
       );
       continue;
@@ -204,7 +210,7 @@ export async function scanLiveAlignment(
       nonCatalogUsages: sortRecord(nonCatalogRecord),
       divergentSpecs: sortRecord(divergentRecord),
     },
-    manifestErrors,
+    manifestErrors: context.manifestErrors,
   };
 }
 
@@ -366,8 +372,7 @@ export async function runWriteShrink(root: string): Promise<number> {
   if (manifestErrors.length > 0) {
     return reportErrors("check-dep-alignment: FAIL", manifestErrors);
   }
-  const baselinePath = `${root}/${BASELINE_FILE}`;
-  const baselineFile = Bun.file(baselinePath);
+  const baselineFile = Bun.file(`${root}/${BASELINE_FILE}`);
   if (await baselineFile.exists()) {
     const existing = parseBaseline(await baselineFile.text());
     const nonStale = evaluateAlignment(snapshot, existing).filter(
@@ -380,16 +385,13 @@ export async function runWriteShrink(root: string): Promise<number> {
       );
     }
   }
-  await Bun.write(baselinePath, formatBaseline(snapshot));
+  await Bun.write(baselineFile, formatBaseline(snapshot));
   console.log(`check-dep-alignment: wrote ${BASELINE_FILE}`);
   return 0;
 }
 
 if (import.meta.main) {
-  const root = fileURLToPath(new URL("../../..", import.meta.url)).replace(
-    /[\\/]+$/u,
-    "",
-  );
+  const root = path.resolve(import.meta.dirname, "../../..");
   if (process.argv.includes("--write-shrink")) {
     process.exit(await runWriteShrink(root));
   }
