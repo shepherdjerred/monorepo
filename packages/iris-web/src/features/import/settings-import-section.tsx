@@ -3,15 +3,15 @@ import { Eye, Loader2, Upload } from "lucide-react";
 import { useId, useRef, useState, type DragEvent } from "react";
 import {
   formatImportSummaryHeadline,
-  IMPORT_FORMAT_OPTIONS,
-  ImportFormatSchema,
   isSupportedImportFile,
   uploadChatHistoryImport,
+  type ImportArchiveOption,
   type ImportFormat,
   type ImportSummary,
 } from "#src/features/import/import-client.ts";
 import {
   ImportDropzone,
+  ImportOptionsFields,
   ImportSummaryBanner,
 } from "#src/features/import/import-parts.tsx";
 import { announceStatus } from "#src/sync/announcer.ts";
@@ -25,11 +25,11 @@ export function SettingsImportSection() {
   const fileInputId = useId();
   const dropHintId = useId();
   const formatSelectId = useId();
-  const archiveCheckboxId = useId();
+  const archiveSelectId = useId();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [format, setFormat] = useState<ImportFormat>("auto");
-  const [archived, setArchived] = useState(true);
+  const [archived, setArchived] = useState<ImportArchiveOption>("preserve");
   const [dragActive, setDragActive] = useState(false);
   const [summary, setSummary] = useState<ImportSummary | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
@@ -140,48 +140,15 @@ export function SettingsImportSection() {
         onDrop={handleDrop}
         onClearFile={handleClearFile}
       />
-      <div className="iris-ui-field">
-        <label htmlFor={formatSelectId} className="iris-import-label">
-          Export format
-        </label>
-        <select
-          id={formatSelectId}
-          name="format"
-          className="iris-native-select"
-          value={format}
-          disabled={busy}
-          onChange={(event) => {
-            const parsed = ImportFormatSchema.safeParse(event.target.value);
-            if (parsed.success) setFormat(parsed.data);
-          }}
-        >
-          {IMPORT_FORMAT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="iris-ui-row iris-import-checkbox-row">
-        <input
-          id={archiveCheckboxId}
-          name="archived"
-          type="checkbox"
-          value="true"
-          className="iris-import-checkbox"
-          checked={archived}
-          disabled={busy}
-          onChange={(event) => {
-            setArchived(event.target.checked);
-          }}
-        />
-        <label
-          htmlFor={archiveCheckboxId}
-          className="iris-import-checkbox-label"
-        >
-          Archive imported chats (recommended)
-        </label>
-      </div>
+      <ImportOptionsFields
+        formatSelectId={formatSelectId}
+        archiveSelectId={archiveSelectId}
+        format={format}
+        archived={archived}
+        disabled={busy}
+        onFormatChange={setFormat}
+        onArchivedChange={setArchived}
+      />
       <div className="iris-ui-row iris-import-actions">
         <button
           type="button"

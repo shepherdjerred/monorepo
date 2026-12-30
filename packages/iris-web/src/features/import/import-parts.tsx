@@ -11,9 +11,76 @@ import { formatExternalSourceLabel } from "#src/features/import/import-badge.tsx
 import {
   formatFileSize,
   formatImportSummaryHeadline,
+  IMPORT_ARCHIVE_OPTIONS,
+  IMPORT_FORMAT_OPTIONS,
+  ImportArchiveOptionSchema,
+  ImportFormatSchema,
   pluralize,
+  type ImportArchiveOption,
+  type ImportFormat,
   type ImportSummary,
 } from "#src/features/import/import-client.ts";
+
+export function ImportOptionsFields(props: {
+  readonly formatSelectId: string;
+  readonly archiveSelectId: string;
+  readonly format: ImportFormat;
+  readonly archived: ImportArchiveOption;
+  readonly disabled: boolean;
+  readonly onFormatChange: (format: ImportFormat) => void;
+  readonly onArchivedChange: (archived: ImportArchiveOption) => void;
+}) {
+  return (
+    <>
+      <div className="iris-ui-field">
+        <label htmlFor={props.formatSelectId} className="iris-import-label">
+          Export format
+        </label>
+        <select
+          id={props.formatSelectId}
+          name="format"
+          className="iris-native-select"
+          value={props.format}
+          disabled={props.disabled}
+          onChange={(event) => {
+            const parsed = ImportFormatSchema.safeParse(event.target.value);
+            if (parsed.success) props.onFormatChange(parsed.data);
+          }}
+        >
+          {IMPORT_FORMAT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="iris-ui-field">
+        <label htmlFor={props.archiveSelectId} className="iris-import-label">
+          Archive state
+        </label>
+        <select
+          id={props.archiveSelectId}
+          name="archived"
+          className="iris-native-select"
+          value={props.archived}
+          disabled={props.disabled}
+          onChange={(event) => {
+            const parsed = ImportArchiveOptionSchema.safeParse(
+              event.target.value,
+            );
+            if (parsed.success) props.onArchivedChange(parsed.data);
+          }}
+        >
+          {IMPORT_ARCHIVE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+}
 
 export function ImportSummaryBanner({
   summary,

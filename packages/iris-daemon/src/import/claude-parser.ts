@@ -38,6 +38,8 @@ const ClaudeConversationSchema = z.object({
   name: z.string().nullish(),
   created_at: z.string().nullish(),
   updated_at: z.string().nullish(),
+  is_archived: z.boolean().nullish(),
+  archived_at: z.string().nullish(),
   chat_messages: z.array(ClaudeMessageSchema).nullish(),
 });
 
@@ -163,6 +165,8 @@ function parseSingleConversation(
     ),
     createdAt,
     updatedAt,
+    archived:
+      conv.is_archived === true || (conv.archived_at ?? "").trim() !== "",
     messages,
   };
 }

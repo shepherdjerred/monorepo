@@ -93,14 +93,6 @@
   font: 550 0.78rem/1.3 var(--font-sans);
   color: var(--fg-secondary);
 }
-.iris-import-checkbox-row {
-  gap: 0.5rem;
-  min-block-size: max(34px, var(--target-size));
-  & :is(input, label) {
-    cursor: pointer;
-    margin: 0;
-  }
-}
 .iris-import-summary {
   --summary-accent: var(--success);
   gap: 0.4rem;

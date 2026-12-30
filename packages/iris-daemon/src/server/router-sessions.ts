@@ -132,7 +132,6 @@ export function createSessionMetaWriteRouter() {
           ...meta,
           pinned: input.pinned,
           archivedAt: input.pinned ? null : meta.archivedAt,
-          updatedAt: new Date().toISOString(),
         };
         await ctx.store.saveSessionMeta(updated);
         return updated;
@@ -153,7 +152,6 @@ export function createSessionMetaWriteRouter() {
           ...meta,
           archivedAt: input.archived ? now : null,
           pinned: input.archived ? false : meta.pinned,
-          updatedAt: now,
         };
         await ctx.store.saveSessionMeta(updated);
         return updated;

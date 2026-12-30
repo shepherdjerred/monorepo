@@ -44,6 +44,7 @@ const ChatGptConversationSchema = z.object({
   create_time: z.number().nullish(),
   update_time: z.number().nullish(),
   default_model_slug: z.string().nullish(),
+  is_archived: z.boolean().nullish(),
   mapping: z.record(z.string(), ChatGptNodeSchema).nullish(),
 });
 
@@ -328,6 +329,7 @@ function parseSingleConversation(
     ),
     createdAt,
     updatedAt,
+    archived: conv.is_archived === true,
     ...(modelId === undefined ? {} : { modelId }),
     messages: state.messages,
   };

@@ -12,6 +12,7 @@ import {
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
 import { readChatArchive } from "#src/import/archive-reader.ts";
 import type {
+  ImportArchiveMode,
   ImportedConversation,
   ImportedMessage,
   ImportFormat,
@@ -218,17 +219,37 @@ function indexExistingSessions(sessions: readonly SessionMeta[]): {
   return { seenExternalKeys, usedIds, usedSlugs };
 }
 
+export function resolveImportArchiveMode(input: {
+  readonly archivedMode?: ImportArchiveMode;
+  readonly archived?: boolean | "preserve";
+}): ImportArchiveMode {
+  if (input.archivedMode !== undefined) return input.archivedMode;
+  if (input.archived === true) return "archive_all";
+  if (input.archived === false) return "active_all";
+  return "preserve";
+}
+
+function resolveConversationArchived(
+  mode: ImportArchiveMode,
+  conversation: ImportedConversation,
+): boolean {
+  if (mode === "archive_all") return true;
+  if (mode === "active_all") return false;
+  return conversation.archived ?? false;
+}
+
 export async function importParsedConversations(input: {
   readonly store: FileSqliteSessionStore;
   readonly config: IrisDaemonConfig;
   readonly conversations: readonly ImportedConversation[];
   readonly format: ImportFormat;
   readonly dryRun?: boolean;
-  readonly archived?: boolean;
+  readonly archivedMode?: ImportArchiveMode;
+  readonly archived?: boolean | "preserve";
   readonly initialErrors?: readonly string[];
 }): Promise<ImportSummary> {
   const dryRun = input.dryRun ?? false;
-  const archived = input.archived ?? true;
+  const archiveMode = resolveImportArchiveMode(input);
   const { seenExternalKeys, usedIds, usedSlugs } = indexExistingSessions(
     input.store.listSessions(),
   );
@@ -280,7 +301,7 @@ export async function importParsedConversations(input: {
         messages,
         sessionId,
         slug,
-        archived,
+        archived: resolveConversationArchived(archiveMode, conversation),
         importedAt: now,
       });
       importedCount += 1;
@@ -312,7 +333,8 @@ export async function importChatArchiveFile(input: {
   readonly originalName?: string;
   readonly format?: ImportFormat;
   readonly dryRun?: boolean;
-  readonly archived?: boolean;
+  readonly archivedMode?: ImportArchiveMode;
+  readonly archived?: boolean | "preserve";
 }): Promise<ImportSummary> {
   const archive = await readChatArchive({
     filePath: input.filePath,
@@ -328,6 +350,9 @@ export async function importChatArchiveFile(input: {
     conversations: archive.conversations,
     format: archive.format,
     ...(input.dryRun === undefined ? {} : { dryRun: input.dryRun }),
+    ...(input.archivedMode === undefined
+      ? {}
+      : { archivedMode: input.archivedMode }),
     ...(input.archived === undefined ? {} : { archived: input.archived }),
     initialErrors: archive.errors,
   });

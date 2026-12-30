@@ -11,20 +11,23 @@ import { importChatArchiveFile } from "#src/import/import-runner.ts";
 import {
   ImportFormatSchema,
   ImportSummarySchema,
+  type ImportArchiveMode,
   type ImportFormat,
   type ImportSummary,
 } from "#src/import/import-types.ts";
 import { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
 export const IRIS_IMPORT_USAGE = [
-  "Usage: iris-import <path> [--format auto|chatgpt|claude|gemini] [--dry-run] [--unarchived] [--offline] [--json] [--iris-home <dir>]",
+  "Usage: iris-import <path> [--format auto|chatgpt|claude|gemini] [--dry-run] [--archived | --unarchived] [--offline] [--json] [--iris-home <dir>]",
   "",
   "Import ChatGPT, Claude Web, or Google Gemini chat history exports into Iris.",
   "",
   "Options:",
   "  --format <fmt>      Export format: auto (default), chatgpt, claude, or gemini",
   "  --dry-run           Parse and count conversations without writing to Iris",
-  "  --unarchived        Import conversations as active (default: archived)",
+  "  --archived          Force all imported conversations to be archived",
+  "  --unarchived        Force all imported conversations to be active",
+  "                      (default: preserve source archive state)",
   "  --offline           Write directly to the local store instead of POST /api/import",
   "  --json              Emit ImportSummary JSON to stdout",
   "  --iris-home <dir>   Override ~/.iris data directory",
@@ -36,7 +39,7 @@ export type ParsedImportArgs = {
   readonly inputPath: string;
   readonly format: ImportFormat;
   readonly dryRun: boolean;
-  readonly archived: boolean;
+  readonly archivedMode: ImportArchiveMode;
   readonly offline: boolean;
   readonly json: boolean;
   readonly irisHome?: string;
@@ -51,7 +54,7 @@ function makeErrorArgs(error: string): ParsedImportArgs {
     inputPath: "",
     format: "auto",
     dryRun: false,
-    archived: true,
+    archivedMode: "preserve",
     offline: false,
     json: false,
     error,
@@ -67,6 +70,7 @@ export function parseImportArgs(argv: readonly string[]): ParsedImportArgs {
       options: {
         format: { type: "string", default: "auto" },
         "dry-run": { type: "boolean", default: false },
+        archived: { type: "boolean", default: false },
         unarchived: { type: "boolean", default: false },
         offline: { type: "boolean", default: false },
         json: { type: "boolean", default: false },
@@ -88,6 +92,17 @@ export function parseImportArgs(argv: readonly string[]): ParsedImportArgs {
     return makeErrorArgs(`Invalid --format value: ${rawFormat}`);
   }
 
+  const forceArchived = parsed.values["archived"] === true;
+  const forceUnarchived = parsed.values["unarchived"] === true;
+  if (forceArchived && forceUnarchived) {
+    return makeErrorArgs("Cannot combine --archived and --unarchived");
+  }
+  const archivedMode: ImportArchiveMode = forceArchived
+    ? "archive_all"
+    : forceUnarchived
+      ? "active_all"
+      : "preserve";
+
   const rawHome =
     typeof parsed.values["iris-home"] === "string"
       ? parsed.values["iris-home"].trim()
@@ -101,11 +116,17 @@ export function parseImportArgs(argv: readonly string[]): ParsedImportArgs {
     inputPath: parsed.positionals[0] ?? "",
     format: formatResult.data,
     dryRun: parsed.values["dry-run"] === true,
-    archived: parsed.values["unarchived"] !== true,
+    archivedMode,
     offline: parsed.values["offline"] === true,
     json: parsed.values["json"] === true,
     ...(rawHome === undefined ? {} : { irisHome: rawHome }),
   };
+}
+
+function archiveModeToFormValue(mode: ImportArchiveMode): string {
+  if (mode === "archive_all") return "true";
+  if (mode === "active_all") return "false";
+  return "preserve";
 }
 
 function buildImportForm(args: ParsedImportArgs): FormData {
@@ -113,7 +134,7 @@ function buildImportForm(args: ParsedImportArgs): FormData {
   form.append("file", Bun.file(args.inputPath), path.basename(args.inputPath));
   form.append("format", args.format);
   form.append("dryRun", String(args.dryRun));
-  form.append("archived", String(args.archived));
+  form.append("archived", archiveModeToFormValue(args.archivedMode));
   return form;
 }
 
@@ -208,11 +229,17 @@ async function runOfflineImport(
       originalName: path.basename(args.inputPath),
       format: args.format,
       dryRun: args.dryRun,
-      archived: args.archived,
+      archivedMode: args.archivedMode,
     });
   } finally {
     store.close();
   }
+}
+
+function archiveModeTag(mode: ImportArchiveMode): string {
+  if (mode === "archive_all") return "archived";
+  if (mode === "active_all") return "active";
+  return "preserve";
 }
 
 function printSummary(summary: ImportSummary, args: ParsedImportArgs): void {
@@ -222,7 +249,7 @@ function printSummary(summary: ImportSummary, args: ParsedImportArgs): void {
   }
   const verb = summary.dryRun ? "Would import" : "Imported";
   const modeTags = [
-    args.archived ? "archived" : "active",
+    archiveModeTag(args.archivedMode),
     ...(summary.dryRun ? ["dry-run"] : []),
   ].join(", ");
   process.stdout.write(

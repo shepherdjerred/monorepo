@@ -139,7 +139,7 @@
     inset-inline: 0;
     top: var(--iris-vv-top, 0px);
     height: var(--iris-vvh, 100dvh);
-    overflow: hidden;
+    overflow: clip;
   }
 }
 

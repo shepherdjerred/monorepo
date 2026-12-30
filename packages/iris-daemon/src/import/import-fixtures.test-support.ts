@@ -1,3 +1,45 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
+import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
+import { ApprovalBroker } from "#src/node/approval-broker.ts";
+import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
+import { createIrisApp } from "#src/server/app.ts";
+import { FileSqliteSessionStore } from "#src/store/session-store.ts";
+
+export function createImportTestHarness() {
+  const dirs: string[] = [];
+  const makeTempDir = async (prefix = "iris-import-test-"): Promise<string> => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), prefix));
+    dirs.push(dir);
+    return dir;
+  };
+  const cleanup = async (): Promise<void> => {
+    while (dirs.length > 0) {
+      const dir = dirs.pop();
+      if (dir !== undefined) await rm(dir, { recursive: true, force: true });
+    }
+  };
+  const setupStore = async () => {
+    const irisHome = await makeTempDir("iris-home-");
+    const config = await loadDaemonConfig({ irisHome, fixtureMode: true });
+    await ensureIrisDirectories(config);
+    const store = new FileSqliteSessionStore(config);
+    await store.initialize();
+    return { config, store };
+  };
+  const setupApp = async () => {
+    const { config, store } = await setupStore();
+    const target = new LocalJobsSeatbeltTarget(config);
+    const runner = new FreeHandGatewayRunner({ config, store, target });
+    const broker = new ApprovalBroker({ config, store });
+    const app = createIrisApp({ config, store, runner, broker });
+    return { config, store, app };
+  };
+  return { makeTempDir, cleanup, setupStore, setupApp };
+}
+
 function crc32(data: Uint8Array): number {
   let crc = 0xff_ff_ff_ff;
   for (const byte of data) {
@@ -274,7 +316,7 @@ export const GEMINI_JSON_FIXTURE = [
   {
     header: "Gemini Apps",
     title: "Prompted Follow up on Raft",
-    time: "2025-10-15T14:15:00Z",
+    time: "2025-10-15T14:08:00Z",
     safeHtmlItem: [
       { html: "<p>It uses &quot;terms&quot; &amp; &#39;votes&#39;.</p>" },
     ],

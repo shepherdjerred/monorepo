@@ -10,7 +10,8 @@ import {
   type ParsedArchiveResult,
 } from "#src/import/import-types.ts";
 
-const CLUSTER_WINDOW_MS = 30 * 60 * 1000;
+const FALLBACK_CLUSTER_WINDOW_MS = 10 * 60 * 1000;
+const GEMINI_APP_URL_RE = /gemini\.google\.com\/app\/([a-f0-9]+)/iu;
 
 const GeminiSafeHtmlSchema = z.object({
   html: z.string().nullish(),
@@ -20,6 +21,11 @@ const GeminiSubtitleSchema = z.object({
   name: z.string().nullish(),
 });
 
+const GeminiDetailSchema = z.object({
+  name: z.string().nullish(),
+  url: z.string().nullish(),
+});
+
 const GeminiActivityRecordSchema = z.object({
   header: z.string().nullish(),
   title: z.string().nullish(),
@@ -27,6 +33,7 @@ const GeminiActivityRecordSchema = z.object({
   products: z.array(z.string()).nullish(),
   safeHtmlItem: z.array(GeminiSafeHtmlSchema).nullish(),
   subtitles: z.array(GeminiSubtitleSchema).nullish(),
+  details: z.array(GeminiDetailSchema).nullish(),
 });
 
 type GeminiActivityRecord = z.infer<typeof GeminiActivityRecordSchema>;
@@ -36,7 +43,35 @@ type GeminiTurnEntry = {
   readonly response: string;
   readonly createdAt: string;
   readonly timestampMs: number;
+  readonly chatId: string | null;
+  readonly automated: boolean;
 };
+
+function extractGeminiChatIdFromText(
+  raw: string | null | undefined,
+): string | null {
+  if (typeof raw !== "string" || raw === "") return null;
+  const match = GEMINI_APP_URL_RE.exec(raw);
+  return match?.[1] === undefined ? null : match[1].toLowerCase();
+}
+
+function extractGeminiChatId(record: GeminiActivityRecord): string | null {
+  for (const detail of record.details ?? []) {
+    const fromUrl = extractGeminiChatIdFromText(detail.url);
+    if (fromUrl !== null) return fromUrl;
+    const fromName = extractGeminiChatIdFromText(detail.name);
+    if (fromName !== null) return fromName;
+  }
+  return null;
+}
+
+export function isAutomatedScheduledPrompt(prompt: string): boolean {
+  const trimmed = prompt.trim();
+  return (
+    /^Live Prompt\s*<Automated scheduled action/iu.test(trimmed) ||
+    /Automated scheduled action execution:/iu.test(trimmed)
+  );
+}
 
 function decodeCodePoint(raw: string, radix: number): string {
   const code = Number.parseInt(raw, radix);
@@ -119,6 +154,10 @@ function extractResponseFromRecord(record: GeminiActivityRecord): string {
 
 function buildClusterConversation(
   cluster: readonly GeminiTurnEntry[],
+  options: {
+    readonly externalId?: string;
+    readonly archived: boolean;
+  },
 ): ImportedConversation {
   const first = cluster[0];
   const last = cluster.at(-1);
@@ -149,41 +188,90 @@ function buildClusterConversation(
       prevId = assistantId;
     }
   }
-  const externalId = `gemini-${sha256Hex(`${first.createdAt}\0${first.prompt}`).slice(0, 32)}`;
+  const externalId =
+    options.externalId ??
+    `gemini-${sha256Hex(`${first.createdAt}\0${first.prompt}`).slice(0, 32)}`;
   return {
     externalSource: "gemini",
     externalId,
     title: normalizeTitle(first.prompt, "Gemini Conversation"),
     createdAt: first.createdAt,
     updatedAt: last.createdAt,
+    archived: options.archived,
     messages,
   };
 }
 
-function clusterGeminiEntries(
+function compareGeminiEntries(a: GeminiTurnEntry, b: GeminiTurnEntry): number {
+  return a.timestampMs === b.timestampMs
+    ? a.prompt.localeCompare(b.prompt)
+    : a.timestampMs - b.timestampMs;
+}
+
+function clusterUntaggedEntries(
   entries: readonly GeminiTurnEntry[],
 ): readonly ImportedConversation[] {
-  if (entries.length === 0) return [];
-  const sorted = [...entries].sort((a, b) =>
-    a.timestampMs === b.timestampMs
-      ? a.prompt.localeCompare(b.prompt)
-      : a.timestampMs - b.timestampMs,
-  );
   const clusters: GeminiTurnEntry[][] = [];
-  for (const entry of sorted) {
+  for (const entry of [...entries].sort(compareGeminiEntries)) {
     const current = clusters.at(-1);
     const prev = current?.at(-1);
     if (
       current === undefined ||
       prev === undefined ||
-      entry.timestampMs - prev.timestampMs > CLUSTER_WINDOW_MS
+      entry.timestampMs - prev.timestampMs > FALLBACK_CLUSTER_WINDOW_MS
     ) {
       clusters.push([entry]);
     } else {
       current.push(entry);
     }
   }
-  return clusters.map((cluster) => buildClusterConversation(cluster));
+  return clusters.map((cluster) =>
+    buildClusterConversation(cluster, { archived: false }),
+  );
+}
+
+function clusterGeminiEntries(
+  entries: readonly GeminiTurnEntry[],
+): readonly ImportedConversation[] {
+  if (entries.length === 0) return [];
+  const automatedEntries: GeminiTurnEntry[] = [];
+  const byChatId = new Map<string, GeminiTurnEntry[]>();
+  const untaggedHuman: GeminiTurnEntry[] = [];
+
+  for (const entry of entries) {
+    if (entry.automated) {
+      automatedEntries.push(entry);
+    } else if (entry.chatId === null) {
+      untaggedHuman.push(entry);
+    } else {
+      const existing = byChatId.get(entry.chatId);
+      if (existing === undefined) byChatId.set(entry.chatId, [entry]);
+      else existing.push(entry);
+    }
+  }
+
+  const conversations: ImportedConversation[] = [
+    ...[...automatedEntries].sort(compareGeminiEntries).map((entry) =>
+      buildClusterConversation([entry], {
+        externalId: `gemini-auto-${sha256Hex(`${entry.createdAt}\0${entry.prompt}`).slice(0, 32)}`,
+        archived: true,
+      }),
+    ),
+    ...[...byChatId.entries()].map(([chatId, group]) =>
+      buildClusterConversation([...group].sort(compareGeminiEntries), {
+        externalId: `gemini-app-${chatId}`,
+        archived: false,
+      }),
+    ),
+    ...clusterUntaggedEntries(untaggedHuman),
+  ];
+
+  conversations.sort((a, b) =>
+    a.createdAt === b.createdAt
+      ? a.externalId.localeCompare(b.externalId)
+      : a.createdAt.localeCompare(b.createdAt),
+  );
+  return conversations;
 }
 
 export function parseGeminiActivityJson(
@@ -218,6 +306,8 @@ export function parseGeminiActivityJson(
       response,
       createdAt,
       timestampMs: Date.parse(createdAt),
+      chatId: extractGeminiChatId(record),
+      automated: isAutomatedScheduledPrompt(prompt),
     });
   }
 
@@ -280,6 +370,8 @@ function parseHtmlActivityCard(
     response,
     createdAt,
     timestampMs: Date.parse(createdAt),
+    chatId: extractGeminiChatIdFromText(cardHtml),
+    automated: isAutomatedScheduledPrompt(prompt),
   };
 }
 
