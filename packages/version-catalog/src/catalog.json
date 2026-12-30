@@ -556,7 +556,7 @@
         "datasource": "github-releases",
         "versioning": "semver"
       },
-      "value": "v0.4.8"
+      "value": "v1.0.1"
     },
     {
       "name": "kgelinas/Mysa_HA",
