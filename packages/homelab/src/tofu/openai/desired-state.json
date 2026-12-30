@@ -92,6 +92,10 @@
   "openai_projects": {
     "llm-gateway": {
       "name": "LLM gateway"
+    },
+    "misc": {
+      "project_id": "proj_2JVXsupL8Fuilnhtw8NVoKjv",
+      "name": "Default"
     }
   },
   "openai_service_accounts": {
