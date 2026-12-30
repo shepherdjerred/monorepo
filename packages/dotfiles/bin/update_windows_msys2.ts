@@ -2,6 +2,7 @@ import path from "node:path";
 
 const winPath = path.win32;
 const MSYS_ROOT = String.raw`C:\msys64`;
+const MSYS_BIN = winPath.join(MSYS_ROOT, "usr", "bin");
 
 export type Msys2Process = {
   readonly imageName: string;
@@ -247,63 +248,66 @@ async function queryPendingPacmanPackages(
   return parsePacmanQuOutput(queryResult.stdout);
 }
 
-async function shouldDeferPacmanCoreUpgrade(
+async function describePacmanCoreDeferral(
   deps: Msys2UpdateDeps,
   options: Msys2UpdateOptions,
-  bashExe: string,
   pendingPackages: readonly string[],
-): Promise<boolean> {
+): Promise<string | undefined> {
   if (options.allowMsys2Restart) {
-    return false;
+    return undefined;
   }
   const pendingCore = findPendingMsys2CorePackages(pendingPackages);
   if (pendingCore.length === 0) {
-    return false;
+    return undefined;
   }
   const activeProcesses = await deps.listMsys2Processes();
   if (activeProcesses.length === 0) {
-    return false;
+    return undefined;
   }
   const processSummary = activeProcesses
     .map((proc) => `${proc.imageName}:${proc.pid.toString()}`)
     .join(", ");
-  deps.log(
-    `[pacman] Deferring MSYS2 upgrade: pending core package(s) (${pendingCore.join(", ")}) require terminating MSYS2 while unrelated MSYS2 process(es) are active (${processSummary}). Close active MSYS2 shells and run "${bashExe} -lc 'pacman -Su --noconfirm'" (or re-run update with --allow-msys2-restart).`,
-  );
-  return true;
+  return `Deferring MSYS2 upgrade: pending core package(s) (${pendingCore.join(", ")}) require terminating MSYS2 while unrelated MSYS2 process(es) are active (${processSummary}). Close them and run update again (or re-run update with --allow-msys2-restart).`;
 }
 
 async function runPacmanUpgrade(
   deps: Msys2UpdateDeps,
   options: Msys2UpdateOptions,
   bashExe: string,
-): Promise<void> {
+  needsDiffutils: boolean,
+): Promise<string | undefined> {
   const syncCmd: Msys2Command = {
     executable: bashExe,
     args: ["-lc", "pacman -Sy --noconfirm"],
   };
   const upgradeCmd: Msys2Command = {
     executable: bashExe,
-    args: ["-lc", "pacman -Su --noconfirm"],
+    args: [
+      "-lc",
+      needsDiffutils
+        ? "pacman -Su --needed --noconfirm diffutils"
+        : "pacman -Su --noconfirm",
+    ],
   };
   if (options.dryRun) {
     deps.log(`[dry-run] ${syncCmd.executable} ${syncCmd.args.join(" ")}`);
     deps.log(`[dry-run] ${bashExe} -lc pacman -Qu`);
     deps.log(`[dry-run] ${upgradeCmd.executable} ${upgradeCmd.args.join(" ")}`);
-    return;
+    return undefined;
   }
 
   await deps.runCommand(syncCmd);
   const pendingPackages = await queryPendingPacmanPackages(deps, bashExe);
-  if (pendingPackages.length === 0) {
+  if (!needsDiffutils && pendingPackages.length === 0) {
     deps.log("[pacman] All MSYS2 packages are up to date.");
-    return;
+    return undefined;
   }
-  if (
-    await shouldDeferPacmanCoreUpgrade(deps, options, bashExe, pendingPackages)
-  ) {
-    return;
-  }
+  const deferral = await describePacmanCoreDeferral(
+    deps,
+    options,
+    pendingPackages,
+  );
+  if (deferral !== undefined) return deferral;
 
   const firstPass = await deps.captureCommand(upgradeCmd);
   if (firstPass.stdout.trim().length > 0)
@@ -319,29 +323,69 @@ async function runPacmanUpgrade(
     );
   }
   if (needsSecondPass) await deps.runCommand(upgradeCmd);
+  return undefined;
+}
+
+async function runFishCommands(
+  deps: Msys2UpdateDeps,
+  options: Msys2UpdateOptions,
+  fishExe: string,
+  commands: readonly string[],
+): Promise<string[]> {
+  const results = await Promise.allSettled(
+    commands.map((command) =>
+      runOrLogMsys2(deps, options, {
+        executable: fishExe,
+        args: ["-c", command],
+      }),
+    ),
+  );
+  const failures: string[] = [];
+  for (const result of results) {
+    if (result.status === "rejected") {
+      failures.push(
+        result.reason instanceof Error
+          ? result.reason.message
+          : String(result.reason),
+      );
+    }
+  }
+  return failures;
 }
 
 export async function updateMsys2AndFish(
   deps: Msys2UpdateDeps,
   options: Msys2UpdateOptions,
-): Promise<void> {
-  const bashExe = winPath.join(MSYS_ROOT, "usr", "bin", "bash.exe");
-  const fishExe = winPath.join(MSYS_ROOT, "usr", "bin", "fish.exe");
+): Promise<{ pending: readonly string[]; failures: readonly string[] }> {
+  const bashExe = winPath.join(MSYS_BIN, "bash.exe");
+  const fishExe = winPath.join(MSYS_BIN, "fish.exe");
+  const cmpExe = winPath.join(MSYS_BIN, "cmp.exe");
+  const hasFish = await deps.fileExists(fishExe);
+  const needsDiffutils = hasFish && !(await deps.fileExists(cmpExe));
+  const pending: string[] = [];
 
   if (await deps.fileExists(bashExe)) {
-    await runPacmanUpgrade(deps, options, bashExe);
+    const deferral = await runPacmanUpgrade(
+      deps,
+      options,
+      bashExe,
+      needsDiffutils,
+    );
+    if (deferral !== undefined) pending.push(deferral);
   }
 
-  if (await deps.fileExists(fishExe)) {
-    await Promise.all([
-      runOrLogMsys2(deps, options, {
-        executable: fishExe,
-        args: ["-c", "fisher update"],
-      }),
-      runOrLogMsys2(deps, options, {
-        executable: fishExe,
-        args: ["-c", "fish_update_completions"],
-      }),
-    ]);
+  const failures: string[] = [];
+  if (!hasFish) return { pending, failures };
+  const fishCommands = ["fish_update_completions"];
+  if (options.dryRun || (await deps.fileExists(cmpExe))) {
+    fishCommands.unshift("fisher update");
+  } else {
+    const missing = "Fisher update requires MSYS2 diffutils (cmp.exe).";
+    if (pending.length > 0) pending.push(missing);
+    else failures.push(missing);
   }
+  failures.push(
+    ...(await runFishCommands(deps, options, fishExe, fishCommands)),
+  );
+  return { pending, failures };
 }

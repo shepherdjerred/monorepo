@@ -17,6 +17,15 @@ This pulls the source, regenerates the chezmoi config using the recorded machine
 profile, and applies once. Local file conflicts still prompt for a decision;
 the command does not force-overwrite changes. A failed apply stops maintenance.
 
+On macOS the updater refreshes Toolkit from the configured checkout when its
+installed build differs, then upgrades Toolkit's browser runtime. The final
+`~/.local/bin/update-status` report lists pending Homebrew and Apple software
+updates and compares Tailscale's installed client with its running daemon. The
+report also runs on its own, including on `assistant-host`. It makes no package,
+service, or OS changes. Pending items are reported without a failure exit;
+failed checks exit nonzero. OS installs, reboots, and daemon restarts are
+separate operations.
+
 The managed Brewfiles define packages for multiple machine profiles. To
 inspect a workstation's installed packages, run `~/bin/write_brewfile.sh`
 and save its output to a temporary file. Review the diff against

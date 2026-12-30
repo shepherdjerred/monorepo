@@ -1,64 +1,14 @@
 #!/usr/bin/env bun
 
-export type Command = {
-  readonly executable: string;
-  readonly args: readonly string[];
-};
+import { homedir } from "node:os";
+import path from "node:path";
 
-export type RunCommand = (command: Command) => Promise<void>;
+import { run, type Command, type RunCommand } from "./update-command.ts";
 
-const isLinux = process.platform === "linux";
-
-export async function run({ executable, args }: Command): Promise<void> {
-  const prefix = `[${executable} ${args.join(" ")}]`;
-
-  // Prompts such as chezmoi's "changed since chezmoi last wrote it" read
-  // stdin. Piping only stdout leaves that prompt on screen and drops
-  // keystrokes. Inherit stdin and keep the console attached.
-  // Chezmoi's conflict prompt needs the console attached. Hiding the window
-  // swallows that prompt, so this spawn is exempt from windowsHide.
-  // oxlint-disable-next-line custom-rules/require-windows-hide
-  const proc = Bun.spawn([executable, ...args], {
-    stdin: "inherit",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-
-  await Promise.all([
-    pipeThrough(prefix, proc.stdout, Bun.stdout),
-    pipeThrough(prefix, proc.stderr, Bun.stderr),
-  ]);
-
-  const exitCode = await proc.exited;
-  if (exitCode !== 0) {
-    throw new Error(`${prefix} exited with code ${exitCode.toString()}`);
-  }
-}
-
-async function pipeThrough(
-  prefix: string,
-  readable: ReadableStream<Uint8Array>,
-  writable: typeof Bun.stdout,
-) {
-  const decoder = new TextDecoder();
-  for await (const chunk of readable) {
-    const text = decoder.decode(chunk);
-    await writable.write(new TextEncoder().encode(`${prefix} ${text}`));
-  }
-}
-
-// Sequential commands (must run in order)
-const sequentialCommands: Command[] = [
-  // Regenerate config from the pulled template before applying, retaining the
-  // machine profile recorded by init.
-  { executable: "chezmoi", args: ["update", "--init"] },
-  ...(isLinux
-    ? [
-        { executable: "sudo", args: ["apt", "update"] },
-        { executable: "sudo", args: ["apt", "upgrade", "-y"] },
-        { executable: "sudo", args: ["apt", "autoremove", "-y"] },
-      ]
-    : []),
+const aptCommands: Command[] = [
+  { executable: "sudo", args: ["apt", "update"] },
+  { executable: "sudo", args: ["apt", "upgrade", "-y"] },
+  { executable: "sudo", args: ["apt", "autoremove", "-y"] },
 ];
 
 // Parallel commands (can run concurrently)
@@ -67,7 +17,6 @@ const parallelCommands: Command[] = [
   { executable: "fish", args: ["-c", "fisher update"] },
   { executable: "fish", args: ["-c", "fish_update_completions"] },
   { executable: "nvim", args: ["--headless", "+Lazy! sync", "+qa"] },
-  { executable: "toolkit", args: ["browser", "upgrade"] },
 ];
 
 // Sequential command chains (each array runs in order)
@@ -76,17 +25,94 @@ async function updateBrew(runCommand: RunCommand): Promise<void> {
   await runCommand({ executable: "brew", args: ["upgrade"] });
 }
 
-export async function main(runCommand: RunCommand = run): Promise<void> {
-  // Run sequential commands first
-  for (const cmd of sequentialCommands) {
-    await runCommand(cmd);
+async function chezmoiSource(): Promise<string> {
+  const proc = Bun.spawn(["chezmoi", "source-path"], {
+    stdout: "pipe",
+    stderr: "inherit",
+    windowsHide: true,
+  });
+  const output = await proc.stdout.text();
+  const source = output.trim();
+  const exitCode = await proc.exited;
+  if (exitCode !== 0 || !path.isAbsolute(source)) {
+    throw new Error(
+      "chezmoi source-path did not return an absolute source directory",
+    );
+  }
+  return source;
+}
+
+export async function main(
+  runCommand: RunCommand = run,
+  platform = process.platform,
+  sourcePath: () => Promise<string> = chezmoiSource,
+): Promise<void> {
+  // Regenerate configuration from the pulled template with the recorded profile.
+  await runCommand({ executable: "chezmoi", args: ["update", "--init"] });
+  if (platform === "linux") {
+    for (const command of aptCommands) await runCommand(command);
   }
 
-  // Run parallel commands (including chains that are internally sequential)
-  await Promise.all([
-    ...parallelCommands.map((command) => runCommand(command)),
-    updateBrew(runCommand),
+  const darwin = platform === "darwin";
+  const completed = ["dotfiles", ...(platform === "linux" ? ["APT"] : [])];
+  async function complete(label: string, work: Promise<void>): Promise<void> {
+    await work;
+    completed.push(label);
+  }
+  const results = await Promise.allSettled([
+    ...parallelCommands.map((command) =>
+      complete(
+        [command.executable, ...command.args].join(" "),
+        runCommand(command),
+      ),
+    ),
+    complete("Homebrew", updateBrew(runCommand)),
+    ...(darwin
+      ? []
+      : [
+          complete(
+            "Toolkit browser",
+            runCommand({ executable: "toolkit", args: ["browser", "upgrade"] }),
+          ),
+        ]),
   ]);
+  const failures = results.flatMap((result): unknown[] =>
+    result.status === "rejected" ? [result.reason] : [],
+  );
+
+  if (darwin) {
+    const localBin = path.join(homedir(), ".local", "bin");
+    try {
+      await runCommand({
+        executable: "bun",
+        args: ["run", "install:local", "--if-stale"],
+        cwd: path.resolve(await sourcePath(), "..", "toolkit"),
+      });
+      completed.push("Toolkit build check");
+      await complete(
+        "Toolkit browser",
+        runCommand({
+          executable: path.join(localBin, "toolkit"),
+          args: ["browser", "upgrade"],
+        }),
+      );
+    } catch (error) {
+      failures.push(error);
+    }
+    try {
+      await runCommand({
+        executable: path.join(localBin, "update-status"),
+        args: [],
+      });
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+
+  console.log(`[update] Completed: ${completed.toSorted().join(", ")}`);
+  if (failures.length > 0) {
+    throw new AggregateError(failures, failures.map(String).join("\n"));
+  }
 }
 
 if (import.meta.main) await main();

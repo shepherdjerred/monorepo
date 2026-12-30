@@ -1,12 +1,11 @@
 #!/usr/bin/env bun
 
 import path from "node:path";
+import { run, type Command } from "./update-command.ts";
 import {
   defaultDeps,
   parseCliArgs,
   openUpdateTranscript,
-  run,
-  type Command,
   type UpdateDeps,
   type UpdateOptions,
 } from "./update_windows_core.ts";
@@ -21,6 +20,35 @@ import { updateWingetPackages } from "./update_windows_winget.ts";
 import { updateMsys2AndFish } from "./update_windows_msys2.ts";
 
 const winPath = path.win32;
+
+type UpdateSummary = {
+  completed: string[];
+  pending: string[];
+  failures: string[];
+};
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function printSummary(
+  summary: UpdateSummary,
+  options: UpdateOptions,
+  log: UpdateDeps["log"],
+): void {
+  log(options.dryRun ? "\nUpdate dry-run summary" : "\nUpdate summary");
+  const sections = [
+    [options.dryRun ? "Planned" : "Completed", summary.completed],
+    ["Pending", summary.pending],
+    ["Failed", summary.failures],
+  ] as const;
+  for (const [label, entries] of sections) {
+    if (entries.length === 0) log(`  ${label}: none`);
+    else {
+      for (const entry of entries) log(`  ${label}: ${entry}`);
+    }
+  }
+}
 
 async function resolveSourceDir(
   deps: UpdateDeps,
@@ -45,12 +73,13 @@ async function runOrLog(
   deps: UpdateDeps,
   options: UpdateOptions,
   command: Command,
-): Promise<void> {
+): Promise<undefined> {
   if (options.dryRun) {
     deps.log(`[dry-run] ${command.executable} ${command.args.join(" ")}`);
-    return;
+    return undefined;
   }
   await deps.runCommand(command);
+  return undefined;
 }
 
 async function collectAgentCliCommands(
@@ -95,37 +124,53 @@ async function hasNvimInitConfig(deps: UpdateDeps): Promise<boolean> {
 async function runParallelMaintenance(
   deps: UpdateDeps,
   options: UpdateOptions,
-  sourceDir: string,
-  manifest: PackagesManifest,
+  { sourceDir, manifest }: { sourceDir: string; manifest: PackagesManifest },
+  summary: UpdateSummary,
 ): Promise<void> {
-  const tasks: Promise<void>[] = [
-    runOrLog(deps, options, { executable: "mise", args: ["upgrade"] }),
-    updateMsys2AndFish(deps, options),
+  type MaintenanceTask = {
+    label: string;
+    run: () => Promise<
+      Awaited<ReturnType<typeof updateMsys2AndFish>> | undefined
+    >;
+  };
+  const tasks: MaintenanceTask[] = [
+    {
+      label: "mise tools",
+      run: () =>
+        runOrLog(deps, options, { executable: "mise", args: ["upgrade"] }),
+    },
+    { label: "MSYS2 and Fish", run: () => updateMsys2AndFish(deps, options) },
   ];
 
   const agentCommands = await collectAgentCliCommands(deps, manifest);
   for (const command of agentCommands) {
-    tasks.push(runOrLog(deps, options, command));
+    tasks.push({
+      label: `${winPath.basename(command.executable)} update`,
+      run: () => runOrLog(deps, options, command),
+    });
   }
 
   if (await hasNvimInitConfig(deps)) {
-    tasks.push(
-      runOrLog(deps, options, {
-        executable: "nvim",
-        args: ["--headless", "+Lazy! sync", "+qa"],
-      }),
-    );
+    tasks.push({
+      label: "Neovim plugins",
+      run: () =>
+        runOrLog(deps, options, {
+          executable: "nvim",
+          args: ["--headless", "+Lazy! sync", "+qa"],
+        }),
+    });
   }
 
   if (!options.skipToolkit) {
     const monorepoRoot = winPath.resolve(sourceDir, "..", "..");
     const toolkitDir = winPath.join(monorepoRoot, "packages", "toolkit");
     if (await deps.fileExists(winPath.join(toolkitDir, "package.json"))) {
-      tasks.push(
-        (async () => {
+      tasks.push({
+        label: "Toolkit and browser tools",
+        run: async (): Promise<undefined> => {
           await runOrLog(deps, options, {
             executable: "bun",
-            args: ["run", "install:local"],
+            args: ["run", "install:local", "--if-stale"],
             cwd: toolkitDir,
           });
           await runOrLog(deps, options, {
@@ -137,33 +182,44 @@ async function runParallelMaintenance(
             ),
             args: ["browser", "upgrade"],
           });
-        })(),
-      );
+        },
+      });
+    } else {
+      summary.pending.push(`Toolkit source unavailable at ${toolkitDir}`);
     }
   }
 
   if (options.wsl) {
-    tasks.push(
-      runOrLog(deps, options, {
-        executable: "wsl",
-        args: ["-d", "Ubuntu-24.04", "--", "bash", "-lc", "~/bin/update.ts"],
-      }),
-    );
+    tasks.push({
+      label: "WSL Ubuntu-24.04",
+      run: () =>
+        runOrLog(deps, options, {
+          executable: "wsl",
+          args: ["-d", "Ubuntu-24.04", "--", "bash", "-lc", "~/bin/update.ts"],
+        }),
+    });
   }
 
-  const results = await Promise.allSettled(tasks);
-  const failures: string[] = [];
-  for (const result of results) {
-    if (result.status === "rejected") {
-      failures.push(
-        result.reason instanceof Error
-          ? result.reason.message
-          : String(result.reason),
-      );
+  const results = await Promise.all(
+    tasks.map(async ({ label, run: runTask }) => {
+      try {
+        const outcome = await runTask();
+        return {
+          label,
+          pending: outcome?.pending ?? [],
+          failures: outcome?.failures ?? [],
+        };
+      } catch (error) {
+        return { label, pending: [], failures: [describeError(error)] };
+      }
+    }),
+  );
+  for (const { label, pending, failures } of results) {
+    summary.pending.push(...pending);
+    summary.failures.push(...failures.map((reason) => `${label}: ${reason}`));
+    if (pending.length === 0 && failures.length === 0) {
+      summary.completed.push(label);
     }
-  }
-  if (failures.length > 0) {
-    throw new Error(failures.join("\n"));
   }
 }
 
@@ -181,10 +237,9 @@ async function reportWingetDrift(
       args: ["export", "-o", exportPath, "--accept-source-agreements"],
     });
     if (!(await deps.fileExists(exportPath))) {
-      deps.log(
-        `[drift] winget export did not produce output (exit ${exportResult.exitCode.toString()})`,
+      throw new Error(
+        `WinGet drift check did not produce output (exit ${exportResult.exitCode.toString()})`,
       );
-      return;
     }
     const rawFile = await deps.readTextFile(exportPath);
     const raw = rawFile.replace(/^\u{FEFF}/u, "");
@@ -219,35 +274,61 @@ export async function main(
     captureUnelevated: merged.captureUnelevated ?? unelevated.captureUnelevated,
   };
 
-  // Phase 1: Pull and apply dotfiles first (fail-fast before package upgrades).
-  if (!options.skipChezmoi) {
-    await runOrLog(deps, options, {
-      executable: "chezmoi",
-      args: ["update", "--init"],
-    });
-  }
+  const summary: UpdateSummary = { completed: [], pending: [], failures: [] };
+  try {
+    // Fail before package upgrades if the dotfiles update cannot apply.
+    if (!options.skipChezmoi) {
+      await runOrLog(deps, options, {
+        executable: "chezmoi",
+        args: ["update", "--init"],
+      });
+      summary.completed.push("Dotfiles");
+    }
 
-  const sourceDir = await resolveSourceDir(deps, options);
-  const manifestPath = winPath.join(sourceDir, ".chezmoidata", "packages.yaml");
-  const manifest = parsePackagesManifest(await deps.readTextFile(manifestPath));
-
-  // Phase 2: Targeted non-game winget upgrades + portable CLI shim refresh.
-  const wingetFailures = options.skipWinget
-    ? []
-    : await updateWingetPackages(deps, options, sourceDir, manifest);
-
-  // Phase 3: Parallel maintenance across mise, MSYS2/fish, agent CLIs, toolkit, optional WSL.
-  await runParallelMaintenance(deps, options, sourceDir, manifest);
-
-  // Phase 4: Read-only winget drift summary.
-  if (!options.skipWinget) {
-    await reportWingetDrift(deps, manifest);
-  }
-
-  if (wingetFailures.length > 0) {
-    throw new Error(
-      `Winget upgrades failed for ${wingetFailures.length.toString()} package(s):\n${wingetFailures.join("\n")}`,
+    const sourceDir = await resolveSourceDir(deps, options);
+    const manifestPath = winPath.join(
+      sourceDir,
+      ".chezmoidata",
+      "packages.yaml",
     );
+    const manifest = parsePackagesManifest(
+      await deps.readTextFile(manifestPath),
+    );
+
+    if (!options.skipWinget) {
+      const winget = await updateWingetPackages(
+        deps,
+        options,
+        sourceDir,
+        manifest,
+      );
+      summary.pending.push(...winget.pending);
+      if (winget.failures.length > 0) {
+        summary.failures.push(
+          `Winget upgrades failed for ${winget.failures.length.toString()} package(s):\n${winget.failures.join("\n")}`,
+        );
+      } else if (winget.pending.length === 0) {
+        summary.completed.push("WinGet packages");
+      }
+    }
+
+    await runParallelMaintenance(
+      deps,
+      options,
+      { sourceDir, manifest },
+      summary,
+    );
+
+    if (!options.skipWinget) {
+      await reportWingetDrift(deps, manifest);
+      summary.completed.push("WinGet drift check");
+    }
+  } catch (error) {
+    summary.failures.push(describeError(error));
+  }
+  printSummary(summary, options, deps.log);
+  if (summary.failures.length > 0) {
+    throw new Error(summary.failures.join("\n"));
   }
 }
 

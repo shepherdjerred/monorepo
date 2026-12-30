@@ -28,23 +28,32 @@ import {
   syncTurboShimHardlink,
   windowsTurboShimPath,
 } from "./install-core.ts";
+import { verifySignedToolkit } from "./install-signed.ts";
 import {
-  signedArtifactArgument,
-  verifySignedToolkit,
-} from "./install-signed.ts";
+  assertInstallSourceUnchanged,
+  installedStampMatches,
+  parseInstallMode,
+  verifiedInstallStamp,
+} from "./install-source.ts";
 
 const makeTempDir = useTempDirectories("toolkit-install-test-");
 
-test("signed artifact mode is explicit and Mac-only", () => {
-  expect(signedArtifactArgument([], "win32")).toBeUndefined();
+test("install modes are mutually exclusive and signed artifacts are Mac-only", () => {
+  expect(parseInstallMode([], "win32")).toEqual({ kind: "build" });
+  expect(parseInstallMode(["--if-stale"], "win32")).toEqual({
+    kind: "if-stale",
+  });
+  expect(parseInstallMode(["--preview"], "darwin")).toEqual({
+    kind: "preview",
+  });
   expect(
-    signedArtifactArgument(["--from-signed-artifact", "/toolkit"], "darwin"),
-  ).toBe("/toolkit");
+    parseInstallMode(["--from-signed-artifact", "/toolkit"], "darwin"),
+  ).toEqual({ kind: "signed-artifact", file: "/toolkit" });
+  expect(() => parseInstallMode(["--preview", "--if-stale"], "darwin")).toThrow(
+    "Usage:",
+  );
   expect(() =>
-    signedArtifactArgument(["--from-signed-artifact"], "darwin"),
-  ).toThrow("Usage:");
-  expect(() =>
-    signedArtifactArgument(["--from-signed-artifact", "/toolkit"], "win32"),
+    parseInstallMode(["--from-signed-artifact", "/toolkit"], "win32"),
   ).toThrow("requires macOS");
 });
 
@@ -53,6 +62,92 @@ const testStamp = {
   inputDigest: "git-input-tree-digest",
   builtAt: "2026-12-28T00:00:00Z",
 };
+
+test("rebuild is skipped only for the same committed revision and input digest", () => {
+  const version = {
+    exitCode: 0,
+    stderr: "",
+    stdout: JSON.stringify(testStamp),
+  };
+  expect(installedStampMatches(version, testStamp)).toBe(true);
+  expect(
+    installedStampMatches(version, { ...testStamp, commit: "older" }),
+  ).toBe(false);
+  expect(
+    installedStampMatches(version, { ...testStamp, inputDigest: "older" }),
+  ).toBe(false);
+  expect(installedStampMatches({ ...version, exitCode: 1 }, testStamp)).toBe(
+    false,
+  );
+  expect(
+    installedStampMatches(
+      { ...version, stdout: '{"version":"0.1.0"}' },
+      testStamp,
+    ),
+  ).toBe(false);
+  expect(
+    installedStampMatches({ ...version, stdout: "toolkit 0.1.0" }, testStamp),
+  ).toBe(false);
+  const preview = buildSteps("/Users/test", "darwin", null);
+  expect(preview[0]?.argv).not.toContain("--define");
+});
+
+test("refuses to stamp the current HEAD over an older index or changed source", async () => {
+  const root = await makeTempDir();
+  const git = (args: readonly string[]): string => {
+    const result = Bun.spawnSync(["git", ...args], {
+      cwd: root,
+      windowsHide: true,
+    });
+    expect(result.exitCode, result.stderr.toString()).toBe(0);
+    return result.stdout.toString().trim();
+  };
+  git(["init", "-q"]);
+  git(["config", "user.email", "toolkit-test@example.com"]);
+  git(["config", "user.name", "Toolkit test"]);
+  const source = path.join(root, "packages", "toolkit", "src", "entry.ts");
+  await Bun.write(source, "export const version = 1;\n");
+  git(["add", "."]);
+  git(["commit", "-qm", "First"]);
+  const old = verifiedInstallStamp(root);
+  await Bun.write(source, "export const version = 2;\n");
+  expect(() => verifiedInstallStamp(root)).toThrow("does not match");
+  git(["add", "."]);
+  git(["commit", "-qm", "Second"]);
+  const newer = verifiedInstallStamp(root);
+  expect(() => assertInstallSourceUnchanged(root, old)).toThrow(
+    "changed during installation",
+  );
+
+  git(["checkout", "--detach", "-q", old.commit]);
+  git(["update-ref", "HEAD", newer.commit]);
+  expect(() => verifiedInstallStamp(root)).toThrow("does not match");
+  expect(() => assertInstallSourceUnchanged(root, newer)).toThrow(
+    "does not match",
+  );
+});
+
+test.each(["darwin", "win32"] as const)(
+  "keeps the installed %s binary when the source changes before the swap",
+  async (platform) => {
+    const root = await makeTempDir();
+    const source = path.join(root, "new");
+    const destination = path.join(root, "installed");
+    await writeFile(source, "new");
+    await writeFile(destination, "previous");
+
+    await expect(
+      installBinary(source, destination, platform, {
+        beforeReplace: () => {
+          throw new Error("source changed");
+        },
+      }),
+    ).rejects.toThrow("source changed");
+    expect(await readFile(destination, "utf8")).toBe("previous");
+    const entries = await readdir(root);
+    expect(entries.toSorted()).toEqual(["installed", "new"]);
+  },
+);
 
 test("verified artifact is executed only after signature and architecture checks pass", async () => {
   const invocations: (readonly string[])[] = [];

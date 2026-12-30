@@ -24,8 +24,12 @@ export type PlannedWingetUpgrade = {
 
 export type WingetUpgradePlan = {
   readonly upgrades: readonly PlannedWingetUpgrade[];
-  readonly notices: readonly string[];
-  readonly reportUpToDate: boolean;
+  readonly machineHandoff: readonly string[];
+};
+
+type WingetUpdateResult = {
+  readonly failures: readonly string[];
+  readonly pending: readonly string[];
 };
 
 const WINGET_UPGRADE_ALLOWED_EXIT_CODES: readonly number[] = [
@@ -93,7 +97,6 @@ async function queryWingetUpgradeIds(
 
 export function planWingetUpgrades(input: {
   elevated: boolean;
-  includeMachine: boolean;
   includeExcluded: boolean;
   manifest: PackagesManifest;
   userIds: readonly string[];
@@ -109,21 +112,13 @@ export function planWingetUpgrades(input: {
     input.manifest,
     input.includeExcluded,
   );
-  const upgradeMachineHere = input.includeMachine || input.elevated;
-  const notices: string[] = [];
-  if (!upgradeMachineHere && machineSelected.length > 0) {
-    notices.push(
-      `[winget] ${machineSelected.length.toString()} machine-scope package(s) require Administrator (run 'update' elevated or pass --include-machine): ${machineSelected.join(", ")}`,
-    );
-  }
-
   const upgrades: PlannedWingetUpgrade[] = [
     ...userSelected.map((id) => ({
       id,
       scope: "user" as const,
       unelevated: input.elevated,
     })),
-    ...(upgradeMachineHere
+    ...(input.elevated
       ? machineSelected.map((id) => ({
           id,
           scope: "machine" as const,
@@ -134,8 +129,7 @@ export function planWingetUpgrades(input: {
 
   return {
     upgrades,
-    notices,
-    reportUpToDate: upgrades.length === 0,
+    machineHandoff: input.elevated ? [] : machineSelected,
   };
 }
 
@@ -211,24 +205,35 @@ async function queryUserScopeIds(
 async function runPlannedUpgrades(
   deps: UpdateDeps,
   options: UpdateOptions,
-  sourceDir: string,
   upgrades: readonly PlannedWingetUpgrade[],
-): Promise<string[]> {
-  const shimmedLower = new Set(
-    SHIMMED_WINGET_PACKAGES.map((id) => id.toLowerCase()),
-  );
-  let upgradedShimmed = false;
+): Promise<{
+  readonly failures: readonly string[];
+  readonly attempted: readonly string[];
+}> {
+  const attempted: string[] = [];
   const failures: string[] = [];
   for (const item of upgrades) {
     const failure = await upgradeSingleWingetPackage(deps, options, item);
-    if (failure === undefined && shimmedLower.has(item.id.toLowerCase())) {
-      upgradedShimmed = true;
-    } else if (failure !== undefined) {
+    if (failure === undefined) {
+      attempted.push(item.id);
+    } else {
       failures.push(failure);
     }
   }
-  if (!upgradedShimmed) {
-    return failures;
+  return { failures, attempted };
+}
+
+async function refreshWingetShims(
+  deps: UpdateDeps,
+  options: UpdateOptions,
+  sourceDir: string,
+  attempted: readonly string[],
+): Promise<void> {
+  const shimmedLower = new Set(
+    SHIMMED_WINGET_PACKAGES.map((id) => id.toLowerCase()),
+  );
+  if (!attempted.some((id) => shimmedLower.has(id.toLowerCase()))) {
+    return;
   }
   const applyArgs =
     options.sourceDir === undefined
@@ -238,7 +243,53 @@ async function runPlannedUpgrades(
     executable: "chezmoi",
     args: applyArgs,
   });
-  return failures;
+}
+
+async function handOffMachineUpgrades(
+  deps: UpdateDeps,
+  options: UpdateOptions,
+  packageIds: readonly string[],
+): Promise<WingetUpdateResult & { readonly attempted: readonly string[] }> {
+  if (packageIds.length === 0) {
+    return { failures: [], pending: [], attempted: [] };
+  }
+  const packages = packageIds.join(", ");
+  if (options.dryRun) {
+    deps.log(
+      `[dry-run] One Administrator approval and machine-scope upgrade pass for: ${packages}`,
+    );
+    return { failures: [], pending: [], attempted: packageIds };
+  }
+
+  try {
+    if (deps.runElevatedWinget === undefined) {
+      throw new Error("Administrator WinGet runner is not configured");
+    }
+    const result = await deps.runElevatedWinget({
+      packageIds,
+      homeDir: deps.homeDir(),
+      log: deps.log,
+    });
+    if (result.kind === "pending") {
+      const reason =
+        result.reason === "cancelled"
+          ? "Administrator approval was cancelled"
+          : "no interactive desktop session is available for Administrator approval";
+      return {
+        failures: [],
+        pending: [`Machine-scope WinGet upgrades (${packages}): ${reason}.`],
+        attempted: [],
+      };
+    }
+    return { failures: result.failures, pending: [], attempted: packageIds };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return {
+      failures: [`Machine-scope WinGet upgrades (${packages}): ${detail}`],
+      pending: [],
+      attempted: [],
+    };
+  }
 }
 
 export async function updateWingetPackages(
@@ -246,40 +297,52 @@ export async function updateWingetPackages(
   options: UpdateOptions,
   sourceDir: string,
   manifest: PackagesManifest,
-): Promise<string[]> {
+): Promise<WingetUpdateResult> {
   const elevated = await deps.isElevated();
   const machineQuery = await queryWingetUpgradeIds(deps, "machine", false);
   const userQuery = await queryUserScopeIds(deps, elevated);
   const plan = planWingetUpgrades({
     elevated,
-    includeMachine: options.includeMachine,
     includeExcluded: options.all,
     manifest,
     userIds: userQuery.ids,
     machineIds: machineQuery.ids,
   });
-  for (const notice of plan.notices) {
-    deps.log(notice);
-  }
-  if (plan.upgrades.length === 0) {
-    if (plan.reportUpToDate && userQuery.failures.length === 0) {
+  if (plan.upgrades.length === 0 && plan.machineHandoff.length === 0) {
+    if (userQuery.failures.length === 0) {
       deps.log(
         "[winget] All managed non-game packages in scope are up to date.",
       );
     }
-    return userQuery.failures;
+    return { failures: userQuery.failures, pending: [] };
   }
   if (plan.upgrades.some((item) => item.unelevated)) {
     deps.log("[winget] Running user-scope upgrades with the non-admin token.");
   }
-  deps.log(
-    `[winget] Upgrading ${plan.upgrades.length.toString()} managed package(s): ${plan.upgrades.map((item) => item.id).join(", ")}`,
-  );
-  const failures = await runPlannedUpgrades(
+  if (plan.upgrades.length > 0) {
+    deps.log(
+      `[winget] Upgrading ${plan.upgrades.length.toString()} managed package(s): ${plan.upgrades.map((item) => item.id).join(", ")}`,
+    );
+  }
+  const inline = await runPlannedUpgrades(deps, options, plan.upgrades);
+  const machine = await handOffMachineUpgrades(
     deps,
     options,
-    sourceDir,
-    plan.upgrades,
+    plan.machineHandoff,
   );
-  return [...userQuery.failures, ...failures];
+  const failures = [
+    ...userQuery.failures,
+    ...inline.failures,
+    ...machine.failures,
+  ];
+  try {
+    await refreshWingetShims(deps, options, sourceDir, [
+      ...inline.attempted,
+      ...machine.attempted,
+    ]);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    failures.push(`Could not refresh WinGet shims: ${detail}`);
+  }
+  return { failures, pending: machine.pending };
 }

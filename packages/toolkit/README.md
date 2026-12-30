@@ -32,6 +32,13 @@ bun run build
 bun run install:local
 ```
 
+A stamped install requires a clean checkout. It verifies that the worktree
+and index match the revision before compilation and before replacing the
+installed binary. The device updaters use `bun run install:local --if-stale`
+to skip a matching installation and run a frozen workspace install before
+rebuilding. Use `bun run install:local --preview` to try uncommitted edits in
+an installed binary without claiming a commit in `toolkit --version --json`.
+
 On Windows, `install:local` installs native x64 `toolkit.exe` and
 `agent-launch.exe` in `%USERPROFILE%\.local\bin`. Mise provisions Bun 1.5.0
 for the launcher's AOT build independently of the workspace version.

@@ -22,6 +22,7 @@ export function buildSteps(
   home: string,
   platform: InstallPlatform,
   stamp?: ToolkitBuildStamp | null,
+  outputDir = "dist",
 ): BuildStep[] {
   const paths = installPaths(home, platform);
   const defines = buildDefineFlags(stamp);
@@ -37,9 +38,9 @@ export function buildSteps(
           "--target=bun-windows-x64",
           "--external",
           "ffmpeg-static",
-          "--outfile=dist/toolkit.exe",
+          `--outfile=${outputDir}/toolkit.exe`,
         ],
-        output: "dist/toolkit.exe",
+        output: `${outputDir}/toolkit.exe`,
         destination: paths.binary,
       },
       {
@@ -56,9 +57,9 @@ export function buildSteps(
           "--trim",
           "--no-compile-autoload-dotenv",
           "--no-compile-autoload-bunfig",
-          "--outfile=dist/agent-launch.exe",
+          `--outfile=${outputDir}/agent-launch.exe`,
         ],
-        output: "dist/agent-launch.exe",
+        output: `${outputDir}/agent-launch.exe`,
         destination: path.win32.join(home, ".local", "bin", "agent-launch.exe"),
       },
     ];
@@ -73,9 +74,9 @@ export function buildSteps(
         ...defines,
         "--external",
         "ffmpeg-static",
-        "--outfile=dist/toolkit",
+        `--outfile=${outputDir}/toolkit`,
       ],
-      output: "dist/toolkit",
+      output: `${outputDir}/toolkit`,
       destination: paths.binary,
     },
   ];

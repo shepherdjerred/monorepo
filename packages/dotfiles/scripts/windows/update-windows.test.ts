@@ -3,13 +3,12 @@ import os from "node:os";
 import path from "node:path";
 import { expect, test } from "vitest";
 import { main } from "../../bin/executable_update_windows.ts";
+import { run, type Command } from "../../bin/update-command.ts";
 import {
   WINGET_NO_APPLICABLE_UPDATE,
   openUpdateTranscript,
   parseCliArgs,
-  run,
   updateLogDir,
-  type Command,
   type CommandOutput,
   type UpdateDeps,
 } from "../../bin/update_windows_core.ts";
@@ -74,6 +73,7 @@ type MockDepsOptions = {
   existingFiles?: readonly string[];
   pacmanQu?: CommandOutput;
   pacmanFirstPass?: CommandOutput;
+  cmpMissing?: boolean;
   msys2Processes?: readonly Msys2Process[];
   failChezmoi?: boolean;
 };
@@ -170,6 +170,7 @@ function createMockDeps(options?: MockDepsOptions): {
     ),
   );
   const createdTempFiles = new Map<string, string>();
+  let cmpInstalled = !(options?.cmpMissing ?? false);
   const sourceDir = String.raw`C:\Users\Jerred\Git\monorepo\packages\dotfiles-windows`;
   const manifestPath = path.win32.join(
     sourceDir,
@@ -179,6 +180,11 @@ function createMockDeps(options?: MockDepsOptions): {
 
   const deps: UpdateDeps = {
     isElevated: async () => options?.elevated ?? true,
+    runElevatedWinget: async () => ({
+      kind: "pending",
+      reason: "no-interactive-session",
+      transcriptPath: "winGet.log",
+    }),
     listMsys2Processes: async () => options?.msys2Processes ?? [],
     runUnelevated: async (command) => {
       ranCommands.push(command);
@@ -199,10 +205,24 @@ function createMockDeps(options?: MockDepsOptions): {
     },
     captureCommand: async (command) => {
       capturedCommands.push(command);
-      return handleMockCapture(command, options, createdTempFiles, sourceDir);
+      const result = handleMockCapture(
+        command,
+        options,
+        createdTempFiles,
+        sourceDir,
+      );
+      if (
+        result.exitCode === 0 &&
+        command.args.includes("pacman -Su --needed --noconfirm diffutils")
+      ) {
+        cmpInstalled = true;
+      }
+      return result;
     },
     fileExists: async (filePath) => {
       const normalized = path.win32.normalize(filePath).toLowerCase();
+      if (normalized === String.raw`c:\msys64\usr\bin\cmp.exe`)
+        return cmpInstalled;
       return existingSet.has(normalized) || createdTempFiles.has(normalized);
     },
     readTextFile: async (filePath) => {
@@ -414,7 +434,7 @@ GitHub CLI GitHub.cli 2.93.0  2.106.1 winget
   // Toolkit rebuild and browser runtime/extension upgrade run.
   expect(ranCommands).toContainEqual({
     executable: "bun",
-    args: ["run", "install:local"],
+    args: ["run", "install:local", "--if-stale"],
     cwd: path.win32.join(
       String.raw`C:\Users\Jerred\Git\monorepo`,
       "packages",
@@ -536,7 +556,7 @@ chezmoi    twpayne.chezmoi 2.73.0  2.74.2  winget
   expect(ranCommands).toContainEqual({ executable: "mise", args: ["upgrade"] });
 });
 
-test("non-elevated runs upgrade only user-scope packages and report pending machine-scope packages", async () => {
+test("non-elevated runs report machine-wide upgrades pending if the desktop session is unavailable", async () => {
   const { deps, ranCommands, logs } = createMockDeps({
     elevated: false,
     upgradeStdout: `
@@ -578,11 +598,128 @@ GitHub CLI GitHub.cli 2.93.0  2.106.1
   expect(
     logs.some(
       (line) =>
-        line.includes("machine-scope package(s) require Administrator") &&
+        line.includes("no interactive desktop session is available") &&
         line.includes("GitHub.cli"),
     ),
   ).toBe(true);
 });
+
+test("regular non-elevated runs request one machine-wide pass after user upgrades", async () => {
+  const { deps, ranCommands } = createMockDeps({
+    elevated: false,
+    machineUpgradeStdout: `
+Name       Id                          Version Available
+---------------------------------------------------------
+GitHub CLI GitHub.cli                  2.93.0  2.106.1
+Claude     Anthropic.ClaudeCode        2.1.245 2.1.354
+Steam      Valve.Steam                 1.0     2.0
+VS         Microsoft.VisualStudio.Community 18.0 18.2
+`,
+  });
+  const handoffs: (readonly string[])[] = [];
+  await main(
+    {
+      ...deps,
+      runElevatedWinget: async ({ packageIds }) => {
+        expect(
+          ranCommands.some((command) =>
+            command.args.includes("twpayne.chezmoi"),
+          ),
+        ).toBe(true);
+        handoffs.push(packageIds);
+        return {
+          kind: "completed",
+          failures: [],
+          transcriptPath: "machine.log",
+        };
+      },
+    },
+    parseCliArgs([]),
+  );
+  expect(handoffs).toEqual([["GitHub.cli", "Anthropic.ClaudeCode"]]);
+  expect(
+    ranCommands.some(
+      (command) =>
+        command.executable === "winget" && command.args.includes("machine"),
+    ),
+  ).toBe(false);
+});
+
+test("dry run reports an Administrator handoff without launching it", async () => {
+  const { deps, ranCommands, logs } = createMockDeps({
+    elevated: false,
+    machineUpgradeStdout: `
+Name       Id         Version Available
+---------------------------------------
+GitHub CLI GitHub.cli 2.93.0  2.106.1
+`,
+  });
+  await main(
+    {
+      ...deps,
+      runElevatedWinget: async () => {
+        throw new Error("unexpected UAC");
+      },
+    },
+    parseCliArgs(["--dry-run", "--include-machine"]),
+  );
+  expect(ranCommands).toEqual([]);
+  expect(logs).toContain(
+    "[dry-run] One Administrator approval and machine-scope upgrade pass for: GitHub.cli",
+  );
+});
+
+test.each(["cancelled", "failed"] as const)(
+  "reports %s machine-wide work and completes other maintenance",
+  async (outcome) => {
+    const { deps, ranCommands, logs } = createMockDeps({
+      elevated: false,
+      machineUpgradeStdout: `
+Name       Id         Version Available
+---------------------------------------
+GitHub CLI GitHub.cli 2.93.0  2.106.1
+`,
+    });
+    const update = main(
+      {
+        ...deps,
+        runElevatedWinget: async () =>
+          outcome === "cancelled"
+            ? {
+                kind: "pending",
+                reason: "cancelled",
+                transcriptPath: "machine.log",
+              }
+            : {
+                kind: "completed",
+                failures: [
+                  "Machine-wide WinGet upgrades failed. See machine.log",
+                ],
+                transcriptPath: "machine.log",
+              },
+      },
+      parseCliArgs([]),
+    );
+    if (outcome === "cancelled") {
+      await update;
+      expect(
+        logs.some(
+          (line) =>
+            line.includes("GitHub.cli") &&
+            line.includes("Administrator approval was cancelled"),
+        ),
+      ).toBe(true);
+    } else {
+      await expect(update).rejects.toThrow(
+        "Machine-wide WinGet upgrades failed. See machine.log",
+      );
+    }
+    expect(ranCommands).toContainEqual({
+      executable: "mise",
+      args: ["upgrade"],
+    });
+  },
+);
 
 test("elevated run still upgrades machine-scope packages when the user-scope list fails", async () => {
   const { deps, ranCommands } = createMockDeps({
@@ -640,6 +777,7 @@ test("defers pacman -Su when MSYS2 core packages are pending and unrelated MSYS2
   ];
   const { deps, capturedCommands, ranCommands, logs } = createMockDeps({
     existingFiles,
+    cmpMissing: true,
     upgradeStdout: "No installed package found matching input criteria.\n",
     pacmanQu: {
       stdout:
@@ -665,13 +803,48 @@ test("defers pacman -Su when MSYS2 core packages are pending and unrelated MSYS2
   expect(
     logs.some(
       (line) =>
-        line.includes("Deferring MSYS2 upgrade") &&
+        line.includes("Pending: Deferring MSYS2 upgrade") &&
         line.includes("msys2-runtime") &&
         line.includes("bash") &&
-        line.includes("pacman -Su --noconfirm") &&
+        line.includes("fish.exe:37840") &&
         line.includes("--allow-msys2-restart"),
     ),
   ).toBe(true);
+  expect(
+    logs.some((line) =>
+      line.includes("Pending: Fisher update requires MSYS2 diffutils"),
+    ),
+  ).toBe(true);
+  expect(
+    [...capturedCommands, ...ranCommands].some((command) =>
+      command.args.some((arg) => arg.startsWith("pacman -Su")),
+    ),
+  ).toBe(false);
+  expect(
+    ranCommands.some((command) => command.args.includes("fisher update")),
+  ).toBe(false);
+});
+
+test("installs diffutils with the MSYS2 system upgrade before running Fisher", async () => {
+  const { deps, capturedCommands, ranCommands, logs } = createMockDeps({
+    existingFiles: [
+      String.raw`C:\msys64\usr\bin\bash.exe`,
+      String.raw`C:\msys64\usr\bin\fish.exe`,
+    ],
+    cmpMissing: true,
+  });
+
+  await main(deps, parseCliArgs(["--skip-winget", "--skip-toolkit"]));
+
+  expect(capturedCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\bash.exe`,
+    args: ["-lc", "pacman -Su --needed --noconfirm diffutils"],
+  });
+  expect(ranCommands).toContainEqual({
+    executable: String.raw`C:\msys64\usr\bin\fish.exe`,
+    args: ["-c", "fisher update"],
+  });
+  expect(logs).toContain("  Completed: MSYS2 and Fish");
 });
 
 test("proceeds with pacman -Su when --allow-msys2-restart is set even if MSYS2 processes are active", async () => {

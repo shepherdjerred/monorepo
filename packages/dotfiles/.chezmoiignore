@@ -10,6 +10,7 @@ bin/update_windows_unelevated.ps1
 
 {{- if ne .chezmoi.os "darwin" }}
 Library/
+.local/bin/update-status
 # Points Homebrew mermaid-cli (macOS Brewfile only) at Chrome Canary: the
 # formula ships without the chrome-headless-shell its Puppeteer expects.
 .config/mermaid
@@ -164,6 +165,7 @@ Library/LaunchAgents/com.jerred.herdr-worktree-pool.plist
 .local/bin/herdr-worker-sshd
 Library/LaunchAgents/com.jerred.herdr-worker-sshd.plist
 bin/update.ts
+bin/update-command.ts
 bin/update_windows*.ts
 bin/write_brewfile.sh
 .config/lvim
