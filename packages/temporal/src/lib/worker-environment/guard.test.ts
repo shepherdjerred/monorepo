@@ -50,7 +50,7 @@ test("does not take a probe that could not read anything for a safe result", () 
 });
 
 test("stops a deployed worker, but not the ones that must start", () => {
-  expect(checkMode("agent", "prod")).toBe("require");
+  expect(checkMode("promotion", "prod")).toBe("require");
   expect(checkMode("scout", "beta")).toBe("require");
   expect(checkMode("all", "dev")).toBe("report");
   for (const role of [
@@ -100,7 +100,7 @@ test("maintenance reports that it could not close its environment, and starts", 
     expect(log).toHaveBeenCalledOnce();
     expect(log.mock.calls[0]?.[0]).toContain("prctl(PR_SET_DUMPABLE) failed");
     expect(() => {
-      keepEnvironmentPrivate("agent", "prod", {
+      keepEnvironmentPrivate("promotion", "prod", {
         platform: "linux",
         close: failToClose,
       });

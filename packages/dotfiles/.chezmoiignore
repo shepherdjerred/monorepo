@@ -16,11 +16,6 @@ Library/
 {{- end }}
 
 scripts
-# Repo-only source and signer for the Full Disk Access helper. The signed
-# bundle is deployed from private_dot_hermes/AppleData.app; the key stays in
-# the workstation keychain, and a copy under ~/bin would look at the wrong tree.
-hermes-apple-data
-bin/sign_hermes_apple_data.ts
 CLAUDE.md
 .claude.json
 Library/Application Support/Claude/claude_desktop_config.json
@@ -85,10 +80,6 @@ set-default-apps.sh
 # Other Macs send Taildrop files; only the workstation receives them.
 Library/LaunchAgents/com.jerred.taildrop.plist
 taildrop
-# Hermes Light thin-client builder is workstation-only (jobs runs Hermes itself).
-bin/install-hermes-light
-bin/install_hermes_light.ts
-bin/hermes_light_core.ts
 {{- end }}
 
 {{- $brokeredCredentials := eq (includeTemplate "brokered-credentials.tmpl" .) "true" }}
@@ -183,20 +174,8 @@ bin/write_brewfile.sh
 .config/herdr-app
 # Document tooling an assistant host does not use.
 install-docling.sh
+.config/macos-defaults/com.openai.chat.yaml
 {{- else }}
 # Only assistant hosts clone the course workspace.
 clone-6035-workspace.sh
-{{- end }}
-
-{{- if ne (includeTemplate "manage-hermes.tmpl" .) "true" }}
-# Keep the existing Hermes files untouched during the Iris cutover.
-HEARTBEAT.md
-PROACTIVE_PREFERENCES.md
-.hermes
-Library/LaunchAgents/com.jerred.chrome-hermes.plist
-chrome-hermes-app.sh
-hermes-gateway-routing.sh
-{{- if eq .profile "assistant-host" }}
-Library/LaunchAgents/com.jerred.hermes-metrics-exporter.plist
-{{- end }}
 {{- end }}

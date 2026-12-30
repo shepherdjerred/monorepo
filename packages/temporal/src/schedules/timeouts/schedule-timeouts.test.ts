@@ -126,7 +126,6 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runStormDiscordInvitesSyncWorkflow",
   "runGitBackupWorkflow",
   "runHomelabAuditWorkflow",
-  "agentTaskWorkflow",
   "runScoutDataDragonVersionCheck",
   "runScoutDataDragonWeeklyRefresh",
   "runScoutLanePriorsWeeklyRefresh",

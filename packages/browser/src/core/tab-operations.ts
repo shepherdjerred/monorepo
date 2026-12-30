@@ -10,6 +10,7 @@ import type { EventLog } from "./event-log.ts";
 import type { FailureReports } from "./failure-reports.ts";
 import { describeAction, describeWait } from "./report-redaction.ts";
 import { runAction } from "./run-action.ts";
+import { scrubLockedText } from "./secret-state.ts";
 import { buildTabSnapshot } from "./tab-actions.ts";
 import { evaluateOnTab, readTabText, waitOnTab } from "./tab-queries.ts";
 import type { ManagedTab, OwnedTab } from "./types.ts";
@@ -33,10 +34,20 @@ export class TabOperations {
       tab,
       extraTrustedDomains,
       onWarning: (url, detail) => {
-        events.recordTab("idpi_warning", session, url, detail);
+        events.recordTab(
+          "idpi_warning",
+          session,
+          scrubLockedText(session, url),
+          scrubLockedText(session, detail),
+        );
       },
       onBlocked: (url, detail) => {
-        events.recordTab("idpi_blocked", session, url, detail);
+        events.recordTab(
+          "idpi_blocked",
+          session,
+          scrubLockedText(session, url),
+          scrubLockedText(session, detail),
+        );
       },
     };
   }
@@ -50,7 +61,12 @@ export class TabOperations {
   text(owned: OwnedTab, maxChars: number) {
     const { idpiMode, reports } = this.options;
     return reports.track(owned, "read text", () =>
-      readTabText({ ...this.scanContext(owned), maxChars, idpiMode }),
+      readTabText({
+        ...this.scanContext(owned),
+        session: owned.session,
+        maxChars,
+        idpiMode,
+      }),
     );
   }
 
@@ -59,6 +75,7 @@ export class TabOperations {
     return reports.track(owned, "read page", () =>
       buildTabSnapshot({
         ...this.scanContext(owned),
+        session: owned.session,
         adapter,
         input,
         idpiMode,

@@ -120,7 +120,6 @@ export { runScoutShowcaseRefresh } from "./scout/scout-showcase-refresh.ts";
 export { runScoutQueueWindowsWatch } from "./scout/scout-queue-windows.ts";
 export { runScoutSeasonRefreshWorkflow } from "./scout/scout-season-refresh.ts";
 export { monitorReportFreshness } from "./scout/report-freshness.ts";
-export { deliverReportWorkflow } from "./scout/report-delivery.ts";
 
 export async function runScoutDataDragonVersionCheck(
   reportTaskQueue?: string,
@@ -134,16 +133,7 @@ export async function runScoutDataDragonWeeklyRefresh(
   return _runScoutDataDragonUpdate("weekly-refresh", reportTaskQueue);
 }
 
-// Agent, Chat, Photon & Discord workflows
-export { agentTaskWorkflow } from "./agent-task.ts";
-export { agentChatWorkflow } from "./agent-chat.ts";
-export { agentChatTurnReceiptWorkflow } from "./agent-chat-turn-receipt.ts";
-export { agentChatCatalogWorkflow } from "./agent-chat-catalog.ts";
-export { scheduledAgentChatTurnWorkflow } from "./scheduled-agent-chat-turn.ts";
-export { discordAgentChatWorkflow } from "./discord-agent-chat.ts";
-export { httpAgentChatWorkflow } from "./http-agent-chat.ts";
-export { photonConversationWorkflow } from "./photon/conversation.ts";
-export { photonAgentChatWorkflow } from "./photon/message.ts";
+// Discord & Glitter workflows
 export {
   runDiscordArchiveBackfill,
   runDiscordArchiveChannelBackfill,

@@ -106,14 +106,13 @@ describe("platform-sites derivation", () => {
     for (const excluded of [
       "clauderon",
       "pr-bot",
-      "temporal-agent-tasks",
       "temporal-sleep",
       "tsmc-bluemap",
       "xcode-cloud-webhook",
     ]) {
       expect(shorts.has(excluded), excluded).toBe(false);
     }
-    expect(EXCLUDED_PLATFORM_HOSTNAMES.size).toBe(5);
+    expect(EXCLUDED_PLATFORM_HOSTNAMES.size).toBe(4);
   });
 });
 

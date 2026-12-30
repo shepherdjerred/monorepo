@@ -98,3 +98,22 @@ export const ConfigEntryDiagnostics = z
   .loose();
 
 export type ConfigEntryDiagnostics = z.infer<typeof ConfigEntryDiagnostics>;
+
+export const HaServiceInfo = z
+  .object({
+    name: z.string().optional(),
+    description: z.string().optional(),
+    fields: z.record(z.string(), z.unknown()).optional(),
+    target: z.unknown().optional(),
+    response: z.unknown().optional(),
+  })
+  .loose();
+
+export type HaServiceInfo = z.infer<typeof HaServiceInfo>;
+
+export const HaServiceDomain = z.object({
+  domain: z.string(),
+  services: z.record(z.string(), HaServiceInfo),
+});
+
+export type HaServiceDomain = z.infer<typeof HaServiceDomain>;

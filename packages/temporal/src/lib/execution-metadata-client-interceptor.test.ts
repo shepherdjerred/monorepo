@@ -20,11 +20,11 @@ describe("ExecutionMetadataClientInterceptor", () => {
     let received: WorkflowStartInput | undefined;
     await interceptor.startWithDetails(
       {
-        workflowType: "agentTaskWorkflow",
+        workflowType: "runHomelabAuditWorkflow",
         headers: {},
         options: {
           args: [],
-          taskQueue: "agent-task",
+          taskQueue: "monorepo-workflows",
           workflowId: "test",
           workflowIdReusePolicy: WorkflowIdReusePolicy.ALLOW_DUPLICATE,
           workflowIdConflictPolicy: WorkflowIdConflictPolicy.FAIL,
@@ -36,7 +36,7 @@ describe("ExecutionMetadataClientInterceptor", () => {
       },
     );
 
-    expect(received?.options.staticSummary).toBe("Run agentTaskWorkflow");
+    expect(received?.options.staticSummary).toBe("Run runHomelabAuditWorkflow");
     expect(received?.options.typedSearchAttributes).toHaveLength(4);
   });
 

@@ -2,7 +2,6 @@
 import { Client, Connection } from "@temporalio/client";
 import { temporalConnectionOptions } from "#lib/temporal-connection.ts";
 import { SCHEDULES } from "#schedules/schedule-definitions.ts";
-import { DYNAMIC_AGENT_TASK_MEMO_KEY } from "#shared/agent/agent-task-identifiers.ts";
 import { REPORT_SCHEDULE_REGISTRY } from "#shared/reports/report-registry.ts";
 import { parseTemporalNamespace } from "#shared/infra/temporal-namespace.ts";
 
@@ -12,7 +11,6 @@ const DEFAULT_TEMPORAL_ADDRESS =
 type LiveScheduleInventory = {
   scheduleId: string;
   paused: boolean;
-  dynamicAgentTask: boolean;
   sourceDefined: boolean;
   reportRegistered: boolean;
   memo: Record<string, unknown> | undefined;
@@ -42,7 +40,6 @@ async function main(): Promise<void> {
     live.push({
       scheduleId: schedule.scheduleId,
       paused: schedule.state.paused,
-      dynamicAgentTask: schedule.memo?.[DYNAMIC_AGENT_TASK_MEMO_KEY] === true,
       sourceDefined: sourceById.has(schedule.scheduleId),
       reportRegistered: reportIds.has(schedule.scheduleId),
       memo: schedule.memo,

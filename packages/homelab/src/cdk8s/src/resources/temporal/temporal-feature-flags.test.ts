@@ -60,7 +60,6 @@ describe("Temporal feature-flag boundary", () => {
       "scout-worker",
       "discord-archive-worker",
       "glitter-context-worker",
-      "agent-worker",
       // The credentialless central-workflows track resolves the flag itself
       // (see temporal-workflow-boundary.test.ts) — it is the only role that
       // actually hosts workflow code, so it cannot skip this check.
@@ -148,7 +147,6 @@ describe("Temporal feature-flag boundary", () => {
           "scout-worker",
           "discord-archive-worker",
           "glitter-context-worker",
-          "agent-worker",
           "promotion-worker",
         ],
       },

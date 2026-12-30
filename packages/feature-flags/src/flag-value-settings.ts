@@ -153,24 +153,3 @@ export const SemanticVersionSchema = z
   .regex(
     /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/u,
   );
-
-/**
- * Photon owner handles: the literal `[]` (none) or up to 20 comma-separated
- * handles of at most 200 characters (temporal `ImessageOwnersSchema`).
- */
-export const PhotonOwnersSchema = z
-  .string()
-  .regex(
-    /^[^,\s](?:[^,]*[^,\s])?(?:,\s*[^,\s](?:[^,]*[^,\s])?)*$/u,
-    "Expected `[]` or comma-separated handles",
-  )
-  .refine(
-    (value) => value === "[]" || value.split(",").length <= 20,
-    "At most 20 owner handles",
-  )
-  .refine(
-    (value) =>
-      value === "[]" ||
-      value.split(",").every((entry) => entry.trim().length <= 200),
-    "Each owner handle is at most 200 characters",
-  );

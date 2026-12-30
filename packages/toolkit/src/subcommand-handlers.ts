@@ -81,6 +81,7 @@ export const SUBCOMMAND_HANDLERS = new Map(
       ),
     finance: () =>
       import("./commands/finance/index.ts").then((m) => m.handleFinanceCommand),
+    ha: () => import("./commands/ha/handler.ts").then((m) => m.handleHaCommand),
     share: () =>
       import("./commands/share/handler.ts").then((m) => m.handleShareCommand),
     gsc: () =>

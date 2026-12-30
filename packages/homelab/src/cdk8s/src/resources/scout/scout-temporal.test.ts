@@ -127,7 +127,6 @@ describe("Scout competition Temporal boundary", () => {
     const synthesized = allScoutTemporalResources();
     const workerNames = [
       "temporal-temporal-workflows-candidate",
-      "temporal-temporal-agent-worker",
       "temporal-temporal-gateway",
       "temporal-temporal-home-worker",
       "temporal-temporal-reports-worker",

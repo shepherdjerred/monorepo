@@ -2,7 +2,6 @@ import { z } from "zod";
 
 export const WorkerRoleSchema = z.enum([
   "all",
-  "agent",
   "billing",
   "control",
   "delivery",
@@ -34,10 +33,6 @@ export type WorkerRole = z.infer<typeof WorkerRoleSchema>;
 
 export function parseWorkerRole(value: string | undefined): WorkerRole {
   return WorkerRoleSchema.parse(value);
-}
-
-export function workerRoleRunsAgent(role: WorkerRole): boolean {
-  return role === "all" || role === "agent";
 }
 
 export function workerRoleRunsGlitter(role: WorkerRole): boolean {

@@ -1,7 +1,7 @@
 {{- $monorepoPath := joinPath .chezmoi.homeDir "git/monorepo/packages/dotfiles" -}}
 {{- /* Machine profile. "workstation" is the full desktop; "agent-host" is a
        headless machine for coding agents reached over Tailscale SSH;
-       "assistant-host" is a GUI Mac that runs the Hermes personal-assistant
+       "assistant-host" is a GUI Mac that runs the Iris personal-assistant
        host, with almost no coding or infrastructure tooling. Set once with
        `DOTFILES_PROFILE=<profile> chezmoi init`; later inits keep the recorded
        value. */ -}}

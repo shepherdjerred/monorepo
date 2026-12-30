@@ -68,6 +68,10 @@ listing what is left.
 
 - Never request, print, store, or commit secrets. Use the configured password
   manager and existing authenticated wrappers.
+- Public repos and `toolkit pr asset` (`public.sjer.red`) are world-readable:
+  never commit personal data/PII or upload live screenshots of real chats,
+  finances, emails, or health info — use synthetic fixtures for public PR demos
+  and tailnet `toolkit artifacts` for live personal demos.
 - Inspect exact targets before destructive actions; prefer reversible moves and
   never pass an unresolved variable, home path, or workspace root to recursive
   delete. Use `toolkit tend` to inspect and reap orphaned host dev servers,

@@ -13,7 +13,11 @@ test("filesystem cleanup failures still finish the parser and trace", async () =
   try {
     const failure = await cleanupCodexRun({
       workdir: directory,
-      subscriptionAuthPath: directory,
+      persistentParentMode: {
+        directories: [
+          { directory: path.join(directory, "missing-parent"), mode: 0o600 },
+        ],
+      },
       providerWrapperDirectory: undefined,
       parser: { finish: finishParser },
       trace: { end: endTrace },
@@ -27,7 +31,7 @@ test("filesystem cleanup failures still finish the parser and trace", async () =
   }
 });
 
-test("restores the subscription staging parent's original mode", async () => {
+test("restores the persistent home staging parent's original mode", async () => {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), "codex-parent-mode-test-"),
   );
@@ -35,8 +39,7 @@ test("restores the subscription staging parent's original mode", async () => {
     await chmod(directory, 0o711);
     const failure = await cleanupCodexRun({
       workdir: directory,
-      subscriptionAuthPath: undefined,
-      subscriptionParentMode: {
+      persistentParentMode: {
         directories: [{ directory, mode: 0o600 }],
       },
       providerWrapperDirectory: undefined,

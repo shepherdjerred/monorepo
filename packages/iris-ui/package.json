@@ -1,0 +1,57 @@
+{
+  "name": "@shepherdjerred/iris-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Iris Intelligent UI streaming compiler, zero-capability sandbox runtime, safe streaming Markdown, and React 19 catalog renderer",
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "exports": {
+    "./auto-close": "./src/compiler/auto-close.ts",
+    "./block-scanner": "./src/markdown/block-scanner.ts",
+    "./citation-link": "./src/markdown/citation-link.tsx",
+    "./compiler": "./src/compiler/compile.ts",
+    "./first-party-links": "./src/markdown/first-party-links.ts",
+    "./heal-tail": "./src/markdown/heal-tail.ts",
+    "./markdown": "./src/markdown/safe-markdown.tsx",
+    "./prompt": "./src/prompt/ui-instructions.ts",
+    "./react": "./src/react/iris-ui-host.tsx",
+    "./sandbox-host": "./src/sandbox/sandbox-host.ts",
+    "./stream-extractor": "./src/compiler/stream-extractor.ts",
+    "./worker-source": "./src/sandbox/worker-source.ts"
+  },
+  "scripts": {
+    "build": "bun --no-install build src/compiler/compile.ts src/compiler/stream-extractor.ts src/sandbox/sandbox-host.ts src/prompt/ui-instructions.ts --outdir dist --target bun",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "dependencies": {
+    "@shikijs/core": "4.6.0",
+    "@shikijs/engine-javascript": "4.6.0",
+    "@shikijs/langs": "4.6.0",
+    "@shepherdjerred/iris-protocol": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "katex": "0.19.1",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-markdown": "catalog:",
+    "rehype-katex": "7.0.1",
+    "remark-gfm": "catalog:",
+    "remark-math": "6.0.0",
+    "uplot": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@types/bun": "1.5.0",
+    "@types/react": "catalog:",
+    "@vitest/coverage-istanbul": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

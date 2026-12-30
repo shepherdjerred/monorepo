@@ -13,6 +13,7 @@ import {
 import { DaemonStateSchema } from "#contract/fleet-schemas.ts";
 import { IdpiBlockModeSchema } from "#contract/schemas.ts";
 import { BrowserManager } from "#core/manager.ts";
+import { loadSecretFillConfig } from "#core/secret-fill.ts";
 import {
   DAEMON_ENTRY,
   DEFAULT_DAEMON_TTL_SECONDS,
@@ -20,6 +21,10 @@ import {
   PROTOCOL_VERSION,
   resolveBrowserPaths,
 } from "#protocol/paths.ts";
+import {
+  DEFAULT_NAVIGATION_POLICY,
+  type NavigationPolicy,
+} from "#security/policy.ts";
 import { createBrowserApp } from "./app.ts";
 
 async function pushHeartbeatIfConfigured(
@@ -91,6 +96,15 @@ export async function runLocalDaemon(): Promise<void> {
   );
   const idpiMode = parsedMode.success ? parsedMode.data : "untrusted-external";
 
+  const secretFill = await loadSecretFillConfig(paths.rootDir);
+  const navigationPolicy: NavigationPolicy =
+    secretFill === undefined
+      ? DEFAULT_NAVIGATION_POLICY
+      : {
+          ...DEFAULT_NAVIGATION_POLICY,
+          blockedLoopbackPorts: [8443, 8444, 8445],
+        };
+
   let lastActivity = Date.now();
   const manager = new BrowserManager({
     hostKind: "workstation",
@@ -111,6 +125,8 @@ export async function runLocalDaemon(): Promise<void> {
     },
     extensionsManifestPath: manifestPath,
     idpiMode,
+    navigationPolicy,
+    secretFill,
     onActivity: () => {
       lastActivity = Date.now();
     },

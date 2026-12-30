@@ -5,6 +5,7 @@ export type BrowserCapability =
   | "evaluate"
   | "networkIntercept"
   | "addInitScript"
+  | "fillSecret"
   | "cookies"
   | "download"
   | "upload"
@@ -38,6 +39,7 @@ export const SCOPE_POLICIES: Readonly<Record<ScopeName, ScopePolicy>> = {
       "evaluate",
       "networkIntercept",
       "addInitScript",
+      "fillSecret",
       "admin",
       "heartbeat",
       "deleteTemporaryProfile",
@@ -149,6 +151,7 @@ export function assertAllowedProfile(
 export type NavigationPolicy = {
   readonly allowedDomains: readonly string[];
   readonly allowFileScheme: boolean;
+  readonly blockedLoopbackPorts?: readonly number[] | undefined;
 };
 
 export const DEFAULT_NAVIGATION_POLICY: NavigationPolicy = {
@@ -165,6 +168,26 @@ function domainMatches(hostname: string, pattern: string): boolean {
     return normalizedHost === suffix || normalizedHost.endsWith(`.${suffix}`);
   }
   return normalizedHost === normalizedPattern;
+}
+
+function assertAllowedLoopbackPort(
+  parsed: URL,
+  protocol: string,
+  blockedPorts: readonly number[] | undefined,
+): void {
+  if (blockedPorts === undefined || blockedPorts.length === 0) return;
+  const host = parsed.hostname.toLowerCase();
+  const isLoopback =
+    host === "127.0.0.1" || host === "localhost" || host === "[::1]";
+  if (!isLoopback) return;
+  const defaultPort = protocol === "https:" ? 443 : 80;
+  const port = parsed.port === "" ? defaultPort : Number(parsed.port);
+  if (blockedPorts.includes(port)) {
+    throw new BrowserPolicyError(
+      "FORBIDDEN",
+      `Loopback port ${String(port)} is blocked by browser security policy`,
+    );
+  }
 }
 
 export function assertAllowedNavigationUrl(
@@ -202,6 +225,7 @@ export function assertAllowedNavigationUrl(
       `Domain "${parsed.hostname}" is not in allowedDomains`,
     );
   }
+  assertAllowedLoopbackPort(parsed, protocol, policy.blockedLoopbackPorts);
   return parsed;
 }
 

@@ -67,7 +67,6 @@ describe("slot-watchdog role thresholds", () => {
       expect(unhealthyAfterMsForRole(role)).toBe(10 * 60 * 1000);
     }
     const observeOnlyRoles = [
-      "agent",
       "control",
       "delivery-platform",
       "glitter-context",
@@ -276,8 +275,8 @@ describe("slot-watchdog starvation detection and HTTP server", () => {
     const registry = new Registry();
     const watchdog = createSlotWatchdog({ now: () => nowMs, registry });
     const factory = watchdog.registerWorker({
-      workerRole: "agent",
-      taskQueue: TASK_QUEUES.AGENT_TASK,
+      workerRole: "promotion",
+      taskQueue: TASK_QUEUES.PROMOTION,
       maxConcurrent: 1,
     });
 
@@ -292,7 +291,7 @@ describe("slot-watchdog starvation detection and HTTP server", () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("ok\n");
     expect(
-      await readGaugeValue(registry, "agent", TASK_QUEUES.AGENT_TASK),
+      await readGaugeValue(registry, "promotion", TASK_QUEUES.PROMOTION),
     ).toBe(2700);
     expect(watchdog.snapshots()[0]?.starved).toBe(false);
 

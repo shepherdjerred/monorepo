@@ -32,15 +32,17 @@ if launchctl print "$GUI_DOMAIN/com.jerred.chatgpt" >/dev/null 2>&1; then
 fi
 {{- if eq (includeTemplate "manage-hermes.tmpl" .) "true" }}
 
-# Dedicated headful Chrome profile with local CDP for Hermes.
-# {{ include "Library/LaunchAgents/com.jerred.chrome-hermes.plist.tmpl" | sha256sum }}
-reload_agent com.jerred.chrome-hermes "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-
-# Retire the Hermes metrics exporter: the LLM gateway now records Hermes spend.
-if launchctl print "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter" >/dev/null 2>&1; then
-    launchctl bootout "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter"
-    wait_for_unload "$GUI_DOMAIN/com.jerred.hermes-metrics-exporter"
-fi
+# Retire legacy Hermes LaunchAgents now replaced by Iris.
+for retired_agent in \
+    com.jerred.chrome-hermes \
+    com.jerred.hermes-metrics-exporter \
+    ai.hermes.gateway \
+    com.hermes.dashboard; do
+    if launchctl print "$GUI_DOMAIN/$retired_agent" >/dev/null 2>&1; then
+        launchctl bootout "$GUI_DOMAIN/$retired_agent"
+        wait_for_unload "$GUI_DOMAIN/$retired_agent"
+    fi
+done
 {{- end }}
 {{- end }}
 {{ end -}}

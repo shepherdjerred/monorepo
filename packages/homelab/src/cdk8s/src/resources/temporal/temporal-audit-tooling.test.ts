@@ -269,7 +269,7 @@ describe("temporal homelab audit tooling worker topology", () => {
     ).toBe(false);
   });
 
-  it("isolates infra, agent, and both Glitter queues behind event-loop health probes", async () => {
+  it("isolates infra and both Glitter queues behind event-loop health probes", async () => {
     const yaml = await synthesizeApp();
     const deployments = parseDeployments(yaml);
     const resources = parseResources(yaml);
@@ -286,10 +286,6 @@ describe("temporal homelab audit tooling worker topology", () => {
       deployments,
       "temporal-temporal-reports-worker",
     );
-    const agent = requireDeployment(
-      deployments,
-      "temporal-temporal-agent-worker",
-    );
     const glitterCorpus = requireDeployment(
       deployments,
       "temporal-temporal-discord-archive-worker",
@@ -298,6 +294,12 @@ describe("temporal homelab audit tooling worker topology", () => {
       deployments,
       "temporal-temporal-glitter-context-worker",
     );
+    expect(
+      deployments.find(
+        (candidate) =>
+          candidate.metadata.name === "temporal-temporal-agent-worker",
+      ),
+    ).toBeUndefined();
 
     expect(envValue(infra, "TEMPORAL_WORKER_ROLE")).toBe("infra");
     expect(envValue(gateway, "TEMPORAL_WORKER_ROLE")).toBe("control");
@@ -312,7 +314,6 @@ describe("temporal homelab audit tooling worker topology", () => {
     });
     expect(envValue(home, "TEMPORAL_WORKER_ROLE")).toBe("home");
     expect(envValue(reports, "TEMPORAL_WORKER_ROLE")).toBe("reports");
-    expect(envValue(agent, "TEMPORAL_WORKER_ROLE")).toBe("agent");
     expect(envValue(glitterCorpus, "TEMPORAL_WORKER_ROLE")).toBe(
       "discord-archive",
     );
@@ -324,7 +325,6 @@ describe("temporal homelab audit tooling worker topology", () => {
     const gatewayContainer = gateway.spec.template.spec.containers[0];
     const homeContainer = home.spec.template.spec.containers[0];
     const reportsContainer = reports.spec.template.spec.containers[0];
-    const agentContainer = agent.spec.template.spec.containers[0];
     const glitterCorpusContainer =
       glitterCorpus.spec.template.spec.containers[0];
     const glitterContextContainer =
@@ -334,7 +334,6 @@ describe("temporal homelab audit tooling worker topology", () => {
       gatewayContainer === undefined ||
       homeContainer === undefined ||
       reportsContainer === undefined ||
-      agentContainer === undefined ||
       glitterCorpusContainer === undefined ||
       glitterContextContainer === undefined
     ) {
@@ -354,9 +353,6 @@ describe("temporal homelab audit tooling worker topology", () => {
       reportsContainer.startupProbe,
       reportsContainer.livenessProbe,
       reportsContainer.readinessProbe,
-      agentContainer.startupProbe,
-      agentContainer.livenessProbe,
-      agentContainer.readinessProbe,
       glitterCorpusContainer.startupProbe,
       glitterCorpusContainer.livenessProbe,
       glitterCorpusContainer.readinessProbe,
@@ -371,15 +367,12 @@ describe("temporal homelab audit tooling worker topology", () => {
       9464, 9465,
     ]);
     expect(gatewayContainer.ports.map((port) => port.containerPort)).toEqual([
-      9464, 9465, 9466, 9467, 9468, 9469,
+      9464, 9465, 9466, 9468, 9469,
     ]);
     expect(homeContainer.ports.map((port) => port.containerPort)).toEqual([
       9464, 9465,
     ]);
     expect(reportsContainer.ports.map((port) => port.containerPort)).toEqual([
-      9464, 9465,
-    ]);
-    expect(agentContainer.ports.map((port) => port.containerPort)).toEqual([
       9464, 9465,
     ]);
     for (const glitterContainer of [
@@ -493,7 +486,9 @@ describe("Temporal domain worker isolation", () => {
       expect(corpusEnv).not.toContain(required);
     }
   });
+});
 
+describe("Temporal gateway, home, and reports worker isolation", () => {
   it("keeps the webhook gateway available and isolates gateway, home, and reports credentials", async () => {
     const yaml = await synthesizeApp();
     const deployments = parseDeployments(yaml);
@@ -565,20 +560,25 @@ describe("Temporal domain worker isolation", () => {
     const reportsEnv = envNames(reports);
     for (const required of [
       "GITHUB_WEBHOOK_SECRET",
-      "AGENT_TASK_API_TOKEN",
       "SLEEP_WEBHOOK_TOKEN",
       "XCODE_CLOUD_WEBHOOK_TOKEN",
-      "SPECTRUM_PROJECT_ID",
-      "SPECTRUM_PROJECT_SECRET",
-      "SPECTRUM_WEBHOOK_SECRET",
     ]) {
       expect(gatewayEnv).toContain(required);
       expect(homeEnv).not.toContain(required);
       expect(reportsEnv).not.toContain(required);
     }
-    expect(gatewayEnv).not.toContain("BLUEBUBBLES_URL");
-    expect(gatewayEnv).not.toContain("BLUEBUBBLES_PASSWORD");
-    expect(gatewayEnv).not.toContain("AGENT_CHAT_DISCORD_TOKEN");
+    for (const retired of [
+      "AGENT_TASK_API_PORT",
+      "AGENT_TASK_API_TOKEN",
+      "SPECTRUM_PROJECT_ID",
+      "SPECTRUM_PROJECT_SECRET",
+      "SPECTRUM_WEBHOOK_SECRET",
+      "BLUEBUBBLES_URL",
+      "BLUEBUBBLES_PASSWORD",
+      "AGENT_CHAT_DISCORD_TOKEN",
+    ]) {
+      expect(gatewayEnv).not.toContain(retired);
+    }
     expect(gateway.metadata.annotations).toMatchObject({
       "operator.1password.io/auto-restart": "true",
     });
@@ -756,7 +756,7 @@ describe("temporal homelab audit tooling access boundaries", () => {
     });
   });
 
-  it("keeps the agent worker out of every pod-exec RoleBinding", async () => {
+  it("grants audit-reader and pod-exec bindings only to the infra worker", async () => {
     const resources = parseResources(await synthesizeApp());
     const execRoleNames = new Set(
       resources
@@ -792,55 +792,7 @@ describe("temporal homelab audit tooling access boundaries", () => {
     );
     expect(auditBinding?.subjects?.map((subject) => subject.name)).toEqual([
       "temporal-infra-worker",
-      "temporal-agent-worker",
     ]);
-  });
-
-  it("gives the agent worker chat storage, provider auth, and read-only evidence configuration", async () => {
-    const deployments = parseDeployments(await synthesizeApp());
-    const agent = requireDeployment(
-      deployments,
-      "temporal-temporal-agent-worker",
-    );
-    const names = envNames(agent);
-
-    for (const required of [
-      "TEMPORAL_ADDRESS",
-      "TEMPORAL_WORKER_ROLE",
-      "CLAUDE_CODE_OAUTH_TOKEN",
-      "CODEX_AUTH_JSON_B64",
-      "S3_ENDPOINT",
-      "AWS_ACCESS_KEY_ID",
-      "AWS_SECRET_ACCESS_KEY",
-      "LLM_GATEWAY_API_KEY",
-      "PROMETHEUS_URL",
-      "ALERT_DASHBOARD_URL",
-    ]) {
-      expect(names).toContain(required);
-    }
-
-    for (const prohibited of [
-      "AGENT_TASK_API_TOKEN",
-      "AGENT_CHAT_DISCORD_TOKEN",
-      "ARGOCD_AUTH_TOKEN",
-      "BUGSINK_TOKEN",
-      "WOODPECKER_TOKEN",
-      "CLOUDFLARE_API_TOKEN",
-      "CODEX_API_KEY",
-      "GITHUB_APP_ID",
-      "GITHUB_APP_INSTALLATION_ID",
-      "GITHUB_APP_PRIVATE_KEY",
-      "GITHUB_REVIEW_TOKEN",
-      "GITHUB_WEBHOOK_SECRET",
-      "GRAFANA_API_KEY",
-      "HA_TOKEN",
-      "MAIL_API_TOKEN",
-      "RECIPIENT_EMAIL",
-      "SENDER_EMAIL",
-      "XCODE_CLOUD_WEBHOOK_TOKEN",
-    ]) {
-      expect(names).not.toContain(prohibited);
-    }
   });
 
   it("gives the infra worker the Grafana credentials and gcx configuration the audit needs", async () => {
@@ -863,15 +815,5 @@ describe("temporal homelab audit tooling access boundaries", () => {
       expect(names).toContain(required);
     }
     expect(names).not.toContain("GCX_CONFIG");
-
-    // The agent worker is deliberately denied the same credentials.
-    const agent = requireDeployment(
-      deployments,
-      "temporal-temporal-agent-worker",
-    );
-    const agentNames = envNames(agent);
-    for (const prohibited of ["GRAFANA_API_KEY", "GCX_CONFIG"]) {
-      expect(agentNames).not.toContain(prohibited);
-    }
   });
 });

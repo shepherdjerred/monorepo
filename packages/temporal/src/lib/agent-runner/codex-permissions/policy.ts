@@ -11,19 +11,11 @@ function table(paths: string[], access: string) {
 }
 
 export function codexScopedPermissions(
-  input: Pick<
-    RunCodexAgentTurnInput,
-    "auth" | "sandboxPolicy" | "scopedPermissions"
-  >,
+  input: Pick<RunCodexAgentTurnInput, "sandboxPolicy" | "scopedPermissions">,
 ) {
   if (input.scopedPermissions === undefined) return;
-  if (
-    input.auth.kind === "chatgpt-subscription" ||
-    input.sandboxPolicy.sandboxMode !== "workspace-write"
-  )
-    throw new Error(
-      "Scoped permissions require API-key authentication and workspace-write mode",
-    );
+  if (input.sandboxPolicy.sandboxMode !== "workspace-write")
+    throw new Error("Scoped permissions require workspace-write mode");
   const scope = Scope.parse(input.scopedPermissions);
   return {
     config: { default_permissions: "agent-task" },

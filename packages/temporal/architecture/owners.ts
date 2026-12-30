@@ -90,9 +90,9 @@ export const owners = [
     name: "client-is-for-activities",
     comment:
       "Workflows use the workflow API, and the bridge and the schedule reconciler are given the " +
-      "worker's client. `lib/imessage-chat` opens its own to answer a message.",
+      "worker's client.",
     module: "client",
-    allowedFrom: ["activities", "lib/imessage-chat"],
+    allowedFrom: ["activities"],
     tests: "exempt",
   },
   {

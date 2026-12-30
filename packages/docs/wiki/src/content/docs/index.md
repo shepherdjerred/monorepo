@@ -17,11 +17,13 @@ hero:
 
 ## Start here
 
-New to a corner of this? The [tutorial](/tutorials/first-agent-task/) is a
-worked lesson — follow it start to finish and you will have something running.
+New to a corner of this? Start with the system architecture maps before
+jumping into procedures:
 
-- **[Your first agent task](/tutorials/first-agent-task/)** — schedule a
-  report-only agent run, watch it execute, and read the email it sends.
+- **[Why everything is one repo](/explanation/monorepo/)** — workspace layout,
+  shared tooling, and release boundaries.
+- **[The two-node homelab](/explanation/homelab/overview/)** — hardware roles,
+  GitOps flow, and network edges.
 
 ## Solve a specific problem
 
@@ -36,7 +38,6 @@ or [wiring an iOS Shortcut to a sleep routine](/how-to/build-the-sleep-shortcut/
 The [reference](/reference/temporal-workflows/) is the facts, in tables: the
 [workflow inventory](/reference/temporal-workflows/), the
 [schedule mechanics](/reference/temporal-schedules/), the
-[agent task contract](/reference/agent-task-input/), the
 [PR fleet CLI](/reference/pr-fleet-cli/), and the
 [home automation routines](/reference/home-automation-routines/).
 
@@ -47,8 +48,7 @@ The [concept guides](/explanation/monorepo/) cover
 [the two-node homelab](/explanation/homelab/overview/),
 [what durability buys](/explanation/temporal/overview/), and the boundaries
 worth being honest about —
-[what the PR fleet may never do](/explanation/pr-fleet-authority-boundary/) and
-[what "report-only" actually protects](/explanation/temporal/agent-task-boundary/).
+[what the PR fleet may never do](/explanation/pr-fleet-authority-boundary/).
 
 [How this wiki works](/explanation/how-this-wiki-works/) explains how curated
 documentation stays separate from work tracking.

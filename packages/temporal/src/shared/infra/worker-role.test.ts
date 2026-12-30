@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   parseWorkerRole,
-  workerRoleRunsAgent,
   workerRoleRunsGlitter,
   workerRoleRunsMaintenance,
 } from "./worker-role.ts";
@@ -13,7 +12,6 @@ describe("Temporal worker role", () => {
 
   it.each([
     "all",
-    "agent",
     "billing",
     "control",
     "delivery",
@@ -39,9 +37,7 @@ describe("Temporal worker role", () => {
   });
 
   it("maps roles to their isolated worker groups", () => {
-    expect(workerRoleRunsAgent("all")).toBe(true);
     expect(workerRoleRunsGlitter("all")).toBe(true);
-    expect(workerRoleRunsAgent("agent")).toBe(true);
     expect(workerRoleRunsGlitter("glitter")).toBe(true);
     expect(workerRoleRunsMaintenance("all")).toBe(true);
     expect(workerRoleRunsMaintenance("maintenance")).toBe(true);

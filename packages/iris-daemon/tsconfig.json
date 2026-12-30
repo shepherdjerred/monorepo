@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "types": ["bun"],
+    "noEmit": true
+  },
+  "include": ["src", "scripts", "architecture.config.ts", "oxlint.config.ts"]
+}

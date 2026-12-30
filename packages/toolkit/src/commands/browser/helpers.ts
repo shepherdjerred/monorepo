@@ -43,6 +43,8 @@ Usage:
   toolkit browser snap --tab <id> [-i|--interactive] [--diff] [--selector <css>] [--depth <n>] [--max-chars <n>] [--json]
   toolkit browser click|dblclick|hover|check|uncheck --tab <id> <ref-or-selector> [--force] [--json]
   toolkit browser fill|type --tab <id> <ref-or-selector> <text> [--json]
+  toolkit browser fill-secret --tab <id> <ref-or-selector> --lease <leaseId> --field <slot> [--json]
+  toolkit browser tab-state --tab <id> [--json]
   toolkit browser press --tab <id> <key> [--ref <ref>] [--json]
   toolkit browser select --tab <id> <ref-or-selector> <value> [--json]
   toolkit browser scroll --tab <id> [--dx <n>] [--dy <n>] [--json]
@@ -80,7 +82,7 @@ export function splitRefOrSelector(target: string): {
   readonly ref?: string | undefined;
   readonly selector?: string | undefined;
 } {
-  if (/^@?e\d+$/iu.test(target.trim())) {
+  if (/^@?(?:f\d+)?e\d+$/iu.test(target.trim())) {
     return { ref: target.trim().replace(/^@/u, "") };
   }
   if (target.startsWith("css:")) {

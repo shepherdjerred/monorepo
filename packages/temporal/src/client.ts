@@ -25,9 +25,9 @@ function buildWorkflowInterceptors(): Client["options"]["interceptors"] {
   );
   // worker.ts's main() sets this once at boot from the same
   // temporal-call-graph-tracing decision its own Worker uses, so an Activity
-  // that uses withBoundedTemporalClient() to start another workflow (e.g.
-  // deliverAgentTaskReport -> deliverReportWorkflow) propagates the active
-  // trace context into it instead of silently starting a disconnected trace.
+  // that uses withBoundedTemporalClient() to start another workflow propagates
+  // the active trace context into it instead of silently starting a
+  // disconnected trace.
   const callGraphTracing = Bun.env["TEMPORAL_CALL_GRAPH_TRACING"] === "true";
   return {
     workflow: [

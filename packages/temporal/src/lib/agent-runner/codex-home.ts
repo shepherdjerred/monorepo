@@ -11,13 +11,13 @@ import {
   type ProviderHomeParentMode,
 } from "./provider-home.ts";
 
-export async function restoreCodexSubscriptionParentMode(
+export async function restoreCodexHomeParentMode(
   state: ProviderHomeParentMode | undefined,
 ): Promise<void> {
   await restoreProviderHomeParentMode(state);
 }
 
-export async function prepareCodexSubscriptionHome(
+export async function preparePersistentCodexHome(
   codexHome: string,
   providerUid: number | undefined,
 ): Promise<ProviderHomeParentMode | undefined> {
@@ -26,16 +26,14 @@ export async function prepareCodexSubscriptionHome(
     path.resolve(codexHome) === path.parse(codexHome).root ||
     path.resolve(codexHome) === path.join(os.homedir(), ".codex")
   ) {
-    throw new Error(
-      "Subscription CODEX_HOME must be an isolated absolute path",
-    );
+    throw new Error("Persistent CODEX_HOME must be an isolated absolute path");
   }
   const parentMode = await prepareProviderHomeParent(codexHome, providerUid);
   try {
     await mkdir(codexHome, { recursive: true, mode: 0o700 });
     if (await Bun.file(path.join(codexHome, "auth.json")).exists()) {
       throw new Error(
-        "Subscription CODEX_HOME must not contain an auth.json file",
+        "Persistent CODEX_HOME must not contain an auth.json file",
       );
     }
     await prepareProviderWorkspace(codexHome, providerUid);
@@ -44,7 +42,7 @@ export async function prepareCodexSubscriptionHome(
     const failures: unknown[] = [];
     for (const operation of [
       () => restoreProviderWorkspace(codexHome),
-      () => restoreCodexSubscriptionParentMode(parentMode),
+      () => restoreCodexHomeParentMode(parentMode),
     ]) {
       try {
         await operation();
@@ -55,7 +53,7 @@ export async function prepareCodexSubscriptionHome(
     if (failures.length > 0) {
       throw new AggregateError(
         [error, ...failures],
-        "Codex subscription home preparation and parent restoration failed",
+        "Codex home preparation and parent restoration failed",
         { cause: error },
       );
     }
@@ -66,8 +64,8 @@ export async function prepareCodexSubscriptionHome(
 export type CodexApiKeyHome = {
   environment: Record<string, string>;
   providerHomeDirectory: string | undefined;
-  subscriptionHome: string | undefined;
-  subscriptionParentMode: ProviderHomeParentMode | undefined;
+  persistentCodexHome: string | undefined;
+  persistentParentMode: ProviderHomeParentMode | undefined;
 };
 
 export async function prepareCodexApiKeyHome(input: {
@@ -91,8 +89,8 @@ export async function prepareCodexApiKeyHome(input: {
     return {
       environment: { HOME: persistentCodexHome },
       providerHomeDirectory: undefined,
-      subscriptionHome: persistentCodexHome,
-      subscriptionParentMode: await prepareCodexSubscriptionHome(
+      persistentCodexHome,
+      persistentParentMode: await preparePersistentCodexHome(
         persistentCodexHome,
         input.providerUid,
       ),
@@ -102,16 +100,16 @@ export async function prepareCodexApiKeyHome(input: {
     return {
       environment: {},
       providerHomeDirectory: undefined,
-      subscriptionHome: undefined,
-      subscriptionParentMode: undefined,
+      persistentCodexHome: undefined,
+      persistentParentMode: undefined,
     };
   }
   const providerHome = await createCodexProviderHome(input.providerUid);
   return {
     environment: providerHome.environment,
     providerHomeDirectory: providerHome.directory,
-    subscriptionHome: undefined,
-    subscriptionParentMode: undefined,
+    persistentCodexHome: undefined,
+    persistentParentMode: undefined,
   };
 }
 
@@ -126,11 +124,11 @@ export async function rollbackCodexApiKeyHome(
       }
     },
     async () => {
-      if (home.subscriptionHome !== undefined) {
-        await restoreProviderWorkspace(home.subscriptionHome);
+      if (home.persistentCodexHome !== undefined) {
+        await restoreProviderWorkspace(home.persistentCodexHome);
       }
     },
-    () => restoreCodexSubscriptionParentMode(home.subscriptionParentMode),
+    () => restoreCodexHomeParentMode(home.persistentParentMode),
   ]) {
     try {
       await operation();

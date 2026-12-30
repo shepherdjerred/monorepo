@@ -298,35 +298,30 @@ describe("publishReportFreshnessMetrics", () => {
 });
 
 describe("freshnessDeploymentState", () => {
-  test("recognizes legacy prefix-only dynamic agent schedules", () => {
+  test("extracts schedule creation time, pause state, and latest action", () => {
     expect(
       freshnessDeploymentState({
-        scheduleId: "agent-task-legacy-check-abc123",
         createdAt: new Date("2026-08-10T00:00:00.000Z"),
         paused: false,
-        memo: undefined,
       }),
     ).toEqual({
       scheduleCreatedAt: "2026-08-10T00:00:00.000Z",
       paused: false,
-      dynamic: true,
       lastActionTakenAt: undefined,
     });
-  });
 
-  test("recognizes custom dynamic IDs through the memo marker", () => {
     expect(
       freshnessDeploymentState({
-        scheduleId: "custom-agent-check",
         createdAt: new Date("2026-08-10T00:00:00.000Z"),
         paused: true,
-        memo: { dynamicAgentTask: true },
-        recentActions: [{ takenAt: new Date("2026-08-11T23:52:18.000Z") }],
+        recentActions: [
+          { takenAt: new Date("2026-08-11T00:00:00.000Z") },
+          { takenAt: new Date("2026-08-11T23:52:18.000Z") },
+        ],
       }),
     ).toEqual({
       scheduleCreatedAt: "2026-08-10T00:00:00.000Z",
       paused: true,
-      dynamic: true,
       lastActionTakenAt: "2026-08-11T23:52:18.000Z",
     });
   });

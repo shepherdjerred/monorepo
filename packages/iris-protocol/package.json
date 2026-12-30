@@ -1,0 +1,40 @@
+{
+  "name": "@shepherdjerred/iris-protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared wire contracts, normalized session events, Intelligent UI node schemas, and stream reducer for Iris",
+  "imports": {
+    "#src/*": "./src/*"
+  },
+  "exports": {
+    "./approvals": "./src/approvals.ts",
+    "./branch": "./src/branch.ts",
+    "./events": "./src/events.ts",
+    "./interactive": "./src/interactive.ts",
+    "./messages": "./src/messages.ts",
+    "./reducer": "./src/reducer.ts",
+    "./reducer-parts": "./src/reducer-parts.ts",
+    "./sessions": "./src/sessions.ts",
+    "./ui-nodes": "./src/ui-nodes.ts"
+  },
+  "scripts": {
+    "build": "bun --no-install build src/messages.ts src/events.ts src/ui-nodes.ts src/sessions.ts src/approvals.ts src/interactive.ts src/reducer.ts src/branch.ts --outdir dist --target bun",
+    "typecheck": "bun --no-install run tsrs --noEmit",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture",
+    "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/oxlint-config": "workspace:*",
+    "@types/bun": "1.5.0",
+    "@vitest/coverage-istanbul": "catalog:",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

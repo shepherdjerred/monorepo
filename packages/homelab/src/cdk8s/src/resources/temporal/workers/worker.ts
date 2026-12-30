@@ -2,14 +2,13 @@ import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/res
 import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/address.ts";
 import { Size, type Chart } from "cdk8s";
 import { ZfsSataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/storage/zfs-sata-volume.ts";
-import { EnvValue, Secret, ServiceAccount, Volume } from "cdk8s-plus-31";
+import { EnvValue, Secret, Volume } from "cdk8s-plus-31";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { CI_TEST_ENGINE_INGEST_ITEM } from "@shepherdjerred/homelab/cdk8s/src/resources/argo-applications/ci/ci-credential-items.ts";
 import {
   createTemporalWorkerAuditRbac,
   createTemporalWorkerTasknotesCanaryRbac,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/audit-rbac.ts";
-import { createTemporalAgentWorker } from "./agent-worker.ts";
 import { createTemporalWorkerCrdReaderRbac } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/crd-rbac.ts";
 import { createTemporalWorkerCiWorkspaceReaperRbac } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ci-workspace-reaper-rbac.ts";
 import { createTemporalWorkerCiWorkspaceGoldenRbac } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/ci-workspace-golden-rbac.ts";
@@ -47,7 +46,6 @@ import {
 import {
   telemetryEnv,
   errorsEnv,
-  seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 export type CreateTemporalWorkerDeploymentProps = {
@@ -149,17 +147,6 @@ export function createTemporalWorkerDeployment(
     "temporal-argocd-admin-secret",
     argocdItem.name,
   );
-  const photonItem = onePasswordSecret(
-    chart,
-    "temporal-photon-1p",
-    "f67iy2i34gonqynkm2vtsvnueu",
-    { name: "temporal-temporal-photon-1p" },
-  );
-  const photonSecret = Secret.fromSecretName(
-    chart,
-    "temporal-photon-secret",
-    photonItem.name,
-  );
   const starlightBotItem = onePasswordSecret(
     chart,
     "temporal-starlight-bot-1p",
@@ -171,17 +158,6 @@ export function createTemporalWorkerDeployment(
     "temporal-starlight-bot-secret",
     starlightBotItem.name,
   );
-  const agentCodexCredentialItem = onePasswordSecret(
-    chart,
-    "temporal-agent-codex-1p",
-    "hwyhh64dyu3s7w37q7oj7r4qn4",
-    { name: "temporal-agent-codex" },
-  );
-  const agentCodexCredential = Secret.fromSecretName(
-    chart,
-    "temporal-agent-codex-secret",
-    agentCodexCredentialItem.name,
-  );
   const {
     openAiUsageMonitorSecret,
     billingAntiCaptchaSecret,
@@ -192,22 +168,12 @@ export function createTemporalWorkerDeployment(
     constructId: "temporal-infra-worker-sa",
     name: "temporal-infra-worker",
   });
-  const agentServiceAccount = new ServiceAccount(
-    chart,
-    "temporal-agent-worker-sa",
-    { metadata: { name: "temporal-agent-worker" } },
-  );
 
   createTemporalWorkerMaintenanceRbac(chart, [infraServiceAccount]);
   createTemporalStormRbac(chart, infraServiceAccount);
 
-  // Cluster-wide read-only RBAC for deterministic collectors and generic
-  // report-only investigations. Only the infra worker receives the separate
-  // TaskNotes exec role; the agent worker cannot exec into any pod.
-  createTemporalWorkerAuditRbac(chart, [
-    infraServiceAccount,
-    agentServiceAccount,
-  ]);
+  // Cluster-wide read-only RBAC for deterministic collectors.
+  createTemporalWorkerAuditRbac(chart, [infraServiceAccount]);
   createTemporalWorkerTasknotesCanaryRbac(chart, [infraServiceAccount]);
 
   // Read-only CRD access for homelab-crd-imports-daily. See ./crd-rbac.ts.
@@ -238,58 +204,11 @@ export function createTemporalWorkerDeployment(
     "temporal-git-mirror-cache-volume",
     gitMirrorCachePvc.claim,
   );
-  const agentDeployment = createTemporalAgentWorker(chart, {
-    serviceAccount: agentServiceAccount,
-    // Durable Claude and Codex chats run on subscriptions; the gateway records them.
-    providerLlmProxyCaller: "temporal-agent-runner",
-    envVariables: {
-      ...temporalFeatureFlagEnvironment(),
-      ...temporalAddressEnv(props.serverServiceName),
-      TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
-      ...temporalMetricsAddressEnv(),
-      TEMPORAL_WORKER_ROLE: EnvValue.fromValue("agent"),
-      AGENT_PROVIDER_UID: EnvValue.fromValue("1001"),
-      ENVIRONMENT: EnvValue.fromValue("production"),
-      DISABLE_AUTOUPDATER: EnvValue.fromValue("1"),
-      ...telemetryEnv({ serviceName: "temporal-agent-worker" }),
-      NODE_EXTRA_CA_CERTS: EnvValue.fromValue(
-        "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
-      ),
-      ...temporalWorkerGatewayEnv(chart, secret, {
-        caller: "temporal-agent-worker",
-        workloads: ["agent-task"],
-      }),
-      CLAUDE_CODE_OAUTH_TOKEN: EnvValue.fromSecretValue({
-        secret,
-        key: "CLAUDE_CODE_OAUTH_TOKEN",
-      }),
-      CODEX_AUTH_JSON_B64: EnvValue.fromSecretValue({
-        secret: agentCodexCredential,
-        key: "CODEX_AUTH_JSON_B64",
-      }),
-      S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
-      AWS_ACCESS_KEY_ID: EnvValue.fromSecretValue({
-        secret,
-        key: "AWS_ACCESS_KEY_ID",
-      }),
-      AWS_SECRET_ACCESS_KEY: EnvValue.fromSecretValue({
-        secret,
-        key: "AWS_SECRET_ACCESS_KEY",
-      }),
-      PROMETHEUS_URL: EnvValue.fromValue(
-        "http://prometheus-kube-prometheus-prometheus.prometheus:9090",
-      ),
-      ALERT_DASHBOARD_URL: EnvValue.fromValue(
-        "http://alert-dashboard-alert-dashboard-service.alert-dashboard:7341",
-      ),
-    },
-  });
 
   const { gatewayDeployment, homeDeployment, reportsDeployment } =
     createTemporalIngressWorkers(chart, {
       ...props,
       secret,
-      photonSecret,
     });
 
   const workflowDeployments = createTemporalWorkflowWorkers(chart, {
@@ -389,7 +308,6 @@ export function createTemporalWorkerDeployment(
 
   return {
     promotionDeployment,
-    agentDeployment,
     gatewayDeployment,
     homeDeployment,
     reportsDeployment,

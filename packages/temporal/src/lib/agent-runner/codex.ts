@@ -20,29 +20,19 @@ import { agentTurnExecutionError } from "./errors.ts";
 import { cleanupCodexRun } from "./codex-cleanup.ts";
 import {
   prepareCodexApiKeyHome,
-  prepareCodexSubscriptionHome,
   rollbackCodexApiKeyHome,
-  restoreCodexSubscriptionParentMode,
 } from "./codex-home.ts";
 import type { ProviderHomeParentMode } from "./provider-home.ts";
-import { runSubscriptionCodexEvents } from "./codex-app-server/turn.ts";
-import { codexSubscriptionTokens } from "./codex-app-server/protocol.ts";
 import { runScopedSignal } from "./run-signal.ts";
 import { addUsage, normalizedUsage } from "./codex-usage.ts";
 import { createAgentTurnProgress, type AgentTurnProgress } from "./progress.ts";
-import {
-  prepareProviderWorkspace,
-  restoreProviderWorkspace,
-} from "./provider-workspace.ts";
+import { prepareProviderWorkspace } from "./provider-workspace.ts";
 import { providerSubprocessUid } from "#shared/agent/agent-subprocess-identity.ts";
 import { isProviderCredentialKey } from "#shared/agent/provider-credentials.ts";
-import { codexLauncherPath, providerPathOverride } from "./codex-launcher.ts";
+import { providerPathOverride } from "./codex-launcher.ts";
 import { codexCredentialInput } from "./llm-gateway-route.ts";
 import { codexScopedPermissions } from "./codex-permissions/policy.ts";
-import {
-  codexToolOptions,
-  CODEX_TOOL_ENVIRONMENT_CONFIG,
-} from "./codex-permissions/options.ts";
+import { codexToolOptions } from "./codex-permissions/options.ts";
 
 const parseBoundary = <T>(s: { parse: (r: unknown) => T }, v: unknown): T =>
   s.parse(v);
@@ -59,33 +49,9 @@ type PreparedCodex = {
   model: string;
   providerWrapperDirectory: string | undefined;
   providerHomeDirectory: string | undefined;
-  subscriptionHome: string | undefined;
-  subscriptionParentMode: ProviderHomeParentMode | undefined;
+  persistentCodexHome: string | undefined;
+  persistentParentMode: ProviderHomeParentMode | undefined;
 };
-
-async function rollbackCodexSubscriptionPreparation(input: {
-  codexHome: string;
-  parentMode: ProviderHomeParentMode | undefined;
-}): Promise<void> {
-  const failures: unknown[] = [];
-  for (const operation of [
-    () => restoreProviderWorkspace(input.codexHome),
-    () => restoreCodexSubscriptionParentMode(input.parentMode),
-  ]) {
-    try {
-      await operation();
-    } catch (error: unknown) {
-      failures.push(error);
-    }
-  }
-  if (failures.length === 1) throw failures[0];
-  if (failures.length > 1) {
-    throw new AggregateError(
-      failures,
-      "Codex subscription preparation rollback failed",
-    );
-  }
-}
 
 async function prepareCodex(
   input: RunCodexAgentTurnInput,
@@ -96,85 +62,39 @@ async function prepareCodex(
   const childEnvironment = Object.fromEntries(
     Object.entries(input.env).filter(([key]) => !isProviderCredentialKey(key)),
   );
-  if (input.auth.kind !== "chatgpt-subscription") {
-    const providerHome = await prepareCodexApiKeyHome({
-      environment: childEnvironment,
-      providerUid,
-      resumeSessionId: input.resumeSessionId,
-    });
-    try {
-      const codexConfig = createCodexConfig({
-        ...codexCredentialInput(input.auth),
-        modelId: input.model,
-        env: { ...childEnvironment, ...providerHome.environment },
-      });
-      const providerPath = await providerPathOverride(input);
-      return {
-        options: {
-          ...codexToolOptions(codexConfig.codexOptions, scoped),
-          ...providerPath.pathOverride,
-        },
-        model: codexConfig.routeModelId,
-        providerWrapperDirectory: providerPath.wrapperDirectory,
-        providerHomeDirectory: providerHome.providerHomeDirectory,
-        subscriptionHome: providerHome.subscriptionHome,
-        subscriptionParentMode: providerHome.subscriptionParentMode,
-      };
-    } catch (error: unknown) {
-      try {
-        await rollbackCodexApiKeyHome(providerHome);
-      } catch (cleanupError: unknown) {
-        throw new AggregateError(
-          [error],
-          "Codex API-key setup cleanup failed",
-          { cause: cleanupError },
-        );
-      }
-      throw error;
-    }
-  }
-
-  const codexHome = childEnvironment["CODEX_HOME"];
-  if (codexHome === undefined || codexHome === "") {
-    throw new Error("CODEX_HOME is required for ChatGPT subscription auth");
-  }
-  codexSubscriptionTokens(input.auth.authJson);
-  const subscriptionParentMode = await prepareCodexSubscriptionHome(
-    codexHome,
+  const providerHome = await prepareCodexApiKeyHome({
+    environment: childEnvironment,
     providerUid,
-  );
-  let providerPath: Awaited<ReturnType<typeof providerPathOverride>>;
+    resumeSessionId: input.resumeSessionId,
+  });
   try {
-    providerPath = await providerPathOverride(input);
+    const codexConfig = createCodexConfig({
+      ...codexCredentialInput(input.auth),
+      modelId: input.model,
+      env: { ...childEnvironment, ...providerHome.environment },
+    });
+    const providerPath = await providerPathOverride(input);
+    return {
+      options: {
+        ...codexToolOptions(codexConfig.codexOptions, scoped),
+        ...providerPath.pathOverride,
+      },
+      model: codexConfig.routeModelId,
+      providerWrapperDirectory: providerPath.wrapperDirectory,
+      providerHomeDirectory: providerHome.providerHomeDirectory,
+      persistentCodexHome: providerHome.persistentCodexHome,
+      persistentParentMode: providerHome.persistentParentMode,
+    };
   } catch (error: unknown) {
     try {
-      await rollbackCodexSubscriptionPreparation({
-        codexHome,
-        parentMode: subscriptionParentMode,
+      await rollbackCodexApiKeyHome(providerHome);
+    } catch (cleanupError: unknown) {
+      throw new AggregateError([error], "Codex API-key setup cleanup failed", {
+        cause: cleanupError,
       });
-    } catch (rollbackError: unknown) {
-      throw new AggregateError(
-        [error],
-        "Codex provider setup and subscription preparation rollback failed",
-        { cause: rollbackError },
-      );
     }
     throw error;
   }
-  return {
-    options: {
-      ...codexToolOptions(
-        { env: { ...childEnvironment, HOME: codexHome } },
-        undefined,
-      ),
-      ...providerPath.pathOverride,
-    },
-    model: input.model,
-    providerWrapperDirectory: providerPath.wrapperDirectory,
-    providerHomeDirectory: undefined,
-    subscriptionHome: codexHome,
-    subscriptionParentMode,
-  };
 }
 
 function eventMayApplyEffect(event: ThreadEvent): boolean {
@@ -310,11 +230,7 @@ export async function runCodexAgentTurn(
   const sandboxPolicy = parseBoundary(SandboxPolicySchema, input.sandboxPolicy);
   const startedAtMs = Date.now();
   const progress = createAgentTurnProgress(startedAtMs, input.onEvent);
-  const providerTokens: (string | undefined)[] = [
-    input.auth.kind === "chatgpt-subscription"
-      ? input.auth.authJson
-      : input.auth.apiKey,
-  ];
+  const providerTokens: (string | undefined)[] = [input.auth.apiKey];
   const tokens = (): readonly (string | undefined)[] => [
     ...(input.redactTokens ?? []),
     ...providerTokens,
@@ -347,8 +263,8 @@ export async function runCodexAgentTurn(
   };
   let providerWrapperDirectory: string | undefined;
   let providerHomeDirectory: string | undefined;
-  let subscriptionHome: string | undefined;
-  let subscriptionParentMode: ProviderHomeParentMode | undefined;
+  let persistentCodexHome: string | undefined;
+  let persistentParentMode: ProviderHomeParentMode | undefined;
   let runFailure: { cause: unknown } | undefined;
   const sdkSignal = runScopedSignal(input.signal);
 
@@ -356,12 +272,8 @@ export async function runCodexAgentTurn(
     const prepared = await prepareCodex(input);
     providerWrapperDirectory = prepared.providerWrapperDirectory;
     providerHomeDirectory = prepared.providerHomeDirectory;
-    subscriptionHome = prepared.subscriptionHome;
-    subscriptionParentMode = prepared.subscriptionParentMode;
-    if (input.auth.kind === "chatgpt-subscription") {
-      const auth = codexSubscriptionTokens(input.auth.authJson);
-      providerTokens.push(auth.access_token, auth.refresh_token, auth.id_token);
-    }
+    persistentCodexHome = prepared.persistentCodexHome;
+    persistentParentMode = prepared.persistentParentMode;
     const threadOptions = {
       approvalPolicy: "never",
       model: prepared.model,
@@ -377,33 +289,6 @@ export async function runCodexAgentTurn(
       skipGitRepoCheck: input.skipGitRepoCheck ?? false,
     } as const;
     const streamed = await trace.run(async () => {
-      if (input.auth.kind === "chatgpt-subscription") {
-        if (prepared.options.env === undefined)
-          throw new Error("Missing subscription child environment");
-        const command =
-          prepared.options.codexPathOverride === undefined
-            ? [
-                import.meta.url.startsWith("file:///$bunfs/")
-                  ? (Bun.which("bun") ?? "/usr/local/bin/bun")
-                  : process.execPath,
-                codexLauncherPath(),
-              ]
-            : [prepared.options.codexPathOverride];
-        return {
-          events: runSubscriptionCodexEvents({
-            excludedKeys:
-              CODEX_TOOL_ENVIRONMENT_CONFIG.shell_environment_policy.exclude,
-            run: input,
-            command,
-            environment: prepared.options.env,
-            authJson: input.auth.authJson,
-            onExecutionState: (possiblyAppliedEffects) => {
-              state.generationStarted = true;
-              state.possiblyAppliedEffects ||= possiblyAppliedEffects;
-            },
-          }),
-        };
-      }
       const codex = new Codex(prepared.options);
       const thread =
         input.resumeSessionId === undefined
@@ -430,9 +315,8 @@ export async function runCodexAgentTurn(
 
   const cleanupFailure = await cleanupCodexRun({
     workdir: input.cwd,
-    subscriptionAuthPath: undefined,
-    subscriptionHome,
-    subscriptionParentMode,
+    persistentCodexHome,
+    persistentParentMode,
     providerWrapperDirectory,
     providerHomeDirectory,
     parser,

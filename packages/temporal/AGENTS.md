@@ -34,12 +34,9 @@ reference; the Temporal wiki explains workflow families and boundaries. Load
   replay an occurrence when a prior executor may still settle it.
 - Report delivery is exclusive and auditable. A generated report, durable send
   record, downstream receipt, and user-visible message are separate evidence.
-- Generic agent tasks follow the shared typed schema, bounded tools, redacted
-  environment, and Codex SDK policy. Never pass inference credentials
-  to tool subprocesses.
-- Durable agent chats use the reviewed Claude Agent SDK or Codex App Server adapter
-  with subscription authentication. Their provider is fixed at chat creation;
-  provider session state is durable, while each turn gets a fresh workspace.
+- Automated Codex activities use the shared environment sanitizer, redacted
+  payloads, and API-key / LLM-gateway Codex SDK policy. Never pass inference
+  credentials to tool subprocesses.
 - PR-creating workflows use the bot-clone helper and repository PR contract;
   do not hand-roll installs or stack state in ephemeral clones.
 

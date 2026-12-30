@@ -11,7 +11,7 @@ test("production scopes cannot use each other's key or the old shared key", () =
   };
   expect(openAiWorkloadKey("renovate-enrichment", env)).toBe("renovate-key");
   expect(openAiWorkloadKey("reddit-outreach", env)).toBeUndefined();
-  expect(openAiWorkloadKey("agent-task", env)).toBeUndefined();
+  expect(openAiWorkloadKey("homelab-audit", env)).toBeUndefined();
   expect(isProviderCredentialKey("OPENAI_API_KEY_RENOVATE_ENRICHMENT")).toBe(
     true,
   );

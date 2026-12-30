@@ -6,7 +6,6 @@ import {
   ExploreSpendPolicySchema,
   MailSettingsSchema,
   MergeTrainSettingsSchema,
-  PhotonOwnersSchema,
   PromotionSettingsSchema,
   RedditOutreachSettingsSchema,
   SemanticVersionSchema,
@@ -35,8 +34,7 @@ const NonNegativeIntSchema = z.number().int().nonnegative();
  * Model-id flags, tagged with the llm-models route each consumer resolves:
  * `runtime.languageModel(id, ["tools"])` for tool-loop agents,
  * `generateValidatedObject` (language + structuredOutputs) for extraction,
- * `runtime.decide` for decisions, `createCodexConfig` or the Claude Agent SDK
- * for agent chat.
+ * `runtime.decide` for decisions.
  */
 const TOOL_LANGUAGE_MODEL = modelIdFor({
   kind: "native",
@@ -49,8 +47,6 @@ const STRUCTURED_LANGUAGE_MODEL = modelIdFor({
   requires: ["structuredOutputs"],
 });
 const DECISIONS_MODEL = modelIdFor({ kind: "native", endpoint: "decisions" });
-const CODEX_MODEL = modelIdFor({ kind: "codexSdk" });
-const CLAUDE_AGENT_MODEL = modelIdFor({ kind: "claudeAgentSdk" });
 const PlexSectionIdSchema = z.string().regex(/^[1-9]\d*$/u);
 
 /**
@@ -261,15 +257,6 @@ export const flagValueSchemas = {
   "streambot-music-search-provider": variantString(
     z.enum(["youtube-music", "musicbrainz"]),
   ),
-
-  // temporal agent chat (`temporal/src/config/agent-chat.ts`, `imessage.ts`, `photon.ts`)
-  "temporal-agent-chat-discord-claude-default-model":
-    variantString(CLAUDE_AGENT_MODEL),
-  "temporal-agent-chat-discord-codex-default-model": variantString(CODEX_MODEL),
-  "temporal-agent-chat-imessage-claude-model":
-    variantString(CLAUDE_AGENT_MODEL),
-  "temporal-agent-chat-imessage-codex-model": variantString(CODEX_MODEL),
-  "temporal-agent-chat-photon-owners": variantString(PhotonOwnersSchema),
 
   // temporal workers (`temporal/src/config/*.ts`)
   "woodpecker-log-retention-days": variantNumber(

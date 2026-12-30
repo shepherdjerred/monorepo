@@ -829,58 +829,6 @@
       "pattern": "^(?:[A-Za-z0-9-]+)(?:,\\s*(?:[A-Za-z0-9-]+))*$"
     }
   },
-  "temporal-agent-chat-discord-claude-default-model": {
-    "encoding": "string",
-    "schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200,
-      "pattern": "^\\S+$",
-      "x-model-route": { "kind": "claudeAgentSdk" }
-    }
-  },
-  "temporal-agent-chat-discord-codex-default-model": {
-    "encoding": "string",
-    "schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200,
-      "pattern": "^\\S+$",
-      "x-model-route": { "kind": "codexSdk" }
-    }
-  },
-  "temporal-agent-chat-imessage-claude-model": {
-    "encoding": "string",
-    "schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200,
-      "pattern": "^\\S+$",
-      "x-model-route": { "kind": "claudeAgentSdk" }
-    }
-  },
-  "temporal-agent-chat-imessage-codex-model": {
-    "encoding": "string",
-    "schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 200,
-      "pattern": "^\\S+$",
-      "x-model-route": { "kind": "codexSdk" }
-    }
-  },
-  "temporal-agent-chat-photon-owners": {
-    "encoding": "string",
-    "schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "string",
-      "pattern": "^[^,\\s](?:[^,]*[^,\\s])?(?:,\\s*[^,\\s](?:[^,]*[^,\\s])?)*$"
-    }
-  },
   "temporal-code-review-settings": {
     "encoding": "json",
     "schema": {

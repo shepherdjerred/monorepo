@@ -17,18 +17,6 @@ const DEFAULT_METRICS_PORT = 9465;
 export const register = new Registry();
 
 register.setDefaultLabels({ component: "temporal-worker" });
-export const photonWebhookTotal = new Counter({
-  name: "photon_webhook_total",
-  help: "Photon webhook outcomes after signature verification and durable admission",
-  labelNames: ["outcome"] as const,
-  registers: [register],
-});
-export const photonDeliveryTotal = new Counter({
-  name: "photon_delivery_total",
-  help: "Single-attempt Photon reply delivery outcomes",
-  labelNames: ["outcome"] as const,
-  registers: [register],
-});
 collectDefaultMetrics({ register, prefix: "temporal_worker_app_" });
 
 // Billed spend straight from each provider's cost report, per project or
@@ -244,90 +232,6 @@ export const turboCacheCleanupEntriesTotal = new Counter({
 });
 
 // ---------------------------------------------------------------------------
-// generic agent-task workflow metrics
-// ---------------------------------------------------------------------------
-
-export const agentTaskRunsTotal = new Counter({
-  name: "agent_task_runs_total",
-  help: "Generic scheduled agent-task runs, by provider and outcome",
-  labelNames: ["provider", "outcome"] as const,
-  registers: [register],
-});
-
-// Keep the pre-cutover subprocess collectors registered so existing Prometheus
-// series and dashboards remain queryable. New runs use the SDK collectors.
-new Histogram({
-  name: "agent_task_subprocess_duration_seconds",
-  help: "Historical wall-clock duration of pre-cutover Claude/Codex subprocess invocations for generic agent tasks",
-  labelNames: ["provider", "model", "exit_code"] as const,
-  buckets: [30, 60, 180, 300, 600, 900, 1500, 1800, 2700, 3600],
-  registers: [register],
-});
-
-new Counter({
-  name: "agent_task_subprocess_exit_total",
-  help: "Historical pre-cutover generic agent-task subprocess exits, by provider and exit code",
-  labelNames: ["provider", "exit_code"] as const,
-  registers: [register],
-});
-
-export const agentTaskSdkDurationSeconds = new Histogram({
-  name: "agent_task_sdk_duration_seconds",
-  help: "Wall-clock duration of native Codex SDK runs",
-  labelNames: ["provider", "model", "outcome"] as const,
-  buckets: [30, 60, 180, 300, 600, 900, 1500, 1800, 2700, 3600],
-  registers: [register],
-});
-
-export const agentTaskSdkRunsTotal = new Counter({
-  name: "agent_task_sdk_runs_total",
-  help: "Native agent SDK runs by provider and bounded outcome",
-  labelNames: ["provider", "model", "outcome"] as const,
-  registers: [register],
-});
-
-export const agentTaskOutputContractFailuresTotal = new Counter({
-  name: "agent_task_output_contract_failures_total",
-  help: "Claude agent-task structured-output contract failures, by provider and bounded reason",
-  labelNames: ["provider", "reason"] as const,
-  registers: [register],
-});
-
-export const agentTaskEmailSentTotal = new Counter({
-  name: "agent_task_email_sent_total",
-  help: "Generic agent-task emails sent via outbound Mail broker, by outcome (success | failure)",
-  labelNames: ["outcome"] as const,
-  registers: [register],
-});
-
-// ---------------------------------------------------------------------------
-// Agent progress observability. Metric names are retained across the native
-// SDK cutover so old and new samples remain queryable on one timeline.
-//
-//   * `agent_subprocess_idle_seconds` is the longest stretch within a single
-//     run without an SDK progress event. Modeled as a Histogram because
-//     multiple agents can run in parallel.
-//
-//   * `agent_subprocess_soft_kills_total` is retained for historical CLI runs.
-//     Native SDK cancellation is represented by SDK/common LLM outcomes.
-// ---------------------------------------------------------------------------
-
-export const agentSubprocessIdleSeconds = new Histogram({
-  name: "agent_subprocess_idle_seconds",
-  help: "Longest stretch in seconds without an agent SDK progress event, by workflow_type; the metric name is retained for time-series continuity",
-  labelNames: ["workflow_type"] as const,
-  buckets: [5, 15, 30, 60, 120, 300, 600, 1200, 1800],
-  registers: [register],
-});
-
-new Counter({
-  name: "agent_subprocess_soft_kills_total",
-  help: "Historical pre-cutover SIGINT soft-kills of agent subprocesses, by workflow_type and reason",
-  labelNames: ["workflow_type", "reason"] as const,
-  registers: [register],
-});
-
-// ---------------------------------------------------------------------------
 // scout-season-refresh workflow metrics
 //
 // Weekly LoL season-date drift check. Codex SDK researches the current season
@@ -490,12 +394,13 @@ export const prMergeConflictCheckDurationSeconds = new Histogram({
 // Schedule-registry drift
 //
 // registerSchedules() upserts the declared SCHEDULES and deletes the explicit
-// DELETED_SCHEDULE_IDS allow-list — it never blind-prunes (that would nuke the
-// dynamic /agent-tasks schedules). So a schedule that is renamed/removed from
-// source but not added to DELETED_SCHEDULE_IDS keeps firing forever, unnoticed
-// (this has happened 4×, most recently `pokeemerald-wasm-monthly`). This gauge
-// is set once per worker startup to the count of live schedules that are
-// neither declared nor a known dynamic agent-task schedule. Alert on `> 0`.
+// DELETED_SCHEDULE_IDS allow-list — it never blind-prunes (that would nuke
+// Scout's dynamically reconciled report schedules). So a schedule that is
+// renamed/removed from source but not added to DELETED_SCHEDULE_IDS keeps
+// firing forever, unnoticed (this has happened 4×, most recently
+// `pokeemerald-wasm-monthly`). This gauge is set once per worker startup to the
+// count of live schedules that are neither declared nor an owned Scout report
+// schedule. Alert on `> 0`.
 // A value of -1 (ORPHAN_DETECTION_FAILED) means the live-schedule listing
 // itself failed, so the count is unknown — alert on `< 0` separately, since a
 // failed scan otherwise leaves the gauge at 0 and looks identical to "clean".
@@ -503,7 +408,7 @@ export const prMergeConflictCheckDurationSeconds = new Histogram({
 
 export const scheduleOrphans = new Gauge({
   name: "temporal_schedule_orphans",
-  help: "Live Temporal schedules not declared in register-schedules.ts (excluding dynamic agent-task schedules). >0 means a removed/renamed schedule was never added to DELETED_SCHEDULE_IDS and is still firing. -1 means orphan detection failed to list schedules (count unknown).",
+  help: "Live Temporal schedules not declared in register-schedules.ts (excluding owned Scout report schedules). >0 means a removed/renamed schedule was never added to DELETED_SCHEDULE_IDS and is still firing. -1 means orphan detection failed to list schedules (count unknown).",
   labelNames: ["temporal_namespace"] as const,
   registers: [register],
 });

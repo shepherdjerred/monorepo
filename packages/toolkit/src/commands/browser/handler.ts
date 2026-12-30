@@ -12,9 +12,11 @@ import {
 } from "./inspect.ts";
 import {
   handleActionVerb,
+  handleFillSecretSubcommand,
   handleNavSubcommand,
   handleOpenSubcommand,
   handleSnapSubcommand,
+  handleTabStateSubcommand,
   handleTabSubcommand,
 } from "./interact.ts";
 import {
@@ -44,6 +46,8 @@ const HANDLERS: Readonly<Record<string, (args: string[]) => Promise<void>>> = {
   click: (args) => handleActionVerb("click", args),
   dblclick: (args) => handleActionVerb("dblclick", args),
   fill: (args) => handleActionVerb("fill", args),
+  "fill-secret": handleFillSecretSubcommand,
+  "tab-state": handleTabStateSubcommand,
   type: (args) => handleActionVerb("type", args),
   press: (args) => handleActionVerb("press", args),
   hover: (args) => handleActionVerb("hover", args),

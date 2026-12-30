@@ -21,7 +21,7 @@ test("groups the sidebar by Diátaxis kind", async ({ page }) => {
   await page.goto("/reference/temporal-workflows/");
 
   const sidebar = page.getByRole("navigation", { name: "Main" });
-  for (const group of ["Tutorials", "How-to guides", "Reference", "Concepts"]) {
+  for (const group of ["How-to guides", "Reference", "Concepts"]) {
     await expect(sidebar.getByText(group, { exact: true })).toBeVisible();
   }
 });

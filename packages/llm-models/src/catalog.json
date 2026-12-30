@@ -2053,6 +2053,54 @@
     "category": "moderation",
     "routes": {}
   },
+  "gpt-transcribe": {
+    "id": "gpt-transcribe",
+    "provider": "openai",
+    "pricingOnly": true,
+    "displayName": "GPT Transcribe",
+    "description": "OpenAI current speech-to-text model, priced by audio duration ($0.0045/min = $0.27/hour).",
+    "pricing": {
+      "modality": "audio_duration",
+      "perHourUsd": 0.27
+    },
+    "capabilities": {
+      "inputModalities": ["audio", "text"],
+      "outputModalities": ["text"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "current",
+    "category": "audio_transcription",
+    "routes": {}
+  },
+  "gpt-live-transcribe": {
+    "id": "gpt-live-transcribe",
+    "provider": "openai",
+    "pricingOnly": true,
+    "displayName": "GPT Live Transcribe",
+    "description": "OpenAI live streaming speech-to-text model, priced by audio duration ($0.017/min = $1.02/hour).",
+    "pricing": {
+      "modality": "audio_duration",
+      "perHourUsd": 1.02
+    },
+    "capabilities": {
+      "inputModalities": ["audio", "text"],
+      "outputModalities": ["text"],
+      "tools": false,
+      "structuredOutputs": false,
+      "webSearch": false,
+      "reasoning": false,
+      "supportsTemperature": false,
+      "supportsTopP": false
+    },
+    "status": "current",
+    "category": "audio_transcription",
+    "routes": {}
+  },
   "gpt-4o-transcribe": {
     "id": "gpt-4o-transcribe",
     "provider": "openai",

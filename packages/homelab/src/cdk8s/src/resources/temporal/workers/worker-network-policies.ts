@@ -49,10 +49,10 @@ import {
 import { createTemporalRepoWorkerNetworkPolicies } from "./repo-network-policies.ts";
 
 /**
- * The gateway's public webhook listeners (GitHub, agent tasks, Xcode Cloud,
- * sleep), each behind its own Service and TunnelBinding in `http-services.ts`.
+ * The gateway's public webhook listeners (GitHub, Xcode Cloud, sleep), each
+ * behind its own Service and TunnelBinding in `http-services.ts`.
  */
-const GATEWAY_WEBHOOK_PORTS = [9466, 9467, 9468, 9469] as const;
+const GATEWAY_WEBHOOK_PORTS = [9466, 9468, 9469] as const;
 
 /**
  * Prometheus and Alertmanager listen on loopback behind a same-pod
@@ -95,7 +95,6 @@ const FLAGS_CONSUMER_COMPONENTS = [
   "scout-worker",
   "discord-archive-worker",
   "glitter-context-worker",
-  "agent-worker",
   "promotion-worker",
 ] as const;
 
@@ -135,7 +134,6 @@ const LLM_GATEWAY_CONSUMER_COMPONENTS = [
   "repo-worker",
   "scout-worker",
   "glitter-context-worker",
-  "agent-worker",
   "promotion-worker",
   "renovate-proposal-worker",
 ] as const;

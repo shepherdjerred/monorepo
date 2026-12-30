@@ -11,7 +11,6 @@ import {
   REPORT_SCHEDULE_REGISTRY,
   type ReportScheduleRegistration,
 } from "#shared/reports/report-registry.ts";
-import { isDynamicAgentTaskSchedule } from "#schedules/reconciliation/orphan-detection.ts";
 import {
   SkippedNotificationSchema,
   skippedNotificationPrefix,
@@ -47,15 +46,12 @@ function incompleteHistoryStatus(
 }
 
 export function freshnessDeploymentState(input: {
-  scheduleId: string;
   createdAt: Date | undefined;
   paused: boolean;
-  memo: Record<string, unknown> | undefined;
   recentActions?: readonly { takenAt: Date }[];
 }): {
   scheduleCreatedAt: string | undefined;
   paused: boolean;
-  dynamic: boolean;
   lastActionTakenAt: string | undefined;
 } {
   const latestAction = input.recentActions?.reduce<Date | undefined>(
@@ -66,7 +62,6 @@ export function freshnessDeploymentState(input: {
   return {
     scheduleCreatedAt: input.createdAt?.toISOString(),
     paused: input.paused,
-    dynamic: isDynamicAgentTaskSchedule(input.scheduleId, input.memo),
     lastActionTakenAt: latestAction?.toISOString(),
   };
 }
@@ -253,7 +248,6 @@ export async function inspectReportFreshness(): Promise<
     {
       scheduleCreatedAt: string | undefined;
       paused: boolean;
-      dynamic: boolean;
       lastActionTakenAt: string | undefined;
     }
   >();
@@ -271,9 +265,7 @@ export async function inspectReportFreshness(): Promise<
         deployed.set(
           schedule.scheduleId,
           freshnessDeploymentState({
-            scheduleId: schedule.scheduleId,
             createdAt: description?.info.createdAt,
-            memo: schedule.memo,
             paused: schedule.state.paused,
             recentActions: schedule.info.recentActions,
           }),
@@ -305,17 +297,6 @@ export async function inspectReportFreshness(): Promise<
       });
     }),
   );
-  for (const [scheduleId, live] of deployed) {
-    if (live.dynamic && !registeredIds.has(scheduleId)) {
-      results.push({
-        scheduleId,
-        status: "unregistered",
-        acceptedAt: undefined,
-        ageHours: undefined,
-        maximumAgeHours: undefined,
-      });
-    }
-  }
   publishReportFreshnessMetrics(results);
   await runHubReportBackfillSafely(storage);
   return results;

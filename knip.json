@@ -342,7 +342,7 @@
       "project": ["src/**/*.ts"]
     },
     "packages/home-assistant": {
-      "entry": ["src/index.ts", "src/codegen/cli.ts", "test/**/*.ts"],
+      "entry": ["src/codegen/cli.ts", "test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/llm-policy": {
@@ -915,6 +915,30 @@
     "packages/resume": {
       // The LaTeX toolchain (xelatex) is installed by the resume CI image.
       "ignoreBinaries": ["xelatex"]
+    },
+    "packages/iris-daemon": {
+      // check-architecture loads architecture.config.ts by filename; build and
+      // build-vault compile the CLI binaries and bundle the browser WebAuthn
+      // client asset (client-entry.ts -> webauthn-polyfills).
+      "entry": [
+        "architecture.config.ts",
+        "scripts/**/*.ts",
+        "src/cli/*.ts",
+        "src/vault/ui/client-entry.ts"
+      ],
+      "project": ["src/**/*.ts", "scripts/**/*.ts"]
+    },
+    "packages/iris-protocol": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/iris-ui": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
+    },
+    "packages/iris-web": {
+      // check-architecture loads this config by filename from the package root.
+      "entry": ["architecture.config.ts"]
     },
     "packages/tasks-for-obsidian": {
       "entry": ["scripts/*.ts"],

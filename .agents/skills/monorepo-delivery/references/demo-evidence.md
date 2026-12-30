@@ -22,3 +22,11 @@ Capture `before` from `main` first (before editing, from a `main` worktree, or
   because no frontend file changed; only purely mechanical chores write
   `None — <reason>`.
 - **Other surfaces:** matching rendered asset or Discord acceptance message.
+
+## Privacy (public.sjer.red)
+
+`toolkit pr asset` publishes to world-readable `public.sjer.red`. Never upload
+live personal-data screenshots, recordings, or payloads (`iris`, `monarch`,
+`finance`, `mailbox` — real chats, emails, finances, contacts, or health info).
+Capture public PR demos against fixture mode or synthetic data, and publish live
+personal captures only to tailnet-only `toolkit artifacts`.

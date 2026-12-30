@@ -3,45 +3,26 @@ import {
   durationToMs,
   ONE_MINUTE,
 } from "./timeouts/schedule-duration.test-support.ts";
-import {
-  ScheduleOverlapPolicy,
-  type ScheduleUpdateOptions,
-} from "@temporalio/client";
+import { ScheduleOverlapPolicy } from "@temporalio/client";
 import { LanePriorWorkflowInputSchema } from "#activities/lane-prior-refresh.ts";
 import { ChampionMetaWorkflowInputSchema } from "#activities/scout/champion-meta-refresh.ts";
-import { DYNAMIC_AGENT_TASK_MEMO_KEY } from "#shared/agent/agent-task-identifiers.ts";
 import { CLIMATE_SCHEDULES } from "./climate-schedule-definitions.ts";
 import {
   DELETED_SCHEDULE_IDS,
   DELETED_SCHEDULES,
   buildSchedulePolicies,
-  routeDynamicAgentTaskSchedule,
   terminateRetiredWorkflowExecutions,
 } from "./register-schedules.ts";
 import { SCHEDULES } from "./schedule-definitions.ts";
 import {
   isOrphanSchedule,
   isOwnedScoutReportSchedule,
-  isReconcilableDynamicAgentTaskSchedule,
 } from "./reconciliation/orphan-detection.ts";
 import { buildScheduleState } from "./schedule-state.ts";
 import { expectActiveSchedulePreservesOperatorHold } from "./reconciliation/schedule-state.test-support.ts";
 import { TASK_QUEUES } from "#shared/task-queues.ts";
-import {
-  buildExecutionStartMetadata,
-  type TemporalBootstrapMetadata,
-} from "#shared/execution-metadata.ts";
 import * as workflowEntrypoint from "#workflows/index.ts";
 import { scoutPostMatchDiscoveryInputCodec } from "@scout-for-lol/temporal/workflow-contracts";
-
-const DYNAMIC_AGENT_TASK_MEMO = {
-  [DYNAMIC_AGENT_TASK_MEMO_KEY]: true,
-} as const;
-
-const TEST_BOOTSTRAP: TemporalBootstrapMetadata = {
-  environment: "dev",
-  releaseCommit: "0123456789abcdef0123456789abcdef01234567",
-};
 
 const OWNED_SCOUT_REPORT_MEMO = {
   owner: "scout-for-lol",
@@ -238,126 +219,6 @@ describe("central schedule routing", () => {
     expect(
       new Set(centralSchedules.map((schedule) => schedule.taskQueue)),
     ).toEqual(new Set([TASK_QUEUES.WORKFLOWS]));
-  });
-});
-
-test("dynamic agent schedules preserve state while moving future runs", () => {
-  const existing: ScheduleUpdateOptions = {
-    spec: {
-      cronExpressions: ["0 9 * * *"],
-      timezone: "America/Los_Angeles",
-    },
-    action: {
-      type: "startWorkflow",
-      workflowType: "agentTaskWorkflow",
-      taskQueue: TASK_QUEUES.AGENT_TASK,
-      args: [{ title: "Inspect production" }],
-    },
-    policies: { overlap: ScheduleOverlapPolicy.SKIP },
-    state: { paused: true, note: "operator pause" },
-  };
-
-  const executionMetadata = buildExecutionStartMetadata({
-    bootstrap: TEST_BOOTSTRAP,
-    workflowType: "agentTaskWorkflow",
-    taskQueue: TASK_QUEUES.WORKFLOWS,
-    trigger: "schedule",
-    summary: "Run agentTaskWorkflow",
-    description: "Recurring agent task scheduled via the agent-task API.",
-  });
-
-  expect(routeDynamicAgentTaskSchedule(existing, TEST_BOOTSTRAP)).toEqual({
-    ...existing,
-    action: {
-      ...existing.action,
-      taskQueue: TASK_QUEUES.WORKFLOWS,
-      ...executionMetadata,
-    },
-  });
-});
-
-test("dynamic schedule reconciliation rejects a forged ownership marker", () => {
-  const unrelated: ScheduleUpdateOptions = {
-    spec: { intervals: [{ every: "1 hour" }] },
-    action: {
-      type: "startWorkflow",
-      workflowType: "runDnsAudit",
-      taskQueue: TASK_QUEUES.INFRA,
-      args: [],
-    },
-    state: {},
-  };
-
-  expect(() =>
-    routeDynamicAgentTaskSchedule(unrelated, TEST_BOOTSTRAP),
-  ).toThrow("must start agentTaskWorkflow");
-});
-
-describe("declared schedules are never reconciled as dynamic agent tasks", () => {
-  const declaredIds = new Set(SCHEDULES.map((schedule) => schedule.id));
-
-  test("an undeclared schedule carrying the marker is still reconciled", () => {
-    expect(
-      isReconcilableDynamicAgentTaskSchedule(
-        "agent-task-adhoc-1",
-        DYNAMIC_AGENT_TASK_MEMO,
-        declaredIds,
-      ),
-    ).toBe(true);
-    expect(
-      isReconcilableDynamicAgentTaskSchedule(
-        "some-agent-created-id",
-        DYNAMIC_AGENT_TASK_MEMO,
-        declaredIds,
-      ),
-    ).toBe(true);
-  });
-
-  // Regression: ci-io-post-merge-impact (retired 2026-09) was created as a
-  // dynamic agent task and later promoted into SCHEDULES. Temporal memos are
-  // immutable after creation, so its live memo still carried the marker while
-  // its action started runCiIoImpact. Reconciling it threw "must start
-  // agentTaskWorkflow" and crash-looped the worker before it could register
-  // any schedule. The behavior pin now uses dns-audit-daily since the
-  // original schedule is deleted.
-  test("a declared schedule with a stale marker is skipped", () => {
-    expect(declaredIds.has("dns-audit-daily")).toBe(true);
-    expect(
-      isReconcilableDynamicAgentTaskSchedule(
-        "dns-audit-daily",
-        {
-          ...DYNAMIC_AGENT_TASK_MEMO,
-          description: "Agent task: stale marker on a declared schedule",
-        },
-        declaredIds,
-      ),
-    ).toBe(false);
-  });
-
-  test("every declared schedule is skipped even if it looks dynamic", () => {
-    for (const schedule of SCHEDULES) {
-      expect(
-        isReconcilableDynamicAgentTaskSchedule(
-          schedule.id,
-          DYNAMIC_AGENT_TASK_MEMO,
-          declaredIds,
-        ),
-      ).toBe(false);
-    }
-  });
-
-  // The precedence must match isOrphanSchedule's, which already resolves
-  // declared-vs-dynamic the same way.
-  test("declared precedence matches orphan detection", () => {
-    expect(
-      isOrphanSchedule({
-        scheduleId: "dns-audit-daily",
-        memo: DYNAMIC_AGENT_TASK_MEMO,
-        namespace: "prod",
-        declaredIds,
-        deletedIds: new Set(DELETED_SCHEDULE_IDS),
-      }),
-    ).toBe(false);
   });
 });
 
@@ -752,6 +613,16 @@ test("terminates workflows for schedules being removed", async () => {
     'WorkflowType = "runImageRefreshWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "runImageRefreshServiceWorkflow" AND ExecutionStatus = "Running"',
     'WorkflowType = "recoverTerminalImageRefreshWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "photonConversationWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "photonAgentChatWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "agentChatWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "agentChatCatalogWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "agentChatTurnReceiptWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "scheduledAgentChatTurnWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "discordAgentChatWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "httpAgentChatWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "agentTaskWorkflow" AND ExecutionStatus = "Running"',
+    'WorkflowType = "deliverReportWorkflow" AND ExecutionStatus = "Running"',
   ]);
 });
 
@@ -1029,9 +900,7 @@ describe("orphan schedule detection", () => {
     }
   });
 
-  test("dynamic agent-task schedules are never flagged as orphans", () => {
-    // Auto-generated id prefix (agentTaskScheduleId) — exempt even without memo,
-    // covering schedules created before the dynamic memo marker existed.
+  test("retired personal-agent schedules are flagged as orphans when left live", () => {
     expect(
       isOrphanSchedule({
         scheduleId: "agent-task-foo-abc123",
@@ -1040,42 +909,16 @@ describe("orphan schedule detection", () => {
         declaredIds,
         deletedIds,
       }),
-    ).toBe(false);
-    // A custom scheduleId passed via the /agent-tasks API has no `agent-task-`
-    // prefix, so it relies on the dynamic memo marker stamped at creation.
+    ).toBe(true);
     expect(
       isOrphanSchedule({
         scheduleId: "recheck-birmel-metrics",
-        memo: DYNAMIC_AGENT_TASK_MEMO,
+        memo: { dynamicAgentTask: true },
         namespace: "prod",
         declaredIds,
         deletedIds,
       }),
-    ).toBe(false);
-  });
-
-  test("dynamic agent-task schedules outside prod are namespace drift", () => {
-    expect(
-      isOrphanSchedule({
-        scheduleId: "agent-task-foo-abc123",
-        memo: DYNAMIC_AGENT_TASK_MEMO,
-        namespace: "beta",
-        declaredIds,
-        deletedIds,
-      }),
     ).toBe(true);
-    expect(
-      isOrphanSchedule({
-        scheduleId: "agent-task-foo-abc123",
-        memo: DYNAMIC_AGENT_TASK_MEMO,
-        namespace: "dev",
-        declaredIds,
-        deletedIds,
-      }),
-    ).toBe(false);
-  });
-
-  test("undeclared durable-chat schedules are production drift", () => {
     expect(
       isOrphanSchedule({
         scheduleId: "agent-chat-morning-review",
@@ -1089,38 +932,6 @@ describe("orphan schedule detection", () => {
       isOrphanSchedule({
         scheduleId: "morning-review",
         memo: { chatId: "morning-review" },
-        namespace: "prod",
-        declaredIds,
-        deletedIds,
-      }),
-    ).toBe(true);
-  });
-
-  test("a declared agent-task schedule removed from SCHEDULES is still flagged", () => {
-    // Regression guard: a *declared*, source-controlled schedule that runs
-    // agentTaskWorkflow must NOT be silently exempted merely because of its
-    // workflow type. If removed from SCHEDULES without being added to
-    // DELETED_SCHEDULE_IDS — and it has neither the generated prefix nor the
-    // dynamic memo marker — the orphan gauge must catch it.
-    expect(
-      isOrphanSchedule({
-        scheduleId: "declared-report-investigation",
-        memo: undefined,
-        namespace: "prod",
-        declaredIds: new Set<string>(),
-        deletedIds: new Set<string>(),
-      }),
-    ).toBe(true);
-  });
-
-  test("a custom-id agent-task schedule without the memo marker is flagged", () => {
-    // The workflow type alone no longer exempts a schedule; a custom-id dynamic
-    // schedule that predates (or is missing) the marker surfaces as an orphan so
-    // the gap that hid declared agent-task schedules can't reopen.
-    expect(
-      isOrphanSchedule({
-        scheduleId: "recheck-birmel-metrics",
-        memo: undefined,
         namespace: "prod",
         declaredIds,
         deletedIds,
