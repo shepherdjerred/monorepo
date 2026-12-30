@@ -11,12 +11,12 @@ export function Footer(): React.ReactElement {
           <a className={linkClass} href="https://shepherdjerred.com/">
             Jerred Shepherd
           </a>
-          . Have a problem? Open an issue on{" "}
+          .{" "}
           <a
             className={linkClass}
-            href="https://github.com/shepherdjerred/monorepo/issues/new"
+            href="https://support.better-skill-capped.com/"
           >
-            GitHub
+            Report a problem
           </a>
           .
         </p>
