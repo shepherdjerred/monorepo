@@ -18,11 +18,13 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   flagsEgress,
   kubernetesApiEgressRule,
   nsPeer,
   otlpEgress,
+  prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
@@ -126,10 +128,11 @@ export function createSupportDeployment(chart: Chart) {
         name: "support-app-netpol",
         selects: "app",
         ingress: [
+          prometheusIngressRule([SUPPORT_ENDPOINT.port]),
+          blackboxProbeIngressRule(SUPPORT_ENDPOINT.port),
           {
             from: [
               nsPeer("tailscale"),
-              nsPeer("prometheus"),
               {
                 ...nsPeer("alert-dashboard"),
                 podSelector: { matchLabels: { app: "alert-dashboard" } },
