@@ -173,4 +173,45 @@ describe("UserbotPool", () => {
     await pool.destroy();
     expect(sizes).toEqual([2, 1, 0]);
   });
+
+  it("drops a userbot that invalidates while another token is still logging in", async () => {
+    const invalidators = new Map<string, () => void>();
+    let releaseSlowLogin: (() => void) | undefined;
+    const slowLogin = new Promise<void>((resolve) => {
+      releaseSlowLogin = resolve;
+    });
+    const pool = new UserbotPool({
+      tokens: ["fast-dies", "slow-ok"],
+      factory: (token) => ({
+        login: async () => {
+          if (token === "slow-ok") {
+            await slowLogin;
+          }
+        },
+        userId: () => token,
+        guildIds: () => (token === "fast-dies" ? ["guild-A"] : ["guild-B"]),
+        onInvalidated: (listener) => {
+          invalidators.set(token, listener);
+          return () => {
+            invalidators.delete(token);
+          };
+        },
+        destroy: async () => {
+          await Promise.resolve();
+        },
+      }),
+    });
+
+    const startPromise = pool.start();
+    await Promise.resolve();
+    // fast-dies reached READY and immediately invalidated while slow-ok is still logging in.
+    invalidators.get("fast-dies")?.();
+    releaseSlowLogin?.();
+    await startPromise;
+
+    expect(pool.size()).toBe(1);
+    expect(pool.canServe("guild-A")).toBe(false);
+    expect(pool.canServe("guild-B")).toBe(true);
+    expect(pool.userIds()).toEqual(new Set(["slow-ok"]));
+  });
 });

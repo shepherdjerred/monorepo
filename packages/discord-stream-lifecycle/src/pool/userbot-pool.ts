@@ -70,28 +70,12 @@ export class UserbotPool<TUserbot extends PooledUserbot> {
    */
   async start(allowEmptyOn?: (error: unknown) => boolean): Promise<void> {
     const results = await Promise.allSettled(
-      this.tokens.map(async (token) => {
-        const userbot = this.factory(token);
-        await userbot.login();
-        const entry: UserbotEntry<TUserbot> = {
-          userbot,
-          guildIds: new Set(userbot.guildIds()),
-          busy: false,
-        };
-        return entry;
-      }),
+      this.tokens.map((token) => this.loginCandidate(token)),
     );
 
     for (const result of results) {
       if (result.status === "fulfilled") {
-        const entry = result.value;
-        this.entries.push(entry);
-        const unsubscribe = entry.userbot.onInvalidated?.(() => {
-          this.evict(entry);
-        });
-        if (unsubscribe !== undefined) {
-          this.unsubscribers.set(entry, unsubscribe);
-        }
+        this.admitCandidate(result.value);
       } else {
         this.log.warn("userbot failed to log in; skipping", {
           error: errorMessage(result.reason),
@@ -124,6 +108,57 @@ export class UserbotPool<TUserbot extends PooledUserbot> {
       size: this.entries.length,
       guilds: this.serveableGuildIds().size,
     });
+  }
+
+  private async loginCandidate(token: string) {
+    const userbot = this.factory(token);
+    let invalidated = false;
+    let insertedEntry: UserbotEntry<TUserbot> | null = null;
+    const unsubscribe = userbot.onInvalidated?.(() => {
+      invalidated = true;
+      if (insertedEntry !== null) {
+        this.evict(insertedEntry);
+      }
+    });
+    try {
+      await userbot.login();
+    } catch (error) {
+      unsubscribe?.();
+      throw error;
+    }
+    const entry: UserbotEntry<TUserbot> = {
+      userbot,
+      guildIds: new Set(userbot.guildIds()),
+      busy: false,
+    };
+    return {
+      entry,
+      unsubscribe,
+      isInvalidated: () => invalidated,
+      attach: () => {
+        insertedEntry = entry;
+      },
+    };
+  }
+
+  private admitCandidate(candidate: {
+    readonly entry: UserbotEntry<TUserbot>;
+    readonly unsubscribe: (() => void) | undefined;
+    readonly isInvalidated: () => boolean;
+    readonly attach: () => void;
+  }): void {
+    if (candidate.isInvalidated()) {
+      candidate.unsubscribe?.();
+      this.log.warn(
+        "userbot invalidated during startup before pool ready; skipping",
+      );
+      return;
+    }
+    candidate.attach();
+    this.entries.push(candidate.entry);
+    if (candidate.unsubscribe !== undefined) {
+      this.unsubscribers.set(candidate.entry, candidate.unsubscribe);
+    }
   }
 
   /** Acquire a free userbot that is a member of `guildId`, or null if none available. */
