@@ -77,3 +77,34 @@ test("routes the Better Skill Capped feedback hostname to Support", () => {
     ]),
   );
 });
+
+test("Support admits only the Paper workload from the Minecraft namespace", () => {
+  expect(createSupportChart(new App(), true).toJson()).toContainEqual(
+    expect.objectContaining({
+      kind: "NetworkPolicy",
+      metadata: expect.objectContaining({ name: "support-app-netpol" }),
+      spec: expect.objectContaining({
+        ingress: expect.arrayContaining([
+          {
+            from: [
+              {
+                namespaceSelector: {
+                  matchLabels: {
+                    "kubernetes.io/metadata.name": "minecraft-tsmc",
+                  },
+                },
+                podSelector: {
+                  matchLabels: {
+                    "app.kubernetes.io/instance": "minecraft-tsmc",
+                    "app.kubernetes.io/name": "minecraft",
+                  },
+                },
+              },
+            ],
+            ports: [{ port: 7486, protocol: "TCP" }],
+          },
+        ]),
+      }),
+    }),
+  );
+});
