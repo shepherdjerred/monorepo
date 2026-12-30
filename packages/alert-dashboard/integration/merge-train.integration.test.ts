@@ -1180,13 +1180,20 @@ test("main proof does not block a rejected batch that was already retried", asyn
   });
 });
 
-test("stale failed merged trains are surfaced bounded on train/claim and clear landed member batches via train/covered-main", async () => {
-  await using fx = await setup({ trainFirst: true });
-  const [batch] = await queueForTrain(fx, [701]);
+async function seedFailedMergedTrain(
+  fx: Awaited<ReturnType<typeof setup>>,
+  options: {
+    pr: number;
+    commit: string;
+    verifyPipelineId: number;
+    mainPipelineId: number;
+    cleanBranch?: boolean;
+  },
+) {
+  const [batch] = await queueForTrain(fx, [options.pr]);
   if (!batch) throw new Error("Expected batch");
   const assemble = await fx.claimTrain();
   if (!assemble) throw new Error("Expected assemble");
-  const commit = "7".repeat(40);
   await fx.reportTrain(assemble, {
     kind: "assembled",
     baseSha: "1".repeat(40),
@@ -1200,29 +1207,47 @@ test("stale failed merged trains are surfaced bounded on train/claim and clear l
   if (!verify) throw new Error("Expected verify");
   await fx.reportTrain(verify, {
     kind: "verified",
-    pipelineUrl: woodpeckerPipelineLink(700).url,
+    pipelineUrl: woodpeckerPipelineLink(options.verifyPipelineId).url,
   });
   const land = await fx.claimTrain();
   if (!land) throw new Error("Expected land");
   await fx.reportTrain(land, {
     kind: "landed",
     reason: "Waiting for main proof",
-    memberResults: [{ batchId: batch.id, status: "landed", commits: [commit] }],
+    memberResults: [
+      { batchId: batch.id, status: "landed", commits: [options.commit] },
+    ],
   });
   await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
   const reconcile = await fx.claimTrain();
   if (!reconcile) throw new Error("Expected reconcile");
   const failed = await fx.reportTrain(reconcile, {
     kind: "merged",
-    memberResults: [{ batchId: batch.id, status: "landed", commits: [commit] }],
+    memberResults: [
+      { batchId: batch.id, status: "landed", commits: [options.commit] },
+    ],
     mainPipeline: {
-      id: 701,
-      url: woodpeckerPipelineLink(701).url,
-      urls: [woodpeckerPipelineLink(701).url],
+      id: options.mainPipelineId,
+      url: woodpeckerPipelineLink(options.mainPipelineId).url,
+      urls: [woodpeckerPipelineLink(options.mainPipelineId).url],
       status: "failed",
       duplicateCount: 0,
       reason: "Exact main push did not finish successfully (failure)",
     },
+  });
+  if (options.cleanBranch === true) {
+    await fx.sql`UPDATE merge_trains SET branch_cleaned = true WHERE id = ${assemble.id}`;
+  }
+  return { batch, train: failed };
+}
+
+test("stale failed merged trains are surfaced bounded on train/claim and clear landed member batches via train/covered-main", async () => {
+  await using fx = await setup({ trainFirst: true });
+  const { batch, train: failed } = await seedFailedMergedTrain(fx, {
+    pr: 701,
+    commit: "7".repeat(40),
+    verifyPipelineId: 700,
+    mainPipelineId: 701,
   });
   expect(failed.needsAction).toBe(true);
 
@@ -1248,7 +1273,7 @@ test("stale failed merged trains are surfaced bounded on train/claim and clear l
     MergeTrainClaimResponseSchema.parse(
       await capableRes.json(),
     ).staleMainProofs?.map((item) => item.id),
-  ).toEqual([assemble.id]);
+  ).toEqual([failed.id]);
 
   // Marking the train covered clears both the train and its landed member batch while preserving failure evidence.
   const coveredBy = {
@@ -1258,7 +1283,7 @@ test("stale failed merged trains are surfaced bounded on train/claim and clear l
   };
   const coverRes = await fx.post(
     `${internal}/train/covered-main`,
-    { requestId: uuid(), id: assemble.id, coveredBy },
+    { requestId: uuid(), id: failed.id, coveredBy },
     auth,
   );
   expect(coverRes.status).toBe(200);
@@ -1280,4 +1305,36 @@ test("stale failed merged trains are surfaced bounded on train/claim and clear l
     status: "covered-by-later-main",
     coveredBy,
   });
+});
+
+test("stale failed merged trains rotate across train/claim ticks when oldest rows remain uncovered", async () => {
+  await using fx = await setup({ trainFirst: true });
+  const trainIds: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const { train } = await seedFailedMergedTrain(fx, {
+      pr: 750 + i,
+      commit: String(750 + i).padStart(40, "a"),
+      verifyPipelineId: 750 + i,
+      mainPipelineId: 800 + i,
+      cleanBranch: true,
+    });
+    trainIds.push(train.id);
+  }
+
+  const headers = { ...auth, "X-Merge-Capabilities": "stale-main-proofs" };
+  const claimPage = async () => {
+    const res = await fx.post(
+      `${internal}/train/claim`,
+      { requestId: uuid() },
+      headers,
+    );
+    expect(res.status).toBe(200);
+    return MergeTrainClaimResponseSchema.parse(
+      await res.json(),
+    ).staleMainProofs?.map((item) => item.id);
+  };
+
+  expect(await claimPage()).toEqual(trainIds.slice(0, 5));
+  expect(await claimPage()).toEqual([trainIds[5]]);
+  expect(await claimPage()).toEqual(trainIds.slice(0, 5));
 });

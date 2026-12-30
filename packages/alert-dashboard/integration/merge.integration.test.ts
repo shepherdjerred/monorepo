@@ -532,22 +532,26 @@ test("migrateMerge clears legacy proof-scan-limit ambiguous rows while preservin
   });
 });
 
-test("stale failed merged rows are surfaced bounded per claim tick and cleared idempotently via covered-main", async () => {
+test("stale failed merged rows rotate across backfill ticks and clear idempotently via covered-main", async () => {
   await using fixture = await setup();
-  const { first } = fixture;
+  const { first, second } = fixture;
   const finishMerged = (
     pr: number,
     status: "failed" | "ambiguous",
-    pipelineId: number,
+    pipelineId?: number,
   ) =>
     seedMergedMainProof(fixture, {
       pr,
       commitPad: "c",
       pipeline: {
         ...mainPipeline,
-        id: pipelineId,
-        url: woodpeckerPipelineLink(pipelineId).url,
-        urls: [woodpeckerPipelineLink(pipelineId).url],
+        ...(pipelineId === undefined
+          ? { id: undefined, url: undefined, urls: [] }
+          : {
+              id: pipelineId,
+              url: woodpeckerPipelineLink(pipelineId).url,
+              urls: [woodpeckerPipelineLink(pipelineId).url],
+            }),
         status,
         reason:
           status === "failed"
@@ -556,14 +560,15 @@ test("stale failed merged rows are surfaced bounded per claim tick and cleared i
       },
     });
 
-  // Seed 6 historical merged:failed rows and 1 merged:ambiguous row.
+  // Seed 6 historical merged:failed rows with pipeline IDs, 1 without a pipeline ID (NULLS LAST), and 1 ambiguous row.
   const failedIds: string[] = [];
   for (let i = 0; i < 6; i++) {
     failedIds.push(await finishMerged(50 + i, "failed", 100 + i));
   }
+  const nullPipelineId = await finishMerged(56, "failed");
   const ambiguousId = await finishMerged(70, "ambiguous", 99);
 
-  // Legacy worker without capability header never sees staleMainProofs (rolling-upgrade safe).
+  // Legacy worker without capability header never sees staleMainProofs or advances the cursor.
   const legacyClaim = await first.post(
     internal + "/claim",
     { requestId: uuid() },
@@ -574,17 +579,50 @@ test("stale failed merged rows are surfaced bounded per claim tick and cleared i
     MergeClaimResponseSchema.parse(await legacyClaim.json()).staleMainProofs,
   ).toBeUndefined();
 
+  const capableHeaders = {
+    ...auth,
+    "X-Merge-Capabilities": "stale-main-proofs",
+  };
+
   // Capable worker sees at most 5 merged:failed rows (oldest pipeline first), never ambiguous.
   const capableClaim = await first.post(
     internal + "/claim",
     { requestId: uuid() },
-    { ...auth, "X-Merge-Capabilities": "stale-main-proofs" },
+    capableHeaders,
   );
   expect(capableClaim.status).toBe(200);
-  const stale = MergeClaimResponseSchema.parse(
-    await capableClaim.json(),
-  ).staleMainProofs;
-  expect(stale?.map((item) => item.id)).toEqual(failedIds.slice(0, 5));
+  expect(
+    MergeClaimResponseSchema.parse(
+      await capableClaim.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual(failedIds.slice(0, 5));
+
+  // Even when none of the oldest 5 rows are cleared, the next claim (even on a second Hub replica)
+  // advances past them via the persisted cursor so newer and NULL-pipeline-ID rows are not starved.
+  const rotatedClaim = await second.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(rotatedClaim.status).toBe(200);
+  expect(
+    MergeClaimResponseSchema.parse(
+      await rotatedClaim.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual([failedIds[5], nullPipelineId]);
+
+  // After reaching the end of the backlog, the following claim wraps back to the beginning.
+  const wrappedClaim = await first.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(wrappedClaim.status).toBe(200);
+  expect(
+    MergeClaimResponseSchema.parse(
+      await wrappedClaim.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual(failedIds.slice(0, 5));
 
   // Clearing a failed row preserves original mainPipeline evidence and flips needsAction to false.
   const coveredBy = {
@@ -633,15 +671,26 @@ test("stale failed merged rows are surfaced bounded per claim tick and cleared i
   );
   expect(ambiguousRes.status).toBe(409);
 
-  // Next claim advances the bounded window to include the 6th failed row.
-  const nextClaim = await first.post(
+  // Continuing from the persisted cursor surfaces the remaining tail, then wraps to the remaining head.
+  const tailClaim = await first.post(
     internal + "/claim",
     { requestId: uuid() },
-    { ...auth, "X-Merge-Capabilities": "stale-main-proofs" },
+    capableHeaders,
   );
   expect(
-    MergeClaimResponseSchema.parse(await nextClaim.json()).staleMainProofs?.map(
+    MergeClaimResponseSchema.parse(await tailClaim.json()).staleMainProofs?.map(
       (item) => item.id,
     ),
+  ).toEqual([failedIds[5], nullPipelineId]);
+
+  const headAfterClear = await first.post(
+    internal + "/claim",
+    { requestId: uuid() },
+    capableHeaders,
+  );
+  expect(
+    MergeClaimResponseSchema.parse(
+      await headAfterClear.json(),
+    ).staleMainProofs?.map((item) => item.id),
   ).toEqual(failedIds.slice(1, 6));
 });

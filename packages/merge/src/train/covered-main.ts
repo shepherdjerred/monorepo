@@ -19,6 +19,87 @@ const STALE_MAIN_PROOF_LIMIT = 5;
 
 const WORKER = "merge-worker";
 
+type StaleMainCursor = {
+  readonly pipelineId: string | null;
+  readonly rowId: string;
+};
+
+type StaleMainCursorKind = "batch" | "train";
+
+const StaleMainCursorRowSchema = z.object({
+  pipeline_id: z.string().regex(/^\d+$/u).nullable(),
+  row_id: z.string(),
+});
+
+async function readStaleCursor(
+  sql: SQL,
+  kind: StaleMainCursorKind,
+): Promise<StaleMainCursor | undefined> {
+  const [row] = await sql<unknown[]>`
+    SELECT pipeline_id::text AS pipeline_id, row_id
+    FROM merge_stale_main_cursors
+    WHERE kind = ${kind}`;
+  if (row === undefined) return undefined;
+  const parsed = StaleMainCursorRowSchema.parse(row);
+  return { pipelineId: parsed.pipeline_id, rowId: parsed.row_id };
+}
+
+async function writeStaleCursor(
+  sql: SQL,
+  kind: StaleMainCursorKind,
+  cursor: StaleMainCursor | undefined,
+): Promise<void> {
+  if (cursor === undefined) {
+    await sql`DELETE FROM merge_stale_main_cursors WHERE kind = ${kind}`;
+    return;
+  }
+  await sql`
+    INSERT INTO merge_stale_main_cursors(kind, pipeline_id, row_id)
+    VALUES (${kind}, ${cursor.pipelineId}::bigint, ${cursor.rowId})
+    ON CONFLICT(kind) DO UPDATE SET
+      pipeline_id = excluded.pipeline_id,
+      row_id = excluded.row_id`;
+}
+
+async function nextStaleMainProofPage<
+  T extends {
+    readonly id: string;
+    readonly mainPipeline?: { readonly id?: number | undefined } | undefined;
+  },
+>(
+  sql: SQL,
+  kind: StaleMainCursorKind,
+  limit: number,
+  query: (
+    cursor: StaleMainCursor | undefined,
+    fetchLimit: number,
+  ) => Promise<T[]>,
+): Promise<T[]> {
+  if (limit <= 0) return [];
+  const existing = await readStaleCursor(sql, kind);
+  let rows = await query(existing, limit + 1);
+  if (existing !== undefined && rows.length === 0) {
+    rows = await query(undefined, limit + 1);
+  }
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const last = page.at(-1);
+  const nextCursor =
+    hasMore && last !== undefined
+      ? {
+          pipelineId:
+            last.mainPipeline?.id === undefined
+              ? null
+              : String(last.mainPipeline.id),
+          rowId: last.id,
+        }
+      : undefined;
+  if (nextCursor !== undefined || existing !== undefined) {
+    await writeStaleCursor(sql, kind, nextCursor);
+  }
+  return page;
+}
+
 /** Transitions a merged train whose exact main push failed to
  * `covered-by-later-main` once a later green main push covers its commits,
  * preserving the original failure evidence for auditability. */
@@ -59,15 +140,36 @@ async function listStaleBatchMainProofs(
   sql: SQL,
   limit = STALE_MAIN_PROOF_LIMIT,
 ): Promise<MergeStatus[]> {
-  const rows = await sql<unknown[]>`
-    SELECT *, NULL::integer AS position FROM merge_batches
-    WHERE state = 'merged'
-      AND (snapshot->>'needsAction')::boolean IS TRUE
-      AND snapshot->'mainPipeline'->>'status' = 'failed'
-      AND jsonb_array_length(snapshot->'commits') > 0
-    ORDER BY (snapshot->'mainPipeline'->>'id')::bigint ASC NULLS LAST, id ASC
-    LIMIT ${limit}`;
-  return rows.map((row) => fromRow(row).status);
+  return nextStaleMainProofPage(
+    sql,
+    "batch",
+    limit,
+    async (cursor, fetchLimit) => {
+      const cursorRowId = cursor?.rowId ?? null;
+      const cursorPipelineId = cursor?.pipelineId ?? null;
+      const rows = await sql<unknown[]>`
+      SELECT *, NULL::integer AS position FROM merge_batches
+      WHERE state = 'merged'
+        AND (snapshot->>'needsAction')::boolean IS TRUE
+        AND snapshot->'mainPipeline'->>'status' = 'failed'
+        AND jsonb_array_length(snapshot->'commits') > 0
+        AND (
+          ${cursorRowId}::text IS NULL
+          OR (
+            (snapshot->'mainPipeline'->>'id') IS NULL,
+            COALESCE((snapshot->'mainPipeline'->>'id')::bigint, 0),
+            id
+          ) > (
+            ${cursorPipelineId}::bigint IS NULL,
+            COALESCE(${cursorPipelineId}::bigint, 0),
+            ${cursorRowId}::text
+          )
+        )
+      ORDER BY (snapshot->'mainPipeline'->>'id')::bigint ASC NULLS LAST, id ASC
+      LIMIT ${fetchLimit}`;
+      return rows.map((row) => fromRow(row).status);
+    },
+  );
 }
 
 async function markBatchCovered(
@@ -91,15 +193,37 @@ async function listStaleTrainMainProofs(
   sql: SQL,
   limit = STALE_MAIN_PROOF_LIMIT,
 ): Promise<MergeTrainStatus[]> {
-  const rows = await sql<unknown[]>`
-    SELECT snapshot FROM merge_trains
-    WHERE state = 'merged'
-      AND (snapshot->>'needsAction')::boolean IS TRUE
-      AND snapshot->'mainPipeline'->>'status' = 'failed'
-    ORDER BY (snapshot->'mainPipeline'->>'id')::bigint ASC NULLS LAST, id ASC
-    LIMIT ${limit}`;
-  return rows.map(
-    (row) => z.object({ snapshot: MergeTrainStatusSchema }).parse(row).snapshot,
+  return nextStaleMainProofPage(
+    sql,
+    "train",
+    limit,
+    async (cursor, fetchLimit) => {
+      const cursorRowId = cursor?.rowId ?? null;
+      const cursorPipelineId = cursor?.pipelineId ?? null;
+      const rows = await sql<unknown[]>`
+      SELECT snapshot FROM merge_trains
+      WHERE state = 'merged'
+        AND (snapshot->>'needsAction')::boolean IS TRUE
+        AND snapshot->'mainPipeline'->>'status' = 'failed'
+        AND (
+          ${cursorRowId}::text IS NULL
+          OR (
+            (snapshot->'mainPipeline'->>'id') IS NULL,
+            COALESCE((snapshot->'mainPipeline'->>'id')::bigint, 0),
+            id
+          ) > (
+            ${cursorPipelineId}::bigint IS NULL,
+            COALESCE(${cursorPipelineId}::bigint, 0),
+            ${cursorRowId}::text
+          )
+        )
+      ORDER BY (snapshot->'mainPipeline'->>'id')::bigint ASC NULLS LAST, id ASC
+      LIMIT ${fetchLimit}`;
+      return rows.map(
+        (row) =>
+          z.object({ snapshot: MergeTrainStatusSchema }).parse(row).snapshot,
+      );
+    },
   );
 }
 

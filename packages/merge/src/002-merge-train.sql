@@ -40,3 +40,11 @@ CREATE TABLE IF NOT EXISTS merge_train_events (
   recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (train_id, revision)
 );
+
+-- Rolling cursor for bounded stale-main-proof backfill so permanently uncovered
+-- rows at the head of the backlog do not starve newer merged:failed entries.
+CREATE TABLE IF NOT EXISTS merge_stale_main_cursors (
+  kind text PRIMARY KEY CHECK (kind IN ('batch', 'train')),
+  pipeline_id bigint,
+  row_id text NOT NULL
+);
