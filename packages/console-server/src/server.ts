@@ -162,6 +162,24 @@ function levelFor(status: number): RequestLogLine["level"] {
   return status >= 400 ? "warn" : "info";
 }
 
+function logReadinessFailure(
+  service: string,
+  requestId: string,
+  check: string,
+  error: unknown,
+): void {
+  console.warn(
+    JSON.stringify({
+      level: "warn",
+      message: "readiness_check_failed",
+      service,
+      requestId,
+      check,
+      error: error instanceof Error ? error.message : String(error),
+    }),
+  );
+}
+
 function onServerStarted(
   name: string,
   port: number | undefined,
@@ -273,7 +291,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
         try {
           return await check();
         } catch (error) {
-          reportError(error, { operation: `readiness:${name}` });
+          logReadinessFailure(options.name, c.var.requestId, name, error);
           return false;
         }
       }),

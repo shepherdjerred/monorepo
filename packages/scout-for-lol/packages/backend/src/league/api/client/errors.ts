@@ -168,3 +168,43 @@ export function endpointTemplate(url: string): string {
   });
   return `${parsed.host}${templated.join("/")}`;
 }
+
+const MAX_RIOT_CAUSE_DEPTH = 10;
+
+function causedByRiot429(error: unknown): boolean {
+  const visited = new Set<unknown>();
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_RIOT_CAUSE_DEPTH; depth += 1) {
+    if (!(current instanceof Error) || visited.has(current)) {
+      return false;
+    }
+    visited.add(current);
+    if (current instanceof RiotHttpError && current.status === 429) {
+      return true;
+    }
+    current = current.cause;
+  }
+  return false;
+}
+
+/**
+ * Whether `error` is a transient retryable Riot HTTP 429 on Temporal Activity
+ * attempt 1. Kept in this leaf module so neither `bugsink-filters.ts` nor
+ * `temporal/error-reporting.ts` pulls in extra runtime dependencies.
+ */
+export function isRetryableAttemptOneRiot429(
+  error: unknown,
+  attempt: unknown,
+): boolean {
+  if (attempt !== 1 && attempt !== "1") {
+    return false;
+  }
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    Reflect.get(error, "nonRetryable") === true
+  ) {
+    return false;
+  }
+  return causedByRiot429(error);
+}

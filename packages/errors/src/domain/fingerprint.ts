@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
 import type {
-  NormalizedException,
   NormalizedSentryEvent,
   NormalizedStackFrame,
 } from "#domain/envelope-normalize.ts";
 import { eventOperation } from "#domain/event-context.ts";
-import { messagePattern } from "#domain/message-pattern.ts";
+import {
+  messagePattern,
+  normalizeRetainedWorkerNames,
+} from "#domain/message-pattern.ts";
 
 const DEFAULT_FINGERPRINT_TOKENS = new Set(["{{ default }}", "{{default}}"]);
+const PRISMA_EXCEPTION_TYPE = /^(?:PrismaClient\w*|DriverAdapterError)$/u;
+const PRISMA_RUNTIME_FRAME = /(?:^|\/)@prisma\//u;
 
 export type IssueSummary = {
   readonly type: string;
@@ -78,22 +82,6 @@ export function parameterizeMessage(raw: string): string {
     .replaceAll(/\b\d+\b/gu, "<num>");
 }
 
-function collectSelectedFrames(
-  exceptions: readonly NormalizedException[],
-): NormalizedStackFrame[] {
-  const allFrames: NormalizedStackFrame[] = [];
-  for (const exc of exceptions) {
-    for (const frame of exc.frames) {
-      allFrames.push(frame);
-    }
-  }
-  if (allFrames.length === 0) {
-    return [];
-  }
-  const inAppFrames = allFrames.filter((frame) => frame.inApp);
-  return inAppFrames.length > 0 ? inAppFrames : allFrames;
-}
-
 type GroupingComponents = {
   readonly current: readonly string[];
   /** What the same event grouped by before, when that differs. */
@@ -125,32 +113,61 @@ function computeFrameComponents(
   };
 }
 
+function prismaGrouping(
+  event: NormalizedSentryEvent,
+  head: string,
+  bodySource: string,
+  allFrames: readonly NormalizedStackFrame[],
+): GroupingComponents | null {
+  const prismaCode = event.tags["prismaCode"]?.trim() ?? "";
+  const postgresCode = event.tags["postgresCode"]?.trim() ?? "";
+  const hasPrismaFrame = allFrames.some((f) =>
+    [f.filename, f.absPath, f.module].some(
+      (loc) => loc !== null && PRISMA_RUNTIME_FRAME.test(loc),
+    ),
+  );
+  const isPrisma =
+    prismaCode !== "" ||
+    postgresCode !== "" ||
+    PRISMA_EXCEPTION_TYPE.test(head) ||
+    hasPrismaFrame;
+  if (!isPrisma) return null;
+  return {
+    current: [
+      head,
+      prismaCode === "" ? "" : `prisma:${prismaCode}`,
+      postgresCode === "" ? "" : `pg:${postgresCode}`,
+      eventOperation(event) ?? "",
+      messagePattern(bodySource),
+    ],
+    previous: null,
+  };
+}
+
 function computeDefaultComponents(
   event: NormalizedSentryEvent,
 ): GroupingComponents {
-  const primaryException = event.exceptions.at(-1);
-  const selectedFrames = collectSelectedFrames(event.exceptions);
-
-  if (selectedFrames.length > 0) {
-    const head =
-      primaryException !== undefined && primaryException.type.trim().length > 0
-        ? primaryException.type.trim()
-        : "Error";
-    return computeFrameComponents(head, selectedFrames);
+  const primary = event.exceptions.at(-1);
+  const allFrames = event.exceptions.flatMap((exc) => exc.frames);
+  const inAppFrames = allFrames.filter((frame) => frame.inApp);
+  const trimmedType = primary?.type.trim() ?? "";
+  const frameHead = trimmedType.length > 0 ? trimmedType : "Error";
+  if (inAppFrames.length > 0) {
+    return computeFrameComponents(frameHead, inAppFrames);
   }
-
-  const head =
-    primaryException !== undefined && primaryException.type.trim().length > 0
-      ? primaryException.type.trim()
-      : event.level;
+  const primaryValue = primary?.value ?? "";
   const bodySource =
-    primaryException !== undefined && primaryException.value.trim().length > 0
-      ? primaryException.value
-      : (event.message ?? "");
-
+    primaryValue.trim().length > 0 ? primaryValue : (event.message ?? "");
+  const head = trimmedType.length > 0 ? trimmedType : event.level;
+  const prisma = prismaGrouping(event, head, bodySource, allFrames);
+  if (prisma !== null) return prisma;
+  if (allFrames.length > 0) return computeFrameComponents(frameHead, allFrames);
   return {
     current: [head, eventOperation(event) ?? "", messagePattern(bodySource)],
-    previous: [head, parameterizeMessage(bodySource)],
+    previous:
+      normalizeRetainedWorkerNames(bodySource) === bodySource
+        ? [head, parameterizeMessage(bodySource)]
+        : null,
   };
 }
 
@@ -174,7 +191,9 @@ function hashComponents(
 ): string {
   const components = hasCustomFingerprint(event.fingerprint)
     ? event.fingerprint.flatMap((item) =>
-        DEFAULT_FINGERPRINT_TOKENS.has(item.trim()) ? defaults : [item],
+        DEFAULT_FINGERPRINT_TOKENS.has(item.trim())
+          ? defaults
+          : [normalizeRetainedWorkerNames(item)],
       )
     : defaults;
   return createHash("sha256")
@@ -208,33 +227,29 @@ export function computeFingerprints(
 export function extractIssueSummary(
   event: NormalizedSentryEvent,
 ): IssueSummary {
-  const primaryException = event.exceptions.at(-1);
-  if (primaryException !== undefined) {
-    const type =
-      primaryException.type.trim().length > 0
-        ? primaryException.type.trim()
-        : "Error";
+  const transaction = normalizeRetainedWorkerNames(event.transaction);
+  const primary = event.exceptions.at(-1);
+  if (primary !== undefined) {
+    const type = primary.type.trim().length > 0 ? primary.type.trim() : "Error";
     return {
       type,
-      value: primaryException.value,
-      transaction: event.transaction,
+      value: normalizeRetainedWorkerNames(primary.value),
+      transaction,
       level: event.level,
     };
   }
-
   if (event.message !== null && event.message.trim().length > 0) {
     return {
       type: "Message",
-      value: event.message,
-      transaction: event.transaction,
+      value: normalizeRetainedWorkerNames(event.message),
+      transaction,
       level: event.level,
     };
   }
-
   return {
     type: "Error",
     value: "<unlabeled event>",
-    transaction: event.transaction,
+    transaction,
     level: event.level,
   };
 }

@@ -8,12 +8,18 @@ const QUOTED = [
   /\B'[^'\n]{1,200}'\B/gu,
 ];
 
+const RETAINED_WORKER_NAME = /\b(delivery-wf-retained-)[a-f0-9]{8,}\b/giu;
+
+export function normalizeRetainedWorkerNames(raw: string): string {
+  return raw.replaceAll(RETAINED_WORKER_NAME, "$1<id>");
+}
+
 /**
  * Replaces the parts of a message that change between occurrences of one
  * error: times, URLs, quoted names, IDs and numbers. Codes such as `P2028` stay.
  */
 export function messagePattern(raw: string): string {
-  let text = raw
+  let text = normalizeRetainedWorkerNames(raw)
     .replaceAll(
       /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/gu,
       "<ts>",

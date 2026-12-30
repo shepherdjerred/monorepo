@@ -6,14 +6,24 @@ import {
 } from "@shepherdjerred/bugsink-config/server";
 import {
   createActivityErrorInterceptor,
+  currentActivityTags,
   type ReportActivityError,
 } from "@shepherdjerred/temporal-observability/activity-errors";
+import { isRetryableAttemptOneRiot429 } from "#src/league/api/client/errors.ts";
 
 /** Report an exhausted or non-retryable Scout Activity failure to Errors. */
 export const reportScoutActivityError: ReportActivityError = (
   error,
   { tags, fingerprint },
 ) => {
+  if (
+    isRetryableAttemptOneRiot429(
+      error,
+      tags["attempt"] ?? currentActivityTags()["attempt"],
+    )
+  ) {
+    return;
+  }
   Sentry.captureException(error, {
     level: "error",
     tags: { component: "scout-temporal-activity", ...tags },
