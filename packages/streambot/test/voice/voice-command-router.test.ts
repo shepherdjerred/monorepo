@@ -171,8 +171,9 @@ function createRouterHarness(options: {
 
   const runtime = createVoiceDecisionsRuntime({
     access: options.access ?? {
-      kind: "direct",
-      apiKey: "sk-streambot-voice-test",
+      kind: "gateway",
+      url: "http://llm-gateway.test",
+      apiKey: "gw_streambot_voice_test",
     },
     metricsRegister,
     fetch: fetcher,
@@ -250,9 +251,9 @@ describe("Streambot voice Decisions wire contract and closed intents", () => {
     expect(mutationGate.hasMutated).toBe(true);
     expect(harness.seenRequests).toHaveLength(1);
     const request = harness.seenRequests[0];
-    expect(request?.url).toBe("https://api.openai.com/v1/decisions");
+    expect(request?.url).toBe("http://llm-gateway.test/openai/v1/decisions");
     expect(request?.method).toBe("POST");
-    expect(request?.authorization).toBe("Bearer sk-streambot-voice-test");
+    expect(request?.authorization).toBe("Bearer gw_streambot_voice_test");
     expect(request?.caller).toBeNull();
     expect(request?.body).not.toHaveProperty("system");
     expect(request?.body).toMatchObject({
@@ -523,7 +524,11 @@ describe("Streambot Decisions fast-path spoken confirmation", () => {
   test("synthesizes and enqueues marin reply audio on handled closed commands", async () => {
     const dryRun = new DryRunVoiceCommandPort();
     const runtime = createVoiceDecisionsRuntime({
-      access: { kind: "direct", apiKey: "test-key" },
+      access: {
+        kind: "gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_test_key",
+      },
       metricsRegister: new Registry(),
       fetch: () => Promise.resolve(decisionChoiceResponse("stop", 0.96)),
       logger: () => {
@@ -564,7 +569,11 @@ describe("Streambot Decisions fast-path spoken confirmation", () => {
   test("keeps non_command silent and tolerates transient TTS synthesis failures after mutation", async () => {
     const dryRun = new DryRunVoiceCommandPort();
     const silentRuntime = createVoiceDecisionsRuntime({
-      access: { kind: "direct", apiKey: "test-key" },
+      access: {
+        kind: "gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_test_key",
+      },
       metricsRegister: new Registry(),
       fetch: () => Promise.resolve(decisionChoiceResponse("non_command", 0.95)),
       logger: () => {
@@ -603,7 +612,11 @@ describe("Streambot Decisions fast-path spoken confirmation", () => {
     expect(enqueued).toEqual([]);
 
     const failingRuntime = createVoiceDecisionsRuntime({
-      access: { kind: "direct", apiKey: "test-key" },
+      access: {
+        kind: "gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_test_key",
+      },
       metricsRegister: new Registry(),
       fetch: () => Promise.resolve(decisionChoiceResponse("pause", 0.98)),
       logger: () => {

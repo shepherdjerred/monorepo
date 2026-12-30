@@ -289,7 +289,11 @@ test("routes closed voice intents radio_start & radio_stop", async () => {
     ["radio_stop", "stop"],
   ] as const) {
     const runtime = createVoiceDecisionsRuntime({
-      access: { kind: "direct", apiKey: "sk-voice-radio-test" },
+      access: {
+        kind: "gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_voice_radio_test",
+      },
       metricsRegister: new Registry(),
       logger: () => {
         /* silent */

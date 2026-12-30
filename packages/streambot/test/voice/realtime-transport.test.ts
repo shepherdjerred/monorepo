@@ -132,7 +132,8 @@ function fixture(transactionTimeoutMs = 1000) {
     ADMIN_IDS: String(USER),
     VIDEOS_DIR: "/videos",
     VOICE_ASSISTANT_ENABLED: "true",
-    OPENAI_API_KEY: "test-key",
+    LLM_GATEWAY_URL: "http://llm-gateway.test",
+    LLM_GATEWAY_API_KEY: "gw_test_key",
     VOICE_TRANSACTION_TIMEOUT_MS: String(transactionTimeoutMs),
   });
   const commandDeps: PlaybackCommandServiceDeps = {
@@ -708,7 +709,8 @@ describe("VoiceAssistantSession feedback and isolation", () => {
       ADMIN_IDS: String(USER),
       VIDEOS_DIR: "/videos",
       VOICE_ASSISTANT_ENABLED: "true",
-      OPENAI_API_KEY: "test-key",
+      LLM_GATEWAY_URL: "http://llm-gateway.test",
+      LLM_GATEWAY_API_KEY: "gw_test_key",
       PEER_USERBOT_IDS: peerId,
     });
     let transportConstructions = 0;
@@ -978,7 +980,11 @@ describe("OpenAI Decisions pre-response voice command routing", () => {
       );
     };
     const decisionsRuntime = createVoiceDecisionsRuntime({
-      access: { kind: "direct", apiKey: "test-key" },
+      access: {
+        kind: "gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_test_key",
+      },
       metricsRegister,
       fetch: decisionsFetch,
       logger: () => {
@@ -1006,7 +1012,7 @@ describe("OpenAI Decisions pre-response voice command routing", () => {
       createTransport: () => transport,
     });
 
-    expect(seenUrls).toEqual(["https://api.openai.com/v1/decisions"]);
+    expect(seenUrls).toEqual(["http://llm-gateway.test/openai/v1/decisions"]);
     expect(result.wakeVerified).toBe(true);
     expect(result.mutated).toBe(true);
     expect(result.normalizedCommand).toBe("pause");
