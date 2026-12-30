@@ -4,7 +4,7 @@ import { IMAGE_TARGET_REGISTRY } from "@shepherdjerred/ops-model/images/image-ta
 import { createApp } from "#src/app.ts";
 import { mergeTrainSelection } from "#src/merge-train.ts";
 import { BROWSER_WORKFLOWS } from "#src/pipeline/lanes/playwright.ts";
-import { TRAIN_IMAGE_SMOKE_INCLUDE } from "#src/pipeline/lanes/train-image-smoke.ts";
+import { TRAIN_IMAGE_SMOKE_INCLUDE } from "#src/pipeline/lanes/train-image-smoke-paths.ts";
 import { TEST_IMAGES } from "#test-identity";
 import {
   ConfigResponseSchema,
@@ -248,6 +248,39 @@ describe("EXP-214 pre-merge partition-targeted Playwright gates on merge-train/*
       ],
     },
     {
+      label: "shared frontend loaded React component (all three partitions)",
+      files: ["packages/loaded/src/react.tsx"],
+      expected: [
+        "playwright-e2e",
+        "playwright-apps-e2e",
+        "playwright-media-e2e",
+      ],
+    },
+    {
+      label: "shared Playwright e2e port helper (all three partitions)",
+      files: ["scripts/lib/e2e/e2e-port.ts"],
+      expected: [
+        "playwright-e2e",
+        "playwright-apps-e2e",
+        "playwright-media-e2e",
+      ],
+    },
+    {
+      label: "Hub frontend dependency incidents (primary + apps)",
+      files: ["packages/incidents/src/client/App.tsx"],
+      expected: ["playwright-e2e", "playwright-apps-e2e"],
+    },
+    {
+      label: "sjer.red frontend dependency webring (primary only)",
+      files: ["packages/webring/src/index.ts"],
+      expected: ["playwright-e2e"],
+    },
+    {
+      label: "sjer.red and scout frontend dependency text (primary only)",
+      files: ["packages/text/src/index.ts"],
+      expected: ["playwright-e2e"],
+    },
+    {
       label: "homelab cdk8s-only train (zero browser pods)",
       files: [
         "packages/homelab/src/cdk8s/src/resources/argo-applications/app.ts",
@@ -320,46 +353,69 @@ describe("EXP-214 pre-merge partition-targeted Playwright gates on merge-train/*
   });
 });
 
+const SMOKE_SELECTION_CASES: readonly (readonly [
+  string,
+  readonly string[],
+  boolean,
+])[] = [
+  ["image-owning app (tracker)", ["packages/tracker/src/index.ts"], true],
+  [
+    "embedded toolkit CLI (temporal-worker)",
+    ["packages/toolkit/src/index.ts"],
+    true,
+  ],
+  ["Dockerfile edit", ["packages/media/Dockerfile"], true],
+  ["docker-bake.json", ["docker-bake.json"], true],
+  ["ci/scripts/images/**", ["ci/scripts/images/bake-images.ts"], true],
+  ["scripts/lib/run.ts (temporal-worker image)", ["scripts/lib/run.ts"], true],
+  [
+    "scripts/lib/s3-static-site.ts (temporal-worker image)",
+    ["scripts/lib/s3-static-site.ts"],
+    true,
+  ],
+  [
+    "scripts/lib/merge/producer.ts (temporal-worker image)",
+    ["scripts/lib/merge/producer.ts"],
+    true,
+  ],
+  [
+    "scripts/package.json (temporal-worker install)",
+    ["scripts/package.json"],
+    true,
+  ],
+  [
+    "packages/discord-plays-web (arcade image)",
+    ["packages/discord-plays-web/src/index.ts"],
+    true,
+  ],
+  ["bun.lock", ["bun.lock"], true],
+  [
+    "homelab image source",
+    ["packages/homelab/images/caddy-s3proxy/Dockerfile"],
+    true,
+  ],
+  ["docs wiki only", ["packages/docs/wiki/src/content/docs/index.md"], false],
+  [
+    "sjer.red static site only",
+    ["packages/sjer.red/src/pages/index.astro"],
+    false,
+  ],
+  [
+    "homelab cdk8s manifest only",
+    ["packages/homelab/src/cdk8s/src/resources/argo-applications/app.ts"],
+    false,
+  ],
+  [
+    "homelab tofu only",
+    ["packages/homelab/src/tofu/seaweedfs/main.tf.json"],
+    false,
+  ],
+  ["homelab misc non-image source", ["packages/homelab/src/example.ts"], false],
+  ["dotfiles only", ["packages/dotfiles/dot_zshrc"], false],
+];
+
 describe("EXP-214 pre-merge affected Docker/AOT image smoke gate on merge-train/*", () => {
-  test.each([
-    ["image-owning app (tracker)", ["packages/tracker/src/index.ts"], true],
-    [
-      "embedded toolkit CLI (temporal-worker)",
-      ["packages/toolkit/src/index.ts"],
-      true,
-    ],
-    ["Dockerfile edit", ["packages/media/Dockerfile"], true],
-    ["docker-bake.json", ["docker-bake.json"], true],
-    ["ci/scripts/images/**", ["ci/scripts/images/bake-images.ts"], true],
-    ["bun.lock", ["bun.lock"], true],
-    [
-      "homelab image source",
-      ["packages/homelab/images/caddy-s3proxy/Dockerfile"],
-      true,
-    ],
-    ["docs wiki only", ["packages/docs/wiki/src/content/docs/index.md"], false],
-    [
-      "sjer.red static site only",
-      ["packages/sjer.red/src/pages/index.astro"],
-      false,
-    ],
-    [
-      "homelab cdk8s manifest only",
-      ["packages/homelab/src/cdk8s/src/resources/argo-applications/app.ts"],
-      false,
-    ],
-    [
-      "homelab tofu only",
-      ["packages/homelab/src/tofu/seaweedfs/main.tf.json"],
-      false,
-    ],
-    [
-      "homelab misc non-image source",
-      ["packages/homelab/src/example.ts"],
-      false,
-    ],
-    ["dotfiles only", ["packages/dotfiles/dot_zshrc"], false],
-  ])(
+  test.each(SMOKE_SELECTION_CASES)(
     "selects train-image-smoke=%s for %s",
     async (_label, files, shouldSelect) => {
       const configs = await trainConfigs({

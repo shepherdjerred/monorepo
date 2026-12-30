@@ -4,11 +4,23 @@ import { tmpdir } from "node:os";
 import nodePath from "node:path";
 
 import {
+  TARGET_PATH_PREFIXES,
   changedPathsSince,
   selectImageTargets,
   selectImageTargetsWithReasons,
   type SelectorInputs,
 } from "./select-image-targets.ts";
+import {
+  GLOBAL_IMAGE_INPUTS,
+  INFRA_IMAGE_INPUTS,
+  SHARED_APPLICATION_IMAGE_INPUTS,
+} from "./select-image-targets-inputs.ts";
+import {
+  NON_IMAGE_WORKSPACE_DIRS,
+  PARTIAL_WORKSPACE_SOURCE_INPUTS,
+  loadWorkspaces,
+} from "./select-image-targets-workspaces.ts";
+import { TRAIN_IMAGE_SMOKE_INCLUDE } from "../../../packages/woodpecker-config-extension/src/pipeline/lanes/train-image-smoke-paths.ts";
 import {
   ALL_IMAGE_TARGETS,
   APPLICATION_IMAGE_TARGETS,
@@ -1055,4 +1067,48 @@ test("the apt archive date rebuilds only images that install OS packages", async
   );
   for (const target of ["golink", "flags", "charts", "tracker"])
     expect(selected).not.toContain(target);
+});
+
+function samplePathForPrefix(prefix: string): string {
+  return prefix.includes("*")
+    ? prefix.replace("**/*.ts", "a/b.ts").replace("*.ts", "sample.ts")
+    : prefix.endsWith("/")
+      ? `${prefix}sample/file.ts`
+      : prefix;
+}
+
+test("TRAIN_IMAGE_SMOKE_INCLUDE covers every selector input and image-owning workspace", async () => {
+  const globs = TRAIN_IMAGE_SMOKE_INCLUDE.map(
+    (pattern) => new Bun.Glob(pattern),
+  );
+  const matches = (sample: string): boolean =>
+    globs.some((glob) => glob.match(sample));
+
+  const missingInputs: string[] = [];
+  const configuredInputs: readonly string[] = [
+    ...GLOBAL_IMAGE_INPUTS,
+    ...SHARED_APPLICATION_IMAGE_INPUTS,
+    ...INFRA_IMAGE_INPUTS,
+    ...Object.values(TARGET_PATH_PREFIXES).flat(),
+    ...Object.values(PARTIAL_WORKSPACE_SOURCE_INPUTS).flatMap((dirs) =>
+      Object.values(dirs).flat(),
+    ),
+    ...[...NON_IMAGE_WORKSPACE_DIRS].map((dir) => `${dir}package.json`),
+  ];
+  for (const input of new Set(configuredInputs)) {
+    const sample = samplePathForPrefix(input);
+    if (!matches(sample)) missingInputs.push(`${input} (sample: ${sample})`);
+  }
+  expect(missingInputs).toEqual([]);
+
+  const liveWorkspaces = await loadWorkspaces(REPO_ROOT);
+  const missingWorkspaces: string[] = [];
+  for (const [name, workspace] of liveWorkspaces) {
+    const sample = `${workspace.dir}src/index.ts`;
+    const selected = await select([sample]);
+    if (selected.length > 0 && !matches(sample)) {
+      missingWorkspaces.push(`${workspace.dir} (${name})`);
+    }
+  }
+  expect(missingWorkspaces).toEqual([]);
 });

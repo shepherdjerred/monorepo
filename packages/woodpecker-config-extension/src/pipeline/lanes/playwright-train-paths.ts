@@ -8,10 +8,36 @@
  * `ci/scripts/selection/playwright-partition.ts` and `playwright-targets.ts`.
  */
 
-const SHARED_CONSOLE_UI_PATHS = [
+/**
+ * Shared frontend UI, browser runtime, and test-harness dependencies imported
+ * across all three Playwright partitions (`primary`, `apps`, and `media`).
+ */
+const SHARED_FRONTEND_PATHS = [
   "packages/console-ui/**",
   "packages/console-client/**",
   "packages/console-server/**",
+  "packages/loaded/**",
+  "packages/ops-model/**",
+  "packages/bugsink-config/**",
+  "packages/feature-flags/**",
+  "packages/agent-identity/**",
+  "packages/analytics-client/**",
+  "packages/config/**",
+  "packages/prisma-migrator/**",
+  "packages/s3-signed-request/**",
+  "scripts/lib/e2e/e2e-port.ts",
+] as const;
+
+/**
+ * Frontend dependencies of Hub (`alert-dashboard`) and `flags`, which run in
+ * `primary` and are audited by `console-audit` in `apps`.
+ */
+const HUB_FRONTEND_DEP_PATHS = [
+  "packages/agents/**",
+  "packages/incidents/**",
+  "packages/security/**",
+  "packages/merge/**",
+  "packages/llm-models/**",
 ] as const;
 
 /** `MEDIA_PACKAGES` (`media`, `tasknotes-web` + `tasknotes-server`, `delivery`). */
@@ -22,7 +48,7 @@ const MEDIA_TRAIN_INCLUDE = [
   "packages/tasknotes-server/**",
   "packages/facet-protocol/**",
   "packages/delivery/**",
-  ...SHARED_CONSOLE_UI_PATHS,
+  ...SHARED_FRONTEND_PATHS,
 ] as const;
 
 /**
@@ -35,6 +61,7 @@ const APPS_TRAIN_INCLUDE = [
   "packages/tracker/**",
   "packages/console-audit/**",
   "packages/alert-dashboard/**",
+  "packages/browser/**",
   "packages/charts/**",
   "packages/ci-cache/**",
   "packages/delivery/**",
@@ -46,16 +73,22 @@ const APPS_TRAIN_INCLUDE = [
   "packages/experiments/**",
   "packages/test-engine/**",
   "packages/analytics/**",
-  ...SHARED_CONSOLE_UI_PATHS,
+  ...HUB_FRONTEND_DEP_PATHS,
+  ...SHARED_FRONTEND_PATHS,
 ] as const;
 
 /** Primary browser targets (all `PLAYWRIGHT_TARGETS` outside `apps` and `media`). */
 const PRIMARY_TRAIN_INCLUDE = [
   "ci/ci-playwright/**",
+  "config/analytics-sites.json",
+  "scripts/checks/check-built-internal-links.ts",
   "packages/sjer.red/**",
   "packages/astro-opengraph-images/**",
+  "packages/webring/**",
+  "packages/text/**",
   "packages/docs/wiki/**",
   "packages/alert-dashboard/**",
+  "packages/experiments/**",
   "packages/orange/**",
   "packages/scout-for-lol/**",
   "packages/test-engine/**",
@@ -67,11 +100,14 @@ const PRIMARY_TRAIN_INCLUDE = [
   "packages/storm-livemap/**",
   "packages/storm-theme/**",
   "packages/streambot/**",
+  "packages/support/**",
+  "packages/voice-assistant/**",
   "packages/browser/**",
   "packages/errors/**",
   "packages/temporal/**",
   "packages/the-storm/tools/changelogs/**",
-  ...SHARED_CONSOLE_UI_PATHS,
+  ...HUB_FRONTEND_DEP_PATHS,
+  ...SHARED_FRONTEND_PATHS,
 ] as const;
 
 export const MERGE_TRAIN_BROWSER_PARTITION_INCLUDE = {
