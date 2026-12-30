@@ -15,10 +15,8 @@ Repair a damaged pickaxe, axe, shovel, hoe or sword with a matching ingredient a
 4. Repeat if needed. Each successful repair earns **Repair** experience; higher Repair levels restore more durability per ingredient, unlock **Super Repair** (double durability chance at Lv 100), and unlock **Arcane Forging** (chance to preserve enchantments at Lv 400).
 
 <div><storm-media data-manifest="/media/repair-before/media.json"><figure><img alt="A damaged iron pickaxe and iron ingots are ready at an iron repair block." src="/media/repair-before/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Hold a damaged iron pickaxe in your main hand and iron ingots in your offhand.</figcaption></figure></storm-media></div>
-<p><a href="/media/repair-before/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/repair-after/media.json"><figure><img alt="The repaired pickaxe has less damage and one iron ingot has been consumed." src="/media/repair-after/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Right-clicking the iron block repairs durability and consumes one matching ingredient.</figcaption></figure></storm-media></div>
-<p><a href="/media/repair-after/annotated.webp" download>Download annotated image</a></p>
 
 | Equipment material | Ingredient      |
 | ------------------ | --------------- |

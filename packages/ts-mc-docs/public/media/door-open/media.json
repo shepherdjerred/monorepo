@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/door-open/original.webp",
-  "poster": "/media/door-open/poster.webp",
+  "poster": "/media/door-open/original.webp",
   "alt": "The three moving oak planks are removed, leaving an open doorway between the fixed ends",
   "caption": "Opening the door stores its moving blocks for the next closing.",
   "annotations": [

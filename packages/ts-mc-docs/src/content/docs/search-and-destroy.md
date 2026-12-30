@@ -9,7 +9,7 @@ Search and Destroy is a team game where you fight to be the last team standing o
 
 Type `/snd join` to enter the lobby and wait for the next round. Bots fill out the teams, so you can play even if you are the only human.
 
-![Search and Destroy lobby, with kit displays ahead and match controls in the hotbar.](/screenshots/search-lobby.webp)
+![Search and Destroy lobby, with kit displays ahead and match controls in the hotbar.](/media/search-lobby/original.webp)
 
 Pick a kit by right-clicking the nether star in your hotbar. Your first kit is Trooper unless you choose another. Your survival inventory, XP, health and effects are saved and restored when you leave.
 

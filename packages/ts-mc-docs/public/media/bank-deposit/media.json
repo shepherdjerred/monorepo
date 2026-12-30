@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/bank-deposit/original.webp",
-  "poster": "/media/bank-deposit/poster.webp",
+  "poster": "/media/bank-deposit/original.webp",
   "alt": "Cobblestone, oak planks, and spruce logs placed in the deposit bank",
   "caption": "Put supplies in the bank, then close it to route matching items.",
   "annotations": []

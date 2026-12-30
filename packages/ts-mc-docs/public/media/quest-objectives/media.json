@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/quest-objectives/original.webp",
-  "poster": "/media/quest-objectives/poster.webp",
+  "poster": "/media/quest-objectives/original.webp",
   "alt": "The Quest Journal lists Thomas's required materials and current delivery counts.",
   "caption": "The journal records each objective and its progress.",
   "annotations": []

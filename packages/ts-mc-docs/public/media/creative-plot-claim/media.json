@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/creative-plot-claim/original.webp",
-  "poster": "/media/creative-plot-claim/poster.webp",
+  "poster": "/media/creative-plot-claim/original.webp",
   "alt": "The player claims an unclaimed plot in the recovered Creative map.",
   "caption": "Stand inside an available plot and use /creative claim.",
   "annotations": []

@@ -22,7 +22,7 @@ Use `/claim info` to read the settings in chat. Change one with `/claim flag <fl
 
 Use `/claim show` to see claim borders around you for 60 seconds. Green marks your camp or town's shared land, gold marks your personal chunks, and red marks other camps and towns.
 
-![Example claim info: a camp owns the chunk, PvP is on, and the other listed flags are off.](/screenshots/claim-info.webp)
+![Example claim info: a camp owns the chunk, PvP is on, and the other listed flags are off.](/media/claim-info/original.webp)
 
 This example shows the camp that owns the chunk followed by its current flags. Your camp name and settings will differ.
 

@@ -20,7 +20,7 @@ async function fixture(root: string) {
       width: 1280,
       height: 720,
       src: "/media/example/original.webp",
-      poster: "/media/example/poster.webp",
+      poster: "/media/example/original.webp",
       alt: "Example",
       caption: "Example",
       annotations: [],

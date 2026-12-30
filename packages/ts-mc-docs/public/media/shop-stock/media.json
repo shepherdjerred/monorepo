@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/shop-stock/original.webp",
-  "poster": "/media/shop-stock/poster.webp",
+  "poster": "/media/shop-stock/original.webp",
   "alt": "A barrel holds sixty-four oak planks available for shop trades",
   "caption": "The shop trades the matching items stored in its container.",
   "annotations": []

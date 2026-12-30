@@ -72,41 +72,8 @@ import mailShots from "./presentations/essentials/mail.ts";
 export default defineCaptureSuite({
   id: "tsmc",
   legacyOutputs: [
-    { shot: "grave-lava", path: "/screenshots/grave-lava.webp" },
-    { shot: "rwf-kit-menu", path: "/screenshots/search-kits.webp" },
-    { shot: "search-lobby", path: "/screenshots/search-lobby.webp" },
-    { shot: "quest-board", path: "/screenshots/quest-board.webp" },
-    {
-      shot: "java-multiplayer-list",
-      path: "/screenshots/java-multiplayer-list.webp",
-    },
-    {
-      shot: "welcome-gate-selection",
-      path: "/screenshots/welcome-gate-selection.webp",
-    },
-    { shot: "welcome-stargate", path: "/screenshots/welcome-stargate.webp" },
-    { shot: "welcome-gate", path: "/demos/welcome-gate.mp4" },
-    { shot: "skylands", path: "/screenshots/skylands.webp" },
+    // Kept for the published 2026-12-11 forum changelog BBCode hotlink.
     { shot: "spawn-town", path: "/screenshots/spawn-town.webp" },
-    {
-      shot: "historic-market-shop",
-      path: "/screenshots/historic-market-shop.webp",
-    },
-    { shot: "mob-arena-classes", path: "/screenshots/mob-arena-classes.webp" },
-    { shot: "creative-plot-claim", path: "/screenshots/creative-plot.webp" },
-    { shot: "npc-quest-offer", path: "/screenshots/npc-quest-offer.webp" },
-    { shot: "quest-field-note", path: "/screenshots/quest-journal.webp" },
-    { shot: "shard-altar", path: "/screenshots/shard-altar.webp" },
-    { shot: "claim-info", path: "/screenshots/claim-info.webp" },
-    { shot: "sorting-settings", path: "/screenshots/sorting-settings.webp" },
-    { shot: "lock-private", path: "/screenshots/lock-info.webp" },
-    { shot: "shop-both-sign", path: "/screenshots/player-shop-sign.webp" },
-    { shot: "spell-mark-info", path: "/screenshots/spell-mark-info.webp" },
-    { shot: "welcome-guide", path: "/screenshots/welcome-guide.webp" },
-    { shot: "worlds-menu", path: "/screenshots/worlds-menu.webp" },
-    { shot: "cooking-pot", path: "/screenshots/cooking-pot.webp" },
-    { shot: "deposit-bank", path: "/screenshots/deposit-bank-shelf.webp" },
-    { shot: "skill-mining", path: "/screenshots/skill-mining.webp" },
   ],
   bootstrap: [68.5, 69, 66.5],
   patches: [

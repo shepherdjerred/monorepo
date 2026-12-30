@@ -11,10 +11,8 @@ Talk to NPCs in the permanent main world to find and complete quests.
 4. Return to the appropriate NPC to report progress or finish the quest. A `?` marker can indicate a hand-in or report is available.
 
 <div><storm-media data-manifest="/media/quest-objectives/media.json"><figure><img alt="The Quest Journal lists Thomas&apos;s required materials and current delivery counts." src="/media/quest-objectives/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The journal records each objective and its progress.</figcaption></figure></storm-media></div>
-<p><a href="/media/quest-objectives/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/quest-partial-delivery/media.json"><figure><img alt="The journal records sixteen of the thirty-two iron ingots delivered to Thomas." src="/media/quest-partial-delivery/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Hand over materials as you find them; partial deliveries remain recorded.</figcaption></figure></storm-media></div>
-<p><a href="/media/quest-partial-delivery/annotated.webp" download>Download annotated image</a></p>
 
 Finish every delivery to receive the quest's reward. Use `/balance` to check your crystals after the hand-in.
 

@@ -2,6 +2,7 @@ import {
   type Annotation,
   DocsFramesSchema,
   PresentationSchema,
+  publicMediaFiles,
   PublicMediaSchema,
   type PublicMedia,
 } from "#protocol/media.ts";
@@ -60,7 +61,7 @@ export async function renderMedia(
     width,
     height,
     src: `${base}/${video ? "clip.mp4" : "original.webp"}`,
-    poster: `${base}/poster.webp`,
+    poster: `${base}/${video ? "poster.webp" : "original.webp"}`,
     alt: presentation.alt,
     caption: presentation.caption,
     annotations,
@@ -76,12 +77,7 @@ export async function renderMedia(
         sourceSha256: await sha256(source),
         presentationSha256: await sha256(presentationFile),
         outputs: await Promise.all(
-          [
-            "media.json",
-            "poster.webp",
-            video ? "clip.mp4" : "original.webp",
-            video ? "annotated.mp4" : "annotated.webp",
-          ].map(async (file) => ({
+          publicMediaFiles(manifest).map(async (file) => ({
             file,
             sha256: await sha256(path.join(destination, file)),
           })),
@@ -137,12 +133,9 @@ async function renderVideo(
       .png()
       .toFile(path.join(annotatedDir, entry.file));
   }
-  for (const [input, output] of [
-    [inputDir, "clip.mp4"],
-    [annotatedDir, "annotated.mp4"],
-  ]) {
-    if (input === undefined || output === undefined)
-      throw new Error("Missing encoding path");
+  const encodeTargets: [string, string][] = [[inputDir, "clip.mp4"]];
+  if (resolved.length > 0) encodeTargets.push([annotatedDir, "annotated.mp4"]);
+  for (const [input, output] of encodeTargets) {
     await execute([
       "ffmpeg",
       "-v",
@@ -205,13 +198,12 @@ async function renderImage(
   await sharp(sourceBytes)
     .webp({ quality: 90 })
     .toFile(path.join(destination, "original.webp"));
-  await sharp(sourceBytes)
-    .webp({ quality: 90 })
-    .toFile(path.join(destination, "poster.webp"));
-  await sharp(sourceBytes)
-    .composite([{ input: Buffer.from(overlaySvg(cues, width, height)) }])
-    .webp({ quality: 90 })
-    .toFile(path.join(destination, "annotated.webp"));
+  if (cues.length > 0) {
+    await sharp(sourceBytes)
+      .composite([{ input: Buffer.from(overlaySvg(cues, width, height)) }])
+      .webp({ quality: 90 })
+      .toFile(path.join(destination, "annotated.webp"));
+  }
 
   return { width, height, annotations: cues };
 }

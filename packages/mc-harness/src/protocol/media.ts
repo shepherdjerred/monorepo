@@ -98,17 +98,20 @@ export const PublicMediaSchema = z
     src: z
       .string()
       .regex(/^\/media\/[a-z0-9-]+\/(?:original\.webp|clip\.mp4)$/u),
-    poster: z.string().regex(/^\/media\/[a-z0-9-]+\/poster\.webp$/u),
+    poster: z
+      .string()
+      .regex(/^\/media\/[a-z0-9-]+\/(?:poster|original)\.webp$/u),
     alt: z.string(),
     caption: z.string(),
     annotations: z.array(AnnotationSchema),
   })
   .superRefine((media, ctx) => {
     const base = `/media/${media.name}`;
+    const expectedSrc = `${base}/${media.kind === "video" ? "clip.mp4" : "original.webp"}`;
+    const expectedPoster = `${base}/${media.kind === "video" ? "poster.webp" : "original.webp"}`;
     if (
-      media.src !==
-        `${base}/${media.kind === "video" ? "clip.mp4" : "original.webp"}` ||
-      media.poster !== `${base}/poster.webp` ||
+      media.src !== expectedSrc ||
+      media.poster !== expectedPoster ||
       media.annotations.some((cue) => cue.atStep !== undefined)
     )
       ctx.addIssue({
@@ -117,3 +120,16 @@ export const PublicMediaSchema = z
       });
   });
 export type PublicMedia = z.infer<typeof PublicMediaSchema>;
+
+/** Exact set of public derivative files for a manifest (avoids byte-identical duplicates). */
+export function publicMediaFiles(media: PublicMedia): string[] {
+  const files = ["media.json"];
+  if (media.kind === "video") {
+    files.push("poster.webp", "clip.mp4");
+    if (media.annotations.length > 0) files.push("annotated.mp4");
+  } else {
+    files.push("original.webp");
+    if (media.annotations.length > 0) files.push("annotated.webp");
+  }
+  return files;
+}

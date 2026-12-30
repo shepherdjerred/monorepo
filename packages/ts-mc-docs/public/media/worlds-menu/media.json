@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/worlds-menu/original.webp",
-  "poster": "/media/worlds-menu/poster.webp",
+  "poster": "/media/worlds-menu/original.webp",
   "alt": "An earlier Travel menu offers Frontier, Skylands, and Main Map 2.",
   "caption": "The current menu calls Main Map 2 Farreach. Use /worlds to choose a world, and /spawn to return to main spawn.",
   "annotations": []

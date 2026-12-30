@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/sign-copied/original.webp",
-  "poster": "/media/sign-copied/poster.webp",
+  "poster": "/media/sign-copied/original.webp",
   "alt": "Two signs now display the same welcome and storage-room text",
   "caption": "Punch the source sign with a feather, then right-click the destination to paste its text.",
   "annotations": [

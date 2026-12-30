@@ -45,7 +45,7 @@ export const manifest: PublicMedia = {
   width: 32,
   height: 18,
   src: "/media/test-shot/original.webp",
-  poster: "/media/test-shot/poster.webp",
+  poster: "/media/test-shot/original.webp",
 };
 
 export async function fixture(action: (root: string) => Promise<void>) {
@@ -58,8 +58,7 @@ export async function fixture(action: (root: string) => Promise<void>) {
     })
       .webp()
       .toBuffer();
-    for (const file of ["original.webp", "poster.webp", "annotated.webp"])
-      await Bun.write(path.join(root, "media/test-shot", file), bytes);
+    await Bun.write(path.join(root, "media/test-shot", "original.webp"), bytes);
     await Bun.write(path.join(root, "screenshots/test.webp"), bytes);
     await Bun.write(
       path.join(root, "media/test-shot/media.json"),

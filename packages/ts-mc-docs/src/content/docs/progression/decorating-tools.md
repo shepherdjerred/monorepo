@@ -20,9 +20,7 @@ Only text is copied. The destination cannot be waxed, and you need build permiss
 Right-click a painting to cycle to the next picture of the same size. Sneak and right-click to cycle backwards. You need permission to interact with the painting; if no other picture fits, the painting stays as it is.
 
 <div><storm-media data-manifest="/media/painting-before/media.json"><figure><img alt="A two-by-two painting mounted on a stone wall" src="/media/painting-before/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Right-click to select another picture of the same size.</figcaption></figure></storm-media></div>
-<p><a href="/media/painting-before/annotated.webp" download>Download annotated image</a></p>
 
 <div><storm-media data-manifest="/media/painting-after/media.json"><figure><img alt="A different two-by-two painting on the same wall" src="/media/painting-after/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>The picture changes while its dimensions stay the same.</figcaption></figure></storm-media></div>
-<p><a href="/media/painting-after/annotated.webp" download>Download annotated image</a></p>
 
 See [Mechanisms](/progression/mechanisms/) for other Mechanic unlocks.

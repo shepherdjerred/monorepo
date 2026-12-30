@@ -5,7 +5,7 @@ description: Earn skill experience across twenty survival skills, unlock perks a
 
 Skills grow as you play survival activities. The Storm has **20 skills** organized into **4 categories of 5**—Gathering, Combat, Craft & Utility, and Adventure & Arcane. Each skill starts at level 0 and climbs to level 1000; your **power level** is the sum of all 20 skills.
 
-![Mining skill progress and the experience needed for the next level shown in chat.](/screenshots/skill-mining.webp)
+![Mining skill progress and the experience needed for the next level shown in chat.](/media/skill-mining/original.webp)
 
 ## Mastery tiers
 

@@ -1551,7 +1551,7 @@
     "packages/the-storm/tests/e2e/harness/fake-brain.ts": 406,
     "packages/the-storm/tests/e2e/harness/rwfbots.ts": 423,
     "packages/the-storm/tests/e2e/harness/server.ts": 476,
-    "packages/the-storm/tools/captures/suite.ts": 452,
+    "packages/the-storm/tools/captures/suite.ts": 418,
     "packages/the-storm/tools/learning/native/evidence/test-support/player-fixture.ts": 423,
     "packages/the-storm/tools/learning/promotion/test-support/regression-fixture.ts": 424,
     "packages/the-storm/tools/maps/combat/native.ts": 440,

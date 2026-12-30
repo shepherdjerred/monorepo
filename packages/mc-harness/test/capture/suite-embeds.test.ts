@@ -10,10 +10,19 @@ const manifest = PublicMediaSchema.parse({
   width: 1280,
   height: 720,
   src: "/media/help-mail/original.webp",
-  poster: "/media/help-mail/poster.webp",
+  poster: "/media/help-mail/original.webp",
   alt: "Help",
   caption: "Updated help.",
-  annotations: [],
+  annotations: [
+    {
+      kind: "label",
+      from: [0.1, 0.2],
+      to: [0.1, 0.2],
+      text: "Check mail",
+      startMs: 0,
+      endMs: 1000,
+    },
+  ],
 });
 const manifests = new Map([[manifest.name, manifest]]);
 const legacy = mediaFigure(manifest).replace(

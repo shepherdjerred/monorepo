@@ -1,6 +1,6 @@
 import path from "node:path";
 import { readdir, readFile } from "node:fs/promises";
-import { PublicMediaSchema } from "#protocol/media.ts";
+import { publicMediaFiles, PublicMediaSchema } from "#protocol/media.ts";
 import { escapeXml } from "#protocol/media-overlay.ts";
 
 /** Serves only explicit rendered media and the docs component; private run data stays private. */
@@ -34,12 +34,7 @@ export async function serveReview(directory: string) {
   const figures = manifests
     .map((manifest) => {
       const base = `/media/${manifest.name}`;
-      for (const file of [
-        "media.json",
-        "poster.webp",
-        manifest.kind === "video" ? "clip.mp4" : "original.webp",
-        manifest.kind === "video" ? "annotated.mp4" : "annotated.webp",
-      ])
+      for (const file of publicMediaFiles(manifest))
         allowed.set(
           `${base}/${file}`,
           path.join(directory, manifest.name, file),
@@ -48,7 +43,11 @@ export async function serveReview(directory: string) {
         manifest.kind === "video"
           ? `<video controls muted playsinline preload="metadata" src="${manifest.src}" poster="${manifest.poster}" width="${manifest.width.toString()}" height="${manifest.height.toString()}" aria-label="${escapeXml(manifest.alt)}"></video>`
           : `<img src="${manifest.src}" alt="${escapeXml(manifest.alt)}" width="${manifest.width.toString()}" height="${manifest.height.toString()}">`;
-      return `<article><h2>${escapeXml(manifest.name)}</h2><storm-media data-manifest="${base}/media.json"><figure>${element}<figcaption>${escapeXml(manifest.caption)}</figcaption></figure></storm-media><a href="${base}/${manifest.kind === "video" ? "annotated.mp4" : "annotated.webp"}">Annotated export</a></article>`;
+      const annotatedLink =
+        manifest.annotations.length > 0
+          ? `<a href="${base}/${manifest.kind === "video" ? "annotated.mp4" : "annotated.webp"}">Annotated export</a>`
+          : "";
+      return `<article><h2>${escapeXml(manifest.name)}</h2><storm-media data-manifest="${base}/media.json"><figure>${element}<figcaption>${escapeXml(manifest.caption)}</figcaption></figure></storm-media>${annotatedLink}</article>`;
     })
     .join("");
   const style = await readFile(

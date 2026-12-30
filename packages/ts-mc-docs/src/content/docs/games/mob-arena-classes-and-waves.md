@@ -9,7 +9,7 @@ Choose a class in the lobby, then work through 72 waves with your team or on you
 
 Archer, Madman, Guardian, Healer, Wolfmaster, Tank, Knight, Oddjob, and Chemist are open to everyone. Vanguard and Lancer are advanced classes unlocked through quests. Pick a class at its sign or use `/arena class <class>`, then ready up. Your arena kit stays in the arena; your own belongings return when you leave.
 
-![Class signs and the iron ready block in the Colosseum lobby.](/screenshots/mob-arena-classes.webp)
+![Class signs and the iron ready block in the Colosseum lobby.](/media/mob-arena-classes/original.webp)
 
 <div><storm-media data-manifest="/media/mob-arena-knight-kit/media.json"><figure><img alt="The actual starter Knight kit appears in the player&apos;s arena inventory." src="/media/mob-arena-knight-kit/original.webp" width="1280" height="720" loading="lazy" decoding="async"><figcaption>Knight starts with close-range equipment; arena gear stays inside the arena.</figcaption></figure></storm-media></div>
 

@@ -29,6 +29,10 @@ it("checks clip dimensions and cue duration on real encoded video", async () => 
       path.join(directory, "annotated.mp4"),
       Bun.file(path.join(directory, "clip.mp4")),
     );
+    await Bun.write(
+      path.join(directory, "poster.webp"),
+      Bun.file(path.join(directory, "original.webp")),
+    );
     const cue: Annotation = {
       kind: "label",
       text: "Cue",
@@ -51,6 +55,7 @@ it("checks clip dimensions and cue duration on real encoded video", async () => 
         ...manifest,
         kind: "video",
         src: "/media/test-shot/clip.mp4",
+        poster: "/media/test-shot/poster.webp",
         annotations: [cue],
       }),
     );
@@ -62,6 +67,7 @@ it("checks clip dimensions and cue duration on real encoded video", async () => 
         ...manifest,
         kind: "video",
         src: "/media/test-shot/clip.mp4",
+        poster: "/media/test-shot/poster.webp",
       }),
     );
     const catalog = await auditCatalog({ ...suite, legacyOutputs: [] }, root);

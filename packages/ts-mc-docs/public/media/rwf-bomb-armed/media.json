@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "src": "/media/rwf-bomb-armed/original.webp",
-  "poster": "/media/rwf-bomb-armed/poster.webp",
+  "poster": "/media/rwf-bomb-armed/original.webp",
   "alt": "A Red Team player has armed Blue Team's bomb through ordinary fuse interaction.",
   "caption": "An armed bomb becomes primed TNT with a visible countdown.",
   "annotations": []
