@@ -1,4 +1,5 @@
 import { createConsoleClient } from "@shepherdjerred/console-server/caller";
+import { CONSOLES } from "@shepherdjerred/ops-model/surfaces/console-telemetry-catalog.ts";
 import { TRPCClientError } from "@trpc/client";
 import { describe, expect, it } from "vitest";
 import type { FetchIssueMentions } from "#infrastructure/mentions-client.ts";
@@ -6,6 +7,7 @@ import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts"
 import { CANONICAL_PROJECTS } from "#infrastructure/seed-projects.ts";
 import { createAdminServer } from "#server/admin-app.ts";
 import { createIngestApp } from "#server/ingest-app.ts";
+import { errorsRouter } from "#server/trpc-router.ts";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 
 const MACHINE_TOKEN = "trpc-machine-token-for-test-suite";
@@ -362,5 +364,13 @@ describe("errors tRPC router mentions", () => {
     await expect(
       caller().issues.mentions.query({ id: "ERR-9999" }),
     ).rejects.toSatisfy((error) => codeOf(error) === "NOT_FOUND");
+  });
+
+  it("lists every Errors tRPC procedure in the console telemetry catalog", () => {
+    const entry = CONSOLES.find(({ id }) => id === "errors");
+    expect(
+      [...(entry?.procedures ?? [])].toSorted(),
+      "Update the errors entry in packages/ops-model/src/surfaces/console-telemetry-catalog.ts",
+    ).toEqual(Object.keys(errorsRouter._def.procedures).toSorted());
   });
 });

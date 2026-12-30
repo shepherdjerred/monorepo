@@ -8,6 +8,10 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
+import {
+  attachConsoleRouterAnalytics,
+  initConsoleAnalytics,
+} from "@shepherdjerred/console-client/telemetry";
 
 import { createMailRouter } from "./router.tsx";
 import { themeStore } from "./theme.ts";
@@ -18,9 +22,14 @@ if (root === null) {
   throw new Error("Missing #root mount element");
 }
 
+initConsoleAnalytics({
+  service: "mail",
+  production: import.meta.env.PROD,
+});
+const router = createMailRouter(themeStore);
+attachConsoleRouterAnalytics(router);
 const queryClient = createConsoleQueryClient();
 const trpcClient = createMailTRPCClient();
-const router = createMailRouter(themeStore);
 
 createRoot(root, { onCaughtError: reportCaughtConsoleError }).render(
   <StrictMode>
