@@ -68,38 +68,6 @@ export function expansionEvaluation(
     : undefined;
 }
 
-const rwfFeatureCanonicalMap = {
-  "the-storm-rwf-match-flow-enabled": "the-storm-snd-match-flow-enabled",
-  "the-storm-rwf-carry-over-enabled": "the-storm-snd-carry-over-enabled",
-  "the-storm-rwf-death-feed-enabled": "the-storm-snd-death-feed-enabled",
-  "the-storm-rwf-team-chat-enabled": "the-storm-snd-team-chat-enabled",
-  "the-storm-rwf-spectator-tools-enabled":
-    "the-storm-snd-spectator-tools-enabled",
-  "the-storm-rwf-bomb-effects-enabled": "the-storm-snd-bomb-effects-enabled",
-  "the-storm-rwf-stats-enabled": "the-storm-snd-stats-enabled",
-  "the-storm-rwf-host-settings-enabled": "the-storm-snd-host-settings-enabled",
-  "the-storm-rwf-candidate-visits-enabled":
-    "the-storm-snd-candidate-visits-enabled",
-  "the-storm-snd-match-flow-enabled": "the-storm-snd-match-flow-enabled",
-  "the-storm-snd-carry-over-enabled": "the-storm-snd-carry-over-enabled",
-  "the-storm-snd-death-feed-enabled": "the-storm-snd-death-feed-enabled",
-  "the-storm-snd-team-chat-enabled": "the-storm-snd-team-chat-enabled",
-  "the-storm-snd-spectator-tools-enabled":
-    "the-storm-snd-spectator-tools-enabled",
-  "the-storm-snd-bomb-effects-enabled": "the-storm-snd-bomb-effects-enabled",
-  "the-storm-snd-stats-enabled": "the-storm-snd-stats-enabled",
-  "the-storm-snd-host-settings-enabled": "the-storm-snd-host-settings-enabled",
-  "the-storm-snd-candidate-visits-enabled":
-    "the-storm-snd-candidate-visits-enabled",
-  "the-storm-rwf-restart-enabled": "the-storm-snd-restart-enabled",
-  "the-storm-rwf-bot-cheats-enabled": "the-storm-snd-bot-cheats-enabled",
-  "the-storm-snd-restart-enabled": "the-storm-snd-restart-enabled",
-  "the-storm-snd-bot-cheats-enabled": "the-storm-snd-bot-cheats-enabled",
-} as const;
-
-export type CanonicalRwfFeature =
-  (typeof rwfFeatureCanonicalMap)[keyof typeof rwfFeatureCanonicalMap];
-
 /** The managed Red Warfare match feature flags, server-wide. */
 export const rwfFeatureFlags = [
   "the-storm-snd-match-flow-enabled",
@@ -119,41 +87,18 @@ export type RwfFeature = (typeof rwfFeatureFlags)[number];
 
 const RwfFeatureFlagInputSchema = z.strictObject({
   deployment: ProdDeploymentSchema,
-  key: z.enum([
-    "the-storm-rwf-match-flow-enabled",
-    "the-storm-rwf-carry-over-enabled",
-    "the-storm-rwf-death-feed-enabled",
-    "the-storm-rwf-team-chat-enabled",
-    "the-storm-rwf-spectator-tools-enabled",
-    "the-storm-rwf-bomb-effects-enabled",
-    "the-storm-rwf-stats-enabled",
-    "the-storm-rwf-host-settings-enabled",
-    "the-storm-rwf-candidate-visits-enabled",
-    "the-storm-snd-match-flow-enabled",
-    "the-storm-snd-carry-over-enabled",
-    "the-storm-snd-death-feed-enabled",
-    "the-storm-snd-team-chat-enabled",
-    "the-storm-snd-spectator-tools-enabled",
-    "the-storm-snd-bomb-effects-enabled",
-    "the-storm-snd-stats-enabled",
-    "the-storm-snd-host-settings-enabled",
-    "the-storm-snd-candidate-visits-enabled",
-    "the-storm-rwf-restart-enabled",
-    "the-storm-rwf-bot-cheats-enabled",
-    "the-storm-snd-restart-enabled",
-    "the-storm-snd-bot-cheats-enabled",
-  ]),
+  key: z.enum(rwfFeatureFlags),
   context: z.strictObject({ world: z.string().min(1) }),
 });
 
-/** Evaluates Search and Destroy and bot flags (both legacy rwf and canonical snd keys). */
+/** Evaluates Search and Destroy and bot flags. */
 export function sndEvaluation(
   body: unknown,
   request: Request,
   world: string,
   state: {
     readonly rwfDenied: ReadonlySet<string>;
-    readonly rwfFeatures: ReadonlySet<CanonicalRwfFeature>;
+    readonly rwfFeatures: ReadonlySet<RwfFeature>;
     readonly rwfKits: ReadonlySet<string>;
     readonly rwfKillstreaks: ReadonlySet<string>;
   },
@@ -163,9 +108,7 @@ export function sndEvaluation(
     .strictObject({
       deployment: ProdDeploymentSchema,
       key: z.enum([
-        "the-storm-rwfbots-chat-enabled",
         "the-storm-sndbots-chat-enabled",
-        "the-storm-rwfbots-bonding-enabled",
         "the-storm-sndbots-bonding-enabled",
       ]),
       context: z.strictObject({ world: z.literal(world) }),
@@ -176,10 +119,7 @@ export function sndEvaluation(
   const botLearning = z
     .strictObject({
       deployment: ProdDeploymentSchema,
-      key: z.enum([
-        "the-storm-rwfbots-learning-enabled",
-        "the-storm-sndbots-learning-enabled",
-      ]),
+      key: z.literal("the-storm-sndbots-learning-enabled"),
       context: z.strictObject({
         match: z.uuid(),
         map: z.string().min(1),
@@ -193,9 +133,7 @@ export function sndEvaluation(
     .strictObject({
       deployment: ProdDeploymentSchema,
       key: z.enum([
-        "the-storm-rwf-kits-enabled",
         "the-storm-snd-kits-enabled",
-        "the-storm-rwf-killstreaks-enabled",
         "the-storm-snd-killstreaks-enabled",
       ]),
       context: z.strictObject({ user: z.uuid(), world: z.literal(world) }),
@@ -211,7 +149,7 @@ export function sndEvaluation(
   const feature = RwfFeatureFlagInputSchema.safeParse(body);
   if (feature.success && feature.data.context.world === world) {
     return Response.json({
-      enabled: state.rwfFeatures.has(rwfFeatureCanonicalMap[feature.data.key]),
+      enabled: state.rwfFeatures.has(feature.data.key),
     });
   }
 
@@ -220,7 +158,6 @@ export function sndEvaluation(
       deployment: ProdDeploymentSchema,
       key: z.enum([
         "the-storm-merchant-enabled",
-        "the-storm-rwf-enabled",
         "the-storm-snd-enabled",
         "the-storm-survival-enabled",
       ]),
@@ -232,8 +169,7 @@ export function sndEvaluation(
     .safeParse(body);
   if (!gate.success) return undefined;
   const denied =
-    (gate.data.key === "the-storm-snd-enabled" ||
-      gate.data.key === "the-storm-rwf-enabled") &&
+    gate.data.key === "the-storm-snd-enabled" &&
     state.rwfDenied.has(gate.data.context.user);
   return Response.json({ enabled: !denied });
 }

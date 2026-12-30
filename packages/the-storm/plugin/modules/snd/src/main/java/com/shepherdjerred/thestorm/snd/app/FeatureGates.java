@@ -5,8 +5,8 @@ package com.shepherdjerred.thestorm.snd.app;
  * per player. A failed evaluation leaves the feature off for that player.
  *
  * @param kits the full kit list, the kit shop and the weekly free rotation ({@code
- *     the-storm-rwf-kits-enabled}); off, a player is offered The Storm's first four kits only
- * @param killstreaks killstreak rewards ({@code the-storm-rwf-killstreaks-enabled})
+ *     the-storm-snd-kits-enabled}); off, a player is offered The Storm's first four kits only
+ * @param killstreaks killstreak rewards ({@code the-storm-snd-killstreaks-enabled})
  */
 public record FeatureGates(JoinGate kits, JoinGate killstreaks) {
 

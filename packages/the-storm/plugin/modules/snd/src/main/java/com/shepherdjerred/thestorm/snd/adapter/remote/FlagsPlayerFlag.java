@@ -32,10 +32,7 @@ public final class FlagsPlayerFlag implements JoinGate, AutoCloseable {
 
   @Override
   public CompletableFuture<Boolean> allows(UUID player) {
-    return client.evaluateCompatible(
-        flag,
-        flag.replace("the-storm-snd-", "the-storm-rwf-"),
-        Map.of("user", player.toString(), "world", world));
+    return client.evaluate(flag, Map.of("user", player.toString(), "world", world));
   }
 
   @Override

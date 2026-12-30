@@ -36,7 +36,7 @@ public final class FlagsBondingGate implements BondingGate {
   @Override
   public CompletableFuture<Boolean> enabled() {
     return client
-        .evaluateCompatible(FLAG_KEY, "the-storm-rwfbots-bonding-enabled", Map.of("world", world))
+        .evaluate(FLAG_KEY, Map.of("world", world))
         .thenApply(value -> {
           lastKnown = value;
           return value;

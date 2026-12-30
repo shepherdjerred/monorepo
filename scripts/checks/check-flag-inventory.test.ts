@@ -48,7 +48,7 @@ describe("check-flag-inventory", () => {
         "--deployment",
         "minecraft/tsmc",
         "--flag",
-        "the-storm-rwf-enabled",
+        "the-storm-snd-enabled",
       ]),
     ).toEqual({
       mode: "apply",
@@ -57,7 +57,7 @@ describe("check-flag-inventory", () => {
         catalog: "the-storm",
         stage: "prod",
       },
-      flagKeys: ["the-storm-rwf-enabled"],
+      flagKeys: ["the-storm-snd-enabled"],
     });
 
     for (const args of [

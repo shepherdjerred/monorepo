@@ -1817,9 +1817,10 @@ edition admission contract above.
 ## Plex watch event hints
 
 `POST /events/plex` accepts bounded multipart event hints through a dedicated
-query capability, outside browser session/Origin/CSRF middleware. The typed
-`plexEventHintsEnabled` flag defaults off; the optional API bootstrap
-`PLEX_WEBHOOK_SECRET` must also be configured. A missing, invalid or duplicate
+query capability, outside browser session/Origin/CSRF middleware. Event hint
+ingestion stays disabled at runtime (`media-plex-event-hints-enabled` was
+retired); the optional API bootstrap `PLEX_WEBHOOK_SECRET` must also be
+configured. A missing, invalid or duplicate
 query key cannot read the request body or enqueue work. The authenticated reader
 caps the whole body at 2 MiB and its single JSON payload at 64 KiB; an optional
 poster is discarded. No account, player, poster or raw payload is stored.

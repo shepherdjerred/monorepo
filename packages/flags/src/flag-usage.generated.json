@@ -1325,14 +1325,6 @@
         "count": 1
       }
     ],
-    "media-plex-event-hints-enabled": [
-      {
-        "package": "@shepherdjerred/media",
-        "file": "packages/media/src/infrastructure/config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
     "media-purge-enabled": [
       {
         "package": "@shepherdjerred/media",
@@ -1364,22 +1356,6 @@
         "kind": "call-argument",
         "count": 2
       },
-      {
-        "package": "@shepherdjerred/media",
-        "file": "packages/media/src/infrastructure/config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
-    "media-shared-announcements-enabled": [
-      {
-        "package": "@shepherdjerred/media",
-        "file": "packages/media/src/infrastructure/config.ts",
-        "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
-    "media-shared-announcements-upgrades": [
       {
         "package": "@shepherdjerred/media",
         "file": "packages/media/src/infrastructure/config.ts",
@@ -2869,14 +2845,6 @@
         "count": 1
       }
     ],
-    "the-storm-rwf-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/snd/src/main/java/com/shepherdjerred/thestorm/snd/adapter/remote/FlagsSndGate.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
     "the-storm-rwf-recording-archive-enabled": [
       {
         "package": "@shepherdjerred/temporal",
@@ -2888,30 +2856,6 @@
         "package": "@shepherdjerred/temporal",
         "file": "packages/temporal/src/config/rwf-recording-archive.ts",
         "kind": "config-flag-name",
-        "count": 1
-      }
-    ],
-    "the-storm-rwfbots-bonding-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsBondingGate.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwfbots-chat-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsChatGate.java",
-        "kind": "java",
-        "count": 1
-      }
-    ],
-    "the-storm-rwfbots-learning-enabled": [
-      {
-        "package": "@shepherdjerred/the-storm",
-        "file": "packages/the-storm/plugin/modules/sndbots/src/main/java/com/shepherdjerred/thestorm/sndbots/adapter/remote/FlagsLearningGate.java",
-        "kind": "java",
         "count": 1
       }
     ],
@@ -3396,17 +3340,6 @@
     "finance-sync-enabled",
     "mailbox-sync-enabled",
     "scout_support_central_intake_enabled",
-    "support-code-drafts-enabled",
-    "the-storm-rwf-bomb-effects-enabled",
-    "the-storm-rwf-candidate-visits-enabled",
-    "the-storm-rwf-carry-over-enabled",
-    "the-storm-rwf-death-feed-enabled",
-    "the-storm-rwf-host-settings-enabled",
-    "the-storm-rwf-killstreaks-enabled",
-    "the-storm-rwf-kits-enabled",
-    "the-storm-rwf-match-flow-enabled",
-    "the-storm-rwf-spectator-tools-enabled",
-    "the-storm-rwf-stats-enabled",
-    "the-storm-rwf-team-chat-enabled"
+    "support-code-drafts-enabled"
   ]
 }

@@ -30,8 +30,7 @@ public final class FlagsChatGate implements ChatGate {
 
   @Override
   public CompletableFuture<Boolean> enabled() {
-    return client.evaluateCompatible(
-        FLAG_KEY, "the-storm-rwfbots-chat-enabled", Map.of("world", world));
+    return client.evaluate(FLAG_KEY, Map.of("world", world));
   }
 
   @Override

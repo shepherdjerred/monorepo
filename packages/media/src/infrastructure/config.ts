@@ -61,18 +61,6 @@ export function mediaBehaviorConfig(
         default: false,
         names: { flag: "media-personal-discord-enabled" },
       },
-      sharedAnnouncementsEnabled: {
-        schema: z.boolean(),
-        sources: ["flag", "default"],
-        default: false,
-        names: { flag: "media-shared-announcements-enabled" },
-      },
-      sharedAnnouncementsUpgrades: {
-        schema: z.boolean(),
-        sources: ["flag", "default"],
-        default: false,
-        names: { flag: "media-shared-announcements-upgrades" },
-      },
       sharedDiscordChannelId: {
         schema: flagValueSchema("media-shared-discord-channel-id").transform(
           (value) => (value === "disabled" ? "" : value),
@@ -110,12 +98,6 @@ export function mediaBehaviorConfig(
         sources: ["flag", "default"],
         default: false,
         names: { flag: "media-capacity-observation-enabled" },
-      },
-      plexEventHintsEnabled: {
-        schema: z.boolean(),
-        sources: ["flag", "default"],
-        default: false,
-        names: { flag: "media-plex-event-hints-enabled" },
       },
       sourceCleanupEnabled: {
         schema: z.boolean(),
@@ -179,8 +161,6 @@ export function mediaBehaviorConfig(
         attributes: { stage },
         kinds: {
           personalDiscordEnabled: "boolean",
-          sharedAnnouncementsEnabled: "boolean",
-          sharedAnnouncementsUpgrades: "boolean",
           sharedDiscordChannelId: flagValueKind(
             "media-shared-discord-channel-id",
           ),
@@ -189,7 +169,6 @@ export function mediaBehaviorConfig(
           legacyHandoverEnabled: "boolean",
           subtitleMaintenanceEnabled: "boolean",
           capacityObservationEnabled: "boolean",
-          plexEventHintsEnabled: "boolean",
           sourceCleanupEnabled: "boolean",
           quarantineEnabled: "boolean",
           purgeEnabled: "boolean",

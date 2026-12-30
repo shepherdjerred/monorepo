@@ -720,10 +720,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/media/src/infrastructure/capacity/config.test.ts|packages/media/src/infrastructure/plex-events/config.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/media/src/infrastructure/catalog.test.ts|packages/media/src/shared/api.ts": {
       "clones": 1,
       "tokens": 66

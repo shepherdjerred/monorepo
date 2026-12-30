@@ -8,14 +8,6 @@ and independent bot and archive services. The
 [managed inventory](packages/feature-flags/src/managed-flag-inventory.json)
 owns their declarations, environment overrides and targeting.
 
-During the naming transition, gameplay and bot clients evaluate the existing
-`rwf` or `rwfbots` key first and use its `snd` successor only if that key is
-absent. Explicit `false` values and provider errors do not trigger a second
-read. Before retiring an old key, copy its current value and targeting to its
-successor using a revision-checked Flags update, verify the intended audience,
-and only then remove the old key. This keeps newly provisioned defaults from
-silently replacing live targeting.
-
 ## Gameplay gates
 
 These flags live in catalog `the-storm` and project onto deployment

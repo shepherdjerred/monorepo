@@ -264,7 +264,7 @@ public record SndBotsConfig(
 
   /**
    * Bot chat in the match world; also gated by the managed flag {@code
-   * the-storm-rwfbots-chat-enabled}.
+   * the-storm-sndbots-chat-enabled}.
    *
    * @param enabled whether bots talk at all; when false the flag is never evaluated
    * @param flagRefreshSeconds how often the flag is evaluated again
@@ -360,7 +360,7 @@ public record SndBotsConfig(
   }
 
   /**
-   * Bot-player bonding; also gated by the managed flag {@code the-storm-rwfbots-bonding-enabled}.
+   * Bot-player bonding; also gated by the managed flag {@code the-storm-sndbots-bonding-enabled}.
    *
    * @param enabled whether bonding is enabled at all; when false the flag is never evaluated
    * @param flagRefreshSeconds how often the flag is evaluated again

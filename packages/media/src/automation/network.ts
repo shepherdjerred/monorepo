@@ -273,19 +273,6 @@ export async function createMediaNetworkRuntime(
     },
     reconcileNotification: async (input) =>
       createNotificationReceiptReader(await deliveryConfig())(input),
-    sharedAnnouncements: async () => {
-      const [enabled, upgrades, channelId] = await Promise.all([
-        behavior.get("sharedAnnouncementsEnabled"),
-        behavior.get("sharedAnnouncementsUpgrades"),
-        behavior.get("sharedDiscordChannelId"),
-      ]);
-      return {
-        enabled: enabled.value,
-        upgrades: upgrades.value,
-        channelId: channelId.value,
-        available: config.DISCORD_BOT_TOKEN !== undefined,
-      };
-    },
   });
   const lifecycle = {
     ...createRetentionActivities(context),
@@ -326,16 +313,10 @@ export async function createMediaNetworkRuntime(
     libraryScan: createLibraryScanFacet(context),
     legacyHandover: createLegacyHandoverFacet(context, environment),
     linkCheck: createLinkCheckFacet(context, temporal.schedules),
-    ...createPlexRuntimeFacets(context, async () => {
-      const flag = await behavior.get("plexEventHintsEnabled");
-      return flag.value;
-    }),
+    ...createPlexRuntimeFacets(context, () => Promise.resolve(false)),
     activities: {
       ...createMediaNetworkActivities(context, lifecycle),
-      ...createPlexEventActivities(context, async () => {
-        const flag = await behavior.get("plexEventHintsEnabled");
-        return flag.value;
-      }),
+      ...createPlexEventActivities(context, () => Promise.resolve(false)),
     },
     close: async () => {
       await temporal.close();

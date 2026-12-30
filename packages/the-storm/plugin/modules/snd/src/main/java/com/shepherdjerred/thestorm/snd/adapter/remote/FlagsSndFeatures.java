@@ -81,8 +81,7 @@ public final class FlagsSndFeatures implements SndFeatures.Source {
 
   private CompletableFuture<Boolean> flag(String key, boolean fallback) {
     return client
-        .evaluateCompatible(
-            key, key.replace("the-storm-snd-", "the-storm-rwf-"), Map.of("world", world))
+        .evaluate(key, Map.of("world", world))
         .exceptionally(failure -> {
           var cause = FlagProviderUnavailableException.unwrap(failure);
           if ("prod".equals(client.stage()) && cause instanceof FlagProviderUnavailableException) {
