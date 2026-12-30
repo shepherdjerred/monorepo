@@ -1,10 +1,15 @@
 import path from "node:path";
 import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";
 import {
+  initFeatureFlags,
+  shutdownFeatureFlags,
+} from "@shepherdjerred/feature-flags";
+import {
   assertMigrationsPresent,
   resolveMigrationsDir,
   runCliPrismaMigrations,
 } from "@shepherdjerred/prisma-migrator";
+import { bootstrapFinanceConsumerToken } from "./auth/bootstrap.ts";
 import { PrismaConsumerTokenStore } from "./auth/prisma-token-store.ts";
 import { loadBootstrap } from "./config.ts";
 import {
@@ -12,6 +17,7 @@ import {
   shutdownObservability,
 } from "./observability.ts";
 import { startServer } from "./server.ts";
+import { startMailboxLivePoller } from "./sync/live-poller.ts";
 import {
   createMailboxPrismaClient,
   PrismaMailboxStore,
@@ -50,17 +56,29 @@ async function runMailboxSmoke(migrationsDir: string): Promise<void> {
   );
 }
 
-function bootMailbox(): Promise<void> {
+async function bootMailbox(): Promise<void> {
   const cfg = loadBootstrap();
   initializeObservability(cfg);
+  await initFeatureFlags({
+    onInitializationFailure: (message) => {
+      console.error(`[mailbox] feature flags init warning: ${message}`);
+    },
+  });
   const prisma =
     cfg.DATABASE_URL === undefined
       ? undefined
       : createMailboxPrismaClient(cfg.DATABASE_URL);
+  if (prisma !== undefined) {
+    await bootstrapFinanceConsumerToken(prisma);
+  }
   const dbStore =
     prisma === undefined ? undefined : new PrismaMailboxStore(prisma);
   const dbTokenStore =
     prisma === undefined ? undefined : new PrismaConsumerTokenStore(prisma);
+  const livePoller =
+    prisma === undefined || dbStore === undefined
+      ? undefined
+      : startMailboxLivePoller({ prisma, store: dbStore });
   const httpServer = startServer(
     cfg.PORT,
     cfg.HOST,
@@ -70,9 +88,11 @@ function bootMailbox(): Promise<void> {
   );
   const stopAll = () => {
     void (async () => {
+      livePoller?.stop();
       try {
         await httpServer.stop();
       } finally {
+        await shutdownFeatureFlags();
         await dbStore?.disconnect();
         await shutdownObservability();
       }
@@ -81,7 +101,6 @@ function bootMailbox(): Promise<void> {
   for (const sig of ["SIGTERM", "SIGINT"] as const) {
     process.once(sig, stopAll);
   }
-  return Promise.resolve();
 }
 
 if (process.argv.includes("--smoke")) {

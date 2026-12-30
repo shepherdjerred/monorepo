@@ -1271,4 +1271,53 @@ describe("PrismaFinanceStore query bounds and raw SQL optimizations", () => {
       ["2026-12", 2500],
     ]);
   });
+
+  it("preserves existing non-other account type and isAsset when connector sync reports other", async () => {
+    const fake = createFakeFinancePrisma();
+    const store = new PrismaFinanceStore(fake.prisma, {
+      clock: () => new Date("2026-12-30T12:00:00.000Z"),
+    });
+
+    const existing = await fake.prisma.account.create({
+      data: {
+        name: "Citi Costco Card",
+        type: "credit_card",
+        isAsset: false,
+        balanceCents: -18_450n,
+        externalId: "sf-acct-1",
+      },
+    });
+
+    await store.ingestConnectorSyncResult("simplefin", {
+      adapterKey: "simplefin",
+      tier: 1,
+      syncedAt: "2026-12-30T12:00:00.000Z",
+      accounts: [
+        {
+          externalId: "sf-acct-1",
+          adapterKey: "simplefin",
+          institutionName: "Citibank",
+          name: "Citi Costco Card",
+          mask: "1234",
+          type: "other",
+          currency: "USD",
+          balance: {
+            accountExternalId: "sf-acct-1",
+            asOf: "2026-12-30T12:00:00.000Z",
+            currentCents: -25_000,
+            currency: "USD",
+          },
+        },
+      ],
+      balances: [],
+      transactions: [],
+      warnings: [],
+      driftSignals: [],
+    });
+
+    const updated = fake.state.accounts.get(existing.id);
+    expect(updated?.type).toBe("credit_card");
+    expect(updated?.isAsset).toBe(false);
+    expect(updated?.balanceCents).toBe(-25_000n);
+  });
 });

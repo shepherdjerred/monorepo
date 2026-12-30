@@ -87,6 +87,10 @@ export function createMailboxDeployment(chart: Chart) {
         ...nsPeer("finance"),
         podSelector: { matchLabels: { app: "finance" } },
       },
+      {
+        ...nsPeer("temporal"),
+        podSelector: { matchLabels: { component: "monarch-worker" } },
+      },
     ],
   });
 }
