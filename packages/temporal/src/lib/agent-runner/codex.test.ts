@@ -287,7 +287,11 @@ describe("runCodexAgentTurn preparation", () => {
           maxTurns: 4,
           turnBudgetKind: "turns",
           cwd: "/work/session",
-          auth: { kind: "openai-api-key", apiKey: "fixture" },
+          auth: {
+            kind: "llm-gateway",
+            url: "http://llm-gateway.test",
+            apiKey: "gw_fixture",
+          },
           env: { CODEX_HOME: codexHome },
           signal: new AbortController().signal,
           sandboxPolicy: {
@@ -348,7 +352,11 @@ describe("runCodexAgentTurn preparation", () => {
             maxTurns: 4,
             turnBudgetKind: "turns",
             cwd: "/work/session",
-            auth: { kind: "openai-api-key", apiKey: "openai-secret" },
+            auth: {
+              kind: "llm-gateway",
+              url: "http://llm-gateway.test",
+              apiKey: "gw_fixture",
+            },
             env: { CODEX_HOME: codexHome },
             signal: new AbortController().signal,
             sandboxPolicy: {
@@ -536,7 +544,11 @@ describe("runCodexAgentTurn", () => {
       maxTurns: 4,
       turnBudgetKind: "turns",
       cwd: "/work/session",
-      auth: { kind: "openai-api-key", apiKey: "openai-secret" },
+      auth: {
+        kind: "llm-gateway",
+        url: "http://llm-gateway.test",
+        apiKey: "gw_fixture",
+      },
       env: { PATH: "/bin", HOME: "/root" },
       signal: new AbortController().signal,
       sandboxPolicy: {
@@ -684,7 +696,11 @@ describe("runCodexAgentTurn SDK cancellation", () => {
           maxTurns: 4,
           turnBudgetKind: "tool-steps",
           cwd: "/work/session",
-          auth: { kind: "openai-api-key", apiKey: "fixture" },
+          auth: {
+            kind: "llm-gateway",
+            url: "http://llm-gateway.test",
+            apiKey: "gw_fixture",
+          },
           env: { CODEX_HOME: codexHome },
           signal: caller.signal,
           sandboxPolicy: {
