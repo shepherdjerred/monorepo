@@ -361,6 +361,7 @@ export function MentionTextarea({
 
   const ariaProps = hasSearch
     ? {
+        role: "combobox" as const,
         "aria-autocomplete": "list" as const,
         "aria-expanded": popupOpen,
         "aria-controls": popupOpen ? listId : undefined,

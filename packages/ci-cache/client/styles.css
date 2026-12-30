@@ -8,7 +8,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ui-space-2);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .ci-cache-header-actions {
