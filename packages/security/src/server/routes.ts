@@ -1,19 +1,23 @@
 /**
- * REST routes mounted under `/api/security`: the live SSE event stream and
- * project-agnostic finding ref resolution (`/api/security/findings/:ref`).
+ * REST routes mounted under `/api/security`: the live SSE event stream,
+ * project-agnostic finding ref resolution (`/api/security/findings/:ref`),
+ * and operator admin endpoints (`/api/security/admin/retention`).
  * Other commands and queries go through tRPC.
  */
 import type { Hono } from "hono";
 import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import {
   FindingRefSchema,
+  JsonRecordSchema,
   ProjectSlugSchema,
   SECURITY_STREAM_EVENT,
   type SecurityStreamFrame,
 } from "#shared/contract.ts";
-import { NotFoundError } from "#infrastructure/repository.ts";
+import { RunRetentionInputSchema } from "#shared/retention-contract.ts";
+import { NotFoundError, ValidationError } from "#infrastructure/repository.ts";
 import type { SecurityEventBus } from "#server/event-bus.ts";
 import type { SecurityService } from "#server/service.ts";
+import { effectiveActor, viewerFromRequest } from "#server/viewer.ts";
 
 /** Below Bun's default 10 s idle timeout, so idle streams stay open. */
 export const DEFAULT_HEARTBEAT_MS = 8000;
@@ -22,7 +26,7 @@ const MAX_PENDING_FRAMES = 1000;
 
 export type SecurityRoutesOptions = {
   readonly bus: SecurityEventBus;
-  readonly service: Pick<SecurityService, "resolveFindingRef">;
+  readonly service: Pick<SecurityService, "resolveFindingRef" | "runRetention">;
   readonly heartbeatMs: number;
 };
 
@@ -165,6 +169,57 @@ export function registerSecurityRoutes(
     } catch (error: unknown) {
       if (error instanceof NotFoundError) {
         return context.json({ error: error.message }, 404);
+      }
+      throw error;
+    }
+  });
+
+  app.post("/admin/retention", async (context) => {
+    let rawBody: unknown;
+    try {
+      rawBody = await context.req.json();
+    } catch {
+      return context.json({ error: "Request body must be valid JSON" }, 400);
+    }
+    const objectParsed = JsonRecordSchema.safeParse(rawBody);
+    if (!objectParsed.success) {
+      return context.json({ error: "Request body must be a JSON object" }, 400);
+    }
+
+    const viewer = viewerFromRequest(context.req.raw);
+    const bodyRecord = objectParsed.data;
+    const rawActor = bodyRecord["actor"];
+    const actorCandidate = rawActor === undefined ? viewer : rawActor;
+    if (actorCandidate === null) {
+      return context.json(
+        { error: "Actor or Tailscale viewer header is required" },
+        401,
+      );
+    }
+
+    const parsed = RunRetentionInputSchema.safeParse({
+      ...bodyRecord,
+      actor: actorCandidate,
+    });
+    if (!parsed.success) {
+      return context.json(
+        { error: "Invalid retention input", issues: parsed.error.issues },
+        400,
+      );
+    }
+
+    try {
+      const result = await options.service.runRetention({
+        ...parsed.data,
+        actor: effectiveActor(parsed.data.actor, viewer),
+      });
+      return context.json(result, 200);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) {
+        return context.json({ error: error.message }, 404);
+      }
+      if (error instanceof ValidationError) {
+        return context.json({ error: error.message }, 400);
       }
       throw error;
     }

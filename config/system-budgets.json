@@ -746,16 +746,16 @@
     "packages/security": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 14307,
-        "modules": 54,
-        "transitivePairs": 342,
-        "edgesPerModule": 3.81,
-        "exports": 384,
+        "sourceLines": 16001,
+        "modules": 61,
+        "transitivePairs": 414,
+        "edgesPerModule": 3.89,
+        "exports": 410,
         "entryPoints": 5,
         "versionedIds": 0,
         "workspaceDeps": 7
       },
-      "reason": null
+      "reason": "Re-baseline growing packages/security after #7778 console polish (which left 2 exports of headroom on main) and E28f dry-run-first bounded retention policy (prisma-retention.ts, in-memory-retention.ts, tRPC runRetention, and POST /admin/retention)."
     },
     "packages/starlight-karma-bot": {
       "mode": "growing",

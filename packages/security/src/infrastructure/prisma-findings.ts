@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
+import { prunePrismaRetention } from "#infrastructure/prisma-retention.ts";
 import {
   FINDING_INCLUDE,
   toFindingRecord,
@@ -368,5 +369,7 @@ export function createPrismaFindingsAndRecords(
       if (deleted.count === 0)
         throw new NotFoundError(`Learning ${id} not found`);
     },
+
+    pruneRetention: (params) => prunePrismaRetention(prisma, params),
   };
 }
