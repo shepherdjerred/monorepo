@@ -51,6 +51,10 @@ export const SUBCOMMAND_HANDLERS = new Map(
       import("@shepherdjerred/ops-clients/golink/cli.ts").then(
         (m) => m.handleGolinkCommand,
       ),
+    charts: () =>
+      import("@shepherdjerred/ops-clients/charts/cli.ts").then(
+        (m) => m.handleChartsCommand,
+      ),
     ops: () => import("./handlers/ops.ts").then((m) => m.handleOpsCommand),
     scout: () =>
       import("./handlers/scout.ts").then((m) => m.handleScoutCommand),
