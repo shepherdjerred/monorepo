@@ -88,8 +88,8 @@ function keepSummariesFresh(
 }
 
 /**
- * The page's query client. Documents change only through this UI, which
- * invalidates what it writes, so nothing refetches on its own.
+ * The page's query client. Queries stay fresh until invalidated by local
+ * mutations or the live SSE change stream (`connectFlagsLiveUpdates`).
  */
 export function createQueryClient(): QueryClient {
   return createConsoleQueryClient(
@@ -122,6 +122,71 @@ export function createFlagsData(
   const queryClient = createQueryClient();
   keepSummariesFresh(queryClient, trpcClient);
   return { queryClient, trpcClient };
+}
+
+/**
+ * Subscribes to the management SSE change stream (`events.changes`) and
+ * invalidates affected deployment, flag, audit history, and overview queries
+ * when any operator or machine caller mutates flags. Re-syncs after a drop.
+ */
+export function connectFlagsLiveUpdates(
+  queryClient: QueryClient,
+  trpcClient: FlagsTRPCClient,
+): () => void {
+  const trpc = createTRPCOptionsProxy<AppRouter>({
+    client: trpcClient,
+    queryClient,
+  });
+  let needsResync = false;
+
+  const invalidateAll = (): void => {
+    void queryClient.invalidateQueries(trpc.deployments.list.queryFilter());
+    void queryClient.invalidateQueries(trpc.deployments.get.queryFilter());
+    void queryClient.invalidateQueries(trpc.deployments.metadata.queryFilter());
+    void queryClient.invalidateQueries(trpc.flags.get.queryFilter());
+    void queryClient.invalidateQueries(trpc.flags.history.queryFilter());
+    void queryClient.invalidateQueries(trpc.diff.queryFilter());
+    void queryClient.invalidateQueries(trpc.archive.queryFilter());
+    void queryClient.invalidateQueries(trpc.exceptions.queryFilter());
+  };
+
+  const subscription = trpcClient.events.changes.subscribe(undefined, {
+    onData: (event) => {
+      const { deployment } = event;
+      void queryClient.invalidateQueries(trpc.deployments.list.queryFilter());
+      void queryClient.invalidateQueries(
+        trpc.deployments.get.queryFilter({ deployment }),
+      );
+      void queryClient.invalidateQueries(
+        trpc.deployments.metadata.queryFilter({ deployment }),
+      );
+      for (const key of event.keys) {
+        void queryClient.invalidateQueries(
+          trpc.flags.get.queryFilter({ deployment, key }),
+        );
+        void queryClient.invalidateQueries(
+          trpc.flags.history.infiniteQueryFilter({ deployment, key }),
+        );
+      }
+      void queryClient.invalidateQueries(trpc.diff.queryFilter());
+      void queryClient.invalidateQueries(trpc.exceptions.queryFilter());
+      if (event.kind === "retire" || event.kind === "create-missing") {
+        void queryClient.invalidateQueries(trpc.archive.queryFilter());
+      }
+    },
+    onConnectionStateChange: (state) => {
+      if (state.state === "connecting" && state.error !== null) {
+        needsResync = true;
+      } else if (needsResync && state.state === "pending") {
+        needsResync = false;
+        invalidateAll();
+      }
+    },
+  });
+
+  return () => {
+    subscription.unsubscribe();
+  };
 }
 
 export function useDeployments() {

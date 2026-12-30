@@ -27,6 +27,7 @@ import {
   metadataView,
 } from "./audit-views.ts";
 import { principalOf } from "./auth.ts";
+import { flagsChangeStream, type FlagsChangeBus } from "./live/change-bus.ts";
 import {
   ApplyBodySchema,
   CreateMissingBodySchema,
@@ -44,6 +45,7 @@ export type FlagsTRPCContext = ConsoleTRPCContext &
   FlagsEvaluationContext & {
     readonly store: FlagsRepository;
     readonly usage: FlagsUsageTracker;
+    readonly changes: FlagsChangeBus;
     /** `X-Flags-Actor`: a machine caller's advisory audit label. */
     readonly actorLabel: string | undefined;
     /** Names the request in the unlabelled-machine-write warning. */
@@ -181,9 +183,16 @@ export const flagsRouter = router({
           input.flags,
           ctx.actor(),
         );
-        return result.ok
-          ? { kind: "saved" as const, revision: result.revision }
-          : refusal(result.failure);
+        if (result.ok) {
+          ctx.changes.publish({
+            deployment: input.deployment,
+            revision: result.revision,
+            kind: "apply",
+            keys: input.flags.map((flag) => flag.key),
+          });
+          return { kind: "saved" as const, revision: result.revision };
+        }
+        return refusal(result.failure);
       }),
     /** Inserts absent keys; an existing body is left as it is. */
     createMissing: operatorProcedure
@@ -194,13 +203,22 @@ export const flagsRouter = router({
           input.flags,
           ctx.actor(),
         );
-        return result.ok
-          ? {
-              kind: "saved" as const,
+        if (result.ok) {
+          if (result.created.length > 0) {
+            ctx.changes.publish({
+              deployment: input.deployment,
               revision: result.revision,
-              created: result.created,
-            }
-          : refusal(result.failure);
+              kind: "create-missing",
+              keys: result.created,
+            });
+          }
+          return {
+            kind: "saved" as const,
+            revision: result.revision,
+            created: result.created,
+          };
+        }
+        return refusal(result.failure);
       }),
     /** Deletes keys at `expectedRevision`; every key must be live. */
     retire: operatorProcedure
@@ -213,6 +231,12 @@ export const flagsRouter = router({
           ctx.actor(),
         );
         if (result.ok) {
+          ctx.changes.publish({
+            deployment: input.deployment,
+            revision: result.revision,
+            kind: "retire",
+            keys: input.keys,
+          });
           return { kind: "saved" as const, revision: result.revision };
         }
         return result.failure.kind === "missing"
@@ -269,6 +293,12 @@ export const flagsRouter = router({
   exceptions: operatorProcedure
     .output(FlagsExceptionsResponseSchema)
     .query(({ ctx }) => exceptionsView(ctx.store)),
+  events: router({
+    /** Live stream of committed flag changes over SSE (`httpSubscriptionLink`). */
+    changes: operatorProcedure.subscription(({ ctx, signal }) =>
+      flagsChangeStream(ctx.changes, signal),
+    ),
+  }),
 });
 
 export type FlagsRouter = typeof flagsRouter;

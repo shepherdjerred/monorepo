@@ -247,3 +247,64 @@ test("history pages newest first by id", () => {
     store.close();
   }
 });
+
+test("history cursor stays stable across exact boundaries and interleaved writes", () => {
+  const store = clockedStore();
+  try {
+    store.seedFromInventory(seed);
+    const flip = () => {
+      const current = boolean(store, "dares_enabled");
+      const result = store.apply(
+        "scout/prod",
+        current.revision,
+        [{ ...current.flag, default: !current.flag.default }],
+        operator,
+      );
+      if (!result.ok) throw new Error("apply failed");
+    };
+    // Total 4 entries (1 seed create + 3 updates): exact multiple of limit=2.
+    flip();
+    flip();
+    flip();
+
+    const page1 = store.audit.history("scout/prod", "dares_enabled", {
+      limit: 2,
+    });
+    expect(page1.entries).toHaveLength(2);
+    expect(page1.nextBefore).toBe(page1.entries[1]?.id);
+
+    // Interleave 2 new writes before fetching page 2 with page1's cursor.
+    flip();
+    flip();
+
+    const page2 = store.audit.history("scout/prod", "dares_enabled", {
+      before: page1.nextBefore ?? undefined,
+      limit: 2,
+    });
+    expect(page2.entries).toHaveLength(2);
+    // Exact boundary: no older entries remain, so nextBefore is null.
+    expect(page2.nextBefore).toBeNull();
+
+    const combined = [...page1.entries, ...page2.entries].map((e) => e.id);
+    expect(new Set(combined).size).toBe(4);
+    expect(combined).toEqual(combined.toSorted((a, b) => b - a));
+
+    // Cursor at or below the oldest entry returns an empty terminal page.
+    const oldestId = page2.entries.at(-1)?.id;
+    expect(
+      store.audit.history("scout/prod", "dares_enabled", {
+        before: oldestId,
+        limit: 2,
+      }),
+    ).toEqual({ entries: [], nextBefore: null });
+
+    // A fresh page 1 immediately reflects the 2 interleaved writes at the top.
+    const fresh = store.audit.history("scout/prod", "dares_enabled", {
+      limit: 2,
+    });
+    expect(fresh.entries[0]?.id).toBeGreaterThan(page1.entries[0]?.id ?? 0);
+    expect(fresh.entries[1]?.id).toBeGreaterThan(page1.entries[0]?.id ?? 0);
+  } finally {
+    store.close();
+  }
+});

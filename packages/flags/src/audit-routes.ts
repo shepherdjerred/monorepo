@@ -21,10 +21,16 @@ export type FlagsManagementEnv = {
 export const FLAGS_ACTOR_HEADER = "x-flags-actor";
 const MACHINE_ACTOR_LABEL = /^[a-z0-9][a-z0-9._@-]{0,63}$/u;
 
-const HistoryQuerySchema = z.strictObject({
-  before: z.coerce.number().int().positive().optional(),
-  limit: z.coerce.number().int().min(1).max(HISTORY_PAGE_LIMIT).default(50),
-});
+const HistoryQuerySchema = z
+  .strictObject({
+    before: z.coerce.number().int().positive().optional(),
+    cursor: z.coerce.number().int().positive().optional(),
+    limit: z.coerce.number().int().min(1).max(HISTORY_PAGE_LIMIT).default(50),
+  })
+  .refine(
+    (value) => value.before === undefined || value.cursor === undefined,
+    "specify either before or cursor, not both",
+  );
 
 /**
  * The audit actor for a management write. A human is the verified tailnet
@@ -78,7 +84,12 @@ export function registerAuditRoutes(
       return c.json({ error: "unknown deployment" }, 404);
     }
     const query = HistoryQuerySchema.parse(c.req.query());
-    return c.json(await historyView(store, id, c.req.param("key"), query));
+    return c.json(
+      await historyView(store, id, c.req.param("key"), {
+        before: query.before ?? query.cursor,
+        limit: query.limit,
+      }),
+    );
   });
 
   app.get("/v1/deployments/:catalog/:stage/metadata", async (c) => {
