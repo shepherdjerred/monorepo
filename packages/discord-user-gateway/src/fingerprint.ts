@@ -6,10 +6,10 @@ export const DISCORD_WEB_ORIGIN = "https://discord.com";
 export const DISCORD_WEB_REFERER = "https://discord.com/channels/@me";
 export const DEFAULT_CLIENT_BUILD_NUMBER = 700_817;
 
-const CHROME_MAJOR = "143";
+const CHROME_MAJOR = "156";
 const CHROME_VERSION = `${CHROME_MAJOR}.0.0.0`;
 const DEFAULT_USER_AGENT = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${CHROME_VERSION} Safari/537.36`;
-const DEFAULT_SEC_CH_UA = `"Google Chrome";v="${CHROME_MAJOR}", "Chromium";v="${CHROME_MAJOR}", "Not A(Brand";v="24"`;
+const DEFAULT_SEC_CH_UA = `"Not:A-Brand";v="8", "Chromium";v="${CHROME_MAJOR}"`;
 const BUILD_NUMBER_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const WEB_ASSET_REGEX = /assets\/web\.[\w.-]+\.js/;
 const BUILD_NUMBER_REGEX = /buildNumber:"(\d+)"|build_number:"?(\d+)"?/;
@@ -18,6 +18,7 @@ export type DiscordClientProperties = {
   readonly os: string;
   readonly browser: string;
   readonly device: string;
+  readonly device_model_name: string;
   readonly system_locale: string;
   readonly has_client_mods: boolean;
   readonly browser_user_agent: string;
@@ -31,7 +32,7 @@ export type DiscordClientProperties = {
   readonly client_build_number: number;
   readonly client_event_source: null;
   readonly client_launch_id: string;
-  readonly client_heartbeat_session_id: string;
+  readonly launch_signature: string;
   readonly client_app_state: string;
 };
 
@@ -48,13 +49,14 @@ export function buildClientProperties(
   buildNumber: number,
   ids?: {
     readonly launchId?: string;
-    readonly heartbeatSessionId?: string;
+    readonly launchSignature?: string;
   },
 ): DiscordClientProperties {
   return {
     os: "Linux",
     browser: "Chrome",
     device: "",
+    device_model_name: "",
     system_locale: "en-US",
     has_client_mods: false,
     browser_user_agent: DEFAULT_USER_AGENT,
@@ -68,7 +70,7 @@ export function buildClientProperties(
     client_build_number: buildNumber,
     client_event_source: null,
     client_launch_id: ids?.launchId ?? randomUUID(),
-    client_heartbeat_session_id: ids?.heartbeatSessionId ?? randomUUID(),
+    launch_signature: ids?.launchSignature ?? randomUUID(),
     client_app_state: "focused",
   };
 }

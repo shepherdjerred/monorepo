@@ -18,23 +18,25 @@ describe("fingerprint & build number resolution", () => {
   it("builds coherent Chrome Web client properties and base64 X-Super-Properties", () => {
     const props = buildClientProperties(701_234, {
       launchId: "launch-1",
-      heartbeatSessionId: "hb-1",
+      launchSignature: "sig-1",
     });
 
     expect(props).toMatchObject({
       os: "Linux",
       browser: "Chrome",
       device: "",
+      device_model_name: "",
       system_locale: "en-US",
       has_client_mods: false,
+      browser_version: "156.0.0.0",
       release_channel: "stable",
       client_build_number: 701_234,
       client_event_source: null,
       client_launch_id: "launch-1",
-      client_heartbeat_session_id: "hb-1",
+      launch_signature: "sig-1",
       client_app_state: "focused",
     });
-    expect(props.browser_user_agent).toContain("Chrome/");
+    expect(props.browser_user_agent).toContain("Chrome/156.0.0.0");
 
     const encoded = encodeSuperProperties(props);
     expect(JSON.parse(Buffer.from(encoded, "base64").toString("utf8"))).toEqual(
