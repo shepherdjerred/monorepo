@@ -203,6 +203,9 @@ export function createDeliveryChart(
             }),
         WOODPECKER_URL: EnvValue.fromValue("https://woodpecker.sjer.red"),
         WOODPECKER_REPO_ID: EnvValue.fromValue("1"),
+        ERRORS_DSN: EnvValue.fromValue(
+          "https://07285f0ba934411f8e6402c748b2d365@logging.sjer.red/21",
+        ),
         BUGSINK_DSN: EnvValue.fromValue(
           "https://07285f0ba934411f8e6402c748b2d365@logging.sjer.red/21",
         ),

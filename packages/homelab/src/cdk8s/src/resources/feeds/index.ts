@@ -107,6 +107,9 @@ export function createFeedsDeployment(
             PORT: EnvValue.fromValue(String(FEEDS_HTTP_PORT)),
             FEEDS_READER_PORT: EnvValue.fromValue(String(FEEDS_READER_PORT)),
             ENVIRONMENT: EnvValue.fromValue("production"),
+            ERRORS_DSN: EnvValue.fromValue(
+              "https://3acbef2bbdad474e83425a05b0a7033f@logging.sjer.red/41",
+            ),
             BUGSINK_DSN: EnvValue.fromValue(
               "https://3acbef2bbdad474e83425a05b0a7033f@logging.sjer.red/41",
             ),

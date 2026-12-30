@@ -1,5 +1,5 @@
-import { EnvValue } from "cdk8s-plus-31";
 import { ERRORS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { errorsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "gateway",
@@ -35,9 +35,8 @@ export function errorsIngestEgressRule() {
 
 // The key is a public ingestion identifier, not an administrative credential.
 export function temporalErrorReportingEnvironment() {
-  return {
-    BUGSINK_DSN: EnvValue.fromValue(
-      `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
-    ),
-  };
+  return errorsEnv({
+    projectId: 12,
+    publicKey: "5631d27e8c23446cb988ff1c653fdb1c",
+  });
 }

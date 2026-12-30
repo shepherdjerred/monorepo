@@ -13,6 +13,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
 import {
   bunServerEnv,
+  errorsEnv,
   flagsEnv,
   telemetryEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -84,9 +85,10 @@ export function createAntispamDeployment(chart: Chart) {
             MAILBOX_URL: EnvValue.fromValue(
               "http://mailbox.mailbox.svc.cluster.local:7496",
             ),
-            BUGSINK_DSN: EnvValue.fromValue(
-              `http://419f5a52618ac2c094993ec589d6d101@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/51`,
-            ),
+            ...errorsEnv({
+              projectId: 51,
+              publicKey: "419f5a52618ac2c094993ec589d6d101",
+            }),
           },
           resources: {
             cpu: { request: Cpu.millis(25), limit: Cpu.millis(250) },

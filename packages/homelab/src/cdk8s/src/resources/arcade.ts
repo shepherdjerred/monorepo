@@ -30,6 +30,7 @@ import versions, {
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { peerUserbotIds } from "@shepherdjerred/homelab/cdk8s/src/resources/userbot-ids.ts";
 import {
+  errorsEnv,
   telemetryEnv,
   flagsEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -232,7 +233,7 @@ model = "gpt-6.2-sol"
       NODE_ENV: EnvValue.fromValue("production"),
       ...flagsEnv({ deployment: "arcade/prod" }),
       DEPLOYMENT_ENVIRONMENT: EnvValue.fromValue("prod"),
-      BUGSINK_DSN: EnvValue.fromValue(
+      ...errorsEnv(
         "https://af3c39a8bec2453f95cd7d6d76b62ad1@logging.sjer.red/44",
       ),
       PEER_USERBOT_IDS: EnvValue.fromValue(peerUserbotIds("arcade1")),

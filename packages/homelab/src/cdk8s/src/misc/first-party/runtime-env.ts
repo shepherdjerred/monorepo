@@ -133,15 +133,17 @@ export function inClusterErrorsDsn(
  * non-secret in-cluster DSNs) or a Kubernetes `ISecret` carrying `BUGSINK_DSN`.
  */
 export function errorsEnv(
-  source: ISecret | { projectId: number; publicKey: string },
+  source: ISecret | { projectId: number; publicKey: string } | string,
   report?: { environment: string; release: string },
 ): Record<string, EnvValue> {
   const value =
-    "projectId" in source
-      ? EnvValue.fromValue(
-          inClusterErrorsDsn(source.projectId, source.publicKey),
-        )
-      : EnvValue.fromSecretValue({ secret: source, key: "BUGSINK_DSN" });
+    typeof source === "string"
+      ? EnvValue.fromValue(source)
+      : "projectId" in source
+        ? EnvValue.fromValue(
+            inClusterErrorsDsn(source.projectId, source.publicKey),
+          )
+        : EnvValue.fromSecretValue({ secret: source, key: "BUGSINK_DSN" });
   const dsn = {
     ERRORS_DSN: value,
     BUGSINK_DSN: value,

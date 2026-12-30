@@ -34,7 +34,7 @@ import {
   launcherRelease,
   LauncherReleaseSchema,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/glitter-boys-launcher/release.ts";
-import { bugsinkEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
+import { errorsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
 
 export function createGlitterBoysLauncherChart(
@@ -76,7 +76,7 @@ export function createGlitterBoysLauncherChart(
           { number: 9091, name: "metrics" },
         ],
         envVariables: {
-          ...bugsinkEnv(secret),
+          ...errorsEnv(secret),
         },
         securityContext: restrictedContainer(1000),
         resources: {

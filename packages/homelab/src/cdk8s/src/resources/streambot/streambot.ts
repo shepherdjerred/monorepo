@@ -26,6 +26,7 @@ import {
   streambotWebProbes,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/streambot/web.ts";
 import {
+  errorsEnv,
   flagsEnv,
   telemetryEnv,
   seaweedfsS3,
@@ -293,7 +294,7 @@ export function createStreambotDeployment(
             // (fail-fast): the streambot-config item must carry BUGSINK_DSN. VERSION
             // is baked into the image; it and ENVIRONMENT become the Bugsink release
             // and environment.
-            BUGSINK_DSN: fromSecret("BUGSINK_DSN"),
+            ...errorsEnv(secret),
             ENVIRONMENT: EnvValue.fromValue("production"),
             ...webServer?.envVariables,
             ...scheduling.envVariables,

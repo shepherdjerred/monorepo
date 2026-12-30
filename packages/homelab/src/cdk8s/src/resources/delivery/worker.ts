@@ -36,6 +36,7 @@ import {
   STREAMBOT_METRICS_ENDPOINT,
   type Endpoint,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import { errorsEnv } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 
 /** Egress to one endpoint's pods on its port. */
 function endpointEgress(endpoint: Endpoint) {
@@ -241,9 +242,10 @@ export function createDeliveryWorker(
       TEMPORAL_WORKER_ROLE: EnvValue.fromValue("delivery"),
       ...temporalMetricsAddressEnv(),
       ENVIRONMENT: EnvValue.fromValue("production"),
-      BUGSINK_DSN: EnvValue.fromValue(
-        `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
-      ),
+      ...errorsEnv({
+        projectId: 12,
+        publicKey: "5631d27e8c23446cb988ff1c653fdb1c",
+      }),
       DELIVERY_API_URL: EnvValue.fromValue(DELIVERY_ENDPOINT.url),
       DELIVERY_EXECUTOR_TOKEN: EnvValue.fromSecretValue({
         secret,

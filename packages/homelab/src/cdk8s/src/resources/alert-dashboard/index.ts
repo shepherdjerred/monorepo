@@ -30,14 +30,15 @@ import {
   BROWSER_ENDPOINT,
   DELIVERY_ENDPOINT,
   ERRORS_ADMIN_ENDPOINT,
-  ERRORS_INGEST_ENDPOINT,
   EXPERIMENTS_INTERNAL_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
   MAIL_API_ENDPOINT,
   TRACKER_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
+  errorsEnv,
   flagsEnv,
+  inClusterErrorsDsn,
   otelEnv,
   seaweedfsS3,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -218,12 +219,16 @@ function buildHubContainers(
         HOME: EnvValue.fromValue("/tmp"),
         HOST: EnvValue.fromValue("0.0.0.0"),
         PORT: EnvValue.fromValue("7341"),
+        TEMPORAL_ERRORS_DSN: EnvValue.fromValue(
+          inClusterErrorsDsn(12, "5631d27e8c23446cb988ff1c653fdb1c"),
+        ),
         TEMPORAL_BUGSINK_DSN: EnvValue.fromValue(
-          `http://5631d27e8c23446cb988ff1c653fdb1c@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/12`,
+          inClusterErrorsDsn(12, "5631d27e8c23446cb988ff1c653fdb1c"),
         ),
-        BUGSINK_DSN: EnvValue.fromValue(
-          `http://2a8abe289fff4fe183bb9c642f9f12fd@${ERRORS_INGEST_ENDPOINT.host}:${String(ERRORS_INGEST_ENDPOINT.port)}/40`,
-        ),
+        ...errorsEnv({
+          projectId: 40,
+          publicKey: "2a8abe289fff4fe183bb9c642f9f12fd",
+        }),
         ALERTMANAGER_URL: EnvValue.fromValue(
           "http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093",
         ),

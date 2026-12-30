@@ -6,7 +6,7 @@ import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepas
 import { match } from "ts-pattern";
 import {
   flagsEnv,
-  bugsinkEnv,
+  errorsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
@@ -120,7 +120,7 @@ export function createStarlightKarmaBotDeployment(chart: Chart, stage: Stage) {
             DATABASE_PATH: EnvValue.fromValue("/data/karma.db"),
             ENVIRONMENT: EnvValue.fromValue(stage),
             PORT: EnvValue.fromValue("8000"),
-            ...bugsinkEnv(
+            ...errorsEnv(
               Secret.fromSecretName(
                 chart,
                 "bugsink-dsn-secret",

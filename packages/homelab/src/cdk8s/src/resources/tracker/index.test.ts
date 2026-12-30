@@ -90,6 +90,11 @@ test("preregisters a hardened service and migration with operator-owned PostgreS
     .parse(deployment?.spec);
   expect(spec.template.metadata.labels["app"]).toBe("tracker");
   expect(spec.template.spec.containers[0]?.env).toContainEqual({
+    name: "ERRORS_DSN",
+    value:
+      "http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18",
+  });
+  expect(spec.template.spec.containers[0]?.env).toContainEqual({
     name: "BUGSINK_DSN",
     value:
       "http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18",

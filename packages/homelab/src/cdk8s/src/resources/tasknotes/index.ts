@@ -11,7 +11,7 @@ import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import {
-  bugsinkEnv,
+  errorsEnv,
   flagsEnv,
   otelEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
@@ -156,7 +156,7 @@ export function createTasknotesDeployment(chart: Chart) {
             ),
 
             // First-party error reporting, tracing, and feature flags
-            ...bugsinkEnv(
+            ...errorsEnv(
               Secret.fromSecretName(
                 chart,
                 "tasknotes-bugsink-dsn-secret",
