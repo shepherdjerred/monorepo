@@ -63,7 +63,12 @@ describe("ReportService", () => {
   it("serves unified feed items across reports, digests, agent-tasks, and incidents", async () => {
     const { fixture } = await setup();
 
-    const all = await fixture.reports.feed({});
+    const defaultFeed = await fixture.reports.feed({});
+    expect(new Set(defaultFeed.items.map((item) => item.kind))).toEqual(
+      new Set(["temporal-report"]),
+    );
+
+    const all = await fixture.reports.feed({ tab: "all" });
     const kinds = new Set(all.items.map((item) => item.kind));
     expect(kinds).toEqual(
       new Set(["temporal-report", "ops-digest", "agent-task", "incident-mail"]),
