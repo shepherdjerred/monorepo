@@ -8,7 +8,7 @@ import {
 } from "./choices.ts";
 import {
   XMirrorPreferenceSchema,
-  type StoryCategoryScoreDto,
+  type StoryCategoryScore,
   type StoryMirrorLink,
   type TweetPreview,
 } from "./categories.ts";
@@ -113,7 +113,7 @@ export type RichTextBlock =
   | { readonly type: "paragraph"; readonly children: readonly RichTextInline[] }
   | { readonly type: "pre"; readonly value: string };
 
-export const UserNoteDtoSchema = z.object({
+export const UserNoteSchema = z.object({
   id: z.string(),
   targetUsername: z.string(),
   note: z.string(),
@@ -122,7 +122,7 @@ export const UserNoteDtoSchema = z.object({
   muted: z.boolean(),
   updatedAt: z.string(),
 });
-export type UserNoteDto = z.infer<typeof UserNoteDtoSchema>;
+export type UserNote = z.infer<typeof UserNoteSchema>;
 
 export const UpsertUserNoteInputSchema = z.object({
   targetUsername: z
@@ -143,15 +143,15 @@ export const UpsertUserNoteInputSchema = z.object({
 });
 export type UpsertUserNoteInput = z.infer<typeof UpsertUserNoteInputSchema>;
 
-export const MuteFilterDtoSchema = z.object({
+export const MuteFilterSchema = z.object({
   id: z.string(),
   kind: MuteFilterKindSchema,
   pattern: z.string(),
   createdAt: z.string(),
 });
-export type MuteFilterDto = z.infer<typeof MuteFilterDtoSchema>;
+export type MuteFilter = z.infer<typeof MuteFilterSchema>;
 
-export const SavedItemDtoSchema = z.object({
+export const SavedItemSchema = z.object({
   itemId: z.number().int().positive(),
   kind: SavedKindSchema,
   titleSnapshot: z.string().nullable(),
@@ -163,7 +163,7 @@ export const SavedItemDtoSchema = z.object({
   storyId: z.number().int().positive().nullable(),
   createdAt: z.string(),
 });
-export type SavedItemDto = z.infer<typeof SavedItemDtoSchema>;
+export type SavedItem = z.infer<typeof SavedItemSchema>;
 
 export const ViewerSessionInfoSchema = z.object({
   id: z.string(),
@@ -216,8 +216,8 @@ export type StoryItem = {
   readonly visited: boolean;
   readonly newCommentsCount: number;
   readonly filteredReason: string | null;
-  readonly authorNote: UserNoteDto | null;
-  readonly categoryScores?: readonly StoryCategoryScoreDto[] | undefined;
+  readonly authorNote: UserNote | null;
+  readonly categoryScores?: readonly StoryCategoryScore[] | undefined;
   readonly mirrors?: readonly StoryMirrorLink[] | undefined;
   readonly tweetPreview?: TweetPreview | null | undefined;
 };
@@ -236,7 +236,7 @@ export type CommentNode = {
   readonly isNewSinceLastVisit: boolean;
   readonly upvoted: boolean;
   readonly favorited: boolean;
-  readonly authorNote: UserNoteDto | null;
+  readonly authorNote: UserNote | null;
   readonly children: readonly CommentNode[];
 };
 
@@ -270,7 +270,7 @@ export type StoryDetail = ItemDetailBase & {
   readonly bookmarked: boolean;
   readonly favorited: boolean;
   readonly hidden: boolean;
-  readonly authorNote: UserNoteDto | null;
+  readonly authorNote: UserNote | null;
   readonly previousVisit: {
     readonly lastVisitedAt: string;
     readonly lastCommentCount: number;
@@ -278,7 +278,7 @@ export type StoryDetail = ItemDetailBase & {
   } | null;
   readonly newCommentIds: readonly number[];
   readonly comments: readonly CommentNode[];
-  readonly categoryScores?: readonly StoryCategoryScoreDto[] | undefined;
+  readonly categoryScores?: readonly StoryCategoryScore[] | undefined;
   readonly mirrors?: readonly StoryMirrorLink[] | undefined;
   readonly tweetPreview?: TweetPreview | null | undefined;
 };
@@ -296,7 +296,7 @@ export type SearchHit = {
   readonly numComments: number | null;
   readonly time: number;
   readonly commentBlocks: readonly RichTextBlock[];
-  readonly authorNote: UserNoteDto | null;
+  readonly authorNote: UserNote | null;
 };
 
 export type UserProfile = {
@@ -304,7 +304,7 @@ export type UserProfile = {
   readonly karma: number;
   readonly created: number; // Unix seconds
   readonly aboutBlocks: readonly RichTextBlock[];
-  readonly note: UserNoteDto | null;
+  readonly note: UserNote | null;
   readonly recentStories: readonly SearchHit[];
   readonly recentComments: readonly SearchHit[];
 };

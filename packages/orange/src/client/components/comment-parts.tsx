@@ -1,6 +1,6 @@
 import type {
   CommentNode,
-  UserNoteDto,
+  UserNote,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   formatExactUnix,
@@ -30,7 +30,7 @@ export function scrollToLinkedComment(
 
 export function MutedCommentCard(props: {
   readonly comment: CommentNode;
-  readonly authorNote: UserNoteDto;
+  readonly authorNote: UserNote;
   readonly onReveal: () => void;
 }) {
   const { comment, authorNote } = props;

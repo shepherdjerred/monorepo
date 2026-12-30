@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { UserNoteDto } from "@shepherdjerred/orange/shared/types.ts";
+import type { UserNote } from "@shepherdjerred/orange/shared/types.ts";
 import type {
   UpstreamComment,
   UpstreamItemDetail,
@@ -57,7 +57,7 @@ function makeComment(
 
 describe("story and chrono hydration", () => {
   test("hydrateStories attaches notes, visits, deltas, flags, bestRank, and mute filters", () => {
-    const aliceNote: UserNoteDto = {
+    const aliceNote: UserNote = {
       id: "note-1",
       targetUsername: "Alice",
       note: "systems author",
@@ -66,7 +66,7 @@ describe("story and chrono hydration", () => {
       muted: false,
       updatedAt: "2026-01-01T00:00:00.000Z",
     };
-    const mutedNote: UserNoteDto = {
+    const mutedNote: UserNote = {
       id: "note-2",
       targetUsername: "noisy",
       note: "spam",
@@ -77,7 +77,7 @@ describe("story and chrono hydration", () => {
     };
 
     const overlay: ViewerOverlay = {
-      notesByUsernameLower: new Map<string, UserNoteDto>([
+      notesByUsernameLower: new Map<string, UserNote>([
         ["alice", aliceNote],
         ["noisy", mutedNote],
       ]),
@@ -336,7 +336,7 @@ describe("item detail and search hydration", () => {
       ...EMPTY_VIEWER_OVERLAY,
       upvotedIds: new Set([1001, 2002]),
       favoritedIds: new Set([2005]),
-      notesByUsernameLower: new Map<string, UserNoteDto>([
+      notesByUsernameLower: new Map<string, UserNote>([
         [
           "bob",
           {
@@ -418,7 +418,7 @@ describe("item detail and search hydration", () => {
         commentBlocks: [],
       },
     ];
-    const note: UserNoteDto = {
+    const note: UserNote = {
       id: "n-pg",
       targetUsername: "pg",
       note: "founder",
@@ -429,7 +429,7 @@ describe("item detail and search hydration", () => {
     };
     const overlay: ViewerOverlay = {
       ...EMPTY_VIEWER_OVERLAY,
-      notesByUsernameLower: new Map<string, UserNoteDto>([["pg", note]]),
+      notesByUsernameLower: new Map<string, UserNote>([["pg", note]]),
     };
     const result = hydrateSearchHits(hits, overlay);
     expect(result[0]?.authorNote).toEqual(note);

@@ -54,15 +54,6 @@ export const defaultIgnorePatterns: readonly string[] = [
   "**/*.cjs",
 ];
 
-export type CustomRulesOptions = {
-  /** Enable Raw* naming rule (no `*Dto` suffix) */
-  noDtoNaming?: boolean;
-  /** Enable structured logging rule */
-  structuredLogging?: boolean;
-  /** Enable shadcn token restriction rule */
-  noShadcnThemeTokens?: boolean;
-};
-
 export type RecommendedOptions = {
   /** Include React and React Hooks rules */
   react?: boolean;
@@ -72,8 +63,6 @@ export type RecommendedOptions = {
   ignores?: string[];
   /** Additional ignore patterns appended to the default ignore patterns */
   extraIgnores?: string[];
-  /** Custom rule toggles */
-  customRules?: CustomRulesOptions;
   /** Additional top-level rules merged on top of the preset */
   rules?: DummyRuleMap;
   /** Additional overrides appended after preset overrides */
@@ -121,10 +110,8 @@ export function baseJsPlugins(): ExternalPluginEntry[] {
  * deliberately absent: their findings are counted per file by the root lint
  * ratchet (`bun run lint-ratchet`), not banned or warned about here.
  */
-function buildCustomRuleSettings(
-  customRules: CustomRulesOptions,
-): DummyRuleMap {
-  const settings: DummyRuleMap = {
+export function buildCustomRuleSettings(): DummyRuleMap {
+  return {
     // Always on — type safety
     "custom-rules/no-type-assertions": "error",
     "custom-rules/no-type-guards": "error",
@@ -138,6 +125,7 @@ function buildCustomRuleSettings(
     "custom-rules/no-parent-imports": "error",
     "custom-rules/no-relative-packages": "error",
     "custom-rules/naming-convention": "error",
+    "custom-rules/no-dto-naming": "error",
     // Always on — async style
     "custom-rules/prefer-async-await": "error",
     // Bun-specific
@@ -150,18 +138,6 @@ function buildCustomRuleSettings(
     // Always on — Zod (`no-redundant-zod-parse` and TypeChecker `zod-schema-naming` run via `oxlint-run`)
     "custom-rules/prefer-zod-validation": "error",
   };
-
-  if (customRules.noDtoNaming === true) {
-    settings["custom-rules/no-dto-naming"] = "error";
-  }
-  if (customRules.structuredLogging === true) {
-    settings["custom-rules/prefer-structured-logging"] = "error";
-  }
-  if (customRules.noShadcnThemeTokens === true) {
-    settings["custom-rules/no-shadcn-theme-tokens"] = "error";
-  }
-
-  return settings;
 }
 
 /**
@@ -173,11 +149,6 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
     accessibility = false,
     ignores,
     extraIgnores = [],
-    customRules = {
-      noDtoNaming: false,
-      structuredLogging: false,
-      noShadcnThemeTokens: false,
-    },
     rules: extraRules = {},
     overrides: extraOverrides = [],
     jsPlugins: extraJsPlugins = [],
@@ -191,7 +162,7 @@ export function recommended(options: RecommendedOptions = {}): OxlintConfig {
       ? [...defaultIgnorePatterns, ...extraIgnores]
       : [...ignores, ...extraIgnores];
 
-  const customRuleSettings = buildCustomRuleSettings(customRules);
+  const customRuleSettings = buildCustomRuleSettings();
 
   const overrides: OxlintOverride[] = [
     {

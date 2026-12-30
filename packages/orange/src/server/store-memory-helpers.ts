@@ -1,12 +1,12 @@
 import { DEFAULT_ACCOUNT_PREFERENCES } from "@shepherdjerred/orange/shared/choices.ts";
 import type {
   AccountPreferences,
-  MuteFilterDto,
+  MuteFilter,
   MuteFilterKind,
   NoteColor,
-  SavedItemDto,
+  SavedItem,
   SavedKind,
-  UserNoteDto,
+  UserNote,
   ViewerSessionInfo,
 } from "@shepherdjerred/orange/shared/types.ts";
 import type {
@@ -110,7 +110,7 @@ export function createMemoryStoreState(): MemoryStoreState {
   };
 }
 
-export function toMemoryNoteDto(entry: StoredNote): UserNoteDto {
+export function toMemoryNoteDto(entry: StoredNote): UserNote {
   return {
     id: entry.id,
     targetUsername: entry.targetUsername,
@@ -122,7 +122,7 @@ export function toMemoryNoteDto(entry: StoredNote): UserNoteDto {
   };
 }
 
-export function toMemorySavedDto(entry: StoredSavedItem): SavedItemDto {
+export function toMemorySavedDto(entry: StoredSavedItem): SavedItem {
   return {
     itemId: entry.itemId,
     kind: entry.kind,
@@ -135,7 +135,7 @@ export function toMemorySavedDto(entry: StoredSavedItem): SavedItemDto {
   };
 }
 
-export function toMemoryMuteFilterDto(entry: StoredMuteFilter): MuteFilterDto {
+export function toMemoryMuteFilterDto(entry: StoredMuteFilter): MuteFilter {
   return {
     id: entry.id,
     kind: entry.kind,

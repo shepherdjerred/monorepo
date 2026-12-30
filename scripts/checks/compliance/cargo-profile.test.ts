@@ -120,6 +120,8 @@ test("compliance-check reports the rule for a workspace", async () => {
     separateTests: [],
   });
   await write(`${DIRECTORY}/package.json`, { name: "crate", scripts });
+  await write(`${DIRECTORY}/README.md`, "# crate\n");
+  await write("packages/README.md", "| [crate](crate/) | Crate |\n");
   await write(`${DIRECTORY}/Cargo.toml`, "");
   await write(
     `${DIRECTORY}/turbo.json`,

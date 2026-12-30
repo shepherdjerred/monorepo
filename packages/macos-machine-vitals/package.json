@@ -1,6 +1,7 @@
 {
   "name": "@shepherdjerred/macos-machine-vitals",
   "version": "0.2.0",
+  "type": "module",
   "private": true,
   "scripts": {
     "format:check": "swift format lint --strict --recursive Package.swift Sources Tests",

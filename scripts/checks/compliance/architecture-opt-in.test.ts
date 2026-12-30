@@ -252,6 +252,7 @@ describe("findComplianceErrors", () => {
       JSON.stringify({ workspaces: ["packages/new", "scripts"] }),
     );
     await Bun.write(`${root}/scripts/package.json`, "{}");
+    await Bun.write(`${root}/scripts/README.md`, "# scripts\n");
     await Bun.write(
       `${root}/scripts/ci-test-manifest.json`,
       JSON.stringify({
@@ -262,6 +263,8 @@ describe("findComplianceErrors", () => {
       }),
     );
     await mkdir(`${root}/packages/new`, { recursive: true });
+    await Bun.write(`${root}/packages/README.md`, "| [new](new/) | New |\n");
+    await Bun.write(`${root}/packages/new/README.md`, "# new\n");
     await Bun.write(
       `${root}/packages/new/tsconfig.json`,
       JSON.stringify({ extends: "../../tsconfig.base.json" }),
@@ -269,6 +272,7 @@ describe("findComplianceErrors", () => {
     await Bun.write(
       `${root}/packages/new/package.json`,
       JSON.stringify({
+        type: "module",
         scripts: {
           build: "bun build.ts",
           test: "bun test",

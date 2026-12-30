@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   MAX_CUSTOM_CATEGORIES_PER_ACCOUNT,
   MAX_CUSTOM_CATEGORY_PROMPT_CHARS,
-  type CategoryRuleDto,
+  type CategoryRule,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import { FormFooter } from "@shepherdjerred/orange/client/components/form-footer.tsx";
 import { trackOrangeEvent } from "@shepherdjerred/orange/client/lib/analytics.ts";
@@ -124,7 +124,7 @@ function useCategoryMutations(onMessage: (message: string) => void) {
 }
 
 export function CustomCategoriesSection(props: {
-  readonly rules: readonly CategoryRuleDto[];
+  readonly rules: readonly CategoryRule[];
   readonly canEdit: boolean;
   readonly onChange: (change: FilterChange) => void;
   readonly onMessage: (message: string) => void;

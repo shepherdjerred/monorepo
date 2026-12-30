@@ -1,7 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  CategoryRuleDto,
+  CategoryRule,
   LocalFilterPref,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import type {
@@ -21,7 +21,7 @@ import {
 import { useTRPC } from "./trpc.ts";
 
 export type FilterChange = Pick<LocalFilterPref, "action" | "threshold"> & {
-  readonly rule: CategoryRuleDto;
+  readonly rule: CategoryRule;
 };
 
 /** The categories and folders, with this viewer's choices applied. */

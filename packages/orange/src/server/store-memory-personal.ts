@@ -1,11 +1,11 @@
 import type { UpstreamItemSummary } from "./hn-upstream/types.ts";
 import type {
-  MuteFilterDto,
+  MuteFilter,
   MuteFilterKind,
   NoteColor,
-  SavedItemDto,
+  SavedItem,
   SavedKind,
-  UserNoteDto,
+  UserNote,
 } from "@shepherdjerred/orange/shared/types.ts";
 import {
   toMemoryMuteFilterDto,
@@ -22,7 +22,7 @@ import type { StoryVisitRecord, ViewerOverlay } from "./store-types.ts";
 export function listMemoryUserNotes(
   notes: ReadonlyMap<string, StoredNote>,
   accountId: string,
-): readonly UserNoteDto[] {
+): readonly UserNote[] {
   const items: StoredNote[] = [];
   for (const note of notes.values()) {
     if (note.accountId === accountId) items.push(note);
@@ -45,7 +45,7 @@ export function upsertMemoryUserNote(
     readonly color: NoteColor;
     readonly muted: boolean;
   },
-): UserNoteDto {
+): UserNote {
   const lower = input.targetUsername.toLowerCase();
   const key = `${accountId}:${lower}`;
   const existing = notes.get(key);
@@ -96,7 +96,7 @@ export function listMemorySavedItems(
   saved: ReadonlyMap<string, StoredSavedItem>,
   accountId: string,
   kind?: SavedKind,
-): readonly SavedItemDto[] {
+): readonly SavedItem[] {
   const items: StoredSavedItem[] = [];
   for (const entry of saved.values()) {
     if (
@@ -262,7 +262,7 @@ export function setMemoryHiddenItem(
 export function listMemoryMuteFilters(
   muteFilters: ReadonlyMap<string, StoredMuteFilter>,
   accountId: string,
-): readonly MuteFilterDto[] {
+): readonly MuteFilter[] {
   const list: StoredMuteFilter[] = [];
   for (const filter of muteFilters.values()) {
     if (filter.accountId === accountId) list.push(filter);
@@ -276,7 +276,7 @@ export function addMemoryMuteFilter(
   accountId: string,
   kind: MuteFilterKind,
   pattern: string,
-): MuteFilterDto {
+): MuteFilter {
   const normalized = pattern.trim().toLowerCase();
   for (const existing of filters.values()) {
     if (
@@ -315,8 +315,8 @@ function collectNotesForOverlay(
   notes: ReadonlyMap<string, StoredNote>,
   accountId: string,
   usernames: readonly string[],
-): Map<string, UserNoteDto> {
-  const notesByUsernameLower = new Map<string, UserNoteDto>();
+): Map<string, UserNote> {
+  const notesByUsernameLower = new Map<string, UserNote>();
   for (const username of usernames) {
     const lower = username.toLowerCase();
     const entry = notes.get(`${accountId}:${lower}`);
@@ -369,7 +369,7 @@ export function collectMemoryViewerOverlay(
     usernames,
   );
   const itemSets = collectItemOverlaySets(state, accountId, itemIds);
-  const filters: MuteFilterDto[] = [];
+  const filters: MuteFilter[] = [];
   for (const filter of state.muteFilters.values()) {
     if (filter.accountId === accountId) {
       filters.push(toMemoryMuteFilterDto(filter));

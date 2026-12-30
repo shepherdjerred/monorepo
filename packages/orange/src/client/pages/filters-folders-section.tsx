@@ -4,14 +4,14 @@ import { Link } from "@tanstack/react-router";
 import {
   FolderSortModeSchema,
   MAX_CUSTOM_FOLDERS_PER_ACCOUNT,
-  type CategoryFolderDto,
-  type CategoryRuleDto,
+  type CategoryFolder,
+  type CategoryRule,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import { FormFooter } from "@shepherdjerred/orange/client/components/form-footer.tsx";
 import { trackOrangeEvent } from "@shepherdjerred/orange/client/lib/analytics.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
-type FolderDraft = Omit<CategoryFolderDto, "id" | "slug" | "position">;
+type FolderDraft = Omit<CategoryFolder, "id" | "slug" | "position">;
 
 const EMPTY_FOLDER: FolderDraft = {
   name: "",
@@ -24,8 +24,8 @@ const EMPTY_FOLDER: FolderDraft = {
 type Membership = "ignore" | "include" | "exclude";
 
 export function describeFolder(
-  folder: Pick<CategoryFolderDto, "includeRuleIds" | "excludeRuleIds">,
-  rules: readonly CategoryRuleDto[],
+  folder: Pick<CategoryFolder, "includeRuleIds" | "excludeRuleIds">,
+  rules: readonly CategoryRule[],
 ): string {
   const names = (ids: readonly string[]) =>
     rules
@@ -58,7 +58,7 @@ function withMembership(
 
 function FolderForm(props: {
   readonly initial: FolderDraft;
-  readonly rules: readonly CategoryRuleDto[];
+  readonly rules: readonly CategoryRule[];
   readonly submitLabel: string;
   readonly pending: boolean;
   readonly error: string | null;
@@ -154,7 +154,7 @@ function FolderForm(props: {
   );
 }
 
-function toDraft(folder: CategoryFolderDto): FolderDraft {
+function toDraft(folder: CategoryFolder): FolderDraft {
   return {
     name: folder.name,
     includeRuleIds: folder.includeRuleIds,
@@ -165,8 +165,8 @@ function toDraft(folder: CategoryFolderDto): FolderDraft {
 }
 
 export function FoldersSection(props: {
-  readonly rules: readonly CategoryRuleDto[];
-  readonly folders: readonly CategoryFolderDto[];
+  readonly rules: readonly CategoryRule[];
+  readonly folders: readonly CategoryFolder[];
   readonly onMessage: (message: string) => void;
 }) {
   const { folders, rules } = props;

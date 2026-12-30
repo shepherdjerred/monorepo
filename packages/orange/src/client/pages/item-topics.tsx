@@ -1,17 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import type {
-  StoryCategoryScoreDto,
+  StoryCategoryScore,
   TweetPreview,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import { THRESHOLD_MIN_PROBABILITY } from "@shepherdjerred/orange/shared/preset-categories.ts";
 
-function percent(score: StoryCategoryScoreDto): string {
+function percent(score: StoryCategoryScore): string {
   return `${String(Math.round(score.probability * 100))}%`;
 }
 
 /** How each category scored this story, for tuning filters. */
 export function StoryTopics(props: {
-  readonly scores: readonly StoryCategoryScoreDto[];
+  readonly scores: readonly StoryCategoryScore[];
 }) {
   const { scores } = props;
   if (scores.length === 0) return null;

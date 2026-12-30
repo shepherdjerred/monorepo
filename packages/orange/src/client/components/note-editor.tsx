@@ -4,7 +4,7 @@ import { Popover } from "@base-ui/react/popover";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
   NoteColor,
-  UserNoteDto,
+  UserNote,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { useTRPC } from "@shepherdjerred/orange/client/lib/trpc.ts";
 
@@ -29,7 +29,7 @@ function isCompactViewport(): boolean {
 
 function NoteEditorForm(props: {
   readonly username: string;
-  readonly existing: UserNoteDto | null;
+  readonly existing: UserNote | null;
   readonly onDone: () => void;
 }) {
   const trpc = useTRPC();
@@ -189,7 +189,7 @@ function NoteEditorForm(props: {
 /** Edits a note beside `anchor`, or in a sheet on a small screen. */
 export default function NoteEditor(props: {
   readonly username: string;
-  readonly existing: UserNoteDto | null;
+  readonly existing: UserNote | null;
   readonly anchor: HTMLElement;
   readonly onClose: () => void;
 }) {

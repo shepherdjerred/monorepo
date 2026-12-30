@@ -5,7 +5,7 @@ import {
 } from "@shepherdjerred/analytics-client/node";
 import type {
   CategorizationCycleSummary,
-  SpendStatusDto,
+  SpendStatus,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import type { HnRankSnapshotSummary } from "@shepherdjerred/orange/shared/types.ts";
 
@@ -35,7 +35,7 @@ export type OrangeServerAnalytics = {
   readonly trackRankSnapshot: (summary: HnRankSnapshotSummary) => void;
   readonly trackCategorizationCycle: (
     summary: CategorizationCycleSummary,
-    spend: SpendStatusDto,
+    spend: SpendStatus,
   ) => void;
   readonly flush: () => Promise<void>;
   readonly shutdown: () => Promise<void>;

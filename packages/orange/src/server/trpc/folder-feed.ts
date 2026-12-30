@@ -12,7 +12,7 @@ import type {
   StoryRankRecord,
 } from "@shepherdjerred/orange/server/store-types.ts";
 import type {
-  CategoryFolderDto,
+  CategoryFolder,
   FolderSortMode,
 } from "@shepherdjerred/orange/shared/categories.ts";
 import { matchesCategoryThreshold } from "@shepherdjerred/orange/shared/preset-categories.ts";
@@ -24,7 +24,7 @@ const FOLDER_PAGE_LIMIT = 100;
 export function toFolderDto(
   folder: CategoryFolderRecord,
   visibleRuleIds: ReadonlySet<string>,
-): CategoryFolderDto {
+): CategoryFolder {
   return {
     id: folder.id,
     name: folder.name,

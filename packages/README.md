@@ -100,7 +100,15 @@ hold only scoped invariants that agents must keep in context.
 | [astro-opengraph-images](astro-opengraph-images/) | Astro integration generating Open Graph images (published to npm)                           |
 | [webring](webring/)                               | RSS-fed webring component (published to npm)                                                |
 | [code-review](code-review/)                       | Provider-neutral PR review-signal library (Codex, Greptile) behind the CI gate              |
+| [config](config/)                                 | Layered Zod-typed configuration resolver (`flag -> env -> file -> default`) with provenance |
+| [errors-go](errors-go/)                           | Shared first-party Go Errors client targeting the Sentry-envelope protocol                  |
+| [errors-rust](errors-rust/)                       | Shared first-party Rust Errors SDK targeting the Sentry-envelope protocol                   |
+| [errors-swift](errors-swift/)                     | Lightweight first-party Swift Errors client targeting the Sentry-envelope protocol          |
+| [feature-flags](feature-flags/)                   | OpenFeature adapter for `@shepherdjerred/flags` supplying typed runtime configuration       |
 | [oxlint-config](oxlint-config/)                   | Shared Oxlint configuration, custom rules, and `.astro` ESLint bridge                       |
+| [swift-config](swift-config/)                     | Shared SwiftLint base configuration (`.swiftlint.base.yml`) for Swift packages              |
+| [temporal-observability](temporal-observability/) | Shared OpenTelemetry tracing adapters for Temporal clients, activities, and workflows       |
+| [version-catalog](version-catalog/)               | Upstream dependency and toolchain version catalog (`catalog.json`) and validator            |
 | [architecture](architecture/)                     | Shared dependency-cruiser harness enforcing module and layer boundaries                     |
 | [glitter-context](glitter-context/)               | Typed friend-group context data (people, lore, style cards)                                 |
 | [home-assistant](home-assistant/)                 | Type-safe Home Assistant client + schema codegen                                            |
@@ -133,25 +141,26 @@ hold only scoped invariants that agents must keep in context.
 
 ## Infrastructure & tooling
 
-| Package                                                   | Description                                                                    |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [homelab](homelab/)                                       | Kubernetes homelab: Talos, cdk8s, OpenTofu, ArgoCD                             |
-| [homelab-cdktn](homelab-cdktn/)                           | CDK Terrain app that synthesizes homelab OpenTofu stacks to committed JSON     |
-| [mc-build](mc-build/)                                     | Minecraft block registry, schematics, build DSL, lint, and offline renderer    |
-| [mc-harness](mc-harness/)                                 | Minecraft sandboxes, MCBridge client, and the daemon behind `toolkit mc`       |
-| [unix-socket-daemon](unix-socket-daemon/)                 | Shared unix-socket HTTP daemon scaffolding (serve, idle TTL, PID identity)     |
-| [test-postgres](test-postgres/)                           | Shared local PostgreSQL 18 test server, hash-scoped templates, and owner sweep |
-| [hkctl](hkctl/)                                           | Development-signed Apple HomeKit command-line app (Mac Catalyst)               |
-| [terraform-provider-apple](terraform-provider-apple/)     | OpenTofu provider for Apple Developer Portal, ASC, CloudKit, and Xcode Cloud   |
-| [terraform-provider-asuswrt](terraform-provider-asuswrt/) | Terraform/OpenTofu provider for Asuswrt-Merlin routers                         |
-| [toolkit](toolkit/)                                       | CLI developer tools (`pr`, `alerts`, `errors`, `grafana`, `discord`, …)        |
-| [windows-cross-compiler](windows-cross-compiler/)         | Linux images that cross-compile C, C++, Rust, .NET, and WinUI/MSIX for Windows |
-| [pr-fleet-controller](pr-fleet-controller/)               | AI SDK controller that drives the open-PR fleet with a live dashboard          |
-| [release-tools](release-tools/)                           | release-please wrapper for the release lane                                    |
-| [native-release](native-release/)                         | Shared Apple and Windows code-signing helpers for native release lanes         |
-| [dotfiles](dotfiles/)                                     | Dotfiles & shell config (chezmoi source)                                       |
-| [dotfiles-windows](dotfiles-windows/)                     | Windows PC chezmoi source: shell, configs, winget software record              |
-| [fonts](fonts/)                                           | Berkeley Mono Nerd Fonts patcher                                               |
+| Package                                                     | Description                                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [homelab](homelab/)                                         | Kubernetes homelab: Talos, cdk8s, OpenTofu, ArgoCD                             |
+| [homelab-cdktn](homelab-cdktn/)                             | CDK Terrain app that synthesizes homelab OpenTofu stacks to committed JSON     |
+| [mc-build](mc-build/)                                       | Minecraft block registry, schematics, build DSL, lint, and offline renderer    |
+| [mc-harness](mc-harness/)                                   | Minecraft sandboxes, MCBridge client, and the daemon behind `toolkit mc`       |
+| [unix-socket-daemon](unix-socket-daemon/)                   | Shared unix-socket HTTP daemon scaffolding (serve, idle TTL, PID identity)     |
+| [test-postgres](test-postgres/)                             | Shared local PostgreSQL 18 test server, hash-scoped templates, and owner sweep |
+| [hkctl](hkctl/)                                             | Development-signed Apple HomeKit command-line app (Mac Catalyst)               |
+| [terraform-provider-apple](terraform-provider-apple/)       | OpenTofu provider for Apple Developer Portal, ASC, CloudKit, and Xcode Cloud   |
+| [terraform-provider-asuswrt](terraform-provider-asuswrt/)   | Terraform/OpenTofu provider for Asuswrt-Merlin routers                         |
+| [toolkit](toolkit/)                                         | CLI developer tools (`pr`, `alerts`, `errors`, `grafana`, `discord`, …)        |
+| [woodpecker-config-extension](woodpecker-config-extension/) | Dynamic Woodpecker CI configuration extension generating repository pipelines  |
+| [windows-cross-compiler](windows-cross-compiler/)           | Linux images that cross-compile C, C++, Rust, .NET, and WinUI/MSIX for Windows |
+| [pr-fleet-controller](pr-fleet-controller/)                 | AI SDK controller that drives the open-PR fleet with a live dashboard          |
+| [release-tools](release-tools/)                             | release-please wrapper for the release lane                                    |
+| [native-release](native-release/)                           | Shared Apple and Windows code-signing helpers for native release lanes         |
+| [dotfiles](dotfiles/)                                       | Dotfiles & shell config (chezmoi source)                                       |
+| [dotfiles-windows](dotfiles-windows/)                       | Windows PC chezmoi source: shell, configs, winget software record              |
+| [fonts](fonts/)                                             | Berkeley Mono Nerd Fonts patcher                                               |
 
 ## Learning & reference
 

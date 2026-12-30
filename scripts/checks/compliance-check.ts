@@ -17,11 +17,13 @@ import { collectTsconfigErrors } from "./compliance/tsconfig-strictness.ts";
 import { collectTypeScriptToolchainErrors } from "./compliance/typescript-toolchain.ts";
 import { collectVersionCatalogCompatibilityErrors } from "./compliance/version-catalog-compatibility.ts";
 import { collectWorkspaceLayerErrors } from "./compliance/workspace-layers.ts";
+import { collectWorkspaceMetadataErrors } from "./compliance/workspace-metadata.ts";
 import { collectUncoveredListErrors } from "./script-coverage/repository.ts";
 
 const PackageJsonSchema = z
   .object({
     name: z.string().optional(),
+    type: z.string().optional(),
     dependencies: z.record(z.string(), z.string()).optional(),
     devDependencies: z.record(z.string(), z.string()).optional(),
     peerDependencies: z.record(z.string(), z.string()).optional(),
@@ -199,6 +201,7 @@ export async function findComplianceErrors(
   if (options.workspaceLayers === true) {
     errors.push(...collectWorkspaceLayerErrors(packages));
   }
+  errors.push(...(await collectWorkspaceMetadataErrors(root, packages)));
   return errors;
 }
 

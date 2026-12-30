@@ -56,6 +56,7 @@ async function writeRootManifest(
     JSON.stringify({ workspaces: [...workspaces, "scripts"] }),
   );
   await Bun.write(`${root}/scripts/package.json`, "{}");
+  await Bun.write(`${root}/scripts/README.md`, "# scripts\n");
   await Bun.write(
     `${root}/scripts/ci-test-manifest.json`,
     JSON.stringify({
@@ -65,6 +66,25 @@ async function writeRootManifest(
       separateTests,
     }),
   );
+  const topLevelPackages = [
+    ...new Set(
+      workspaces.flatMap((pattern) => {
+        const cleaned = pattern.startsWith("!") ? pattern.slice(1) : pattern;
+        if (!cleaned.startsWith("packages/")) return [];
+        const name = cleaned.split("/")[1];
+        return name !== undefined && !name.includes("*") ? [name] : [];
+      }),
+    ),
+  ].sort((left, right) => left.localeCompare(right));
+  if (topLevelPackages.length > 0) {
+    await mkdir(`${root}/packages`, { recursive: true });
+    await Bun.write(
+      `${root}/packages/README.md`,
+      topLevelPackages
+        .map((name) => `| [${name}](${name}/) | ${name} |`)
+        .join("\n") + "\n",
+    );
+  }
 }
 
 async function writeWorkspacePackage(
@@ -77,6 +97,7 @@ async function writeWorkspacePackage(
     `${root}/${directory}/package.json`,
     JSON.stringify(packageJson),
   );
+  await Bun.write(`${root}/${directory}/README.md`, `# ${directory}\n`);
 }
 
 const compliantScripts = {

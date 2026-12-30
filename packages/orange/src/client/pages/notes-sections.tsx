@@ -4,9 +4,9 @@ import {
   MuteFilterKindSchema,
   NoteColorSchema,
   UpsertUserNoteInputSchema,
-  type MuteFilterDto,
+  type MuteFilter,
   type NoteColor,
-  type UserNoteDto,
+  type UserNote,
 } from "@shepherdjerred/orange/shared/types.ts";
 import { UserBadge } from "@shepherdjerred/orange/client/components/user-badge.tsx";
 
@@ -25,8 +25,8 @@ const ImportPayloadSchema = z.object({
 type ImportPayload = z.infer<typeof ImportPayloadSchema>;
 
 function exportNotesJson(
-  notes: readonly UserNoteDto[],
-  filters: readonly MuteFilterDto[],
+  notes: readonly UserNote[],
+  filters: readonly MuteFilter[],
 ): void {
   const blob = new Blob(
     [
@@ -179,8 +179,8 @@ export function AddNoteSection(props: {
 }
 
 export function SavedNotesSection(props: {
-  readonly notes: readonly UserNoteDto[];
-  readonly filters: readonly MuteFilterDto[];
+  readonly notes: readonly UserNote[];
+  readonly filters: readonly MuteFilter[];
   readonly onDeleteNote: (targetUsername: string) => void;
   readonly onImport: (payload: ImportPayload) => void;
   readonly onImportError: (message: string) => void;

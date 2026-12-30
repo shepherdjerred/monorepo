@@ -1,5 +1,6 @@
 {
   "name": "@scout-for-lol/desktop",
+  "type": "module",
   "private": true,
   "description": "Pure-Rust desktop observer for Scout, with a gpui-kit window and an egui fallback",
   "scripts": {

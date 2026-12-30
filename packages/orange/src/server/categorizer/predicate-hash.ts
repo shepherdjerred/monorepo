@@ -4,7 +4,7 @@ import {
   BUDGET_PAUSE_CUSTOM_USD,
   BUDGET_WARN_USD,
   normalizePredicateText,
-  type SpendStatusDto,
+  type SpendStatus,
 } from "@shepherdjerred/orange/shared/categories.ts";
 
 export function computePredicateHash(promptText: string): string {
@@ -21,7 +21,7 @@ export function currentUtcMonthKey(now: Date = new Date()): string {
 export function evaluateBudgetState(
   monthKey: string,
   estimatedUsd: number,
-): SpendStatusDto {
+): SpendStatus {
   const safeUsd = Number.isFinite(estimatedUsd) ? Math.max(0, estimatedUsd) : 0;
   return {
     monthKey,
