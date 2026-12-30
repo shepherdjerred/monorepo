@@ -20,6 +20,11 @@ import {
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { SupportStore } from "./index.ts";
 import {
+  ScoutIntakeSchema,
+  scoutRequesterId,
+  scoutSourceEvent,
+} from "@shepherdjerred/ops-model/support/scout.ts";
+import {
   importScoutHistory,
   inspectScoutHistory,
 } from "./migration/scout-import.ts";
@@ -102,7 +107,9 @@ test("imports Scout history once without sending or exposing private attachment 
   const createdAt = "2026-10-04T01:02:03.000Z";
   const repliedAt = "2026-10-05T01:02:03.000Z";
   const discordId = "100000000000000001";
+  const requesterId = scoutRequesterId(discordId);
   const conversationId = "synthetic-scout-history";
+  const webSubmission = "synthetic-web-submission";
   const visibility = "requester-and-operator";
   const baseMessage = {
     conversationId,
@@ -132,8 +139,8 @@ test("imports Scout history once without sending or exposing private attachment 
         status: "WAITING_ON_USER",
         category: "BUG",
         muted: true,
-        userReadAt: repliedAt,
-        userReadMessageId: 2,
+        userReadAt: createdAt,
+        userReadMessageId: 1,
         createdAt,
         lastMessageAt: repliedAt,
         visibility,
@@ -154,6 +161,7 @@ test("imports Scout history once without sending or exposing private attachment 
         id: 1,
         direction: "INBOUND",
         body: "Historical report",
+        submissionId: webSubmission,
         createdAt,
       },
     ],
@@ -185,7 +193,7 @@ test("imports Scout history once without sending or exposing private attachment 
   ]);
   expect(attempts.filter((attempt) => attempt.created)).toHaveLength(1);
   const cases = await db.supportCase.findMany({
-    where: { conversationId: `discord:${discordId}` },
+    where: { conversationId: requesterId },
     include: { scoutHistory: true, deliveries: true },
   });
   expect(cases).toHaveLength(1);
@@ -202,7 +210,7 @@ test("imports Scout history once without sending or exposing private attachment 
     ...scout,
     environment: "beta",
     channel: "scout-web",
-    requesterId: `discord:${discordId}`,
+    requesterId,
     id: caseId(row.number),
   });
   const history = await store.requesterGet(request);
@@ -240,6 +248,114 @@ test("imports Scout history once without sending or exposing private attachment 
   await expect(
     importScoutHistory(db, revisedSnapshot, revised.digest),
   ).rejects.toThrow("already been imported");
+  const replay = reception({
+    ...scout,
+    environment: "beta",
+    channel: "scout-web",
+    eventId: scoutSourceEvent("WEB", requesterId, webSubmission),
+    requesterId,
+    conversationId: requesterId,
+    body: "Historical report",
+  });
+  expect(await store.ingest(replay)).toEqual({ id: request.id, revision: 1 });
+  await expect(
+    store.ingest({ ...replay, body: "Changed report" }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  const next = reception({
+    ...replay,
+    channel: "scout-discord",
+    eventId: scoutSourceEvent("DISCORD_DM", requesterId, "synthetic-new-event"),
+    body: "Follow-up from Discord",
+  });
+  await expect(store.ingest(next)).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const afterMutedAttempt = await store.requesterGet(request);
+  expect(afterMutedAttempt.messages).toHaveLength(2);
+  const native = { environment: "beta", requesterId } as const;
+  const timeline = await store.scoutConversation(native);
+  expect(timeline.unreadReplies).toBe(1);
+  expect(timeline.messages).toMatchObject([
+    { kind: "reply", legacyId: 2, attachments: [] },
+    {
+      kind: "inbound",
+      legacyId: 1,
+      attachments: [{ id: "synthetic-screenshot" }],
+    },
+  ]);
+  expect(JSON.stringify(timeline)).not.toContain("private/key");
+  const reply = timeline.messages[0];
+  if (reply === undefined) throw new Error("Expected historical reply");
+  await expect(
+    store.scoutMarkRead({
+      ...native,
+      requesterId: scoutRequesterId("100000000000000009"),
+      messageId: reply.id,
+    }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  expect(await store.scoutMarkRead({ ...native, messageId: reply.id })).toEqual(
+    { read: true },
+  );
+  const seenTimeline = await store.scoutConversation(native);
+  expect(seenTimeline.unreadReplies).toBe(0);
+  const unchanged = await store.requesterGet(request);
+  expect(unchanged.updatedAt).toBe(repliedAt);
+});
+
+test("merges concurrent initial Scout web and Discord intake into a single case", async () => {
+  const requesterId = scoutRequesterId("100000000000000002");
+  const attempts = await Promise.all([
+    store.ingest(reception({ requesterId, conversationId: requesterId })),
+    store.ingest(
+      reception({
+        channel: "scout-web",
+        requesterId,
+        conversationId: requesterId,
+      }),
+    ),
+  ]);
+  expect(new Set(attempts.map((attempt) => created(attempt).id)).size).toBe(1);
+  expect(
+    attempts
+      .map((attempt) => created(attempt).revision)
+      .toSorted((a, b) => a - b),
+  ).toEqual([1, 2]);
+});
+
+test("shares one Scout sender budget across channels and charges a replay once", async () => {
+  const base = {
+    requesterId: scoutRequesterId("100000000000000003"),
+    requester: "Synthetic user",
+    environment: "prod",
+    body: "Synthetic request",
+  };
+  const web = ScoutIntakeSchema.parse({
+    ...base,
+    source: "WEB",
+    sourceId: crypto.randomUUID(),
+  });
+  const [first, retry] = await Promise.all([
+    store.scoutIngest(web),
+    store.scoutIngest(web),
+  ]);
+  expect(first).toEqual(retry);
+  const dm = ScoutIntakeSchema.parse({
+    ...base,
+    source: "DISCORD_DM",
+    sourceId: "100000000000000010",
+  });
+  const remaining = [
+    store.scoutIngest(dm),
+    ...Array.from({ length: 8 }, () =>
+      store.scoutIngest({ ...web, sourceId: crypto.randomUUID() }),
+    ),
+  ];
+  const accepted = await Promise.all(remaining);
+  expect(
+    accepted.every((event) => created(event).id === created(first).id),
+  ).toBe(true);
+  await expect(
+    store.scoutIngest({ ...dm, sourceId: "100000000000000011" }),
+  ).rejects.toMatchObject({ code: "TOO_MANY_REQUESTS" });
+  expect(await store.scoutIngest(dm)).toEqual(accepted[0]);
 });
 
 test("drafts from a general question without forwarding private case data or sending a reply", async () => {

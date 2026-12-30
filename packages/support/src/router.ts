@@ -33,6 +33,14 @@ import {
   WatchSchema,
   WriteCaseSchema,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import {
+  ScoutConversationSchema,
+  ScoutIntakeSchema,
+  ScoutIntakeStatusSchema,
+  ScoutMarkReadSchema,
+  ScoutRequesterSchema,
+  scoutSourceChannel,
+} from "@shepherdjerred/ops-model/support/scout.ts";
 import type { SupportStore } from "./store/index.ts";
 import { SupportStoreError } from "./store/primitives.ts";
 import type { CodeDraftGenerator } from "./code-drafts/generate.ts";
@@ -88,6 +96,15 @@ const adapters = router({
         message: "Use the GitHub event endpoint",
       });
     }
+    if (
+      (input.channel === "scout-web" || input.channel === "scout-discord") &&
+      ScoutRequesterSchema.safeParse(input.requesterId).success
+    ) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Use the Scout intake endpoint",
+      });
+    }
     return perform(() => ctx.store.ingest(input));
   }),
   githubEvent: publicProcedure
@@ -121,6 +138,45 @@ const adapters = router({
     requireAdapter(ctx.identity, input);
     return perform(() => ctx.store.requesterGet(input));
   }),
+  scoutConversation: publicProcedure
+    .input(ScoutConversationSchema)
+    .query(({ ctx, input }) => {
+      requireAdapter(ctx.identity, {
+        product: "scout",
+        environment: input.environment,
+        channel: "scout-web",
+      });
+      return perform(() => ctx.store.scoutConversation(input));
+    }),
+  scoutIngest: publicProcedure
+    .input(ScoutIntakeSchema)
+    .mutation(({ ctx, input }) => {
+      requireAdapter(ctx.identity, {
+        product: "scout",
+        environment: input.environment,
+        channel: scoutSourceChannel(input.source),
+      });
+      return perform(() => ctx.store.scoutIngest(input));
+    }),
+  scoutIntakeStatus: publicProcedure
+    .input(ScoutIntakeStatusSchema)
+    .query(({ ctx, input }) => {
+      requireAdapter(ctx.identity, { product: "scout", ...input });
+      return {
+        ready: false,
+        pending: ["screenshots", "erasure", "notifications"],
+      };
+    }),
+  scoutMarkRead: publicProcedure
+    .input(ScoutMarkReadSchema)
+    .mutation(({ ctx, input }) => {
+      requireAdapter(ctx.identity, {
+        product: "scout",
+        environment: input.environment,
+        channel: "scout-web",
+      });
+      return perform(() => ctx.store.scoutMarkRead(input));
+    }),
   claimDelivery: publicProcedure
     .input(DeliveryClaimSchema)
     .mutation(async ({ ctx, input }) => {

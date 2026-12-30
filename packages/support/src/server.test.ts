@@ -15,6 +15,7 @@ const login = "shepherdjerred@gmail.com";
 const agentToken = "agent-token-for-local-tests";
 const countsToken = "counts-token-for-local-tests";
 const mediaToken = "media-token-for-local-tests";
+const scoutWebToken = "scout-web-token-for-local-tests";
 const githubIngestToken = "github-ingest-credential-for-local-tests";
 const githubDeliveryToken = "github-delivery-credential-for-local-tests";
 const github = {
@@ -35,6 +36,17 @@ const server = createApp({
       scopes: [agentScope, "support:product:scout"],
     },
     { id: "hub", token: countsToken, scopes: [hubScope] },
+    {
+      id: "scout-web-beta",
+      token: scoutWebToken,
+      scopes: [
+        adapterScope({
+          product: "scout",
+          channel: "scout-web",
+          environment: "beta",
+        }),
+      ],
+    },
     {
       id: "media-prod",
       token: mediaToken,
@@ -263,4 +275,41 @@ test("separates authenticated GitHub inlet from approved reply delivery", async 
     const response = await rpc(path, { bearer, input });
     expect(response.status, path).toBe(status);
   }
+});
+
+test("requires the exact Scout channel and stage for intake", async () => {
+  const requesterId = "discord:100000000000000001";
+  const input = {
+    environment: "beta",
+    requesterId,
+    requester: "Synthetic user",
+    source: "WEB",
+    sourceId: crypto.randomUUID(),
+    body: "Synthetic report",
+  };
+  const wrongStage = await rpc("adapters.scoutIngest", {
+    bearer: scoutWebToken,
+    input: { ...input, environment: "prod" },
+  });
+  const wrongChannel = await rpc("adapters.scoutIngest", {
+    bearer: scoutWebToken,
+    input: { ...input, source: "DISCORD_DM", sourceId: "100000000000000002" },
+  });
+  expect(wrongStage.status).toBe(403);
+  expect(wrongChannel.status).toBe(403);
+  const generic = await rpc("adapters.ingest", {
+    bearer: scoutWebToken,
+    input: {
+      product: "scout",
+      channel: "scout-web",
+      environment: "beta",
+      eventId: "fixture",
+      conversationId: requesterId,
+      requesterId,
+      requester: "Synthetic user",
+      title: "Scout support conversation",
+      body: "Synthetic report",
+    },
+  });
+  expect(generic.status).toBe(400);
 });

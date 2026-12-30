@@ -80,6 +80,14 @@ storage and authorization still govern attachment downloads. Imported replies
 appear in history without creating delivery jobs. Historical cases require
 current replies through Scout while the legacy writer remains active.
 
+The native Scout adapter uses the verified Discord account as the shared web and
+Discord conversation identity. `adapters.scoutIngest` checks the source channel,
+deduplicates the submitted event, and applies one sender budget across both
+channels. `adapters.scoutConversation` and `adapters.scoutMarkRead` require a
+Scout web grant for the same environment. Check `adapters.scoutIntakeStatus`
+before routing production submissions. Its response identifies capabilities that
+still need to be connected before the transfer.
+
 ## Endpoints
 
 - `GET /healthz` — liveness probe

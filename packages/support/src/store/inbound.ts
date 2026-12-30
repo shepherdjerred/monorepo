@@ -9,6 +9,7 @@ import {
   type RequesterCase,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import type { z } from "zod";
+import { ScoutRequesterSchema } from "@shepherdjerred/ops-model/support/scout.ts";
 import { caseHistorySelect, requesterHistory } from "./case-records.ts";
 import {
   lockCase,
@@ -17,6 +18,7 @@ import {
   SupportStoreError,
   uniqueCollision,
 } from "./primitives.ts";
+import { scoutHistoricalSignature, sourceEventKey } from "./scout-receipts.ts";
 
 function readableChannels(channel: string): string[] {
   return channel === "scout-web" || channel === "scout-discord"
@@ -69,9 +71,68 @@ type SourceReceipt = {
   revision: number;
 };
 
-function replay(receipt: SourceReceipt, expected: string): IngressResult {
+function isNativeScout(input: Inbound): boolean {
+  return (
+    input.product === "scout" &&
+    (input.channel === "scout-web" || input.channel === "scout-discord") &&
+    ScoutRequesterSchema.safeParse(input.requesterId).success
+  );
+}
+
+function canonicalChannel(input: Inbound) {
+  return isNativeScout(input) ? "scout-discord" : input.channel;
+}
+
+async function lockScoutSender(tx: Prisma.TransactionClient, input: Inbound) {
+  const { environment, requesterId } = input;
+  if (requesterId === null || !isNativeScout(input)) return null;
+  if (input.conversationId !== input.requesterId) {
+    throw new SupportStoreError(
+      "BAD_REQUEST",
+      "Invalid Scout conversation identity",
+    );
+  }
+  const key = { environment, requesterId };
+  await tx.scoutSenderPolicy.createMany({ data: key, skipDuplicates: true });
+  await tx.$queryRaw`SELECT requester_id FROM scout_sender_policy
+    WHERE environment = ${environment} AND requester_id = ${requesterId} FOR UPDATE`;
+  return { environment_requesterId: key };
+}
+
+async function consumeScoutBudget(
+  tx: Prisma.TransactionClient,
+  where: Prisma.ScoutSenderPolicyWhereUniqueInput,
+) {
+  const policy = await tx.scoutSenderPolicy.findUniqueOrThrow({ where });
+  if (policy.muted) {
+    throw new SupportStoreError("FORBIDDEN", "This conversation is muted");
+  }
+  const now = new Date();
+  const cutoff = now.getTime() - 60_000;
+  const recent = policy.inboundAt.filter((time) => time.getTime() > cutoff);
+  if (recent.length >= 10) {
+    throw new SupportStoreError(
+      "TOO_MANY_REQUESTS",
+      "Scout received ten messages from this account in the past minute",
+    );
+  }
+  await tx.scoutSenderPolicy.update({
+    where,
+    data: { inboundAt: [...recent, now] },
+  });
+}
+
+function replay(
+  receipt: SourceReceipt,
+  expected: string,
+  input: Inbound,
+): IngressResult {
   if (receipt.caseNumber === null) return { deleted: true };
-  if (receipt.signature !== expected) {
+  const historicalReplay =
+    input.requesterId !== null &&
+    receipt.signature ===
+      scoutHistoricalSignature(input.requesterId, input.body);
+  if (!historicalReplay && receipt.signature !== expected) {
     throw new SupportStoreError(
       "CONFLICT",
       "That source event ID already has a different payload",
@@ -81,13 +142,8 @@ function replay(receipt: SourceReceipt, expected: string): IngressResult {
 }
 
 async function locateCase(tx: Prisma.TransactionClient, input: Inbound) {
-  const {
-    product,
-    environment,
-    channel,
-    requesterId,
-    caseId: followUp,
-  } = input;
+  const { product, environment, requesterId, caseId: followUp } = input;
+  const channel = canonicalChannel(input);
   const bySource = await tx.supportCase.findUnique({
     where: {
       product_environment_channel_conversationId: {
@@ -140,6 +196,7 @@ async function append(
   tx: Prisma.TransactionClient,
   input: Inbound,
   number: number,
+  scoutDetails?: Prisma.InputJsonObject,
 ) {
   await lockCase(tx, number);
   const current = await tx.supportCase.findUnique({ where: { number } });
@@ -166,6 +223,7 @@ async function append(
           kind: "inbound",
           author: input.author ?? input.requester,
           body: input.body,
+          ...(scoutDetails === undefined ? {} : { scoutDetails }),
         },
       },
     },
@@ -175,19 +233,28 @@ async function append(
 export async function ingest(
   db: PrismaClient,
   input: Inbound,
+  scoutDetails?: Prisma.InputJsonObject,
 ): Promise<IngressResult> {
   const { product, environment, channel, eventId } = input;
-  const key = signature([product, environment, channel, eventId]);
-  const expected = signature(input);
+  const key = sourceEventKey(product, environment, channel, eventId);
+  const expected = signature(
+    scoutDetails === undefined ? input : { input, scoutDetails },
+  );
   const where = { key };
   const original = await db.supportSourceEvent.findUnique({ where });
-  if (original !== null) return replay(original, expected);
+  if (original !== null) return replay(original, expected, input);
 
   // Concurrent events for a brand-new conversation may both attempt creation.
   // A unique-key loser can append to the winner; a retried event replays its receipt.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       return await db.$transaction(async (tx) => {
+        const scout = await lockScoutSender(tx, input);
+        if (scout !== null) {
+          const receipt = await tx.supportSourceEvent.findUnique({ where });
+          if (receipt !== null) return replay(receipt, expected, input);
+          await consumeScoutBudget(tx, scout);
+        }
         const existing = await locateCase(tx, input);
         const row =
           existing === null
@@ -195,7 +262,7 @@ export async function ingest(
                 data: {
                   product,
                   environment,
-                  channel,
+                  channel: canonicalChannel(input),
                   conversationId:
                     input.requesterId === null ? eventId : input.conversationId,
                   requesterId: input.requesterId,
@@ -213,11 +280,12 @@ export async function ingest(
                       kind: "inbound",
                       body: input.body,
                       author: input.author ?? input.requester,
+                      ...(scoutDetails === undefined ? {} : { scoutDetails }),
                     },
                   },
                 },
               })
-            : await append(tx, input, existing.number);
+            : await append(tx, input, existing.number, scoutDetails);
         await tx.supportSourceEvent.create({
           data: {
             key,
@@ -235,7 +303,7 @@ export async function ingest(
       });
     } catch (error) {
       const receipt = await db.supportSourceEvent.findUnique({ where });
-      if (receipt !== null) return replay(receipt, expected);
+      if (receipt !== null) return replay(receipt, expected, input);
       if (attempt !== 0 || !uniqueCollision(error)) throw error;
     }
   }

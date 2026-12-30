@@ -10,7 +10,12 @@ import {
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { caseScope } from "./case-records.ts";
 
-type FailureCode = "NOT_FOUND" | "CONFLICT" | "FORBIDDEN" | "BAD_REQUEST";
+type FailureCode =
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "FORBIDDEN"
+  | "BAD_REQUEST"
+  | "TOO_MANY_REQUESTS";
 
 export class SupportStoreError extends Error {
   constructor(

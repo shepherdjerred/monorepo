@@ -3,7 +3,16 @@ import type {
   CaseKind,
   CaseState,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import {
+  scoutRequesterId,
+  scoutSourceChannel,
+  scoutSourceEvent,
+} from "@shepherdjerred/ops-model/support/scout.ts";
 import { signature } from "#src/store/primitives.ts";
+import {
+  scoutHistoricalSignature,
+  sourceEventKey,
+} from "#src/store/scout-receipts.ts";
 import { parseScoutSnapshot, type ScoutSnapshot } from "./scout-snapshot.ts";
 
 type Conversation = ScoutSnapshot["conversations"][number];
@@ -74,6 +83,32 @@ function preserveMessage(message: Message, index: number) {
   };
 }
 
+function historicalReceipts(
+  environment: ScoutSnapshot["environment"],
+  requesterId: string,
+  messages: Message[],
+) {
+  return messages.flatMap((message, index) => {
+    const id =
+      message.source === "WEB"
+        ? message.submissionId
+        : message.discordMessageId;
+    if (id === null || message.direction !== "INBOUND") return [];
+    return [
+      {
+        key: sourceEventKey(
+          "scout",
+          environment,
+          scoutSourceChannel(message.source),
+          scoutSourceEvent(message.source, requesterId, id),
+        ),
+        revision: index + 1,
+        signature: scoutHistoricalSignature(requesterId, message.body),
+      },
+    ];
+  });
+}
+
 async function importConversation(
   tx: Prisma.TransactionClient,
   environment: ScoutSnapshot["environment"],
@@ -88,9 +123,19 @@ async function importConversation(
     username === undefined || username.length === 0
       ? conversation.discordId
       : username;
-  const requesterId = `discord:${conversation.discordId}`;
+  const requesterId = scoutRequesterId(conversation.discordId);
   const lastInboundRevision =
     messages.findLastIndex((message) => message.direction === "INBOUND") + 1;
+  const readAt = conversation.userReadAt;
+  const scoutReadSequence =
+    readAt === null
+      ? 0
+      : messages.findLastIndex(
+          (message) =>
+            message.createdAt < readAt ||
+            (message.createdAt === readAt &&
+              message.id <= conversation.userReadMessageId),
+        ) + 1;
   const revision = messages.length;
   const row = await tx.supportCase.create({
     data: {
@@ -112,6 +157,7 @@ async function importConversation(
       state: states[conversation.status],
       revision,
       lastInboundRevision,
+      scoutReadSequence,
       createdAt: conversation.createdAt,
       updatedAt: conversation.lastMessageAt,
       messages: {
@@ -125,6 +171,9 @@ async function importConversation(
           body: message.body,
           createdAt: message.createdAt,
         })),
+      },
+      sourceEvents: {
+        create: historicalReceipts(environment, requesterId, messages),
       },
       scoutHistory: {
         create: {
@@ -183,6 +232,27 @@ export async function importScoutHistory(
         }
         return false;
       }
+      const muted = new Set(
+        snapshot.conversations
+          .filter((row) => row.muted)
+          .map((row) => row.discordId),
+      );
+      const throttles = new Map(
+        snapshot.throttles.map((row) => [row.discordId, row]),
+      );
+      const senders = new Set([...muted, ...throttles.keys()]);
+      await tx.scoutSenderPolicy.createMany({
+        data: [...senders].map((discordId) => {
+          const throttle = throttles.get(discordId);
+          return {
+            environment,
+            requesterId: scoutRequesterId(discordId),
+            muted: muted.has(discordId),
+            inboundAt: throttle?.inboundAt ?? [],
+            uploadAt: throttle?.uploadAt ?? [],
+          };
+        }),
+      });
       const messages = Map.groupBy(
         snapshot.messages,
         (row) => row.conversationId,

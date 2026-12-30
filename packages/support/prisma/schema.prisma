@@ -28,6 +28,7 @@ model SupportCase {
   suggestedTrackerId  String?   @map("suggested_tracker_id")
   dueAt               DateTime? @map("due_at") @db.Timestamptz(6)
   lastInboundRevision Int       @default(1) @map("last_inbound_revision")
+  scoutReadSequence   Int       @default(0) @map("scout_read_sequence")
   deliveryProblem     Boolean   @default(false) @map("delivery_problem")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -65,16 +66,28 @@ model ScoutLegacyImport {
   @@map("scout_legacy_imports")
 }
 
+model ScoutSenderPolicy {
+  environment String
+  requesterId String     @map("requester_id")
+  muted       Boolean    @default(false)
+  inboundAt   DateTime[] @default([]) @map("inbound_at") @db.Timestamptz(6)
+  uploadAt    DateTime[] @default([]) @map("upload_at") @db.Timestamptz(6)
+
+  @@id([environment, requesterId])
+  @@map("scout_sender_policy")
+}
+
 model SupportMessage {
-  id          String           @id @default(uuid()) @db.Uuid
-  caseNumber  Int              @map("case_number")
-  sequence    Int
-  kind        String
-  body        String
-  author      String
-  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  supportCase SupportCase      @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
-  delivery    SupportDelivery?
+  id           String           @id @default(uuid()) @db.Uuid
+  caseNumber   Int              @map("case_number")
+  sequence     Int
+  kind         String
+  body         String
+  author       String
+  scoutDetails Json?            @map("scout_details")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  supportCase  SupportCase      @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+  delivery     SupportDelivery?
 
   @@unique([caseNumber, sequence])
   @@map("support_messages")
