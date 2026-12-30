@@ -16,6 +16,7 @@ import { collectRecipeCompatibilityErrors } from "./compliance/recipe-compatibil
 import { collectTsconfigErrors } from "./compliance/tsconfig-strictness.ts";
 import { collectTypeScriptToolchainErrors } from "./compliance/typescript-toolchain.ts";
 import { collectVersionCatalogCompatibilityErrors } from "./compliance/version-catalog-compatibility.ts";
+import { collectWorkspaceLayerErrors } from "./compliance/workspace-layers.ts";
 import { collectUncoveredListErrors } from "./script-coverage/repository.ts";
 
 const PackageJsonSchema = z
@@ -132,7 +133,10 @@ function resolveWorkspaceDirectories(
   );
 }
 
-export async function findComplianceErrors(root: string): Promise<string[]> {
+export async function findComplianceErrors(
+  root: string,
+  options: { readonly workspaceLayers?: boolean } = {},
+): Promise<string[]> {
   const rootPackageJson = RootPackageJsonSchema.parse(
     await Bun.file(`${root}/package.json`).json(),
   );
@@ -192,6 +196,9 @@ export async function findComplianceErrors(root: string): Promise<string[]> {
   errors.push(...(await collectKnipGenerateSyncErrors(root, packages)));
   errors.push(...(await collectCargoProfileErrors(root, packages)));
   errors.push(...(await collectTsconfigErrors(root, packages.keys())));
+  if (options.workspaceLayers === true) {
+    errors.push(...collectWorkspaceLayerErrors(packages));
+  }
   return errors;
 }
 
@@ -201,7 +208,7 @@ if (import.meta.main) {
     "",
   );
   const errors = [
-    ...(await findComplianceErrors(root)),
+    ...(await findComplianceErrors(root, { workspaceLayers: true })),
     ...(await collectRecipeCompatibilityErrors(root)),
     ...(await collectVersionCatalogCompatibilityErrors(root)),
     ...(await collectUncoveredListErrors(root)),

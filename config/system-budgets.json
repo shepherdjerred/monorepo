@@ -30,18 +30,18 @@
       "reason": null
     },
     "packages/alert-dashboard": {
-      "mode": "growing",
+      "mode": "frozen",
       "baseline": {
-        "sourceLines": 86843,
+        "sourceLines": 87467,
         "modules": 460,
-        "transitivePairs": 9361,
-        "edgesPerModule": 3.59,
-        "exports": 1912,
+        "transitivePairs": 9363,
+        "edgesPerModule": 3.58,
+        "exports": 1915,
         "entryPoints": 1,
         "versionedIds": 6,
         "workspaceDeps": 23
       },
-      "reason": "Hub operators need aggregate Support queue counts alongside other attention signals. The chips and authenticated counts route share one response schema and reuse Hub operator verification and console UI primitives. The measured baseline includes the separately merged Hub entity search expansion that consumed the remaining dependency headroom."
+      "reason": "Freeze packages/alert-dashboard (Hub) at its exact current live baseline (87,467 sourceLines, 460 modules, 9,363 transitivePairs, 23 workspaceDeps) so Hub cannot silently grow via 10% growing headroom while its cross-service imports are extracted."
     },
     "packages/analytics": {
       "mode": "growing",
