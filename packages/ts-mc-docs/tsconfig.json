@@ -1,7 +1,8 @@
 {
   "extends": "astro/tsconfigs/strictest",
   "compilerOptions": {
-    "ignoreDeprecations": "6.0"
+    "ignoreDeprecations": "6.0",
+    "noUncheckedIndexedAccess": true
   },
   "exclude": ["dist", "oxlint.config.ts"]
 }
