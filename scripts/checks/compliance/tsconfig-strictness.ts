@@ -29,6 +29,19 @@ const STANDALONE_TSCONFIG_ALLOWLIST = new Set<string>([
   "packages/homelab/src/helm-types",
 ]);
 
+/**
+ * Explicitly permitted inherited strictness weakenings for workspaces on
+ * `STANDALONE_TSCONFIG_ALLOWLIST`.
+ */
+const PERMITTED_INHERITED_WEAKENINGS = new Map<string, ReadonlySet<string>>([
+  // cdk8s/cdktn generated bindings inherit `packages/homelab/tsconfig.base.json`,
+  // which sets `exactOptionalPropertyTypes: false`.
+  [
+    "packages/homelab/tsconfig.base.json",
+    new Set(["exactOptionalPropertyTypes"]),
+  ],
+]);
+
 const TsconfigSchema = z
   .object({
     extends: z.union([z.string(), z.array(z.string())]).optional(),
@@ -37,6 +50,18 @@ const TsconfigSchema = z
   .loose();
 
 type Tsconfig = z.infer<typeof TsconfigSchema>;
+
+type InheritanceKind = "base" | "astro" | "strictest" | "none";
+
+type ResolvedFlag = {
+  readonly value: unknown;
+  readonly sourcePath: string;
+};
+
+type ResolvedTsconfigChain = {
+  readonly inheritance: InheritanceKind;
+  readonly effectiveFlags: Map<string, ResolvedFlag>;
+};
 
 function normalizeExtends(value: Tsconfig["extends"]): string[] {
   if (value === undefined) return [];
@@ -57,33 +82,79 @@ function resolveRelativeTsconfigPath(
   return resolved.endsWith(".json") ? resolved : `${resolved}.json`;
 }
 
-async function classifyInheritance(
+async function resolveExtendsEntry(
+  rootPath: string,
+  currentDir: string,
+  specifier: string,
+  visited: ReadonlySet<string>,
+): Promise<ResolvedTsconfigChain | undefined> {
+  if (specifier === ASTRO_BASE) {
+    return { inheritance: "astro", effectiveFlags: new Map() };
+  }
+  if (STRICTEST_BASES.has(specifier)) {
+    return { inheritance: "strictest", effectiveFlags: new Map() };
+  }
+  if (!specifier.startsWith(".")) return undefined;
+
+  const targetPath = resolveRelativeTsconfigPath(currentDir, specifier);
+  if (targetPath === path.resolve(rootPath, "tsconfig.base.json")) {
+    return { inheritance: "base", effectiveFlags: new Map() };
+  }
+  if (visited.has(targetPath)) return undefined;
+
+  const parentConfig = await readTsconfig(targetPath);
+  if (parentConfig === undefined) return undefined;
+  const nextVisited = new Set(visited);
+  nextVisited.add(targetPath);
+  return resolveTsconfigChain(rootPath, targetPath, parentConfig, nextVisited);
+}
+
+async function resolveTsconfigChain(
   rootPath: string,
   tsconfigPath: string,
   tsconfig: Tsconfig,
-  visited = new Set<string>(),
-): Promise<"base" | "astro" | "strictest" | "none"> {
-  const resolvedRootBase = path.resolve(rootPath, "tsconfig.base.json");
+  visited: ReadonlySet<string> = new Set(),
+): Promise<ResolvedTsconfigChain> {
   const currentDir = path.dirname(tsconfigPath);
+  let inheritance: InheritanceKind = "none";
+  const effectiveFlags = new Map<string, ResolvedFlag>();
+
   for (const specifier of normalizeExtends(tsconfig.extends)) {
-    if (specifier === ASTRO_BASE) return "astro";
-    if (STRICTEST_BASES.has(specifier)) return "strictest";
-    if (!specifier.startsWith(".")) continue;
-    const targetPath = resolveRelativeTsconfigPath(currentDir, specifier);
-    if (targetPath === resolvedRootBase) return "base";
-    if (visited.has(targetPath)) continue;
-    visited.add(targetPath);
-    const parentConfig = await readTsconfig(targetPath);
-    if (parentConfig === undefined) continue;
-    const inherited = await classifyInheritance(
+    const parentChain = await resolveExtendsEntry(
       rootPath,
-      targetPath,
-      parentConfig,
+      currentDir,
+      specifier,
       visited,
     );
-    if (inherited !== "none") return inherited;
+    if (parentChain === undefined) continue;
+    if (inheritance === "none" && parentChain.inheritance !== "none") {
+      inheritance = parentChain.inheritance;
+    }
+    for (const [flag, resolved] of parentChain.effectiveFlags) {
+      effectiveFlags.set(flag, resolved);
+    }
   }
-  return "none";
+
+  const options = tsconfig.compilerOptions ?? {};
+  for (const flag of FORBIDDEN_WEAKENINGS) {
+    if (options[flag] !== undefined) {
+      effectiveFlags.set(flag, {
+        value: options[flag],
+        sourcePath: tsconfigPath,
+      });
+    }
+  }
+
+  return { inheritance, effectiveFlags };
+}
+
+function isPermittedInheritedWeakening(
+  directory: string,
+  sourceRelPath: string,
+  flag: string,
+): boolean {
+  if (!STANDALONE_TSCONFIG_ALLOWLIST.has(directory)) return false;
+  return PERMITTED_INHERITED_WEAKENINGS.get(sourceRelPath)?.has(flag) ?? false;
 }
 
 async function checkWorkspaceTsconfig(
@@ -96,21 +167,33 @@ async function checkWorkspaceTsconfig(
   if (tsconfig === undefined) return { checked: false, errors: [] };
 
   const errors: string[] = [];
-  const options = tsconfig.compilerOptions ?? {};
+  const chain = await resolveTsconfigChain(
+    rootPath,
+    tsconfigPath,
+    tsconfig,
+    new Set([tsconfigPath]),
+  );
+
   for (const flag of FORBIDDEN_WEAKENINGS) {
-    if (options[flag] === false) {
+    const resolved = chain.effectiveFlags.get(flag);
+    if (resolved?.value !== false) continue;
+    if (resolved.sourcePath === tsconfigPath) {
       errors.push(
         `${directory}/tsconfig.json weakens compilerOptions.${flag} to false`,
+      );
+      continue;
+    }
+    const sourceRel = path
+      .relative(rootPath, resolved.sourcePath)
+      .replaceAll("\\", "/");
+    if (!isPermittedInheritedWeakening(directory, sourceRel, flag)) {
+      errors.push(
+        `${directory}/tsconfig.json weakens compilerOptions.${flag} to false via ${sourceRel}`,
       );
     }
   }
 
-  const inheritance = await classifyInheritance(
-    rootPath,
-    tsconfigPath,
-    tsconfig,
-  );
-  if (inheritance === "none") {
+  if (chain.inheritance === "none") {
     if (STANDALONE_TSCONFIG_ALLOWLIST.has(directory)) {
       usedAllowlist.add(directory);
     } else {
@@ -119,8 +202,8 @@ async function checkWorkspaceTsconfig(
       );
     }
   } else if (
-    inheritance === "astro" &&
-    options["noUncheckedIndexedAccess"] !== true
+    chain.inheritance === "astro" &&
+    chain.effectiveFlags.get("noUncheckedIndexedAccess")?.value !== true
   ) {
     errors.push(
       `${directory}/tsconfig.json extends ${ASTRO_BASE} without compilerOptions.noUncheckedIndexedAccess: true`,
