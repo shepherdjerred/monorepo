@@ -7,107 +7,112 @@ import type { GolinkChangeEvent } from "#shared/contract.ts";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 import { connectGolinkLiveUpdates } from "./trpc.ts";
 
-type SubscriptionPacket =
+type ChangePacket =
+  | { readonly type: "data"; readonly data: GolinkChangeEvent }
   | {
-      readonly result: {
-        readonly type: "data";
-        readonly data: GolinkChangeEvent;
-      };
+      readonly type: "state";
+      readonly state: "connecting";
+      readonly error: TRPCClientError<AppRouter> | null;
     }
-  | {
-      readonly result: {
-        readonly type: "state";
-        readonly state: "connecting";
-        readonly error: TRPCClientError<AppRouter> | null;
-      };
-    }
-  | {
-      readonly result: {
-        readonly type: "state";
-        readonly state: "pending";
-        readonly error: null;
-      };
-    };
+  | { readonly type: "state"; readonly state: "pending"; readonly error: null };
+
+function setupHarness() {
+  const listeners: ((packet: ChangePacket) => void)[] = [];
+  const onStop = vi.fn();
+  const trpcClient = createTRPCClient<AppRouter>({
+    links: [
+      () => () =>
+        observable((sub) => {
+          listeners.push((result) => {
+            sub.next({ result });
+          });
+          return onStop;
+        }),
+    ],
+  });
+  const queryClient = new QueryClient();
+  const proxy = createTRPCOptionsProxy<AppRouter>({
+    client: trpcClient,
+    queryClient,
+  });
+  const invalidate = vi
+    .spyOn(queryClient, "invalidateQueries")
+    .mockResolvedValue();
+
+  return {
+    trpcClient,
+    queryClient,
+    invalidate,
+    onStop,
+    expectedFilters: [
+      proxy.links.list.queryFilter(),
+      proxy.links.history.queryFilter(),
+    ],
+    send(packet: ChangePacket): void {
+      for (const listener of listeners) listener(packet);
+    },
+    listenerCount: () => listeners.length,
+  };
+}
 
 describe("connectGolinkLiveUpdates", () => {
   it("invalidates directory and history queries on live events and resyncs after reconnect", () => {
-    let emit: ((packet: SubscriptionPacket) => void) | undefined;
-    const unsubscribe = vi.fn();
-    const fakeClient = createTRPCClient<AppRouter>({
-      links: [
-        () => () =>
-          observable((observer) => {
-            emit = (packet) => {
-              observer.next(packet);
-            };
-            return unsubscribe;
-          }),
-      ],
-    });
+    const h = setupHarness();
+    const stop = connectGolinkLiveUpdates(h.queryClient, h.trpcClient);
+    expect(h.listenerCount()).toBe(1);
 
-    const queryClient = new QueryClient();
-    const trpc = createTRPCOptionsProxy<AppRouter>({
-      client: fakeClient,
-      queryClient,
-    });
-    const invalidateSpy = vi
-      .spyOn(queryClient, "invalidateQueries")
-      .mockResolvedValue();
-
-    const stop = connectGolinkLiveUpdates(queryClient, fakeClient);
-    expect(emit).toBeDefined();
-
-    // Initial connection becoming pending does not trigger an extra resync.
-    emit?.({ result: { type: "state", state: "pending", error: null } });
-    expect(invalidateSpy).not.toHaveBeenCalled();
-
-    // Incoming live change invalidates list + history queries.
-    emit?.({
-      result: {
-        type: "data",
-        data: {
-          sequence: 1,
-          kind: "upsert",
-          short: "docs",
-          actor: "jerred@sjer.red",
-          occurredAt: "2026-12-30T00:00:00.000Z",
+    const steps: readonly {
+      readonly packet: ChangePacket;
+      readonly shouldInvalidate: boolean;
+    }[] = [
+      // Initial connection becoming pending does not trigger an extra resync.
+      {
+        packet: { type: "state", state: "pending", error: null },
+        shouldInvalidate: false,
+      },
+      // Incoming live change invalidates list + history queries.
+      {
+        packet: {
+          type: "data",
+          data: {
+            sequence: 1,
+            kind: "upsert",
+            short: "docs",
+            actor: "jerred@sjer.red",
+            occurredAt: "2026-12-30T00:00:00.000Z",
+          },
         },
+        shouldInvalidate: true,
       },
-    });
-    expect(invalidateSpy).toHaveBeenCalledTimes(2);
-    expect(invalidateSpy).toHaveBeenNthCalledWith(
-      1,
-      trpc.links.list.queryFilter(),
-    );
-    expect(invalidateSpy).toHaveBeenNthCalledWith(
-      2,
-      trpc.links.history.queryFilter(),
-    );
-
-    invalidateSpy.mockClear();
-
-    // Drop connection with an error, then recover -> full resync.
-    emit?.({
-      result: {
-        type: "state",
-        state: "connecting",
-        error: new TRPCClientError("network drop"),
+      // Drop connection with an error -> wait for recovery.
+      {
+        packet: {
+          type: "state",
+          state: "connecting",
+          error: new TRPCClientError("network drop"),
+        },
+        shouldInvalidate: false,
       },
-    });
-    expect(invalidateSpy).not.toHaveBeenCalled();
+      // Reconnect after error -> full resync.
+      {
+        packet: { type: "state", state: "pending", error: null },
+        shouldInvalidate: true,
+      },
+    ];
 
-    emit?.({ result: { type: "state", state: "pending", error: null } });
-    expect(invalidateSpy).toHaveBeenCalledTimes(2);
-    expect(invalidateSpy).toHaveBeenNthCalledWith(
-      1,
-      trpc.links.list.queryFilter(),
-    );
-    expect(invalidateSpy).toHaveBeenNthCalledWith(
-      2,
-      trpc.links.history.queryFilter(),
-    );
+    for (const { packet, shouldInvalidate } of steps) {
+      h.invalidate.mockClear();
+      h.send(packet);
+      if (shouldInvalidate) {
+        expect(h.invalidate.mock.calls.map(([arg]) => arg)).toEqual(
+          h.expectedFilters,
+        );
+      } else {
+        expect(h.invalidate).not.toHaveBeenCalled();
+      }
+    }
 
     stop();
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(h.onStop).toHaveBeenCalledTimes(1);
   });
 });

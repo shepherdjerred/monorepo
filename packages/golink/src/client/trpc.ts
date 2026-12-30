@@ -23,33 +23,42 @@ export function connectGolinkLiveUpdates(
   queryClient: QueryClient,
   trpcClient: ReturnType<typeof createGolinkTRPCClient>,
 ): () => void {
-  const trpc = createTRPCOptionsProxy<AppRouter>({
+  const { links } = createTRPCOptionsProxy<AppRouter>({
     client: trpcClient,
     queryClient,
   });
-  let needsResync = false;
-
-  const invalidateAll = (): void => {
-    void queryClient.invalidateQueries(trpc.links.list.queryFilter());
-    void queryClient.invalidateQueries(trpc.links.history.queryFilter());
+  const listFilter = links.list.queryFilter();
+  const historyFilter = links.history.queryFilter();
+  const refreshLinks = (): void => {
+    void queryClient.invalidateQueries(listFilter);
+    void queryClient.invalidateQueries(historyFilter);
   };
 
-  const subscription = trpcClient.events.changes.subscribe(undefined, {
-    onData: () => {
-      invalidateAll();
-    },
-    onConnectionStateChange: (state) => {
-      if (state.state === "connecting" && state.error !== null) {
-        needsResync = true;
-      } else if (needsResync && state.state === "pending") {
-        needsResync = false;
-        invalidateAll();
+  let disconnected = false;
+  const sub = trpcClient.events.changes.subscribe(undefined, {
+    onData: refreshLinks,
+    onConnectionStateChange: ({ state, error }) => {
+      switch (state) {
+        case "connecting": {
+          if (error !== null) disconnected = true;
+          break;
+        }
+        case "pending": {
+          if (disconnected) {
+            disconnected = false;
+            refreshLinks();
+          }
+          break;
+        }
+        case "idle": {
+          break;
+        }
       }
     },
   });
 
   return () => {
-    subscription.unsubscribe();
+    sub.unsubscribe();
   };
 }
 
