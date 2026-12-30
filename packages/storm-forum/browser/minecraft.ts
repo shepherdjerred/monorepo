@@ -19,6 +19,7 @@ if (card) {
   let expirationTimer: number | undefined;
   function expire() {
     if (checkedAt > 0 && Date.now() < (checkedAt + staleAfter) * 1000) return;
+    lastHtml = "";
     const badge = live?.querySelector<HTMLElement>("[data-minecraft-state]");
     if (badge) {
       badge.textContent = "Unavailable";
