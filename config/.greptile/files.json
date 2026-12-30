@@ -1,0 +1,8 @@
+{
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "description": "Repository check-data conventions and Code Review Rules for config/ (system-budgets.json, single-owners.json, large-changes/*.json)"
+    }
+  ]
+}

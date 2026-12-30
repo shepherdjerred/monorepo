@@ -192,6 +192,9 @@ bun run typecheck
 bun run lint
 ```
 
-Review-gate policy for this repo (what counts as blocking, severity
-discipline) lives in the root [CLAUDE.md](../../CLAUDE.md) Code Review Rules
-section; this package implements the mechanics, not the policy.
+Repository-wide automated review scope lives in the root
+[AGENTS.md](../../AGENTS.md#git-and-pull-requests) (`Git and pull requests`
+section), and directory-specific `Code Review Rules` for repository check data
+live in [config/AGENTS.md](../../config/AGENTS.md#code-review-rules) (wired into
+Greptile via [config/.greptile/files.json](../../config/.greptile/files.json)).
+This package implements the mechanics, not the policy.
