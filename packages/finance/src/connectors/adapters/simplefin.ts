@@ -282,7 +282,6 @@ export class SimpleFinAdapter implements SyncProvider {
   ): Promise<ConnectorSyncResult> {
     const { baseUrl, authHeader } = parseAccessUrl(this.accessUrl);
     const url = new URL(`${baseUrl}/accounts`);
-    url.searchParams.set("version", "2");
     if (request?.startDate !== undefined) {
       const startEpoch = Math.floor(Date.parse(request.startDate) / 1000);
       if (Number.isFinite(startEpoch)) {
@@ -296,7 +295,7 @@ export class SimpleFinAdapter implements SyncProvider {
       }
     }
 
-    const endpoint = "/accounts?version=2";
+    const endpoint = "/accounts";
     const payload = await fetchAndParseJson({
       fetchImpl: this.fetchImpl,
       url: url.toString(),
