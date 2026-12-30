@@ -12,14 +12,17 @@ export function createFileSinkWritable(
 ): Writable {
   return new Writable({
     write(chunk, _encoding, callback) {
-      try {
-        void stdin.write(
-          chunk instanceof Uint8Array ? chunk : Buffer.from(chunk),
-        );
-        callback();
-      } catch (error) {
-        callback(toError(error));
-      }
+      void (async () => {
+        try {
+          await stdin.write(
+            chunk instanceof Uint8Array ? chunk : Buffer.from(chunk),
+          );
+          await stdin.flush();
+          callback();
+        } catch (error) {
+          callback(toError(error));
+        }
+      })();
     },
     final(callback) {
       void (async () => {
