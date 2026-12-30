@@ -116,7 +116,7 @@ pre-commit:
                   run: bun scripts/checks/deps/check-react-version-sync.ts
 
                 - name: toolchain-version-sync
-                  glob: "{.mise.toml,mise.lock,packages/version-catalog/**}"
+                  glob: "{.mise.toml,mise.lock,global.json,packages/version-catalog/**,package.json,**/package.json,**/*Dockerfile,packages/dotfiles/private_dot_config/mise/config.toml,.github/workflows/npm-publish.yml,scripts/misc/**,packages/toolkit/scripts/install-build.ts,scripts/checks/deps/*version-sync.ts}"
                   run: bun scripts/checks/deps/check-toolchain-version-sync.ts
 
                 - name: mise-lock-sync

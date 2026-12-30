@@ -21,6 +21,7 @@
 
 import path from "node:path";
 import { z } from "zod";
+import { checkBunPins } from "./bun-version-sync.ts";
 
 const MiseVersionEntrySchema = z.union([
   z.string(),
@@ -29,6 +30,7 @@ const MiseVersionEntrySchema = z.union([
 
 export const MiseToolsSchema = z.object({
   tools: z.object({
+    bun: z.string(),
     rust: z.string(),
     dotnet: z.string(),
     opentofu: z.string(),
@@ -40,13 +42,13 @@ export const MiseToolsSchema = z.object({
   }),
 });
 
-export const GlobalJsonSchema = z.object({
+const GlobalJsonSchema = z.object({
   sdk: z.object({
     version: z.string(),
   }),
 });
 
-export type ToolchainViolation = {
+type ToolchainViolation = {
   file: string;
   message: string;
 };
@@ -275,6 +277,7 @@ export async function loadAndValidateToolchainSync(
     temporalDockerfile,
     rustImageFiles,
   });
+  violations.push(...(await checkBunPins(repoRoot, miseConfig.tools.bun)));
   return { tools: miseConfig.tools, violations };
 }
 
@@ -292,7 +295,7 @@ export function formatToolchainReport(
   }
   return {
     ok: true,
-    output: `Toolchain versions in sync: rust=${tools.rust}, dotnet=${tools.dotnet}, opentofu=${tools.opentofu}, argocd=${tools.argocd}.`,
+    output: `Toolchain versions in sync: bun=${tools.bun}, rust=${tools.rust}, dotnet=${tools.dotnet}, opentofu=${tools.opentofu}, argocd=${tools.argocd}.`,
   };
 }
 

@@ -31,7 +31,6 @@ scripts/checks/check-test-standardization.test.ts: loads scripts/checks/check-te
 scripts/checks/ci/check-ci-admission-budget.test.ts: loads scripts/checks/ci/check-ci-admission-budget.ts, which is 88% covered
 scripts/checks/ci/check-ci-env.test.ts: loads scripts/checks/ci/check-ci-env.ts, which is 38% covered
 scripts/checks/ci/check-tunnel-dns-coverage.test.ts: loads packages/homelab/src/platform-model.ts, which is 45% covered
-scripts/checks/deps/check-floating-deps.test.ts: loads scripts/checks/deps/check-floating-deps.ts, which is 84% covered
 scripts/checks/deps/check-mise-lock-sync.test.ts: loads scripts/checks/deps/check-mise-lock-sync.ts, which is 83% covered
 scripts/checks/deps/check-patched-deps.test.ts: loads scripts/checks/deps/check-patched-deps.ts, which is 84% covered
 scripts/checks/deps/check-renovate-hints.test.ts: loads scripts/checks/deps/check-renovate-hints.ts, which is 63% covered
