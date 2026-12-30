@@ -9,6 +9,7 @@ import {
   listThreadsPage,
 } from "./list-pages.ts";
 import { createMaintenance } from "./maintenance.ts";
+import { createBoardMentions, type BacklinkOptions } from "./mentions.ts";
 import { createState } from "./state.ts";
 import { createThreads } from "./threads.ts";
 import type { Deps } from "./types.ts";
@@ -20,7 +21,7 @@ import { createWorkbooks } from "./workbook/index.ts";
 export type Services = ReturnType<typeof createServices>;
 
 /** Every use case, built over one set of dependencies. */
-export function createServices(deps: Deps) {
+export function createServices(deps: Deps, backlinks?: BacklinkOptions) {
   const waiters = createWaiters();
   const uploads = createUploads(deps);
   return {
@@ -43,6 +44,7 @@ export function createServices(deps: Deps) {
     workbooks: createWorkbooks(deps, uploads),
     inbox: createInbox(deps),
     maintenance: createMaintenance(deps),
+    mentions: createBoardMentions(deps, backlinks),
     waiters,
     waitersView: createWaitersView(deps, waiters),
   };

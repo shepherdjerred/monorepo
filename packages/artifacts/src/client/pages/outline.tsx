@@ -16,6 +16,7 @@ import { displayBoardTitle } from "./inbox-table.tsx";
 import { useCreateThread } from "#client/data/mutations.ts";
 import { useLiveUpdates } from "#client/data/live.ts";
 import { useBoard, useBoardThreads } from "#client/data/queries.ts";
+import { BoardBacklinks } from "#client/threads/board-backlinks.tsx";
 import { Composer } from "#client/threads/composer.tsx";
 import { ThreadCard } from "#client/threads/thread-card.tsx";
 import { WaitingHeader } from "#client/threads/thread-panel.tsx";
@@ -251,6 +252,7 @@ export function OutlinePage(): React.JSX.Element {
                 />
               </div>
             </Section>
+            <BoardBacklinks slug={slug} />
           </main>
         );
       }}

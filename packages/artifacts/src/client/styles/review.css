@@ -377,3 +377,56 @@
   outline: 2px solid var(--ui-accent);
   outline-offset: -1px;
 }
+
+/* ── Board backlinks ("Mentioned in") ────────────────────────────────────── */
+.ar-backlinks {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px 10px;
+}
+.ar-backlinks-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ar-backlink-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ar-backlink-item {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: var(--ui-panel);
+}
+.ar-backlink-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.ar-backlink-title {
+  color: var(--ui-ink);
+  font-size: var(--ui-text-sm);
+  font-weight: var(--ui-weight-medium);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.ar-backlink-title:hover {
+  color: var(--ui-accent);
+  text-decoration: underline;
+}
+.ar-backlink-snippet {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-text-xs);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}

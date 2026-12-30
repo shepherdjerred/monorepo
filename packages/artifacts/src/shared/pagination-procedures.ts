@@ -84,3 +84,54 @@ export const EventListOutputSchema = z.strictObject({
   items: z.array(EventViewSchema),
   nextCursor: z.string().nullable(),
 });
+
+// ── Read-time backlinks ("Mentioned in") ────────────────────────────────────
+
+export const BoardMentionsInputSchema = z.strictObject({
+  slug: BoardSlugSchema,
+  limit: z.number().int().min(1).max(100).default(50),
+});
+
+const ArtifactBacklinkReasonSchema = z.enum(["relation", "link", "mention"]);
+
+const ArtifactBacklinkKindSchema = z.enum([
+  "tracker-issue",
+  "forum-thread",
+  "incident",
+]);
+
+const ArtifactBacklinkItemSchema = z.strictObject({
+  identifier: z.string().min(1),
+  kind: ArtifactBacklinkKindSchema,
+  title: z.string(),
+  status: z.string(),
+  url: z.string().min(1),
+  reasons: z.array(ArtifactBacklinkReasonSchema).min(1),
+  snippet: z.string().nullable(),
+  updatedAt: Timestamp,
+});
+
+const ArtifactMentionSourceSchema = z.strictObject({
+  source: z.string().min(1),
+  status: z.enum(["ok", "unavailable"]),
+  error: z.string().optional(),
+  items: z.array(ArtifactBacklinkItemSchema),
+});
+
+export const BoardMentionsResultSchema = z.strictObject({
+  slug: BoardSlugSchema,
+  refs: z.array(z.string().min(1)),
+  items: z.array(ArtifactBacklinkItemSchema),
+  sources: z.array(ArtifactMentionSourceSchema),
+});
+
+export const UpstreamBacklinksPayloadSchema = z.strictObject({
+  ref: z.string().min(1),
+  kind: z.string().min(1),
+  items: z.array(ArtifactBacklinkItemSchema),
+  sources: z.array(ArtifactMentionSourceSchema),
+});
+
+export type ArtifactBacklinkItem = z.infer<typeof ArtifactBacklinkItemSchema>;
+export type ArtifactMentionSource = z.infer<typeof ArtifactMentionSourceSchema>;
+export type BoardMentionsResult = z.infer<typeof BoardMentionsResultSchema>;

@@ -9,6 +9,10 @@ import {
   BoardIndexSchema,
   FeedbackClaimResponseSchema,
 } from "#shared/contract.ts";
+import {
+  BoardMentionsInputSchema,
+  BoardMentionsResultSchema,
+} from "#shared/pagination-procedures.ts";
 import * as procedures from "#shared/procedures.ts";
 import { procedure, t } from "./fake-trpc.ts";
 import {
@@ -30,7 +34,11 @@ import {
   summarizeBoard,
   summarizeVersion,
 } from "./fake-boards.ts";
-import { emitChange, liveEventsStream } from "./fake-hub.ts";
+import { emitChange } from "./fake-hub.ts";
+import {
+  createFakeEventsRouter,
+  createFakeMaintenanceRouter,
+} from "./fake-aux-routers.ts";
 import { getState, resetState, saveState, submitState } from "./fake-state.ts";
 import {
   ackFeedback,
@@ -51,7 +59,6 @@ import {
   contentUrlOf,
   currentActor,
   currentScope,
-  EMPTY_CLEANUP,
   iso,
   newToken,
   type Store,
@@ -72,6 +79,11 @@ function waiterMatches(
     input.artifactId === undefined ||
     (scope.type === "artifact" && scope.artifactId === input.artifactId);
   return boardMatches && artifactMatches;
+}
+
+function emptyMentions(store: Store, slug: string) {
+  requireBoard(store, slug);
+  return { slug, refs: [], items: [], sources: [] };
 }
 
 export function createFakeRouter(store: Store) {
@@ -181,6 +193,10 @@ export function createFakeRouter(store: Store) {
         commitIndex(store, board, structuredClone(input.index));
         return documentOf(board);
       }),
+    mentions: procedure
+      .input(BoardMentionsInputSchema)
+      .output(BoardMentionsResultSchema)
+      .query(({ input }) => emptyMentions(store, input.slug)),
   });
 
   const artifacts = t.router({
@@ -394,34 +410,6 @@ export function createFakeRouter(store: Store) {
       .query(() => inboxList(store)),
   });
 
-  const events = t.router({
-    /** Mirrors the server: `resync` first, then every change in scope. */
-    live: procedure
-      .input(procedures.LiveEventsInputSchema)
-      .subscription(async function* live({ input, signal }) {
-        const slug = input.board ?? null;
-        if (slug !== null && boardBySlug(store, slug) === undefined)
-          throw new TRPCError({
-            code: "NOT_FOUND",
-            message: "Board not found",
-          });
-        yield* liveEventsStream(store, slug, signal);
-      }),
-  });
-
-  const maintenance = t.router({
-    cleanup: procedure
-      .output(procedures.MaintenanceCleanupOutputSchema)
-      .mutation(({ ctx }) => {
-        if (ctx.hostClass !== "internal")
-          throw new TRPCError({
-            code: "FORBIDDEN",
-            message: "internal host only",
-          });
-        return EMPTY_CLEANUP;
-      }),
-  });
-
   return t.router({
     boards,
     artifacts,
@@ -430,8 +418,8 @@ export function createFakeRouter(store: Store) {
     threads,
     feedback,
     inbox,
-    events,
-    maintenance,
+    events: createFakeEventsRouter(store),
+    maintenance: createFakeMaintenanceRouter(),
   });
 }
 
