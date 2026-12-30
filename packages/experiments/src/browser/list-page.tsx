@@ -1,15 +1,34 @@
 import {
+  ContextMenu,
+  DataTable,
   HeaderBar,
+  MenuItem,
+  MenuSeparator,
   SearchField,
   Section,
   State,
   Tabs,
+  toast,
+  type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded/index.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { PlusIcon } from "lucide-react";
-import { useDeferredValue } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  CopyIcon,
+  ExternalLinkIcon,
+  PlusIcon,
+  TerminalIcon,
+} from "lucide-react";
+import {
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   RouterLink,
   useRouteSearch,
@@ -23,6 +42,7 @@ import {
   type ExperimentView,
 } from "./api.ts";
 import { experimentsListSearch } from "./search.ts";
+import { experimentShortcuts } from "./shortcuts.ts";
 import {
   EXPERIMENTS_PATH,
   NEW_EXPERIMENT_PATH,
@@ -32,7 +52,103 @@ import {
   ReviewDate,
   experimentPath,
   experimentRef,
+  experimentStatusLabel,
 } from "./presentation.tsx";
+
+async function copyTextWithToast(text: string, label: string): Promise<void> {
+  if (!("clipboard" in globalThis.navigator)) {
+    toast.error(`Clipboard unavailable — could not copy ${label}.`);
+    return;
+  }
+  try {
+    await globalThis.navigator.clipboard.writeText(text);
+    toast.notify(`Copied ${label}`);
+  } catch {
+    toast.error(`Failed to copy ${label}.`);
+  }
+}
+
+function ExperimentRowContextMenu({
+  rows,
+  onOpen,
+  children,
+}: {
+  readonly rows: readonly ExperimentSummary[];
+  readonly onOpen: (item: ExperimentSummary) => void;
+  readonly children: ReactNode;
+}): React.JSX.Element {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const selected =
+    selectedId === null
+      ? undefined
+      : rows.find((item) => item.id === selectedId);
+  const ref = selected === undefined ? "" : experimentRef(selected);
+
+  return (
+    <div
+      ref={containerRef}
+      onKeyDownCapture={(event) => {
+        experimentShortcuts.retargetRowContextMenu(event, containerRef.current);
+      }}
+    >
+      <ContextMenu
+        label={
+          selected === undefined
+            ? "Experiment actions"
+            : `Actions for ${selected.title}`
+        }
+        targets="tr[data-key]"
+        onOpenChange={(open, { target }) => {
+          setSelectedId(
+            open
+              ? experimentShortcuts.resolveRowKey(target, containerRef.current)
+              : null,
+          );
+        }}
+        menu={
+          selected === undefined ? null : (
+            <>
+              <MenuItem
+                icon={ExternalLinkIcon}
+                onSelect={() => {
+                  onOpen(selected);
+                }}
+              >
+                Open experiment
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem
+                icon={CopyIcon}
+                onSelect={() => {
+                  void copyTextWithToast(
+                    ref,
+                    selected.identifier ?? "experiment ID",
+                  );
+                }}
+              >
+                {selected.identifier === undefined
+                  ? "Copy experiment ID"
+                  : `Copy ${selected.identifier}`}
+              </MenuItem>
+              <MenuItem
+                icon={TerminalIcon}
+                onSelect={() => {
+                  const command = experimentShortcuts.showCommand(selected);
+                  void copyTextWithToast(command, command);
+                }}
+              >
+                {`Copy toolkit experiments show ${ref}`}
+              </MenuItem>
+            </>
+          )
+        }
+      >
+        {children}
+      </ContextMenu>
+    </div>
+  );
+}
 
 const VIEWS: readonly { value: ExperimentView; label: string }[] = [
   { value: "all", label: "All" },
@@ -48,47 +164,78 @@ function ExperimentTable({
 }: {
   readonly items: readonly ExperimentSummary[];
 }) {
+  const navigate = useNavigate();
+  const openExperiment = useCallback(
+    (item: ExperimentSummary) => {
+      void navigate({ href: experimentPath(experimentRef(item)) });
+    },
+    [navigate],
+  );
+
+  const columns = useMemo<readonly DataTableColumn<ExperimentSummary>[]>(
+    () => [
+      {
+        key: "experiment",
+        header: "Experiment",
+        isRowHeader: true,
+        fill: true,
+        render: (item) => (
+          <RouterLink href={experimentPath(experimentRef(item))}>
+            {item.identifier !== undefined && (
+              <span className="experiments-id ui-mono ui-muted">
+                {item.identifier}
+              </span>
+            )}
+            {item.title}
+          </RouterLink>
+        ),
+        sortValue: (item) => item.title,
+        exportValue: (item) =>
+          item.identifier === undefined
+            ? item.title
+            : `${item.identifier} ${item.title}`,
+      },
+      {
+        key: "owner",
+        header: "Owner",
+        render: (item) => item.owner,
+        sortValue: (item) => item.owner,
+        exportValue: (item) => item.owner,
+      },
+      {
+        key: "status",
+        header: "Status",
+        render: (item) => <ExperimentStatus item={item} />,
+        sortValue: (item) => experimentStatusLabel(item),
+        exportValue: (item) => experimentStatusLabel(item),
+      },
+      {
+        key: "reviewDate",
+        header: "Review date",
+        render: (item) => <ReviewDate date={item.reviewDate} />,
+        sortValue: (item) => item.reviewDate ?? "",
+        exportValue: (item) => item.reviewDate ?? "",
+      },
+    ],
+    [],
+  );
+
   return (
-    <div
-      className="ui-table-scroll"
-      role="region"
-      aria-label="Experiment list"
-      tabIndex={0}
-    >
-      <table className="ui-table" data-stack>
-        <thead>
-          <tr>
-            <th scope="col">Experiment</th>
-            <th scope="col">Owner</th>
-            <th scope="col">Status</th>
-            <th scope="col">Review date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.id}>
-              <th scope="row" data-label="Experiment">
-                <RouterLink href={experimentPath(experimentRef(item))}>
-                  {item.identifier !== undefined && (
-                    <span className="experiments-id ui-mono ui-muted">
-                      {item.identifier}
-                    </span>
-                  )}
-                  {item.title}
-                </RouterLink>
-              </th>
-              <td data-label="Owner">{item.owner}</td>
-              <td data-label="Status">
-                <ExperimentStatus item={item} />
-              </td>
-              <td data-label="Review date">
-                <ReviewDate date={item.reviewDate} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ExperimentRowContextMenu rows={items} onOpen={openExperiment}>
+      <DataTable
+        caption="Experiment list"
+        hideCaption
+        rows={items}
+        rowKey={(item) => item.id}
+        rowLabel={(item) => item.title}
+        columns={columns}
+        keyboardNavigation
+        onRowOpen={openExperiment}
+        exportFilename="experiments"
+        initialCap={Number.POSITIVE_INFINITY}
+        stack
+      />
+    </ExperimentRowContextMenu>
   );
 }
 

@@ -1,5 +1,11 @@
 import { Button, FormActions, Section } from "@shepherdjerred/console-ui";
-import { useEffect, useRef, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+  type SyntheticEvent,
+} from "react";
 
 import type { Experiment } from "@shepherdjerred/experiments/contract";
 import {
@@ -12,6 +18,7 @@ import {
 import { useExperimentMutation } from "./api.ts";
 import { DraftForm } from "./draft-page.tsx";
 import { PlanFields, TextArea, fieldText, readPlan } from "./fields.tsx";
+import { formDrafts } from "./form-drafts.tsx";
 import { FormError } from "./presentation.tsx";
 
 export const ACTIONS = {
@@ -57,9 +64,15 @@ export type DetailAction = keyof typeof ACTIONS;
 function ActionFields({
   action,
   experiment,
+  draft,
+  onDraftFieldChange,
 }: {
   readonly action: Exclude<DetailAction, "edit">;
   readonly experiment: Experiment;
+  readonly draft?: Readonly<Record<string, string>> | undefined;
+  readonly onDraftFieldChange?:
+    | ((name: string, value: string | undefined) => void)
+    | undefined;
 }) {
   switch (action) {
     case "start":
@@ -93,11 +106,21 @@ function ActionFields({
         </>
       );
     case "link":
-      return <LinkFields />;
+      return (
+        <LinkFields draft={draft} onDraftFieldChange={onDraftFieldChange} />
+      );
     case "evidence":
-      return <EvidenceFields />;
+      return (
+        <EvidenceFields draft={draft} onDraftFieldChange={onDraftFieldChange} />
+      );
     case "review":
-      return <ReviewFields experiment={experiment} />;
+      return (
+        <ReviewFields
+          experiment={experiment}
+          draft={draft}
+          onDraftFieldChange={onDraftFieldChange}
+        />
+      );
   }
 }
 
@@ -153,6 +176,58 @@ function ExperimentActionForm({
   action,
 }: ActionFormProps & { readonly action: Exclude<DetailAction, "edit"> }) {
   const mutation = useExperimentMutation(api);
+  const draftKey =
+    action === "evidence" || action === "review"
+      ? formDrafts.actionKey(experiment.id, action)
+      : undefined;
+  const [liveDraft, setLiveDraft] = useState<
+    Readonly<Record<string, string>> | undefined
+  >(() => (draftKey === undefined ? undefined : formDrafts.read(draftKey)));
+  const [showRestoredBanner, setShowRestoredBanner] = useState(
+    () => liveDraft !== undefined,
+  );
+  const [resetCount, setResetCount] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const liveDraftRef = useRef(liveDraft);
+
+  function persistForm(
+    form: HTMLFormElement,
+    override?: { readonly name: string; readonly value: string | undefined },
+  ): void {
+    const values = formDrafts.merge(
+      liveDraftRef.current,
+      formDrafts.fromFormData(new FormData(form)),
+      override,
+    );
+    liveDraftRef.current = values;
+    setLiveDraft(values);
+    if (draftKey !== undefined) {
+      formDrafts.write(draftKey, values);
+    }
+  }
+
+  function handleDraftInput(event: SyntheticEvent<HTMLFormElement>): void {
+    persistForm(event.currentTarget);
+  }
+
+  function handleDraftFieldChange(
+    name: string,
+    value: string | undefined,
+  ): void {
+    if (formRef.current !== null) {
+      persistForm(formRef.current, { name, value });
+    }
+  }
+
+  function discardDraft(): void {
+    if (draftKey !== undefined) {
+      formDrafts.clear(draftKey);
+    }
+    liveDraftRef.current = undefined;
+    setLiveDraft(undefined);
+    setShowRestoredBanner(false);
+    setResetCount((count) => count + 1);
+  }
 
   function save(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -166,18 +241,38 @@ function ExperimentActionForm({
           ...actionPayload(action, form),
         },
       },
-      { onSuccess: onSaved },
+      {
+        onSuccess: () => {
+          if (draftKey !== undefined) {
+            formDrafts.clear(draftKey);
+          }
+          liveDraftRef.current = undefined;
+          setLiveDraft(undefined);
+          setShowRestoredBanner(false);
+          onSaved();
+        },
+      },
     );
   }
 
   return (
     <form
+      key={resetCount}
+      ref={formRef}
+      onInput={handleDraftInput}
+      onChange={handleDraftInput}
       onSubmit={save}
       className="experiments-form"
       aria-labelledby="experiment-action"
     >
+      {showRestoredBanner && <formDrafts.Banner onDiscard={discardDraft} />}
       <FormError error={mutation.error} />
-      <ActionFields action={action} experiment={experiment} />
+      <ActionFields
+        action={action}
+        experiment={experiment}
+        draft={liveDraft}
+        onDraftFieldChange={handleDraftFieldChange}
+      />
       <FormActions
         submit={ACTIONS[action].submit}
         pending={mutation.isPending}

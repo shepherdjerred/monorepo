@@ -9,21 +9,34 @@ import type {
 import { TextArea, TextInput, fieldText } from "./fields.tsx";
 import { DECISIONS } from "./presentation.tsx";
 
+type DraftFieldProps = {
+  readonly draft?: Readonly<Record<string, string>> | undefined;
+  readonly onDraftFieldChange?:
+    | ((name: string, value: string | undefined) => void)
+    | undefined;
+};
+
 const LINK_TYPES = [
   { value: "tracker", label: "Tracker issue" },
   { value: "flag", label: "Flag" },
   { value: "url", label: "URL" },
 ] as const;
 
-export function LinkFields() {
-  const [kind, setKind] = useState("tracker");
+export function LinkFields({
+  draft,
+  onDraftFieldChange,
+}: DraftFieldProps = {}) {
+  const [kind, setKind] = useState(draft?.["linkKind"] ?? "tracker");
   return (
     <Fieldset legend="Reference">
       <RadioGroup
         label="Reference type"
         name="linkKind"
         value={kind}
-        onValueChange={setKind}
+        onValueChange={(next) => {
+          setKind(next);
+          onDraftFieldChange?.("linkKind", next);
+        }}
         options={LINK_TYPES}
       />
       {kind === "tracker" && (
@@ -36,12 +49,19 @@ export function LinkFields() {
           maxLength={32}
           autoCapitalize="characters"
           spellCheck={false}
+          defaultValue={draft?.["issue"]}
         />
       )}
-      {kind === "flag" && <FlagFields />}
+      {kind === "flag" && <FlagFields draft={draft} />}
       {kind === "url" && (
         <>
-          <TextInput label="Link label" name="label" required maxLength={200} />
+          <TextInput
+            label="Link label"
+            name="label"
+            required
+            maxLength={200}
+            defaultValue={draft?.["label"]}
+          />
           <TextInput
             label="Link URL"
             name="url"
@@ -51,6 +71,7 @@ export function LinkFields() {
             maxLength={2048}
             pattern="https?://.+"
             spellCheck={false}
+            defaultValue={draft?.["url"]}
           />
         </>
       )}
@@ -58,7 +79,13 @@ export function LinkFields() {
   );
 }
 
-function FlagFields({ prefix = "" }: { readonly prefix?: string }) {
+function FlagFields({
+  prefix = "",
+  draft,
+}: {
+  readonly prefix?: string;
+  readonly draft?: Readonly<Record<string, string>> | undefined;
+}) {
   return (
     <>
       <TextInput
@@ -68,6 +95,7 @@ function FlagFields({ prefix = "" }: { readonly prefix?: string }) {
         required
         maxLength={150}
         spellCheck={false}
+        defaultValue={draft?.[prefix + "deployment"]}
       />
       <TextInput
         label="Flag key"
@@ -75,6 +103,7 @@ function FlagFields({ prefix = "" }: { readonly prefix?: string }) {
         required
         maxLength={150}
         spellCheck={false}
+        defaultValue={draft?.[prefix + "key"]}
       />
     </>
   );
@@ -101,30 +130,61 @@ export function readLink(form: FormData): ExperimentLink | undefined {
   }
 }
 
-export function EvidenceFields() {
-  const [withLink, setWithLink] = useState(false);
-  const [withFlagChange, setWithFlagChange] = useState(false);
+export function EvidenceFields({
+  draft,
+  onDraftFieldChange,
+}: DraftFieldProps = {}) {
+  const [withLink, setWithLink] = useState(
+    draft?.["includeLink"] !== undefined && draft["includeLink"] !== "",
+  );
+  const [withFlagChange, setWithFlagChange] = useState(
+    draft?.["includeFlagChange"] !== undefined &&
+      draft["includeFlagChange"] !== "",
+  );
   return (
     <>
-      <TextArea label="Observation" name="note" required />
+      <TextArea
+        label="Observation"
+        name="note"
+        required
+        defaultValue={draft?.["note"]}
+      />
       <Checkbox
         name="includeLink"
         label="Include a reference"
         checked={withLink}
-        onCheckedChange={setWithLink}
+        onCheckedChange={(checked) => {
+          setWithLink(checked);
+          onDraftFieldChange?.("includeLink", checked ? "on" : undefined);
+        }}
       />
-      {withLink && <LinkFields />}
+      {withLink && (
+        <LinkFields draft={draft} onDraftFieldChange={onDraftFieldChange} />
+      )}
       <Checkbox
         name="includeFlagChange"
         label="Record an observed flag change"
         checked={withFlagChange}
-        onCheckedChange={setWithFlagChange}
+        onCheckedChange={(checked) => {
+          setWithFlagChange(checked);
+          onDraftFieldChange?.("includeFlagChange", checked ? "on" : undefined);
+        }}
       />
       {withFlagChange && (
         <Fieldset legend="Flag change">
-          <FlagFields prefix="change-" />
-          <TextInput label="Before" name="before" maxLength={8000} />
-          <TextInput label="After" name="after" maxLength={8000} />
+          <FlagFields prefix="change-" draft={draft} />
+          <TextInput
+            label="Before"
+            name="before"
+            maxLength={8000}
+            defaultValue={draft?.["before"]}
+          />
+          <TextInput
+            label="After"
+            name="after"
+            maxLength={8000}
+            defaultValue={draft?.["after"]}
+          />
           <TextInput
             label="Flag revision"
             name="flagRevision"
@@ -132,12 +192,14 @@ export function EvidenceFields() {
             min={0}
             step={1}
             required
+            defaultValue={draft?.["flagRevision"]}
           />
           <TextInput
             label="Change time (your local time)"
             name="changedAt"
             type="datetime-local"
             required
+            defaultValue={draft?.["changedAt"]}
           />
         </Fieldset>
       )}
@@ -163,10 +225,16 @@ const OUTCOME_OPTIONS = (
 
 export function ReviewFields({
   experiment,
+  draft,
+  onDraftFieldChange,
 }: {
   readonly experiment: Experiment;
-}) {
-  const [outcome, setOutcome] = useState<string>();
+} & DraftFieldProps) {
+  const [outcome, setOutcome] = useState<string | undefined>(
+    draft?.["outcome"] === undefined || draft["outcome"] === ""
+      ? undefined
+      : draft["outcome"],
+  );
   return (
     <>
       <Fieldset legend="Outcome">
@@ -175,7 +243,10 @@ export function ReviewFields({
           name="outcome"
           required
           value={outcome ?? ""}
-          onValueChange={setOutcome}
+          onValueChange={(next) => {
+            setOutcome(next);
+            onDraftFieldChange?.("outcome", next);
+          }}
           options={OUTCOME_OPTIONS}
         />
       </Fieldset>
@@ -190,9 +261,15 @@ export function ReviewFields({
               : `Choose a date after ${experiment.reviewDate}.`
           }
           required
+          defaultValue={draft?.["reviewDate"]}
         />
       )}
-      <TextArea label="Rationale" name="rationale" required />
+      <TextArea
+        label="Rationale"
+        name="rationale"
+        required
+        defaultValue={draft?.["rationale"]}
+      />
     </>
   );
 }
