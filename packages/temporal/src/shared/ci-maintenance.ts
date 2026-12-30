@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { RamTrimRecord } from "#shared/ci-ram/ci-ram-pool-trim.ts";
-import { settleStartedFailure } from "./ci-maintenance-retries.ts";
+import {
+  clearStreamCount,
+  clearStreamCounts,
+  settleStartedFailure,
+} from "./ci-maintenance-retries.ts";
 
 export const CI_MAINTENANCE_ID = "ci-maintenance-coordinator";
 export const CI_MAINTENANCE_KINDS = [
@@ -89,6 +93,12 @@ export type BlockedMaintenanceStream = {
   requestId: string;
   reason: string;
   blockedAt?: string;
+  /**
+   * Source fingerprint of the request whose failure blocked this stream. When
+   * `origin/main` advances to a different fingerprint, the coordinator may
+   * automatically unblock up to {@link MAX_FINGERPRINT_UNBLOCKS} times.
+   */
+  fingerprint?: string;
 };
 export type MaintenanceState = {
   completed: Partial<Record<CiMaintenanceKind, string>>;
@@ -127,6 +137,12 @@ export type MaintenanceState = {
    */
   ageOuts?: Partial<Record<CiMaintenanceKind, number>>;
   /**
+   * Consecutive automatic unblocks on advancing source fingerprints per stream
+   * since its last success or manual operator retry. Optional because earlier
+   * coordinator states predate it.
+   */
+  fingerprintUnblocks?: Partial<Record<CiMaintenanceKind, number>>;
+  /**
    * When an inspection last succeeded. A coordinator whose inspections keep
    * failing, or whose workflow task is stuck, stops advancing it.
    */
@@ -154,10 +170,13 @@ export type MaintenanceState = {
   observation: string;
 };
 /**
- * Behavior selected by the coordinator's patch marker. Histories recorded
- * before the marker replay with `bounded: false`, the original behavior.
+ * Behavior selected by the coordinator's patch markers. Histories recorded
+ * before a marker replay with its flag off, preserving the original behavior.
  */
-export type MaintenancePolicy = { bounded: boolean };
+export type MaintenancePolicy = {
+  bounded: boolean;
+  autoUnblockOnNewFingerprint?: boolean;
+};
 const LEGACY_POLICY: MaintenancePolicy = { bounded: false };
 export const initialMaintenanceState = (): MaintenanceState => ({
   completed: {},
@@ -287,45 +306,17 @@ export function nextMaintenanceCandidate(
   );
 }
 
-type StreamCounter =
-  | "preWorkRetries"
-  | "ageOuts"
-  | "workRetries"
-  | "mainMovedRetries";
-
-function clearStreamCount(
-  state: MaintenanceState,
-  counter: StreamCounter,
-  kind: CiMaintenanceKind,
-): void {
-  const counts = state[counter];
-  if (counts?.[kind] === undefined) return;
-  state[counter] = Object.fromEntries(
-    Object.entries(counts).filter(([key]) => key !== kind),
-  );
-}
-
-function clearStreamCounts(state: MaintenanceState, kind: CiMaintenanceKind) {
-  clearStreamCount(state, "preWorkRetries", kind);
-  clearStreamCount(state, "ageOuts", kind);
-  clearStreamCount(state, "workRetries", kind);
-  clearStreamCount(state, "mainMovedRetries", kind);
-}
-
 /** The coordinator's own age-out settled: count it, and block a stream that keeps getting stuck. */
-function recordAgeOut(
-  state: MaintenanceState,
-  { request, receipt, observed }: Settlement,
-): void {
+function recordAgeOut(state: MaintenanceState, settlement: Settlement): void {
+  const { request, receipt } = settlement;
   const pipeline = receipt.number.toString();
   const ageOuts = (state.ageOuts?.[request.kind] ?? 0) + 1;
   if (ageOuts >= MAX_QUEUED_AGE_OUTS) {
     clearStreamCounts(state, request.kind);
     blockStream(
       state,
-      request,
+      settlement,
       `Pipeline ${pipeline} was aged out of the queue ${ageOuts.toString()} times in a row with evidence it could not run; check its agent pool and labels before retrying`,
-      observed,
     );
     return;
   }
@@ -335,9 +326,8 @@ function recordAgeOut(
 
 function blockStream(
   state: MaintenanceState,
-  request: MaintenanceRequest,
+  { request, observed, policy }: Settlement,
   reason: string,
-  observed: MaintenanceObservation,
 ): void {
   state.blocked[request.kind] = {
     requestId: request.requestId,
@@ -345,6 +335,9 @@ function blockStream(
     ...(observed.observedAt === undefined
       ? {}
       : { blockedAt: observed.observedAt }),
+    ...(policy.autoUnblockOnNewFingerprint === true
+      ? { fingerprint: request.fingerprint }
+      : {}),
   };
   state.observation = reason;
 }
@@ -352,8 +345,9 @@ function blockStream(
 /** An age-out settles; a transient pre-work error retries a bounded number of times. */
 function recordPreWorkEnding(
   state: MaintenanceState,
-  { request, receipt, observed, policy }: Settlement,
+  settlement: Settlement,
 ): void {
+  const { request, receipt, policy } = settlement;
   const pipeline = receipt.number.toString();
   if (!policy.bounded) {
     state.observation = `Pipeline ${pipeline} ended ${receipt.status} before starting work; retrying next tick`;
@@ -364,7 +358,7 @@ function recordPreWorkEnding(
     (receipt.status === "canceled" || receipt.status === "killed")
   ) {
     // The coordinator's own age-out, not a pipeline fault.
-    recordAgeOut(state, { request, receipt, observed, policy });
+    recordAgeOut(state, settlement);
     return;
   }
   const retries = (state.preWorkRetries?.[request.kind] ?? 0) + 1;
@@ -372,9 +366,8 @@ function recordPreWorkEnding(
     clearStreamCount(state, "preWorkRetries", request.kind);
     blockStream(
       state,
-      request,
+      settlement,
       `Pipeline ${pipeline} ended ${receipt.status} before starting work after ${MAX_PRE_WORK_RETRIES.toString()} automatic retries; inspect before retrying`,
-      observed,
     );
     return;
   }
@@ -382,12 +375,36 @@ function recordPreWorkEnding(
   state.observation = `Pipeline ${pipeline} ended ${receipt.status} before starting work; retry ${retries.toString()} of ${MAX_PRE_WORK_RETRIES.toString()} next tick`;
 }
 
+function recordSucceededReceipt(
+  state: MaintenanceState,
+  { request, receipt, policy }: Settlement,
+): void {
+  if (receipt.deferred === true) {
+    state.observation =
+      "Candidate deferred while a human reviews the existing PR";
+  } else if (request.kind === "workspace-golden") {
+    // Completed only once the refreshed claim is snapshotted and selected.
+    state.goldenSnapshot = request;
+    state.observation = `Snapshotting the golden workspace at ${request.source}`;
+  } else if (request.kind === "workspace-golden-ram") {
+    state.goldenRamSnapshot = request;
+    state.observation = `Snapshotting the RAM golden workspace seeded from ${request.fingerprint}`;
+  } else {
+    state.completed[request.kind] = request.fingerprint;
+    state.observation = `Completed ${request.kind} at ${request.source}`;
+  }
+  if (!policy.bounded) return;
+  clearStreamCounts(state, request.kind);
+  if (receipt.deferred !== true) {
+    clearStreamCount(state, "fingerprintUnblocks", request.kind);
+  }
+}
+
 function recordSettledReceipt(
   state: MaintenanceState,
   settlement: Settlement,
 ): void {
-  const { request, receipt, observed, policy } = settlement;
-  const succeeded = receipt.status === "success";
+  const { request, receipt, policy } = settlement;
   if (receipt.source !== request.source) {
     // Woodpecker resolves main during POST. The extension emits no maintenance
     // work when the expected source moved, so retry selection on the next tick.
@@ -395,22 +412,8 @@ function recordSettledReceipt(
       "Main advanced before dispatch; awaiting its verification";
     return;
   }
-  if (succeeded) {
-    if (receipt.deferred === true) {
-      state.observation =
-        "Candidate deferred while a human reviews the existing PR";
-    } else if (request.kind === "workspace-golden") {
-      // Completed only once the refreshed claim is snapshotted and selected.
-      state.goldenSnapshot = request;
-      state.observation = `Snapshotting the golden workspace at ${request.source}`;
-    } else if (request.kind === "workspace-golden-ram") {
-      state.goldenRamSnapshot = request;
-      state.observation = `Snapshotting the RAM golden workspace seeded from ${request.fingerprint}`;
-    } else {
-      state.completed[request.kind] = request.fingerprint;
-      state.observation = `Completed ${request.kind} at ${request.source}`;
-    }
-    if (policy.bounded) clearStreamCounts(state, request.kind);
+  if (receipt.status === "success") {
+    recordSucceededReceipt(state, settlement);
     return;
   }
   if (receipt.startedWork === false) {
@@ -432,16 +435,15 @@ function recordSettledReceipt(
   if (retried.handled) {
     if (retried.blockedReason !== undefined) {
       clearStreamCounts(state, request.kind);
-      blockStream(state, request, retried.blockedReason, observed);
+      blockStream(state, settlement, retried.blockedReason);
     }
     return;
   }
   if (policy.bounded) clearStreamCounts(state, request.kind);
   blockStream(
     state,
-    request,
+    settlement,
     `Pipeline ${receipt.number.toString()} ended ${receipt.status}; inspect before retrying`,
-    observed,
   );
 }
 

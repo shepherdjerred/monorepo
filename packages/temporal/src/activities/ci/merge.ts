@@ -13,13 +13,17 @@ import {
   createGitHubAppInstallationToken,
   resolveGitHubAppSlug,
 } from "#lib/github-app-token.ts";
-import {
-  MERGE_RELEASE,
-  type MergeRelease,
-} from "@shepherdjerred/ops-model/merge-release.ts";
+import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
 import type { MergeTrainResult } from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 import { observeMergeMain } from "./merge-main.ts";
+import type { AncestorChecker } from "./merge-main-coverage.ts";
+import {
+  backfillCoveredMainProofs,
+  createGitHubAncestorChecker,
+  MERGE_STALE_MAIN_CAPABILITY_HEADER,
+  runBestEffortClaimSideEffect,
+} from "./merge-main-backfill.ts";
 import {
   reconcilePendingBotRebases,
   tryAutoRebaseEvictedBotBatch,
@@ -30,8 +34,8 @@ import {
 } from "./merge-train.ts";
 import { reapOrphanMergeTrainRefsImpl } from "./merge-train-ref-reaper.ts";
 import {
-  MergeWorkerCredentialsSchema,
   postMergeHubFromDeps,
+  resolveActiveMergeWorker,
   spawnToolkitMerge,
   type ActiveMergeRelease,
   type MergeWorkerCredentials,
@@ -56,6 +60,7 @@ type MergeDeps = {
   release?: MergeRelease;
   execute?: Adapter;
   verifyPolicy?: typeof verifyMergePolicy;
+  isAncestor?: AncestorChecker;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
 };
@@ -74,6 +79,9 @@ function postHub(
     label: "Merge " + action,
     body,
     token,
+    ...(action === "claim"
+      ? { headers: { ...MERGE_STALE_MAIN_CAPABILITY_HEADER } }
+      : {}),
     retryTransient: action === "claim",
   });
 }
@@ -184,6 +192,7 @@ async function consumeLease(
       landedAt: work.landedAt,
       token: env.MERGE_WOODPECKER_TOKEN,
       signal: deps.signal,
+      isAncestor: deps.isAncestor ?? createGitHubAncestorChecker(env, deps),
       ...(deps.request === undefined ? {} : { request: deps.request }),
     });
   }
@@ -214,26 +223,23 @@ export async function claimAndRunMergeImpl(
   resultId: string,
   deps: MergeDeps,
 ): Promise<MergeResult | null> {
-  const release = deps.release ?? MERGE_RELEASE;
-  if (release.stage !== "active") return null;
-  const configured = MergeWorkerCredentialsSchema.safeParse(deps.env);
-  if (!configured.success) {
-    throw ApplicationFailure.nonRetryable(
-      "Incomplete Merge worker credentials",
-      "MergeConfigurationError",
+  const active = resolveActiveMergeWorker(deps);
+  if (active === null) return null;
+  const { release, env } = active;
+  const { work, pendingBotRebases, staleMainProofs } =
+    MergeClaimResponseSchema.parse(
+      await postHub("claim", { requestId }, env.MERGE_WORKER_TOKEN, deps),
     );
-  }
-  const env = configured.data;
-  const { work, pendingBotRebases } = MergeClaimResponseSchema.parse(
-    await postHub("claim", { requestId }, env.MERGE_WORKER_TOKEN, deps),
+  await runBestEffortClaimSideEffect(
+    pendingBotRebases,
+    (items) => reconcilePendingBotRebases([...items], deps),
+    deps.signal,
   );
-  if (pendingBotRebases !== undefined && pendingBotRebases.length > 0) {
-    try {
-      await reconcilePendingBotRebases(pendingBotRebases, deps);
-    } catch {
-      deps.signal.throwIfAborted();
-    }
-  }
+  await runBestEffortClaimSideEffect(
+    staleMainProofs,
+    (items) => backfillCoveredMainProofs(items, env, deps),
+    deps.signal,
+  );
   if (work === null) return null;
   const { id, attempt, revision } = work;
   const outcome = await consumeLease(work, env, deps, release);

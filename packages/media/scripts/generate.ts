@@ -61,6 +61,7 @@ const householdFields = new Set([
   "plexBindings",
   "watchSummaries",
   "addedAt",
+  "canKeepPermanent",
 ]);
 const historicalSource = source
   .replaceAll(

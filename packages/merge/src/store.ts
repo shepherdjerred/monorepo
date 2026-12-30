@@ -5,18 +5,21 @@ import type {
   MergeBotRebaseCheckpointRequest,
   MergeBotRetry,
   MergeClaim,
+  MergeMainCoverageRequest,
   MergeMutation,
   MergePriorityRequest,
   MergeProducer,
   MergeResult,
   MergeStatus,
   MergeSubmission,
+  MergeTrainMainCoverageRequest,
 } from "@shepherdjerred/ops-model/merge.ts";
 import {
   DEFAULT_MERGE_TRAIN_CONFIG,
   type MergeTrainConfig,
   type MergeTrainProgress,
   type MergeTrainResult,
+  type MergeTrainStatus,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import {
   finishBatchWork,
@@ -28,7 +31,7 @@ import {
 import { MergeError, mutate } from "./scheduler.ts";
 import { readMergeMetricsSnapshot } from "./metrics.ts";
 import {
-  fromRow,
+  listPendingBotRebases,
   load,
   MergeChangeBroker,
   readList,
@@ -37,10 +40,13 @@ import {
 import {
   finishTrainWork,
   loadTrain,
+  markTrainCoveredInStore,
   nextTrainWork,
   readTrainList,
   removeFromWaitingTrain,
 } from "./train-store.ts";
+import { requireBotRebaseEligible } from "./train/bot-rebase.ts";
+import { coveredMain } from "./train/covered-main.ts";
 import { recordDispatch } from "./train-landing.ts";
 import { grantPriority, readPriority } from "./train/priority.ts";
 
@@ -74,40 +80,6 @@ async function record(
 ) {
   await sql`INSERT INTO merge_requests(request_id, payload, batch_id)
     VALUES (${requestId}, ${sql.json(payload)}, ${id})`;
-}
-
-async function requireBotRebaseEligible(
-  sql: SQL,
-  input: { id: string; pr: number; previousHeadSha: string },
-) {
-  const { status } = await load(sql, input.id);
-  if (
-    status.state !== "needs-action" ||
-    status.mode !== "single" ||
-    status.members.length !== 1 ||
-    status.incidentId !== undefined ||
-    status.trainId !== undefined
-  ) {
-    throw new MergeError(
-      "Only an unqueued single routine blocked batch is eligible for bot auto-rebase",
-    );
-  }
-  const member = status.members[0];
-  if (member?.pr !== input.pr || member.headSha !== input.previousHeadSha) {
-    throw new MergeError("Bot auto-rebase target head mismatch");
-  }
-  if (status.attempt !== 1) {
-    throw new MergeError("Bot auto-rebase is capped at one retry");
-  }
-  const prior = await sql<unknown[]>`
-    SELECT 1 FROM merge_events
-    WHERE batch_id = ${status.id}
-      AND event IN ('bot-auto-rebase', 'bot-rebase-conflict', 'bot-rebase-expired', 'bot-rebase-unexpected-head')
-    LIMIT 1`;
-  if (prior.length > 0) {
-    throw new MergeError("Bot auto-rebase already settled for batch");
-  }
-  return status;
 }
 
 export class MergeStore {
@@ -293,7 +265,15 @@ export class MergeStore {
     );
   }
 
-  async claim(input: MergeClaim) {
+  markCoveredByLaterMain(input: MergeMainCoverageRequest) {
+    return this.command(
+      input.requestId,
+      { operation: "covered-main", input },
+      (sql) => coveredMain.markBatchCovered(sql, input),
+    );
+  }
+
+  async claim(input: MergeClaim, includeStaleMainProofs = false) {
     const trainConfig = await this.readTrainConfig();
     return this.database.begin(async (sql) => {
       await lock(sql);
@@ -305,16 +285,14 @@ export class MergeStore {
       const work = await nextBatchWork(sql, this.active, trainConfig);
       // An empty tick grants no capability and needs no durable receipt.
       if (work !== null) await record(sql, input.requestId, payload, work.id);
-      const pendingRows = await sql<unknown[]>`
-        SELECT *, NULL::integer AS position FROM merge_batches
-        WHERE state = 'needs-action'
-          AND snapshot->'botRebasePending' IS NOT NULL
-        ORDER BY id
-        LIMIT 5`;
-      const pendingBotRebases = pendingRows.map((row) => fromRow(row).status);
+      const pendingBotRebases = await listPendingBotRebases(sql);
+      const staleMainProofs = includeStaleMainProofs
+        ? await coveredMain.listStaleBatchMainProofs(sql)
+        : [];
       return {
         work,
         ...(pendingBotRebases.length > 0 ? { pendingBotRebases } : {}),
+        ...(staleMainProofs.length > 0 ? { staleMainProofs } : {}),
       };
     });
   }
@@ -332,7 +310,12 @@ export class MergeStore {
     return readMergeMetricsSnapshot(this.database, this.readMainCiRed);
   }
 
-  async trainClaim(input: MergeClaim, recordsLanding = false, refill = false) {
+  async trainClaim(
+    input: MergeClaim,
+    recordsLanding = false,
+    refill = false,
+    includeStaleMainProofs = false,
+  ) {
     const trainConfig = await this.readTrainConfig();
     return this.database.begin(async (sql) => {
       await lock(sql);
@@ -345,8 +328,41 @@ export class MergeStore {
         refill,
       });
       if (work !== null) await record(sql, input.requestId, payload, null);
-      return { work };
+      const staleMainProofs = includeStaleMainProofs
+        ? await coveredMain.listStaleTrainMainProofs(sql)
+        : [];
+      return {
+        work,
+        ...(staleMainProofs.length > 0 ? { staleMainProofs } : {}),
+      };
     });
+  }
+
+  private async trainCommand(
+    requestId: string,
+    id: string,
+    payload: object,
+    apply: (sql: SQL) => Promise<MergeTrainStatus>,
+  ) {
+    return this.database.begin(async (sql) => {
+      await lock(sql);
+      if ((await replay(sql, requestId, payload)) !== undefined) {
+        const previous = await loadTrain(sql, id);
+        return previous.status;
+      }
+      const status = await apply(sql);
+      await record(sql, requestId, payload, null);
+      return status;
+    });
+  }
+
+  markTrainCoveredByLaterMain(input: MergeTrainMainCoverageRequest) {
+    return this.trainCommand(
+      input.requestId,
+      input.id,
+      { operation: "train-covered-main", input },
+      (sql) => markTrainCoveredInStore(sql, input, persistBatch),
+    );
   }
 
   async trainProgress(input: MergeTrainProgress) {
@@ -362,21 +378,11 @@ export class MergeStore {
       input.outcome.kind === "refill"
         ? await this.readTrainConfig()
         : undefined;
-    return this.database.begin(async (sql) => {
-      await lock(sql);
-      const payload = { operation: "train-result", input };
-      if ((await replay(sql, input.requestId, payload)) !== undefined) {
-        const previous = await loadTrain(sql, input.id);
-        return previous.status;
-      }
-      const status = await finishTrainWork(
-        sql,
-        input,
-        persistBatch,
-        refillConfig,
-      );
-      await record(sql, input.requestId, payload, null);
-      return status;
-    });
+    return this.trainCommand(
+      input.requestId,
+      input.id,
+      { operation: "train-result", input },
+      (sql) => finishTrainWork(sql, input, persistBatch, refillConfig),
+    );
   }
 }

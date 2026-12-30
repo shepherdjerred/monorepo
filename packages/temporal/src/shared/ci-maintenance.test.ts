@@ -14,6 +14,11 @@ import {
   type MaintenanceObservation,
   type MaintenanceState,
 } from "./ci-maintenance.ts";
+import {
+  clearBlockedMaintenanceStream,
+  MAX_FINGERPRINT_UNBLOCKS,
+  unblockAdvancedMaintenanceStreams,
+} from "./ci-maintenance-retries.ts";
 
 const source = "a".repeat(40);
 const bounded = { bounded: true };
@@ -469,5 +474,215 @@ describe("stream rotation", () => {
       "release-notes",
       "ci-images",
     ]);
+  });
+});
+
+describe("auto-unblock on advancing source fingerprint", () => {
+  const autoUnblock = { bounded: true, autoUnblockOnNewFingerprint: true };
+
+  test("stays blocked on the same fingerprint and auto-unblocks once main advances to a new fingerprint", () => {
+    const state = initialMaintenanceState();
+    submit(state, "ci-images", "req-v1");
+    recordMaintenanceObservation(
+      state,
+      observe("failure", at(1), true),
+      autoUnblock,
+    );
+    expect(state.blocked["ci-images"]).toEqual({
+      requestId: "req-v1",
+      reason: "Pipeline 100 ended failure; inspect before retrying",
+      blockedAt: at(1),
+      fingerprint: "ci-images-v1",
+    });
+
+    // Same failed fingerprint stays blocked.
+    expect(
+      unblockAdvancedMaintenanceStreams(
+        state,
+        [candidate("ci-images")],
+        autoUnblock,
+      ),
+    ).toEqual([]);
+    expect(state.blocked["ci-images"]?.requestId).toBe("req-v1");
+    expect(
+      nextMaintenanceCandidate(state, [candidate("ci-images")], autoUnblock),
+    ).toBeUndefined();
+
+    // Legacy policy never auto-unblocks even when the fingerprint advances.
+    const advanced: MaintenanceCandidate = {
+      kind: "ci-images",
+      source: "b".repeat(40),
+      fingerprint: "ci-images-v2",
+      frozen: false,
+    };
+    expect(
+      unblockAdvancedMaintenanceStreams(state, [advanced], bounded),
+    ).toEqual([]);
+    expect(state.blocked["ci-images"]?.requestId).toBe("req-v1");
+
+    // New fingerprint unblocks automatically and selects the candidate.
+    expect(
+      unblockAdvancedMaintenanceStreams(state, [advanced], autoUnblock),
+    ).toEqual(["ci-images"]);
+    expect(state.blocked).toEqual({});
+    expect(state.fingerprintUnblocks).toEqual({ "ci-images": 1 });
+    expect(nextMaintenanceCandidate(state, [advanced], autoUnblock)).toEqual(
+      advanced,
+    );
+  });
+
+  test("bounds automatic unblocks across consecutive broken fingerprints and resets on success or manual retry", () => {
+    const state = initialMaintenanceState();
+    expect(MAX_FINGERPRINT_UNBLOCKS).toBe(3);
+
+    const failFingerprint = (version: number) => {
+      const fingerprint = `ci-images-v${version.toString()}`;
+      state.pending = {
+        kind: "ci-images",
+        source,
+        fingerprint,
+        frozen: false,
+        requestId: `req-v${version.toString()}`,
+        pipeline: 100 + version,
+        queuedSince: at(version),
+      };
+      recordMaintenanceObservation(
+        state,
+        observe("failure", at(version + 1), true),
+        autoUnblock,
+      );
+    };
+
+    failFingerprint(1);
+    for (let retry = 1; retry <= MAX_FINGERPRINT_UNBLOCKS; retry++) {
+      const nextCand: MaintenanceCandidate = {
+        kind: "ci-images",
+        source,
+        fingerprint: `ci-images-v${(retry + 1).toString()}`,
+        frozen: false,
+      };
+      expect(
+        unblockAdvancedMaintenanceStreams(state, [nextCand], autoUnblock),
+      ).toEqual(["ci-images"]);
+      expect(state.fingerprintUnblocks).toEqual({ "ci-images": retry });
+      failFingerprint(retry + 1);
+    }
+
+    // After MAX_FINGERPRINT_UNBLOCKS consecutive failed fingerprints, a 5th
+    // fingerprint stays blocked until an operator intervenes.
+    const fifth: MaintenanceCandidate = {
+      kind: "ci-images",
+      source,
+      fingerprint: "ci-images-v5",
+      frozen: false,
+    };
+    expect(
+      unblockAdvancedMaintenanceStreams(state, [fifth], autoUnblock),
+    ).toEqual([]);
+    expect(state.blocked["ci-images"]?.requestId).toBe("req-v4");
+    expect(state.fingerprintUnblocks).toEqual({ "ci-images": 3 });
+
+    // Manual retry clears the block and restores the auto-unblock budget.
+    clearBlockedMaintenanceStream(state, "ci-images");
+    expect(state.blocked).toEqual({});
+    expect(state.fingerprintUnblocks).toEqual({});
+
+    // A success after an auto-unblock also resets the budget.
+    failFingerprint(5);
+    expect(
+      unblockAdvancedMaintenanceStreams(
+        state,
+        [
+          {
+            kind: "ci-images",
+            source,
+            fingerprint: "ci-images-v6",
+            frozen: false,
+          },
+        ],
+        autoUnblock,
+      ),
+    ).toEqual(["ci-images"]);
+    expect(state.fingerprintUnblocks).toEqual({ "ci-images": 1 });
+    state.pending = {
+      kind: "ci-images",
+      source,
+      fingerprint: "ci-images-v6",
+      frozen: false,
+      requestId: "req-v6",
+      pipeline: 106,
+      queuedSince: at(20),
+    };
+    recordMaintenanceObservation(
+      state,
+      observe("success", at(21), true),
+      autoUnblock,
+    );
+    expect(state.completed["ci-images"]).toBe("ci-images-v6");
+    expect(state.fingerprintUnblocks).toEqual({});
+  });
+
+  test("never auto-unblocks frozen candidates or blocks without a recorded fingerprint, and clears blocks when reverted to completed", () => {
+    const state = initialMaintenanceState();
+    state.blocked["release-notes"] = {
+      requestId: "absent-1",
+      reason: "Operator confirmed submission absent",
+    };
+    expect(
+      unblockAdvancedMaintenanceStreams(
+        state,
+        [
+          {
+            kind: "release-notes",
+            source: "b".repeat(40),
+            fingerprint: "b".repeat(40),
+            frozen: false,
+          },
+        ],
+        autoUnblock,
+      ),
+    ).toEqual([]);
+    expect(state.blocked["release-notes"]?.requestId).toBe("absent-1");
+
+    state.completed["ci-images"] = "ci-images-v0";
+    state.blocked["ci-images"] = {
+      requestId: "req-v1",
+      reason: "Pipeline 100 ended failure; inspect before retrying",
+      fingerprint: "ci-images-v1",
+    };
+    // Frozen candidate does not burn an auto-unblock.
+    expect(
+      unblockAdvancedMaintenanceStreams(
+        state,
+        [
+          {
+            kind: "ci-images",
+            source,
+            fingerprint: "ci-images-v2",
+            frozen: true,
+          },
+        ],
+        autoUnblock,
+      ),
+    ).toEqual([]);
+    expect(state.blocked["ci-images"]?.requestId).toBe("req-v1");
+
+    // Reverting to the already-completed fingerprint clears the block cleanly without burning retry budget.
+    expect(
+      unblockAdvancedMaintenanceStreams(
+        state,
+        [
+          {
+            kind: "ci-images",
+            source,
+            fingerprint: "ci-images-v0",
+            frozen: false,
+          },
+        ],
+        autoUnblock,
+      ),
+    ).toEqual(["ci-images"]);
+    expect(state.blocked["ci-images"]).toBeUndefined();
+    expect(state.fingerprintUnblocks).toBeUndefined();
   });
 });

@@ -41,6 +41,20 @@ test("the historical fixture client excludes the later retirement column", () =>
   );
 });
 
+test("the historical fixture client excludes MediaUser.canKeepPermanent added after pre-038", () => {
+  expect(Current.MediaUserScalarFieldEnum).toHaveProperty("canKeepPermanent");
+  expect(Historical.MediaUserScalarFieldEnum).not.toHaveProperty(
+    "canKeepPermanent",
+  );
+  const current = scalarFields(Current);
+  const historical = scalarFields(Historical);
+  for (const [model, fields] of current) {
+    if (model === "MediaUserScalarFieldEnum" || !historical.has(model))
+      continue;
+    expect(fields, model).not.toContain("canKeepPermanent");
+  }
+});
+
 // scripts/generate.ts drops historical fields by name across the whole schema,
 // so an artwork name reused on another model would silently vanish from the
 // historical client there as well.

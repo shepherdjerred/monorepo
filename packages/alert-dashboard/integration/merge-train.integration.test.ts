@@ -5,6 +5,7 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import { migrateMerge } from "@shepherdjerred/merge/migrate";
 import {
+  MergeTrainClaimResponseSchema,
   MergeTrainListSchema,
   MergeTrainStatusSchema,
   type MergeTrainOutcome,
@@ -1176,5 +1177,107 @@ test("main proof does not block a rejected batch that was already retried", asyn
     state: "queued",
     attempt: rejected.attempt + 1,
     reason: null,
+  });
+});
+
+test("stale failed merged trains are surfaced bounded on train/claim and clear landed member batches via train/covered-main", async () => {
+  await using fx = await setup({ trainFirst: true });
+  const [batch] = await queueForTrain(fx, [701]);
+  if (!batch) throw new Error("Expected batch");
+  const assemble = await fx.claimTrain();
+  if (!assemble) throw new Error("Expected assemble");
+  const commit = "7".repeat(40);
+  await fx.reportTrain(assemble, {
+    kind: "assembled",
+    baseSha: "1".repeat(40),
+    branchName: `merge-train/${assemble.id}-a1`,
+    trainSha: "2".repeat(40),
+    included: [{ batchId: batch.id, expectedTreeSha: "3".repeat(40) }],
+    evicted: [],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const verify = await fx.claimTrain();
+  if (!verify) throw new Error("Expected verify");
+  await fx.reportTrain(verify, {
+    kind: "verified",
+    pipelineUrl: woodpeckerPipelineLink(700).url,
+  });
+  const land = await fx.claimTrain();
+  if (!land) throw new Error("Expected land");
+  await fx.reportTrain(land, {
+    kind: "landed",
+    reason: "Waiting for main proof",
+    memberResults: [{ batchId: batch.id, status: "landed", commits: [commit] }],
+  });
+  await fx.sql`UPDATE merge_trains SET available_at = now() WHERE id = ${assemble.id}`;
+  const reconcile = await fx.claimTrain();
+  if (!reconcile) throw new Error("Expected reconcile");
+  const failed = await fx.reportTrain(reconcile, {
+    kind: "merged",
+    memberResults: [{ batchId: batch.id, status: "landed", commits: [commit] }],
+    mainPipeline: {
+      id: 701,
+      url: woodpeckerPipelineLink(701).url,
+      urls: [woodpeckerPipelineLink(701).url],
+      status: "failed",
+      duplicateCount: 0,
+      reason: "Exact main push did not finish successfully (failure)",
+    },
+  });
+  expect(failed.needsAction).toBe(true);
+
+  // Without capability header, staleMainProofs is omitted.
+  const legacyRes = await fx.post(
+    `${internal}/train/claim`,
+    { requestId: uuid() },
+    auth,
+  );
+  expect(legacyRes.status).toBe(200);
+  expect(
+    MergeTrainClaimResponseSchema.parse(await legacyRes.json()).staleMainProofs,
+  ).toBeUndefined();
+
+  // With capability header, the failed merged train is returned.
+  const capableRes = await fx.post(
+    `${internal}/train/claim`,
+    { requestId: uuid() },
+    { ...auth, "X-Merge-Capabilities": "stale-main-proofs" },
+  );
+  expect(capableRes.status).toBe(200);
+  expect(
+    MergeTrainClaimResponseSchema.parse(
+      await capableRes.json(),
+    ).staleMainProofs?.map((item) => item.id),
+  ).toEqual([assemble.id]);
+
+  // Marking the train covered clears both the train and its landed member batch while preserving failure evidence.
+  const coveredBy = {
+    id: 710,
+    url: woodpeckerPipelineLink(710).url,
+    commit: "8".repeat(40),
+  };
+  const coverRes = await fx.post(
+    `${internal}/train/covered-main`,
+    { requestId: uuid(), id: assemble.id, coveredBy },
+    auth,
+  );
+  expect(coverRes.status).toBe(200);
+  const coveredTrain = MergeTrainStatusSchema.parse(await coverRes.json());
+  expect(coveredTrain.needsAction).toBe(false);
+  expect(coveredTrain.mainPipeline).toMatchObject({
+    id: 701,
+    status: "covered-by-later-main",
+    coveredBy,
+  });
+
+  const batchRes = await fx.app.request(`${base}/${batch.id}`, {
+    headers: operator,
+  });
+  const coveredBatch = MergeStatusSchema.parse(await batchRes.json());
+  expect(coveredBatch.needsAction).toBe(false);
+  expect(coveredBatch.mainPipeline).toMatchObject({
+    id: 701,
+    status: "covered-by-later-main",
+    coveredBy,
   });
 });

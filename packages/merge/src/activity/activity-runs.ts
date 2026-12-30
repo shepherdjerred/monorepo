@@ -57,6 +57,7 @@ const outcomes = {
   pending: "running",
   failed: "failed",
   superseded: "superseded",
+  "covered-by-later-main": "superseded",
   ambiguous: "unknown",
   missing: "unknown",
 } as const;

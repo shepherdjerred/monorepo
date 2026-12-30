@@ -1,4 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
+import type { MergeTrainMainCoverageRequest } from "@shepherdjerred/ops-model/merge.ts";
 import {
   MergeTrainStatusSchema,
   MergeTrainWorkSchema,
@@ -20,6 +21,7 @@ import {
   maybeCoalesceTrain,
 } from "./train-coalesce.ts";
 import { claimableTrain } from "./train/claim.ts";
+import { coveredMain } from "./train/covered-main.ts";
 import {
   landingEvidence,
   openLanding,
@@ -342,6 +344,18 @@ function eventEvidence(
     if (isolated !== undefined) return { isolateBatchId: isolated.batchId };
   }
   return undefined;
+}
+
+export function markTrainCoveredInStore(
+  sql: SQL,
+  input: MergeTrainMainCoverageRequest,
+  persistBatch: PersistBatchFn,
+): Promise<MergeTrainStatus> {
+  return coveredMain.markTrainCovered(sql, input, {
+    loadTrain,
+    persistTrain,
+    persistBatch,
+  });
 }
 
 export async function finishTrainWork(

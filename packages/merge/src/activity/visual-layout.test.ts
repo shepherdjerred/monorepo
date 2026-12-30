@@ -96,6 +96,20 @@ test("a merge alone and superseded main checks do not prove publication", () => 
     mainEvidence({ ...merged, mainPipeline: { ...proof, status: "success" } })
       .publish,
   ).toBe("Published");
+  expect(
+    mainEvidence({
+      ...merged,
+      mainPipeline: {
+        ...proof,
+        status: "covered-by-later-main",
+        coveredBy: {
+          id: 9,
+          url: "https://woodpecker.sjer.red/repos/1/pipeline/9",
+          commit: "e".repeat(40),
+        },
+      },
+    }),
+  ).toEqual({ checks: "Covered", publish: "Covered", tone: "ok" });
 });
 
 test("train progress and a hidden merge owner take precedence over a queued batch", () => {

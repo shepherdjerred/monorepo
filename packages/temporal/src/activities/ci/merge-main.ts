@@ -1,15 +1,20 @@
-import {
+import type {
   WoodpeckerClient,
-  type WoodpeckerPipelineDetail,
-  type WoodpeckerPipelineSummary,
+  WoodpeckerPipelineDetail,
+  WoodpeckerPipelineSummary,
 } from "@shepherdjerred/ops-clients/woodpecker.ts";
 import type {
   MergeMainPipeline,
   MergeOutcome,
 } from "@shepherdjerred/ops-model/merge.ts";
-import type { MergeTrainEvidence } from "@shepherdjerred/ops-model/merge-train.ts";
-
-type MainTimings = Pick<MergeTrainEvidence, "mainWorkflows">;
+import {
+  createWoodpeckerClient,
+  mainPush,
+  registered,
+  resolveFailedProof,
+  type AncestorChecker,
+  type MainTimings,
+} from "./merge-main-coverage.ts";
 
 const HOUR = 3_600_000;
 const PROOF_TIMEOUT = 4 * HOUR;
@@ -25,14 +30,29 @@ type ProofRequest = {
   token: string;
   signal: AbortSignal;
   request?: (url: string, init: RequestInit) => Promise<Response>;
+  isAncestor?: AncestorChecker;
 };
 
-function mainPush(run: WoodpeckerPipelineSummary): boolean {
-  return (
-    run.branch === "main" &&
-    run.event === "push" &&
-    run.ref === "refs/heads/main"
-  );
+function collectMainRuns(
+  runs: readonly WoodpeckerPipelineSummary[],
+  tip: string,
+  state: {
+    matches: Map<number, WoodpeckerPipelineSummary>;
+    greenByNumber: Map<number, WoodpeckerPipelineSummary>;
+    newer: number;
+  },
+): void {
+  for (const run of runs) {
+    if (!mainPush(run)) continue;
+    if (run.commit === tip) {
+      state.matches.set(run.number, run);
+      continue;
+    }
+    state.newer = Math.max(state.newer, run.number);
+    if (run.status === "success" && run.finishedAt !== undefined) {
+      state.greenByNumber.set(run.number, run);
+    }
+  }
 }
 
 async function findRuns(
@@ -46,8 +66,11 @@ async function findRuns(
   // main on the server: merge-train branch pushes outnumber main pushes and
   // would otherwise exhaust the page limit on a busy day.
   const after = new Date(landedAt - 24 * HOUR).toISOString();
-  const matches = new Map<number, WoodpeckerPipelineSummary>();
-  let newer = 0;
+  const state = {
+    matches: new Map<number, WoodpeckerPipelineSummary>(),
+    greenByNumber: new Map<number, WoodpeckerPipelineSummary>(),
+    newer: 0,
+  };
   let truncated = true;
   for (let page = 1; page <= MAX_PAGES; page++) {
     const runs = await client.pipelines({
@@ -58,18 +81,19 @@ async function findRuns(
       after,
       signal,
     });
-    for (const run of runs) {
-      if (!mainPush(run)) continue;
-      if (run.commit === tip) matches.set(run.number, run);
-      else newer = Math.max(newer, run.number);
-    }
+    collectMainRuns(runs, tip, state);
     if (runs.length < PAGE_SIZE) {
       truncated = false;
       break;
     }
   }
-  const exact = [...matches.values()].toSorted((a, b) => a.number - b.number);
-  return { exact, newer, truncated };
+  const exact = [...state.matches.values()].toSorted(
+    (a, b) => a.number - b.number,
+  );
+  const laterGreens = [...state.greenByNumber.values()].toSorted(
+    (a, b) => b.number - a.number,
+  );
+  return { exact, newer: state.newer, laterGreens, truncated };
 }
 
 function verdict(
@@ -119,22 +143,105 @@ function verdict(
   };
 }
 
-function registered(run: WoodpeckerPipelineDetail): boolean {
-  return ["verify", "delivery-publish"].every((name) => {
-    const workflows = run.workflows.filter(
-      (workflow) => workflow.name === name,
-    );
-    return workflows.length === 1 && workflows[0]?.state === "success";
-  });
+function duplicateStarted(detail: WoodpeckerPipelineDetail): boolean {
+  return (
+    detail.startedAt !== undefined ||
+    detail.workflows.some(
+      (workflow) =>
+        workflow.startedAt !== undefined || workflow.state === "success",
+    )
+  );
 }
 
-async function proof(
-  client: WoodpeckerClient,
-  tip: string,
-  landedAt: number,
-  signal: AbortSignal,
-): Promise<MergeMainPipeline & MainTimings> {
-  const { exact, newer, truncated } = await findRuns(
+async function verifyExactGreenRuns(options: {
+  client: WoodpeckerClient;
+  tip: string;
+  exact: readonly WoodpeckerPipelineSummary[];
+  selected: WoodpeckerPipelineSummary;
+  links: { urls: string[]; duplicateCount: number };
+  result: Pick<MergeMainPipeline, "status" | "reason">;
+  laterGreens: readonly WoodpeckerPipelineSummary[];
+  isAncestor: AncestorChecker | undefined;
+  signal: AbortSignal;
+}): Promise<MergeMainPipeline & MainTimings> {
+  const {
+    client,
+    tip,
+    exact,
+    selected,
+    links,
+    result,
+    laterGreens,
+    isAncestor,
+    signal,
+  } = options;
+  const identity = { id: selected.number, url: selected.url };
+  let mainWorkflows: MainTimings["mainWorkflows"];
+  for (const run of exact) {
+    const detail = await client.pipeline(run.number, signal);
+    if (
+      !mainPush(detail) ||
+      detail.commit !== tip ||
+      detail.status !== run.status ||
+      detail.attempt !== run.attempt
+    ) {
+      return {
+        ...links,
+        status: "ambiguous",
+        reason:
+          "Main pipeline identity or attempt changed while collecting evidence",
+      };
+    }
+    if (run.number === selected.number) {
+      mainWorkflows = detail.workflows
+        .filter(({ name }) => name === "verify" || name === "delivery-publish")
+        .map(({ name, state, startedAt, finishedAt }) => ({
+          name,
+          state,
+          startedAt,
+          finishedAt,
+        }));
+      if (!registered(detail) || detail.finishedAt === undefined) {
+        return resolveFailedProof({
+          failedProof: {
+            ...links,
+            ...identity,
+            mainWorkflows,
+            status: "failed",
+            reason:
+              "Missing successful verify or delivery-publish workflow on the exact push",
+          },
+          failedPipelineId: selected.number,
+          client,
+          tip,
+          laterGreens,
+          isAncestor,
+          signal,
+        });
+      }
+    } else if (duplicateStarted(detail)) {
+      // An interrupted duplicate that already ran might have published. Never
+      // select a green attempt over uncertain side effects from another run.
+      return {
+        ...links,
+        status: "ambiguous",
+        reason:
+          "An interrupted duplicate also started. Inspect competing publication attempts.",
+      };
+    }
+  }
+  return { ...links, ...identity, ...result, mainWorkflows };
+}
+
+async function proof(options: {
+  client: WoodpeckerClient;
+  tip: string;
+  landedAt: number;
+  isAncestor: AncestorChecker | undefined;
+  signal: AbortSignal;
+}): Promise<MergeMainPipeline & MainTimings> {
+  const { client, tip, landedAt, isAncestor, signal } = options;
+  const { exact, newer, laterGreens, truncated } = await findRuns(
     client,
     tip,
     landedAt,
@@ -157,59 +264,35 @@ async function proof(
     Date.now() - landedAt >= PROOF_TIMEOUT,
   );
   if (selected === undefined) return { ...links, ...result };
-  const identity = { id: selected.number, url: selected.url };
-  if (result.status !== "success") return { ...links, ...identity, ...result };
-  let mainWorkflows: MainTimings["mainWorkflows"];
-  for (const run of exact) {
-    const detail = await client.pipeline(run.number, signal);
-    if (
-      !mainPush(detail) ||
-      detail.commit !== tip ||
-      detail.status !== run.status ||
-      detail.attempt !== run.attempt
-    )
-      return {
-        ...links,
-        status: "ambiguous",
-        reason:
-          "Main pipeline identity or attempt changed while collecting evidence",
-      };
-    if (run.number === selected.number) {
-      mainWorkflows = detail.workflows
-        .filter(({ name }) => name === "verify" || name === "delivery-publish")
-        .map(({ name, state, startedAt, finishedAt }) => ({
-          name,
-          state,
-          startedAt,
-          finishedAt,
-        }));
-      if (!registered(detail) || detail.finishedAt === undefined)
-        return {
-          ...links,
-          ...identity,
-          mainWorkflows,
-          status: "failed",
-          reason:
-            "Missing successful verify or delivery-publish workflow on the exact push",
-        };
-    } else if (
-      detail.workflows.some(
-        (workflow) =>
-          workflow.startedAt !== undefined || workflow.state === "success",
-      ) ||
-      detail.startedAt !== undefined
-    ) {
-      // An interrupted duplicate that already ran might have published. Never
-      // select a green attempt over uncertain side effects from another run.
-      return {
-        ...links,
-        status: "ambiguous",
-        reason:
-          "An interrupted duplicate also started. Inspect competing publication attempts.",
-      };
-    }
+  if (result.status !== "success") {
+    const baseProof: MergeMainPipeline & MainTimings = {
+      ...links,
+      id: selected.number,
+      url: selected.url,
+      ...result,
+    };
+    if (result.status !== "failed") return baseProof;
+    return resolveFailedProof({
+      failedProof: baseProof,
+      failedPipelineId: selected.number,
+      client,
+      tip,
+      laterGreens,
+      isAncestor,
+      signal,
+    });
   }
-  return { ...links, ...identity, ...result, mainWorkflows };
+  return verifyExactGreenRuns({
+    client,
+    tip,
+    exact,
+    selected,
+    links,
+    result,
+    laterGreens,
+    isAncestor,
+    signal,
+  });
 }
 
 /** A main push cannot undo a GitHub landing. Keep its evidence independent
@@ -230,21 +313,16 @@ export async function observeMergeMainWithEvidence(
   const tip = commits.at(-1);
   if (tip === undefined) throw new Error("Missing main tip");
   const landedAt = Date.parse(input.landedAt);
-  const client = new WoodpeckerClient({
-    baseUrl: "https://woodpecker.sjer.red",
-    repoId: 1,
-    token,
-    fetch: (url, init) =>
-      (input.request ?? fetch)(String(url), { ...init, redirect: "error" }),
-  });
+  const client = createWoodpeckerClient(token, input.request);
   let observation: MergeMainPipeline & MainTimings;
   try {
-    observation = await proof(
+    observation = await proof({
       client,
       tip,
       landedAt,
-      AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
-    );
+      isAncestor: input.isAncestor,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
+    });
   } catch {
     signal.throwIfAborted();
     observation = {

@@ -196,7 +196,19 @@ async function expectSetRevisions(db: Database, lineages: Map<string, string>) {
 }
 
 async function expectDeployments(db: Database) {
-  const deployments = await db.deployment.findMany({ orderBy: { id: "asc" } });
+  const deployments = await db.deployment.findMany({
+    orderBy: { id: "asc" },
+    // This test inspects a historical checkpoint before later columns exist.
+    select: {
+      id: true,
+      catalogRevision: true,
+      configurationId: true,
+      kind: true,
+      restoredDeploymentId: true,
+      monitorState: true,
+      monitorSettledAt: true,
+    },
+  });
   for (const row of deployments) {
     expect(row.catalogRevision).toBe("v1-backfill");
     expect(row.configurationId).toMatch(/-config\/1$/u);

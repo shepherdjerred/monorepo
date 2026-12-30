@@ -26,8 +26,9 @@ export function trainTerminal(state: MergeTrainState): boolean {
   );
 }
 
-/** Superseded intermediate main pushes are covered by a later main push and are
- * not actionable; failed, missing, and ambiguous main proofs still require review. */
+/** Superseded intermediate main pushes and failed pushes later covered by a
+ * green main push are not actionable; uncovered failed, missing, and ambiguous
+ * main proofs still require review. */
 export function trainNeedsAction(
   change: Pick<MergeTrainStatus, "state" | "mainPipeline">,
 ): boolean {
@@ -36,7 +37,8 @@ export function trainNeedsAction(
     (change.state === "merged" &&
       change.mainPipeline !== undefined &&
       change.mainPipeline.status !== "success" &&
-      change.mainPipeline.status !== "superseded")
+      change.mainPipeline.status !== "superseded" &&
+      change.mainPipeline.status !== "covered-by-later-main")
   );
 }
 

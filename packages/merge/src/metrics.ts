@@ -102,7 +102,8 @@ export async function readMergeMetricsSnapshot(
                 'claim-verify',
                 'claim-land',
                 'claim-reconcile',
-                'claim-cleanup'
+                'claim-cleanup',
+                'covered-by-later-main'
               )
             ),
             0
@@ -117,7 +118,8 @@ export async function readMergeMetricsSnapshot(
                 'train-progress',
                 'claim-prepare',
                 'claim-dispatch',
-                'claim-reconcile'
+                'claim-reconcile',
+                'covered-by-later-main'
               )
             ),
             0

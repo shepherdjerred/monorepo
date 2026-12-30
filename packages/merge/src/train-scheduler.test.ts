@@ -4,6 +4,7 @@ import {
   type MergeTrainStatus,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { describe, expect, test } from "vitest";
+import { coveredMain } from "./train/covered-main.ts";
 import { splitForBisect } from "./train-reassemble.ts";
 import {
   applyTrainOutcome,
@@ -306,6 +307,20 @@ describe("merge train retries and intervention", () => {
         mainPipeline: { ...proof, status: "superseded" },
       }),
     ).toBe(false);
+    expect(
+      trainNeedsAction({
+        state: "merged",
+        mainPipeline: {
+          ...proof,
+          status: "covered-by-later-main",
+          coveredBy: {
+            id: 505,
+            url: "https://woodpecker.sjer.red/repos/1/pipeline/505",
+            commit: "f".repeat(40),
+          },
+        },
+      }),
+    ).toBe(false);
     expect(trainNeedsAction({ state: "merged", mainPipeline: undefined })).toBe(
       false,
     );
@@ -320,6 +335,50 @@ describe("merge train retries and intervention", () => {
     }
     expect(trainNeedsAction({ state: "unknown" })).toBe(true);
     expect(trainNeedsAction({ state: "failed" })).toBe(false);
+
+    const failedTrain = train({
+      state: "merged",
+      terminal: true,
+      needsAction: true,
+      members: [
+        {
+          ...member(1),
+          status: "landed",
+          landedCommits: ["d".repeat(40)],
+        },
+      ],
+      mainPipeline: {
+        ...proof,
+        status: "failed",
+        reason: "Exact main push did not finish successfully (failure)",
+      },
+    });
+    const coveredBy = {
+      id: 505,
+      url: "https://woodpecker.sjer.red/repos/1/pipeline/505",
+      commit: "f".repeat(40),
+    };
+    const covered = coveredMain.markTrainCoveredByLaterMain(
+      failedTrain,
+      coveredBy,
+    );
+    expect(trainNeedsAction(covered)).toBe(false);
+    expect(covered.mainPipeline).toMatchObject({
+      id: 501,
+      status: "covered-by-later-main",
+      coveredBy,
+      reason:
+        "Covered by later green main pipeline #505 (was: Exact main push did not finish successfully (failure))",
+    });
+    expect(() =>
+      coveredMain.markTrainCoveredByLaterMain(
+        {
+          ...failedTrain,
+          members: [{ ...member(1), status: "landed", landedCommits: [] }],
+        },
+        coveredBy,
+      ),
+    ).toThrow("Only a merged train");
   });
 });
 

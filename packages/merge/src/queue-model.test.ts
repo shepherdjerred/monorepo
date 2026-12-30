@@ -10,6 +10,7 @@ import {
   ownerChipSeverity,
   phaseStatus,
   pipelineNumberFromUrl,
+  statusText,
   trainChildrenByParent,
   trainMemberStats,
   trainStateTone,
@@ -103,6 +104,21 @@ test("confirmed landings remain in progress until the exact main proof is availa
   };
   expect(group(superseded)).toBe("finished");
   expect(phaseStatus(superseded, "main")).toBe("done");
+  const covered = {
+    ...merged,
+    mainPipeline: {
+      ...proof,
+      status: "covered-by-later-main" as const,
+      coveredBy: {
+        id: 10,
+        url: "https://ci.example.com/10",
+        commit: "e".repeat(40),
+      },
+    },
+  };
+  expect(group(covered)).toBe("finished");
+  expect(phaseStatus(covered, "main")).toBe("done");
+  expect(statusText(covered)).toBe("On main · covered");
   const success = {
     ...merged,
     mainPipeline: { ...proof, status: "success" as const },

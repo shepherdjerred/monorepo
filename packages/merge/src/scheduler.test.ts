@@ -9,6 +9,7 @@ import {
   candidateGroup,
   claimKind,
   claimSnapshot,
+  markCoveredByLaterMain,
   mutate,
   waitSatisfied,
 } from "./scheduler.ts";
@@ -224,6 +225,20 @@ test("batchNeedsAction clears superseded merged batches while preserving failed,
       mainPipeline: { ...proof, status: "superseded" },
     }),
   ).toBe(false);
+  expect(
+    batchNeedsAction({
+      state: "merged",
+      mainPipeline: {
+        ...proof,
+        status: "covered-by-later-main",
+        coveredBy: {
+          id: 45,
+          url: "https://woodpecker.sjer.red/repos/1/pipeline/45",
+          commit: "e".repeat(40),
+        },
+      },
+    }),
+  ).toBe(false);
   expect(batchNeedsAction({ state: "merged", mainPipeline: undefined })).toBe(
     false,
   );
@@ -239,4 +254,51 @@ test("batchNeedsAction clears superseded merged batches while preserving failed,
   expect(batchNeedsAction({ state: "needs-action" })).toBe(true);
   expect(batchNeedsAction({ state: "unknown" })).toBe(true);
   expect(batchNeedsAction({ state: "landed" })).toBe(false);
+});
+
+test("markCoveredByLaterMain preserves failed mainPipeline evidence and clears needsAction", () => {
+  const failedBatch: MergeStatus = {
+    ...status,
+    state: "merged",
+    terminal: true,
+    needsAction: true,
+    commits: ["d".repeat(40)],
+    mainPipeline: {
+      id: 42,
+      url: "https://woodpecker.sjer.red/repos/1/pipeline/42",
+      urls: ["https://woodpecker.sjer.red/repos/1/pipeline/42"],
+      duplicateCount: 1,
+      status: "failed",
+      reason: "Exact main push did not finish successfully (failure)",
+    },
+  };
+  const coveredBy = {
+    id: 49,
+    url: "https://woodpecker.sjer.red/repos/1/pipeline/49",
+    commit: "e".repeat(40),
+  };
+  const covered = markCoveredByLaterMain(failedBatch, coveredBy);
+  expect(batchNeedsAction(covered)).toBe(false);
+  expect(covered.mainPipeline).toEqual({
+    id: 42,
+    url: "https://woodpecker.sjer.red/repos/1/pipeline/42",
+    urls: ["https://woodpecker.sjer.red/repos/1/pipeline/42"],
+    duplicateCount: 1,
+    status: "covered-by-later-main",
+    reason:
+      "Covered by later green main pipeline #49 (was: Exact main push did not finish successfully (failure))",
+    coveredBy,
+  });
+  expect(() =>
+    markCoveredByLaterMain({ ...failedBatch, commits: [] }, coveredBy),
+  ).toThrow("Only a merged batch");
+  expect(() =>
+    markCoveredByLaterMain(
+      {
+        ...failedBatch,
+        mainPipeline: { ...failedBatch.mainPipeline!, status: "ambiguous" },
+      },
+      coveredBy,
+    ),
+  ).toThrow("Only a merged batch");
 });

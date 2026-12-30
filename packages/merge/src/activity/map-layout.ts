@@ -285,6 +285,8 @@ export function mainEvidence(batch: MergeStatus) {
       return { checks: "Unconfirmed", publish: "Unconfirmed", tone: "warning" };
     case "superseded":
       return { checks: "Superseded", publish: "Unconfirmed", tone: "unknown" };
+    case "covered-by-later-main":
+      return { checks: "Covered", publish: "Covered", tone: "ok" };
     case "pending":
       return { checks: "Pending", publish: "Pending", tone: "info" };
     case undefined:
