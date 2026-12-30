@@ -1,5 +1,6 @@
 import { Registry } from "prom-client";
 import { describe, expect, test } from "vitest";
+import { z } from "zod/v4";
 import type { AlertmanagerAlert } from "#lib/alertmanager.ts";
 import { createFlagInventoryMetrics } from "#observability/metrics-flags.ts";
 import { flagDeployments } from "@shepherdjerred/feature-flags/deployments.ts";
@@ -148,6 +149,17 @@ function absentKeys(): [string, string] {
   return [first.key, second.key];
 }
 
+function skewDeploymentPair() {
+  const antispam = flagDeployments.find(
+    (entry) => entry.id === "antispam/prod",
+  );
+  const golink = flagDeployments.find((entry) => entry.id === "golink/prod");
+  if (antispam === undefined || golink === undefined) {
+    throw new Error("expected antispam/prod and golink/prod deployments");
+  }
+  return { antispam, golink };
+}
+
 describe("Flags server running a different build", () => {
   test("creates the flags the server knows and reports the rest as pending", async () => {
     const [unknown, known] = absentKeys();
@@ -182,6 +194,149 @@ describe("Flags server running a different build", () => {
     ]);
     await expect(run()).rejects.toThrow(/wrong type/);
     expect(fake.store.flag("scout/beta", known)).toBeUndefined();
+  });
+
+  test("skips a deployment omitted from diff during build skew without failing healthy deployments", async () => {
+    const { antispam, golink } = skewDeploymentPair();
+    const fake = buildFlagsService();
+    const registry = new Registry();
+    const metrics = createFlagInventoryMetrics(registry);
+    const postedAlerts: AlertmanagerAlert[] = [];
+    let omitAntispam = true;
+
+    const run = () =>
+      reconcileFlagsInventory({
+        url: "https://flags.example.test",
+        token: "machine-secret",
+        alertmanagerUrl: "https://alertmanager.example.test",
+        deployments: [antispam, golink],
+        upstreamFetch: async (input, init) => {
+          const response = await fake.upstreamFetch(input, init);
+          const url = input instanceof Request ? input.url : input.toString();
+          if (omitAntispam && url.includes("/trpc/diff")) {
+            const DiffEnvelopeSchema = z.object({
+              result: z.object({
+                data: z.object({
+                  deployments: z.array(
+                    z.looseObject({ id: z.string().min(1) }),
+                  ),
+                }),
+              }),
+            });
+            const payload = DiffEnvelopeSchema.parse(await response.json());
+            return Response.json({
+              result: {
+                data: {
+                  deployments: payload.result.data.deployments.filter(
+                    (entry) => entry.id !== antispam.id,
+                  ),
+                },
+              },
+            });
+          }
+          return response;
+        },
+        metrics,
+        postAlerts: (alerts) => {
+          postedAlerts.push(...alerts);
+          return Promise.resolve();
+        },
+      });
+
+    const skewed = await run();
+    expect(skewed.map((entry) => entry.deployment)).toEqual(["golink/prod"]);
+    expect(postedAlerts.map((alert) => alert.labels["deployment"])).toEqual([
+      "golink/prod",
+    ]);
+    const antispamKeys = projectDeploymentFlags(antispam).map(
+      (flag) => flag.key,
+    );
+    expect(antispamKeys.length).toBeGreaterThan(0);
+    const skewedMetrics = await registry.metrics();
+    for (const key of antispamKeys) {
+      expect(skewedMetrics).toContain(
+        `feature_flag_inventory_pending{deployment="antispam/prod",flag="${key}"} 1`,
+      );
+    }
+    expect(skewedMetrics).toContain(
+      'feature_flag_inventory_observed_timestamp_seconds{deployment="golink/prod"}',
+    );
+
+    // Once the Flags server rolls out and includes antispam/prod in diff,
+    // pending series clear and antispam/prod is reconciled normally.
+    omitAntispam = false;
+    postedAlerts.length = 0;
+    const caughtUp = await run();
+    expect(caughtUp.map((entry) => entry.deployment)).toEqual([
+      "antispam/prod",
+      "golink/prod",
+    ]);
+    expect(postedAlerts.map((alert) => alert.labels["deployment"])).toEqual([
+      "antispam/prod",
+      "golink/prod",
+    ]);
+    const caughtUpMetrics = await registry.metrics();
+    for (const key of antispamKeys) {
+      expect(caughtUpMetrics).not.toContain(
+        `feature_flag_inventory_pending{deployment="antispam/prod",flag="${key}"}`,
+      );
+    }
+  });
+
+  test("skips a deployment completely unknown to an older Flags server without failing other deployments", async () => {
+    const { antispam, golink } = skewDeploymentPair();
+    // Seed only non-antispam deployments so createMissing / get return NOT_FOUND ("unknown deployment")
+    const fake = buildFlagsService(
+      driftedDocuments().filter((doc) => doc.id !== antispam.id),
+    );
+    const registry = new Registry();
+    const metrics = createFlagInventoryMetrics(registry);
+    const postedAlerts: AlertmanagerAlert[] = [];
+
+    const results = await reconcileFlagsInventory({
+      url: "https://flags.example.test",
+      token: "machine-secret",
+      alertmanagerUrl: "https://alertmanager.example.test",
+      deployments: [antispam, golink],
+      upstreamFetch: async (input, init) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        if (url.includes("/trpc/diff")) {
+          return Response.json({
+            result: {
+              data: {
+                deployments: [
+                  {
+                    id: golink.id,
+                    revision: fake.store.document(golink.id)?.revision ?? 1,
+                    missing: [],
+                    extra: [],
+                    drift: [],
+                    invalid: [],
+                  },
+                ],
+              },
+            },
+          });
+        }
+        return fake.upstreamFetch(input, init);
+      },
+      metrics,
+      postAlerts: (alerts) => {
+        postedAlerts.push(...alerts);
+        return Promise.resolve();
+      },
+    });
+
+    expect(results.map((entry) => entry.deployment)).toEqual(["golink/prod"]);
+    expect(postedAlerts.map((alert) => alert.labels["deployment"])).toEqual([
+      "golink/prod",
+    ]);
+    const metricsText = await registry.metrics();
+    for (const flag of projectDeploymentFlags(antispam)) {
+      expect(metricsText).toContain(
+        `feature_flag_inventory_pending{deployment="antispam/prod",flag="${flag.key}"} 1`,
+      );
+    }
   });
 });
 

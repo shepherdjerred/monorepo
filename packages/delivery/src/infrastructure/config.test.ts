@@ -1,9 +1,15 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
-import { BootstrapSchema, behaviorConfig } from "./config.ts";
+import { FlagsProvider } from "@shepherdjerred/feature-flags/providers/flags.ts";
+import {
+  BootstrapSchema,
+  DELIVERY_FRESH_SNAPSHOT_MAX_AGE_MS,
+  behaviorConfig,
+  createDeliveryRuntimeFlags,
+} from "./config.ts";
 
 afterEach(async () => {
   await shutdownFeatureFlags();
@@ -73,4 +79,115 @@ test("an attestor identity holds one credential that only reads and attests (X13
     expect(
       parse(credentials({ id: "operator", scopes: ["read", "attest", scope] })),
     ).toBe(false);
+});
+
+test("createDeliveryRuntimeFlags keeps operational reads cached and bounds auth/write snapshot checks", async () => {
+  vi.useFakeTimers();
+  try {
+    let calls = 0;
+    let writesEnabled = true;
+    let operatorLogins = ["operator@example.com"];
+    const provider = new FlagsProvider({
+      url: "https://flags.example.com",
+      deployment: "delivery/prod",
+      pollIntervalSeconds: 300,
+      fetcher: () => {
+        calls++;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          statusText: "OK",
+          headers: { get: () => null },
+          json: () =>
+            Promise.resolve({
+              deployment: "delivery/prod",
+              revision: calls,
+              flags: [
+                {
+                  type: "boolean",
+                  key: "delivery-writes-enabled",
+                  default: writesEnabled,
+                  rollouts: [],
+                },
+                {
+                  type: "variant",
+                  key: "delivery-operator-logins",
+                  value: JSON.stringify(operatorLogins),
+                },
+                {
+                  type: "variant",
+                  key: "delivery-enrichment-sources",
+                  value: JSON.stringify(["woodpecker", "argocd"]),
+                },
+                {
+                  type: "variant",
+                  key: "delivery-executor-concurrency",
+                  value: "8",
+                },
+                {
+                  type: "variant",
+                  key: "delivery-lease-seconds",
+                  value: "900",
+                },
+                {
+                  type: "variant",
+                  key: "delivery-rollback-window-days",
+                  value: "14",
+                },
+                {
+                  type: "boolean",
+                  key: "delivery-self-heal-enabled",
+                  default: true,
+                  rollouts: [],
+                },
+              ],
+            }),
+        });
+      },
+    });
+    await initFeatureFlags({
+      provider,
+      environment: { FEATURE_FLAGS_MODE: "disabled" },
+    });
+    expect(calls).toBe(1);
+
+    const runtime = createDeliveryRuntimeFlags("production");
+
+    // Operational/read flags never issue extra snapshot round-trips even after 60s.
+    await vi.advanceTimersByTimeAsync(60_000);
+    for (let i = 0; i < 10; i++) {
+      await expect(runtime.policy.executorConcurrency()).resolves.toBe(8);
+      await expect(runtime.policy.leaseSeconds()).resolves.toBe(900);
+      await expect(runtime.policy.rollbackWindowDays()).resolves.toBe(14);
+      await expect(runtime.policy.selfHealEnabled()).resolves.toBe(true);
+      await expect(runtime.enabledSources()).resolves.toEqual([
+        "woodpecker",
+        "argocd",
+      ]);
+    }
+    expect(calls).toBe(1);
+
+    // Burst of writesEnabled + operatorLogins triggers ONE refresh after 60s, then reuses it within 5s.
+    for (let i = 0; i < 10; i++) {
+      await expect(runtime.writesEnabled()).resolves.toBe(true);
+      await expect(runtime.operatorLogins()).resolves.toEqual([
+        "operator@example.com",
+      ]);
+    }
+    expect(calls).toBe(2);
+
+    // After 5s, a revocation or write-pause is observed on the next check.
+    writesEnabled = false;
+    operatorLogins = [];
+    await vi.advanceTimersByTimeAsync(DELIVERY_FRESH_SNAPSHOT_MAX_AGE_MS);
+    await expect(runtime.writesEnabled()).resolves.toBe(false);
+    await expect(runtime.operatorLogins()).resolves.toEqual([]);
+    expect(calls).toBe(3);
+
+    // Daily archive reclamation always forces a fresh snapshot check (maxAgeMs = 0).
+    await expect(runtime.policy.reclaimWindowDays()).resolves.toBe(14);
+    expect(calls).toBe(4);
+  } finally {
+    vi.useRealTimers();
+  }
 });

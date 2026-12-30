@@ -4,6 +4,7 @@ import {
   shutdownFeatureFlags,
 } from "@shepherdjerred/feature-flags";
 import { DatabaseProviderRegistry } from "#automation/providers.ts";
+import { MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS } from "#automation/network/bootstrap.ts";
 import { createMediaVariantDecisionClient } from "#automation/variants/decisions.ts";
 import { PrismaAdminApplication } from "#infrastructure/admin-service.ts";
 import { PrismaCapacityAdministration } from "#infrastructure/capacity/service.ts";
@@ -247,6 +248,7 @@ export async function startMediaServer(): Promise<void> {
           const flag = await mediaBehaviorConfig(
             bootstrap.ENVIRONMENT,
             true,
+            MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS,
           ).get("personalDiscordEnabled");
           return flag.value;
         },
@@ -263,7 +265,7 @@ export async function startMediaServer(): Promise<void> {
       ingress: new PrismaPlexEventIngress(database, {
         serverMachineId: bootstrap.PLEX_SERVER_MACHINE_ID,
         permittedSections: async () => {
-          const current = mediaBehaviorConfig(bootstrap.ENVIRONMENT, true);
+          const current = mediaBehaviorConfig(bootstrap.ENVIRONMENT, false);
           const movie = await current.get("permittedMovieSectionId");
           const series = await current.get("permittedTvSectionId");
           return { movie: movie.value, series: series.value };

@@ -64,6 +64,13 @@ export type FlagSourceOptions = {
    */
   readonly requireFreshSnapshot?: boolean;
   /**
+   * Optional freshness window (ms) for `requireFreshSnapshot: true`: if the
+   * provider's last successful snapshot refresh is newer than this bound, reuse
+   * that verified snapshot instead of issuing another network round-trip.
+   * Defaults to `0` (every fresh source issues a live check).
+   */
+  readonly freshSnapshotMaxAgeMs?: number;
+  /**
    * Called when the provider has no authoritative answer. Config resolution
    * still descends to its declared fallback, while consumers that advance a
    * durable cursor can pause until the provider recovers.
@@ -80,9 +87,13 @@ const ManagedSourceKeySchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-async function freshSnapshotOrContractError(): Promise<boolean> {
+async function freshSnapshotOrContractError(
+  maxAgeMs?: number,
+): Promise<boolean> {
   try {
-    return await refreshFlagSnapshot();
+    return await refreshFlagSnapshot(
+      maxAgeMs === undefined ? undefined : { maxAgeMs },
+    );
   } catch {
     const error = new Error("Fresh flag snapshot contract invalid");
     error.name = FATAL_SOURCE_ERROR_NAME;
@@ -154,7 +165,9 @@ export function createFlagConfigSource(
 
       try {
         if (options.requireFreshSnapshot === true) {
-          freshSnapshot ??= freshSnapshotOrContractError();
+          freshSnapshot ??= freshSnapshotOrContractError(
+            options.freshSnapshotMaxAgeMs,
+          );
           if (!(await freshSnapshot)) {
             options.onUnavailable?.(names.flag);
             return undefined;

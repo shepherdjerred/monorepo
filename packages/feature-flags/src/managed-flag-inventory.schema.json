@@ -228,8 +228,13 @@
             "defaultOffExceptions": {
               "type": "array",
               "items": { "$ref": "#/$defs/defaultOffException" }
-            }
+            },
+            "runtimeManaged": { "type": "boolean" }
           }
+        },
+        {
+          "if": { "properties": { "type": { "const": "boolean" } } },
+          "then": { "not": { "required": ["runtimeManaged"] } }
         },
         {
           "if": { "properties": { "type": { "const": "variant" } } },

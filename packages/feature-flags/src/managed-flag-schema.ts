@@ -131,6 +131,7 @@ const ManagedFlagSchema = z.discriminatedUnion("type", [
     ),
     default: z.boolean(),
     defaultOffExceptions: z.array(DefaultOffExceptionSchema).optional(),
+    runtimeManaged: z.never().optional(),
   }),
   z.object({
     ...ManagedFlagMetadataFields,
@@ -138,6 +139,12 @@ const ManagedFlagSchema = z.discriminatedUnion("type", [
     type: z.literal("variant"),
     default: z.string().min(1),
     defaultOffExceptions: z.never().optional(),
+    /**
+     * When true, live operational tuning via Flags UI / `toolkit flags` does
+     * not trigger value-equality drift as long as the key exists, keeps type
+     * `variant`, and satisfies its registered `flagValueSchema(key)`.
+     */
+    runtimeManaged: z.boolean().optional(),
   }),
 ]);
 

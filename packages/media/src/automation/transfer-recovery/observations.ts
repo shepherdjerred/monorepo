@@ -22,12 +22,13 @@ const failedState = (state: string) =>
 async function isolatedFailure(
   context: MediaAutomationContext,
   torrent: TorrentObservation,
+  acquisitionEnabled: () => Promise<boolean>,
   signal?: AbortSignal,
 ) {
   if (
     !failedState(torrent.state) ||
     !hasApplicationSeedingPolicy(torrent) ||
-    !(await context.gates.acquisition()) ||
+    !(await acquisitionEnabled()) ||
     !(await context.qbittorrent.canDownload(signal))
   )
     return false;
@@ -50,18 +51,26 @@ export async function sampleTransfer(
   at: number,
   signal?: AbortSignal,
 ) {
+  let acquisitionCheck: Promise<boolean> | undefined;
+  const acquisitionEnabled = () =>
+    (acquisitionCheck ??= context.gates.acquisition());
   const usable =
     torrent.progress === 1 ||
     !activelyDownloading(torrent.state) ||
     (hasApplicationSeedingPolicy(torrent) &&
-      (await context.gates.acquisition()) &&
+      (await acquisitionEnabled()) &&
       (await context.qbittorrent.canDownload(signal)));
   return {
     at,
     state: usable ? torrent.state : "unavailable",
     progress: torrent.progress,
     size: torrent.size,
-    isolatedFailure: await isolatedFailure(context, torrent, signal),
+    isolatedFailure: await isolatedFailure(
+      context,
+      torrent,
+      acquisitionEnabled,
+      signal,
+    ),
   };
 }
 

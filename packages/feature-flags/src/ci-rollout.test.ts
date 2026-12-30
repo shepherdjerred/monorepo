@@ -5,12 +5,12 @@ import {
   materializeManagedNamespaceEnvironment,
 } from "./managed-flag-inventory.ts";
 
-test("RAM scratch base fallback stays off while woodpecker/prod enables it", () => {
+test("RAM scratch is enabled directly in prod-only woodpecker catalog", () => {
   const declared = managedFlagInventory.flags.find(
     (entry) => entry.key === "woodpecker-ram-scratch-enabled",
   );
   expect(declared).toMatchObject({
-    default: false,
+    default: true,
     rollouts: [],
     rules: [],
     thresholdRollouts: [],
@@ -70,13 +70,13 @@ const promotionTargets = [
   "reddit-mcservers",
 ];
 
-test("promotion fallback remains off with no audience and needs no phantom beta exception", () => {
+test("promotion is enabled directly in prod-only temporal catalog while base settings audience stays empty", () => {
   const enabled = managedFlagInventory.flags.find(
     (flag) => flag.key === "the-storm-promotion-enabled",
   );
   expect(enabled).toMatchObject({
     type: "boolean",
-    default: false,
+    default: true,
     rollouts: [],
     rules: [],
     thresholdRollouts: [],
@@ -104,7 +104,7 @@ test.each(["beta", "prod"])(
       flags.find((flag) => flag.key === "the-storm-promotion-enabled"),
     ).toMatchObject({
       type: "boolean",
-      default: environment === "prod",
+      default: true,
       rollouts: [],
       rules: [],
       thresholdRollouts: [],
@@ -130,13 +130,11 @@ test.each(["beta", "prod"])(
       const overrides = managedFlagInventory.environments.find(
         (entry) => entry.key === "prod",
       )?.overrides;
-      for (const key of [
-        "the-storm-promotion-enabled",
-        "the-storm-promotion-settings",
-      ])
-        expect(
-          overrides?.filter((override) => override.key === key),
-        ).toHaveLength(1);
+      expect(
+        overrides?.filter(
+          (override) => override.key === "the-storm-promotion-settings",
+        ),
+      ).toHaveLength(1);
     }
   },
 );
@@ -150,18 +148,16 @@ test.each([
   ["temporal", "ci-workspace-golden-refresh-enabled"],
   ["temporal", "ci-workspace-golden-ram-enabled"],
 ] as const)(
-  "production enables %s/%s with a complete override",
+  "production enables %s/%s directly without redundant prod overrides",
   (namespace, key) => {
     const declared = managedFlagInventory.flags.find(
       (flag) => flag.key === key,
     );
-    expect(declared?.default).toBe(false);
-    const beta = materializeManagedNamespaceEnvironment(
-      managedFlagInventory,
-      "beta",
-      namespace,
-    ).find((flag) => flag.key === key);
-    expect(beta?.default).toBe(false);
+    expect(declared?.default).toBe(true);
+    const prodOverrides = managedFlagInventory.environments.find(
+      (entry) => entry.key === "prod",
+    )?.overrides;
+    expect(prodOverrides?.some((override) => override.key === key)).toBe(false);
     const prod = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",

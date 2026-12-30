@@ -60,6 +60,7 @@ export const BootstrapSchema = z
 export function mediaBehaviorConfig(
   stage: string,
   requireFreshSnapshot = false,
+  freshSnapshotMaxAgeMs?: number,
 ) {
   return defineConfig({
     definition: {
@@ -165,6 +166,9 @@ export function mediaBehaviorConfig(
     sources: {
       flag: createFlagConfigSource({
         requireFreshSnapshot,
+        ...(freshSnapshotMaxAgeMs === undefined
+          ? {}
+          : { freshSnapshotMaxAgeMs }),
         targetingKey: "media",
         attributes: { stage },
         kinds: {

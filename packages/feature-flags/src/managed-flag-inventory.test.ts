@@ -262,7 +262,7 @@ function verifySportsGlobalProd(): void {
     (flag) => flag.key === "streambot-sports-streaming-enabled",
   );
   if (sports === undefined) throw new Error("Streambot sports flag missing");
-  expect(sports.default).toBe(false);
+  expect(sports.default).toBe(true);
   expect(sports.rollouts).toEqual([]);
   const prod = materializeManagedNamespaceEnvironment(
     managedFlagInventory,
@@ -312,7 +312,7 @@ describe("ManagedFlagInventorySchema", () => {
     verifySportsGlobalProd,
   );
 
-  test("enables Arcade in production while keeping safe base fallbacks", () => {
+  test("enables Arcade globally in arcade/prod without redundant prod overrides", () => {
     const production = materializeManagedNamespaceEnvironment(
       managedFlagInventory,
       "prod",
@@ -330,12 +330,8 @@ describe("ManagedFlagInventorySchema", () => {
       const declared = managedFlagInventory.flags.find(
         ({ key }) => key === flag.key,
       );
-      if (flag.key === "arcade_recordings_enabled") {
-        expect(declared?.default).toBe(true);
-        continue;
-      }
       expect(declared).toMatchObject({
-        default: false,
+        default: true,
         rollouts: [],
       });
     }
@@ -592,6 +588,36 @@ describe("Managed flag inventory validation", () => {
     ).toBe(false);
   });
 
+  test("rejects runtimeManaged on boolean flags and allows it on variant flags", () => {
+    const valid = inventory();
+    const variantFlag = valid.flags[0];
+    if (variantFlag === undefined) throw new Error("test inventory is empty");
+    Object.assign(variantFlag, { runtimeManaged: true });
+    expect(ManagedFlagInventorySchema.safeParse(valid).success).toBe(true);
+
+    const base = inventory();
+    const invalid = {
+      ...base,
+      flags: [
+        ...base.flags,
+        {
+          key: "bool-flag",
+          owner: "test",
+          namespace: "test",
+          source: "test",
+          purpose: "Reject runtimeManaged on booleans.",
+          type: "boolean",
+          default: true,
+          rollouts: [],
+          rules: [],
+          thresholdRollouts: [],
+          runtimeManaged: true,
+        },
+      ],
+    };
+    expect(ManagedFlagInventorySchema.safeParse(invalid).success).toBe(false);
+  });
+
   test("generated flag keys match managed-flag-inventory.json", async () => {
     const { generateFlagTypesSource } =
       await import("../scripts/generate-flag-types.ts");
@@ -604,7 +630,7 @@ describe("Managed flag inventory validation", () => {
 });
 
 describe("The Storm gameplay and IP enforcement rollout", () => {
-  test("activates production gameplay features with safe global defaults", () => {
+  test("activates production gameplay features directly in prod-only the-storm catalog", () => {
     for (const [namespace, keys] of [
       [
         "the-storm",
@@ -622,7 +648,7 @@ describe("The Storm gameplay and IP enforcement rollout", () => {
         });
         expect(
           managedFlagInventory.flags.find((flag) => flag.key === key),
-        ).toMatchObject({ default: false });
+        ).toMatchObject({ default: true });
       }
     }
   });
@@ -656,21 +682,18 @@ describe("The Storm production gameplay rollout", () => {
     ["the-storm-seasonal-events-enabled", "the-storm"],
     ["the-storm-seasonal-presence-enabled", "the-storm"],
     ["the-storm-seasonal-announcements-enabled", "temporal"],
-  ])(
-    "enables %s in production while the fallback stays off",
-    (key, namespace) => {
-      expect(
-        managedFlagInventory.flags.find((flag) => flag.key === key),
-      ).toMatchObject({ default: false, rollouts: [] });
+  ])("enables %s directly in its prod-only catalog", (key, namespace) => {
+    expect(
+      managedFlagInventory.flags.find((flag) => flag.key === key),
+    ).toMatchObject({ default: true, rollouts: [] });
 
-      const prod = materializeManagedNamespaceEnvironment(
-        managedFlagInventory,
-        "prod",
-        namespace,
-      ).find((flag) => flag.key === key);
-      expect(prod).toMatchObject({ default: true, rollouts: [] });
-    },
-  );
+    const prod = materializeManagedNamespaceEnvironment(
+      managedFlagInventory,
+      "prod",
+      namespace,
+    ).find((flag) => flag.key === key);
+    expect(prod).toMatchObject({ default: true, rollouts: [] });
+  });
 });
 
 describe("Red Warfare Search and Destroy rollout", () => {
@@ -729,21 +752,21 @@ describe("Red Warfare Search and Destroy rollout", () => {
     }
   });
 
-  test("opens /snd join in production while the fallback stays off", () => {
+  test("opens /snd join directly in prod-only the-storm catalog", () => {
     const key = "the-storm-snd-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
     ).toMatchObject({
       namespace: "the-storm",
       type: "boolean",
-      default: false,
+      default: true,
       rollouts: [],
     });
 
     verifyRwfEnabledInProd(key);
   });
 
-  test("lets bots talk in production while the fallback stays silent", () => {
+  test("lets bots talk directly in prod-only the-storm catalog", () => {
     const key = "the-storm-sndbots-chat-enabled";
     expect(
       managedFlagInventory.flags.find((flag) => flag.key === key),
@@ -751,7 +774,7 @@ describe("Red Warfare Search and Destroy rollout", () => {
       namespace: "the-storm",
       source: "the-storm-sndbots-chat",
       type: "boolean",
-      default: false,
+      default: true,
       rollouts: [],
     });
 

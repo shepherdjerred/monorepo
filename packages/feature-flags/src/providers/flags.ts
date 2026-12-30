@@ -17,14 +17,16 @@ import {
   type FlagEvaluation,
   type FlagValue,
 } from "@shepherdjerred/feature-flags/evaluate.ts";
-import { FlagsDeploymentSnapshotSchema } from "@shepherdjerred/feature-flags/flags-drift.ts";
 import { toEvaluationInputs } from "@shepherdjerred/feature-flags/providers/evaluation-inputs.ts";
 import {
   createFreshSnapshotGate,
+  isSnapshotWithinMaxAge,
   observeCompletion,
+  parseSnapshotBody,
   settleRefresh,
   SnapshotContractError,
   SnapshotUnavailableError,
+  type FlagsSnapshot,
 } from "@shepherdjerred/feature-flags/providers/snapshot-refresh.ts";
 import {
   createRestSnapshotTransport,
@@ -75,31 +77,6 @@ function notReady<T>(defaultValue: T): ResolutionDetails<T> {
     errorCode: ErrorCode.PROVIDER_NOT_READY,
     errorMessage: "flags provider has not initialized",
   };
-}
-
-type FlagsSnapshot = {
-  readonly revision: number;
-  readonly flags: readonly FlagValue[];
-};
-
-function parseSnapshotBody(
-  raw: unknown,
-  expectedDeployment: string,
-): FlagsSnapshot {
-  const parsed = FlagsDeploymentSnapshotSchema.parse(raw);
-  if (parsed.deployment !== expectedDeployment) {
-    throw new Error(
-      `flags snapshot deployment "${parsed.deployment}" does not match configured deployment "${expectedDeployment}"`,
-    );
-  }
-  const seen = new Set<string>();
-  for (const flag of parsed.flags) {
-    if (seen.has(flag.key)) {
-      throw new Error(`duplicate flag key in snapshot: ${flag.key}`);
-    }
-    seen.add(flag.key);
-  }
-  return { revision: parsed.revision, flags: parsed.flags };
 }
 
 async function fetchSnapshotWithBoundary(input: {
@@ -257,10 +234,17 @@ export class FlagsProvider implements Provider {
       : (Date.now() - this.lastSuccessfulRefreshMs) / 1000;
   }
 
-  /** Opt-in authority check for destructive operations; ordinary reads stay cached. */
-  refreshForEvaluation(): Promise<boolean> {
-    return this.closed || this.snapshot === undefined
-      ? Promise.resolve(false)
+  /** Opt-in authority check for destructive operations; optional `maxAgeMs` reuses a recent refresh. */
+  refreshForEvaluation(options?: {
+    readonly maxAgeMs?: number;
+  }): Promise<boolean> {
+    if (this.closed || this.snapshot === undefined)
+      return Promise.resolve(false);
+    return isSnapshotWithinMaxAge(
+      this.lastSuccessfulRefreshMs,
+      options?.maxAgeMs,
+    )
+      ? Promise.resolve(true)
       : this.checkFreshSnapshot();
   }
 

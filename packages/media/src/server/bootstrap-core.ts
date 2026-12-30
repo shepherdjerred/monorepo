@@ -1,7 +1,10 @@
 import { MediaAuth } from "#application/media-auth.ts";
 import { CredentialCipher } from "#application/security.ts";
 import { createLibraryScanner } from "#automation/library-scan/run.ts";
-import { createGates } from "#automation/network/bootstrap.ts";
+import {
+  MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS,
+  createGates,
+} from "#automation/network/bootstrap.ts";
 import { createOutboxActivities } from "#automation/store.ts";
 import { createMediaWorkflowStarter } from "#automation/temporal-client.ts";
 import { ArtworkDiskCache } from "#infrastructure/artwork/cache.ts";
@@ -130,7 +133,9 @@ export async function buildMediaCore(bootstrap: MediaBootstrap) {
     serverSections,
   );
   const scanLibrary = createLibraryScanner(database, temporal, tmdbClient);
-  const gates = createGates(bootstrap.ENVIRONMENT);
+  const gates = createGates(bootstrap.ENVIRONMENT, {
+    freshSnapshotMaxAgeMs: MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS,
+  });
   const requestGates = {
     afterWrite: () => {
       dispatching ??= dispatchCommittedCommands();

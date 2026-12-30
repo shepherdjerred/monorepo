@@ -1,8 +1,10 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import { z } from "zod/v4";
 import {
   createAlertmanagerPoster,
   type AlertmanagerAlert,
 } from "#lib/alertmanager.ts";
+import { createStructuredLogger } from "#observability/logging.ts";
 import {
   flagInventoryMetrics,
   type createFlagInventoryMetrics,
@@ -33,6 +35,23 @@ export const FLAGS_INVENTORY_SYNC_ACTOR = "temporal-flag-inventory-sync";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_RETIRE_ATTEMPTS = 3;
+const log = createStructuredLogger("activities.flag-inventory-sync");
+
+const UnknownDeploymentErrorDataSchema = z.object({
+  code: z.literal("NOT_FOUND"),
+});
+
+/**
+ * True when the Flags server is running an older build that has neither seeded
+ * nor compiled `deployment` yet (`NOT_FOUND` with message `"unknown deployment"`).
+ */
+function isUnknownDeploymentError(error: unknown): boolean {
+  if (!(error instanceof TRPCClientError)) return false;
+  return (
+    UnknownDeploymentErrorDataSchema.safeParse(error.data).success &&
+    error.message === "unknown deployment"
+  );
+}
 
 export type FlagInventoryResult = FlagDriftAlertInput & {
   readonly revision: number;
@@ -113,9 +132,15 @@ async function retireDeclaredKeys(
   const candidates = retiredKeysForDeployment(deployment);
   if (candidates.length === 0) return [];
   for (let attempt = 0; attempt < MAX_RETIRE_ATTEMPTS; attempt += 1) {
-    const current = await client.deployments.get.query({
-      deployment: deployment.id,
-    });
+    let current;
+    try {
+      current = await client.deployments.get.query({
+        deployment: deployment.id,
+      });
+    } catch (error) {
+      if (isUnknownDeploymentError(error)) return [];
+      throw error;
+    }
     const live = new Set(current.flags.map((flag) => flag.key));
     const present = candidates.filter((key) => live.has(key));
     if (present.length === 0) return [];
@@ -171,7 +196,18 @@ async function createMissingKeys(
       deployment: deployment.id,
       flags: [...flags],
     });
-  let outcome = await create(projected);
+  let outcome;
+  try {
+    outcome = await create(projected);
+  } catch (error) {
+    if (isUnknownDeploymentError(error)) {
+      return {
+        created: [],
+        pending: projected.map((flag) => flag.key),
+      };
+    }
+    throw error;
+  }
   let pending: readonly string[] = [];
   if (
     outcome.kind === "invalid" &&
@@ -242,19 +278,55 @@ export async function reconcileFlagsInventory(
     diff.deployments.map((entry) => [entry.id, entry]),
   );
 
-  const results = await Promise.all(
-    deployments.map(async (deployment) => {
+  const settled = await Promise.all(
+    deployments.map(async (deployment): Promise<FlagInventoryResult | null> => {
+      const creation = createdByDeployment.get(deployment.id);
       const deploymentDiff = diffByDeployment.get(deployment.id);
       if (deploymentDiff === undefined) {
-        throw new Error(
-          `Flags diff response omitted deployment ${deployment.id}`,
+        const pendingFlags =
+          creation !== undefined && creation.pending.length > 0
+            ? creation.pending
+            : projectDeploymentFlags(deployment, managedFlagInventory).map(
+                (flag) => flag.key,
+              );
+        metrics.observePending(deployment, pendingFlags);
+        log(
+          "warning",
+          "Flags diff omitted declared deployment during build skew; skipping",
+          {
+            deployment: deployment.id,
+            pendingFlagCount: pendingFlags.length,
+          },
         );
+        return null;
       }
-      const document = await client.deployments.get.query({
-        deployment: deployment.id,
-      });
+      let document;
+      try {
+        document = await client.deployments.get.query({
+          deployment: deployment.id,
+        });
+      } catch (error) {
+        if (isUnknownDeploymentError(error)) {
+          const pendingFlags =
+            creation !== undefined && creation.pending.length > 0
+              ? creation.pending
+              : projectDeploymentFlags(deployment, managedFlagInventory).map(
+                  (flag) => flag.key,
+                );
+          metrics.observePending(deployment, pendingFlags);
+          log(
+            "warning",
+            "Flags deployment disappeared during build skew; skipping",
+            {
+              deployment: deployment.id,
+              pendingFlagCount: pendingFlags.length,
+            },
+          );
+          return null;
+        }
+        throw error;
+      }
       metrics.observeDeployment(deployment, document.flags, observedTime);
-      const creation = createdByDeployment.get(deployment.id);
       const pendingFlags = creation?.pending ?? [];
       metrics.observePending(deployment, pendingFlags);
       return {
@@ -279,6 +351,7 @@ export async function reconcileFlagsInventory(
       };
     }),
   );
+  const results = settled.flatMap((entry) => (entry === null ? [] : [entry]));
 
   const alertTime = clock();
   const poster =

@@ -41,7 +41,17 @@ export const FilesBootstrapSchema = CommonBootstrapSchema.extend({
   MEDIA_TV_CONTROL_ROOT: z.string().min(1),
 });
 
-export function createGates(stage: string) {
+/**
+ * Bounds sequential fresh-snapshot authority checks in live Media runtimes so
+ * rapid page loops or request bursts share a snapshot verified within 5s while
+ * still failing closed on Flags outage or kill-switch flip.
+ */
+export const MEDIA_GATE_FRESH_SNAPSHOT_MAX_AGE_MS = 5000;
+
+export function createGates(
+  stage: string,
+  options?: { readonly freshSnapshotMaxAgeMs?: number },
+) {
   const read = async (
     key:
       | "requestsEnabled"
@@ -55,9 +65,11 @@ export function createGates(stage: string) {
     requireFreshSnapshot = true,
   ) => {
     // The source shares its freshness check for its lifetime. Scope it to one decision.
-    const result = await mediaBehaviorConfig(stage, requireFreshSnapshot).get(
-      key,
-    );
+    const result = await mediaBehaviorConfig(
+      stage,
+      requireFreshSnapshot,
+      requireFreshSnapshot ? options?.freshSnapshotMaxAgeMs : undefined,
+    ).get(key);
     return result.source === "flag" && result.value;
   };
   return {
@@ -70,7 +82,11 @@ export function createGates(stage: string) {
     capacityObservation: () => read("capacityObservationEnabled"),
     sourceCleanup: () => read("sourceCleanupEnabled"),
     quarantine: () => read("quarantineEnabled"),
+    /** Cached background-polled snapshot for non-destructive sweep filtering. */
+    quarantineStatus: () => read("quarantineEnabled", false),
     purge: () => read("purgeEnabled"),
+    /** Cached background-polled snapshot for non-destructive sweep filtering. */
+    purgeStatus: () => read("purgeEnabled", false),
   };
 }
 

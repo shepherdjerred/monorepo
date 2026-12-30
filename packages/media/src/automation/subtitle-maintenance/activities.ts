@@ -11,7 +11,11 @@ export function subtitleMaintenanceActivitiesV1(
 ): SubtitleMaintenanceActivitiesV1 {
   return {
     async listSubtitleMaintenanceV1({ cursor }) {
-      if (!(await enabled()) || !(await context.gates.acquisition()))
+      const [maintenanceEnabled, acquisitionEnabled] = await Promise.all([
+        enabled(),
+        context.gates.acquisition(),
+      ]);
+      if (!maintenanceEnabled || !acquisitionEnabled)
         return { assetIds: [], nextCursor: null };
       const assets = await context.db.libraryAsset.findMany({
         where: {
@@ -31,7 +35,11 @@ export function subtitleMaintenanceActivitiesV1(
       };
     },
     async prepareSubtitleMaintenanceV1({ assetId, mode }) {
-      if (!(await enabled()) || !(await context.gates.acquisition())) return [];
+      const [maintenanceEnabled, acquisitionEnabled] = await Promise.all([
+        enabled(),
+        context.gates.acquisition(),
+      ]);
+      if (!maintenanceEnabled || !acquisitionEnabled) return [];
       try {
         const resolved = await maintenanceScopeV1(context, assetId);
         return await serializable(context.db, async (tx) => {
