@@ -181,7 +181,10 @@ export function buildSandboxPod(options: SandboxPodOptions): SandboxPod {
     command: [
       "sh",
       "-c",
-      `until [ -f ${STAGING_READY} ]; do sleep 1; done; if [ -d ${STAGING_DIR}/data ]; then cp -R ${STAGING_DIR}/data/. /data/; fi`,
+      'until [ -f "$1" ]; do sleep 1; done; if [ -d "$2/data" ]; then cp -R "$2/data/." /data/; fi',
+      "_",
+      STAGING_READY,
+      STAGING_DIR,
     ],
     resources: {
       requests: { cpu: "50m", memory: "64Mi", "ephemeral-storage": "64Mi" },

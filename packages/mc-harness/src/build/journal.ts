@@ -40,11 +40,10 @@ export class Journal {
   }
 
   static newId(now = new Date()): string {
-    return `apply-${now.getTime().toString(36)}-${Math.floor(
-      Math.random() * 36 ** 4,
-    )
-      .toString(36)
-      .padStart(4, "0")}`;
+    const random = new Uint32Array(1);
+    crypto.getRandomValues(random);
+    const suffix = ((random[0] ?? 0) % 36 ** 4).toString(36).padStart(4, "0");
+    return `apply-${now.getTime().toString(36)}-${suffix}`;
   }
 
   async write(entry: JournalEntry): Promise<void> {

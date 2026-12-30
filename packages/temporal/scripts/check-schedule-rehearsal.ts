@@ -45,13 +45,8 @@ async function run(
   }
 }
 
-async function commandExists(name: string): Promise<boolean> {
-  const proc = Bun.spawn(["sh", "-c", `command -v ${name}`], {
-    stdout: "ignore",
-    stderr: "ignore",
-    windowsHide: true,
-  });
-  return (await proc.exited) === 0;
+function commandExists(name: string): boolean {
+  return Bun.which(name) !== null;
 }
 
 async function writeTrackedFilesManifest(manifestPath: string): Promise<void> {
@@ -99,7 +94,7 @@ async function copyRepoTree(
   dest: string,
   trackedFilesManifest: string,
 ): Promise<void> {
-  if (!(await commandExists("rsync"))) {
+  if (!commandExists("rsync")) {
     throw new Error(
       "rsync is required to copy the repo tree for the rehearsal — install it (brew install rsync).",
     );

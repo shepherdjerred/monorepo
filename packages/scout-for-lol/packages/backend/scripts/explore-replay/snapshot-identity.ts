@@ -1,3 +1,4 @@
+import { Prisma } from "#generated/prisma/client/index.js";
 import { prisma } from "#src/database/index.ts";
 import { REPLAY_WRITABLE_TABLES } from "#src/explore/replay/dataset.ts";
 
@@ -44,9 +45,10 @@ export async function databaseSnapshotId(): Promise<string> {
   }
   const digests = await Promise.all(
     identityTables.map(async (table) => {
-      const rows = await prisma.$queryRawUnsafe<{ digest: string }[]>(
-        `select coalesce(sum(hashtext(t::text)::bigint), 0)::text as digest from "${table}" t`,
-      );
+      const quotedTable = Prisma.raw(`"${table}"`);
+      const rows = await prisma.$queryRaw<{ digest: string }[]>`
+        select coalesce(sum(hashtext(t::text)::bigint), 0)::text as digest from ${quotedTable} t
+      `;
       const digest = rows[0]?.digest;
       if (digest === undefined) {
         throw new Error(`Could not fingerprint ${table}.`);

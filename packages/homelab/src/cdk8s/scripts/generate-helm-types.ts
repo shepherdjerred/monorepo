@@ -186,7 +186,9 @@ async function finalizeGeneratedTypes(
     [
       "sh",
       "-c",
-      `bun x --no-install tsc --noEmit --skipLibCheck --ignoreConfig "${outputDir}"/*.types.ts`,
+      'bun x --no-install tsc --noEmit --skipLibCheck --ignoreConfig "$1"/*.types.ts',
+      "_",
+      outputDir,
     ],
     { stdio: ["inherit", "inherit", "inherit"], windowsHide: true },
   );

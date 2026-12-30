@@ -144,6 +144,8 @@ function buildCustomRuleSettings(
     "custom-rules/prefer-bun-apis": "error",
     "custom-rules/require-ts-extensions": "error",
     "custom-rules/require-windows-hide": "error",
+    // Always on — zero-baseline security gates
+    "custom-rules/no-unsafe-security-patterns": "error",
     // Always on — Zod (`no-redundant-zod-parse` and TypeChecker `zod-schema-naming` run via `oxlint-run`)
     "custom-rules/prefer-zod-validation": "error",
   };

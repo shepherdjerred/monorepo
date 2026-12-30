@@ -244,6 +244,8 @@ export function buildEntryFileCountCommand(
   return [
     "sh",
     "-c",
-    `find ${path.posix.join(target.lakeDir, "builds", buildId, entry)} -type f | wc -l`,
+    'find "$1" -type f | wc -l',
+    "_",
+    path.posix.join(target.lakeDir, "builds", buildId, entry),
   ];
 }

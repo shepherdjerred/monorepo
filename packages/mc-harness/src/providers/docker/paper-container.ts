@@ -235,7 +235,7 @@ export async function seedSandboxContainer(options: {
   }
   if (options.hasMapSource) {
     const config = path.join(options.dir, "config");
-    await mkdir(config, { mode: 0o777 });
+    await mkdir(config, { mode: 0o755 });
     await Bun.write(
       path.join(config, "paper-global.yml"),
       "_version: 31\nproxies:\n  proxy-protocol: true\n",

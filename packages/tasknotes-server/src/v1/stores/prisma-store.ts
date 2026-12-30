@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
+import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
 import type {
   Filter,
   Label,
@@ -164,18 +164,18 @@ export class PrismaFacetStore implements V1.FacetStore {
     if (!this.inTransaction && "$transaction" in this.prisma) {
       return await this.inTx((tx) => tx.runInSavepoint(name, fn));
     }
-    const safeName = sanitizeSavepointName(name);
+    const savepointId = Prisma.raw(sanitizeSavepointName(name));
     this.metrics.pushScope();
-    await this.prisma.$executeRawUnsafe(`SAVEPOINT ${safeName}`);
+    await this.prisma.$executeRaw`SAVEPOINT ${savepointId}`;
     try {
       const result = await fn();
-      await this.prisma.$executeRawUnsafe(`RELEASE SAVEPOINT ${safeName}`);
+      await this.prisma.$executeRaw`RELEASE SAVEPOINT ${savepointId}`;
       this.metrics.commitScope();
       return result;
     } catch (error: unknown) {
       this.metrics.rollbackScope();
-      await this.prisma.$executeRawUnsafe(`ROLLBACK TO SAVEPOINT ${safeName}`);
-      await this.prisma.$executeRawUnsafe(`RELEASE SAVEPOINT ${safeName}`);
+      await this.prisma.$executeRaw`ROLLBACK TO SAVEPOINT ${savepointId}`;
+      await this.prisma.$executeRaw`RELEASE SAVEPOINT ${savepointId}`;
       throw error;
     }
   }

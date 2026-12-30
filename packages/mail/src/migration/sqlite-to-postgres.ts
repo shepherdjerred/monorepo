@@ -233,14 +233,11 @@ async function advanceDeliveryAttemptsSequence(
   tx: Tx,
 ): Promise<void> {
   const highWater = sqliteSequenceHighWater(db, "delivery_attempts");
-  await tx.$executeRawUnsafe(
-    `SELECT setval(
-      pg_get_serial_sequence('delivery_attempts', 'id'),
-      GREATEST(COALESCE((SELECT MAX(id) FROM delivery_attempts), 0), $1::int, 1),
-      GREATEST(COALESCE((SELECT MAX(id) FROM delivery_attempts), 0), $1::int) > 0
-    )`,
-    highWater,
-  );
+  await tx.$executeRaw`SELECT setval(
+    pg_get_serial_sequence('delivery_attempts', 'id'),
+    GREATEST(COALESCE((SELECT MAX(id) FROM delivery_attempts), 0), ${highWater}::int, 1),
+    GREATEST(COALESCE((SELECT MAX(id) FROM delivery_attempts), 0), ${highWater}::int) > 0
+  )`;
 }
 
 /**
@@ -254,9 +251,7 @@ export async function copyMailSqliteToPostgres(
 ): Promise<MailTableCounts> {
   const { db } = snapshot;
   return await prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(
-      "TRUNCATE delivery_attempts, messages, meta RESTART IDENTITY CASCADE",
-    );
+    await tx.$executeRaw`TRUNCATE delivery_attempts, messages, meta RESTART IDENTITY CASCADE`;
     const messages = await copyMessages(db, tx);
     const deliveryAttempts = await copyDeliveryAttempts(db, tx);
     await advanceDeliveryAttemptsSequence(db, tx);

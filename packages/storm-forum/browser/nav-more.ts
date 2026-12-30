@@ -68,7 +68,12 @@ export function startNavMore(): void {
   const more = document.createElement("ul");
   more.className = "p-nav-list stormNavMore";
   more.hidden = true;
-  more.innerHTML = moreMarkup;
+  const parsed = new DOMParser().parseFromString(moreMarkup, "text/html");
+  more.replaceChildren(
+    ...[...parsed.body.childNodes].map((node) =>
+      document.importNode(node, true),
+    ),
+  );
   scroller.after(more);
   const trigger = more.querySelector(".p-navEl-link");
   const menu = more.querySelector(".menu");

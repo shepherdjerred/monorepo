@@ -15,6 +15,7 @@ if (card) {
   let checkedAt = Number(card.dataset["checkedAt"]);
   const staleAfter = Number(card.dataset["staleAfter"]);
   let pending = false;
+  let lastHtml = "";
   let expirationTimer: number | undefined;
   function expire() {
     if (checkedAt > 0 && Date.now() < (checkedAt + staleAfter) * 1000) return;
@@ -60,7 +61,18 @@ if (card) {
         );
       const result = ReplySchema.parse(await response.json());
       // The same-origin XenForo template escapes every value; no remote game HTML is accepted.
-      if (live && live.innerHTML !== result.html) live.innerHTML = result.html;
+      if (live && result.html !== lastHtml) {
+        const parsed = new DOMParser().parseFromString(
+          result.html,
+          "text/html",
+        );
+        live.replaceChildren(
+          ...[...parsed.body.childNodes].map((node) =>
+            document.importNode(node, true),
+          ),
+        );
+        lastHtml = result.html;
+      }
       checkedAt = result.status.checkedAt ?? 0;
     } catch (error) {
       console.warn(

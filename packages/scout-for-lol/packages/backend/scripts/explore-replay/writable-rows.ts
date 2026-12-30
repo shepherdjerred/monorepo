@@ -1,3 +1,4 @@
+import { Prisma } from "#generated/prisma/client/index.js";
 import { prisma } from "#src/database/index.ts";
 import { REPLAY_WRITABLE_TABLES } from "#src/explore/replay/dataset.ts";
 
@@ -20,10 +21,11 @@ import { REPLAY_WRITABLE_TABLES } from "#src/explore/replay/dataset.ts";
 export async function writableRowCounts(): Promise<Record<string, string>> {
   const digests: Record<string, string> = {};
   for (const table of REPLAY_WRITABLE_TABLES) {
-    const rows = await prisma.$queryRawUnsafe<{ digest: string | null }[]>(
-      `select md5(coalesce(string_agg(t.row_text, '|' order by t.row_text), '')) as digest
-         from (select "${table}"::text as row_text from "${table}") t`,
-    );
+    const quotedTable = Prisma.raw(`"${table}"`);
+    const rows = await prisma.$queryRaw<{ digest: string | null }[]>`
+      select md5(coalesce(string_agg(t.row_text, '|' order by t.row_text), '')) as digest
+        from (select ${quotedTable}::text as row_text from ${quotedTable}) t
+    `;
     const digest = rows[0]?.digest;
     if (digest === undefined || digest === null) {
       throw new Error(`Could not fingerprint ${table}.`);

@@ -10,7 +10,7 @@
  * Mismatches name only check identifiers and row keys, never flag values.
  */
 import type { Database } from "bun:sqlite";
-import type { PrismaClient } from "#generated/prisma/client.ts";
+import { Prisma, type PrismaClient } from "#generated/prisma/client.ts";
 import {
   archiveView,
   metadataView,
@@ -113,12 +113,34 @@ async function countPostgresTable(
   prisma: PrismaClient,
   table: FlagsTable,
 ): Promise<number> {
-  const where =
-    table === "store_meta" ? `WHERE name <> '${STORAGE_CUTOVER_KEY}'` : "";
-  const rows = await prisma.$queryRawUnsafe<{ readonly n: number }[]>(
-    `SELECT COUNT(*)::int AS n FROM ${table} ${where}`,
-  );
+  const tableRef = Prisma.raw(table);
+  const rows =
+    table === "store_meta"
+      ? await prisma.$queryRaw<
+          { readonly n: number }[]
+        >`SELECT COUNT(*)::int AS n FROM ${tableRef} WHERE name <> ${STORAGE_CUTOVER_KEY}`
+      : await prisma.$queryRaw<
+          { readonly n: number }[]
+        >`SELECT COUNT(*)::int AS n FROM ${tableRef}`;
   return rows[0]?.n ?? 0;
+}
+
+async function queryPostgresBatch(
+  prisma: PrismaClient,
+  spec: TableSpec,
+  pgColumns: string,
+  offset: number,
+): Promise<Row[]> {
+  const pgCols = Prisma.raw(pgColumns);
+  const pgTable = Prisma.raw(spec.table);
+  const pgOrder = Prisma.raw(spec.pgOrder);
+  return spec.table === "store_meta"
+    ? await prisma.$queryRaw<
+        Row[]
+      >`SELECT ${pgCols} FROM ${pgTable} WHERE name <> ${STORAGE_CUTOVER_KEY} ORDER BY ${pgOrder} LIMIT ${ROW_BATCH} OFFSET ${offset}`
+    : await prisma.$queryRaw<
+        Row[]
+      >`SELECT ${pgCols} FROM ${pgTable} ORDER BY ${pgOrder} LIMIT ${ROW_BATCH} OFFSET ${offset}`;
 }
 
 async function diffTable(
@@ -143,11 +165,7 @@ async function diffTable(
         `SELECT ${sqliteColumns} FROM ${spec.table} ${where} ORDER BY ${spec.sqliteOrder} LIMIT ? OFFSET ?`,
       )
       .all(ROW_BATCH, offset);
-    const right = await prisma.$queryRawUnsafe<Row[]>(
-      `SELECT ${pgColumns} FROM ${spec.table} ${where} ORDER BY ${spec.pgOrder} LIMIT $1 OFFSET $2`,
-      ROW_BATCH,
-      offset,
-    );
+    const right = await queryPostgresBatch(prisma, spec, pgColumns, offset);
     if (left.length === 0 && right.length === 0) {
       return differing;
     }

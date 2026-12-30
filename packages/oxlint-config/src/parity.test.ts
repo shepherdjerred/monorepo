@@ -108,6 +108,43 @@ const STRICT_AND_STYLISTIC_TYPE_CHECKED_RULES = [
   "typescript/use-unknown-in-catch-callback-variable",
 ] as const;
 
+async function runRecommendedOxlint(
+  fileName: string,
+  source: string,
+): Promise<{ exitCode: number; output: string }> {
+  const config = recommended({ typeAware: false });
+  const localRequire = createRequire(import.meta.url);
+  const pkgDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "..",
+  );
+  const oxlintJsBin = path.resolve(
+    path.dirname(localRequire.resolve("oxlint/package.json")),
+    "bin",
+    "oxlint",
+  );
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "oxlint-parity-"));
+  try {
+    const configPath = path.join(tmpDir, ".oxlintrc.json");
+    const targetPath = path.join(tmpDir, fileName);
+    writeFileSync(configPath, JSON.stringify(config));
+    writeFileSync(targetPath, source);
+    const result = await spawnOxlintProcess({
+      oxlintJsBin,
+      oxlintConfigBinDir: path.join(pkgDir, "node_modules", ".bin"),
+      args: ["-c", configPath, targetPath],
+      cwd: tmpDir,
+      mode: "capture",
+    });
+    return {
+      exitCode: result.exitCode,
+      output: `${result.stdout}\n${result.stderr}`,
+    };
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 describe("ESLint parity regression pins", () => {
   it("enables 100% of strictTypeChecked + stylisticTypeChecked TypeScript rules", () => {
     const missing = STRICT_AND_STYLISTIC_TYPE_CHECKED_RULES.filter(
@@ -221,38 +258,53 @@ describe("ESLint parity regression pins", () => {
         ],
       },
     ]);
-    const localRequire = createRequire(import.meta.url);
-    const pkgDir = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
+    const { exitCode, output } = await runRecommendedOxlint(
+      "bad.test.ts",
+      'import { it } from "vitest";\nit("does nothing", () => {\n  1 + 1;\n});\n',
     );
-    const oxlintJsBin = path.resolve(
-      path.dirname(localRequire.resolve("oxlint/package.json")),
-      "bin",
-      "oxlint",
+    expect(exitCode).not.toBe(0);
+    expect(output).toContain("vitest(expect-expect)");
+  });
+});
+
+describe("Zero-baseline security lint gates", () => {
+  it("enables custom-rules/no-unsafe-security-patterns and rejects seeded violations", async () => {
+    const config = recommended({ typeAware: false });
+    expect(config.rules?.["custom-rules/no-unsafe-security-patterns"]).toBe(
+      "error",
     );
-    const tmpDir = mkdtempSync(path.join(os.tmpdir(), "oxlint-expect-expect-"));
-    try {
-      const configPath = path.join(tmpDir, ".oxlintrc.json");
-      const badTestPath = path.join(tmpDir, "bad.test.ts");
-      writeFileSync(configPath, JSON.stringify(config));
-      writeFileSync(
-        badTestPath,
-        'import { it } from "vitest";\nit("does nothing", () => {\n  1 + 1;\n});\n',
-      );
-      const result = await spawnOxlintProcess({
-        oxlintJsBin,
-        oxlintConfigBinDir: path.join(pkgDir, "node_modules", ".bin"),
-        args: ["-c", configPath, badTestPath],
-        cwd: tmpDir,
-        mode: "capture",
-      });
-      expect(result.exitCode).not.toBe(0);
-      expect(`${result.stdout}\n${result.stderr}`).toContain(
-        "vitest(expect-expect)",
-      );
-    } finally {
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
+    const { exitCode, output } = await runRecommendedOxlint(
+      "seeded-unsafe.ts",
+      [
+        "export async function seeded(",
+        "  execSync: (cmd: string) => void,",
+        "  mkdir: (p: string, opts: { mode: number }) => void,",
+        "  prisma: { $queryRawUnsafe: (q: string) => Promise<unknown>; $executeRawUnsafe: (q: string) => Promise<unknown> },",
+        "  el: { innerHTML: string; outerHTML: string },",
+        "  name: string,",
+        "): Promise<void> {",
+        '  execSync("id");',
+        '  const cmd = ["sh", "-c", `echo ${name}`];',
+        '  mkdir("/tmp/x", { mode: 0o777 });',
+        '  await prisma.$queryRawUnsafe("SELECT 1");',
+        '  await prisma.$executeRawUnsafe("DELETE FROM t");',
+        '  el.innerHTML = cmd.join("");',
+        '  el.outerHTML = "";',
+        "}",
+        "",
+      ].join("\n"),
+    );
+    expect(exitCode).not.toBe(0);
+    expect(output).toContain("Do not call execSync()");
+    expect(output).toContain(
+      "Do not interpolate expressions into a shell `-c` command string.",
+    );
+    expect(output).toContain("Do not set `mode: 0o777`");
+    expect(output).toContain("Do not call $queryRawUnsafe() in non-test code.");
+    expect(output).toContain(
+      "Do not call $executeRawUnsafe() in non-test code.",
+    );
+    expect(output).toContain("Do not assign to `.innerHTML`");
+    expect(output).toContain("Do not assign to `.outerHTML`");
   });
 });
