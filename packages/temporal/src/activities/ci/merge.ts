@@ -17,7 +17,7 @@ import type { MergeRelease } from "@shepherdjerred/ops-model/merge-release.ts";
 import type { MergeTrainResult } from "@shepherdjerred/ops-model/merge-train.ts";
 import { z } from "zod";
 import { observeMergeMain } from "./merge-main.ts";
-import type { AncestorChecker } from "./merge-main-coverage.ts";
+import type { AncestorChecker } from "@shepherdjerred/ops-model/merge/main-proof.ts";
 import {
   backfillCoveredMainProofs,
   createGitHubAncestorChecker,

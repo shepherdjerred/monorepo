@@ -17,7 +17,7 @@ import {
 } from "#lib/github-app-token.ts";
 import { z } from "zod";
 import { log } from "#observability/log.ts";
-import type { AncestorChecker } from "./merge-main-coverage.ts";
+import type { AncestorChecker } from "@shepherdjerred/ops-model/merge/main-proof.ts";
 import {
   backfillCoveredTrainMainProofs,
   MERGE_STALE_MAIN_CAPABILITY_HEADER,

@@ -6,7 +6,7 @@ import {
 } from "@shepherdjerred/ops-model/merge.ts";
 import type { MergeTrainStatus } from "@shepherdjerred/ops-model/merge-train.ts";
 import { observeMergeMain } from "./merge-main.ts";
-import type { AncestorChecker } from "./merge-main-coverage.ts";
+import type { AncestorChecker } from "@shepherdjerred/ops-model/merge/main-proof.ts";
 import {
   backfillCoveredMainProofs,
   backfillCoveredTrainMainProofs,
