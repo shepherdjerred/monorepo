@@ -77,7 +77,11 @@ per caller, and `mail_http_request_duration_seconds_count{route="…"}` /
    - `2xx` responses transition the message to `sent` and stamp `sentAt`.
    - `4xx` / transient network errors record `transient_error` and schedule exponential backoff in `retrying` (`nextAttemptAt`) until the max attempt budget is exhausted.
    - `5xx` permanent rejections (or exhausted retries) record `permanent_error`, transition to `failed`, and stamp `failedAt`.
-4. **Manual Recovery & Retention**: Operators inspect full payloads, headers, and SMTP attempt transcripts in the `:7370` console and trigger `POST /api/admin/messages/:id/retry` on `failed` or `retrying` messages to re-queue delivery immediately. Terminal rows older than `retentionDays` are pruned automatically.
+4. **Manual Recovery & Retention**: Operators inspect full payloads, headers, and SMTP attempt transcripts in the `:7370` console and trigger `POST /api/admin/messages/:id/retry` on `failed` or `retrying` messages to re-queue delivery immediately. Terminal (`sent` / `failed`) rows older than `retentionDays` are pruned automatically, and operators can also run bounded sweeps on demand:
+   - **Entry points**: Invoke `POST /api/admin/retention` (REST) or `retention.run` (tRPC) on the `:7370` admin listener; the `:7371` submission API does not expose retention.
+   - **Dry-run preview first**: `dryRun` defaults to `true`, returning `candidateCount`, `sampleIds`, `cutoffIso`, and `hasMore` without deleting rows (`deletedCount: 0`). Pass `dryRun: false` explicitly to delete matching terminal records.
+   - **Bounded batches & window**: `retentionDays` overrides the `mail-settings` default (`30`) within `1..3650`, and `batchSize` bounds each call (default `100`, max `500`). Repeat calls while `hasMore` is `true` to drain a backlog.
+   - **Per-call exclusions**: Supply `excludeIds` (up to `1000` message IDs) to protect specific rows during a sweep. `excludeIds` applies **only to that individual call**, not to subsequent automatic pruning or later manual runs.
 
 ### PostgreSQL Storage, Prisma Migrations, and SQLite Cutover
 
