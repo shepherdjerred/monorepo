@@ -782,5 +782,15 @@
   "home": {
     "kind": "excluded",
     "reason": "Upstream Home Assistant with a first-party offline custom-components sync init container (shell cp/tar only, no application runtime)."
+  },
+  "support": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "support",
+        "source": "packages/support/src/index.ts"
+      }
+    }
   }
 }

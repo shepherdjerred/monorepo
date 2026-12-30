@@ -27,6 +27,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -34,7 +35,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * and the root renders no Argo Application, so nothing deploys. Activating the
  * service is a reviewed change of its own: run `toolkit service activate support`.
  */
-export const SUPPORT_ACTIVE = false;
+export const SUPPORT_ACTIVE = true;
 const ingressName = "support-ingress";
 const ingressIdentityDir = "/var/run/support-ingress";
 
@@ -116,13 +117,7 @@ export function createSupportDeployment(chart: Chart) {
         {
           id: "support-ingress",
           ingressName,
-          // Prepared service: activation declares "support" in
-          // platform-model.json and replaces this with tailnetService("support").
-          host: {
-            host: "support",
-            namespace: "support",
-            exposure: "ingress",
-          },
+          host: tailnetService("support"),
         },
       ],
     },

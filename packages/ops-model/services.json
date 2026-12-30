@@ -34,6 +34,7 @@
     "storm-brain": "storm-brain/prod",
     "storm-forum": "storm-forum/prod",
     "storm-stats": "storm-stats/prod",
+    "support": "support/prod",
     "tasknotes": "tasknotes-server/prod",
     "temporal": "temporal/prod",
     "temporal-workers": "temporal-workers/prod",
@@ -1173,15 +1174,20 @@
       "package": "support",
       "aliases": [],
       "namespaces": ["support"],
-      "argoApps": [],
-      "charts": ["support"],
-      "rootReleaseExclusions": { "support": "inactive" },
+      "argoApps": ["support"],
+      "charts": [],
       "images": ["support"],
       "bootstrapImages": [],
       "bugsinkProjects": ["support"],
       "analyticsSites": [],
       "grafanaDashboards": [],
-      "deploy": []
+      "deploy": [
+        {
+          "name": "prod",
+          "versionKey": "shepherdjerred/support",
+          "argoApp": "support"
+        }
+      ]
     }
   ]
 }

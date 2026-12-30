@@ -32,6 +32,7 @@ export const TRACE_ENTRY_POINTS: ReadonlyMap<string, string> = new Map([
   ["storm-brain", "packages/storm-brain/src/index.ts"],
   ["storm-stats", "packages/storm-stats/src/index.ts"],
   ["streambot", "packages/streambot/src/index.ts"],
+  ["support", "packages/support/src/index.ts"],
   ["tasknotes-server", "packages/tasknotes-server/src/index.ts"],
   ["temporal-worker", "packages/temporal/src/worker.ts"],
   ["test-engine", "packages/test-engine/src/index.ts"],

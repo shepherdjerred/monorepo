@@ -51,11 +51,6 @@
     "project": "mailbox",
     "source": "packages/mailbox/src/index.ts"
   },
-  "packages/support": {
-    "kind": "project",
-    "project": "support",
-    "source": "packages/support/src/server.ts"
-  },
   "packages/media": {
     "kind": "unverified",
     "reason": "Media server and worker Errors wiring is in progress in PR #7348."
