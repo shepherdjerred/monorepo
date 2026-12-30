@@ -4641,7 +4641,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "tailscale/prod/5",
-      "configurationRevisionId": "tailscale/prod/4"
+      "configurationRevisionId": "tailscale/prod/5"
     },
     {
       "id": "cloudflare-tunnel/prod",
