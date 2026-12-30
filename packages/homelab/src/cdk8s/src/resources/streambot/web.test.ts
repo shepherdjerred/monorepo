@@ -33,6 +33,9 @@ describe("Streambot web credential bootstrap", () => {
     expect(yaml).toContain("name: streambot-web");
     expect(yaml).toContain("port: 8080");
     expect(yaml).toContain("key: DISCORD_CLIENT_SECRET");
+    expect(yaml).toContain("name: SUPPORT_STREAMBOT_TOKEN");
+    expect(yaml).toContain("key: password");
+    expect(yaml).toContain("http://support.support.svc.cluster.local:7486");
     expect(yaml).not.toContain("optional: true");
     expect(yaml).toContain("path: /readyz");
     expect(yaml).toContain("path: /healthz");
