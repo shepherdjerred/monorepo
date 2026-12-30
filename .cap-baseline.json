@@ -1333,7 +1333,7 @@
     "packages/scout-for-lol/packages/temporal/src/workflows/durable.test-fixtures.ts": 494,
     "packages/scout-for-lol/packages/temporal/src/workflows/durable.ts": 401,
     "packages/security/src/client/api.ts": 487,
-    "packages/security/src/client/finding-detail-page.tsx": 461,
+    "packages/security/src/client/finding-detail-page.tsx": 457,
     "packages/security/src/client/findings-table.tsx": 456,
     "packages/security/src/client/point-sheet.tsx": 420,
     "packages/security/src/client/settings-page.tsx": 412,

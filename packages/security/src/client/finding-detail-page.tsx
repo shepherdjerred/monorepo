@@ -29,17 +29,20 @@ import {
   type FindingDetail,
   type FindingStatus,
 } from "#shared/contract.ts";
+import type { FindingMentionsResult } from "#shared/finding-ref.ts";
 import { findingDetailQuery, runSecurityMutation } from "#client/api.ts";
 import { ConfirmDeleteDialog } from "#client/dialogs/dialogs.tsx";
 import { FindingFormDialog } from "#client/dialogs/finding-dialogs.tsx";
-import {
-  LearningFormDialog,
-  type LearningInitialValues,
-} from "#client/dialogs/secondary-dialogs.tsx";
+import { LearningFormDialog } from "#client/dialogs/secondary-dialogs.tsx";
 import {
   FindingNotesEditor,
   FindingPointsTable,
+  learningDraftFromFinding,
 } from "#client/finding-detail-sections.tsx";
+import {
+  FindingMentionedInSection,
+  useFindingMentions,
+} from "#client/findings/finding-mentions.tsx";
 import { actorLabel, FINDING_STATUS_LABEL } from "#client/format.ts";
 import { SecurityShellOverlays } from "#client/layout.tsx";
 import { useSecurityStream } from "#client/live.ts";
@@ -65,36 +68,13 @@ import {
 } from "#client/ui.tsx";
 import "./security.css";
 
-function learningDraftFromFinding(
-  finding: FindingDetail,
-): LearningInitialValues {
-  const statusTag =
-    finding.status === "false_positive"
-      ? "false-positive"
-      : finding.status === "accepted_risk"
-        ? "accepted-risk"
-        : finding.category;
-  const bodyLines = [
-    `Derived from **${finding.identifier}** (${FINDING_STATUS_LABEL[finding.status]}).`,
-    "",
-    finding.description.trim() === ""
-      ? finding.impact
-      : finding.description.trim(),
-  ];
-  return {
-    submoduleSlug: finding.submoduleSlug,
-    title: `${finding.identifier}: ${finding.title}`,
-    body: bodyLines.join("\n"),
-    tags: [statusTag, finding.category].filter(
-      (tag, index, list) => tag.length > 0 && list.indexOf(tag) === index,
-    ),
-  };
-}
-
 export function FindingDetailView({
   finding,
   projectSlug,
   repoUrl,
+  mentions,
+  mentionsLoading = false,
+  mentionsError = null,
   onStatusChange,
   statusPending,
   statusError,
@@ -106,6 +86,9 @@ export function FindingDetailView({
   readonly finding: FindingDetail;
   readonly projectSlug: string;
   readonly repoUrl?: string | null | undefined;
+  readonly mentions?: FindingMentionsResult | undefined;
+  readonly mentionsLoading?: boolean;
+  readonly mentionsError?: string | null;
   readonly onStatusChange: (status: FindingStatus) => void;
   readonly statusPending: boolean;
   readonly statusError: string | null;
@@ -280,6 +263,12 @@ export function FindingDetailView({
           points={finding.points}
         />
       </Section>
+
+      <FindingMentionedInSection
+        result={mentions}
+        loading={mentionsLoading}
+        error={mentionsError}
+      />
     </>
   );
 }
@@ -310,6 +299,10 @@ export function FindingDetailPage({
 
   const { submodules, points, actor } = useProjectAuditContext(projectSlug);
   const stream = useSecurityStream(projectSlug, loaded !== null);
+  const { mentions, mentionsLoading, mentionsError } = useFindingMentions(
+    loaded?.identifier ?? findingRef,
+    loaded !== null,
+  );
 
   const handleSaveNotes = async (notes: string): Promise<void> => {
     if (loaded === null) return;
@@ -389,6 +382,9 @@ export function FindingDetailPage({
                   finding={detail}
                   projectSlug={projectSlug}
                   repoUrl={repoUrl}
+                  mentions={mentions}
+                  mentionsLoading={mentionsLoading}
+                  mentionsError={mentionsError}
                   onStatusChange={(next) => {
                     void handleStatusChange(next);
                   }}
