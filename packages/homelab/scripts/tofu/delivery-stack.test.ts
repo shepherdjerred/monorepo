@@ -113,6 +113,37 @@ test("an extracted archive runs the stack at its repository-relative path", asyn
     `-chdir=${path.join("/workspace/stack", TOFU_STACK_ROOT, "cloudflare")}`,
   ]);
 });
+test("the GitHub stack reaches the native plan without scanning retired PR statuses", async () => {
+  vi.stubEnv("SEAWEEDFS_TOFU_STATE_ACCESS_KEY_ID", "fixture-state-access-key");
+  vi.stubEnv("SEAWEEDFS_TOFU_STATE_SECRET_ACCESS_KEY", "fixture-state-secret");
+  vi.stubEnv("TOFU_GITHUB_TOKEN", "fixture-github-provider-token");
+  const fetchSpy = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("Unexpected GitHub preflight request"));
+  const commands: string[][] = [];
+  try {
+    await withDeliveryTofuStack(
+      "github",
+      async (context) => {
+        await context.command(["plan", "-input=false"]);
+      },
+      async (command, environment) => {
+        expect(environment["TF_VAR_github_token"]).toBe(
+          "fixture-github-provider-token",
+        );
+        commands.push(command.slice(2));
+        return { stdout: "", exitCode: 0 };
+      },
+    );
+    expect(commands).toEqual([
+      ["init", "-input=false", "-lockfile=readonly"],
+      ["plan", "-input=false"],
+    ]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
 async function effect() {
   // Only the resolved environment matters here.
 }

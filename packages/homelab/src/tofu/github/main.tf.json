@@ -19,7 +19,7 @@
     "github_issue_label": {
       "scout_support": {
         "color": "0e8a86",
-        "description": "Marks a public Scout for LoL support issue",
+        "description": "Routes a public Scout for LoL issue to Support",
         "name": "scout-support",
         "repository": "${github_repository.monorepo.name}"
       }
