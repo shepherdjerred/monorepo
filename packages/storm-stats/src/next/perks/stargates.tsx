@@ -1,3 +1,5 @@
+import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { StatTiles } from "@shepherdjerred/storm-theme/react";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
@@ -12,7 +14,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
 import { tripCount } from "./in-use.tsx";
-import { ArtSlot, plural } from "./parts.tsx";
+import { plural } from "./parts.tsx";
 
 type Builder = PerkStargatesResponse["builders"][number];
 
@@ -68,13 +70,13 @@ function Content({ data }: { readonly data: PerkStargatesResponse }) {
               key: "gates",
               label: "Stargates",
               value: total,
-              icon: <ArtSlot />,
+              icon: <Picture file={iconFile("stargate")} size={32} />,
             },
             {
               key: "trips",
               label: "trips between worlds, last 7 days",
               value: tripCount(data),
-              icon: <ArtSlot />,
+              icon: <Picture file={itemPictureFile("compass")} size={32} />,
             },
             {
               key: "mechanics",
@@ -83,7 +85,7 @@ function Content({ data }: { readonly data: PerkStargatesResponse }) {
                   ? "player with Mechanic"
                   : "players with Mechanic",
               value: mechanics,
-              icon: <ArtSlot />,
+              icon: <Picture file={iconFile("mechanic")} size={32} />,
             },
           ]}
         />

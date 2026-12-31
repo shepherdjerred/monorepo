@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import {
   SideNavLayout,
@@ -10,12 +11,16 @@ import { perksSections } from "./sections.ts";
 import "./perks.css";
 
 const GROUPS: readonly SideGroup[] = [
-  sectionGroup("/perks", perksSections),
+  sectionGroup("/perks", perksSections, {
+    label: "Everything",
+    picture: itemPictureFile("nether_star"),
+  }),
   {
     label: "Tracks",
     links: TRACKS_CATALOG.tracks.map(({ id, name }) => ({
       href: `/perks/${id}`,
       label: name,
+      picture: iconFile(id),
     })),
   },
 ];

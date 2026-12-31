@@ -1,3 +1,5 @@
+import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { Panel, StatTiles } from "@shepherdjerred/storm-theme/react";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
@@ -12,7 +14,6 @@ import {
   type PerkUsageResponse,
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
-import { ArtSlot } from "./parts.tsx";
 
 type Row = { readonly label: string; readonly value: number };
 
@@ -127,14 +128,14 @@ export function InUseSummary() {
                   key: "gates",
                   label: "Stargates",
                   value: data.total.toLocaleString("en-US"),
-                  icon: <ArtSlot />,
+                  icon: <Picture file={iconFile("stargate")} size={32} />,
                   href: "/perks#stargates",
                 },
                 {
                   key: "trips",
                   label: "gate trips between worlds, last 7 days",
                   value: tripCount(data).toLocaleString("en-US"),
-                  icon: <ArtSlot />,
+                  icon: <Picture file={itemPictureFile("compass")} size={32} />,
                   href: "/perks#stargates",
                 },
               ]}

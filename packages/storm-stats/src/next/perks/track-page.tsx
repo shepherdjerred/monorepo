@@ -1,5 +1,7 @@
 import { Loaded } from "@shepherdjerred/loaded";
+import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
 import { Panel, StatTiles } from "@shepherdjerred/storm-theme/react";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
@@ -9,10 +11,14 @@ import {
   PerkTracksResponseSchema,
   type TrackHolder,
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
+import {
+  PERK_PICTURES,
+  perkPicture,
+} from "@shepherdjerred/storm-stats/shared/next/perks/pictures.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
 import type { TrackDefinition } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog-schema.ts";
 import { InUse } from "./in-use.tsx";
-import { ArtSlot, plural, TrackColors, trackPaint } from "./parts.tsx";
+import { plural, TrackColors, trackPaint } from "./parts.tsx";
 
 const { numerals } = TRACKS_CATALOG;
 const HEADS_SHOWN = 6;
@@ -79,7 +85,13 @@ function Levels({
               <ul className="statsUnlocks">
                 {unlocks.map((unlock) => (
                   <li className="statsUnlock" key={unlock}>
-                    <ArtSlot />
+                    <Picture
+                      file={itemPictureFile(
+                        perkPicture(PERK_PICTURES.unlocks, unlock),
+                      )}
+                      size={32}
+                      slot
+                    />
                     {unlock}
                   </li>
                 ))}
@@ -111,7 +123,7 @@ export function TrackPage({ track }: { readonly track: TrackDefinition }) {
                   value: data.players.filter(
                     ({ levels }) => levels[track.id] > 0,
                   ).length,
-                  icon: <ArtSlot />,
+                  icon: <Picture file={iconFile(track.id)} size={32} />,
                 },
                 {
                   key: "first",
@@ -119,13 +131,13 @@ export function TrackPage({ track }: { readonly track: TrackDefinition }) {
                   value: data.players.filter(
                     ({ primary }) => primary === track.id,
                   ).length,
-                  icon: <ArtSlot />,
+                  icon: <Picture file={itemPictureFile("compass")} size={32} />,
                 },
                 {
                   key: "price",
                   label: "crystals for all five levels, bought first",
                   value: allLevels.toLocaleString("en-US"),
-                  icon: <ArtSlot />,
+                  icon: <Picture file={iconFile("crystal")} size={32} />,
                 },
               ]}
             />

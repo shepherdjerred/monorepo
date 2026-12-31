@@ -22,11 +22,6 @@ export function TrackColors({ children }: { readonly children: ReactNode }) {
   return <div className="statsChart statsPerksColors">{children}</div>;
 }
 
-/** Where a track's, level's or unlock's picture goes. */
-export function ArtSlot() {
-  return <span className="stormSlot" aria-hidden="true" />;
-}
-
 /** A level out of five as filled marks. */
 export function Pips({
   track,

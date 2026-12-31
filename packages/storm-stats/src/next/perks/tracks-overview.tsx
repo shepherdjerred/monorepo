@@ -1,3 +1,4 @@
+import { iconFile } from "@shepherdjerred/storm-theme/art";
 import {
   BarList,
   DataTable,
@@ -5,6 +6,7 @@ import {
 } from "@shepherdjerred/storm-theme/react";
 import { ColumnChart } from "@shepherdjerred/storm-stats/next/ui/charts/column-chart.tsx";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { MAX_TRACK_LEVEL } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -13,7 +15,7 @@ import type {
   TrackHolder,
 } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
-import { ArtSlot, Pips, plural, TrackColors, trackPaint } from "./parts.tsx";
+import { Pips, plural, TrackColors, trackPaint } from "./parts.tsx";
 
 const { numerals, tracks: TRACKS } = TRACKS_CATALOG;
 
@@ -26,7 +28,7 @@ function TrackCards({ players }: { readonly players: readonly TrackHolder[] }) {
         return (
           <li key={id}>
             <SiteLink href={`/perks/${id}`}>
-              <ArtSlot />
+              <Picture file={iconFile(id)} size={32} slot />
               <span className="statsTrackText">
                 <b>{name}</b>
                 <span className="stormMuted">
