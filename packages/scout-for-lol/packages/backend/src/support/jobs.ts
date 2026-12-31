@@ -7,7 +7,10 @@ import { currentScoutTemporalSupervisor } from "#src/temporal/runtime.ts";
 import type { SupportJob } from "#generated/prisma/client/index.js";
 import { sendDM, type DmStatus } from "#src/discord/utils/dm.ts";
 import { deliverSupportReply } from "#src/lib/discord/support-reply.ts";
-import { getFeedbackUrl } from "#src/discord/utils/feedback.ts";
+import {
+  getFeedbackUrl,
+  supportReplyText,
+} from "#src/discord/utils/feedback.ts";
 import {
   archiveScreenshot,
   deleteScreenshotObject,
@@ -121,9 +124,7 @@ async function supportNotificationText(
     where: { id: reply.id },
     data: { deliveryStatus: "SENDING" },
   });
-  return reply.body.length <= 1600
-    ? `Scout team replied:\n\n${reply.body}\n\nView your conversation: ${getFeedbackUrl()}`
-    : `Scout team replied. Read the full reply in your private conversation: ${getFeedbackUrl()}`;
+  return supportReplyText(reply.body);
 }
 
 async function recordSupportDelivery(

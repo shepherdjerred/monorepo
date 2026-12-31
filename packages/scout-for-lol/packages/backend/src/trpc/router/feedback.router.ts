@@ -7,22 +7,40 @@ import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { feedbackSubmittedTotal } from "#src/metrics/platform/web.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import {
-  acceptSupportMessage,
-  ConversationCursorSchema,
   deleteSupportConversation,
-  lockSupportSender,
   readConversation,
   SupportMessageSchema,
 } from "#src/support/conversations.ts";
+import { lockSupportSender } from "#src/support/sender-throttle.ts";
 import {
   ScreenshotUploadSchema,
   queueScreenshotDeletion,
   uploadScreenshot,
 } from "#src/support/screenshots.ts";
 import { wakeSupportJobs } from "#src/support/jobs.ts";
+import {
+  scoutSupportIntakeMode,
+  scoutSupportHistoryMode,
+  submitScoutSupportMessage,
+} from "#src/support/intake.ts";
+import {
+  removeCentralScreenshot,
+  retryCentralScreenshot,
+  uploadCentralScreenshot,
+} from "#src/support/central-attachments.ts";
+import {
+  centralUnread,
+  deleteCentralConversation,
+  markCentralConversationRead,
+  readCentralConversation,
+  ScoutPortalCursorSchema,
+  staleConversation,
+} from "#src/support/central-conversation.ts";
 
 export const feedbackRouter = router({
   unread: webProcedure.query(async ({ ctx }) => {
+    if ((await scoutSupportHistoryMode()) === "central")
+      return centralUnread(ctx.user.discordId);
     const conversation = await prisma.supportConversation.findUnique({
       where: { discordId: ctx.user.discordId },
     });
@@ -79,7 +97,7 @@ export const feedbackRouter = router({
       ),
     )
     .mutation(async ({ ctx, input }) => {
-      const saved = await acceptSupportMessage({
+      const saved = await submitScoutSupportMessage({
         discordId: ctx.user.discordId,
         username: ctx.user.discordUsername,
         body: input.body,
@@ -94,22 +112,28 @@ export const feedbackRouter = router({
         },
         ...(input.rating === undefined ? {} : { rating: input.rating }),
       });
-      if (saved.inserted)
-        feedbackSubmittedTotal.inc({
-          rated: input.rating === undefined ? "no" : "yes",
-        });
-      await wakeSupportJobs();
+      if (saved.mode === "legacy") {
+        if (saved.inserted)
+          feedbackSubmittedTotal.inc({
+            rated: input.rating === undefined ? "no" : "yes",
+          });
+        await wakeSupportJobs();
+      }
       return { id: saved.id, conversationId: saved.conversationId };
     }),
   conversation: webProcedure
-    .input(z.object({ cursor: ConversationCursorSchema.optional() }).optional())
+    .input(z.object({ cursor: ScoutPortalCursorSchema.optional() }).optional())
     .query(async ({ ctx, input }) => {
+      if ((await scoutSupportHistoryMode()) === "central")
+        return readCentralConversation(ctx.user.discordId, input?.cursor);
+      if (input?.cursor?.supportCaseId !== undefined) throw staleConversation();
       const conversation = await prisma.supportConversation.findUnique({
         where: { discordId: ctx.user.discordId },
       });
       if (conversation === null)
         return {
           conversation: null,
+          muted: false,
           messages: [],
           drafts: [],
           nextCursor: null,
@@ -126,13 +150,21 @@ export const feedbackRouter = router({
           muted: conversation.muted,
           userReadAt: conversation.userReadAt,
         },
+        muted: conversation.muted,
         drafts,
         ...(await readConversation(conversation.id, input?.cursor)),
       };
     }),
   markRead: webMutationProcedure
-    .input(z.object({ messageId: z.number().int().positive() }))
+    .input(
+      z.object({ messageId: z.union([z.number().int().positive(), z.uuid()]) }),
+    )
     .mutation(async ({ ctx, input }) => {
+      if ((await scoutSupportHistoryMode()) === "central") {
+        if (typeof input.messageId !== "string") throw staleConversation();
+        return markCentralConversationRead(ctx.user.discordId, input.messageId);
+      }
+      if (typeof input.messageId !== "number") throw staleConversation();
       const message = await prisma.feedback.findFirst({
         where: { id: input.messageId, discordId: ctx.user.discordId },
       });
@@ -165,11 +197,15 @@ export const feedbackRouter = router({
           code: "PRECONDITION_FAILED",
           message: "Screenshot uploads are not available yet.",
         });
+      if ((await scoutSupportIntakeMode()) === "central")
+        return await uploadCentralScreenshot(ctx.user.discordId, input);
       return await uploadScreenshot(ctx.user.discordId, input);
     }),
   retryScreenshot: webMutationProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
+      if ((await scoutSupportIntakeMode()) === "central")
+        return await retryCentralScreenshot(ctx.user.discordId, input.id);
       const file = await prisma.supportAttachment.findFirst({
         where: {
           id: input.id,
@@ -204,6 +240,8 @@ export const feedbackRouter = router({
   removeScreenshot: webMutationProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
+      if ((await scoutSupportIntakeMode()) === "central")
+        return await removeCentralScreenshot(ctx.user.discordId, input.id);
       const result = await prisma.$transaction(async (tx) => {
         await lockSupportSender(tx, ctx.user.discordId);
         const file = await tx.supportAttachment.findUnique({
@@ -227,6 +265,8 @@ export const feedbackRouter = router({
   deleteConversation: webMutationProcedure
     .input(z.object({ confirmation: z.literal("DELETE") }))
     .mutation(async ({ ctx }) => {
+      if ((await scoutSupportHistoryMode()) === "central")
+        return deleteCentralConversation(ctx.user.discordId);
       const conversation = await prisma.supportConversation.findUnique({
         where: { discordId: ctx.user.discordId },
       });

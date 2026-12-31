@@ -52,6 +52,23 @@ export const DiscordScreenshotSchema = z.object({
 
 const s3 = createS3Client();
 
+export async function storeScreenshotObject(
+  objectKey: string,
+  bytes: Uint8Array,
+  contentType: string,
+  signal: AbortSignal,
+): Promise<void> {
+  await s3.send(
+    new PutObjectCommand({
+      Bucket: bucket(),
+      Key: objectKey,
+      Body: bytes,
+      ContentType: contentType,
+    }),
+    { abortSignal: signal },
+  );
+}
+
 export async function queueScreenshotDeletion(
   tx: Db,
   file: { id: string; objectKey: string },
@@ -205,14 +222,11 @@ export async function uploadScreenshot(
           message: "Upload timed out. Please retry.",
         });
       const objectKey = file.objectKey;
-      await s3.send(
-        new PutObjectCommand({
-          Bucket: bucket(),
-          Key: objectKey,
-          Body: bytes,
-          ContentType: input.contentType,
-        }),
-        { abortSignal: AbortSignal.timeout(remaining) },
+      await storeScreenshotObject(
+        objectKey,
+        bytes,
+        input.contentType,
+        AbortSignal.timeout(remaining),
       );
       await tx.supportAttachment.update({
         where: { id: input.id },
@@ -283,14 +297,11 @@ export async function archiveScreenshot(id: string): Promise<void> {
       const signal = AbortSignal.timeout(remaining);
       const bytes = await readDiscordImage(file.sourceUrl, signal);
       validateScreenshot(bytes, file.contentType);
-      await s3.send(
-        new PutObjectCommand({
-          Bucket: bucket(),
-          Key: file.objectKey,
-          Body: bytes,
-          ContentType: file.contentType,
-        }),
-        { abortSignal: signal },
+      await storeScreenshotObject(
+        file.objectKey,
+        bytes,
+        file.contentType,
+        signal,
       );
       await tx.supportAttachment.update({
         where: { id },
@@ -318,8 +329,11 @@ export async function readScreenshot(objectKey: string): Promise<Uint8Array> {
     "Stored screenshot exceeds size limit",
   );
 }
-export async function deleteScreenshotObject(objectKey: string): Promise<void> {
+export async function deleteScreenshotObject(
+  objectKey: string,
+  signal = AbortSignal.timeout(20_000),
+): Promise<void> {
   await s3.send(new DeleteObjectCommand({ Bucket: bucket(), Key: objectKey }), {
-    abortSignal: AbortSignal.timeout(20_000),
+    abortSignal: signal,
   });
 }

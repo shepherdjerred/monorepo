@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "#prisma/client.ts";
 import {
   caseId,
   type AdapterScope,
+  type DeliveryCheckSchema,
   type DeliveryClaimSchema,
   type DeliveryWork,
   type DeliveryUpdateSchema,
@@ -121,6 +122,24 @@ export async function claimDelivery(
     }
     throw error;
   }
+}
+
+export async function checkDelivery(
+  db: PrismaClient,
+  input: z.output<typeof DeliveryCheckSchema>,
+): Promise<boolean> {
+  const current = await db.supportDelivery.findFirst({
+    where: {
+      ...deliveryScope(input),
+      id: input.id,
+      attemptId: input.attemptId,
+      state: "sending",
+      // Leave enough of the lease for the bounded Scout send.
+      claimedAt: { gt: new Date(Date.now() - claimTimeoutMs + 30_000) },
+    },
+    select: { id: true },
+  });
+  return current !== null;
 }
 
 async function settleDelivery(

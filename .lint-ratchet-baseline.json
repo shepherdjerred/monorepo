@@ -62,7 +62,6 @@
     "packages/scout-for-lol/packages/backend/src/reports/schedule/scheduler.ts": 1,
     "packages/scout-for-lol/packages/backend/src/reports/schedule/temporal-labels.ts": 1,
     "packages/scout-for-lol/packages/backend/src/scout-client/desktop/coach-speech.ts": 4,
-    "packages/scout-for-lol/packages/backend/src/support/conversations.ts": 1,
     "packages/scout-for-lol/packages/backend/src/testing/postgres-server.ts": 6,
     "packages/scout-for-lol/packages/backend/src/testing/test-database-owner.ts": 16,
     "packages/scout-for-lol/packages/backend/src/utils/champion.ts": 3,

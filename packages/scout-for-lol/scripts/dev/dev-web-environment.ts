@@ -32,6 +32,7 @@ export const DEFAULT_STATIC_FLAG_OVERRIDES = {
   initial_match_history_import_enabled: true,
   scout_operations_console_enabled: true,
   scout_support_conversations_enabled: false,
+  scout_support_central_intake_enabled: false,
   "scout-consumer-player-profiles-enabled": true,
   // Local dev sets TELEMETRY_ENABLED=false; connected-runtime refuses call-graph tracing without telemetry.
   "scout-temporal-call-graph-tracing": false,

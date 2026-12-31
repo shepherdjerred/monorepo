@@ -64,10 +64,13 @@ afterAll(async () => {
   await dropTestDatabase(db, trpc.dbPath);
 });
 async function submit(body = "Please help.") {
-  return await user.feedback.submit({
+  const receipt = await user.feedback.submit({
     body,
     submissionId: crypto.randomUUID(),
   });
+  if (typeof receipt.id !== "number")
+    throw new TypeError("Expected a legacy feedback receipt");
+  return { id: receipt.id, conversationId: receipt.conversationId };
 }
 
 test("draft screenshot conversations stay out of the operator inbox", async () => {
@@ -87,6 +90,28 @@ test("draft screenshot conversations stay out of the operator inbox", async () =
   const active = await operator.operations.inbox.list({ needsReplyOnly: true });
   expect(active.conversations).toHaveLength(1);
   expect(active.needsReplyCount).toBe(1);
+});
+
+test("frozen Scout history stays behind Support during a writer pause", async () => {
+  const saved = await submit("Synthetic history copied to Support");
+  await db.supportJob.updateMany({ data: { status: "SENT" } });
+  const legacy = await user.feedback.conversation();
+  expect(legacy.messages).toHaveLength(1);
+  await db.$queryRaw`SELECT scout_set_legacy_support_write_freeze(TRUE)`;
+  try {
+    await expect(operator.operations.inbox.availability()).resolves.toEqual({
+      available: false,
+      unreadCount: 0,
+    });
+    await expect(
+      operator.operations.inbox.detail({ id: saved.conversationId }),
+    ).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    await expect(user.feedback.conversation()).rejects.toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+    });
+  } finally {
+    await db.$queryRaw`SELECT scout_set_legacy_support_write_freeze(FALSE)`;
+  }
 });
 
 test("read cursors never regress and do not swallow messages with equal timestamps", async () => {

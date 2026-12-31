@@ -2732,6 +2732,7 @@
         "@shepherdjerred/llm-models": "workspace:*",
         "@shepherdjerred/llm-observability": "workspace:*",
         "@shepherdjerred/llm-runtime": "workspace:*",
+        "@shepherdjerred/ops-clients": "workspace:*",
         "@shepherdjerred/temporal-observability": "workspace:*",
         "@shepherdjerred/text": "workspace:*",
         "@shepherdjerred/voice-assistant": "workspace:*",
@@ -2758,7 +2759,6 @@
       },
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
-        "@shepherdjerred/oxlint-config": "workspace:*",
         "@shepherdjerred/test-postgres": "workspace:*",
         "@types/node": "^26.1.1",
         "@vitest/coverage-istanbul": "5.1.2",

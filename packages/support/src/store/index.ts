@@ -10,6 +10,7 @@ import {
   type CaseDetail,
   type CaseEvents,
   type CasePage,
+  type DeliveryCheckSchema,
   type DeliveryClaimSchema,
   type DeliveryUpdateSchema,
   type Environment,
@@ -37,7 +38,7 @@ import {
   summarize,
 } from "./case-records.ts";
 import { CaseWrites } from "./case-writes.ts";
-import { claimDelivery, updateDelivery } from "./delivery.ts";
+import { checkDelivery, claimDelivery, updateDelivery } from "./delivery.ts";
 import { ingest, requesterGet, requesterList } from "./inbound.ts";
 import { SupportStoreError } from "./primitives.ts";
 import {
@@ -308,6 +309,9 @@ export class SupportStore extends CaseWrites {
   }
   claimDelivery(input: z.output<typeof DeliveryClaimSchema>) {
     return claimDelivery(this.db, input);
+  }
+  checkDelivery(input: z.output<typeof DeliveryCheckSchema>) {
+    return checkDelivery(this.db, input);
   }
   updateDelivery(input: z.output<typeof DeliveryUpdateSchema>) {
     return updateDelivery(this.db, input);

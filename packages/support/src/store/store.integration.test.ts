@@ -1034,6 +1034,14 @@ test("rejects stale approvals and only sends the operator's reviewed text", asyn
     conversationId: report.conversationId,
   });
   if (delivery === null) throw new Error("Expected a queued Discord delivery");
+  const attempt = { ...scout, id: delivery.id, attemptId: delivery.attemptId };
+  await expect(store.checkDelivery(attempt)).resolves.toBe(true);
+  await expect(
+    store.checkDelivery({ ...attempt, environment: "beta" }),
+  ).resolves.toBe(false);
+  await expect(
+    store.checkDelivery({ ...attempt, attemptId: crypto.randomUUID() }),
+  ).resolves.toBe(false);
   expect(await store.claimDelivery(claim)).toEqual(delivery);
   expect(
     await store.claimDelivery({ ...claim, requestId: crypto.randomUUID() }),
@@ -1052,6 +1060,7 @@ test("rejects stale approvals and only sends the operator's reviewed text", asyn
     attemptId: delivery.attemptId,
     state: "failed",
   });
+  await expect(store.checkDelivery(attempt)).resolves.toBe(false);
   expect(await store.get(operator, ticket)).toMatchObject({
     state: "needs-reply",
     deliveryProblem: true,

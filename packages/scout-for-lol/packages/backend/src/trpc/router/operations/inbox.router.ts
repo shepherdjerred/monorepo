@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { prisma } from "#src/database/index.ts";
-import { router } from "#src/trpc/trpc.ts";
+import { middleware, router } from "#src/trpc/trpc.ts";
 import {
   operatorMutationProcedure,
   operatorProcedure,
@@ -9,17 +9,32 @@ import {
 import {
   ConversationCursorSchema,
   deleteSupportConversation,
-  lockSupportSender,
   readConversation,
 } from "#src/support/conversations.ts";
 import { wakeSupportJobs } from "#src/support/jobs.ts";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import { supportStats } from "#src/support/measurement.ts";
+import {
+  lockSupportSender,
+  scoutLegacySupportFrozen,
+} from "#src/support/sender-throttle.ts";
 
 const ConversationIdSchema = z.object({ id: z.uuid() });
+const requireLegacyInbox = middleware(async ({ next }) => {
+  if (await scoutLegacySupportFrozen(prisma))
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "The Scout inbox is frozen. Open the first-party Support inbox.",
+    });
+  return await next();
+});
+const legacyOperatorProcedure = operatorProcedure.use(requireLegacyInbox);
+const legacyOperatorMutationProcedure =
+  operatorMutationProcedure.use(requireLegacyInbox);
+
 export const inboxRouter = router({
-  stats: operatorProcedure.query(supportStats),
-  storageFailures: operatorProcedure.query(
+  stats: legacyOperatorProcedure.query(supportStats),
+  storageFailures: legacyOperatorProcedure.query(
     async () =>
       await prisma.supportJob.findMany({
         where: { kind: { in: ["ARCHIVE", "DELETE_OBJECT"] }, status: "FAILED" },
@@ -34,13 +49,17 @@ export const inboxRouter = router({
         take: 100,
       }),
   ),
-  availability: operatorProcedure.query(async () => ({
-    available: true,
-    unreadCount: await prisma.supportConversation.count({
-      where: { messages: { some: { direction: "INBOUND", readAt: null } } },
-    }),
-  })),
-  list: operatorProcedure
+  availability: operatorProcedure.query(async () => {
+    if (await scoutLegacySupportFrozen(prisma))
+      return { available: false, unreadCount: 0 };
+    return {
+      available: true,
+      unreadCount: await prisma.supportConversation.count({
+        where: { messages: { some: { direction: "INBOUND", readAt: null } } },
+      }),
+    };
+  }),
+  list: legacyOperatorProcedure
     .input(
       z.object({
         unreadOnly: z.boolean().default(false),
@@ -119,7 +138,7 @@ export const inboxRouter = router({
             : undefined,
       };
     }),
-  detail: operatorProcedure
+  detail: legacyOperatorProcedure
     .input(
       ConversationIdSchema.extend({
         cursor: ConversationCursorSchema.optional(),
@@ -147,7 +166,7 @@ export const inboxRouter = router({
         ...(await readConversation(input.id, input.cursor)),
       };
     }),
-  markRead: operatorMutationProcedure
+  markRead: legacyOperatorMutationProcedure
     .input(
       ConversationIdSchema.extend({ messageId: z.number().int().positive() }),
     )
@@ -172,7 +191,7 @@ export const inboxRouter = router({
       });
       return { read: true };
     }),
-  update: operatorMutationProcedure
+  update: legacyOperatorMutationProcedure
     .input(
       ConversationIdSchema.extend({
         status: z.enum(["OPEN", "WAITING_ON_USER", "RESOLVED"]).optional(),
@@ -211,7 +230,7 @@ export const inboxRouter = router({
         });
       });
     }),
-  reply: operatorMutationProcedure
+  reply: legacyOperatorMutationProcedure
     .input(
       z.object({
         conversationId: z.uuid(),
@@ -288,7 +307,7 @@ export const inboxRouter = router({
       await wakeSupportJobs();
       return reply;
     }),
-  retryStorage: operatorMutationProcedure
+  retryStorage: legacyOperatorMutationProcedure
     .input(z.object({ jobId: z.string().max(100) }))
     .mutation(async ({ input }) => {
       const job = await prisma.supportJob.findFirst({
@@ -322,7 +341,7 @@ export const inboxRouter = router({
       await wakeSupportJobs();
       return { queued: true };
     }),
-  deleteConversation: operatorMutationProcedure
+  deleteConversation: legacyOperatorMutationProcedure
     .input(ConversationIdSchema.extend({ confirmation: z.literal("DELETE") }))
     .mutation(async ({ input }) => {
       await deleteSupportConversation(input.id, false);

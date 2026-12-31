@@ -1214,7 +1214,7 @@
     "packages/scout-for-lol/packages/backend/src/scout-client/replay-upload.ts": 484,
     "packages/scout-for-lol/packages/backend/src/scout-client/replay/container.ts": 407,
     "packages/scout-for-lol/packages/backend/src/storage/s3-leaderboard.ts": 415,
-    "packages/scout-for-lol/packages/backend/src/support/conversations.ts": 495,
+    "packages/scout-for-lol/packages/backend/src/support/conversations.ts": 490,
     "packages/scout-for-lol/packages/backend/src/temporal/durable-quota.ts": 439,
     "packages/scout-for-lol/packages/backend/src/temporal/interactive-activities.ts": 441,
     "packages/scout-for-lol/packages/backend/src/temporal/recovery/recovery.ts": 459,
