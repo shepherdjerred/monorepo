@@ -45,6 +45,13 @@ if not defined _AGENT_SHIM_REAL (
   exit /b 127
 )
 
+set "_AGENT_SHIM_DIRECT_FLAGS="
+if "%NO_GATEWAY%"=="1" (
+  for %%V in (HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY) do set "%%V="
+  if /i "%_AGENT_SHIM_CLI%"=="grok" set _AGENT_SHIM_DIRECT_FLAGS=--leader-socket "%USERPROFILE%\.grok\leader-no-gateway.sock"
+  if /i "%_AGENT_SHIM_CLI%"=="agent" set _AGENT_SHIM_DIRECT_FLAGS=--leader-socket "%USERPROFILE%\.grok\leader-no-gateway.sock"
+  goto :run
+)
 if not defined LLM_GATEWAY_PROXY_URL if not exist "%USERPROFILE%\.toolkit\llm-gateway\config.json" goto :run
 
 set "_AGENT_SHIM_TOOLKIT=%USERPROFILE%\.local\bin\toolkit.exe"
@@ -82,11 +89,11 @@ set "_AGENT_SHIM_PATH="
 set "_AGENT_SHIM_ENTRY="
 if "%_AGENT_SHIM_EXT%"==".cmd" goto :run_batch
 if "%_AGENT_SHIM_EXT%"==".bat" goto :run_batch
-"%_AGENT_SHIM_REAL%" %*
+"%_AGENT_SHIM_REAL%" %_AGENT_SHIM_DIRECT_FLAGS% %*
 exit /b %ERRORLEVEL%
 
 :run_batch
-"%_AGENT_SHIM_REAL%" %*
+"%_AGENT_SHIM_REAL%" %_AGENT_SHIM_DIRECT_FLAGS% %*
 exit /b %ERRORLEVEL%
 
 :keep_absolute

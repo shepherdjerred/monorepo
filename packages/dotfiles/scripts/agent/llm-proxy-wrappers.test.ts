@@ -126,6 +126,28 @@ async function hookHome(toolkitExit: number) {
 }
 
 describe.skipIf(process.platform === "win32")("llm-proxy wrappers", () => {
+  test("Git Bash coding-agent shims skip proxy generation during a direct launch", async () => {
+    const home = await createHome();
+    await writeExecutable(path.join(home.bin, "codex"), reportingCli);
+    await writeExecutable(
+      path.join(home.bin, "toolkit"),
+      "#!/bin/sh\nexit 99\n",
+    );
+
+    expect(
+      home.run(["proxy-exec", "codex", ...trickyArguments], {
+        env: {
+          NO_GATEWAY: "1",
+          LLM_GATEWAY_PROXY_URL: "http://127.0.0.1:9",
+          HTTPS_PROXY: "http://127.0.0.1:9",
+        },
+      }),
+    ).toMatchObject({
+      exitCode: 7,
+      stdout: `proxy=none key=none cli=none\n${trickyReport}\n`,
+    });
+  });
+
   test.each(["ant", "browser-use"])(
     "%s gains only the proxy and preserves arguments, stdin, and exit code",
     async (cli) => {

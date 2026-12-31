@@ -121,6 +121,9 @@ workstations; `toolkit llm proxy disable` turns it off, and
 macOS and Windows: `ant` goes direct, because its Go runtime accepts extra roots
 there only from the OS trust store.
 
+Direct launches use the workstation's existing provider subscription outside
+gateway tracing and spend attribution. [Launch a coding agent during a gateway outage](/how-to/launch-an-agent-during-a-gateway-outage/).
+
 ### In-cluster coding agents
 
 The Temporal agent runner reaches both data planes from inside the cluster

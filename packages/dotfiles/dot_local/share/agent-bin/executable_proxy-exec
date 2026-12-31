@@ -31,7 +31,18 @@ if [ -z "$real" ]; then
   exit 127
 fi
 
-if { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
+if [ "${NO_GATEWAY:-}" = 1 ] && [ "$name" != ant ] && [ "$name" != browser-use ]; then
+  unset HTTP_PROXY http_proxy HTTPS_PROXY https_proxy ALL_PROXY all_proxy NO_PROXY no_proxy
+  case "$name" in
+    grok | agent)
+      socket="$HOME/.grok/leader-no-gateway.sock"
+      if command -v cygpath >/dev/null 2>&1; then
+        socket=$(cygpath -m "$socket")
+      fi
+      set -- --leader-socket "$socket" "$@"
+      ;;
+  esac
+elif { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
   llm_proxy_env=$(toolkit llm proxy env "$name" --format sh \
     ${AGENT_LAUNCH_ID:+--launch-id "$AGENT_LAUNCH_ID"} \
     ${HC_TERMINAL_ID:+--terminal-id "$HC_TERMINAL_ID"} </dev/null) || exit $?

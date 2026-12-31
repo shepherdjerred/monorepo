@@ -81,6 +81,11 @@ Each wrapper execs `agent-exec`, which:
   launch then stops any `agent-host` daemon that was started without the proxy,
   because it would keep serving requests directly.
 
+When the gateway is unavailable, run `NO_GATEWAY=1 codex resume` or
+`NO_GATEWAY=1 claude --resume` from the same worktree. The new launch uses
+the existing subscription directly. Omit the variable to return to the
+gateway. Grok uses a separate leader socket for direct launches.
+
 The `ant` and `browser-use` wrappers use `proxy-exec`, which adds only the
 llm-proxy variables. On macOS `ant` still goes direct, because its Go version
 cannot trust the gateway CA (see the toolkit README). The `llm-proxy-setup`

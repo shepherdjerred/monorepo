@@ -218,6 +218,32 @@ test("Windows PowerShell and fish generate AGENT_LAUNCH_ID before calling the co
   expect(fishProxyBlock).toContain('--terminal-id "$HC_TERMINAL_ID"');
 });
 
+test("Windows launchers check NO_GATEWAY before applying proxy configuration", async () => {
+  const sources = await Promise.all([
+    Bun.file(profile).text(),
+    Bun.file(fishConfig).text(),
+    Bun.file(
+      new URL(
+        "../../../dotfiles-windows/dot_local/share/agent-bin/agent-exec.cmd",
+        import.meta.url,
+      ),
+    ).text(),
+  ]);
+  for (const source of sources) {
+    const directStart = source.indexOf("NO_GATEWAY");
+    const proxyStart = source.indexOf("if ", directStart);
+    const proxyConfig = source.indexOf("LLM_GATEWAY_PROXY_URL", directStart);
+    expect(directStart).toBeGreaterThan(-1);
+    expect(proxyStart).toBeGreaterThan(directStart);
+    expect(proxyConfig).toBeGreaterThan(proxyStart);
+    const direct = source.slice(directStart, proxyConfig);
+    for (const key of ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]) {
+      expect(direct).toContain(key);
+    }
+    expect(direct).toContain("leader-no-gateway.sock");
+  }
+});
+
 test("Windows agent-bin shims reach the real CLI through llm-proxy", async () => {
   const winRoot = path.resolve(
     import.meta.dirname,
@@ -305,7 +331,7 @@ test.skipIf(process.platform !== "win32")(
         Bun.file(path.join(system32, "where.exe")),
       );
 
-      const run = (entries: readonly string[]) => {
+      const run = (entries: readonly string[], noGateway = "") => {
         const PATH = entries.join(";");
         const result = Bun.spawnSync(
           [cmdExe, "/d", "/c", path.join(shims, "claude.cmd"), "hi"],
@@ -317,6 +343,8 @@ test.skipIf(process.platform !== "win32")(
               PATHEXT: ".COM;.EXE;.BAT;.CMD",
               USERPROFILE: root,
               LLM_GATEWAY_PROXY_URL: "http://127.0.0.1:9",
+              NO_GATEWAY: noGateway,
+              HTTPS_PROXY: "http://127.0.0.1:9",
               PATH,
             },
             stdout: "pipe",
@@ -343,6 +371,23 @@ test.skipIf(process.platform !== "win32")(
           stdout: "REAL",
         });
       }
+      await compileCsharpStub(
+        path.join(root, "FailingToolkit.cs"),
+        path.join(bin, "toolkit.exe"),
+        "class FailingToolkit { static int Main() { return 99; } }",
+      );
+      await Bun.write(
+        path.join(bin, "claude.cmd"),
+        "@echo off\r\nif defined HTTPS_PROXY exit /b 95\r\necho DIRECT\r\n",
+      );
+      const blocked = run([shims, bin]);
+      expect(blocked.exitCode).not.toBe(0);
+      expect(blocked.exitCode).not.toBe(95);
+      expect(blocked.stdout).toBe("");
+      expect(run([shims, bin], "1")).toEqual({
+        exitCode: 0,
+        stdout: "DIRECT",
+      });
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -365,6 +410,8 @@ class Agent {
     if (Environment.GetEnvironmentVariable("OPENAI_API_KEY") != null) return 96;
     if (String.IsNullOrEmpty(Environment.GetEnvironmentVariable("AGENT_LAUNCH_ID"))) return 97;
     if (args[args.Length-1] != "hello world") return 98;
+    if (Environment.GetEnvironmentVariable("NO_GATEWAY") == "1" &&
+        Environment.GetEnvironmentVariable("HTTPS_PROXY") != null) return 99;
     return 47;
   }
 }`,
@@ -383,6 +430,12 @@ codex -- "hello world"
 if ($LASTEXITCODE -ne 47) { exit 1 }
 if ($env:OPENAI_API_KEY -ne 'fixture') { exit 2 }
 if (Test-Path Env:AGENT_LAUNCH_ID) { exit 3 }
+$env:LLM_GATEWAY_PROXY_URL = 'http://127.0.0.1:9'
+$env:HTTPS_PROXY = $env:LLM_GATEWAY_PROXY_URL
+agent-direct codex -- "hello world"
+if ($LASTEXITCODE -ne 47) { exit 4 }
+if ($env:HTTPS_PROXY -ne 'http://127.0.0.1:9') { exit 5 }
+if (Test-Path Env:NO_GATEWAY) { exit 6 }
 exit 0`,
         ],
         {
@@ -391,6 +444,7 @@ exit 0`,
             USERPROFILE: home,
             OPENAI_API_KEY: "fixture",
             LLM_GATEWAY_PROXY_URL: "",
+            NO_GATEWAY: undefined,
             HC_TERMINAL_ID: "",
           },
           stdout: "pipe",
@@ -452,7 +506,11 @@ class Proxy {
           "class P {",
           "  static void Main(string[] args) {",
           '    string launch = Environment.GetEnvironmentVariable("AGENT_LAUNCH_ID");',
-          '    if (String.IsNullOrEmpty(launch) || Environment.GetEnvironmentVariable("TEST_PROXY_LAUNCH") != launch) Environment.Exit(96);',
+          "    if (String.IsNullOrEmpty(launch)) Environment.Exit(96);",
+          '    string proxyLaunch = Environment.GetEnvironmentVariable("TEST_PROXY_LAUNCH");',
+          '    if (Environment.GetEnvironmentVariable("NO_GATEWAY") == "1") {',
+          '      if (proxyLaunch != null || Environment.GetEnvironmentVariable("HTTPS_PROXY") != null) Environment.Exit(95);',
+          "    } else if (proxyLaunch != launch) Environment.Exit(96);",
           `    foreach (var key in new string[]{${retiredApiKeys.map((key) => JSON.stringify(key)).join(", ")}})`,
           "      if (Environment.GetEnvironmentVariable(key) != null) Environment.Exit(97);",
           '    Console.WriteLine("OPENAI_API_KEY=" + (Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? ""));',
@@ -470,7 +528,11 @@ class Proxy {
 
       function runFish(
         command: string,
-        options: { includeMuseOnPath: boolean; agentSafe?: boolean },
+        options: {
+          includeMuseOnPath: boolean;
+          agentSafe?: boolean;
+          noGateway?: boolean;
+        },
       ) {
         const pathEntries = [
           String.raw`C:\msys64\usr\bin`,
@@ -499,6 +561,9 @@ class Proxy {
               AGENT_SAFE: options.agentSafe ? "1" : "",
               HC_TERMINAL_ID: "",
               LLM_GATEWAY_PROXY_URL: "http://127.0.0.1:9",
+              NO_GATEWAY: options.noGateway ? "1" : "",
+              HTTPS_PROXY: "http://127.0.0.1:9",
+              TEST_PROXY_LAUNCH: undefined,
             },
             stdout: "pipe",
             stderr: "pipe",
@@ -524,6 +589,12 @@ class Proxy {
         "OPENAI_API_KEY=",
         "ARG=--version",
       ]);
+      const directRun = runFish("muse --version", {
+        includeMuseOnPath: true,
+        noGateway: true,
+      });
+      expect(directRun.code, directRun.stderr).toBe(0);
+      expect(directRun.stdout).toBe(versionRun.stdout);
 
       const promptRun = runFish("muse hello", { includeMuseOnPath: true });
       expect(promptRun.code, promptRun.stderr).toBe(0);

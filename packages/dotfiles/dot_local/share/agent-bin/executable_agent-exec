@@ -224,12 +224,13 @@ if [ "$name" = codex ] && [ -n "${HC_TERMINAL_ID:-}" ]; then
   export HERDR_CODEX_PID=$$
 fi
 
-# Prints the pids of this user's Grok agent-host daemons. Only the subcommand
+# Prints the pids of this user's Grok agent-host daemons on ordinary sockets. Only the subcommand
 # position counts, so an interactive session whose prompt mentions "leader" or
 # "agent-host run" never matches.
 grok_agent_host_pids() {
-  ps -u "$(id -u)" -ww -o pid=,args= | awk -v self="$$" -v parent="${PPID:-0}" '
+  ps -u "$(id -u)" -ww -o pid=,args= | awk -v self="$$" -v parent="${PPID:-0}" -v direct_socket="$HOME/.grok/leader-no-gateway.sock" '
     $1 !~ /^[0-9]+$/ || $1 == self || $1 == parent { next }
+    index($0, direct_socket) { next }
     {
       depth = split($2, parts, "/")
       base = parts[depth]
@@ -243,9 +244,8 @@ grok_agent_host_pids() {
     }'
 }
 
-# True when the process has the proxy and CA variables, or when its environment
-# cannot be read: only a daemon known to be unproxied is ever stopped.
-proc_env_has_grok_proxy() {
+# Preserve explicitly direct daemons and processes whose environment is unreadable.
+grok_daemon_needs_proxy_restart() {
   target_pid=$1
   env_dump=""
   proc_environ="${AGENT_EXEC_PROC_ROOT:-/proc}/$target_pid/environ"
@@ -256,15 +256,18 @@ proc_env_has_grok_proxy() {
   fi
   case " $env_dump " in
     *" HOME="* | *" PATH="*) ;;
-    *) return 0 ;;
+    *) return 1 ;;
+  esac
+  case " $env_dump " in
+    *" NO_GATEWAY=1 "*) return 1 ;;
   esac
   case " $env_dump " in
     *" HTTPS_PROXY="[![:space:]]*) ;;
-    *) return 1 ;;
+    *) return 0 ;;
   esac
   case " $env_dump " in
-    *" GROK_EXTRA_CA_BUNDLE="[![:space:]]*) return 0 ;;
-    *) return 1 ;;
+    *" GROK_EXTRA_CA_BUNDLE="[![:space:]]*) return 1 ;;
+    *) return 0 ;;
   esac
 }
 
@@ -273,7 +276,7 @@ stop_stale_grok_agent_host() {
   kill_cmd=${AGENT_EXEC_KILL_BIN:-kill}
   stale_pids=""
   for pid in $daemon_pids; do
-    if ! proc_env_has_grok_proxy "$pid"; then
+    if grok_daemon_needs_proxy_restart "$pid"; then
       "$kill_cmd" -TERM "$pid" >/dev/null 2>&1 || :
       stale_pids="$stale_pids $pid"
     fi
@@ -297,7 +300,9 @@ stop_stale_grok_agent_host() {
 
 # LLM gateway proxy (opt-in): activates only when ~/.toolkit/llm-gateway/config.json
 # exists with enabled=true, or when LLM_GATEWAY_PROXY_URL is set.
-if { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
+if [ "${NO_GATEWAY:-}" = 1 ]; then
+  unset HTTP_PROXY http_proxy HTTPS_PROXY https_proxy ALL_PROXY all_proxy NO_PROXY no_proxy
+elif { [ -f "$HOME/.toolkit/llm-gateway/config.json" ] || [ -n "${LLM_GATEWAY_PROXY_URL:-}" ]; } && command -v toolkit >/dev/null 2>&1; then
   if [ -n "${HC_TERMINAL_ID:-}" ]; then
     llm_proxy_env=$(toolkit llm proxy env "$identity" --format sh --launch-id "$AGENT_LAUNCH_ID" --terminal-id "$HC_TERMINAL_ID") || exit $?
   else
@@ -322,6 +327,9 @@ if [ -n "${HC_TERMINAL_ID:-}" ] && [ -n "${OSC7577_TOKEN:-}" ] && command -v too
 fi
 
 exec_agent() {
+  if [ "${NO_GATEWAY:-}" = 1 ] && [ "$identity" = grok ]; then
+    set -- --leader-socket "$HOME/.grok/leader-no-gateway.sock" "$@"
+  fi
   if [ -z "${HERDR_AGENT_USAGE_PROVIDER:-}" ] && [ -n "${HC_TERMINAL_ID:-}" ] \
     && [ -t 0 ] && [ -t 1 ] && command -v hc >/dev/null 2>&1; then
     case "$name" in
