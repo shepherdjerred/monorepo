@@ -6,6 +6,7 @@ import {
   sectionGroup,
   type SideGroup,
 } from "@shepherdjerred/storm-stats/next/ui/page-sections.tsx";
+import { SKILLS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/skills-catalog.ts";
 import { TRACKS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-catalog.ts";
 import { perksSections } from "./sections.ts";
 import "./perks.css";
@@ -23,6 +24,12 @@ const GROUPS: readonly SideGroup[] = [
       picture: iconFile(id),
     })),
   },
+  ...SKILLS_CATALOG.categories.map(({ name, skills }) => ({
+    label: name,
+    links: SKILLS_CATALOG.skills
+      .filter(({ id }) => skills.includes(id))
+      .map((skill) => ({ href: `/perks/${skill.id}`, label: skill.name })),
+  })),
 ];
 
 /** The Perks pages' title and list of views. */

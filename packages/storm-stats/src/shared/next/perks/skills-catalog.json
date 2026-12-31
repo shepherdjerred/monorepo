@@ -1,0 +1,1796 @@
+{
+  "categories": [
+    {
+      "id": "gathering",
+      "name": "Gathering",
+      "skills": ["mining", "woodcutting", "excavation", "herbalism", "fishing"]
+    },
+    {
+      "id": "combat",
+      "name": "Combat",
+      "skills": ["swords", "axes", "archery", "unarmed", "taming"]
+    },
+    {
+      "id": "craft_utility",
+      "name": "Craft & Utility",
+      "skills": ["repair", "alchemy", "smelting", "salvage", "cooking"]
+    },
+    {
+      "id": "adventure_arcane",
+      "name": "Adventure & Arcane",
+      "skills": ["acrobatics", "arcana", "exploration", "seafaring", "trading"]
+    }
+  ],
+  "tiers": [
+    {
+      "name": "Novice",
+      "level": 0
+    },
+    {
+      "name": "Initiate",
+      "level": 50
+    },
+    {
+      "name": "Apprentice",
+      "level": 100
+    },
+    {
+      "name": "Journeyman",
+      "level": 250
+    },
+    {
+      "name": "Expert",
+      "level": 500
+    },
+    {
+      "name": "Master",
+      "level": 750
+    },
+    {
+      "name": "Grandmaster",
+      "level": 1000
+    }
+  ],
+  "skills": [
+    {
+      "id": "mining",
+      "name": "Mining",
+      "summary": "Extract ores and rare stones from the depths.",
+      "perks": [
+        {
+          "id": "mining_double_drops",
+          "name": "Double Drops",
+          "description": "Chance to yield an extra natural drop from mined ores and stone.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "mining_blast_mining",
+          "name": "Blast Mining",
+          "description": "Increases ore recovery from TNT explosions while mining.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "mining_deep_vein",
+          "name": "Deep Vein Mastery",
+          "description": "Grants bonus XP and rare gem luck when mining below Y=0.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "mining_spec1_prospecting",
+          "name": "Prospector",
+          "description": "Boosts extra drop chance on precious ores.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "mining_spec1_tunneling",
+          "name": "Tunneler",
+          "description": "Grants periodic Haste while mining stone and deepslate.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "mining_spec1_quarry",
+          "name": "Quarryman",
+          "description": "Increases XP and drops from stone, terracotta, and basalt.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "mining_spec2_autosmelt",
+          "name": "Thermal Pick",
+          "description": "Chance to automatically smelt raw ore drops as you mine.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "mining_spec2_delicate",
+          "name": "Delicate Extraction",
+          "description": "Chance to recover bonus gems and crystalline drops.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "mining_spec2_seismic",
+          "name": "Seismic Resonance",
+          "description": "Extends vein pulse reach and amplifies blast quarry yield.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "super_breaker",
+          "name": "Super Breaker",
+          "description": "Surge of Haste and boosted double-drop chance while mining.",
+          "level": 50
+        },
+        {
+          "id": "vein_pulse",
+          "name": "Vein Pulse",
+          "description": "Breaks connected ore blocks in the same vein with one swing.",
+          "level": 250
+        },
+        {
+          "id": "blast_quarry",
+          "name": "Blast Quarry",
+          "description": "Clears a 3x3 mining face with protected ore drops.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "woodcutting",
+      "name": "Woodcutting",
+      "summary": "Fell timber and harvest the forest.",
+      "perks": [
+        {
+          "id": "woodcutting_double_drops",
+          "name": "Double Timber",
+          "description": "Chance to yield an extra log when chopping natural trees.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "woodcutting_leaf_blower",
+          "name": "Leaf Blower",
+          "description": "Instantly clears leaves struck with an axe.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "woodcutting_forest_steward",
+          "name": "Forest Steward",
+          "description": "Automatically replants matching saplings when felling trees.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "woodcutting_spec1_sawyer",
+          "name": "Sawyer",
+          "description": "Increases bonus log drops from all wood types.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "woodcutting_spec1_arborist",
+          "name": "Arborist",
+          "description": "Increases apple, sapling, and stick drops from foliage.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "woodcutting_spec1_feller",
+          "name": "Swift Feller",
+          "description": "Grants brief Haste after chopping natural logs.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "woodcutting_spec2_heartwood",
+          "name": "Heartwood",
+          "description": "Chance for triple log drops from mature trunks.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "woodcutting_spec2_charcoal",
+          "name": "Kiln Axe",
+          "description": "Chance to drop ready-made charcoal from chopped logs.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "woodcutting_spec2_canopy",
+          "name": "Canopy Striker",
+          "description": "Expands Tree Feller reach across dense canopies.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "tree_feller",
+          "name": "Tree Feller",
+          "description": "Fells an entire natural tree trunk in a single burst.",
+          "level": 50
+        },
+        {
+          "id": "timber_rush",
+          "name": "Timber Rush",
+          "description": "Grants rapid Haste and bonus log drops while chopping.",
+          "level": 250
+        },
+        {
+          "id": "forest_bounty",
+          "name": "Forest Bounty",
+          "description": "Doubles wood, sapling, and apple yields and auto-replants.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "excavation",
+      "name": "Excavation",
+      "summary": "Dig earth and uncover buried treasures.",
+      "perks": [
+        {
+          "id": "excavation_treasure_hunter",
+          "name": "Treasure Hunter",
+          "description": "Uncover buried materials, books, and relics while digging.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "excavation_double_drops",
+          "name": "Rich Soil",
+          "description": "Chance to yield extra clay, sand, gravel, and soil.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "excavation_relic_sense",
+          "name": "Relic Sense",
+          "description": "Improves odds of rolling rare scrolls and Storm Shards.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "excavation_spec1_prospector",
+          "name": "Placer Miner",
+          "description": "Increases material treasure discovery from sand and gravel.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "excavation_spec1_archaeologist",
+          "name": "Archaeologist",
+          "description": "Boosts enchanted book and spell scroll discovery.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "excavation_spec1_dredger",
+          "name": "Dredger",
+          "description": "Grants extra clay, mud, and soul sand yields.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "excavation_spec2_storm_seeker",
+          "name": "Storm Seeker",
+          "description": "Significantly boosts Storm Shard discovery while digging.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "excavation_spec2_giga_yield",
+          "name": "Earthshaker",
+          "description": "Doubles treasure rolls while an Excavation active is running.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "excavation_spec2_sifter",
+          "name": "Master Sifter",
+          "description": "Chance to trigger a second treasure roll on rare blocks.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "giga_drill",
+          "name": "Giga Drill Breaker",
+          "description": "Massive Haste and boosted treasure discovery while digging.",
+          "level": 50
+        },
+        {
+          "id": "earth_sieve",
+          "name": "Earth Sieve",
+          "description": "Dramatically raises material and book treasure rolls.",
+          "level": 250
+        },
+        {
+          "id": "archaeology_surge",
+          "name": "Archaeology Surge",
+          "description": "Boosts rare scroll and Storm Shard excavation tables.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "herbalism",
+      "name": "Herbalism",
+      "summary": "Cultivate crops and gather wild flora.",
+      "perks": [
+        {
+          "id": "herbalism_green_thumb",
+          "name": "Green Thumb",
+          "description": "Automatically replants harvested crops at stage 0.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "herbalism_double_drops",
+          "name": "Bountiful Harvest",
+          "description": "Chance to yield extra crops, berries, and herbs.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "herbalism_shroom_thumb",
+          "name": "Shroom Thumb",
+          "description": "Bonus yield from mushrooms, nether wart, and chorus flora.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "herbalism_spec1_agronomist",
+          "name": "Agronomist",
+          "description": "Replanted crops start partially grown.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "herbalism_spec1_botanist",
+          "name": "Botanist",
+          "description": "Increases drops from flowers, vines, and nether wart.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "herbalism_spec1_forager",
+          "name": "Forager",
+          "description": "Harvested produce restores extra hunger and saturation.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "herbalism_spec2_verdant_aura",
+          "name": "Verdant Aura",
+          "description": "Chance to bone-meal nearby crops on harvest.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "herbalism_spec2_golden_crop",
+          "name": "Golden Harvest",
+          "description": "Chance to harvest golden carrots, melons, or apples.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "herbalism_spec2_blossom",
+          "name": "Perennial Bloom",
+          "description": "Chance for triple drops from fully mature crops.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "green_terra",
+          "name": "Green Terra",
+          "description": "Triples crop drop chance and enriches nearby soil.",
+          "level": 50
+        },
+        {
+          "id": "verdant_bloom",
+          "name": "Verdant Bloom",
+          "description": "Pulses growth across nearby crops and saplings.",
+          "level": 250
+        },
+        {
+          "id": "harvest_scythe",
+          "name": "Harvest Scythe",
+          "description": "Reaps and replants mature crops in a wide radius.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "fishing",
+      "name": "Fishing",
+      "summary": "Reel in catches and sunken riches.",
+      "perks": [
+        {
+          "id": "fishing_treasure_hunter",
+          "name": "Treasure Hunter",
+          "description": "Reel in sunken materials and bonus treasure from open water.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "fishing_magic_hunter",
+          "name": "Magic Hunter",
+          "description": "Unlocks enchanted books and spell scrolls on the fishing table.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "fishing_master_angler",
+          "name": "Master Angler",
+          "description": "Reduces wait time between bites, especially in rain.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "fishing_spec1_trawler",
+          "name": "Trawler",
+          "description": "Chance to reel in double fish and ocean catches.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "fishing_spec1_salvager",
+          "name": "Sunken Salvager",
+          "description": "Raises enchanted book and material treasure weight.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "fishing_spec1_quick_cast",
+          "name": "Quick Cast",
+          "description": "Further accelerates fishing bobber bite times.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "fishing_spec2_storm_angler",
+          "name": "Storm Angler",
+          "description": "Boosts Storm Shard and spell scroll catches during storms.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "fishing_spec2_deep_sea",
+          "name": "Deep Sea",
+          "description": "Extra XP and rare loot when fishing in ocean biomes.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "fishing_spec2_leviathan",
+          "name": "Leviathan Hook",
+          "description": "Chance to haul a double treasure roll on rare bites.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "masters_cast",
+          "name": "Master's Cast",
+          "description": "Accelerates bite speed and boosts fishing treasure odds.",
+          "level": 50
+        },
+        {
+          "id": "deep_trawl",
+          "name": "Deep Trawl",
+          "description": "Grants chance for double catches and bonus ocean loot.",
+          "level": 250
+        },
+        {
+          "id": "storm_lure",
+          "name": "Storm Lure",
+          "description": "Attracts rare scrolls, enchanted books, and Storm Shards.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "swords",
+      "name": "Swords",
+      "summary": "Strike swiftly with blade mastery.",
+      "perks": [
+        {
+          "id": "swords_bleed",
+          "name": "Rupture Bleed",
+          "description": "Sword strikes can inflict bleeding damage over time.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "swords_counter",
+          "name": "Counter Attack",
+          "description": "Chance to reflect part of incoming melee damage back at attackers.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "swords_blade_mastery",
+          "name": "Blade Mastery",
+          "description": "Passive bonus melee damage with swords against mobs.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "swords_spec1_duelist",
+          "name": "Duelist",
+          "description": "Increases single-target sword damage.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "swords_spec1_reaper",
+          "name": "Reaper",
+          "description": "Extends bleed duration and increases bleed trigger rate.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "swords_spec1_riposte",
+          "name": "Riposte",
+          "description": "Raises counter-attack probability and reflected damage.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "swords_spec2_executioner",
+          "name": "Executioner",
+          "description": "Deals bonus damage to foes below 35% health.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "swords_spec2_flurry",
+          "name": "Blade Flurry",
+          "description": "Sweeping sword strikes cleave additional damage to nearby foes.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "swords_spec2_vanguard",
+          "name": "Vanguard",
+          "description": "Successful counter-attacks grant brief Resistance I.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "serrated_strikes",
+          "name": "Serrated Strikes",
+          "description": "Sword hits cleave nearby foes and apply guaranteed bleed.",
+          "level": 50
+        },
+        {
+          "id": "whirlwind",
+          "name": "Whirlwind",
+          "description": "Spinning slash damages and knocks back surrounding enemies.",
+          "level": 250
+        },
+        {
+          "id": "duelists_focus",
+          "name": "Duelist's Focus",
+          "description": "Empowers single-target strikes with heightened crit and counter.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "axes",
+      "name": "Axes",
+      "summary": "Deliver crushing blows that cleave armor.",
+      "perks": [
+        {
+          "id": "axes_critical",
+          "name": "Critical Strikes",
+          "description": "Chance for axe swings to land heavy critical hits.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "axes_armor_impact",
+          "name": "Armor Impact",
+          "description": "Axe blows deal bonus damage against armored foes.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "axes_heavy_cleave",
+          "name": "Heavy Cleave",
+          "description": "Passive axe damage scaling against mobs.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "axes_spec1_breaker",
+          "name": "Shield Breaker",
+          "description": "Amplifies shield disable duration and armor penetration.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "axes_spec1_berserker",
+          "name": "Berserker",
+          "description": "Increases critical strike chance with axes.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "axes_spec1_cleaver",
+          "name": "Cleaver",
+          "description": "Deals splash damage to enemies adjacent to the primary target.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "axes_spec2_juggernaut",
+          "name": "Juggernaut",
+          "description": "Increases critical hit damage multiplier.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "axes_spec2_sunder",
+          "name": "Sunder",
+          "description": "Critical strikes briefly weaken target defense.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "axes_spec2_warlord",
+          "name": "Warlord",
+          "description": "Restores a small amount of health on mob kills with an axe.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "skull_splitter",
+          "name": "Skull Splitter",
+          "description": "Axe swings deal splash damage around the struck target.",
+          "level": 50
+        },
+        {
+          "id": "berserk_cleave",
+          "name": "Berserk Cleave",
+          "description": "Boosts critical chance and heavy armor impact.",
+          "level": 250
+        },
+        {
+          "id": "titan_slam",
+          "name": "Titan Slam",
+          "description": "Crushing overhead blow that staggers and sunders nearby foes.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "archery",
+      "name": "Archery",
+      "summary": "Loose precise volleys from afar.",
+      "perks": [
+        {
+          "id": "archery_skill_shot",
+          "name": "Skill Shot",
+          "description": "Increases bow and crossbow damage against mobs.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "archery_arrow_retrieval",
+          "name": "Arrow Retrieval",
+          "description": "Chance to recover arrows from defeated targets.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "archery_daze",
+          "name": "Concussive Shot",
+          "description": "Chance to briefly slow and stagger struck targets.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "archery_spec1_sniper",
+          "name": "Sniper",
+          "description": "Deals bonus arrow damage at long distances.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "archery_spec1_ranger",
+          "name": "Ranger",
+          "description": "Boosts arrow retrieval and grants brief Speed after landing hits.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "archery_spec1_marksman",
+          "name": "Marksman",
+          "description": "Increases critical arrow strike chance.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "archery_spec2_piercing",
+          "name": "Piercing Volley",
+          "description": "Fully drawn shots pierce through an additional foe.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "archery_spec2_deadeye",
+          "name": "Deadeye",
+          "description": "Amplifies critical arrow damage multiplier.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "archery_spec2_trapper",
+          "name": "Trapper",
+          "description": "Struck targets glow and take bonus follow-up damage.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "focus_shot",
+          "name": "Focus Shot",
+          "description": "Empowers arrows with higher velocity and bonus damage.",
+          "level": 50
+        },
+        {
+          "id": "volley",
+          "name": "Volley",
+          "description": "Looses a rapid spread of bonus arrows on full draw.",
+          "level": 250
+        },
+        {
+          "id": "hunters_mark",
+          "name": "Hunter's Mark",
+          "description": "Marks struck targets to take amplified ranged damage.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "unarmed",
+      "name": "Unarmed",
+      "summary": "Fight bare-handed with raw momentum.",
+      "perks": [
+        {
+          "id": "unarmed_iron_arm",
+          "name": "Iron Arm",
+          "description": "Increases bare-handed strike damage.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "unarmed_arrow_deflect",
+          "name": "Arrow Deflect",
+          "description": "Chance to swat away incoming arrows while bare-handed.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "unarmed_iron_grip",
+          "name": "Iron Grip",
+          "description": "Increases knockback resistance and bare-handed stagger.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "unarmed_spec1_brawler",
+          "name": "Brawler",
+          "description": "Further amplifies bare-handed combat damage.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "unarmed_spec1_monk",
+          "name": "Monk",
+          "description": "Increases arrow deflect and dodge synergy.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "unarmed_spec1_grappler",
+          "name": "Grappler",
+          "description": "Adds bonus knockback and slow on consecutive hits.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "unarmed_spec2_shockwave",
+          "name": "Shockwave Palm",
+          "description": "Heavy bare-handed hits release a short shockwave.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "unarmed_spec2_unbreakable",
+          "name": "Unbreakable",
+          "description": "Landing a combo grants brief Absorption hearts.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "unarmed_spec2_tempest",
+          "name": "Tempest Fists",
+          "description": "Grants brief Haste during bare-handed combat.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "berserk",
+          "name": "Berserk",
+          "description": "Boosts bare-handed damage and instantly breaks soft blocks.",
+          "level": 50
+        },
+        {
+          "id": "iron_palm",
+          "name": "Iron Palm",
+          "description": "Heavy palm strikes launch foes back with shockwave force.",
+          "level": 250
+        },
+        {
+          "id": "wind_fist",
+          "name": "Wind Fist",
+          "description": "Rapid flurry granting Haste, Speed, and arrow deflection.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "taming",
+      "name": "Taming",
+      "summary": "Bond with and command loyal companions.",
+      "perks": [
+        {
+          "id": "taming_gore",
+          "name": "Gore",
+          "description": "Tamed wolves can inflict bleed on targets they bite.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "taming_thick_fur",
+          "name": "Thick Fur",
+          "description": "Reduces fire and environmental damage taken by tamed companions.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "taming_holy_hound",
+          "name": "Holy Hound",
+          "description": "Companions resist poison and wither effects.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "taming_spec1_pack_leader",
+          "name": "Pack Leader",
+          "description": "Increases melee damage dealt by tamed companions.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "taming_spec1_beast_warden",
+          "name": "Beast Warden",
+          "description": "Further reduces all damage taken by nearby companions.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "taming_spec1_houndmaster",
+          "name": "Houndmaster",
+          "description": "Companions regenerate health faster out of combat.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "taming_spec2_alpha",
+          "name": "Alpha Bond",
+          "description": "Shares Speed and Strength buffs with nearby tamed pets.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "taming_spec2_immortal_pack",
+          "name": "Guardian Spirit",
+          "description": "Companions survive a fatal blow with 2 hearts on a cooldown.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "taming_spec2_apex",
+          "name": "Apex Fang",
+          "description": "Companions gain critical strike chance on attacks.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "call_of_the_wild",
+          "name": "Call of the Wild",
+          "description": "Rallies nearby tamed companions with Speed and Strength.",
+          "level": 50
+        },
+        {
+          "id": "pack_frenzy",
+          "name": "Pack Frenzy",
+          "description": "Companions attack faster and inflict guaranteed Gore bleed.",
+          "level": 250
+        },
+        {
+          "id": "guardian_howl",
+          "name": "Guardian Howl",
+          "description": "Shields tamed companions with Resistance and Regeneration.",
+          "level": 600
+        }
+      ]
+    },
+    {
+      "id": "repair",
+      "name": "Repair",
+      "summary": "Restore worn gear and preserve enchantments.",
+      "perks": [
+        {
+          "id": "repair_mastery",
+          "name": "Repair Mastery",
+          "description": "Restores more durability per repair ingredient.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "repair_super_repair",
+          "name": "Super Repair",
+          "description": "Chance to double durability restored on an anvil repair.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "repair_arcane_forging",
+          "name": "Arcane Forging",
+          "description": "Chance to preserve enchantments when repairing gear.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "repair_spec1_armorsmith",
+          "name": "Armorsmith",
+          "description": "Restores extra durability on armor pieces.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "repair_spec1_weaponsmith",
+          "name": "Weaponsmith",
+          "description": "Restores extra durability on weapons and tools.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "repair_spec1_thrifty",
+          "name": "Thrifty Smith",
+          "description": "Chance to not consume the repair ingredient.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "repair_spec2_storm_smith",
+          "name": "Storm Smith",
+          "description": "Unlocks Storm-tier item repair and boosts Arcane Forging.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "repair_spec2_tempering",
+          "name": "Master Tempering",
+          "description": "Repaired gear resists durability loss for its next uses.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "repair_spec2_runeforged",
+          "name": "Runeforged",
+          "description": "Prevents enchantment level downgrades on successful Arcane Forging.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "field_mend",
+          "name": "Field Mend",
+          "description": "Boosts durability restored and Arcane Forging chance on repair.",
+          "level": 50
+        },
+        {
+          "id": "master_temper",
+          "name": "Master Temper",
+          "description": "Grants temporary unbreaking protection to repaired gear.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "alchemy",
+      "name": "Alchemy",
+      "summary": "Brew potent potions and elixirs.",
+      "perks": [
+        {
+          "id": "alchemy_catalysis",
+          "name": "Catalysis",
+          "description": "Accelerates brewing stands you interact with.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "alchemy_concoctions",
+          "name": "Concoctions",
+          "description": "Unlocks extended potion recipes and bonus brew XP.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "alchemy_potency",
+          "name": "Elixir Potency",
+          "description": "Increases duration of brewed positive potions.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "alchemy_spec1_brewer",
+          "name": "Swift Brewer",
+          "description": "Further increases brewing stand speed.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "alchemy_spec1_distiller",
+          "name": "Distiller",
+          "description": "Chance to brew an extra potion bottle.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "alchemy_spec1_herbal_mix",
+          "name": "Herbal Alchemist",
+          "description": "Extends positive potion durations further.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "alchemy_spec2_transmuter",
+          "name": "Transmuter",
+          "description": "Chance to refund rare brewing reagents.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "alchemy_spec2_splash_master",
+          "name": "Splash Master",
+          "description": "Widens splash and lingering potion effective radius.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "alchemy_spec2_philosopher",
+          "name": "Philosopher",
+          "description": "Chance to upgrade brewed potions to extended potency.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "alchemists_surge",
+          "name": "Alchemist's Surge",
+          "description": "Supercharges nearby brewing stand speed and bonus yield.",
+          "level": 50
+        },
+        {
+          "id": "elixir_infusion",
+          "name": "Elixir Infusion",
+          "description": "Extends duration and potency of potions brewed during the surge.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "smelting",
+      "name": "Smelting",
+      "summary": "Refine raw ores with furnace efficiency.",
+      "perks": [
+        {
+          "id": "smelting_fuel_efficiency",
+          "name": "Fuel Efficiency",
+          "description": "Extends fuel burn duration in furnaces you load.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "smelting_second_smelt",
+          "name": "Second Smelt",
+          "description": "Chance to yield an extra ingot or refined item.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "smelting_flux_mining",
+          "name": "Flux Refining",
+          "description": "Chance to auto-smelt raw ores directly when refining.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "smelting_spec1_foundry",
+          "name": "Foundryman",
+          "description": "Boosts Second Smelt double output probability.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "smelting_spec1_stoker",
+          "name": "Stoker",
+          "description": "Significantly extends coal, blaze, and lava fuel burn time.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "smelting_spec1_refiner",
+          "name": "Refiner",
+          "description": "Grants bonus XP orbs when collecting smelted output.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "smelting_spec2_blast_master",
+          "name": "Blast Master",
+          "description": "Accelerates furnace and blast furnace cook speed.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "smelting_spec2_slag_recovery",
+          "name": "Slag Recovery",
+          "description": "Chance to recover bonus iron or gold nuggets from ore.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "smelting_spec2_volcanic",
+          "name": "Volcanic Kiln",
+          "description": "Chance for triple output on smelted ingots.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "kiln_overdrive",
+          "name": "Kiln Overdrive",
+          "description": "Accelerates furnace smelting speed and fuel efficiency.",
+          "level": 50
+        },
+        {
+          "id": "molten_fortune",
+          "name": "Molten Fortune",
+          "description": "Significantly boosts Second Smelt and bonus nugget rolls.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "salvage",
+      "name": "Salvage",
+      "summary": "Reclaim materials and arcane essence from worn gear.",
+      "perks": [
+        {
+          "id": "salvage_advanced",
+          "name": "Advanced Salvage",
+          "description": "Improves material recovery ratio from damaged tools and armor.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "salvage_arcane",
+          "name": "Arcane Salvage",
+          "description": "Chance to extract enchantments onto a book when salvaging.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "salvage_storm_craft",
+          "name": "Storm Reclamation",
+          "description": "Prepares you to reclaim high-tier and Storm-infused gear at Lv 500.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "salvage_spec1_scrapper",
+          "name": "Scrapper",
+          "description": "Boosts base material recovery from salvaged gear.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "salvage_spec1_disenchanter",
+          "name": "Disenchanter",
+          "description": "Increases Arcane Salvage enchanted book extraction chance.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "salvage_spec1_appraiser",
+          "name": "Appraiser",
+          "description": "Grants bonus nuggets and XP when salvaging gear.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "salvage_spec2_storm_reclaim",
+          "name": "Storm Reclaimer",
+          "description": "Chance to recover a Storm Shard when salvaging Storm-tier items.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "salvage_spec2_perfect_strip",
+          "name": "Perfect Strip",
+          "description": "Can extract up to two enchantments onto one book.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "salvage_spec2_forge_cycle",
+          "name": "Forge Cycle",
+          "description": "Chance to recover full-value ingots even from low-durability gear.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "precision_strip",
+          "name": "Precision Strip",
+          "description": "Boosts Arcane Salvage enchanted book extraction chance.",
+          "level": 50
+        },
+        {
+          "id": "scrappers_rush",
+          "name": "Scrapper's Rush",
+          "description": "Maximizes material recovery ratio from salvaged items.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "cooking",
+      "name": "Cooking",
+      "summary": "Prepare nourishing meals for the road.",
+      "perks": [
+        {
+          "id": "cooking_hearty_meals",
+          "name": "Hearty Meals",
+          "description": "Cooked food grants extra saturation when eaten.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "cooking_double_servings",
+          "name": "Double Servings",
+          "description": "Chance to cook an extra portion in smokers and campfires.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "cooking_gourmet",
+          "name": "Gourmet Finish",
+          "description": "Smoker and campfire cooking finishes faster.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "cooking_spec1_baker",
+          "name": "Baker",
+          "description": "Further boosts saturation on bread, pies, and pastries.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "cooking_spec1_roastmaster",
+          "name": "Roastmaster",
+          "description": "Raises extra serving chance on cooked meats and fish.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "cooking_spec1_provisioner",
+          "name": "Provisioner",
+          "description": "Chance to refund raw food ingredients when crafting meals.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "cooking_spec2_feast_chef",
+          "name": "Feast Chef",
+          "description": "Eating a cooked meal shares saturation with nearby allies.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "cooking_spec2_energizing",
+          "name": "Energizing Meal",
+          "description": "Eating cooked food grants brief Speed I.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "cooking_spec2_iron_stomach",
+          "name": "Iron Stomach",
+          "description": "Clears Hunger and Nausea when eating cooked food.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "chefs_rush",
+          "name": "Chef's Rush",
+          "description": "Speeds up smokers and boosts double-serving chances.",
+          "level": 50
+        },
+        {
+          "id": "grand_feast",
+          "name": "Grand Feast",
+          "description": "Nourishes nearby allies with bonus saturation and brief Regen.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "acrobatics",
+      "name": "Acrobatics",
+      "summary": "Roll through falls and evade danger.",
+      "perks": [
+        {
+          "id": "acrobatics_roll",
+          "name": "Graceful Roll",
+          "description": "Chance to roll on landing, reducing fall damage.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "acrobatics_dodge",
+          "name": "Dodge",
+          "description": "Chance to halve incoming combat damage.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "acrobatics_feather_step",
+          "name": "Feather Step",
+          "description": "Reduces sprint hunger exhaustion while moving.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "acrobatics_spec1_tumbler",
+          "name": "Tumbler",
+          "description": "Boosts graceful roll chance and fall mitigation.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "acrobatics_spec1_evader",
+          "name": "Evader",
+          "description": "Increases combat dodge probability.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "acrobatics_spec1_sprinter",
+          "name": "Sprinter",
+          "description": "Grants higher sprint efficiency and brief step speed.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "acrobatics_spec2_shadow_step",
+          "name": "Shadow Step",
+          "description": "Dodging an attack grants a brief Speed II burst.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "acrobatics_spec2_cat_fall",
+          "name": "Cat Fall",
+          "description": "A successful graceful roll prevents lethal fall damage.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "acrobatics_spec2_windrunner",
+          "name": "Windrunner",
+          "description": "Grants Jump Boost I while Wind Dash or Cloud Step is active.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "wind_dash",
+          "name": "Wind Dash",
+          "description": "Burst of forward momentum with boosted dodge chance.",
+          "level": 50
+        },
+        {
+          "id": "cloud_step",
+          "name": "Cloud Step",
+          "description": "Grants Slow Falling and Jump Boost for agile aerial movement.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "arcana",
+      "name": "Arcana",
+      "summary": "Channel enchantments and mystic energy.",
+      "perks": [
+        {
+          "id": "arcana_xp_attunement",
+          "name": "XP Attunement",
+          "description": "Increases experience gained from enchanting and disenchanting.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "arcana_lapis_saver",
+          "name": "Lapis Saver",
+          "description": "Chance to refund lapis lazuli used at an enchanting table.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "arcana_scroll_resonance",
+          "name": "Scroll Resonance",
+          "description": "Enhances spell scroll potency and cooldown recovery.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "arcana_spec1_enchanter",
+          "name": "Enchanter",
+          "description": "Chance to refund 1 experience level after enchanting.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "arcana_spec1_scribe",
+          "name": "Scribe",
+          "description": "Boosts spell scroll effectiveness and duration.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "arcana_spec1_channeler",
+          "name": "Channeler",
+          "description": "Increases XP orb drops from grindstones and enchanting.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "arcana_spec2_overcharge",
+          "name": "Overcharge",
+          "description": "Chance for a freshly applied enchantment to gain +1 level.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "arcana_spec2_leyline",
+          "name": "Leyline Conduit",
+          "description": "Reduces active ability cooldowns across all skills.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "arcana_spec2_archmage",
+          "name": "Archmage",
+          "description": "Chance to cast a spell scroll without consuming it.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "arcane_echo",
+          "name": "Arcane Echo",
+          "description": "Amplifies spell scroll effects and XP attunement.",
+          "level": 50
+        },
+        {
+          "id": "enchanters_insight",
+          "name": "Enchanter's Insight",
+          "description": "Raises lapis refund, level refund, and overcharge chances.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "exploration",
+      "name": "Exploration",
+      "summary": "Chart distant biomes and hidden structures.",
+      "perks": [
+        {
+          "id": "exploration_trailblazer",
+          "name": "Trailblazer",
+          "description": "Awards bonus XP when charting new biomes and structures.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "exploration_loot_luck",
+          "name": "Wayfarer's Luck",
+          "description": "Adds passive Luck when opening unexplored loot chests.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "exploration_cartographer",
+          "name": "Cartographer",
+          "description": "Reveals nearby unopened chests during Treasure Sense.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "exploration_spec1_scout",
+          "name": "Scout",
+          "description": "Increases overland movement speed on paths and grass.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "exploration_spec1_delver",
+          "name": "Delver",
+          "description": "Further increases Luck in dungeons, ruins, and vaults.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "exploration_spec1_nomad",
+          "name": "Nomad",
+          "description": "Reduces hunger drain while exploring far from home.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "exploration_spec2_relic_hunter",
+          "name": "Relic Hunter",
+          "description": "Raises Storm Shard and rare loot chances in chests.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "exploration_spec2_waystone",
+          "name": "Waystone Sense",
+          "description": "Grants a burst of regeneration upon discovering a new structure.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "exploration_spec2_horizon",
+          "name": "Horizon Stride",
+          "description": "Grants brief Night Vision when activating Exploration abilities.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "pathfinders_stride",
+          "name": "Pathfinder's Stride",
+          "description": "Grants Speed and reduced hunger drain across open terrain.",
+          "level": 50
+        },
+        {
+          "id": "treasure_sense",
+          "name": "Treasure Sense",
+          "description": "Boosts chest Luck and highlights nearby unopened containers.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "seafaring",
+      "name": "Seafaring",
+      "summary": "Sail open waters and brave ocean depths.",
+      "perks": [
+        {
+          "id": "seafaring_lung_capacity",
+          "name": "Deep Breath",
+          "description": "Extends underwater air supply while diving.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "seafaring_current_rider",
+          "name": "Current Rider",
+          "description": "Increases swimming and boat travel speed.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "seafaring_ocean_grace",
+          "name": "Ocean's Grace",
+          "description": "Reduces underwater mining penalty.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "seafaring_spec1_helmsman",
+          "name": "Helmsman",
+          "description": "Further boosts boat speed across open water.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "seafaring_spec1_diver",
+          "name": "Pearl Diver",
+          "description": "Boosts underwater air and sea-floor gathering drops.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "seafaring_spec1_corsair",
+          "name": "Corsair",
+          "description": "Deals bonus damage against drowned, guardians, and aquatic mobs.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "seafaring_spec2_abyssal",
+          "name": "Abyssal Sight",
+          "description": "Grants underwater Night Vision and Dolphin's Grace bursts.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "seafaring_spec2_tempest_sail",
+          "name": "Tempest Sail",
+          "description": "Accelerates water speed further during rain and thunderstorms.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "seafaring_spec2_tidecaller",
+          "name": "Tidecaller",
+          "description": "Amplifies trident damage and riptide propulsion.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "tidal_surge",
+          "name": "Tidal Surge",
+          "description": "Grants Dolphin's Grace and accelerated boat propulsion.",
+          "level": 50
+        },
+        {
+          "id": "abyssal_breath",
+          "name": "Abyssal Breath",
+          "description": "Grants Water Breathing and underwater Night Vision.",
+          "level": 250
+        }
+      ]
+    },
+    {
+      "id": "trading",
+      "name": "Trading",
+      "summary": "Strike favorable bargains across settlements.",
+      "perks": [
+        {
+          "id": "trading_haggler",
+          "name": "Haggler",
+          "description": "Reduces emerald costs on villager trades.",
+          "level": 25,
+          "kind": "constant"
+        },
+        {
+          "id": "trading_barter_bonus",
+          "name": "Barter Bonus",
+          "description": "Chance to receive an extra item from villager trades and piglin barters.",
+          "level": 100,
+          "kind": "constant"
+        },
+        {
+          "id": "trading_guild_favor",
+          "name": "Guild Favor",
+          "description": "Increases XP earned from trading and hero-of-the-village synergy.",
+          "level": 400,
+          "kind": "constant"
+        },
+        {
+          "id": "trading_spec1_broker",
+          "name": "Broker",
+          "description": "Deepens villager emerald discounts.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "trading_spec1_appraiser",
+          "name": "Appraiser",
+          "description": "Boosts trading XP and wandering trader bonus offers.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "trading_spec1_caravan",
+          "name": "Caravaner",
+          "description": "Increases chance for bonus items on trade completion.",
+          "level": 150,
+          "kind": "specialization_1"
+        },
+        {
+          "id": "trading_spec2_magnate",
+          "name": "Magnate",
+          "description": "Grants deeper discounts on Master-level villager trades.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "trading_spec2_golden_touch",
+          "name": "Golden Touch",
+          "description": "Chance to receive an emerald rebate on completed trades.",
+          "level": 500,
+          "kind": "specialization_2"
+        },
+        {
+          "id": "trading_spec2_patron",
+          "name": "Patron",
+          "description": "Boosts villager reputation gain and restock responsiveness.",
+          "level": 500,
+          "kind": "specialization_2"
+        }
+      ],
+      "abilities": [
+        {
+          "id": "merchant_charm",
+          "name": "Merchant's Charm",
+          "description": "Temporarily boosts villager trade discounts and barter luck.",
+          "level": 50
+        },
+        {
+          "id": "gilded_bargain",
+          "name": "Gilded Bargain",
+          "description": "Grants bonus emerald rebates and extra items on trades.",
+          "level": 250
+        }
+      ]
+    }
+  ]
+}

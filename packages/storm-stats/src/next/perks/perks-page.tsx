@@ -9,6 +9,7 @@ import {
 import { InUse, InUseSummary } from "./in-use.tsx";
 import { PerksLayout } from "./layout.tsx";
 import { perksSections } from "./sections.ts";
+import { SkillsOverview } from "./skills-overview.tsx";
 import { Stargates } from "./stargates.tsx";
 import { TracksOverview } from "./tracks-overview.tsx";
 
@@ -20,6 +21,7 @@ function Everything() {
         {(data) => <TracksOverview data={data} />}
       </QueryRegion>
       <InUseSummary />
+      <SkillsOverview />
     </>
   );
 }

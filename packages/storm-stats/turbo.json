@@ -14,7 +14,9 @@
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/tracks.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/stargates.yml",
-        "$TURBO_ROOT$/packages/the-storm/plugin/modules/tracks/src/main/resources/copy/tracks.yml"
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/tracks/src/main/resources/copy/tracks.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/resources/copy/skills.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/domain/{Skill,SkillTier,PerkKind,AbilityRules,*Perks}.java"
       ]
     },
     "test:ci": {
@@ -28,7 +30,9 @@
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/tracks.yml",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/stargates.yml",
-        "$TURBO_ROOT$/packages/the-storm/plugin/modules/tracks/src/main/resources/copy/tracks.yml"
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/tracks/src/main/resources/copy/tracks.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/resources/copy/skills.yml",
+        "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/domain/{Skill,SkillTier,PerkKind,AbilityRules,*Perks}.java"
       ]
     }
   }

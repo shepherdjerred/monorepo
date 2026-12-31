@@ -87,6 +87,12 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
+    // The same for the skills and everything each one unlocks.
+    input:
+      "packages/the-storm/plugin/modules/skills/src/main/{resources/copy/skills.yml,java/com/shepherdjerred/thestorm/skills/domain/{Skill,SkillTier,PerkKind,AbilityRules,*Perks}.java}",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     // Cargo path dependency. A workspace edge would make the services' browser
     // suites build Rust, which the Playwright image cannot.
     input: "packages/otel-rust/",
