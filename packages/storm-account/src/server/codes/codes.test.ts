@@ -150,6 +150,20 @@ function flood() {
     world.codes.use("sign-in", WRONG, [`198.51.100.${index.toString()}`]);
 }
 
+/** A browser that connected Discord, and what its player asked for before. */
+async function withCodes() {
+  const owner = await linking();
+  await owner.go(world.link("/connect"));
+  await owner.go(await owner.startProof());
+  const { connections } = owner.rpc();
+  const view = await connections.pending.query();
+  await connections.confirm.mutate({ previewId: view?.preview?.id ?? "" });
+  world.clock += 1;
+  const signIn = await codeFor("/login");
+  const connect = await codeFor("/connect");
+  return { owner, signIn, connect };
+}
+
 describe("signing in with a code", () => {
   test("a code signs its player in after they say yes", async () => {
     const browser = new Browser(world);
@@ -280,6 +294,44 @@ describe("connecting with a code", () => {
       ).toBe(404);
     expect(await statusOf(request(fiveMinutes("/connect")))).toBe(409);
     expect(await statusOf(type(browser, await codeFor("/login")))).toBe(200);
+  });
+});
+
+describe("signing out everywhere", () => {
+  test("from Minecraft cancels the player's codes", async () => {
+    const { owner, signIn, connect } = await withCodes();
+    const signedOut = await owner.rpc().connections.signOutEverywhere.mutate();
+    expect(signedOut.status).toBe("everywhere");
+    world.clock += 1;
+    expect(await statusOf(type(new Browser(world), signIn))).toBe(400);
+    const back = new Browser(world);
+    await back.go(world.link("/login"));
+    await back.rpc().connections.startUnlink.mutate({ kind: "discord" });
+    expect(await statusOf(type(back, connect, "/connect/code"))).toBe(400);
+  });
+
+  test("from Minecraft cancels an open 'Sign in as X?'", async () => {
+    const { owner, signIn } = await withCodes();
+    const asked = new Browser(world);
+    expect(await statusOf(type(asked, signIn))).toBe(200);
+    await owner.rpc().connections.signOutEverywhere.mutate();
+    await confirm(asked);
+    expect(asked.session()).toBeNull();
+  });
+
+  test("from Discord leaves the player's codes alone", async () => {
+    const { owner, signIn, connect } = await withCodes();
+    const intruder = new Browser(world);
+    await intruder.go(await intruder.startSignIn());
+    await owner.rpc().connections.startUnlink.mutate({ kind: "discord" });
+    world.clock += 1;
+    const signedOut = await intruder
+      .rpc()
+      .connections.signOutEverywhere.mutate();
+    expect(signedOut.status).toBe("all-but-minecraft");
+    const typed = type(owner, connect, "/connect/code");
+    expect(await locationOf(typed)).toBe("/settings?connect=confirm");
+    expect(await statusOf(type(new Browser(world), signIn))).toBe(200);
   });
 });
 
