@@ -127,11 +127,13 @@
         "architecture.config.ts",
         "playwright.config.ts",
         "src/**/*.test.{ts,tsx}",
-        "e2e/**/*.ts"
+        "e2e/**/*.ts",
+        "architecture-fixtures/**/*.ts"
       ],
       "project": [
         "src/**/*.{ts,tsx}",
         "e2e/**/*.ts",
+        "architecture-fixtures/**/*.ts",
         "prisma/**/*.prisma",
         "*.ts"
       ]

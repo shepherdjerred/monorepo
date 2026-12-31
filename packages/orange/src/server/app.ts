@@ -214,6 +214,7 @@ function createPublicApp(
           url: new URL(c.req.url),
           deadline,
           timeZone,
+          renderRoute: deps.renderRoute,
           onSsrError: (ssrError) => {
             logSurfaceError(deps.reportError, {
               surface: "public",

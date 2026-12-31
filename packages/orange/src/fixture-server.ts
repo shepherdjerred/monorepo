@@ -1,4 +1,5 @@
 import path from "node:path";
+import { renderOrangeRoute } from "./client/entry-server.tsx";
 import {
   createBehaviorConfig,
   loadBootstrap,
@@ -98,6 +99,7 @@ if (import.meta.main) {
     environment: bootstrap.ENVIRONMENT,
     clientDistDir,
     metrics,
+    renderRoute: renderOrangeRoute,
   });
 
   const server = Bun.serve({

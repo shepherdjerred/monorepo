@@ -32,6 +32,17 @@ const SHORT_CACHE = "public, max-age=3600";
 
 type ReportError = (error: unknown, context?: ErrorContext) => void;
 
+type RouteRenderer = (input: {
+  readonly url: string;
+  readonly queries: readonly {
+    readonly path: string;
+    readonly input: Readonly<Record<string, string | number>>;
+    readonly data: unknown;
+  }[];
+  readonly renderedAt: number;
+  readonly timeZone?: string | undefined;
+}) => Promise<string>;
+
 export type CreateHnAppsDeps = {
   readonly store: HnStore;
   readonly upstream: HnUpstream;
@@ -44,6 +55,7 @@ export type CreateHnAppsDeps = {
   readonly clientDistDir: string;
   readonly metrics?: HnMetrics | undefined;
   readonly analytics?: OrangeServerAnalytics | undefined;
+  readonly renderRoute?: RouteRenderer | undefined;
   readonly reportError?: ReportError | undefined;
 };
 

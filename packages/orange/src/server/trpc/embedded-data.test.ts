@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { renderOrangeRoute } from "@shepherdjerred/orange/client/entry-server.tsx";
 import { createBehaviorConfig } from "@shepherdjerred/orange/config.ts";
 import { NOOP_ORANGE_ANALYTICS } from "@shepherdjerred/orange/server/analytics.ts";
 import { createFixtureCategorizer } from "@shepherdjerred/orange/server/categorizer/fixture.ts";
@@ -57,6 +58,7 @@ async function runEmbed(pathname: string) {
     deadline: new Promise(() => {
       // never times out in unit test
     }),
+    renderRoute: renderOrangeRoute,
     onSsrError: (err) => {
       ssrErrors.push(err);
     },
