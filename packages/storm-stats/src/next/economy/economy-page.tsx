@@ -26,6 +26,7 @@ import { Market } from "./market.tsx";
 import { Prices } from "./prices.tsx";
 import { economySections } from "./sections.ts";
 import { economyGroups } from "./side-nav.tsx";
+import { Shops } from "./shops.tsx";
 import { Wealth } from "./wealth.tsx";
 import "./economy.css";
 
@@ -122,6 +123,7 @@ export function EconomyPage() {
           {(data) => <Market data={data} />}
         </QueryRegion>
       ) : null}
+      {shows("market") ? <Shops /> : null}
     </SideNavLayout>
   );
 }

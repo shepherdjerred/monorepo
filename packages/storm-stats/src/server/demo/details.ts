@@ -7,6 +7,7 @@ import {
   toPacificDay,
 } from "@shepherdjerred/storm-stats/server/time.ts";
 import { DEMO_TOWNS_V3 } from "./domains-catalog.ts";
+import { buildDemoShopEvents } from "./shops.ts";
 import { deterministicUuid } from "./profiles.ts";
 import { buildDemoTravelEvents } from "./travel.ts";
 
@@ -63,5 +64,6 @@ export function buildDemoLaterEvents(
   return [
     ...buildDemoTravelEvents(input),
     ...buildDetailEvents(input.nowMs, input.nextEventId),
+    ...buildDemoShopEvents(input.nowMs, input.nextEventId),
   ];
 }
