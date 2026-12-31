@@ -39,7 +39,7 @@ async function run() {
     );
   const targetUrl = databaseUrl("DATABASE_URL");
   const targetName =
-    mode === "rehearse" ? "/scout_support_rehearsal" : "/support";
+    mode === "rehearse" ? "/scout_support_rehearsal" : "/support_db";
   if (new URL(targetUrl).pathname !== targetName)
     throw new Error("Scout import is pointed at the wrong target database");
   const sourceUrl = databaseUrl("SCOUT_DATABASE_URL");

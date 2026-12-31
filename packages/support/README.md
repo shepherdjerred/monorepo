@@ -92,7 +92,7 @@ appear in history without creating delivery jobs. Historical cases require
 current replies through Scout while the legacy writer remains active.
 
 For a live transfer, connect the selected stage's frozen Scout database
-(`scout`) and the migrated Support database (`support`) over private loopback
+(`scout`) and the migrated Support database (`support_db`) over private loopback
 tunnels. Run `inspect` again after the Scout write fence commits, then apply that
 stage and digest. The importer holds the source fence across the Support commit.
 
