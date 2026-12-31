@@ -5285,6 +5285,16 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   is unavailable. Export starts only after the authenticated Stats ingest capability endpoint
   confirms support; older or unreachable receivers leave source history in place for retry. Large
   Safety records are split into bounded chunks for transport and reassembled at the destination.
+- Exported names come from the stats module's own records. A player it never
+  saw join is named from what other modules stored (core, essentials, economy,
+  skills, Search and Destroy, Mob Arena and shop records, then the legacy
+  roster); the most recently written name wins. Naming never adds a player to
+  the export.
+- Public statistics cover the reopened server. Shops imported from older maps do
+  not count as current shops, though trades made in them do, and the town
+  directory leaves out towns in historical custody, with or without land.
+  Stargate networks keep their town names. In-game commands and advancements
+  are unchanged.
 - Survival mining samples count diamond and deepslate diamond ore and other broken blocks, with
   estimated active time from consecutive breaks capped at 30 seconds per gap. Samples flush every
   10 seconds and on player quit or normal shutdown; an abrupt stop can lose the current interval.

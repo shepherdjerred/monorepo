@@ -110,7 +110,7 @@ public final class StatsBackfillCoordinator {
     var capturedAt = Instant.ofEpochMilli(time.instant().toEpochMilli());
     var since = capturedAt.minus(Duration.ofDays(MARKET_WINDOW_DAYS));
 
-    var namesFuture = readKnownNames();
+    var namesFuture = NameFallbacks.read(service.store(), ports.nameSources(), logger);
     var townsFuture = readTownDirectory();
     CompletableFuture<Optional<ShopStatsRead.MarketPulse>> marketFuture =
         ports.shopStats().isEmpty()
@@ -180,8 +180,8 @@ public final class StatsBackfillCoordinator {
     var shopMarket = a.market().map(m -> toShopMarket(m, names)).orElse(null);
     var plots = toCreativePlots(a.plots(), names);
     var stargates = toStargateNetworks(gates, names, townNames);
-    var bots = toRwfBots(b.gb().bots());
-    var maps = toRwfMaps(b.ms().maps());
+    var bots = RwfWire.bots(b.gb().bots());
+    var maps = RwfWire.maps(b.ms().maps());
     var seasonal = b.ms().seasonal().map(s -> SeasonalWire.toSnapshot(s, names)).orElse(null);
 
     if (shopMarket == null
@@ -339,8 +339,12 @@ public final class StatsBackfillCoordinator {
               return union;
             });
 
+    var allNamesFuture = NameFallbacks.read(service.store(), ports.nameSources(), logger);
     return namesFuture
         .thenCombine(allSetsFuture, (names, union) -> mergeDiscoveredPlayers(names, union))
+        .thenCombine(
+            allNamesFuture,
+            (players, names) -> new DiscoveredPlayers(players.orderedUuids(), names))
         .thenCombine(
             townsFuture.thenCombine(discordFuture, TownsAndDiscord::new),
             (players, td) ->
@@ -557,41 +561,6 @@ public final class StatsBackfillCoordinator {
                 n.ownerUuid() == null ? null : resolveName(n.ownerUuid(), playerNames),
                 n.townId() == null ? null : townNames.get(n.townId()),
                 Math.max(0, n.gateCount())))
-        .toList();
-  }
-
-  private static List<StatsWire.RwfBotSnapshot> toRwfBots(
-      List<SndBotsAnalyticsRead.BotPersonalitySummary> bots) {
-    return bots.stream()
-        .map(b ->
-            new StatsWire.RwfBotSnapshot(
-                b.personalityId(),
-                b.displayName(),
-                Math.max(0, b.matches()),
-                Math.max(0, b.wins()),
-                Math.max(0, b.kills()),
-                Math.max(0, b.deaths()),
-                Math.max(0, b.plants()),
-                Math.max(0, b.defuses()),
-                b.mu(),
-                Math.max(0.0, b.sigma())))
-        .toList();
-  }
-
-  private static List<StatsWire.RwfMapSnapshot> toRwfMaps(
-      List<SndAnalyticsRead.MapSummaryRow> maps) {
-    return maps.stream()
-        .map(m ->
-            new StatsWire.RwfMapSnapshot(
-                m.mapId(),
-                Math.max(0, m.matches()),
-                Math.max(0, m.redWins()),
-                Math.max(0, m.blueWins()),
-                Math.max(0, m.draws()),
-                Math.max(0L, m.avgDurationMs()),
-                Math.max(0, m.totalKills()),
-                Math.max(0, m.totalArms()),
-                Math.max(0, m.totalDefuses())))
         .toList();
   }
 

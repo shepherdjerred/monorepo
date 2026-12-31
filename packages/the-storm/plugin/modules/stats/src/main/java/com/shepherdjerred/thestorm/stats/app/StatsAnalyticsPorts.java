@@ -4,14 +4,18 @@ import com.shepherdjerred.thestorm.arena.app.ArenaCatalog;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.CorePlayerNames;
+import com.shepherdjerred.thestorm.core.players.RecordedNames;
 import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.discord.app.DiscordLinkRead;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.essentials.app.EssentialsNameRead;
 import com.shepherdjerred.thestorm.essentials.app.store.HomeStore;
 import com.shepherdjerred.thestorm.mechanics.app.StargateStatsRead;
 import com.shepherdjerred.thestorm.qol.app.QolStatsRead;
 import com.shepherdjerred.thestorm.quests.app.QuestStatsRead;
+import com.shepherdjerred.thestorm.returning.app.LegacyNameRead;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
 import com.shepherdjerred.thestorm.skills.app.SkillLevels;
@@ -21,6 +25,8 @@ import com.shepherdjerred.thestorm.sndbots.app.SndBotsAnalyticsRead;
 import com.shepherdjerred.thestorm.spells.app.SpellStatsRead;
 import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
 import com.shepherdjerred.thestorm.tracks.app.TrackStatsRead;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -48,7 +54,8 @@ public record StatsAnalyticsPorts(
     Optional<DiscordLinkRead> discordLink,
     Optional<QolStatsRead> qolStats,
     Optional<HomeStore> homeStore,
-    Optional<SeasonalStatsRead> seasonalStats) {
+    Optional<SeasonalStatsRead> seasonalStats,
+    List<RecordedNames> nameSources) {
 
   public static StatsAnalyticsPorts discover(Services services) {
     return new StatsAnalyticsPorts(
@@ -72,6 +79,24 @@ public record StatsAnalyticsPorts(
         services.find(DiscordLinkRead.class),
         services.find(QolStatsRead.class),
         services.find(HomeStore.class),
-        services.find(SeasonalStatsRead.class));
+        services.find(SeasonalStatsRead.class),
+        nameSources(services));
+  }
+
+  /**
+   * Stores holding player names. Order matters only between stores that keep no time: live game
+   * records before imported shop signs and the archive roster.
+   */
+  private static List<RecordedNames> nameSources(Services services) {
+    var sources = new ArrayList<RecordedNames>();
+    services.find(CorePlayerNames.class).ifPresent(sources::add);
+    services.find(EssentialsNameRead.class).ifPresent(sources::add);
+    services.find(EconomyStatsRead.class).ifPresent(sources::add);
+    services.find(ArenaStatsRead.class).ifPresent(sources::add);
+    services.find(SkillStatsRead.class).ifPresent(sources::add);
+    services.find(SndAnalyticsRead.class).ifPresent(sources::add);
+    services.find(ShopStatsRead.class).ifPresent(sources::add);
+    services.find(LegacyNameRead.class).ifPresent(sources::add);
+    return List.copyOf(sources);
   }
 }

@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.core.world.SealedWorlds;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqBackStore;
+import com.shepherdjerred.thestorm.essentials.adapter.db.JooqEssentialsNameRead;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqHomeImport;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqHomeStore;
 import com.shepherdjerred.thestorm.essentials.adapter.db.JooqKitClaimStore;
@@ -23,6 +24,7 @@ import com.shepherdjerred.thestorm.essentials.adapter.files.SavedRespawn;
 import com.shepherdjerred.thestorm.essentials.adapter.paper.EssentialsPaper;
 import com.shepherdjerred.thestorm.essentials.app.AfkStatus;
 import com.shepherdjerred.thestorm.essentials.app.AfkTracker;
+import com.shepherdjerred.thestorm.essentials.app.EssentialsNameRead;
 import com.shepherdjerred.thestorm.essentials.app.GuardRegistry;
 import com.shepherdjerred.thestorm.essentials.app.HomeSignals;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
@@ -167,6 +169,9 @@ public final class EssentialsModule implements StormModule {
             new com.shepherdjerred.thestorm.essentials.adapter.db.JooqTpaToggleStore(database));
     var homeSignals = new HomeSignals();
     context.services().provide(HomeStore.class, stores.homes());
+    context
+        .services()
+        .provide(EssentialsNameRead.class, new JooqEssentialsNameRead(context.database()));
     context.services().provide(HomeSignals.class, homeSignals);
     paper =
         EssentialsPaper.start(

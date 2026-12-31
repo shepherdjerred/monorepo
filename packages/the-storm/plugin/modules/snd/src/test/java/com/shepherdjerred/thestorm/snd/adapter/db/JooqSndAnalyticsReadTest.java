@@ -1,11 +1,13 @@
 package com.shepherdjerred.thestorm.snd.adapter.db;
 
 import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_KIT_OWNED;
+import static com.shepherdjerred.thestorm.snd.adapter.db.generated.Tables.SND_PLAYER_STATS;
 import static com.shepherdjerred.thestorm.snd.testing.Samples.T0;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.players.RecordedNames.RecordedName;
 import com.shepherdjerred.thestorm.snd.app.PayoutService;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStats;
 import com.shepherdjerred.thestorm.snd.app.store.MatchStore;
@@ -303,5 +305,21 @@ final class JooqSndAnalyticsReadTest {
             new MatchPlayerSummary(
                 ALICE, "Alice", "RED", "longbow", "WIN", 4, 1, 2, 43, 18, 2, 1, 1, 3, 5, 12, 7, 2,
                 120_000L, 100L));
+  }
+
+  @Test
+  void recordedNamesComeFromPlayerStatsAndAreUndated() {
+    recordMatch("training-yard", 0, Optional.of(TeamColor.RED));
+    database
+        .write(dsl ->
+            dsl.update(SND_PLAYER_STATS)
+                .set(SND_PLAYER_STATS.NAME, " ")
+                .where(SND_PLAYER_STATS.PLAYER.eq(BOB.toString()))
+                .execute())
+        .join();
+
+    assertThat(analytics.recordedNames().join())
+        .containsExactlyInAnyOrder(
+            new RecordedName(ALICE, "Alice", null), new RecordedName(BOB, " ", null));
   }
 }

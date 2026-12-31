@@ -1,12 +1,13 @@
 package com.shepherdjerred.thestorm.shops.app;
 
+import com.shepherdjerred.thestorm.core.players.RecordedNames;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** Read-only analytics over player shops and trade history for other modules. */
-public interface ShopStatsRead {
+public interface ShopStatsRead extends RecordedNames {
 
   /** Player-owned, non-self chest trades; unidentified historical owners are excluded. */
   record Progress(
@@ -51,7 +52,16 @@ public interface ShopStatsRead {
   /** Count of active player chest shops owned by {@code player}. */
   CompletableFuture<Integer> ownerShopCount(UUID player);
 
-  /** Reads active chest shop counts and trade summaries since {@code since}. */
+  /**
+   * Like {@link #ownerShopCount}, for public statistics: shops imported from older maps are left
+   * out.
+   */
+  CompletableFuture<Integer> currentShopCount(UUID player);
+
+  /**
+   * Reads active chest shop counts and trade summaries since {@code since}. Shops imported from
+   * older maps are not counted as active.
+   */
   CompletableFuture<MarketPulse> marketPulse(
       Instant since, int windowDays, int itemLimit, int merchantLimit);
 }

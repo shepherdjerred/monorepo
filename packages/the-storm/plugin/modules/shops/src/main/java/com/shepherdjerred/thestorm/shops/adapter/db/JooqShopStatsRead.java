@@ -1,8 +1,10 @@
 package com.shepherdjerred.thestorm.shops.adapter.db;
 
+import static com.shepherdjerred.thestorm.shops.adapter.db.generated.Tables.SHOPS_HISTORICAL_IMPORT;
 import static com.shepherdjerred.thestorm.shops.adapter.db.generated.Tables.SHOPS_SHOP;
 import static com.shepherdjerred.thestorm.shops.adapter.db.generated.Tables.SHOPS_TRADE;
 import static org.jooq.impl.DSL.count;
+import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.sum;
 import static org.jooq.impl.DSL.when;
 
@@ -17,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jspecify.annotations.Nullable;
 
@@ -41,11 +44,35 @@ public final class JooqShopStatsRead implements ShopStatsRead {
   }
 
   @Override
+  public CompletableFuture<List<RecordedName>> recordedNames() {
+    return database.read(dsl ->
+        dsl.selectDistinct(SHOPS_SHOP.OWNER_ID, SHOPS_SHOP.OWNER_NAME)
+            .from(SHOPS_SHOP)
+            .where(SHOPS_SHOP.OWNER_KIND.eq(PLAYER))
+            .fetch(row ->
+                new RecordedName(
+                    UUID.fromString(requireColumn(row.value1())),
+                    requireColumn(row.value2()),
+                    null)));
+  }
+
+  @Override
   public CompletableFuture<Integer> ownerShopCount(UUID player) {
     var ownerId = player.toString();
     return database.read(dsl ->
         dsl.fetchCount(
             SHOPS_SHOP, SHOPS_SHOP.OWNER_KIND.eq(PLAYER), SHOPS_SHOP.OWNER_ID.eq(ownerId)));
+  }
+
+  @Override
+  public CompletableFuture<Integer> currentShopCount(UUID player) {
+    var ownerId = player.toString();
+    return database.read(dsl ->
+        dsl.fetchCount(
+            SHOPS_SHOP,
+            SHOPS_SHOP.OWNER_KIND.eq(PLAYER),
+            SHOPS_SHOP.OWNER_ID.eq(ownerId),
+            notImported()));
   }
 
   @Override
@@ -121,7 +148,7 @@ public final class JooqShopStatsRead implements ShopStatsRead {
     var rows =
         dsl.select(SHOPS_SHOP.OWNER_ID, count())
             .from(SHOPS_SHOP)
-            .where(SHOPS_SHOP.OWNER_KIND.in(PLAYER, TOWN))
+            .where(SHOPS_SHOP.OWNER_KIND.in(PLAYER, TOWN), notImported())
             .groupBy(SHOPS_SHOP.OWNER_ID)
             .fetch();
     var counts = new HashMap<UUID, Integer>();
@@ -129,6 +156,11 @@ public final class JooqShopStatsRead implements ShopStatsRead {
       counts.put(UUID.fromString(requireColumn(row.value1())), row.value2());
     }
     return counts;
+  }
+
+  private static Condition notImported() {
+    return SHOPS_SHOP.ID.notIn(
+        select(SHOPS_HISTORICAL_IMPORT.SHOP_ID).from(SHOPS_HISTORICAL_IMPORT));
   }
 
   private static TradeTotals readTotals(DSLContext dsl, long sinceMillis) {

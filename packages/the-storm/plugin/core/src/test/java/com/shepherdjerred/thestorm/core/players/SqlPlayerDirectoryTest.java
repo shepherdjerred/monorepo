@@ -76,6 +76,21 @@ final class SqlPlayerDirectoryTest {
     }
   }
 
+  @Test
+  void recordedNamesCarryWhenThePlayerWasLastSeen(@TempDir Path directory) throws Exception {
+    try (var database = open(directory)) {
+      var players = new SqlPlayerDirectory(database);
+      players.recordJoin(RIOT, "Alice", Instant.ofEpochMilli(1_000)).get(5, TimeUnit.SECONDS);
+      players.recordJoin(OTHER, " ", Instant.ofEpochMilli(2_000)).get(5, TimeUnit.SECONDS);
+
+      // Blank names are passed through; the reader of these names skips them.
+      assertThat(players.recordedNames().get(5, TimeUnit.SECONDS))
+          .containsExactlyInAnyOrder(
+              new RecordedNames.RecordedName(RIOT, "Alice", Instant.ofEpochMilli(1_000)),
+              new RecordedNames.RecordedName(OTHER, " ", Instant.ofEpochMilli(2_000)));
+    }
+  }
+
   private static StormDatabase open(Path directory) {
     var database = StormDatabase.open(directory.resolve("t.db"));
     database.migrate("core", SqlPlayerDirectoryTest.class.getClassLoader());

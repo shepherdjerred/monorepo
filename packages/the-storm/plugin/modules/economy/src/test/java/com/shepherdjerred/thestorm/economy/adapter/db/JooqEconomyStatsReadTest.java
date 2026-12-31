@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.economy.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.players.RecordedNames.RecordedName;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead.DailyLedgerFlow;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead.SupplySummary;
@@ -61,6 +62,27 @@ final class JooqEconomyStatsReadTest {
     assertThat(await(stats.dailyLedgerFlows(DAY_1, 1))).isEmpty();
     assertThat(await(stats.allTownTreasuries())).isEmpty();
     assertThat(await(stats.knownPlayers())).isEmpty();
+  }
+
+  @Test
+  void recordedNamesSkipPlayersWhoHaveNotJoinedSinceNamesWereKept() throws Exception {
+    var named = new UUID(0, 1);
+    await(
+        database.write(dsl -> {
+          dsl.execute(
+              "insert into economy_player_seen (player_id, first_seen, last_name, updated_at) values (?, ?, ?, ?)",
+              named.toString(),
+              0L,
+              "Alice",
+              DAY_1.toEpochMilli());
+          dsl.execute(
+              "insert into economy_player_seen (player_id, first_seen) values (?, 0)",
+              new UUID(0, 2).toString());
+          return 0;
+        }));
+
+    assertThat(await(stats.recordedNames()))
+        .containsExactly(new RecordedName(named, "Alice", DAY_1));
   }
 
   @Test

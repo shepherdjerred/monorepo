@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.app.store.RewardStore;
 import com.shepherdjerred.thestorm.arena.app.store.SurvivalProgress;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.players.RecordedNames.RecordedName;
 import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -114,6 +115,16 @@ final class JooqArenaStatsReadTest {
     survival.credit(new SurvivalProgress.Credit(CAROL, UUID.randomUUID(), "round:1", 10)).join();
 
     assertThat(statsRead.knownPlayers().join()).containsExactlyInAnyOrder(ALICE, BOB, CAROL);
+  }
+
+  @Test
+  void recordedNamesCarryWhenTheBestWaveWasReached() {
+    leaderboard.record(new LeaderboardStore.Result(ALICE, "Alice", "colosseum", 3, T0)).join();
+    leaderboard.record(new LeaderboardStore.Result(BOB, " ", "colosseum", 2, T0)).join();
+
+    assertThat(statsRead.recordedNames().join())
+        .containsExactlyInAnyOrder(
+            new RecordedName(ALICE, "Alice", T0), new RecordedName(BOB, " ", T0));
   }
 
   @Test

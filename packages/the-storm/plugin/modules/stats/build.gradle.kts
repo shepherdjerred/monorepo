@@ -23,6 +23,7 @@ dependencies {
   implementation(project(":qol"))
   implementation(project(":world"))
   implementation(project(":seasonal"))
+  implementation(project(":returning"))
   compileOnly(libs.findLibrary("luckperms-api").get())
   compileOnly(libs.findLibrary("grim").get()) { isTransitive = false }
   testImplementation(libs.findLibrary("luckperms-api").get())

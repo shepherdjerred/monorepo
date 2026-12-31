@@ -7,6 +7,7 @@ import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.AREN
 
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,18 @@ public final class JooqArenaStatsRead implements ArenaStatsRead {
 
   public JooqArenaStatsRead(StormDatabase database) {
     this.database = database;
+  }
+
+  @Override
+  public CompletableFuture<List<RecordedName>> recordedNames() {
+    return database.read(dsl ->
+        dsl.select(ARENA_BEST_WAVES.PLAYER, ARENA_BEST_WAVES.NAME, ARENA_BEST_WAVES.REACHED_AT)
+            .from(ARENA_BEST_WAVES)
+            .fetch(row ->
+                new RecordedName(
+                    UUID.fromString(row.value1()),
+                    row.value2(),
+                    Instant.ofEpochMilli(row.value3()))));
   }
 
   @Override
