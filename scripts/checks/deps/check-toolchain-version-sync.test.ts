@@ -1,5 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { bunPinViolations } from "./bun-version-sync.ts";
 import {
   extractArg,
   extractRustImageVersion,
@@ -22,6 +23,7 @@ function validFixture(): ToolchainSyncInputs {
   return {
     miseConfig: {
       tools: {
+        bun: "1.5.0",
         rust: "1.100.0",
         dotnet: "10.0.404",
         opentofu: "1.13.9",
@@ -68,6 +70,16 @@ describe("check-toolchain-version-sync", () => {
           inputs: expect.arrayContaining([
             MISE_TOML_PATH,
             GLOBAL_JSON_PATH,
+            "mise.lock",
+            "package.json",
+            "packages/**/package.json",
+            "scripts/package.json",
+            "ci/**/*Dockerfile",
+            "packages/**/*Dockerfile",
+            "packages/dotfiles/private_dot_config/mise/config.toml",
+            ".github/workflows/npm-publish.yml",
+            "packages/toolkit/scripts/install-build.ts",
+            "scripts/checks/deps/bun-version-sync.ts",
             MACOS_DOCKERFILE,
             WINDOWS_DOCKERFILE,
             TEMPORAL_DOCKERFILE,
@@ -78,12 +90,71 @@ describe("check-toolchain-version-sync", () => {
     });
   });
 
+  test("catches independent drift of the package manager and patched types", () => {
+    const pkg = JSON.stringify({
+      packageManager: "bun@1.4.0",
+      patchedDependencies: { "bun-types@1.4.2": "patches/types.patch" },
+    });
+    expect(bunPinViolations("package.json", pkg, "1.5.0")).toHaveLength(2);
+    expect(
+      bunPinViolations(
+        "packages/demo/Dockerfile",
+        "# FROM oven/bun:1.4.0",
+        "1.5.0",
+      ),
+    ).toEqual([]);
+    expect(
+      bunPinViolations(
+        "packages/demo/Dockerfile",
+        "FROM oven/bun AS base",
+        "1.5.0",
+      ),
+    ).toHaveLength(1);
+  });
+
   test("passes on the live repository files", async () => {
     const { tools, violations } = await loadAndValidateToolchainSync(repoRoot);
     expect(violations).toEqual([]);
     const okReport = formatToolchainReport(tools, violations);
     expect(okReport.ok).toBe(true);
     expect(okReport.output).toContain(`argocd=${tools.argocd}`);
+    expect(okReport.output).toContain(`bun=${tools.bun}`);
+  });
+
+  test("reports stale Bun types, including a matching range instead of the exact pin", () => {
+    const pkg = JSON.stringify({
+      dependencies: { "bun-types": "1.4.0" },
+      devDependencies: { "@types/bun": "^1.5.0", other: "1.4.0" },
+    });
+    expect(
+      bunPinViolations("packages/demo/package.json", pkg, "1.5.0"),
+    ).toHaveLength(2);
+  });
+
+  test("checks every Bun image stage and keeps the slim tag distinct", () => {
+    const file = "packages/demo/Dockerfile";
+    const docker =
+      "FROM oven/bun:1.5.0-slim@sha256:abc AS a\nFROM --platform=linux/amd64 oven/bun:1.4.0 AS b";
+    expect(bunPinViolations(file, docker, "1.5.0")).toEqual([
+      { file, message: "oven/bun 1.4.0 does not match .mise.toml bun 1.5.0" },
+    ]);
+  });
+
+  test.each([
+    ["mise.lock", '[[tools.bun]]\nversion = "1.4.0"'],
+    [
+      "packages/dotfiles/private_dot_config/mise/config.toml",
+      '[tools]\nbun = "1.4.0"',
+    ],
+    [".github/workflows/npm-publish.yml", "  bun-version: 1.4.0"],
+    ["scripts/misc/new-service-console.ts", '"@types/bun": "1.4.0"'],
+    [
+      "packages/toolkit/scripts/install-build.ts",
+      'export const WINDOWS_LAUNCHER_COMPILER = "bun@1.4.0";',
+    ],
+  ])("detects Bun drift in %s", (file, source) => {
+    expect(bunPinViolations(file, source, "1.5.0")).toHaveLength(1);
+    expect(bunPinViolations(file, source, "1.4.0")).toEqual([]);
   });
 
   test("extracts numeric and prefixed ARG values", () => {

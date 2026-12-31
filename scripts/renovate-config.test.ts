@@ -564,6 +564,7 @@ test("holds fabric-api to the client Minecraft line, published packages to Node 
     "oven-sh/bun",
     "oven/bun",
     "@types/bun",
+    "bun-types",
   ]);
   const fixture = config.packageRules.find((rule) =>
     rule.matchFileNames?.includes(

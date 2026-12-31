@@ -1040,9 +1040,15 @@
       "enabled": false
     },
     {
-      "description": "Every Bun pin (mise, Dockerfile images, @types/bun) moves together in one PR.",
+      "description": "Keep Bun, its Docker images and both type packages in one PR.",
       "groupName": "Bun",
-      "matchPackageNames": ["bun", "oven-sh/bun", "oven/bun", "@types/bun"]
+      "matchPackageNames": [
+        "bun",
+        "oven-sh/bun",
+        "oven/bun",
+        "@types/bun",
+        "bun-types"
+      ]
     },
     {
       "description": "packages/homelab/images/buildkitd rebuilds the version catalog's moby/buildkit release at that release's commit with one patch. Its FROM digest, the patched commit and the version string move together by hand with the catalog pin (see that image's README); resources/buildkitd.test.ts fails when they drift.",

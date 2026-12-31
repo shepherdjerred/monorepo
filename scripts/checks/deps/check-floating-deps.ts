@@ -44,7 +44,7 @@ const pinnedProtocols = ["workspace:", "file:", "link:"];
  */
 const catalogProtocol = "catalog:";
 
-export type SpecVerdict = { ok: true } | { ok: false; reason: string };
+type SpecVerdict = { ok: true } | { ok: false; reason: string };
 
 /**
  * A spec is accepted only when a lockfile can pin it. Rather than enumerate
@@ -187,7 +187,7 @@ export function readWorkspacePatterns(manifestText: string): string[] {
   });
 }
 
-async function workspaceDirectories(
+export async function workspaceDirectories(
   root: string,
   patterns: readonly string[],
 ): Promise<string[]> {
