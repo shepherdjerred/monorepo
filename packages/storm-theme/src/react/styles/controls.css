@@ -118,7 +118,8 @@
     border: 1px solid var(--storm-border-color);
     border-top: 3px solid var(--storm-accent);
     border-radius: 0 0 6px 6px;
-    box-shadow: 0 5px 14px light-dark(#0005, #0009);
+    /* One value for both modes: the production build breaks light-dark(). */
+    box-shadow: 0 5px 14px #0007;
   }
   .stormSelect option {
     display: flex;
@@ -187,9 +188,9 @@
   padding: 7px 11px;
   color: #f2f2f2;
   background: #161616;
-  border: 1px solid light-dark(#161616, var(--storm-border-color));
+  border: 1px solid #ffffff26;
   border-radius: 5px;
-  box-shadow: 0 4px 14px light-dark(#0006, #000a);
+  box-shadow: 0 4px 14px #0008;
   font: 13px/1.4 var(--part-sans);
   overflow-wrap: anywhere;
 }

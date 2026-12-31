@@ -24,9 +24,8 @@
   padding: 9px 14px;
   font-size: 15px;
   color: var(--storm-major-heading-text-color);
-  background:
-    linear-gradient(#0000, light-dark(#0000000d, #0003)),
-    var(--storm-major-heading-bg);
+  /* One tint for both modes: the production build breaks light-dark(). */
+  background: linear-gradient(#0000, #0000001a), var(--storm-major-heading-bg);
 }
 .stormPanel[data-variant="major"] .stormPanelNote {
   margin-left: auto;
