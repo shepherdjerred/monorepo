@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { DiscordAccountIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
+import { createTestUser } from "#src/testing/test-user.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import type { Context, WebSession } from "#src/trpc/context.ts";
 import {
@@ -14,7 +16,7 @@ const discordId = DiscordAccountIdSchema.parse("160509172704739328");
 
 function makeSession(overrides: Partial<WebSession> = {}): WebSession {
   return {
-    discordId,
+    userId: testScoutUserId(discordId),
     csrfToken: "csrf-token-1",
     csrfHeader: "csrf-token-1",
     origin: "https://scout-for-lol.com",
@@ -25,19 +27,7 @@ function makeSession(overrides: Partial<WebSession> = {}): WebSession {
 }
 
 function makeUser(): NonNullable<Context["user"]> {
-  const now = new Date("2026-01-01T00:00:00.000Z");
-  return {
-    discordId,
-    discordUsername: "tester",
-    discordAvatar: null,
-    discordAccessToken: null,
-    discordRefreshToken: null,
-    tokenExpiresAt: null,
-    analyticsUserId: "00000000-0000-4000-8000-000000000001",
-    createdAt: now,
-    updatedAt: now,
-    lastSeenAt: null,
-  };
+  return createTestUser(discordId);
 }
 
 function makeContext(overrides: Partial<Context> = {}): Context {

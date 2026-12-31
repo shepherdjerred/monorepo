@@ -1,8 +1,8 @@
-import {
-  DiscordGuildIdSchema,
-  type DiscordAccountId,
-} from "@scout-for-lol/data";
+import { DiscordGuildIdSchema, type ScoutUserId } from "@scout-for-lol/data";
+import { flagUserOf } from "#src/configuration/flag-user.ts";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import { isPolicyEnabled, ME, MY_SERVER } from "#src/configuration/flags.ts";
+import { accountIds, playersLinkedTo } from "#src/database/identity/account.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 
 /** The two feature flags that gate the Scout Client. */
@@ -47,18 +47,18 @@ export async function isScoutClientEvidenceLive(): Promise<boolean> {
  *
  * A user-targeted rule decides first, exactly as before. Otherwise the flag is
  * evaluated for each guild where the owner has a `Player`, so a rollout can
- * target the owner's server and reach every member's devices there. The guild
- * lookup is the only database read, and it runs only once the flag is live in
+ * target the owner's server and reach every member's devices there. Finding
+ * those guilds is the only database work, and it runs only once the flag is live in
  * this environment: a Flags `false` answers before it.
  */
 export async function isScoutClientEnabledFor(
   flag: ScoutClientFlag,
-  owner: DiscordAccountId,
+  owner: Pick<AccountUser, "id" | "discordId">,
 ): Promise<boolean> {
-  if (await isPolicyEnabled(flag, { user: owner })) return true;
+  if (await isPolicyEnabled(flag, { user: flagUserOf(owner) })) return true;
   if (!(await isScoutClientLive(flag))) return false;
   const guilds = await unscopedPrisma.player.findMany({
-    where: { discordId: owner },
+    where: playersLinkedTo(owner.discordId),
     select: { serverId: true },
     distinct: ["serverId"],
   });
@@ -76,12 +76,17 @@ export async function isScoutClientEnabledFor(
  */
 export function scoutClientOwnerPolicy(
   flag: ScoutClientFlag,
-): (owner: DiscordAccountId) => Promise<boolean> {
-  const decisions = new Map<DiscordAccountId, Promise<boolean>>();
+): (owner: ScoutUserId) => Promise<boolean> {
+  const decisions = new Map<ScoutUserId, Promise<boolean>>();
+  const decide = async (owner: ScoutUserId) =>
+    await isScoutClientEnabledFor(
+      flag,
+      await accountIds(unscopedPrisma, owner),
+    );
   return async (owner) => {
     let decision = decisions.get(owner);
     if (decision === undefined) {
-      decision = isScoutClientEnabledFor(flag, owner);
+      decision = decide(owner);
       decisions.set(owner, decision);
     }
     return await decision;

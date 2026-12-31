@@ -2,7 +2,7 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
 import { prisma } from "#src/database/index.ts";
 import {
@@ -19,7 +19,7 @@ import {
 import { getGuildServerPage } from "#src/trpc/router/consumer/server/server-page.ts";
 import { STANDARD_COMMUNITY_QUEUES } from "#src/reports/lanes/standard-rift.ts";
 import { listLivePrematchGames } from "#src/temporal/prematch/prematch-reads.ts";
-import { protectedProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router } from "#src/trpc/trpc.ts";
 
 const GuildInput = z.object({ guildId: DiscordGuildIdSchema });
 const CommunityFilters = GuildInput.extend({
@@ -31,7 +31,10 @@ const CommunityFilters = GuildInput.extend({
 
 const STANDARD_QUEUES = STANDARD_COMMUNITY_QUEUES;
 
-async function authorizedGuild(user: User, guildId: DiscordGuildId) {
+async function authorizedGuild(
+  user: DiscordLinkedUser,
+  guildId: DiscordGuildId,
+) {
   const guilds = await assertConsumerPlayerScope(user);
   const guild = guilds.find((candidate) => candidate.id === guildId);
   if (guild === undefined)
@@ -81,7 +84,7 @@ async function loadInsights(input: z.infer<typeof CommunityFilters>) {
 }
 
 export const consumerGuildRouter = router({
-  list: protectedProcedure.query(async ({ ctx }) => {
+  list: discordProcedure.query(async ({ ctx }) => {
     const guilds = await assertConsumerPlayerScope(ctx.user);
     return guilds.map((guild) => ({
       id: guild.id,
@@ -90,7 +93,7 @@ export const consumerGuildRouter = router({
     }));
   }),
 
-  overview: protectedProcedure
+  overview: discordProcedure
     .input(CommunityFilters)
     .query(async ({ ctx, input }) => {
       const guild = await authorizedGuild(ctx.user, input.guildId);
@@ -100,7 +103,7 @@ export const consumerGuildRouter = router({
       };
     }),
 
-  server: protectedProcedure.input(GuildInput).query(async ({ ctx, input }) => {
+  server: discordProcedure.input(GuildInput).query(async ({ ctx, input }) => {
     const guild = await authorizedGuild(ctx.user, input.guildId);
     return await getGuildServerPage({
       guild: { id: guild.id, name: guild.name },
@@ -109,7 +112,7 @@ export const consumerGuildRouter = router({
     });
   }),
 
-  balance: protectedProcedure
+  balance: discordProcedure
     .input(
       CommunityFilters.extend({
         playerIds: z.array(z.number().int().positive()).length(10),
@@ -145,7 +148,7 @@ export const consumerGuildRouter = router({
       return balanceGuildTeams(forms, input.priority);
     }),
 
-  squad: protectedProcedure
+  squad: discordProcedure
     .input(
       CommunityFilters.extend({
         playerIds: z.array(z.number().int().positive()).min(2).max(5),
@@ -185,7 +188,7 @@ export const consumerGuildRouter = router({
       return squadChemistry({ players, rows, playerIds: input.playerIds });
     }),
 
-  live: protectedProcedure.input(GuildInput).query(async ({ ctx, input }) => {
+  live: discordProcedure.input(GuildInput).query(async ({ ctx, input }) => {
     await authorizedGuild(ctx.user, input.guildId);
     const players = await prisma.player.findMany({
       where: { serverId: input.guildId },

@@ -1,8 +1,10 @@
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import {
   testAccountId,
   testChannelId,
   testGuildId,
+  testScoutUserId,
 } from "#src/testing/test-ids.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
@@ -37,11 +39,7 @@ function setAllowlist(value: string | undefined): void {
  */
 async function seedUsers(): Promise<void> {
   for (const discordId of [OWNER, STRANGER, SHARER, LOSER]) {
-    await trpc.prisma.user.upsert({
-      where: { discordId },
-      create: { discordId, discordUsername: `user-${discordId}` },
-      update: {},
-    });
+    await storeTestUser(trpc.prisma, discordId, `user-${discordId}`);
   }
 }
 
@@ -67,7 +65,7 @@ afterAll(async () => {
 describe("explore router", () => {
   test("lazy payloads require ownership or the current shared branch and token", async () => {
     const conversation = await trpc.prisma.exploreConversation.create({
-      data: { userId: OWNER, title: "Inspection" },
+      data: { userId: testScoutUserId(OWNER), title: "Inspection" },
     });
     const answer = await trpc.prisma.exploreMessage.create({
       data: {
@@ -236,7 +234,7 @@ describe("explore management authorization", () => {
     const owner = trpc.authedCaller(OWNER);
     const conversation = await trpc.prisma.exploreConversation.create({
       data: {
-        userId: OWNER,
+        userId: testScoutUserId(OWNER),
         title: "Mine",
         messages: {
           create: { role: "user", content: "Which champion?" },
@@ -263,7 +261,7 @@ describe("explore management authorization", () => {
     const caller = trpc.authedCaller(SHARER);
     const conversation = await trpc.prisma.exploreConversation.create({
       data: {
-        userId: SHARER,
+        userId: testScoutUserId(SHARER),
         title: "Shared",
         messages: {
           create: { role: "user", content: "Which champion?" },
@@ -287,7 +285,7 @@ describe("explore management authorization", () => {
     const caller = trpc.authedCaller(LOSER);
     await trpc.prisma.exploreConversation.create({
       data: {
-        userId: LOSER,
+        userId: testScoutUserId(LOSER),
         title: "Mine",
         messages: {
           create: { role: "user", content: "Which champion?" },

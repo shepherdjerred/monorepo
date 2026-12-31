@@ -5,6 +5,7 @@ import {
   DiscordGuildIdSchema,
   LeaguePuuidSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   rubricResults,
   scenarioJudgeUserPrompt,
@@ -19,8 +20,20 @@ const WORLD: ScenarioWorld = {
   surface: "discord",
   guildId: DiscordGuildIdSchema.parse("900000000000000000"),
   guildName: "Harbor Lane",
-  asker: { id: ASKER, username: "ava", displayName: "Ava" },
-  members: [{ id: ASKER, username: "ava", displayName: "Ava" }],
+  asker: {
+    id: ASKER,
+    accountId: testScoutUserId(ASKER),
+    username: "ava",
+    displayName: "Ava",
+  },
+  members: [
+    {
+      id: ASKER,
+      accountId: testScoutUserId(ASKER),
+      username: "ava",
+      displayName: "Ava",
+    },
+  ],
   channels: [{ id: CHANNEL, name: "league-stats-with-scout" }],
   players: [
     {

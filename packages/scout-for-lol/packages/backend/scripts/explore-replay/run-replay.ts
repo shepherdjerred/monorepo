@@ -1,8 +1,8 @@
 import {
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   exploreLoadoutCardKey,
 } from "@scout-for-lol/data";
+import { replayAsker } from "./replay-asker.ts";
 import {
   exploreAnalysisEnabled,
   exploreModel,
@@ -647,7 +647,7 @@ async function conversationCasesFor(stage: "beta" | "prod"): Promise<{
         conversationId: turn.conversationId,
         question: turn.question,
         history: turn.history,
-        requesterId: DiscordAccountIdSchema.parse(conversation.userId),
+        ...(await replayAsker.ofAccount(conversation.userId)),
         guildIds: turn.guildIds,
         // The surface the conversation was asked on, which curation proved
         // from each turn's own run.
@@ -774,7 +774,7 @@ async function runGuild(input: {
       (entry) => harnessIntegritySignals(entry.signals).length > 0,
     ).length;
 
-    const requesterId = DiscordAccountIdSchema.parse(config.requesterId);
+    const asker = await replayAsker.ofDiscordId(config.requesterId);
 
     const chipCases: ReplayCaseInput[] = options.includeChips
       ? exploreChipCases().map((chip) => ({
@@ -783,7 +783,7 @@ async function runGuild(input: {
           conversationId: globalThis.crypto.randomUUID(),
           question: chip.prompt,
           history: [],
-          requesterId,
+          ...asker,
           guildIds: [config.guildId],
           surface,
           originChannelId: null,

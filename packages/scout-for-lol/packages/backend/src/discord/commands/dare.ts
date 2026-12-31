@@ -1,3 +1,4 @@
+import { ensureDiscordUser } from "#src/database/identity/account.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { DARE_MAX_TEXT_LENGTH } from "#src/dares/constants.ts";
 import { createDareConfirmationIntent } from "#src/dares/lifecycle/dare-intent.ts";
@@ -217,19 +218,15 @@ async function draftDareInExplore(
   }
   const client = dependencies.client ?? prisma;
   const runTurn = dependencies.runTurn ?? runDurableDiscordExploreTurn;
-  const identity = { userId: input.challengerDiscordId };
   try {
-    await client.user.upsert({
-      where: { discordId: input.challengerDiscordId },
-      create: {
-        discordId: input.challengerDiscordId,
-        discordUsername: input.challengerDiscordId,
-      },
+    const account = await ensureDiscordUser(client, {
+      discordId: input.challengerDiscordId,
+      create: { discordUsername: input.challengerDiscordId },
       update: {},
     });
     const question = questionForDare(input.text);
     const terminal = await runTurn({
-      identity,
+      identity: { userId: account.id },
       request: ExploreTurnRequestSchema.parse({
         conversationId: null,
         question,

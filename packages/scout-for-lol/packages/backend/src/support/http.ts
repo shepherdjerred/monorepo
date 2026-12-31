@@ -28,6 +28,10 @@ export async function handleSupportScreenshot(
   if (authorized.kind === "response") return authorized.response;
   const headers = PRIVATE_IMAGE_HEADERS;
   const { user } = authorized;
+  // Support conversations belong to a Discord sender, so an account without
+  // Discord has none.
+  if (user.discordId === null)
+    return new Response("Not found", { status: 404, headers });
   try {
     const operator = isScoutOperator(user.discordId);
     const file =

@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   DiscordAccountIdSchema,
@@ -52,7 +53,8 @@ const { learnBatchIdentities } =
   await import("#src/scout-client/observation-identity.ts");
 const { RiotHttpError } = await import("#src/league/api/client/errors.ts");
 
-const OWNER_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_ID = testScoutUserId(OWNER_DISCORD_ID);
 const SELF_UUID = "1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b";
 const FRIEND_UUID = "6a7b8c9d-0e1f-4203-9405-a6b7c8d9e0f1";
 const FRIEND_PUUID = "f".repeat(78);
@@ -93,7 +95,12 @@ beforeEach(() => {
   mocks.attemptFindMany.mockResolvedValue([]);
   mocks.attemptCreateMany.mockResolvedValue({ count: 1 });
   mocks.observationUpdateMany.mockResolvedValue({ count: 2 });
-  mocks.deviceFindUnique.mockResolvedValue({ ownerId: OWNER_ID });
+  mocks.deviceFindUnique.mockResolvedValue({
+    owner: {
+      id: OWNER_ID,
+      discordIdentity: { discordUserId: OWNER_DISCORD_ID },
+    },
+  });
   mocks.accountFindMany.mockResolvedValue([]);
 });
 
@@ -295,7 +302,12 @@ describe("ingress identity learning", () => {
     });
 
     await learnBatchIdentities(
-      { deviceId: "device-1", ownerId: OWNER_ID, appVersion: "0.1.0" },
+      {
+        deviceId: "device-1",
+        ownerId: OWNER_ID,
+        ownerDiscordId: OWNER_DISCORD_ID,
+        appVersion: "0.1.0",
+      },
       [observation],
     );
 

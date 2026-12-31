@@ -76,7 +76,7 @@ async function voiceFlags(caller: DesktopExploreCaller) {
         "scout_desktop_coach",
         "scout_coach_live_answers",
       ] as const
-    ).map((name) => isOwnerFlagEnabled(name, caller.userId, caller.guildIds)),
+    ).map((name) => isOwnerFlagEnabled(name, caller.flagUser, caller.guildIds)),
   );
   return {
     voiceEnabled: voiceEnabled === true,

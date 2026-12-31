@@ -1,4 +1,4 @@
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import {
   isPolicyEnabled,
   listGuildsWithFlagDeclared,
@@ -12,7 +12,9 @@ export type DaresScopeResult =
   | { kind: "allowed"; guilds: PartialGuild[] }
   | { kind: "forbidden"; reason: "no_shared_guild" | "feature_disabled" };
 
-export async function resolveDaresScope(user: User): Promise<DaresScopeResult> {
+export async function resolveDaresScope(
+  user: DiscordLinkedUser,
+): Promise<DaresScopeResult> {
   const candidates = listGuildsWithFlagDeclared("dares_enabled");
   if (candidates.length === 0) {
     return { kind: "forbidden", reason: "feature_disabled" };
@@ -48,7 +50,7 @@ export async function resolveDaresScope(user: User): Promise<DaresScopeResult> {
  * `guildId`; none of them may trust it.
  */
 export async function assertDaresScope(
-  user: User,
+  user: DiscordLinkedUser,
   guildId: DiscordGuildId,
 ): Promise<PartialGuild> {
   const scope = await resolveDaresScope(user);

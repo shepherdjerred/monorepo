@@ -68,23 +68,23 @@ export function proactiveDisabled(): Response {
 
 /** The three flags a proactive turn needs, for the owner. */
 export async function proactiveOwnerFlags(
-  userId: Parameters<typeof isOwnerFlagEnabled>[1],
+  flagUser: Parameters<typeof isOwnerFlagEnabled>[1],
   guildIds: Parameters<typeof isOwnerFlagEnabled>[2],
 ) {
   return {
     coachEnabled: await isOwnerFlagEnabled(
       "scout_desktop_coach",
-      userId,
+      flagUser,
       guildIds,
     ),
     liveAnswersEnabled: await isOwnerFlagEnabled(
       "scout_coach_live_answers",
-      userId,
+      flagUser,
       guildIds,
     ),
     proactiveEnabled: await isOwnerFlagEnabled(
       "scout_coach_proactive",
-      userId,
+      flagUser,
       guildIds,
     ),
   };
@@ -99,7 +99,7 @@ const startTrigger: DesktopRouteHandler = async ({ caller, body }) => {
   if (!input.success) return invalidRequest();
   const { conversationId, gameKey, trigger, snapshot } = input.data;
 
-  const resolved = await proactiveOwnerFlags(caller.userId, caller.guildIds);
+  const resolved = await proactiveOwnerFlags(caller.flagUser, caller.guildIds);
   if (!decideProactiveTurn(environment, resolved).admitted) {
     return proactiveDisabled();
   }

@@ -46,8 +46,7 @@ import {
  */
 
 import { vi } from "vitest";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 // Type-only import — erased at runtime, so it does NOT load the router before
 // the mocks are installed.
@@ -60,7 +59,7 @@ import * as databaseModule from "#src/database/index.ts";
 import * as discordUpstreamModule from "#src/trpc/discord-upstream.ts";
 import configuration from "#src/configuration.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 
 type TrpcCaller = ReturnType<AppRouter["createCaller"]>;
 
@@ -80,10 +79,11 @@ const DEFAULT_ACTOR = testAccountId("900000001");
 
 function makeUser(
   discordId: DiscordAccountId,
-  overrides?: Partial<User>,
-): User {
+  overrides?: Partial<AccountUser>,
+): AccountUser {
   return {
-    discordId: DiscordAccountIdSchema.parse(discordId),
+    id: testScoutUserId(discordId),
+    discordId,
     discordUsername: "trpc-harness",
     discordAvatar: null,
     discordAccessToken: null,
@@ -107,11 +107,12 @@ export type OfflineTrpcHarness = {
   /**
    * A caller with a valid authenticated web session (CSRF matched, origin set
    * to the configured `webAppOrigin`, guild guard stubbed). Pass a discordId to
-   * act as a specific user; defaults to a stable harness actor.
+   * act as a specific user; defaults to a stable harness actor. Their account
+   * key is `testScoutUserId(discordId)`.
    */
   authedCaller: (
     discordId?: DiscordAccountId,
-    userOverrides?: Partial<User>,
+    userOverrides?: Partial<AccountUser>,
   ) => TrpcCaller;
   /** A caller with no session — use to assert unauthenticated rejection. */
   anonCaller: () => TrpcCaller;
@@ -306,12 +307,13 @@ export async function createOfflineTrpcHarness(
 
   const authedCaller = (
     discordId: DiscordAccountId = DEFAULT_ACTOR,
-    userOverrides?: Partial<User>,
-  ) =>
-    appRouter.createCaller({
-      user: makeUser(discordId, userOverrides),
+    userOverrides?: Partial<AccountUser>,
+  ) => {
+    const user = makeUser(discordId, userOverrides);
+    return appRouter.createCaller({
+      user,
       webSession: {
-        discordId,
+        userId: user.id,
         csrfToken: "csrf",
         csrfHeader: "csrf",
         // Same-origin check only fires when webAppOrigin is configured.
@@ -322,6 +324,7 @@ export async function createOfflineTrpcHarness(
       clientIp: null,
       requestId: "offline-trpc-harness",
     });
+  };
 
   const anonCaller = () =>
     appRouter.createCaller({
@@ -372,7 +375,8 @@ export async function seedOfflineUser(
 ): Promise<void> {
   await prisma.user.create({
     data: {
-      discordId,
+      id: testScoutUserId(discordId),
+      discordIdentity: { create: { discordUserId: discordId } },
       discordUsername,
       discordAvatar: null,
       discordAccessToken: null,

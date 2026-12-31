@@ -138,12 +138,12 @@ async function gateGameContext(
   const flags: CoachPolicyFlags = {
     coachEnabled: await isOwnerFlagEnabled(
       "scout_desktop_coach",
-      caller.userId,
+      caller.flagUser,
       caller.guildIds,
     ),
     liveAnswersEnabled: await isOwnerFlagEnabled(
       "scout_coach_live_answers",
-      caller.userId,
+      caller.flagUser,
       caller.guildIds,
     ),
   };
@@ -246,12 +246,12 @@ const startAppTurn: DesktopRouteHandler = async ({ caller, body }) => {
   const flags: CoachPolicyFlags = {
     coachEnabled: await isOwnerFlagEnabled(
       "scout_desktop_coach",
-      caller.userId,
+      caller.flagUser,
       caller.guildIds,
     ),
     liveAnswersEnabled: await isOwnerFlagEnabled(
       "scout_coach_live_answers",
-      caller.userId,
+      caller.flagUser,
       caller.guildIds,
     ),
   };

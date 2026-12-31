@@ -1,15 +1,17 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import { recordUserSeen } from "#src/trpc/context.ts";
 
 const { prisma } = createTestDatabase("context-last-seen-test");
 const DISCORD_ID = testAccountId("990");
+const USER_ID = testScoutUserId(DISCORD_ID);
 
 async function seedUser(lastSeenAt: Date | null) {
   return prisma.user.create({
     data: {
-      discordId: DISCORD_ID,
+      id: USER_ID,
+      discordIdentity: { create: { discordUserId: DISCORD_ID } },
       discordUsername: "last-seen-fixture",
       ...(lastSeenAt === null ? {} : { lastSeenAt }),
     },
@@ -32,7 +34,7 @@ describe("recordUserSeen", () => {
     await recordUserSeen(user, prisma, now);
 
     const updated = await prisma.user.findUniqueOrThrow({
-      where: { discordId: DISCORD_ID },
+      where: { id: USER_ID },
     });
     expect(updated.lastSeenAt).toEqual(now);
   });
@@ -44,7 +46,7 @@ describe("recordUserSeen", () => {
     await recordUserSeen(user, prisma, new Date("2026-08-22T12:59:59Z"));
 
     const untouched = await prisma.user.findUniqueOrThrow({
-      where: { discordId: DISCORD_ID },
+      where: { id: USER_ID },
     });
     expect(untouched.lastSeenAt).toEqual(lastSeen);
   });
@@ -57,18 +59,14 @@ describe("recordUserSeen", () => {
     await recordUserSeen(user, prisma, later);
 
     const updated = await prisma.user.findUniqueOrThrow({
-      where: { discordId: DISCORD_ID },
+      where: { id: USER_ID },
     });
     expect(updated.lastSeenAt).toEqual(later);
   });
 
   test("never throws when the user row is gone", async () => {
     await expect(
-      recordUserSeen(
-        { discordId: DISCORD_ID, lastSeenAt: null },
-        prisma,
-        new Date(),
-      ),
+      recordUserSeen({ id: USER_ID, lastSeenAt: null }, prisma, new Date()),
     ).resolves.toBeUndefined();
   });
 });

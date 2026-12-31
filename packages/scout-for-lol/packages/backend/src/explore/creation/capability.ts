@@ -33,7 +33,8 @@ import {
   type DiscordGuildId,
   type PermissionSet,
 } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import { findUserByDiscordId } from "#src/database/identity/account.ts";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { prisma } from "#src/database/index.ts";
 import { installedGuildName } from "#src/lib/discord/installed-guilds.ts";
@@ -95,10 +96,12 @@ const CREATION_VERIFICATION_UNAVAILABLE_MESSAGE =
   "Scout could not reach Discord to verify which servers you belong to. Tell the user Scout could not check their servers right now and to try again shortly. Do not tell them they lack permission.";
 
 type CreationAccessDependencies = {
-  loadUser: (discordId: DiscordAccountId) => Promise<User>;
-  fetchUserGuilds: (user: User) => Promise<readonly PartialGuild[]>;
+  loadUser: (discordId: DiscordAccountId) => Promise<DiscordLinkedUser>;
+  fetchUserGuilds: (
+    user: DiscordLinkedUser,
+  ) => Promise<readonly PartialGuild[]>;
   resolvePermissions: (
-    user: User,
+    user: DiscordLinkedUser,
     guildId: DiscordGuildId,
   ) => Promise<PermissionSet>;
   resolveMemberPermissions: (
@@ -123,12 +126,17 @@ async function recordedGuildName(guildId: DiscordGuildId): Promise<string> {
 }
 
 const defaultCreationAccessDependencies: CreationAccessDependencies = {
-  // `resolveGuildPermissions` takes a Prisma `User` row and the agent only
+  // `resolveGuildPermissions` takes the person's account and the agent only
   // carries the Discord id, so the row is loaded here. A missing row is a
   // broken caller contract — the turn is being answered for a signed-in web
   // session — so it throws rather than degrading into "no permission".
-  loadUser: (discordId) =>
-    prisma.user.findUniqueOrThrow({ where: { discordId } }),
+  loadUser: async (discordId) => {
+    const row = await findUserByDiscordId(prisma, discordId);
+    if (row === null) {
+      throw new Error("The person this turn answers has no Scout account");
+    }
+    return row;
+  },
   fetchUserGuilds: fetchUserGuildsForRequest,
   resolvePermissions: resolveGuildPermissions,
   resolveMemberPermissions: resolveGuildPermissionsForMember,

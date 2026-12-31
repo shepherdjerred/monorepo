@@ -1,5 +1,5 @@
 import type {
-  DiscordAccountId,
+  ScoutUserId,
   DiscordGuildId,
   ReportAiQuotaSnapshot,
 } from "@scout-for-lol/data";
@@ -62,7 +62,7 @@ async function countSince(input: {
   database: QuotaClient;
   kind: "explore" | "report-ai";
   since: Date;
-  ownerId?: DiscordAccountId;
+  ownerId?: ScoutUserId;
   guildId?: DiscordGuildId;
 }): Promise<number> {
   return await input.database.scoutInteractiveRun.count({
@@ -90,7 +90,7 @@ function startOfWindow(now: number, durationMs: number): Date {
  * reached the agent, which commit in the transaction that reserves each run.
  */
 export async function inGameCoachQuotaRejection(
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   now: number,
   database: QuotaClient,
 ): Promise<DurableQuotaRejection | null> {
@@ -118,7 +118,7 @@ export async function inGameCoachQuotaRejection(
 }
 
 export async function durableExploreQuotaRejection(
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   now = Date.now(),
   database: QuotaClient = prisma,
   allowance: ExploreQuotaAllowance = "explore",
@@ -176,7 +176,7 @@ export async function durableExploreQuotaRejection(
 
 /** The UI reads the same persistent counters and policy as reservation. */
 export async function durableExploreQuotaStatus(
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   now = Date.now(),
   database: QuotaClient = prisma,
 ) {
@@ -205,7 +205,7 @@ export async function durableExploreQuotaStatus(
 }
 
 export type ReportAiRateLimitIdentity = {
-  userId: DiscordAccountId;
+  userId: ScoutUserId;
   guildId: DiscordGuildId;
 };
 
@@ -346,7 +346,7 @@ export async function lockDurableExploreConversation(
 
 export async function durableExploreReservationRejection(input: {
   database: Db;
-  ownerId: DiscordAccountId;
+  ownerId: ScoutUserId;
   conversationId: string;
   now?: number;
   allowance?: ExploreQuotaAllowance;
@@ -380,7 +380,7 @@ export async function durableExploreReservationRejection(input: {
 export async function createDurableExploreRunReservation(input: {
   database: Db;
   id: string;
-  ownerId: DiscordAccountId;
+  ownerId: ScoutUserId;
   conversationId: string;
   payload: string;
   allowance?: ExploreQuotaAllowance;
@@ -401,7 +401,7 @@ export async function createDurableExploreRunReservation(input: {
 
 export async function reserveDurableExploreRun(input: {
   id: string;
-  ownerId: DiscordAccountId;
+  ownerId: ScoutUserId;
   conversationId: string;
   payload: string;
   now?: number;

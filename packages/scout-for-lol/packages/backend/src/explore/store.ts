@@ -2,7 +2,7 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { queueExploreAttachmentDeletion } from "#src/explore/attachments/cleanup.ts";
 import {
   EXPLORE_TITLE_MAX_LENGTH,
-  type DiscordAccountId,
+  type ScoutUserId,
   type ExploreAnswer,
   type ExploreAttachPoint,
   type ExploreConversation,
@@ -99,7 +99,7 @@ export function titleFromQuestion(question: string): string {
 
 export async function listExploreConversations(
   prisma: ExtendedPrismaClient,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
 ): Promise<ExploreConversation[]> {
   const rows = await prisma.exploreConversation.findMany({
     where: { userId },
@@ -112,7 +112,7 @@ export async function listExploreConversations(
 export async function loadExploreTranscript(
   prisma: ExploreTurnStoreClient,
   conversationId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   /**
    * Render this path instead of the reader's current one. Used while a turn
    * is running to assemble the history leading to the question being answered,
@@ -166,7 +166,7 @@ export async function startExploreTurn(
   input: {
     conversationId: string | null;
     newId?: string;
-    userId: DiscordAccountId;
+    userId: ScoutUserId;
     question: string;
     attach: ExploreAttachPoint;
     /** Server-owned surface that creates a new conversation. */
@@ -291,7 +291,7 @@ export async function resolveRegenerateTarget(
   prisma: ExploreTurnStoreClient,
   input: {
     conversationId: string;
-    userId: DiscordAccountId;
+    userId: ScoutUserId;
     parentMessageId: string;
   },
 ): Promise<{
@@ -431,7 +431,7 @@ export async function loadExploreSpokenContent(
   input: {
     conversationId: string;
     messageId: ExploreMessage["id"];
-    userId: DiscordAccountId;
+    userId: ScoutUserId;
   },
 ): Promise<string | null> {
   const row = await prisma.exploreMessage.findFirst({
@@ -457,7 +457,7 @@ export async function loadExploreVisualization(
   input: {
     conversationId: string;
     messageId: ExploreMessage["id"];
-    userId: DiscordAccountId;
+    userId: ScoutUserId;
   },
 ): Promise<VisualizationSnapshot | null> {
   const row = await prisma.exploreMessage.findFirst({
@@ -487,7 +487,7 @@ export async function loadExploreRunResult(
   input: {
     runId: string;
     conversationId: string;
-    userId: DiscordAccountId;
+    userId: ScoutUserId;
   },
 ): Promise<{ answer: ExploreMessage; spokenContent: string | null } | null> {
   const run = await prisma.scoutInteractiveRun.findFirst({
@@ -531,7 +531,7 @@ export async function loadExploreRunResult(
 export async function setExploreLeaf(
   prisma: ExtendedPrismaClient,
   conversationId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   messageId: string,
 ): Promise<boolean> {
   const existing = await prisma.exploreConversation.findFirst({
@@ -556,7 +556,7 @@ export async function setExploreLeaf(
 export async function deleteExploreConversation(
   prisma: ExtendedPrismaClient,
   conversationId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
 ): Promise<boolean> {
   // The attachment rows would cascade with their messages; queue their
   // objects for deletion first, in the same transaction.
@@ -574,7 +574,7 @@ export async function deleteExploreConversation(
 export async function renameExploreConversation(
   prisma: ExtendedPrismaClient,
   conversationId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   title: string,
 ): Promise<boolean> {
   const result = await prisma.exploreConversation.updateMany({
@@ -594,7 +594,7 @@ export async function renameExploreConversation(
 export async function shareExploreConversation(
   prisma: ExtendedPrismaClient,
   conversationId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
 ): Promise<string | null> {
   return await prisma.$transaction(async (tx) => {
     const existing = await tx.exploreConversation.findFirst({
@@ -626,7 +626,7 @@ export async function shareExploreConversation(
 export async function revokeExploreShare(
   prisma: ExtendedPrismaClient,
   conversationId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
 ): Promise<boolean> {
   const result = await prisma.exploreConversation.updateMany({
     where: { id: conversationId, userId },

@@ -11,6 +11,7 @@ import {
   recordStoredObservation,
 } from "./telemetry/capture-metrics.ts";
 import { prisma } from "#src/database/index.ts";
+import { playersLinkedTo } from "#src/database/identity/account.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { withoutShadowedClashGames } from "#src/league/clash/alias.ts";
 import { Prisma } from "#generated/prisma/client/index.js";
@@ -267,7 +268,7 @@ export async function ingestObservationBatch(
     unscopedPrisma.account.findMany({
       where: {
         puuid: { in: localPuuids },
-        player: { discordId: device.ownerId },
+        player: playersLinkedTo(device.ownerDiscordId),
       },
       select: { puuid: true, region: true },
     }),
@@ -284,7 +285,7 @@ export async function ingestObservationBatch(
   const receipts: Receipt[] = [];
   const recoverResults = await isScoutClientEnabledFor(
     "scout_client_result_recovery",
-    device.ownerId,
+    { id: device.ownerId, discordId: device.ownerDiscordId },
   );
   for (const [index, sent] of batch.observations.entries()) {
     const raw = stripped[index] ?? withoutScoutClientCredentials(sent);

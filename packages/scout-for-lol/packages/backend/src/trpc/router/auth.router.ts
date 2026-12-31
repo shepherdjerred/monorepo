@@ -20,6 +20,7 @@ export const authRouter = router({
    */
   me: protectedProcedure.query(({ ctx }) => {
     return {
+      id: ctx.user.id,
       discordId: ctx.user.discordId,
       username: ctx.user.discordUsername,
       avatar: ctx.user.discordAvatar,
@@ -33,6 +34,7 @@ export const authRouter = router({
    */
   meWeb: webProcedure.query(({ ctx }) => {
     return {
+      id: ctx.user.id,
       discordId: ctx.user.discordId,
       username: ctx.user.discordUsername,
       avatar: ctx.user.discordAvatar,
@@ -56,6 +58,7 @@ export const authRouter = router({
     }
     return {
       user: {
+        id: ctx.user.id,
         discordId: ctx.user.discordId,
         username: ctx.user.discordUsername,
         avatar: ctx.user.discordAvatar,

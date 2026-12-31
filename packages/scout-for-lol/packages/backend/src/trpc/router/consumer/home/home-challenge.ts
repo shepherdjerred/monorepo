@@ -2,7 +2,7 @@ import {
   ChallengeProgressSchema,
   DiscordGuildIdSchema,
   type ChallengeProgress,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { prisma } from "#src/database/index.ts";
@@ -40,7 +40,7 @@ export function challengeCounts(progress: ChallengeProgress): {
  * viewer has no active run, or the run has no evaluated snapshot yet.
  */
 export async function readHomeChallenge(input: {
-  viewerDiscordId: DiscordAccountId;
+  viewerId: ScoutUserId;
   guildIds: readonly string[];
 }): Promise<HomeChallenge | null> {
   const enabled = await Promise.all(
@@ -53,7 +53,7 @@ export async function readHomeChallenge(input: {
   if (!enabled.some(Boolean)) return null;
   const run = await prisma.challengeRun.findFirst({
     where: {
-      ownerDiscordId: input.viewerDiscordId,
+      ownerId: input.viewerId,
       runState: "active",
       currentSnapshotId: { not: null },
     },

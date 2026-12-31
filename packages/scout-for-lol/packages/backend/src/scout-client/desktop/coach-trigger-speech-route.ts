@@ -102,8 +102,8 @@ const speakProactiveAnswer: DesktopRouteHandler = async ({
   const { runId } = input.data;
 
   const [flags, voiceEnabled] = await Promise.all([
-    proactiveOwnerFlags(caller.userId, caller.guildIds),
-    isOwnerFlagEnabled("scout_desktop_voice", caller.userId, caller.guildIds),
+    proactiveOwnerFlags(caller.flagUser, caller.guildIds),
+    isOwnerFlagEnabled("scout_desktop_voice", caller.flagUser, caller.guildIds),
   ]);
   if (!voiceEnabled || !decideProactiveTurn(environment, flags).admitted) {
     return proactiveDisabled();

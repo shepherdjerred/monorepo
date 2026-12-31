@@ -39,7 +39,7 @@ import type { ExploreAgentRunner } from "#src/explore/runs/run-manager-types.ts"
 import { loadExploreTranscript } from "#src/explore/store.ts";
 import { scoutTestVisualization } from "#src/discord/scout/test-fixtures.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 
 const { prisma } = createTestDatabase("discord-scout-command-test");
 const userId = testAccountId("81");
@@ -55,6 +55,18 @@ beforeEach(async () => {
   await prisma.exploreMessage.deleteMany();
   await prisma.exploreConversation.deleteMany();
   await prisma.user.deleteMany();
+  // An account whose key is not the asker's Discord ID.
+  await prisma.user.create({
+    data: {
+      id: testScoutUserId(userId),
+      discordIdentity: { create: { discordUserId: userId } },
+      discordUsername: "old-name",
+      discordAvatar: "old-avatar",
+      discordAccessToken: "access-token",
+      discordRefreshToken: "refresh-token",
+      tokenExpiresAt: new Date("2026-09-01T00:00:00.000Z"),
+    },
+  });
 });
 
 afterEach(() => {
@@ -247,16 +259,6 @@ describe("/scout ask", () => {
   });
 
   test("preserves OAuth tokens, saves a fresh answer, and returns private actions", async () => {
-    await prisma.user.create({
-      data: {
-        discordId: userId,
-        discordUsername: "old-name",
-        discordAvatar: "old-avatar",
-        discordAccessToken: "access-token",
-        discordRefreshToken: "refresh-token",
-        tokenExpiresAt: new Date("2026-09-01T00:00:00.000Z"),
-      },
-    });
     const first = fakeInteraction();
     await executeScout(first.interaction, {
       client: prisma,
@@ -268,18 +270,24 @@ describe("/scout ask", () => {
       runTurn: successfulRun,
     });
 
-    const user = await prisma.user.findUnique({ where: { discordId: userId } });
-    expect(user).toEqual(
+    // One account, found by Discord ID and never duplicated.
+    expect(
+      await prisma.user.findMany({ include: { discordIdentity: true } }),
+    ).toEqual([
       expect.objectContaining({
+        id: testScoutUserId(userId),
+        discordIdentity: expect.objectContaining({ discordUserId: userId }),
         discordUsername: "fresh-name",
         discordAvatar: "fresh-avatar",
         discordAccessToken: "access-token",
         discordRefreshToken: "refresh-token",
       }),
-    );
-    expect(await prisma.exploreConversation.count({ where: { userId } })).toBe(
-      2,
-    );
+    ]);
+    expect(
+      await prisma.exploreConversation.count({
+        where: { userId: testScoutUserId(userId) },
+      }),
+    ).toBe(2);
     expect(await prisma.exploreMessage.count()).toBe(4);
     const savedAnswers = await prisma.exploreMessage.findMany({
       where: { role: "assistant" },

@@ -12,6 +12,9 @@ import type {
   Account,
   Competition,
   CompetitionParticipant,
+  DiscordIdentity,
+  ExploreConversation,
+  User,
 } from "#generated/prisma/client/index.js";
 import type {
   PlayerId,
@@ -21,6 +24,7 @@ import type {
   DiscordGuildId,
   DiscordChannelId,
   DiscordAccountId,
+  ScoutUserId,
 } from "@scout-for-lol/data";
 
 // ============================================================================
@@ -160,6 +164,24 @@ type PlayerDiscordIdIsBranded = Expect<
 >;
 
 // ============================================================================
+// Tests: A Scout Account Key Is Not A Discord ID
+// ============================================================================
+
+type UserIdIsAccountKey = Expect<TypesMatch<User["id"], ScoutUserId>>;
+type UserDiscordIdIsBranded = Expect<
+  TypesMatch<DiscordIdentity["discordUserId"], DiscordAccountId>
+>;
+type ExploreOwnerIsAccountKey = Expect<
+  TypesMatch<ExploreConversation["userId"], ScoutUserId>
+>;
+type AccountKeyIsNotDiscordId = Expect<
+  Not<[ScoutUserId] extends [DiscordAccountId] ? true : false>
+>;
+type DiscordIdIsNotAccountKey = Expect<
+  Not<[DiscordAccountId] extends [ScoutUserId] ? true : false>
+>;
+
+// ============================================================================
 // Tests: Branded Types Are Still Numbers at Runtime
 // ============================================================================
 
@@ -233,6 +255,13 @@ type AllTests = [
   CompetitionOwnerIdIsBranded,
   PlayerServerIdIsBranded,
   PlayerDiscordIdIsBranded,
+
+  // Scout account key and Discord ID never stand in for each other
+  UserIdIsAccountKey,
+  UserDiscordIdIsBranded,
+  ExploreOwnerIsAccountKey,
+  AccountKeyIsNotDiscordId,
+  DiscordIdIsNotAccountKey,
 
   // Type safety - can't mix different ID types
   PlayerIdAndCompetitionIdDifferent,

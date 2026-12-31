@@ -704,16 +704,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 210574,
-        "modules": 1251,
-        "transitivePairs": 128976,
-        "edgesPerModule": 3.82,
-        "exports": 5235,
+        "sourceLines": 211278,
+        "modules": 1265,
+        "transitivePairs": 131225,
+        "edgesPerModule": 3.85,
+        "exports": 5270,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "competition.mine and report.mine add one shared per-server read check, two list procedures and their tests."
+      "reason": "competition.mine and report.mine add one shared per-server read check, two list procedures and their tests. AI-2799: an account key is no longer a Discord ID, so database/identity and trpc/discord-link own the conversion, and most account code imports them; that adds 14 modules."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",

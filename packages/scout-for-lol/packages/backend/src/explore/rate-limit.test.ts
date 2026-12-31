@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type {
-  DiscordAccountId,
-  ExploreQuotaSnapshot,
-} from "@scout-for-lol/data";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import type { ScoutUserId, ExploreQuotaSnapshot } from "@scout-for-lol/data";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   getExploreQuotaStatus,
   resetExploreRateLimitStateForTests,
@@ -11,8 +8,10 @@ import {
   waitForExploreConversation,
 } from "#src/explore/rate-limit.ts";
 
-const userId = testAccountId("1");
-const otherUserId = testAccountId("2");
+const userDiscordId = testAccountId("1");
+const userId = testScoutUserId(userDiscordId);
+const otherUserDiscordId = testAccountId("2");
+const otherUserId = testScoutUserId(otherUserDiscordId);
 const now = Date.UTC(2026, 4, 17, 12, 0, 0);
 const MINUTE_MS = 60 * 1000;
 
@@ -21,7 +20,7 @@ beforeEach(() => {
 });
 
 /** Reserve, charge, and release — what a turn that actually ran does. */
-function completeTurn(id: DiscordAccountId, at: number): void {
+function completeTurn(id: ScoutUserId, at: number): void {
   const ticket = tryStartExploreTurn({ userId: id }, at);
   if (!ticket.allowed) {
     throw new Error(`expected an allowed turn: ${ticket.reason}`);
@@ -30,10 +29,7 @@ function completeTurn(id: DiscordAccountId, at: number): void {
   ticket.finish();
 }
 
-function minuteSnapshot(
-  id: DiscordAccountId,
-  at: number,
-): ExploreQuotaSnapshot {
+function minuteSnapshot(id: ScoutUserId, at: number): ExploreQuotaSnapshot {
   const snapshot = getExploreQuotaStatus({ userId: id }, at).quota.find(
     (entry) => entry.scope === "user" && entry.window === "minute",
   );
@@ -44,7 +40,7 @@ function minuteSnapshot(
 }
 
 /** Remaining questions in the per-minute user bucket. */
-function minuteRemaining(id: DiscordAccountId, at: number): number {
+function minuteRemaining(id: ScoutUserId, at: number): number {
   return minuteSnapshot(id, at).remaining;
 }
 
@@ -56,7 +52,7 @@ function minuteRemaining(id: DiscordAccountId, at: number): number {
 const MINUTE_LIMIT = minuteSnapshot(userId, now).limit;
 
 /** Spend the whole per-minute allowance, leaving the bucket empty. */
-function exhaustMinute(id: DiscordAccountId, at: number): void {
+function exhaustMinute(id: ScoutUserId, at: number): void {
   for (let index = 0; index < MINUTE_LIMIT; index++) {
     completeTurn(id, at);
   }
@@ -99,7 +95,7 @@ describe("explore rate limit", () => {
   test("the sixth concurrent turn is rejected by the global cap", () => {
     const tickets = Array.from({ length: 5 }, (_, index) =>
       tryStartExploreTurn(
-        { userId: testAccountId((index + 10).toString()) },
+        { userId: testScoutUserId(testAccountId((index + 10).toString())) },
         now,
       ),
     );

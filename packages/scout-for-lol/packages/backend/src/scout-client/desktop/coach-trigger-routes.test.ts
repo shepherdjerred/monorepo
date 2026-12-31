@@ -1,5 +1,7 @@
+import { linkedAccountRow } from "#src/testing/accounts/linked-account.ts";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  DiscordAccountIdSchema,
   SCOUT_DESKTOP_API_ROUTES,
   SCOUT_DESKTOP_CONTRACT_HEADER,
   CoachGameContextSchema,
@@ -48,7 +50,10 @@ const { ProactiveTriggerRefusedError } =
   await import("#src/coach/proactive-triggers.ts");
 
 const TOKEN = `sct_${"a".repeat(43)}`;
-const OWNER_ID = "160509172704739328";
+const OWNER = linkedAccountRow(
+  DiscordAccountIdSchema.parse("160509172704739328"),
+);
+const OWNER_ID = OWNER.id;
 const DEVICE_ID = "4fa2a856-53af-42a4-85af-5cc085a942a3";
 const SHARED_GUILD = "111111111111111111";
 const ORIGIN = "https://scout.invalid";
@@ -128,11 +133,12 @@ beforeEach(() => {
   mocks.findDevice.mockResolvedValue({
     id: DEVICE_ID,
     ownerId: OWNER_ID,
+    owner: OWNER,
     appVersion: "0.4.0",
     deviceState: "ACTIVE",
     scopes: ["ingest", "explore"],
   });
-  mocks.findUser.mockResolvedValue({ discordId: OWNER_ID });
+  mocks.findUser.mockResolvedValue(OWNER);
   mocks.startRun.mockResolvedValue(fixture.response.run);
 });
 

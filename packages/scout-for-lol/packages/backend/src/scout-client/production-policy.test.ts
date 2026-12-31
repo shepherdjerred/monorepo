@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   DiscordAccountIdSchema,
+  type DiscordAccountId,
   DiscordGuildIdSchema,
   LeaguePuuidSchema,
   ScoutClientObservationSchema,
@@ -14,6 +15,7 @@ import {
   StaticProvider,
   type StaticFlagValue,
 } from "@shepherdjerred/feature-flags/providers/static.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { MY_SERVER } from "#src/configuration/flags.ts";
 import { riotMatchWithSeats } from "#src/testing/riot-match-seats.ts";
@@ -71,8 +73,12 @@ const CLIENT_FLAGS = [
   "scout_client_ingestion",
   "scout_client_result_recovery",
 ] as const;
-const owner = DiscordAccountIdSchema.parse("160509172704739328");
-const member = DiscordAccountIdSchema.parse("260509172704739328");
+const ownerDiscordId = DiscordAccountIdSchema.parse("160509172704739328");
+const owner = testScoutUserId(ownerDiscordId);
+const memberDiscordId = DiscordAccountIdSchema.parse("260509172704739328");
+const member = testScoutUserId(memberDiscordId);
+const ownerAccount = { id: owner, discordId: ownerDiscordId };
+const memberAccount = { id: member, discordId: memberDiscordId };
 const OTHER_GUILD = DiscordGuildIdSchema.parse("2337623164146155593");
 const puuid = LeaguePuuidSchema.parse("p".repeat(78));
 const matchId = RiotMatchIdSchema.parse("NA1_7101");
@@ -129,14 +135,22 @@ async function answerWith(provider: StaticProvider): Promise<void> {
 }
 
 /** A database holding one active device for `deviceOwner` and their Players. */
-function databaseWith(deviceOwner: string, playerGuilds: readonly string[]) {
+function databaseWith(
+  discordUserId: DiscordAccountId,
+  playerGuilds: readonly string[],
+) {
+  const account = {
+    id: testScoutUserId(discordUserId),
+    discordIdentity: { discordUserId },
+  };
   const findDevice = vi.fn(() =>
     Promise.resolve({
       id: "00000000-0000-4000-8000-000000000001",
-      ownerId: deviceOwner,
+      ownerId: account.id,
       appVersion: "0.1.0",
       deviceState: "ACTIVE",
       scopes: ["ingest"],
+      owner: account,
     }),
   );
   const findPlayers = vi.fn(() =>
@@ -145,6 +159,9 @@ function databaseWith(deviceOwner: string, playerGuilds: readonly string[]) {
   mocks.databaseAccess.mockImplementation((_target, model) => {
     if (model === "scoutClientDevice") return { findUnique: findDevice };
     if (model === "player") return { findMany: findPlayers };
+    if (model === "user") {
+      return { findUnique: () => Promise.resolve(account) };
+    }
     throw new Error(`Unexpected database access (${String(model)})`);
   });
   return { findPlayers };
@@ -215,8 +232,8 @@ test.each([
 test("a Flags false closes every owner decision without a guild lookup", async () => {
   for (const flag of CLIENT_FLAGS) {
     expect(await isScoutClientLive(flag)).toBe(false);
-    expect(await isScoutClientEnabledFor(flag, owner)).toBe(false);
-    expect(await isScoutClientEnabledFor(flag, member)).toBe(false);
+    expect(await isScoutClientEnabledFor(flag, ownerAccount)).toBe(false);
+    expect(await isScoutClientEnabledFor(flag, memberAccount)).toBe(false);
   }
   expect(mocks.databaseAccess).not.toHaveBeenCalled();
 });
@@ -246,7 +263,12 @@ test("a Flags false ignores stored client artifacts and writes none", async () =
   ]);
   await expect(
     ingestObservationBatch(
-      { deviceId: crypto.randomUUID(), ownerId: owner, appVersion: "0.1.0" },
+      {
+        deviceId: crypto.randomUUID(),
+        ownerId: owner,
+        ownerDiscordId,
+        appVersion: "0.1.0",
+      },
       batch,
     ),
   ).rejects.toThrow("disabled in this environment");
@@ -272,17 +294,21 @@ test("a Flags false keeps the Riot prematch path available", async () => {
 
 test("a server-targeted rule enables the devices of every owner with a Player there", async () => {
   await answerWith(new TargetedProvider("server", MY_SERVER));
-  const { findPlayers } = databaseWith(member, [OTHER_GUILD, MY_SERVER]);
+  const { findPlayers } = databaseWith(memberDiscordId, [
+    OTHER_GUILD,
+    MY_SERVER,
+  ]);
 
   expect(await isScoutClientLive("scout_client_ingestion")).toBe(true);
   await expect(authenticateScoutClient(deviceRequest())).resolves.toEqual({
     deviceId: "00000000-0000-4000-8000-000000000001",
     ownerId: member,
+    ownerDiscordId: memberDiscordId,
     appVersion: "0.1.0",
     scopes: ["ingest"],
   });
   expect(findPlayers).toHaveBeenCalledWith({
-    where: { discordId: member },
+    where: { discordId: memberDiscordId },
     select: { serverId: true },
     distinct: ["serverId"],
   });
@@ -290,23 +316,23 @@ test("a server-targeted rule enables the devices of every owner with a Player th
 
 test("a server-targeted rule leaves owners without a Player in that guild closed", async () => {
   await answerWith(new TargetedProvider("server", MY_SERVER));
-  databaseWith(member, [OTHER_GUILD]);
+  databaseWith(memberDiscordId, [OTHER_GUILD]);
 
   await expect(authenticateScoutClient(deviceRequest())).resolves.toBeNull();
 });
 
 test("a user-targeted rule enables its owner without a guild lookup", async () => {
-  await answerWith(new TargetedProvider("user", owner));
-  const { findPlayers } = databaseWith(owner, [MY_SERVER]);
+  await answerWith(new TargetedProvider("user", ownerDiscordId));
+  const { findPlayers } = databaseWith(ownerDiscordId, [MY_SERVER]);
 
   await expect(authenticateScoutClient(deviceRequest())).resolves.toEqual(
     expect.objectContaining({ ownerId: owner }),
   );
   expect(findPlayers).not.toHaveBeenCalled();
   // A rule for one user reaches no one else.
-  expect(await isScoutClientEnabledFor("scout_client_ingestion", member)).toBe(
-    false,
-  );
+  expect(
+    await isScoutClientEnabledFor("scout_client_ingestion", memberAccount),
+  ).toBe(false);
 });
 
 test("production keeps evidence recovery off while the client flags answer true", async () => {

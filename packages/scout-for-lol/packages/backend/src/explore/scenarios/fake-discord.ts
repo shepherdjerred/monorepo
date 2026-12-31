@@ -24,6 +24,9 @@ import type {
  * in production.
  */
 
+/** What Discord knows of a member: nothing about their Scout account. */
+type DiscordMember = Omit<ScenarioMember, "accountId">;
+
 const UNKNOWN_CHANNEL = 10_003;
 const UNKNOWN_GUILD = 10_004;
 const UNKNOWN_MEMBER = 10_007;
@@ -41,7 +44,7 @@ function unknown(code: number): never {
   });
 }
 
-function toUser(member: ScenarioMember): DiscordUser {
+function toUser(member: DiscordMember): DiscordUser {
   return {
     id: member.id,
     username: member.username,
@@ -51,7 +54,7 @@ function toUser(member: ScenarioMember): DiscordUser {
   };
 }
 
-function toMember(member: ScenarioMember): DiscordGuildMember {
+function toMember(member: DiscordMember): DiscordGuildMember {
   return {
     user: toUser(member),
     nick: null,
@@ -64,7 +67,7 @@ function toMember(member: ScenarioMember): DiscordGuildMember {
 /** Every fixed route one world answers, keyed by the exact route string. */
 function worldRoutes(
   world: ScenarioWorld,
-  bot: ScenarioMember,
+  bot: DiscordMember,
 ): ReadonlyMap<string, unknown> {
   const channels: DiscordGuildChannel[] = world.channels.map((channel) => ({
     id: channel.id,
@@ -132,7 +135,7 @@ export function scenarioDiscordTransport(input: {
   readonly worlds: () => readonly ScenarioWorld[];
   readonly botUserId: string;
 }): BotRestGet {
-  const bot: ScenarioMember = {
+  const bot: DiscordMember = {
     id: DiscordAccountIdSchema.parse(input.botUserId),
     username: "Scout",
     displayName: "Scout",

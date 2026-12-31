@@ -6,7 +6,7 @@ import {
   WIN_EVERY_CURRENT_CHAMPION_FLEX_TEMPLATE,
   WIN_EVERY_CURRENT_CHAMPION_SOLO_TEMPLATE,
   type ChallengeTemplateVersion,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { parseProgressionJson } from "#src/progression/json.ts";
@@ -169,7 +169,7 @@ export async function publishChallengeDraft(
   db: ExtendedPrismaClient,
   options: {
     readonly draftId: string;
-    readonly ownerDiscordId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
   },
 ): Promise<ChallengeTemplateVersion> {
   return await db.$transaction(async (tx) => {
@@ -177,7 +177,7 @@ export async function publishChallengeDraft(
     const draft = await tx.challengeDraft.findFirst({
       where: {
         id: options.draftId,
-        ownerDiscordId: options.ownerDiscordId,
+        ownerId: options.ownerId,
         expiresAt: { gt: new Date() },
       },
     });
@@ -200,7 +200,7 @@ export async function publishChallengeDraft(
     if (draft.sourceTemplateId === null) {
       template = await tx.challengeTemplate.create({
         data: {
-          authorDiscordId: options.ownerDiscordId,
+          authorDiscordId: options.ownerId,
           latestVersion: 1,
         },
       });
@@ -209,7 +209,7 @@ export async function publishChallengeDraft(
       template = await tx.challengeTemplate.findFirstOrThrow({
         where: {
           id: draft.sourceTemplateId,
-          authorDiscordId: options.ownerDiscordId,
+          authorDiscordId: options.ownerId,
         },
       });
     }
@@ -222,7 +222,7 @@ export async function publishChallengeDraft(
         title: contract.title,
         summary: contract.summary,
         contractJson: JSON.stringify(contract),
-        authorDiscordId: options.ownerDiscordId,
+        authorDiscordId: options.ownerId,
       },
     });
     await tx.challengeTemplate.update({

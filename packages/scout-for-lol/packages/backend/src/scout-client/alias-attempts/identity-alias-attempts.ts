@@ -1,5 +1,10 @@
 import type { AccountRegionalRoute } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
+import {
+  accountIdentityFields,
+  discordIdOf,
+  playersLinkedTo,
+} from "#src/database/identity/account.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { createLogger } from "#src/logger.ts";
 import { scoutClientIdentityAliasesTotal } from "#src/metrics/scout-client.ts";
@@ -275,11 +280,11 @@ async function ownedPuuids(deviceId: string | null): Promise<Set<string>> {
   if (deviceId === null) return new Set();
   const device = await prisma.scoutClientDevice.findUnique({
     where: { id: deviceId },
-    select: { ownerId: true },
+    select: { owner: { select: accountIdentityFields } },
   });
   if (device === null) return new Set();
   const owned = await unscopedPrisma.account.findMany({
-    where: { player: { discordId: device.ownerId } },
+    where: { player: playersLinkedTo(discordIdOf(device.owner)) },
     select: { puuid: true },
   });
   return new Set(owned.map((account) => account.puuid));

@@ -1,6 +1,8 @@
 import configuration from "#src/configuration.ts";
+import { flagUserOf } from "#src/configuration/flag-user.ts";
+import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import { accountIds } from "#src/database/identity/account.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import {
   DEV_PLACEHOLDER,
   scoutReleaseVersion,
@@ -26,20 +28,18 @@ function sessionCookie(request: Request): string | undefined {
   return undefined;
 }
 
-async function canViewContractMismatch(request: Request): Promise<boolean> {
+async function canViewContractMismatch(
+  request: Request,
+  db: ExtendedPrismaClient,
+): Promise<boolean> {
   const session = sessionCookie(request);
   if (session === undefined || session.length === 0) {
     return false;
   }
   const claims = await verifySession(session);
-  if (claims === null) {
-    return false;
-  }
-  const discordId = DiscordAccountIdSchema.safeParse(claims.sub);
-  return (
-    discordId.success &&
-    (await isPolicyEnabled("debug", { user: discordId.data }))
-  );
+  if (claims === null) return false;
+  const user = flagUserOf(await accountIds(db, claims.sub));
+  return await isPolicyEnabled("debug", { user });
 }
 
 /**
@@ -75,8 +75,9 @@ export function versionBody(): {
 export async function handleVersion(
   request: Request,
   corsHeaders: Record<string, string>,
+  db: ExtendedPrismaClient,
 ): Promise<Response> {
-  const canView = await canViewContractMismatch(request);
+  const canView = await canViewContractMismatch(request, db);
   const body = versionBody();
   return Response.json(
     {

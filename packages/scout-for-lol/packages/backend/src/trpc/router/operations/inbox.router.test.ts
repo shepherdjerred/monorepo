@@ -1,3 +1,4 @@
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import {
   initFeatureFlags,
@@ -14,7 +15,7 @@ import {
 } from "#src/operations/operator-allowlist.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import { dropTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 
 const delivery = vi.fn((_userId: string, _message: string) =>
   Promise.resolve(),
@@ -74,11 +75,7 @@ async function submit(body = "Please help.") {
 }
 
 test("draft screenshot conversations stay out of the operator inbox", async () => {
-  await db.user.upsert({
-    where: { discordId: USER },
-    create: { discordId: USER, discordUsername: "fixture" },
-    update: {},
-  });
+  await storeTestUser(db, USER, "fixture");
   await db.$transaction(async (tx) => {
     await ensureConversation(tx, USER);
   });
@@ -199,7 +196,7 @@ test("permanent contact works without subscriptions and after prompt dismissal",
   expect(await db.feedback.count()).toBe(2);
   expect(await db.supportConversation.count()).toBe(1);
   const response7 = await db.feedbackPromptState.findUniqueOrThrow({
-    where: { discordId: USER },
+    where: { discordId: testScoutUserId(USER) },
   });
   expect(response7.submitted).toBe(true);
 });

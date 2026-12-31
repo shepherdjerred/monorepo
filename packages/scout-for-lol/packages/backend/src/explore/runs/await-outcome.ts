@@ -1,4 +1,4 @@
-import type { DiscordAccountId, ExploreRunOutcome } from "@scout-for-lol/data";
+import type { ScoutUserId, ExploreRunOutcome } from "@scout-for-lol/data";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { subscribeDurableExploreRun } from "#src/explore/runs/durable-runs.ts";
 import { exploreRunManager } from "#src/explore/runs/run-manager.ts";
@@ -30,7 +30,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
  */
 export async function awaitExploreRunOutcome(input: {
   readonly runId: string;
-  readonly userId: DiscordAccountId;
+  readonly userId: ScoutUserId;
   readonly database?: ExtendedPrismaClient;
   readonly signal?: AbortSignal;
 }): Promise<ExploreRunOutcome | null> {
@@ -75,7 +75,7 @@ export async function awaitExploreRunOutcome(input: {
 export async function awaitExploreRunResult(input: {
   readonly runId: string;
   readonly conversationId: string;
-  readonly userId: DiscordAccountId;
+  readonly userId: ScoutUserId;
   readonly database?: ExtendedPrismaClient;
   readonly signal?: AbortSignal;
   /**

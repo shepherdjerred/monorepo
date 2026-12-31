@@ -13,11 +13,9 @@
  */
 
 import { z } from "zod";
-import {
-  DiscordAccountIdSchema,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
+import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import { router, webMutationProcedure } from "#src/trpc/trpc.ts";
+import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 import type { Context } from "#src/trpc/context.ts";
 import { hasAdministrator } from "#src/lib/discord-rest.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
@@ -54,10 +52,10 @@ function withinRateLimit(callerKey: string): boolean {
 }
 
 function callerKeyFor(ctx: Context): string {
-  const sessionId = ctx.webSession?.discordId;
-  return sessionId === undefined
+  const userId = ctx.webSession?.userId;
+  return userId === undefined
     ? `ip:${ctx.clientIp ?? "unknown"}`
-    : `u:${sessionId}`;
+    : `u:${userId}`;
 }
 
 /** Exposed for tests so the limiter can't leak state between cases. */
@@ -83,7 +81,9 @@ export const installAttributionRouter = router({
           return { outcome: "invalid" };
         }
         if (input.guildId !== undefined) {
-          const guilds = await fetchUserGuildsForRequest(ctx.user);
+          const guilds = await fetchUserGuildsForRequest(
+            requireDiscordUser(ctx.user),
+          );
           const guild = guilds.find(
             (candidate) => candidate.id === input.guildId,
           );
@@ -94,18 +94,10 @@ export const installAttributionRouter = router({
             return { outcome: "invalid" };
           }
         }
-        // The session's discordId is a verified JWT `sub`; a malformed value
-        // means a broken session, and attribution degrades rather than throws.
-        const discordId = DiscordAccountIdSchema.safeParse(
-          ctx.webSession.discordId,
-        );
-        if (!discordId.success) {
-          return { outcome: "invalid" };
-        }
         return completeInstallAttribution({
           state: input.state,
           guildId: input.guildId,
-          discordId: discordId.data,
+          userId: ctx.webSession.userId,
           touch: input.touch,
         });
       },

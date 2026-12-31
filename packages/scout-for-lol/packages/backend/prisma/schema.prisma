@@ -620,8 +620,24 @@ model DmAuditLog {
   @@index([guildId, createdAt])
 }
 
+/// One person's Scout account.
+///
+/// `id` is an opaque account key, NOT a Discord ID, and nothing may use it as
+/// one: the types are `ScoutUserId` for this key and `DiscordAccountId` for a
+/// Discord person (`src/database/identity/account.ts` converts between them). The
+/// physical column is still called "discordId" because it used to be exactly
+/// that. People who signed in with Discord keep their Discord ID as their key,
+/// so their sessions, desktop devices, conversations, quotas and workflow IDs
+/// never had to change; someone without Discord gets a `u_` key in this same
+/// column. Renaming it would break the previous release, which reads and
+/// writes it by name while a deploy rolls out.
+///
+/// `discordIdentity` is absent for someone who has not linked Discord. It can
+/// also be absent on an account the previous release created after the backfill.
+/// Such an account's `id` is still that person's Discord ID; read it through
+/// `discordIdOf`, never from the relation alone.
 model User {
-  discordId           String    @id // Discord snowflake ID
+  id                  String    @id @map("discordId")
   discordUsername     String
   discordAvatar       String?
   discordAccessToken  String?
@@ -650,12 +666,22 @@ model User {
   scoutCoachTriggers   ScoutCoachTriggerReceipt[]
   riotAccounts         RiotAccountPreference[]
   riotLinkAttempts     RiotOAuthLinkAttempt[]
+  discordIdentity      DiscordIdentity?
+}
+
+/// Which Discord person an account is. At most one each way.
+model DiscordIdentity {
+  discordUserId String   @id
+  userId        String   @unique
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Verified ownership and delivery preference, independent of server tracking rows.
 model RiotAccountPreference {
   puuid                     String   @id
-  ownerDiscordId            String?
+  ownerId                   String?  @map("ownerDiscordId")
   gameName                  String
   tagLine                   String
   verifiedAt                DateTime
@@ -663,16 +689,16 @@ model RiotAccountPreference {
   createdAt                 DateTime @default(now())
   updatedAt                 DateTime @updatedAt
 
-  owner User? @relation(fields: [ownerDiscordId], references: [discordId], onDelete: SetNull)
+  owner User? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
 
-  @@index([ownerDiscordId])
+  @@index([ownerId])
   @@index([matchNotificationsEnabled])
 }
 
 /// Short-lived OAuth proof. Provider tokens and PKCE verifiers are never stored here.
 model RiotOAuthLinkAttempt {
   stateDigest   String    @id
-  discordId     String
+  userId        String    @map("discordId")
   sessionDigest String
   expiresAt     DateTime
   claimedAt     DateTime?
@@ -683,9 +709,9 @@ model RiotOAuthLinkAttempt {
   consumedAt    DateTime?
   createdAt     DateTime  @default(now())
 
-  user User @relation(fields: [discordId], references: [discordId], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([discordId, createdAt])
+  @@index([userId, createdAt])
   @@index([expiresAt])
 }
 
@@ -715,7 +741,7 @@ model ScoutClientPairing {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  approvedBy User?              @relation("ScoutClientPairingApprover", fields: [approvedById], references: [discordId], onDelete: SetNull)
+  approvedBy User?              @relation("ScoutClientPairingApprover", fields: [approvedById], references: [id], onDelete: SetNull)
   device     ScoutClientDevice? @relation("ScoutClientPairingDevice")
   upgradeFor ScoutClientDevice? @relation("ScoutClientScopeUpgrade", fields: [upgradeDeviceId], references: [id], onDelete: Cascade)
 
@@ -746,7 +772,7 @@ model ScoutClientDevice {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  owner           User                        @relation(fields: [ownerId], references: [discordId], onDelete: Cascade)
+  owner           User                        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   pairing         ScoutClientPairing          @relation("ScoutClientPairingDevice", fields: [pairingId], references: [id], onDelete: Restrict)
   scopeUpgrades   ScoutClientPairing[]        @relation("ScoutClientScopeUpgrade")
   observations    ScoutClientObservation[]
@@ -1028,7 +1054,7 @@ model ScoutCoachTurn {
   liveAnswersEnabled Boolean
   createdAt          DateTime @default(now())
 
-  owner  User              @relation(fields: [ownerId], references: [discordId], onDelete: Cascade)
+  owner  User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   device ScoutClientDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@index([ownerId, createdAt])
@@ -1056,7 +1082,7 @@ model ScoutCoachArtifact {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  owner User @relation(fields: [ownerId], references: [discordId], onDelete: Cascade)
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@unique([ownerId, matchId, kind])
   @@index([ownerId, createdAt])
@@ -1083,7 +1109,7 @@ model ScoutCoachTriggerReceipt {
   runId     String   @unique
   createdAt DateTime @default(now())
 
-  owner  User              @relation(fields: [ownerId], references: [discordId], onDelete: Cascade)
+  owner  User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   device ScoutClientDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@unique([ownerId, gameKey, kind, windowKey])
@@ -1116,7 +1142,7 @@ model ExploreConversation {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  user         User                 @relation(fields: [userId], references: [discordId], onDelete: Cascade)
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   messages     ExploreMessage[]
   toolPayloads ExploreToolPayload[]
 
@@ -1305,7 +1331,8 @@ model GuildInstall {
 model InstallAttributionToken {
   id           Int       @id @default(autoincrement())
   token        String    @unique
-  discordId    String
+  /// The signed-in account that started the install (`User.id`).
+  userId       String    @map("discordId")
   surface      String
   createdAt    DateTime  @default(now())
   expiresAt    DateTime
@@ -1502,6 +1529,7 @@ model SupportTouchpoint {
 /// after clearing site data, contradicting the "we'll only ask you once"
 /// promise the dialog makes.
 model FeedbackPromptState {
+  /// The account key (`User.id`), despite the name.
   discordId   String   @id
   dismissedAt DateTime @default(now())
   submitted   Boolean  @default(false)
@@ -1903,6 +1931,7 @@ model HallBaselineRun {
 model ChallengeTemplate {
   id              String   @id @default(uuid())
   slug            String?  @unique
+  /// The author's account key (`User.id`), or "scout" for a built-in template.
   authorDiscordId String
   latestVersion   Int      @default(1)
   createdAt       DateTime @default(now())
@@ -1922,6 +1951,7 @@ model ChallengeTemplateVersion {
   title           String
   summary         String
   contractJson    String
+  /// As on `ChallengeTemplate`.
   authorDiscordId String
   publishedAt     DateTime @default(now())
 
@@ -1934,7 +1964,7 @@ model ChallengeTemplateVersion {
 
 model ChallengeDraft {
   id                 String    @id @default(uuid())
-  ownerDiscordId     String
+  ownerId            String    @map("ownerDiscordId")
   sourceTemplateId   String?
   contractJson       String
   previewJson        String?
@@ -1944,14 +1974,14 @@ model ChallengeDraft {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  owner User @relation(fields: [ownerDiscordId], references: [discordId], onDelete: Cascade)
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
-  @@index([ownerDiscordId, expiresAt])
+  @@index([ownerId, expiresAt])
 }
 
 model ChallengeRun {
   id                 String    @id @default(uuid())
-  ownerDiscordId     String
+  ownerId            String    @map("ownerDiscordId")
   templateId         String
   templateVersionId  String
   runState           String    @default("active")
@@ -1966,7 +1996,7 @@ model ChallengeRun {
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
-  owner           User                       @relation(fields: [ownerDiscordId], references: [discordId], onDelete: Cascade)
+  owner           User                       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   template        ChallengeTemplate          @relation(fields: [templateId], references: [id], onDelete: Restrict)
   templateVersion ChallengeTemplateVersion   @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
   activePointer   ChallengeActiveRun?
@@ -1976,20 +2006,20 @@ model ChallengeRun {
   cursors         ChallengeRunCursor[]
   matchTriggers   ChallengeRunMatchTrigger[]
 
-  @@index([ownerDiscordId, runState, updatedAt])
+  @@index([ownerId, runState, updatedAt])
   @@index([templateId, runState])
 }
 
 model ChallengeActiveRun {
-  ownerDiscordId String
-  templateId     String
-  runId          String   @unique
-  createdAt      DateTime @default(now())
+  ownerId    String   @map("ownerDiscordId")
+  templateId String
+  runId      String   @unique
+  createdAt  DateTime @default(now())
 
   template ChallengeTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
   run      ChallengeRun      @relation(fields: [runId], references: [id], onDelete: Cascade)
 
-  @@id([ownerDiscordId, templateId])
+  @@id([ownerId, templateId])
 }
 
 model ChallengeRunRevision {

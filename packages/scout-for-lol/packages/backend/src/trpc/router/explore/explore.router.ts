@@ -1,11 +1,7 @@
-import type { User } from "#generated/prisma/client/index.js";
 import { consumeDareConfirmationIntent } from "#src/dares/lifecycle/dare-intent-consume.ts";
 import { tryEnsureDareCallout } from "#src/dares/presentation/dare-callout.ts";
 import { prisma } from "#src/database/index.ts";
-import {
-  assertExploreAccess,
-  isExploreConfigured,
-} from "#src/explore/access.ts";
+import { isExploreConfigured } from "#src/explore/access.ts";
 import { sharedToolPayload } from "#src/explore/inspection/tool-payloads.ts";
 import { ExploreConversationBusyError } from "#src/explore/rate-limit.ts";
 import { exploreRunManager } from "#src/explore/runs/run-manager.ts";
@@ -30,18 +26,18 @@ import { exploreCreationProcedures } from "#src/trpc/router/explore/explore-crea
 import {
   confirmationNotFound,
   requireActorIntent,
+  requireExploreUser,
   requireExploreUserAndGuilds,
   requireGuildIntent,
 } from "#src/trpc/router/explore/explore-intent-access.ts";
 import {
-  protectedProcedure,
+  discordProcedure,
   publicProcedure,
   router,
-  webMutationProcedure,
+  discordMutationProcedure,
 } from "#src/trpc/trpc.ts";
 import {
   ConfirmationIntentKindSchema,
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   ExploreConversationIdSchema,
   ExploreConversationTitleSchema,
@@ -54,8 +50,8 @@ import {
   ExploreTurnRequestSchema,
   exploreOriginForPreDesktopReader,
   withoutUnknownEffort,
-  type DiscordAccountId,
 } from "@scout-for-lol/data";
+import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -74,13 +70,7 @@ const conversationInput = z
   .object({ conversationId: ExploreConversationIdSchema })
   .strict();
 
-/** Reads the caller's identity and confirms they may use explore at all. */
-async function requireExploreUser(user: User): Promise<DiscordAccountId> {
-  await assertExploreAccess(user);
-  return DiscordAccountIdSchema.parse(user.discordId);
-}
-
-const exploreProcedure = protectedProcedure;
+const exploreProcedure = discordProcedure;
 
 /** How `explore.start` answers each refusal; Scout Desktop maps the same set. */
 const START_REFUSAL_CODES = {
@@ -97,11 +87,11 @@ const START_REFUSAL_CODES = {
 const intentStatusProcedure = exploreProcedure
   .input(z.strictObject({ intentId: z.uuid() }))
   .query(async ({ ctx, input }) => {
-    const { userId, guildIds } = await requireExploreUserAndGuilds(ctx.user);
+    const { discordId, guildIds } = await requireExploreUserAndGuilds(ctx.user);
     const intent = await requireActorIntent({
       intentId: input.intentId,
       guildIds,
-      userId,
+      discordId,
     });
     return {
       state:
@@ -139,7 +129,7 @@ export const exploreRouter = router({
       const shared = input.shareToken !== null;
       if (input.shareToken === null) {
         if (ctx.user === null) throw new TRPCError({ code: "UNAUTHORIZED" });
-        const userId = await requireExploreUser(ctx.user);
+        const userId = await requireExploreUser(requireDiscordUser(ctx.user));
         const owned = await prisma.exploreConversation.findFirst({
           where: { id: input.conversationId, userId },
         });
@@ -251,10 +241,12 @@ export const exploreRouter = router({
   ...exploreCreationProcedures,
   ...exploreAttachmentProcedures,
 
-  confirmDareIntent: webMutationProcedure
+  confirmDareIntent: discordMutationProcedure
     .input(z.strictObject({ intentId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const { userId, guildIds } = await requireExploreUserAndGuilds(ctx.user);
+      const { discordId, guildIds } = await requireExploreUserAndGuilds(
+        ctx.user,
+      );
       const intent = await requireGuildIntent(input.intentId, guildIds);
       if (intent.dareId === null) {
         throw confirmationNotFound();
@@ -262,7 +254,7 @@ export const exploreRouter = router({
       const outcome = await consumeDareConfirmationIntent({
         intentId: input.intentId,
         serverId: DiscordGuildIdSchema.parse(intent.serverId),
-        actorDiscordId: userId,
+        actorDiscordId: discordId,
       });
       const callout = [
         "not_found",
@@ -290,7 +282,7 @@ export const exploreRouter = router({
       });
     }),
 
-  start: webMutationProcedure
+  start: discordMutationProcedure
     .input(ExploreTurnRequestSchema)
     .mutation(async ({ ctx, input }) => {
       const { userId, guildIds } = await requireExploreUserAndGuilds(ctx.user);
@@ -306,7 +298,7 @@ export const exploreRouter = router({
       }
     }),
 
-  stop: webMutationProcedure
+  stop: discordMutationProcedure
     .input(z.object({ runId: ExploreRunIdSchema }).strict())
     .mutation(async ({ ctx, input }) => {
       const userId = await requireExploreUser(ctx.user);

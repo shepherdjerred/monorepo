@@ -4,7 +4,11 @@ import {
 } from "@scout-for-lol/domain/identity/discord.ts";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
-import { testAccountId, testGuildId } from "#src/testing/test-ids.ts";
+import {
+  testAccountId,
+  testGuildId,
+  testScoutUserId,
+} from "#src/testing/test-ids.ts";
 
 const trpc = await createOfflineTrpcHarness("install-attribution-router-test");
 
@@ -35,7 +39,7 @@ async function seedInstall() {
 async function mintFor(discordId: DiscordAccountId) {
   return mintInstallAttributionToken(
     {
-      discordId: testAccountId(discordId),
+      userId: testScoutUserId(testAccountId(discordId)),
       surface: "onboarding_wizard",
     },
     { db: trpc.prisma },

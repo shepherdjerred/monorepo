@@ -1,4 +1,5 @@
-import { DiscordAccountIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
+import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import {
   type GetObjectCommand,
@@ -11,7 +12,7 @@ import {
 } from "@shepherdjerred/feature-flags";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import { dropTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import configuration from "#src/configuration.ts";
 import {
   addFlagOverride,
@@ -86,13 +87,11 @@ function uploadInput(id = crypto.randomUUID()) {
     base64: png.toString("base64"),
   };
 }
-async function imageRequest(id: string, userId?: string) {
+async function imageRequest(id: string, userId?: DiscordAccountId) {
   const url = new URL(`http://localhost/api/support/screenshots/${id}`);
   const headers: Record<string, string> = {};
   if (userId !== undefined) {
-    const session = await signSession({
-      discordId: DiscordAccountIdSchema.parse(userId),
-    });
+    const session = await signSession({ userId: testScoutUserId(userId) });
     headers["Cookie"] = `scout_session=${session.jwt}`;
   }
   const response = await handleSupportScreenshot(
@@ -111,11 +110,7 @@ beforeAll(async () => {
     "http://localhost",
   );
   for (const discordId of [USER, OTHER, OPERATOR])
-    await db.user.upsert({
-      where: { discordId },
-      create: { discordId, discordUsername: "fixture" },
-      update: {},
-    });
+    await storeTestUser(db, discordId, "fixture");
 });
 beforeEach(async () => {
   caller = harness.authedCaller(USER);
@@ -149,6 +144,18 @@ async function postUpload(headers: Record<string, string>) {
     }),
   });
 }
+
+test("an account without Discord is shown no screenshot", async () => {
+  const uploaded = await caller.feedback.uploadScreenshot(uploadInput());
+  await db.supportAttachment.updateMany({ data: { status: "STORED" } });
+  const noDiscord = testAccountId("999104");
+  await db.user.create({
+    data: { id: testScoutUserId(noDiscord), discordUsername: "no-discord" },
+  });
+
+  const response = await imageRequest(uploaded.id, noDiscord);
+  expect(response.status).toBe(404);
+});
 
 test("deleting a conversation does not reset the sender message throttle", async () => {
   let conversationId: string | undefined;
@@ -230,7 +237,7 @@ test("Discord screenshots share the sender quota with web uploads", async () => 
 });
 
 test("HTTP uploads require a signed session, matching CSRF token, and same origin", async () => {
-  const session = await signSession({ discordId: USER });
+  const session = await signSession({ userId: testScoutUserId(USER) });
   const anonymous = await postUpload({});
   expect(anonymous.status).toBe(401);
   const cookie = `scout_session=${session.jwt}; scout_csrf=csrf`;
@@ -259,7 +266,7 @@ test("HTTP uploads require a signed session, matching CSRF token, and same origi
 });
 
 test("support driver failures do not expose submitted text in HTTP errors", async () => {
-  const session = await signSession({ discordId: USER });
+  const session = await signSession({ userId: testScoutUserId(USER) });
   const failure = vi
     .spyOn(db, "$transaction")
     .mockRejectedValueOnce(

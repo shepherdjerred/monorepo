@@ -11,7 +11,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import {
   DiscordUpstreamError,
   fetchUserGuilds,
@@ -52,7 +52,7 @@ export function toTrpcError(error: DiscordUpstreamError): TRPCError {
  * `fetchUserGuilds` directly only from non-request contexts.
  */
 export async function fetchUserGuildsForRequest(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<PartialGuild[]> {
   try {
     return await fetchUserGuilds(user);

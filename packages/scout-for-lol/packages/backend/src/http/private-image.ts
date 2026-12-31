@@ -1,6 +1,5 @@
 import { z } from "zod";
-import type { User } from "#generated/prisma/client/index.js";
-import { createContext } from "#src/trpc/context.ts";
+import { type Context, createContext } from "#src/trpc/context.ts";
 
 /**
  * The shared front half of a private image route: support screenshots and
@@ -15,7 +14,11 @@ export const PRIVATE_IMAGE_HEADERS = {
 
 export type PrivateImageRequest =
   | { readonly kind: "response"; readonly response: Response }
-  | { readonly kind: "authorized"; readonly user: User; readonly id: string };
+  | {
+      readonly kind: "authorized";
+      readonly user: NonNullable<Context["user"]>;
+      readonly id: string;
+    };
 
 /**
  * Null when the path is not this route's. Otherwise either the response to

@@ -1,8 +1,8 @@
-import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import { isScoutClientEnabledFor } from "#src/scout-client/access/policy.ts";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import { prisma } from "#src/database/index.ts";
 import { readClientGameResults } from "#src/scout-client/game-results.ts";
 import {
@@ -17,15 +17,16 @@ import {
   revokeDevice,
 } from "#src/scout-client/pairing.ts";
 
-async function requireClientFeature(discordId: DiscordAccountId) {
-  const user = DiscordAccountIdSchema.parse(discordId);
+async function requireClientFeature(
+  user: Pick<AccountUser, "id" | "discordId">,
+): Promise<ScoutUserId> {
   if (!(await isScoutClientEnabledFor("scout_client_ingestion", user))) {
     throw new TRPCError({
       code: "FORBIDDEN",
       message: "Scout Client pairing is not enabled for this account",
     });
   }
-  return user;
+  return user.id;
 }
 
 export const scoutClientRouter = router({
@@ -34,20 +35,20 @@ export const scoutClientRouter = router({
       z.strictObject({ limit: z.number().int().min(1).max(100).default(20) }),
     )
     .query(async ({ ctx, input }) => {
-      const owner = await requireClientFeature(ctx.user.discordId);
+      const owner = await requireClientFeature(ctx.user);
       return await readClientGameResults(owner, input.limit);
     }),
   pairing: protectedProcedure
     .input(z.strictObject({ pairingId: z.uuid() }))
     .query(async ({ ctx, input }) => {
-      await requireClientFeature(ctx.user.discordId);
+      await requireClientFeature(ctx.user);
       const pairing = await pairingForApproval(input.pairingId);
       // An upgrade request names an existing device, so its page belongs to
       // that device's owner alone; anyone else sees nothing.
       if (
         pairing === null ||
         (pairing.upgradeDeviceId !== null &&
-          pairing.upgradeFor?.ownerId !== ctx.user.discordId)
+          pairing.upgradeFor?.ownerId !== ctx.user.id)
       ) {
         throw new TRPCError({
           code: "NOT_FOUND",
@@ -78,7 +79,7 @@ export const scoutClientRouter = router({
   approve: webMutationProcedure
     .input(z.strictObject({ pairingId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const user = await requireClientFeature(ctx.user.discordId);
+      const user = await requireClientFeature(ctx.user);
       const outcome = await approvePairing(input.pairingId, user);
       if (outcome === "not-found") {
         throw new TRPCError({
@@ -102,9 +103,9 @@ export const scoutClientRouter = router({
     }),
 
   devices: protectedProcedure.query(async ({ ctx }) => {
-    await requireClientFeature(ctx.user.discordId);
+    await requireClientFeature(ctx.user);
     return await prisma.scoutClientDevice.findMany({
-      where: { ownerId: ctx.user.discordId },
+      where: { ownerId: ctx.user.id },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -122,7 +123,7 @@ export const scoutClientRouter = router({
   revoke: webMutationProcedure
     .input(z.strictObject({ deviceId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const user = await requireClientFeature(ctx.user.discordId);
+      const user = await requireClientFeature(ctx.user);
       const revoked = await revokeDevice(input.deviceId, user);
       if (!revoked) {
         throw new TRPCError({

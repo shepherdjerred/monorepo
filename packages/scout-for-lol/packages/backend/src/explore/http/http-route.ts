@@ -4,7 +4,7 @@ import {
   ExploreRunObserveRequestSchema,
   ExploreShareTokenSchema,
   ExploreStreamEventSchema,
-  type DiscordAccountId,
+  type ScoutUserId,
   type ExploreQuotaSnapshot,
   type ExploreRunObserveRequest,
   type ExploreStreamEvent,
@@ -91,7 +91,7 @@ export async function handleExploreRoute(
 export async function observeExploreRun(input: {
   request: Request;
   runId: string;
-  userId: DiscordAccountId;
+  userId: ScoutUserId;
   headers: Record<string, string>;
   onDetach?: () => void;
 }): Promise<Response | null> {

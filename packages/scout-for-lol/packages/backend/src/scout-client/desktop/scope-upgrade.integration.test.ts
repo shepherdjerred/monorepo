@@ -1,3 +1,4 @@
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   DiscordAccountIdSchema,
@@ -6,6 +7,7 @@ import {
   ScoutDesktopApiErrorSchema,
   ScoutDesktopScopeRequestResponseSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 
@@ -24,8 +26,11 @@ const { approvePairing, createPairing, exchangePairing } =
   await import("#src/scout-client/pairing.ts");
 const { resetDesktopReadRateLimitForTests } = await import("./rate-limit.ts");
 
-const OWNER_ID = DiscordAccountIdSchema.parse("160509172704739328");
-const OTHER_USER_ID = DiscordAccountIdSchema.parse("160509172704739329");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_ID = testScoutUserId(OWNER_DISCORD_ID);
+const OTHER_USER_DISCORD_ID =
+  DiscordAccountIdSchema.parse("160509172704739329");
+const OTHER_USER_ID = testScoutUserId(OTHER_USER_DISCORD_ID);
 const ORIGIN = "https://scout.invalid";
 const REQUEST_PATH = SCOUT_DESKTOP_API_ROUTES.device_scope_requests.path;
 
@@ -76,13 +81,9 @@ beforeEach(async () => {
     prisma.scoutClientDevice.deleteMany(),
     prisma.scoutClientPairing.deleteMany(),
     prisma.user.deleteMany(),
-    prisma.user.createMany({
-      data: [OWNER_ID, OTHER_USER_ID].map((discordId) => ({
-        discordId,
-        discordUsername: `user-${discordId}`,
-      })),
-    }),
   ]);
+  for (const discordId of [OWNER_DISCORD_ID, OTHER_USER_DISCORD_ID])
+    await storeTestUser(prisma, discordId);
 });
 
 describe("scope upgrade against the database", () => {

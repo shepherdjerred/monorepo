@@ -10,16 +10,18 @@ import {
   resetExploreRateLimitStateForTests,
 } from "#src/explore/rate-limit.ts";
 import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
+import { accountTransaction } from "#src/testing/accounts/account-transaction.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type { DareCommandInteraction } from "#src/discord/commands/dare-interaction.ts";
 
 const dbMocks = vi.hoisted(() => ({
-  userUpsert: vi.fn(),
+  transaction: vi.fn(),
   dareFindFirst: vi.fn(),
 }));
 
 vi.mock("#src/database/index.ts", () => ({
   prisma: {
-    user: { upsert: dbMocks.userUpsert },
+    $transaction: dbMocks.transaction,
     dare: { findFirst: dbMocks.dareFindFirst },
   },
 }));
@@ -29,6 +31,7 @@ const { replyDare } = await import("#src/discord/commands/dare.ts");
 const SERVER_ID = DiscordGuildIdSchema.parse("100000000000000091");
 const CHANNEL_ID = DiscordChannelIdSchema.parse("100000000000000092");
 const USER_ID = DiscordAccountIdSchema.parse("100000000000000093");
+const ACCOUNT_ID = testScoutUserId(USER_ID);
 const CONVERSATION_ID = "11111111-1111-4111-8111-111111111111";
 
 function fakeDareInteraction(text = "I dare Alice to win on Ahri") {
@@ -64,7 +67,7 @@ function fakeDareInteraction(text = "I dare Alice to win on Ahri") {
 beforeEach(() => {
   vi.clearAllMocks();
   resetExploreRateLimitStateForTests();
-  dbMocks.userUpsert.mockResolvedValue(undefined);
+  dbMocks.transaction.mockImplementation(accountTransaction(USER_ID));
   dbMocks.dareFindFirst.mockResolvedValue(null);
 });
 
@@ -93,7 +96,7 @@ describe("/dare", () => {
     });
 
     expect(runTurn).toHaveBeenCalledWith({
-      identity: { userId: USER_ID },
+      identity: { userId: ACCOUNT_ID },
       request: expect.objectContaining({
         conversationId: null,
         attach: { kind: "leaf" },
@@ -113,7 +116,7 @@ describe("/dare", () => {
     expect(JSON.stringify(fake.edits)).toContain("Which Alice did you mean?");
     expect(JSON.stringify(fake.edits)).toContain(CONVERSATION_ID);
     const inMemoryMinute = getExploreQuotaStatus({
-      userId: USER_ID,
+      userId: ACCOUNT_ID,
     }).quota.find(
       (entry) => entry.scope === "user" && entry.window === "minute",
     );

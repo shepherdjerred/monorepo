@@ -1,11 +1,17 @@
+import { linkedAccountRow } from "#src/testing/accounts/linked-account.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  DiscordAccountIdSchema,
   SCOUT_DESKTOP_API_ROUTES,
   SCOUT_DESKTOP_CONTRACT_HEADER,
   ScoutDesktopApiErrorSchema,
   ScoutDesktopScopeRequestResponseSchema,
 } from "@scout-for-lol/data";
 import fixture from "@scout-for-lol/data/scout-client/desktop-fixtures/device-scope-requests.json" with { type: "json" };
+
+const OWNER = linkedAccountRow(
+  DiscordAccountIdSchema.parse("160509172704739328"),
+);
 
 const mocks = vi.hoisted(() => ({
   findDevice: vi.fn(),
@@ -77,7 +83,8 @@ beforeEach(() => {
   resetDesktopReadRateLimitForTests();
   mocks.findDevice.mockResolvedValue({
     id: DEVICE_ID,
-    ownerId: "160509172704739328",
+    ownerId: OWNER.id,
+    owner: OWNER,
     appVersion: "0.4.0",
     deviceState: "ACTIVE",
     scopes: ["ingest"],
@@ -129,7 +136,8 @@ describe("POST /devices/current/scope-requests", () => {
   test("a device that already holds the scope is told so", async () => {
     mocks.findDevice.mockResolvedValue({
       id: DEVICE_ID,
-      ownerId: "160509172704739328",
+      ownerId: OWNER.id,
+      owner: OWNER,
       appVersion: "0.4.0",
       deviceState: "ACTIVE",
       scopes: ["ingest", "explore"],
@@ -157,7 +165,8 @@ describe("POST /devices/current/scope-requests", () => {
   test("a revoked device is unauthorized", async () => {
     mocks.findDevice.mockResolvedValue({
       id: DEVICE_ID,
-      ownerId: "160509172704739328",
+      ownerId: OWNER.id,
+      owner: OWNER,
       appVersion: "0.4.0",
       deviceState: "REVOKED",
       scopes: ["ingest"],

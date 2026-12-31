@@ -20,6 +20,7 @@
 import { z } from "zod";
 import * as Sentry from "@sentry/bun";
 import { prisma } from "#src/database/index.ts";
+import { ensureDiscordUser } from "#src/database/identity/account.ts";
 import { CSRF_COOKIE, SESSION_COOKIE } from "#src/trpc/context.ts";
 import { webSigninTotal } from "#src/metrics/platform/web.ts";
 import { signSession, verifySession } from "#src/trpc/jwt.ts";
@@ -232,7 +233,7 @@ export async function handleDiscordInstall(
   // Mint the single-use attribution token that rides Discord's `state`
   // through the install round trip back to /app/installed.
   const state = await mintInstallAttributionToken({
-    discordId: DiscordAccountIdSchema.parse(claims.sub),
+    userId: claims.sub,
     surface,
   });
 
@@ -430,28 +431,22 @@ export async function handleDiscordCallback(
   const discordUser = DiscordUserSchema.parse(userJson);
 
   const discordId = DiscordAccountIdSchema.parse(discordUser.id);
-  await prisma.user.upsert({
-    where: { discordId },
-    update: {
-      discordUsername: discordUser.username,
-      discordAvatar: discordUser.avatar,
-      discordAccessToken: tokens.access_token,
-      discordRefreshToken: tokens.refresh_token,
-      tokenExpiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-    },
-    create: {
-      discordId,
-      discordUsername: discordUser.username,
-      discordAvatar: discordUser.avatar,
-      discordAccessToken: tokens.access_token,
-      discordRefreshToken: tokens.refresh_token,
-      tokenExpiresAt: new Date(Date.now() + tokens.expires_in * 1000),
-    },
+  const profile = {
+    discordUsername: discordUser.username,
+    discordAvatar: discordUser.avatar,
+    discordAccessToken: tokens.access_token,
+    discordRefreshToken: tokens.refresh_token,
+    tokenExpiresAt: new Date(Date.now() + tokens.expires_in * 1000),
+  };
+  const account = await ensureDiscordUser(prisma, {
+    discordId,
+    create: profile,
+    update: profile,
   });
 
   invalidateUserGuildsCache(discordId);
 
-  const { jwt } = await signSession({ discordId });
+  const { jwt } = await signSession({ userId: account.id });
   const csrfToken = generateCsrfToken();
 
   // Extract returnTo from state — already verified to start with `${nonce}|`.

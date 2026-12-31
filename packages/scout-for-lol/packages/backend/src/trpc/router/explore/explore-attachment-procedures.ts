@@ -15,9 +15,9 @@ import {
   uploadExploreAttachment,
 } from "#src/explore/attachments/storage.ts";
 import { requireExploreUserAndGuilds } from "#src/trpc/router/explore/explore-intent-access.ts";
-import { webMutationProcedure } from "#src/trpc/trpc.ts";
+import { discordMutationProcedure } from "#src/trpc/trpc.ts";
 
-const uploadAttachment = webMutationProcedure
+const uploadAttachment = discordMutationProcedure
   .input(ExploreAttachmentUploadSchema)
   .mutation(async ({ ctx, input }) => {
     const { userId } = await requireExploreUserAndGuilds(ctx.user);
@@ -25,7 +25,7 @@ const uploadAttachment = webMutationProcedure
   });
 
 /** Removing an image from the composer frees its unsent-upload slot. */
-const discardAttachment = webMutationProcedure
+const discardAttachment = discordMutationProcedure
   .input(z.strictObject({ id: z.uuid() }))
   .mutation(async ({ ctx, input }) => {
     const { userId } = await requireExploreUserAndGuilds(ctx.user);
@@ -35,7 +35,7 @@ const discardAttachment = webMutationProcedure
   });
 
 /** An open composer renews the hold on what it shows, in every tab. */
-const holdAttachments = webMutationProcedure
+const holdAttachments = discordMutationProcedure
   .input(
     z.strictObject({
       ids: z

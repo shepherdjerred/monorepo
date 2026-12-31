@@ -9,7 +9,8 @@
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
+import { createTestUser } from "#src/testing/test-user.ts";
 import {
   DiscordUpstreamError,
   devGuildOverride,
@@ -26,20 +27,14 @@ afterEach(() => {
 
 let userSeq = 0;
 /** A distinct user per test — the guild list is cached per discordId. */
-function testUser(overrides: Partial<User> = {}): User {
+function testUser(
+  overrides: Partial<DiscordLinkedUser> = {},
+): DiscordLinkedUser {
   userSeq += 1;
   return {
-    discordId: testAccountId(userSeq.toString().padStart(12, "0")),
-    discordUsername: "tester",
-    discordAvatar: null,
-    discordAccessToken: "valid-access-token",
-    discordRefreshToken: "refresh-token",
+    ...createTestUser(testAccountId(userSeq.toString().padStart(12, "0"))),
     // Far future, so no refresh is attempted unless a test asks for one.
     tokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
-    analyticsUserId: `analytics-${userSeq.toString()}`,
-    lastSeenAt: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
     ...overrides,
   };
 }

@@ -1,9 +1,9 @@
+import { createTestUser } from "#src/testing/test-user.ts";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
 
 /**
  * Which servers and people see Clash. The rules under test keep a server with
@@ -52,18 +52,7 @@ const {
   clashSurfaceStatus,
 } = await import("#src/league/clash/access.ts");
 
-const user: User = {
-  discordId: DiscordAccountIdSchema.parse("200000000000000001"),
-  discordUsername: "summoner",
-  discordAvatar: null,
-  discordAccessToken: null,
-  discordRefreshToken: null,
-  tokenExpiresAt: null,
-  analyticsUserId: "00000000-0000-4000-8000-000000000001",
-  createdAt: new Date(0),
-  updatedAt: new Date(0),
-  lastSeenAt: null,
-};
+const user = createTestUser(DiscordAccountIdSchema.parse("200000000000000001"));
 
 function memberOf(...guildIds: string[]) {
   mocks.fetchUserGuildsForRequest.mockResolvedValue(
@@ -131,7 +120,8 @@ describe("asserting Clash access", () => {
   test("returns a scope for the signed-in person's own servers", async () => {
     memberOf(ENABLED, DISABLED);
     const scope = await assertClashSurfaceEnabled(user);
-    expect(scope.userId).toBe(user.discordId);
+    expect(scope.userId).toBe(user.id);
+    expect(scope.discordId).toBe(user.discordId);
     expect(scope.guildIds).toEqual([ENABLED, DISABLED]);
   });
 

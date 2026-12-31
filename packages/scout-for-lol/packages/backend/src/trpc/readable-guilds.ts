@@ -18,7 +18,7 @@ import {
   type DiscordGuildId,
   type PermissionSet,
 } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
 import { mapInBatches } from "#src/utils/map-in-batches.ts";
@@ -40,7 +40,7 @@ export type ReadableGuilds = {
  * all a quiet "no"; only an unanswerable Discord is "unchecked".
  */
 async function checkGuild(
-  user: User,
+  user: DiscordLinkedUser,
   guildId: DiscordGuildId,
   resource: "competitions" | "reports",
   resolve: typeof resolveGuildPermissions,
@@ -70,7 +70,7 @@ const LIVE: ReadableGuildsDependencies = {
 
 export async function readableGuildsWithItems(
   params: {
-    user: User;
+    user: DiscordLinkedUser;
     resource: "competitions" | "reports";
     /** The servers, among the caller's own, that hold something to list. */
     rowsWithItems: (

@@ -1,4 +1,4 @@
-import type { DiscordAccountId, RawMatch } from "@scout-for-lol/data";
+import type { ScoutUserId, RawMatch } from "@scout-for-lol/data";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,
@@ -29,7 +29,7 @@ import {
  */
 
 export type RemediationScope =
-  | { readonly kind: "owner"; readonly ownerId: DiscordAccountId }
+  | { readonly kind: "owner"; readonly ownerId: ScoutUserId }
   | { readonly kind: "device"; readonly deviceId: string };
 
 export type RemediationAction =

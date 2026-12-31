@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   DiscordAccountIdSchema,
@@ -45,7 +46,8 @@ const { exploreAudioMicros } = await import("#src/explore/spending/ledger.ts");
 const complete = z
   .record(z.string(), z.unknown())
   .parse(coachFixtures.valid[0]?.body);
-const OWNER = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
 
 /** What the policy lets through for `raw` on a spoken turn. */
 function spoken(raw: Record<string, unknown>, liveAnswersEnabled = true) {

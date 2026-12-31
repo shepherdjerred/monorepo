@@ -15,7 +15,7 @@
  */
 
 import { z } from "zod";
-import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
+import type { DiscordGuildId, ScoutUserId } from "@scout-for-lol/data";
 import {
   prisma,
   type Db,
@@ -84,7 +84,7 @@ function randomToken(): string {
  * pruning long-dead rows while we are here (best-effort).
  */
 export async function mintInstallAttributionToken(
-  input: { discordId: DiscordAccountId; surface: AttributionSurface },
+  input: { userId: ScoutUserId; surface: AttributionSurface },
   options?: AttributionOptions,
 ): Promise<string> {
   const db = options?.db ?? prisma;
@@ -93,7 +93,7 @@ export async function mintInstallAttributionToken(
   await db.installAttributionToken.create({
     data: {
       token,
-      discordId: input.discordId,
+      userId: input.userId,
       surface: input.surface,
       createdAt: now,
       expiresAt: new Date(now.getTime() + INSTALL_ATTRIBUTION_TOKEN_TTL_MS),
@@ -218,7 +218,7 @@ export async function completeInstallAttribution(
   input: {
     state: string;
     guildId: DiscordGuildId | undefined;
-    discordId: DiscordAccountId;
+    userId: ScoutUserId;
     touch?: z.infer<typeof InstallTouchSchema> | undefined;
   },
   options?: AttributionOptions,
@@ -233,7 +233,7 @@ export async function completeInstallAttribution(
   const claim = await db.installAttributionToken.updateMany({
     where: {
       token: input.state,
-      discordId: input.discordId,
+      userId: input.userId,
       consumedAt: null,
       expiresAt: { gt: now },
     },

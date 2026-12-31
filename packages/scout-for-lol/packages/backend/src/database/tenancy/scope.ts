@@ -4,6 +4,7 @@ import type {
   LeaguePuuid,
   PlayerConfigEntry,
   Region,
+  ScoutUserId,
 } from "@scout-for-lol/data";
 
 const GUILD_ROSTER_BRAND: unique symbol = Symbol("GuildTrackedRoster");
@@ -30,7 +31,10 @@ export type GuildTrackedRoster = {
  */
 export type AuthorizedGuildScope = {
   readonly [AUTHORIZED_GUILDS_BRAND]: true;
-  readonly userId: DiscordAccountId;
+  /** The account: owns the person's drafts, runs and conversations. */
+  readonly userId: ScoutUserId;
+  /** Who the person is in those guilds: matches `Player.discordId`. */
+  readonly discordId: DiscordAccountId;
   readonly guildIds: readonly DiscordGuildId[];
 };
 
@@ -73,12 +77,13 @@ export function filterGuildTrackedRoster(
 
 /** Construct a branded authorized guild scope (restricted to auth guards and tests). */
 export function createAuthorizedGuildScope(
-  userId: DiscordAccountId,
+  user: { readonly id: ScoutUserId; readonly discordId: DiscordAccountId },
   guildIds: readonly DiscordGuildId[],
 ): AuthorizedGuildScope {
   return {
     [AUTHORIZED_GUILDS_BRAND]: true,
-    userId,
+    userId: user.id,
+    discordId: user.discordId,
     guildIds: [...new Set(guildIds)].toSorted((left, right) =>
       left.localeCompare(right),
     ),

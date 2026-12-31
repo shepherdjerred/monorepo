@@ -3,7 +3,7 @@ import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import {
   ChallengeContractV1Schema,
-  type DiscordAccountId,
+  type ScoutUserId,
   type RawMatch,
 } from "@scout-for-lol/data";
 import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
@@ -33,12 +33,17 @@ import {
   testAccountId,
   testGuildId,
   testPuuid,
+  testScoutUserId,
 } from "#src/testing/test-ids.ts";
 
 const { prisma: db, dbPath } = createTestDatabase("challenge-persistence");
-const OWNER_ID = testAccountId("721");
+const OWNER_DISCORD_ID = testAccountId("721");
+const OWNER_ID = testScoutUserId(OWNER_DISCORD_ID);
 const GUILD_ID = testGuildId("721");
-const OWNER_SCOPE = createAuthorizedGuildScope(OWNER_ID, [GUILD_ID]);
+const OWNER_SCOPE = createAuthorizedGuildScope(
+  { id: OWNER_ID, discordId: OWNER_DISCORD_ID },
+  [GUILD_ID],
+);
 
 function challengeContract(title: string) {
   return ChallengeContractV1Schema.parse({
@@ -53,13 +58,13 @@ function challengeContract(title: string) {
 }
 
 async function createDraft(
-  ownerDiscordId: DiscordAccountId,
+  ownerId: ScoutUserId,
   title: string,
   sourceTemplateId?: string,
 ) {
   return await db.challengeDraft.create({
     data: {
-      ownerDiscordId,
+      ownerId,
       ...(sourceTemplateId === undefined ? {} : { sourceTemplateId }),
       contractJson: JSON.stringify(challengeContract(title)),
       previewJson: JSON.stringify({ previewed: true }),
@@ -73,9 +78,9 @@ async function createOwnedAccounts() {
   const player = await db.player.create({
     data: {
       alias: "Challenge Player",
-      discordId: OWNER_ID,
+      discordId: OWNER_DISCORD_ID,
       serverId: GUILD_ID,
-      creatorDiscordId: OWNER_ID,
+      creatorDiscordId: OWNER_DISCORD_ID,
       createdTime: new Date(),
       updatedTime: new Date(),
       accounts: {
@@ -85,7 +90,7 @@ async function createOwnedAccounts() {
             puuid: testPuuid("challenge-main"),
             region: "AMERICA_NORTH",
             serverId: GUILD_ID,
-            creatorDiscordId: OWNER_ID,
+            creatorDiscordId: OWNER_DISCORD_ID,
             createdTime: new Date(),
             updatedTime: new Date(),
           },
@@ -94,7 +99,7 @@ async function createOwnedAccounts() {
             puuid: testPuuid("challenge-alt"),
             region: "AMERICA_NORTH",
             serverId: GUILD_ID,
-            creatorDiscordId: OWNER_ID,
+            creatorDiscordId: OWNER_DISCORD_ID,
             createdTime: new Date(),
             updatedTime: new Date(),
           },
@@ -142,7 +147,7 @@ function matchForParticipant(puuid: LeaguePuuid): RawMatch {
 async function verifyCompletedRunCannotDisplaceRestart(): Promise<void> {
   const draft = await createDraft(OWNER_ID, "Completed run");
   const template = await publishChallengeDraft(db, {
-    ownerDiscordId: OWNER_ID,
+    ownerId: OWNER_ID,
     draftId: draft.id,
   });
   const { first, second } = await createOwnedAccounts();
@@ -182,8 +187,8 @@ async function verifyCompletedRunCannotDisplaceRestart(): Promise<void> {
   expect(
     await db.challengeActiveRun.findUniqueOrThrow({
       where: {
-        ownerDiscordId_templateId: {
-          ownerDiscordId: OWNER_ID,
+        ownerId_templateId: {
+          ownerId: OWNER_ID,
           templateId: template.templateId,
         },
       },
@@ -193,7 +198,7 @@ async function verifyCompletedRunCannotDisplaceRestart(): Promise<void> {
 
 beforeEach(async () => {
   await resetChallengeTestTables(db, {
-    discordId: OWNER_ID,
+    discordId: OWNER_DISCORD_ID,
     discordUsername: "challenge-owner",
   });
 });
@@ -228,7 +233,7 @@ describe("challenge persistence", () => {
       [1, 2].map(
         async () =>
           await publishChallengeDraft(db, {
-            ownerDiscordId: OWNER_ID,
+            ownerId: OWNER_ID,
             draftId: draft.id,
           }),
       ),
@@ -242,7 +247,7 @@ describe("challenge persistence", () => {
   test("serializes concurrent edits into immutable template versions", async () => {
     const originalDraft = await createDraft(OWNER_ID, "Original");
     const original = await publishChallengeDraft(db, {
-      ownerDiscordId: OWNER_ID,
+      ownerId: OWNER_ID,
       draftId: originalDraft.id,
     });
     const [firstDraft, secondDraft] = await Promise.all([
@@ -252,11 +257,11 @@ describe("challenge persistence", () => {
 
     const edits = await Promise.all([
       publishChallengeDraft(db, {
-        ownerDiscordId: OWNER_ID,
+        ownerId: OWNER_ID,
         draftId: firstDraft.id,
       }),
       publishChallengeDraft(db, {
-        ownerDiscordId: OWNER_ID,
+        ownerId: OWNER_ID,
         draftId: secondDraft.id,
       }),
     ]);
@@ -282,7 +287,7 @@ describe("challenge persistence", () => {
   test("starts a run with the immutable version the user reviewed", async () => {
     const originalDraft = await createDraft(OWNER_ID, "Reviewed rules");
     const original = await publishChallengeDraft(db, {
-      ownerDiscordId: OWNER_ID,
+      ownerId: OWNER_ID,
       draftId: originalDraft.id,
     });
     const editedDraft = await createDraft(
@@ -291,7 +296,7 @@ describe("challenge persistence", () => {
       original.templateId,
     );
     await publishChallengeDraft(db, {
-      ownerDiscordId: OWNER_ID,
+      ownerId: OWNER_ID,
       draftId: editedDraft.id,
     });
     const { first } = await createOwnedAccounts();
@@ -317,7 +322,7 @@ describe("challenge persistence", () => {
   test("archives a prior run and keeps its last snapshot during recompute", async () => {
     const draft = await createDraft(OWNER_ID, "Two wins");
     const template = await publishChallengeDraft(db, {
-      ownerDiscordId: OWNER_ID,
+      ownerId: OWNER_ID,
       draftId: draft.id,
     });
     const { first, second } = await createOwnedAccounts();
@@ -392,7 +397,7 @@ describe("challenge timeline durability", () => {
   test("detects an initializing timeline-dependent run before cursors exist", async () => {
     const draft = await createDraft(OWNER_ID, "Timeline challenge");
     const template = await publishChallengeDraft(db, {
-      ownerDiscordId: OWNER_ID,
+      ownerId: OWNER_ID,
       draftId: draft.id,
     });
     const { first, second } = await createOwnedAccounts();
@@ -465,7 +470,7 @@ describe("challenge timeline durability", () => {
     async function startRun(title: string, timeline: boolean) {
       const draft = await createDraft(OWNER_ID, title);
       const template = await publishChallengeDraft(db, {
-        ownerDiscordId: OWNER_ID,
+        ownerId: OWNER_ID,
         draftId: draft.id,
       });
       const run = await startChallengeRun(db, {

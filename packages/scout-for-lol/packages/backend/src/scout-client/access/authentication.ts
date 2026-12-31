@@ -1,17 +1,23 @@
 import {
-  DiscordAccountIdSchema,
-  ScoutDesktopScopeSchema,
   type DiscordAccountId,
+  ScoutDesktopScopeSchema,
+  type ScoutUserId,
   type ScoutDesktopScope,
 } from "@scout-for-lol/data";
 import { z } from "zod";
+import {
+  accountIdentityFields,
+  discordIdOf,
+} from "#src/database/identity/account.ts";
 import { prisma } from "#src/database/index.ts";
 import { isScoutClientEnabledFor } from "./policy.ts";
 import { secretDigest } from "#src/scout-client/secrets.ts";
 
 export type AuthenticatedScoutClient = {
   readonly deviceId: string;
-  readonly ownerId: DiscordAccountId;
+  readonly ownerId: ScoutUserId;
+  /** Who the owner is on Discord: finds the server players that are theirs. */
+  readonly ownerDiscordId: DiscordAccountId | null;
   readonly appVersion: string;
 };
 
@@ -42,19 +48,25 @@ export async function authenticateScoutClient(
     select: {
       id: true,
       ownerId: true,
+      owner: { select: accountIdentityFields },
       appVersion: true,
       deviceState: true,
       scopes: true,
     },
   });
   if (device?.deviceState !== "ACTIVE") return null;
-  const ownerId = DiscordAccountIdSchema.parse(device.ownerId);
+  const { ownerId } = device;
+  const ownerDiscordId = discordIdOf(device.owner);
   return requireEnabledPolicy &&
-    !(await isScoutClientEnabledFor("scout_client_ingestion", ownerId))
+    !(await isScoutClientEnabledFor("scout_client_ingestion", {
+      id: ownerId,
+      discordId: ownerDiscordId,
+    }))
     ? null
     : {
         deviceId: device.id,
         ownerId,
+        ownerDiscordId,
         appVersion: device.appVersion,
         scopes: StoredScopesSchema.parse(device.scopes),
       };

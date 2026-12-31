@@ -10,14 +10,9 @@
 
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
-import {
-  DiscordAccountIdSchema,
-  type DiscordAccountId,
-} from "@scout-for-lol/data";
-import type {
-  ConfirmationIntent,
-  User,
-} from "#generated/prisma/client/index.js";
+import type { DiscordAccountId, ScoutUserId } from "@scout-for-lol/data";
+import type { ConfirmationIntent } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { prisma } from "#src/database/index.ts";
 import { assertExploreAccess } from "#src/explore/access.ts";
 
@@ -35,6 +30,14 @@ export function confirmationNotFound(): TRPCError {
   });
 }
 
+/** Reads the caller's account and confirms they may use explore at all. */
+export async function requireExploreUser(
+  user: DiscordLinkedUser,
+): Promise<ScoutUserId> {
+  await assertExploreAccess(user);
+  return user.id;
+}
+
 /**
  * The caller's id together with the servers they belong to.
  *
@@ -44,11 +47,18 @@ export function confirmationNotFound(): TRPCError {
  * asker is actually in.
  */
 export async function requireExploreUserAndGuilds(
-  user: User,
-): Promise<{ userId: DiscordAccountId; guildIds: DiscordGuildId[] }> {
+  user: DiscordLinkedUser,
+): Promise<{
+  /** Owns the conversation, its attachments and its runs. */
+  userId: ScoutUserId;
+  /** Owns the confirmation intents, which act on a server as a member of it. */
+  discordId: DiscordAccountId;
+  guildIds: DiscordGuildId[];
+}> {
   const guildIds = await assertExploreAccess(user);
   return {
-    userId: DiscordAccountIdSchema.parse(user.discordId),
+    userId: user.id,
+    discordId: user.discordId,
     guildIds,
   };
 }
@@ -82,10 +92,10 @@ export async function requireGuildIntent(
 export async function requireActorIntent(params: {
   intentId: string;
   guildIds: DiscordGuildId[];
-  userId: DiscordAccountId;
+  discordId: DiscordAccountId;
 }): Promise<ConfirmationIntent> {
   const intent = await requireGuildIntent(params.intentId, params.guildIds);
-  if (intent.actorDiscordId !== params.userId) {
+  if (intent.actorDiscordId !== params.discordId) {
     throw confirmationNotFound();
   }
   return intent;

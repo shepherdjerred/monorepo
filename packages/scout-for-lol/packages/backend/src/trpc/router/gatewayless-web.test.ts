@@ -22,7 +22,8 @@ import {
   permissionKey,
   type Permission,
 } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
+import { createTestUser } from "#src/testing/test-user.ts";
 import type { AppRouter } from "#src/trpc/router/index.ts";
 import {
   type PartialGuild,
@@ -226,26 +227,11 @@ async function botRestFailureCount(): Promise<number> {
 
 type TrpcCaller = ReturnType<AppRouter["createCaller"]>;
 
-function user(discordId: DiscordAccountId): User {
-  return {
-    discordId: DiscordAccountIdSchema.parse(discordId),
-    discordUsername: "gatewayless",
-    discordAvatar: null,
-    discordAccessToken: null,
-    discordRefreshToken: null,
-    tokenExpiresAt: null,
-    analyticsUserId: `analytics-${discordId}`,
-    lastSeenAt: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-}
-
 function caller(discordId: DiscordAccountId = ACTOR): TrpcCaller {
   return appRouter.createCaller({
-    user: user(discordId),
+    user: createTestUser(discordId),
     webSession: {
-      discordId,
+      userId: testScoutUserId(discordId),
       csrfToken: "csrf",
       csrfHeader: "csrf",
       origin: configuration.webAppOrigin ?? null,

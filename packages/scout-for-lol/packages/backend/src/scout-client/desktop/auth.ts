@@ -1,11 +1,17 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import { TRPCError } from "@trpc/server";
 import {
   isPolicyEnabled,
   type PolicyFlagName,
 } from "#src/configuration/flags.ts";
+import { type FlagUser, flagUserOf } from "#src/configuration/flag-user.ts";
 import { prisma } from "#src/database/index.ts";
+import {
+  toAccountUser,
+  withDiscordIdentity,
+} from "#src/database/identity/account.ts";
+import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 import { assertExploreAccess } from "#src/explore/access.ts";
 import { DiscordUpstreamError } from "#src/lib/discord-rest.ts";
 import {
@@ -18,7 +24,7 @@ import { desktopReadAllowed } from "./rate-limit.ts";
 /**
  * Who a desktop Explore request acts as.
  *
- * A device acts as its owning Discord user and nobody else: the bearer
+ * A device acts as its owning account and nobody else: the bearer
  * credential names the device, the device names its owner, and Explore access
  * is re-checked against that owner's servers on every request — exactly as a
  * web procedure re-checks it — so leaving every Scout server takes the
@@ -31,7 +37,9 @@ import { desktopReadAllowed } from "./rate-limit.ts";
  */
 export type DesktopExploreCaller = {
   readonly device: ScopedScoutClient;
-  readonly userId: DiscordAccountId;
+  readonly userId: ScoutUserId;
+  /** The owner as flag rules name them. */
+  readonly flagUser: FlagUser;
   readonly guildIds: DiscordGuildId[];
 };
 
@@ -81,10 +89,10 @@ function exploreAccessRefusal(error: unknown): DesktopExploreAuthResult | null {
  */
 export async function isOwnerFlagEnabled(
   name: PolicyFlagName,
-  userId: DiscordAccountId,
+  user: FlagUser,
   guildIds: readonly DiscordGuildId[],
 ): Promise<boolean> {
-  if (await isPolicyEnabled(name, { user: userId })) return true;
+  if (await isPolicyEnabled(name, { user })) return true;
   for (const server of guildIds) {
     if (await isPolicyEnabled(name, { server })) return true;
   }
@@ -112,14 +120,17 @@ export async function authenticateDesktopExplore(
   // The device row cascades from its owner, so a missing user is a broken
   // invariant rather than a refusal.
   const user = await prisma.user.findUniqueOrThrow({
-    where: { discordId: device.ownerId },
+    where: { id: device.ownerId },
+    include: withDiscordIdentity,
   });
   try {
-    const guildIds = await assertExploreAccess(user);
+    const owner = requireDiscordUser(toAccountUser(user));
+    const guildIds = await assertExploreAccess(owner);
+    const flagUser = flagUserOf(owner);
     if (
       !(await isOwnerFlagEnabled(
         "scout_desktop_explore_enabled",
-        device.ownerId,
+        flagUser,
         guildIds,
       ))
     ) {
@@ -130,7 +141,7 @@ export async function authenticateDesktopExplore(
     }
     return {
       ok: true,
-      caller: { device, userId: device.ownerId, guildIds },
+      caller: { device, userId: device.ownerId, flagUser, guildIds },
     };
   } catch (error) {
     const refusal = exploreAccessRefusal(error);

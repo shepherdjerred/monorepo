@@ -1,9 +1,9 @@
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { ScoutUserIdSchema } from "@scout-for-lol/data";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import type { ScoutCoachReviewInput } from "@scout-for-lol/temporal";
 
 /**
@@ -38,7 +38,7 @@ export type CoachReviewSweepClient = {
       {
         platformId: string | null;
         gameId: string | null;
-        device: { ownerId: DiscordAccountId };
+        device: { ownerId: ScoutUserId };
       }[]
     >;
   };
@@ -46,11 +46,11 @@ export type CoachReviewSweepClient = {
     findMany: (args: {
       where: {
         kind: string;
-        ownerId: { in: DiscordAccountId[] };
+        ownerId: { in: ScoutUserId[] };
         matchId: { in: RiotMatchId[] };
       };
       select: { ownerId: true; matchId: true };
-    }) => Promise<{ ownerId: DiscordAccountId; matchId: RiotMatchId }[]>;
+    }) => Promise<{ ownerId: ScoutUserId; matchId: RiotMatchId }[]>;
   };
 };
 
@@ -101,7 +101,7 @@ export async function reconcileCoachReviews(
   });
   const pairs = new Map<
     string,
-    { ownerId: DiscordAccountId; matchId: RiotMatchId }
+    { ownerId: ScoutUserId; matchId: RiotMatchId }
   >();
   for (const row of recordings) {
     if (row.platformId === null || row.gameId === null) continue;
@@ -110,7 +110,7 @@ export async function reconcileCoachReviews(
     );
     if (!candidate.success) continue;
     const matchId = candidate.data;
-    const ownerId = DiscordAccountIdSchema.parse(row.device.ownerId);
+    const ownerId = ScoutUserIdSchema.parse(row.device.ownerId);
     pairs.set(`${ownerId}:${matchId}`, { ownerId, matchId });
   }
   if (pairs.size === 0) {

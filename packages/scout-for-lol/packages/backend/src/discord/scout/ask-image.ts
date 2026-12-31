@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { storeExploreAttachment } from "#src/explore/attachments/storage.ts";
 import {
@@ -39,7 +39,7 @@ export function acceptableAskImage(image: ScoutAskImage): boolean {
 
 export async function storeAskImage(
   db: ExtendedPrismaClient,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   image: ScoutAskImage,
 ): Promise<
   { kind: "stored"; id: string } | { kind: "refused"; message: string }

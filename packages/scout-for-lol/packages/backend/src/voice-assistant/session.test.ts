@@ -1,4 +1,8 @@
-import { DiscordGuildIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
+import type { VoiceQuestionObservation } from "#src/voice-assistant/session-types.ts";
+import {
+  DiscordAccountIdSchema,
+  DiscordGuildIdSchema,
+} from "@scout-for-lol/domain/identity/discord.ts";
 import path from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
@@ -7,6 +11,7 @@ import {
   type AssistantAudioSink,
 } from "@shepherdjerred/voice-assistant";
 import { ExploreMessageSchema } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   VOICE_FRAGMENT_TAIL_MS,
   VOICE_PRE_ROLL_MS,
@@ -32,10 +37,7 @@ vi.mock("#src/explore/spending/ledger.ts", async (importOriginal) => ({
 
 const { ExploreBudgetError } = await import("#src/explore/spending/ledger.ts");
 const { ScoutVoiceSession } = await import("#src/voice-assistant/session.ts");
-import type {
-  ScoutVoiceSessionOptions,
-  VoiceQuestionObservation,
-} from "#src/voice-assistant/session.ts";
+import type { ScoutVoiceSessionOptions } from "#src/voice-assistant/session.ts";
 
 const CONVERSATION_ID = "11111111-1111-4111-8111-111111111111";
 const RUN_ID = "22222222-2222-4222-8222-222222222222";
@@ -156,6 +158,8 @@ function harness(
     createAssistantAudio: input.createAssistantAudio ?? (() => sink),
     resolveUserProfile: () =>
       Promise.resolve({ username: "speaker", avatar: null }),
+    resolveAccountKey: (discordId) =>
+      Promise.resolve(testScoutUserId(discordId)),
     transcribe: () => Promise.resolve(transcripts.shift() ?? ""),
     synthesize: ({ text }) => {
       spoken.push(text);
@@ -485,14 +489,14 @@ describe("ScoutVoiceSession spend guarding", () => {
 
     expect(spendMocks.reserveExploreAudio).toHaveBeenCalledWith(
       expect.objectContaining({
-        ownerId: SPEAKER_ID,
+        ownerId: testScoutUserId(DiscordAccountIdSchema.parse(SPEAKER_ID)),
         model: "gpt-4o-transcribe",
         audioMs: 10,
       }),
     );
     expect(spendMocks.reserveExploreAudio).toHaveBeenCalledWith(
       expect.objectContaining({
-        ownerId: SPEAKER_ID,
+        ownerId: testScoutUserId(DiscordAccountIdSchema.parse(SPEAKER_ID)),
         model: "gpt-4o-mini-tts",
         audioMs: "Short spoken answer".length * 100,
       }),

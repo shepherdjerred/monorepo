@@ -10,7 +10,11 @@ import {
   progressSummary,
 } from "#src/explore/tools/challenge-read-tools.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId, testGuildId } from "#src/testing/test-ids.ts";
+import {
+  testAccountId,
+  testGuildId,
+  testScoutUserId,
+} from "#src/testing/test-ids.ts";
 import {
   passthroughTracker as track,
   runExploreTool as run,
@@ -33,7 +37,11 @@ async function member(
   serverId: DiscordGuildId,
 ) {
   await prisma.user.create({
-    data: { discordId, discordUsername: alias.toLowerCase() },
+    data: {
+      id: testScoutUserId(discordId),
+      discordIdentity: { create: { discordUserId: discordId } },
+      discordUsername: alias.toLowerCase(),
+    },
   });
   await prisma.player.create({
     data: {
@@ -63,7 +71,7 @@ function contract(title: string): string {
 
 async function template(title: string) {
   const created = await prisma.challengeTemplate.create({
-    data: { authorDiscordId: ALICE },
+    data: { authorDiscordId: testScoutUserId(ALICE) },
   });
   const version = await prisma.challengeTemplateVersion.create({
     data: {
@@ -72,7 +80,7 @@ async function template(title: string) {
       title,
       summary: `${title} summary`,
       contractJson: contract(title),
-      authorDiscordId: ALICE,
+      authorDiscordId: testScoutUserId(ALICE),
     },
   });
   return { templateId: created.id, versionId: version.id };
@@ -85,7 +93,7 @@ async function run_(
 ) {
   await prisma.challengeRun.create({
     data: {
-      ownerDiscordId: owner,
+      ownerId: testScoutUserId(owner),
       templateId: ids.templateId,
       templateVersionId: ids.versionId,
       runState,
@@ -120,7 +128,7 @@ beforeAll(async () => {
 function tools(requesterId: DiscordAccountId) {
   return createChallengeReadTools({
     db: prisma,
-    requesterId,
+    ownerId: testScoutUserId(requesterId),
     guildIds: [IN_SCOPE],
     track,
   });

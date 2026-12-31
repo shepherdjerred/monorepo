@@ -1,7 +1,6 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import * as Sentry from "@sentry/bun";
 import { TRPCError } from "@trpc/server";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import { assertExploreAccess } from "#src/explore/access.ts";
 import type { ExploreRateLimitIdentity } from "#src/explore/rate-limit.ts";
 import {
@@ -11,6 +10,7 @@ import {
 } from "#src/http/web-auth.ts";
 import { createLogger } from "#src/logger.ts";
 import { createContext } from "#src/trpc/context.ts";
+import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 
 /**
  * Who is allowed to run an explore turn over HTTP.
@@ -34,12 +34,10 @@ export async function authenticateExploreRequest(
     const ctx = await createContext(request);
     const web = readWebCsrfContext(ctx, "Sign in to use explore.");
     assertWebCsrf(web.webSession);
-    const guildIds = await assertExploreAccess(web.user);
+    const guildIds = await assertExploreAccess(requireDiscordUser(web.user));
     return {
       ok: true,
-      identity: {
-        userId: DiscordAccountIdSchema.parse(web.user.discordId),
-      },
+      identity: { userId: web.user.id },
       guildIds,
     };
   } catch (error) {

@@ -1,4 +1,5 @@
 import { beforeEach, afterAll, expect, test } from "vitest";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   createTestDatabase,
   dropTestDatabase,
@@ -16,7 +17,7 @@ import { EXPLORE_MAX_PROVIDER_INPUT_BOUND } from "./input-bound.ts";
 
 const db = createTestDatabase("explore-spending");
 const base = {
-  ownerId: "900000000000009001",
+  ownerId: testScoutUserId(testAccountId("9001")),
   runId: "turn-one",
   model: "gpt-6.1-sol",
   inputBound: 1000,

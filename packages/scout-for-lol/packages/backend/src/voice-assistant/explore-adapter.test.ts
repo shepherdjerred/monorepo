@@ -4,9 +4,11 @@ import {
   DiscordGuildIdSchema,
   ExploreMessageSchema,
 } from "@scout-for-lol/data";
+import { accountTransaction } from "#src/testing/accounts/account-transaction.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 
 const mocks = vi.hoisted(() => ({
-  upsertUser: vi.fn(),
+  transaction: vi.fn(),
   startRun: vi.fn(),
   settleRun: vi.fn(),
   subscribeRun: vi.fn(),
@@ -14,9 +16,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("#src/database/index.ts", () => ({
-  prisma: {
-    user: { upsert: mocks.upsertUser },
-  },
+  prisma: { $transaction: mocks.transaction },
 }));
 
 vi.mock("#src/explore/runs/run-manager.ts", async (importOriginal) => ({
@@ -41,6 +41,7 @@ const { startVoiceExplore } =
   await import("#src/voice-assistant/explore-adapter.ts");
 
 const USER_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const ACCOUNT_ID = testScoutUserId(USER_ID);
 const GUILD_ID = DiscordGuildIdSchema.parse("100000000000000001");
 const RUN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CONVERSATION_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -51,7 +52,7 @@ function noop(): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.upsertUser.mockResolvedValue(undefined);
+  mocks.transaction.mockImplementation(accountTransaction(USER_ID));
   mocks.startRun.mockResolvedValue({
     runId: RUN_ID,
     conversationId: CONVERSATION_ID,
@@ -97,6 +98,8 @@ describe("startVoiceExplore", () => {
       avatar: null,
     });
 
+    // The speaker's account owns the run, not their Discord ID.
+    expect(mocks.startRun.mock.calls[0]?.[0]).toEqual({ userId: ACCOUNT_ID });
     expect(started.runId).toBe(RUN_ID);
     expect(started.conversationId).toBe(CONVERSATION_ID);
     expect(await started.completion).toEqual({

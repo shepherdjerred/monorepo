@@ -7,6 +7,7 @@ import {
 } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import fixtures from "@scout-for-lol/data/scout-client/live-game-recording.fixtures.json" with { type: "json" };
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { classicEndOfGameMatch } from "#src/testing/scout-client/end-of-game-fixtures.ts";
 import { passthroughTracker } from "#src/testing/explore-tool-runner.ts";
 import { CRAWLED_MATCH_REVIEW_REFUSAL } from "./crawled-match.ts";
@@ -52,6 +53,7 @@ function setup(overrides: Partial<MatchReviewReads>) {
   const tools = createMatchReviewTools(
     {
       abortSignal: new AbortController().signal,
+      ownerId: testScoutUserId(requesterId),
       requesterId,
       guildIds: [],
     },
@@ -93,7 +95,7 @@ describe("review_match on an end-of-game record", () => {
       liveRecording: { included: true },
     });
     expect(reads.ownRecording).toHaveBeenCalledWith({
-      requesterId,
+      ownerId: testScoutUserId(requesterId),
       matchId,
       puuid: playerPuuid,
     });

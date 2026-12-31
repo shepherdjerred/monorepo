@@ -32,6 +32,10 @@ reference. Load `scout-development` for its working procedure.
   selection orders by game end, match, and player identity.
 - Validate Riot, Discord, model, database, and object-store boundaries. Internal
   contract violations fail loudly; user input gets a useful response.
+- `User.id` (`ScoutUserId`) is a person's account key, never their Discord ID,
+  even where the two are equal. What a person owns uses it; servers, players and
+  permissions use their `DiscordIdentity`, which may be absent. Convert, and
+  create Discord accounts, only through `packages/backend/src/database/identity/account.ts`.
 - Local routine tests use fixtures and the documented dev-session/bootstrap path,
   not a real Discord login.
 - Temporal owns recurring polling, refresh, maintenance, and evaluation jobs.

@@ -27,6 +27,7 @@ import {
   ScoutDesktopVoiceTurnEventSchema,
   type ScoutDesktopVoiceTurnEvent,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type * as RunManagerModule from "#src/explore/runs/run-manager.ts";
 import type { ExploreAgentRunner } from "#src/explore/runs/run-manager-types.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
@@ -92,7 +93,8 @@ const {
 const { resetExploreRateLimitStateForTests } =
   await import("#src/explore/rate-limit.ts");
 
-const OWNER = DiscordAccountIdSchema.parse("900000000000009701");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("900000000000009701");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
 const GUILD = DiscordGuildIdSchema.parse("100000000000009701");
 const ORIGIN = "https://scout.invalid";
 const TOKEN = `sct_${"v".repeat(43)}`;
@@ -178,11 +180,15 @@ beforeEach(async () => {
   await trpc.prisma.scoutClientDeviceVersion.deleteMany();
   await trpc.prisma.scoutClientDevice.deleteMany();
   await trpc.prisma.user.upsert({
-    where: { discordId: OWNER },
-    create: { discordId: OWNER, discordUsername: "owner" },
+    where: { id: OWNER },
+    create: {
+      id: OWNER,
+      discordIdentity: { create: { discordUserId: OWNER_DISCORD_ID } },
+      discordUsername: "owner",
+    },
     update: {},
   });
-  await createTestScoutClientDevice(trpc.prisma, OWNER, {
+  await createTestScoutClientDevice(trpc.prisma, OWNER_DISCORD_ID, {
     tokenDigest: secretDigest(TOKEN),
     scopes: ["ingest", "explore"],
   });

@@ -420,6 +420,7 @@
         "prisma/schema.prisma",
         "prisma.config.ts",
         "scripts/brand-prisma-types.ts",
+        "scripts/prisma-brand-maps.ts",
         "src/logger.ts",
         "package.json",
         "tsconfig.json"

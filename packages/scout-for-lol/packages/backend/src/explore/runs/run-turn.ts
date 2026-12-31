@@ -13,6 +13,11 @@ import {
   type ExploreTraceEntry,
 } from "@scout-for-lol/data";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  createTurnCancellation,
+  throwIfAborted,
+} from "#src/explore/runs/turn-cancellation.ts";
+import { resolveTurnRequester } from "#src/explore/runs/turn-requester.ts";
 import { streamExploreAgent } from "#src/explore/agent.ts";
 import { coachRunSettings } from "#src/coach/execution-profile.ts";
 import { ExploreBudgetError } from "#src/explore/spending/ledger.ts";
@@ -149,7 +154,10 @@ function recordTurnFailure(error: unknown): void {
     scoutExploreBudgetRejectionsTotal.inc({ reason: budget.reason });
     return;
   }
-  logger.error("Explore turn failed mid-stream", errorMessage(error));
+  logger.error(
+    "Explore turn failed mid-stream",
+    error instanceof Error ? error.message : String(error),
+  );
   Sentry.captureException(error, { tags: { source: "explore-turn-run" } });
 }
 
@@ -213,44 +221,6 @@ function toStreamTerminal(
   return terminal.type === "error"
     ? terminal
     : { ...terminal, message: toStreamMessage(terminal.message) };
-}
-
-function createTurnCancellation(input: {
-  abortSignal?: AbortSignal | undefined;
-  abortOutcome?:
-    | (() => Extract<ExploreTurnOutcome, "stopped" | "interrupted">)
-    | undefined;
-  timeoutMs: number;
-}) {
-  const controller = new AbortController();
-  let cancellationOutcome: Extract<
-    ExploreTurnOutcome,
-    "stopped" | "interrupted"
-  > | null = null;
-  const abort = (
-    outcome: Exclude<typeof cancellationOutcome, null>,
-    reason: unknown,
-  ): void => {
-    if (controller.signal.aborted) return;
-    cancellationOutcome = outcome;
-    controller.abort(reason);
-  };
-  const timeout = setTimeout(() => {
-    abort("interrupted", "Explore turn timed out.");
-  }, input.timeoutMs);
-  const abortFromCaller = () => {
-    abort(input.abortOutcome?.() ?? "stopped", input.abortSignal?.reason);
-  };
-  input.abortSignal?.addEventListener("abort", abortFromCaller);
-  if (input.abortSignal?.aborted === true) abortFromCaller();
-  return {
-    signal: controller.signal,
-    outcome: () => cancellationOutcome ?? "interrupted",
-    cleanup: () => {
-      clearTimeout(timeout);
-      input.abortSignal?.removeEventListener("abort", abortFromCaller);
-    },
-  };
 }
 
 function classifyTurnFailure(
@@ -354,12 +324,16 @@ export async function runPersistedExploreTurn(
       conversationId: input.started.conversationId,
       questionMessageId: input.started.messageId,
     });
-    throwIfAborted(cancellation.signal);
+    const requesterId = await resolveTurnRequester(
+      dependencies.client,
+      input.identity.userId,
+      cancellation.signal,
+    );
     const result = await dependencies.executeAgent({
       ...chosenModel(input.started.model),
       runId: input.ticket.runId,
       conversationId: input.started.conversationId,
-      subject: { kind: "discord_user", id: input.identity.userId },
+      subject: { kind: "discord_user", id: requesterId },
       question: input.started.question,
       images: await questionImages(
         dependencies.client,
@@ -370,7 +344,8 @@ export async function runPersistedExploreTurn(
       // that separately as its current turn, so replaying it duplicates it.
       history: input.history.slice(0, -1),
       guildIds: input.guildIds,
-      requesterId: input.identity.userId,
+      ownerId: input.identity.userId,
+      requesterId,
       originChannelId: input.originChannelId ?? null,
       surface: input.surface,
       coach: input.coach ?? null,
@@ -479,12 +454,4 @@ export async function runPersistedExploreTurn(
       .labels(runStatus)
       .observe((dependencies.now() - startedAt) / 1000);
   }
-}
-
-function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) throw new Error("Explore turn aborted.");
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

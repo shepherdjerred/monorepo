@@ -3,7 +3,7 @@ import {
   type CoachLiveContext,
   type CoachTrigger,
   type CoachTriggerKind,
-  type DiscordAccountId,
+  type ScoutUserId,
   getItemInfo,
 } from "@scout-for-lol/data";
 import type { Db } from "#src/database/index.ts";
@@ -184,19 +184,19 @@ export class ProactiveTriggerRefusedError extends Error {
 /** What admission reads and writes; Prisma in production, a fake in tests. */
 export type ProactiveReceiptStore = {
   /** Serialise admission for one owner until the transaction ends. */
-  readonly lockOwner: (ownerId: DiscordAccountId) => Promise<void>;
+  readonly lockOwner: (ownerId: ScoutUserId) => Promise<void>;
   readonly windowTaken: (input: {
-    readonly ownerId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly gameKey: string;
     readonly trigger: ProactiveTriggerRecord;
   }) => Promise<boolean>;
   readonly admittedForGame: (input: {
-    readonly ownerId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly gameKey: string;
   }) => Promise<number>;
-  readonly lastAdmittedAt: (ownerId: DiscordAccountId) => Promise<Date | null>;
+  readonly lastAdmittedAt: (ownerId: ScoutUserId) => Promise<Date | null>;
   readonly record: (receipt: {
-    readonly ownerId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly deviceId: string;
     readonly gameKey: string;
     readonly trigger: ProactiveTriggerRecord;
@@ -213,7 +213,7 @@ export type ProactiveReceiptStore = {
 export async function admitProactiveTrigger(
   store: ProactiveReceiptStore,
   input: {
-    readonly ownerId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly deviceId: string;
     readonly gameKey: string;
     readonly trigger: ProactiveTriggerRecord;

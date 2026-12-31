@@ -1,7 +1,7 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import {
   EXPLORE_TIMEOUT_MS,
-  type DiscordAccountId,
+  type ScoutUserId,
   type ExploreActiveRun,
   type ExploreRunOutcome,
   type ExploreTurnRequest,
@@ -195,14 +195,14 @@ export class ExploreRunManager {
     }
   }
 
-  list(userId: DiscordAccountId): ExploreActiveRun[] {
+  list(userId: ScoutUserId): ExploreActiveRun[] {
     return [...this.#runs.values()]
       .filter((run) => run.identity.userId === userId)
       .map((run) => run.summary)
       .toSorted((left, right) => left.startedAt.localeCompare(right.startedAt));
   }
 
-  async listDurable(userId: DiscordAccountId): Promise<ExploreActiveRun[]> {
+  async listDurable(userId: ScoutUserId): Promise<ExploreActiveRun[]> {
     const local = this.list(userId);
     return this.#inlineExecutionForTests
       ? local
@@ -211,7 +211,7 @@ export class ExploreRunManager {
 
   subscribe(
     runId: string,
-    userId: DiscordAccountId,
+    userId: ScoutUserId,
     subscriber: Subscriber,
   ): (() => void) | null {
     const run = this.#runs.get(runId);
@@ -225,7 +225,7 @@ export class ExploreRunManager {
 
   async subscribeDurable(
     runId: string,
-    userId: DiscordAccountId,
+    userId: ScoutUserId,
     subscriber: Subscriber,
   ): Promise<(() => void) | null> {
     const local = this.subscribe(runId, userId, subscriber);
@@ -239,7 +239,7 @@ export class ExploreRunManager {
         );
   }
 
-  async stop(runId: string, userId: DiscordAccountId): Promise<boolean> {
+  async stop(runId: string, userId: ScoutUserId): Promise<boolean> {
     if (this.#inlineExecutionForTests) {
       const run = this.#runs.get(runId);
       if (run?.identity.userId !== userId) return false;
@@ -322,7 +322,7 @@ export class ExploreRunManager {
     this.#conversationRuns.delete(run.summary.conversationId);
   }
 
-  outcome(runId: string, userId: DiscordAccountId): ExploreRunOutcome | null {
+  outcome(runId: string, userId: ScoutUserId): ExploreRunOutcome | null {
     const terminal = this.#terminalRuns.get(runId);
     if (terminal?.userId !== userId) return null;
     if (Date.now() - terminal.completedAt > TERMINAL_OUTCOME_TTL_MS) {
@@ -334,7 +334,7 @@ export class ExploreRunManager {
 
   async durableOutcome(
     runId: string,
-    userId: DiscordAccountId,
+    userId: ScoutUserId,
   ): Promise<ExploreRunOutcome | null> {
     const local = this.outcome(runId, userId);
     return local !== null || this.#inlineExecutionForTests
@@ -344,7 +344,7 @@ export class ExploreRunManager {
 
   async deleteConversationAndWait(
     conversationId: string,
-    userId: DiscordAccountId,
+    userId: ScoutUserId,
   ): Promise<boolean> {
     const owned = await this.#client.exploreConversation.findFirst({
       where: { id: conversationId, userId },

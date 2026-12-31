@@ -19,7 +19,7 @@ import { getConsumerPlayerProfileSummary } from "#src/lib/player-profile/profile
 import { getConsumerCompare } from "#src/trpc/router/consumer/compare/compare.ts";
 import { getConsumerRoster } from "#src/lib/player-profile/roster.ts";
 import { getConsumerPlayerRankHistory } from "#src/lib/player-profile/rank-history.ts";
-import { protectedProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router } from "#src/trpc/trpc.ts";
 
 const ConsumerPlayerInput = z.object({
   playerId: PlayerIdSchema,
@@ -198,7 +198,7 @@ function guildProfileDisplay(
 }
 
 export const consumerPlayerRouter = router({
-  status: protectedProcedure
+  status: discordProcedure
     .input(ConsumerPlayerStatusInput)
     .query(async ({ ctx, input }) => {
       const scope = await resolveConsumerPlayerScope(ctx.user);
@@ -218,7 +218,7 @@ export const consumerPlayerRouter = router({
         : ({ state: "feature_disabled" } as const);
     }),
 
-  roster: protectedProcedure.query(async ({ ctx }) => {
+  roster: discordProcedure.query(async ({ ctx }) => {
     const guilds = await assertConsumerPlayerScope(ctx.user);
     return getConsumerRoster({
       guilds,
@@ -226,7 +226,7 @@ export const consumerPlayerRouter = router({
     });
   }),
 
-  compare: protectedProcedure
+  compare: discordProcedure
     .input(CompareInput)
     .query(async ({ ctx, input }) => {
       const guilds = await assertConsumerPlayerScope(ctx.user);
@@ -238,63 +238,61 @@ export const consumerPlayerRouter = router({
       });
     }),
 
-  search: protectedProcedure
-    .input(SearchInput)
-    .query(async ({ ctx, input }) => {
-      const guilds = await assertConsumerPlayerScope(ctx.user);
-      const guildIds = guilds.map((guild) =>
-        DiscordGuildIdSchema.parse(guild.id),
-      );
-      const rankedIds = await rankedConsumerPlayerIds({
-        guildIds,
-        query: input.query,
-      });
-      const players = await prisma.player.findMany({
-        where: {
-          id: { in: rankedIds },
-          serverId: { in: guildIds },
-        },
-        select: {
-          id: true,
-          alias: true,
-          serverId: true,
-          accounts: {
-            select: {
-              riotGameName: true,
-              riotTagLine: true,
-              region: true,
-              lastCheckedAt: true,
-            },
+  search: discordProcedure.input(SearchInput).query(async ({ ctx, input }) => {
+    const guilds = await assertConsumerPlayerScope(ctx.user);
+    const guildIds = guilds.map((guild) =>
+      DiscordGuildIdSchema.parse(guild.id),
+    );
+    const rankedIds = await rankedConsumerPlayerIds({
+      guildIds,
+      query: input.query,
+    });
+    const players = await prisma.player.findMany({
+      where: {
+        id: { in: rankedIds },
+        serverId: { in: guildIds },
+      },
+      select: {
+        id: true,
+        alias: true,
+        serverId: true,
+        accounts: {
+          select: {
+            riotGameName: true,
+            riotTagLine: true,
+            region: true,
+            lastCheckedAt: true,
           },
         },
-      });
+      },
+    });
 
-      const playersById = new Map(
-        players.map((player) => [player.id, player] as const),
-      );
+    const playersById = new Map(
+      players.map((player) => [player.id, player] as const),
+    );
 
-      return {
-        results: rankedIds.map((playerId) => {
-          const player = playersById.get(playerId);
-          if (player === undefined) {
-            throw new Error("Ranked consumer player disappeared during search");
-          }
-          return {
-            playerId: player.id,
-            alias: player.alias,
-            guild: guildDisplay(guilds, player.serverId),
-            accounts: player.accounts.map((account) => ({
-              gameName: account.riotGameName,
-              tagLine: account.riotTagLine,
-              region: account.region,
-              lastCheckedAt: account.lastCheckedAt,
-            })),
-          };
-        }),
-      };
-    }),
+    return {
+      results: rankedIds.map((playerId) => {
+        const player = playersById.get(playerId);
+        if (player === undefined) {
+          throw new Error("Ranked consumer player disappeared during search");
+        }
+        return {
+          playerId: player.id,
+          alias: player.alias,
+          guild: guildDisplay(guilds, player.serverId),
+          accounts: player.accounts.map((account) => ({
+            gameName: account.riotGameName,
+            tagLine: account.riotTagLine,
+            region: account.region,
+            lastCheckedAt: account.lastCheckedAt,
+          })),
+        };
+      }),
+    };
+  }),
 
-  multisearch: protectedProcedure
+  multisearch: discordProcedure
     .input(LobbyInput)
     .query(async ({ ctx, input }) => {
       const guilds = await assertConsumerPlayerScope(ctx.user);
@@ -331,7 +329,7 @@ export const consumerPlayerRouter = router({
       };
     }),
 
-  profileSummary: protectedProcedure
+  profileSummary: discordProcedure
     .input(ConsumerPlayerInput.extend(FilterInput.shape))
     .query(async ({ ctx, input }) => {
       const guilds = await assertConsumerPlayerScope(ctx.user);
@@ -345,7 +343,7 @@ export const consumerPlayerRouter = router({
       return { ...profile, guild: guildProfileDisplay(guilds, guildId) };
     }),
 
-  rankHistory: protectedProcedure
+  rankHistory: discordProcedure
     .input(ConsumerPlayerInput)
     .query(async ({ ctx, input }) => {
       const guilds = await assertConsumerPlayerScope(ctx.user);
@@ -355,7 +353,7 @@ export const consumerPlayerRouter = router({
       });
     }),
 
-  matchHistory: protectedProcedure
+  matchHistory: discordProcedure
     .input(
       ConsumerPlayerInput.extend(FilterInput.shape).extend({
         limit: z.number().int().min(1).max(50).default(20),

@@ -10,6 +10,7 @@ import {
   testChannelId,
   testGuildId,
   testPuuid,
+  testScoutUserId,
 } from "#src/testing/test-ids.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import {
@@ -1067,9 +1068,10 @@ describe("explore.confirmCreationIntent — subscription_update", () => {
 async function seedConversationAndAnswer(ownerId: DiscordAccountId = ACTOR) {
   const now = new Date();
   await db.user.upsert({
-    where: { discordId: ownerId },
+    where: { id: testScoutUserId(ownerId) },
     create: {
-      discordId: ownerId,
+      id: testScoutUserId(ownerId),
+      discordIdentity: { create: { discordUserId: ownerId } },
       discordUsername: `user-${ownerId}`,
       analyticsUserId: `analytics-${ownerId}`,
       createdAt: now,
@@ -1079,7 +1081,7 @@ async function seedConversationAndAnswer(ownerId: DiscordAccountId = ACTOR) {
   });
   const conversation = await db.exploreConversation.create({
     data: {
-      userId: ownerId,
+      userId: testScoutUserId(ownerId),
       title: "Solo Queue Recap",
       origin: "web",
       createdAt: now,

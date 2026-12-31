@@ -221,11 +221,10 @@ export async function loadCreationIntent(
   confirmer: Pick<CreationConfirmer, "actorId" | "guildIds">,
   intentId: string,
 ): Promise<LoadedCreationIntent> {
-  const userId = confirmer.actorId;
   const intent = await requireActorIntent({
     intentId,
     guildIds: [...confirmer.guildIds],
-    userId,
+    discordId: confirmer.actorId,
   });
   const guildId = DiscordGuildIdSchema.parse(intent.serverId);
   const payload = asCreationIntentPayload(
@@ -247,7 +246,7 @@ export async function loadCreationIntent(
       `Confirmation intent ${intent.id} stores guild ${intent.serverId} but its payload declares ${payload.guildId}.`,
     );
   }
-  return { intent, payload, guildId, userId };
+  return { intent, payload, guildId, userId: confirmer.actorId };
 }
 
 /** Explore creation is an operator switch, read now rather than when prepared. */

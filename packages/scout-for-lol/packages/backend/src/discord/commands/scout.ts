@@ -16,6 +16,10 @@ import {
   ExploreTurnRequestSchema,
   type ExploreAttachPoint,
 } from "@scout-for-lol/data";
+import {
+  ensureDiscordUser,
+  accountKeyOfDiscord,
+} from "#src/database/identity/account.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { isExploreGuildAllowed } from "#src/explore/access.ts";
 import { ExploreConversationBusyError } from "#src/explore/rate-limit.ts";
@@ -25,7 +29,6 @@ import {
   type DiscordExploreTurnResult,
 } from "#src/explore/runs/discord/turn.ts";
 import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
-import { loadExploreTranscript } from "#src/explore/store.ts";
 import {
   exploreActionRow,
   exploreAnswerChunks,
@@ -34,6 +37,7 @@ import {
   exploreFollowUpRow,
   NO_GENERATED_MENTIONS,
 } from "#src/discord/scout/messages.ts";
+import { loadClickerTranscript } from "#src/discord/scout/own-transcript.ts";
 import { parseScoutFollowUpCustomId } from "#src/discord/scout/custom-id.ts";
 import { exploreAnswerAttachments } from "#src/discord/scout/cards.ts";
 import { scoutExploreTurnsTotal } from "#src/metrics/explore.ts";
@@ -121,11 +125,12 @@ export async function executeScout(
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const attachmentIds: string[] = [];
   if (image !== null) {
-    const stored = await storeAskImage(
+    // The key only: a refused image must not make or change an account.
+    const ownerId = await accountKeyOfDiscord(
       dependencies.client,
       DiscordAccountIdSchema.parse(interaction.user.id),
-      image,
     );
+    const stored = await storeAskImage(dependencies.client, ownerId, image);
     if (stored.kind === "refused") {
       await interaction.editReply({ content: stored.message });
       return;
@@ -149,6 +154,24 @@ type DiscordTurnInteraction = Pick<
   "user" | "editReply" | "followUp"
 >;
 
+/** The asker's Scout account, made from their Discord profile if they have none. */
+async function ensureAskerAccount(
+  client: ExtendedPrismaClient,
+  interaction: Pick<ScoutAskInteraction, "user">,
+) {
+  // OAuth credentials are deliberately omitted. A Discord command may refresh
+  // profile display fields, but it never owns web-session tokens.
+  const profile = {
+    discordUsername: interaction.user.username,
+    discordAvatar: interaction.user.avatar,
+  };
+  return await ensureDiscordUser(client, {
+    discordId: DiscordAccountIdSchema.parse(interaction.user.id),
+    create: profile,
+    update: profile,
+  });
+}
+
 /**
  * Ask Explore one question on Discord and deliver the answer privately.
  *
@@ -168,25 +191,9 @@ async function answerOnDiscord(input: {
   dependencies: ScoutCommandDependencies;
 }): Promise<void> {
   const { interaction, dependencies } = input;
-  const identity = {
-    userId: DiscordAccountIdSchema.parse(interaction.user.id),
-  };
   let runnerOwnsMetrics = false;
   try {
-    await dependencies.client.user.upsert({
-      where: { discordId: identity.userId },
-      create: {
-        discordId: identity.userId,
-        discordUsername: interaction.user.username,
-        discordAvatar: interaction.user.avatar,
-      },
-      // OAuth credentials are deliberately omitted. A Discord command may
-      // refresh profile display fields, but it never owns web-session tokens.
-      update: {
-        discordUsername: interaction.user.username,
-        discordAvatar: interaction.user.avatar,
-      },
-    });
+    const account = await ensureAskerAccount(dependencies.client, interaction);
     const request = ExploreTurnRequestSchema.parse({
       conversationId: input.conversationId,
       question: input.question,
@@ -197,7 +204,7 @@ async function answerOnDiscord(input: {
     });
     runnerOwnsMetrics = true;
     const terminal = await dependencies.runTurn({
-      identity,
+      identity: { userId: account.id },
       request,
       // Discord turns always carry a guild context (global in production,
       // guild-scoped in beta), so the invoking server is the whole alias scope.
@@ -219,7 +226,6 @@ async function answerOnDiscord(input: {
     await failAsk(error, {
       interaction,
       client: dependencies.client,
-      userId: identity.userId,
       attachmentIds: input.attachmentIds,
       countError: !runnerOwnsMetrics,
     });
@@ -235,7 +241,6 @@ async function failAsk(
   context: {
     interaction: DiscordTurnInteraction;
     client: ExtendedPrismaClient;
-    userId: DiscordAccountId;
     attachmentIds: readonly string[] | undefined;
     /** False once the runner has counted the turn itself. */
     countError: boolean;
@@ -253,7 +258,7 @@ async function failAsk(
   try {
     await discardUnsentImages(
       context.client,
-      context.userId,
+      DiscordAccountIdSchema.parse(context.interaction.user.id),
       context.attachmentIds,
     );
   } catch (cleanupError) {
@@ -273,11 +278,12 @@ async function failAsk(
  */
 async function discardUnsentImages(
   client: ExtendedPrismaClient,
-  ownerId: DiscordAccountId,
+  askerDiscordId: DiscordAccountId,
   ids: readonly string[] | undefined,
 ): Promise<void> {
-  for (const id of ids ?? [])
-    await discardExploreAttachment(client, ownerId, id);
+  if (ids === undefined || ids.length === 0) return;
+  const ownerId = await accountKeyOfDiscord(client, askerDiscordId);
+  for (const id of ids) await discardExploreAttachment(client, ownerId, id);
 }
 
 export type ScoutFollowUpInteraction = DiscordTurnInteraction & {
@@ -290,7 +296,7 @@ export type ScoutFollowUpInteraction = DiscordTurnInteraction & {
  * A follow-up button under a Discord answer: ask that suggestion next.
  *
  * The text is read back from the saved answer, which also proves the clicker
- * owns the conversation — `loadExploreTranscript` is scoped to its owner.
+ * owns the conversation — `loadClickerTranscript` is scoped to its owner.
  */
 export async function executeScoutFollowUp(
   interaction: ScoutFollowUpInteraction,
@@ -317,11 +323,10 @@ export async function executeScoutFollowUp(
     });
     return;
   }
-  const transcript = await loadExploreTranscript(
+  const transcript = await loadClickerTranscript(
     dependencies.client,
-    parsed.conversationId,
-    DiscordAccountIdSchema.parse(interaction.user.id),
-    parsed.assistantMessageId,
+    interaction,
+    parsed,
   );
   const answer = transcript?.messages.at(-1);
   const question =

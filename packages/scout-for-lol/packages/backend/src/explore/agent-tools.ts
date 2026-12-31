@@ -310,6 +310,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
       challengesEnabled,
       creationCapability,
       hallCapability,
+      ownerId: params.ownerId,
       requesterId: params.requesterId,
       guildIds: params.guildIds,
       conversationId: params.conversationId,

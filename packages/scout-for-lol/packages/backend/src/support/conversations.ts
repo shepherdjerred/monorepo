@@ -2,6 +2,7 @@ import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { retireFeedbackPrompt } from "#src/support/feedback-prompt-state.ts";
 import {
   prisma,
   type Db,
@@ -303,14 +304,10 @@ async function finishSupportIntake(
       },
     });
   if (input.source === "WEB")
-    await tx.feedbackPromptState.upsert({
-      where: { discordId: DiscordAccountIdSchema.parse(input.discordId) },
-      create: {
-        discordId: DiscordAccountIdSchema.parse(input.discordId),
-        submitted: true,
-      },
-      update: { submitted: true },
-    });
+    await retireFeedbackPrompt(
+      tx,
+      DiscordAccountIdSchema.parse(input.discordId),
+    );
   if (input.source === "DISCORD_MODAL" && !isScoutOperator(input.discordId))
     await tx.supportTouchpoint.createMany({
       data: {

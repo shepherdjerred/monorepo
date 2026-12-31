@@ -13,7 +13,7 @@ import {
 import { buildMessages } from "#src/explore/agent.ts";
 import { createConfirmationIntent } from "#src/lib/confirmation-intent/create.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 
 const { prisma } = createTestDatabase("explore-intent-replay-test");
 const ASKER = testAccountId("61");
@@ -149,6 +149,7 @@ describe("confirmation cards in replayed history", () => {
         question: "Confirm",
         history,
         guildIds: [GUILD],
+        ownerId: testScoutUserId(ASKER),
         requesterId: ASKER,
         originChannelId: null,
         surface: "web",

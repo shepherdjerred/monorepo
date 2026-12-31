@@ -31,7 +31,7 @@ import {
   parseStoredPermissionKey,
   rootPermissions,
 } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { prisma } from "#src/database/index.ts";
 import { hasAdministrator } from "#src/lib/discord-rest.ts";
 import { isScoutInstalledInGuild } from "#src/lib/discord/installed-guilds.ts";
@@ -40,7 +40,7 @@ import {
   callDiscordForRequest,
   fetchUserGuildsForRequest,
 } from "#src/trpc/discord-upstream.ts";
-import { webMutationProcedure, webProcedure } from "#src/trpc/trpc.ts";
+import { discordMutationProcedure, discordProcedure } from "#src/trpc/trpc.ts";
 
 const GuildIdInput = z.object({ guildId: DiscordGuildIdSchema });
 
@@ -61,7 +61,7 @@ const GuildIdInput = z.object({ guildId: DiscordGuildIdSchema });
  * SERVICE_UNAVAILABLE, never FORBIDDEN — an outage is not a permission answer.
  */
 export async function resolveGuildPermissions(
-  user: User,
+  user: DiscordLinkedUser,
   guildId: DiscordGuildId,
 ): Promise<PermissionSet> {
   const guilds = await fetchUserGuildsForRequest(user);
@@ -148,7 +148,7 @@ export async function resolveGuildPermissionsForMember(
 }
 
 async function requireGuildPermission<R extends Resource>(
-  user: User,
+  user: DiscordLinkedUser,
   rawInput: unknown,
   resource: R,
   action: ActionFor<R>,
@@ -187,7 +187,7 @@ export function guildProcedure<R extends Resource>(
   resource: R,
   action: ActionFor<R>,
 ) {
-  return webProcedure.use(async ({ ctx, getRawInput, next }) => {
+  return discordProcedure.use(async ({ ctx, getRawInput, next }) => {
     const { guildId, permissions } = await requireGuildPermission(
       ctx.user,
       await getRawInput(),
@@ -203,7 +203,7 @@ export function guildMutationProcedure<R extends Resource>(
   resource: R,
   action: ActionFor<R>,
 ) {
-  return webMutationProcedure.use(async ({ ctx, getRawInput, next }) => {
+  return discordMutationProcedure.use(async ({ ctx, getRawInput, next }) => {
     const { guildId, permissions } = await requireGuildPermission(
       ctx.user,
       await getRawInput(),

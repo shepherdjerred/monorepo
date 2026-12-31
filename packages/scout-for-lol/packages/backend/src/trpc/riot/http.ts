@@ -1,3 +1,4 @@
+import { flagUserOf } from "#src/configuration/flag-user.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import configuration from "#src/configuration.ts";
@@ -74,7 +75,7 @@ async function start(request: Request): Promise<Response> {
   const ctx = requireWebMutationSession(await createContext(request));
   if (
     !(await isPolicyEnabled("riot_account_linking_enabled", {
-      user: ctx.webSession.discordId,
+      user: flagUserOf(ctx.user),
       stage: configuration.environment,
     }))
   ) {
@@ -91,7 +92,7 @@ async function start(request: Request): Promise<Response> {
   const outcome = await createRiotLinkAttempt(
     {
       state: flow.state,
-      discordId: ctx.user.discordId,
+      userId: ctx.user.id,
       sessionId,
     },
     prisma,

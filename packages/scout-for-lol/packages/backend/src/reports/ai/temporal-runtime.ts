@@ -1,6 +1,7 @@
 import {
   REPORT_AI_TIMEOUT_MS,
   ReportAiStreamEventSchema,
+  type DiscordAccountId,
   type ReportAiEditRequest,
   type ReportAiStreamEvent,
 } from "@scout-for-lol/data";
@@ -51,6 +52,7 @@ export function createTemporalReportAiResponse(input: {
   runId: string;
   edit: ReportAiEditRequest;
   identity: ReportAiRateLimitIdentity;
+  discordId: DiscordAccountId;
   exempt: boolean;
   corsHeaders: Record<string, string>;
 }): Response {
@@ -94,7 +96,7 @@ export function createTemporalReportAiResponse(input: {
       try {
         const draft = await streamReportQueryAgent({
           runId: input.runId,
-          subject: { kind: "discord_user", id: input.identity.userId },
+          subject: { kind: "discord_user", id: input.discordId },
           input: input.edit,
           abortSignal: abortController.signal,
           emit,

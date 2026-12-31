@@ -33,6 +33,7 @@ import {
   type ExploreStreamEvent,
   type ScoutDesktopScope,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type * as RunManagerModule from "#src/explore/runs/run-manager.ts";
 import type { ExploreAgentRunner } from "#src/explore/runs/run-manager-types.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
@@ -82,7 +83,8 @@ const { resetDesktopStreamSlotsForTests } =
 const { resetExploreRateLimitStateForTests } =
   await import("#src/explore/rate-limit.ts");
 
-const OWNER = DiscordAccountIdSchema.parse("900000000000009601");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("900000000000009601");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
 const GUILD = DiscordGuildIdSchema.parse("100000000000009601");
 const ORIGIN = "https://scout.invalid";
 const QUESTION = {
@@ -125,7 +127,7 @@ async function deviceToken(
   scopes: readonly ScoutDesktopScope[] = ["ingest", "explore"],
 ): Promise<string> {
   const token = `sct_${(scopes.length === 2 ? "a" : "b").repeat(43)}`;
-  await createTestScoutClientDevice(trpc.prisma, OWNER, {
+  await createTestScoutClientDevice(trpc.prisma, OWNER_DISCORD_ID, {
     tokenDigest: secretDigest(token),
     scopes,
   });
@@ -199,8 +201,12 @@ beforeEach(async () => {
   await trpc.prisma.scoutClientDevice.deleteMany();
   await trpc.prisma.scoutClientPairing.deleteMany();
   await trpc.prisma.user.upsert({
-    where: { discordId: OWNER },
-    create: { discordId: OWNER, discordUsername: "owner" },
+    where: { id: OWNER },
+    create: {
+      id: OWNER,
+      discordIdentity: { create: { discordUserId: OWNER_DISCORD_ID } },
+      discordUsername: "owner",
+    },
     update: {},
   });
 });
@@ -308,7 +314,7 @@ describe("desktop Explore runs against a real database", () => {
 
   test("the owner's web and desktop turns share one Explore allowance", async () => {
     const token = await deviceToken();
-    const web = trpc.authedCaller(OWNER);
+    const web = trpc.authedCaller(OWNER_DISCORD_ID);
     await web.explore.start(QUESTION);
     await agentRun(0);
 
@@ -442,7 +448,7 @@ describe("the desktop origin in browsers", () => {
     const conversationId = await desktopConversation();
 
     const transcript = await trpc
-      .authedCaller(OWNER)
+      .authedCaller(OWNER_DISCORD_ID)
       .explore.get(
         version === undefined
           ? { conversationId }
@@ -469,8 +475,8 @@ describe("the desktop origin in browsers", () => {
  */
 /** Finish every controlled run and wait until the owner has none. */
 async function settle(): Promise<void> {
-  for (const run of runs.splice(0)) run.resolve(successfulResult("Ok."));
   await vi.waitFor(() => {
+    for (const run of runs.splice(0)) run.resolve(successfulResult("Ok."));
     expect(runManager().list(OWNER)).toEqual([]);
   });
 }

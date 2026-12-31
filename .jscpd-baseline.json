@@ -1028,10 +1028,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/scout-for-lol/packages/backend/src/scout-client/desktop/desktop-routes.test.ts|packages/scout-for-lol/packages/backend/src/scout-client/desktop/explore-action-routes.test.ts": {
-      "clones": 1,
-      "tokens": 67
-    },
     "packages/scout-for-lol/packages/backend/src/scout-client/desktop/explore-routes.integration.test.ts|packages/scout-for-lol/packages/backend/src/scout-client/desktop/scope-upgrade.integration.test.ts": {
       "clones": 1,
       "tokens": 69
@@ -1060,17 +1056,9 @@
       "clones": 1,
       "tokens": 66
     },
-    "packages/scout-for-lol/packages/backend/src/temporal/notification/riot-account-preference.integration.test.ts|packages/scout-for-lol/packages/backend/src/trpc/riot/router.test.ts": {
-      "clones": 1,
-      "tokens": 67
-    },
     "packages/scout-for-lol/packages/backend/src/temporal/prematch/prematch-live-games.test.ts|packages/scout-for-lol/packages/backend/src/temporal/prematch/prematch-live-games.test.ts": {
       "clones": 1,
       "tokens": 65
-    },
-    "packages/scout-for-lol/packages/backend/src/trpc/auth-web.test.ts|packages/scout-for-lol/packages/backend/src/trpc/auth-web.test.ts": {
-      "clones": 1,
-      "tokens": 67
     },
     "packages/scout-for-lol/packages/backend/src/trpc/router/competitions/competition-create.router.test.ts|packages/scout-for-lol/packages/backend/src/trpc/router/report-create.router.test.ts": {
       "clones": 1,

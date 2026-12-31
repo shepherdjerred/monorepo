@@ -76,7 +76,7 @@ function withinRateLimit(callerKey: string): boolean {
  * authorization — this only decides whose bucket an event is charged to.
  */
 function callerKeyFor(ctx: Context): string {
-  const sessionId = ctx.webSession?.discordId;
+  const sessionId = ctx.webSession?.userId;
   return sessionId === undefined
     ? `ip:${ctx.clientIp ?? "unknown"}`
     : `u:${sessionId}`;

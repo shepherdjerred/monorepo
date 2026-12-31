@@ -4,6 +4,10 @@ import {
   type ScoutClientObservation,
 } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
+import {
+  discordIdOfAccount,
+  playersLinkedTo,
+} from "#src/database/identity/account.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import {
   readIdentityAliases,
@@ -31,7 +35,9 @@ export async function revalidateClientObservation(
   const accounts = await unscopedPrisma.account.findMany({
     where: {
       puuid: riotObserver.data,
-      player: { discordId: row.device.ownerId },
+      player: playersLinkedTo(
+        await discordIdOfAccount(prisma, row.device.ownerId),
+      ),
     },
     select: { puuid: true, region: true },
   });

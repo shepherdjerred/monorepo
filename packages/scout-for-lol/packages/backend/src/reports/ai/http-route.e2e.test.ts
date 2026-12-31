@@ -28,6 +28,7 @@ import {
   DiscordGuildIdSchema,
   permissionKey,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   createOfflineTrpcHarness,
   seedOfflineUser,
@@ -79,7 +80,7 @@ async function seedGrants(...keys: string[]): Promise<void> {
 
 beforeAll(async () => {
   await seedOfflineUser(trpc.prisma, member, "ai-e2e");
-  const { jwt } = await signSession({ discordId: member });
+  const { jwt } = await signSession({ userId: testScoutUserId(member) });
   cookie = `scout_session=${jwt}; scout_csrf=csrf`;
 });
 

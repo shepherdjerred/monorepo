@@ -1,3 +1,4 @@
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
@@ -6,7 +7,7 @@ import {
   type DiscordAccountId,
   type ExploreAttachPoint,
 } from "@scout-for-lol/data";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import { testExploreLoadoutCard } from "#src/explore/loadout-card-test-fixture.ts";
 import {
   ExploreInvalidTurnError,
@@ -33,8 +34,10 @@ import {
 } from "#src/explore/generated-title.ts";
 
 const { prisma } = createTestDatabase("explore-store-test");
-const userId = testAccountId("1");
-const otherUserId = testAccountId("2");
+const userDiscordId = testAccountId("1");
+const userId = testScoutUserId(userDiscordId);
+const otherUserDiscordId = testAccountId("2");
+const otherUserId = testScoutUserId(otherUserDiscordId);
 const TRACE_ENTRY = ExploreTraceEntrySchema.parse({
   toolName: "run_report_query",
   message: "Got results.",
@@ -42,19 +45,15 @@ const TRACE_ENTRY = ExploreTraceEntrySchema.parse({
 });
 
 async function seedUser(discordId: DiscordAccountId): Promise<void> {
-  await prisma.user.upsert({
-    where: { discordId },
-    create: { discordId, discordUsername: `user-${discordId}` },
-    update: {},
-  });
+  await storeTestUser(prisma, discordId, `user-${discordId}`);
 }
 
 beforeEach(async () => {
   await prisma.exploreMessage.deleteMany();
   await prisma.exploreConversation.deleteMany();
   await prisma.user.deleteMany();
-  await seedUser(userId);
-  await seedUser(otherUserId);
+  await seedUser(userDiscordId);
+  await seedUser(otherUserDiscordId);
 });
 
 afterAll(async () => {

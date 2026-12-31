@@ -27,7 +27,7 @@ import {
   fetchMatchTimelineFrames,
   MATCH_KEY_EVENT_TYPES,
 } from "#src/trpc/router/match-timeline.ts";
-import { protectedProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router } from "#src/trpc/trpc.ts";
 import {
   matchRowLoadout,
   orderMatchRows,
@@ -63,7 +63,7 @@ async function assertExploreMatch(
 }
 
 export const exploreMatchRouter = router({
-  detail: protectedProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+  detail: discordProcedure.input(MatchInput).query(async ({ ctx, input }) => {
     const rows = await assertExploreMatch(ctx.user, input.matchId);
     const [coverage, keyEvents, teamRows, laneFrames] = await Promise.all([
       fetchTimelineCoverage({ matchId: input.matchId }),
@@ -106,28 +106,28 @@ export const exploreMatchRouter = router({
     };
   }),
 
-  events: protectedProcedure
+  events: discordProcedure
     .input(TimelineEventPageInput)
     .query(async ({ ctx, input }) => {
       await assertExploreMatch(ctx.user, input.matchId);
       return await fetchMatchTimelineEvents(input);
     }),
 
-  frames: protectedProcedure
+  frames: discordProcedure
     .input(TimelinePageInput)
     .query(async ({ ctx, input }) => {
       await assertExploreMatch(ctx.user, input.matchId);
       return await fetchMatchTimelineFrames(input);
     }),
 
-  reviewTimeline: protectedProcedure
+  reviewTimeline: discordProcedure
     .input(MatchInput)
     .query(async ({ ctx, input }) => {
       await assertExploreMatch(ctx.user, input.matchId);
       return await fetchMatchReviewTimeline(input);
     }),
 
-  chartSeries: protectedProcedure
+  chartSeries: discordProcedure
     .input(MatchInput)
     .query(async ({ ctx, input }) => {
       const rows = await assertExploreMatch(ctx.user, input.matchId);

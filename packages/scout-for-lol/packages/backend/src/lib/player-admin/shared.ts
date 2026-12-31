@@ -7,7 +7,8 @@ import {
   RegionSchema,
   RiotIdSchema,
 } from "@scout-for-lol/data";
-import { Prisma, type User } from "#generated/prisma/client/index.js";
+import { Prisma } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { prisma } from "#src/database/index.ts";
 
 export const GuildIdInput = z.object({ guildId: DiscordGuildIdSchema });
@@ -20,7 +21,7 @@ export const RiotAccountInput = GuildIdInput.extend({
 });
 
 export type WebCtx = {
-  user: User;
+  user: DiscordLinkedUser;
   webSession: { ipAddress: string | null; userAgent: string | null };
 };
 

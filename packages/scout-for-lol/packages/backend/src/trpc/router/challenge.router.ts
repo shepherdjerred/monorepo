@@ -1,12 +1,11 @@
-import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
   AccountIdSchema,
   ChallengeContractV1Schema,
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   PlayerIdSchema,
+  type DiscordAccountId,
 } from "@scout-for-lol/data";
 import configuration from "#src/configuration.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
@@ -37,7 +36,18 @@ import {
   getChallengeRunHistory,
   startChallengeRun,
 } from "#src/progression/challenges/run-store.ts";
-import { router, webMutationProcedure, webProcedure } from "#src/trpc/trpc.ts";
+import {
+  discordMutationProcedure,
+  discordProcedure,
+  router,
+} from "#src/trpc/trpc.ts";
+import {
+  accountIdentityFields,
+  discordIdOf,
+  findUserByDiscordId,
+  playersLinkedTo,
+} from "#src/database/identity/account.ts";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
@@ -65,10 +75,6 @@ const StartRunInputSchema = z.strictObject({
   mode: RunModeSchema,
 });
 type StartRunInput = z.infer<typeof StartRunInputSchema>;
-
-function ownerId(discordId: DiscordAccountId) {
-  return DiscordAccountIdSchema.parse(discordId);
-}
 
 function userInputError(error: unknown): never {
   if (error instanceof TRPCError) throw error;
@@ -100,24 +106,31 @@ async function startRunForUser(
   return request;
 }
 
+/** A server player's own runs; none for a player with no Scout account. */
+async function playerRunHistory(discordId: DiscordAccountId | null) {
+  const owner =
+    discordId === null ? null : await findUserByDiscordId(prisma, discordId);
+  return owner === null ? [] : await getChallengeRunHistory(prisma, owner.id);
+}
+
 async function assertRunVisibility(
-  user: NonNullable<Parameters<typeof fetchUserGuildsForRequest>[0]>,
+  user: DiscordLinkedUser,
   runId: string,
 ): Promise<boolean> {
   const run = await prisma.challengeRun.findUniqueOrThrow({
     where: { id: runId },
-    select: { ownerDiscordId: true },
+    select: {
+      ownerId: true,
+      owner: { select: accountIdentityFields },
+    },
   });
-  if (run.ownerDiscordId === user.discordId) return true;
+  if (run.ownerId === user.id) return true;
 
   const guilds = await fetchUserGuildsForRequest(user);
   const guildIds = guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id));
-  const runOwnerDiscordId = ownerId(
-    DiscordAccountIdSchema.parse(run.ownerDiscordId),
-  );
   const sharedPlayers = await prisma.player.findMany({
     where: {
-      discordId: runOwnerDiscordId,
+      ...playersLinkedTo(discordIdOf(run.owner)),
       serverId: { in: guildIds },
     },
     select: { serverId: true },
@@ -137,25 +150,25 @@ async function assertRunVisibility(
 }
 
 export const challengeRouter = router({
-  status: webProcedure.query(async ({ ctx }) => ({
+  status: discordProcedure.query(async ({ ctx }) => ({
     enabled: await challengeRunsEnabled(ctx.user),
   })),
-  catalogSearch: webProcedure
+  catalogSearch: discordProcedure
     .input(z.strictObject({ query: z.string().max(120).optional() }))
     .query(async ({ ctx, input }) => {
       await assertChallengeRunsEnabled(ctx.user);
       return await searchChallengeCatalog(prisma, input.query);
     }),
-  detail: webProcedure
+  detail: discordProcedure
     .input(TemplateInputSchema)
     .query(async ({ ctx, input }) => {
       await assertChallengeRunsEnabled(ctx.user);
       return await getChallengeTemplate(prisma, input.templateId);
     }),
-  linkedAccounts: webProcedure.query(async ({ ctx }) => {
+  linkedAccounts: discordProcedure.query(async ({ ctx }) => {
     const scope = await assertChallengeRunsEnabled(ctx.user);
     const players = await prisma.player.findMany({
-      where: authorizedGuildsWhere(scope, { discordId: scope.userId }),
+      where: authorizedGuildsWhere(scope, { discordId: scope.discordId }),
       orderBy: [{ alias: "asc" }, ...MULTI_GUILD_SERVER_ORDER],
       include: { accounts: { orderBy: { alias: "asc" } } },
     });
@@ -169,26 +182,26 @@ export const challengeRouter = router({
       })),
     );
   }),
-  getDraft: webProcedure
+  getDraft: discordProcedure
     .input(z.strictObject({ draftId: z.uuid() }))
     .query(async ({ ctx, input }) => {
       await assertChallengeRunsEnabled(ctx.user);
       try {
         return await getChallengeDraft(prisma, {
-          ownerDiscordId: ownerId(ctx.user.discordId),
+          ownerId: ctx.user.id,
           draftId: input.draftId,
         });
       } catch (error) {
         return userInputError(error);
       }
     }),
-  validateDraft: webMutationProcedure
+  validateDraft: discordMutationProcedure
     .input(DraftInputSchema)
     .mutation(async ({ ctx, input }) => {
       await assertChallengeRunsEnabled(ctx.user);
       try {
         return await validateChallengeDraft(prisma, {
-          ownerDiscordId: ownerId(ctx.user.discordId),
+          ownerId: ctx.user.id,
           contract: input.contract,
           ...(input.sourceTemplateId === undefined
             ? {}
@@ -198,7 +211,7 @@ export const challengeRouter = router({
         return userInputError(error);
       }
     }),
-  previewDraft: webMutationProcedure
+  previewDraft: discordMutationProcedure
     .input(PreviewInputSchema)
     .mutation(async ({ ctx, input }) => {
       const scope = await assertChallengeRunsEnabled(ctx.user);
@@ -214,20 +227,20 @@ export const challengeRouter = router({
         return userInputError(error);
       }
     }),
-  publishDraft: webMutationProcedure
+  publishDraft: discordMutationProcedure
     .input(z.strictObject({ draftId: z.uuid(), confirmed: z.literal(true) }))
     .mutation(async ({ ctx, input }) => {
       await assertChallengeRunsEnabled(ctx.user);
       try {
         return await publishChallengeDraft(prisma, {
-          ownerDiscordId: ownerId(ctx.user.discordId),
+          ownerId: ctx.user.id,
           draftId: input.draftId,
         });
       } catch (error) {
         return userInputError(error);
       }
     }),
-  startRun: webMutationProcedure
+  startRun: discordMutationProcedure
     .input(StartRunInputSchema)
     .mutation(async ({ ctx, input }) => {
       const scope = await assertChallengeRunsEnabled(ctx.user);
@@ -237,7 +250,7 @@ export const challengeRouter = router({
         return userInputError(error);
       }
     }),
-  restartRun: webMutationProcedure
+  restartRun: discordMutationProcedure
     .input(StartRunInputSchema)
     .mutation(async ({ ctx, input }) => {
       const scope = await assertChallengeRunsEnabled(ctx.user);
@@ -247,7 +260,7 @@ export const challengeRouter = router({
         return userInputError(error);
       }
     }),
-  changeAccounts: webMutationProcedure
+  changeAccounts: discordMutationProcedure
     .input(
       z.strictObject({
         runId: z.uuid(),
@@ -273,7 +286,7 @@ export const challengeRouter = router({
         return userInputError(error);
       }
     }),
-  getRun: webProcedure
+  getRun: discordProcedure
     .input(z.strictObject({ runId: z.uuid() }))
     .query(async ({ ctx, input }) => {
       const scope = await assertChallengeRunsEnabled(ctx.user);
@@ -291,11 +304,11 @@ export const challengeRouter = router({
         return userInputError(error);
       }
     }),
-  runHistory: webProcedure.query(async ({ ctx }) => {
+  runHistory: discordProcedure.query(async ({ ctx }) => {
     await assertChallengeRunsEnabled(ctx.user);
-    return await getChallengeRunHistory(prisma, ownerId(ctx.user.discordId));
+    return await getChallengeRunHistory(prisma, ctx.user.id);
   }),
-  profileRuns: webProcedure
+  profileRuns: discordProcedure
     .input(
       z.strictObject({
         guildId: DiscordGuildIdSchema,
@@ -318,11 +331,9 @@ export const challengeRouter = router({
       const player = await prisma.player.findFirstOrThrow({
         where: { serverId: input.guildId, alias: input.alias },
       });
-      return player.discordId === null
-        ? []
-        : await getChallengeRunHistory(prisma, ownerId(player.discordId));
+      return await playerRunHistory(player.discordId);
     }),
-  profileRunsByPlayerId: webProcedure
+  profileRunsByPlayerId: discordProcedure
     .input(z.strictObject({ playerId: PlayerIdSchema }))
     .query(async ({ ctx, input }) => {
       const guilds = await assertConsumerPlayerScope(ctx.user);
@@ -348,8 +359,6 @@ export const challengeRouter = router({
           message: "Challenge runs are unavailable",
         });
       }
-      return player.discordId === null
-        ? []
-        : await getChallengeRunHistory(prisma, ownerId(player.discordId));
+      return await playerRunHistory(player.discordId);
     }),
 });

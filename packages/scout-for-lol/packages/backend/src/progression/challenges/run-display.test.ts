@@ -13,6 +13,7 @@ import {
   testAccountId,
   testGuildId,
   testPuuid,
+  testScoutUserId,
 } from "#src/testing/test-ids.ts";
 
 const { prisma } = createTestDatabase("run-display");
@@ -81,7 +82,10 @@ describe("resolveNonOwnerAccountDisplayNames", () => {
   test("never shows an alias from a server the viewer is not in", async () => {
     const labels = await resolveNonOwnerAccountDisplayNames(
       prisma,
-      createAuthorizedGuildScope(VIEWER, [SHARED]),
+      createAuthorizedGuildScope(
+        { id: testScoutUserId(VIEWER), discordId: VIEWER },
+        [SHARED],
+      ),
       [shared, indexed, preferred, unknown],
     );
 
@@ -96,7 +100,10 @@ describe("resolveNonOwnerAccountDisplayNames", () => {
   test("returns no labels for a run with no accounts", async () => {
     const labels = await resolveNonOwnerAccountDisplayNames(
       prisma,
-      createAuthorizedGuildScope(VIEWER, [SHARED]),
+      createAuthorizedGuildScope(
+        { id: testScoutUserId(VIEWER), discordId: VIEWER },
+        [SHARED],
+      ),
       [],
     );
     expect(labels.size).toBe(0);

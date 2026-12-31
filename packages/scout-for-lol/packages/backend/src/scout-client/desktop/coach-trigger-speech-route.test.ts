@@ -1,5 +1,7 @@
+import { linkedAccountRow } from "#src/testing/accounts/linked-account.ts";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  DiscordAccountIdSchema,
   COACH_PROACTIVE_SPEECH_MAX_CHARACTERS,
   SCOUT_DESKTOP_API_ROUTES,
   SCOUT_DESKTOP_CONTRACT_HEADER,
@@ -86,7 +88,10 @@ const {
 const { ExploreBudgetError } = await import("#src/explore/spending/ledger.ts");
 
 const TOKEN = `sct_${"a".repeat(43)}`;
-const OWNER_ID = "160509172704739328";
+const OWNER = linkedAccountRow(
+  DiscordAccountIdSchema.parse("160509172704739328"),
+);
+const OWNER_ID = OWNER.id;
 const DEVICE_ID = "4fa2a856-53af-42a4-85af-5cc085a942a3";
 const OTHER_DEVICE_ID = "9d1c4e1a-7b55-4b0a-9f0e-2a6c3d8e1f42";
 const SHARED_GUILD = "111111111111111111";
@@ -165,11 +170,12 @@ beforeEach(() => {
   mocks.findDevice.mockResolvedValue({
     id: DEVICE_ID,
     ownerId: OWNER_ID,
+    owner: OWNER,
     appVersion: "0.4.0",
     deviceState: "ACTIVE",
     scopes: ["ingest", "explore"],
   });
-  mocks.findUser.mockResolvedValue({ discordId: OWNER_ID });
+  mocks.findUser.mockResolvedValue(OWNER);
   mocks.exploreAccess.mockResolvedValue([SHARED_GUILD]);
   mocks.findTurn.mockResolvedValue({
     ownerId: OWNER_ID,

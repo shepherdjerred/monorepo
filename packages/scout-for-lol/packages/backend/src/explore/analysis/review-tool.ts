@@ -86,7 +86,10 @@ const matchReviewReads: MatchReviewReads = {
 };
 
 export function createMatchReviewTools(
-  params: Pick<ExploreAgentParams, "abortSignal" | "requesterId" | "guildIds">,
+  params: Pick<
+    ExploreAgentParams,
+    "abortSignal" | "ownerId" | "requesterId" | "guildIds"
+  >,
   track: ToolTracker,
   onReviewed?: (review: ReviewedMatch) => void,
   reads: MatchReviewReads = matchReviewReads,
@@ -110,13 +113,14 @@ export function createMatchReviewTools(
     const reviewed = endOfGameReviewedPlayer(
       match,
       await reads.askerPuuids({
+        ownerId: params.ownerId,
         requesterId: params.requesterId,
         guildIds: params.guildIds,
       }),
     );
     if (reviewed?.puuid == null) return END_OF_GAME_NOT_A_PLAYER_REFUSAL;
     const recording = await reads.ownRecording({
-      requesterId: params.requesterId,
+      ownerId: params.ownerId,
       matchId: match.metadata.matchId,
       puuid: LeaguePuuidSchema.parse(reviewed.puuid),
     });

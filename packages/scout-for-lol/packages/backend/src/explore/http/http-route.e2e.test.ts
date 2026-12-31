@@ -17,6 +17,8 @@ import {
   EXPLORE_INTERRUPTED_CAVEAT,
   EXPLORE_STOPPED_CAVEAT,
 } from "@scout-for-lol/data";
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import { testExploreLoadoutCard } from "#src/explore/loadout-card-test-fixture.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
@@ -28,7 +30,8 @@ const { appendExploreAnswer } = await import("#src/explore/store.ts");
 
 const allowedGuild = DiscordGuildIdSchema.parse("100000000000009401");
 const otherGuild = DiscordGuildIdSchema.parse("100000000000009402");
-const owner = DiscordAccountIdSchema.parse("900000000000009401");
+const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000009401");
+const owner = testScoutUserId(ownerDiscordId);
 const cors: Record<string, string> = {};
 const originalEnvironment = Bun.env["ENVIRONMENT"];
 
@@ -38,7 +41,7 @@ const SHARED_LOADOUT_CARD = testExploreLoadoutCard("S");
 const { signSession } = await import("#src/trpc/jwt.ts");
 /** Headers for a request that passes session + CSRF + origin. */
 async function authedHeaders(): Promise<Record<string, string>> {
-  const { jwt } = await signSession({ discordId: owner });
+  const { jwt } = await signSession({ userId: owner });
   return {
     "content-type": "application/json",
     cookie: `scout_session=${jwt}; scout_csrf=csrf`,
@@ -99,11 +102,7 @@ beforeEach(async () => {
   setEnvironment("beta");
   await trpc.prisma.exploreMessage.deleteMany();
   await trpc.prisma.exploreConversation.deleteMany();
-  await trpc.prisma.user.upsert({
-    where: { discordId: owner },
-    create: { discordId: owner, discordUsername: "owner" },
-    update: {},
-  });
+  await storeTestUser(trpc.prisma, ownerDiscordId, "owner");
   trpc.setMembership([{ guildId: allowedGuild, asAdmin: false }]);
   setAllowlist(allowedGuild);
 });

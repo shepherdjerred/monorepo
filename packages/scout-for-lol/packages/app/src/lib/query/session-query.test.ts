@@ -21,7 +21,7 @@ describe("session query", () => {
     // guard predates the name and already made the right call.
     expect(
       resolveSessionGuardState(
-        Loaded.degraded({ user: { discordId: "123" } }, [
+        Loaded.degraded({ user: { id: "123" } }, [
           { path: ["auth.sessionState"], error: new Error("refresh failed") },
         ]),
       ),

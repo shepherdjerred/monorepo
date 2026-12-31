@@ -1,10 +1,7 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
-import {
-  DiscordAccountIdSchema,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import { DiscordGuildIdSchema } from "@scout-for-lol/data";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import {
   createAuthorizedGuildScope,
@@ -19,7 +16,7 @@ import {
 } from "#src/trpc/guild-feature-status.ts";
 
 export async function clashSurfaceStatus(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<GuildFeatureStatus> {
   return await guildFeatureStatus(
     user,
@@ -29,12 +26,12 @@ export async function clashSurfaceStatus(
 }
 
 export async function assertClashSurfaceEnabled(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<AuthorizedGuildScope> {
   if (await clashSurfaceEnabled(user)) {
     const guilds = await fetchUserGuildsForRequest(user);
     return createAuthorizedGuildScope(
-      DiscordAccountIdSchema.parse(user.discordId),
+      user,
       guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id)),
     );
   }
@@ -44,7 +41,9 @@ export async function assertClashSurfaceEnabled(
   });
 }
 
-export async function clashSurfaceEnabled(user: User): Promise<boolean> {
+export async function clashSurfaceEnabled(
+  user: DiscordLinkedUser,
+): Promise<boolean> {
   const status = await clashSurfaceStatus(user);
   return status.state === "available";
 }

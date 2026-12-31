@@ -1,7 +1,10 @@
 import { afterAll, describe, expect, test, vi } from "vitest";
+import { type ScoutUserId, ScoutUserIdSchema } from "@scout-for-lol/data";
+import { withDiscordIdentity } from "#src/database/identity/account.ts";
+import { linkedTestUser } from "#src/testing/test-user.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 
 /**
  * The bot-install endpoint must be gated by the same session cookie the
@@ -87,7 +90,9 @@ function withDevAuthMode(
 async function expectRecordedSurface(
   surface: "marketing_home" | "onboarding_wizard",
 ): Promise<void> {
-  const { jwt } = await signSession({ discordId: testAccountId("4242") });
+  const { jwt } = await signSession({
+    userId: testScoutUserId(testAccountId("4242")),
+  });
   const response = await handleDiscordInstall(
     installRequest(
       `${SESSION_COOKIE}=${jwt}`,
@@ -131,10 +136,10 @@ describe("handleDiscordInstall", () => {
   });
 
   test("redirects to Discord bot-authorize when the session is valid", async () => {
-    // The subject must be a Discord-shaped snowflake: the handler binds the
-    // minted attribution token to it. testAccountId builds the same
-    // deterministic test snowflakes the rest of the suite uses.
-    const { jwt } = await signSession({ discordId: testAccountId("4242") });
+    // The handler binds the minted attribution token to the session's account.
+    const { jwt } = await signSession({
+      userId: testScoutUserId(testAccountId("4242")),
+    });
     const response = await handleDiscordInstall(
       installRequest(`${SESSION_COOKIE}=${jwt}`),
     );
@@ -164,7 +169,7 @@ describe("handleDiscordInstall", () => {
       where: { token: state ?? "" },
     });
     expect(tokenRow).toMatchObject({
-      discordId: testAccountId("4242"),
+      userId: testScoutUserId(testAccountId("4242")),
       surface: "guild_picker",
       consumedAt: null,
     });
@@ -214,20 +219,32 @@ describe("handleDiscordInstall", () => {
   });
 });
 
+async function storedUser(id: ScoutUserId) {
+  return linkedTestUser(
+    await testDb.prisma.user.findUniqueOrThrow({
+      where: { id },
+      include: withDiscordIdentity,
+    }),
+  );
+}
+
 async function guildReauthFixture(
   suffix: string,
   firstGuildsResponse: Promise<Response>,
   tokenStatus = 200,
 ) {
-  const user = await testDb.prisma.user.create({
+  const row = await testDb.prisma.user.create({
+    include: withDiscordIdentity,
     data: {
-      discordId: testAccountId(suffix),
+      id: testScoutUserId(testAccountId(suffix)),
+      discordIdentity: { create: { discordUserId: testAccountId(suffix) } },
       discordUsername: "before-login",
       discordAccessToken: "before-login-access",
       discordRefreshToken: "before-login-refresh",
       tokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
     },
   });
+  const user = linkedTestUser(row);
   const guildReads: string[] = [];
   const firstReadStarted = Promise.withResolvers<boolean>();
   const fetchMock = vi.fn(
@@ -302,13 +319,50 @@ describe("handleDiscordCallback membership ownership", () => {
       expect(await fetchUserGuilds(fixture.user)).toEqual(preLoginGuilds);
       const response = await handleDiscordCallback(fixture.request);
       expect(response.status).toBe(302);
-      const afterLogin = await testDb.prisma.user.findUniqueOrThrow({
-        where: { discordId: fixture.user.discordId },
-      });
+      const afterLogin = await storedUser(fixture.user.id);
       expect(await fetchUserGuilds(afterLogin)).toEqual([]);
       expect(fixture.guildReads).toEqual([
         "Bearer before-login-access",
         "Bearer after-login-access",
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("sign-in heals an account the previous release created, without a second one", async () => {
+    const discordId = testAccountId("84004");
+    const fixture = await guildReauthFixture(
+      "84004",
+      Promise.resolve(Response.json([])),
+    );
+    try {
+      // The shape the previous release leaves: keyed by the Discord ID, with no
+      // row in the table it does not know about.
+      const legacyId = ScoutUserIdSchema.parse(discordId);
+      await testDb.prisma.discordIdentity.delete({
+        where: { discordUserId: discordId },
+      });
+      await testDb.prisma.user.update({
+        where: { id: fixture.user.id },
+        data: { id: legacyId },
+      });
+
+      const response = await handleDiscordCallback(fixture.request);
+
+      expect(response.status).toBe(302);
+      expect(
+        await testDb.prisma.user.findMany({
+          where: { id: { in: [legacyId, fixture.user.id] } },
+          include: withDiscordIdentity,
+        }),
+      ).toMatchObject([
+        {
+          id: discordId,
+          discordIdentity: { discordUserId: discordId },
+          discordUsername: "after-login",
+          discordAccessToken: "after-login-access",
+        },
       ]);
     } finally {
       vi.unstubAllGlobals();
@@ -323,9 +377,7 @@ describe("handleDiscordCallback membership ownership", () => {
       await fixture.firstReadStarted.promise;
       const response = await handleDiscordCallback(fixture.request);
       expect(response.status).toBe(302);
-      const afterLogin = await testDb.prisma.user.findUniqueOrThrow({
-        where: { discordId: fixture.user.discordId },
-      });
+      const afterLogin = await storedUser(fixture.user.id);
       expect(await fetchUserGuilds(afterLogin)).toEqual([]);
       pending.resolve(Response.json(preLoginGuilds));
       expect(await oldRead).toEqual(preLoginGuilds);
@@ -357,7 +409,7 @@ describe("handleDiscordCallback membership ownership", () => {
       expect(fixture.guildReads).toEqual(["Bearer before-login-access"]);
       expect(
         await testDb.prisma.user.findUniqueOrThrow({
-          where: { discordId: fixture.user.discordId },
+          where: { id: fixture.user.id },
         }),
       ).toMatchObject({ discordAccessToken: "before-login-access" });
     } finally {

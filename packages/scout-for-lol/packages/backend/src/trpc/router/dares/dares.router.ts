@@ -17,10 +17,13 @@ import {
 } from "#src/explore/tools/dare-editor.ts";
 import { dareActionProcedures } from "#src/trpc/router/dares/dare-action-procedures.ts";
 import { dareNotificationProcedures } from "#src/trpc/router/dares/dare-notification-procedures.ts";
-import { router, webMutationProcedure, webProcedure } from "#src/trpc/trpc.ts";
+import {
+  router,
+  discordMutationProcedure,
+  discordProcedure,
+} from "#src/trpc/trpc.ts";
 import {
   DareStateSchema,
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   type DiscordAccountId,
   type DiscordGuildId,
@@ -69,12 +72,12 @@ async function dareManagementAvailable(
 }
 
 export const daresRouter = router({
-  status: webProcedure.query(async ({ ctx }) => {
+  status: discordProcedure.query(async ({ ctx }) => {
     const scope = await resolveDaresScope(ctx.user);
     if (scope.kind === "forbidden") {
       return { state: scope.reason } as const;
     }
-    const viewerDiscordId = DiscordAccountIdSchema.parse(ctx.user.discordId);
+    const viewerDiscordId = ctx.user.discordId;
     return {
       state: "available",
       guilds: await Promise.all(
@@ -90,25 +93,27 @@ export const daresRouter = router({
     } as const;
   }),
 
-  dareList: webProcedure.input(DareListInput).query(async ({ ctx, input }) => {
-    await assertDaresScope(ctx.user, input.guildId);
-    return await listVisibleDarePage(
-      {
-        serverId: input.guildId,
-        viewerDiscordId: DiscordAccountIdSchema.parse(ctx.user.discordId),
-        scope: input.scope,
-        ...(input.search === undefined ? {} : { search: input.search }),
-        ...(input.states === undefined ? {} : { states: input.states }),
-        ...(input.role === undefined ? {} : { role: input.role }),
-        ...(input.sort === undefined ? {} : { sort: input.sort }),
-        ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
-        ...(input.limit === undefined ? {} : { limit: input.limit }),
-      },
-      prisma,
-    );
-  }),
+  dareList: discordProcedure
+    .input(DareListInput)
+    .query(async ({ ctx, input }) => {
+      await assertDaresScope(ctx.user, input.guildId);
+      return await listVisibleDarePage(
+        {
+          serverId: input.guildId,
+          viewerDiscordId: ctx.user.discordId,
+          scope: input.scope,
+          ...(input.search === undefined ? {} : { search: input.search }),
+          ...(input.states === undefined ? {} : { states: input.states }),
+          ...(input.role === undefined ? {} : { role: input.role }),
+          ...(input.sort === undefined ? {} : { sort: input.sort }),
+          ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+          ...(input.limit === undefined ? {} : { limit: input.limit }),
+        },
+        prisma,
+      );
+    }),
 
-  dareInspect: webProcedure
+  dareInspect: discordProcedure
     .input(DareInspectInput)
     .query(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
@@ -116,7 +121,7 @@ export const daresRouter = router({
         {
           dareId: input.dareId,
           serverId: input.guildId,
-          viewerDiscordId: DiscordAccountIdSchema.parse(ctx.user.discordId),
+          viewerDiscordId: ctx.user.discordId,
         },
         prisma,
       );
@@ -129,39 +134,29 @@ export const daresRouter = router({
   ...dareActionProcedures,
   ...dareNotificationProcedures,
 
-  dareValidateDraft: webProcedure
+  dareValidateDraft: discordProcedure
     .input(DareDraftInput)
     .query(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
       const { guildId, ...draft } = input;
-      return await validateDareDraftEditor(
-        draft,
-        DiscordAccountIdSchema.parse(ctx.user.discordId),
-        [guildId],
-      );
+      return await validateDareDraftEditor(draft, ctx.user.discordId, [
+        guildId,
+      ]);
     }),
 
-  darePreviewDraft: webProcedure
+  darePreviewDraft: discordProcedure
     .input(DareDraftPreviewInput)
     .query(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
       const { guildId, ...draft } = input;
-      return await previewDareDraftEditor(
-        draft,
-        DiscordAccountIdSchema.parse(ctx.user.discordId),
-        [guildId],
-      );
+      return await previewDareDraftEditor(draft, ctx.user.discordId, [guildId]);
     }),
 
-  dareReviseDraft: webMutationProcedure
+  dareReviseDraft: discordMutationProcedure
     .input(DareDraftInput)
     .mutation(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
       const { guildId, ...draft } = input;
-      return await reviseDareDraftEditor(
-        draft,
-        DiscordAccountIdSchema.parse(ctx.user.discordId),
-        [guildId],
-      );
+      return await reviseDareDraftEditor(draft, ctx.user.discordId, [guildId]);
     }),
 });

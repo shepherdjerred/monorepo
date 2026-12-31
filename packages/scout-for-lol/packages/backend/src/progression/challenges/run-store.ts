@@ -7,7 +7,7 @@ import {
   ChallengeRunStatusSchema,
   LeaguePuuidSchema,
   freezeChallengeCatalogs,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import {
   scoutChallengeRunRecomputeWorkflowId,
@@ -47,7 +47,7 @@ async function selectOwnedAccounts(
   const accounts = await db.account.findMany({
     where: authorizedGuildsWhere(scope, {
       id: { in: [...accountIds] },
-      player: { discordId: scope.userId },
+      player: { discordId: scope.discordId },
     }),
   });
   if (accounts.length !== accountIds.length) {
@@ -107,7 +107,7 @@ export async function startChallengeRun(
     readonly stage: ScoutStage;
   },
 ) {
-  const ownerDiscordId = options.scope.userId;
+  const ownerId = options.scope.userId;
   const accounts = await selectOwnedAccounts(
     db,
     options.scope,
@@ -142,7 +142,7 @@ export async function startChallengeRun(
     );
     await tx.challengeRun.updateMany({
       where: {
-        ownerDiscordId,
+        ownerId,
         templateId: options.templateId,
         runState: { not: "archived" },
       },
@@ -150,13 +150,13 @@ export async function startChallengeRun(
     });
     await tx.challengeActiveRun.deleteMany({
       where: {
-        ownerDiscordId,
+        ownerId,
         templateId: options.templateId,
       },
     });
     const run = await tx.challengeRun.create({
       data: {
-        ownerDiscordId,
+        ownerId,
         templateId: options.templateId,
         templateVersionId: version.id,
         originalStartAt: startAt,
@@ -182,7 +182,7 @@ export async function startChallengeRun(
     });
     await tx.challengeActiveRun.create({
       data: {
-        ownerDiscordId,
+        ownerId,
         templateId: options.templateId,
         runId: run.id,
       },
@@ -200,7 +200,7 @@ export async function changeChallengeRunAccounts(
     readonly stage: ScoutStage;
   },
 ) {
-  const ownerDiscordId = options.scope.userId;
+  const ownerId = options.scope.userId;
   const accounts = await selectOwnedAccounts(
     db,
     options.scope,
@@ -213,20 +213,20 @@ export async function changeChallengeRunAccounts(
       [options.runId],
     );
     const runReference = await tx.challengeRun.findFirstOrThrow({
-      where: { id: options.runId, ownerDiscordId },
+      where: { id: options.runId, ownerId },
       select: { templateId: true },
     });
     await lockChallengeTemplate(tx, runReference.templateId);
     await tx.$executeRaw`SELECT 1 FROM "ChallengeRun" WHERE "id" = ${options.runId} FOR UPDATE`;
     const run = await tx.challengeRun.findFirstOrThrow({
-      where: { id: options.runId, ownerDiscordId },
+      where: { id: options.runId, ownerId },
     });
     if (run.runState === "archived") {
       throw new Error("Archived challenge runs cannot be changed");
     }
     const current = await tx.challengeRun.findFirst({
       where: {
-        ownerDiscordId,
+        ownerId,
         templateId: run.templateId,
         runState: { not: "archived" },
       },
@@ -261,13 +261,13 @@ export async function changeChallengeRunAccounts(
     });
     await tx.challengeActiveRun.upsert({
       where: {
-        ownerDiscordId_templateId: {
-          ownerDiscordId,
+        ownerId_templateId: {
+          ownerId,
           templateId: run.templateId,
         },
       },
       create: {
-        ownerDiscordId,
+        ownerId,
         templateId: run.templateId,
         runId: run.id,
       },
@@ -298,7 +298,7 @@ export async function getChallengeRun(
     ),
   }));
   const shouldRedact =
-    viewerScope !== undefined && viewerScope.userId !== run.ownerDiscordId;
+    viewerScope !== undefined && viewerScope.userId !== run.ownerId;
   const displayLabels = shouldRedact
     ? await resolveNonOwnerAccountDisplayNames(
         db,
@@ -340,10 +340,10 @@ export async function getChallengeRun(
 
 export async function getChallengeRunHistory(
   db: ExtendedPrismaClient,
-  ownerDiscordId: DiscordAccountId,
+  ownerId: ScoutUserId,
 ) {
   const runs = await db.challengeRun.findMany({
-    where: { ownerDiscordId },
+    where: { ownerId },
     orderBy: { createdAt: "desc" },
     include: { templateVersion: true },
   });

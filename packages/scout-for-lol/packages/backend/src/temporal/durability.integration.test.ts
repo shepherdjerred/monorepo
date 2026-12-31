@@ -3,6 +3,7 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type { ReportQueryAgentParams } from "#src/reports/ai/report-query-agent.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 
@@ -99,8 +100,10 @@ describe("durable interactive reservations", () => {
         async (_, index) =>
           await reserveDurableExploreRun({
             id: globalThis.crypto.randomUUID(),
-            ownerId: DiscordAccountIdSchema.parse(
-              (9_000_000_000_000_000_000n + BigInt(index)).toString(),
+            ownerId: testScoutUserId(
+              DiscordAccountIdSchema.parse(
+                (9_000_000_000_000_000_000n + BigInt(index)).toString(),
+              ),
             ),
             conversationId: globalThis.crypto.randomUUID(),
             payload: "{}",
@@ -116,7 +119,8 @@ describe("durable interactive reservations", () => {
   });
 
   test("allows only one active durable run per Explore conversation", async () => {
-    const ownerId = DiscordAccountIdSchema.parse("900000000000000010");
+    const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000000010");
+    const ownerId = testScoutUserId(ownerDiscordId);
     const conversationId = globalThis.crypto.randomUUID();
     const attempts = await Promise.all(
       [0, 1].map(
@@ -144,7 +148,9 @@ describe("durable interactive reservations", () => {
 
   test("allows only one active report edit per user and guild", async () => {
     const identity = {
-      userId: DiscordAccountIdSchema.parse("900000000000000101"),
+      userId: testScoutUserId(
+        DiscordAccountIdSchema.parse("900000000000000101"),
+      ),
       guildId: DiscordGuildIdSchema.parse("900000000000000102"),
     };
     const attempts = await Promise.all(
@@ -166,7 +172,8 @@ describe("durable interactive reservations", () => {
   });
 
   test("releases spend quota when execution fails before the provider claim", async () => {
-    const ownerId = DiscordAccountIdSchema.parse("900000000000000111");
+    const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000000111");
+    const ownerId = testScoutUserId(ownerDiscordId);
     const now = Date.parse("2026-08-24T12:00:00.000Z");
     for (const index of [0, 1, 2, 3, 4]) {
       const id = globalThis.crypto.randomUUID();
@@ -192,7 +199,8 @@ describe("durable interactive reservations", () => {
   });
 
   test("charges spend quota after the provider claim even when execution interrupts", async () => {
-    const ownerId = DiscordAccountIdSchema.parse("900000000000000112");
+    const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000000112");
+    const ownerId = testScoutUserId(ownerDiscordId);
     const now = Date.parse("2026-08-24T12:00:00.000Z");
     for (const index of [0, 1, 2, 3]) {
       await prisma.scoutInteractiveRun.create({
@@ -218,9 +226,14 @@ describe("durable interactive reservations", () => {
 
 describe("durable interactive recovery", () => {
   test("atomically rolls back a turn when Temporal is known unavailable", async () => {
-    const ownerId = DiscordAccountIdSchema.parse("900000000000000200");
+    const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000000200");
+    const ownerId = testScoutUserId(ownerDiscordId);
     await prisma.user.create({
-      data: { discordId: ownerId, discordUsername: "unavailable-explorer" },
+      data: {
+        id: ownerId,
+        discordIdentity: { create: { discordUserId: ownerDiscordId } },
+        discordUsername: "unavailable-explorer",
+      },
     });
     const manager = new ExploreRunManager({ client: prisma });
 
@@ -258,7 +271,9 @@ describe("durable interactive recovery", () => {
       data: {
         id: runId,
         kind: "report-ai",
-        ownerId: DiscordAccountIdSchema.parse("900000000000000201"),
+        ownerId: testScoutUserId(
+          DiscordAccountIdSchema.parse("900000000000000201"),
+        ),
         guildId: DiscordGuildIdSchema.parse("900000000000000202"),
         payload: "{}",
         state: "RUNNING",
@@ -299,7 +314,9 @@ describe("durable interactive recovery", () => {
       data: {
         id: runId,
         kind: "explore",
-        ownerId: DiscordAccountIdSchema.parse("900000000000000201"),
+        ownerId: testScoutUserId(
+          DiscordAccountIdSchema.parse("900000000000000201"),
+        ),
         payload: "{}",
         state: "RUNNING",
         partialOutput: "Jinx wins.",
@@ -332,11 +349,22 @@ describe("durable interactive recovery", () => {
   test("rebuilds a pending report-AI execution from its durable payload", async () => {
     const runId = globalThis.crypto.randomUUID();
     const guildId = DiscordGuildIdSchema.parse("900000000000000212");
+    const discordId = DiscordAccountIdSchema.parse("900000000000000211");
+    const ownerId = testScoutUserId(discordId);
+    await prisma.user.upsert({
+      where: { id: ownerId },
+      create: {
+        id: ownerId,
+        discordIdentity: { create: { discordUserId: discordId } },
+        discordUsername: "report-editor",
+      },
+      update: {},
+    });
     await prisma.scoutInteractiveRun.create({
       data: {
         id: runId,
         kind: "report-ai",
-        ownerId: DiscordAccountIdSchema.parse("900000000000000211"),
+        ownerId,
         guildId,
         payload: JSON.stringify({
           edit: {
@@ -371,9 +399,14 @@ describe("durable interactive recovery", () => {
 });
 
 test("rebuilds a pending Explore turn from its durable payload", async () => {
-  const ownerId = DiscordAccountIdSchema.parse("900000000000000221");
+  const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000000221");
+  const ownerId = testScoutUserId(ownerDiscordId);
   await prisma.user.create({
-    data: { discordId: ownerId, discordUsername: "recovered-explorer" },
+    data: {
+      id: ownerId,
+      discordIdentity: { create: { discordUserId: ownerDiscordId } },
+      discordUsername: "recovered-explorer",
+    },
   });
   const started = await startExploreTurn(prisma, {
     conversationId: null,
@@ -495,7 +528,9 @@ describe("durable stop handling", () => {
       data: {
         id: runId,
         kind: "report-ai",
-        ownerId: DiscordAccountIdSchema.parse("900000000000000301"),
+        ownerId: testScoutUserId(
+          DiscordAccountIdSchema.parse("900000000000000301"),
+        ),
         guildId: DiscordGuildIdSchema.parse("900000000000000302"),
         payload: "{}",
         stopRequestedAt: new Date(),

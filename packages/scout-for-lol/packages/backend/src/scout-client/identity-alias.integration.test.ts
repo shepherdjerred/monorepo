@@ -6,6 +6,7 @@ import {
   ScoutClientObservationBatchSchema,
 } from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { RiotHttpError } from "#src/league/api/client/errors.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { createTestScoutClientDevice } from "#src/testing/scout-client/scout-client-device.ts";
@@ -31,7 +32,8 @@ const { drainAliasAttempts } =
 const { learnAliasesFromRiotMatch } =
   await import("./alias-attempts/riot-match-aliases.ts");
 
-const OWNER_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_ID = testScoutUserId(OWNER_DISCORD_ID);
 const GUILD_ID = DiscordGuildIdSchema.parse("1337623164146155593");
 const SELF_UUID = "1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b";
 const FRIEND_UUID = "6a7b8c9d-0e1f-4203-9405-a6b7c8d9e0f1";
@@ -212,9 +214,9 @@ beforeEach(async () => {
   await prisma.player.create({
     data: {
       alias: "sjerred",
-      discordId: OWNER_ID,
+      discordId: OWNER_DISCORD_ID,
       serverId: GUILD_ID,
-      creatorDiscordId: OWNER_ID,
+      creatorDiscordId: OWNER_DISCORD_ID,
       createdTime: now,
       updatedTime: now,
       accounts: {
@@ -223,7 +225,7 @@ beforeEach(async () => {
           puuid: SELF_PUUID,
           region: "AMERICA_NORTH",
           serverId: GUILD_ID,
-          creatorDiscordId: OWNER_ID,
+          creatorDiscordId: OWNER_DISCORD_ID,
           createdTime: now,
           updatedTime: now,
         },
@@ -231,10 +233,11 @@ beforeEach(async () => {
     },
   });
   device = {
-    deviceId: await createTestScoutClientDevice(prisma, OWNER_ID, {
+    deviceId: await createTestScoutClientDevice(prisma, OWNER_DISCORD_ID, {
       appVersion: "0.1.0",
     }),
     ownerId: OWNER_ID,
+    ownerDiscordId: OWNER_DISCORD_ID,
     appVersion: "0.1.0",
   };
 });

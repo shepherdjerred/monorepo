@@ -148,7 +148,7 @@ export const competitionRouter = router({
         guildId: input.guildId,
         channelId: input.channelId,
       });
-      const ownerId = DiscordAccountIdSchema.parse(ctx.user.discordId);
+      const ownerId = ctx.user.discordId;
 
       // Creation, SERVER_WIDE enrollment and the audit row run in one
       // transaction so an enrollment failure rolls the new competition back
@@ -333,7 +333,7 @@ export const competitionRouter = router({
           competitionId: input.competitionId,
           playerId: PlayerIdSchema.parse(player.id),
           status: "INVITED",
-          invitedBy: DiscordAccountIdSchema.parse(ctx.user.discordId),
+          invitedBy: ctx.user.discordId,
         });
       } catch (error) {
         asCompetitionBadRequest(error);

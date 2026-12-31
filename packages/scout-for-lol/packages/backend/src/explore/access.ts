@@ -1,6 +1,6 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { TRPCError } from "@trpc/server";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import type { Environment } from "#src/configuration.ts";
 import configuration from "#src/configuration.ts";
 import {
@@ -107,7 +107,7 @@ export function isExploreAllowed(
  * servers this person actually belongs to and may use for this stage.
  */
 export async function assertExploreAccess(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<DiscordGuildId[]> {
   const allowlist = exploreAllowlist();
   const production = configuration.environment === "prod";

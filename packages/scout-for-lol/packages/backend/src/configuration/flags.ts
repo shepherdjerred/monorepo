@@ -16,9 +16,9 @@ import { resolveEnvironment } from "#src/configuration.ts";
 import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
-  type DiscordAccountId,
   type DiscordGuildId,
 } from "@scout-for-lol/data";
+import type { FlagUser } from "#src/configuration/flag-user.ts";
 import { isEnabled } from "@shepherdjerred/feature-flags";
 import { isAbsent } from "@shepherdjerred/feature-flags/flag-result.ts";
 import type { ScoutBooleanFlagKey } from "@shepherdjerred/feature-flags/managed-flag-keys.generated.ts";
@@ -32,7 +32,7 @@ import type { ScoutBooleanFlagKey } from "@shepherdjerred/feature-flags/managed-
  */
 export type FlagAttributes = {
   server?: DiscordGuildId;
-  user?: DiscordAccountId;
+  user?: FlagUser;
   player?: number;
   [key: string]: string | number | undefined;
 };

@@ -36,7 +36,7 @@ import { getPublicMatchup } from "#src/trpc/router/consumer/champion-matchup/get
 import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
 import { publishedMetaReader } from "#src/meta/published-meta-reader.ts";
 import { LANE_DELTA_CHECKPOINT_MS } from "#src/reports/lanes/role-matchups.ts";
-import { protectedProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router } from "#src/trpc/trpc.ts";
 import { enqueueChampionMasteryRefresh } from "#src/temporal/starts.ts";
 import {
   getCachedChampionMasterySnapshots,
@@ -178,7 +178,7 @@ function comparisonOrder(
 }
 
 export const consumerChampionRouter = router({
-  index: protectedProcedure
+  index: discordProcedure
     .input(PageScopeInput)
     .query(async ({ ctx, input }) => {
       const { accessibleGuilds, people } = await getChampionPagePeople(
@@ -199,7 +199,7 @@ export const consumerChampionRouter = router({
         champions: buildChampionIndex({ rows, people }),
       };
     }),
-  matchups: protectedProcedure
+  matchups: discordProcedure
     .input(MatchupsInput)
     .query(async ({ ctx, input }) => {
       const { people } = await getChampionPagePeople(ctx.user, input.guildIds);
@@ -224,38 +224,36 @@ export const consumerChampionRouter = router({
         }),
       };
     }),
-  matchup: protectedProcedure
+  matchup: discordProcedure
     .input(MatchupInput)
     .query(async ({ ctx, input }) => await getChampionMatchup(ctx.user, input)),
   /**
    * The public win rate of a matchup (games, patch, queue and rank bracket),
    * for the Matchup page's hero. Behind the same consumer gate as the page.
    */
-  publicMatchup: protectedProcedure
+  publicMatchup: discordProcedure
     .input(PublicMatchupInput)
     .query(async ({ ctx, input }) => {
       await assertConsumerPlayerScope(ctx.user);
       return await getPublicMatchup(publishedMetaReader, input);
     }),
-  builds: protectedProcedure
-    .input(BuildsInput)
-    .query(async ({ ctx, input }) => {
-      const { people } = await getChampionPagePeople(ctx.user, input.guildIds);
-      const inputs = await fetchChampionBuildInputs({
-        championId: input.championId,
-        lane: input.lane,
-        entries: pageEntries(people),
-        games: input.games,
-        queues: input.queues,
-      });
-      return buildChampionBuilds({
-        championId: input.championId,
-        lane: input.lane,
-        inputs,
-        people,
-      });
-    }),
-  masteryLeaderboard: protectedProcedure
+  builds: discordProcedure.input(BuildsInput).query(async ({ ctx, input }) => {
+    const { people } = await getChampionPagePeople(ctx.user, input.guildIds);
+    const inputs = await fetchChampionBuildInputs({
+      championId: input.championId,
+      lane: input.lane,
+      entries: pageEntries(people),
+      games: input.games,
+      queues: input.queues,
+    });
+    return buildChampionBuilds({
+      championId: input.championId,
+      lane: input.lane,
+      inputs,
+      people,
+    });
+  }),
+  masteryLeaderboard: discordProcedure
     .input(
       z.object({
         championId: ChampionIdSchema,
@@ -366,7 +364,7 @@ export const consumerChampionRouter = router({
         accountCount,
       };
     }),
-  compare: protectedProcedure
+  compare: discordProcedure
     .input(ComparisonInput)
     .query(async ({ ctx, input }) => {
       const { accessibleGuilds, players: scopedPlayers } =

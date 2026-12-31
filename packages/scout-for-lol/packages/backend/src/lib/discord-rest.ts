@@ -13,7 +13,7 @@ import {
 import { z } from "zod";
 import { prisma } from "#src/database/index.ts";
 import configuration from "#src/configuration.ts";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("discord-rest");
@@ -117,7 +117,7 @@ async function fetchWithTimeout(
   }
 }
 
-async function refreshUserToken(user: User): Promise<string> {
+async function refreshUserToken(user: DiscordLinkedUser): Promise<string> {
   if (
     user.discordRefreshToken === null ||
     configuration.discordClientSecret === undefined
@@ -181,7 +181,7 @@ async function refreshUserToken(user: User): Promise<string> {
 
   const refreshed = parsed.data;
   await prisma.user.update({
-    where: { discordId: user.discordId },
+    where: { id: user.id },
     data: {
       discordAccessToken: refreshed.access_token,
       discordRefreshToken: refreshed.refresh_token,
@@ -196,7 +196,9 @@ async function refreshUserToken(user: User): Promise<string> {
  * about to be. Throws {@link DiscordUpstreamError} rather than returning null
  * so a refresh failure cannot be mistaken for "no access".
  */
-export async function getFreshUserAccessToken(user: User): Promise<string> {
+export async function getFreshUserAccessToken(
+  user: DiscordLinkedUser,
+): Promise<string> {
   const expiresAt = user.tokenExpiresAt;
   // Refresh if expired or within 60s of expiry.
   return expiresAt !== null &&
@@ -293,7 +295,9 @@ let loggedDevGuildOverride = false;
  * In dev, `DEV_USER_GUILDS` short-circuits this entirely — a dev-login session
  * has no Discord OAuth token, so there is nothing to ask Discord with.
  */
-export async function fetchUserGuilds(user: User): Promise<PartialGuild[]> {
+export async function fetchUserGuilds(
+  user: DiscordLinkedUser,
+): Promise<PartialGuild[]> {
   const override = devGuildOverride({
     environment: configuration.environment,
     enableDevLogin: configuration.enableDevLogin,
@@ -339,7 +343,9 @@ export async function fetchUserGuilds(user: User): Promise<PartialGuild[]> {
   }
 }
 
-async function fetchUncachedUserGuilds(user: User): Promise<PartialGuild[]> {
+async function fetchUncachedUserGuilds(
+  user: DiscordLinkedUser,
+): Promise<PartialGuild[]> {
   const token = await getFreshUserAccessToken(user);
 
   const response = await fetchWithTimeout(

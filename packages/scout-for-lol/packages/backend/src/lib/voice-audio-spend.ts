@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import { isQuotaExhaustedError } from "@shepherdjerred/voice-assistant";
 import {
   VOICE_SPEECH_MODEL,
@@ -66,7 +66,7 @@ export function pcm16kDurationMs(pcm16k: Float32Array): number {
  * other ledger failure is a broken contract and propagates.
  */
 export async function holdAudio(
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   model: typeof VOICE_TRANSCRIPTION_MODEL | typeof VOICE_SPEECH_MODEL,
   audioMs: number,
 ): Promise<ExploreAudioReservation | null> {
@@ -148,7 +148,7 @@ export type TranscribeHeldResult =
  * after transcript verification (and must call `result.settle(...)`).
  */
 export async function transcribeHeld(input: {
-  readonly ownerId: DiscordAccountId;
+  readonly ownerId: ScoutUserId;
   readonly credential: VoiceCredential;
   readonly pcm16k: Float32Array;
   readonly durationMs?: number | undefined;
@@ -211,7 +211,7 @@ export async function transcribeHeld(input: {
  * it can take, synthesize, then settle the hold at the speech's real length.
  */
 export async function speakHeld(input: {
-  readonly ownerId: DiscordAccountId;
+  readonly ownerId: ScoutUserId;
   readonly credential: VoiceCredential;
   readonly runId?: string | undefined;
   readonly text: string;

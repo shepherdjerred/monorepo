@@ -11,6 +11,7 @@ import {
 } from "@scout-for-lol/domain/identity/league-account.ts";
 import type { Prisma } from "#generated/prisma/client/index.js";
 import fixtures from "@scout-for-lol/data/scout-client/live-game-recording.fixtures.json" with { type: "json" };
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { createTestScoutClientDevice } from "#src/testing/scout-client/scout-client-device.ts";
 
@@ -25,6 +26,8 @@ const { endOfGameReviewReads } = await import("./end-of-game-review-reads.ts");
 
 const ASKER = DiscordAccountIdSchema.parse("160509172704739328");
 const OTHER = DiscordAccountIdSchema.parse("160509172704739329");
+const ASKER_ACCOUNT = testScoutUserId(ASKER);
+const OTHER_ACCOUNT = testScoutUserId(OTHER);
 const GUILD = DiscordGuildIdSchema.parse("200000000000000001");
 const ELSEWHERE = DiscordGuildIdSchema.parse("200000000000000002");
 const MATCH = RiotMatchIdSchema.parse("NA1_5653248720");
@@ -104,12 +107,16 @@ afterAll(async () => {
 describe("the asker's accounts for an end-of-game review", () => {
   test("are their verified accounts and the players their servers track as them", async () => {
     await prisma.user.create({
-      data: { discordId: ASKER, discordUsername: "asker" },
+      data: {
+        id: ASKER_ACCOUNT,
+        discordIdentity: { create: { discordUserId: ASKER } },
+        discordUsername: "asker",
+      },
     });
     await prisma.riotAccountPreference.create({
       data: {
         puuid: VERIFIED,
-        ownerDiscordId: ASKER,
+        ownerId: ASKER_ACCOUNT,
         gameName: "Asker",
         tagLine: "NA1",
         verifiedAt: new Date(),
@@ -120,6 +127,7 @@ describe("the asker's accounts for an end-of-game review", () => {
     await trackPlayer(ELSEWHERE, UNTRACKED_GUILD);
 
     const puuids = await endOfGameReviewReads.askerPuuids({
+      ownerId: ASKER_ACCOUNT,
       requesterId: ASKER,
       guildIds: [GUILD],
     });
@@ -128,6 +136,7 @@ describe("the asker's accounts for an end-of-game review", () => {
 
   test("are none for someone Scout has never linked", async () => {
     const puuids = await endOfGameReviewReads.askerPuuids({
+      ownerId: OTHER_ACCOUNT,
       requesterId: OTHER,
       guildIds: [GUILD],
     });
@@ -153,7 +162,7 @@ describe("the asker's own recording of the game", () => {
     });
 
     const recording = await endOfGameReviewReads.ownRecording({
-      requesterId: ASKER,
+      ownerId: ASKER_ACCOUNT,
       matchId: MATCH,
       puuid: VERIFIED,
     });
@@ -175,7 +184,7 @@ describe("the asker's own recording of the game", () => {
 
     expect(
       await endOfGameReviewReads.ownRecording({
-        requesterId: ASKER,
+        ownerId: ASKER_ACCOUNT,
         matchId: MATCH,
         puuid: VERIFIED,
       }),
@@ -191,7 +200,7 @@ describe("the asker's own recording of the game", () => {
     });
     await expect(
       endOfGameReviewReads.ownRecording({
-        requesterId: ASKER,
+        ownerId: ASKER_ACCOUNT,
         matchId: MATCH,
         puuid: VERIFIED,
       }),

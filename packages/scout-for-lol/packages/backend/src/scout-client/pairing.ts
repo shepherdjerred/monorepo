@@ -1,7 +1,6 @@
 import {
-  DiscordAccountIdSchema,
   ScoutDesktopScopeSchema,
-  type DiscordAccountId,
+  type ScoutUserId,
   type ScoutDesktopScope,
 } from "@scout-for-lol/data";
 import type { ScopedScoutClient } from "./access/authentication.ts";
@@ -214,7 +213,7 @@ export type PairingApproval =
  */
 export async function approvePairing(
   pairingId: string,
-  approverId: DiscordAccountId,
+  approverId: ScoutUserId,
   now = new Date(),
 ): Promise<PairingApproval> {
   const pairing = await pairingForApproval(pairingId, now);
@@ -253,7 +252,7 @@ async function approveScopeUpgrade(
     readonly deviceId: string;
     readonly scopes: readonly ScoutDesktopScope[];
   },
-  approverId: DiscordAccountId,
+  approverId: ScoutUserId,
   now: Date,
 ): Promise<PairingApproval> {
   const { pairingId, deviceId, scopes } = upgrade;
@@ -311,7 +310,7 @@ export async function exchangePairing(
   if (state !== "APPROVED" || pairing.approvedById === null) {
     return { status: "consumed" };
   }
-  const approvedById = DiscordAccountIdSchema.parse(pairing.approvedById);
+  const approvedById = pairing.approvedById;
 
   const token = randomSecret("sct_");
   const result = await prisma.$transaction(async (transaction) => {
@@ -345,7 +344,7 @@ export async function exchangePairing(
 
 export async function revokeDevice(
   deviceId: string,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   now = new Date(),
 ): Promise<boolean> {
   const result = await prisma.scoutClientDevice.updateMany({

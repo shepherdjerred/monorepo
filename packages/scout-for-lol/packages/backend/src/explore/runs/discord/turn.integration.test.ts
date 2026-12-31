@@ -4,6 +4,7 @@ import {
   DiscordAccountIdSchema,
   ExploreTurnRequestSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { appendExploreAnswer } from "#src/explore/store.ts";
 import {
@@ -19,7 +20,8 @@ import { ExploreDurablePayloadSchema } from "#src/explore/runs/durable-payload.t
 import type { startReservedDurableExploreRun } from "#src/explore/runs/durable-runs.ts";
 
 const { prisma } = createTestDatabase("discord-durable-turn");
-const userId = DiscordAccountIdSchema.parse("100000000000000001");
+const discordUserId = DiscordAccountIdSchema.parse("100000000000000001");
+const userId = testScoutUserId(discordUserId);
 const guildId = DiscordGuildIdSchema.parse("200000000000000002");
 
 beforeEach(async () => {
@@ -28,10 +30,11 @@ beforeEach(async () => {
   await prisma.exploreMessage.deleteMany();
   await prisma.exploreConversation.deleteMany();
   await prisma.user.upsert({
-    where: { discordId: userId },
+    where: { id: userId },
     update: {},
     create: {
-      discordId: userId,
+      id: userId,
+      discordIdentity: { create: { discordUserId } },
       discordUsername: "durable-turn",
       discordAvatar: null,
     },

@@ -11,10 +11,12 @@ import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   LeaguePuuidSchema,
+  ScoutUserIdSchema,
   type DiscordAccountId,
   type DiscordChannelId,
   type DiscordGuildId,
   type LeaguePuuid,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 
 /**
@@ -86,6 +88,14 @@ export function testAccountId(identifier = "0"): DiscordAccountId {
       ? withPrefix.slice(0, 18)
       : withPrefix.padEnd(18, "0");
   return DiscordAccountIdSchema.parse(numericId);
+}
+
+/**
+ * The Scout account key of a test person. Never equal to their Discord ID, so a
+ * test fails when code uses one where it needs the other.
+ */
+export function testScoutUserId(discordId: DiscordAccountId): ScoutUserId {
+  return ScoutUserIdSchema.parse(`u_${discordId.padStart(32, "0")}`);
 }
 
 /**

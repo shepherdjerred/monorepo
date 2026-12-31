@@ -7,10 +7,14 @@ import { claimClashClientProcessing } from "#src/league/clash/identity.ts";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,
+  type ScoutUserId,
 } from "@scout-for-lol/domain/identity/brands.ts";
 import type { ScoutClientObservation } from "@scout-for-lol/data";
-import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
 import { prisma } from "#src/database/index.ts";
+import {
+  discordIdOfAccount,
+  playersLinkedTo,
+} from "#src/database/identity/account.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { isScoutClientEvidenceLive } from "./access/policy.ts";
 import { projectResultEvidence } from "#src/evidence/result-projection.ts";
@@ -135,7 +139,7 @@ export async function projectClientGameResult(
 
 /** Only the caller's registered accounts can reveal their recovered results. */
 export async function readClientGameResults(
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   limit: number,
 ): Promise<{
   results: GameResult[];
@@ -144,7 +148,9 @@ export async function readClientGameResults(
   if (!(await isScoutClientEvidenceLive()))
     return { results: [], conflicts: [] };
   const accounts = await unscopedPrisma.account.findMany({
-    where: { player: { discordId: ownerId } },
+    where: {
+      player: playersLinkedTo(await discordIdOfAccount(prisma, ownerId)),
+    },
     distinct: ["puuid"],
     select: { puuid: true },
   });

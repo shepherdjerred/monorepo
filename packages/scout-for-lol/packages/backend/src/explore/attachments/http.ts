@@ -26,7 +26,7 @@ export async function handleExploreAttachment(
   if (authorized.kind === "response") return authorized.response;
   const headers = PRIVATE_IMAGE_HEADERS;
   const row = await prisma.exploreAttachment.findFirst({
-    where: { id: authorized.id, ownerId: authorized.user.discordId },
+    where: { id: authorized.id, ownerId: authorized.user.id },
   });
   if (row === null) return new Response("Not found", { status: 404, headers });
   try {

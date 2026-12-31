@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import { router, webMutationProcedure, webProcedure } from "#src/trpc/trpc.ts";
+import {
+  discordMutationProcedure,
+  discordProcedure,
+  router,
+  webMutationProcedure,
+  webProcedure,
+} from "#src/trpc/trpc.ts";
 import { prisma } from "#src/database/index.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { feedbackSubmittedTotal } from "#src/metrics/platform/web.ts";
@@ -38,7 +44,7 @@ import {
 } from "#src/support/central-conversation.ts";
 
 export const feedbackRouter = router({
-  unread: webProcedure.query(async ({ ctx }) => {
+  unread: discordProcedure.query(async ({ ctx }) => {
     if ((await scoutSupportHistoryMode()) === "central")
       return centralUnread(ctx.user.discordId);
     const conversation = await prisma.supportConversation.findUnique({
@@ -70,24 +76,26 @@ export const feedbackRouter = router({
   })),
   eligibility: webProcedure.query(async ({ ctx }) => {
     const [created, promptState] = await Promise.all([
-      unscopedPrisma.subscription.count({
-        where: { creatorDiscordId: ctx.user.discordId },
-      }),
+      ctx.user.discordId === null
+        ? 0
+        : unscopedPrisma.subscription.count({
+            where: { creatorDiscordId: ctx.user.discordId },
+          }),
       prisma.feedbackPromptState.findUnique({
-        where: { discordId: ctx.user.discordId },
+        where: { discordId: ctx.user.id },
       }),
     ]);
     return { shouldAsk: created > 0 && promptState === null };
   }),
   dismiss: webMutationProcedure.mutation(async ({ ctx }) => {
     await prisma.feedbackPromptState.upsert({
-      where: { discordId: ctx.user.discordId },
-      create: { discordId: ctx.user.discordId, submitted: false },
+      where: { discordId: ctx.user.id },
+      create: { discordId: ctx.user.id, submitted: false },
       update: {},
     });
     return { dismissed: true };
   }),
-  submit: webMutationProcedure
+  submit: discordMutationProcedure
     .input(
       SupportMessageSchema.and(
         z.object({
@@ -121,7 +129,7 @@ export const feedbackRouter = router({
       }
       return { id: saved.id, conversationId: saved.conversationId };
     }),
-  conversation: webProcedure
+  conversation: discordProcedure
     .input(z.object({ cursor: ScoutPortalCursorSchema.optional() }).optional())
     .query(async ({ ctx, input }) => {
       if ((await scoutSupportHistoryMode()) === "central")
@@ -155,7 +163,7 @@ export const feedbackRouter = router({
         ...(await readConversation(conversation.id, input?.cursor)),
       };
     }),
-  markRead: webMutationProcedure
+  markRead: discordMutationProcedure
     .input(
       z.object({ messageId: z.union([z.number().int().positive(), z.uuid()]) }),
     )
@@ -189,7 +197,7 @@ export const feedbackRouter = router({
       });
       return { read: true };
     }),
-  uploadScreenshot: webMutationProcedure
+  uploadScreenshot: discordMutationProcedure
     .input(ScreenshotUploadSchema)
     .mutation(async ({ ctx, input }) => {
       if (!(await isPolicyEnabled("scout_support_conversations_enabled")))
@@ -201,7 +209,7 @@ export const feedbackRouter = router({
         return await uploadCentralScreenshot(ctx.user.discordId, input);
       return await uploadScreenshot(ctx.user.discordId, input);
     }),
-  retryScreenshot: webMutationProcedure
+  retryScreenshot: discordMutationProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
       if ((await scoutSupportIntakeMode()) === "central")
@@ -237,7 +245,7 @@ export const feedbackRouter = router({
       await wakeSupportJobs();
       return { queued: true };
     }),
-  removeScreenshot: webMutationProcedure
+  removeScreenshot: discordMutationProcedure
     .input(z.object({ id: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
       if ((await scoutSupportIntakeMode()) === "central")
@@ -262,7 +270,7 @@ export const feedbackRouter = router({
       await wakeSupportJobs();
       return result;
     }),
-  deleteConversation: webMutationProcedure
+  deleteConversation: discordMutationProcedure
     .input(z.object({ confirmation: z.literal("DELETE") }))
     .mutation(async ({ ctx }) => {
       if ((await scoutSupportHistoryMode()) === "central")

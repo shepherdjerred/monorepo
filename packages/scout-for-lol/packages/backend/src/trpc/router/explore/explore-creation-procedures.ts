@@ -24,7 +24,6 @@ import { REST, Routes } from "discord.js";
 import { TRPCError } from "@trpc/server";
 import {
   CreationIntentOverridesSchema,
-  DiscordAccountIdSchema,
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   ExploreConversationIdSchema,
@@ -41,11 +40,11 @@ import {
   requireCreationEnabled,
   type CreationConfirmer,
 } from "#src/explore/creation/confirm.ts";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { assertChannelInGuild } from "#src/trpc/guild-guard.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import { requireExploreUserAndGuilds } from "#src/trpc/router/explore/explore-intent-access.ts";
-import { protectedProcedure, webMutationProcedure } from "#src/trpc/trpc.ts";
+import { discordProcedure, discordMutationProcedure } from "#src/trpc/trpc.ts";
 
 const intentInput = z.strictObject({ intentId: z.uuid() });
 const confirmIntentInput = z.strictObject({
@@ -156,12 +155,12 @@ function editableIntentFields(payload: CreationIntentPayload) {
 
 /** A signed-in web session: OAuth guilds, OAuth permissions, request metadata. */
 async function webConfirmer(
-  user: User,
+  user: DiscordLinkedUser,
   session: { ipAddress: string | null; userAgent: string | null },
 ): Promise<CreationConfirmer> {
-  const { userId, guildIds } = await requireExploreUserAndGuilds(user);
+  const { discordId, guildIds } = await requireExploreUserAndGuilds(user);
   return {
-    actorId: userId,
+    actorId: discordId,
     guildIds,
     resolvePermissions: (guildId) => resolveGuildPermissions(user, guildId),
     ipAddress: session.ipAddress,
@@ -170,7 +169,7 @@ async function webConfirmer(
   };
 }
 
-const confirmCreationIntent = webMutationProcedure
+const confirmCreationIntent = discordMutationProcedure
   .input(confirmIntentInput)
   .mutation(
     async ({ ctx, input }) =>
@@ -181,12 +180,12 @@ const confirmCreationIntent = webMutationProcedure
       }),
   );
 
-const creationIntentStatus = protectedProcedure
+const creationIntentStatus = discordProcedure
   .input(intentInput)
   .query(async ({ ctx, input }) => {
     const { guildIds } = await requireExploreUserAndGuilds(ctx.user);
     const loaded = await loadCreationIntent(
-      { actorId: DiscordAccountIdSchema.parse(ctx.user.discordId), guildIds },
+      { actorId: ctx.user.discordId, guildIds },
       input.intentId,
     );
     const { intent } = loaded;
@@ -215,7 +214,7 @@ const creationIntentStatus = protectedProcedure
     };
   });
 
-const postMessageToDiscord = webMutationProcedure
+const postMessageToDiscord = discordMutationProcedure
   .input(postMessageToDiscordInput)
   .mutation(async ({ ctx, input }) => {
     const { userId, guildIds } = await requireExploreUserAndGuilds(ctx.user);

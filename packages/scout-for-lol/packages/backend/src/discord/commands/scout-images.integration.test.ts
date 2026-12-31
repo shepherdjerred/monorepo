@@ -19,7 +19,7 @@ import type * as screenshots from "#src/support/screenshots.ts";
 import { resetExploreRateLimitStateForTests } from "#src/explore/rate-limit.ts";
 import { ExploreRunRateLimitedError } from "#src/explore/runs/run-manager.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import { executeScout } from "#src/discord/commands/scout.ts";
 
 // Only the object store and the Discord download are faked; storing,
@@ -31,12 +31,13 @@ const png = vi.hoisted(() =>
     "base64",
   ),
 );
+const download = vi.hoisted(() => vi.fn<() => Promise<Uint8Array>>());
 vi.mock("#src/storage/s3-client.ts", () => ({
   createS3Client: () => ({ send: () => Promise.resolve({}) }),
 }));
 vi.mock("#src/support/screenshots.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof screenshots>()),
-  readDiscordImage: () => Promise.resolve(new Uint8Array(png)),
+  readDiscordImage: () => download(),
 }));
 type ScoutAskInteraction = Parameters<typeof executeScout>[0];
 
@@ -46,6 +47,7 @@ const allowedGuild = DiscordGuildIdSchema.parse("100000000000000083");
 const originalAllowlist = Bun.env["EXPLORE_GUILD_ALLOWLIST"];
 
 beforeEach(async () => {
+  download.mockResolvedValue(new Uint8Array(png));
   resetExploreRateLimitStateForTests();
   Bun.env["EXPLORE_GUILD_ALLOWLIST"] = allowedGuild;
   resetConfigurationForTests();
@@ -55,6 +57,14 @@ beforeEach(async () => {
   await prisma.exploreAttachment.deleteMany();
   await prisma.exploreMessage.deleteMany();
   await prisma.exploreConversation.deleteMany();
+  await prisma.user.deleteMany();
+  await prisma.user.create({
+    data: {
+      id: testScoutUserId(userId),
+      discordIdentity: { create: { discordUserId: userId } },
+      discordUsername: "asker",
+    },
+  });
 });
 
 afterEach(() => {
@@ -104,7 +114,7 @@ async function releaseImages(): Promise<void> {
 
 async function unsentImages(): Promise<number> {
   return await prisma.exploreAttachment.count({
-    where: { ownerId: userId, questionId: null },
+    where: { ownerId: testScoutUserId(userId), questionId: null },
   });
 }
 
@@ -142,5 +152,51 @@ describe("/scout ask images after a failed start", () => {
     );
     expect(await unsentImages()).toBe(0);
     expect(await prisma.exploreConversation.count()).toBe(0);
+  });
+});
+
+async function snapshot() {
+  return await prisma.user.findMany({ include: { discordIdentity: true } });
+}
+
+describe("the asker's account when they attach an image", () => {
+  test.each([
+    ["the download fails", () => Promise.reject(new Error("gone"))],
+    [
+      "the bytes are not an image",
+      () => Promise.resolve(new TextEncoder().encode("text")),
+    ],
+  ])("is neither made nor changed when %s", async (_reason, answer) => {
+    const runTurn = vi.fn();
+    const known = await snapshot();
+    download.mockImplementation(answer);
+    await executeScout(askWithImage().interaction, { client: prisma, runTurn });
+    expect(await snapshot()).toEqual(known);
+
+    await prisma.user.deleteMany();
+    await executeScout(askWithImage().interaction, { client: prisma, runTurn });
+    expect(await snapshot()).toEqual([]);
+    expect(runTurn).not.toHaveBeenCalled();
+  });
+
+  test("is made once, and owns the image, on a first ask", async () => {
+    await prisma.user.deleteMany();
+    let owner: string | undefined;
+    await expect(
+      executeScout(askWithImage().interaction, {
+        client: prisma,
+        runTurn: async ({ identity }) => {
+          owner = identity.userId;
+          expect(
+            await prisma.exploreAttachment.count({
+              where: { ownerId: identity.userId },
+            }),
+          ).toBe(1);
+          throw new Error("stop here");
+        },
+      }),
+    ).rejects.toThrow("stop here");
+    const users = await snapshot();
+    expect(users.map((user) => user.id)).toEqual([owner]);
   });
 });
