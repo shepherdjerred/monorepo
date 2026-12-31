@@ -2,14 +2,14 @@
  * REST routes mounted under `/api/incidents`: the live stream and the two
  * machine signal producers. Commands and queries go through tRPC.
  */
+import { streamEventBusSSE } from "@shepherdjerred/console-server";
 import type { Context, Hono } from "hono";
-import { streamSSE, type SSEStreamingApi } from "hono/streaming";
+import { streamSSE } from "hono/streaming";
 import {
   incidentIdentifier,
   INCIDENT_STREAM_EVENT,
   IncidentSignalBatchSchema,
   parseIncidentNumber,
-  type IncidentStreamFrame,
 } from "#shared/contract.ts";
 import { MentionsInputSchema } from "#shared/mentions-contract.ts";
 import { AlertmanagerWebhookSchema } from "#shared/alertmanager.ts";
@@ -18,11 +18,6 @@ import { IncidentError } from "#domain/errors.ts";
 import { hasBearer } from "#server/bearer.ts";
 import type { IncidentEventBus } from "#server/event-bus.ts";
 import type { IncidentsService } from "#server/service.ts";
-
-/** Below Bun's default 10 s idle timeout, so idle streams stay open. */
-export const DEFAULT_HEARTBEAT_MS = 8000;
-/** A subscriber this far behind is cut off; it reconnects and refetches. */
-const MAX_QUEUED = 1000;
 
 export type IncidentRoutesOptions = {
   readonly service: IncidentsService;
@@ -33,65 +28,6 @@ export type IncidentRoutesOptions = {
   readonly opsIngestToken: string | undefined;
   readonly heartbeatMs: number;
 };
-
-function waiter(heartbeatMs: number) {
-  let wake: (() => void) | undefined;
-  return {
-    wake: () => wake?.(),
-    idle: () =>
-      new Promise<void>((resolve) => {
-        const timer = setTimeout(() => wake?.(), heartbeatMs);
-        wake = () => {
-          clearTimeout(timer);
-          wake = undefined;
-          resolve();
-        };
-      }),
-  };
-}
-
-async function pump(
-  stream: SSEStreamingApi,
-  options: IncidentRoutesOptions,
-  identifier: string | null,
-): Promise<void> {
-  const queue: IncidentStreamFrame[] = [];
-  const state = { open: true, overflowed: false };
-  const live = () => state.open && !state.overflowed && !stream.aborted;
-  const signal = waiter(options.heartbeatMs);
-  const unsubscribe = options.bus.subscribe((frame) => {
-    if (identifier !== null && frame.identifier !== identifier) return;
-    if (queue.length >= MAX_QUEUED) state.overflowed = true;
-    else queue.push(frame);
-    signal.wake();
-  });
-  stream.onAbort(() => {
-    state.open = false;
-    signal.wake();
-  });
-  try {
-    await stream.write("retry: 3000\n: connected\n\n");
-    while (live()) {
-      const frame = queue.shift();
-      if (frame !== undefined) {
-        await stream.writeSSE({
-          event: INCIDENT_STREAM_EVENT,
-          id: `${frame.incidentId}:${String(frame.revision)}`,
-          data: JSON.stringify(frame),
-        });
-        continue;
-      }
-      await signal.idle();
-      if (queue.length > 0 || !live()) continue;
-      // Turning incidents off ends open streams within one heartbeat.
-      const settings = await options.service.settings();
-      if (!settings.enabled) break;
-      await stream.write(": heartbeat\n\n");
-    }
-  } finally {
-    unsubscribe();
-  }
-}
 
 async function jsonBody(context: Context): Promise<unknown> {
   try {
@@ -132,7 +68,24 @@ export function registerIncidentRoutes(
         400,
       );
     const identifier = number === null ? null : incidentIdentifier(number);
-    return streamSSE(context, (stream) => pump(stream, options, identifier));
+    return streamSSE(context, (stream) =>
+      streamEventBusSSE(stream, {
+        bus: options.bus,
+        heartbeatMs: options.heartbeatMs,
+        filter: (frame) =>
+          identifier === null || frame.identifier === identifier,
+        format: (frame) => ({
+          event: INCIDENT_STREAM_EVENT,
+          id: `${frame.incidentId}:${String(frame.revision)}`,
+          data: JSON.stringify(frame),
+        }),
+        // Turning incidents off ends open streams within one heartbeat.
+        onHeartbeat: async () => {
+          const current = await options.service.settings();
+          return current.enabled;
+        },
+      }),
+    );
   });
 
   app.get("/mentions", async (context) => {
