@@ -210,7 +210,7 @@ describe("Storm Account login", () => {
     expect(responses.map((response) => response.status)).toEqual([303, 303]);
     expect(valid.headers.get("Location")).toBe("/settings");
     expect(valid.headers.get("Cache-Control")).toBe("no-store");
-    expect(valid.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(valid.headers.get("Referrer-Policy")).toBe("same-origin");
     expect(valid.headers.get("Set-Cookie")).toMatch(
       /__Host-storm-account=.*Max-Age=2592000.*Path=\/.*HttpOnly.*Secure.*SameSite=Lax/u,
     );
@@ -269,6 +269,29 @@ describe("Storm Account login", () => {
     expect(sameOriginLogout.status).toBe(303);
     expect(await rpc.session.query()).toBeNull();
   });
+});
+
+describe("Storm Account sign-out", () => {
+  test("serves the sign-out form with a policy that lets browsers name its origin", async () => {
+    // Under "no-referrer" a browser posts the form with `Origin: null`.
+    const page = await publicServer.request("/settings");
+    expect(page.headers.get("Referrer-Policy")).toBe("same-origin");
+  });
+
+  test.each([["null"], [undefined], [`${ORIGIN}.unrelated.test`]])(
+    "still refuses the origin %s",
+    async (origin) => {
+      const cookie = cookieFrom(await login(token()));
+      const response = await publicServer.request("/logout", {
+        method: "POST",
+        headers: { cookie, ...(origin === undefined ? {} : { origin }) },
+      });
+      expect(response.status).toBe(403);
+      expect(await browser(cookie).session.query()).toMatchObject({
+        playerId: PLAYER,
+      });
+    },
+  );
 });
 
 describe("Storm Account synchronization", () => {

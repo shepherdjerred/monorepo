@@ -58,7 +58,9 @@ export function publicApp(options: PublicOptions) {
         baseUri: ["'none'"],
         formAction: ["'self'"],
       },
-      referrerPolicy: "no-referrer",
+      // Not "no-referrer": browsers then send `Origin: null` with a form post,
+      // which the sign-out origin check refuses. Other sites still get nothing.
+      referrerPolicy: "same-origin",
     }),
   );
   app.use("*", async (c, next) => {
