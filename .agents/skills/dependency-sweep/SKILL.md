@@ -121,7 +121,10 @@ Load `monorepo-delivery` before creating branches or PRs.
    Include release dates and applicability evidence for early security fixes.
    If a newer npm version passed 30 days after capture, give a `superseded`
    decision with `replacementVersion` and its release evidence. Every workspace
-   must actually resolve that version. A decision cannot override a failed
+   must actually resolve that version. For a Bun target with an integrity
+   hash, also set `replacementIntegrity` to the newer release's SHA-512
+   integrity from the npm registry. The checker compares it with each
+   workspace resolution. A decision cannot override a failed
    machine check as applied. If a single catalog image advisory lacks a digest,
    look up the exact tag in the upstream registry. An `applied` decision can
    include `verifiedImage` with the full SHA-256 `digest` and UTC `publishedAt`

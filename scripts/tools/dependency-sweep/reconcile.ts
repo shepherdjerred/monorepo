@@ -33,6 +33,10 @@ const Decision = z.union([
       .string()
       .regex(/^\d+\.\d+\.\d+$/u)
       .optional(),
+    replacementIntegrity: z
+      .string()
+      .regex(/^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/u)
+      .optional(),
   }),
 ]);
 type Decision = z.infer<typeof Decision>;
@@ -141,15 +145,24 @@ function reviewedTarget(
   target: RenovateTarget,
   decision: Decision | undefined,
 ) {
-  if (
-    decision?.status !== "superseded" ||
-    decision.replacementVersion === undefined
-  )
+  if (decision?.status !== "superseded") return target;
+  const { replacementVersion, replacementIntegrity } = decision;
+  if (replacementVersion === undefined) {
+    if (replacementIntegrity !== undefined)
+      throw new Error(`Invalid replacement for ${target.packageName}`);
     return target;
-  const replacement = { ...target, targetVersion: decision.replacementVersion };
+  }
+  const replacement = {
+    ...target,
+    targetVersion: replacementVersion,
+    digest: replacementIntegrity ?? null,
+  };
   if (
     target.datasource !== "npm" ||
-    target.digest !== null ||
+    (replacementIntegrity === undefined && target.digest !== null) ||
+    (replacementIntegrity !== undefined &&
+      (target.manager !== "bun" ||
+        !target.filePath.endsWith("package.json"))) ||
     !supersedes(replacement, target)
   )
     throw new Error(`Invalid replacement for ${target.packageName}`);
