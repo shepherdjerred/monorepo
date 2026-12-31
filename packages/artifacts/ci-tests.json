@@ -5,6 +5,7 @@
     {
       "runner": "vitest",
       "args": [
+        "src/architecture-boundaries.test.ts",
         "src/shared",
         "src/domain",
         "src/application",
