@@ -50,13 +50,16 @@ function harness(
 ) {
   const lines: string[] = [];
   const sent: z.infer<typeof RequestSchema>[] = [];
+  const urls: string[] = [];
   return {
     lines,
     sent,
+    urls,
     deps: {
       baseUrl: "https://finance.example.test",
       out: (line: string) => lines.push(line),
-      fetchFn: (_url: string, init: RequestInit) => {
+      fetchFn: (url: string, init: RequestInit) => {
+        urls.push(url);
         const body: unknown = JSON.parse(z.string().parse(init.body));
         const request = RequestSchema.parse(body);
         sent.push(request);
@@ -75,6 +78,16 @@ afterEach(async () => {
 });
 
 describe("toolkit finance import-docs", () => {
+  test.each([
+    ["--url", "https://other.example.test/"],
+    ["--url=https://other.example.test"],
+  ])("sends to the server named by %s", async (...option) => {
+    const dir = await vault({ "Venmo/statement.csv": "a,b" });
+    const { deps, urls } = harness();
+    await runImportDocsCommand([dir, ...option], deps);
+    expect(urls).toEqual(["https://other.example.test/trpc/documents.import"]);
+  });
+
   test("takes the kind from the folder and keeps text positions", async () => {
     const dir = await vault({
       "USAA/bill.pdf": samplePdf(),

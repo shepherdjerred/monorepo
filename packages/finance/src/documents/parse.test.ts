@@ -121,6 +121,14 @@ describe("statements", () => {
     ]);
   });
 
+  test.each(["", "twenty"])("reports a Venmo amount of '%s'", (amount) => {
+    const statement = textFile(
+      "ID,Datetime,Type,Status,Note,From,To,Amount (total)",
+      `1,2030-02-01T10:00:00,Payment,Complete,Dinner,A,B,${amount}`,
+    );
+    expect(errorCode("venmo", statement)).toBe("unrecognized_layout");
+  });
+
   test("tells Schwab's three exports apart by their columns", () => {
     expect(
       records(

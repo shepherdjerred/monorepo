@@ -1,6 +1,6 @@
 /** Venmo account statements exported as CSV. */
 
-import { parseDollarsToCents } from "@shepherdjerred/finance/engine/money.ts";
+import { tryParseDollarsToCents } from "@shepherdjerred/finance/enrichment/vendors/utils.ts";
 import type { DocumentRecords, VenmoRecord } from "./records.ts";
 import { type CsvRow, csvTable } from "./text.ts";
 import { type DocumentContent, DocumentParseError } from "./types.ts";
@@ -10,7 +10,13 @@ const AMOUNT = "Amount (total)";
 const PAYMENT_TYPES = new Set(["Payment", "Charge", "Merchant Transaction"]);
 
 function toPayment(row: CsvRow): VenmoRecord {
-  const amountCents = parseDollarsToCents(row(AMOUNT));
+  const amountCents = tryParseDollarsToCents(row(AMOUNT));
+  if (amountCents === undefined) {
+    throw new DocumentParseError(
+      "unrecognized_layout",
+      `Venmo payment ${row("ID")} has no readable amount`,
+    );
+  }
   const direction = amountCents < 0n ? "sent" : "received";
   // "From" starts the request, so a charge names its payer in "To".
   const payerColumn = row("Type") === "Charge" ? "To" : "From";

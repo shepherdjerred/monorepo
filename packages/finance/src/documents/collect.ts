@@ -28,6 +28,25 @@ function unique<T>(records: readonly T[], key: (record: T) => unknown[]): T[] {
   return [...byKey.values()];
 }
 
+/**
+ * One of each receipt. A printed receipt has its own number. The order file
+ * Monarch's importer kept names the same receipts after their files, so its
+ * entries count only beyond the printed receipts that look alike.
+ */
+function uniqueReceipts(
+  receipts: readonly RecordsOf<"receipts">[],
+): RecordsOf<"receipts">[] {
+  const alike = Map.groupBy(
+    unique(receipts, (r) => [r.orderId]),
+    (r) => [r.date, r.totalCents, r.items.length].map(String).join("|"),
+  );
+  return [...alike.values()].flatMap((group) => {
+    const printed = group.filter((r) => /^\d+$/.test(r.orderId));
+    const named = group.filter((r) => !/^\d+$/.test(r.orderId));
+    return [...printed, ...named.slice(printed.length)];
+  });
+}
+
 function groupRecords(documents: readonly StoredDocument[]) {
   const payslips: RecordsOf<"payslips">[] = [];
   const vests: RecordsOf<"vests">[] = [];
@@ -77,8 +96,7 @@ function groupRecords(documents: readonly StoredDocument[]) {
     sales: unique(sales, (s) => [s.symbol, s.soldDate, s.proceedsCents]),
     venmo: unique(venmo, (v) => [v.transactionId]),
     bills: unique(bills, (b) => [b.draftDate, b.totalAmountCents]),
-    // Monarch's order file names receipts differently than the receipts do.
-    receipts: unique(receipts, (r) => [r.date, r.totalCents, r.items.length]),
+    receipts: uniqueReceipts(receipts),
     loanPayments: unique(loanPayments, (l) => [
       l.servicer,
       l.loanId,

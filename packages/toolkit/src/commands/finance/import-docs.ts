@@ -58,6 +58,7 @@ const ReplySchema = z.object({
 const RefusalSchema = z.object({ error: z.object({ message: z.string() }) });
 
 type ImportDocsDeps = {
+  /** Used unless `--url` names another. */
   readonly baseUrl: string;
   readonly fetchFn: (url: string, init: RequestInit) => Promise<Response>;
   readonly out: (line: string) => void;
@@ -238,9 +239,10 @@ export async function runImportDocsCommand(
   const files = found.files.filter((document) => !isDerived(document));
   if (files.length === 0) throw new Error(`No documents to import in ${dir}`);
 
+  const baseUrl = (values.url ?? deps.baseUrl).replace(/\/+$/u, "");
   const outcomes: Outcome[] = [];
   for (const document of files) {
-    outcomes.push(await importOne(deps, document, dryRun));
+    outcomes.push(await importOne({ ...deps, baseUrl }, document, dryRun));
   }
 
   const ignored = {
@@ -269,11 +271,9 @@ export async function handleImportDocsCommand(
   args: readonly string[],
   defaultUrl: string,
 ): Promise<number> {
-  const urlAt = args.indexOf("--url");
-  const baseUrl = (urlAt === -1 ? undefined : args[urlAt + 1]) ?? defaultUrl;
   try {
     const complete = await runImportDocsCommand(args, {
-      baseUrl: baseUrl.replace(/\/+$/u, ""),
+      baseUrl: defaultUrl,
       fetchFn: (url, init) => globalThis.fetch(url, init),
       out: (line) => {
         console.log(line);

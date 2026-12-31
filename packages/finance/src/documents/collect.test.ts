@@ -122,3 +122,48 @@ test("a Venmo payment names who was paid", () => {
     { proposedMerchant: "Venmo — Sam Sample", emailRefIds: [] },
   ]);
 });
+
+test("two equal fill-ups on one day are two receipts, copies are not", () => {
+  const fuel = (transaction: string) =>
+    stored(
+      "costco",
+      pdf([
+        "Date: 04/03/30",
+        "Pump Gallons Price",
+        "Total Sale $40.00",
+        `TranID# ${transaction}`,
+      ]),
+    );
+  const orderFile = stored(
+    "costco",
+    textFile(
+      JSON.stringify({
+        orders: [
+          {
+            orderId: "2030-04-03_Example_Fuel_40.00",
+            date: "2030-04-03",
+            total: 40,
+            items: [{ title: "Fuel", price: 40 }],
+            source: "warehouse",
+          },
+        ],
+      }),
+    ),
+  );
+  const fillUps = [
+    tx("Costco Gas", "2030-04-03", -4000n),
+    tx("Costco Gas", "2030-04-04", -4000n),
+    tx("Costco Gas", "2030-04-05", -4000n),
+  ];
+  const evidence = collectDocumentEvidence(fillUps, [
+    orderFile,
+    fuel("100000000001"),
+    fuel("100000000001"),
+    fuel("100000000002"),
+  ]);
+  expect(evidence).toHaveLength(2);
+  expect(new Set(evidence.map((found) => found.documentTitle))).toEqual(
+    new Set(["Costco Receipt #100000000001", "Costco Receipt #100000000002"]),
+  );
+  expect(collectDocumentEvidence(fillUps, [orderFile])).toHaveLength(1);
+});
