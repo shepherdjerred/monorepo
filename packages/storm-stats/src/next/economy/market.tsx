@@ -57,7 +57,15 @@ const COLUMNS: readonly DataColumn<Item>[] = [
     key: "item",
     header: "Item",
     rowHeader: true,
-    cell: (item) => <ItemLink id={item.material} />,
+    cell: (item) => (
+      <>
+        <ItemLink id={item.material} />
+        <span className="economyItemMore stormMuted">
+          {formatInt(item.bought)} bought, {formatInt(item.sold)} sold,{" "}
+          {formatCount(item.quantity, "item")}
+        </span>
+      </>
+    ),
   },
   number("trades", "Trades", (item) => formatInt(item.trades)),
   {
@@ -101,14 +109,16 @@ function ItemTable({ items }: { readonly items: readonly Item[] }): ReactNode {
           }}
         />
       </div>
-      <DataTable
-        caption="Items traded in shops"
-        columns={COLUMNS}
-        rows={all ? sorted : sorted.slice(0, FIRST_ITEMS)}
-        rowKey={(item) => item.material}
-        sort={sort}
-        onSort={setSort}
-      />
+      <div className="economyMarket">
+        <DataTable
+          caption="Items traded in shops"
+          columns={COLUMNS}
+          rows={all ? sorted : sorted.slice(0, FIRST_ITEMS)}
+          rowKey={(item) => item.material}
+          sort={sort}
+          onSort={setSort}
+        />
+      </div>
       {items.length > FIRST_ITEMS ? (
         <p>
           <button

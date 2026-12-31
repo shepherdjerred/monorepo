@@ -26,6 +26,18 @@ async function answer(path: string, fill: (db: Database) => void) {
   return body;
 }
 
+test("the range runs to yesterday even when the last days were quiet", async () => {
+  const body = EconomyFlowsResponseSchema.parse(
+    await answer(ECONOMY_FLOWS_API_PATH, (db) => {
+      db.run("DELETE FROM economy_daily_flows");
+      db.run(
+        "INSERT INTO economy_daily_flows VALUES ('2026-12-20', 'quest:a', 5, 0, 5)",
+      );
+    }),
+  );
+  expect(body.days).toEqual({ first: "2026-12-20", last: "2026-12-30" });
+});
+
 test.each([
   ["starting-balance", "gifts"],
   ["Skill milestone: mining:10", "skills"],

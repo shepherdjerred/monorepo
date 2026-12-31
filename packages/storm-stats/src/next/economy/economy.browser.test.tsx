@@ -53,6 +53,20 @@ test("a section's address shows that section alone, at phone width", async () =>
   await expectAccessible();
 });
 
+test("on a phone the item table needs no sideways scrolling", async () => {
+  await page.viewport(390, 844);
+  await openSite("/economy#market", { answers: ANSWERS });
+  await expect
+    .element(page.getByRole("columnheader", { name: "Crystals" }))
+    .toBeVisible();
+  const scroller = document.querySelector(".stormTableScroll");
+  expect(scroller?.scrollWidth).toBeLessThanOrEqual(scroller?.clientWidth ?? 0);
+  await expect
+    .element(page.getByText("17 bought, 1 sold, 80 items"))
+    .toBeVisible();
+  await expectAccessible();
+});
+
 test("panels without data are left out", async () => {
   await openSite("/economy", {
     answers: {

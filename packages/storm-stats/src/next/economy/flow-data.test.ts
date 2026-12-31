@@ -38,6 +38,22 @@ test("a range ends at the last day and fills quiet days", () => {
   expect(totals(flows)).toEqual({ earned: 2, spent: 9045 });
 });
 
+test("days without crystals moving are zeros, up to the last day", () => {
+  const quiet: EconomyFlowsResponse = {
+    days: { first: "2026-12-01", last: "2026-12-14" },
+    flows: DATA.flows,
+  };
+  const { days, flows } = inRange(quiet, "7");
+  expect([days[0], days.at(-1)]).toEqual(["2026-12-08", "2026-12-14"]);
+  const spent = columnSeries(days, flows, "other").find(
+    (series) => series.direction === "down",
+  );
+  expect(spent?.points.map((point) => point.value)).toEqual([
+    0, 30, 0, 0, 0, 0, 0,
+  ]);
+  expect(inRange(quiet, "all").days).toHaveLength(14);
+});
+
 test("everything leaves the rebalance out of the columns", () => {
   const { days, flows } = inRange(DATA, "all");
   const names = columnSeries(days, flows, "all").map(

@@ -36,7 +36,7 @@ const CountSchema = z.number().int().nonnegative();
 const DaySchema = z.iso.date();
 
 export const EconomyFlowsResponseSchema = z.strictObject({
-  /** The first and last whole day on record, or null before there is one. */
+  /** The first day on record through yesterday, or null before any record. */
   days: z.strictObject({ first: DaySchema, last: DaySchema }).nullable(),
   /** A day and category without a row had nothing earned or spent. */
   flows: z.array(

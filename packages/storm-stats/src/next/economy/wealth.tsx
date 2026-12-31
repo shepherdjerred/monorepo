@@ -21,7 +21,7 @@ const PARTS = [
   { key: "secondToTenth", label: "2nd to 10th" },
   { key: "eleventhToThirtieth", label: "11th to 30th" },
   { key: "everyoneElse", label: "Everyone else" },
-  { key: "away", label: "Players who haven't been back" },
+  { key: "away", label: "Haven't played since Nov 25" },
 ] as const;
 
 function Shares({ data }: { readonly data: EconomyWealthResponse }): ReactNode {

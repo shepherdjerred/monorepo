@@ -22,7 +22,7 @@ const PartKeySchema = z.enum([
 type PartKey = z.infer<typeof PartKeySchema>;
 
 const PARTS = {
-  teleports: { name: "Teleports", color: "pink" },
+  teleports: { name: "Teleports", color: "teal" },
   "plot-rent": { name: "Plot rent", color: "gold" },
   "town-fees": { name: "Town fees", color: "green" },
   locks: { name: "Locks", color: "purple" },
@@ -47,15 +47,15 @@ type GroupKey = z.infer<typeof GroupKeySchema>;
 
 const GROUPS = {
   gifts: { name: "New player gifts", color: "slate" },
-  skills: { name: "Skill milestones", color: "green" },
+  skills: { name: "Skill milestones", color: "pink" },
   staff: { name: "Staff grants", color: "grey" },
   quests: { name: "Quests", color: "gold" },
   events: { name: "Events", color: "red" },
-  shops: { name: "Shops", color: "teal" },
+  shops: { name: "Shops", color: "green" },
   arena: { name: "Mob arena", color: "orange" },
   snd: { name: "Search and Destroy", color: "purple" },
   tracks: { name: "Tracks", color: "blue" },
-  other: { name: "Travel, plots, other", color: "pink" },
+  other: { name: "Travel, plots, other", color: "teal" },
   rebalance: { name: "Rebalance", color: "grey" },
 } as const satisfies Record<GroupKey, Category>;
 
