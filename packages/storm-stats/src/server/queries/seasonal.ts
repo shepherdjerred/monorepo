@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { hasPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import type { SeasonalOverviewResponse } from "@shepherdjerred/storm-stats/shared/seasonal-contracts.ts";
 import {
   parseSeasonalActiveEventsJson,
@@ -45,10 +46,12 @@ export function querySeasonalOverview(
         ...event,
         activities: event.activities.map((activity) => ({
           ...activity,
-          leaders: activity.leaders.map((leader) => ({
-            ...leader,
-            skinHash: skinHashOf(leader.uuid),
-          })),
+          leaders: activity.leaders
+            .filter((leader) => hasPlayerName(leader.name))
+            .map((leader) => ({
+              ...leader,
+              skinHash: skinHashOf(leader.uuid),
+            })),
         })),
       })),
       upcomingEvents,

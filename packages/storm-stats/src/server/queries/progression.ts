@@ -3,15 +3,16 @@ import {
   STORM_SKILLS,
   STORM_TRACKS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import type {
-  ProgressionOverviewResponse,
-  VanillaLeaderEntry,
-} from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
-import { UNKNOWN_PLAYER_NAME } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import type { ProgressionOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import {
+  UNKNOWN_PLAYER_NAME,
+  hasPlayerName,
+} from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { ADVANCEMENT_TABS } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import {
   queryRecentAdvancements,
   queryShardAnalytics,
+  topVanillaEntries,
 } from "./progression-events.ts";
 import {
   parseNumberRecordJson,
@@ -80,7 +81,7 @@ function buildSkillsByCategory(
     for (const skill of STORM_SKILLS) {
       const level = skills[skill] ?? 0;
       const xp = skillXp[skill] ?? 0;
-      if (level > 0 || xp > 0) {
+      if ((level > 0 || xp > 0) && hasPlayerName(g.player_name)) {
         result[skill]?.push({
           uuid: g.player_uuid,
           name: g.player_name,
@@ -172,7 +173,7 @@ function buildTrackAnalytics(
       track,
       ...agg,
     })),
-    trackMasters: masters.slice(0, 20),
+    trackMasters: masters.filter((m) => hasPlayerName(m.name)).slice(0, 20),
   };
 }
 
@@ -204,23 +205,6 @@ function buildTopSpells(
       (a, b) => b.totalCasts - a.totalCasts || a.spell.localeCompare(b.spell),
     )
     .slice(0, 32);
-}
-
-function topVanillaEntries(
-  rows: readonly NamedVanilla[],
-  selector: (row: PlayerVanillaStatsRow) => number,
-  skinHashOf: SkinHashLookup,
-): VanillaLeaderEntry[] {
-  return rows
-    .map((entry) => ({
-      uuid: entry.uuid,
-      name: entry.name,
-      skinHash: skinHashOf(entry.uuid),
-      value: selector(entry.row),
-    }))
-    .filter((entry) => entry.value > 0)
-    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
-    .slice(0, 15);
 }
 
 export function queryProgressionOverview(
@@ -290,7 +274,7 @@ export function queryProgressionOverview(
       totalCount:
         p.row.advancements_storm_count + p.row.advancements_vanilla_count,
     }))
-    .filter((p) => p.totalCount > 0)
+    .filter((p) => p.totalCount > 0 && hasPlayerName(p.name))
     .sort(
       (a, b) =>
         b.totalCount - a.totalCount ||
@@ -300,7 +284,7 @@ export function queryProgressionOverview(
     .slice(0, 25);
 
   const topSpellcasters = namedProgs
-    .filter((p) => p.row.spell_casts_total > 0)
+    .filter((p) => p.row.spell_casts_total > 0 && hasPlayerName(p.name))
     .map((p) => ({
       uuid: p.uuid,
       name: p.name,
@@ -331,7 +315,10 @@ export function queryProgressionOverview(
         weeklyBounties: prog?.weekly_bounties_completed ?? 0,
       };
     })
-    .filter((q) => q.questsCompleted > 0 || q.questPoints > 0)
+    .filter(
+      (q) =>
+        (q.questsCompleted > 0 || q.questPoints > 0) && hasPlayerName(q.name),
+    )
     .sort(
       (a, b) =>
         b.questPoints - a.questPoints ||

@@ -1,17 +1,20 @@
 import type { Database } from "bun:sqlite";
+import { hasPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import type { TownSummarySnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import type {
-  BossSlayerRow,
   GameplayOverviewResponse,
   MobCombatRow,
   PvpLeaderRow,
   PvpOverviewResponse,
-  SurvivalStreakRow,
   WeaponStat,
 } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { loadTownsDirectory } from "./economy.ts";
 import { toCombatFeedRow, type RawCombatRow } from "./players.ts";
-import { queryHighestMobKills } from "./highest-mob-kills.ts";
+import {
+  queryBossSlayers,
+  queryHighestMobKills,
+  querySurvivalStreaks,
+} from "./highest-mob-kills.ts";
 import { loadSkinHashLookup } from "./skin-hashes.ts";
 import {
   parseNumberRecordJson,
@@ -19,74 +22,8 @@ import {
 } from "@shepherdjerred/storm-stats/server/schema.ts";
 import {
   computeKdr,
-  round2,
   safePercent,
 } from "@shepherdjerred/storm-stats/server/time.ts";
-
-const TICKS_PER_HOUR = 72_000;
-
-function queryBossSlayers(db: Database): BossSlayerRow[] {
-  const rows = db
-    .query<{ uuid: string; name: string; bosses_slain_json: string }, []>(
-      `SELECT p.uuid, p.name, v.bosses_slain_json
-       FROM player_vanilla_stats v
-       JOIN players p ON p.uuid = v.player_uuid`,
-    )
-    .all();
-
-  const skinHashOf = loadSkinHashLookup(db);
-  const out: BossSlayerRow[] = [];
-  for (const r of rows) {
-    const map = parseNumberRecordJson(r.bosses_slain_json);
-    const enderDragon = map["ender_dragon"] ?? map["ENDER_DRAGON"] ?? 0;
-    const wither = map["wither"] ?? map["WITHER"] ?? 0;
-    const warden = map["warden"] ?? map["WARDEN"] ?? 0;
-    const elderGuardian = map["elder_guardian"] ?? map["ELDER_GUARDIAN"] ?? 0;
-    const totalBosses = enderDragon + wither + warden + elderGuardian;
-    if (totalBosses > 0) {
-      out.push({
-        uuid: r.uuid,
-        name: r.name,
-        skinHash: skinHashOf(r.uuid),
-        enderDragon,
-        wither,
-        warden,
-        elderGuardian,
-        totalBosses,
-      });
-    }
-  }
-
-  out.sort(
-    (a, b) =>
-      b.totalBosses - a.totalBosses ||
-      b.enderDragon - a.enderDragon ||
-      a.name.localeCompare(b.name),
-  );
-  return out.slice(0, 20);
-}
-
-function querySurvivalStreaks(db: Database): SurvivalStreakRow[] {
-  const rows = db
-    .query<{ uuid: string; name: string; time_since_death_ticks: number }, []>(
-      `SELECT p.uuid, p.name, v.time_since_death_ticks
-       FROM player_vanilla_stats v
-       JOIN players p ON p.uuid = v.player_uuid
-       WHERE v.time_since_death_ticks > 0
-       ORDER BY v.time_since_death_ticks DESC, p.name ASC
-       LIMIT 20`,
-    )
-    .all();
-
-  const skinHashOf = loadSkinHashLookup(db);
-  return rows.map((r) => ({
-    uuid: r.uuid,
-    name: r.name,
-    skinHash: skinHashOf(r.uuid),
-    timeSinceDeathTicks: r.time_since_death_ticks,
-    hoursSurvived: round2(r.time_since_death_ticks / TICKS_PER_HOUR),
-  }));
-}
 
 export function queryPvpOverview(
   db: Database,
@@ -218,10 +155,11 @@ export function queryPvpOverview(
       `SELECT uuid, name, pvp_kills, pvp_deaths, mob_kills
        FROM players
        WHERE pvp_kills > 0 OR pvp_deaths > 0 OR mob_kills > 0
-       ORDER BY pvp_kills DESC, mob_kills DESC, name ASC
-       LIMIT 25`,
+       ORDER BY pvp_kills DESC, mob_kills DESC, name ASC`,
     )
-    .all();
+    .all()
+    .filter((row) => hasPlayerName(row.name))
+    .slice(0, 25);
 
   const skinHashOf = loadSkinHashLookup(db);
   const topWarriors: PvpLeaderRow[] = warriorRows.map((r) => ({
@@ -275,7 +213,8 @@ export function queryGameplayOverview(
     .all();
 
   const skinHashOf = loadSkinHashLookup(db);
-  const economyTop: GameplayOverviewResponse["economyTop"] = [...gameplayRows]
+  const rankedRows = gameplayRows.filter((r) => hasPlayerName(r.player_name));
+  const economyTop: GameplayOverviewResponse["economyTop"] = [...rankedRows]
     .sort(
       (a, b) =>
         b.crystals - a.crystals || a.player_name.localeCompare(b.player_name),
@@ -322,7 +261,7 @@ export function queryGameplayOverview(
       .sort((a, b) => b.members - a.members || a.name.localeCompare(b.name));
   }
 
-  const skillsTop = [...gameplayRows]
+  const skillsTop = [...rankedRows]
     .sort(
       (a, b) =>
         b.power_level - a.power_level ||
@@ -339,7 +278,7 @@ export function queryGameplayOverview(
       topSkillLevel: r.top_skill_level,
     }));
 
-  const rwfTop = gameplayRows
+  const rwfTop = rankedRows
     .filter((r) => r.rwf_matches > 0)
     .sort(
       (a, b) =>
@@ -367,7 +306,7 @@ export function queryGameplayOverview(
     skinHash: string | null;
     bestWave: number;
   }[] = [];
-  for (const r of gameplayRows) {
+  for (const r of rankedRows) {
     const waves = parseNumberRecordJson(r.arena_waves_json);
     for (const [arena, bestWave] of Object.entries(waves)) {
       if (bestWave > 0) {
@@ -388,7 +327,7 @@ export function queryGameplayOverview(
       a.name.localeCompare(b.name),
   );
 
-  const questsTop = gameplayRows
+  const questsTop = rankedRows
     .filter((r) => r.quests_completed > 0)
     .sort(
       (a, b) =>

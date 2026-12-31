@@ -26,7 +26,7 @@ import {
   parsePlayerHomeKind,
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
 import { recentSessionSummaries } from "./players/session-summaries.ts";
-import { excludeAnalyticsUuids } from "@shepherdjerred/storm-stats/server/hygiene.ts";
+import { listablePlayers } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import { buildPlayerCalendar365d } from "./activity.ts";
 import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
 import {
@@ -200,7 +200,7 @@ export function loadAllDirectoryRows(
     domainStatsByUuid,
     viewer,
   };
-  const visible = viewer === "staff" ? rows : excludeAnalyticsUuids(rows);
+  const visible = listablePlayers(rows, viewer);
   return visible.map((row) => buildPlayerDirectoryRow(row, ctx));
 }
 

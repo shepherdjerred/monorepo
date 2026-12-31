@@ -1,3 +1,5 @@
+import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { hasPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import type { Database } from "bun:sqlite";
 
 /**
@@ -66,6 +68,18 @@ export function excludeAnalyticsUuids<T extends { readonly uuid: string }>(
   items: readonly T[],
 ): T[] {
   return items.filter((item) => !isAnalyticsExcludedUuid(item.uuid));
+}
+
+/**
+ * The directory rows a viewer may list. Staff see everyone; the public sees
+ * named humans, filtered before sorting and paging so positions have no gaps.
+ */
+export function listablePlayers<
+  T extends { readonly uuid: string; readonly name: string },
+>(rows: T[], viewer: ViewerRole): T[] {
+  return viewer === "staff"
+    ? rows
+    : excludeAnalyticsUuids(rows).filter((row) => hasPlayerName(row.name));
 }
 
 /** Excludes the shared analytics exclusion from player-keyed maps before computing audience summaries. */

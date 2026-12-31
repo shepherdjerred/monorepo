@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { hasPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { loadEconomyHistory, publicFlows } from "./economy-history.ts";
 import type { CreativePlotView } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
@@ -130,10 +131,9 @@ function loadShopMarket(
     totalTrades: row.total_trades,
     totalVolume: row.total_volume,
     topItems: parseShopItemsJson(row.top_items_json),
-    topMerchants: parseShopMerchantsJson(row.top_merchants_json).map((m) => ({
-      ...m,
-      skinHash: skinHashOf(m.uuid),
-    })),
+    topMerchants: parseShopMerchantsJson(row.top_merchants_json)
+      .filter((m) => hasPlayerName(m.name))
+      .map((m) => ({ ...m, skinHash: skinHashOf(m.uuid) })),
   };
 }
 
@@ -171,7 +171,8 @@ export function queryEconomyOverview(
     )
     .all();
 
-  const baltop = [...gameplayRows]
+  const baltop = gameplayRows
+    .filter((r) => hasPlayerName(r.player_name))
     .sort(
       (a, b) =>
         b.crystals - a.crystals ||

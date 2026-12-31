@@ -1,9 +1,11 @@
 import type { Database } from "bun:sqlite";
+import { hasPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import {
   highestColosseumWave,
   pageLeaderboard,
   queryRwfRecentMatches,
+  toRwfLeaderRow,
 } from "./minigames-pages.ts";
 import type { MinigamesOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
@@ -13,7 +15,7 @@ import {
   type RwfMapSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import { loadServerState } from "@shepherdjerred/storm-stats/server/player-activity.ts";
-import { loadSkinHashLookup, type SkinHashLookup } from "./skin-hashes.ts";
+import { loadSkinHashLookup } from "./skin-hashes.ts";
 import {
   parseNumberRecordJson,
   type PlayerGameplayRow,
@@ -75,54 +77,6 @@ function queryRwfKits(db: Database): MinigamesOverviewResponse["rwfKits"] {
   }));
 }
 
-const ZERO_RWF_DETAIL: Omit<PlayerRwfDetailRow, "player_uuid" | "captured_at"> =
-  {
-    assists: 0,
-    suicides: 0,
-    win_streak: 0,
-    best_win_streak: 0,
-    best_killstreak: 0,
-    time_ms: 0,
-    steaks: 0,
-    arms: 0,
-    defuses: 0,
-    explosions: 0,
-    damage_dealt: 0,
-    shots_fired: 0,
-    shots_hit: 0,
-    kits_owned: 0,
-  };
-
-function toRwfLeaderRow(
-  g: PlayerGameplayRow,
-  detail: PlayerRwfDetailRow | undefined,
-  skinHashOf: SkinHashLookup,
-): MinigamesOverviewResponse["rwfLeaders"][number] {
-  const d = detail ?? ZERO_RWF_DETAIL;
-  return {
-    uuid: g.player_uuid,
-    name: g.player_name,
-    skinHash: skinHashOf(g.player_uuid),
-    matches: g.rwf_matches,
-    wins: g.rwf_wins,
-    losses: g.rwf_losses,
-    winRate: safePercent(g.rwf_wins, g.rwf_matches),
-    kills: g.rwf_kills,
-    assists: d.assists,
-    deaths: g.rwf_deaths,
-    kdr: computeKdr(g.rwf_kills, g.rwf_deaths),
-    winStreak: d.win_streak,
-    bestWinStreak: d.best_win_streak,
-    bestKillstreak: d.best_killstreak,
-    arms: d.arms,
-    defuses: d.defuses,
-    explosions: d.explosions,
-    damageDealt: d.damage_dealt,
-    accuracyPercent: safePercent(d.shots_hit, d.shots_fired),
-    kitsOwned: d.kits_owned,
-  };
-}
-
 function queryRwfSection(
   db: Database,
   gameplayRows: readonly PlayerGameplayRow[],
@@ -145,6 +99,7 @@ function queryRwfSection(
   const skinHashOf = loadSkinHashLookup(db);
   const rwfPlayers = gameplayRows.filter((r) => r.rwf_matches > 0);
   const rwfLeaders = rwfPlayers
+    .filter((g) => hasPlayerName(g.player_name))
     .map((g) => toRwfLeaderRow(g, detailByUuid.get(g.player_uuid), skinHashOf))
     .sort(
       (a, b) =>
@@ -261,7 +216,8 @@ function queryArenaSection(
       }
     }
   }
-  arenaLeaders.sort(
+  const namedLeaders = arenaLeaders.filter((r) => hasPlayerName(r.name));
+  namedLeaders.sort(
     (a, b) =>
       b.bestWave - a.bestWave ||
       b.victories - a.victories ||
@@ -343,7 +299,7 @@ function queryArenaSection(
       totalVaultsClaimed: Math.max(detailVaults, runVaults),
       activeRuns,
     },
-    arenaLeaders,
+    arenaLeaders: namedLeaders,
     arenaRecentRuns: runRows.map((r) => ({
       runId: r.run_id,
       arenaId: r.arena_id,
@@ -355,15 +311,17 @@ function queryArenaSection(
       ominousTier: r.ominous_tier,
       playerCount: r.player_count,
     })),
-    survivalArenaLeaders: survivalRows.map((r) => ({
-      arenaId: r.arena_id,
-      uuid: r.player_uuid,
-      name: r.name,
-      skinHash: skinHashOf(r.player_uuid),
-      runs: r.runs,
-      xp: r.xp,
-      bestEvent: r.best_event,
-    })),
+    survivalArenaLeaders: survivalRows
+      .filter((r) => hasPlayerName(r.name))
+      .map((r) => ({
+        arenaId: r.arena_id,
+        uuid: r.player_uuid,
+        name: r.name,
+        skinHash: skinHashOf(r.player_uuid),
+        runs: r.runs,
+        xp: r.xp,
+        bestEvent: r.best_event,
+      })),
   };
 }
 
