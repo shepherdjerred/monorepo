@@ -4,10 +4,8 @@
  */
 import { z } from "zod";
 import {
-  GameModeSchema,
   PlayerUuidSchema,
   STORM_TRACKS,
-  WorldBucketSchema,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 
 /** An arena's section of the Games page; an arena without one gets the page. */
@@ -40,8 +38,6 @@ export const OverviewNowResponseSchema = z.strictObject({
   online: z
     .array(
       OverviewPlayerSchema.extend({
-        world: WorldBucketSchema,
-        mode: GameModeSchema,
         away: z.boolean(),
         pingMs: CountSchema.nullable(),
         /** How long they have been on. */

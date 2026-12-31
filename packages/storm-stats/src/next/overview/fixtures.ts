@@ -24,16 +24,12 @@ export const now: OverviewNowResponse = {
   online: [
     {
       ...alex,
-      world: "frontier",
-      mode: "survival",
       away: false,
       pingMs: 42,
       minutes: 126,
     },
     {
       ...robin,
-      world: "world_the_end",
-      mode: "survival",
       away: true,
       pingMs: null,
       minutes: 2,

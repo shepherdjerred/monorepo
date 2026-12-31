@@ -7,9 +7,7 @@ import {
   formatCalendarDayLabel,
   formatDurationMs,
   formatInt,
-  formatModeLabel,
   formatPing,
-  formatWorldLabel,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { Head, Name, Row } from "./parts.tsx";
 
@@ -41,10 +39,10 @@ export function OnlineNow({
               key={player.uuid}
               lead={<Head player={player} />}
               title={<Name player={player} />}
-              detail={`${formatWorldLabel(player.world)}${player.away ? " · away" : ""}`}
+              detail={player.away ? "Away" : undefined}
               end={
                 <Tooltip
-                  content={`${formatModeLabel(player.mode)}, ping ${player.pingMs === null ? "unknown" : formatPing(player.pingMs)}`}
+                  content={`Ping ${player.pingMs === null ? "unknown" : formatPing(player.pingMs)}`}
                 >
                   <button type="button" className="overviewTime">
                     {formatDurationMs(player.minutes * 60_000)}

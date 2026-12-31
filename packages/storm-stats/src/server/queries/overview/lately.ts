@@ -4,6 +4,7 @@ import { loadTownsDirectory } from "@shepherdjerred/storm-stats/server/queries/e
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { daysAgo } from "./days.ts";
 import { loadArenaRuns, loadForges, runTeam } from "./events-log.ts";
+import { revealsPlace } from "./places.ts";
 import { playerLookup } from "./people.ts";
 
 const LISTED = 5;
@@ -74,17 +75,25 @@ function founded(db: Database, since: string): Dated[] {
   });
 }
 
-/** The server's own advancements. Vanilla ones can name where someone went. */
+/**
+ * The server's own advancements, without those that say where someone went.
+ * Vanilla ones can too, so none of those is listed.
+ */
 function earned(db: Database, since: string): Dated[] {
   const playerOf = playerLookup(db);
   return db
-    .query<{ id: string; at: string; uuid: string; title: string }, [string]>(
-      `SELECT event_id AS id, occurred_at AS at, player_uuid AS uuid, title
+    .query<
+      { id: string; at: string; uuid: string; key: string; title: string },
+      [string]
+    >(
+      `SELECT event_id AS id, occurred_at AS at, player_uuid AS uuid,
+              advancement_key AS key, title
        FROM advancement_events
        WHERE namespace = 'thestorm' AND occurred_at >= ?
        ORDER BY occurred_at DESC, event_id`,
     )
     .all(since)
+    .filter(({ key }) => !revealsPlace(key))
     .flatMap(({ id, at, uuid, title }) => {
       const player = playerOf(uuid);
       if (player === null) return [];

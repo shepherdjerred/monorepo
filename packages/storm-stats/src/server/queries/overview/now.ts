@@ -50,8 +50,6 @@ export function loadOverviewNow(db: Database, now: Date): OverviewNowResponse {
           uuid: player.uuid,
           name: player.name,
           skinHash: skinHashOf(player.uuid),
-          world: player.world,
-          mode: player.mode,
           away: player.afk,
           pingMs: player.pingMs,
           minutes: Math.max(

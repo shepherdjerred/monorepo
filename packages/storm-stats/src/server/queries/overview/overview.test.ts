@@ -113,6 +113,15 @@ test("online is unknown without a fresh report, and hides the unnamed", async ()
   expect(fresh.online?.map(({ name, minutes }) => [name, minutes])).toEqual([
     ["Alice", 60],
   ]);
+  // Where someone is stays out of anything that names them.
+  expect(Object.keys(fresh.online?.[0] ?? {}).toSorted()).toEqual([
+    "away",
+    "minutes",
+    "name",
+    "pingMs",
+    "skinHash",
+    "uuid",
+  ]);
 });
 
 /** A December event with one hunt, led by someone who has left. */
@@ -262,6 +271,13 @@ test("lately is newest first, without places or vanilla advancements", async () 
              'Alice', 'k', ?, 'a_survival', ?)`,
           [id, alice, namespace, title],
         );
+      // Newer than the rest, but it says where Alice went.
+      db.run(
+        `INSERT INTO advancement_events VALUES ('c', '2026-12-30T21:00:00.000Z',
+           ?, 'Alice', 'thestorm:a_survival/worlds/frontier', 'thestorm',
+           'a_survival', 'Frontier')`,
+        [alice],
+      );
     }),
   );
   expect(body.items.map(({ kind, day }) => [kind, day])).toEqual([
