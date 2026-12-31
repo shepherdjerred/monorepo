@@ -4,6 +4,7 @@ import {
   EARLIER_RANKED_SPLIT_ID,
   getCurrentRankedSplit,
   rankedSplitForTimestamp,
+  rankResetBetween,
 } from "#src/seasons.ts";
 import {
   rankToChartPoints,
@@ -71,6 +72,8 @@ export type RankHistoryObservation = {
   puuid: LeaguePuuid;
   queue: RankedQueueType;
   at: Date;
+  /** When the rank was read, if that was later than `at`. */
+  capturedAt?: Date;
   rank: Rank;
   rankBefore?: Rank;
   kind: RankHistoryPointKind;
@@ -103,6 +106,12 @@ export function buildPlayerRankHistory(input: {
         `Rank history observation referenced unrequested PUUID ${observation.puuid}`,
       );
     }
+    // Servers start a new year's ladder hours apart, so a rank read while they
+    // change over could be last year's in the new season, or the new season's
+    // first rank as last year's final one. It is left out of both. So is a game
+    // from before the reset whose rank was read after it.
+    const { at, capturedAt = at } = observation;
+    if (rankResetBetween(at, capturedAt, false)) continue;
     const split = rankedSplitForTimestamp(observation.at);
     const queue = byQueue[observation.queue];
     if (split.id === current.id) {

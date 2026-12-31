@@ -4,7 +4,11 @@ import {
   type Rank,
   type RankedQueueType,
 } from "@scout-for-lol/data";
-import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  prisma,
+  type Db,
+  type ExtendedPrismaClient,
+} from "#src/database/index.ts";
 import {
   rankChanges,
   type RankHistoryRecord,
@@ -38,7 +42,7 @@ export async function loadLpChanges(
     from: Date;
     to?: Date;
   },
-  prismaClient: ExtendedPrismaClient = prisma,
+  prismaClient: Pick<Db, "$queryRaw"> = prisma,
 ): Promise<RecordedLpChange[]> {
   if (input.puuids.length === 0) return [];
   const from = input.from.toISOString();

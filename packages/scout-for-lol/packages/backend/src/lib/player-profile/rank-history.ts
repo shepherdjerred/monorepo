@@ -80,6 +80,7 @@ function matchObservations(
       puuid: row.puuid,
       queue,
       at,
+      capturedAt: row.capturedAt,
       rank,
       kind: "game",
       ...(rankBefore === undefined ? {} : { rankBefore }),

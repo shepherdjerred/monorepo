@@ -221,6 +221,62 @@ describe("buildPlayerRankHistory", () => {
   });
 });
 
+function played(at: string, observed: Rank, readAt = at) {
+  return {
+    puuid: MAIN,
+    kind: "game" as const,
+    queue: "solo" as const,
+    at: new Date(at),
+    capturedAt: new Date(readAt),
+    rank: observed,
+  };
+}
+
+function acrossTheReset(firstNewRankAt: string, capturedAt: string) {
+  const { solo } = buildPlayerRankHistory({
+    now: new Date("2027-01-09T12:00Z"),
+    accounts: ACCOUNTS.slice(0, 1),
+    observations: [
+      played("2027-01-05T12:00Z", rank("emerald", 2, 40)),
+      played(firstNewRankAt, rank("iron", 4, 0), capturedAt),
+      played("2027-01-08T12:00Z", rank("iron", 2, 10)),
+    ],
+  }).queues;
+  return {
+    lastYear: solo.previous[0],
+    thisYear: solo.series[0]?.points.map((point) => point.rank),
+  };
+}
+
+describe("a new year's rank reset", () => {
+  // Oceania reopens at 01:00 UTC on January 7 and the season starts at 08:00.
+  test.each([
+    [
+      "on a server that reopens before the season starts",
+      "2027-01-07T05:00Z",
+      "2027-01-07T05:01Z",
+    ],
+    [
+      "while other servers are still to reopen",
+      "2027-01-07T09:00Z",
+      "2027-01-07T09:01Z",
+    ],
+    [
+      "read late, for a game from before it",
+      "2027-01-06T10:00Z",
+      "2027-01-08T10:00Z",
+    ],
+  ])(
+    "a first new rank %s is not last year's final one",
+    (_name, at, capturedAt) => {
+      const emerald = rank("emerald", 2, 40);
+      const { lastYear, thisYear } = acrossTheReset(at, capturedAt);
+      expect(lastYear).toMatchObject({ peak: emerald, last: emerald });
+      expect(thisYear).toEqual([rank("iron", 2, 10)]);
+    },
+  );
+});
+
 describe("rank history point kinds", () => {
   test("marks a point with no game behind it as a snapshot", () => {
     const history = buildPlayerRankHistory({
