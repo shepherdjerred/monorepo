@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { Context } from "@temporalio/activity";
 import { withActivityHeartbeat } from "#activities/activity-heartbeat.ts";
-import { stormMapPicturesEnabled } from "#config/storm-map-pictures.ts";
+import {
+  stormMapPicturesEnabled,
+  stormStatsIngestEnv,
+} from "#config/storm-map-pictures.ts";
 import {
   BLOCKS_PER_PIXEL,
   LiveMap,
@@ -290,7 +293,11 @@ export const stormMapPicturesActivities = {
       ({ signal, onProgress }) =>
         drawStormMapPictures({
           enabled: () => stormMapPicturesEnabled(),
-          store: stormStatsPictures({ env: Bun.env, fetchFn: fetch, signal }),
+          store: stormStatsPictures({
+            env: stormStatsIngestEnv(),
+            fetchFn: fetch,
+            signal,
+          }),
           fetchFn: fetch,
           signal,
           now: () => new Date(),

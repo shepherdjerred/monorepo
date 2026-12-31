@@ -40,3 +40,11 @@ export async function stormMapPicturesEnabled(
   const enabled = await resolver.get("enabled");
   return flags.available && enabled.value;
 }
+
+/** The bootstrap address and credential for Storm Stats' internal listener. */
+export function stormStatsIngestEnv() {
+  return {
+    STORM_STATS_INGEST_URL: Bun.env["STORM_STATS_INGEST_URL"],
+    STORM_STATS_INGEST_TOKEN: Bun.env["STORM_STATS_INGEST_TOKEN"],
+  };
+}
