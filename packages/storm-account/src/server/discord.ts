@@ -38,29 +38,6 @@ export type DiscordUser = {
   username: string;
 };
 
-/** Sign-ins sent to Discord at once, and how many more it allows each second. */
-const BURST = 30;
-const PER_SECOND = 1;
-
-/**
- * Bounds how fast strangers can make this server call Discord, which would
- * otherwise block everyone's sign-in for a while. It is shared by all visitors,
- * so a flood can still make others wait.
- */
-export class Throttle {
-  #left = BURST;
-  #at = 0;
-
-  take(now: number): boolean {
-    const refill = Math.max(0, now - this.#at) * PER_SECOND;
-    this.#left = Math.min(BURST, this.#left + refill);
-    this.#at = Math.max(this.#at, now);
-    if (this.#left < 1) return false;
-    this.#left--;
-    return true;
-  }
-}
-
 type Request = (url: string, init: RequestInit) => Promise<Response>;
 
 /** Discord's OAuth2 code grant with PKCE. It keeps no token after `userFor`. */

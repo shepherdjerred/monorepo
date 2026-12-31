@@ -51,11 +51,14 @@ export type AttachResult =
   | "nothing-pending"
   | "proof-refused"
   /** It is neither this account's nor what the change adds. */
-  | "wrong-identity";
+  | "wrong-identity"
+  /** The change already has a proof of someone else. It must start again. */
+  | "different-identity";
 
 export type ConfirmResult =
   | { status: "linked" | "merged"; session: FreshSession }
-  | { status: "unlinked" }
+  /** `session` is null if this browser signed in with what was removed. */
+  | { status: "unlinked"; session: FreshSession | null }
   /** What was shown is no longer what would happen. Nothing changed. */
   | { status: "changed" }
   | { status: "nothing-pending" | "last-sign-in" };
@@ -141,7 +144,8 @@ export class PendingChanges {
 
   /**
    * Adds a proof to this browser's change. It is not used up until the change
-   * is confirmed, and a later proof takes its place.
+   * is confirmed. A later proof takes its place only if it is of the same
+   * identity, so a page elsewhere cannot swap in another person.
    */
   attach(holder: Holder, proof: Proof, now: number): AttachResult {
     return this.#write(now, (): AttachResult => {
@@ -157,12 +161,24 @@ export class PendingChanges {
             ? "added_proof"
             : null;
       if (slot === null) return "wrong-identity";
+      const held = this.#usable(
+        slot === "own_proof" ? change.own : change.added,
+        now,
+      );
+      if (held !== null && !isSame(held.identity, proof.identity))
+        return "different-identity";
       this.#db.run(
         `UPDATE connection_changes SET ${slot} = ? WHERE session_hash = ?`,
         [JSON.stringify(proof), found.sessionHash],
       );
       return "attached";
     });
+  }
+
+  /** Whether this browser's open change proves the account's own Discord user. */
+  provesOwnDiscord(holder: Holder, now: number): boolean {
+    const own = this.#find(holder, now)?.change.own ?? null;
+    return this.#usable(own, now)?.identity.kind === "discord";
   }
 
   view(holder: Holder, now: number): PendingView | null {
@@ -232,14 +248,14 @@ export class PendingChanges {
     now: number,
   ): ConfirmResult {
     if (outcome === "unlink") {
-      const { status } = this.#accounts.unlink(
+      const result = this.#accounts.unlink(
         token,
         own,
         { kind, signInKinds },
         now,
       );
-      return status === "unlinked" || status === "last-sign-in"
-        ? { status }
+      return result.status === "unlinked" || result.status === "last-sign-in"
+        ? result
         : { status: "changed" };
     }
     if (added === null) return { status: "changed" };
@@ -257,16 +273,14 @@ export class PendingChanges {
 
   #view(change: ChangeRow, session: Session, now: number): PendingView {
     const { action, kind, expiresAt } = change;
-    const usable = (proof: Proof | null) =>
-      proof !== null && this.#sessions.acceptsProof(proof, now) ? proof : null;
-    const proven = usable(change.own);
+    const proven = this.#usable(change.own, now);
     // It may have been unlinked from another device since it was proven.
     const own =
       proven !== null &&
       this.#accounts.ownerOf(proven.identity) === session.accountId
         ? proven
         : null;
-    const added = usable(change.added);
+    const added = this.#usable(change.added, now);
     const needs: PendingView["needs"] = [];
     if (own === null) needs.push("own");
     if (action === "link" && added === null) needs.push("added");
@@ -293,6 +307,20 @@ export class PendingChanges {
       ...yours,
       ...theirs,
     ]);
+    // The rest is by kind only. A shared link proves the player, and must not
+    // show whoever holds it which Discord user is beside them.
+    const name = (entry: Identity): Method => {
+      const proof = [own, added].find(
+        (candidate) => candidate !== null && isSame(candidate.identity, entry),
+      );
+      return {
+        kind: entry.kind,
+        name:
+          proof == null
+            ? null
+            : (proof.username ?? this.#accounts.describe(entry).name),
+      };
+    };
     return {
       ...base,
       preview: {
@@ -302,14 +330,8 @@ export class PendingChanges {
           )
           .digest("base64url"),
         outcome,
-        yours: yours.map((entry) => this.#accounts.describe(entry)),
-        theirs: theirs.map((entry) => ({
-          kind: entry.kind,
-          name:
-            added !== null && entry.kind === added.identity.kind
-              ? (added.username ?? this.#accounts.describe(entry).name)
-              : this.#accounts.describe(entry).name,
-        })),
+        yours: yours.map((entry) => name(entry)),
+        theirs: theirs.map((entry) => name(entry)),
         conflicts,
       },
     };
@@ -327,6 +349,12 @@ export class PendingChanges {
     return everyone.some(({ kind }) => kind === "forum")
       ? "forum-unsupported"
       : "merge";
+  }
+
+  #usable(proof: Proof | null, now: number): Proof | null {
+    return proof !== null && this.#sessions.acceptsProof(proof, now)
+      ? proof
+      : null;
   }
 
   #find(holder: Holder, now: number) {
@@ -355,4 +383,8 @@ export class PendingChanges {
       })
       .immediate();
   }
+}
+
+function isSame(left: Identity, right: Identity): boolean {
+  return left.kind === right.kind && left.subject === right.subject;
 }

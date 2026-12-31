@@ -50,7 +50,10 @@ export type LinkResult =
 
 export type UnlinkResult =
   | Unconfirmed
-  | { status: "unlinked" | "not-linked" | "last-sign-in" };
+  /** `session` is null if the caller signed in with what was removed. */
+  | { status: "unlinked"; session: FreshSession | null }
+  | { status: "not-linked" }
+  | { status: "last-sign-in" };
 
 export type MergeResult =
   | { status: "merged"; session: FreshSession }
@@ -119,12 +122,20 @@ export class Accounts {
     }
   }
 
-  /** The account's methods, for its owner only. */
+  /**
+   * The account's methods. `provedDiscord` says that this browser just proved
+   * the linked Discord user. Without that, only a session that began with
+   * Discord sees the username, because a sign-in link can be shared.
+   */
   overview(
     { accountId, source, startedAt }: Session,
-    signInKinds: ReadonlySet<IdentityKind>,
+    {
+      signInKinds,
+      provedDiscord,
+    }: { signInKinds: ReadonlySet<IdentityKind>; provedDiscord: boolean },
   ): AccountOverview {
     const linked = this.identities(accountId);
+    const showDiscord = provedDiscord || source.kind === "discord";
     const { created_at: createdAt } = z
       .object({ created_at: z.int() })
       .parse(
@@ -134,7 +145,9 @@ export class Accounts {
       );
     return {
       methods: linked.map((identity) => ({
-        ...this.describe(identity),
+        ...(showDiscord || identity.kind !== "discord"
+          ? this.describe(identity)
+          : { kind: identity.kind, name: null }),
         canUnlink: linked.some(
           (other) =>
             other.kind !== identity.kind && signInKinds.has(other.kind),
@@ -206,8 +219,10 @@ export class Accounts {
   }
 
   /**
-   * Removes an identity from the session's account and ends the sessions it
-   * started, which can include this one.
+   * Removes an identity from the session's account and ends every session on
+   * it. Whoever added that identity may be signed in another way, and may hold
+   * links from before. The caller gets a new session, unless it signed in with
+   * what is removed.
    *
    * `signInKinds` names the kinds people can sign in with right now. A linked
    * identity whose sign-in is switched off would not let its owner back in, so
@@ -222,7 +237,8 @@ export class Accounts {
     }: { kind: IdentityKind; signInKinds: ReadonlySet<IdentityKind> },
     now: number,
   ): UnlinkResult {
-    return this.#confirmed(token, own, now, ({ accountId }): UnlinkResult => {
+    return this.#confirmed(token, own, now, (session): UnlinkResult => {
+      const { accountId } = session;
       const linked = this.identities(accountId);
       const identity = linked.find((entry) => entry.kind === kind);
       if (identity === undefined) return { status: "not-linked" };
@@ -232,7 +248,11 @@ export class Accounts {
         )
       )
         return { status: "last-sign-in" };
-      this.#sessions.endUnlinked(identity);
+      this.#cutOffAll(accountId, now);
+      let renewed: FreshSession | null = null;
+      if (session.source.kind === kind)
+        this.#sessions.endAll(accountId, "unlinked");
+      else renewed = this.#sessions.replaceAll(session, "unlinked");
       this.#db.run("DELETE FROM identities WHERE kind = ? AND subject = ?", [
         identity.kind,
         identity.subject,
@@ -240,7 +260,7 @@ export class Accounts {
       this.#record({ action: "unlink", accountId }, identity, now);
       const player = linked.find((entry) => entry.kind === "minecraft");
       if (player !== undefined) this.#notify(player, "removed", kind, now);
-      return { status: "unlinked" };
+      return { status: "unlinked", session: renewed };
     });
   }
 
@@ -364,14 +384,21 @@ export class Accounts {
   /**
    * Replaces the account's sessions after it gained an identity, and refuses
    * proofs issued before that. Each would otherwise open the larger account.
+   */
+  #renew(session: Session, reason: EndReason, now: number): FreshSession {
+    this.#cutOffAll(session.accountId, now);
+    return this.#sessions.replaceAll(session, reason);
+  }
+
+  /**
+   * Refuses every proof of this account's identities issued up to now.
    *
    * The cutoff uses this server's clock, because nobody told us the issuer's.
    * A proof from an issuer whose clock is ahead can outlive it by that much.
    */
-  #renew(session: Session, reason: EndReason, now: number): FreshSession {
-    for (const identity of this.identities(session.accountId))
+  #cutOffAll(accountId: string, now: number): void {
+    for (const identity of this.identities(accountId))
       this.#sessions.cutOff(identity, now);
-    return this.#sessions.replaceAll(session, reason);
   }
 
   /**

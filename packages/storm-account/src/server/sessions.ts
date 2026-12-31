@@ -99,17 +99,6 @@ export class Sessions {
     ]).changes;
   }
 
-  /** Ends the sessions of an identity that is about to be unlinked. */
-  endUnlinked(identity: Identity): void {
-    this.#db.run(
-      `INSERT OR REPLACE INTO ended_sessions (token_hash, reason, expires_at)
-       SELECT token_hash, 'unlinked', expires_at FROM account_sessions
-       WHERE source_kind = ? AND source_subject = ?`,
-      [identity.kind, identity.subject],
-    );
-    this.endFrom(identity);
-  }
-
   /** Why a session was ended early, for whoever still holds its token. */
   endReason(token: string | undefined, now: number): EndReason | null {
     if (token === undefined) return null;

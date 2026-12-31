@@ -830,16 +830,16 @@
     "packages/storm-account": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 4185,
-        "modules": 27,
-        "transitivePairs": 221,
-        "edgesPerModule": 2.85,
-        "exports": 116,
+        "sourceLines": 4317,
+        "modules": 28,
+        "transitivePairs": 230,
+        "edgesPerModule": 2.79,
+        "exports": 117,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 9
       },
-      "reason": "1. Requirement: AI-2808 needs one Storm account that Minecraft, Discord and forum sign-ins link to, with linking, unlinking and merging that each demand fresh proof. That adds the Discord client, the signed attempt cookie and the pending-change store. This is a first row, because the package passed 3,000 lines. 2. Existing module: packages/discord-plays-core/src/auth/discord-oauth.ts signs people in with Discord. It is not used because it is tied to Express, has no PKCE and no separate intents, and logs Discord IDs; it also has no notion of an account that several sign-ins share. packages/media/src/infrastructure/discord-auth.ts only fetches an ID, without PKCE. 3. Deleted in exchange: nothing. This is a new capability, and the Minecraft sign-in it extends must keep working."
+      "reason": "1. Requirement: AI-2808 needs one Storm account that Minecraft, Discord and forum sign-ins link to, with linking, unlinking and merging that each demand fresh proof. That adds the Discord client, the signed attempt cookie, the pending-change store and a limit for each visitor's network. This is a first row, because the package passed 3,000 lines. 2. Existing module: packages/discord-plays-core/src/auth/discord-oauth.ts signs people in with Discord. It is not used because it is tied to Express, has no PKCE and no separate intents, and logs Discord IDs; it also has no notion of an account that several sign-ins share. packages/media/src/infrastructure/discord-auth.ts only fetches an ID, without PKCE. The rate limiter in packages/media/src/server/http/rate-limit.ts is not used because it is private to that app, counts in fixed windows, and falls back to X-Forwarded-For, which a visitor can set. 3. Deleted in exchange: nothing. This is a new capability, and the Minecraft sign-in it extends must keep working."
     },
     "packages/storm-livemap": {
       "mode": "growing",

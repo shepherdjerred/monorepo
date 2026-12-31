@@ -47,6 +47,8 @@ export class World {
       ? Response.json({ access_token: ACCESS_TOKEN, token_type: "Bearer" })
       : Response.json(this.user);
 
+  readFlag = () => Promise.resolve(this.flag);
+
   build(secret: string | null = CLIENT_SECRET) {
     return publicApp({
       queue: new ChangeQueue(this.store),
@@ -56,7 +58,7 @@ export class World {
       now: () => this.clock,
       enabled: () => Promise.resolve(true),
       connections: {
-        enabled: () => Promise.resolve(this.flag),
+        enabled: () => this.readFlag(),
         report: this.reported,
         discord:
           secret === null
@@ -90,10 +92,14 @@ export class World {
   }
 }
 
-/** Keeps cookies as a browser would. */
+let browsers = 0;
+
+/** Keeps cookies as a browser would. Each one is on a network of its own. */
 export class Browser {
   readonly cookies = new Map<string, string>();
   readonly world: World;
+  /** What Cloudflare says, or null when a request did not come through it. */
+  address: string | null = `2001:db8:0:${(++browsers).toString(16)}::1`;
 
   constructor(world: World) {
     this.world = world;
@@ -103,6 +109,7 @@ export class Browser {
     const headers = new Headers(init.headers);
     const cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     if (cookie !== "") headers.set("cookie", cookie);
+    if (this.address !== null) headers.set("cf-connecting-ip", this.address);
     const response = await this.world.app.request(path, { ...init, headers });
     for (const line of response.headers.getSetCookie()) {
       const [pair = "", ...attributes] = line.split("; ");

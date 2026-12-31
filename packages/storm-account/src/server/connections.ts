@@ -26,7 +26,6 @@ import {
   DISCORD_CALLBACK_PATH,
   DISCORD_ISSUER,
   DiscordError,
-  Throttle,
   type Discord,
 } from "./discord.ts";
 import type { IdentityKind, Proof } from "./identity.ts";
@@ -41,6 +40,7 @@ import type {
 } from "./pending.ts";
 import type { EndReason } from "./sessions.ts";
 import type { AccountStore } from "./store.ts";
+import { Throttle, networkOf } from "./throttle.ts";
 
 export const CHANGE_COOKIE = "__Host-storm-change";
 
@@ -67,6 +67,7 @@ const DESTINATION = {
   "nothing-pending": "/settings?connect=start",
   "proof-refused": "/settings?connect=expired",
   "wrong-identity": "/settings?connect=wrong",
+  "different-identity": "/settings?connect=different",
 } as const satisfies Record<AttachResult, string> & Record<string, string>;
 type Destination = keyof typeof DESTINATION;
 
@@ -84,8 +85,10 @@ export class Connections {
   readonly #now: () => number;
   readonly #attempts = new Attempts();
   #reportedMissingSecret = false;
-  readonly #throttle = new Throttle();
-  readonly #signInKinds: ReadonlySet<IdentityKind>;
+  /** Trips one network may make to Discord. */
+  readonly #perNetwork = new Throttle({ burst: 10, seconds: 10 });
+  /** Trips everyone together may make, or Discord would block us for a while. */
+  readonly #inTotal = new Throttle({ burst: 30, seconds: 1 });
 
   constructor(
     { enabled, discord, report = reportServerError }: ConnectionOptions,
@@ -101,13 +104,20 @@ export class Connections {
     this.#store = store;
     this.#linkKey = linkKey;
     this.#now = now;
-    this.#signInKinds = new Set<IdentityKind>(
-      discord === null ? ["minecraft"] : ["minecraft", "discord"],
+  }
+
+  /** The kinds that can sign in right now. */
+  async #signInKinds(): Promise<ReadonlySet<IdentityKind>> {
+    return new Set(
+      this.#discord !== null && (await this.enabled())
+        ? ["minecraft", "discord"]
+        : ["minecraft"],
     );
   }
 
   /** The account's methods, or why this browser is no longer signed in. */
-  overview({ cookies }: Exchange): Overview {
+  async overview({ cookies }: Exchange): Promise<Overview> {
+    const signInKinds = await this.#signInKinds();
     const now = this.#now();
     const session = this.#store.session(cookies.session, now);
     return session === null
@@ -117,7 +127,13 @@ export class Connections {
         }
       : {
           signedIn: true,
-          ...this.#store.accounts.overview(session, this.#signInKinds),
+          ...this.#store.accounts.overview(session, {
+            signInKinds,
+            provedDiscord: this.#store.pendingChanges.provesOwnDiscord(
+              cookies,
+              now,
+            ),
+          }),
         };
   }
 
@@ -137,15 +153,15 @@ export class Connections {
   }
 
   /** Begins a change. The browser gets the secret that lets it continue. */
-  start(
+  async start(
     { cookies, headers }: Exchange,
     action: "link" | "unlink",
     kind: ConnectionKind,
-  ): { status: StartResult["status"] } {
+  ): Promise<{ status: StartResult["status"] }> {
     const result = this.#store.pendingChanges.start(
       cookies.session,
       { action, kind },
-      this.#signInKinds,
+      await this.#signInKinds(),
       this.#now(),
     );
     if (result.status === "started")
@@ -174,30 +190,31 @@ export class Connections {
     return this.#store.pendingChanges.view(cookies, this.#now());
   }
 
-  confirm(
+  async confirm(
     { cookies, headers }: Exchange,
     previewId: string,
-  ): { status: ConfirmResult["status"]; signedIn: boolean } {
+  ): Promise<{ status: ConfirmResult["status"]; signedIn: boolean }> {
+    const signInKinds = await this.#signInKinds();
     const now = this.#now();
     const result = this.#store.pendingChanges.confirm(
       cookies,
       previewId,
-      this.#signInKinds,
+      signInKinds,
       now,
     );
-    if ("session" in result) {
+    if (!("session" in result))
+      return {
+        status: result.status,
+        signedIn: this.#store.session(cookies.session, now) !== null,
+      };
+    setPrivate(headers, CHANGE_COOKIE, "", 0);
+    // Removing the method this browser signed in with signs it out. The dead
+    // cookie stays, so the page can still say why.
+    if (result.session !== null) {
       const { token, expiresAt } = result.session;
       setPrivate(headers, SESSION_COOKIE, token, expiresAt - now);
-      setPrivate(headers, CHANGE_COOKIE, "", 0);
-      return { status: result.status, signedIn: true };
     }
-    if (result.status === "unlinked") setPrivate(headers, CHANGE_COOKIE, "", 0);
-    // Unlinking the method this session came from ends it. The dead cookie
-    // stays, so the page can still say why.
-    return {
-      status: result.status,
-      signedIn: this.#store.session(cookies.session, now) !== null,
-    };
+    return { status: result.status, signedIn: result.session !== null };
   }
 
   cancel({ cookies, headers }: Exchange): void {
@@ -250,7 +267,7 @@ export class Connections {
     if (attempt === null) return "expired";
     const cancelled = c.req.query("error") === "access_denied";
     // Before the state is used up, so a flood writes nothing either.
-    if (!cancelled && !this.#throttle.take(now)) return "busy";
+    if (!cancelled && !this.#mayCallDiscord(c, now)) return "busy";
     deleteCookie(c, ATTEMPT_COOKIE, SESSION_OPTIONS);
     // Before anything slow, so a repeat cannot run alongside this one.
     if (!this.#store.useOnce(usedNonceOf(attempt), attempt.expiresAt, now))
@@ -280,6 +297,14 @@ export class Connections {
     return attempt.intent === "sign-in"
       ? this.#signIn(c, proof)
       : this.#proveDiscord(c, attempt, proof);
+  }
+
+  /** One network's limit comes first, so it cannot use up everyone's. */
+  #mayCallDiscord(c: Context, now: number): boolean {
+    return (
+      this.#perNetwork.take(networkOf(c), now) &&
+      this.#inTotal.take("everyone", now)
+    );
   }
 
   #signIn(c: Context, proof: Proof): Destination {

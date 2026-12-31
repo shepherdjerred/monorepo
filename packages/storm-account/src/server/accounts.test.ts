@@ -406,13 +406,43 @@ describe("link", () => {
 });
 
 describe("unlink", () => {
-  test("ends only the sessions that identity started, and frees it", () => {
+  test("ends every session, refuses older proofs, and frees the identity", () => {
     const minecraft = accountWith(PLAYER, FORUM);
-    const forum = signIn(FORUM);
-    expect(unlink(minecraft, "forum")).toBe("unlinked");
-    expect(store.session(forum, TIME)).toBeNull();
-    expect(store.session(minecraft, TIME)).not.toBeNull();
-    accountWith(OTHER_PLAYER, FORUM);
+    const end = store.session(minecraft, TIME)?.expiresAt;
+    const others = [signIn(FORUM), signIn(PLAYER)];
+    const result = store.accounts.unlink(
+      minecraft,
+      ownProof(minecraft),
+      { kind: "forum", signInKinds: EVERY_KIND },
+      TIME,
+    );
+    if (result.status !== "unlinked" || result.session === null)
+      throw new Error("Expected a new session");
+    for (const old of [minecraft, ...others])
+      expect(store.session(old, TIME)).toBeNull();
+    expect(store.session(result.session.token, TIME)?.expiresAt).toBe(end);
+    for (const identity of [PLAYER, FORUM])
+      expect(store.consume(proofOf(identity), sessionToken(), TIME)).toBe(
+        false,
+      );
+    accountWith(OTHER_PLAYER);
+    expect(
+      store.consume(proofOf(FORUM, TIME + 1), sessionToken(), TIME + 1),
+    ).toBe(true);
+  });
+
+  test("leaves nobody signed in when the caller used what it removes", () => {
+    const minecraft = accountWith(PLAYER, DISCORD);
+    const discord = signIn(DISCORD, TIME + 1);
+    const result = store.accounts.unlink(
+      discord,
+      ownProof(discord, TIME + 1),
+      { kind: "discord", signInKinds: EVERY_KIND },
+      TIME + 1,
+    );
+    expect(result).toEqual({ status: "unlinked", session: null });
+    for (const old of [minecraft, discord])
+      expect(store.session(old, TIME + 1)).toBeNull();
   });
 
   test("refuses the last way to sign in, an unlinked kind, and a dead session", () => {
@@ -767,8 +797,9 @@ describe("the record", () => {
     const absorbed = accountOf(discord);
     const keep = accountOf(caller);
     unlink(caller, "forum", TIME + 1);
-    const proofs = { own: proofOf(PLAYER), other: proofOf(DISCORD) };
-    store.accounts.merge(caller, proofs, TIME + 2);
+    const again = signIn(PLAYER, TIME + 2);
+    const own = ownProof(again, TIME + 2);
+    store.accounts.merge(again, { own, other: proofOf(DISCORD) }, TIME + 2);
     const base = { action: "link", from_account_id: null };
     const expected = [
       { ...base, id: 1, at: TIME - 39, account_id: absorbed, ...DISCORD },
@@ -810,10 +841,9 @@ describe("the record", () => {
   });
 
   test("erases an ID 90 days after its last unlink, and keeps the events", () => {
-    const token = accountWith(PLAYER, DISCORD, FORUM);
-    unlink(token, "discord");
-    unlink(token, "forum");
-    link(token, FORUM);
+    unlink(accountWith(PLAYER, DISCORD, FORUM), "discord");
+    unlink(signIn(PLAYER, TIME + 1), "forum", TIME + 1);
+    link(signIn(PLAYER, TIME + 2), FORUM, TIME + 2);
     const before = subjects();
     const write = (now: number) => signIn(OTHER_PLAYER, now);
     write(TIME + 90 * DAY - 1);
@@ -829,9 +859,8 @@ describe("the record", () => {
   });
 
   test("counts from the latest unlink", () => {
-    let token = accountWith(PLAYER, DISCORD);
-    unlink(token, "discord");
-    token = link(token, DISCORD);
+    unlink(accountWith(PLAYER, DISCORD), "discord");
+    const token = link(signIn(PLAYER, TIME + 1), DISCORD, TIME + 1);
     unlink(token, "discord", TIME + DAY);
     signIn(OTHER_PLAYER, TIME + 90 * DAY);
     expect(subjects()).not.toContain(null);
