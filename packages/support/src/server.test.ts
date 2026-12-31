@@ -145,6 +145,19 @@ function rpc(
   );
 }
 
+test("keeps Media receipt lookup behind the Media adapter credential and stage", async () => {
+  const input = {
+    environment: "beta",
+    requesterId: "synthetic-media-requester",
+    requestId: "synthetic-report",
+  };
+  const query = `adapters.mediaReceipt?input=${encodeURIComponent(JSON.stringify(input))}`;
+  for (const bearer of [scoutWebToken, mediaToken, agentToken]) {
+    const response = await rpc(query, { bearer });
+    expect(response.status).toBe(403);
+  }
+});
+
 test("reports liveness, readiness, and metrics", async () => {
   for (const route of ["/healthz", "/readyz", "/metrics"]) {
     const response = await server.app.request(route);

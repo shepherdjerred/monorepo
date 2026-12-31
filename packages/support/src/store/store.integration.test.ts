@@ -19,6 +19,7 @@ import {
   type IngressResult,
   type WriteReceipt,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import { mediaSourceEventId } from "@shepherdjerred/ops-model/support/media.ts";
 import { SupportStore } from "./index.ts";
 import {
   ScoutIntakeSchema,
@@ -102,6 +103,43 @@ function created(result: IngressResult): WriteReceipt {
 function write({ id, revision }: WriteReceipt) {
   return { id, expectedRevision: revision, requestId: crypto.randomUUID() };
 }
+
+test("looks up only a live Media receipt for the original requester and stage", async () => {
+  if (db === undefined) throw new Error("Expected Support database");
+  const requesterId = "synthetic-media-requester";
+  const requestId = crypto.randomUUID();
+  const query = { environment: media.environment, requesterId, requestId };
+  const eventId = mediaSourceEventId(requesterId, requestId);
+  await expect(store.mediaReceipt(query)).resolves.toBeNull();
+  const report = created(
+    await store.ingest(reception({ ...media, requesterId, eventId })),
+  );
+  await expect(store.mediaReceipt(query)).resolves.toEqual({ id: report.id });
+  await expect(
+    store.mediaReceipt({ ...query, environment: "beta" }),
+  ).resolves.toBeNull();
+  await expect(
+    store.mediaReceipt({ ...query, requesterId: "another-requester" }),
+  ).resolves.toBeNull();
+
+  const mismatchedRequest = crypto.randomUUID();
+  await store.ingest(
+    reception({
+      ...media,
+      requesterId: "another-requester",
+      eventId: mediaSourceEventId(requesterId, mismatchedRequest),
+    }),
+  );
+  await expect(
+    store.mediaReceipt({ ...query, requestId: mismatchedRequest }),
+  ).resolves.toBeNull();
+
+  await db.supportCase.delete({ where: { number: caseNumber(report.id) } });
+  await expect(store.mediaReceipt(query)).resolves.toBeNull();
+  await expect(
+    db.supportCase.findUnique({ where: { number: caseNumber(report.id) } }),
+  ).resolves.toBeNull();
+});
 
 function legacyNotificationThrottle(discordId: string, stamp: string) {
   return {

@@ -104,16 +104,27 @@ export function createMediaSupportReporter(
       requireOwner(actor);
       const report = await db.mediaSupportReport.findUnique({
         where: { id },
-        select: { caseId: true, requesterId: true, snapshot: true },
+        select: {
+          caseId: true,
+          requesterId: true,
+          requestId: true,
+          snapshot: true,
+        },
       });
-      if (report?.caseId == null) {
+      if (
+        report === null ||
+        (report.caseId === null &&
+          (await adapter.findReceipt(report.requesterId, report.requestId)) ===
+            null)
+      ) {
         throw new MediaError(
           "support_diagnostics_not_found",
           "Support diagnostics not found",
           404,
         );
       }
-      await adapter.get({ id: report.requesterId }, report.caseId);
+      if (report.caseId !== null)
+        await adapter.get({ id: report.requesterId }, report.caseId);
       return IssueSnapshotSchema.parse(report.snapshot);
     },
   };

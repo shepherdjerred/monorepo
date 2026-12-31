@@ -20,6 +20,7 @@ import {
   type RequesterHistorySchema,
   type WatchSchema,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import type { MediaReceiptLookup } from "@shepherdjerred/ops-model/support/media.ts";
 import {
   scoutInbound,
   type ScoutConversationSchema,
@@ -40,6 +41,7 @@ import {
 import { CaseWrites } from "./case-writes.ts";
 import { checkDelivery, claimDelivery, updateDelivery } from "./delivery.ts";
 import { ingest, requesterGet, requesterList } from "./inbound.ts";
+import { mediaReceipt } from "./media-receipts.ts";
 import { SupportStoreError } from "./primitives.ts";
 import {
   eraseScoutRequester,
@@ -276,6 +278,9 @@ export class SupportStore extends CaseWrites {
   }
   requesterGet(input: z.output<typeof AdapterCaseSchema>) {
     return requesterGet(this.db, input);
+  }
+  mediaReceipt(input: MediaReceiptLookup) {
+    return mediaReceipt(this.db, input);
   }
   scoutConversation(input: z.output<typeof ScoutConversationSchema>) {
     return scoutConversation(this.db, input);

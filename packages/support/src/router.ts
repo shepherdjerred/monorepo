@@ -34,6 +34,7 @@ import {
   WriteCaseSchema,
   type Environment,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import { MediaReceiptLookupSchema } from "@shepherdjerred/ops-model/support/media.ts";
 import {
   ScoutConversationSchema,
   ScoutEraseSchema,
@@ -146,6 +147,16 @@ const adapters = router({
     requireRequesterAdapter(ctx.identity, input);
     return perform(() => ctx.store.requesterGet(input));
   }),
+  mediaReceipt: publicProcedure
+    .input(MediaReceiptLookupSchema)
+    .query(({ ctx, input }) => {
+      requireAdapter(ctx.identity, {
+        product: "media",
+        environment: input.environment,
+        channel: "media",
+      });
+      return perform(() => ctx.store.mediaReceipt(input));
+    }),
   scoutConversation: publicProcedure
     .input(ScoutConversationSchema)
     .query(({ ctx, input }) => {
