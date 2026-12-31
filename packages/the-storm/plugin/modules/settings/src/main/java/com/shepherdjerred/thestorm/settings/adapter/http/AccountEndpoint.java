@@ -42,6 +42,11 @@ public final class AccountEndpoint {
     return publicOrigin.resolve("/settings");
   }
 
+  /** Where people type a code, short enough to copy from the screen. */
+  public String codePage() {
+    return publicOrigin.getAuthority() + "/code";
+  }
+
   URI internalOrigin() {
     return internalOrigin;
   }
