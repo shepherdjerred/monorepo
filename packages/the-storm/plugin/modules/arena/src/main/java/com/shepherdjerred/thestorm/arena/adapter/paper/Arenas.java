@@ -142,6 +142,11 @@ public final class Arenas implements ArenaPresence {
     publicGames.replace(PublicGameDirectory.Kind.ARENA, List.of());
   }
 
+  /** {@code player}'s account was reset: no run still under way may name them. */
+  void forget(UUID player) {
+    runners.values().forEach(runner -> runner.counter().forget(player));
+  }
+
   /** {@code player} asks to play in {@code runner}'s arena. */
   void join(Player player, ArenaRunner runner) {
     if (admit(player, () -> join(player, runner))) {

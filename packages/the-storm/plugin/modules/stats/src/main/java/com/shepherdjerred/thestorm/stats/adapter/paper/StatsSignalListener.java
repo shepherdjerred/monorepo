@@ -1,8 +1,7 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
-import com.shepherdjerred.thestorm.arena.app.ArenaHeadlines;
-import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
+import com.shepherdjerred.thestorm.arena.app.ArenaRun;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.shards.app.ShardUpgrades;
 import com.shepherdjerred.thestorm.snd.app.MatchEvents;
@@ -11,18 +10,14 @@ import com.shepherdjerred.thestorm.snd.app.SndCareers;
 import com.shepherdjerred.thestorm.snd.app.view.MatchState;
 import com.shepherdjerred.thestorm.snd.app.view.Transition;
 import com.shepherdjerred.thestorm.spells.app.SpellCasts;
+import com.shepherdjerred.thestorm.stats.app.ArenaRunMapper;
 import com.shepherdjerred.thestorm.stats.app.SndMatchMapper;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.domain.AdvancementClassifier;
-import com.shepherdjerred.thestorm.stats.domain.ArenaRunMode;
 import com.shepherdjerred.thestorm.stats.domain.CombatClassifier;
 import com.shepherdjerred.thestorm.stats.domain.ShardOutcome;
 import com.shepherdjerred.thestorm.stats.domain.WorldClassifier;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,8 +32,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 /**
- * Listens to live cross-module signals (shard upgrades, spell casts, RWF match completions, classic
- * Mob Arena runs, and advancement unlocks) and records events/counters via {@link StatsService}.
+ * Listens to live cross-module signals (shard upgrades, spell casts, RWF match completions,
+ * finished arena runs, and advancement unlocks) and records events/counters via {@link
+ * StatsService}.
  */
 public final class StatsSignalListener implements Listener, AutoCloseable {
 
@@ -51,9 +47,6 @@ public final class StatsSignalListener implements Listener, AutoCloseable {
   private final Logger logger;
 
   private final AtomicBoolean active = new AtomicBoolean(true);
-  private final ArenaHeadlines arenaHeadlines = new ArenaHeadlines();
-  private final Map<String, Instant> arenaRunStarts = new HashMap<>();
-  private final Set<UUID> recentVictoryFighters = new HashSet<>();
 
   private final Set<UUID> pendingEndedMatches = ConcurrentHashMap.newKeySet();
   private final Set<UUID> emittedMatches = ConcurrentHashMap.newKeySet();
@@ -76,7 +69,7 @@ public final class StatsSignalListener implements Listener, AutoCloseable {
     ports.spellCasts().ifPresent(casts -> casts.subscribe(this::onSpellCast));
     ports.matchEvents().ifPresent(events -> matchSubscription = events.subscribe(this::onMatch));
     ports.rwfCareers().ifPresent(careers -> careers.subscribe(this::onRwfSettled));
-    ports.arenaEvents().ifPresent(events -> arenaSubscription = events.subscribe(this::onArena));
+    ports.arenaRuns().ifPresent(runs -> arenaSubscription = runs.subscribe(this::onArenaRun));
   }
 
   /** Number of currently live RWF matches observed through {@link MatchEvents}. */
@@ -199,78 +192,19 @@ public final class StatsSignalListener implements Listener, AutoCloseable {
             });
   }
 
-  void onArena(ArenaNotification notification) {
+  void onArenaRun(ArenaRun run) {
     if (!active.get()) {
       return;
     }
-    boolean victoryInTransition = false;
-    for (var milestone : notification.milestones()) {
-      if ("VICTORY".equals(milestone.kind())) {
-        victoryInTransition = true;
-        recentVictoryFighters.addAll(milestone.fighters());
+    if (run.arena().mode() == ArenaRun.Mode.CLASSIC) {
+      // Survival runs are totalled from the arena's own XP credits, and cannot be won.
+      for (var fighter : run.fighters()) {
+        service.recordArenaRun(fighter.who().id(), run.victory());
       }
     }
-    var headlines = arenaHeadlines.accept(notification);
-    for (var headline : headlines) {
-      handleArenaHeadline(headline, victoryInTransition);
-    }
-  }
-
-  private void handleArenaHeadline(ArenaHeadlines.Headline headline, boolean victoryInTransition) {
-    switch (headline) {
-      case ArenaHeadlines.Headline.LobbyOpened opened ->
-          arenaRunStarts.putIfAbsent(opened.arena(), service.currentTime());
-      case ArenaHeadlines.Headline.Started started ->
-          arenaRunStarts.putIfAbsent(started.arena(), service.currentTime());
-      case ArenaHeadlines.Headline.BossWave boss ->
-          arenaRunStarts.putIfAbsent(boss.arena(), service.currentTime());
-      case ArenaHeadlines.Headline.RunEnded ended -> emitArenaRun(ended, victoryInTransition);
-    }
-  }
-
-  void emitArenaRun(ArenaHeadlines.Headline.RunEnded ended, boolean victoryInTransition) {
-    var endedAt = service.currentTime();
-    var startedAt = arenaRunStarts.remove(ended.arena());
-    if (startedAt == null || startedAt.isAfter(endedAt)) {
-      startedAt = endedAt;
-    }
-    boolean victory = victoryInTransition || anyFighterWon(ended);
-    for (var fighter : ended.fighters()) {
-      recentVictoryFighters.remove(fighter.id());
-      service.recordArenaRun(fighter.id(), victory);
-    }
-    var players =
-        ended.fighters().stream()
-            .map(f ->
-                new StatsWire.ArenaRunPlayer(
-                    f.id().toString(), CombatClassifier.boundName(f.name()), null, 0, 0, 0L, 0, 0L))
-            .toList();
     var eventId = service.nextId();
-    var runId = service.nextId();
-    var wire =
-        new StatsWire.ArenaRunCompletedEvent(
-            "arena_run_completed",
-            eventId.toString(),
-            endedAt.toString(),
-            runId.toString(),
-            ended.arenaId(),
-            ArenaRunMode.CLASSIC.wire(),
-            startedAt.toString(),
-            endedAt.toString(),
-            Math.max(0, ended.furthest()),
-            victory,
-            0,
-            players);
-    service.recordEvent(eventId, endedAt, wire);
-  }
-
-  private boolean anyFighterWon(ArenaHeadlines.Headline.RunEnded ended) {
-    for (var fighter : ended.fighters()) {
-      if (recentVictoryFighters.contains(fighter.id())) {
-        return true;
-      }
-    }
-    return false;
+    service.recordEvent(
+        eventId, run.time().endedAt(), ArenaRunMapper.toWireEvent(run, eventId, service.nextId()));
   }
 
   @EventHandler(priority = EventPriority.MONITOR)

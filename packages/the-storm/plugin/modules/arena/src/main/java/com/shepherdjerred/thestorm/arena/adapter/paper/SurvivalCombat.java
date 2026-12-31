@@ -32,7 +32,14 @@ final class SurvivalCombat {
       UUID run,
       SurvivalItems items,
       Consumer<SurvivalProgress.Credit> credit,
+      Bounties bounties,
       Consumer<org.bukkit.entity.Trident> returnTrident) {}
+
+  /** Told of every enemy a fighter is credited with, and the emeralds it paid them (often 0). */
+  @FunctionalInterface
+  interface Bounties {
+    void paid(UUID player, int emeralds);
+  }
 
   private record Hit(UUID player, Instant at) {}
 
@@ -411,8 +418,9 @@ final class SurvivalCombat {
         isBoss
             ? new com.shepherdjerred.thestorm.arena.domain.survival.ScaledBounties.Reward(12, 1, 50)
             : java.util.Objects.requireNonNull(rewards).next(hit.player());
-    if (bounty.emeralds() > 0)
-      services.items().give(player, Material.EMERALD, bounty.emeralds() * emeraldMultiplier);
+    var emeralds = bounty.emeralds() * emeraldMultiplier;
+    services.bounties().paid(hit.player(), emeralds);
+    if (emeralds > 0) services.items().give(player, Material.EMERALD, emeralds);
     if (bounty.materials() > 0)
       services
           .items()

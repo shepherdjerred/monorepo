@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.stats.app;
 
-import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.Money;
@@ -36,9 +35,8 @@ public final class PlayerSnapshotAssembler {
   private static final int TOP_BONDS_LIMIT = 10;
 
   /** Survival arena best event on the wire: the highest round reached, e.g. {@code round_12}. */
-  private static final String SURVIVAL_ROUND_PREFIX = "round_";
-
   private final StatsAnalyticsPorts ports;
+
   private final StatsStore statsStore;
   private final VanillaPlayerData vanillaData;
   private final FirstPlayedRead firstPlayedRead;
@@ -359,30 +357,13 @@ public final class PlayerSnapshotAssembler {
   private CompletableFuture<ArenaBundle> readArena(UUID playerUuid) {
     if (ports.arenaStats().isPresent()) {
       return safe(
-          ports
-              .arenaStats()
-              .orElseThrow()
-              .playerSummary(playerUuid)
-              .thenApply(PlayerSnapshotAssembler::fromArenaSummary),
+          ports.arenaStats().orElseThrow().playerSummary(playerUuid).thenApply(ArenaBundle::from),
           ArenaBundle.EMPTY,
           "arena stats",
           playerUuid);
     }
     return readLegacyArenaWaves(playerUuid)
-        .thenApply(waves -> new ArenaBundle(waves, 0, List.of()));
-  }
-
-  private static ArenaBundle fromArenaSummary(ArenaStatsRead.PlayerArenaSummary summary) {
-    var survivalList =
-        summary.survivalProgress().values().stream()
-            .map(p ->
-                new StatsWire.SurvivalArenaProgress(
-                    p.arenaId(),
-                    Math.max(0, p.runs()),
-                    Math.max(0L, p.xp()),
-                    p.bestEvent() > 0 ? SURVIVAL_ROUND_PREFIX + p.bestEvent() : null))
-            .toList();
-    return new ArenaBundle(summary.bestWaves(), Math.max(0, summary.vaultsClaimed()), survivalList);
+        .thenApply(waves -> new ArenaBundle(waves, 0, List.of(), Optional.empty()));
   }
 
   private CompletableFuture<Map<String, Integer>> readLegacyArenaWaves(UUID playerUuid) {
@@ -571,7 +552,7 @@ public final class PlayerSnapshotAssembler {
             Math.max(0, core.counters().arenaRuns()),
             Math.max(0, core.counters().arenaVictories()),
             detail.arena().vaultsClaimed(),
-            null,
+            detail.arena().favoriteClass().orElse(null),
             detail.arena().survivalProgress());
     var worldExtras =
         new StatsWire.PlayerWorldExtrasSnapshot(
@@ -778,13 +759,6 @@ public final class PlayerSnapshotAssembler {
       TownAnalyticsRead.PlayerTownExtras townExtras,
       StatsStore.PlayerCounters counters,
       int spellFoci) {}
-
-  private record ArenaBundle(
-      Map<String, Integer> bestWaves,
-      int vaultsClaimed,
-      List<StatsWire.SurvivalArenaProgress> survivalProgress) {
-    static final ArenaBundle EMPTY = new ArenaBundle(Map.of(), 0, List.of());
-  }
 
   private record TotalsAndExtras(
       Optional<com.shepherdjerred.thestorm.snd.app.store.StatsStore.Totals> totals,

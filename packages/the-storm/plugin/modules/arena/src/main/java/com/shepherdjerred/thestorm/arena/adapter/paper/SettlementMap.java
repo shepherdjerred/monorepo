@@ -369,4 +369,22 @@ final class SettlementMap {
       world.setBlock(new BlockPos(block.x() + dx, block.y(), block.z()), material);
     }
   }
+
+  /** Every block a run may change: gates, signs, barricades and box beacons. */
+  Set<BlockPos> volatileBlocks() {
+    var positions = new HashSet<BlockPos>();
+    for (var zone : content.zones()) {
+      positions.addAll(zone.gate());
+      positions.addAll(zone.purchaseSigns());
+      for (var defense : zone.defenses()) {
+        var spread = defense.type() == SurvivalContent.DefenseType.BARRICADE ? 1 : 0;
+        for (var dx = -spread; dx <= spread; dx++) {
+          var block = defense.block();
+          positions.add(new BlockPos(block.x() + dx, block.y(), block.z()));
+        }
+      }
+    }
+    content.boxSites().forEach(site -> positions.add(site.beacon()));
+    return Set.copyOf(positions);
+  }
 }

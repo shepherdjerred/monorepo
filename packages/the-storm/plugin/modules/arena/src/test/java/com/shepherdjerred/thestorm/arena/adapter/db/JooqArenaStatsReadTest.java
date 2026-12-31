@@ -6,6 +6,7 @@ import static com.shepherdjerred.thestorm.arena.testing.Samples.CAROL;
 import static com.shepherdjerred.thestorm.arena.testing.Samples.T0;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.shepherdjerred.thestorm.arena.app.ArenaRun;
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead.PlayerArenaSummary;
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead.SurvivalRunProgress;
@@ -16,7 +17,9 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.snapshot.ItemData;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +54,7 @@ final class JooqArenaStatsReadTest {
   @Test
   void emptyDatabaseReturnsEmptySummaryAndNoKnownPlayers() {
     assertThat(statsRead.playerSummary(ALICE).join())
-        .isEqualTo(new PlayerArenaSummary(Map.of(), 0, Map.of()));
+        .isEqualTo(new PlayerArenaSummary(Map.of(), 0, Map.of(), Optional.empty()));
     assertThat(statsRead.knownPlayers().join()).isEmpty();
   }
 
@@ -111,5 +114,57 @@ final class JooqArenaStatsReadTest {
     survival.credit(new SurvivalProgress.Credit(CAROL, UUID.randomUUID(), "round:1", 10)).join();
 
     assertThat(statsRead.knownPlayers().join()).containsExactlyInAnyOrder(ALICE, BOB, CAROL);
+  }
+
+  @Test
+  void theFavoriteClassIsTheOneMostRunsWereFinishedAsUntilAReset() {
+    playedAs("knight", 0);
+    playedAs("medic", 1);
+    assertThat(statsRead.playerSummary(ALICE).join().favoriteClass()).contains("medic");
+
+    playedAs("knight", 2);
+    playedAs("medic", 3);
+    playedAs("knight", 4);
+    assertThat(statsRead.playerSummary(ALICE).join().favoriteClass()).contains("knight");
+
+    new JooqPlayerReset(database).reset(ALICE).join();
+    assertThat(statsRead.playerSummary(ALICE).join().favoriteClass()).isEmpty();
+    assertThat(statsRead.playerSummary(BOB).join().favoriteClass()).contains("archer");
+  }
+
+  @Test
+  void aRunWithoutClassesLeavesTheFavoriteClassAlone() {
+    new JooqClassRunStore(database)
+        .record(run(0, fighter(CAROL, "Carol", Optional.empty())))
+        .join();
+
+    assertThat(statsRead.playerSummary(CAROL).join().favoriteClass()).isEmpty();
+  }
+
+  private void playedAs(String arenaClass, long hour) {
+    new JooqClassRunStore(database)
+        .record(
+            run(
+                hour,
+                fighter(ALICE, "Alice", Optional.of(arenaClass)),
+                fighter(BOB, "Bob", Optional.of("archer"))))
+        .join();
+  }
+
+  private static ArenaRun run(long hour, ArenaRun.Fighter... fighters) {
+    var ended = T0.plusSeconds(hour * 3600);
+    return new ArenaRun(
+        new ArenaRun.Arena("colosseum", ArenaRun.Mode.CLASSIC),
+        new ArenaRun.Time(T0, ended),
+        false,
+        List.of(fighters));
+  }
+
+  private static ArenaRun.Fighter fighter(UUID id, String name, Optional<String> arenaClass) {
+    return new ArenaRun.Fighter(
+        new ArenaRun.Who(id, name, arenaClass),
+        1,
+        new ArenaRun.Combat(0, 0),
+        new ArenaRun.Earned(0, 0, 0, 0));
   }
 }

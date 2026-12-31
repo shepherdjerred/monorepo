@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.arena.app.ArenaRuns;
 import com.shepherdjerred.thestorm.arena.app.RewardPayer;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.app.store.RewardStore;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -46,6 +48,7 @@ public final class ArenaPaper {
   private final List<ArenaRunner> runners;
   private final List<SettlementProvisioner> provisioners;
   private final ArenaEventHub events;
+  private final ArenaRunHub runs;
   private boolean stopped;
   private java.util.Optional<com.shepherdjerred.thestorm.core.status.GameDiscovery> discovery =
       java.util.Optional.empty();
@@ -57,7 +60,8 @@ public final class ArenaPaper {
       Cancellable clock,
       ArenaPermissions permissions,
       List<SettlementProvisioner> provisioners,
-      ArenaEventHub events) {
+      ArenaEventHub events,
+      ArenaRunHub runs) {
     this.arenas = arenas;
     this.runners = List.copyOf(runners);
     this.listeners = List.copyOf(listeners);
@@ -65,6 +69,7 @@ public final class ArenaPaper {
     this.permissions = permissions;
     this.provisioners = List.copyOf(provisioners);
     this.events = events;
+    this.runs = runs;
   }
 
   /**
@@ -109,6 +114,7 @@ public final class ArenaPaper {
     var content = data.colosseum();
     var context = new PaperContext(module);
     var events = new ArenaEventHub(context);
+    var runs = new ArenaRunHub(context);
     var keys = new Keys(module.plugin());
     var settings = content.settings();
     var texts = new Texts(settings.messages());
@@ -141,7 +147,8 @@ public final class ArenaPaper {
             app.payer(),
             app.formatter(),
             app.leaderboard(),
-            events);
+            events,
+            runs);
     var problems = new ArrayList<String>();
     var runners = new ArrayList<ArenaRunner>();
     var loot = new ArrayList<LootChests>();
@@ -205,7 +212,8 @@ public final class ArenaPaper {
                   app.survivalProgress(),
                   app.leaderboard(),
                   app.survivalGate(),
-                  app.announcements())));
+                  app.announcements(),
+                  runs)));
     }
     if (!problems.isEmpty()) {
       throw new IllegalStateException("Invalid arenas: " + String.join("; ", problems));
@@ -279,7 +287,7 @@ public final class ArenaPaper {
         };
     snapshots.load(player -> arenas.arenaOf(player).isPresent());
     var started =
-        new ArenaPaper(arenas, runners, listeners, clock, permissions, provisioners, events);
+        new ArenaPaper(arenas, runners, listeners, clock, permissions, provisioners, events, runs);
     started.discovery =
         module.services().find(com.shepherdjerred.thestorm.core.status.GameDiscovery.class);
     started.discovery.ifPresent(directory -> registerDiscovery(directory, arenas));
@@ -404,6 +412,16 @@ public final class ArenaPaper {
   /** Accepted transitions of the classic arenas, for other modules. */
   public ArenaEvents events() {
     return events;
+  }
+
+  /** Finished runs of every arena, for other modules. */
+  public ArenaRuns runs() {
+    return runs;
+  }
+
+  /** Leaves {@code player} out of any run still under way: their account was reset. */
+  public void forget(UUID player) {
+    arenas.forget(player);
   }
 
   /** Stops every game (restoring everyone inside), the clock, listeners and permissions. */

@@ -162,6 +162,7 @@ final class CarePackageListener implements Listener {
         .filter(
             runner -> runner.isFighter(killer.getUniqueId()) && runner.world().isWaveMob(entity))
         .ifPresent(runner -> {
+          runner.counter().count(tally -> tally.killed(killer.getUniqueId()));
           var state = runner.carePackages().state(killer.getUniqueId());
           runner.carePackages().combat().onMobKilled(killer, entity.getLocation(), state);
         });

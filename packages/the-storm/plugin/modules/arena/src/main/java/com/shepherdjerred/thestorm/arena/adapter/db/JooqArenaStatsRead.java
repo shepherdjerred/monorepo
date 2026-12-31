@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.adapter.db;
 
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_BEST_WAVES;
+import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_CLASS_RUNS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_SURVIVAL_CREDITS;
 import static com.shepherdjerred.thestorm.arena.adapter.db.generated.Tables.ARENA_VAULT_CLAIMS;
 
@@ -15,8 +16,8 @@ import java.util.concurrent.CompletableFuture;
 import org.jooq.DSLContext;
 
 /**
- * {@link ArenaStatsRead} over {@code arena_best_waves}, {@code arena_vault_claims}, and {@code
- * arena_survival_credits}.
+ * {@link ArenaStatsRead} over {@code arena_best_waves}, {@code arena_vault_claims}, {@code
+ * arena_survival_credits} and {@code arena_class_runs}.
  */
 public final class JooqArenaStatsRead implements ArenaStatsRead {
 
@@ -40,7 +41,14 @@ public final class JooqArenaStatsRead implements ArenaStatsRead {
       int vaultsClaimed =
           dsl.fetchCount(ARENA_VAULT_CLAIMS, ARENA_VAULT_CLAIMS.PLAYER.eq(playerId));
       var survivalProgress = readSurvivalProgress(dsl, playerId);
-      return new PlayerArenaSummary(bestWaves, vaultsClaimed, survivalProgress);
+      var favoriteClass =
+          dsl.select(ARENA_CLASS_RUNS.CLASS)
+              .from(ARENA_CLASS_RUNS)
+              .where(ARENA_CLASS_RUNS.PLAYER.eq(playerId))
+              .orderBy(ARENA_CLASS_RUNS.RUNS.desc(), ARENA_CLASS_RUNS.LAST_PLAYED_AT.desc())
+              .limit(1)
+              .fetchOptional(ARENA_CLASS_RUNS.CLASS);
+      return new PlayerArenaSummary(bestWaves, vaultsClaimed, survivalProgress, favoriteClass);
     });
   }
 
