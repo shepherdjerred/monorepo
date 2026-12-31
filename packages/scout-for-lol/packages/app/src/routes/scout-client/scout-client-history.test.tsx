@@ -10,8 +10,9 @@ test("recovered scoreboards distinguish missing stats from zero and withhold con
   expect(html).toContain("0 / — / 2");
   expect(html).toContain("Unknown player");
   expect(html).toContain("Result unresolved");
-  expect(html).toContain("Scoreboard for NA1_7101");
-  expect(html).not.toContain("Scoreboard for NA1_7102");
+  expect(html).toContain("Scoreboard for Custom game");
+  expect(html.match(/<table/g)).toHaveLength(1);
+  expect(html).not.toContain("NA1_71");
 });
 
 test("terminal scoreboards use their observed completion time when lobby creation is absent", () => {
@@ -29,6 +30,11 @@ test("terminal scoreboards use their observed completion time when lobby creatio
     })),
   };
   const html = renderToStaticMarkup(<ScoutClientHistoryView data={data} />);
-  expect(html).toContain(new Date(completedAt).toLocaleString());
+  expect(html).toContain(
+    new Date(completedAt).toLocaleString(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }),
+  );
   expect(html).not.toContain("1970");
 });

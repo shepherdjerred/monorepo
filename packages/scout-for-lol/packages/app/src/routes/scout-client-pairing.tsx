@@ -190,6 +190,7 @@ export function ScoutClientPairing() {
       <FriendlyPage>
         <FailureState
           title="This pairing link is invalid, expired, or unavailable"
+          detail="Start again from Scout Client."
           onRetry={() => void pairing.refetch()}
         />
       </FriendlyPage>
