@@ -51,6 +51,7 @@ export const LINT_RATCHET_BASELINE_FILE = ".lint-ratchet-baseline.json";
  * counted rather than removed. The preset still errors on both in `.astro`.
  */
 export const PROBATION_RULES: readonly string[] = [
+  "custom-rules/no-hardcoded-infra-hosts",
   "custom-rules/no-re-exports",
   "custom-rules/no-render-phase-updates",
   "custom-rules/no-use-effect",

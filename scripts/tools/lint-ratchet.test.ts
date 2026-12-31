@@ -134,6 +134,11 @@ const SEEDED_MARKUP: readonly [rule: string, markup: string][] = [
 const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
   [
     [
+      "custom-rules/no-hardcoded-infra-hosts",
+      "src/client.ts",
+      'export const HUB_URL = "https://hub.tailnet-1a49.ts.net/api";\n',
+    ],
+    [
       "custom-rules/no-re-exports",
       "src/alias.ts",
       'import * as ns from "./local.ts";\nexport const X = ns.X;\n',
@@ -355,7 +360,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 4 rules, expected 10/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 5 rules, expected 11/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {

@@ -344,11 +344,35 @@ describe("Zero-baseline security lint gates", () => {
     );
     expect(bad.exitCode).not.toBe(0);
     expect(bad.output).toContain("custom-rules(require-fetch-signal)");
+    const nullSignal = await runRecommendedOxlint(
+      "src/server/null-signal.ts",
+      'export async function load(): Promise<Response> {\n  return await fetch("https://example.com", { signal: null });\n}\n',
+      rule,
+    );
+    expect(nullSignal.exitCode).not.toBe(0);
+    expect(nullSignal.output).toContain("custom-rules(require-fetch-signal)");
     const good = await runRecommendedOxlint(
       "src/server/bounded.ts",
       'export async function load(): Promise<Response> {\n  return await fetch("https://example.com", { signal: AbortSignal.timeout(5000) });\n}\n',
       rule,
     );
     expect(good.exitCode).toBe(0);
+  });
+
+  it("rejects hardcoded infra hosts under custom-rules/no-hardcoded-infra-hosts and exempts ops-model/config", async () => {
+    const rule = { "custom-rules/no-hardcoded-infra-hosts": "error" as const };
+    const bad = await runRecommendedOxlint(
+      "packages/delivery/src/server/client.ts",
+      'export const URL = "https://hub.tailnet-1a49.ts.net/api";\n',
+      rule,
+    );
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.output).toContain("custom-rules(no-hardcoded-infra-hosts)");
+    const exempt = await runRecommendedOxlint(
+      "packages/ops-model/src/services.ts",
+      'export const URL = "https://hub.tailnet-1a49.ts.net/api";\n',
+      rule,
+    );
+    expect(exempt.exitCode).toBe(0);
   });
 });

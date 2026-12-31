@@ -103,5 +103,25 @@ ruleTester.run("require-fetch-signal", requireFetchSignal, {
       code: "await fetch(request);",
       errors: [{ messageId: "missingSignal" }],
     },
+    {
+      filename: "src/server/client.ts",
+      code: 'await fetch("https://example.com", { signal: null });',
+      errors: [{ messageId: "missingSignal" }],
+    },
+    {
+      filename: "src/server/client.ts",
+      code: 'await fetch("https://example.com", { signal: undefined });',
+      errors: [{ messageId: "missingSignal" }],
+    },
+    {
+      filename: "src/server/client.ts",
+      code: 'await fetch("https://example.com", { signal: void 0 });',
+      errors: [{ messageId: "missingSignal" }],
+    },
+    {
+      filename: "src/server/client.ts",
+      code: 'await fetch("https://example.com", void 0);',
+      errors: [{ messageId: "missingSignal" }],
+    },
   ],
 });

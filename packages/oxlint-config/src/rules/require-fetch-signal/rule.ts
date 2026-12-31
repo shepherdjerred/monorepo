@@ -40,27 +40,25 @@ function isGlobalFetch(callee: TSESTree.Expression): boolean {
   );
 }
 
+function isNullishValue(node: TSESTree.Node): boolean {
+  return (
+    (node.type === AST_NODE_TYPES.Identifier && node.name === "undefined") ||
+    (node.type === AST_NODE_TYPES.Literal && node.value === null) ||
+    (node.type === AST_NODE_TYPES.UnaryExpression && node.operator === "void")
+  );
+}
+
 function isSignalProperty(prop: TSESTree.ObjectLiteralElement): boolean {
   if (prop.type === AST_NODE_TYPES.SpreadElement) {
     return true;
   }
-  if (
-    !prop.computed &&
-    prop.key.type === AST_NODE_TYPES.Identifier &&
-    prop.key.name === "signal"
-  ) {
-    return true;
-  }
-  return (
-    prop.key.type === AST_NODE_TYPES.Literal && prop.key.value === "signal"
-  );
-}
-
-function isNullishInit(init: TSESTree.CallExpressionArgument): boolean {
-  return (
-    (init.type === AST_NODE_TYPES.Identifier && init.name === "undefined") ||
-    (init.type === AST_NODE_TYPES.Literal && init.value === null)
-  );
+  const isSignalKey =
+    (!prop.computed &&
+      prop.key.type === AST_NODE_TYPES.Identifier &&
+      prop.key.name === "signal") ||
+    (prop.key.type === AST_NODE_TYPES.Literal && prop.key.value === "signal");
+  if (!isSignalKey) return false;
+  return !isNullishValue(prop.value);
 }
 
 export const requireFetchSignal = createRule({
@@ -86,7 +84,7 @@ export const requireFetchSignal = createRule({
         const [first, init] = node.arguments;
         if (first === undefined) return;
         if (first.type === AST_NODE_TYPES.SpreadElement) return;
-        if (init === undefined || isNullishInit(init)) {
+        if (init === undefined || isNullishValue(init)) {
           context.report({ node, messageId: "missingSignal" });
           return;
         }

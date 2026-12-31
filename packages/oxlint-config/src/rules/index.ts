@@ -24,6 +24,7 @@ import {
 } from "./no-unsafe-security-patterns.js";
 import { requireWindowsHide } from "./require-windows-hide.js";
 import { requireFetchSignal } from "./require-fetch-signal/rule.js";
+import { noHardcodedInfraHosts } from "./no-hardcoded-infra-hosts/rule.js";
 
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
@@ -61,5 +62,6 @@ export const customRulesPlugin = {
     "no-nondeterministic-domain": noNondeterministicDomain,
     "require-windows-hide": requireWindowsHide,
     "require-fetch-signal": requireFetchSignal,
+    "no-hardcoded-infra-hosts": noHardcodedInfraHosts,
   },
 };
