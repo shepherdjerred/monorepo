@@ -1,10 +1,13 @@
-import { AccountSheet } from "@shepherdjerred/finance/client/accounts/account-sheet.tsx";
-import { TransactionSheet } from "@shepherdjerred/finance/client/transactions/transaction-sheet.tsx";
 import { useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
 import type { SourceHealth } from "@shepherdjerred/finance/server/types.ts";
+import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useSearch } from "@tanstack/react-router";
 import { Search, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
+import { useCode } from "./code.tsx";
+import { LoadFailed } from "./load-failed.tsx";
+import { Sheet } from "./sheet.tsx";
 import { needsAttention } from "./sources.ts";
 import { ThemeButton } from "./theme-button.tsx";
 
@@ -67,10 +70,52 @@ function SourceAlert({
   );
 }
 
+/** Still a sheet when its code is gone, so it can say so and be closed. */
+function LoadedSheet<T>({
+  title,
+  load,
+  children,
+}: {
+  readonly title: string;
+  readonly load: () => Promise<T>;
+  readonly children: (code: T) => ReactNode;
+}) {
+  const code = useCode(`${title} sheet`, load);
+  return (
+    <LoadingBlock
+      values={{ code }}
+      renderError={(errors) => (
+        <Sheet title={title}>
+          <LoadFailed errors={errors} />
+        </Sheet>
+      )}
+    >
+      {(loaded) => children(loaded.code)}
+    </LoadingBlock>
+  );
+}
+
+const loadTransaction = () =>
+  import("@shepherdjerred/finance/client/transactions/transaction-sheet.tsx");
+const loadAccount = () =>
+  import("@shepherdjerred/finance/client/accounts/account-sheet.tsx");
+
 function OpenSheet() {
   const { tx, account } = useSearch({ from: "__root__" });
-  if (tx !== undefined) return <TransactionSheet key={tx} id={tx} />;
-  if (account !== undefined) return <AccountSheet key={account} id={account} />;
+  if (tx !== undefined) {
+    return (
+      <LoadedSheet key="tx" title="Transaction" load={loadTransaction}>
+        {(code) => <code.TransactionSheet key={tx} id={tx} />}
+      </LoadedSheet>
+    );
+  }
+  if (account !== undefined) {
+    return (
+      <LoadedSheet key="account" title="Account" load={loadAccount}>
+        {(code) => <code.AccountSheet key={account} id={account} />}
+      </LoadedSheet>
+    );
+  }
   return null;
 }
 

@@ -4,40 +4,23 @@
  * difference: whatever the ledger cannot explain is its own step, never
  * folded into "the market".
  *
- * Selling shares moves money from an investment account to a bank, so a sale
- * is reported beside the steps and adds nothing to them. Counting it as a gain
- * would need a matching fall in investments that never happened.
+ * Selling shares that were already counted moves money from an investment
+ * account to a bank, so such a sale is reported beside the steps and adds
+ * nothing to them. Selling shares that were not counted adds to net worth, so
+ * it is a step of its own. `share-sales.ts` tells the two apart.
  */
 
+import type { BridgeAccount, BridgeGroup, BridgeRow } from "./bridge-input.ts";
 import type { FlowType } from "./flows.ts";
 import { type Cents, sumCents } from "./money.ts";
 import { diffDays } from "./recurring.ts";
-
-export type BridgeGroup =
-  | "cash"
-  | "card"
-  | "loan"
-  | "investment"
-  | "property"
-  | "other";
-
-export type BridgeAccount = {
-  readonly id: string;
-  readonly name: string;
-  readonly group: BridgeGroup;
-  /** Signed. Null when the account did not count at that end of the month. */
-  readonly startCents: Cents | null;
-  readonly endCents: Cents | null;
-};
-
-export type BridgeRow = {
-  readonly accountId: string;
-  readonly date: string; // YYYY-MM-DD
-  readonly amountCents: Cents;
-  readonly flow: FlowType;
-  /** Money crossing between accounts, as opposed to a trade inside one. */
-  readonly isMove: boolean;
-};
+import {
+  type BalanceReading,
+  type PlacedSale,
+  placeSales,
+  type SaleMoney,
+  soldFrom,
+} from "./share-sales.ts";
 
 export type BridgePartKind =
   /** One account's own change, after everything else explained. */
@@ -58,6 +41,8 @@ export type BridgePart = {
 
 export type BridgeStepId =
   | "pay"
+  /** Money from shares that were in no counted account. */
+  | "uncounted_sale"
   | "spending"
   | "investments"
   | "property"
@@ -76,7 +61,9 @@ export type Bridge = {
   readonly changeCents: Cents;
   readonly steps: readonly BridgeStep[];
   /** Moved from shares to cash; not a step because it changes no total. */
-  readonly equitySaleCents: Cents;
+  readonly countedSaleCents: Cents;
+  /** The rows behind the `uncounted_sale` step. */
+  readonly uncountedSaleIds: readonly string[];
 };
 
 /** The two sides of one move post within days of each other. */
@@ -137,7 +124,7 @@ type InvestmentMoves = {
   /** Money a bank sent to investments that no investment account recorded. */
   readonly unplacedCents: Cents;
   /** Share sale money that reached a bank. */
-  readonly saleProceedsCents: Cents;
+  readonly sales: readonly SaleMoney[];
 };
 
 /** Each move once, though the bank and the brokerage may both report it. */
@@ -153,7 +140,7 @@ function investmentMoves(ledger: Ledger): InvestmentMoves {
   const unmatched = new Set(inside);
   const byAccount = new Map<string, Cents>();
   let unplacedCents = 0n;
-  let saleProceedsCents = 0n;
+  const sales: SaleMoney[] = [];
   for (const row of outside) {
     const twin = [...unmatched].find(
       (other) =>
@@ -161,7 +148,7 @@ function investmentMoves(ledger: Ledger): InvestmentMoves {
         Math.abs(diffDays(other.date, row.date)) <= MOVE_WINDOW_DAYS,
     );
     if (row.flow === "equity_sale") {
-      saleProceedsCents += row.amountCents;
+      sales.push({ row, twin: twin ?? null });
       if (twin !== undefined) unmatched.delete(twin);
     } else if (twin === undefined) {
       unplacedCents -= row.amountCents;
@@ -179,10 +166,14 @@ function investmentMoves(ledger: Ledger): InvestmentMoves {
       (byAccount.get(row.accountId) ?? 0n) + row.amountCents,
     );
   }
-  return { byAccount, unplacedCents, saleProceedsCents };
+  return { byAccount, unplacedCents, sales };
 }
 
-function investmentStep(ledger: Ledger, moves: InvestmentMoves): BridgeStep {
+function investmentStep(
+  ledger: Ledger,
+  moves: InvestmentMoves,
+  sales: readonly PlacedSale[],
+): BridgeStep {
   const settled = ledger.accounts.filter(
     (account) => account.group === "investment" && isSettled(account),
   );
@@ -203,12 +194,16 @@ function investmentStep(ledger: Ledger, moves: InvestmentMoves): BridgeStep {
       "money_moved_in",
       -movedIn - (settled.length > 0 ? moves.unplacedCents : 0n),
     ),
-    plainPart("sale_proceeds", moves.saleProceedsCents),
+    plainPart("sale_proceeds", soldFrom(sales, settled)),
   ]);
 }
 
 /** An account's first balance, or its last, is not a gain or a loss. */
-function arrivalStep(ledger: Ledger, moves: InvestmentMoves): BridgeStep {
+function arrivalStep(
+  ledger: Ledger,
+  moves: InvestmentMoves,
+  sales: readonly PlacedSale[],
+): BridgeStep {
   const arrived = ledger.accounts.filter(
     (account) => isCounted(account) && !isSettled(account),
   );
@@ -227,7 +222,8 @@ function arrivalStep(ledger: Ledger, moves: InvestmentMoves): BridgeStep {
           account,
           change(account) -
             total(rows.filter((row) => isPayOrSpending(row))) -
-            movedIn,
+            movedIn +
+            soldFrom(sales, [account]),
         );
       }
       const explained =
@@ -274,15 +270,19 @@ function loanPart(ledger: Ledger): BridgePart {
 }
 
 /** Balances that moved without rows to match, account by account. */
-function unexplainedParts(ledger: Ledger): readonly BridgePart[] {
+function unexplainedParts(
+  ledger: Ledger,
+  sales: readonly PlacedSale[],
+): readonly BridgePart[] {
+  const sold = new Set(sales.map((sale) => sale.row));
   return ledger.accounts.flatMap((account) => {
     const rows = ledger.rowsOf(account.id);
     if (!isCounted(account)) {
-      // Its pay and spending count, but there is no balance to match them.
+      // Its pay, sales and spending count, with no balance to match them.
       return [
         accountPart(
           account,
-          -total(rows.filter((row) => isPayOrSpending(row))),
+          -total(rows.filter((row) => isPayOrSpending(row) || sold.has(row))),
         ),
       ];
     }
@@ -299,6 +299,8 @@ function unexplainedParts(ledger: Ledger): readonly BridgePart[] {
 export function buildBridge(input: {
   readonly accounts: readonly BridgeAccount[];
   readonly rows: readonly BridgeRow[];
+  /** Investment balances read during the month, to date a fall with. */
+  readonly readings?: readonly BalanceReading[];
 }): Bridge {
   const { accounts, rows } = input;
   const groups = new Map(
@@ -320,19 +322,29 @@ export function buildBridge(input: {
   const endCents = sumCents(accounts.map((a) => a.endCents ?? 0n));
   const changeCents = endCents - startCents;
   const moves = investmentMoves(ledger);
+  const sales = placeSales({
+    sales: moves.sales,
+    accounts,
+    readings: input.readings ?? [],
+    rowsOf: ledger.rowsOf,
+  });
+  const uncounted = sales
+    .filter((sale) => sale.accountId === null)
+    .map((sale) => sale.row);
   const byFlow = (flow: FlowType) =>
     total(rows.filter((row) => row.flow === flow));
 
   const explained: readonly BridgeStep[] = [
     { id: "pay", amountCents: byFlow("income"), parts: [] },
+    { id: "uncounted_sale", amountCents: total(uncounted), parts: [] },
     { id: "spending", amountCents: byFlow("spending"), parts: [] },
-    investmentStep(ledger, moves),
+    investmentStep(ledger, moves, sales),
     propertyStep(ledger),
-    arrivalStep(ledger, moves),
+    arrivalStep(ledger, moves, sales),
   ];
   const remainder =
     changeCents - sumCents(explained.map((item) => item.amountCents));
-  const known = [...unexplainedParts(ledger), loanPart(ledger)];
+  const known = [...unexplainedParts(ledger, sales), loanPart(ledger)];
   const other = step("other", [
     ...known,
     plainPart(
@@ -352,6 +364,7 @@ export function buildBridge(input: {
         item.amountCents !== 0n ||
         item.parts.length > 0,
     ),
-    equitySaleCents: byFlow("equity_sale"),
+    countedSaleCents: byFlow("equity_sale") - total(uncounted),
+    uncountedSaleIds: uncounted.map((row) => row.id),
   };
 }

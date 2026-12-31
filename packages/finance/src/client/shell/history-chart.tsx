@@ -1,15 +1,10 @@
-import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useQuery } from "@tanstack/react-query";
+import { useCode } from "./code.tsx";
 import type { ChartProps } from "./line-chart.tsx";
 
 /** Amounts month by month. The drawing code loads only when one is shown. */
 export function HistoryChart(props: ChartProps) {
-  const chart = useQuery({
-    queryKey: ["code", "line-chart"],
-    queryFn: () => import("./line-chart.tsx"),
-    staleTime: Infinity,
-  });
+  const code = useCode("line-chart", () => import("./line-chart.tsx"));
   const named = props.lines.filter((line) => line.shortName !== undefined);
   return (
     <>
@@ -28,8 +23,8 @@ export function HistoryChart(props: ChartProps) {
         </ul>
       )}
       <div className="chart-space">
-        <LoadingBlock values={{ code: Loaded.fromQuery(chart) }}>
-          {({ code }) => <code.LineChart {...props} />}
+        <LoadingBlock values={{ code }}>
+          {(loaded) => <loaded.code.LineChart {...props} />}
         </LoadingBlock>
       </div>
     </>

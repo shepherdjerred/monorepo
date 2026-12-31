@@ -2,6 +2,7 @@
 
 import type {
   Account as PrismaAccount,
+  AccountStatus,
   AccountType as PrismaAccountType,
 } from "#generated/prisma/client.ts";
 import { sumCents } from "@shepherdjerred/finance/engine/money.ts";
@@ -17,6 +18,7 @@ import type {
   FinancePrismaClient,
   PrismaAccountWithConnection,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { mergedIntoId } from "./account-links.ts";
 import {
   type BalanceHistory,
   type ClosingSnapshot,
@@ -119,6 +121,11 @@ export type AccountsOverview = {
 };
 
 export type AccountDetail = AccountView & {
+  readonly status: AccountStatus;
+  /** Why it was closed, left out or counted again. */
+  readonly statusReason: string | null;
+  /** Its transactions now live in this account, so it cannot count too. */
+  readonly mergedInto: { readonly id: string; readonly name: string } | null;
   /** Month-end balances, oldest first. */
   readonly history: readonly {
     readonly month: string;
@@ -253,8 +260,14 @@ export function createAccountReports(
       const history = await loadBalanceHistory(prisma, ledgerDay(now));
       const row = history.accounts.find((account) => account.id === id);
       if (row === undefined) return null;
+      const mergedId = mergedIntoId(row);
+      const merged = history.accounts.find((item) => item.id === mergedId);
       return {
         ...toView(row, latestSnapshots(history).get(id), now),
+        status: row.status,
+        statusReason: row.statusReason,
+        mergedInto:
+          merged === undefined ? null : { id: merged.id, name: merged.name },
         history: history.months.flatMap(({ month, balances }) => {
           const balance = balances.get(id);
           return balance === undefined

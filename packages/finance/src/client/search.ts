@@ -6,6 +6,7 @@ type Search = Readonly<Record<string, unknown>>;
 export const FIGURES = [
   "pay",
   "sale",
+  "uncounted_sale",
   "spending",
   "debt",
   "invested",

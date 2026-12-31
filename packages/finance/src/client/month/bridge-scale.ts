@@ -33,6 +33,11 @@ const LABELS: Readonly<
   >
 > = {
   pay: { label: "Pay", up: "and other income", down: "money paid back" },
+  uncounted_sale: {
+    label: "RSU sale",
+    up: "from shares Finance was not counting",
+    down: "from shares Finance was not counting",
+  },
   spending: {
     label: "Spending",
     up: "more refunds than spending",
@@ -64,8 +69,8 @@ const PADDING = 0.06;
 
 export function layOutBridge(
   bridge: NonNullable<MonthDetail["bridge"]>,
-  equitySale: number,
 ): BridgeLayout {
+  const { countedSale } = bridge;
   let running = bridge.start;
   const placed = bridge.steps.flatMap((step) => {
     const from = running;
@@ -80,17 +85,17 @@ export function layOutBridge(
       from,
       to: running,
     };
-    if (equitySale === 0 || step.id !== "pay") return [bar];
+    if (countedSale === 0 || step.id !== "pay") return [bar];
     return [
       bar,
       {
         figure: "sale" as const,
         label: "RSU sale",
-        note: "shares became cash",
-        amount: equitySale,
+        note: "shares you had became cash",
+        amount: countedSale,
         isMove: true,
         from: running,
-        to: running - Math.abs(equitySale),
+        to: running - Math.abs(countedSale),
       },
     ];
   });
@@ -124,6 +129,7 @@ export function figureName(figure: Figure): string {
     case "invested":
       return "Invested";
     case "pay":
+    case "uncounted_sale":
     case "spending":
     case "investments":
     case "property":

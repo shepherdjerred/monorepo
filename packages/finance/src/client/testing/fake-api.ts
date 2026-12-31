@@ -91,6 +91,8 @@ function monthOf(month: string): MonthDetail {
       start: 1000,
       end: 1150,
       change: 150,
+      countedSale: 250,
+      uncountedSaleIds: [],
       steps: [
         { id: "pay", amount: 400, parts: [] },
         { id: "spending", amount: -300, parts: [] },
@@ -181,6 +183,7 @@ export function createFakeApi(): FakeApi {
   const edits: (readonly [string, unknown])[] = [];
   const hidden = new Set<string>();
   const scores = createFakeScores(TODAY);
+  let account = ACCOUNT;
   let seenUntil: string | null = null;
   let failing: string | null = null;
 
@@ -246,7 +249,14 @@ export function createFakeApi(): FakeApi {
     },
     "bills.get": () => BILLS,
     "accounts.overview": () => OVERVIEW,
-    "accounts.get": () => ACCOUNT,
+    "accounts.get": () => account,
+    "accounts.setStatus": ({
+      status,
+      reason,
+    }: Inputs["accounts"]["setStatus"]) => {
+      account = { ...account, status, statusReason: reason };
+      return null;
+    },
     "accounts.setLimit": () => null,
     "accounts.all": () => [{ id: "card", name: "Example Card" }],
     "sources.list": () => SOURCES,

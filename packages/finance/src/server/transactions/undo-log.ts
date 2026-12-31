@@ -54,7 +54,8 @@ export class UndoLog {
     if (entry === undefined) {
       throw new TRPCError({
         code: "NOT_FOUND",
-        message: "This change can no longer be undone",
+        message:
+          "This change can no longer be undone here. Open the transaction to change it",
       });
     }
     const touched = new Set(entry.rows.map((row) => row.id));

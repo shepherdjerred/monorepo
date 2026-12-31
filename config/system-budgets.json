@@ -340,11 +340,11 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 28852,
-        "modules": 195,
-        "transitivePairs": 5467,
-        "edgesPerModule": 3.67,
-        "exports": 797,
+        "sourceLines": 29510,
+        "modules": 199,
+        "transitivePairs": 5706,
+        "edgesPerModule": 3.7,
+        "exports": 807,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 11

@@ -42,7 +42,7 @@ function Step({ bar }: { readonly bar: BridgeBar }) {
     "--from": bar.from,
     "--low": low,
     "--size": Math.max(bar.from, bar.to) - low,
-    "--bar": `var(--${bar.figure})`,
+    "--bar": `var(--${bar.figure === "uncounted_sale" ? "sale" : bar.figure})`,
   };
   return (
     <li className={bar.isMove ? "bridge-step bridge-move" : "bridge-step"}>
@@ -75,7 +75,7 @@ export function Bridge({
   readonly bridge: NonNullable<MonthDetail["bridge"]>;
   readonly today: string;
 }) {
-  const layout = layOutBridge(bridge, month.equitySale);
+  const layout = layOutBridge(bridge);
   const name = longMonth(month.month, today);
   const isNow = today.startsWith(month.month);
   return (
@@ -95,9 +95,12 @@ export function Bridge({
         The scale runs from {shortDollars(layout.low)} to{" "}
         {shortDollars(layout.high)} so the changes are easy to see. Choose a bar
         to see what is in it.
-        {month.equitySale === 0
+        {bridge.countedSale === 0
           ? null
-          : " The RSU sale is hollow because it did not change your net worth: the shares were already yours."}
+          : " The hollow RSU sale did not change your net worth, because the shares were already counted in it."}
+        {bridge.uncountedSaleIds.length === 0
+          ? null
+          : " The solid RSU sale added to your net worth, because Finance was not counting those shares before you sold them."}
       </p>
     </section>
   );

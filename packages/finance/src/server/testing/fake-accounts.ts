@@ -131,9 +131,10 @@ export function createAccountDelegates(
         return Promise.resolve(
           [...state.snapshots.values()]
             .filter(
-              (snapshot) =>
-                args?.where === undefined ||
-                snapshot.accountId === args.where.accountId,
+              ({ accountId, asOfDate }) =>
+                accountId === (args?.where?.accountId ?? accountId) &&
+                asOfDate >= (args?.where?.asOfDate?.gte ?? asOfDate) &&
+                asOfDate <= (args?.where?.asOfDate?.lte ?? asOfDate),
             )
             .toSorted(
               (a, b) =>

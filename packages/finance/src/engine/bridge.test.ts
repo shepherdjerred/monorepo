@@ -1,12 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import {
-  type Bridge,
-  type BridgeAccount,
-  type BridgeGroup,
-  type BridgeRow,
-  buildBridge,
-} from "./bridge.ts";
+import type { BridgeAccount, BridgeGroup, BridgeRow } from "./bridge-input.ts";
+import { type Bridge, buildBridge } from "./bridge.ts";
 import type { FlowType } from "./flows.ts";
 import { sumCents } from "./money.ts";
 
@@ -26,6 +21,7 @@ function row(
   day = 10,
 ): BridgeRow {
   return {
+    id: `${accountId} ${flow} ${String(amountCents)} ${String(day)}`,
     accountId,
     flow,
     amountCents,
@@ -59,6 +55,9 @@ describe("property: the steps always add up to the change", () => {
   ];
   const cents = fc.bigInt({ min: -5_000_000n, max: 5_000_000n });
   const balance = fc.option(cents, { nil: null });
+  const day = fc
+    .integer({ min: 1, max: 28 })
+    .map((value) => `2030-04-${String(value).padStart(2, "0")}`);
   const ledgerArb = fc
     .uniqueArray(fc.integer({ min: 0, max: 20 }), {
       minLength: 1,
@@ -79,16 +78,23 @@ describe("property: the steps always add up to the change", () => {
         ),
         rows: fc.array(
           fc.record({
+            id: fc.uuid(),
             accountId: fc.constantFrom(...ids.map((id) => `a${String(id)}`)),
-            date: fc
-              .integer({ min: 1, max: 28 })
-              .map((day) => `2030-04-${String(day).padStart(2, "0")}`),
+            date: day,
             // Few distinct amounts, so moves often look like pairs.
             amountCents: fc.oneof(cents, fc.constantFrom(5000n, -5000n)),
             flow: fc.constantFrom(...flows),
             isMove: fc.boolean(),
           }),
           { maxLength: 30 },
+        ),
+        readings: fc.array(
+          fc.record({
+            accountId: fc.constantFrom(...ids.map((id) => `a${String(id)}`)),
+            date: day,
+            balanceCents: cents,
+          }),
+          { maxLength: 10 },
         ),
       }),
     );
@@ -111,6 +117,16 @@ describe("property: the steps always add up to the change", () => {
             step.amountCents,
           );
         }
+        // Every sale is in exactly one of the two figures.
+        expect(
+          bridge.countedSaleCents + (amounts(bridge)["uncounted_sale"] ?? 0n),
+        ).toBe(
+          sumCents(
+            ledger.rows
+              .filter((item) => item.flow === "equity_sale")
+              .map((item) => item.amountCents),
+          ),
+        );
       }),
       { numRuns: 500 },
     );
@@ -156,7 +172,7 @@ describe("what each step means", () => {
       ],
       rows,
     });
-    expect(bridge.equitySaleCents).toBe(sale);
+    expect(bridge.countedSaleCents).toBe(sale);
     expect(bridge.changeCents).toBe(5000n);
     expect(amounts(bridge)).toEqual({
       pay: 0n,
@@ -178,17 +194,6 @@ describe("what each step means", () => {
       rows: [row("broker", "equity_sale", sale)],
     });
     expect(amounts(keptInside)["investments"]).toBe(5000n);
-  });
-
-  test("shares that vest and sell in one month count once, as new shares", () => {
-    const bridge = buildBridge({
-      accounts: [
-        account("bank", "cash", 0n, 600_000n),
-        account("broker", "investment", 2_000_000n, 2_000_000n),
-      ],
-      rows: [row("bank", "equity_sale", 600_000n)],
-    });
-    expect(amounts(bridge)["investments"]).toBe(600_000n);
   });
 
   test("money moved into investments is not a gain, whoever reports it", () => {

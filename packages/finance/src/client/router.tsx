@@ -4,21 +4,16 @@ import {
   createRouter,
   type RouterHistory,
 } from "@tanstack/react-router";
-import { AccountsPage } from "./accounts/accounts-page.tsx";
-import { BillsPage } from "./bills/bills-page.tsx";
 import { MonthPage } from "./month/month-page.tsx";
-import { ReviewPage } from "./review/review-page.tsx";
-import { RulesPage } from "./rules/rules-page.tsx";
 import {
   readDetail,
   readReviewSearch,
   readTransactionSearch,
   readTrendsSearch,
 } from "./search.ts";
+import { pageOf } from "./shell/code.tsx";
 import { NotFound } from "./shell/not-found.tsx";
 import { Shell } from "./shell/shell.tsx";
-import { TransactionsPage } from "./transactions/transactions-page.tsx";
-import { TrendsPage } from "./trends/trends-page.tsx";
 
 const rootRoute = createRootRoute({
   validateSearch: readDetail,
@@ -40,34 +35,58 @@ const reviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/review",
   validateSearch: readReviewSearch,
-  component: ReviewPage,
+  component: pageOf(
+    "review",
+    () => import("./review/review-page.tsx"),
+    (code) => <code.ReviewPage />,
+  ),
 });
 const trendsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/trends",
   validateSearch: readTrendsSearch,
-  component: TrendsPage,
+  component: pageOf(
+    "trends",
+    () => import("./trends/trends-page.tsx"),
+    (code) => <code.TrendsPage />,
+  ),
 });
 const billsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/bills",
-  component: BillsPage,
+  component: pageOf(
+    "bills",
+    () => import("./bills/bills-page.tsx"),
+    (code) => <code.BillsPage />,
+  ),
 });
 const accountsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/accounts",
-  component: AccountsPage,
+  component: pageOf(
+    "accounts",
+    () => import("./accounts/accounts-page.tsx"),
+    (code) => <code.AccountsPage />,
+  ),
 });
 const transactionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/transactions",
   validateSearch: readTransactionSearch,
-  component: TransactionsPage,
+  component: pageOf(
+    "transactions",
+    () => import("./transactions/transactions-page.tsx"),
+    (code) => <code.TransactionsPage />,
+  ),
 });
 const rulesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/rules",
-  component: RulesPage,
+  component: pageOf(
+    "rules",
+    () => import("./rules/rules-page.tsx"),
+    (code) => <code.RulesPage />,
+  ),
 });
 
 const routeTree = rootRoute.addChildren([

@@ -127,7 +127,10 @@ export type FinancePrismaTx = DocumentDelegates & {
   };
   readonly balanceSnapshot: {
     readonly findMany: (args?: {
-      readonly where?: { readonly accountId: string };
+      readonly where?: {
+        readonly accountId?: string;
+        readonly asOfDate?: { readonly gte: Date; readonly lte: Date };
+      };
       readonly orderBy?: { readonly asOfDate: "asc" | "desc" };
     }) => Promise<PrismaBalanceSnapshot[]>;
     readonly upsert: (args: {

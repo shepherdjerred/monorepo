@@ -56,6 +56,9 @@ export const ACCOUNT: Outputs["accounts"]["get"] = {
   origin: "estimated",
   asOf: TODAY,
   isOld: false,
+  status: "active",
+  statusReason: null,
+  mergedInto: null,
   card: {
     owed: 250,
     use: null,

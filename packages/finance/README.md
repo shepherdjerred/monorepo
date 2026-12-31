@@ -70,13 +70,28 @@ add up to the difference, to the cent.
 | Step                   | Where it comes from                                                                                             |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Pay, Spending          | The month's transactions                                                                                        |
-| Investments            | The change in investment balances, less money moved in, plus shares sold                                        |
+| RSU sale (solid)       | Money from shares that were in no counted account, so it is new to net worth                                    |
+| Investments            | The change in investment balances, less money moved in, plus counted shares sold                                |
 | Property and cars      | A new value, usually typed in by hand                                                                           |
 | New or closed accounts | An account's first or last balance, which is neither a gain nor a loss                                          |
 | Other changes          | What is left: balances that moved without matching transactions, loan interest, transfers seen on one side only |
 
-A share sale is not a step. The shares already counted, so selling them moves
-money from investments to cash and changes nothing. The page draws it hollow.
+Selling shares that already counted moves money from investments to cash and
+changes nothing, so it is not a step. The page draws it hollow. Selling shares
+that did not count adds to net worth, and is a solid step. `placeSales`
+(`src/engine/share-sales.ts`) decides this for each sale:
+
+- The shares counted if an investment account that was in net worth when the
+  month began fell because of the sale. Finance compares the last balance at
+  least 5 days before it with the first at least 2 days after it, and takes out
+  pay, spending, transfers and other sales. What is left must be closer to zero
+  with the sale than without it, so the fall must be more than half the sale.
+- If the brokerage reports the same money leaving, only that account is tried.
+- Otherwise they did not count. This covers an account that is missing, arrived
+  during the month or is out of date, and shares that vest and sell at once.
+
+With only month-end balances, a large market move can hide a fall, or look like
+one.
 
 A month with no balance before it has no bridge. The page says so.
 
@@ -189,6 +204,10 @@ toolkit finance account balance --date 2030-01-31 -- "<account>" 1234.56
 toolkit finance account merge "<stray account>" "<real account>"
 ```
 
+An account's sheet can also close it or leave it out, with a reason, and count it
+again later. Counting it again brings back every figure. A merged account cannot
+be counted from its sheet, because its transactions are in the other account.
+
 Every correction is recorded in `audit_events`.
 
 ## How transactions are groomed
@@ -212,8 +231,9 @@ what it can, asks the model about at most 25 rows and saves.
 Hints are plain sentences for the model, or `pattern => Category` lines that act
 as rules. Emails are kept in `finance_email_refs`.
 
-Every change can be undone until the service restarts or 100
-more are made, unless a later change touched the same transaction.
+The page offers an undo for up to a minute. The server keeps the last 100 changes
+in memory, so a restart forgets them. Unhiding, and choosing a category again,
+do not depend on that and always work.
 
 ## Unused tables
 

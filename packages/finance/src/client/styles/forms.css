@@ -160,6 +160,34 @@
   font-weight: 400;
 }
 
+.choices {
+  display: grid;
+  gap: 4px;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  font-weight: 600;
+}
+
+.choice input {
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+}
+
+.choice small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
 .hint-box {
   display: grid;
   justify-items: start;

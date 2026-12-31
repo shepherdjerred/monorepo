@@ -8,6 +8,8 @@ const BRIDGE: Bridge = {
   start: 1000,
   end: 1150,
   change: 150,
+  countedSale: 0,
+  uncountedSaleIds: [],
   steps: [
     { id: "pay", amount: 400, parts: [] },
     { id: "spending", amount: -300, parts: [] },
@@ -17,7 +19,7 @@ const BRIDGE: Bridge = {
 
 describe("layOutBridge", () => {
   it("joins every bar to the one before it, ending on the last figure", () => {
-    const { start, end, bars } = layOutBridge(BRIDGE, 0);
+    const { start, end, bars } = layOutBridge(BRIDGE);
     expect(bars.map((bar) => bar.figure)).toEqual([
       "pay",
       "spending",
@@ -32,25 +34,51 @@ describe("layOutBridge", () => {
   });
 
   it("shows a share sale without letting it move the total", () => {
-    const { bars } = layOutBridge(BRIDGE, 250);
+    const { bars } = layOutBridge({ ...BRIDGE, countedSale: 250 });
     const [pay, sale, spending] = bars;
     expect(sale).toMatchObject({ figure: "sale", amount: 250, isMove: true });
     expect(sale?.from).toBe(pay?.to);
     expect(spending?.from).toBe(pay?.to);
   });
 
+  it("shows both kinds of sale in one month, and only one moves the total", () => {
+    const [pay, counted, uncounted, spending] = layOutBridge({
+      ...BRIDGE,
+      end: 1250,
+      countedSale: 250,
+      uncountedSaleIds: ["sale"],
+      steps: [
+        { id: "pay", amount: 400, parts: [] },
+        { id: "uncounted_sale", amount: 100, parts: [] },
+        { id: "spending", amount: -250, parts: [] },
+      ],
+    }).bars;
+    expect([counted?.figure, uncounted?.figure]).toEqual([
+      "sale",
+      "uncounted_sale",
+    ]);
+    expect(uncounted).toMatchObject({ isMove: false, from: pay?.to });
+    expect(spending?.from).toBe(uncounted?.to);
+    expect(uncounted?.to).toBeGreaterThan(pay?.to ?? 1);
+  });
+
   it("keeps everything inside the scale", () => {
-    const { bars, start, end } = layOutBridge(BRIDGE, 5000);
+    const { bars, start, end } = layOutBridge({
+      ...BRIDGE,
+      countedSale: 5000,
+    });
     const levels = [start.at, end.at, ...bars.flatMap((b) => [b.from, b.to])];
     expect(Math.min(...levels)).toBeGreaterThan(0);
     expect(Math.max(...levels)).toBeLessThan(1);
   });
 
   it("draws a month where nothing happened", () => {
-    const { start, end } = layOutBridge(
-      { start: 10, end: 10, change: 0, steps: [] },
-      0,
-    );
+    const { start, end } = layOutBridge({
+      ...BRIDGE,
+      start: 10,
+      end: 10,
+      steps: [],
+    });
     expect([start.at, end.at]).toEqual([0.5, 0.5]);
   });
 });

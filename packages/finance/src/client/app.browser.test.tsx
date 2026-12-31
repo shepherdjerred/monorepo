@@ -261,6 +261,39 @@ describe("cards", () => {
   });
 });
 
+describe("an account that should not count", () => {
+  test("can be closed with a reason, and counted again", async () => {
+    const { api } = await open("/accounts?account=card");
+    await button("Stop counting this account").click();
+    await assertResponsiveAndAccessible();
+    await button("Stop counting it").click();
+    await expect
+      .element(page.getByText("Write a few words, so you know why later."))
+      .toBeVisible();
+    expect(api.edits).toEqual([]);
+    await page.getByRole("radio", { name: /^It should never count/u }).click();
+    await page.getByLabelText("Reason").fill("Not my money");
+    await button("Stop counting it").click();
+    await expect
+      .element(page.getByRole("heading", { name: "Left out" }))
+      .toBeVisible();
+    await expect.element(page.getByText("Not my money")).toBeInViewport();
+    await assertResponsiveAndAccessible();
+    await button("Count it").click();
+    await expect.element(button("Stop counting this account")).toBeVisible();
+    expect(api.edits).toEqual([
+      [
+        "accounts.setStatus",
+        { id: "card", status: "excluded", reason: "Not my money" },
+      ],
+      [
+        "accounts.setStatus",
+        { id: "card", status: "active", reason: "Counted by choice" },
+      ],
+    ]);
+  }, 20_000);
+});
+
 describe("credit scores", () => {
   const dialog = page.getByRole("dialog");
   const bureau = (name: string) => dialog.getByRole("group", { name });

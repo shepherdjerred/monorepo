@@ -2,22 +2,26 @@ import { problemOf } from "@shepherdjerred/finance/client/trpc.ts";
 import type { LoadedErrors } from "@shepherdjerred/loaded";
 import { useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
+import { CodeMissingError } from "./code.tsx";
 
 /** Nothing could be shown. Says why, and offers another try. */
 export function LoadFailed({ errors }: { readonly errors: LoadedErrors }) {
   const queryClient = useQueryClient();
+  const { error } = errors[0];
+  const needsReload = error instanceof CodeMissingError;
   return (
     <div className="failed" role="alert">
       <h2>Finance could not load this</h2>
-      <p className="soft">{problemOf(errors[0].error)}</p>
+      <p className="soft">{problemOf(error)}</p>
       <button
         type="button"
         className="button"
         onClick={() => {
-          void queryClient.refetchQueries({ type: "active" });
+          if (needsReload) location.reload();
+          else void queryClient.refetchQueries({ type: "active" });
         }}
       >
-        Try again
+        {needsReload ? "Reload the page" : "Try again"}
       </button>
     </div>
   );

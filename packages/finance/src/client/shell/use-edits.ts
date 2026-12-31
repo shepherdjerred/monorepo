@@ -12,6 +12,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 const EDIT_KEY = ["edit"];
 
+/**
+ * The server keeps undo steps in memory, so an offer must not outlive its use.
+ * Hovering, or leaving the tab, stops a toast's own clock but not this one.
+ */
+const UNDO_OFFER_MS = 60_000;
+
 type Edit = {
   readonly run: () => Promise<EditResult>;
   /** What to say once it worked. */
@@ -62,7 +68,7 @@ export function useEdits() {
     onSuccess: (result, { done }) => {
       const { undoId } = result;
       toasts.close();
-      toasts.add({
+      const toastId = toasts.add({
         title: done(result),
         ...(undoId === null
           ? {}
@@ -75,6 +81,11 @@ export function useEdits() {
               },
             }),
       });
+      if (undoId !== null) {
+        setTimeout(() => {
+          toasts.close(toastId);
+        }, UNDO_OFFER_MS);
+      }
     },
     onError: (error) => {
       toasts.add({

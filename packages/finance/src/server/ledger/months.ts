@@ -1,9 +1,9 @@
 /** One month of money: what changed net worth, and where it went. */
 
 import type { AccountType as PrismaAccountType } from "#generated/prisma/client.ts";
+import type { BridgeGroup } from "@shepherdjerred/finance/engine/bridge-input.ts";
 import {
   buildBridge,
-  type BridgeGroup,
   type BridgePartKind,
   type BridgeStepId,
 } from "@shepherdjerred/finance/engine/bridge.ts";
@@ -15,6 +15,7 @@ import {
   divideRoundHalfUp,
   sumCents,
 } from "@shepherdjerred/finance/engine/money.ts";
+import type { BalanceReading } from "@shepherdjerred/finance/engine/share-sales.ts";
 import {
   lastDayOfMonth,
   monthsBetween,
@@ -60,6 +61,10 @@ export type MonthBridge = {
   readonly start: number;
   readonly end: number;
   readonly change: number;
+  /** Sales of shares that already counted. They change no total. */
+  readonly countedSale: number;
+  /** The `rows` behind the `uncounted_sale` step, by id. */
+  readonly uncountedSaleIds: readonly string[];
   readonly steps: readonly {
     readonly id: BridgeStepId;
     readonly amount: number;
@@ -103,6 +108,13 @@ export type MonthRow = {
   readonly amount: number;
 };
 
+export type MonthRows = {
+  readonly total: number;
+  readonly rows: readonly MonthRow[];
+  /** Average of the six months before, once there are six. */
+  readonly usual: number | null;
+};
+
 export type MonthReports = {
   readonly list: () => Promise<{
     readonly today: string;
@@ -117,12 +129,7 @@ export type MonthReports = {
     readonly month: string;
     readonly flow: CountedFlow;
     readonly category?: string | undefined;
-  }) => Promise<{
-    readonly total: number;
-    readonly rows: readonly MonthRow[];
-    /** Average of the six months before, once there are six. */
-    readonly usual: number | null;
-  }>;
+  }) => Promise<MonthRows>;
 };
 
 function monthRange(first: string, last: string) {
@@ -161,6 +168,7 @@ function toBridge(
   history: BalanceHistory,
   month: string,
   flows: readonly LedgerFlow[],
+  readings: readonly BalanceReading[],
 ): MonthBridge | null {
   const end = history.months.find((row) => row.month === month);
   const previous = shiftYearMonth(month, -1);
@@ -177,11 +185,14 @@ function toBridge(
         endCents: end.balances.get(row.id) ?? null,
       })),
     rows: flows,
+    readings,
   });
   return {
     start: centsToDollars(bridge.startCents),
     end: centsToDollars(bridge.endCents),
     change: centsToDollars(bridge.changeCents),
+    countedSale: centsToDollars(bridge.countedSaleCents),
+    uncountedSaleIds: bridge.uncountedSaleIds,
     steps: bridge.steps.map((step) => ({
       id: step.id,
       amount: centsToDollars(step.amountCents),
@@ -191,6 +202,22 @@ function toBridge(
       })),
     })),
   };
+}
+
+/** Every balance read in the month, not only the closing ones. */
+async function loadReadings(
+  prisma: FinancePrismaClient,
+  { start, end }: ReturnType<typeof monthRange>,
+): Promise<readonly BalanceReading[]> {
+  const rows = await prisma.balanceSnapshot.findMany({
+    where: { asOfDate: { gte: start, lte: end } },
+    orderBy: { asOfDate: "asc" },
+  });
+  return rows.map((row) => ({
+    accountId: row.accountId,
+    date: formatFullDate(row.asOfDate),
+    balanceCents: row.balanceCents,
+  }));
 }
 
 function spendingByCategory(flows: readonly LedgerFlow[]) {
@@ -212,11 +239,12 @@ function toDetail(
   summary: MonthSummary,
   history: BalanceHistory,
   flows: readonly LedgerFlow[],
+  readings: readonly BalanceReading[],
 ): MonthDetail {
   const totals = totalFlows(flows);
   return {
     ...summary,
-    bridge: toBridge(history, summary.month, flows),
+    bridge: toBridge(history, summary.month, flows, readings),
     income: centsToDollars(totals.incomeCents),
     equitySale: centsToDollars(totals.equitySaleCents),
     spending: centsToDollars(totals.spendingCents),
@@ -276,12 +304,16 @@ export function createMonthReports(
     },
 
     async get(month) {
-      const [{ history, months }, flows] = await Promise.all([
+      const range = monthRange(month, month);
+      const [{ history, months }, flows, readings] = await Promise.all([
         summaries(),
-        loadLedgerFlows(prisma, monthRange(month, month)),
+        loadLedgerFlows(prisma, range),
+        loadReadings(prisma, range),
       ]);
       const summary = months.find((row) => row.month === month);
-      return summary === undefined ? null : toDetail(summary, history, flows);
+      return summary === undefined
+        ? null
+        : toDetail(summary, history, flows, readings);
     },
 
     async rows({ month, flow, category }) {

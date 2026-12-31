@@ -1,4 +1,8 @@
-import { createTestLedger } from "@shepherdjerred/finance/server/testing/ledger.ts";
+import { PrismaFinanceStore } from "@shepherdjerred/finance/server/prisma-store.ts";
+import {
+  createTestLedger,
+  LEDGER_NOW,
+} from "@shepherdjerred/finance/server/testing/ledger.ts";
 import { describe, expect, it } from "vitest";
 import type { EditResult } from "./edits.ts";
 
@@ -300,6 +304,41 @@ describe("undo", () => {
     await expect(l.store.edits.undo(undoIdOf(edit))).rejects.toThrow(
       "no longer be undone",
     );
+  });
+
+  it("is lost in a restart, but every change can still be made again", async () => {
+    const l = createTestLedger();
+    const bank = await l.account("Bank", "checking", 0n);
+    await l.category("Groceries");
+    const id = await l.tx({
+      accountId: bank,
+      date: "2030-04-05",
+      amountCents: -5000n,
+      category: "Rent",
+    });
+    const filed = await l.store.edits.setCategory({
+      id,
+      category: "Groceries",
+    });
+    const hidden = await l.store.edits.setHidden({ id, hidden: true });
+
+    const restarted = new PrismaFinanceStore(l.prisma, {
+      clock: () => LEDGER_NOW,
+    });
+    for (const edit of [hidden, filed]) {
+      await expect(restarted.edits.undo(undoIdOf(edit))).rejects.toThrow(
+        "Open the transaction to change it",
+      );
+    }
+    await restarted.edits.setHidden({ id, hidden: false });
+    await restarted.edits.setCategory({ id, category: "Rent" });
+    expect(await restarted.transactions.get(id)).toMatchObject({
+      category: "Rent",
+      hidden: false,
+    });
+    expect(await restarted.months.get("2030-04")).toMatchObject({
+      spending: 50,
+    });
   });
 
   it("does not let an older undo erase a newer change", async () => {

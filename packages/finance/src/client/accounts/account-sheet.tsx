@@ -18,6 +18,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BalanceForm } from "./balance-form.tsx";
 import { UseBar } from "./cards.tsx";
+import { Counting } from "./counting.tsx";
 import { Freshness } from "./freshness.tsx";
 import { LimitForm } from "./limit-form.tsx";
 
@@ -117,6 +118,12 @@ function Body({ account }: { readonly account: AccountDetail }) {
       <p>
         <Freshness account={account} today={localToday()} />
       </p>
+      {account.status === "active" ? null : (
+        <p className="soft">
+          {account.status === "closed" ? "Closed" : "Left out"}, so it does not
+          count now.
+        </p>
+      )}
       {account.card === null ? null : (
         <>
           {account.card.use === null ? null : <UseBar use={account.card.use} />}
@@ -128,6 +135,7 @@ function Body({ account }: { readonly account: AccountDetail }) {
         <BalanceForm account={account} />
       )}
       <Latest accountId={account.id} />
+      <Counting account={account} />
     </>
   );
 }
