@@ -13,8 +13,10 @@ import com.shepherdjerred.thestorm.returning.adapter.files.BundledRoster;
 import com.shepherdjerred.thestorm.returning.adapter.paper.LegacyCommands;
 import com.shepherdjerred.thestorm.returning.adapter.paper.ReturningPermissions;
 import com.shepherdjerred.thestorm.returning.adapter.paper.ReturningWelcome;
+import com.shepherdjerred.thestorm.returning.app.LegacyNameRead;
 import com.shepherdjerred.thestorm.returning.app.LegacyPlayers;
 import com.shepherdjerred.thestorm.returning.app.LegacyRegistry;
+import com.shepherdjerred.thestorm.returning.app.RosterNames;
 import com.shepherdjerred.thestorm.returning.domain.ReturningConfig;
 import com.shepherdjerred.thestorm.towns.app.HeritageRead;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -51,6 +53,7 @@ public final class ReturningModule implements StormModule {
           "legacy grants were not read", cause == null ? failure : cause);
     }
     context.services().provide(LegacyPlayers.class, registry);
+    context.services().provide(LegacyNameRead.class, new RosterNames(roster));
     var welcomes = new JooqWelcomes(context.database());
     // Legacy status is staff-asserted identity, not progress: /reset keeps it, like the archive
     // roster itself. A reset account starts over, so only its welcome back is forgotten.

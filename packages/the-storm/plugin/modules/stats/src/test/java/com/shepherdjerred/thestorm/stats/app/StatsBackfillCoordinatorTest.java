@@ -8,12 +8,14 @@ import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.RecordedNames.RecordedName;
 import com.shepherdjerred.thestorm.creative.app.CreativeStatsRead;
 import com.shepherdjerred.thestorm.economy.app.AccountId;
 import com.shepherdjerred.thestorm.economy.app.CurrencyId;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
+import com.shepherdjerred.thestorm.returning.app.LegacyNameRead;
 import com.shepherdjerred.thestorm.seasonal.app.SeasonalStatsRead;
 import com.shepherdjerred.thestorm.snd.app.store.SndAnalyticsRead;
 import com.shepherdjerred.thestorm.stats.adapter.db.JooqStatsStore;
@@ -91,7 +93,21 @@ final class StatsBackfillCoordinatorTest {
     var economyStats = mock(EconomyStatsRead.class);
     when(economyStats.knownPlayers())
         .thenReturn(CompletableFuture.completedFuture(Set.copyOf(allPlayers)));
+    var secondPlayer = new UUID(0L, 1001L);
+    var thirdPlayer = new UUID(0L, 1002L);
+    when(economyStats.recordedNames())
+        .thenReturn(
+            CompletableFuture.completedFuture(
+                List.of(new RecordedName(secondPlayer, "Bea", clock.get()))));
     services.provide(EconomyStatsRead.class, economyStats);
+    // The roster names a discovered player, and a stranger who must not be exported for it.
+    services.provide(
+        LegacyNameRead.class,
+        () ->
+            CompletableFuture.completedFuture(
+                List.of(
+                    new RecordedName(thirdPlayer, "Cyd", null),
+                    new RecordedName(new UUID(0L, 7777L), "Stranger", null))));
 
     var matchId = UUID.fromString("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
     var matchSummary =
@@ -154,6 +170,7 @@ final class StatsBackfillCoordinatorTest {
             CompletableFuture.completedFuture(
                 List.of(
                     new SndAnalyticsRead.MapSummaryRow("dust", 5, 3, 2, 0, 240_000L, 40, 5, 3))));
+    when(rwfAnalytics.recordedNames()).thenReturn(CompletableFuture.completedFuture(List.of()));
     services.provide(SndAnalyticsRead.class, rwfAnalytics);
 
     var creativeStats = mock(CreativeStatsRead.class);
@@ -266,8 +283,8 @@ final class StatsBackfillCoordinatorTest {
                 .flatMap(batch -> batch.playerSnapshots().stream())
                 .map(StatsWire.PlayerGameplaySnapshot::playerName)
                 .toList();
-        assertThat(exportedNames).containsOnly("Alice", "Unknown player");
-        assertThat(exportedNames).filteredOn("Unknown player"::equals).hasSize(54);
+        assertThat(exportedNames).containsOnly("Alice", "Bea", "Cyd", "Unknown player");
+        assertThat(exportedNames).filteredOn("Unknown player"::equals).hasSize(52);
 
         // Second backfill with unchanged data -> 0 players buffered, 0 RWF matches re-queued!
         clock.set(clock.get().plusSeconds(3600));

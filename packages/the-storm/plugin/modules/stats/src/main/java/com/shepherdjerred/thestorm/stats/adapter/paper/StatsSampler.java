@@ -5,6 +5,8 @@ import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.towns.NamedTown;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead;
+import com.shepherdjerred.thestorm.stats.app.ExportedTowns;
+import com.shepherdjerred.thestorm.stats.app.NameFallbacks;
 import com.shepherdjerred.thestorm.stats.app.PlayerSnapshotAssembler;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
@@ -245,8 +247,7 @@ public final class StatsSampler {
                 analytics.stargateStats().orElseThrow().townGateCounts(),
                 Map.of(),
                 "town stargate counts");
-    var namesFuture =
-        safe(service.store().knownPlayerNames(), Map.<UUID, String>of(), "known names");
+    var namesFuture = NameFallbacks.read(service.store(), analytics.nameSources(), logger);
 
     return directoryFuture
         .thenCombine(treasuriesFuture, DirectoryAndTreasuries::new)
@@ -259,10 +260,8 @@ public final class StatsSampler {
       DirectoryAndTreasuries dt, GatesAndNames gn, Map<UUID, String> onlineNames) {
     var names = new HashMap<>(gn.names());
     names.putAll(onlineNames);
-    var result =
-        new ArrayList<StatsWire.TownSummarySnapshot>(
-            Math.min(dt.entries().size(), MAX_TOWN_SUMMARIES));
-    for (var entry : dt.entries()) {
+    var result = new ArrayList<StatsWire.TownSummarySnapshot>();
+    for (var entry : ExportedTowns.current(dt.entries())) {
       if (result.size() >= MAX_TOWN_SUMMARIES) {
         break;
       }

@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.economy.app;
 
+import com.shepherdjerred.thestorm.core.players.RecordedNames;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -8,7 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** Read-only analytics over economy balances and ledger flows for other modules. */
-public interface EconomyStatsRead {
+public interface EconomyStatsRead extends RecordedNames {
 
   /** Total currency held across player and town accounts. */
   record SupplySummary(long totalPlayerCrystals, long totalTownCrystals, long totalRwfCredits) {}

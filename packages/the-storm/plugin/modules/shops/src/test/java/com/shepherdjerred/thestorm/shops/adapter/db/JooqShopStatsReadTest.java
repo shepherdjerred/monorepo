@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.shops.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.players.RecordedNames.RecordedName;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead.MarketItemRow;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead.MarketPulse;
 import com.shepherdjerred.thestorm.shops.app.ShopStatsRead.MerchantRow;
@@ -104,6 +105,29 @@ final class JooqShopStatsReadTest {
     assertThat(await(stats.ownerShopCount(BOB))).isEqualTo(1);
     assertThat(await(stats.ownerShopCount(TOWN))).isZero();
     assertThat(await(stats.ownerShopCount(CAROL))).isZero();
+  }
+
+  @Test
+  void importedShopsAreNotCurrentShopsButTheirTradesStillCount() throws Exception {
+    var imported = chestShop(1, 1, new ShopOwner.Player(ALICE, "Alice"));
+    await(store.importHistorical("synthetic-old-shop", imported));
+    await(store.saveShop(chestShop(2, 2, new ShopOwner.Player(ALICE, "Alice"))));
+    await(
+        store.recordTrade(
+            new TradeRecord(
+                new TradeSite.Chest(1, ALICE), BOB, "Bob", Direction.BUY, "diamond", 1, 50, NOW),
+            true));
+
+    var pulse = await(stats.marketPulse(NOW.minusSeconds(86_400), 1, 10, 10));
+
+    assertThat(pulse.activeChestShops()).isEqualTo(1);
+    assertThat(pulse.totalTrades()).isEqualTo(1);
+    assertThat(pulse.topMerchants()).containsExactly(new MerchantRow(ALICE, 1, 1, 50L));
+    assertThat(await(stats.currentShopCount(ALICE))).isEqualTo(1);
+    // In-game advancements still see every shop the player owns.
+    assertThat(await(stats.ownerShopCount(ALICE))).isEqualTo(2);
+    assertThat(await(stats.recordedNames()))
+        .containsExactly(new RecordedName(ALICE, "Alice", null));
   }
 
   @Test
@@ -230,5 +254,17 @@ final class JooqShopStatsReadTest {
             new MarketItemRow("diamond", 2, 6L, 300L, 150L, 1, 1));
     assertThat(pulse.topMerchants())
         .containsExactly(new MerchantRow(BOB, 1, 1, 400L), new MerchantRow(ALICE, 2, 2, 300L));
+  }
+
+  @Test
+  void recordedNamesListEachPlayerOwnerOnceAndNoTowns() throws Exception {
+    await(store.saveShop(chestShop(1, 1, new ShopOwner.Player(ALICE, "Alice"))));
+    await(store.saveShop(chestShop(2, 2, new ShopOwner.Player(ALICE, "Alice"))));
+    await(store.saveShop(chestShop(3, 3, new ShopOwner.Player(BOB, " "))));
+    await(store.saveShop(chestShop(4, 4, new ShopOwner.Town(TOWN, "Riverdale"))));
+
+    assertThat(await(stats.recordedNames()))
+        .containsExactlyInAnyOrder(
+            new RecordedName(ALICE, "Alice", null), new RecordedName(BOB, " ", null));
   }
 }

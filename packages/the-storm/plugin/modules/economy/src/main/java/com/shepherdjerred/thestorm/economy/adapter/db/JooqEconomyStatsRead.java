@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.economy.adapter.db;
 
 import static com.shepherdjerred.thestorm.economy.adapter.db.generated.Tables.ECONOMY_ACCOUNT;
 import static com.shepherdjerred.thestorm.economy.adapter.db.generated.Tables.ECONOMY_LEDGER;
+import static com.shepherdjerred.thestorm.economy.adapter.db.generated.Tables.ECONOMY_PLAYER_SEEN;
 import static org.jooq.impl.DSL.sum;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
@@ -30,6 +31,24 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
 
   public JooqEconomyStatsRead(StormDatabase database) {
     this.database = database;
+  }
+
+  @Override
+  public CompletableFuture<List<RecordedName>> recordedNames() {
+    return database.read(dsl ->
+        dsl.select(
+                ECONOMY_PLAYER_SEEN.PLAYER_ID,
+                ECONOMY_PLAYER_SEEN.LAST_NAME,
+                ECONOMY_PLAYER_SEEN.UPDATED_AT)
+            .from(ECONOMY_PLAYER_SEEN)
+            .where(ECONOMY_PLAYER_SEEN.LAST_NAME.isNotNull())
+            .fetch(row -> {
+              var updated = row.value3();
+              return new RecordedName(
+                  UUID.fromString(row.value1()),
+                  row.value2(),
+                  updated == null ? null : Instant.ofEpochMilli(updated));
+            }));
   }
 
   @Override

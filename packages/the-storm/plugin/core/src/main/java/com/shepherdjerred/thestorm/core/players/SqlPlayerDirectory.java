@@ -6,6 +6,7 @@ import static org.jooq.impl.DSL.table;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,7 +16,7 @@ import org.jooq.Record;
 import org.jooq.Table;
 
 /** The {@link PlayerDirectory} over the {@code core_player} table. */
-public final class SqlPlayerDirectory implements PlayerDirectory {
+public final class SqlPlayerDirectory implements PlayerDirectory, CorePlayerNames {
 
   private static final Table<Record> PLAYER = table("core_player");
   private static final Field<String> UUID_FIELD = field("uuid", String.class);
@@ -47,6 +48,17 @@ public final class SqlPlayerDirectory implements PlayerDirectory {
     return database
         .write(dsl -> dsl.deleteFrom(PLAYER).where(UUID_FIELD.eq(uuid.toString())).execute())
         .thenAccept(rows -> {});
+  }
+
+  @Override
+  public CompletableFuture<List<RecordedName>> recordedNames() {
+    return database.read(dsl ->
+        dsl.select(UUID_FIELD, NAME, SEEN)
+            .from(PLAYER)
+            .fetch(row -> {
+              var player = toPlayer(row);
+              return new RecordedName(player.uuid(), player.lastName(), player.lastSeen());
+            }));
   }
 
   @Override

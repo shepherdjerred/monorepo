@@ -453,7 +453,7 @@ public final class PlayerSnapshotAssembler {
         ports.shopStats().isEmpty()
             ? CompletableFuture.completedFuture(0)
             : safe(
-                ports.shopStats().orElseThrow().ownerShopCount(playerUuid),
+                ports.shopStats().orElseThrow().currentShopCount(playerUuid),
                 0,
                 "chest shop count",
                 playerUuid);

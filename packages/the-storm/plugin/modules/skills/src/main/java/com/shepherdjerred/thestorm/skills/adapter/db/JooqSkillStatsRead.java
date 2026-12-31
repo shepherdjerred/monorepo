@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -22,6 +23,14 @@ public final class JooqSkillStatsRead implements SkillStatsRead {
 
   public JooqSkillStatsRead(StormDatabase database) {
     this.database = database;
+  }
+
+  @Override
+  public CompletableFuture<List<RecordedName>> recordedNames() {
+    return database.read(dsl ->
+        dsl.select(SKILLS_PLAYER.PLAYER_ID, SKILLS_PLAYER.LAST_NAME)
+            .from(SKILLS_PLAYER)
+            .fetch(row -> new RecordedName(UUID.fromString(row.value1()), row.value2(), null)));
   }
 
   @Override

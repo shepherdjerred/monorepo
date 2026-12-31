@@ -47,6 +47,14 @@ public final class JooqSndAnalyticsRead implements SndAnalyticsRead {
   }
 
   @Override
+  public CompletableFuture<List<RecordedName>> recordedNames() {
+    return database.read(dsl ->
+        dsl.select(SND_PLAYER_STATS.PLAYER, SND_PLAYER_STATS.NAME)
+            .from(SND_PLAYER_STATS)
+            .fetch(row -> new RecordedName(UUID.fromString(row.value1()), row.value2(), null)));
+  }
+
+  @Override
   public CompletableFuture<PlayerRwfExtras> playerExtras(UUID player) {
     var playerId = player.toString();
     var arms = coalesce(sum(SND_MATCH_PLAYER.ARMS), BigDecimal.ZERO);

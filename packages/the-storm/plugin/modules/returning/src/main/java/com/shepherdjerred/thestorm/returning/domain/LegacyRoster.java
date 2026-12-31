@@ -116,6 +116,11 @@ public final class LegacyRoster {
     return byName.getOrDefault(lower(name), List.of());
   }
 
+  /** Every player on the roster, in no particular order. */
+  public List<LegacyProfile> profiles() {
+    return List.copyOf(byId.values());
+  }
+
   /** How many players the roster lists. */
   public int size() {
     return byId.size();

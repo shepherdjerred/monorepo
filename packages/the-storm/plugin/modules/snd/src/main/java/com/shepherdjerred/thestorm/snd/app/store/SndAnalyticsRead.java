@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.snd.app.store;
 
+import com.shepherdjerred.thestorm.core.players.RecordedNames;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  * Cross-module read-only analytics view over Red Warfare's persisted matches, per-kit totals, and
  * kit ownership. All methods run off the main thread.
  */
-public interface SndAnalyticsRead {
+public interface SndAnalyticsRead extends RecordedNames {
 
   /**
    * Extra per-player combat and objective totals aggregated from match rows plus owned kit count.

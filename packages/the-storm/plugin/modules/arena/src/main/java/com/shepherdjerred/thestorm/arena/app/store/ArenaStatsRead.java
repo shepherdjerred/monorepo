@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.app.store;
 
+import com.shepherdjerred.thestorm.core.players.RecordedNames;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -10,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
  * Cross-module read-only analytics view over Arena's best waves, vault claims, and survival XP
  * credits. All methods run off the main thread.
  */
-public interface ArenaStatsRead {
+public interface ArenaStatsRead extends RecordedNames {
 
   /**
    * Scope key used for {@code arena_survival_credits}, which tracks survival runs and permanent XP

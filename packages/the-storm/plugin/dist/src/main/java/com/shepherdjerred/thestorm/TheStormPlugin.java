@@ -117,6 +117,7 @@ public final class TheStormPlugin extends JavaPlugin {
     compute = pool;
     db.migrate("core", getClass().getClassLoader());
     var players = new SqlPlayerDirectory(db);
+    services.provide(com.shepherdjerred.thestorm.core.players.CorePlayerNames.class, players);
     services.provide(
         PlayerDirectory.class,
         new com.shepherdjerred.thestorm.core.players.NickDirectory(players, services));

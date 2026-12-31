@@ -3,6 +3,7 @@ package com.shepherdjerred.thestorm.skills.adapter.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.core.players.RecordedNames.RecordedName;
 import com.shepherdjerred.thestorm.skills.domain.Experience;
 import com.shepherdjerred.thestorm.skills.domain.Skill;
 import java.nio.file.Path;
@@ -64,5 +65,15 @@ final class JooqSkillStatsReadTest {
     assertThat(alice.experience()).containsEntry("swords", 0L);
 
     assertThat(stats.knownPlayers().join()).containsExactlyInAnyOrder(ALICE, BOB);
+  }
+
+  @Test
+  void recordedNamesAreUndated() {
+    store.award(ALICE, "Alice", Skill.MINING, 1).join();
+    store.award(BOB, " ", Skill.MINING, 1).join();
+
+    assertThat(stats.recordedNames().join())
+        .containsExactlyInAnyOrder(
+            new RecordedName(ALICE, "Alice", null), new RecordedName(BOB, " ", null));
   }
 }
