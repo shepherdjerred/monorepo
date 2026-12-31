@@ -35,8 +35,10 @@ function run(
   {
     reached,
     won = false,
+    minutes = 10,
     fighters,
   }: {
+    readonly minutes?: number;
     readonly reached: number;
     readonly won?: boolean;
     readonly fighters: readonly Fighter[];
@@ -55,7 +57,7 @@ function run(
       where,
       mode,
       `${day}T20:00:00.000Z`,
-      `${day}T20:10:00.000Z`,
+      `${day}T20:${String(minutes).padStart(2, "0")}:00.000Z`,
       reached,
       won ? 1 : 0,
     );
@@ -93,6 +95,7 @@ beforeAll(() => {
   });
   run("old", "colosseum", "2026-12-01", {
     reached: 10,
+    minutes: 0,
     fighters: [[ada, null, 0]],
   });
   run("new", "colosseum", "2026-12-02", {
@@ -131,8 +134,21 @@ describe("the arena reads", () => {
     expect(data.record).toMatchObject({ wave: 72, won: true, partySize: 1 });
     expect(data.bosses[0]).toMatchObject({ wave: 10, reached: 3, beat: 2 });
     expect(data.bosses.at(-1)).toMatchObject({ wave: 72, reached: 1, beat: 1 });
-    expect(data.furthest.map((band) => band.runs)).toEqual([
-      1, 0, 1, 0, 0, 0, 0, 1,
+    expect(data.stillGoing).toHaveLength(72);
+    expect([
+      data.stillGoing[0],
+      data.stillGoing[9],
+      data.stillGoing[10],
+      data.stillGoing[71],
+    ]).toEqual([3, 3, 2, 1]);
+    // The step line and the bosses count "reached" the same way.
+    for (const boss of data.bosses) {
+      expect(data.stillGoing[boss.wave - 1]).toBe(boss.reached);
+    }
+    // The run with no length is left off the scatter.
+    expect(data.paces).toEqual([
+      { durationMs: 600_000, wave: 21, players: 3 },
+      { durationMs: 600_000, wave: 72, players: 1 },
     ]);
     expect(data.beforeFirstBoss).toBe(0);
     expect(data.teams.map((team) => [team.players, team.averageWave])).toEqual([

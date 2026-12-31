@@ -43,8 +43,12 @@ export const ColosseumSchema = z.strictObject({
       beat: count,
     }),
   ),
-  /** Runs by the furthest wave they reached, in bands. */
-  furthest: z.array(z.strictObject({ from: count, to: count, runs: count })),
+  /** Runs that reached each wave, the first wave first. */
+  stillGoing: z.array(count),
+  /** Every run that took any time, shortest first. */
+  paces: z.array(
+    z.strictObject({ durationMs: count, wave: count, players: count }),
+  ),
   beforeFirstBoss: count,
   teams: z.array(
     z.strictObject({ players: count, runs: count, averageWave: amount }),

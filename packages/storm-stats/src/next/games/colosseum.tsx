@@ -28,6 +28,8 @@ import {
   formatInt,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { apiAddress, gamesHref } from "./address.ts";
+import { Bosses } from "./colosseum-bosses.tsx";
+import { PaceChart, StillGoingChart } from "./colosseum-charts.tsx";
 import { FindPlayer } from "./find-player.tsx";
 import { formatClock, formatWhen } from "./format.ts";
 import { Pager } from "./pager.tsx";
@@ -41,8 +43,11 @@ function Record({
   return (
     <Panel title="Colosseum record" variant="minor">
       <p>
-        A team of {formatInt(record.partySize)} reached{" "}
-        <b>wave {formatInt(record.wave)}</b> on {formatWhen(record.endedAt)}
+        {record.partySize === 1
+          ? "A solo run"
+          : `A team of ${formatInt(record.partySize)}`}{" "}
+        reached <b>wave {formatInt(record.wave)}</b> on{" "}
+        {formatWhen(record.endedAt)}
         {record.won ? " and won." : "."}
       </p>
       {record.team.length === 0 ? null : (
@@ -57,35 +62,6 @@ function Record({
     </Panel>
   );
 }
-
-type Boss = Colosseum["bosses"][number];
-
-const BOSS_COLUMNS: readonly DataColumn<Boss>[] = [
-  {
-    key: "boss",
-    header: "Boss",
-    rowHeader: true,
-    cell: (row) => <span className="gamesTight">{row.name}</span>,
-  },
-  {
-    key: "wave",
-    header: "Wave",
-    align: "end",
-    cell: (row) => formatInt(row.wave),
-  },
-  {
-    key: "reached",
-    header: "Reached",
-    align: "end",
-    cell: (row) => formatInt(row.reached),
-  },
-  {
-    key: "beat",
-    header: "Beat",
-    align: "end",
-    cell: (row) => formatInt(row.beat),
-  },
-];
 
 type Row = Colosseum["players"]["rows"][number];
 
@@ -240,35 +216,30 @@ function Loaded({
           ]}
         />
       </Panel>
-      <Panel title="Bosses" variant="minor">
-        <DataTable
-          caption="Bosses"
-          columns={BOSS_COLUMNS}
-          rows={data.bosses}
-          rowKey={(row) => String(row.wave)}
+      <Bosses bosses={data.bosses} runs={data.runs} />
+      <DataPanel
+        title="How far runs get"
+        variant="minor"
+        hasData={data.runs > 0}
+      >
+        <StillGoingChart
+          stillGoing={data.stillGoing}
+          bosses={data.bosses}
+          runs={data.runs}
         />
         <p className="stormMuted gamesNote">
-          Runs that reached each boss, and that got past it.
+          {formatInt(data.beforeFirstBoss)} of {formatCount(data.runs, "run")}{" "}
+          ended before the first boss.
         </p>
-      </Panel>
+      </DataPanel>
+      <DataPanel
+        title="Waves against time"
+        variant="minor"
+        hasData={data.paces.length > 0}
+      >
+        <PaceChart paces={data.paces} />
+      </DataPanel>
       <div className="gamesColumns">
-        <DataPanel
-          title="How far runs get"
-          variant="minor"
-          hasData={data.runs > 0}
-        >
-          <BarList
-            rows={data.furthest.map(({ from, to, runs }) => ({
-              key: String(from),
-              label: `Waves ${String(from)} to ${String(to)}`,
-              value: runs,
-            }))}
-          />
-          <p className="stormMuted gamesNote">
-            {formatInt(data.beforeFirstBoss)} of {formatCount(data.runs, "run")}{" "}
-            ended before the first boss.
-          </p>
-        </DataPanel>
         <DataPanel
           title="Does a team help?"
           variant="minor"

@@ -36,20 +36,25 @@ function record(
   };
 }
 
-/** Ten waves to a band, the last ending at the final boss. */
-function bands(runs: readonly ArenaRun[]): Colosseum["furthest"] {
+/** How many runs reached each wave, up to the final boss. */
+function stillGoing(runs: readonly ArenaRun[]): Colosseum["stillGoing"] {
   const last = Math.max(...ARENA_CATALOG.colosseum.bosses.map((b) => b.wave));
-  return Array.from({ length: Math.ceil(last / 10) }, (_, index) => {
-    const from = index * 10 + 1;
-    const to = Math.min(from + 9, last);
-    return {
-      from,
-      to,
-      runs: runs.filter(
-        (run) => Math.max(run.reached, 1) >= from && run.reached <= to,
-      ).length,
-    };
-  });
+  return Array.from(
+    { length: last },
+    (_, index) => runs.filter((run) => run.reached >= index + 1).length,
+  );
+}
+
+/** Time against distance. A run with no length has no place on the chart. */
+function paces(runs: readonly ArenaRun[]): Colosseum["paces"] {
+  return runs
+    .filter((run) => run.durationMs > 0)
+    .map((run) => ({
+      durationMs: run.durationMs,
+      wave: run.reached,
+      players: run.fighters.length,
+    }))
+    .toSorted((a, b) => a.durationMs - b.durationMs || a.wave - b.wave);
 }
 
 function teams(runs: readonly ArenaRun[]): Colosseum["teams"] {
@@ -112,7 +117,8 @@ export function queryColosseum(db: Database, query: MinigamesQuery): Colosseum {
       reached: runs.filter((run) => run.reached >= wave).length,
       beat: runs.filter((run) => beat(run, wave)).length,
     })),
-    furthest: bands(runs),
+    stillGoing: stillGoing(runs),
+    paces: paces(runs),
     beforeFirstBoss: runs.filter((run) => run.reached < firstBoss).length,
     teams: teams(runs),
     vaults: vaults.map(({ wave, crystals }) => ({

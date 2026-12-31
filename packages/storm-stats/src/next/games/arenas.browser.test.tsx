@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
 import "./games.css";
@@ -25,7 +25,8 @@ const colosseum = {
     team: [player],
   },
   bosses: [{ wave: 10, name: "The Parched King", reached: 2, beat: 1 }],
-  furthest: [{ from: 1, to: 10, runs: 1 }],
+  stillGoing: Array.from({ length: 21 }, (_, index) => (index < 12 ? 2 : 1)),
+  paces: [{ durationMs: 600_000, wave: 21, players: 2 }],
   beforeFirstBoss: 0,
   teams: [{ players: 1, runs: 2, averageWave: 16.5 }],
   vaults: [{ wave: 10, crystals: 5, runs: 1 }],
@@ -102,6 +103,41 @@ test.each([
   await expect.element(heading(panel)).toBeVisible();
   await expect.poll(() => document.querySelector("progress")).toBeNull();
   await expectAccessible();
+});
+
+test("the charts can be read from the keyboard and as tables", async () => {
+  await openSite("/games#colosseum", { answers });
+  await expect.element(heading("Waves against time")).toBeVisible();
+  const first = page.getByRole("img", {
+    name: "Wave 1: 2 of 2 runs reached it",
+  });
+  await expect.element(first).toBeInTheDocument();
+  first.element().focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe(
+    "Wave 2: 2 of 2 runs reached it",
+  );
+  await expect
+    .element(page.getByRole("img", { name: "Wave 21 after 10:00, 2 players" }))
+    .toBeInTheDocument();
+  expect(page.getByText("View as a table").elements()).toHaveLength(2);
+});
+
+test("a team record says how many fought", async () => {
+  await openSite("/games#colosseum", { answers });
+  await expect.element(page.getByText(/^A team of 2 reached/u)).toBeVisible();
+});
+
+test("a solo record is not called a team", async () => {
+  const solo = {
+    ...colosseum,
+    record: { ...colosseum.record, partySize: 1 },
+  };
+  await openSite("/games#colosseum", {
+    answers: { "/api/v1/games/colosseum": { body: solo } },
+  });
+  await expect.element(page.getByText(/^A solo run reached/u)).toBeVisible();
+  expect(page.getByText(/A team of/u).query()).toBeNull();
 });
 
 test("class and kill panels wait for runs that record them", async () => {
