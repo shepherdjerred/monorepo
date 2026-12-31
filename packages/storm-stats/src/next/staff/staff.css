@@ -1,0 +1,52 @@
+/* The staff pages only. Shared styles are in next/styles/. */
+
+.staffFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 10px 16px;
+}
+
+.staffField {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* As tall as the shared selects, and so is the button beside one. */
+.staffField input,
+.staffField ~ .statsButton {
+  min-height: 36px;
+}
+
+.staffQuery fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 12px 0;
+  border: 1px solid var(--storm-border-color);
+}
+
+.staffSlider {
+  display: grid;
+  gap: 4px;
+}
+
+.staffSeconds {
+  padding-inline-start: 24px;
+}
+
+.staffCode {
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+}
+
+@media (max-width: 600px) {
+  .staffWrap :is(th, td) {
+    padding-inline: 4px;
+    white-space: normal;
+  }
+}
+
+.serverFilters .staffField {
+  flex: 0 1 320px;
+}

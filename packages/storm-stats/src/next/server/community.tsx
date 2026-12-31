@@ -1,8 +1,10 @@
 /** Who plays together, what they use, and how long they stay. */
+import { useContext } from "react";
 import { DataTable, Panel, StatTiles } from "@shepherdjerred/storm-theme/react";
 import type { ServerExploreResponse } from "@shepherdjerred/storm-stats/shared/next/server-explore.ts";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
+import { ViewerRoleContext } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCalendarDayLabel,
   formatDateTime,
@@ -11,6 +13,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { useServerReport } from "./address.ts";
 import { downloadCsv } from "./csv.ts";
+import { StaffJoins } from "@shepherdjerred/storm-stats/next/staff/joins.tsx";
 import { Filters } from "./filters.tsx";
 import { featureLabel } from "./labels.ts";
 import { decimalText } from "./numbers.ts";
@@ -245,6 +248,7 @@ function Joins({ data }: { readonly data: ServerExploreResponse }) {
 
 export function Community() {
   const report = useServerReport("community");
+  const staff = useContext(ViewerRoleContext) === "staff";
   return (
     <>
       <Panel>
@@ -256,7 +260,11 @@ export function Community() {
             <Together data={data} />
             <FeatureUse data={data} />
             <SessionStats data={data} />
-            <Joins data={data} />
+            {staff ? (
+              <StaffJoins from={data.current.from} to={data.current.to} />
+            ) : (
+              <Joins data={data} />
+            )}
           </>
         )}
       </QueryRegion>

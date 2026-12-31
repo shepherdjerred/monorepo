@@ -19,6 +19,8 @@ type NextPage = {
   readonly title: string | ((params: PageParams) => string | null);
   /** Follows the name in the document title of a page about one thing. */
   readonly group?: string;
+  /** Exists for the staff listener only. */
+  readonly staff?: true;
 };
 
 /** Worlds with a page. The games' own worlds are on /games. */
@@ -90,6 +92,13 @@ export const NEXT_PAGES = {
   },
   games: { path: "/games", title: "Games" },
   server: { path: "/server", title: "Server and trends" },
+  staffNetwork: { path: "/staff/network", title: "Network", staff: true },
+  staffBounces: {
+    path: "/staff/bounces",
+    title: "Joins and bounces",
+    staff: true,
+  },
+  staffQuery: { path: "/staff/query", title: "Player query", staff: true },
 } as const satisfies Readonly<Record<string, NextPage>>;
 
 export type NextPageId = keyof typeof NEXT_PAGES;
@@ -135,6 +144,7 @@ export type NextPageMatch = {
   readonly name: string;
   /** The page part of the document title. */
   readonly title: string;
+  readonly staff: boolean;
 };
 
 /** The redesigned site's page at an address, or null when it has none. */
@@ -150,6 +160,7 @@ export function matchNextPage(pathname: string): NextPageMatch | null {
       id,
       name,
       title: group === undefined ? name : `${name} · ${group}`,
+      staff: page.staff === true,
     };
   }
   return null;
@@ -165,6 +176,5 @@ export function nextPageTitle(pathname: string): string {
  * current client for them.
  */
 export function keepsCurrentClient(pathname: string): boolean {
-  const first = pathSegments(pathname)?.[0];
-  return first === "staff" || first === "moderation";
+  return pathSegments(pathname)?.[0] === "moderation";
 }

@@ -212,6 +212,11 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       path.join(tempClientDir, "index.html"),
       '<!doctype html><html><head><title>Server Stats | The Storm</title></head><body><div id="root"></div><script type="module" src="/assets/app-123.js"></script></body></html>',
     );
+    // The staff listener's staff pages are the redesigned client's.
+    await Bun.write(
+      path.join(tempClientDir, "next.html"),
+      '<!doctype html><html><head><title>Server Stats | The Storm</title></head><body><div id="root"></div></body></html>',
+    );
     await Bun.write(
       path.join(tempClientDir, "assets", "app-123.js"),
       "console.log('storm-stats');",
@@ -330,7 +335,7 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
       );
       // The same path keeps its own title where it is a valid route.
       expect(await staffSpaOnStaff.text()).toContain(
-        "<title>Network &amp; Geolocation (Staff) | The Storm</title>",
+        "<title>Network | The Storm</title>",
       );
 
       const robotsRes = await fetch(`${pubBase}/robots.txt`);
