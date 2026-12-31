@@ -22,7 +22,7 @@ import {
 } from "#src/league/model/rank-history.ts";
 
 /** When a highest-rank competition runs. */
-export type RankWindow = { startDate: Date; endDate: Date };
+type RankWindow = { startDate: Date; endDate: Date };
 
 /**
  * When a competition begins to count an account's ranks. One that starts while
