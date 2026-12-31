@@ -4,6 +4,7 @@ import {
   countedPlayers,
   topPlayers,
 } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
+import { playedSinceRecordsBegan } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
 import { loadSkinHashLookup } from "@shepherdjerred/storm-stats/server/queries/skin-hashes.ts";
 import { parsePlayerHomeKind } from "@shepherdjerred/storm-stats/server/player-activity.ts";
 
@@ -18,26 +19,9 @@ type Balance = {
   crystals: number;
   town_name: string | null;
   town_kind: string | null;
+  /** 1 when they have played since records began. */
+  active: number;
 };
-
-/** Midnight Pacific on 2026-11-25, when records began. */
-const RECORDS_BEGAN_AT = "2026-11-25T08:00:00.000Z";
-
-/**
- * The accounts a "richest" list may show: those with a session since records
- * began. Not `last_seen_at`, which the server also moves for players who are
- * away. This is the one place to swap for the shared rule in
- * `server/next/rules/` once it exists.
- */
-function playedSinceRecordsBegan(db: Database): ReadonlySet<string> {
-  const rows = db
-    .query<{ uuid: string }, [string, string]>(
-      `SELECT DISTINCT player_uuid AS uuid FROM sessions
-       WHERE started_at >= ? OR ended_at >= ?`,
-    )
-    .all(RECORDS_BEGAN_AT, RECORDS_BEGAN_AT);
-  return new Set(rows.map(({ uuid }) => uuid));
-}
 
 const sum = (rows: readonly Balance[]) =>
   rows.reduce((total, row) => total + row.crystals, 0);
@@ -62,16 +46,17 @@ export function loadEconomyWealth(db: Database): EconomyWealthResponse {
   const rows = db
     .query<Balance, []>(
       `SELECT player_uuid AS uuid, player_name AS name, crystals,
-              town_name, town_kind
+              town_name, town_kind,
+              ${playedSinceRecordsBegan("player_gameplay.player_uuid")} AS active
        FROM player_gameplay
        ORDER BY crystals DESC, player_name, player_uuid`,
     )
     .all();
   // Everyone's crystals count; only named players who have played take a rank.
   const counted = countedPlayers(rows);
-  const played = playedSinceRecordsBegan(db);
-  const active = counted.filter(({ uuid }) => played.has(uuid));
+  const active = counted.filter((row) => row.active === 1);
   const ranked = topPlayers(
+    db,
     active.filter(({ crystals }) => crystals > 0),
     RICHEST_GROUP,
   );

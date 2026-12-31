@@ -114,43 +114,41 @@ export function EconomyPage() {
   const shows = (id: (typeof economySections)[number]["id"]) =>
     current === null || current === id;
   return (
-    <>
-      <PageHeader title="Economy" />
-      <SideNavLayout
-        title="Economy"
-        groups={[
-          { links: [...links, { href: "/items", label: "Item prices" }] },
-          { label: "Earning crystals", links: EARNING },
-        ]}
-      >
-        <TopNumbers
-          flows={Loaded.getOrElse(flows.state, undefined)}
-          wealth={Loaded.getOrElse(wealth.state, undefined)}
-          market={Loaded.getOrElse(market.state, undefined)}
-        />
-        {shows("flows") ? (
-          <div id="flows" className="statsRegion">
-            <QueryRegion query={flows} label="Loading crystals in and out">
-              {(data) => <FlowPanels data={data} />}
-            </QueryRegion>
-          </div>
-        ) : null}
-        {shows("market") ? (
-          <QueryRegion query={market} label="Loading prices">
-            {(data) => <Prices lines={data.prices} />}
+    <SideNavLayout
+      title="Economy"
+      header={<PageHeader title="Economy" />}
+      groups={[
+        { links: [...links, { href: "/items", label: "Item prices" }] },
+        { label: "Earning crystals", links: EARNING },
+      ]}
+    >
+      <TopNumbers
+        flows={Loaded.getOrElse(flows.state, undefined)}
+        wealth={Loaded.getOrElse(wealth.state, undefined)}
+        market={Loaded.getOrElse(market.state, undefined)}
+      />
+      {shows("flows") ? (
+        <div id="flows" className="statsRegion">
+          <QueryRegion query={flows} label="Loading crystals in and out">
+            {(data) => <FlowPanels data={data} />}
           </QueryRegion>
-        ) : null}
-        {shows("holders") ? (
-          <QueryRegion query={wealth} label="Loading who holds crystals">
-            {(data) => <Wealth data={data} />}
-          </QueryRegion>
-        ) : null}
-        {shows("market") ? (
-          <QueryRegion query={market} label="Loading the market">
-            {(data) => <Market data={data} />}
-          </QueryRegion>
-        ) : null}
-      </SideNavLayout>
-    </>
+        </div>
+      ) : null}
+      {shows("market") ? (
+        <QueryRegion query={market} label="Loading prices">
+          {(data) => <Prices lines={data.prices} />}
+        </QueryRegion>
+      ) : null}
+      {shows("holders") ? (
+        <QueryRegion query={wealth} label="Loading who holds crystals">
+          {(data) => <Wealth data={data} />}
+        </QueryRegion>
+      ) : null}
+      {shows("market") ? (
+        <QueryRegion query={market} label="Loading the market">
+          {(data) => <Market data={data} />}
+        </QueryRegion>
+      ) : null}
+    </SideNavLayout>
   );
 }
