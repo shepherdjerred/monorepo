@@ -4563,7 +4563,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "alloy/prod/5",
-      "configurationRevisionId": "alloy/prod/6"
+      "configurationRevisionId": "alloy/prod/7"
     },
     {
       "id": "alloy-gateway/prod",
@@ -4572,7 +4572,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "alloy-gateway/prod/6",
-      "configurationRevisionId": "alloy-gateway/prod/11"
+      "configurationRevisionId": "alloy-gateway/prod/12"
     },
     {
       "id": "promtail/prod",
