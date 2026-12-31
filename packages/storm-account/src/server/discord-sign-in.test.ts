@@ -18,6 +18,7 @@ const SECRET = "made-up-client-secret";
 const ACCESS_TOKEN = "made-up-access-token";
 const DISCORD_ID = "100000000000000001";
 const PLAYER = "11111111-1111-4111-8111-111111111111";
+const OTHER_PLAYER = "22222222-2222-4222-8222-222222222222";
 const HMAC_KEY = Buffer.alloc(32, 3);
 const EXPIRED = "/settings?login=expired";
 const FAILED = "/settings?login=failed";
@@ -214,6 +215,8 @@ describe("starting", () => {
   test("fails loudly when the client secret is missing", async () => {
     app = build(null);
     await expect(new Browser().start()).rejects.toThrow("not available");
+    await expect(new Browser().start()).rejects.toThrow("not available");
+    // Once, because anyone can ask again and again.
     expect(reported).toHaveBeenCalledOnce();
   });
 });
@@ -476,6 +479,30 @@ describe("what leaks", () => {
   });
 });
 
+/** Puts a player on the browser's Discord account, which no route can do yet. */
+function linkPlayer(browser: Browser, subject: string): void {
+  const token = browser.cookies.get(SESSION_COOKIE) ?? "";
+  const times = { issuedAt: clock, expiresAt: clock + 60 };
+  const result = store.accounts.link(
+    token,
+    {
+      own: {
+        ...times,
+        nonce: crypto.randomUUID(),
+        identity: { kind: "discord", subject: DISCORD_ID },
+      },
+      added: {
+        ...times,
+        nonce: crypto.randomUUID(),
+        identity: { kind: "minecraft", subject },
+      },
+    },
+    clock,
+  );
+  if (result.status !== "linked") throw new Error(result.status);
+  browser.cookies.set(SESSION_COOKIE, result.session.token);
+}
+
 describe("with the flag off", () => {
   test("the route and the procedure are as unknown as made-up ones", async () => {
     const browser = new Browser();
@@ -501,6 +528,29 @@ describe("with the flag off", () => {
     ]);
     expect(status).toBe(404);
     expect(sent).toEqual([]);
+  });
+
+  test("Discord sessions are refused, and work again once it is back on", async () => {
+    const browser = new Browser();
+    await browser.send(await browser.start());
+    linkPlayer(browser, OTHER_PLAYER);
+    const session = () => browser.rpc().session.query();
+    expect(await session()).toMatchObject({ playerId: OTHER_PLAYER });
+    flag = false;
+    expect(await session()).toBeNull();
+    await expect(
+      browser.rpc().settings.query({ playerId: OTHER_PLAYER }),
+    ).rejects.toMatchObject({ data: { code: "UNAUTHORIZED" } });
+    flag = true;
+    expect(await session()).toMatchObject({ playerId: OTHER_PLAYER });
+  });
+
+  test("a refused Discord session does not make a sign-in link ask", async () => {
+    const browser = new Browser();
+    await browser.send(await browser.start());
+    flag = false;
+    expect(await location(browser.send(minecraftLink()))).toBe("/settings");
+    expect(browser.session()?.source.kind).toBe("minecraft");
   });
 
   test.each([true, false])(

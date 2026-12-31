@@ -827,6 +827,20 @@
       },
       "reason": null
     },
+    "packages/storm-account": {
+      "mode": "growing",
+      "baseline": {
+        "sourceLines": 3060,
+        "modules": 24,
+        "transitivePairs": 184,
+        "edgesPerModule": 2.5,
+        "exports": 82,
+        "entryPoints": 0,
+        "versionedIds": 0,
+        "workspaceDeps": 9
+      },
+      "reason": "1. Requirement: AI-2808 needs one Storm account that Minecraft, Discord and forum sign-ins link to, with linking, unlinking and merging that each demand fresh proof. That adds the Discord client, the signed attempt cookie and the question before a sign-in link switches accounts. This is a first row, because the package passed 3,000 lines. 2. Existing module: packages/discord-plays-core/src/auth/discord-oauth.ts signs people in with Discord. It is not used because it is tied to Express, has no PKCE and no separate intents, and logs Discord IDs; it also has no notion of an account that several sign-ins share. packages/media/src/infrastructure/discord-auth.ts only fetches an ID, without PKCE. 3. Deleted in exchange: nothing. This is a new capability, and the Minecraft sign-in it extends must keep working."
+    },
     "packages/storm-livemap": {
       "mode": "growing",
       "baseline": {

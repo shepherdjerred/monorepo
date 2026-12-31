@@ -1,6 +1,6 @@
 import { reportServerError } from "@shepherdjerred/bugsink-config/server";
 import { TRPCError } from "@trpc/server";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import {
   deleteCookie,
   generateCookie,
@@ -28,6 +28,7 @@ import {
   DiscordError,
   type Discord,
 } from "./discord.ts";
+import { notOpened } from "./login.ts";
 import type { AccountStore } from "./store.ts";
 
 export type ConnectionOptions = {
@@ -55,6 +56,7 @@ export class Connections {
   readonly #store: AccountStore;
   readonly #now: () => number;
   readonly #attempts = new Attempts();
+  #reportedMissingSecret = false;
 
   constructor(
     { enabled, discord, report = reportServerError }: ConnectionOptions,
@@ -68,10 +70,23 @@ export class Connections {
     this.#now = now;
   }
 
+  /**
+   * This browser's session, except one from Discord while `connected` is false.
+   * It is only refused, so it works again later if it has not ended by then.
+   */
+  sessionOf(c: Context, connected: boolean): string | undefined {
+    const token = getCookie(c, SESSION_COOKIE);
+    const session = this.#store.session(token, this.#now());
+    return !connected && session?.source.kind === "discord" ? undefined : token;
+  }
+
   /** Begins a sign-in. The page sends the browser to `url`. */
   startSignIn(headers: Headers): { url: string } {
     if (this.#discord === null) {
-      this.#report(new Error("The Discord client secret is not set"));
+      // Once for each process, because anyone can ask again and again.
+      if (!this.#reportedMissingSecret)
+        this.#report(new Error("The Discord client secret is not set"));
+      this.#reportedMissingSecret = true;
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
         message: "Discord sign-in is not available right now.",
@@ -97,8 +112,8 @@ export class Connections {
     app.get(DISCORD_CALLBACK_PATH, async (c) => {
       const discord = this.#discord;
       if (discord === null || !(await this.enabled())) return c.notFound();
-      if (c.req.header("Sec-Purpose")?.includes("prefetch") === true)
-        return c.body(null, 204);
+      const refusal = notOpened(c);
+      if (refusal !== null) return refusal;
       const go = (to: keyof typeof DESTINATION) =>
         c.redirect(DESTINATION[to], 303);
 

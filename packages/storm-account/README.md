@@ -89,11 +89,27 @@ does not use it yet. The release that does can then be rolled back to that one.
 The longest allowed sessions are fixed in the schema, so raising one in `auth.ts`
 needs a new step. The old `sessions` table stays in place and empty.
 
+## Sign-in from Minecraft
+
+`GET /login?t=` signs in with a link from the game. Two checks stop another
+ts-mc.net site from moving someone to a different account:
+
+- It refuses a request the browser marks as anything but a page, such as an
+  image. The link stays usable. A browser too old to send `Sec-Fetch-Dest` is let
+  through.
+- If the browser is signed in to another account, it shows both players' names
+  and asks first. The answer is a POST from this origin, and only that uses the
+  link up. The session it replaces ends. That page loads no script, so analytics
+  cannot send away the link in its address.
+
 ## Discord sign-in
 
 `storm-account-connected-accounts-enabled` turns it on. While it is off, its
 callback route and procedure answer exactly like names that do not exist, and
-Discord sessions already started keep working. Register
+sessions that began with Discord are refused. **They are not ended**: each one
+works again when the flag is back on, unless it expired or was ended meanwhile.
+Sessions that began in Minecraft keep working, so turn `storm-account-enabled`
+off to stop everyone. Register
 `<public origin>/login/discord/callback` on the Discord application.
 
 1. The page calls `startDiscordSignIn`, a POST that must come from this origin,

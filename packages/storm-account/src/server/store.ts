@@ -70,6 +70,36 @@ export class AccountStore {
       .immediate();
   }
 
+  /**
+   * The players' names, if a sign-in with `proof` would move this session to
+   * another account. Null if it would not, or if the proof would be refused.
+   */
+  switching(
+    proof: Proof,
+    token: string | undefined,
+    now: number,
+  ): { from: string | null; to: string } | null {
+    const { identity } = proof;
+    const session = this.session(token, now);
+    if (session === null || !this.#sessions.acceptsProof(proof, now))
+      return null;
+    const held = this.accounts.identities(session.accountId);
+    if (
+      held.some(
+        ({ kind, subject }) =>
+          kind === identity.kind && subject === identity.subject,
+      )
+    )
+      return null;
+    const from = held.find(({ kind }) => kind === "minecraft")?.subject;
+    const nameOf = (playerId: string) =>
+      this.snapshot(playerId)?.playerName ?? playerId;
+    return {
+      from: from === undefined ? null : nameOf(from),
+      to: nameOf(identity.subject),
+    };
+  }
+
   /** Records a nonce. Returns false if it was already used. */
   useOnce(nonce: string, expiresAt: number, now: number): boolean {
     return this.#db

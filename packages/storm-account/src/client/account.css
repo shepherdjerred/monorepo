@@ -48,6 +48,11 @@ h2 {
 p {
   margin: 0.3rem 0;
 }
+h1,
+p,
+button {
+  overflow-wrap: anywhere;
+}
 code {
   background: var(--storm-content-alt-bg);
   padding: 0.15rem 0.35rem;
@@ -114,6 +119,11 @@ code {
   color: var(--storm-text-color);
   border-left: 3px solid var(--storm-focus-color);
   padding-left: 0.5rem;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
 }
 .setting-actions {
   display: flex;

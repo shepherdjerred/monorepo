@@ -812,7 +812,7 @@ test("no public response names the Discord or forum user on the account", async 
     clientRoot: "/missing-test-client",
     now: () => TIME,
     enabled: async () => true,
-    connections: { enabled: async () => false, discord: null },
+    connections: { enabled: async () => true, discord: null },
   });
   const headers = { cookie: `__Host-storm-account=${signIn(DISCORD)}` };
   const input = encodeURIComponent(
