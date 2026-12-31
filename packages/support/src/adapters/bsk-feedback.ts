@@ -41,6 +41,10 @@ function form(input: Partial<z.infer<typeof ReportSchema>>, error?: string) {
     html` <p>
         Send an anonymous report. You’ll get a case number for your records.
       </p>
+      <p>
+        OpenAI may check your report for harmful content before support staff
+        view it.
+      </p>
       ${error === undefined ? "" : html`<p role="alert">${error}</p>`}
       <form method="post" action="${SUBMISSION_PATH}">
         <input

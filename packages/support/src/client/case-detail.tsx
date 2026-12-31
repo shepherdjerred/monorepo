@@ -24,7 +24,23 @@ import { CaseControls } from "./case-controls.tsx";
 import { CONTEXT_LABELS } from "./case-form.tsx";
 import { loadFailed, protectedResult } from "./inbox-data.ts";
 import { CHANNEL_LABELS, DELIVERY_LABELS, PRODUCTS } from "./inbox-model.ts";
+import { ModeratedContent } from "./moderated-content.tsx";
 import { useTRPCClient } from "./trpc.ts";
+
+function hasPendingModeration(record: CaseRecord) {
+  return (
+    record.moderation?.title === "pending" ||
+    record.moderation?.requester === "pending" ||
+    Object.values(record.contextModeration ?? {}).includes("pending") ||
+    record.messages.some(
+      (message) =>
+        message.moderation === "pending" ||
+        message.authorModeration === "pending" ||
+        message.attachments?.some((item) => item.moderation === "pending") ===
+          true,
+    )
+  );
+}
 
 function Conversation({
   record,
@@ -76,7 +92,33 @@ function Conversation({
               )}
               <RelativeTime value={message.createdAt} />
             </div>
-            <p>{message.body}</p>
+            {message.authorModeration !== undefined &&
+              message.authorModeration !== "cleared" && (
+                <ModeratedContent
+                  caseId={record.id}
+                  sourceKey={`author:${message.id}`}
+                  state={message.authorModeration}
+                />
+              )}
+            {message.body.length > 0 && <p>{message.body}</p>}
+            {message.moderation !== undefined &&
+              message.moderation !== "cleared" && (
+                <ModeratedContent
+                  key={record.id}
+                  caseId={record.id}
+                  sourceKey={`message:${message.id}`}
+                  state={message.moderation}
+                />
+              )}
+            {message.attachments?.map((attachment) => (
+              <ModeratedContent
+                key={`${record.id}:${attachment.id}`}
+                caseId={record.id}
+                sourceKey={`scout-image:${attachment.id}`}
+                state={attachment.moderation}
+                image
+              />
+            ))}
           </li>
         ))}
       </ol>
@@ -90,12 +132,25 @@ function Context({
   readonly record: CaseRecord;
 }): React.JSX.Element | null {
   const fields = Object.entries(record.context);
-  return fields.length === 0 ? null : (
+  const moderated = Object.entries(record.contextModeration ?? {});
+  return fields.length === 0 && moderated.length === 0 ? null : (
     <dl className="support-context">
       {fields.map(([key, val]) => (
         <div key={key}>
           <dt>{CONTEXT_LABELS[key] ?? key}</dt>
           <dd>{val}</dd>
+        </div>
+      ))}
+      {moderated.map(([key, state]) => (
+        <div key={key}>
+          <dt>{CONTEXT_LABELS[key] ?? key}</dt>
+          <dd>
+            <ModeratedContent
+              caseId={record.id}
+              sourceKey={`context:${key}`}
+              state={state}
+            />
+          </dd>
         </div>
       ))}
     </dl>
@@ -153,9 +208,27 @@ function CaseRecordView({
           </Button>
         </div>
         <h2>{record.title ?? record.id}</h2>
+        {record.moderation !== undefined &&
+          record.moderation.title !== "cleared" && (
+            <ModeratedContent
+              key={`${record.id}:title`}
+              caseId={record.id}
+              sourceKey="title"
+              state={record.moderation.title}
+            />
+          )}
         <p className="support-copy-muted">
           {record.requester ?? "Requester"} · {CHANNEL_LABELS[record.channel]}
         </p>
+        {record.moderation !== undefined &&
+          record.moderation.requester !== "cleared" && (
+            <ModeratedContent
+              key={`${record.id}:requester`}
+              caseId={record.id}
+              sourceKey="requester"
+              state={record.moderation.requester}
+            />
+          )}
         <CaseControls record={record} actions={actions} scope={scope} />
         <Context record={record} />
         {record.destination?.public === true && (
@@ -192,6 +265,10 @@ export function CaseDetail({
     queryKey: ["support", scope, "detail", id],
     queryFn: ({ signal }) =>
       protectedResult(() => client.get.query({ id }, { signal })),
+    refetchInterval: ({ state: { data } }) =>
+      data?.kind === "data" && hasPendingModeration(data.value)
+        ? 20_000
+        : false,
   });
 
   return (

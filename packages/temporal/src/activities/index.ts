@@ -48,6 +48,7 @@ import { ciWorkspaceGoldenActivities } from "./maintenance/ci-workspace-golden.t
 import { ciWorkspaceGoldenRamActivities } from "./maintenance/ci-ram/ci-workspace-golden-ram.ts";
 import { ciRamPoolTrimActivities } from "./maintenance/ci-ram/ci-ram-pool-trim.ts";
 import { ciMaintenanceHealthActivities } from "./ops/ci-maintenance/ci-maintenance-health.ts";
+import { drainSupportModeration } from "./support/moderation.ts";
 import { feedsActivities } from "./maintenance/feeds/feeds.ts";
 import { orangeActivities } from "./maintenance/orange/orange.ts";
 import { flagInventoryActivities } from "./flag-inventory-sync.ts";
@@ -156,6 +157,7 @@ export const stormWorkerActivities = {
 };
 
 export const opsWorkerActivities = {
+  drainSupportModeration,
   ...opsActivities,
   ...opsCiDashboardActivities,
   ...scheduleRerunActivities,

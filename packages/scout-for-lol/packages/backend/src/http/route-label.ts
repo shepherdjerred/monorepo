@@ -54,6 +54,10 @@ const PATTERN_ROUTES: readonly { pattern: RegExp; label: string }[] = [
     label: "/api/support/screenshots/:id",
   },
   {
+    pattern: /^\/api\/internal\/support\/screenshots\/[^/]+$/,
+    label: "/api/internal/support/screenshots/:id",
+  },
+  {
     pattern: /^\/api\/scout-client\/v1\/pairings\/[0-9a-f-]+\/exchange$/,
     label: "/api/scout-client/v1/pairings/:id/exchange",
   },

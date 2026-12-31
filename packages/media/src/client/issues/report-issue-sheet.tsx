@@ -132,6 +132,10 @@ export function ReportIssueForm({
     >
       <SheetBody>
         <div className={cx("container")}>
+          <p>
+            OpenAI may check your report for harmful content before support
+            staff view it.
+          </p>
           <CategoryFieldset
             categoryName={categoryName}
             category={category}

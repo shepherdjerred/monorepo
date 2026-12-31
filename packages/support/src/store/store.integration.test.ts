@@ -21,6 +21,7 @@ import {
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { mediaSourceEventId } from "@shepherdjerred/ops-model/support/media.ts";
 import { SupportStore } from "./index.ts";
+import { moderateSupportBatch } from "./moderation-queue.ts";
 import {
   ScoutIntakeSchema,
   scoutRequesterId,
@@ -66,6 +67,74 @@ afterAll(async () => {
 });
 
 const operator = { role: "operator", id: "operator" } satisfies Principal;
+const moderationEnabled = () => Promise.resolve(true);
+const noImageFixture = () => Promise.reject(new Error("No image fixture"));
+test("moderation hides pending and flagged text and removes verdicts on deletion", async () => {
+  if (db === undefined)
+    throw new Error("Support test database not initialized");
+  const moderationDb = db;
+  const reviewed = new SupportStore(moderationDb, moderationEnabled);
+  const hiddenBody = "Synthetic flagged body";
+  const hiddenContext = "Synthetic flagged media title";
+  const hiddenRequester = "Synthetic flagged requester";
+  const title = "Synthetic cleared subject";
+  const { id } = await reviewed.create(operator, {
+    product: "media",
+    requester: hiddenRequester,
+    title,
+    body: hiddenBody,
+    kind: "question",
+    context: { title: hiddenContext },
+    requestId: crypto.randomUUID(),
+  });
+  const classifier = vi.fn(
+    async (content: { kind: string; text?: string }) => ({
+      model: "moderation-fixture",
+      flagged: [hiddenBody, hiddenContext, hiddenRequester].includes(
+        content.text ?? "",
+      ),
+      categories: ["fixture"],
+    }),
+  );
+  const pending = await reviewed.get(operator, { id });
+  expect(pending.messages[0]).toMatchObject({
+    body: "",
+    moderation: "pending",
+  });
+  expect(pending.context).toEqual({});
+  expect(pending.contextModeration).toEqual({ title: "pending" });
+  const pendingSearch = await reviewed.list(
+    operator,
+    ListSchema.parse({ search: title }),
+  );
+  expect(pendingSearch.items).toEqual([]);
+  await moderateSupportBatch(moderationDb, classifier, noImageFixture);
+  await moderateSupportBatch(moderationDb, classifier, noImageFixture);
+  await moderateSupportBatch(moderationDb, classifier, noImageFixture);
+  const classified = await reviewed.get(operator, { id });
+  const message = classified.messages[0];
+  expect(message).toMatchObject({ body: "", moderation: "flagged" });
+  expect(classified.context).toEqual({});
+  expect(classified.contextModeration).toEqual({ title: "flagged" });
+  const flaggedSearch = await reviewed.list(
+    operator,
+    ListSchema.parse({ search: hiddenRequester }),
+  );
+  expect(flaggedSearch.items).toEqual([]);
+  const clearedSearch = await reviewed.list(
+    operator,
+    ListSchema.parse({ search: title }),
+  );
+  expect(clearedSearch.items.map((item) => item.id)).toEqual([id]);
+  const number = caseNumber(id);
+  const { product, environment, channel, conversationId } =
+    await moderationDb.supportCase.delete({ where: { number } });
+  expect(
+    await moderationDb.supportModerationCheck.count({
+      where: { product, environment, channel, conversationId },
+    }),
+  ).toBe(0);
+});
 const agent = {
   role: "agent",
   id: "draft-agent",

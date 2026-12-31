@@ -40,6 +40,11 @@ import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/sr
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { scoutSupportReceiverEnvironment } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/scout-support.ts";
 import {
+  moderationWorkerPeer,
+  scoutImageReaderEgress,
+  supportModerationEnvironment,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/support-moderation.ts";
+import {
   publicHostnameOfService,
   tailnetService,
 } from "homelab/src/platform-model.ts";
@@ -99,6 +104,25 @@ function supportTsmcCredentials(chart: Chart) {
 /** The same counts-only credential is projected separately into Support and Hub. */
 export function supportHubToken(chart: Chart): EnvValue {
   return supportPassword(chart, "support-hub", "jddrtotkmqtc3kaavdgs4drtni");
+}
+
+function supportEgress(
+  databaseEgress: ReturnType<typeof singleAppDatabase>["egress"],
+) {
+  return [
+    dnsEgressRule(),
+    databaseEgress,
+    kubernetesApiEgressRule(),
+    flagsEgress(),
+    otlpEgress(),
+    { to: [TRACKER_ENDPOINT.peer()], ports: [TRACKER_ENDPOINT.tcp()] },
+    ...scoutImageReaderEgress(),
+    { to: [LLM_GATEWAY_ENDPOINT.peer()], ports: [LLM_GATEWAY_ENDPOINT.tcp()] },
+    {
+      to: [ERRORS_INGEST_ENDPOINT.peer()],
+      ports: [ERRORS_INGEST_ENDPOINT.tcp()],
+    },
+  ];
 }
 
 export function createSupportDeployment(
@@ -172,6 +196,7 @@ export function createSupportDeployment(
               ])
             : {}),
           ...scoutSupportReceiverEnvironment(chart),
+          ...supportModerationEnvironment(chart),
           ...flagsEnv({ deployment: "support/prod" }),
           ...telemetryEnv({ serviceName: "support" }),
           ...errorsEnv({
@@ -244,26 +269,12 @@ export function createSupportDeployment(
                     }),
                   )
                 : []),
+              moderationWorkerPeer(),
             ],
             ports: [tcp(SUPPORT_ENDPOINT.port)],
           },
         ],
-        egress: [
-          dnsEgressRule(),
-          database.egress,
-          kubernetesApiEgressRule(),
-          flagsEgress(),
-          otlpEgress(),
-          { to: [TRACKER_ENDPOINT.peer()], ports: [TRACKER_ENDPOINT.tcp()] },
-          {
-            to: [LLM_GATEWAY_ENDPOINT.peer()],
-            ports: [LLM_GATEWAY_ENDPOINT.tcp()],
-          },
-          {
-            to: [ERRORS_INGEST_ENDPOINT.peer()],
-            ports: [ERRORS_INGEST_ENDPOINT.tcp()],
-          },
-        ],
+        egress: supportEgress(database.egress),
       },
     ],
   });

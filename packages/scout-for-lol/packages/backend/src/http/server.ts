@@ -30,7 +30,10 @@ import { handleReportAiRoute } from "#src/reports/ai/http-route.ts";
 import { handleScoutClientRoute } from "#src/scout-client/http.ts";
 import { COACH_SPEECH_IDLE_TIMEOUT_SECONDS } from "#src/scout-client/desktop/coach-trigger-speech-route.ts";
 import { SCOUT_DESKTOP_API_ROUTES } from "@scout-for-lol/data";
-import { handleSupportScreenshot } from "#src/support/http.ts";
+import {
+  handleSupportScreenshot,
+  handleSupportScreenshotService,
+} from "#src/support/http.ts";
 import { handleAuthRoutes } from "#src/trpc/auth-web.ts";
 import { handleRiotAuthRoutes } from "#src/trpc/riot/http.ts";
 import { createContext } from "#src/trpc/context.ts";
@@ -371,7 +374,9 @@ async function handleImageRoutes(
   request: Request,
   url: URL,
 ): Promise<Response | null> {
-  const supportScreenshot = await handleSupportScreenshot(request, url);
+  const supportScreenshot =
+    (await handleSupportScreenshotService(request, url)) ??
+    (await handleSupportScreenshot(request, url));
   const exploreAttachment =
     supportScreenshot ?? (await handleExploreAttachment(request, url));
   return (

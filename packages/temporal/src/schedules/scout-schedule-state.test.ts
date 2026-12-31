@@ -57,6 +57,8 @@ describe("declared beta Scout schedule activation", () => {
     "scout-prod-clash-snapshot": retiredNotes[0],
     "support-github-replies":
       "Awaiting the dedicated GitHub reply worker and scoped credentials",
+    "support-content-moderation":
+      "Awaiting Support moderation safety acceptance and credential bindings",
   };
 
   test.each(Object.entries(initialProdPauses))(

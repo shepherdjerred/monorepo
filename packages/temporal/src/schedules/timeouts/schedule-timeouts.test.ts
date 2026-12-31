@@ -71,6 +71,7 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "runLlmPriceBackfill",
   // Awaits one bounded Activity without Workflow-level sleeps.
   "dispatchSupportGitHubReply",
+  "runSupportModeration",
   // These workflows await one direct maintenance activity; the activity
   // timeout and retry policy are the relevant execution budget.
   "runBunCacheGcWorkflow",

@@ -339,6 +339,20 @@ const TIP_REFRESH_POLICY = {
 export const SCOUT_SCHEDULES: ScheduleDefinition[] = [
   {
     namespace: "prod",
+    id: "support-content-moderation",
+    workflowType: "runSupportModeration",
+    args: [],
+    timing: { kind: "interval", every: "1 minute" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: CATCHUP_LIVE,
+    workflowExecutionTimeout: "2 minutes",
+    initialPauseNote:
+      "Awaiting Support moderation safety acceptance and credential bindings",
+    memo: "Classify outstanding Support submissions without putting content in Workflow history",
+  },
+  {
+    namespace: "prod",
     id: "support-github-replies",
     workflowType: "dispatchSupportGitHubReply",
     args: [],

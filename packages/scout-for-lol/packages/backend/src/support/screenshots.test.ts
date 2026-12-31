@@ -68,7 +68,8 @@ const { validateScreenshot, DiscordScreenshotSchema, MAX_SCREENSHOT_BYTES } =
 const { acceptSupportMessage, deleteSupportConversation } =
   await import("#src/support/conversations.ts");
 const { runSupportJob } = await import("#src/support/jobs.ts");
-const { handleSupportScreenshot } = await import("#src/support/http.ts");
+const { handleSupportScreenshot, handleSupportScreenshotService } =
+  await import("#src/support/http.ts");
 const { createContext } = await import("#src/trpc/context.ts");
 const USER = testAccountId("999102");
 const OTHER = testAccountId("999103");
@@ -79,6 +80,27 @@ const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6QAAAABJRU5ErkJggg==",
   "base64",
 );
+
+test("only the private Support reader may request a screenshot scoped to a case", async () => {
+  const url = new URL(
+    `http://localhost/api/internal/support/screenshots/${crypto.randomUUID()}`,
+  );
+  const token = "synthetic-support-image-reader-fixture";
+  const get = (headers?: Record<string, string>) =>
+    handleSupportScreenshotService(
+      new Request(url.toString(), headers === undefined ? {} : { headers }),
+      url,
+      token,
+    );
+  const unauthorized = await get();
+  expect(unauthorized?.status).toBe(401);
+  const caseMissing = await get({
+    authorization: `Bearer ${token}`,
+    "x-scout-support-requester": USER,
+  });
+  expect(caseMissing?.status).toBe(404);
+  expect(storage).not.toHaveBeenCalled();
+});
 function uploadInput(id = crypto.randomUUID()) {
   return {
     id,

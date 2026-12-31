@@ -196,6 +196,10 @@ export function SupportPage() {
   return (
     <div className="page support-page">
       <PageHeading title="Support" />
+      <p className="muted">
+        OpenAI may check your report for harmful content before support staff
+        view it.
+      </p>
       <ReportForm onCreated={history.retry} />
       <section aria-labelledby="support-history">
         <h2 id="support-history">Your reports</h2>

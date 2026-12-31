@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from "#prisma/client.ts";
+import { caseNumber } from "@shepherdjerred/ops-model/support/contract.ts";
 import {
   MAX_SCOUT_SCREENSHOTS,
   type ScoutAttachmentDownloadSchema,
@@ -168,6 +169,7 @@ export async function findScoutDownload(
     requesterId,
     id,
     operator,
+    caseId,
   }: z.input<typeof ScoutAttachmentDownloadSchema>,
 ) {
   const owner = operator === true ? {} : { requesterId };
@@ -178,13 +180,16 @@ export async function findScoutDownload(
       ...owner,
       state: "STORED",
       OR: [
-        { expiresAt: { gt: new Date() }, messageId: null },
+        ...(caseId === undefined
+          ? [{ expiresAt: { gt: new Date() }, messageId: null }]
+          : []),
         {
           message: {
             supportCase: {
               product: "scout",
               environment,
               ...owner,
+              ...(caseId === undefined ? {} : { number: caseNumber(caseId) }),
             },
           },
         },

@@ -112,8 +112,9 @@ export function findCentralScreenshot(
   discordId: DiscordAccountId,
   id: string,
   operator: boolean,
+  caseId?: string,
 ) {
   return useCentralScreenshots(discordId, ({ client, owner }) =>
-    client.download.query({ ...owner, id, operator }),
+    client.download.query({ ...owner, id, operator, caseId }),
   );
 }

@@ -253,6 +253,13 @@
     white-space: pre-wrap;
   }
 
+  .support-screenshot {
+    display: block;
+    max-inline-size: min(100%, 18rem);
+    max-block-size: 12rem;
+    object-fit: contain;
+  }
+
   .support-evidence {
     display: grid;
     gap: var(--ui-space-2);

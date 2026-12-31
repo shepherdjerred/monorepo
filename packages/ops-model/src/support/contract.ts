@@ -1,4 +1,8 @@
 import { z } from "zod";
+import type {
+  ScoutImageReviewState,
+  SupportContentState,
+} from "./moderation.ts";
 
 export const ProductSchema = z.enum([
   "scout",
@@ -78,6 +82,10 @@ export const productContexts = {
   }),
   bsk: z.strictObject({ lesson: contextField.optional() }),
 };
+function validProductContext(input: { product: Product; context: unknown }) {
+  return productContexts[input.product].safeParse(input.context).success;
+}
+const contextError = { message: "Invalid product context", path: ["context"] };
 
 const externalChannels = {
   scout: ["scout-discord", "scout-web", "github-issue"],
@@ -122,14 +130,8 @@ export const InboundSchema = adapterScope
     context: z.record(z.string(), contextField).default({}),
   })
   .refine(scopeIsValid, scopeError)
-  .superRefine(({ product, context, requesterId, caseId: target }, ctx) => {
-    if (!productContexts[product].safeParse(context).success) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Invalid product context",
-        path: ["context"],
-      });
-    }
+  .refine(validProductContext, contextError)
+  .superRefine(({ product, requesterId, caseId: target }, ctx) => {
     if (requesterId === null && product !== "bsk") {
       ctx.addIssue({
         code: "custom",
@@ -204,15 +206,7 @@ export const CreateSchema = z
     context: z.record(z.string(), contextField).default({}),
     requestId: RequestIdSchema,
   })
-  .superRefine(({ product, context }, ctx) => {
-    if (!productContexts[product].safeParse(context).success) {
-      ctx.addIssue({
-        code: "custom",
-        message: "Invalid product context",
-        path: ["context"],
-      });
-    }
-  });
+  .refine(validProductContext, contextError);
 export const ClaimSchema = WriteCaseSchema;
 export const TriageSchema = WriteCaseSchema.extend({
   state: StateSchema.optional(),
@@ -323,7 +317,9 @@ export type CaseSummary = {
 };
 
 export type CaseDetail = CaseSummary & {
+  moderation?: { title: SupportContentState; requester: SupportContentState };
   context: Record<string, string>;
+  contextModeration?: Record<string, SupportContentState>;
   destination: { label: string; public: boolean } | null;
   messages: {
     id: string;
@@ -332,6 +328,9 @@ export type CaseDetail = CaseSummary & {
     author: string;
     createdAt: string;
     delivery: DeliveryState | null;
+    moderation?: SupportContentState;
+    authorModeration?: SupportContentState;
+    attachments?: { id: string; moderation: ScoutImageReviewState }[];
   }[];
   draft: {
     body: string;

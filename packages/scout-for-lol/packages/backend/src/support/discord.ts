@@ -47,6 +47,9 @@ export function buildSupportModal(matchId?: RiotMatchId) {
         ? "How can Scout help?"
         : "What happened or was confusing?",
     )
+    .setDescription(
+      "OpenAI may check your message for harmful content before support staff view it.",
+    )
     .setTextInputComponent(input);
   return new ModalBuilder()
     .setCustomId(`support:message:${matchId ?? ""}`)

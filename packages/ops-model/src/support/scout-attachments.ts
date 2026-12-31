@@ -1,8 +1,18 @@
 import { z } from "zod";
-import { EnvironmentSchema } from "./contract.ts";
+import { CaseIdSchema, EnvironmentSchema } from "./contract.ts";
 
 export const MAX_SCOUT_SCREENSHOT_BYTES = 10 * 1024 * 1024;
 export const MAX_SCOUT_SCREENSHOTS = 5;
+
+export type LinkedScoutImage = {
+  id: string;
+  environment: z.infer<typeof EnvironmentSchema>;
+  caseNumber: number;
+  requesterId: string;
+  size: bigint;
+  digest: string;
+  contentType: string;
+};
 export const ScoutScreenshotTypeSchema = z.enum([
   "image/png",
   "image/jpeg",
@@ -27,6 +37,7 @@ export const ScoutAttachmentRefSchema = ScoutAttachmentOwnerSchema.extend({
 });
 export const ScoutAttachmentDownloadSchema = ScoutAttachmentRefSchema.extend({
   operator: z.boolean().default(false),
+  caseId: CaseIdSchema.optional(),
 });
 export const ScoutAttachmentDraftSchema = ScoutAttachmentRefSchema.extend({
   id: z.uuid(),
