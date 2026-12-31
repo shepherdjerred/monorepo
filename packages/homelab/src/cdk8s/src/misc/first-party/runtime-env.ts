@@ -126,8 +126,7 @@ export function inClusterErrorsDsn(
 }
 
 /**
- * Canonical first-party Errors DSN helper (`ERRORS_DSN`), preserving
- * `BUGSINK_DSN` as a backward-compatible alias during rollout.
+ * Canonical first-party Errors DSN helper (`ERRORS_DSN`).
  *
  * Accepts either a canonical `{ projectId, publicKey }` pair (preferred for
  * non-secret in-cluster DSNs) or a Kubernetes `ISecret` carrying `BUGSINK_DSN`.
@@ -146,27 +145,6 @@ export function errorsEnv(
         : EnvValue.fromSecretValue({ secret: source, key: "BUGSINK_DSN" });
   const dsn = {
     ERRORS_DSN: value,
-    BUGSINK_DSN: value,
-  };
-  if (report === undefined) return dsn;
-  return {
-    BUGSINK_ENABLED: EnvValue.fromValue("true"),
-    ...dsn,
-    BUGSINK_ENVIRONMENT: EnvValue.fromValue(report.environment),
-    BUGSINK_RELEASE: EnvValue.fromValue(report.release),
-  };
-}
-
-/**
- * Legacy alias for `errorsEnv` retaining exact `BUGSINK_DSN`-only output for
- * existing callers until migrated.
- */
-export function bugsinkEnv(
-  secret: ISecret,
-  report?: { environment: string; release: string },
-): Record<string, EnvValue> {
-  const dsn = {
-    BUGSINK_DSN: EnvValue.fromSecretValue({ secret, key: "BUGSINK_DSN" }),
   };
   if (report === undefined) return dsn;
   return {

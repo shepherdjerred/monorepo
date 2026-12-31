@@ -69,7 +69,6 @@ describe("central Temporal Workflow boundary", () => {
       // credential-free: no secretKeyRef, no token, unlike the application
       // secrets this role is deliberately denied.
       expect(container.env.map((variable) => variable.name).sort()).toEqual([
-        "BUGSINK_DSN",
         "ENVIRONMENT",
         "ERRORS_DSN",
         "FEATURE_FLAGS_MODE",

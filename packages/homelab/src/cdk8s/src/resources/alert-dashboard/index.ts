@@ -242,9 +242,6 @@ function buildHubContainers(
         TEMPORAL_ERRORS_DSN: EnvValue.fromValue(
           inClusterErrorsDsn(12, "5631d27e8c23446cb988ff1c653fdb1c"),
         ),
-        TEMPORAL_BUGSINK_DSN: EnvValue.fromValue(
-          inClusterErrorsDsn(12, "5631d27e8c23446cb988ff1c653fdb1c"),
-        ),
         ...errorsEnv({
           projectId: 40,
           publicKey: "2a8abe289fff4fe183bb9c642f9f12fd",

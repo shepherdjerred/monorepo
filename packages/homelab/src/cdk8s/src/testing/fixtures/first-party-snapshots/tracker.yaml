@@ -166,8 +166,6 @@ spec:
               value: trpc
             - name: ERRORS_DSN
               value: http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18
-            - name: BUGSINK_DSN
-              value: http://5ea9915ab9634c00974ab227acc47c7e@errors-ingest.errors.svc.cluster.local:7371/18
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: http://alloy-gateway.alloy-gateway.svc.cluster.local:4318
             - name: OTEL_SERVICE_NAME

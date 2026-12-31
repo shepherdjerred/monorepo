@@ -11,7 +11,6 @@ describe("Temporal Errors routing", () => {
     const resources = chart.toJson();
     const serialized = JSON.stringify(resources);
     expect(serialized).toContain("ERRORS_DSN");
-    expect(serialized).toContain("BUGSINK_DSN");
     expect(serialized).toContain(
       "errors-ingest.errors.svc.cluster.local:7371/12",
     );
@@ -36,7 +35,6 @@ describe("Temporal Errors routing", () => {
         "errors-ingest.errors.svc.cluster.local:7371/12",
       );
       expect(source.match(/"name":"ERRORS_DSN"/g)).toHaveLength(1);
-      expect(source.match(/"name":"BUGSINK_DSN"/g)).toHaveLength(1);
     }
     for (const component of ["promotion-worker", "renovate-proposal-worker"]) {
       const deployment = resources.find(

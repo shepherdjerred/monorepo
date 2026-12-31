@@ -4623,7 +4623,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "velero/prod/5",
-      "configurationRevisionId": "velero/prod/13"
+      "configurationRevisionId": "velero/prod/14"
     },
     {
       "id": "postgres-operator/prod",
