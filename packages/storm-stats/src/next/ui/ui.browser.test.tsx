@@ -181,6 +181,43 @@ test("a section's picture is in the side list, but not in the phone's row", asyn
   ]);
 });
 
+test("a phone's row is scrolled to the current section", async () => {
+  await page.viewport(390, 844);
+  const sections = Array.from({ length: 20 }, (_, index) => ({
+    id: `part-${String(index)}`,
+    label: `Sample part ${String(index)}`,
+  }));
+  const router = await openSite("/adventure#part-15", {
+    part: (
+      <SideNavLayout
+        title="Sample"
+        groups={[sectionGroup("/adventure", sections)]}
+      >
+        <Panel title="Sample">Sample</Panel>
+      </SideNavLayout>
+    ),
+  });
+  /** Whether a link sits wholly inside the row that scrolls. */
+  const inRow = (name: string) => {
+    const row = document.querySelector(".statsSideNav");
+    const shown = link(name).query();
+    if (row === null || shown === null) return false;
+    const outer = row.getBoundingClientRect();
+    const inner = shown.getBoundingClientRect();
+    return inner.left >= outer.left && inner.right <= outer.right;
+  };
+  await expect.element(link("Sample part 15")).toBeVisible();
+  await expect.poll(() => inRow("Sample part 15")).toBe(true);
+  expect(inRow("Everything")).toBe(false);
+  expect(window.scrollY).toBe(0);
+  expect(document.activeElement).toBe(document.body);
+
+  await router.navigate({ href: "/adventure#part-1", resetScroll: false });
+  await expect.poll(() => inRow("Sample part 1")).toBe(true);
+  expect(window.scrollY).toBe(0);
+  await expectAccessible();
+});
+
 test("a part that isn't built says so", async () => {
   await openSite("/", { part: <NotBuiltYet title="Sample part" /> });
   await expect.element(page.getByText("Sample part")).toBeVisible();

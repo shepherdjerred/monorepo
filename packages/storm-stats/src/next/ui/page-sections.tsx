@@ -64,8 +64,37 @@ export function sectionGroup(
 }
 
 /**
+ * Keeps the current link in view in the phone's row, which scrolls sideways.
+ * Only the row moves: `scrollIntoView` could move the page too.
+ */
+function revealCurrent(nav: HTMLElement) {
+  let shown: string | null = null;
+  const reveal = () => {
+    const current = nav.querySelector("a[aria-current]");
+    const href = current?.getAttribute("href") ?? null;
+    // Once per section, so a list that updates leaves the reader's place alone.
+    if (current === null || href === shown) return;
+    shown = href;
+    const row = nav.getBoundingClientRect();
+    const link = current.getBoundingClientRect();
+    if (link.left >= row.left && link.right <= row.right) return;
+    nav.scrollLeft += link.left - row.left - (row.width - link.width) / 2;
+  };
+  reveal();
+  const observer = new MutationObserver(reveal);
+  observer.observe(nav, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["aria-current"],
+  });
+  return () => {
+    observer.disconnect();
+  };
+}
+
+/**
  * A page's content with its list of sections beside it. Below 900px the list
- * is a row of words above the content.
+ * is a row of words above the content, scrolled to the current one.
  *
  * Pass the page's `PageHeader` as `header`: it is as wide as the content, with
  * the list level with it, and comes before the row on a phone.
@@ -86,7 +115,11 @@ export function SideNavLayout({
       {header === undefined ? null : (
         <div className="statsSideHeader">{header}</div>
       )}
-      <nav className="stormPanel statsSideNav" aria-label={`${title} sections`}>
+      <nav
+        ref={revealCurrent}
+        className="stormPanel statsSideNav"
+        aria-label={`${title} sections`}
+      >
         <h2 aria-hidden="true">{title}</h2>
         {groups.map((group, index) => (
           <div key={group.label ?? String(index)} className="statsSideGroup">
