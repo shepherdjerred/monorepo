@@ -42,23 +42,17 @@ describe("triggerConnectorSync", () => {
       results: [
         {
           connector: "simplefin",
-          tier: 1,
           status: "synced",
           transactionsIngested: 12,
           balancesUpdated: 4,
         },
         {
-          connector: "yahoo-eod",
-          tier: 1,
+          connector: "snaptrade",
           status: "synced",
           transactionsIngested: 0,
           balancesUpdated: 18,
         },
       ],
-      totalTransactionsIngested: 12,
-      totalBalancesUpdated: 22,
-      authFailures: [],
-      driftFailures: [],
     };
 
     const fetchImpl: FetchLike = (url, init) => {
@@ -75,7 +69,7 @@ describe("triggerConnectorSync", () => {
 
     const heartbeats: string[] = [];
     const result = await triggerConnectorSync(
-      { connectors: ["simplefin", "yahoo-eod"], forceFullSync: true },
+      { connectors: ["simplefin", "snaptrade"], forceFullSync: true },
       {
         financeBaseUrl: "http://finance.internal:7495",
         financeInternalToken: "tok-fin",
@@ -96,7 +90,7 @@ describe("triggerConnectorSync", () => {
         url: "http://finance.internal:7495/internal/connectors/sync",
         method: "POST",
         body: {
-          connectors: ["simplefin", "yahoo-eod"],
+          connectors: ["simplefin", "snaptrade"],
           forceFullSync: true,
         },
       },
@@ -126,7 +120,7 @@ describe("triggerConnectorSync", () => {
     const fetchImpl = staticJsonFetch(
       {
         errorCode: "SCHEMA_DRIFT",
-        message: "Costco GraphQL payload changed",
+        message: "Source payload changed",
       },
       422,
     );
@@ -140,7 +134,7 @@ describe("triggerConnectorSync", () => {
       }
       expect(error.nonRetryable).toBe(true);
       expect(error.type).toBe(CONNECTOR_DRIFT_ERROR_TYPE);
-      expect(error.message).toContain("Costco GraphQL payload changed");
+      expect(error.message).toContain("Source payload changed");
     }
   });
 
@@ -321,50 +315,36 @@ describe("mailbox, enrichment, and adapter health activities", () => {
     });
   });
 
-  test("verifyAdapterHealth merges sync auth/drift failures and builds Discord-ready markdown", async () => {
-    const fetchImpl = staticJsonFetch({
-      checkedAt: "2026-12-26T13:36:00.000Z",
-      adapters: [
-        {
-          connector: "simplefin",
-          tier: 1,
-          healthy: true,
-          status: "ok",
-          lastSuccessAt: "2026-12-26T13:30:00.000Z",
-        },
-        {
-          connector: "fidelity-netbenefits",
-          tier: 3,
-          healthy: true,
-          status: "ok",
-          lastSuccessAt: "2026-12-25T13:30:00.000Z",
-          detail: "re-auth required",
-        },
-      ],
+  test("verifyAdapterHealth names each source that is not connected", async () => {
+    const lastSuccessAt = "2026-12-26T13:30:00.000Z";
+    const result = await verifyAdapterHealth({
+      fetchImpl: staticJsonFetch({
+        checkedAt: "2026-12-26T13:36:00.000Z",
+        sources: [
+          {
+            provider: "simplefin",
+            name: "Example Bank",
+            status: "connected",
+            detail: null,
+            lastSuccessAt,
+          },
+          {
+            provider: "snaptrade",
+            name: "Example Brokerage",
+            status: "needs_login",
+            detail: "Reconnect it",
+            lastSuccessAt,
+          },
+        ],
+      }),
     });
-
-    const result = await verifyAdapterHealth(
-      {
-        syncResult: {
-          runId: "sync-1",
-          syncedAt: "2026-12-26T13:30:00.000Z",
-          results: [],
-          totalTransactionsIngested: 0,
-          totalBalancesUpdated: 0,
-          authFailures: ["fidelity-netbenefits"],
-          driftFailures: [],
-        },
-      },
-      { fetchImpl },
-    );
 
     expect(result.overallStatus).toBe("action_required");
-    expect(result.adapters[1]).toMatchObject({
-      connector: "fidelity-netbenefits",
-      healthy: false,
-      status: "auth_expired",
-    });
-    expect(result.summaryMarkdown).toContain("action_required");
-    expect(result.summaryMarkdown).toContain("fidelity-netbenefits");
+    expect(result.summaryMarkdown).toBe(
+      [
+        "**Finance sources:** `action_required` (1/2 connected)",
+        "- Example Brokerage: `needs_login` — Reconnect it",
+      ].join("\n"),
+    );
   });
 });

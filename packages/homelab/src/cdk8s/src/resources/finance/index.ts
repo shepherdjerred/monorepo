@@ -66,6 +66,14 @@ export function createFinanceDeployment(chart: Chart) {
         secret: credentialsSecret,
         key: "SIMPLEFIN_ACCESS_URL",
       }),
+      SNAPTRADE_CLIENT_ID: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "SNAPTRADE_CLIENT_ID",
+      }),
+      SNAPTRADE_CONSUMER_KEY: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "SNAPTRADE_CONSUMER_KEY",
+      }),
     },
     extraEgress: [
       flagsEgress(),
@@ -74,7 +82,6 @@ export function createFinanceDeployment(chart: Chart) {
       { to: [MAILBOX_ENDPOINT.peer()], ports: [MAILBOX_ENDPOINT.tcp()] },
     ],
     extraIngressPeers: [
-      { podSelector: { matchLabels: { app: "finance-collector" } } },
       {
         ...nsPeer("temporal"),
         podSelector: { matchLabels: { component: "monarch-worker" } },

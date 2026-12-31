@@ -1,12 +1,40 @@
-import type { CategoryType as PrismaCategoryType } from "#generated/prisma/client.ts";
+import type {
+  Account as PrismaAccount,
+  CategoryType as PrismaCategoryType,
+} from "#generated/prisma/client.ts";
 import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import type { ParsedMonarchTransaction } from "@shepherdjerred/finance/import/monarch-csv-types.ts";
 import { buildMonarchImportPlan } from "@shepherdjerred/finance/import/monarch-csv.ts";
+import {
+  ESTIMATED_SOURCE,
+  refreshEstimatedBalance,
+} from "./ledger/estimates.ts";
 import { mergeRefs, sourceIdsOf } from "./ledger/source-refs.ts";
+import { formatFullDate } from "./prisma-store-mappers.ts";
 import type {
   FinancePrismaTx,
   MonarchImportSummary,
 } from "./prisma-store-types.ts";
+
+function isUnconnected(account: PrismaAccount): boolean {
+  return account.connectionId === null && account.externalId === null;
+}
+
+/** An export may fill gaps in a balance history but not rewrite live readings. */
+async function daysReadLive(
+  tx: FinancePrismaTx,
+  accountId: string,
+): Promise<ReadonlySet<string>> {
+  const rows = await tx.balanceSnapshot.findMany({ where: { accountId } });
+  return new Set(
+    rows
+      .filter(
+        (row) =>
+          row.source !== "monarch_csv" && row.source !== ESTIMATED_SOURCE,
+      )
+      .map((row) => formatFullDate(row.asOfDate)),
+  );
+}
 
 async function upsertAccounts(
   tx: FinancePrismaTx,
@@ -38,7 +66,8 @@ async function upsertAccounts(
         data: {
           type: acc.type,
           isAsset: acc.isAsset,
-          ...(acc.balanceSnapshotCount > 0
+          // A connected account's own source is newer than an export.
+          ...(acc.balanceSnapshotCount > 0 && isUnconnected(existing)
             ? { balanceCents: acc.latestBalanceCents }
             : {}),
           lastActivityAt,
@@ -180,10 +209,16 @@ export async function importMonarchDataTx(
     accountIdsByName,
   );
 
+  const now = new Date();
+  const liveDays = new Map<string, ReadonlySet<string>>();
+  for (const accountId of accountIdsByName.values()) {
+    liveDays.set(accountId, await daysReadLive(tx, accountId));
+  }
   let balanceSnapshotsUpserted = 0;
   for (const bal of plan.balances) {
     const accountId = accountIdsByName.get(bal.accountName);
     if (accountId === undefined) continue;
+    if (liveDays.get(accountId)?.has(bal.date) === true) continue;
     await tx.balanceSnapshot.upsert({
       where: {
         accountId_asOfDate: {
@@ -194,6 +229,7 @@ export async function importMonarchDataTx(
       update: {
         balanceCents: bal.balanceCents,
         source: "monarch_csv",
+        createdAt: now,
       },
       create: {
         accountId,
@@ -203,6 +239,9 @@ export async function importMonarchDataTx(
       },
     });
     balanceSnapshotsUpserted += 1;
+  }
+  for (const accountId of accountIdsByName.values()) {
+    await refreshEstimatedBalance(tx, accountId, now);
   }
 
   return {

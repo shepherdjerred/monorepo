@@ -68,16 +68,11 @@ const SAMPLE_SYNC: TriggerConnectorSyncResult = {
   results: [
     {
       connector: "simplefin",
-      tier: 1,
       status: "synced",
       transactionsIngested: 5,
       balancesUpdated: 2,
     },
   ],
-  totalTransactionsIngested: 5,
-  totalBalancesUpdated: 2,
-  authFailures: [],
-  driftFailures: [],
 };
 
 const SAMPLE_MAILBOX: PollMailboxSinceCursorResult = {
@@ -101,16 +96,16 @@ const SAMPLE_ENRICHMENT: RunDailyEnrichmentResult = {
 const SAMPLE_HEALTH: VerifyAdapterHealthResult = {
   checkedAt: "2026-12-26T13:33:00.000Z",
   overallStatus: "healthy",
-  adapters: [
+  sources: [
     {
-      connector: "simplefin",
-      tier: 1,
-      healthy: true,
-      status: "ok",
+      provider: "simplefin",
+      name: "Example Bank",
+      status: "connected",
+      detail: null,
       lastSuccessAt: "2026-12-26T13:30:00.000Z",
     },
   ],
-  summaryMarkdown: "**Finance Adapter Health:** `healthy` (1/1 healthy)",
+  summaryMarkdown: "**Finance sources:** `healthy` (1/1 connected)",
 };
 
 function mockActivities(
@@ -170,9 +165,8 @@ describe("financeDailyPipelineWorkflow", () => {
           expect(enrichmentInput?.mailboxCursor).toBe(55);
           return Promise.resolve(SAMPLE_ENRICHMENT);
         },
-        verifyAdapterHealth: (healthInput) => {
+        verifyAdapterHealth: () => {
           order.push("health");
-          expect(healthInput?.syncResult?.runId).toBe("sync-run-1");
           return Promise.resolve(SAMPLE_HEALTH);
         },
       }),

@@ -49,7 +49,7 @@ export function createAccountDelegates(
         const now = new Date();
         const created: PrismaAccount = {
           id: crypto.randomUUID(),
-          connectionId: null,
+          connectionId: data.connectionId ?? null,
           name: data.name,
           officialName: null,
           institutionName: data.institutionName ?? null,
@@ -82,6 +82,10 @@ export function createAccountDelegates(
         }
         const updated: PrismaAccount = {
           ...existing,
+          connectionId:
+            data.connectionId === undefined
+              ? existing.connectionId
+              : data.connectionId,
           type: data.type ?? existing.type,
           isAsset: data.isAsset ?? existing.isAsset,
           status: data.status ?? existing.status,
@@ -141,6 +145,7 @@ export function createAccountDelegates(
             ...existing,
             balanceCents: update.balanceCents,
             source: update.source,
+            createdAt: update.createdAt ?? existing.createdAt,
           };
           state.snapshots.set(key, updated);
           return Promise.resolve(updated);

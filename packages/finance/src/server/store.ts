@@ -18,7 +18,9 @@ import {
   demoIngestConnectorSyncResult,
   type ConnectorIngestSummary,
 } from "./demo-store-sync-ops.ts";
-import { createInitialConnectors, IMAP_PROVIDERS } from "./demo-sync.ts";
+import type { SourceFailure } from "./ledger/connections.ts";
+import type { SourceId } from "./ledger/source-health.ts";
+import { DEMO_SOURCES } from "./demo-sync.ts";
 import type { AccountAdmin } from "./ledger/accounts-admin.ts";
 import {
   createInitialRules,
@@ -36,12 +38,11 @@ import type {
   BudgetCategory,
   CashFlowPeriodData,
   CashFlowPeriodId,
-  ConnectorTier,
-  ImapProvider,
   OverviewSnapshot,
   RecurringSubscription,
   RecurringUpcoming,
   RuleItem,
+  SourceHealth,
   Transaction,
   TransactionListFilter,
   TransactionSplit,
@@ -125,23 +126,17 @@ export type FinanceStore = {
   readonly saveHints: (
     hintsText: string,
   ) => MaybePromise<{ readonly hintsText: string; readonly savedAt: string }>;
-  readonly getSyncStatus: () => MaybePromise<{
-    readonly tiers: readonly ConnectorTier[];
-    readonly imapProviders: readonly ImapProvider[];
-    readonly syncedCount: number;
-    readonly totalAccounts: number;
-    readonly rescuedCount: number;
-  }>;
-  readonly verifyAllAdapters: () => MaybePromise<{
-    readonly verifiedAt: string;
-    readonly syncedCount: number;
-  }>;
+  readonly listSources: () => MaybePromise<readonly SourceHealth[]>;
+  readonly recordSourceFailure: (
+    source: SourceId,
+    failure: SourceFailure,
+  ) => MaybePromise<void>;
   readonly ingestWalletFeed: (event: WalletFeedEvent) => MaybePromise<{
     readonly accepted: boolean;
     readonly transactionId: string;
   }>;
   readonly ingestConnectorSyncResult: (
-    connector: string,
+    source: SourceId,
     result: ConnectorSyncResult,
   ) => MaybePromise<ConnectorIngestSummary>;
   readonly applyEnrichmentProposals: (
@@ -182,7 +177,7 @@ export function createDemoFinanceStore(): FinanceStore {
   let rules: RuleItem[] = createInitialRules();
   let hintsText = INITIAL_HINTS_TXT;
   let budgets: BudgetCategory[] = createInitialBudgets();
-  let connectors: ConnectorTier[] = createInitialConnectors();
+  let sources: readonly SourceHealth[] = DEMO_SOURCES;
   let mailboxCursor = 0;
 
   const getAccountName = (id: string): string =>
@@ -338,35 +333,34 @@ export function createDemoFinanceStore(): FinanceStore {
       return { hintsText, savedAt: new Date().toISOString() };
     },
 
-    getSyncStatus: () => ({
-      tiers: connectors,
-      imapProviders: IMAP_PROVIDERS,
-      syncedCount: accounts.length,
-      totalAccounts: accounts.length,
-      rescuedCount: accounts.filter((a) => a.rescued).length,
-    }),
+    listSources: () => sources,
 
-    verifyAllAdapters() {
-      connectors = connectors.map((tier) => ({
-        ...tier,
-        rows: tier.rows.map((row) => ({ ...row, lastSync: "just now" })),
-      }));
-      return {
-        verifiedAt: new Date().toISOString(),
-        syncedCount: accounts.length,
-      };
+    recordSourceFailure(source, failure) {
+      sources = sources.map((row) =>
+        row.provider === source
+          ? { ...row, status: failure.kind, detail: failure.message }
+          : row,
+      );
     },
 
-    ingestConnectorSyncResult(connector, result) {
-      const outcome = demoIngestConnectorSyncResult({
+    ingestConnectorSyncResult(source, result) {
+      const summary = demoIngestConnectorSyncResult({
         accounts,
-        connectors,
         txState,
-        connector,
+        connector: source,
         result,
       });
-      connectors = outcome.connectors;
-      return outcome.summary;
+      sources = sources.map((row) =>
+        row.provider === source
+          ? {
+              ...row,
+              status: "connected",
+              detail: null,
+              lastSuccessAt: summary.syncedAt,
+            }
+          : row,
+      );
+      return summary;
     },
 
     applyEnrichmentProposals: (proposals) =>

@@ -340,16 +340,16 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 26115,
-        "modules": 123,
-        "transitivePairs": 1196,
-        "edgesPerModule": 3.34,
-        "exports": 613,
+        "sourceLines": 25056,
+        "modules": 126,
+        "transitivePairs": 1431,
+        "edgesPerModule": 3.42,
+        "exports": 609,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 8
       },
-      "reason": "1. Requirement: one classification of every transaction (income, share sales, spending, debt, investments, transfers) and one net worth series that the headline, account list and chart all read. 2. Existing module: the finance engine already computed most of this but nothing called it; the store now uses it instead of a second calculation. 3. Deleted in exchange: the store's separate month, average and budget calculations."
+      "reason": "1. Requirement: real 401(k), brokerage and card balances from SnapTrade, and an honest state for every source (connected, stale, needs login, failing, not configured) that the Sources page, health endpoint, metric and alerts share. 2. Existing module: SyncConnection rows and the connector registry are reused, but nothing in finance derived health from them; the old health check only counted configured adapters, and packages/monarch reads Monarch's API rather than the institutions. The new ledger modules (connections, source-health, estimates, account-links, walletfeed) also take code out of prisma-store. 3. Deleted in exchange: the Teller, Fidelity, Robinhood (two) and Costco adapters, the adapters index and the inactive collector deployment."
     },
     "packages/flags": {
       "mode": "growing",

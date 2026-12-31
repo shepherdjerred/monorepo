@@ -1,5 +1,6 @@
 /** Marks both sides of a card payment as a transfer. */
 
+import { readsAsPayment } from "@shepherdjerred/finance/engine/flows.ts";
 import {
   pairCardPayments,
   type PaymentCandidate,
@@ -15,7 +16,6 @@ import { accountKind } from "./flows.ts";
 /** Covers every month the twelve-month averages read. */
 const LOOKBACK_DAYS = 400;
 const CARD_PAYMENT = "Credit Card Payment";
-const PAYMENT_WORDING = /\b(?:payment|autopay|pymt|thank you)\b/iu;
 
 function toCandidate(row: PrismaTransactionWithRelations): PaymentCandidate {
   if (row.account === null || row.account === undefined) {
@@ -24,9 +24,9 @@ function toCandidate(row: PrismaTransactionWithRelations): PaymentCandidate {
   const kind = accountKind(row.account.type);
   const category = row.category?.name ?? "Uncategorized";
   // Without the wording, an uncategorized credit may be a refund.
-  const readsAsPayment =
+  const isLikelyPayment =
     category === "Uncategorized" &&
-    PAYMENT_WORDING.test(`${row.merchantName} ${row.originalStatement ?? ""}`);
+    readsAsPayment(`${row.merchantName} ${row.originalStatement ?? ""}`);
   return {
     id: row.id,
     accountId: row.accountId,
@@ -34,7 +34,7 @@ function toCandidate(row: PrismaTransactionWithRelations): PaymentCandidate {
     amountCents: row.amountCents,
     accountKind: kind === "bank" || kind === "card" ? kind : "other",
     mayBePayment:
-      row.isTransfer || row.category?.type === "transfer" || readsAsPayment,
+      row.isTransfer || row.category?.type === "transfer" || isLikelyPayment,
   };
 }
 

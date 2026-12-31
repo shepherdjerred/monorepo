@@ -631,7 +631,7 @@ describe("resource chart contracts", () => {
     );
     expect(
       contractTestsFor([
-        `${resources}/finance/collector.ts`,
+        `${resources}/finance/worker.ts`,
         `${resources}/other/flags/index.ts`,
         `${resources}/unmatched/index.ts`,
       ]),

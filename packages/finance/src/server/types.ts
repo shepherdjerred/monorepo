@@ -210,34 +210,22 @@ export type RecurringSubscription = {
   readonly note: string;
 };
 
-export type ConnectorClass = "c0" | "c1" | "c2";
+export type SourceStatus =
+  | "connected"
+  | "stale"
+  | "needs_login"
+  | "failing"
+  | "not_configured";
 
-export type ConnectorRow = {
+/** One institution a source reaches, or the source itself. */
+export type SourceHealth = {
   readonly id: string;
+  readonly provider: string;
   readonly name: string;
-  readonly covers: string;
-  readonly count: number;
-  readonly status: string;
-  readonly lastSync: string;
-  readonly cls: ConnectorClass;
-  readonly clsLabel: string;
-  readonly logs: readonly string[];
-};
-
-export type ConnectorTier = {
-  readonly tier: string;
-  readonly rows: readonly ConnectorRow[];
-};
-
-export type ImapProvider = {
-  readonly id: string;
-  readonly name: string;
-  readonly folder: string;
-  readonly vault: string;
-  readonly sources: string;
-  readonly parsed30d: number;
-  readonly host: string;
-  readonly rule: string;
+  readonly status: SourceStatus;
+  readonly detail: string | null;
+  readonly lastSuccessAt: string | null;
+  readonly accounts: readonly string[];
 };
 
 export type OverviewSnapshot = {

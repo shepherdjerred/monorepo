@@ -224,13 +224,8 @@ export const appRouter = t.router({
       ),
   }),
 
-  sync: t.router({
-    status: t.procedure.query(
-      async ({ ctx }) => await ctx.store.getSyncStatus(),
-    ),
-    verifyAll: t.procedure.mutation(
-      async ({ ctx }) => await ctx.store.verifyAllAdapters(),
-    ),
+  sources: t.router({
+    list: t.procedure.query(async ({ ctx }) => await ctx.store.listSources()),
   }),
 });
 

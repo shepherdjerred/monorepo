@@ -1,11 +1,7 @@
 import { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
-import {
-  ConnectorAuthError,
-  ConnectorDriftError,
-} from "@shepherdjerred/finance/connectors/ports/types.ts";
+import { ConnectorAuthError } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { createHandler } from "@shepherdjerred/finance/server.ts";
 import { describe, expect, test } from "vitest";
-import { FINANCE_CONNECTOR_IDS } from "./internal-routes-helpers.ts";
 import type { MonarchImportSummary } from "./prisma-store-types.ts";
 import { createDemoFinanceStore, type FinanceStore } from "./store.ts";
 
@@ -83,7 +79,7 @@ describe("finance internal Temporal endpoints", () => {
 });
 
 describe("finance internal connector sync endpoint", () => {
-  test("POST /internal/connectors/sync executes registered adapters, ingests transactions/balances, maps auth/drift errors, and skips unconfigured adapters without mutating freshness", async () => {
+  test("POST /internal/connectors/sync stores what each source returns and records the ones that fail", async () => {
     const store = createDemoFinanceStore();
     const registry = new ConnectorRegistry();
     const dedupHash = "b".repeat(64);
@@ -138,36 +134,18 @@ describe("finance internal connector sync endpoint", () => {
     });
 
     registry.registerSyncProvider({
-      adapterKey: "fidelity-netbenefits",
-      tier: 2,
-      credentialClass: "session_cookie",
+      adapterKey: "snaptrade",
+      tier: 1,
+      credentialClass: "api_key",
       syncAccountsAndTransactions: () =>
         Promise.reject(
           new ConnectorAuthError("needs_auth", {
-            adapterKey: "fidelity-netbenefits",
-            message: "Session cookie expired",
+            adapterKey: "snaptrade",
+            message: "Key was revoked",
             httpStatus: 401,
           }),
         ),
     });
-
-    registry.registerSyncProvider({
-      adapterKey: "costco-graphql",
-      tier: 2,
-      credentialClass: "session_cookie",
-      syncAccountsAndTransactions: () =>
-        Promise.reject(
-          new ConnectorDriftError("schema_drift", {
-            adapterKey: "costco-graphql",
-            message: "GraphQL response schema changed",
-          }),
-        ),
-    });
-
-    const syncBefore = await store.getSyncStatus();
-    const tellerRowBefore = syncBefore.tiers
-      .flatMap((t) => t.rows)
-      .find((r) => r.name.toLowerCase().includes("teller"));
 
     const { handle } = createHandler({
       store,
@@ -183,13 +161,6 @@ describe("finance internal connector sync endpoint", () => {
           "content-type": "application/json",
         },
         body: JSON.stringify({
-          connectors: [
-            "simplefin",
-            "costco-graphql",
-            "fidelity-netbenefits",
-            "teller",
-            "yahoo-eod",
-          ],
           forceFullSync: true,
           runId: "sync-run-42",
         }),
@@ -200,33 +171,14 @@ describe("finance internal connector sync endpoint", () => {
     expect(simplefinCalls).toBe(1);
     expect(await response.json()).toMatchObject({
       runId: "sync-run-42",
-      syncedAt: "2026-12-26T15:00:00.000Z",
-      authFailures: ["fidelity-netbenefits"],
-      driftFailures: ["costco-graphql"],
-      totalBalancesUpdated: 1,
-      totalTransactionsIngested: 1,
       results: [
         {
           connector: "simplefin",
-          tier: 1,
           status: "synced",
           transactionsIngested: 1,
           balancesUpdated: 1,
         },
-        { connector: "costco-graphql", tier: 2, status: "drift_error" },
-        { connector: "fidelity-netbenefits", tier: 2, status: "auth_error" },
-        {
-          connector: "teller",
-          tier: 1,
-          status: "skipped",
-          detail: "Connector adapter not configured",
-        },
-        {
-          connector: "yahoo-eod",
-          tier: 4,
-          status: "skipped",
-          detail: "Connector adapter not configured",
-        },
+        { connector: "snaptrade", status: "needs_login" },
       ],
     });
 
@@ -234,16 +186,24 @@ describe("finance internal connector sync endpoint", () => {
     const txs = await store.listTransactions();
     expect(txs.transactions.some((t) => t.id === "sf-tx-99")).toBe(true);
 
-    // Unconfigured adapter's freshness must NOT have been mutated
-    const syncAfter = await store.getSyncStatus();
-    const simplefinRowAfter = syncAfter.tiers
-      .flatMap((t) => t.rows)
-      .find((r) => r.name.toLowerCase().includes("simplefin"));
-    const tellerRowAfter = syncAfter.tiers
-      .flatMap((t) => t.rows)
-      .find((r) => r.name.toLowerCase().includes("teller"));
-    expect(simplefinRowAfter?.lastSync).toBe("just now");
-    expect(tellerRowAfter?.lastSync).toBe(tellerRowBefore?.lastSync);
+    const health = await handle(
+      new Request("http://localhost/internal/connectors/health", {
+        headers: { authorization: "Bearer tok-sync" },
+      }),
+    );
+    expect(await health.json()).toMatchObject({
+      sources: [
+        { provider: "simplefin", status: "connected" },
+        {
+          provider: "snaptrade",
+          status: "needs_login",
+          detail: expect.stringContaining("Key was revoked"),
+        },
+        { provider: "walletfeed", status: "connected" },
+      ],
+    });
+    const metrics = await handle(new Request("http://localhost/metrics"));
+    expect(await metrics.text()).toContain('status="needs_login"');
 
     // Re-running sync deduplicates the transaction by dedupHash
     const secondRes = await handle(
@@ -258,8 +218,7 @@ describe("finance internal connector sync endpoint", () => {
     );
     expect(secondRes.status).toBe(200);
     expect(await secondRes.json()).toMatchObject({
-      totalTransactionsIngested: 0,
-      totalBalancesUpdated: 1,
+      results: [{ transactionsIngested: 0, balancesUpdated: 1 }],
     });
   });
 });
@@ -407,42 +366,6 @@ describe("finance internal mailbox, enrichment, and health endpoints", () => {
       "ORGANIC BANANAS",
       "PAPER TOWELS",
     ]);
-  });
-
-  test("GET /internal/connectors/health returns exact AdapterHealthResponseSchema shape", async () => {
-    const { handle } = createHandler({ internalToken: "tok-health" });
-
-    const response = await handle(
-      new Request("http://localhost/internal/connectors/health", {
-        method: "GET",
-        headers: { authorization: "Bearer tok-health" },
-      }),
-    );
-
-    expect(response.status).toBe(200);
-    const healthJson = await response.json();
-    expect(healthJson).toMatchObject({
-      checkedAt: expect.any(String),
-      adapters: expect.arrayContaining([
-        expect.objectContaining({
-          connector: "simplefin",
-          tier: 1,
-          healthy: true,
-          status: "ok",
-          lastSuccessAt: expect.any(String),
-        }),
-      ]),
-    });
-    if (
-      typeof healthJson === "object" &&
-      healthJson !== null &&
-      "adapters" in healthJson &&
-      Array.isArray(healthJson.adapters)
-    ) {
-      expect(healthJson.adapters).toHaveLength(FINANCE_CONNECTOR_IDS.length);
-    } else {
-      throw new Error("Expected adapters array in health response");
-    }
   });
 });
 

@@ -98,7 +98,7 @@ export async function financeDailyPipelineWorkflow(
     connectorSyncRunId: sync.runId,
     mailboxCursor: mailbox.nextCursor,
   });
-  const health = await financeShort.verifyAdapterHealth({ syncResult: sync });
+  const health = await financeShort.verifyAdapterHealth();
   return {
     startedAt,
     completedAt: new Date().toISOString(),

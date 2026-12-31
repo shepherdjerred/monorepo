@@ -42,10 +42,36 @@ pages cannot disagree.
 `ingestTransaction` (`src/server/ledger/ingest.ts`) is the only way a source
 adds a transaction. It finds the row by the source's own id, then by account,
 amount and a date within three days, so a purchase two sources report is one
-row. `externalRefs.sources` keeps every source's id.
+row. `externalRefs.sources` keeps every source's id. Two exceptions:
+
+- A purchase can post days after it was made, so either date may match, and a
+  statement line with an order number matches on any nearby date.
+- Imported history holds some charges item by item. When those rows add up to
+  the charge the bank reports, they are that charge.
 
 After each sync, `markCardPayments` pairs money leaving a bank account with the
 same amount reaching a card within five days and marks both as transfers.
+
+## Where balances come from
+
+| Source     | Reaches                                       | How           |
+| ---------- | --------------------------------------------- | ------------- |
+| SimpleFIN  | Banks, cards and loans                        | Daily pull    |
+| SnapTrade  | 401(k), brokerages and the Robinhood card     | Daily pull    |
+| WalletFeed | Apple Card, Apple Savings (transactions only) | Signed pushes |
+
+- Each institution has one `sync_connections` row. The Sources page, the health
+  endpoint and the `finance_source_status` metric all read `sourceHealth`
+  (`src/server/ledger/source-health.ts`): connected, stale, needs login, failing
+  or not configured.
+- A balance is dated by when the source read it, not when Finance asked, because
+  a disconnected brokerage keeps returning its last balance.
+- When a login breaks, use the reconnect option at SimpleFIN or SnapTrade. A new
+  connection gets new account IDs.
+- Apple sends no balance. Finance adds later transactions to the last known one;
+  set a new known balance with `toolkit finance account balance`.
+- An account a source reports for the first time is stored but not counted. Merge
+  it into the account that has its history, or set it active.
 
 ## Correcting an account
 

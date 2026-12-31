@@ -4,17 +4,6 @@ import { z } from "zod";
 
 const CONNECTOR_AUTH_ERROR_TYPE = "ConnectorAuthError";
 const CONNECTOR_DRIFT_ERROR_TYPE = "ConnectorDriftError";
-const FINANCE_CONNECTOR_IDS = [
-  "simplefin",
-  "snaptrade",
-  "teller",
-  "robinhood-gold",
-  "costco-graphql",
-  "fidelity-netbenefits",
-  "yahoo-eod",
-] as const;
-const ConnectorIdSchema = z.enum(FINANCE_CONNECTOR_IDS);
-const ConnectorTierSchema = z.number().int().min(1).max(4);
 const NonNegInt = z.number().int().nonnegative();
 const ErrorEnvelopeSchema = z.object({
   errorCode: z.string().optional(),
@@ -25,18 +14,13 @@ const ConnectorSyncResponseSchema = z.object({
   syncedAt: z.string(),
   results: z.array(
     z.object({
-      connector: ConnectorIdSchema,
-      tier: ConnectorTierSchema,
-      status: z.enum(["synced", "skipped", "auth_error", "drift_error"]),
+      connector: z.string(),
+      status: z.enum(["synced", "not_configured", "needs_login", "failing"]),
       transactionsIngested: NonNegInt,
       balancesUpdated: NonNegInt,
       detail: z.string().optional(),
     }),
   ),
-  totalTransactionsIngested: NonNegInt,
-  totalBalancesUpdated: NonNegInt,
-  authFailures: z.array(ConnectorIdSchema),
-  driftFailures: z.array(ConnectorIdSchema),
 });
 const MailboxCursorResponseSchema = z.object({ cursor: NonNegInt });
 const MailboxEventsResponseSchema = z.object({
@@ -64,25 +48,31 @@ const DailyEnrichmentResponseSchema = z.object({
   tier3Categorized: NonNegInt,
   uncategorizedRemaining: NonNegInt,
 });
-const AdapterHealthStatusSchema = z.object({
-  connector: ConnectorIdSchema,
-  tier: ConnectorTierSchema,
-  healthy: z.boolean(),
-  status: z.enum(["ok", "auth_expired", "drift_detected", "stale", "error"]),
-  lastSuccessAt: z.string().nullable(),
-  detail: z.string().optional(),
-});
-const AdapterHealthResponseSchema = z.object({
+const SourceHealthResponseSchema = z.object({
   checkedAt: z.string(),
-  adapters: z.array(AdapterHealthStatusSchema),
+  sources: z.array(
+    z.object({
+      provider: z.string(),
+      name: z.string(),
+      status: z.enum([
+        "connected",
+        "stale",
+        "needs_login",
+        "failing",
+        "not_configured",
+      ]),
+      detail: z.string().nullable(),
+      lastSuccessAt: z.string().nullable(),
+    }),
+  ),
 });
 
 type TriggerConnectorSyncInput = {
-  readonly connectors?: readonly (typeof FINANCE_CONNECTOR_IDS)[number][];
+  /** Finance syncs every source it pulls from when this is omitted. */
+  readonly connectors?: readonly string[];
   readonly forceFullSync?: boolean;
   readonly runId?: string;
 };
-type TriggerConnectorSyncResult = z.infer<typeof ConnectorSyncResponseSchema>;
 type FetchLike = (
   input: string | URL | Request,
   init?: RequestInit,
@@ -210,7 +200,9 @@ async function triggerConnectorSync(
     schema: ConnectorSyncResponseSchema,
     label: "finance.triggerConnectorSync",
     body: {
-      connectors: input.connectors ?? FINANCE_CONNECTOR_IDS,
+      ...(input.connectors === undefined
+        ? {}
+        : { connectors: input.connectors }),
       forceFullSync: input.forceFullSync ?? false,
       ...(input.runId === undefined ? {} : { runId: input.runId }),
     },
@@ -299,49 +291,32 @@ async function runDailyEnrichment(
   return result;
 }
 
-async function verifyAdapterHealth(
-  input: { readonly syncResult?: TriggerConnectorSyncResult } = {},
-  deps: FinanceActivityDependencies = {},
-) {
+async function verifyAdapterHealth(deps: FinanceActivityDependencies = {}) {
   const c = resolveConfig(deps);
   hb(deps, "verify-adapter-health");
   const res = await requestJson(c.fetchImpl, {
     url: `${c.financeBaseUrl}/internal/connectors/health`,
     method: "GET",
     token: c.financeInternalToken,
-    schema: AdapterHealthResponseSchema,
+    schema: SourceHealthResponseSchema,
     label: "finance.verifyAdapterHealth",
   });
-  const authFails = new Set(input.syncResult?.authFailures);
-  const driftFails = new Set(input.syncResult?.driftFailures);
-  const adapters = res.adapters.map((a) =>
-    authFails.has(a.connector)
-      ? { ...a, healthy: false, status: "auth_expired" as const }
-      : driftFails.has(a.connector)
-        ? { ...a, healthy: false, status: "drift_detected" as const }
-        : a,
-  );
-  const overallStatus = adapters.some(
-    (a) => a.status === "auth_expired" || a.status === "drift_detected",
-  )
+  const down = res.sources.filter((source) => source.status !== "connected");
+  const overallStatus = down.some((source) => source.status === "needs_login")
     ? ("action_required" as const)
-    : adapters.some((a) => !a.healthy)
+    : down.length > 0
       ? ("degraded" as const)
       : ("healthy" as const);
-  const ok = adapters.filter((a) => a.healthy).length;
-  const header = `**Finance Adapter Health:** \`${overallStatus}\` (${String(ok)}/${String(adapters.length)} healthy)`;
-  const lines = adapters
-    .filter((a) => !a.healthy)
-    .map(
-      (a) =>
-        `- \`${a.connector}\` (T${String(a.tier)}): \`${a.status}\`${a.detail === undefined ? "" : ` — ${a.detail}`}`,
-    );
+  const header = `**Finance sources:** \`${overallStatus}\` (${String(res.sources.length - down.length)}/${String(res.sources.length)} connected)`;
+  const lines = down.map(
+    (source) =>
+      `- ${source.name}: \`${source.status}\`${source.detail === null ? "" : ` — ${source.detail}`}`,
+  );
   return {
     checkedAt: res.checkedAt,
     overallStatus,
-    adapters,
-    summaryMarkdown:
-      lines.length === 0 ? header : [header, ...lines].join("\n"),
+    sources: res.sources,
+    summaryMarkdown: [header, ...lines].join("\n"),
   };
 }
 
@@ -363,6 +338,5 @@ export const financeActivities = {
     pollMailboxSinceCursor(i),
   runDailyEnrichment: (i?: Parameters<typeof runDailyEnrichment>[0]) =>
     runDailyEnrichment(i),
-  verifyAdapterHealth: (i?: Parameters<typeof verifyAdapterHealth>[0]) =>
-    verifyAdapterHealth(i),
+  verifyAdapterHealth: () => verifyAdapterHealth(),
 };

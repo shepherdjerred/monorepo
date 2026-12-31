@@ -1,3 +1,4 @@
+import type { SyncConnectionDelegate } from "./ledger/connection-types.ts";
 import type {
   Account as PrismaAccount,
   AccountStatus as PrismaAccountStatus,
@@ -9,7 +10,6 @@ import type {
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
   CategoryType as PrismaCategoryType,
-  ConnectorDriftEvent as PrismaConnectorDriftEvent,
   FlexBucket as PrismaFlexBucket,
   FlowType as PrismaFlowType,
   Prisma,
@@ -57,12 +57,8 @@ export type PrismaRecurringWithRelations = PrismaRecurringSeries & {
   readonly merchant?: { readonly name: string } | null;
 };
 
-export type PrismaSyncConnectionWithRelations = PrismaSyncConnection & {
-  readonly accounts?: readonly PrismaAccount[];
-  readonly driftEvents?: readonly PrismaConnectorDriftEvent[];
-};
-
 type PrismaAccountMutableFields = {
+  readonly connectionId?: string | null;
   readonly status?: PrismaAccountStatus;
   readonly statusReason?: string | null;
   readonly balanceCents?: bigint;
@@ -150,6 +146,7 @@ export type FinancePrismaTx = {
       readonly update: {
         readonly balanceCents: bigint;
         readonly source: string;
+        readonly createdAt?: Date;
       };
       readonly create: {
         readonly accountId: string;
@@ -321,22 +318,7 @@ export type FinancePrismaTx = {
       readonly include?: { readonly targetCategory?: boolean };
     }) => Promise<PrismaRuleWithCategory>;
   };
-  readonly syncConnection: {
-    readonly findMany: (args?: {
-      readonly include?: {
-        readonly accounts?: boolean;
-        readonly driftEvents?: boolean;
-      };
-      readonly orderBy?: { readonly provider: "asc" | "desc" };
-    }) => Promise<PrismaSyncConnectionWithRelations[]>;
-    readonly updateMany: (args: {
-      readonly where: {
-        readonly provider?: string;
-        readonly status: { readonly not: "archived" };
-      };
-      readonly data: { readonly lastSyncedAt: Date };
-    }) => Promise<{ readonly count: number }>;
-  };
+  readonly syncConnection: SyncConnectionDelegate;
   readonly auditEvent: {
     readonly create: (args: {
       readonly data: {

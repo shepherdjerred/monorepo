@@ -6,14 +6,16 @@ import {
   resolveMigrationsDir,
   runCliPrismaMigrations,
 } from "@shepherdjerred/prisma-migrator";
-import { loadBootstrap } from "./config.ts";
+import { type Bootstrap, loadBootstrap } from "./config.ts";
 import { SimpleFinAdapter } from "./connectors/adapters/simplefin.ts";
+import { SnapTradeAdapter } from "./connectors/adapters/snaptrade.ts";
 import { ConnectorRegistry } from "./connectors/ports/registry.ts";
 import {
   initializeObservability,
   shutdownObservability,
 } from "./observability.ts";
 import { startServer } from "./server.ts";
+import type { SourceId } from "./server/ledger/source-health.ts";
 import { createPrismaFinanceStore } from "./server/prisma-store.ts";
 
 const SMOKE_DATABASE_URL = "postgresql://smoke:smoke@127.0.0.1:15432/finance";
@@ -30,7 +32,7 @@ async function runFinanceSmoke(
   clientRoot?: string,
 ): Promise<void> {
   const migrationCount = await assertMigrationsPresent(migrationsDir);
-  const store = createPrismaFinanceStore(SMOKE_DATABASE_URL);
+  const store = createPrismaFinanceStore(SMOKE_DATABASE_URL, []);
   const server = startServer(0, "127.0.0.1", {
     store,
     clientRoot: clientRoot ?? path.resolve(import.meta.dir, "../dist/client"),
@@ -48,22 +50,45 @@ async function runFinanceSmoke(
   );
 }
 
+function configureSources(config: Bootstrap): {
+  readonly connectorRegistry: ConnectorRegistry;
+  readonly sources: readonly SourceId[];
+} {
+  const connectorRegistry = new ConnectorRegistry();
+  const sources: SourceId[] = [];
+  if (config.SIMPLEFIN_ACCESS_URL !== undefined) {
+    connectorRegistry.registerSyncProvider(
+      new SimpleFinAdapter({ accessUrl: config.SIMPLEFIN_ACCESS_URL }),
+    );
+    sources.push("simplefin");
+  }
+  const { SNAPTRADE_CLIENT_ID, SNAPTRADE_CONSUMER_KEY } = config;
+  if (
+    SNAPTRADE_CLIENT_ID !== undefined &&
+    SNAPTRADE_CONSUMER_KEY !== undefined
+  ) {
+    connectorRegistry.registerSyncProvider(
+      new SnapTradeAdapter({
+        clientId: SNAPTRADE_CLIENT_ID,
+        consumerKey: SNAPTRADE_CONSUMER_KEY,
+      }),
+    );
+    sources.push("snaptrade");
+  }
+  if (config.WALLETFEED_HMAC_SECRET !== undefined) sources.push("walletfeed");
+  return { connectorRegistry, sources };
+}
+
 async function runFinanceMain(): Promise<void> {
   await runWithServerErrors(() => {
     const config = loadBootstrap();
     const clientRoot = Bun.env["FINANCE_CLIENT_ROOT"]?.trim();
     initializeObservability(config);
+    const { connectorRegistry, sources } = configureSources(config);
     const prismaStore =
       config.DATABASE_URL === undefined
         ? undefined
-        : createPrismaFinanceStore(config.DATABASE_URL);
-    const connectorRegistry = new ConnectorRegistry();
-    const simpleFinAccessUrl = Bun.env["SIMPLEFIN_ACCESS_URL"]?.trim();
-    if (simpleFinAccessUrl !== undefined && simpleFinAccessUrl.length > 0) {
-      connectorRegistry.registerSyncProvider(
-        new SimpleFinAdapter({ accessUrl: simpleFinAccessUrl }),
-      );
-    }
+        : createPrismaFinanceStore(config.DATABASE_URL, sources);
     const server = startServer(config.PORT, config.HOST, {
       ...(prismaStore === undefined ? {} : { store: prismaStore }),
       ...(clientRoot !== undefined && clientRoot.length > 0

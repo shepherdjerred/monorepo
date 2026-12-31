@@ -3,6 +3,7 @@ import type { NormalizedTransaction } from "@shepherdjerred/finance/connectors/p
 import { PrismaFinanceStore } from "@shepherdjerred/finance/server/prisma-store.ts";
 import { createFakeFinancePrisma } from "@shepherdjerred/finance/server/testing/fake-prisma.ts";
 import { describe, expect, it } from "vitest";
+import type { SourceId } from "./source-health.ts";
 import { sourceIdsOf } from "./source-refs.ts";
 
 const NOW = new Date("2030-04-20T20:00:00.000Z");
@@ -19,14 +20,29 @@ function setup() {
       data: { name, type, status, isAsset: true, externalId: `ext-${name}` },
     });
   const sync = (
-    connector: string,
+    connector: SourceId,
     transactions: readonly NormalizedTransaction[],
   ) =>
     store.ingestConnectorSyncResult(connector, {
       adapterKey: connector,
       tier: 1,
       syncedAt: NOW.toISOString(),
-      accounts: [],
+      accounts: [
+        ...new Set(transactions.map((row) => row.accountExternalId)),
+      ].map((externalId) => ({
+        externalId,
+        institutionName: "Example Bank",
+        name: externalId.replace("ext-", ""),
+        type: "other",
+        currency: "USD",
+        adapterKey: connector,
+        balance: {
+          accountExternalId: externalId,
+          currentCents: 0,
+          currency: "USD",
+          asOf: NOW.toISOString(),
+        },
+      })),
       balances: [],
       transactions: [...transactions],
       warnings: [],
@@ -172,7 +188,9 @@ describe("ingestion", () => {
       item({ externalId: "refund", amountCents: 2000 }),
     ]);
     const flow = await store.getCashFlow("dec");
-    expect(flow.expenseTotal).toBe(20);
+    // The refund cancels the purchase; the payment is neither.
+    expect(flow.expenseTotal).toBe(0);
+    expect(flow.incomeTotal).toBe(0);
     const listed = await store.listTransactions();
     expect(
       listed.transactions

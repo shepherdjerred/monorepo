@@ -225,12 +225,46 @@ export function createFakeFinancePrisma(): {
           if (providerOk && conn.status !== "archived") {
             state.connections.set(key, {
               ...conn,
-              lastSyncedAt: data.lastSyncedAt,
+              ...data,
             });
             count += 1;
           }
         }
         return Promise.resolve({ count });
+      },
+      findFirst: ({ where }) =>
+        Promise.resolve(
+          [...state.connections.values()].find(
+            (conn) =>
+              (where.id === undefined || conn.id === where.id) &&
+              (where.externalId === undefined ||
+                conn.externalId === where.externalId),
+          ) ?? null,
+        ),
+      create: ({ data }) => {
+        const now = new Date();
+        const created: PrismaSyncConnection = {
+          status: "active",
+          lastSyncedAt: null,
+          lastError: null,
+          ...data,
+          id: crypto.randomUUID(),
+          credentialsRef: null,
+          metadata: {},
+          createdAt: now,
+          updatedAt: now,
+        };
+        state.connections.set(created.id, created);
+        return Promise.resolve(created);
+      },
+      update: ({ where, data }) => {
+        const existing = state.connections.get(where.id);
+        if (existing === undefined) {
+          return Promise.reject(new Error(`Connection ${where.id} not found`));
+        }
+        const updated = { ...existing, ...data };
+        state.connections.set(updated.id, updated);
+        return Promise.resolve(updated);
       },
     },
     auditEvent: {

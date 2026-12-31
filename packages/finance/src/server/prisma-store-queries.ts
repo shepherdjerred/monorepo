@@ -1,3 +1,4 @@
+import { sourceHealth, type SourceId } from "./ledger/source-health.ts";
 import { totalFlows } from "@shepherdjerred/finance/engine/flows.ts";
 import {
   computeMonthlyBudget,
@@ -14,9 +15,6 @@ import {
   centsToDollars,
   formatFullDate,
   formatMonthKey,
-  formatRelativeSync,
-  mapAccount,
-  mapConnectorClass,
   mapFlexBucket,
   mapTransaction,
 } from "./prisma-store-mappers.ts";
@@ -28,9 +26,7 @@ import {
 } from "./prisma-store-types.ts";
 import type {
   BudgetCategory,
-  ConnectorRow,
-  ConnectorTier,
-  ImapProvider,
+  SourceHealth,
   Transaction,
   TransactionListFilter,
 } from "./types.ts";
@@ -108,57 +104,23 @@ export async function queryBudgets(
   };
 }
 
-export async function querySyncStatus(prisma: FinancePrismaClient): Promise<{
-  readonly tiers: readonly ConnectorTier[];
-  readonly imapProviders: readonly ImapProvider[];
-  readonly syncedCount: number;
-  readonly totalAccounts: number;
-  readonly rescuedCount: number;
-}> {
-  const [connections, accounts] = await Promise.all([
-    prisma.syncConnection.findMany({
-      include: { accounts: true, driftEvents: true },
-      orderBy: { provider: "asc" },
-    }),
-    prisma.account.findMany({ where: { status: "active" } }),
-  ]);
-
-  const rows: ConnectorRow[] = connections.map((conn) => {
-    const { cls, clsLabel } = mapConnectorClass(conn.provider);
-    const linkedAccounts = conn.accounts ?? [];
-    const driftEvents = conn.driftEvents ?? [];
-    const accountNames = linkedAccounts.map((a) => a.name).join(", ");
-    const covers =
-      accountNames.length > 0
-        ? accountNames
-        : (conn.institutionName ?? conn.provider);
-    return {
-      id: conn.id,
-      name: conn.displayName,
-      covers,
-      count: linkedAccounts.length,
-      status: conn.status === "active" ? "Healthy" : conn.status,
-      lastSync: formatRelativeSync(conn.lastSyncedAt),
-      cls,
-      clsLabel,
-      logs:
-        driftEvents.length > 0
-          ? driftEvents.slice(0, 5).map((ev) => ev.message)
-          : [`${conn.displayName} status: ${conn.status}`],
-    };
+export async function querySources(
+  prisma: FinancePrismaClient,
+  configured: readonly SourceId[],
+  now: Date,
+): Promise<readonly SourceHealth[]> {
+  const connections = await prisma.syncConnection.findMany({
+    include: { accounts: true },
+    orderBy: { provider: "asc" },
   });
-
-  const mappedAccounts = accounts.map((a) => mapAccount(a));
-  return {
-    tiers:
-      rows.length === 0
-        ? []
-        : [{ tier: "Connected Financial Sync Adapters", rows }],
-    imapProviders: [],
-    syncedCount: mappedAccounts.length,
-    totalAccounts: mappedAccounts.length,
-    rescuedCount: mappedAccounts.filter((a) => a.rescued).length,
-  };
+  return sourceHealth({
+    connections: connections.map((row) => ({
+      ...row,
+      accounts: row.accounts ?? [],
+    })),
+    configured,
+    now,
+  });
 }
 
 const STATUS_WHERE: Record<

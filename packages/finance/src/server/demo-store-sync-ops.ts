@@ -15,13 +15,7 @@ import {
   dollarsToCents,
   formatShortDate,
 } from "./prisma-store-mappers.ts";
-import type {
-  Account,
-  ConnectorRow,
-  ConnectorTier,
-  Transaction,
-  TransactionSplit,
-} from "./types.ts";
+import type { Account, Transaction, TransactionSplit } from "./types.ts";
 
 export type ConnectorIngestSummary = {
   readonly transactionsIngested: number;
@@ -101,25 +95,13 @@ function toDemoTransaction(
   };
 }
 
-function rowMatchesConnector(row: ConnectorRow, connector: string): boolean {
-  const target = connector.toLowerCase();
-  const identity = `${row.id} ${row.name} ${row.covers}`.toLowerCase();
-  if (identity.includes(target)) return true;
-  const compact = target.replaceAll("-", " ");
-  return identity.includes(compact);
-}
-
 export function demoIngestConnectorSyncResult(params: {
   readonly accounts: Account[];
-  readonly connectors: ConnectorTier[];
   readonly txState: DemoTxState;
   readonly connector: string;
   readonly result: ConnectorSyncResult;
-}): {
-  readonly summary: ConnectorIngestSummary;
-  readonly connectors: ConnectorTier[];
-} {
-  const { accounts, connectors, txState, connector, result } = params;
+}): ConnectorIngestSummary {
+  const { accounts, txState, connector, result } = params;
   const accountIdByExternal = new Map<string, string>();
   const updatedBalanceAccounts = new Set<string>();
 
@@ -166,22 +148,10 @@ export function demoIngestConnectorSyncResult(params: {
     txState.transactions = [...newTxs, ...txState.transactions];
   }
 
-  const nextConnectors = connectors.map((tier) => ({
-    ...tier,
-    rows: tier.rows.map((row) =>
-      rowMatchesConnector(row, connector)
-        ? { ...row, lastSync: "just now" }
-        : row,
-    ),
-  }));
-
   return {
-    summary: {
-      transactionsIngested,
-      balancesUpdated: updatedBalanceAccounts.size,
-      syncedAt: result.syncedAt,
-    },
-    connectors: nextConnectors,
+    transactionsIngested,
+    balancesUpdated: updatedBalanceAccounts.size,
+    syncedAt: result.syncedAt,
   };
 }
 

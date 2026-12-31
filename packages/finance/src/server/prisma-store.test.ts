@@ -201,21 +201,6 @@ describe("PrismaFinanceStore", () => {
       createdAt: now,
       updatedAt: now,
     });
-    fake.seedConnection({
-      id: "conn-1",
-      provider: "simplefin",
-      displayName: "SimpleFIN Bridge",
-      institutionName: "SoFi",
-      externalId: null,
-      status: "active",
-      credentialsRef: null,
-      lastSyncedAt: now,
-      lastError: null,
-      metadata: {},
-      createdAt: now,
-      updatedAt: now,
-    });
-
     const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
     await store.saveHints("Blue Bottle => Dining & Coffee");
     const rulesBefore = await store.listRules();
@@ -229,12 +214,6 @@ describe("PrismaFinanceStore", () => {
     expect(rec.subscriptions).toHaveLength(1);
     expect(rec.priceHikeAlerts).toBe(1);
     expect(rec.upcomingNext14d).toBe(33);
-
-    const syncStatus = await store.getSyncStatus();
-    expect(syncStatus.tiers).toHaveLength(1);
-
-    const verified = await store.verifyAllAdapters();
-    expect(verified.verifiedAt).toBe(now.toISOString());
 
     await store.disconnect();
     expect(fake.state.disconnected).toBe(true);
@@ -317,34 +296,13 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
   it("persists connector sync ingestion, enrichment proposals, and mailbox cursor", async () => {
     const fake = createFakeFinancePrisma();
     const now = new Date("2026-12-26T12:00:00.000Z");
-    const oldSync = new Date("2026-12-01T00:00:00.000Z");
-    fake.seedConnection({
-      id: "conn-sf",
-      provider: "simplefin",
-      displayName: "SimpleFIN",
-      institutionName: "SoFi",
-      externalId: null,
-      status: "active",
-      credentialsRef: null,
-      lastSyncedAt: oldSync,
-      lastError: null,
-      metadata: {},
-      createdAt: oldSync,
-      updatedAt: oldSync,
-    });
-    fake.seedConnection({
-      id: "conn-teller",
-      provider: "teller",
-      displayName: "Teller",
-      institutionName: "Chase",
-      externalId: null,
-      status: "active",
-      credentialsRef: null,
-      lastSyncedAt: oldSync,
-      lastError: null,
-      metadata: {},
-      createdAt: oldSync,
-      updatedAt: oldSync,
+    await fake.prisma.account.create({
+      data: {
+        name: "SoFi Checking",
+        type: "checking",
+        isAsset: true,
+        externalId: "sf-acct-1",
+      },
     });
 
     const store = new PrismaFinanceStore(fake.prisma, { clock: () => now });
@@ -390,12 +348,6 @@ describe("PrismaFinanceStore snapshots, sync, and enrichment", () => {
 
     expect(synced.transactionsIngested).toBe(1);
     expect(synced.balancesUpdated).toBe(1);
-    expect(fake.state.connections.get("conn-sf")?.lastSyncedAt).toEqual(now);
-    // Unsynced connection freshness must not be bumped
-    expect(fake.state.connections.get("conn-teller")?.lastSyncedAt).toEqual(
-      oldSync,
-    );
-
     const listed = await store.listTransactions();
     const tx = listed.transactions[0];
     if (tx === undefined) throw new Error("Expected synced transaction");

@@ -3,10 +3,12 @@ import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { Counter, Registry } from "prom-client";
+import { Counter, Gauge, Registry } from "prom-client";
+import { reportError } from "./observability.ts";
 import { registerInternalRoutes } from "./server/internal-routes.ts";
 import { appRouter } from "./server/router.ts";
 import { createDemoFinanceStore, type FinanceStore } from "./server/store.ts";
+import type { SourceHealth } from "./server/types.ts";
 import {
   parseWalletFeedPayload,
   verifyWalletFeedSignature,
@@ -64,6 +66,34 @@ export function createHandler(
     help: "Total HTTP requests served by finance",
     labelNames: ["path", "status"] as const,
     registers: [register],
+  });
+
+  const sourceStatus = new Gauge({
+    name: "finance_source_status",
+    help: "1 for the current status of each finance data source",
+    labelNames: ["provider", "source", "status"] as const,
+    registers: [register],
+    async collect() {
+      sourceStatus.reset();
+      let sources: readonly SourceHealth[];
+      try {
+        sources = await store.listSources();
+      } catch (error) {
+        // The other metrics still answer; an alert covers this one missing.
+        reportError(error);
+        return;
+      }
+      for (const source of sources) {
+        sourceStatus.set(
+          {
+            provider: source.provider,
+            source: source.name,
+            status: source.status,
+          },
+          1,
+        );
+      }
+    },
   });
 
   const app = new Hono();

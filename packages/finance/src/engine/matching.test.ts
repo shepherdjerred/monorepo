@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findExistingRow, pairCardPayments } from "./matching.ts";
+import { findExistingRows, pairCardPayments } from "./matching.ts";
 import type { LedgerRow, PaymentCandidate } from "./matching.ts";
 
 describe("matching", () => {
@@ -42,6 +42,8 @@ describe("matching", () => {
     date: "2030-01-10",
     amountCents: -700n,
     pending: false,
+    merchant: "Shop",
+    statement: null,
     sourceIds: { csv: "c1" },
   };
   const incoming = {
@@ -51,16 +53,18 @@ describe("matching", () => {
     date: "2030-01-12",
     amountCents: -700n,
     pending: false,
+    merchant: "Shop",
+    statement: null,
   };
 
   test("recognizes a row another source already reported", () => {
-    expect(findExistingRow(incoming, [existing])?.id).toBe("row-1");
+    expect(findExistingRows(incoming, [existing])).toEqual([existing]);
     expect(
-      findExistingRow({ ...incoming, date: "2030-01-20" }, [existing]),
-    ).toBeNull();
+      findExistingRows({ ...incoming, date: "2030-01-20" }, [existing]),
+    ).toEqual([]);
     expect(
-      findExistingRow({ ...incoming, accountId: "other" }, [existing]),
-    ).toBeNull();
+      findExistingRows({ ...incoming, accountId: "other" }, [existing]),
+    ).toEqual([]);
   });
 
   test("treats a new id for a pending row as the same purchase posting", () => {
@@ -69,17 +73,71 @@ describe("matching", () => {
       pending: true,
       sourceIds: { simplefin: "p1" },
     };
-    expect(findExistingRow(incoming, [pending])?.id).toBe("row-1");
-    expect(
-      findExistingRow({ ...incoming, pending: true }, [pending]),
-    ).toBeNull();
+    expect(findExistingRows(incoming, [pending])).toEqual([pending]);
+    expect(findExistingRows({ ...incoming, pending: true }, [pending])).toEqual(
+      [],
+    );
   });
 
   test("keeps two identical purchases from one source apart", () => {
     const claimed = { ...existing, sourceIds: { csv: "c1", simplefin: "s1" } };
     expect(
-      findExistingRow({ ...incoming, sourceId: "s2" }, [claimed]),
-    ).toBeNull();
-    expect(findExistingRow(incoming, [claimed])?.id).toBe("row-1");
+      findExistingRows({ ...incoming, sourceId: "s2" }, [claimed]),
+    ).toEqual([]);
+    expect(findExistingRows(incoming, [claimed])).toEqual([claimed]);
+  });
+
+  test("recognizes a purchase that posted long after it was made", () => {
+    const late = { ...incoming, date: "2030-01-20" };
+    expect(
+      findExistingRows({ ...late, purchaseDate: "2030-01-11" }, [existing]),
+    ).toEqual([existing]);
+  });
+
+  test("trusts an order number over the date, but not a shop's name", () => {
+    const late = { ...incoming, date: "2030-01-17" };
+    for (const [statement, count] of [
+      ["SHOP MKTPL*7QX41ZP09", 1],
+      ["SHOP MKTPL", 0],
+      ["SHOP*SUBSCRIPTION", 0],
+    ] as const) {
+      expect(
+        findExistingRows({ ...late, statement }, [{ ...existing, statement }]),
+      ).toHaveLength(count);
+    }
+  });
+
+  const part = (id: string, amountCents: bigint, statement = "SHOP 1") => ({
+    ...existing,
+    id,
+    amountCents,
+    statement,
+  });
+
+  test("recognizes a charge the ledger holds item by item", () => {
+    const parts = [part("a", -300n), part("b", -400n)];
+    expect(findExistingRows(incoming, parts)).toEqual(parts);
+    expect(findExistingRows(incoming, [...parts, part("c", -950n)])).toEqual(
+      parts,
+    );
+    expect(
+      findExistingRows(incoming, [
+        part("a", -300n),
+        part("b", -400n, "SHOP 2"),
+      ]),
+    ).toEqual([]);
+    // Another shop's charge can equal the sum by chance, even in the same city.
+    for (const statement of [null, "PHARMACY 22 EXAMPLE SHOP CITY"]) {
+      const other = { ...incoming, merchant: "Example Pharmacy", statement };
+      expect(findExistingRows(other, parts)).toEqual([]);
+    }
+    const claimed = parts.map((row) => ({
+      ...row,
+      sourceIds: { simplefin: "s1" },
+    }));
+    expect(findExistingRows(incoming, claimed)).toEqual(claimed);
+    expect(findExistingRows({ ...incoming, sourceId: "s2" }, claimed)).toEqual(
+      [],
+    );
   });
 });

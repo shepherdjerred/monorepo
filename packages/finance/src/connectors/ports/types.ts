@@ -159,6 +159,8 @@ export type ConnectorDriftKind = z.infer<typeof ConnectorDriftKindSchema>;
 export const ConnectorDriftSignalSchema = z.object({
   kind: ConnectorDriftKindSchema,
   adapterKey: z.string().min(1),
+  /** The one institution affected, when the source can tell. */
+  institutionName: z.string().min(1).optional(),
   message: z.string().min(1),
   httpStatus: z.number().int().optional(),
   endpoint: z.string().min(1).optional(),

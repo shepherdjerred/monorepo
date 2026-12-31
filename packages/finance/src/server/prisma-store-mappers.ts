@@ -20,7 +20,6 @@ import type {
   AuditEntry,
   BudgetBucket,
   CashFlowPeriodId,
-  ConnectorClass,
   RuleItem,
   Transaction,
   TransactionListFilter,
@@ -338,24 +337,6 @@ export function mapRule(row: PrismaRuleWithCategory): RuleItem {
     hits: 0,
     enabled: row.isEnabled,
   };
-}
-
-export function mapConnectorClass(provider: string): {
-  readonly cls: ConnectorClass;
-  readonly clsLabel: string;
-} {
-  const lower = provider.toLowerCase();
-  if (lower.includes("wallet") || lower.includes("hmac")) {
-    return { cls: "c0", clsLabel: "Class 0 · HMAC" };
-  }
-  if (
-    lower.includes("simplefin") ||
-    lower.includes("snaptrade") ||
-    lower.includes("teller")
-  ) {
-    return { cls: "c1", clsLabel: "Class 1 · Token" };
-  }
-  return { cls: "c2", clsLabel: "Class 2 · Portal" };
 }
 
 export function dateWindowForPeriod(

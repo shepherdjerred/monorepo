@@ -611,7 +611,6 @@
     "packages/facet-protocol/recurrence/index.ts": 1,
     "packages/feature-flags/src/flags-drift.ts": 7,
     "packages/feeds/src/server/parser.ts": 1,
-    "packages/finance/src/connectors/adapters/index.ts": 19,
     "packages/finance/src/enrichment/index.ts": 5,
     "packages/finance/src/observability.ts": 1,
     "packages/glitter-context/src/index.ts": 1,

@@ -3,7 +3,7 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import {
-  findExistingRow,
+  findExistingRows,
   type LedgerRow,
 } from "@shepherdjerred/finance/engine/matching.ts";
 import { formatFullDate } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
@@ -20,6 +20,7 @@ export type IncomingTransaction = {
   readonly sourceId: string;
   readonly accountId: string;
   readonly date: string; // YYYY-MM-DD
+  readonly purchaseDate?: string | undefined;
   readonly amountCents: bigint;
   readonly merchantName: string;
   readonly originalStatement: string | null;
@@ -33,6 +34,8 @@ export type IncomingTransaction = {
 export type IngestOutcome = {
   readonly id: string;
   readonly created: boolean;
+  /** Every row the charge is, which is several when it is held item by item. */
+  readonly matched: readonly LedgerRow[];
 };
 
 type StoredRow = LedgerRow & { readonly externalRefs: unknown };
@@ -62,6 +65,8 @@ async function rowsAround(
     date: formatFullDate(row.date),
     amountCents: row.amountCents,
     pending: row.pending,
+    merchant: row.merchantName,
+    statement: row.originalStatement,
     sourceIds: sourceIdsOf(row.externalRefs),
     externalRefs: row.externalRefs,
   }));
@@ -90,10 +95,18 @@ export async function ingestTransaction(
 ): Promise<IngestOutcome> {
   const source = { key: incoming.source, id: incoming.sourceId };
   const rows = await rowsAround(tx, incoming);
-  const match = findExistingRow(incoming, rows);
-  if (match !== null) {
+  const [first, ...rest] = findExistingRows(
+    {
+      ...incoming,
+      merchant: incoming.merchantName,
+      statement: incoming.originalStatement,
+    },
+    rows,
+  );
+  const matched = first === undefined ? [] : [first, ...rest];
+  for (const match of matched) {
     const stored = rows.find((row) => row.id === match.id);
-    const settles = match.pending && !incoming.pending;
+    const settles = rest.length === 0 && match.pending && !incoming.pending;
     await tx.transaction.update({
       where: { id: match.id },
       data: {
@@ -107,8 +120,8 @@ export async function ingestTransaction(
           : {}),
       },
     });
-    return { id: match.id, created: false };
   }
+  if (first !== undefined) return { id: first.id, created: false, matched };
 
   const created = await tx.transaction.create({
     data: {
@@ -131,5 +144,5 @@ export async function ingestTransaction(
       externalRefs: mergeRefs({}, incoming.refs, source),
     },
   });
-  return { id: created.id, created: true };
+  return { id: created.id, created: true, matched };
 }
