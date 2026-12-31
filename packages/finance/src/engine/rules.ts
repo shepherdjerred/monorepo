@@ -5,6 +5,7 @@
  */
 
 import type { CategoryType } from "./budget-types.ts";
+import type { CategoryPurpose } from "./flows.ts";
 import {
   type CategorizationRuleDef,
   type HintsParseError,
@@ -26,8 +27,8 @@ export type TransferGuardResult =
 export type BlockedRuleRecord = {
   readonly ruleId: string;
   readonly targetCategoryId: string;
-  readonly fromType: CategoryType;
-  readonly toType: CategoryType;
+  readonly fromType: CategoryPurpose;
+  readonly toType: CategoryPurpose;
 };
 
 export type RuleEvaluationResult = {

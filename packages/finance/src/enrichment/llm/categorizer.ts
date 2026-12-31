@@ -20,6 +20,7 @@ import {
   type CategoryLookup,
   checkProposedCategoryGuard,
   resolveCurrentCategoryType,
+  resolveCurrentPurpose,
 } from "@shepherdjerred/finance/enrichment/categorizer-helpers.ts";
 import type {
   CategoryOption,
@@ -124,6 +125,7 @@ function needsSecondPass(
   const { input, lookup, currentType } = decision;
   const guard = checkProposedCategoryGuard({
     currentType,
+    currentPurpose: resolveCurrentPurpose(input.transaction, lookup),
     proposedCategory: first.category,
     lookup,
     sourceRuleId: "tier3-llm-second-pass",

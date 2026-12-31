@@ -16,6 +16,12 @@ const CATEGORIES: readonly CategoryOption[] = [
   { id: "cat-income", name: "Paychecks", type: "income" },
 ];
 
+/** A model that always gives this answer. */
+const answering = (category: string): LlmCategorizerPort => ({
+  categorize: () =>
+    Promise.resolve({ category, confidence: 0.97, reasoning: "Because." }),
+});
+
 describe("3-Tier categorizer precedence and Transfer Guard", () => {
   it("prefers Tier 1 deterministic rules over Tier 2 memory and Tier 3 LLM", async () => {
     const rules: readonly CategorizationRuleDef[] = [
@@ -249,5 +255,58 @@ describe("3-Tier categorizer Transfer Guard", () => {
     expect(tier3.blockedByTransferGuard).toHaveLength(1);
     expect(tier3.category).toBeUndefined();
     expect(tier3.status).toBe("review");
+  });
+
+  describe("a loan payment's interest", () => {
+    const categories: readonly CategoryOption[] = [
+      { id: "interest", name: "Loan Interest", type: "expense" },
+      { id: "principal", name: "Loan Repayment", type: "expense" },
+    ];
+    const interest: EnrichmentTransactionInput = {
+      id: "tx-interest",
+      date: "2030-05-01",
+      amountCents: -3200n,
+      merchant: "Example Lender",
+      category: "Loan Interest",
+      categoryId: "interest",
+      accountName: "Checking",
+      status: "review",
+    };
+    const memory = new HistoricalMemoryIndex(
+      Array.from({ length: 3 }, () => ({
+        merchant: "Example Lender",
+        category: "Loan Repayment",
+        approved: true,
+      })),
+    );
+
+    it("is not refiled as principal from the lender's history", async () => {
+      const decision = await categorizeTransaction(interest, {
+        categories,
+        memory,
+        llmCategorizer: answering("Loan Interest"),
+      });
+      expect(decision).toMatchObject({
+        tier: 3,
+        category: "Loan Interest",
+        status: "auto_approved",
+      });
+    });
+
+    it("only suggests principal when the model proposes it", async () => {
+      const decision = await categorizeTransaction(interest, {
+        categories,
+        memory,
+        llmCategorizer: answering("Loan Repayment"),
+      });
+      expect(decision).toMatchObject({
+        status: "review",
+        suggestedCategory: "Loan Repayment",
+        blockedByTransferGuard: [
+          { fromType: "expense", toType: "debt payment" },
+        ],
+      });
+      expect(decision.category).toBeUndefined();
+    });
   });
 });

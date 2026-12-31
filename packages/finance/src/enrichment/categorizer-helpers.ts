@@ -3,6 +3,10 @@
  */
 
 import type { CategoryType } from "@shepherdjerred/finance/engine/budget-types.ts";
+import {
+  type CategoryPurpose,
+  categoryPurpose,
+} from "@shepherdjerred/finance/engine/flows.ts";
 import type {
   CategorizationRuleDef,
   ParsedHintRule,
@@ -95,8 +99,24 @@ export function resolveCurrentCategoryType(
   return null;
 }
 
+/** What the row's current category says the money did, if it has one. */
+export function resolveCurrentPurpose(
+  tx: EnrichmentTransactionInput,
+  lookup: CategoryLookup,
+): CategoryPurpose | null {
+  const type = resolveCurrentCategoryType(tx, lookup);
+  if (type === null) return null;
+  const name =
+    tx.category ??
+    (tx.categoryId === undefined || tx.categoryId === null
+      ? undefined
+      : lookup.byId.get(tx.categoryId)?.name);
+  return name === undefined ? type : categoryPurpose(name, type);
+}
+
 export type GuardCheckInput = {
   readonly currentType: CategoryType | null;
+  readonly currentPurpose: CategoryPurpose | null;
   readonly proposedCategory: string;
   readonly proposedCategoryId?: string;
   readonly lookup: CategoryLookup;
@@ -112,6 +132,7 @@ export function checkProposedCategoryGuard(
 ): GuardCheckResult {
   const {
     currentType,
+    currentPurpose,
     proposedCategory,
     proposedCategoryId,
     lookup,
@@ -141,6 +162,20 @@ export function checkProposedCategoryGuard(
         targetCategoryId: catOption.id,
         fromType: guard.fromType,
         toType: guard.toType,
+      },
+    };
+  }
+
+  // Loan interest and loan principal are both expenses, but only one is spending.
+  const proposedPurpose = categoryPurpose(catOption.name, catOption.type);
+  if (currentPurpose !== null && currentPurpose !== proposedPurpose) {
+    return {
+      allowed: false,
+      blocked: {
+        ruleId: sourceRuleId,
+        targetCategoryId: catOption.id,
+        fromType: currentPurpose,
+        toType: proposedPurpose,
       },
     };
   }

@@ -10,6 +10,7 @@
  */
 
 import type { CategoryType } from "@shepherdjerred/finance/engine/budget-types.ts";
+import type { CategoryPurpose } from "@shepherdjerred/finance/engine/flows.ts";
 import type { CategorizationRuleDef } from "@shepherdjerred/finance/engine/hints-parser.ts";
 import {
   type BlockedRuleRecord,
@@ -23,6 +24,7 @@ import {
   combineNotes,
   hintRuleToDef,
   resolveCurrentCategoryType,
+  resolveCurrentPurpose,
 } from "./categorizer-helpers.ts";
 import type { HistoricalMemoryIndex } from "./memory.ts";
 import type {
@@ -73,6 +75,7 @@ type TierEvalEnv = {
   readonly context: CategorizationContext;
   readonly lookup: CategoryLookup;
   readonly currentType: CategoryType | null;
+  readonly currentPurpose: CategoryPurpose | null;
   readonly threshold: number;
   readonly vendorContext?: VendorCategorizationContext;
 };
@@ -182,6 +185,7 @@ function tryTier2Memory(env: TierEvalEnv): CategorizationDecision | null {
 
   const guardCheck = checkProposedCategoryGuard({
     currentType,
+    currentPurpose: env.currentPurpose,
     proposedCategory: match.category,
     ...(match.categoryId === undefined
       ? {}
@@ -189,6 +193,14 @@ function tryTier2Memory(env: TierEvalEnv): CategorizationDecision | null {
     lookup,
     sourceRuleId: "tier2-historical-memory",
   });
+  // One merchant's payments can be part principal and part interest. History
+  // knows only the merchant, so ask the model, which sees the rest of the row.
+  if (
+    !guardCheck.allowed &&
+    currentType === lookup.typeById.get(guardCheck.blocked.targetCategoryId)
+  ) {
+    return null;
+  }
   if (!guardCheck.allowed) {
     return blockedDecision(env, guardCheck.blocked, {
       tier: 2,
@@ -226,6 +238,7 @@ function tryVendorDefault(env: TierEvalEnv): CategorizationDecision | null {
   }
   const guardCheck = checkProposedCategoryGuard({
     currentType,
+    currentPurpose: env.currentPurpose,
     proposedCategory: vendorContext.vendorCategory,
     lookup,
     sourceRuleId: `vendor-default:${vendorContext.vendor ?? "unknown"}`,
@@ -285,6 +298,7 @@ async function tryTier3Llm(
 
   const guardCheck = checkProposedCategoryGuard({
     currentType,
+    currentPurpose: env.currentPurpose,
     proposedCategory: llmOutput.category,
     lookup,
     sourceRuleId: "tier3-llm-categorizer",
@@ -327,6 +341,7 @@ export async function categorizeTransaction(
     context,
     lookup,
     currentType: resolveCurrentCategoryType(tx, lookup),
+    currentPurpose: resolveCurrentPurpose(tx, lookup),
     threshold: context.autoApproveThreshold ?? DEFAULT_AUTO_APPROVE_THRESHOLD,
     ...(vendorContext === undefined ? {} : { vendorContext }),
   };
