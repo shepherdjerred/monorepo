@@ -8,40 +8,58 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 final class VanillaPlayerResetTest {
 
   @Test
-  void deletesCurrentLegacyStatsAndAdvancementFilesOnlyForTheTarget(@TempDir Path world)
-      throws Exception {
+  void deletesOnlyTheTargetsFilesInCurrentAndOlderPlaces(@TempDir Path world) throws Exception {
     var player = UUID.randomUUID();
     var other = UUID.randomUUID();
-    var files =
-        new Path[] {
-          world.resolve(Path.of("players", "data", player + ".dat")),
-          world.resolve(Path.of("players", "data", player + ".dat_old")),
-          world.resolve(Path.of("playerdata", player + ".dat")),
-          world.resolve(Path.of("playerdata", player + ".dat_old")),
-          world.resolve(Path.of("stats", player + ".json")),
-          world.resolve(Path.of("advancements", player + ".json")),
-          world.resolve(Path.of("players", "data", other + ".dat"))
-        };
-    for (var file : files) {
+    var targets = playerFiles(world, player);
+    var others = playerFiles(world, other);
+    for (var file : Stream.concat(targets.stream(), others.stream()).toList()) {
       Files.createDirectories(file.getParent());
       Files.writeString(file, "state");
     }
+    var reset = new VanillaPlayerReset(new DirectComputePool(), List.of(world));
 
-    assertThat(new VanillaPlayerReset(new DirectComputePool(), List.of(world)).erase(player))
-        .succeedsWithin(Duration.ofSeconds(1));
+    assertThat(reset.erase(player)).succeedsWithin(Duration.ofSeconds(1));
 
-    for (var file : files) {
-      if (file.getFileName().toString().startsWith(other.toString())) {
-        assertThat(file).exists();
-      } else {
-        assertThat(file).doesNotExist();
+    assertThat(targets).allSatisfy(file -> assertThat(file).doesNotExist());
+    assertThat(others).allSatisfy(file -> assertThat(file).exists());
+  }
+
+  @Test
+  void aResetIsNotFinishedWhileAnyOneFileRemains(@TempDir Path world) throws Exception {
+    var player = UUID.randomUUID();
+    var reset = new VanillaPlayerReset(new DirectComputePool(), List.of(world));
+    assertThat(reset.missing(player).get()).isTrue();
+
+    for (var file : playerFiles(world, player)) {
+      if (file.toString().endsWith("_old")) {
+        continue;
       }
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, "state");
+      assertThat(reset.missing(player).get()).as(world.relativize(file).toString()).isFalse();
+      Files.delete(file);
     }
+  }
+
+  private static List<Path> playerFiles(Path world, UUID player) {
+    return Stream.of(
+            Path.of("players", "data", player + ".dat"),
+            Path.of("players", "data", player + ".dat_old"),
+            Path.of("players", "stats", player + ".json"),
+            Path.of("players", "advancements", player + ".json"),
+            Path.of("playerdata", player + ".dat"),
+            Path.of("playerdata", player + ".dat_old"),
+            Path.of("stats", player + ".json"),
+            Path.of("advancements", player + ".json"))
+        .map(world::resolve)
+        .toList();
   }
 }

@@ -5,33 +5,35 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.bukkit.Server;
 
 /** Deletes vanilla's per-player files after the player has disconnected. */
 public final class VanillaPlayerReset {
 
-  private final java.util.function.Supplier<java.util.List<Path>> worlds;
+  private final Supplier<List<Path>> worlds;
   private final ComputePool compute;
 
   public VanillaPlayerReset(Server server, ComputePool compute) {
     this(
         compute,
         () ->
-            java.util.stream.Stream.concat(
+            Stream.concat(
                     server.getWorlds().stream().map(world -> world.getWorldFolder().toPath()),
-                    java.util.stream.Stream.of(server.getLevelDirectory()))
+                    Stream.of(server.getLevelDirectory()))
                 .distinct()
                 .toList());
   }
 
-  public VanillaPlayerReset(ComputePool compute, java.util.List<Path> worlds) {
+  public VanillaPlayerReset(ComputePool compute, List<Path> worlds) {
     this(compute, () -> worlds);
   }
 
-  private VanillaPlayerReset(
-      ComputePool compute, java.util.function.Supplier<java.util.List<Path>> worlds) {
+  private VanillaPlayerReset(ComputePool compute, Supplier<List<Path>> worlds) {
     this.compute = compute;
     this.worlds = worlds;
   }
@@ -42,8 +44,8 @@ public final class VanillaPlayerReset {
   }
 
   /** Removes the target's files from the supplied world directories. */
-  public CompletableFuture<Void> erase(java.util.List<Path> worlds, UUID player) {
-    var paths = java.util.List.copyOf(worlds);
+  public CompletableFuture<Void> erase(List<Path> worlds, UUID player) {
+    var paths = List.copyOf(worlds);
     return compute.submit(() -> {
       for (var world : paths) {
         erase(world, player);
@@ -54,7 +56,7 @@ public final class VanillaPlayerReset {
 
   /** Checks on the compute pool that no vanilla player files remain. */
   public CompletableFuture<Boolean> missing(UUID player) {
-    var paths = java.util.List.copyOf(worlds.get());
+    var paths = List.copyOf(worlds.get());
     return compute.submit(() -> {
       for (var world : paths) {
         if (!missing(world, player)) {
@@ -66,24 +68,31 @@ public final class VanillaPlayerReset {
   }
 
   private static boolean missing(Path world, UUID player) {
-    return !Files.exists(world.resolve(Path.of("players", "data", player + ".dat")))
-        && !Files.exists(world.resolve(Path.of("playerdata", player + ".dat")))
-        && !Files.exists(world.resolve(Path.of("stats", player + ".json")))
-        && !Files.exists(world.resolve(Path.of("advancements", player + ".json")));
+    return files(world, player).stream().noneMatch(Files::exists);
   }
 
   private static void erase(Path world, UUID player) {
-    erase(world.resolve(Path.of("players", "data")), player, ".dat");
-    erase(world.resolve("playerdata"), player, ".dat");
-    erase(world.resolve("stats"), player, ".json");
-    erase(world.resolve("advancements"), player, ".json");
+    files(world, player).forEach(VanillaPlayerReset::delete);
   }
 
-  private static void erase(Path directory, UUID player, String extension) {
-    delete(directory.resolve(player + extension));
-    if (extension.equals(".dat")) {
-      delete(directory.resolve(player + extension + "_old"));
-    }
+  /**
+   * Every file vanilla keeps for one account. 26.x nests them one folder down; older places are
+   * erased too, so nothing left over from an upgrade comes back.
+   */
+  private static List<Path> files(Path world, UUID player) {
+    var data = player + ".dat";
+    var json = player + ".json";
+    return Stream.of(
+            Path.of("players", "data", data),
+            Path.of("players", "data", data + "_old"),
+            Path.of("players", "stats", json),
+            Path.of("players", "advancements", json),
+            Path.of("playerdata", data),
+            Path.of("playerdata", data + "_old"),
+            Path.of("stats", json),
+            Path.of("advancements", json))
+        .map(world::resolve)
+        .toList();
   }
 
   private static void delete(Path file) {
