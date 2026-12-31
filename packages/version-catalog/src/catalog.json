@@ -1115,7 +1115,7 @@
         "registryUrl": "https://seaweedfs.github.io/seaweedfs/helm",
         "versioning": "semver"
       },
-      "value": "4.55.0",
+      "value": "4.58.0",
       "component": true
     },
     {
@@ -1128,10 +1128,10 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "4.55@sha256:7ca46aeae2f223b37e5d91593c17ab37738eec6df6ab69b48a0487f7643342b9",
+      "value": "4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168",
       "notes": [
-        "Runs weed filer.backup beside the seaweedfs chart, whose servers use the chart's own image.",
-        "renovate.json groups both so filer.backup tracks the server version."
+        "The SeaweedFS servers and weed filer.backup use this same digest.",
+        "Update both with the matching chart release."
       ],
       "component": true
     },
