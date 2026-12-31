@@ -1,3 +1,11 @@
+import { itemPictureFile } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
+import {
+  PERK_PICTURES,
+  perkPicture,
+} from "@shepherdjerred/storm-stats/shared/next/perks/pictures.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
+import type { ReactNode } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
 import { BarList, Panel } from "@shepherdjerred/storm-theme/react";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
@@ -14,7 +22,6 @@ import type {
   SkillDefinition,
   SkillPerkDefinition,
 } from "@shepherdjerred/storm-stats/shared/next/perks/skills-catalog-schema.ts";
-import { ArtSlot, plural } from "./parts.tsx";
 
 const { tiers } = SKILLS_CATALOG;
 
@@ -25,7 +32,35 @@ const tierName = (level: number) =>
   tiers.findLast((tier) => tier.level <= level)?.name;
 
 const reachedText = (players: number) =>
-  players === 0 ? "Nobody yet" : plural(players, "player");
+  players === 0 ? "Nobody yet" : formatCount(players, "player");
+
+/** A perk or ability: its picture, name and what it does. */
+function UnlockRow({
+  id,
+  name,
+  description,
+  held,
+  children,
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  /** False dims the row: nobody has it. */
+  readonly held: boolean;
+  readonly children?: ReactNode;
+}) {
+  const item = perkPicture(PERK_PICTURES.perks, id);
+  return (
+    <li className="statsUnlockRow" data-held={held}>
+      <Picture file={itemPictureFile(item)} size={32} slot />
+      <span className="statsUnlockText">
+        <b>{name}</b>
+        <span className="stormMuted">{description}</span>
+      </span>
+      {children}
+    </li>
+  );
+}
 
 function Unlocks({
   entries,
@@ -44,19 +79,20 @@ function Unlocks({
       {entries.map(({ id, name, description, level }) => {
         const players = reached?.(level);
         return (
-          <li className="statsUnlockRow" key={id} data-held={players !== 0}>
-            <ArtSlot />
-            <span className="statsUnlockText">
-              <b>{name}</b>
-              <span className="stormMuted">{description}</span>
-            </span>
+          <UnlockRow
+            key={id}
+            id={id}
+            name={name}
+            description={description}
+            held={players !== 0}
+          >
             <span className="statsUnlockLevel">
               <b>Level {level}</b>
               {players === undefined ? null : (
                 <span className="stormMuted">{reachedText(players)}</span>
               )}
             </span>
-          </li>
+          </UnlockRow>
         );
       })}
     </ul>
@@ -88,19 +124,13 @@ function Specializations({
           <span className="stormMuted">
             {players === 0
               ? "Nobody yet"
-              : `${plural(players, "player")} can choose`}
+              : `${formatCount(players, "player")} can choose`}
           </span>
         )}
       </div>
       <ul className="statsUnlockRows">
-        {choices.map(({ id, name, description }) => (
-          <li className="statsUnlockRow" key={id} data-held={players !== 0}>
-            <ArtSlot />
-            <span className="statsUnlockText">
-              <b>{name}</b>
-              <span className="stormMuted">{description}</span>
-            </span>
-          </li>
+        {choices.map((choice) => (
+          <UnlockRow key={choice.id} {...choice} held={players !== 0} />
         ))}
       </ul>
     </div>

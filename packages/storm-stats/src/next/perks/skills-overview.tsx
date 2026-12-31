@@ -1,3 +1,5 @@
+import { iconFile } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
@@ -9,7 +11,6 @@ import {
   type PerkSkillsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/perks/skills-api.ts";
 import { SKILLS_CATALOG } from "@shepherdjerred/storm-stats/shared/next/perks/skills-catalog.ts";
-import { ArtSlot } from "./parts.tsx";
 
 const NAMES = new Map<string, string>(
   SKILLS_CATALOG.skills.map(({ id, name }) => [id, name]),
@@ -29,7 +30,7 @@ function Skills({ data }: { readonly data: PerkSkillsResponse }) {
               const holder = best.get(skill);
               return (
                 <li className="statsSkillCard" key={skill}>
-                  <ArtSlot />
+                  <Picture file={iconFile(skill)} size={32} slot />
                   <span className="statsSkillText">
                     <SiteLink href={`/perks/${skill}`}>
                       {NAMES.get(skill)}

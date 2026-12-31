@@ -28,7 +28,11 @@ const GROUPS: readonly SideGroup[] = [
     label: name,
     links: SKILLS_CATALOG.skills
       .filter(({ id }) => skills.includes(id))
-      .map((skill) => ({ href: `/perks/${skill.id}`, label: skill.name })),
+      .map((skill) => ({
+        href: `/perks/${skill.id}`,
+        label: skill.name,
+        picture: iconFile(skill.id),
+      })),
   })),
 ];
 
