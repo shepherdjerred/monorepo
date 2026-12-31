@@ -231,6 +231,38 @@ test("newly aged replacements still require an exact resolution", async () => {
   await expect(check("2.2.0")).rejects.toThrow("Invalid replacement");
 });
 
+test("a newer Bun release needs matching registry integrity when replacing a hashed target", async () => {
+  const digest = `sha512-${"A".repeat(86)}==`;
+  const next = `sha512-${"B".repeat(85)}Q==`;
+  const input = snapshot({ ...candidate, targets: [{ ...target, digest }] });
+  const read = tree(
+    bunFiles({ "astro-mermaid": ["astro-mermaid@2.2.2", "", "", next] }),
+  );
+  const check = (replacementIntegrity?: string, replacementVersion?: string) =>
+    reconcile(input, read, {
+      baseSha,
+      decisions: {
+        wiki: {
+          status: "superseded",
+          evidence: "Registry timestamp and hash checked",
+          replacementVersion,
+          replacementIntegrity,
+        },
+      },
+    });
+  await expect(check(undefined, "2.2.2")).rejects.toThrow(
+    "Invalid replacement",
+  );
+  await expect(check(next)).rejects.toThrow("Invalid replacement");
+  await expect(check("invalid", "2.2.2")).rejects.toThrow();
+  const wrongHash = await check(digest, "2.2.2");
+  const wrongVersion = await check(next, "2.2.3");
+  const verified = await check(next, "2.2.2");
+  expect(wrongHash.rows[0]?.errors?.[0]).toContain("integrity differs");
+  expect(wrongVersion.counts.unresolved).toBe(1);
+  expect(verified.counts.superseded).toBe(1);
+});
+
 test("an early advisory needs applicability evidence even if the lock matches", async () => {
   const input = snapshot({
     ...candidate,
