@@ -318,7 +318,8 @@ The same flag controls this. All of it is under `connections` in
   nothing to protect, so there it ends everything.
 - Those refused sign-ins are rows in `identity_cutoffs` with the kind
   `discord:sign-in`. A row with the plain kind also refuses proofs for changes.
-- **The page is `/accounts`.** It exists only while this flag and
+- **The page is `/accounts`**, in `src/next/accounts`. It walks through the steps
+  above and says what confirming would do before it offers the button. It exists only while this flag and
   `storm-account-redesign-enabled` are both on. The results above then go there
   instead of `/settings`. The server writes the ways to sign in that work into
   the page as `data-connections`, so Discord is not offered without its secret.

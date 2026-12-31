@@ -1,0 +1,96 @@
+/* The connected accounts page, and the parts its panels share. */
+.accountStack {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.accountActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.accountMuted,
+.accountRows :is(p, time) {
+  color: var(--storm-text-color-muted);
+}
+
+.accountNotice h2,
+.accountRows h3,
+.accountSteps h3 {
+  color: var(--storm-text-color-emphasized);
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.accountNotice > div {
+  flex: 1 1 260px;
+}
+
+.accountRows {
+  padding: 0;
+  list-style: none;
+}
+
+.accountRows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+}
+
+.accountRows li + li {
+  border-block-start: 1px solid var(--storm-border-color-light);
+}
+
+.accountRows div {
+  flex: 1 1 180px;
+}
+
+.accountSteps {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.accountSteps .accountStack {
+  margin-block-start: 6px;
+}
+
+.accountDone {
+  color: var(--storm-link-color);
+}
+
+.accountDialog {
+  max-inline-size: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-block-start: 3px solid var(--storm-accent);
+  border-radius: var(--storm-border-radius);
+}
+
+.accountDialog h2 {
+  color: var(--storm-text-color-emphasized);
+  font-size: 18px;
+}
+
+.accountDialog p {
+  margin-block: 8px 16px;
+}
+
+/* Both stop the page behind from scrolling. */
+.accountDialog:modal {
+  overscroll-behavior: contain;
+}
+
+.accountDialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: #0009;
+}
