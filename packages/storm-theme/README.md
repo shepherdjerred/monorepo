@@ -107,3 +107,9 @@ content-derived artwork revision. `bun run build` checks those exports before
 bundling. The forum and docs include the revision in public share-image URLs,
 and the forum includes it in its image-cache identity. Platform-specific files
 under The Storm's server and promotion packages are exports of these masters.
+
+## Pixel art
+
+`assets/icons/` holds The Storm's own 16x16 drawings and `assets/items/` holds
+Minecraft item pictures and the full item sheet. Import `./art` to
+look them up; `assets/README.md` records who owns what.

@@ -1,0 +1,5902 @@
+{
+  "cell": 32,
+  "columns": 40,
+  "items": [
+    {
+      "id": "dropper",
+      "name": "Dropper"
+    },
+    {
+      "id": "magenta_wool_slab",
+      "name": "Magenta Wool Slab"
+    },
+    {
+      "id": "jungle_fence_gate",
+      "name": "Jungle Fence Gate"
+    },
+    {
+      "id": "stone_pressure_plate",
+      "name": "Stone Pressure Plate"
+    },
+    {
+      "id": "bamboo_block",
+      "name": "Block of Bamboo"
+    },
+    {
+      "id": "cooked_porkchop",
+      "name": "Cooked Porkchop"
+    },
+    {
+      "id": "dune_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "acacia_door",
+      "name": "Acacia Door"
+    },
+    {
+      "id": "gray_concrete",
+      "name": "Gray Concrete"
+    },
+    {
+      "id": "spruce_slab",
+      "name": "Spruce Slab"
+    },
+    {
+      "id": "cracked_deepslate_bricks",
+      "name": "Cracked Deepslate Bricks"
+    },
+    {
+      "id": "buried_treasure_map",
+      "name": "Buried Treasure Map"
+    },
+    {
+      "id": "gray_terracotta",
+      "name": "Gray Terracotta"
+    },
+    {
+      "id": "red_glazed_terracotta",
+      "name": "Red Glazed Terracotta"
+    },
+    {
+      "id": "brown_concrete_powder",
+      "name": "Brown Concrete Powder"
+    },
+    {
+      "id": "pufferfish_bucket",
+      "name": "Bucket of Pufferfish"
+    },
+    {
+      "id": "dandelion",
+      "name": "Dandelion"
+    },
+    {
+      "id": "glowstone_dust",
+      "name": "Glowstone Dust"
+    },
+    {
+      "id": "pink_terracotta",
+      "name": "Pink Terracotta"
+    },
+    {
+      "id": "smooth_basalt",
+      "name": "Smooth Basalt"
+    },
+    {
+      "id": "abandoned_camp_map",
+      "name": "Abandoned Camp Map"
+    },
+    {
+      "id": "stripped_birch_log",
+      "name": "Stripped Birch Log"
+    },
+    {
+      "id": "dead_tube_coral_fan",
+      "name": "Dead Tube Coral Fan"
+    },
+    {
+      "id": "pink_wool_slab",
+      "name": "Pink Wool Slab"
+    },
+    {
+      "id": "furnace_minecart",
+      "name": "Minecart with Furnace"
+    },
+    {
+      "id": "copper_leggings",
+      "name": "Copper Leggings"
+    },
+    {
+      "id": "dark_oak_planks",
+      "name": "Dark Oak Planks"
+    },
+    {
+      "id": "bucket",
+      "name": "Bucket"
+    },
+    {
+      "id": "porkchop",
+      "name": "Raw Porkchop"
+    },
+    {
+      "id": "cobweb",
+      "name": "Cobweb"
+    },
+    {
+      "id": "blue_stained_glass_pane",
+      "name": "Blue Stained Glass Pane"
+    },
+    {
+      "id": "beehive",
+      "name": "Beehive"
+    },
+    {
+      "id": "stripped_crimson_stem",
+      "name": "Stripped Crimson Stem"
+    },
+    {
+      "id": "campfire",
+      "name": "Campfire"
+    },
+    {
+      "id": "mutton",
+      "name": "Raw Mutton"
+    },
+    {
+      "id": "white_terracotta",
+      "name": "White Terracotta"
+    },
+    {
+      "id": "chiseled_red_sandstone",
+      "name": "Chiseled Red Sandstone"
+    },
+    {
+      "id": "chiseled_cinnabar",
+      "name": "Chiseled Cinnabar"
+    },
+    {
+      "id": "cherry_leaves",
+      "name": "Cherry Leaves"
+    },
+    {
+      "id": "powered_rail",
+      "name": "Powered Rail"
+    },
+    {
+      "id": "experience_bottle",
+      "name": "Bottle o' Enchanting"
+    },
+    {
+      "id": "twisting_vines",
+      "name": "Twisting Vines"
+    },
+    {
+      "id": "oak_wood",
+      "name": "Oak Wood"
+    },
+    {
+      "id": "black_wool_slab",
+      "name": "Black Wool Slab"
+    },
+    {
+      "id": "heart_of_the_sea",
+      "name": "Heart of the Sea"
+    },
+    {
+      "id": "red_terracotta",
+      "name": "Red Terracotta"
+    },
+    {
+      "id": "lapis_block",
+      "name": "Block of Lapis Lazuli"
+    },
+    {
+      "id": "blackstone_stairs",
+      "name": "Blackstone Stairs"
+    },
+    {
+      "id": "cod",
+      "name": "Raw Cod"
+    },
+    {
+      "id": "honey_bottle",
+      "name": "Honey Bottle"
+    },
+    {
+      "id": "emerald_ore",
+      "name": "Emerald Ore"
+    },
+    {
+      "id": "white_wool_stairs",
+      "name": "White Wool Stairs"
+    },
+    {
+      "id": "amethyst_shard",
+      "name": "Amethyst Shard"
+    },
+    {
+      "id": "azalea_leaves",
+      "name": "Azalea Leaves"
+    },
+    {
+      "id": "cyan_concrete_stairs",
+      "name": "Cyan Concrete Stairs"
+    },
+    {
+      "id": "brown_terracotta",
+      "name": "Brown Terracotta"
+    },
+    {
+      "id": "cobblestone_wall",
+      "name": "Cobblestone Wall"
+    },
+    {
+      "id": "cauldron",
+      "name": "Cauldron"
+    },
+    {
+      "id": "oak_fence_gate",
+      "name": "Oak Fence Gate"
+    },
+    {
+      "id": "blue_terracotta",
+      "name": "Blue Terracotta"
+    },
+    {
+      "id": "red_sandstone_wall",
+      "name": "Red Sandstone Wall"
+    },
+    {
+      "id": "stone_shovel",
+      "name": "Stone Shovel"
+    },
+    {
+      "id": "packed_mud",
+      "name": "Packed Mud"
+    },
+    {
+      "id": "glass_bottle",
+      "name": "Glass Bottle"
+    },
+    {
+      "id": "pale_oak_slab",
+      "name": "Pale Oak Slab"
+    },
+    {
+      "id": "gold_nugget",
+      "name": "Gold Nugget"
+    },
+    {
+      "id": "jungle_stairs",
+      "name": "Jungle Stairs"
+    },
+    {
+      "id": "spruce_stairs",
+      "name": "Spruce Stairs"
+    },
+    {
+      "id": "waxed_lightning_rod",
+      "name": "Waxed Lightning Rod"
+    },
+    {
+      "id": "purple_concrete_slab",
+      "name": "Purple Concrete Slab"
+    },
+    {
+      "id": "chainmail_helmet",
+      "name": "Chainmail Helmet"
+    },
+    {
+      "id": "spruce_fence_gate",
+      "name": "Spruce Fence Gate"
+    },
+    {
+      "id": "polished_blackstone_stairs",
+      "name": "Polished Blackstone Stairs"
+    },
+    {
+      "id": "purple_bed",
+      "name": "Purple Bed"
+    },
+    {
+      "id": "straw_bed",
+      "name": "Straw Bed"
+    },
+    {
+      "id": "leather_chestplate",
+      "name": "Leather Tunic"
+    },
+    {
+      "id": "golden_carrot",
+      "name": "Golden Carrot"
+    },
+    {
+      "id": "totem_of_undying",
+      "name": "Totem of Undying"
+    },
+    {
+      "id": "smooth_quartz_slab",
+      "name": "Smooth Quartz Slab"
+    },
+    {
+      "id": "oxidized_cut_copper_slab",
+      "name": "Oxidized Cut Copper Slab"
+    },
+    {
+      "id": "magenta_glazed_terracotta",
+      "name": "Magenta Glazed Terracotta"
+    },
+    {
+      "id": "deepslate_brick_wall",
+      "name": "Deepslate Brick Wall"
+    },
+    {
+      "id": "fletching_table",
+      "name": "Fletching Table"
+    },
+    {
+      "id": "glow_item_frame",
+      "name": "Glow Item Frame"
+    },
+    {
+      "id": "nether_wart",
+      "name": "Nether Wart"
+    },
+    {
+      "id": "light_blue_cushion",
+      "name": "Light Blue Cushion"
+    },
+    {
+      "id": "stripped_dark_oak_wood",
+      "name": "Stripped Dark Oak Wood"
+    },
+    {
+      "id": "brick_wall",
+      "name": "Brick Wall"
+    },
+    {
+      "id": "cherry_sapling",
+      "name": "Cherry Sapling"
+    },
+    {
+      "id": "redstone_lamp",
+      "name": "Redstone Lamp"
+    },
+    {
+      "id": "light_gray_stained_glass",
+      "name": "Light Gray Stained Glass"
+    },
+    {
+      "id": "sniffer_egg",
+      "name": "Sniffer Egg"
+    },
+    {
+      "id": "enchanted_golden_apple",
+      "name": "Enchanted Golden Apple"
+    },
+    {
+      "id": "crimson_door",
+      "name": "Crimson Door"
+    },
+    {
+      "id": "clock",
+      "name": "Clock"
+    },
+    {
+      "id": "lilac",
+      "name": "Lilac"
+    },
+    {
+      "id": "podzol",
+      "name": "Podzol"
+    },
+    {
+      "id": "waxed_oxidized_copper_lantern",
+      "name": "Waxed Oxidized Copper Lantern"
+    },
+    {
+      "id": "purpur_block",
+      "name": "Purpur Block"
+    },
+    {
+      "id": "sulfur_bricks",
+      "name": "Sulfur Bricks"
+    },
+    {
+      "id": "sandstone_wall",
+      "name": "Sandstone Wall"
+    },
+    {
+      "id": "warped_hyphae",
+      "name": "Warped Hyphae"
+    },
+    {
+      "id": "weathered_lightning_rod",
+      "name": "Weathered Lightning Rod"
+    },
+    {
+      "id": "gray_wool_slab",
+      "name": "Gray Wool Slab"
+    },
+    {
+      "id": "mangrove_hanging_sign",
+      "name": "Mangrove Hanging Sign"
+    },
+    {
+      "id": "cooked_chicken",
+      "name": "Cooked Chicken"
+    },
+    {
+      "id": "azure_bluet",
+      "name": "Azure Bluet"
+    },
+    {
+      "id": "red_cushion",
+      "name": "Red Cushion"
+    },
+    {
+      "id": "wayfinder_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "waxed_exposed_cut_copper_slab",
+      "name": "Waxed Exposed Cut Copper Slab"
+    },
+    {
+      "id": "poplar_hanging_sign",
+      "name": "Poplar Hanging Sign"
+    },
+    {
+      "id": "lapis_lazuli",
+      "name": "Lapis Lazuli"
+    },
+    {
+      "id": "apple",
+      "name": "Apple"
+    },
+    {
+      "id": "oxidized_lightning_rod",
+      "name": "Oxidized Lightning Rod"
+    },
+    {
+      "id": "sand",
+      "name": "Sand"
+    },
+    {
+      "id": "waxed_copper_grate",
+      "name": "Waxed Copper Grate"
+    },
+    {
+      "id": "weathered_copper_bars",
+      "name": "Weathered Copper Bars"
+    },
+    {
+      "id": "observer",
+      "name": "Observer"
+    },
+    {
+      "id": "baked_potato",
+      "name": "Baked Potato"
+    },
+    {
+      "id": "mourner_pottery_sherd",
+      "name": "Mourner Pottery Sherd"
+    },
+    {
+      "id": "polished_cinnabar_slab",
+      "name": "Polished Cinnabar Slab"
+    },
+    {
+      "id": "smooth_sandstone",
+      "name": "Smooth Sandstone"
+    },
+    {
+      "id": "pale_oak_planks",
+      "name": "Pale Oak Planks"
+    },
+    {
+      "id": "grass_block",
+      "name": "Grass Block"
+    },
+    {
+      "id": "dark_oak_trapdoor",
+      "name": "Dark Oak Trapdoor"
+    },
+    {
+      "id": "polished_blackstone",
+      "name": "Polished Blackstone"
+    },
+    {
+      "id": "filled_map",
+      "name": "Map"
+    },
+    {
+      "id": "purple_dye",
+      "name": "Purple Dye"
+    },
+    {
+      "id": "candle",
+      "name": "Candle"
+    },
+    {
+      "id": "orange_cushion",
+      "name": "Orange Cushion"
+    },
+    {
+      "id": "lantern",
+      "name": "Lantern"
+    },
+    {
+      "id": "polished_granite_stairs",
+      "name": "Polished Granite Stairs"
+    },
+    {
+      "id": "black_cushion",
+      "name": "Black Cushion"
+    },
+    {
+      "id": "fire_coral_block",
+      "name": "Fire Coral Block"
+    },
+    {
+      "id": "pink_petals",
+      "name": "Pink Petals"
+    },
+    {
+      "id": "waxed_weathered_cut_copper_stairs",
+      "name": "Waxed Weathered Cut Copper Stairs"
+    },
+    {
+      "id": "basalt",
+      "name": "Basalt"
+    },
+    {
+      "id": "light_weighted_pressure_plate",
+      "name": "Light Weighted Pressure Plate"
+    },
+    {
+      "id": "green_terracotta",
+      "name": "Green Terracotta"
+    },
+    {
+      "id": "cracked_nether_bricks",
+      "name": "Cracked Nether Bricks"
+    },
+    {
+      "id": "horn_coral_block",
+      "name": "Horn Coral Block"
+    },
+    {
+      "id": "mangrove_log",
+      "name": "Mangrove Log"
+    },
+    {
+      "id": "cherry_fence",
+      "name": "Cherry Fence"
+    },
+    {
+      "id": "netherite_leggings",
+      "name": "Netherite Leggings"
+    },
+    {
+      "id": "sunflower",
+      "name": "Sunflower"
+    },
+    {
+      "id": "tuff_brick_wall",
+      "name": "Tuff Brick Wall"
+    },
+    {
+      "id": "lily_of_the_valley",
+      "name": "Lily of the Valley"
+    },
+    {
+      "id": "slime_ball",
+      "name": "Slimeball"
+    },
+    {
+      "id": "tuff_slab",
+      "name": "Tuff Slab"
+    },
+    {
+      "id": "birch_pressure_plate",
+      "name": "Birch Pressure Plate"
+    },
+    {
+      "id": "hopper_minecart",
+      "name": "Minecart with Hopper"
+    },
+    {
+      "id": "copper_block",
+      "name": "Block of Copper"
+    },
+    {
+      "id": "nether_brick_slab",
+      "name": "Nether Brick Slab"
+    },
+    {
+      "id": "end_crystal",
+      "name": "End Crystal"
+    },
+    {
+      "id": "acacia_boat",
+      "name": "Acacia Boat"
+    },
+    {
+      "id": "weathered_cut_copper",
+      "name": "Weathered Cut Copper"
+    },
+    {
+      "id": "acacia_shelf",
+      "name": "Acacia Shelf"
+    },
+    {
+      "id": "oak_sign",
+      "name": "Oak Sign"
+    },
+    {
+      "id": "plains_village_map",
+      "name": "Plains Village Map"
+    },
+    {
+      "id": "field_masoned_banner_pattern",
+      "name": "Field Masoned Banner Pattern"
+    },
+    {
+      "id": "tall_grass",
+      "name": "Tall Grass"
+    },
+    {
+      "id": "horn_coral_fan",
+      "name": "Horn Coral Fan"
+    },
+    {
+      "id": "waxed_copper_door",
+      "name": "Waxed Copper Door"
+    },
+    {
+      "id": "yellow_concrete_powder",
+      "name": "Yellow Concrete Powder"
+    },
+    {
+      "id": "diamond_sword",
+      "name": "Diamond Sword"
+    },
+    {
+      "id": "bolt_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "coarse_dirt",
+      "name": "Coarse Dirt"
+    },
+    {
+      "id": "warped_fence",
+      "name": "Warped Fence"
+    },
+    {
+      "id": "dark_oak_log",
+      "name": "Dark Oak Log"
+    },
+    {
+      "id": "cactus_flower",
+      "name": "Cactus Flower"
+    },
+    {
+      "id": "bamboo_pressure_plate",
+      "name": "Bamboo Pressure Plate"
+    },
+    {
+      "id": "chiseled_stone_bricks",
+      "name": "Chiseled Stone Bricks"
+    },
+    {
+      "id": "waxed_copper_chain",
+      "name": "Waxed Copper Chain"
+    },
+    {
+      "id": "andesite",
+      "name": "Andesite"
+    },
+    {
+      "id": "end_stone",
+      "name": "End Stone"
+    },
+    {
+      "id": "rooted_dirt",
+      "name": "Rooted Dirt"
+    },
+    {
+      "id": "brush",
+      "name": "Brush"
+    },
+    {
+      "id": "brown_stained_glass",
+      "name": "Brown Stained Glass"
+    },
+    {
+      "id": "cyan_concrete_powder",
+      "name": "Cyan Concrete Powder"
+    },
+    {
+      "id": "stone_sword",
+      "name": "Stone Sword"
+    },
+    {
+      "id": "waxed_cut_copper",
+      "name": "Waxed Cut Copper"
+    },
+    {
+      "id": "birch_door",
+      "name": "Birch Door"
+    },
+    {
+      "id": "oxidized_copper_bulb",
+      "name": "Oxidized Copper Bulb"
+    },
+    {
+      "id": "redstone_block",
+      "name": "Block of Redstone"
+    },
+    {
+      "id": "comparator",
+      "name": "Redstone Comparator"
+    },
+    {
+      "id": "mangrove_door",
+      "name": "Mangrove Door"
+    },
+    {
+      "id": "crimson_pressure_plate",
+      "name": "Crimson Pressure Plate"
+    },
+    {
+      "id": "target",
+      "name": "Target"
+    },
+    {
+      "id": "stripped_warped_hyphae",
+      "name": "Stripped Warped Hyphae"
+    },
+    {
+      "id": "purple_candle",
+      "name": "Purple Candle"
+    },
+    {
+      "id": "magenta_bed",
+      "name": "Magenta Bed"
+    },
+    {
+      "id": "minecart",
+      "name": "Minecart"
+    },
+    {
+      "id": "white_bundle",
+      "name": "White Bundle"
+    },
+    {
+      "id": "bell",
+      "name": "Bell"
+    },
+    {
+      "id": "dark_oak_wood",
+      "name": "Dark Oak Wood"
+    },
+    {
+      "id": "beetroot_seeds",
+      "name": "Beetroot Seeds"
+    },
+    {
+      "id": "brown_glazed_terracotta",
+      "name": "Brown Glazed Terracotta"
+    },
+    {
+      "id": "short_grass",
+      "name": "Short Grass"
+    },
+    {
+      "id": "warped_sign",
+      "name": "Warped Sign"
+    },
+    {
+      "id": "diamond_chestplate",
+      "name": "Diamond Chestplate"
+    },
+    {
+      "id": "tuff_stairs",
+      "name": "Tuff Stairs"
+    },
+    {
+      "id": "bubble_coral_block",
+      "name": "Bubble Coral Block"
+    },
+    {
+      "id": "lime_wool",
+      "name": "Lime Wool"
+    },
+    {
+      "id": "fishing_rod",
+      "name": "Fishing Rod"
+    },
+    {
+      "id": "dark_oak_hanging_sign",
+      "name": "Dark Oak Hanging Sign"
+    },
+    {
+      "id": "small_dripleaf",
+      "name": "Small Dripleaf"
+    },
+    {
+      "id": "diamond_nautilus_armor",
+      "name": "Diamond Nautilus Armor"
+    },
+    {
+      "id": "mushroom_stew",
+      "name": "Mushroom Stew"
+    },
+    {
+      "id": "cobblestone_slab",
+      "name": "Cobblestone Slab"
+    },
+    {
+      "id": "polished_cinnabar_stairs",
+      "name": "Polished Cinnabar Stairs"
+    },
+    {
+      "id": "cookie",
+      "name": "Cookie"
+    },
+    {
+      "id": "sentry_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "soul_torch",
+      "name": "Soul Torch"
+    },
+    {
+      "id": "red_sandstone_slab",
+      "name": "Red Sandstone Slab"
+    },
+    {
+      "id": "soul_lantern",
+      "name": "Soul Lantern"
+    },
+    {
+      "id": "buried_ancient_city_map",
+      "name": "Buried Ancient City Map"
+    },
+    {
+      "id": "sculk_sensor",
+      "name": "Sculk Sensor"
+    },
+    {
+      "id": "sweet_berries",
+      "name": "Sweet Berries"
+    },
+    {
+      "id": "poplar_sapling",
+      "name": "Poplar Sapling"
+    },
+    {
+      "id": "pale_hanging_moss",
+      "name": "Pale Hanging Moss"
+    },
+    {
+      "id": "orange_wool",
+      "name": "Orange Wool"
+    },
+    {
+      "id": "pearlescent_froglight",
+      "name": "Pearlescent Froglight"
+    },
+    {
+      "id": "brown_concrete_stairs",
+      "name": "Brown Concrete Stairs"
+    },
+    {
+      "id": "light_gray_bed",
+      "name": "Light Gray Bed"
+    },
+    {
+      "id": "waxed_oxidized_copper_door",
+      "name": "Waxed Oxidized Copper Door"
+    },
+    {
+      "id": "spruce_fence",
+      "name": "Spruce Fence"
+    },
+    {
+      "id": "waxed_weathered_copper_door",
+      "name": "Waxed Weathered Copper Door"
+    },
+    {
+      "id": "deepslate_brick_slab",
+      "name": "Deepslate Brick Slab"
+    },
+    {
+      "id": "bamboo_mosaic",
+      "name": "Bamboo Mosaic"
+    },
+    {
+      "id": "warped_fungus",
+      "name": "Warped Fungus"
+    },
+    {
+      "id": "orange_carpet",
+      "name": "Orange Carpet"
+    },
+    {
+      "id": "warped_button",
+      "name": "Warped Button"
+    },
+    {
+      "id": "chiseled_tuff",
+      "name": "Chiseled Tuff"
+    },
+    {
+      "id": "blade_pottery_sherd",
+      "name": "Blade Pottery Sherd"
+    },
+    {
+      "id": "oak_leaves",
+      "name": "Oak Leaves"
+    },
+    {
+      "id": "pink_dye",
+      "name": "Pink Dye"
+    },
+    {
+      "id": "light_gray_glazed_terracotta",
+      "name": "Light Gray Glazed Terracotta"
+    },
+    {
+      "id": "big_dripleaf",
+      "name": "Big Dripleaf"
+    },
+    {
+      "id": "music_disc_5",
+      "name": "Music Disc"
+    },
+    {
+      "id": "blue_bundle",
+      "name": "Blue Bundle"
+    },
+    {
+      "id": "melon",
+      "name": "Melon"
+    },
+    {
+      "id": "dark_oak_sign",
+      "name": "Dark Oak Sign"
+    },
+    {
+      "id": "golden_horse_armor",
+      "name": "Golden Horse Armor"
+    },
+    {
+      "id": "danger_pottery_sherd",
+      "name": "Danger Pottery Sherd"
+    },
+    {
+      "id": "cooked_salmon",
+      "name": "Cooked Salmon"
+    },
+    {
+      "id": "sticky_piston",
+      "name": "Sticky Piston"
+    },
+    {
+      "id": "dark_oak_fence_gate",
+      "name": "Dark Oak Fence Gate"
+    },
+    {
+      "id": "damaged_anvil",
+      "name": "Damaged Anvil"
+    },
+    {
+      "id": "sandstone_slab",
+      "name": "Sandstone Slab"
+    },
+    {
+      "id": "polished_tuff",
+      "name": "Polished Tuff"
+    },
+    {
+      "id": "brown_bundle",
+      "name": "Brown Bundle"
+    },
+    {
+      "id": "magenta_concrete",
+      "name": "Magenta Concrete"
+    },
+    {
+      "id": "melon_slice",
+      "name": "Melon Slice"
+    },
+    {
+      "id": "smooth_red_sandstone",
+      "name": "Smooth Red Sandstone"
+    },
+    {
+      "id": "warped_stem",
+      "name": "Warped Stem"
+    },
+    {
+      "id": "acacia_pressure_plate",
+      "name": "Acacia Pressure Plate"
+    },
+    {
+      "id": "magenta_dye",
+      "name": "Magenta Dye"
+    },
+    {
+      "id": "shroomlight",
+      "name": "Shroomlight"
+    },
+    {
+      "id": "pale_oak_trapdoor",
+      "name": "Pale Oak Trapdoor"
+    },
+    {
+      "id": "brick_slab",
+      "name": "Brick Slab"
+    },
+    {
+      "id": "bamboo_mosaic_stairs",
+      "name": "Bamboo Mosaic Stairs"
+    },
+    {
+      "id": "emerald",
+      "name": "Emerald"
+    },
+    {
+      "id": "pink_stained_glass",
+      "name": "Pink Stained Glass"
+    },
+    {
+      "id": "cut_copper_stairs",
+      "name": "Cut Copper Stairs"
+    },
+    {
+      "id": "light_blue_bundle",
+      "name": "Light Blue Bundle"
+    },
+    {
+      "id": "purpur_slab",
+      "name": "Purpur Slab"
+    },
+    {
+      "id": "light_blue_concrete_slab",
+      "name": "Light Blue Concrete Slab"
+    },
+    {
+      "id": "mangrove_button",
+      "name": "Mangrove Button"
+    },
+    {
+      "id": "leather_helmet",
+      "name": "Leather Cap"
+    },
+    {
+      "id": "stripped_pale_oak_log",
+      "name": "Stripped Pale Oak Log"
+    },
+    {
+      "id": "polished_granite_slab",
+      "name": "Polished Granite Slab"
+    },
+    {
+      "id": "crying_obsidian",
+      "name": "Crying Obsidian"
+    },
+    {
+      "id": "wither_rose",
+      "name": "Wither Rose"
+    },
+    {
+      "id": "acacia_button",
+      "name": "Acacia Button"
+    },
+    {
+      "id": "amethyst_block",
+      "name": "Block of Amethyst"
+    },
+    {
+      "id": "arms_up_pottery_sherd",
+      "name": "Arms Up Pottery Sherd"
+    },
+    {
+      "id": "birch_chest_boat",
+      "name": "Birch Boat with Chest"
+    },
+    {
+      "id": "breeze_rod",
+      "name": "Breeze Rod"
+    },
+    {
+      "id": "cyan_harness",
+      "name": "Cyan Harness"
+    },
+    {
+      "id": "orange_candle",
+      "name": "Orange Candle"
+    },
+    {
+      "id": "red_wool_stairs",
+      "name": "Red Wool Stairs"
+    },
+    {
+      "id": "stripped_acacia_wood",
+      "name": "Stripped Acacia Wood"
+    },
+    {
+      "id": "ancient_debris",
+      "name": "Ancient Debris"
+    },
+    {
+      "id": "pink_bundle",
+      "name": "Pink Bundle"
+    },
+    {
+      "id": "iron_nugget",
+      "name": "Iron Nugget"
+    },
+    {
+      "id": "dried_kelp_block",
+      "name": "Dried Kelp Block"
+    },
+    {
+      "id": "andesite_stairs",
+      "name": "Andesite Stairs"
+    },
+    {
+      "id": "explorer_pottery_sherd",
+      "name": "Explorer Pottery Sherd"
+    },
+    {
+      "id": "beetroot_soup",
+      "name": "Beetroot Soup"
+    },
+    {
+      "id": "cooked_cod",
+      "name": "Cooked Cod"
+    },
+    {
+      "id": "orange_glazed_terracotta",
+      "name": "Orange Glazed Terracotta"
+    },
+    {
+      "id": "bone_meal",
+      "name": "Bone Meal"
+    },
+    {
+      "id": "yellow_concrete_stairs",
+      "name": "Yellow Concrete Stairs"
+    },
+    {
+      "id": "music_disc_otherside",
+      "name": "Music Disc"
+    },
+    {
+      "id": "diamond_horse_armor",
+      "name": "Diamond Horse Armor"
+    },
+    {
+      "id": "brown_wool_stairs",
+      "name": "Brown Wool Stairs"
+    },
+    {
+      "id": "jack_o_lantern",
+      "name": "Jack o'Lantern"
+    },
+    {
+      "id": "copper_nugget",
+      "name": "Copper Nugget"
+    },
+    {
+      "id": "pink_bed",
+      "name": "Pink Bed"
+    },
+    {
+      "id": "crimson_shelf",
+      "name": "Crimson Shelf"
+    },
+    {
+      "id": "exposed_copper_bars",
+      "name": "Exposed Copper Bars"
+    },
+    {
+      "id": "chiseled_quartz_block",
+      "name": "Chiseled Quartz Block"
+    },
+    {
+      "id": "light_blue_wool_slab",
+      "name": "Light Blue Wool Slab"
+    },
+    {
+      "id": "polished_cinnabar_wall",
+      "name": "Polished Cinnabar Wall"
+    },
+    {
+      "id": "iron_chestplate",
+      "name": "Iron Chestplate"
+    },
+    {
+      "id": "polished_deepslate",
+      "name": "Polished Deepslate"
+    },
+    {
+      "id": "guster_pottery_sherd",
+      "name": "Guster Pottery Sherd"
+    },
+    {
+      "id": "mangrove_boat",
+      "name": "Mangrove Boat"
+    },
+    {
+      "id": "magenta_harness",
+      "name": "Magenta Harness"
+    },
+    {
+      "id": "ink_sac",
+      "name": "Ink Sac"
+    },
+    {
+      "id": "birch_planks",
+      "name": "Birch Planks"
+    },
+    {
+      "id": "chicken",
+      "name": "Raw Chicken"
+    },
+    {
+      "id": "angler_pottery_sherd",
+      "name": "Angler Pottery Sherd"
+    },
+    {
+      "id": "waxed_exposed_lightning_rod",
+      "name": "Waxed Exposed Lightning Rod"
+    },
+    {
+      "id": "light_gray_dye",
+      "name": "Light Gray Dye"
+    },
+    {
+      "id": "prismarine_stairs",
+      "name": "Prismarine Stairs"
+    },
+    {
+      "id": "waxed_exposed_copper_bulb",
+      "name": "Waxed Exposed Copper Bulb"
+    },
+    {
+      "id": "gravel",
+      "name": "Gravel"
+    },
+    {
+      "id": "writable_book",
+      "name": "Book and Quill"
+    },
+    {
+      "id": "waxed_exposed_copper",
+      "name": "Waxed Exposed Copper"
+    },
+    {
+      "id": "blue_harness",
+      "name": "Blue Harness"
+    },
+    {
+      "id": "dispenser",
+      "name": "Dispenser"
+    },
+    {
+      "id": "deepslate_diamond_ore",
+      "name": "Deepslate Diamond Ore"
+    },
+    {
+      "id": "music_disc_far",
+      "name": "Music Disc"
+    },
+    {
+      "id": "purple_carpet",
+      "name": "Purple Carpet"
+    },
+    {
+      "id": "sulfur_spike",
+      "name": "Sulfur Spike"
+    },
+    {
+      "id": "bamboo_sign",
+      "name": "Bamboo Sign"
+    },
+    {
+      "id": "birch_boat",
+      "name": "Birch Boat"
+    },
+    {
+      "id": "chiseled_polished_blackstone",
+      "name": "Chiseled Polished Blackstone"
+    },
+    {
+      "id": "gunpowder",
+      "name": "Gunpowder"
+    },
+    {
+      "id": "tuff_brick_slab",
+      "name": "Tuff Brick Slab"
+    },
+    {
+      "id": "popped_chorus_fruit",
+      "name": "Popped Chorus Fruit"
+    },
+    {
+      "id": "brick",
+      "name": "Brick"
+    },
+    {
+      "id": "nether_bricks",
+      "name": "Nether Bricks"
+    },
+    {
+      "id": "tuff_wall",
+      "name": "Tuff Wall"
+    },
+    {
+      "id": "acacia_sapling",
+      "name": "Acacia Sapling"
+    },
+    {
+      "id": "diorite",
+      "name": "Diorite"
+    },
+    {
+      "id": "quartz_stairs",
+      "name": "Quartz Stairs"
+    },
+    {
+      "id": "soul_sand",
+      "name": "Soul Sand"
+    },
+    {
+      "id": "nether_brick_wall",
+      "name": "Nether Brick Wall"
+    },
+    {
+      "id": "oak_boat",
+      "name": "Oak Boat"
+    },
+    {
+      "id": "red_wool",
+      "name": "Red Wool"
+    },
+    {
+      "id": "acacia_sign",
+      "name": "Acacia Sign"
+    },
+    {
+      "id": "poplar_slab",
+      "name": "Poplar Slab"
+    },
+    {
+      "id": "potent_sulfur",
+      "name": "Potent Sulfur"
+    },
+    {
+      "id": "warped_pressure_plate",
+      "name": "Warped Pressure Plate"
+    },
+    {
+      "id": "pale_moss_block",
+      "name": "Pale Moss Block"
+    },
+    {
+      "id": "stripped_bamboo_block",
+      "name": "Block of Stripped Bamboo"
+    },
+    {
+      "id": "bubble_coral_fan",
+      "name": "Bubble Coral Fan"
+    },
+    {
+      "id": "pumpkin_seeds",
+      "name": "Pumpkin Seeds"
+    },
+    {
+      "id": "deepslate_brick_stairs",
+      "name": "Deepslate Brick Stairs"
+    },
+    {
+      "id": "sandstone_stairs",
+      "name": "Sandstone Stairs"
+    },
+    {
+      "id": "deepslate_gold_ore",
+      "name": "Deepslate Gold Ore"
+    },
+    {
+      "id": "light_blue_carpet",
+      "name": "Light Blue Carpet"
+    },
+    {
+      "id": "gray_wool_stairs",
+      "name": "Gray Wool Stairs"
+    },
+    {
+      "id": "clay",
+      "name": "Clay"
+    },
+    {
+      "id": "ender_eye",
+      "name": "Eye of Ender"
+    },
+    {
+      "id": "cactus",
+      "name": "Cactus"
+    },
+    {
+      "id": "iron_ingot",
+      "name": "Iron Ingot"
+    },
+    {
+      "id": "blue_carpet",
+      "name": "Blue Carpet"
+    },
+    {
+      "id": "light_gray_cushion",
+      "name": "Light Gray Cushion"
+    },
+    {
+      "id": "stone",
+      "name": "Stone"
+    },
+    {
+      "id": "crimson_button",
+      "name": "Crimson Button"
+    },
+    {
+      "id": "crimson_fungus",
+      "name": "Crimson Fungus"
+    },
+    {
+      "id": "waxed_weathered_copper_grate",
+      "name": "Waxed Weathered Copper Grate"
+    },
+    {
+      "id": "red_dye",
+      "name": "Red Dye"
+    },
+    {
+      "id": "armadillo_scute",
+      "name": "Armadillo Scute"
+    },
+    {
+      "id": "brown_carpet",
+      "name": "Brown Carpet"
+    },
+    {
+      "id": "music_disc_chirp",
+      "name": "Music Disc"
+    },
+    {
+      "id": "red_poplar_leaves",
+      "name": "Red Poplar Leaves"
+    },
+    {
+      "id": "copper_bars",
+      "name": "Copper Bars"
+    },
+    {
+      "id": "mangrove_propagule",
+      "name": "Mangrove Propagule"
+    },
+    {
+      "id": "pink_carpet",
+      "name": "Pink Carpet"
+    },
+    {
+      "id": "taiga_village_map",
+      "name": "Taiga Village Map"
+    },
+    {
+      "id": "calibrated_sculk_sensor",
+      "name": "Calibrated Sculk Sensor"
+    },
+    {
+      "id": "jungle_planks",
+      "name": "Jungle Planks"
+    },
+    {
+      "id": "chest",
+      "name": "Chest"
+    },
+    {
+      "id": "chiseled_sandstone",
+      "name": "Chiseled Sandstone"
+    },
+    {
+      "id": "purple_glazed_terracotta",
+      "name": "Purple Glazed Terracotta"
+    },
+    {
+      "id": "stripped_mangrove_wood",
+      "name": "Stripped Mangrove Wood"
+    },
+    {
+      "id": "purple_concrete_powder",
+      "name": "Purple Concrete Powder"
+    },
+    {
+      "id": "orange_terracotta",
+      "name": "Orange Terracotta"
+    },
+    {
+      "id": "lime_bed",
+      "name": "Lime Bed"
+    },
+    {
+      "id": "spruce_planks",
+      "name": "Spruce Planks"
+    },
+    {
+      "id": "music_disc_13",
+      "name": "Music Disc"
+    },
+    {
+      "id": "dried_kelp",
+      "name": "Dried Kelp"
+    },
+    {
+      "id": "crimson_stem",
+      "name": "Crimson Stem"
+    },
+    {
+      "id": "cyan_stained_glass",
+      "name": "Cyan Stained Glass"
+    },
+    {
+      "id": "yellow_terracotta",
+      "name": "Yellow Terracotta"
+    },
+    {
+      "id": "weathered_copper_trapdoor",
+      "name": "Weathered Copper Trapdoor"
+    },
+    {
+      "id": "green_wool_stairs",
+      "name": "Green Wool Stairs"
+    },
+    {
+      "id": "shears",
+      "name": "Shears"
+    },
+    {
+      "id": "deepslate_redstone_ore",
+      "name": "Deepslate Redstone Ore"
+    },
+    {
+      "id": "warped_wart_block",
+      "name": "Warped Wart Block"
+    },
+    {
+      "id": "poplar_button",
+      "name": "Poplar Button"
+    },
+    {
+      "id": "honeycomb_block",
+      "name": "Honeycomb Block"
+    },
+    {
+      "id": "music_disc_mellohi",
+      "name": "Music Disc"
+    },
+    {
+      "id": "eye_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "crimson_fence",
+      "name": "Crimson Fence"
+    },
+    {
+      "id": "torchflower",
+      "name": "Torchflower"
+    },
+    {
+      "id": "yellow_glazed_terracotta",
+      "name": "Yellow Glazed Terracotta"
+    },
+    {
+      "id": "lime_concrete_slab",
+      "name": "Lime Concrete Slab"
+    },
+    {
+      "id": "smoker",
+      "name": "Smoker"
+    },
+    {
+      "id": "flow_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "cinnabar_bricks",
+      "name": "Cinnabar Bricks"
+    },
+    {
+      "id": "bamboo_trapdoor",
+      "name": "Bamboo Trapdoor"
+    },
+    {
+      "id": "tnt_minecart",
+      "name": "Minecart with TNT"
+    },
+    {
+      "id": "ominous_bottle",
+      "name": "Ominous Bottle"
+    },
+    {
+      "id": "music_disc_creator",
+      "name": "Music Disc"
+    },
+    {
+      "id": "oxidized_copper_grate",
+      "name": "Oxidized Copper Grate"
+    },
+    {
+      "id": "cherry_fence_gate",
+      "name": "Cherry Fence Gate"
+    },
+    {
+      "id": "polished_blackstone_slab",
+      "name": "Polished Blackstone Slab"
+    },
+    {
+      "id": "chiseled_nether_bricks",
+      "name": "Chiseled Nether Bricks"
+    },
+    {
+      "id": "yellow_wool_stairs",
+      "name": "Yellow Wool Stairs"
+    },
+    {
+      "id": "heavy_weighted_pressure_plate",
+      "name": "Heavy Weighted Pressure Plate"
+    },
+    {
+      "id": "red_mushroom_block",
+      "name": "Red Mushroom Block"
+    },
+    {
+      "id": "netherite_ingot",
+      "name": "Netherite Ingot"
+    },
+    {
+      "id": "white_candle",
+      "name": "White Candle"
+    },
+    {
+      "id": "poplar_fence_gate",
+      "name": "Poplar Fence Gate"
+    },
+    {
+      "id": "fern",
+      "name": "Fern"
+    },
+    {
+      "id": "yellow_concrete_slab",
+      "name": "Yellow Concrete Slab"
+    },
+    {
+      "id": "dark_oak_stairs",
+      "name": "Dark Oak Stairs"
+    },
+    {
+      "id": "cherry_button",
+      "name": "Cherry Button"
+    },
+    {
+      "id": "purple_harness",
+      "name": "Purple Harness"
+    },
+    {
+      "id": "spruce_trapdoor",
+      "name": "Spruce Trapdoor"
+    },
+    {
+      "id": "green_wool_slab",
+      "name": "Green Wool Slab"
+    },
+    {
+      "id": "waxed_exposed_copper_door",
+      "name": "Waxed Exposed Copper Door"
+    },
+    {
+      "id": "black_bed",
+      "name": "Black Bed"
+    },
+    {
+      "id": "mossy_stone_bricks",
+      "name": "Mossy Stone Bricks"
+    },
+    {
+      "id": "fire_charge",
+      "name": "Fire Charge"
+    },
+    {
+      "id": "firework_rocket",
+      "name": "Firework Rocket"
+    },
+    {
+      "id": "lapis_ore",
+      "name": "Lapis Lazuli Ore"
+    },
+    {
+      "id": "purple_bundle",
+      "name": "Purple Bundle"
+    },
+    {
+      "id": "gold_ore",
+      "name": "Gold Ore"
+    },
+    {
+      "id": "coast_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "waxed_oxidized_copper",
+      "name": "Waxed Oxidized Copper"
+    },
+    {
+      "id": "warped_shelf",
+      "name": "Warped Shelf"
+    },
+    {
+      "id": "pale_oak_stairs",
+      "name": "Pale Oak Stairs"
+    },
+    {
+      "id": "oak_trapdoor",
+      "name": "Oak Trapdoor"
+    },
+    {
+      "id": "purple_stained_glass_pane",
+      "name": "Purple Stained Glass Pane"
+    },
+    {
+      "id": "blaze_powder",
+      "name": "Blaze Powder"
+    },
+    {
+      "id": "crimson_sign",
+      "name": "Crimson Sign"
+    },
+    {
+      "id": "stripped_warped_stem",
+      "name": "Stripped Warped Stem"
+    },
+    {
+      "id": "barrel",
+      "name": "Barrel"
+    },
+    {
+      "id": "red_stained_glass",
+      "name": "Red Stained Glass"
+    },
+    {
+      "id": "oxidized_copper_door",
+      "name": "Oxidized Copper Door"
+    },
+    {
+      "id": "light_gray_wool",
+      "name": "Light Gray Wool"
+    },
+    {
+      "id": "mossy_stone_brick_stairs",
+      "name": "Mossy Stone Brick Stairs"
+    },
+    {
+      "id": "lime_dye",
+      "name": "Lime Dye"
+    },
+    {
+      "id": "closed_eyeblossom",
+      "name": "Closed Eyeblossom"
+    },
+    {
+      "id": "oak_pressure_plate",
+      "name": "Oak Pressure Plate"
+    },
+    {
+      "id": "gray_stained_glass",
+      "name": "Gray Stained Glass"
+    },
+    {
+      "id": "warped_trapdoor",
+      "name": "Warped Trapdoor"
+    },
+    {
+      "id": "blue_concrete",
+      "name": "Blue Concrete"
+    },
+    {
+      "id": "glow_lichen",
+      "name": "Glow Lichen"
+    },
+    {
+      "id": "glow_berries",
+      "name": "Glow Berries"
+    },
+    {
+      "id": "cut_sandstone",
+      "name": "Cut Sandstone"
+    },
+    {
+      "id": "sulfur",
+      "name": "Sulfur"
+    },
+    {
+      "id": "gray_glazed_terracotta",
+      "name": "Gray Glazed Terracotta"
+    },
+    {
+      "id": "red_bed",
+      "name": "Red Bed"
+    },
+    {
+      "id": "honey_block",
+      "name": "Honey Block"
+    },
+    {
+      "id": "salmon",
+      "name": "Raw Salmon"
+    },
+    {
+      "id": "white_carpet",
+      "name": "White Carpet"
+    },
+    {
+      "id": "copper_sword",
+      "name": "Copper Sword"
+    },
+    {
+      "id": "netherite_spear",
+      "name": "Netherite Spear"
+    },
+    {
+      "id": "granite_slab",
+      "name": "Granite Slab"
+    },
+    {
+      "id": "music_disc_blocks",
+      "name": "Music Disc"
+    },
+    {
+      "id": "black_glazed_terracotta",
+      "name": "Black Glazed Terracotta"
+    },
+    {
+      "id": "gilded_blackstone",
+      "name": "Gilded Blackstone"
+    },
+    {
+      "id": "ominous_trial_key",
+      "name": "Ominous Trial Key"
+    },
+    {
+      "id": "name_tag",
+      "name": "Name Tag"
+    },
+    {
+      "id": "warped_fungus_on_a_stick",
+      "name": "Warped Fungus on a Stick"
+    },
+    {
+      "id": "blue_ice",
+      "name": "Blue Ice"
+    },
+    {
+      "id": "golden_boots",
+      "name": "Golden Boots"
+    },
+    {
+      "id": "acacia_wood",
+      "name": "Acacia Wood"
+    },
+    {
+      "id": "tnt",
+      "name": "TNT"
+    },
+    {
+      "id": "cinnabar_brick_slab",
+      "name": "Cinnabar Brick Slab"
+    },
+    {
+      "id": "cut_sandstone_slab",
+      "name": "Cut Sandstone Slab"
+    },
+    {
+      "id": "piglin_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "mossy_cobblestone_slab",
+      "name": "Mossy Cobblestone Slab"
+    },
+    {
+      "id": "spyglass",
+      "name": "Spyglass"
+    },
+    {
+      "id": "diamond_block",
+      "name": "Block of Diamond"
+    },
+    {
+      "id": "chiseled_resin_bricks",
+      "name": "Chiseled Resin Bricks"
+    },
+    {
+      "id": "stripped_oak_wood",
+      "name": "Stripped Oak Wood"
+    },
+    {
+      "id": "cinnabar_wall",
+      "name": "Cinnabar Wall"
+    },
+    {
+      "id": "end_rod",
+      "name": "End Rod"
+    },
+    {
+      "id": "sulfur_slab",
+      "name": "Sulfur Slab"
+    },
+    {
+      "id": "copper_chestplate",
+      "name": "Copper Chestplate"
+    },
+    {
+      "id": "howl_pottery_sherd",
+      "name": "Howl Pottery Sherd"
+    },
+    {
+      "id": "black_dye",
+      "name": "Black Dye"
+    },
+    {
+      "id": "light_blue_candle",
+      "name": "Light Blue Candle"
+    },
+    {
+      "id": "pumpkin",
+      "name": "Pumpkin"
+    },
+    {
+      "id": "purpur_pillar",
+      "name": "Purpur Pillar"
+    },
+    {
+      "id": "weathered_chiseled_copper",
+      "name": "Weathered Chiseled Copper"
+    },
+    {
+      "id": "golden_leggings",
+      "name": "Golden Leggings"
+    },
+    {
+      "id": "hanging_roots",
+      "name": "Hanging Roots"
+    },
+    {
+      "id": "blue_candle",
+      "name": "Blue Candle"
+    },
+    {
+      "id": "crimson_hanging_sign",
+      "name": "Crimson Hanging Sign"
+    },
+    {
+      "id": "snout_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "stripped_mangrove_log",
+      "name": "Stripped Mangrove Log"
+    },
+    {
+      "id": "compass",
+      "name": "Compass"
+    },
+    {
+      "id": "bamboo",
+      "name": "Bamboo"
+    },
+    {
+      "id": "iron_spear",
+      "name": "Iron Spear"
+    },
+    {
+      "id": "bamboo_button",
+      "name": "Bamboo Button"
+    },
+    {
+      "id": "brown_candle",
+      "name": "Brown Candle"
+    },
+    {
+      "id": "medium_amethyst_bud",
+      "name": "Medium Amethyst Bud"
+    },
+    {
+      "id": "green_harness",
+      "name": "Green Harness"
+    },
+    {
+      "id": "pink_candle",
+      "name": "Pink Candle"
+    },
+    {
+      "id": "orange_wool_slab",
+      "name": "Orange Wool Slab"
+    },
+    {
+      "id": "tropical_fish",
+      "name": "Tropical Fish"
+    },
+    {
+      "id": "bamboo_hanging_sign",
+      "name": "Bamboo Hanging Sign"
+    },
+    {
+      "id": "spruce_shelf",
+      "name": "Spruce Shelf"
+    },
+    {
+      "id": "weathered_copper",
+      "name": "Weathered Copper"
+    },
+    {
+      "id": "waxed_oxidized_cut_copper",
+      "name": "Waxed Oxidized Cut Copper"
+    },
+    {
+      "id": "cherry_hanging_sign",
+      "name": "Cherry Hanging Sign"
+    },
+    {
+      "id": "fire_coral_fan",
+      "name": "Fire Coral Fan"
+    },
+    {
+      "id": "red_nether_brick_stairs",
+      "name": "Red Nether Brick Stairs"
+    },
+    {
+      "id": "waxed_weathered_copper_bulb",
+      "name": "Waxed Weathered Copper Bulb"
+    },
+    {
+      "id": "spruce_sapling",
+      "name": "Spruce Sapling"
+    },
+    {
+      "id": "white_concrete_slab",
+      "name": "White Concrete Slab"
+    },
+    {
+      "id": "verdant_froglight",
+      "name": "Verdant Froglight"
+    },
+    {
+      "id": "waxed_oxidized_copper_bulb",
+      "name": "Waxed Oxidized Copper Bulb"
+    },
+    {
+      "id": "moss_carpet",
+      "name": "Moss Carpet"
+    },
+    {
+      "id": "netherite_chestplate",
+      "name": "Netherite Chestplate"
+    },
+    {
+      "id": "oak_door",
+      "name": "Oak Door"
+    },
+    {
+      "id": "chipped_anvil",
+      "name": "Chipped Anvil"
+    },
+    {
+      "id": "wooden_sword",
+      "name": "Wooden Sword"
+    },
+    {
+      "id": "nether_wart_block",
+      "name": "Nether Wart Block"
+    },
+    {
+      "id": "glass",
+      "name": "Glass"
+    },
+    {
+      "id": "orange_bundle",
+      "name": "Orange Bundle"
+    },
+    {
+      "id": "book",
+      "name": "Book"
+    },
+    {
+      "id": "cyan_wool",
+      "name": "Cyan Wool"
+    },
+    {
+      "id": "poppy",
+      "name": "Poppy"
+    },
+    {
+      "id": "sculk_catalyst",
+      "name": "Sculk Catalyst"
+    },
+    {
+      "id": "stripped_dark_oak_log",
+      "name": "Stripped Dark Oak Log"
+    },
+    {
+      "id": "iron_boots",
+      "name": "Iron Boots"
+    },
+    {
+      "id": "respawn_anchor",
+      "name": "Respawn Anchor"
+    },
+    {
+      "id": "sea_lantern",
+      "name": "Sea Lantern"
+    },
+    {
+      "id": "tuff_brick_stairs",
+      "name": "Tuff Brick Stairs"
+    },
+    {
+      "id": "copper_hoe",
+      "name": "Copper Hoe"
+    },
+    {
+      "id": "dead_tube_coral_block",
+      "name": "Dead Tube Coral Block"
+    },
+    {
+      "id": "wildflowers",
+      "name": "Wildflowers"
+    },
+    {
+      "id": "oak_sapling",
+      "name": "Oak Sapling"
+    },
+    {
+      "id": "cobbled_deepslate_stairs",
+      "name": "Cobbled Deepslate Stairs"
+    },
+    {
+      "id": "weeping_vines",
+      "name": "Weeping Vines"
+    },
+    {
+      "id": "end_stone_brick_stairs",
+      "name": "End Stone Brick Stairs"
+    },
+    {
+      "id": "stripped_birch_wood",
+      "name": "Stripped Birch Wood"
+    },
+    {
+      "id": "milk_bucket",
+      "name": "Milk Bucket"
+    },
+    {
+      "id": "chiseled_copper",
+      "name": "Chiseled Copper"
+    },
+    {
+      "id": "granite_stairs",
+      "name": "Granite Stairs"
+    },
+    {
+      "id": "desert_village_map",
+      "name": "Desert Village Map"
+    },
+    {
+      "id": "lava_bucket",
+      "name": "Lava Bucket"
+    },
+    {
+      "id": "iron_axe",
+      "name": "Iron Axe"
+    },
+    {
+      "id": "red_sand",
+      "name": "Red Sand"
+    },
+    {
+      "id": "cooked_mutton",
+      "name": "Cooked Mutton"
+    },
+    {
+      "id": "gray_dye",
+      "name": "Gray Dye"
+    },
+    {
+      "id": "orange_dye",
+      "name": "Orange Dye"
+    },
+    {
+      "id": "waxed_weathered_cut_copper",
+      "name": "Waxed Weathered Cut Copper"
+    },
+    {
+      "id": "bookshelf",
+      "name": "Bookshelf"
+    },
+    {
+      "id": "mangrove_chest_boat",
+      "name": "Mangrove Boat with Chest"
+    },
+    {
+      "id": "birch_sign",
+      "name": "Birch Sign"
+    },
+    {
+      "id": "slime_block",
+      "name": "Slime Block"
+    },
+    {
+      "id": "brain_coral_fan",
+      "name": "Brain Coral Fan"
+    },
+    {
+      "id": "diamond_axe",
+      "name": "Diamond Axe"
+    },
+    {
+      "id": "lodestone",
+      "name": "Lodestone"
+    },
+    {
+      "id": "cherry_slab",
+      "name": "Cherry Slab"
+    },
+    {
+      "id": "oak_button",
+      "name": "Oak Button"
+    },
+    {
+      "id": "mangrove_sign",
+      "name": "Mangrove Sign"
+    },
+    {
+      "id": "orange_stained_glass",
+      "name": "Orange Stained Glass"
+    },
+    {
+      "id": "white_harness",
+      "name": "White Harness"
+    },
+    {
+      "id": "gray_stained_glass_pane",
+      "name": "Gray Stained Glass Pane"
+    },
+    {
+      "id": "lime_concrete",
+      "name": "Lime Concrete"
+    },
+    {
+      "id": "spruce_pressure_plate",
+      "name": "Spruce Pressure Plate"
+    },
+    {
+      "id": "warped_door",
+      "name": "Warped Door"
+    },
+    {
+      "id": "egg",
+      "name": "Egg"
+    },
+    {
+      "id": "green_dye",
+      "name": "Green Dye"
+    },
+    {
+      "id": "creaking_heart",
+      "name": "Creaking Heart"
+    },
+    {
+      "id": "dark_prismarine_slab",
+      "name": "Dark Prismarine Slab"
+    },
+    {
+      "id": "poisonous_potato",
+      "name": "Poisonous Potato"
+    },
+    {
+      "id": "blaze_rod",
+      "name": "Blaze Rod"
+    },
+    {
+      "id": "note_block",
+      "name": "Note Block"
+    },
+    {
+      "id": "purple_wool_stairs",
+      "name": "Purple Wool Stairs"
+    },
+    {
+      "id": "iron_bars",
+      "name": "Iron Bars"
+    },
+    {
+      "id": "polished_blackstone_wall",
+      "name": "Polished Blackstone Wall"
+    },
+    {
+      "id": "turtle_helmet",
+      "name": "Turtle Shell"
+    },
+    {
+      "id": "polished_andesite",
+      "name": "Polished Andesite"
+    },
+    {
+      "id": "polished_blackstone_brick_stairs",
+      "name": "Polished Blackstone Brick Stairs"
+    },
+    {
+      "id": "shield",
+      "name": "Shield"
+    },
+    {
+      "id": "yellow_stained_glass_pane",
+      "name": "Yellow Stained Glass Pane"
+    },
+    {
+      "id": "brown_wool_slab",
+      "name": "Brown Wool Slab"
+    },
+    {
+      "id": "diamond_hoe",
+      "name": "Diamond Hoe"
+    },
+    {
+      "id": "iron_chain",
+      "name": "Iron Chain"
+    },
+    {
+      "id": "brown_stained_glass_pane",
+      "name": "Brown Stained Glass Pane"
+    },
+    {
+      "id": "coal_ore",
+      "name": "Coal Ore"
+    },
+    {
+      "id": "flow_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "powder_snow_bucket",
+      "name": "Powder Snow Bucket"
+    },
+    {
+      "id": "scaffolding",
+      "name": "Scaffolding"
+    },
+    {
+      "id": "cherry_shelf",
+      "name": "Cherry Shelf"
+    },
+    {
+      "id": "jungle_slab",
+      "name": "Jungle Slab"
+    },
+    {
+      "id": "lever",
+      "name": "Lever"
+    },
+    {
+      "id": "jungle_log",
+      "name": "Jungle Log"
+    },
+    {
+      "id": "iron_hoe",
+      "name": "Iron Hoe"
+    },
+    {
+      "id": "purple_concrete_stairs",
+      "name": "Purple Concrete Stairs"
+    },
+    {
+      "id": "written_book",
+      "name": "Written Book"
+    },
+    {
+      "id": "stick",
+      "name": "Stick"
+    },
+    {
+      "id": "golden_spear",
+      "name": "Golden Spear"
+    },
+    {
+      "id": "stripped_cherry_log",
+      "name": "Stripped Cherry Log"
+    },
+    {
+      "id": "waxed_copper_bulb",
+      "name": "Waxed Copper Bulb"
+    },
+    {
+      "id": "pink_cushion",
+      "name": "Pink Cushion"
+    },
+    {
+      "id": "cobblestone",
+      "name": "Cobblestone"
+    },
+    {
+      "id": "copper_axe",
+      "name": "Copper Axe"
+    },
+    {
+      "id": "acacia_fence",
+      "name": "Acacia Fence"
+    },
+    {
+      "id": "nether_gold_ore",
+      "name": "Nether Gold Ore"
+    },
+    {
+      "id": "gray_harness",
+      "name": "Gray Harness"
+    },
+    {
+      "id": "netherite_boots",
+      "name": "Netherite Boots"
+    },
+    {
+      "id": "dark_oak_boat",
+      "name": "Dark Oak Boat"
+    },
+    {
+      "id": "sugar_cane",
+      "name": "Sugar Cane"
+    },
+    {
+      "id": "arrow",
+      "name": "Arrow"
+    },
+    {
+      "id": "dead_fire_coral",
+      "name": "Dead Fire Coral"
+    },
+    {
+      "id": "waxed_cut_copper_slab",
+      "name": "Waxed Cut Copper Slab"
+    },
+    {
+      "id": "spruce_log",
+      "name": "Spruce Log"
+    },
+    {
+      "id": "waxed_oxidized_cut_copper_slab",
+      "name": "Waxed Oxidized Cut Copper Slab"
+    },
+    {
+      "id": "mud",
+      "name": "Mud"
+    },
+    {
+      "id": "sugar",
+      "name": "Sugar"
+    },
+    {
+      "id": "wooden_hoe",
+      "name": "Wooden Hoe"
+    },
+    {
+      "id": "end_stone_bricks",
+      "name": "End Stone Bricks"
+    },
+    {
+      "id": "blue_wool",
+      "name": "Blue Wool"
+    },
+    {
+      "id": "blue_concrete_slab",
+      "name": "Blue Concrete Slab"
+    },
+    {
+      "id": "brown_harness",
+      "name": "Brown Harness"
+    },
+    {
+      "id": "prismarine_crystals",
+      "name": "Prismarine Crystals"
+    },
+    {
+      "id": "blackstone",
+      "name": "Blackstone"
+    },
+    {
+      "id": "magenta_stained_glass",
+      "name": "Magenta Stained Glass"
+    },
+    {
+      "id": "mangrove_roots",
+      "name": "Mangrove Roots"
+    },
+    {
+      "id": "dark_oak_door",
+      "name": "Dark Oak Door"
+    },
+    {
+      "id": "light_blue_terracotta",
+      "name": "Light Blue Terracotta"
+    },
+    {
+      "id": "green_bed",
+      "name": "Green Bed"
+    },
+    {
+      "id": "glow_ink_sac",
+      "name": "Glow Ink Sac"
+    },
+    {
+      "id": "chainmail_boots",
+      "name": "Chainmail Boots"
+    },
+    {
+      "id": "red_sandstone",
+      "name": "Red Sandstone"
+    },
+    {
+      "id": "fire_coral",
+      "name": "Fire Coral"
+    },
+    {
+      "id": "waxed_weathered_cut_copper_slab",
+      "name": "Waxed Weathered Cut Copper Slab"
+    },
+    {
+      "id": "waxed_exposed_copper_lantern",
+      "name": "Waxed Exposed Copper Lantern"
+    },
+    {
+      "id": "pale_oak_log",
+      "name": "Pale Oak Log"
+    },
+    {
+      "id": "stone_stairs",
+      "name": "Stone Stairs"
+    },
+    {
+      "id": "bundle",
+      "name": "Bundle"
+    },
+    {
+      "id": "mangrove_wood",
+      "name": "Mangrove Wood"
+    },
+    {
+      "id": "birch_stairs",
+      "name": "Birch Stairs"
+    },
+    {
+      "id": "paper",
+      "name": "Paper"
+    },
+    {
+      "id": "polished_granite",
+      "name": "Polished Granite"
+    },
+    {
+      "id": "waxed_weathered_copper_chain",
+      "name": "Waxed Weathered Copper Chain"
+    },
+    {
+      "id": "orange_bed",
+      "name": "Orange Bed"
+    },
+    {
+      "id": "gray_bed",
+      "name": "Gray Bed"
+    },
+    {
+      "id": "cinnabar_brick_wall",
+      "name": "Cinnabar Brick Wall"
+    },
+    {
+      "id": "chorus_fruit",
+      "name": "Chorus Fruit"
+    },
+    {
+      "id": "birch_wood",
+      "name": "Birch Wood"
+    },
+    {
+      "id": "mossy_cobblestone_wall",
+      "name": "Mossy Cobblestone Wall"
+    },
+    {
+      "id": "sculk_vein",
+      "name": "Sculk Vein"
+    },
+    {
+      "id": "deepslate_lapis_ore",
+      "name": "Deepslate Lapis Lazuli Ore"
+    },
+    {
+      "id": "rabbit_foot",
+      "name": "Rabbit's Foot"
+    },
+    {
+      "id": "granite_wall",
+      "name": "Granite Wall"
+    },
+    {
+      "id": "orange_poplar_leaves",
+      "name": "Orange Poplar Leaves"
+    },
+    {
+      "id": "cyan_concrete",
+      "name": "Cyan Concrete"
+    },
+    {
+      "id": "waxed_oxidized_cut_copper_stairs",
+      "name": "Waxed Oxidized Cut Copper Stairs"
+    },
+    {
+      "id": "savanna_village_map",
+      "name": "Savanna Village Map"
+    },
+    {
+      "id": "dark_prismarine",
+      "name": "Dark Prismarine"
+    },
+    {
+      "id": "waxed_copper_lantern",
+      "name": "Waxed Copper Lantern"
+    },
+    {
+      "id": "stripped_spruce_log",
+      "name": "Stripped Spruce Log"
+    },
+    {
+      "id": "bowl",
+      "name": "Bowl"
+    },
+    {
+      "id": "light_gray_terracotta",
+      "name": "Light Gray Terracotta"
+    },
+    {
+      "id": "exposed_cut_copper_slab",
+      "name": "Exposed Cut Copper Slab"
+    },
+    {
+      "id": "acacia_fence_gate",
+      "name": "Acacia Fence Gate"
+    },
+    {
+      "id": "shaper_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "cocoa_beans",
+      "name": "Cocoa Beans"
+    },
+    {
+      "id": "swamp_hut_map",
+      "name": "Swamp Hut Map"
+    },
+    {
+      "id": "music_disc_wait",
+      "name": "Music Disc"
+    },
+    {
+      "id": "mangrove_leaves",
+      "name": "Mangrove Leaves"
+    },
+    {
+      "id": "waxed_weathered_lightning_rod",
+      "name": "Waxed Weathered Lightning Rod"
+    },
+    {
+      "id": "black_concrete_slab",
+      "name": "Black Concrete Slab"
+    },
+    {
+      "id": "desert_pyramid_map",
+      "name": "Desert Pyramid Map"
+    },
+    {
+      "id": "cherry_log",
+      "name": "Cherry Log"
+    },
+    {
+      "id": "cinnabar_slab",
+      "name": "Cinnabar Slab"
+    },
+    {
+      "id": "light_blue_wool_stairs",
+      "name": "Light Blue Wool Stairs"
+    },
+    {
+      "id": "raw_iron_block",
+      "name": "Block of Raw Iron"
+    },
+    {
+      "id": "deepslate_coal_ore",
+      "name": "Deepslate Coal Ore"
+    },
+    {
+      "id": "pale_oak_chest_boat",
+      "name": "Pale Oak Boat with Chest"
+    },
+    {
+      "id": "sulfur_wall",
+      "name": "Sulfur Wall"
+    },
+    {
+      "id": "waxed_exposed_cut_copper_stairs",
+      "name": "Waxed Exposed Cut Copper Stairs"
+    },
+    {
+      "id": "yellow_cushion",
+      "name": "Yellow Cushion"
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian"
+    },
+    {
+      "id": "netherite_horse_armor",
+      "name": "Netherite Horse Armor"
+    },
+    {
+      "id": "stripped_jungle_log",
+      "name": "Stripped Jungle Log"
+    },
+    {
+      "id": "stone_brick_stairs",
+      "name": "Stone Brick Stairs"
+    },
+    {
+      "id": "pale_oak_pressure_plate",
+      "name": "Pale Oak Pressure Plate"
+    },
+    {
+      "id": "smooth_quartz_stairs",
+      "name": "Smooth Quartz Stairs"
+    },
+    {
+      "id": "green_stained_glass",
+      "name": "Green Stained Glass"
+    },
+    {
+      "id": "brain_coral",
+      "name": "Brain Coral"
+    },
+    {
+      "id": "crimson_hyphae",
+      "name": "Crimson Hyphae"
+    },
+    {
+      "id": "bamboo_door",
+      "name": "Bamboo Door"
+    },
+    {
+      "id": "oxidized_copper_chain",
+      "name": "Oxidized Copper Chain"
+    },
+    {
+      "id": "jungle_sapling",
+      "name": "Jungle Sapling"
+    },
+    {
+      "id": "lime_harness",
+      "name": "Lime Harness"
+    },
+    {
+      "id": "chiseled_deepslate",
+      "name": "Chiseled Deepslate"
+    },
+    {
+      "id": "gold_block",
+      "name": "Block of Gold"
+    },
+    {
+      "id": "flow_pottery_sherd",
+      "name": "Flow Pottery Sherd"
+    },
+    {
+      "id": "shulker_shell",
+      "name": "Shulker Shell"
+    },
+    {
+      "id": "mycelium",
+      "name": "Mycelium"
+    },
+    {
+      "id": "acacia_leaves",
+      "name": "Acacia Leaves"
+    },
+    {
+      "id": "acacia_hanging_sign",
+      "name": "Acacia Hanging Sign"
+    },
+    {
+      "id": "flint",
+      "name": "Flint"
+    },
+    {
+      "id": "netherite_upgrade_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "oxidized_copper_lantern",
+      "name": "Oxidized Copper Lantern"
+    },
+    {
+      "id": "copper_trapdoor",
+      "name": "Copper Trapdoor"
+    },
+    {
+      "id": "wooden_axe",
+      "name": "Wooden Axe"
+    },
+    {
+      "id": "green_glazed_terracotta",
+      "name": "Green Glazed Terracotta"
+    },
+    {
+      "id": "magenta_terracotta",
+      "name": "Magenta Terracotta"
+    },
+    {
+      "id": "red_nether_bricks",
+      "name": "Red Nether Bricks"
+    },
+    {
+      "id": "peony",
+      "name": "Peony"
+    },
+    {
+      "id": "gray_candle",
+      "name": "Gray Candle"
+    },
+    {
+      "id": "cyan_bundle",
+      "name": "Cyan Bundle"
+    },
+    {
+      "id": "spruce_door",
+      "name": "Spruce Door"
+    },
+    {
+      "id": "smithing_table",
+      "name": "Smithing Table"
+    },
+    {
+      "id": "wooden_shovel",
+      "name": "Wooden Shovel"
+    },
+    {
+      "id": "acacia_slab",
+      "name": "Acacia Slab"
+    },
+    {
+      "id": "poplar_sign",
+      "name": "Poplar Sign"
+    },
+    {
+      "id": "blast_furnace",
+      "name": "Blast Furnace"
+    },
+    {
+      "id": "stone_hoe",
+      "name": "Stone Hoe"
+    },
+    {
+      "id": "bamboo_fence",
+      "name": "Bamboo Fence"
+    },
+    {
+      "id": "polished_tuff_wall",
+      "name": "Polished Tuff Wall"
+    },
+    {
+      "id": "dead_brain_coral_fan",
+      "name": "Dead Brain Coral Fan"
+    },
+    {
+      "id": "wooden_pickaxe",
+      "name": "Wooden Pickaxe"
+    },
+    {
+      "id": "scrape_pottery_sherd",
+      "name": "Scrape Pottery Sherd"
+    },
+    {
+      "id": "stone_button",
+      "name": "Stone Button"
+    },
+    {
+      "id": "light_gray_candle",
+      "name": "Light Gray Candle"
+    },
+    {
+      "id": "birch_button",
+      "name": "Birch Button"
+    },
+    {
+      "id": "copper_ore",
+      "name": "Copper Ore"
+    },
+    {
+      "id": "large_amethyst_bud",
+      "name": "Large Amethyst Bud"
+    },
+    {
+      "id": "string",
+      "name": "String"
+    },
+    {
+      "id": "diamond_shovel",
+      "name": "Diamond Shovel"
+    },
+    {
+      "id": "moss_block",
+      "name": "Moss Block"
+    },
+    {
+      "id": "waxed_exposed_copper_grate",
+      "name": "Waxed Exposed Copper Grate"
+    },
+    {
+      "id": "green_cushion",
+      "name": "Green Cushion"
+    },
+    {
+      "id": "stone_pickaxe",
+      "name": "Stone Pickaxe"
+    },
+    {
+      "id": "lime_stained_glass_pane",
+      "name": "Lime Stained Glass Pane"
+    },
+    {
+      "id": "pale_oak_sapling",
+      "name": "Pale Oak Sapling"
+    },
+    {
+      "id": "mangrove_fence",
+      "name": "Mangrove Fence"
+    },
+    {
+      "id": "exposed_lightning_rod",
+      "name": "Exposed Lightning Rod"
+    },
+    {
+      "id": "golden_pickaxe",
+      "name": "Golden Pickaxe"
+    },
+    {
+      "id": "golden_helmet",
+      "name": "Golden Helmet"
+    },
+    {
+      "id": "bamboo_fence_gate",
+      "name": "Bamboo Fence Gate"
+    },
+    {
+      "id": "sculk_shrieker",
+      "name": "Sculk Shrieker"
+    },
+    {
+      "id": "bamboo_mosaic_slab",
+      "name": "Bamboo Mosaic Slab"
+    },
+    {
+      "id": "cherry_trapdoor",
+      "name": "Cherry Trapdoor"
+    },
+    {
+      "id": "lightning_rod",
+      "name": "Lightning Rod"
+    },
+    {
+      "id": "crafter",
+      "name": "Crafter"
+    },
+    {
+      "id": "creeper_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "deepslate",
+      "name": "Deepslate"
+    },
+    {
+      "id": "nether_brick",
+      "name": "Nether Brick"
+    },
+    {
+      "id": "loom",
+      "name": "Loom"
+    },
+    {
+      "id": "blackstone_slab",
+      "name": "Blackstone Slab"
+    },
+    {
+      "id": "stone_brick_slab",
+      "name": "Stone Brick Slab"
+    },
+    {
+      "id": "resin_brick",
+      "name": "Resin Brick"
+    },
+    {
+      "id": "iron_ore",
+      "name": "Iron Ore"
+    },
+    {
+      "id": "cherry_pressure_plate",
+      "name": "Cherry Pressure Plate"
+    },
+    {
+      "id": "orange_concrete_stairs",
+      "name": "Orange Concrete Stairs"
+    },
+    {
+      "id": "cooked_beef",
+      "name": "Steak"
+    },
+    {
+      "id": "music_disc_mall",
+      "name": "Music Disc"
+    },
+    {
+      "id": "tuff",
+      "name": "Tuff"
+    },
+    {
+      "id": "warped_nylium",
+      "name": "Warped Nylium"
+    },
+    {
+      "id": "purple_stained_glass",
+      "name": "Purple Stained Glass"
+    },
+    {
+      "id": "music_disc_11",
+      "name": "Music Disc"
+    },
+    {
+      "id": "blue_bed",
+      "name": "Blue Bed"
+    },
+    {
+      "id": "stone_slab",
+      "name": "Stone Slab"
+    },
+    {
+      "id": "tuff_bricks",
+      "name": "Tuff Bricks"
+    },
+    {
+      "id": "jukebox",
+      "name": "Jukebox"
+    },
+    {
+      "id": "lead",
+      "name": "Lead"
+    },
+    {
+      "id": "brick_stairs",
+      "name": "Brick Stairs"
+    },
+    {
+      "id": "magma_block",
+      "name": "Magma Block"
+    },
+    {
+      "id": "copper_nautilus_armor",
+      "name": "Copper Nautilus Armor"
+    },
+    {
+      "id": "goat_horn",
+      "name": "Goat Horn"
+    },
+    {
+      "id": "black_wool_stairs",
+      "name": "Black Wool Stairs"
+    },
+    {
+      "id": "pitcher_plant",
+      "name": "Pitcher Plant"
+    },
+    {
+      "id": "cut_red_sandstone",
+      "name": "Cut Red Sandstone"
+    },
+    {
+      "id": "mangrove_planks",
+      "name": "Mangrove Planks"
+    },
+    {
+      "id": "brown_dye",
+      "name": "Brown Dye"
+    },
+    {
+      "id": "pointed_dripstone",
+      "name": "Pointed Dripstone"
+    },
+    {
+      "id": "cinnabar",
+      "name": "Cinnabar"
+    },
+    {
+      "id": "acacia_planks",
+      "name": "Acacia Planks"
+    },
+    {
+      "id": "redstone_ore",
+      "name": "Redstone Ore"
+    },
+    {
+      "id": "oak_fence",
+      "name": "Oak Fence"
+    },
+    {
+      "id": "jungle_trapdoor",
+      "name": "Jungle Trapdoor"
+    },
+    {
+      "id": "diamond",
+      "name": "Diamond"
+    },
+    {
+      "id": "wet_sponge",
+      "name": "Wet Sponge"
+    },
+    {
+      "id": "composter",
+      "name": "Composter"
+    },
+    {
+      "id": "lime_candle",
+      "name": "Lime Candle"
+    },
+    {
+      "id": "gray_concrete_stairs",
+      "name": "Gray Concrete Stairs"
+    },
+    {
+      "id": "stone_axe",
+      "name": "Stone Axe"
+    },
+    {
+      "id": "allium",
+      "name": "Allium"
+    },
+    {
+      "id": "tube_coral_fan",
+      "name": "Tube Coral Fan"
+    },
+    {
+      "id": "pale_oak_door",
+      "name": "Pale Oak Door"
+    },
+    {
+      "id": "smooth_sandstone_slab",
+      "name": "Smooth Sandstone Slab"
+    },
+    {
+      "id": "dark_oak_fence",
+      "name": "Dark Oak Fence"
+    },
+    {
+      "id": "warped_fence_gate",
+      "name": "Warped Fence Gate"
+    },
+    {
+      "id": "cornflower",
+      "name": "Cornflower"
+    },
+    {
+      "id": "diamond_ore",
+      "name": "Diamond Ore"
+    },
+    {
+      "id": "rose_bush",
+      "name": "Rose Bush"
+    },
+    {
+      "id": "green_concrete",
+      "name": "Green Concrete"
+    },
+    {
+      "id": "cartography_table",
+      "name": "Cartography Table"
+    },
+    {
+      "id": "grindstone",
+      "name": "Grindstone"
+    },
+    {
+      "id": "smooth_sandstone_stairs",
+      "name": "Smooth Sandstone Stairs"
+    },
+    {
+      "id": "netherite_shovel",
+      "name": "Netherite Shovel"
+    },
+    {
+      "id": "kelp",
+      "name": "Kelp"
+    },
+    {
+      "id": "cyan_wool_slab",
+      "name": "Cyan Wool Slab"
+    },
+    {
+      "id": "echo_shard",
+      "name": "Echo Shard"
+    },
+    {
+      "id": "deepslate_tiles",
+      "name": "Deepslate Tiles"
+    },
+    {
+      "id": "exposed_cut_copper_stairs",
+      "name": "Exposed Cut Copper Stairs"
+    },
+    {
+      "id": "flint_and_steel",
+      "name": "Flint and Steel"
+    },
+    {
+      "id": "mud_brick_stairs",
+      "name": "Mud Brick Stairs"
+    },
+    {
+      "id": "ladder",
+      "name": "Ladder"
+    },
+    {
+      "id": "spore_blossom",
+      "name": "Spore Blossom"
+    },
+    {
+      "id": "quartz_bricks",
+      "name": "Quartz Bricks"
+    },
+    {
+      "id": "yellow_wool",
+      "name": "Yellow Wool"
+    },
+    {
+      "id": "crimson_slab",
+      "name": "Crimson Slab"
+    },
+    {
+      "id": "chainmail_chestplate",
+      "name": "Chainmail Chestplate"
+    },
+    {
+      "id": "crimson_trapdoor",
+      "name": "Crimson Trapdoor"
+    },
+    {
+      "id": "light_blue_concrete_powder",
+      "name": "Light Blue Concrete Powder"
+    },
+    {
+      "id": "tadpole_bucket",
+      "name": "Bucket of Tadpole"
+    },
+    {
+      "id": "red_concrete_stairs",
+      "name": "Red Concrete Stairs"
+    },
+    {
+      "id": "mossy_cobblestone",
+      "name": "Mossy Cobblestone"
+    },
+    {
+      "id": "honeycomb",
+      "name": "Honeycomb"
+    },
+    {
+      "id": "warm_ocean_ruins_map",
+      "name": "Warm Ocean Ruins Map"
+    },
+    {
+      "id": "weathered_copper_door",
+      "name": "Weathered Copper Door"
+    },
+    {
+      "id": "pale_oak_boat",
+      "name": "Pale Oak Boat"
+    },
+    {
+      "id": "weathered_copper_lantern",
+      "name": "Weathered Copper Lantern"
+    },
+    {
+      "id": "prismarine_bricks",
+      "name": "Prismarine Bricks"
+    },
+    {
+      "id": "end_stone_brick_slab",
+      "name": "End Stone Brick Slab"
+    },
+    {
+      "id": "polished_sulfur_slab",
+      "name": "Polished Sulfur Slab"
+    },
+    {
+      "id": "orange_stained_glass_pane",
+      "name": "Orange Stained Glass Pane"
+    },
+    {
+      "id": "painting",
+      "name": "Painting"
+    },
+    {
+      "id": "ice",
+      "name": "Ice"
+    },
+    {
+      "id": "oak_stairs",
+      "name": "Oak Stairs"
+    },
+    {
+      "id": "green_wool",
+      "name": "Green Wool"
+    },
+    {
+      "id": "lime_carpet",
+      "name": "Lime Carpet"
+    },
+    {
+      "id": "golden_sword",
+      "name": "Golden Sword"
+    },
+    {
+      "id": "music_disc_precipice",
+      "name": "Music Disc"
+    },
+    {
+      "id": "warped_planks",
+      "name": "Warped Planks"
+    },
+    {
+      "id": "pink_glazed_terracotta",
+      "name": "Pink Glazed Terracotta"
+    },
+    {
+      "id": "resin_brick_stairs",
+      "name": "Resin Brick Stairs"
+    },
+    {
+      "id": "purple_cushion",
+      "name": "Purple Cushion"
+    },
+    {
+      "id": "pumpkin_pie",
+      "name": "Pumpkin Pie"
+    },
+    {
+      "id": "dripstone_block",
+      "name": "Dripstone Block"
+    },
+    {
+      "id": "sulfur_brick_slab",
+      "name": "Sulfur Brick Slab"
+    },
+    {
+      "id": "chest_minecart",
+      "name": "Minecart with Chest"
+    },
+    {
+      "id": "waxed_weathered_copper",
+      "name": "Waxed Weathered Copper"
+    },
+    {
+      "id": "pink_concrete_powder",
+      "name": "Pink Concrete Powder"
+    },
+    {
+      "id": "light_gray_concrete_slab",
+      "name": "Light Gray Concrete Slab"
+    },
+    {
+      "id": "polished_basalt",
+      "name": "Polished Basalt"
+    },
+    {
+      "id": "poplar_wood",
+      "name": "Poplar Wood"
+    },
+    {
+      "id": "dead_horn_coral_fan",
+      "name": "Dead Horn Coral Fan"
+    },
+    {
+      "id": "crafting_table",
+      "name": "Crafting Table"
+    },
+    {
+      "id": "bamboo_chest_raft",
+      "name": "Bamboo Raft with Chest"
+    },
+    {
+      "id": "netherite_scrap",
+      "name": "Netherite Scrap"
+    },
+    {
+      "id": "copper_boots",
+      "name": "Copper Boots"
+    },
+    {
+      "id": "jungle_fence",
+      "name": "Jungle Fence"
+    },
+    {
+      "id": "prismarine_slab",
+      "name": "Prismarine Slab"
+    },
+    {
+      "id": "spruce_hanging_sign",
+      "name": "Spruce Hanging Sign"
+    },
+    {
+      "id": "music_disc_tears",
+      "name": "Music Disc"
+    },
+    {
+      "id": "purple_wool",
+      "name": "Purple Wool"
+    },
+    {
+      "id": "weathered_cut_copper_slab",
+      "name": "Weathered Cut Copper Slab"
+    },
+    {
+      "id": "gray_carpet",
+      "name": "Gray Carpet"
+    },
+    {
+      "id": "deepslate_iron_ore",
+      "name": "Deepslate Iron Ore"
+    },
+    {
+      "id": "chiseled_bookshelf",
+      "name": "Chiseled Bookshelf"
+    },
+    {
+      "id": "polished_deepslate_slab",
+      "name": "Polished Deepslate Slab"
+    },
+    {
+      "id": "dark_oak_pressure_plate",
+      "name": "Dark Oak Pressure Plate"
+    },
+    {
+      "id": "light_gray_harness",
+      "name": "Light Gray Harness"
+    },
+    {
+      "id": "copper_lantern",
+      "name": "Copper Lantern"
+    },
+    {
+      "id": "birch_fence_gate",
+      "name": "Birch Fence Gate"
+    },
+    {
+      "id": "music_disc_cat",
+      "name": "Music Disc"
+    },
+    {
+      "id": "lime_concrete_stairs",
+      "name": "Lime Concrete Stairs"
+    },
+    {
+      "id": "waxed_copper_bars",
+      "name": "Waxed Copper Bars"
+    },
+    {
+      "id": "spire_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "spider_eye",
+      "name": "Spider Eye"
+    },
+    {
+      "id": "polished_diorite",
+      "name": "Polished Diorite"
+    },
+    {
+      "id": "pink_concrete",
+      "name": "Pink Concrete"
+    },
+    {
+      "id": "deepslate_copper_ore",
+      "name": "Deepslate Copper Ore"
+    },
+    {
+      "id": "light_gray_carpet",
+      "name": "Light Gray Carpet"
+    },
+    {
+      "id": "brown_bed",
+      "name": "Brown Bed"
+    },
+    {
+      "id": "blue_wool_stairs",
+      "name": "Blue Wool Stairs"
+    },
+    {
+      "id": "copper_chain",
+      "name": "Copper Chain"
+    },
+    {
+      "id": "snowball",
+      "name": "Snowball"
+    },
+    {
+      "id": "raw_copper_block",
+      "name": "Block of Raw Copper"
+    },
+    {
+      "id": "cooked_rabbit",
+      "name": "Cooked Rabbit"
+    },
+    {
+      "id": "poplar_fence",
+      "name": "Poplar Fence"
+    },
+    {
+      "id": "black_concrete",
+      "name": "Black Concrete"
+    },
+    {
+      "id": "golden_dandelion",
+      "name": "Golden Dandelion"
+    },
+    {
+      "id": "nether_brick_stairs",
+      "name": "Nether Brick Stairs"
+    },
+    {
+      "id": "stripped_oak_log",
+      "name": "Stripped Oak Log"
+    },
+    {
+      "id": "plenty_pottery_sherd",
+      "name": "Plenty Pottery Sherd"
+    },
+    {
+      "id": "dead_brain_coral",
+      "name": "Dead Brain Coral"
+    },
+    {
+      "id": "diorite_wall",
+      "name": "Diorite Wall"
+    },
+    {
+      "id": "enchanting_table",
+      "name": "Enchanting Table"
+    },
+    {
+      "id": "blue_dye",
+      "name": "Blue Dye"
+    },
+    {
+      "id": "spruce_boat",
+      "name": "Spruce Boat"
+    },
+    {
+      "id": "dark_oak_chest_boat",
+      "name": "Dark Oak Boat with Chest"
+    },
+    {
+      "id": "oxidized_copper",
+      "name": "Oxidized Copper"
+    },
+    {
+      "id": "small_amethyst_bud",
+      "name": "Small Amethyst Bud"
+    },
+    {
+      "id": "pale_oak_button",
+      "name": "Pale Oak Button"
+    },
+    {
+      "id": "orange_concrete_powder",
+      "name": "Orange Concrete Powder"
+    },
+    {
+      "id": "waxed_copper_block",
+      "name": "Waxed Block of Copper"
+    },
+    {
+      "id": "spruce_chest_boat",
+      "name": "Spruce Boat with Chest"
+    },
+    {
+      "id": "red_bundle",
+      "name": "Red Bundle"
+    },
+    {
+      "id": "cut_copper_slab",
+      "name": "Cut Copper Slab"
+    },
+    {
+      "id": "polished_blackstone_bricks",
+      "name": "Polished Blackstone Bricks"
+    },
+    {
+      "id": "raiser_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "white_tulip",
+      "name": "White Tulip"
+    },
+    {
+      "id": "pink_stained_glass_pane",
+      "name": "Pink Stained Glass Pane"
+    },
+    {
+      "id": "polished_tuff_slab",
+      "name": "Polished Tuff Slab"
+    },
+    {
+      "id": "brown_wool",
+      "name": "Brown Wool"
+    },
+    {
+      "id": "prismarine",
+      "name": "Prismarine"
+    },
+    {
+      "id": "green_carpet",
+      "name": "Green Carpet"
+    },
+    {
+      "id": "crossbow",
+      "name": "Crossbow"
+    },
+    {
+      "id": "phantom_membrane",
+      "name": "Phantom Membrane"
+    },
+    {
+      "id": "golden_chestplate",
+      "name": "Golden Chestplate"
+    },
+    {
+      "id": "iron_sword",
+      "name": "Iron Sword"
+    },
+    {
+      "id": "disc_fragment_5",
+      "name": "Disc Fragment"
+    },
+    {
+      "id": "flower_pot",
+      "name": "Flower Pot"
+    },
+    {
+      "id": "birch_slab",
+      "name": "Birch Slab"
+    },
+    {
+      "id": "leather",
+      "name": "Leather"
+    },
+    {
+      "id": "shelter_pottery_sherd",
+      "name": "Shelter Pottery Sherd"
+    },
+    {
+      "id": "tipped_arrow",
+      "name": "Tipped Arrow"
+    },
+    {
+      "id": "smooth_red_sandstone_slab",
+      "name": "Smooth Red Sandstone Slab"
+    },
+    {
+      "id": "purple_terracotta",
+      "name": "Purple Terracotta"
+    },
+    {
+      "id": "sulfur_cube_bucket",
+      "name": "Bucket of Sulfur Cube"
+    },
+    {
+      "id": "iron_leggings",
+      "name": "Iron Leggings"
+    },
+    {
+      "id": "yellow_harness",
+      "name": "Yellow Harness"
+    },
+    {
+      "id": "cracked_polished_blackstone_bricks",
+      "name": "Cracked Polished Blackstone Bricks"
+    },
+    {
+      "id": "brewer_pottery_sherd",
+      "name": "Brewer Pottery Sherd"
+    },
+    {
+      "id": "acacia_log",
+      "name": "Acacia Log"
+    },
+    {
+      "id": "miner_pottery_sherd",
+      "name": "Miner Pottery Sherd"
+    },
+    {
+      "id": "blue_egg",
+      "name": "Blue Egg"
+    },
+    {
+      "id": "gray_concrete_powder",
+      "name": "Gray Concrete Powder"
+    },
+    {
+      "id": "activator_rail",
+      "name": "Activator Rail"
+    },
+    {
+      "id": "rib_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "woodland_mansion_map",
+      "name": "Woodland Mansion Map"
+    },
+    {
+      "id": "mangrove_slab",
+      "name": "Mangrove Slab"
+    },
+    {
+      "id": "light_gray_wool_stairs",
+      "name": "Light Gray Wool Stairs"
+    },
+    {
+      "id": "cherry_sign",
+      "name": "Cherry Sign"
+    },
+    {
+      "id": "cracked_deepslate_tiles",
+      "name": "Cracked Deepslate Tiles"
+    },
+    {
+      "id": "azalea",
+      "name": "Azalea"
+    },
+    {
+      "id": "blackstone_wall",
+      "name": "Blackstone Wall"
+    },
+    {
+      "id": "shelf_mushroom",
+      "name": "Shelf Mushroom"
+    },
+    {
+      "id": "yellow_concrete",
+      "name": "Yellow Concrete"
+    },
+    {
+      "id": "iron_horse_armor",
+      "name": "Iron Horse Armor"
+    },
+    {
+      "id": "oak_chest_boat",
+      "name": "Oak Boat with Chest"
+    },
+    {
+      "id": "lime_cushion",
+      "name": "Lime Cushion"
+    },
+    {
+      "id": "red_mushroom",
+      "name": "Red Mushroom"
+    },
+    {
+      "id": "brown_concrete_slab",
+      "name": "Brown Concrete Slab"
+    },
+    {
+      "id": "wooden_spear",
+      "name": "Wooden Spear"
+    },
+    {
+      "id": "crimson_fence_gate",
+      "name": "Crimson Fence Gate"
+    },
+    {
+      "id": "ward_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "light_blue_concrete",
+      "name": "Light Blue Concrete"
+    },
+    {
+      "id": "exposed_copper_trapdoor",
+      "name": "Exposed Copper Trapdoor"
+    },
+    {
+      "id": "resin_block",
+      "name": "Block of Resin"
+    },
+    {
+      "id": "orange_wool_stairs",
+      "name": "Orange Wool Stairs"
+    },
+    {
+      "id": "bubble_coral",
+      "name": "Bubble Coral"
+    },
+    {
+      "id": "exposed_cut_copper",
+      "name": "Exposed Cut Copper"
+    },
+    {
+      "id": "cyan_bed",
+      "name": "Cyan Bed"
+    },
+    {
+      "id": "brown_concrete",
+      "name": "Brown Concrete"
+    },
+    {
+      "id": "waxed_oxidized_copper_bars",
+      "name": "Waxed Oxidized Copper Bars"
+    },
+    {
+      "id": "waxed_weathered_copper_bars",
+      "name": "Waxed Weathered Copper Bars"
+    },
+    {
+      "id": "quartz_pillar",
+      "name": "Quartz Pillar"
+    },
+    {
+      "id": "brown_cushion",
+      "name": "Brown Cushion"
+    },
+    {
+      "id": "diorite_stairs",
+      "name": "Diorite Stairs"
+    },
+    {
+      "id": "soul_campfire",
+      "name": "Soul Campfire"
+    },
+    {
+      "id": "stone_brick_wall",
+      "name": "Stone Brick Wall"
+    },
+    {
+      "id": "dragon_egg",
+      "name": "Dragon Egg"
+    },
+    {
+      "id": "dead_horn_coral_block",
+      "name": "Dead Horn Coral Block"
+    },
+    {
+      "id": "resin_bricks",
+      "name": "Resin Bricks"
+    },
+    {
+      "id": "diamond_pickaxe",
+      "name": "Diamond Pickaxe"
+    },
+    {
+      "id": "enchanted_book",
+      "name": "Enchanted Book"
+    },
+    {
+      "id": "magenta_bundle",
+      "name": "Magenta Bundle"
+    },
+    {
+      "id": "copper_grate",
+      "name": "Copper Grate"
+    },
+    {
+      "id": "bamboo_stairs",
+      "name": "Bamboo Stairs"
+    },
+    {
+      "id": "dead_fire_coral_block",
+      "name": "Dead Fire Coral Block"
+    },
+    {
+      "id": "light_gray_stained_glass_pane",
+      "name": "Light Gray Stained Glass Pane"
+    },
+    {
+      "id": "copper_spear",
+      "name": "Copper Spear"
+    },
+    {
+      "id": "netherite_sword",
+      "name": "Netherite Sword"
+    },
+    {
+      "id": "jungle_hanging_sign",
+      "name": "Jungle Hanging Sign"
+    },
+    {
+      "id": "snowy_village_map",
+      "name": "Snowy Village Map"
+    },
+    {
+      "id": "waxed_chiseled_copper",
+      "name": "Waxed Chiseled Copper"
+    },
+    {
+      "id": "jungle_sign",
+      "name": "Jungle Sign"
+    },
+    {
+      "id": "polished_andesite_slab",
+      "name": "Polished Andesite Slab"
+    },
+    {
+      "id": "waxed_weathered_copper_trapdoor",
+      "name": "Waxed Weathered Copper Trapdoor"
+    },
+    {
+      "id": "waxed_oxidized_chiseled_copper",
+      "name": "Waxed Oxidized Chiseled Copper"
+    },
+    {
+      "id": "lingering_potion",
+      "name": "Lingering Potion"
+    },
+    {
+      "id": "jungle_chest_boat",
+      "name": "Jungle Boat with Chest"
+    },
+    {
+      "id": "oxidized_cut_copper",
+      "name": "Oxidized Cut Copper"
+    },
+    {
+      "id": "buried_mineshaft_map",
+      "name": "Buried Mineshaft Map"
+    },
+    {
+      "id": "yellow_dye",
+      "name": "Yellow Dye"
+    },
+    {
+      "id": "melon_seeds",
+      "name": "Melon Seeds"
+    },
+    {
+      "id": "salmon_bucket",
+      "name": "Bucket of Salmon"
+    },
+    {
+      "id": "resin_clump",
+      "name": "Resin Clump"
+    },
+    {
+      "id": "glistering_melon_slice",
+      "name": "Glistering Melon Slice"
+    },
+    {
+      "id": "netherite_axe",
+      "name": "Netherite Axe"
+    },
+    {
+      "id": "purple_wool_slab",
+      "name": "Purple Wool Slab"
+    },
+    {
+      "id": "waxed_copper_trapdoor",
+      "name": "Waxed Copper Trapdoor"
+    },
+    {
+      "id": "bee_nest",
+      "name": "Bee Nest"
+    },
+    {
+      "id": "dark_prismarine_stairs",
+      "name": "Dark Prismarine Stairs"
+    },
+    {
+      "id": "waxed_weathered_chiseled_copper",
+      "name": "Waxed Weathered Chiseled Copper"
+    },
+    {
+      "id": "vex_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "jungle_pyramid_map",
+      "name": "Jungle Pyramid Map"
+    },
+    {
+      "id": "waxed_oxidized_copper_trapdoor",
+      "name": "Waxed Oxidized Copper Trapdoor"
+    },
+    {
+      "id": "nautilus_shell",
+      "name": "Nautilus Shell"
+    },
+    {
+      "id": "elytra",
+      "name": "Elytra"
+    },
+    {
+      "id": "polished_sulfur_wall",
+      "name": "Polished Sulfur Wall"
+    },
+    {
+      "id": "raw_iron",
+      "name": "Raw Iron"
+    },
+    {
+      "id": "end_stone_brick_wall",
+      "name": "End Stone Brick Wall"
+    },
+    {
+      "id": "charcoal",
+      "name": "Charcoal"
+    },
+    {
+      "id": "hay_block",
+      "name": "Hay Bale"
+    },
+    {
+      "id": "crimson_stairs",
+      "name": "Crimson Stairs"
+    },
+    {
+      "id": "weathered_cut_copper_stairs",
+      "name": "Weathered Cut Copper Stairs"
+    },
+    {
+      "id": "stripped_acacia_log",
+      "name": "Stripped Acacia Log"
+    },
+    {
+      "id": "waxed_exposed_copper_chain",
+      "name": "Waxed Exposed Copper Chain"
+    },
+    {
+      "id": "lime_concrete_powder",
+      "name": "Lime Concrete Powder"
+    },
+    {
+      "id": "dried_ghast",
+      "name": "Dried Ghast"
+    },
+    {
+      "id": "cherry_wood",
+      "name": "Cherry Wood"
+    },
+    {
+      "id": "cyan_stained_glass_pane",
+      "name": "Cyan Stained Glass Pane"
+    },
+    {
+      "id": "light_blue_stained_glass",
+      "name": "Light Blue Stained Glass"
+    },
+    {
+      "id": "waxed_oxidized_lightning_rod",
+      "name": "Waxed Oxidized Lightning Rod"
+    },
+    {
+      "id": "pink_concrete_slab",
+      "name": "Pink Concrete Slab"
+    },
+    {
+      "id": "copper_ingot",
+      "name": "Copper Ingot"
+    },
+    {
+      "id": "copper_bulb",
+      "name": "Copper Bulb"
+    },
+    {
+      "id": "pink_harness",
+      "name": "Pink Harness"
+    },
+    {
+      "id": "copper_shovel",
+      "name": "Copper Shovel"
+    },
+    {
+      "id": "torchflower_seeds",
+      "name": "Torchflower Seeds"
+    },
+    {
+      "id": "prismarine_wall",
+      "name": "Prismarine Wall"
+    },
+    {
+      "id": "stripped_spruce_wood",
+      "name": "Stripped Spruce Wood"
+    },
+    {
+      "id": "brown_egg",
+      "name": "Brown Egg"
+    },
+    {
+      "id": "gray_cushion",
+      "name": "Gray Cushion"
+    },
+    {
+      "id": "chiseled_tuff_bricks",
+      "name": "Chiseled Tuff Bricks"
+    },
+    {
+      "id": "jungle_leaves",
+      "name": "Jungle Leaves"
+    },
+    {
+      "id": "saddle",
+      "name": "Saddle"
+    },
+    {
+      "id": "flowering_azalea_leaves",
+      "name": "Flowering Azalea Leaves"
+    },
+    {
+      "id": "pale_oak_fence",
+      "name": "Pale Oak Fence"
+    },
+    {
+      "id": "sulfur_brick_wall",
+      "name": "Sulfur Brick Wall"
+    },
+    {
+      "id": "snow",
+      "name": "Snow"
+    },
+    {
+      "id": "spruce_leaves",
+      "name": "Spruce Leaves"
+    },
+    {
+      "id": "deepslate_emerald_ore",
+      "name": "Deepslate Emerald Ore"
+    },
+    {
+      "id": "poplar_stairs",
+      "name": "Poplar Stairs"
+    },
+    {
+      "id": "guster_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "cake",
+      "name": "Cake"
+    },
+    {
+      "id": "friend_pottery_sherd",
+      "name": "Friend Pottery Sherd"
+    },
+    {
+      "id": "turtle_egg",
+      "name": "Turtle Egg"
+    },
+    {
+      "id": "black_bundle",
+      "name": "Black Bundle"
+    },
+    {
+      "id": "yellow_bed",
+      "name": "Yellow Bed"
+    },
+    {
+      "id": "green_candle",
+      "name": "Green Candle"
+    },
+    {
+      "id": "netherite_pickaxe",
+      "name": "Netherite Pickaxe"
+    },
+    {
+      "id": "mangrove_pressure_plate",
+      "name": "Mangrove Pressure Plate"
+    },
+    {
+      "id": "iron_shovel",
+      "name": "Iron Shovel"
+    },
+    {
+      "id": "chainmail_leggings",
+      "name": "Chainmail Leggings"
+    },
+    {
+      "id": "pale_moss_carpet",
+      "name": "Pale Moss Carpet"
+    },
+    {
+      "id": "poplar_pressure_plate",
+      "name": "Poplar Pressure Plate"
+    },
+    {
+      "id": "exposed_chiseled_copper",
+      "name": "Exposed Chiseled Copper"
+    },
+    {
+      "id": "light_blue_concrete_stairs",
+      "name": "Light Blue Concrete Stairs"
+    },
+    {
+      "id": "rabbit_hide",
+      "name": "Rabbit Hide"
+    },
+    {
+      "id": "birch_fence",
+      "name": "Birch Fence"
+    },
+    {
+      "id": "brain_coral_block",
+      "name": "Brain Coral Block"
+    },
+    {
+      "id": "red_concrete_powder",
+      "name": "Red Concrete Powder"
+    },
+    {
+      "id": "dead_bush",
+      "name": "Dead Bush"
+    },
+    {
+      "id": "fermented_spider_eye",
+      "name": "Fermented Spider Eye"
+    },
+    {
+      "id": "ender_pearl",
+      "name": "Ender Pearl"
+    },
+    {
+      "id": "leaf_litter",
+      "name": "Leaf Litter"
+    },
+    {
+      "id": "jungle_wood",
+      "name": "Jungle Wood"
+    },
+    {
+      "id": "wind_charge",
+      "name": "Wind Charge"
+    },
+    {
+      "id": "vine",
+      "name": "Vines"
+    },
+    {
+      "id": "polished_deepslate_wall",
+      "name": "Polished Deepslate Wall"
+    },
+    {
+      "id": "music_disc_pigstep",
+      "name": "Music Disc"
+    },
+    {
+      "id": "pink_wool_stairs",
+      "name": "Pink Wool Stairs"
+    },
+    {
+      "id": "blue_glazed_terracotta",
+      "name": "Blue Glazed Terracotta"
+    },
+    {
+      "id": "crimson_roots",
+      "name": "Crimson Roots"
+    },
+    {
+      "id": "yellow_bundle",
+      "name": "Yellow Bundle"
+    },
+    {
+      "id": "dark_oak_button",
+      "name": "Dark Oak Button"
+    },
+    {
+      "id": "smooth_red_sandstone_stairs",
+      "name": "Smooth Red Sandstone Stairs"
+    },
+    {
+      "id": "glass_pane",
+      "name": "Glass Pane"
+    },
+    {
+      "id": "ocean_monument_map",
+      "name": "Ocean Monument Map"
+    },
+    {
+      "id": "exposed_copper_door",
+      "name": "Exposed Copper Door"
+    },
+    {
+      "id": "potato",
+      "name": "Potato"
+    },
+    {
+      "id": "cherry_stairs",
+      "name": "Cherry Stairs"
+    },
+    {
+      "id": "wild_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "sulfur_stairs",
+      "name": "Sulfur Stairs"
+    },
+    {
+      "id": "white_cushion",
+      "name": "White Cushion"
+    },
+    {
+      "id": "dead_brain_coral_block",
+      "name": "Dead Brain Coral Block"
+    },
+    {
+      "id": "firework_star",
+      "name": "Firework Star"
+    },
+    {
+      "id": "sulfur_brick_stairs",
+      "name": "Sulfur Brick Stairs"
+    },
+    {
+      "id": "pink_concrete_stairs",
+      "name": "Pink Concrete Stairs"
+    },
+    {
+      "id": "leather_leggings",
+      "name": "Leather Pants"
+    },
+    {
+      "id": "cod_bucket",
+      "name": "Bucket of Cod"
+    },
+    {
+      "id": "pufferfish",
+      "name": "Pufferfish"
+    },
+    {
+      "id": "sandstone",
+      "name": "Sandstone"
+    },
+    {
+      "id": "netherite_hoe",
+      "name": "Netherite Hoe"
+    },
+    {
+      "id": "diorite_slab",
+      "name": "Diorite Slab"
+    },
+    {
+      "id": "cyan_dye",
+      "name": "Cyan Dye"
+    },
+    {
+      "id": "nether_star",
+      "name": "Nether Star"
+    },
+    {
+      "id": "spruce_sign",
+      "name": "Spruce Sign"
+    },
+    {
+      "id": "yellow_wool_slab",
+      "name": "Yellow Wool Slab"
+    },
+    {
+      "id": "poplar_door",
+      "name": "Poplar Door"
+    },
+    {
+      "id": "raw_copper",
+      "name": "Raw Copper"
+    },
+    {
+      "id": "light_blue_dye",
+      "name": "Light Blue Dye"
+    },
+    {
+      "id": "cyan_concrete_slab",
+      "name": "Cyan Concrete Slab"
+    },
+    {
+      "id": "beacon",
+      "name": "Beacon"
+    },
+    {
+      "id": "orange_harness",
+      "name": "Orange Harness"
+    },
+    {
+      "id": "brown_mushroom_block",
+      "name": "Brown Mushroom Block"
+    },
+    {
+      "id": "bricks",
+      "name": "Bricks"
+    },
+    {
+      "id": "brewing_stand",
+      "name": "Brewing Stand"
+    },
+    {
+      "id": "magenta_candle",
+      "name": "Magenta Candle"
+    },
+    {
+      "id": "deepslate_tile_stairs",
+      "name": "Deepslate Tile Stairs"
+    },
+    {
+      "id": "black_harness",
+      "name": "Black Harness"
+    },
+    {
+      "id": "lime_wool_slab",
+      "name": "Lime Wool Slab"
+    },
+    {
+      "id": "furnace",
+      "name": "Furnace"
+    },
+    {
+      "id": "bordure_indented_banner_pattern",
+      "name": "Bordure Indented Banner Pattern"
+    },
+    {
+      "id": "waxed_oxidized_copper_chain",
+      "name": "Waxed Oxidized Copper Chain"
+    },
+    {
+      "id": "dirt",
+      "name": "Dirt"
+    },
+    {
+      "id": "cobbled_deepslate_wall",
+      "name": "Cobbled Deepslate Wall"
+    },
+    {
+      "id": "mangrove_stairs",
+      "name": "Mangrove Stairs"
+    },
+    {
+      "id": "copper_helmet",
+      "name": "Copper Helmet"
+    },
+    {
+      "id": "dark_oak_sapling",
+      "name": "Dark Oak Sapling"
+    },
+    {
+      "id": "smooth_stone",
+      "name": "Smooth Stone"
+    },
+    {
+      "id": "cobbled_deepslate",
+      "name": "Cobbled Deepslate"
+    },
+    {
+      "id": "acacia_stairs",
+      "name": "Acacia Stairs"
+    },
+    {
+      "id": "bread",
+      "name": "Bread"
+    },
+    {
+      "id": "dead_tube_coral",
+      "name": "Dead Tube Coral"
+    },
+    {
+      "id": "emerald_block",
+      "name": "Block of Emerald"
+    },
+    {
+      "id": "archer_pottery_sherd",
+      "name": "Archer Pottery Sherd"
+    },
+    {
+      "id": "mushroom_stem",
+      "name": "Mushroom Stem"
+    },
+    {
+      "id": "polished_deepslate_stairs",
+      "name": "Polished Deepslate Stairs"
+    },
+    {
+      "id": "white_glazed_terracotta",
+      "name": "White Glazed Terracotta"
+    },
+    {
+      "id": "chiseled_sulfur",
+      "name": "Chiseled Sulfur"
+    },
+    {
+      "id": "snow_block",
+      "name": "Snow Block"
+    },
+    {
+      "id": "magenta_concrete_stairs",
+      "name": "Magenta Concrete Stairs"
+    },
+    {
+      "id": "red_nether_brick_wall",
+      "name": "Red Nether Brick Wall"
+    },
+    {
+      "id": "polished_cinnabar",
+      "name": "Polished Cinnabar"
+    },
+    {
+      "id": "light_blue_glazed_terracotta",
+      "name": "Light Blue Glazed Terracotta"
+    },
+    {
+      "id": "quartz_block",
+      "name": "Block of Quartz"
+    },
+    {
+      "id": "copper_door",
+      "name": "Copper Door"
+    },
+    {
+      "id": "pale_oak_shelf",
+      "name": "Pale Oak Shelf"
+    },
+    {
+      "id": "music_disc_stal",
+      "name": "Music Disc"
+    },
+    {
+      "id": "music_disc_relic",
+      "name": "Music Disc"
+    },
+    {
+      "id": "raw_gold",
+      "name": "Raw Gold"
+    },
+    {
+      "id": "birch_log",
+      "name": "Birch Log"
+    },
+    {
+      "id": "light_blue_harness",
+      "name": "Light Blue Harness"
+    },
+    {
+      "id": "blue_orchid",
+      "name": "Blue Orchid"
+    },
+    {
+      "id": "feather",
+      "name": "Feather"
+    },
+    {
+      "id": "oak_log",
+      "name": "Oak Log"
+    },
+    {
+      "id": "white_wool_slab",
+      "name": "White Wool Slab"
+    },
+    {
+      "id": "warped_hanging_sign",
+      "name": "Warped Hanging Sign"
+    },
+    {
+      "id": "birch_leaves",
+      "name": "Birch Leaves"
+    },
+    {
+      "id": "dragon_breath",
+      "name": "Dragon's Breath"
+    },
+    {
+      "id": "tall_dry_grass",
+      "name": "Tall Dry Grass"
+    },
+    {
+      "id": "waxed_exposed_copper_bars",
+      "name": "Waxed Exposed Copper Bars"
+    },
+    {
+      "id": "waxed_exposed_copper_trapdoor",
+      "name": "Waxed Exposed Copper Trapdoor"
+    },
+    {
+      "id": "coal_block",
+      "name": "Block of Coal"
+    },
+    {
+      "id": "open_eyeblossom",
+      "name": "Open Eyeblossom"
+    },
+    {
+      "id": "birch_shelf",
+      "name": "Birch Shelf"
+    },
+    {
+      "id": "red_candle",
+      "name": "Red Candle"
+    },
+    {
+      "id": "hopper",
+      "name": "Hopper"
+    },
+    {
+      "id": "white_bed",
+      "name": "White Bed"
+    },
+    {
+      "id": "yellow_stained_glass",
+      "name": "Yellow Stained Glass"
+    },
+    {
+      "id": "calcite",
+      "name": "Calcite"
+    },
+    {
+      "id": "black_carpet",
+      "name": "Black Carpet"
+    },
+    {
+      "id": "prismarine_shard",
+      "name": "Prismarine Shard"
+    },
+    {
+      "id": "iron_helmet",
+      "name": "Iron Helmet"
+    },
+    {
+      "id": "red_stained_glass_pane",
+      "name": "Red Stained Glass Pane"
+    },
+    {
+      "id": "red_harness",
+      "name": "Red Harness"
+    },
+    {
+      "id": "pale_oak_sign",
+      "name": "Pale Oak Sign"
+    },
+    {
+      "id": "oxidized_cut_copper_stairs",
+      "name": "Oxidized Cut Copper Stairs"
+    },
+    {
+      "id": "lectern",
+      "name": "Lectern"
+    },
+    {
+      "id": "purpur_stairs",
+      "name": "Purpur Stairs"
+    },
+    {
+      "id": "oxidized_chiseled_copper",
+      "name": "Oxidized Chiseled Copper"
+    },
+    {
+      "id": "blue_wool_slab",
+      "name": "Blue Wool Slab"
+    },
+    {
+      "id": "lime_wool_stairs",
+      "name": "Lime Wool Stairs"
+    },
+    {
+      "id": "bow",
+      "name": "Bow"
+    },
+    {
+      "id": "lime_stained_glass",
+      "name": "Lime Stained Glass"
+    },
+    {
+      "id": "pink_wool",
+      "name": "Pink Wool"
+    },
+    {
+      "id": "mangrove_fence_gate",
+      "name": "Mangrove Fence Gate"
+    },
+    {
+      "id": "smooth_quartz",
+      "name": "Smooth Quartz Block"
+    },
+    {
+      "id": "redstone",
+      "name": "Redstone Dust"
+    },
+    {
+      "id": "white_concrete_stairs",
+      "name": "White Concrete Stairs"
+    },
+    {
+      "id": "cyan_wool_stairs",
+      "name": "Cyan Wool Stairs"
+    },
+    {
+      "id": "tropical_fish_bucket",
+      "name": "Bucket of Tropical Fish"
+    },
+    {
+      "id": "exposed_copper_chain",
+      "name": "Exposed Copper Chain"
+    },
+    {
+      "id": "yellow_carpet",
+      "name": "Yellow Carpet"
+    },
+    {
+      "id": "golden_nautilus_armor",
+      "name": "Golden Nautilus Armor"
+    },
+    {
+      "id": "mossy_cobblestone_stairs",
+      "name": "Mossy Cobblestone Stairs"
+    },
+    {
+      "id": "light_blue_stained_glass_pane",
+      "name": "Light Blue Stained Glass Pane"
+    },
+    {
+      "id": "poplar_trapdoor",
+      "name": "Poplar Trapdoor"
+    },
+    {
+      "id": "carrot_on_a_stick",
+      "name": "Carrot on a Stick"
+    },
+    {
+      "id": "green_stained_glass_pane",
+      "name": "Green Stained Glass Pane"
+    },
+    {
+      "id": "andesite_slab",
+      "name": "Andesite Slab"
+    },
+    {
+      "id": "ghast_tear",
+      "name": "Ghast Tear"
+    },
+    {
+      "id": "light_gray_concrete_stairs",
+      "name": "Light Gray Concrete Stairs"
+    },
+    {
+      "id": "exposed_copper_bulb",
+      "name": "Exposed Copper Bulb"
+    },
+    {
+      "id": "oxidized_copper_trapdoor",
+      "name": "Oxidized Copper Trapdoor"
+    },
+    {
+      "id": "polished_diorite_stairs",
+      "name": "Polished Diorite Stairs"
+    },
+    {
+      "id": "tube_coral_block",
+      "name": "Tube Coral Block"
+    },
+    {
+      "id": "granite",
+      "name": "Granite"
+    },
+    {
+      "id": "blue_concrete_powder",
+      "name": "Blue Concrete Powder"
+    },
+    {
+      "id": "quartz",
+      "name": "Nether Quartz"
+    },
+    {
+      "id": "iron_pickaxe",
+      "name": "Iron Pickaxe"
+    },
+    {
+      "id": "skull_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "mojang_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "pale_oak_hanging_sign",
+      "name": "Pale Oak Hanging Sign"
+    },
+    {
+      "id": "music_disc_lava_chicken",
+      "name": "Music Disc"
+    },
+    {
+      "id": "tinted_glass",
+      "name": "Tinted Glass"
+    },
+    {
+      "id": "buried_trial_chambers_map",
+      "name": "Buried Trial Chambers Map"
+    },
+    {
+      "id": "copper_pickaxe",
+      "name": "Copper Pickaxe"
+    },
+    {
+      "id": "black_concrete_stairs",
+      "name": "Black Concrete Stairs"
+    },
+    {
+      "id": "red_carpet",
+      "name": "Red Carpet"
+    },
+    {
+      "id": "spectral_arrow",
+      "name": "Spectral Arrow"
+    },
+    {
+      "id": "mangrove_trapdoor",
+      "name": "Mangrove Trapdoor"
+    },
+    {
+      "id": "torch",
+      "name": "Torch"
+    },
+    {
+      "id": "exposed_copper_lantern",
+      "name": "Exposed Copper Lantern"
+    },
+    {
+      "id": "stripped_cherry_wood",
+      "name": "Stripped Cherry Wood"
+    },
+    {
+      "id": "green_bundle",
+      "name": "Green Bundle"
+    },
+    {
+      "id": "beetroot",
+      "name": "Beetroot"
+    },
+    {
+      "id": "birch_hanging_sign",
+      "name": "Birch Hanging Sign"
+    },
+    {
+      "id": "prize_pottery_sherd",
+      "name": "Prize Pottery Sherd"
+    },
+    {
+      "id": "black_candle",
+      "name": "Black Candle"
+    },
+    {
+      "id": "silence_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "green_concrete_powder",
+      "name": "Green Concrete Powder"
+    },
+    {
+      "id": "pale_oak_fence_gate",
+      "name": "Pale Oak Fence Gate"
+    },
+    {
+      "id": "dead_fire_coral_fan",
+      "name": "Dead Fire Coral Fan"
+    },
+    {
+      "id": "cinnabar_brick_stairs",
+      "name": "Cinnabar Brick Stairs"
+    },
+    {
+      "id": "weathered_copper_chain",
+      "name": "Weathered Copper Chain"
+    },
+    {
+      "id": "warped_roots",
+      "name": "Warped Roots"
+    },
+    {
+      "id": "gold_ingot",
+      "name": "Gold Ingot"
+    },
+    {
+      "id": "deepslate_tile_wall",
+      "name": "Deepslate Tile Wall"
+    },
+    {
+      "id": "gray_concrete_slab",
+      "name": "Gray Concrete Slab"
+    },
+    {
+      "id": "mossy_stone_brick_wall",
+      "name": "Mossy Stone Brick Wall"
+    },
+    {
+      "id": "polished_blackstone_brick_wall",
+      "name": "Polished Blackstone Brick Wall"
+    },
+    {
+      "id": "nether_quartz_ore",
+      "name": "Nether Quartz Ore"
+    },
+    {
+      "id": "oxidized_copper_bars",
+      "name": "Oxidized Copper Bars"
+    },
+    {
+      "id": "birch_trapdoor",
+      "name": "Birch Trapdoor"
+    },
+    {
+      "id": "red_sandstone_stairs",
+      "name": "Red Sandstone Stairs"
+    },
+    {
+      "id": "leather_horse_armor",
+      "name": "Leather Horse Armor"
+    },
+    {
+      "id": "white_wool",
+      "name": "White Wool"
+    },
+    {
+      "id": "purple_concrete",
+      "name": "Purple Concrete"
+    },
+    {
+      "id": "music_disc_ward",
+      "name": "Music Disc"
+    },
+    {
+      "id": "spruce_wood",
+      "name": "Spruce Wood"
+    },
+    {
+      "id": "red_concrete_slab",
+      "name": "Red Concrete Slab"
+    },
+    {
+      "id": "detector_rail",
+      "name": "Detector Rail"
+    },
+    {
+      "id": "yellow_candle",
+      "name": "Yellow Candle"
+    },
+    {
+      "id": "acacia_chest_boat",
+      "name": "Acacia Boat with Chest"
+    },
+    {
+      "id": "light_blue_bed",
+      "name": "Light Blue Bed"
+    },
+    {
+      "id": "stonecutter",
+      "name": "Stonecutter"
+    },
+    {
+      "id": "cyan_terracotta",
+      "name": "Cyan Terracotta"
+    },
+    {
+      "id": "waxed_exposed_chiseled_copper",
+      "name": "Waxed Exposed Chiseled Copper"
+    },
+    {
+      "id": "bone",
+      "name": "Bone"
+    },
+    {
+      "id": "magenta_wool",
+      "name": "Magenta Wool"
+    },
+    {
+      "id": "quartz_slab",
+      "name": "Quartz Slab"
+    },
+    {
+      "id": "lime_terracotta",
+      "name": "Lime Terracotta"
+    },
+    {
+      "id": "golden_apple",
+      "name": "Golden Apple"
+    },
+    {
+      "id": "amethyst_cluster",
+      "name": "Amethyst Cluster"
+    },
+    {
+      "id": "iron_trapdoor",
+      "name": "Iron Trapdoor"
+    },
+    {
+      "id": "polished_diorite_slab",
+      "name": "Polished Diorite Slab"
+    },
+    {
+      "id": "water_bucket",
+      "name": "Water Bucket"
+    },
+    {
+      "id": "light_blue_wool",
+      "name": "Light Blue Wool"
+    },
+    {
+      "id": "white_stained_glass",
+      "name": "White Stained Glass"
+    },
+    {
+      "id": "yellow_poplar_leaves",
+      "name": "Yellow Poplar Leaves"
+    },
+    {
+      "id": "tube_coral",
+      "name": "Tube Coral"
+    },
+    {
+      "id": "magenta_carpet",
+      "name": "Magenta Carpet"
+    },
+    {
+      "id": "polished_sulfur",
+      "name": "Polished Sulfur"
+    },
+    {
+      "id": "daylight_detector",
+      "name": "Daylight Detector"
+    },
+    {
+      "id": "pale_oak_wood",
+      "name": "Pale Oak Wood"
+    },
+    {
+      "id": "waxed_cut_copper_stairs",
+      "name": "Waxed Cut Copper Stairs"
+    },
+    {
+      "id": "sculk",
+      "name": "Sculk"
+    },
+    {
+      "id": "pink_tulip",
+      "name": "Pink Tulip"
+    },
+    {
+      "id": "cut_red_sandstone_slab",
+      "name": "Cut Red Sandstone Slab"
+    },
+    {
+      "id": "rail",
+      "name": "Rail"
+    },
+    {
+      "id": "sheaf_pottery_sherd",
+      "name": "Sheaf Pottery Sherd"
+    },
+    {
+      "id": "turtle_scute",
+      "name": "Turtle Scute"
+    },
+    {
+      "id": "wolf_armor",
+      "name": "Wolf Armor"
+    },
+    {
+      "id": "stripped_jungle_wood",
+      "name": "Stripped Jungle Wood"
+    },
+    {
+      "id": "stone_spear",
+      "name": "Stone Spear"
+    },
+    {
+      "id": "red_wool_slab",
+      "name": "Red Wool Slab"
+    },
+    {
+      "id": "flower_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "white_dye",
+      "name": "White Dye"
+    },
+    {
+      "id": "oak_planks",
+      "name": "Oak Planks"
+    },
+    {
+      "id": "resin_brick_slab",
+      "name": "Resin Brick Slab"
+    },
+    {
+      "id": "diamond_boots",
+      "name": "Diamond Boots"
+    },
+    {
+      "id": "warped_stairs",
+      "name": "Warped Stairs"
+    },
+    {
+      "id": "cracked_stone_bricks",
+      "name": "Cracked Stone Bricks"
+    },
+    {
+      "id": "stone_bricks",
+      "name": "Stone Bricks"
+    },
+    {
+      "id": "netherite_nautilus_armor",
+      "name": "Netherite Nautilus Armor"
+    },
+    {
+      "id": "copper_torch",
+      "name": "Copper Torch"
+    },
+    {
+      "id": "exposed_copper",
+      "name": "Exposed Copper"
+    },
+    {
+      "id": "orange_tulip",
+      "name": "Orange Tulip"
+    },
+    {
+      "id": "mud_brick_slab",
+      "name": "Mud Brick Slab"
+    },
+    {
+      "id": "heartbreak_pottery_sherd",
+      "name": "Heartbreak Pottery Sherd"
+    },
+    {
+      "id": "bamboo_raft",
+      "name": "Bamboo Raft"
+    },
+    {
+      "id": "poplar_boat",
+      "name": "Poplar Boat"
+    },
+    {
+      "id": "tripwire_hook",
+      "name": "Tripwire Hook"
+    },
+    {
+      "id": "polished_sulfur_stairs",
+      "name": "Polished Sulfur Stairs"
+    },
+    {
+      "id": "oak_slab",
+      "name": "Oak Slab"
+    },
+    {
+      "id": "leather_boots",
+      "name": "Leather Boots"
+    },
+    {
+      "id": "redstone_torch",
+      "name": "Redstone Torch"
+    },
+    {
+      "id": "stripped_crimson_hyphae",
+      "name": "Stripped Crimson Hyphae"
+    },
+    {
+      "id": "weathered_copper_bulb",
+      "name": "Weathered Copper Bulb"
+    },
+    {
+      "id": "splash_potion",
+      "name": "Splash Potion"
+    },
+    {
+      "id": "cobbled_deepslate_slab",
+      "name": "Cobbled Deepslate Slab"
+    },
+    {
+      "id": "red_concrete",
+      "name": "Red Concrete"
+    },
+    {
+      "id": "sea_pickle",
+      "name": "Sea Pickle"
+    },
+    {
+      "id": "waxed_exposed_cut_copper",
+      "name": "Waxed Exposed Cut Copper"
+    },
+    {
+      "id": "magenta_wool_stairs",
+      "name": "Magenta Wool Stairs"
+    },
+    {
+      "id": "glowstone",
+      "name": "Glowstone"
+    },
+    {
+      "id": "orange_concrete_slab",
+      "name": "Orange Concrete Slab"
+    },
+    {
+      "id": "weathered_copper_grate",
+      "name": "Weathered Copper Grate"
+    },
+    {
+      "id": "poplar_chest_boat",
+      "name": "Poplar Boat with Chest"
+    },
+    {
+      "id": "lily_pad",
+      "name": "Lily Pad"
+    },
+    {
+      "id": "cobblestone_stairs",
+      "name": "Cobblestone Stairs"
+    },
+    {
+      "id": "coal",
+      "name": "Coal"
+    },
+    {
+      "id": "light_gray_wool_slab",
+      "name": "Light Gray Wool Slab"
+    },
+    {
+      "id": "suspicious_stew",
+      "name": "Suspicious Stew"
+    },
+    {
+      "id": "bamboo_planks",
+      "name": "Bamboo Planks"
+    },
+    {
+      "id": "magenta_cushion",
+      "name": "Magenta Cushion"
+    },
+    {
+      "id": "red_nether_brick_slab",
+      "name": "Red Nether Brick Slab"
+    },
+    {
+      "id": "cherry_door",
+      "name": "Cherry Door"
+    },
+    {
+      "id": "horn_coral",
+      "name": "Horn Coral"
+    },
+    {
+      "id": "blue_cushion",
+      "name": "Blue Cushion"
+    },
+    {
+      "id": "netherite_block",
+      "name": "Block of Netherite"
+    },
+    {
+      "id": "cinnabar_stairs",
+      "name": "Cinnabar Stairs"
+    },
+    {
+      "id": "heart_pottery_sherd",
+      "name": "Heart Pottery Sherd"
+    },
+    {
+      "id": "dead_bubble_coral",
+      "name": "Dead Bubble Coral"
+    },
+    {
+      "id": "cherry_chest_boat",
+      "name": "Cherry Boat with Chest"
+    },
+    {
+      "id": "snort_pottery_sherd",
+      "name": "Snort Pottery Sherd"
+    },
+    {
+      "id": "diamond_spear",
+      "name": "Diamond Spear"
+    },
+    {
+      "id": "orange_concrete",
+      "name": "Orange Concrete"
+    },
+    {
+      "id": "chorus_flower",
+      "name": "Chorus Flower"
+    },
+    {
+      "id": "crimson_nylium",
+      "name": "Crimson Nylium"
+    },
+    {
+      "id": "lime_bundle",
+      "name": "Lime Bundle"
+    },
+    {
+      "id": "white_concrete_powder",
+      "name": "White Concrete Powder"
+    },
+    {
+      "id": "short_dry_grass",
+      "name": "Short Dry Grass"
+    },
+    {
+      "id": "anvil",
+      "name": "Anvil"
+    },
+    {
+      "id": "smooth_stone_slab",
+      "name": "Smooth Stone Slab"
+    },
+    {
+      "id": "warped_slab",
+      "name": "Warped Slab"
+    },
+    {
+      "id": "trial_key",
+      "name": "Trial Key"
+    },
+    {
+      "id": "host_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "oak_hanging_sign",
+      "name": "Oak Hanging Sign"
+    },
+    {
+      "id": "bush",
+      "name": "Bush"
+    },
+    {
+      "id": "light_gray_concrete_powder",
+      "name": "Light Gray Concrete Powder"
+    },
+    {
+      "id": "birch_sapling",
+      "name": "Birch Sapling"
+    },
+    {
+      "id": "jungle_shelf",
+      "name": "Jungle Shelf"
+    },
+    {
+      "id": "map",
+      "name": "Empty Map"
+    },
+    {
+      "id": "item_frame",
+      "name": "Item Frame"
+    },
+    {
+      "id": "light_gray_bundle",
+      "name": "Light Gray Bundle"
+    },
+    {
+      "id": "oxeye_daisy",
+      "name": "Oxeye Daisy"
+    },
+    {
+      "id": "cut_copper",
+      "name": "Cut Copper"
+    },
+    {
+      "id": "potion",
+      "name": "Potion"
+    },
+    {
+      "id": "iron_block",
+      "name": "Block of Iron"
+    },
+    {
+      "id": "pale_oak_leaves",
+      "name": "Pale Oak Leaves"
+    },
+    {
+      "id": "gray_bundle",
+      "name": "Gray Bundle"
+    },
+    {
+      "id": "sponge",
+      "name": "Sponge"
+    },
+    {
+      "id": "poplar_log",
+      "name": "Poplar Log"
+    },
+    {
+      "id": "cyan_candle",
+      "name": "Cyan Candle"
+    },
+    {
+      "id": "brown_mushroom",
+      "name": "Brown Mushroom"
+    },
+    {
+      "id": "polished_tuff_stairs",
+      "name": "Polished Tuff Stairs"
+    },
+    {
+      "id": "axolotl_bucket",
+      "name": "Bucket of Axolotl"
+    },
+    {
+      "id": "poplar_shelf",
+      "name": "Poplar Shelf"
+    },
+    {
+      "id": "jungle_door",
+      "name": "Jungle Door"
+    },
+    {
+      "id": "stripped_pale_oak_wood",
+      "name": "Stripped Pale Oak Wood"
+    },
+    {
+      "id": "carrot",
+      "name": "Carrot"
+    },
+    {
+      "id": "muddy_mangrove_roots",
+      "name": "Muddy Mangrove Roots"
+    },
+    {
+      "id": "cyan_cushion",
+      "name": "Cyan Cushion"
+    },
+    {
+      "id": "deepslate_bricks",
+      "name": "Deepslate Bricks"
+    },
+    {
+      "id": "iron_door",
+      "name": "Iron Door"
+    },
+    {
+      "id": "raw_gold_block",
+      "name": "Block of Raw Gold"
+    },
+    {
+      "id": "andesite_wall",
+      "name": "Andesite Wall"
+    },
+    {
+      "id": "copper_horse_armor",
+      "name": "Copper Horse Armor"
+    },
+    {
+      "id": "magma_cream",
+      "name": "Magma Cream"
+    },
+    {
+      "id": "armor_stand",
+      "name": "Armor Stand"
+    },
+    {
+      "id": "large_fern",
+      "name": "Large Fern"
+    },
+    {
+      "id": "magenta_concrete_powder",
+      "name": "Magenta Concrete Powder"
+    },
+    {
+      "id": "music_disc_creator_music_box",
+      "name": "Music Disc"
+    },
+    {
+      "id": "diamond_leggings",
+      "name": "Diamond Leggings"
+    },
+    {
+      "id": "piston",
+      "name": "Piston"
+    },
+    {
+      "id": "trident",
+      "name": "Trident"
+    },
+    {
+      "id": "lime_glazed_terracotta",
+      "name": "Lime Glazed Terracotta"
+    },
+    {
+      "id": "dead_bubble_coral_fan",
+      "name": "Dead Bubble Coral Fan"
+    },
+    {
+      "id": "poplar_planks",
+      "name": "Poplar Planks"
+    },
+    {
+      "id": "rotten_flesh",
+      "name": "Rotten Flesh"
+    },
+    {
+      "id": "prismarine_brick_slab",
+      "name": "Prismarine Brick Slab"
+    },
+    {
+      "id": "dark_oak_slab",
+      "name": "Dark Oak Slab"
+    },
+    {
+      "id": "acacia_trapdoor",
+      "name": "Acacia Trapdoor"
+    },
+    {
+      "id": "soul_soil",
+      "name": "Soul Soil"
+    },
+    {
+      "id": "golden_hoe",
+      "name": "Golden Hoe"
+    },
+    {
+      "id": "wheat_seeds",
+      "name": "Wheat Seeds"
+    },
+    {
+      "id": "waxed_weathered_copper_lantern",
+      "name": "Waxed Weathered Copper Lantern"
+    },
+    {
+      "id": "diamond_helmet",
+      "name": "Diamond Helmet"
+    },
+    {
+      "id": "jungle_pressure_plate",
+      "name": "Jungle Pressure Plate"
+    },
+    {
+      "id": "bamboo_shelf",
+      "name": "Bamboo Shelf"
+    },
+    {
+      "id": "nether_sprouts",
+      "name": "Nether Sprouts"
+    },
+    {
+      "id": "black_stained_glass_pane",
+      "name": "Black Stained Glass Pane"
+    },
+    {
+      "id": "cyan_carpet",
+      "name": "Cyan Carpet"
+    },
+    {
+      "id": "jungle_boat",
+      "name": "Jungle Boat"
+    },
+    {
+      "id": "golden_shovel",
+      "name": "Golden Shovel"
+    },
+    {
+      "id": "dead_bubble_coral_block",
+      "name": "Dead Bubble Coral Block"
+    },
+    {
+      "id": "nether_brick_fence",
+      "name": "Nether Brick Fence"
+    },
+    {
+      "id": "netherrack",
+      "name": "Netherrack"
+    },
+    {
+      "id": "light_gray_concrete",
+      "name": "Light Gray Concrete"
+    },
+    {
+      "id": "waxed_oxidized_copper_grate",
+      "name": "Waxed Oxidized Copper Grate"
+    },
+    {
+      "id": "repeater",
+      "name": "Redstone Repeater"
+    },
+    {
+      "id": "mangrove_shelf",
+      "name": "Mangrove Shelf"
+    },
+    {
+      "id": "cherry_planks",
+      "name": "Cherry Planks"
+    },
+    {
+      "id": "burn_pottery_sherd",
+      "name": "Burn Pottery Sherd"
+    },
+    {
+      "id": "beef",
+      "name": "Raw Beef"
+    },
+    {
+      "id": "tide_armor_trim_smithing_template",
+      "name": "Smithing Template"
+    },
+    {
+      "id": "deepslate_tile_slab",
+      "name": "Deepslate Tile Slab"
+    },
+    {
+      "id": "packed_ice",
+      "name": "Packed Ice"
+    },
+    {
+      "id": "dark_oak_leaves",
+      "name": "Dark Oak Leaves"
+    },
+    {
+      "id": "skull_pottery_sherd",
+      "name": "Skull Pottery Sherd"
+    },
+    {
+      "id": "magenta_concrete_slab",
+      "name": "Magenta Concrete Slab"
+    },
+    {
+      "id": "terracotta",
+      "name": "Terracotta"
+    },
+    {
+      "id": "polished_blackstone_brick_slab",
+      "name": "Polished Blackstone Brick Slab"
+    },
+    {
+      "id": "mossy_stone_brick_slab",
+      "name": "Mossy Stone Brick Slab"
+    },
+    {
+      "id": "stripped_poplar_wood",
+      "name": "Stripped Poplar Wood"
+    },
+    {
+      "id": "mace",
+      "name": "Mace"
+    },
+    {
+      "id": "blue_stained_glass",
+      "name": "Blue Stained Glass"
+    },
+    {
+      "id": "white_concrete",
+      "name": "White Concrete"
+    },
+    {
+      "id": "rabbit",
+      "name": "Raw Rabbit"
+    },
+    {
+      "id": "gray_wool",
+      "name": "Gray Wool"
+    },
+    {
+      "id": "mud_bricks",
+      "name": "Mud Bricks"
+    },
+    {
+      "id": "red_shrub",
+      "name": "Red Shrub"
+    },
+    {
+      "id": "iron_nautilus_armor",
+      "name": "Iron Nautilus Armor"
+    },
+    {
+      "id": "carved_pumpkin",
+      "name": "Carved Pumpkin"
+    },
+    {
+      "id": "music_disc_strad",
+      "name": "Music Disc"
+    },
+    {
+      "id": "exposed_copper_grate",
+      "name": "Exposed Copper Grate"
+    },
+    {
+      "id": "wheat",
+      "name": "Wheat"
+    },
+    {
+      "id": "dead_horn_coral",
+      "name": "Dead Horn Coral"
+    },
+    {
+      "id": "netherite_helmet",
+      "name": "Netherite Helmet"
+    },
+    {
+      "id": "blue_concrete_stairs",
+      "name": "Blue Concrete Stairs"
+    },
+    {
+      "id": "rabbit_stew",
+      "name": "Rabbit Stew"
+    },
+    {
+      "id": "black_concrete_powder",
+      "name": "Black Concrete Powder"
+    },
+    {
+      "id": "bone_block",
+      "name": "Bone Block"
+    },
+    {
+      "id": "prismarine_brick_stairs",
+      "name": "Prismarine Brick Stairs"
+    },
+    {
+      "id": "cyan_glazed_terracotta",
+      "name": "Cyan Glazed Terracotta"
+    },
+    {
+      "id": "clay_ball",
+      "name": "Clay Ball"
+    },
+    {
+      "id": "ochre_froglight",
+      "name": "Ochre Froglight"
+    },
+    {
+      "id": "crimson_planks",
+      "name": "Crimson Planks"
+    },
+    {
+      "id": "cherry_boat",
+      "name": "Cherry Boat"
+    },
+    {
+      "id": "polished_andesite_stairs",
+      "name": "Polished Andesite Stairs"
+    },
+    {
+      "id": "green_concrete_slab",
+      "name": "Green Concrete Slab"
+    },
+    {
+      "id": "polished_blackstone_pressure_plate",
+      "name": "Polished Blackstone Pressure Plate"
+    },
+    {
+      "id": "seagrass",
+      "name": "Seagrass"
+    },
+    {
+      "id": "bamboo_slab",
+      "name": "Bamboo Slab"
+    },
+    {
+      "id": "firefly_bush",
+      "name": "Firefly Bush"
+    },
+    {
+      "id": "black_terracotta",
+      "name": "Black Terracotta"
+    },
+    {
+      "id": "green_concrete_stairs",
+      "name": "Green Concrete Stairs"
+    },
+    {
+      "id": "oak_shelf",
+      "name": "Oak Shelf"
+    },
+    {
+      "id": "stripped_poplar_log",
+      "name": "Stripped Poplar Log"
+    },
+    {
+      "id": "mud_brick_wall",
+      "name": "Mud Brick Wall"
+    },
+    {
+      "id": "music_disc_bounce",
+      "name": "Music Disc"
+    },
+    {
+      "id": "jungle_button",
+      "name": "Jungle Button"
+    },
+    {
+      "id": "black_stained_glass",
+      "name": "Black Stained Glass"
+    },
+    {
+      "id": "spruce_button",
+      "name": "Spruce Button"
+    },
+    {
+      "id": "dark_oak_shelf",
+      "name": "Dark Oak Shelf"
+    },
+    {
+      "id": "golden_axe",
+      "name": "Golden Axe"
+    },
+    {
+      "id": "magenta_stained_glass_pane",
+      "name": "Magenta Stained Glass Pane"
+    },
+    {
+      "id": "polished_blackstone_button",
+      "name": "Polished Blackstone Button"
+    },
+    {
+      "id": "flowering_azalea",
+      "name": "Flowering Azalea"
+    },
+    {
+      "id": "black_wool",
+      "name": "Black Wool"
+    },
+    {
+      "id": "resin_brick_wall",
+      "name": "Resin Brick Wall"
+    },
+    {
+      "id": "pitcher_pod",
+      "name": "Pitcher Pod"
+    },
+    {
+      "id": "white_stained_glass_pane",
+      "name": "White Stained Glass Pane"
+    },
+    {
+      "id": "globe_banner_pattern",
+      "name": "Banner Pattern"
+    },
+    {
+      "id": "red_tulip",
+      "name": "Red Tulip"
+    },
+    {
+      "id": "recovery_compass",
+      "name": "Recovery Compass"
+    }
+  ]
+}

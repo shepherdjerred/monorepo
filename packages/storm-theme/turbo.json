@@ -15,7 +15,12 @@
       ]
     },
     "generate": {
-      "outputs": ["catalog.json", "assets/logos/**", "assets/effects.css"]
+      "outputs": [
+        "catalog.json",
+        "assets/logos/**",
+        "assets/effects.css",
+        "assets/icons/**"
+      ]
     }
   }
 }
