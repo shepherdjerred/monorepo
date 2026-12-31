@@ -52,8 +52,8 @@ const LP_LOOKUP_LIMIT_MS = 3000;
 /**
  * The rank each player's LP change in this game runs from. When the database
  * does not answer the report goes out without it: the error is reported, not
- * thrown. A stored rank nobody can read is thrown, because it is Scout's own
- * data that has to be repaired.
+ * thrown. A stored rank nobody can read is thrown as well, because it is
+ * Scout's own data that has to be repaired; the error names its record.
  */
 async function previousRanks(
   input: {
@@ -90,11 +90,11 @@ async function previousRanks(
         .map((game) => [game.puuid, game.previousRank]),
     );
   } catch (error) {
-    if (error instanceof UnreadableRankError) throw error;
     logger.error(`No LP change for the report on ${matchId}:`, error);
     Sentry.captureException(error, {
       tags: { source: "match-report-lp-change", matchId },
     });
+    if (error instanceof UnreadableRankError) throw error;
     return new Map();
   }
 }

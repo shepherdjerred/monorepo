@@ -58,7 +58,7 @@ export class UnreadableRankError extends Error {
 
 /** A rank nobody can read stops the build. */
 function rankedGame(record: RankHistoryRecord): RankedGame[] {
-  const { id, rankAfter, matchGameEndAt, capturedAt } = record;
+  const { id, matchId, rankAfter, matchGameEndAt, capturedAt } = record;
   if (rankAfter === null || rankAfter.length === 0) return [];
   try {
     return [
@@ -71,7 +71,7 @@ function rankedGame(record: RankHistoryRecord): RankedGame[] {
     ];
   } catch (error) {
     throw new UnreadableRankError(
-      `MatchRankHistory record ${id.toString()} has an unreadable rankAfter`,
+      `MatchRankHistory record ${id.toString()} (match ${matchId}) has an unreadable rankAfter. To repair it, correct that value or set it to NULL, which counts its LP with the player's next game.`,
       { cause: error },
     );
   }

@@ -176,11 +176,24 @@ describe("a report whose LP cannot be looked up", () => {
   const after = rank("gold", 4, 20, 61);
   const newRankOnly = new Map([[PUUID, { before: undefined, after }]]);
 
-  test("an unreadable earlier rank stops it, naming the record", async () => {
+  test("an unreadable earlier rank stops it, naming the record and the match", async () => {
     await earlierGame("unreadable", new Date(PLAYED.getTime() - HOUR));
     const input = await recordedReport(after);
     await expect(matchReportRanks(input, prisma)).rejects.toThrow(
       "unreadable rankAfter",
+    );
+    expect(capture).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        message: expect.stringMatching(
+          /MatchRankHistory record \d+ \(match NA1_\w+\) has an unreadable rankAfter\. To repair it, .* set it to NULL/u,
+        ),
+      }),
+      {
+        tags: {
+          source: "match-report-lp-change",
+          matchId: input.matchData.metadata.matchId,
+        },
+      },
     );
   });
 

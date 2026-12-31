@@ -218,7 +218,7 @@ describe("rankChangeRows", () => {
     "a stored rank of %s fails and names its record",
     (rankAfter) => {
       expect(() => rankChangeRows([{ ...record(7, null), rankAfter }])).toThrow(
-        "MatchRankHistory record 7 has an unreadable rankAfter",
+        /MatchRankHistory record 7 \(match NA1_\w+\) has an unreadable rankAfter\. To repair it/u,
       );
     },
   );
