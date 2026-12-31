@@ -118,3 +118,9 @@ export function buildInMemorySecondaryCtx(
       mutateInMemoryWithAudit(state, auditContext, params),
   };
 }
+
+export function toPromise<T>(fn: () => T): Promise<T> {
+  return new Promise((resolve) => {
+    resolve(fn());
+  });
+}
