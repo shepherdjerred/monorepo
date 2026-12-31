@@ -16,7 +16,8 @@
       "tag:k8s-operator",
       "tag:monitoring",
       "tag:server"
-    ]
+    ],
+    "personalHosts": ["jobs"]
   },
   "seaweedfs": {
     "namespace": "seaweedfs",
@@ -694,6 +695,11 @@
       "bucket": "glitter-discord-corpus",
       "namespace": "temporal",
       "env": "GLITTER_CORPUS_S3_BUCKET"
+    },
+    {
+      "bucket": "iris-backups",
+      "namespace": "temporal",
+      "env": "IRIS_BACKUP_S3_BUCKET"
     },
     {
       "bucket": "llm-archive",

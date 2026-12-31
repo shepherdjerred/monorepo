@@ -248,6 +248,8 @@ const WORKFLOWS_WITHOUT_LONG_SLEEPS = new Set([
   "mailboxSafetySweepWorkflow",
   // One capture Activity, then one prune Activity; no Workflow-level sleeps.
   "runEtcdSnapshotWorkflow",
+  // One bounded backup Activity on the repo queue.
+  "runIrisBackupWorkflow",
 ]);
 
 const SLACK_MS = 5 * ONE_MINUTE;

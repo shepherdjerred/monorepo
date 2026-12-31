@@ -86,8 +86,7 @@ export function createTemporalWorkerDeployment(
     "temporal-flags-auth-secret",
     flagsAuthItem.name,
   );
-  const { feedsAuthSecret, orangeAuthSecret } =
-    createRepoWorkerServiceSecrets(chart);
+  const repoServiceSecrets = createRepoWorkerServiceSecrets(chart);
   const analyticsAuthItem = onePasswordSecret(
     chart,
     "temporal-analytics-internal-auth-1p",
@@ -287,8 +286,7 @@ export function createTemporalWorkerDeployment(
     serverServiceName: props.serverServiceName,
     secret,
     flagsAuthSecret,
-    feedsAuthSecret,
-    orangeAuthSecret,
+    ...repoServiceSecrets,
     analyticsAuthSecret,
     ...webInsightsSecrets,
     appleAscSecret,

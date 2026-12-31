@@ -41,6 +41,11 @@
           "action": "accept",
           "dst": ["autogroup:admin:22,2222"],
           "src": ["tag:agents-dispatcher"]
+        },
+        {
+          "action": "accept",
+          "dst": ["autogroup:admin:8446"],
+          "src": ["tag:k8s"]
         }
       ],
       "autoApprovers": { "exitNode": [], "routes": {} },

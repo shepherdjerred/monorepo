@@ -43,6 +43,7 @@ test("only the Temporal infra and repo workers get Agents access when enabled, a
       stormDiscordSecret: secret,
       ciGithubSecret: secret,
       testEngineIngestSecret: secret,
+      irisBackupSecret: secret,
       infraServiceAccount: new ServiceAccount(chart, "fixture-service-account"),
       homelabAuditEnvironment: {},
       talosConfigVolume: volume("fixture-talos"),

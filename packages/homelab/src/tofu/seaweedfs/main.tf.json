@@ -82,6 +82,10 @@
         "bucket": "homelab-tofu-state",
         "lifecycle": { "prevent_destroy": true }
       },
+      "iris_backups": {
+        "bucket": "iris-backups",
+        "lifecycle": { "prevent_destroy": true }
+      },
       "landing_pages": { "bucket": "landing-pages" },
       "llm_archive": { "bucket": "llm-archive" },
       "monarch_exports": {

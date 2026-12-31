@@ -91,6 +91,7 @@ export type TemporalOperationsWorkerProps = {
   flagsAuthSecret: ISecret;
   feedsAuthSecret: ISecret;
   orangeAuthSecret: ISecret;
+  irisBackupSecret: ISecret;
   analyticsAuthSecret: ISecret;
   googleWebInsightsSecret: ISecret;
   bingWebmasterSecret: ISecret;

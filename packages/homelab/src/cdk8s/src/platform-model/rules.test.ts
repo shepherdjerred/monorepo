@@ -25,6 +25,7 @@ const model = PlatformModelSchema.parse({
     domain: "example.ts.net",
     defaultProxyTags: ["tag:k8s"],
     tags: ["tag:k8s", "tag:special"],
+    personalHosts: ["laptop"],
   },
   seaweedfs: {
     namespace: "seaweedfs",

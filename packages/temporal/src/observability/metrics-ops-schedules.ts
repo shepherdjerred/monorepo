@@ -66,6 +66,22 @@ export const etcdSnapshotStoredBytes = new Gauge({
 });
 
 // ---------------------------------------------------------------------------
+// iris-backup-daily workflow metrics (temporal-repo-worker)
+// ---------------------------------------------------------------------------
+
+export const irisBackupLastSuccessTimestampSeconds = new Gauge({
+  name: "iris_backup_last_success_timestamp_seconds",
+  help: "Unix start time of the newest stored backup of the Iris home",
+  registers: [register],
+});
+
+export const irisBackupStoredBytes = new Gauge({
+  name: "iris_backup_stored_bytes",
+  help: "Encrypted size of the newest stored backup of the Iris home",
+  registers: [register],
+});
+
+// ---------------------------------------------------------------------------
 // monarch-export-daily workflow metrics (temporal-finance-worker)
 // ---------------------------------------------------------------------------
 

@@ -150,7 +150,9 @@ test("service and cluster tags are scoped to their required ports only", () => {
   expect(destinationsFor("tag:k8s-operator")).toEqual(["tag:k8s:*"]);
 
   // Cluster nodes + proxies reach only required control-plane, scrape, Talos apid, and ingress ports.
+  // On admin devices they reach the encrypted Iris backup port, never Iris on 443.
   expect(destinationsFor("tag:k8s").toSorted()).toEqual([
+    "autogroup:admin:8446",
     "tag:k8s:10250",
     "tag:k8s:443",
     "tag:k8s:50000",

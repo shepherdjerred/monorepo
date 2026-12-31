@@ -127,6 +127,12 @@ export const TAILNET_POLICY = {
       dst: ["autogroup:admin:22,2222"],
     },
 
+    // The repo worker's daily `iris-backup-daily` Schedule fetches an encrypted
+    // backup from the Iris host (`jobs`), an untagged admin device. That port
+    // serves the backup alone, behind its own token, and the worker cannot
+    // decrypt it. Iris itself answers on 443, which stays closed to tag:k8s.
+    { action: "accept", src: ["tag:k8s"], dst: ["autogroup:admin:8446"] },
+
     // tag:iot intentionally gets NO inbound or outbound access, and tag:ci gets
     // no *inbound* access (deny-by-default): appliances are sources only,
     // nothing reaches into them, and they cannot reach the infrastructure.

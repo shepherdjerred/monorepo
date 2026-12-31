@@ -17,6 +17,9 @@ export const GIT_BACKUP_STALE_EXPR =
 export const GIT_BACKUP_REPO_FAILED_EXPR =
   "max by (owner, repository) (git_backup_repo_success) == 0";
 
+export const IRIS_BACKUP_STALE_EXPR =
+  "absent_over_time(iris_backup_last_success_timestamp_seconds[28h]) or (time() - max(max_over_time(iris_backup_last_success_timestamp_seconds[28h])) > 28 * 3600)";
+
 export const MONARCH_EXPORT_AUTH_EXPIRED_EXPR =
   "max(monarch_export_auth_expired) == 1";
 
@@ -102,6 +105,26 @@ export function getTemporalOpsScheduleRuleGroups(): PrometheusRuleSpecGroups[] {
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
             GIT_BACKUP_REPO_FAILED_EXPR,
+          ),
+          for: "30m",
+          labels: {
+            severity: "warning",
+          },
+        },
+      ],
+    },
+    {
+      name: "temporal-iris-backup",
+      rules: [
+        {
+          alert: "IrisBackupStale",
+          annotations: {
+            summary: "Daily Iris backup is stale",
+            description:
+              "Temporal iris-backup-daily has not stored a backup of the Iris home in the last 28 hours, so new chats and private skills exist only on the Iris host. Check the iris-backup-daily schedule in the Temporal UI, temporal-repo-worker logs, and that the Iris daemon on jobs is running.",
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            IRIS_BACKUP_STALE_EXPR,
           ),
           for: "30m",
           labels: {
