@@ -32,9 +32,13 @@ The STORM_FORUM_API_KEY credential is a XenForo user key: posts appear under its
 account and follow that account's permissions. Exit codes: 0 ok, 2 error.
 `;
 
+const API_KEY_NAME = "STORM_FORUM_API_KEY";
+
 export type StormForumDeps = {
   /** Called only after the arguments are valid, so usage errors need no credential. */
-  readonly resolveApiKey: () => Promise<string>;
+  readonly resolveCredentials: (
+    names: readonly string[],
+  ) => Promise<Readonly<Record<string, string>>>;
   readonly fetchFn?: StormForumFetch;
 };
 
@@ -50,8 +54,8 @@ function reportError(message: string): void {
 }
 
 async function createClient(deps: StormForumDeps): Promise<StormForumClient> {
-  const resolved = await deps.resolveApiKey();
-  const apiKey = resolved.trim();
+  const values = await deps.resolveCredentials([API_KEY_NAME]);
+  const apiKey = (values[API_KEY_NAME] ?? "").trim();
   if (apiKey === "") {
     throw new StormForumError(
       'STORM_FORUM_API_KEY is empty. See "The Storm forum" in packages/toolkit/README.md for how to create the key.',

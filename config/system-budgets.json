@@ -452,7 +452,7 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 30457,
+        "sourceLines": 30458,
         "modules": 136,
         "transitivePairs": 1993,
         "edgesPerModule": 2.39,
@@ -461,7 +461,7 @@
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: Iris must read The Storm's forum, and post there after approval. 2. Existing module: src/node/gates/forum-gate.ts uses the shared gate helpers and broker; no existing gate knows forum commands. 3. Deleted in exchange: nothing. Iris had no forum access before. sourceLines 30172 -> 30457, modules 135 -> 136, exports 639 -> 641, transitivePairs 1959 -> 1993."
+      "reason": "1. Requirement: Iris answered a net worth question from Monarch, so its prompt must name toolkit finance as the source for money questions. 2. Existing module: one more line in the CLI index of src/brain/prompt-builder.ts; the commands themselves are in packages/ops-clients. 3. Deleted in exchange: nothing here. The monarch tool goes when Finance replaces it. sourceLines 30457 -> 30458, modules 136 -> 136, exports 641 -> 641, transitivePairs 1993 -> 1993."
     },
     "packages/iris-ui": {
       "mode": "growing",
@@ -620,16 +620,16 @@
     "packages/ops-clients": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 16427,
-        "modules": 69,
-        "transitivePairs": 88,
-        "edgesPerModule": 1.1,
-        "exports": 517,
+        "sourceLines": 17572,
+        "modules": 78,
+        "transitivePairs": 103,
+        "edgesPerModule": 1.14,
+        "exports": 545,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 8
       },
-      "reason": "Adds the toolkit code-review CLI (status, providers, outcomes) for Hub PR code-review telemetry alongside the already-merged renovate CLI and entity-link modules on main, which together push packages/ops-clients past its prior 16,287-line ceiling. No existing CLI module queries the monorepo facet codeReview payload or aggregates pr-code-review-outcomes series; the new CLI reuses fetchJson/serviceBaseUrl from src/http.ts and MonorepoCodeReviewSchema from @shepherdjerred/ops-model/facets.ts. Nothing is deleted in exchange because this is a new toolkit command surface and all existing ops-clients modules remain in active use."
+      "reason": "1. Requirement: Finance could be read only in the browser, so an agent asked for a net worth answered from Monarch instead. This adds the toolkit finance summary, accounts, transactions and cashflow commands. 2. Existing module: src/finance reuses fetchJson and UpstreamError from src/http.ts. toolkit's own finance command only handles credentials and the Monarch import, and packages/toolkit is frozen, so the reads sit here beside the other toolkit CLIs. 3. Deleted in exchange: nothing yet. packages/monarch and its toolkit command go once Finance replaces Monarch (AI-2774)."
     },
     "packages/ops-model": {
       "mode": "growing",

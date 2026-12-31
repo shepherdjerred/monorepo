@@ -1,5 +1,6 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { runFinanceRead } from "@shepherdjerred/ops-clients/finance/cli.ts";
 import { z } from "zod";
 import { handleAccountCommand } from "./account.ts";
 import { handleImportDocsCommand } from "./import-docs.ts";
@@ -334,6 +335,8 @@ export function parseFinanceFlags(args: string[]) {
   }
 }
 export async function handleFinanceCommand(sub?: string, args: string[] = []) {
+  const reads = { defaultUrl: DEFAULT_FINANCE_URL };
+  if (await runFinanceRead(sub, args, reads)) return;
   if (sub === "account") {
     process.exitCode = await handleAccountCommand(args, DEFAULT_FINANCE_URL);
     return;
@@ -345,7 +348,7 @@ export async function handleFinanceCommand(sub?: string, args: string[] = []) {
   const hasH = args.includes("-h") || args.includes("--help");
   if (sub === undefined || hasH || /^(?:-h|--help|help)?$/u.test(sub)) {
     console.log(
-      "toolkit finance <account|auth|status|hints|import-docs|import-monarch|providers>",
+      "toolkit finance <summary|accounts|transactions|cashflow|account|auth|status|hints|import-docs|import-monarch|providers>",
     );
     return;
   }
