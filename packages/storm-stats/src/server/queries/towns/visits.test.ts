@@ -95,3 +95,18 @@ test("ranks only shown towns that have a number", () => {
     null,
   ]);
 });
+
+// The week of Dec 28 is over, but the game hasn't reported it: saying few came
+// would be a claim nobody has made.
+test("a finished week without a report is left out, not called quiet", () => {
+  const later = new Date("2027-01-05T12:00:00Z");
+  const [visits, ranked] = read(
+    (db) =>
+      [
+        loadTownVisits(db, settlement("Busy")),
+        loadMostVisited(db, [settlement("Busy")], later),
+      ] as const,
+  );
+  expect(visits?.[0]).toEqual({ weekStart: "2026-12-21", visitors: 12 });
+  expect(ranked).toMatchObject({ weekStart: "2026-12-21", isLastWeek: false });
+});
