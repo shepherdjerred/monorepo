@@ -33,6 +33,12 @@ describe("RiotIdSchema", () => {
       game_name: "Faker",
       tag_line: "1",
     });
+    for (const gameName of ["ひなた", "Ночной Волк"]) {
+      expect(RiotIdSchema.parse(`${gameName}#JP1`)).toEqual({
+        game_name: gameName,
+        tag_line: "JP1",
+      });
+    }
     expect(RiotIdSchema.parse("오너#KR1")).toEqual({
       game_name: "오너",
       tag_line: "KR1",
