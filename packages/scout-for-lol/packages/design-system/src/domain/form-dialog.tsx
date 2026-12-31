@@ -15,10 +15,14 @@ export function FormDialogFrame(props: {
   description?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
+  /** The redesigned look. Left off, the dialog is unchanged. */
+  friendly?: boolean;
 }) {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        className={props.friendly === true ? "scout-friendly" : undefined}
+      >
         <DialogHeader>
           <DialogTitle>{props.title}</DialogTitle>
           {props.description === undefined ? null : (

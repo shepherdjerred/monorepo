@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Search } from "lucide-react";
 import { Chip } from "#src/components/surfaces/chip.tsx";
+import { ArtFigure, PeopleRings, StarTrails } from "#src/art/index.tsx";
+import { friends, server } from "#src/art/art.fixtures.ts";
+import { phoneFrame } from "#src/storybook/phone.tsx";
 import { HeroPanel } from "./hero-panel.tsx";
 import { RankLockup } from "./rank-lockup.tsx";
 
@@ -21,6 +24,8 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+const trails = <StarTrails seed="friends" people={friends} />;
 
 const h1 = {
   margin: 0,
@@ -133,4 +138,48 @@ export const NoArtWordsOnly: Story = {
       </>
     ),
   },
+};
+
+export const ArtSlot: Story = {
+  args: {
+    artSlot: trails,
+    "aria-labelledby": "hero-slot",
+    children: <Words name="Northstar" id="hero-slot" />,
+  },
+};
+
+export const ArtSlotWordsOnTheRight: Story = {
+  args: {
+    artSlot: trails,
+    align: "end",
+    "aria-labelledby": "hero-slot-end",
+    children: <Words name="Northstar" id="hero-slot-end" />,
+  },
+};
+
+export const ArtSlotFigure: Story = {
+  args: {
+    artSlot: (
+      <ArtFigure>
+        <PeopleRings people={server} />
+      </ArtFigure>
+    ),
+    "aria-labelledby": "hero-slot-figure",
+    children: <Words name="Rift Study Group" id="hero-slot-figure" />,
+  },
+};
+
+export const ArtSlotLongNameOnPhone: Story = {
+  args: {
+    artSlot: trails,
+    "aria-labelledby": "hero-slot-long",
+    action: findAnother,
+    children: (
+      <Words
+        name="Asummonerwithanamemuchtoolongtofitononeline"
+        id="hero-slot-long"
+      />
+    ),
+  },
+  decorators: [phoneFrame],
 };

@@ -10,7 +10,7 @@ export type PageStateProps = {
   /** The heading: the section, or the page. */
   title: string;
   /** One friendly sentence: "No games yet". */
-  lead: string;
+  lead?: string;
   /** A fact that helps, never an explanation of the page. */
   detail?: string;
   /** What to do next: chips or links. */
@@ -19,6 +19,11 @@ export type PageStateProps = {
   level?: 1 | 2 | 3;
   id: string;
   className?: string;
+  /**
+   * Decorative art behind centred words, faded out under them. It is hidden
+   * from assistive technology. The state drops its icon when it has art.
+   */
+  art?: ReactNode;
 };
 
 /**
@@ -36,12 +41,18 @@ export function PageState({
   level = 2,
   id,
   className,
+  art,
 }: PageStateProps) {
   const Heading = level === 1 ? "h1" : level === 2 ? "h2" : "h3";
   return (
     <Panel asChild className={cn("scout-page-state", className)}>
-      <section aria-labelledby={id} data-kind={kind}>
-        {kind === "empty" ? null : (
+      <section
+        aria-labelledby={id}
+        data-kind={kind}
+        data-art={art === undefined ? undefined : "slot"}
+      >
+        <StateArt art={art} />
+        {kind === "empty" || art !== undefined ? null : (
           <span className="scout-page-state__icon" aria-hidden="true">
             {kind === "not-found" ? (
               <SearchX size={22} />
@@ -53,7 +64,9 @@ export function PageState({
         <Heading id={id} className="scout-page-state__title">
           {title}
         </Heading>
-        <p className="scout-page-state__lead">{lead}</p>
+        {lead === undefined ? null : (
+          <p className="scout-page-state__lead">{lead}</p>
+        )}
         {detail === undefined ? null : (
           <p className="scout-page-state__detail">{detail}</p>
         )}
@@ -65,6 +78,14 @@ export function PageState({
   );
 }
 
+function StateArt({ art }: { art: ReactNode }) {
+  return art === undefined ? null : (
+    <span className="scout-page-state__art" aria-hidden="true">
+      {art}
+    </span>
+  );
+}
+
 export type PageLoadingProps = {
   /** "panel": a heading and lines. "list": rows with a face and two lines. */
   shape?: "panel" | "list";
@@ -73,6 +94,8 @@ export type PageLoadingProps = {
   /** Read aloud while the page loads. */
   label?: string;
   className?: string;
+  /** Decorative art behind the placeholders, as on `PageState`. */
+  art?: ReactNode;
 };
 
 /**
@@ -84,6 +107,7 @@ export function PageLoading({
   rows = 4,
   label = "Loading",
   className,
+  art,
 }: PageLoadingProps) {
   return (
     <Panel
@@ -91,7 +115,9 @@ export function PageLoading({
       role="status"
       aria-busy="true"
       data-shape={shape}
+      data-art={art === undefined ? undefined : "slot"}
     >
+      <StateArt art={art} />
       <span className="scout-sr-only">{label}</span>
       <span
         className="scout-page-loading__bar"
