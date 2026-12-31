@@ -10,6 +10,7 @@ const EventsPageSchema = z.object({
     z.object({
       eventSeq: z.number(),
       excerptText: z.string(),
+      financeRelevant: z.boolean(),
       rawBody: z.string().optional(),
     }),
   ),
@@ -61,6 +62,16 @@ async function setupEventsFixture() {
     insertedIds: fixture.insertedMessages.map((m) => m.id),
   };
 }
+
+const receiptWithDmarc = (result: string) =>
+  [
+    `Authentication-Results: mx.example.com; spf=pass; dmarc=${result} header.from=usaa.com`,
+    "From: statements@usaa.com",
+    `Message-ID: <${result}@usaa.com>`,
+    "Subject: Your statement",
+    "",
+    "Total: $100.00",
+  ].join("\r\n");
 
 describe("GET /api/v1/events JSON cursor polling seam", () => {
   test("rejects missing, invalid, or revoked bearer tokens with 401", async () => {
@@ -183,6 +194,26 @@ describe("GET /api/v1/events JSON cursor polling seam", () => {
     expect(page.events[0]?.excerptText).not.toContain("399 Example item");
     expect(page.events[0]?.rawBody).toBe(lines.join("\n"));
     expect(page.events[1]).not.toHaveProperty("rawBody");
+  });
+
+  test("does not call mail finance mail when its sender failed DMARC", async () => {
+    const { handle } = await createMailboxTestFixture(
+      ["pass", "none", "fail"].map((result, uid) => ({
+        uid: uid + 1,
+        raw: receiptWithDmarc(result),
+      })),
+    );
+    const response = await handle(
+      new Request("http://localhost/api/v1/events?sinceSeq=0", {
+        headers: { authorization: "Bearer finance-ro-token" },
+      }),
+    );
+    const page = EventsPageSchema.parse(await response.json());
+    expect(page.events.map((event) => event.financeRelevant)).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 
   test("ends a page before it outgrows Finance's request limit", async () => {

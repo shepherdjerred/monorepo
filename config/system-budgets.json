@@ -349,7 +349,7 @@
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: replace Monarch Money's transaction grooming: a model categorizer on the LLM gateway, batched grooming with reasons, stored finance emails, and source health. 2. Existing module: packages/monarch holds the old classifier but is tied to Monarch's API and is being removed; llm-runtime and llm-policy provide the model calls. 3. Deleted in exchange: the Teller, Fidelity, Robinhood and Costco adapters and the collector deployment in this stack; packages/monarch (12,315 lines) at the end of it."
+      "reason": "1. Requirement: replace Monarch Money's transaction grooming: a model categorizer on the LLM gateway, batched grooming with reasons, stored finance emails, and source health; and trust a receipt only when the sender's own address, not its display name, is the shop's. 2. Existing module: the vendor parsers each matched the whole From header with a pattern, which one shared check replaces; Mailbox's own check is private to that service, which Finance reaches over HTTP; packages/monarch holds the old classifier but is tied to Monarch's API and is being removed; llm-runtime and llm-policy provide the model calls. 3. Deleted in exchange: those sender patterns; the Teller, Fidelity, Robinhood and Costco adapters and the collector deployment in this stack; packages/monarch (12,315 lines) at the end of it."
     },
     "packages/flags": {
       "mode": "growing",
@@ -536,7 +536,7 @@
     "packages/mailbox": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6030,
+        "sourceLines": 6047,
         "modules": 33,
         "transitivePairs": 120,
         "edgesPerModule": 2.27,
@@ -545,7 +545,7 @@
         "versionedIds": 0,
         "workspaceDeps": 6
       },
-      "reason": "Requirement: deliver the standalone mailbox IMAP and Microsoft Graph ingestion/move service (5-provider sync, zero-dependency node:tls IMAP driver, MS Graph deltaLink/OAuth poller, MAILBOX_FINANCE_TOKEN + MAILBOX_ANTISPAM_TOKEN bootstrap, live remote move execution, Sent/Spam folder polling, shared EventHub SSE feed, and scoped consumer tokens). Extracted prisma-store-tx, live-targets, and ms-graph-auth modules to keep files under the 400-line cap. Existing module: packages/mail is outbound transactional email only, not inbound synchronization or remote moves. Deleted in exchange: nothing deleted because packages/mail continues to own outbound transactional email."
+      "reason": "1. Requirement: Finance matches purchases to receipts, and most receipts are filed outside the inbox, so Mailbox has to search each account's archive and keep the full text of finance mail. 2. Existing module: the IMAP transport and sync engine are reused; packages/mail only sends mail. 3. Deleted in exchange: nothing; the inbox-only 4 KB snippet could not hold a receipt."
     },
     "packages/mc-build": {
       "mode": "growing",

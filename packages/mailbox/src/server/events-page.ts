@@ -10,6 +10,28 @@ import type {
  */
 export const MAX_EVENTS_PAGE_BYTES = 768 * 1024;
 
+/**
+ * Leaves out mail that the sender's own domain disowns. A message without a
+ * result still counts: some real senders publish no policy.
+ */
+function isFinanceRelevant(
+  message: Awaited<ReturnType<MailboxStore["getMessage"]>>,
+  event: MailboxEventRecord,
+): boolean {
+  const isForged = /\bdmarc\s*=\s*fail\b/iu.test(
+    message?.authenticationResults ?? "",
+  );
+  return (
+    !isForged &&
+    isFinanceRelevantEmail({
+      sender: message?.fromAddress ?? "",
+      subject: message?.subject ?? "",
+      listUnsubscribe: message?.listUnsubscribe,
+      folderPath: message?.folderPath ?? event.toFolderPath,
+    })
+  );
+}
+
 async function toJsonEvent(store: MailboxStore, event: MailboxEventRecord) {
   const message = await store.getMessage(event.messageId);
   const subject = message?.subject ?? "";
@@ -23,12 +45,7 @@ async function toJsonEvent(store: MailboxStore, event: MailboxEventRecord) {
     receivedAt: (message?.receivedAt ?? event.createdAt).toISOString(),
     excerptText: message?.excerptText ?? "",
     ...(rawBody === null ? {} : { rawBody }),
-    financeRelevant: isFinanceRelevantEmail({
-      sender,
-      subject,
-      listUnsubscribe: message?.listUnsubscribe,
-      folderPath: message?.folderPath ?? event.toFolderPath,
-    }),
+    financeRelevant: isFinanceRelevant(message, event),
   };
 }
 
