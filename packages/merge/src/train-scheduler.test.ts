@@ -4,14 +4,14 @@ import {
   type MergeTrainStatus,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { describe, expect, test } from "vitest";
-import { coveredMain } from "./train/covered-main.ts";
-import { splitForBisect } from "./train-reassemble.ts";
+import { coveredMain } from "./infrastructure/train/covered-main.ts";
+import { splitForBisect } from "./domain/train-reassemble.ts";
 import {
   applyTrainOutcome,
   claimTrainSnapshot,
   trainClaimKind,
   trainNeedsAction,
-} from "./train-scheduler.ts";
+} from "./domain/train-scheduler.ts";
 
 const baseSha = "a".repeat(40);
 const nextBase = "b".repeat(40);

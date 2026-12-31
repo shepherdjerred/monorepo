@@ -5,7 +5,7 @@ import {
   readMergeMetricsSnapshot,
   renderMergeMetrics,
   type MergeMetricsQuery,
-} from "./metrics.ts";
+} from "./infrastructure/metrics.ts";
 
 function fakeSql(responses: readonly (readonly unknown[])[]): {
   sql: MergeMetricsQuery;

@@ -12,8 +12,8 @@ import {
   markCoveredByLaterMain,
   mutate,
   waitSatisfied,
-} from "./scheduler.ts";
-import { attemptTiming } from "./timing.ts";
+} from "./domain/scheduler.ts";
+import { attemptTiming } from "./infrastructure/timing.ts";
 
 const prepared = {
   baseSha: "a".repeat(40),

@@ -4,6 +4,7 @@
   "type": "module",
   "private": true,
   "imports": {
+    "#architecture": "./architecture.config.ts",
     "#src/*": "./src/*"
   },
   "exports": {
