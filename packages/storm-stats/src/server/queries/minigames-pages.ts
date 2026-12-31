@@ -7,6 +7,13 @@ import {
   type LeaderboardPage,
   type MinigamesQuery,
 } from "@shepherdjerred/storm-stats/shared/minigames.ts";
+import type { PlayerGameplayRow } from "@shepherdjerred/storm-stats/server/schema.ts";
+import type { PlayerRwfDetailRow } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
+import {
+  computeKdr,
+  safePercent,
+} from "@shepherdjerred/storm-stats/server/time.ts";
+import type { SkinHashLookup } from "./skin-hashes.ts";
 
 type Entry = { name: string; uuid: string };
 
@@ -128,6 +135,54 @@ export function queryRwfRecentMatches(
       mvpKills: mvp?.kills ?? 0,
     };
   });
+}
+
+const ZERO_RWF_DETAIL: Omit<PlayerRwfDetailRow, "player_uuid" | "captured_at"> =
+  {
+    assists: 0,
+    suicides: 0,
+    win_streak: 0,
+    best_win_streak: 0,
+    best_killstreak: 0,
+    time_ms: 0,
+    steaks: 0,
+    arms: 0,
+    defuses: 0,
+    explosions: 0,
+    damage_dealt: 0,
+    shots_fired: 0,
+    shots_hit: 0,
+    kits_owned: 0,
+  };
+
+export function toRwfLeaderRow(
+  g: PlayerGameplayRow,
+  detail: PlayerRwfDetailRow | undefined,
+  skinHashOf: SkinHashLookup,
+): MinigamesOverviewResponse["rwfLeaders"][number] {
+  const d = detail ?? ZERO_RWF_DETAIL;
+  return {
+    uuid: g.player_uuid,
+    name: g.player_name,
+    skinHash: skinHashOf(g.player_uuid),
+    matches: g.rwf_matches,
+    wins: g.rwf_wins,
+    losses: g.rwf_losses,
+    winRate: safePercent(g.rwf_wins, g.rwf_matches),
+    kills: g.rwf_kills,
+    assists: d.assists,
+    deaths: g.rwf_deaths,
+    kdr: computeKdr(g.rwf_kills, g.rwf_deaths),
+    winStreak: d.win_streak,
+    bestWinStreak: d.best_win_streak,
+    bestKillstreak: d.best_killstreak,
+    arms: d.arms,
+    defuses: d.defuses,
+    explosions: d.explosions,
+    damageDealt: d.damage_dealt,
+    accuracyPercent: safePercent(d.shots_hit, d.shots_fired),
+    kitsOwned: d.kits_owned,
+  };
 }
 
 /** The only arena with waves; the others report the survival round reached. */

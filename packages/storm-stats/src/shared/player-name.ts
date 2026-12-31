@@ -32,3 +32,12 @@ export function displayPlayerName(
 ): string {
   return knownPlayerName(name, uuid) ?? UNKNOWN_PLAYER_NAME;
 }
+
+/**
+ * Whether a player can appear on a public leaderboard. Unnamed players are left
+ * out before ranking and limiting, so positions have no gaps; server totals
+ * still count them.
+ */
+export function hasPlayerName(name: string): boolean {
+  return knownPlayerName(name) !== null;
+}

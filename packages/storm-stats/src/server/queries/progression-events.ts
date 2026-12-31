@@ -1,6 +1,11 @@
 import type { Database } from "bun:sqlite";
+import type { PlayerVanillaStatsRow } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
+import { hasPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { type SkinHashLookup, loadSkinHashLookup } from "./skin-hashes.ts";
-import type { ProgressionOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
+import type {
+  ProgressionOverviewResponse,
+  VanillaLeaderEntry,
+} from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   AdvancementNamespaceSchema,
   AdvancementTabSchema,
@@ -111,10 +116,11 @@ export function queryShardAnalytics(db: Database): {
     .query<ShardEventRow, []>(
       `SELECT ${SHARD_EVENT_COLUMNS}
        FROM shard_events
-       ORDER BY to_tier DESC, occurred_at DESC
-       LIMIT 40`,
+       ORDER BY to_tier DESC, occurred_at DESC`,
     )
-    .all();
+    .all()
+    .filter((row) => hasPlayerName(row.player_name))
+    .slice(0, 40);
 
   const tierRows = db
     .query<
@@ -157,4 +163,25 @@ export function queryRecentAdvancements(db: Database): AdvancementFeedItem[] {
 
   const skinHashOf = loadSkinHashLookup(db);
   return rows.map((r) => toAdvancementFeedItem(r, skinHashOf));
+}
+
+export function topVanillaEntries(
+  rows: readonly {
+    readonly uuid: string;
+    readonly name: string;
+    readonly row: PlayerVanillaStatsRow;
+  }[],
+  selector: (row: PlayerVanillaStatsRow) => number,
+  skinHashOf: SkinHashLookup,
+): VanillaLeaderEntry[] {
+  return rows
+    .map((entry) => ({
+      uuid: entry.uuid,
+      name: entry.name,
+      skinHash: skinHashOf(entry.uuid),
+      value: selector(entry.row),
+    }))
+    .filter((entry) => entry.value > 0 && hasPlayerName(entry.name))
+    .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name))
+    .slice(0, 15);
 }
