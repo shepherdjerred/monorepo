@@ -32,7 +32,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/experiments'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/experiments packages/config packages/flags packages/feature-flags packages/oxlint-config packages/console-client packages/console-server packages/bugsink-config packages/console-ui packages/ops-model packages/loaded packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/experiments packages/config packages/flags packages/feature-flags packages/oxlint-config packages/console-client packages/console-server packages/errors-config packages/console-ui packages/ops-model packages/loaded packages/prisma-migrator ./
 RUN cd packages/experiments && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/experiments packages/experiments/src/index.ts
 

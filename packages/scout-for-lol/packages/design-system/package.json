@@ -94,7 +94,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@storybook/addon-a11y": "^11.0.0",
     "@storybook/addon-docs": "^11.0.0",

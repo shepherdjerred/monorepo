@@ -40,7 +40,7 @@
     "@prisma/client-runtime-utils": "7.10.1",
     "@sentry/bun": "^11.18.0",
     "@shepherdjerred/agent-identity": "workspace:*",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",

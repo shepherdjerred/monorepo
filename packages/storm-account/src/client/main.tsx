@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   initStaticBrowserErrors,
   reportCaughtBrowserError,
-} from "@shepherdjerred/bugsink-config/browser";
+} from "@shepherdjerred/errors-config/browser";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SettingsPage } from "./settings-page.tsx";
 import { TRPCProvider, trpcClient } from "./trpc.ts";

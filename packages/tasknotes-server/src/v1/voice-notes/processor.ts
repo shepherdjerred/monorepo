@@ -1,4 +1,4 @@
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import { voiceNotesProcessedTotal } from "../../metrics.ts";
 import {
   type Priority,

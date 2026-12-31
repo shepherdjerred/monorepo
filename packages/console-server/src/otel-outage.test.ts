@@ -4,7 +4,7 @@ import { trace } from "@opentelemetry/api";
 import {
   initServerTracing,
   TRACE_EXPORT_TIMEOUT_MS,
-} from "@shepherdjerred/bugsink-config/otel";
+} from "@shepherdjerred/errors-config/otel";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { startStalledCollector } from "./testing/stalled-collector.ts";

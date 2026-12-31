@@ -28,7 +28,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/mailbox'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/mailbox packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/mailbox packages/config packages/oxlint-config packages/feature-flags packages/errors-config packages/prisma-migrator ./
 RUN cd packages/mailbox && CHECKPOINT_DISABLE=1 bun run generate
 RUN bun build --compile --aot --outfile=/out/mailbox packages/mailbox/src/index.ts
 

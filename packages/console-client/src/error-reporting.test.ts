@@ -11,7 +11,7 @@ import {
 } from "./error-reporting.ts";
 
 const recoverFromStalePage = vi.hoisted(() => vi.fn());
-vi.mock("@shepherdjerred/bugsink-config/browser-failures", () => ({
+vi.mock("@shepherdjerred/errors-config/browser-failures", () => ({
   recoverFromStalePage,
 }));
 

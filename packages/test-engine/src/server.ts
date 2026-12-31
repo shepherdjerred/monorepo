@@ -1,5 +1,5 @@
 import path from "node:path";
-import { reportServerError } from "@shepherdjerred/bugsink-config/server";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
 import {
   createConsoleServer,
   LOOPBACK_PROXIES,

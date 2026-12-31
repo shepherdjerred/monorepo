@@ -242,7 +242,7 @@
     "packages/s3-signed-request",
     "packages/script-kit",
     "packages/security",
-    "packages/bugsink-config",
+    "packages/errors-config",
     "packages/sjer.red",
     "packages/starlight-karma-bot",
     "packages/statically-typed",

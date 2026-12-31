@@ -1,7 +1,7 @@
 import {
   reportRepeatingFailure,
   type ReportRepeatingFailure,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { Client } from "pg";
 import type {
   ChangeStream,

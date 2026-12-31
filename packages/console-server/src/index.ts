@@ -74,7 +74,7 @@ export {
   reportRepeatingFailure,
   type ErrorContext,
   type ReportRepeatingFailure,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 export {
   buildServerThemeCookie,
   tailnetReadOnlyCors,
@@ -108,4 +108,4 @@ export {
   type CliComponent,
   type CliErrorReportingOptions,
   type DaemonErrorReporter,
-} from "@shepherdjerred/bugsink-config/cli";
+} from "@shepherdjerred/errors-config/cli";

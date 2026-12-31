@@ -1,4 +1,4 @@
-import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import { listenForServerErrors } from "@shepherdjerred/errors-config/testing";
 import { Hono } from "hono";
 import { expect, onTestFinished, test } from "vitest";
 import { createMergeHubServer } from "./hub-server.ts";

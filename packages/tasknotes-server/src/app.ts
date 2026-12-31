@@ -1,4 +1,4 @@
-import { reportServerError } from "@shepherdjerred/bugsink-config/server";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { routePath } from "hono/route";

@@ -6,7 +6,7 @@
 import path from "node:path";
 import { createHash } from "node:crypto";
 import os from "node:os";
-import { runCliWithErrorReporting } from "@shepherdjerred/bugsink-config/cli";
+import { runCliWithErrorReporting } from "@shepherdjerred/errors-config/cli";
 import { DEFAULT_DAEMON_TTL_SECONDS, MC_DIR } from "#protocol/paths.ts";
 import { DockerSandboxProvider } from "#providers/docker/provider.ts";
 import {

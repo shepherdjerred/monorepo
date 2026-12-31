@@ -32,7 +32,7 @@ FROM base AS build
 COPY --parents bunfig.toml ./
 COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/storm-stats'
-COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/console-server packages/feature-flags packages/oxlint-config packages/loaded packages/bugsink-config ./
+COPY --parents tsconfig.base.json packages/storm-stats packages/storm-theme packages/config packages/console-server packages/feature-flags packages/oxlint-config packages/loaded packages/errors-config ./
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
 RUN cd packages/storm-stats && bun run build \

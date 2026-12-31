@@ -15,7 +15,7 @@ $check = static function (bool $condition, string $message): void {
 };
 
 // Every language's copy of the policy passes these cases.
-$cases = RequiredFile::json($argv[1] ?? '/app/packages/bugsink-config/contracts/scrub-cases.json');
+$cases = RequiredFile::json($argv[1] ?? '/app/packages/errors-config/contracts/scrub-cases.json');
 if (!is_array($cases) || !is_array($cases['text'] ?? null) || !is_array($cases['keys'] ?? null)) {
     throw new RuntimeException('The scrub cases have no text or keys');
 }

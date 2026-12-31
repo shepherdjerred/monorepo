@@ -19,7 +19,7 @@ import {
  * First-party Bun console stack template (`--kind console --runtime bun`):
  * - `@shepherdjerred/console-server` + `@shepherdjerred/console-client`
  * - `ConsoleShell` + `CommandPalette` + `ops-theme` cookie bootstrap
- * - `@shepherdjerred/config` + `@shepherdjerred/feature-flags` + `@shepherdjerred/bugsink-config` + OTel
+ * - `@shepherdjerred/config` + `@shepherdjerred/feature-flags` + `@shepherdjerred/errors-config` + OTel
  * - Clean PostgreSQL Prisma schema + initial migration + `migrate:deploy` + `@shepherdjerred/test-postgres`
  * - `vitest.browser.config.ts` + axe browser test + `conformance.test.ts` + empty allowlist.
  */

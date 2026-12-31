@@ -86,7 +86,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/voice-assistant \
   packages/llm-models \
   packages/analytics-client \
-  packages/bugsink-config \
+  packages/errors-config \
   ./
 RUN cd packages/discord-user-gateway && bun run build \
  && cd /app/packages/discord-stream-lifecycle && bun run build \
@@ -211,7 +211,7 @@ COPY --exclude=packages/streambot/test/fixtures/voice-corpus \
   packages/config \
   packages/console-server \
   packages/analytics-client \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/text \
   packages/feature-flags \
   packages/llm-models \

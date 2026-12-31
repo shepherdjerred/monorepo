@@ -38,7 +38,7 @@ COPY --parents \
   packages/ci-cache/index.html \
   packages/ci-cache/client \
   packages/console-client \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/console-ui \
   packages/loaded \
   packages/ops-model \

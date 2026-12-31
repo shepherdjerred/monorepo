@@ -7,7 +7,7 @@ import {
   reportCliError,
   runCliWithErrorReporting,
   safeCliOperation,
-} from "@shepherdjerred/bugsink-config/cli";
+} from "@shepherdjerred/errors-config/cli";
 
 describe("CLI and daemon error reporting", () => {
   it("reports crashes and daemon failures with service/component/operation and flushes", async () => {

@@ -3,7 +3,7 @@ import {
   initServerTracing,
   resolveOtlpEndpoint,
   type ServerTracingHandle,
-} from "@shepherdjerred/bugsink-config/otel";
+} from "@shepherdjerred/errors-config/otel";
 import { z } from "zod";
 
 export type ConsoleTracingOptions = {

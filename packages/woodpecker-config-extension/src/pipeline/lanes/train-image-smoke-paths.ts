@@ -42,7 +42,7 @@ export const TRAIN_IMAGE_SMOKE_INCLUDE: readonly string[] = [
   "packages/artifacts/**",
   "packages/better-skill-capped-manifest/**",
   "packages/browser/**",
-  "packages/bugsink-config/**",
+  "packages/errors-config/**",
   "packages/charts/**",
   "packages/ci-cache/**",
   "packages/code-review/**",

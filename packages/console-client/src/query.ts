@@ -8,7 +8,7 @@ import {
 import {
   createFailedRequestReporter,
   failedRequestHandlers,
-} from "@shepherdjerred/bugsink-config/browser-failures";
+} from "@shepherdjerred/errors-config/browser-failures";
 
 /**
  * The one set of query defaults every console uses (Hub's, before the kit):

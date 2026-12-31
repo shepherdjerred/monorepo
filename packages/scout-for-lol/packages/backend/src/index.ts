@@ -10,7 +10,7 @@ import { startScoutRuntime } from "#src/runtime/boot.ts";
 import { scoutRuntimeSubsystems } from "#src/runtime/subsystems.ts";
 import "@scout-for-lol/backend/metrics/index.ts";
 import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import { bugsinkServerOptions } from "@shepherdjerred/errors-config/server";
 
 const logger = createLogger("app");
 

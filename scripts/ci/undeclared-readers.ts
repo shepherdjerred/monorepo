@@ -195,7 +195,7 @@ export const UNDECLARED_READERS: readonly {
   },
   {
     // Shared Errors credential-scrubber test vectors verified by non-TS SDKs.
-    input: "packages/bugsink-config/contracts/scrub-cases.json",
+    input: "packages/errors-config/contracts/scrub-cases.json",
     readers: ["@shepherdjerred/errors-go", "@shepherdjerred/errors-rust"],
   },
   {

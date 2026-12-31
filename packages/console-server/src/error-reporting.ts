@@ -5,7 +5,7 @@ import {
   reportServerError,
   resolveErrorsDsn,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 
 let initializedDsn: string | undefined;
 

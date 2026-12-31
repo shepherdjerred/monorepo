@@ -209,7 +209,7 @@ function rustPackageJson(options: ResolvedServiceScaffoldSpec): string {
         },
         devDependencies: {
           ...(options.errors
-            ? { "@shepherdjerred/bugsink-config": "workspace:*" }
+            ? { "@shepherdjerred/errors-config": "workspace:*" }
             : {}),
           "@shepherdjerred/console-client": "workspace:*",
           "@shepherdjerred/console-ui": "workspace:*",
@@ -369,7 +369,7 @@ COPY --parents \\
   packages/${name}/vite.config.ts \\
   packages/${name}/index.html \\
   packages/${name}/client \\
-  ${options.errors ? "packages/bugsink-config \\\n  " : ""}packages/console-client \\
+  ${options.errors ? "packages/errors-config \\\n  " : ""}packages/console-client \\
   packages/console-ui \\
   packages/ops-model \\
   ./

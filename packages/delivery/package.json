@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@sentry/bun": "^11.18.0",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@prisma/adapter-pg": "catalog:",
     "@prisma/client": "catalog:",
     "@prisma/client-runtime-utils": "7.10.1",

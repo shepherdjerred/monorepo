@@ -32,7 +32,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/client-runtime-utils": "7.10.1",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",

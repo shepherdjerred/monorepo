@@ -37,7 +37,7 @@ COPY --parents \
   packages/llm-runtime \
   packages/llm-observability \
   packages/agent-identity \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/config \
   packages/console-server \
   packages/s3-signed-request \

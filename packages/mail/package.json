@@ -49,7 +49,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-ui": "workspace:*",
     "@shepherdjerred/architecture": "workspace:*",

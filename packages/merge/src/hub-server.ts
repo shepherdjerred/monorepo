@@ -19,7 +19,7 @@ import {
   reportRejectedMachine,
   reportRepeatingFailure,
   reportServerError,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { routePath } from "hono/route";

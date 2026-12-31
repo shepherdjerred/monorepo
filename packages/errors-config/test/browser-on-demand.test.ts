@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { reportStaticErrorsOnDemand } from "@shepherdjerred/bugsink-config/browser-on-demand";
+import { reportStaticErrorsOnDemand } from "@shepherdjerred/errors-config/browser-on-demand";
 
 const options = {
   dsn: "https://public@logging.sjer.red/2",

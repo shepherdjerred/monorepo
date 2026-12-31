@@ -9,7 +9,7 @@ import {
   initServerErrorReporting,
   reportServerError,
   resolveErrorsDsn,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import type { Bootstrap } from "./config.ts";
 
 let otelSdk: NodeSDK | null = null;

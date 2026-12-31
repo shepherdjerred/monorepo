@@ -1,5 +1,5 @@
 import type { ErrorEvent, StackFrame } from "@sentry/react";
-import { sanitizeBrowserStackFrames } from "@shepherdjerred/bugsink-config/browser";
+import { sanitizeBrowserStackFrames } from "@shepherdjerred/errors-config/browser";
 
 /**
  * Browser-extension URL schemes. Extension content scripts and background

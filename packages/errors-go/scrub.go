@@ -6,8 +6,8 @@ import (
 	"unicode/utf8"
 )
 
-// The policy is that of packages/bugsink-config/src/scrub.ts, and the cases in
-// packages/bugsink-config/contracts/scrub-cases.json hold every language's copy
+// The policy is that of packages/errors-config/src/scrub.ts, and the cases in
+// packages/errors-config/contracts/scrub-cases.json hold every language's copy
 // to it.
 const (
 	redacted     = "[REDACTED]"

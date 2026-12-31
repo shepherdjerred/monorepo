@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/bun";
 import {
   reportingServerOptions,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import type { SpanProcessor } from "@opentelemetry/sdk-trace";
 import { gameErrorsDsn } from "#src/observability/errors-dsn.ts";
 import { initializeTracing } from "#src/observability/tracing.ts";

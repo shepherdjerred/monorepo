@@ -2,7 +2,7 @@ import {
   createRepeatingFailureReporter,
   reportRejectedMachine,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import type { Context, Hono } from "hono";
 import {
   peerAddressOf,

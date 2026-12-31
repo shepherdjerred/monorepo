@@ -25,7 +25,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "^7.10.1",
     "@sentry/bun": "^11.18.0",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/facet-protocol": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",

@@ -1,9 +1,9 @@
 {
-  "name": "@shepherdjerred/bugsink-config",
+  "name": "@shepherdjerred/errors-config",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Shared Bugsink data collection policy (Sentry SDK)",
+  "description": "Shared first-party Errors data collection policy (Sentry SDK)",
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server.ts",

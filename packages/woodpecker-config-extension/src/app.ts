@@ -1,4 +1,4 @@
-import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
+import { reportRejectedMachine } from "@shepherdjerred/errors-config/server";
 import { Hono, type Context } from "hono";
 import { ConfigExtensionRequestSchema, type Pipeline } from "#src/schemas.ts";
 import { authorizePipeline, TRUSTED_ACTORS } from "#src/authorization.ts";

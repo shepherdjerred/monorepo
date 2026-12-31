@@ -78,7 +78,7 @@
     "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/analytics": "workspace:*",
     "@shepherdjerred/better-skill-capped-manifest": "workspace:*",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/code-review": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/delivery": "workspace:*",

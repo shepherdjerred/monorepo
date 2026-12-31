@@ -19,7 +19,7 @@ const hasTwitterCard = Astro.locals.starlightRoute.head.some(
 {!hasTwitterCard && <meta name="twitter:card" content="summary_large_image" />}
 <meta name="twitter:image" content={ogImageUrl} />
 <script>
-  import { reportStaticErrorsOnDemand } from "@shepherdjerred/bugsink-config/browser-on-demand";
+  import { reportStaticErrorsOnDemand } from "@shepherdjerred/errors-config/browser-on-demand";
   reportStaticErrorsOnDemand({
     dsn: "https://337945d2208840dca4a573be311a1bbb@logging.sjer.red/1",
     service: "scout-docs",

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   parseErrorsDsn,
   sendErrorCheckIn,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 
 describe("sendErrorCheckIn", () => {
   test("parses valid DSNs and rejects malformed ones", () => {

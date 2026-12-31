@@ -1,4 +1,4 @@
-import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";
+import { runWithServerErrors } from "@shepherdjerred/errors-config/server";
 import { runPrismaMigrations } from "@shepherdjerred/prisma-migrator";
 import { resolveGolinkMigrationsDir, runGolinkSmoke } from "./smoke.ts";
 

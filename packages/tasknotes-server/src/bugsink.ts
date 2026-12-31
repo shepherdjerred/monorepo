@@ -2,7 +2,7 @@ import * as SentryLib from "@sentry/bun";
 import {
   reportingServerOptions,
   resolveErrorsDsn,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 
 const dsn = resolveErrorsDsn(Bun.env);
 const enabled = Bun.env["BUGSINK_ENABLED"] !== "false";

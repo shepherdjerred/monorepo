@@ -126,7 +126,7 @@ export const INFRA_IMAGE_INPUTS = [
   "packages/mc-harness/src/protocol/evidence-contract.json",
   "packages/storm-brain/contracts/content-moderation.json",
   "packages/storm-livemap/",
-  "packages/bugsink-config/",
+  "packages/errors-config/",
   "packages/storm-theme/",
   "packages/loaded/",
   // _storm-livemap-ui builds from the root Bun workspace context.

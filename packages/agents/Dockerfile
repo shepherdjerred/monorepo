@@ -57,7 +57,7 @@ COPY --parents \
   packages/agent-identity \
   packages/config \
   packages/console-server \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/feature-flags \
   packages/prisma-migrator \
   packages/s3-signed-request \

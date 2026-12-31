@@ -60,7 +60,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/delivery'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/console-client packages/console-server packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded packages/bugsink-config packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/delivery packages/console-ui packages/console-client packages/console-server packages/config packages/feature-flags packages/ops-model packages/ops-clients packages/version-catalog packages/oxlint-config packages/loaded packages/errors-config packages/prisma-migrator ./
 RUN cd packages/delivery && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/delivery packages/delivery/src/server/index.ts
 

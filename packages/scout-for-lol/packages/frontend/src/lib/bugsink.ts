@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/browser";
-import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
+import { bugsinkBrowserOptions } from "@shepherdjerred/errors-config";
 import { siteRelease } from "@scout-for-lol/data/build-identity.ts";
 
 /** Initialize the frontend's Bugsink client (Sentry SDK). */

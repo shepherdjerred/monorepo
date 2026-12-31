@@ -15,7 +15,7 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@arcade/common": "workspace:*",
     "@shepherdjerred/discord-plays-web": "workspace:*",
     "@shepherdjerred/discord-plays-core": "workspace:*",

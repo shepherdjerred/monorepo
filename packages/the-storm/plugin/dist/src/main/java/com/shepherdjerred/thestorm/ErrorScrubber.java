@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
 
 /**
  * Removes credentials from error reports and keeps everything else. The policy is that of {@code
- * packages/bugsink-config/src/scrub.ts}, and {@code
- * packages/bugsink-config/contracts/scrub-cases.json} holds the cases that every language's copy
+ * packages/errors-config/src/scrub.ts}, and {@code
+ * packages/errors-config/contracts/scrub-cases.json} holds the cases that every language's copy
  * must pass.
  */
 final class ErrorScrubber {

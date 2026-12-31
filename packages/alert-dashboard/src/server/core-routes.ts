@@ -1,4 +1,4 @@
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import { buildServerThemeCookie } from "@shepherdjerred/console-server";
 import type { Env, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";

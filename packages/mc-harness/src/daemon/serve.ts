@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import {
   flushCliErrors,
   reportCliError,
-} from "@shepherdjerred/bugsink-config/cli";
+} from "@shepherdjerred/errors-config/cli";
 import {
   jsonlLogger,
   serveUnixDaemon,

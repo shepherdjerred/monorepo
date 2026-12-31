@@ -1,4 +1,4 @@
-import { initServerErrorReporting } from "@shepherdjerred/bugsink-config/server";
+import { initServerErrorReporting } from "@shepherdjerred/errors-config/server";
 
 initServerErrorReporting();
 if (process.argv[2] === "exception")

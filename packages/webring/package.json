@@ -20,8 +20,8 @@
   "version": "1.12.1",
   "scripts": {
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
-    "build": "PATH=node_modules/@typescript/native/bin:$PATH tsc",
-    "watch": "PATH=node_modules/@typescript/native/bin:$PATH tsc -w",
+    "build": "bunx --no-install @typescript/native",
+    "watch": "bunx --no-install @typescript/native -w",
     "test": "bun run typedoc && bun --no-install --bun vitest --config ../../vitest.config.ts run src/",
     "test:update": "bun --no-install --bun vitest --config ../../vitest.config.ts run src/ --update=all",
     "typedoc": "bun scripts/build-docs.ts",
@@ -46,7 +46,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/architecture": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@tsconfig/node24": "^24.0.4",

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { errorDiagnostics } from "@shepherdjerred/bugsink-config/diagnostics";
+import { errorDiagnostics } from "@shepherdjerred/errors-config/diagnostics";
 
 const failure = (message: string, fields: object, cause?: unknown) =>
   Object.assign(new Error(message, { cause }), fields);

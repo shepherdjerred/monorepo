@@ -10,7 +10,7 @@ import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
 import { RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import * as Sentry from "@sentry/react";
-import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
+import { bugsinkBrowserOptions } from "@shepherdjerred/errors-config";
 import { TRPCProvider, trpcClient } from "#src/lib/query/trpc.ts";
 import { buildInfo } from "#src/lib/build-info.ts";
 import { filterScoutAppBugsinkEvent } from "#src/lib/bugsink-filters.ts";

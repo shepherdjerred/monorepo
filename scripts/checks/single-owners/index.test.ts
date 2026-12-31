@@ -222,7 +222,7 @@ describe("legacy-errors-dsn", () => {
   test("lets the resolver read it and charts name it", () => {
     const text = `const dsn = env["BUGSINK_DSN"];`;
     for (const path of [
-      "packages/bugsink-config/src/server.ts",
+      "packages/errors-config/src/server.ts",
       "packages/homelab/src/cdk8s/src/resources/flags/index.ts",
     ]) {
       expect(linesOf("legacy-errors-dsn", path, text)).toEqual([]);

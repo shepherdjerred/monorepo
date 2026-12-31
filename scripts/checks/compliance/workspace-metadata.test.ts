@@ -43,6 +43,19 @@ describe("collectWorkspaceMetadataErrors", () => {
     expect(await collectWorkspaceMetadataErrors(root, packages)).toEqual([]);
   });
 
+  test("ignores ghost package directories containing only ignored build or install artifacts", async () => {
+    await writeText("packages/README.md", "| [alpha](alpha/) | Alpha |\n");
+    await writeText("packages/alpha/README.md", "# alpha\n");
+    await mkdir(path.join(root, "packages/renamed-away/node_modules/pkg"), {
+      recursive: true,
+    });
+    await mkdir(path.join(root, "packages/empty-ghost"), { recursive: true });
+
+    const packages = new Map([["packages/alpha", { type: "module" }]]);
+
+    expect(await collectWorkspaceMetadataErrors(root, packages)).toEqual([]);
+  });
+
   test("fails when packages/README.md omits a top-level package or lists a deleted one", async () => {
     await writeText(
       "packages/README.md",

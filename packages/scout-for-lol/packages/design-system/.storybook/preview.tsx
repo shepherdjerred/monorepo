@@ -1,5 +1,5 @@
 import type { Decorator, Preview } from "@storybook/react-vite";
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
 import { ScoutThemeProvider } from "#src/runtime/context.tsx";
 import {
   resolveScoutThemeGlobals,

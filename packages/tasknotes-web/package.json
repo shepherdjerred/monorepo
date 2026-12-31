@@ -19,7 +19,7 @@
     "lint": "oxlint-run . --max-warnings=0 && check-architecture"
   },
   "dependencies": {
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/facet-protocol": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "catalog:",

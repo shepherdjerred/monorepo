@@ -1,6 +1,6 @@
 /** Imported first, so a failure while the other modules load is reported. */
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
-import { recoverFromStalePage } from "@shepherdjerred/bugsink-config/browser-failures";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
+import { recoverFromStalePage } from "@shepherdjerred/errors-config/browser-failures";
 
 const release: unknown = import.meta.env["VITE_RELEASE"];
 initStaticBrowserErrors({

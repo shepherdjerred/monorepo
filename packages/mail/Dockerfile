@@ -34,7 +34,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/mail'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/console-client packages/console-server packages/bugsink-config packages/oxlint-config packages/feature-flags packages/ops-model packages/loaded packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/mail packages/console-ui packages/console-client packages/console-server packages/errors-config packages/oxlint-config packages/feature-flags packages/ops-model packages/loaded packages/prisma-migrator ./
 RUN cd packages/mail && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/mail packages/mail/src/index.ts
 

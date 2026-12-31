@@ -1,5 +1,5 @@
 import { trace } from "@opentelemetry/api";
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
 
 /** Traces some work, stops, and reports how long each part took. */
 const started = performance.now();

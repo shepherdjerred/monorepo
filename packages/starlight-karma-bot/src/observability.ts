@@ -9,8 +9,8 @@ import * as Sentry from "@sentry/bun";
 import {
   initServerTracing,
   type ServerTracingHandle,
-} from "@shepherdjerred/bugsink-config/otel";
-import { errorsServerOptions } from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/otel";
+import { errorsServerOptions } from "@shepherdjerred/errors-config/server";
 import configuration from "#src/configuration.ts";
 import { filterStarlightBugsinkEvent } from "#src/bugsink-filters.ts";
 

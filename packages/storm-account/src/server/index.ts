@@ -3,8 +3,8 @@ import {
   flushServerErrors,
   initServerErrorReporting,
   reportServerError,
-} from "@shepherdjerred/bugsink-config/server";
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+} from "@shepherdjerred/errors-config/server";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
 import { defineConfig } from "@shepherdjerred/config";
 import {
   initFeatureFlags,

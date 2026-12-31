@@ -1,4 +1,4 @@
-import type { ErrorContext } from "@shepherdjerred/bugsink-config/server";
+import type { ErrorContext } from "@shepherdjerred/errors-config/server";
 import type { Hono } from "hono";
 import { routePath } from "hono/route";
 

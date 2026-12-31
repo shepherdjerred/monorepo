@@ -42,7 +42,7 @@ COPY --parents \
   packages/tasknotes-server \
   packages/tasknotes-web \
   packages/loaded \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/config \
   packages/facet-protocol \
   packages/feature-flags \

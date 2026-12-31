@@ -112,7 +112,7 @@ COPY --parents \
   packages/discord-plays-pokemon/packages/backend \
   packages/discord-plays-pokemon/packages/common \
   packages/discord-plays-core \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/text \
   packages/discord-stream-lifecycle \
   packages/discord-user-gateway \

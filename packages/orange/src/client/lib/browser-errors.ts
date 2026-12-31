@@ -16,7 +16,7 @@ function onRejection(event: PromiseRejectionEvent): void {
 
 async function loadReporter(): Promise<void> {
   const { initStaticBrowserErrors, reportCaughtBrowserError } =
-    await import("@shepherdjerred/bugsink-config/browser");
+    await import("@shepherdjerred/errors-config/browser");
   initStaticBrowserErrors({
     dsn: "https://6a2c436f2c506818562018770a51fb47@logging.sjer.red/49",
     service: "orange",

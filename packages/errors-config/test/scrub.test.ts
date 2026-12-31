@@ -4,8 +4,8 @@ import {
   isSecretKey,
   scrubErrorEvent,
   scrubText,
-} from "@shepherdjerred/bugsink-config/scrub";
-import cases from "@shepherdjerred/bugsink-config/scrub-cases.json";
+} from "@shepherdjerred/errors-config/scrub";
+import cases from "@shepherdjerred/errors-config/scrub-cases.json";
 
 describe("shared scrub cases", () => {
   test.each(cases.text)("$name", ({ input, output }) => {

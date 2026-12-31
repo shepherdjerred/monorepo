@@ -1,5 +1,5 @@
 import "./analytics.ts";
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
 
 /** Replaced with the build's Turbo hash by `Bun.build` `define` in build-docs.ts. */
 declare const turboHash: string;

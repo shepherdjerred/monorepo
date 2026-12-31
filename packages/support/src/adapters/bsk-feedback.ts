@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { html } from "hono/html";
 import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
-import { reportServerError } from "@shepherdjerred/bugsink-config/server";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
 import {
   InboundSchema,
   type Inbound,

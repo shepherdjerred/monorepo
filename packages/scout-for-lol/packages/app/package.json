@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@shepherdjerred/analytics-client": "workspace:*",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@monaco-editor/react": "^4.6.0",
     "@scout-for-lol/backend": "workspace:*",
     "@scout-for-lol/data": "workspace:*",

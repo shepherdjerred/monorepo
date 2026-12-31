@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import {
   initStaticBrowserErrors,
   reportCaughtBrowserError,
-} from "@shepherdjerred/bugsink-config/browser";
+} from "@shepherdjerred/errors-config/browser";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./app.tsx";
 import { GameErrorBoundary } from "./ui/error-boundary.tsx";

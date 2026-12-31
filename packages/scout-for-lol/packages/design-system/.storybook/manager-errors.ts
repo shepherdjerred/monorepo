@@ -1,4 +1,4 @@
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
 
 declare const STORYBOOK_RELEASE: string;
 

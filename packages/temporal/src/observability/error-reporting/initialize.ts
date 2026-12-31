@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/bun";
 import {
   reportingOptionsFromEnv,
   resolveErrorsDsn,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { sanitizeHttpCredentialBreadcrumb } from "#observability/http-credentials.ts";
 import { log as jsonLog } from "#observability/log.ts";
 import { prepareWorkerError } from "#observability/worker-error-event.ts";

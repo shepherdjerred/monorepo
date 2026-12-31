@@ -1,5 +1,5 @@
 /** Imported first, so a failure while the other modules load is reported. */
-import { reportStaticErrorsOnDemand } from "@shepherdjerred/bugsink-config/browser-on-demand";
+import { reportStaticErrorsOnDemand } from "@shepherdjerred/errors-config/browser-on-demand";
 
 reportStaticErrorsOnDemand({
   dsn: "https://9eff368596be4b3dbc8b0116e92ff2dc@logging.sjer.red/20",

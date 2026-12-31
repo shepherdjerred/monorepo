@@ -1,7 +1,7 @@
 import {
   reportRepeatingFailure,
   type ReportRepeatingFailure,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { z } from "zod";
 
 const SERVICE_ACCOUNT_TOKEN_PATH =

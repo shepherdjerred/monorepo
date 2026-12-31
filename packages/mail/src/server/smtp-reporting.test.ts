@@ -1,4 +1,4 @@
-import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import { listenForServerErrors } from "@shepherdjerred/errors-config/testing";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { DEFAULT_MAIL_SETTINGS } from "./config.ts";
 import { startSmtpServer } from "./smtp-server.ts";

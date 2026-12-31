@@ -1,4 +1,4 @@
-import { resolveErrorsDsn } from "@shepherdjerred/bugsink-config/server";
+import { resolveErrorsDsn } from "@shepherdjerred/errors-config/server";
 import { ApplicationFailure, heartbeat } from "@temporalio/activity";
 import { z } from "zod";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";

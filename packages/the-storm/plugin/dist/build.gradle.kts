@@ -89,7 +89,7 @@ val worldMaintenanceTest =
 
 // ErrorScrubberTest checks the cases every language's error scrubber must pass.
 tasks.processTestResources {
-  from(rootProject.file("../../bugsink-config/contracts/scrub-cases.json"))
+  from(rootProject.file("../../errors-config/contracts/scrub-cases.json"))
 }
 
 tasks.test {

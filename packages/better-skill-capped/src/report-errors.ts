@@ -1,5 +1,5 @@
 /** Imported first, so a failure while the other modules load is reported. */
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
 
 // The deploy entry sets no VITE_BUGSINK_RELEASE yet, so the release is
 // undefined until it does.

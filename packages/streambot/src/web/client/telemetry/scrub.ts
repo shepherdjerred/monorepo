@@ -2,7 +2,7 @@ import type { Breadcrumb, ErrorEvent } from "@sentry/react";
 import {
   isThirdPartyBrowserError,
   sanitizeBrowserStackFrames,
-} from "@shepherdjerred/bugsink-config/browser";
+} from "@shepherdjerred/errors-config/browser";
 import { routePattern, sanitizeUrl, scrubText } from "./privacy.ts";
 
 /**

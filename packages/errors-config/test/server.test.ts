@@ -1,11 +1,11 @@
 import * as Sentry from "@sentry/bun";
 import type { Envelope, Integration } from "@sentry/core";
 import { afterEach, expect, test } from "vitest";
-import { bugsinkDataCollection } from "@shepherdjerred/bugsink-config";
+import { bugsinkDataCollection } from "@shepherdjerred/errors-config";
 import {
   assertNoSentryEnvironment,
   bugsinkServerOptions,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 
 afterEach(async () => {
   await Sentry.close();

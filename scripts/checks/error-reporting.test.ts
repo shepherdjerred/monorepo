@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   checkErrorReporting,
@@ -5,6 +8,7 @@ import {
   inventoryFindings,
 } from "./error-reporting.ts";
 import {
+  discoverNonWorkspacePackageDirs,
   hasErrorReportingStartupCall,
   workloadFindings,
 } from "./error-reporting/workloads.ts";
@@ -140,7 +144,7 @@ describe("error reporting Phase 4 coverage enforcement", () => {
   test("requires a real startup/init call rather than an import, comment, or unused class", () => {
     expect(
       hasErrorReportingStartupCall(
-        'import { reportingServerOptions } from "@shepherdjerred/bugsink-config/server";\n// Sentry.init({ dsn });\n',
+        'import { reportingServerOptions } from "@shepherdjerred/errors-config/server";\n// Sentry.init({ dsn });\n',
       ),
     ).toBe(false);
     expect(
@@ -183,7 +187,7 @@ describe("error reporting Phase 4 coverage enforcement", () => {
       {
         sourceExists: () => true,
         readSource: () =>
-          'import "@shepherdjerred/bugsink-config/server";\nexport const ok = true;\n',
+          'import "@shepherdjerred/errors-config/server";\nexport const ok = true;\n',
       },
     );
     expect(result.errors).toEqual([
@@ -262,6 +266,31 @@ describe("error reporting Phase 4 coverage enforcement", () => {
       "packages/new-rust-daemon: unclassified non-workspace package directory; report to Errors or classify in error-reporting-workloads.json",
       "packages/stale-pkg: stale workload declaration in error-reporting-workloads.json",
     ]);
+  });
+
+  test("discoverNonWorkspacePackageDirs ignores ghost directories containing only build or install artifacts", async () => {
+    const tempRoot = await mkdtemp(path.join(tmpdir(), "error-reporting-"));
+    try {
+      await mkdir(path.join(tempRoot, "packages/ghost/node_modules/pkg"), {
+        recursive: true,
+      });
+      await mkdir(path.join(tempRoot, "packages/empty-ghost"), {
+        recursive: true,
+      });
+      await mkdir(path.join(tempRoot, "packages/real-rust"), {
+        recursive: true,
+      });
+      await Bun.write(
+        path.join(tempRoot, "packages/real-rust/Cargo.toml"),
+        "[package]\n",
+      );
+
+      expect(await discoverNonWorkspacePackageDirs(tempRoot, [])).toEqual([
+        "packages/real-rust",
+      ]);
+    } finally {
+      await rm(tempRoot, { force: true, recursive: true });
+    }
   });
 
   test("classifies every currently registered hosted service and non-library/standalone package", async () => {

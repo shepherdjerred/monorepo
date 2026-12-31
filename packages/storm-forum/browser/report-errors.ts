@@ -1,7 +1,7 @@
 // Reports unexpected failures on forum pages to Errors, including those of
 // XenForo's own scripts. The host decides what is production; staging and
 // local previews use another one.
-import { reportStaticErrorsWithLoader } from "@shepherdjerred/bugsink-config/browser-on-demand-loader";
+import { reportStaticErrorsWithLoader } from "@shepherdjerred/errors-config/browser-on-demand-loader";
 
 reportStaticErrorsWithLoader(
   {

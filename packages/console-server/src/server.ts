@@ -13,7 +13,7 @@ import { handleThemeSync } from "./cors.ts";
 import {
   sendErrorCheckIn,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import {
   consoleErrorReporter,
   flushConsoleReporting,

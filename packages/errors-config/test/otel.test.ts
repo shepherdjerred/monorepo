@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   initServerTracing,
   resolveOtlpEndpoint,
-} from "@shepherdjerred/bugsink-config/otel";
+} from "@shepherdjerred/errors-config/otel";
 
 describe("server OTel tracing helper", () => {
   test("resolveOtlpEndpoint prefers OTEL_EXPORTER_OTLP_ENDPOINT over OTLP_ENDPOINT", () => {

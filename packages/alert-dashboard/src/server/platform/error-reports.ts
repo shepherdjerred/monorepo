@@ -1,7 +1,7 @@
 import {
   reportServerError,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { IdentityRejectedError } from "@shepherdjerred/console-server";
 import type { Context } from "hono";
 import { routePath } from "hono/route";

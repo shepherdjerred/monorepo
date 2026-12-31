@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
 import * as Sentry from "@sentry/bun";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+import { bugsinkServerOptions } from "@shepherdjerred/errors-config/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createInMemoryErrorsRepository } from "#infrastructure/in-memory-db.ts";

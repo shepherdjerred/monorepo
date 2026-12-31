@@ -1,4 +1,4 @@
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import type { FetchLike } from "#src/http.ts";
 import type { Pipeline } from "#src/schemas.ts";
 import type { WoodpeckerApiOptions } from "#src/woodpecker-api.ts";

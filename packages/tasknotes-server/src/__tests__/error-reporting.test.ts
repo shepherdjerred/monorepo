@@ -1,4 +1,4 @@
-import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import { listenForServerErrors } from "@shepherdjerred/errors-config/testing";
 import { expect, onTestFinished, test } from "vitest";
 import { createFacetApp } from "../app.ts";
 import { InMemoryFacetStore } from "../v1/stores/in-memory-store.ts";

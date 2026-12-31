@@ -104,7 +104,7 @@
       "reason": "Protocol/provider unit test fixtures referencing synthetic Sentry SaaS URLs or env names to verify DSN scrubbing and portal parsing.",
       "removalCondition": "Retained as protocol/provider unit test coverage.",
       "paths": [
-        "packages/bugsink-config/test/server.test.ts",
+        "packages/errors-config/test/server.test.ts",
         "packages/terraform-provider-apple/internal/provider/portal_test.go"
       ]
     },
@@ -127,13 +127,13 @@
     {
       "rule": "bugsink",
       "category": "g41-live-contract",
-      "reason": "G41 live contract: `@shepherdjerred/bugsink-config` package name and `BUGSINK_DSN` dual-emit fallback retained until quiet-window package rename.",
-      "removalCondition": "Remove after quiet-window rename of @shepherdjerred/bugsink-config and removal of BUGSINK_DSN fallback.",
+      "reason": "G41 live contract: `BUGSINK_DSN` dual-emit fallback retained in `@shepherdjerred/errors-config` until G37e removes the fallback.",
+      "removalCondition": "Remove after removal of BUGSINK_DSN fallback.",
       "paths": [
-        "packages/bugsink-config/README.md",
-        "packages/bugsink-config/src/server.ts",
-        "packages/bugsink-config/test/server-reporting.test.ts",
-        "packages/bugsink-config/test/server.test.ts"
+        "packages/errors-config/README.md",
+        "packages/errors-config/src/server.ts",
+        "packages/errors-config/test/server-reporting.test.ts",
+        "packages/errors-config/test/server.test.ts"
       ]
     },
     {

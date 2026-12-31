@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/errors-config/server";
 import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
 import { resolveArtifactsMigrationsDir, runArtifactsSmoke } from "./smoke.ts";
 

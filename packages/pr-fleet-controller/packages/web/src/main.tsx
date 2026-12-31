@@ -10,7 +10,7 @@ import {
 import {
   createFailedRequestReporter,
   failedRequestHandlers,
-} from "@shepherdjerred/bugsink-config/browser-failures";
+} from "@shepherdjerred/errors-config/browser-failures";
 import { App } from "./app.tsx";
 import "./styles.css";
 

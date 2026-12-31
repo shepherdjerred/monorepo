@@ -1,4 +1,4 @@
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import type { Context } from "hono";
 import type { AppOptions } from "#src/app-options.ts";
 import type { Pipeline } from "#src/schemas.ts";
