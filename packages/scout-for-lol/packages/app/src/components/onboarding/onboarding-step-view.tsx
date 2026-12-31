@@ -99,6 +99,22 @@ function withServer(
   );
 }
 
+/**
+ * Steps that leave out people already tracked need that list first: without it
+ * they would suggest, or show, the wrong people.
+ */
+function withPlayers(
+  props: StepViewProps,
+  render: () => ReactElement,
+): ReactElement {
+  return awaiting(
+    props.subsRead,
+    "Couldn’t load your players",
+    props.onSkip,
+    render,
+  );
+}
+
 function findPeopleStep(props: StepViewProps, guildId: DiscordGuildId) {
   const { state, dispatch } = props;
   const name = props.guilds.find((guild) => guild.id === guildId)?.name;
@@ -174,31 +190,26 @@ function playerStep(
 }
 
 function doneStep(props: StepViewProps, guildId: DiscordGuildId) {
-  return awaiting(
-    props.subsRead,
-    "Couldn’t load your players",
-    props.onSkip,
-    () => (
-      <OnboardingDoneStep
-        guildId={guildId}
-        discordId={props.discordId}
-        players={props.subs}
-        channels={props.channels}
-        onAddPlayers={() => {
-          props.dispatch({ type: "goto", step: "subscribe-self" });
-        }}
-        onPick={(extra, exampleId) => {
-          // These rows are the report-or-competition choice, made here.
-          reportOnboardingStep("choose-extra");
-          props.dispatch({ type: "choose", extra, exampleId });
-        }}
-        onFinish={props.onFinishCompleted}
-        onBack={() => {
-          props.dispatch({ type: "back" });
-        }}
-      />
-    ),
-  );
+  return withPlayers(props, () => (
+    <OnboardingDoneStep
+      guildId={guildId}
+      discordId={props.discordId}
+      players={props.subs}
+      channels={props.channels}
+      onAddPlayers={() => {
+        props.dispatch({ type: "goto", step: "subscribe-self" });
+      }}
+      onPick={(extra, exampleId) => {
+        // These rows are the report-or-competition choice, made here.
+        reportOnboardingStep("choose-extra");
+        props.dispatch({ type: "choose", extra, exampleId });
+      }}
+      onFinish={props.onFinishCompleted}
+      onBack={() => {
+        props.dispatch({ type: "back" });
+      }}
+    />
+  ));
 }
 
 export function OnboardingWizardStepView(props: StepViewProps): ReactElement {
@@ -248,7 +259,9 @@ export function OnboardingWizardStepView(props: StepViewProps): ReactElement {
     ))
     .with("choose-mode", "auto-graph", () =>
       // One view for both, so what was typed survives starting the scan.
-      withServer(props, (guildId) => findPeopleStep(props, guildId)),
+      withServer(props, (guildId) =>
+        withPlayers(props, () => findPeopleStep(props, guildId)),
+      ),
     )
     .with("concepts", () => (
       <OnboardingConceptsStep
@@ -263,7 +276,9 @@ export function OnboardingWizardStepView(props: StepViewProps): ReactElement {
       withServer(props, (guildId) => playerStep(props, "self", guildId)),
     )
     .with("subscribe-more", () =>
-      withServer(props, (guildId) => playerStep(props, "more", guildId)),
+      withServer(props, (guildId) =>
+        withPlayers(props, () => playerStep(props, "more", guildId)),
+      ),
     )
     .with("done", () =>
       withServer(props, (guildId) => doneStep(props, guildId)),

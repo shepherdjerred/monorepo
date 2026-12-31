@@ -68,7 +68,8 @@ function ExampleList(props: {
           <button
             key={example.id}
             type="button"
-            className={chipVariants({ variant: "default" })}
+            // A long example name wraps instead of leaving the panel.
+            className={`${chipVariants({ variant: "default" })} h-auto! min-h-11 py-2! leading-snug! whitespace-normal!`}
             onClick={() => {
               props.onChoose(props.option.value, example.id);
             }}
