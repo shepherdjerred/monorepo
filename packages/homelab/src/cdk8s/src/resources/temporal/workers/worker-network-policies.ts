@@ -43,10 +43,7 @@ import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/reso
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
 import { ANTISPAM_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/antispam/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
-import {
-  REPORTING_WORKER_COMPONENTS,
-  errorsIngestEgressRule,
-} from "./error-reporting.ts";
+import { ERROR_REPORTERS, errorsIngestEgressRule } from "./error-reporting.ts";
 import { createTemporalRepoWorkerNetworkPolicies } from "./repo-network-policies.ts";
 
 /**
@@ -195,7 +192,7 @@ export function createTemporalWorkerNetworkPolicies(
           {
             key: "component",
             operator: "In",
-            values: [...REPORTING_WORKER_COMPONENTS],
+            values: [...ERROR_REPORTERS],
           },
         ],
       },

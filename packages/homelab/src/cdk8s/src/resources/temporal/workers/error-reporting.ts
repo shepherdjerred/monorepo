@@ -12,14 +12,18 @@ export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "glitter-context-worker",
   "billing-worker",
   "finance-worker",
-  // Its previous name, until that deployment is removed.
-  "monarch-worker",
   "etcd-backup-worker",
   "central-workflows-candidate",
   "streambot-worker",
   "promotion-worker",
   "renovate-proposal-worker",
   "merge-worker",
+];
+
+/** Who may report errors: also the old finance worker, until it is removed. */
+export const ERROR_REPORTERS: readonly string[] = [
+  ...REPORTING_WORKER_COMPONENTS,
+  "monarch-worker",
 ];
 
 /**
