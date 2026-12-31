@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { SESSION_TTL_SECONDS, sessionHash, sessionToken } from "./auth.ts";
 import { AccountStore } from "./store.ts";
+import { openDatabase } from "./migrations.ts";
 
 const TIME = 1_800_000_000;
 const PLAYER = "11111111-1111-4111-8111-111111111111";
@@ -182,7 +183,7 @@ test("a database made by these steps accepts today's session limits", () => {
   });
 });
 
-test("the previous image can still run after a rollback, without revived sessions", () => {
+test("an image from before versions can open the database without reviving sessions", () => {
   const token = sessionToken();
   edit((db) => {
     addSession(db, token, PLAYER, TIME + 10);
@@ -214,6 +215,102 @@ test("a failed migration leaves the old database as it was", () => {
       db.query("SELECT name FROM sqlite_master WHERE name = 'accounts'").all(),
     ).toEqual([]);
   });
+});
+
+/** Undoes the third step, leaving a database exactly as the second left it. */
+const BACK_TO_VERSION_2 = `
+  DROP TABLE connection_changes;
+  DROP TABLE ended_sessions;
+  DROP TABLE player_notices;
+  ALTER TABLE identities DROP COLUMN username;
+  PRAGMA user_version = 2;
+`;
+
+test("adds the connection tables to a live version 2 database and keeps its rows", () => {
+  const token = sessionToken();
+  const identity = { kind: "discord", subject: "100000000000000001" } as const;
+  const before = withStore((store) => {
+    const proof = {
+      nonce: NONCE,
+      identity,
+      issuedAt: TIME,
+      expiresAt: TIME + 60,
+    };
+    expect(store.consume(proof, token, TIME)).toBe(true);
+    return store.session(token, TIME);
+  });
+  edit((db) => {
+    db.run(BACK_TO_VERSION_2);
+    expect(
+      db
+        .query(
+          "SELECT 1 FROM pragma_table_info('identities') WHERE name = 'username'",
+        )
+        .all(),
+    ).toEqual([]);
+  });
+  withStore((store) => {
+    expect(store.session(token, TIME)).toEqual(before);
+  });
+  edit((db) => {
+    expect(db.query("PRAGMA user_version").get()).toEqual({ user_version: 3 });
+    expect(db.query("SELECT subject, username FROM identities").all()).toEqual([
+      { subject: identity.subject, username: null },
+    ]);
+  });
+});
+
+test("a pending change ends with its session and lasts at most ten minutes", () => {
+  const token = sessionToken();
+  withStore((store) => {
+    const identity = { kind: "minecraft", subject: PLAYER } as const;
+    const proof = {
+      nonce: NONCE,
+      identity,
+      issuedAt: TIME,
+      expiresAt: TIME + 60,
+    };
+    expect(store.consume(proof, token, TIME)).toBe(true);
+  });
+  const db = openDatabase(file, TIME);
+  const pend = (session: string, end: number) =>
+    db.run(
+      `INSERT INTO connection_changes (session_hash, browser_hash, action, kind, started_at, expires_at)
+       VALUES (?, ?, 'link', 'discord', ?, ?)`,
+      [sessionHash(session), sessionHash(sessionToken()), TIME, end],
+    );
+  try {
+    expect(() => pend(sessionToken(), TIME + 600)).toThrow("FOREIGN KEY");
+    expect(() => pend(token, TIME + 601)).toThrow("CHECK");
+    pend(token, TIME + 600);
+    expect(() => pend(token, TIME + 600)).toThrow("UNIQUE");
+    db.run("DELETE FROM account_sessions");
+    expect(db.query("SELECT * FROM connection_changes").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+test("only a Discord identity can hold a username", () => {
+  withStore(() => null);
+  const db = openDatabase(file, TIME);
+  const add = (kind: string, subject: string, username: string) => {
+    const account = crypto.randomUUID();
+    db.run("INSERT INTO accounts VALUES (?, ?)", [account, TIME]);
+    db.run(
+      "INSERT INTO identities (kind, subject, account_id, linked_at, username) VALUES (?, ?, ?, ?, ?)",
+      [kind, subject, account, TIME, username],
+    );
+  };
+  try {
+    expect(() => add("minecraft", PLAYER, "made_up")).toThrow("CHECK");
+    expect(() => add("discord", "100000000000000001", "a".repeat(33))).toThrow(
+      "CHECK",
+    );
+    add("discord", "100000000000000001", "made_up");
+  } finally {
+    db.close();
+  }
 });
 
 test("refuses a database from a newer image", () => {
