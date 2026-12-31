@@ -14,7 +14,7 @@ import {
 } from "./server/demo/journey.ts";
 import { createDeterministicPrng } from "./server/demo/prng.ts";
 import { buildDemoDomainEvents } from "./server/demo/domains-events.ts";
-import { buildDemoTravelEvents } from "./server/demo/travel.ts";
+import { buildDemoLaterEvents } from "./server/demo/details.ts";
 import {
   buildDemoDomainSnapshots,
   buildDemoEconomySummary,
@@ -435,7 +435,7 @@ export function seedDemoData(
   batchesIngested += flushEventChunks(store, allEvents, nowIso, nextBatchId);
   batchesIngested += flushEventChunks(
     store,
-    buildDemoTravelEvents({ nowMs, players: playerRefs, nextEventId }),
+    buildDemoLaterEvents({ nowMs, players: playerRefs, nextEventId }),
     nowIso,
     nextBatchId,
   );

@@ -73,6 +73,15 @@ export const towns: TownsResponse = {
   plotOwners: [
     { owner: person(1, "Sample_1"), plots: 2, names: ["Garden", "Tower"] },
   ],
+  mostVisited: {
+    weekStart: "2026-12-21",
+    isLastWeek: true,
+    towns: [
+      { name: "Exampleton", visitors: 14 },
+      { name: "Riverbend", visitors: 9 },
+      { name: "Northwatch", visitors: 5 },
+    ],
+  },
 };
 
 export const town: TownResponse = {
@@ -98,6 +107,11 @@ export const town: TownResponse = {
       { name: "Riverbend", kind: "town", blocks: 1800 },
       { name: ODD_NAME, kind: "town", blocks: 2100 },
       { name: "Meadow", kind: "town", blocks: 0 },
+    ],
+    visits: [
+      { weekStart: "2026-12-21", visitors: 14 },
+      { weekStart: "2026-12-14", visitors: null },
+      { weekStart: "2026-12-07", visitors: 6 },
     ],
   },
 };

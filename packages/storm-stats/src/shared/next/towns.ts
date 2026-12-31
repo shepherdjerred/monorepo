@@ -2,8 +2,7 @@
  * The redesigned Towns pages' two reads. The one position is the middle of a
  * town's claimed land, which the LiveMap already shows; a neighbour is a
  * rounded distance, and nothing says where a player is, goes or lives, or who
- * visits a town. Every field is one the current site already shows, or a sum
- * of such fields.
+ * visits a town: visits are a weekly head count the game sends without names.
  */
 import { z } from "zod";
 import { PlayerUuidSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -49,6 +48,14 @@ const SettlementSchema = z.strictObject({
 });
 export type Settlement = z.infer<typeof SettlementSchema>;
 
+/** A finished Pacific week's visitors from outside a town. */
+const VisitWeekSchema = z.strictObject({
+  /** Its Monday. */
+  weekStart: z.iso.date(),
+  /** Null when too few came for the game to say how many. */
+  visitors: CountSchema.nullable(),
+});
+
 export const TownsResponseSchema = z.strictObject({
   /** Most land first. */
   towns: z.array(SettlementSchema),
@@ -61,6 +68,17 @@ export const TownsResponseSchema = z.strictObject({
       names: z.array(z.string()),
     }),
   ),
+  /** The latest finished week's towns with a number; null when none has one. */
+  mostVisited: z
+    .strictObject({
+      weekStart: z.iso.date(),
+      /** Whether that is the week before this one. */
+      isLastWeek: z.boolean(),
+      towns: z.array(
+        z.strictObject({ name: z.string(), visitors: CountSchema }),
+      ),
+    })
+    .nullable(),
 });
 export type TownsResponse = z.infer<typeof TownsResponseSchema>;
 
@@ -85,6 +103,8 @@ const TownDetailSchema = SettlementSchema.extend({
       blocks: CountSchema,
     }),
   ),
+  /** Newest week first; null for a camp, or with no finished week counted. */
+  visits: z.array(VisitWeekSchema).nullable(),
 });
 export type TownDetail = z.infer<typeof TownDetailSchema>;
 

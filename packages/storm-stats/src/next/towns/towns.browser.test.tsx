@@ -2,13 +2,19 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
+import { COVERAGE_API_PATH } from "@shepherdjerred/storm-stats/shared/next/coverage.ts";
 import {
   TOWNS_API_PATH,
   townApiAddress,
 } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
 import { ODD_NAME, town, towns } from "./fixtures.ts";
 
-const LIST = { [TOWNS_API_PATH]: { body: towns } };
+const LIST = {
+  [TOWNS_API_PATH]: { body: towns },
+  [COVERAGE_API_PATH]: {
+    body: { countedSince: { town_visits: "2026-11-24T18:00:00.000Z" } },
+  },
+};
 const detail = (name: string, body: unknown) => ({
   ...LIST,
   [townApiAddress(name)]: { body },
@@ -28,6 +34,9 @@ test("lists towns, keeps the filters in the address, and passes axe", async () =
   await expect.element(region("Who holds the land")).toBeVisible();
   await expect.element(region("Started each week")).toBeVisible();
   await expect.element(region("Creative plots")).toBeVisible();
+  await expect
+    .element(region("Most visited last week").getByText("14 visitors"))
+    .toBeVisible();
   await expect
     .element(table().getByRole("link", { name: "Exampleton" }))
     .toBeVisible();
@@ -97,6 +106,11 @@ test("a town's page fits a phone and passes axe", async () => {
   await expect.element(region("Members")).toBeVisible();
   await expect.element(region("What this town is best at")).toBeVisible();
   await expect.element(region("Neighbours")).toBeVisible();
+  const visits = region("Visitors each week");
+  await expect.element(visits.getByText("fewer than 5 visitors")).toBeVisible();
+  await expect
+    .poll(() => visits.element().textContent)
+    .toContain("Counted since Nov 24, 2026");
   await expect
     .element(page.getByRole("link", { name: "Open in LiveMap: Exampleton" }))
     .toBeVisible();

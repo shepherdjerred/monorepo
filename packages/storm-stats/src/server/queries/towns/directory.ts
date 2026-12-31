@@ -3,6 +3,7 @@ import type { TownsResponse } from "@shepherdjerred/storm-stats/shared/next/town
 import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { loadSkinHashLookup } from "@shepherdjerred/storm-stats/server/queries/skin-hashes.ts";
 import { loadSettlements } from "./settlements.ts";
+import { loadMostVisited } from "./visits.ts";
 
 type PlotRow = { uuid: string; name: string; plotName: string | null };
 
@@ -38,9 +39,11 @@ function loadPlotOwners(db: Database): TownsResponse["plotOwners"] {
   );
 }
 
-export function loadTowns(db: Database): TownsResponse {
+export function loadTowns(db: Database, now = new Date()): TownsResponse {
+  const towns = loadSettlements(db).map(({ summary }) => summary);
   return {
-    towns: loadSettlements(db).map(({ summary }) => summary),
+    towns,
     plotOwners: loadPlotOwners(db),
+    mostVisited: loadMostVisited(db, towns, now),
   };
 }
