@@ -634,16 +634,16 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 14264,
-        "modules": 90,
-        "transitivePairs": 166,
-        "edgesPerModule": 0.97,
-        "exports": 928,
-        "entryPoints": 22,
+        "sourceLines": 15498,
+        "modules": 97,
+        "transitivePairs": 187,
+        "edgesPerModule": 0.98,
+        "exports": 976,
+        "entryPoints": 23,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "Support, its product adapters, and Toolkit need one case API contract without Toolkit depending on the hosted implementation. The existing service catalog identifies Support but cannot define its request and response shapes. The Support workspace's former standalone schema implementation is replaced by a re-export of this shared contract."
+      "reason": "The shared Support contract now validates TSMC's server-scoped legacy records, import digest, and reconciliation receipt for the runtime adapter and operator CLI."
     },
     "packages/orange": {
       "mode": "growing",
@@ -886,16 +886,16 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5583,
-        "modules": 34,
-        "transitivePairs": 248,
-        "edgesPerModule": 2.09,
-        "exports": 87,
+        "sourceLines": 6958,
+        "modules": 40,
+        "transitivePairs": 339,
+        "edgesPerModule": 2.1,
+        "exports": 100,
         "entryPoints": 1,
-        "versionedIds": 0,
+        "versionedIds": 1,
         "workspaceDeps": 14
       },
-      "reason": "Record the measured growth from the Scout history importer and operator reply drafting. Support owns both the private history import and the scoped source lookup that feeds its existing draft review flow."
+      "reason": "Support now owns the transactional TSMC ticket import, private evidence erasure, and operator rehearsal. These share the case store and authorization boundary with requester history."
     },
     "packages/tasknotes-server": {
       "mode": "growing",
