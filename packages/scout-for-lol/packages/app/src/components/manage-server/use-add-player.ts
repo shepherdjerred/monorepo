@@ -83,7 +83,7 @@ export function useAddPlayer(input: {
       next.push(await addOne(value, channelId));
     }
     setSendingMore(false);
-    invalidate();
+    await invalidate();
     if (
       next.every(
         (result) => result.outcome === "added" || result.outcome === "already",

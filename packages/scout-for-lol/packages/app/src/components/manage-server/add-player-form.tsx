@@ -22,7 +22,7 @@ import {
   SubscriptionFields,
   subscriptionFormOptions,
 } from "#src/components/subscription/subscription-fields.tsx";
-import { useAddPlayer } from "#src/hooks/use-add-player.ts";
+import { useAddPlayer } from "#src/components/manage-server/use-add-player.ts";
 import {
   emptySubscriptionFormValue,
   SubscriptionFormSchema,
