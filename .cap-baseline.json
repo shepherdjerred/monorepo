@@ -1694,7 +1694,7 @@
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/storage/zfs.ts#getZfsMonitoringRuleGroups": 287,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/streambot.ts#getStreambotRuleGroups": 302,
     "packages/homelab/src/cdk8s/src/resources/monitoring/monitoring/rules/woodpecker.ts#getWoodpeckerRuleGroups": 222,
-    "packages/homelab/src/cdk8s/src/resources/scout/index.ts#createScoutDeployment": 260,
+    "packages/homelab/src/cdk8s/src/resources/scout/index.ts#createScoutDeployment": 253,
     "packages/homelab/src/cdk8s/src/resources/storm-forum/index.ts#createStormForumChart": 350,
     "packages/homelab/src/cdk8s/src/resources/streambot/streambot.ts#createStreambotDeployment": 234,
     "packages/homelab/src/cdk8s/src/resources/temporal/workers/agent-worker.ts#createTemporalAgentWorker": 254,

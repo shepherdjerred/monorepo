@@ -26,6 +26,7 @@ import {
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
+import { scoutSupportToken } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/scout-support.ts";
 import {
   applyZfsVolumeSelinuxRelabeling,
   type ZfsVolumeSelinuxLevel,
@@ -247,6 +248,7 @@ export function createScoutGatewayDeployment(
       ],
       envVariables: {
         ...options.envVariables,
+        SCOUT_SUPPORT_INTAKE_TOKEN: scoutSupportToken(chart, stage, "discord"),
         ...scoutTemporalMetricsEnv,
         SCOUT_RUNTIME_ROLE: EnvValue.fromValue("gateway"),
       },

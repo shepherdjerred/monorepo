@@ -31,6 +31,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/selinux.ts";
 import { scoutAnalyticsConfiguration } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/analytics.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { scoutSupportToken } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/scout-support.ts";
 import {
   createScoutGatewayDeployment,
   SCOUT_DUCKDB_SCRATCH,
@@ -75,6 +76,26 @@ function scoutGatewayEnv(chart: Chart, stage: Stage, secretName: string) {
     ...llmWorkloadKeyEnvVars(chart, [
       stage === "prod" ? "scout-prod-voice" : "scout-beta-voice",
     ]),
+  };
+}
+
+function scoutApplicationPrivateApiEnv(
+  chart: Chart,
+  stage: Stage,
+  secretName: string,
+) {
+  return {
+    // Only the application role serves this operations API. The backend keeps
+    // a digest of the credential and binds its actor in source.
+    SCOUT_OPERATIONS_TOKEN: EnvValue.fromSecretValue({
+      secret: Secret.fromSecretName(
+        chart,
+        "scout-operations-token-secret",
+        secretName,
+      ),
+      key: "SCOUT_OPERATIONS_TOKEN",
+    }),
+    SCOUT_SUPPORT_INTAKE_TOKEN: scoutSupportToken(chart, stage, "web"),
   };
 }
 
@@ -312,17 +333,7 @@ export function createScoutDeployment(
           Secret.fromSecretName(chart, "riot-rso-secret", onePasswordItem.name),
         )
       : {}),
-    // Machine credential for the operations API (`/api/operations/v1`), which
-    // only the application role serves. The backend keeps its digest; the
-    // operator it acts as is declared in Scout's source, not here.
-    SCOUT_OPERATIONS_TOKEN: EnvValue.fromSecretValue({
-      secret: Secret.fromSecretName(
-        chart,
-        "scout-operations-token-secret",
-        onePasswordItem.name,
-      ),
-      key: "SCOUT_OPERATIONS_TOKEN",
-    }),
+    ...scoutApplicationPrivateApiEnv(chart, stage, onePasswordItem.name),
     ...scoutTemporalMetricsEnv,
     SCOUT_RUNTIME_ROLE: EnvValue.fromValue("application"),
   };

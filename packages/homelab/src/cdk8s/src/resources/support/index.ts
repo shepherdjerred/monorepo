@@ -31,6 +31,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createTailscaleIngressObserver } from "@shepherdjerred/homelab/cdk8s/src/misc/tailscale-ingress-observer.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { scoutSupportReceiverEnvironment } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/scout-support.ts";
 import {
   publicHostnameOfService,
   tailnetService,
@@ -49,6 +50,12 @@ import {
 export const SUPPORT_ACTIVE = true;
 const ingressName = "support-ingress";
 const ingressIdentityDir = "/var/run/support-ingress";
+const scoutRuntimePeers = ["scout-beta", "scout-prod"].flatMap((namespace) =>
+  ["scout-backend", "scout-gateway", "scout-activity-worker"].map((app) => ({
+    ...nsPeer(namespace),
+    podSelector: { matchLabels: { app } },
+  })),
+);
 
 export const SUPPORT_ENDPOINT = { ...SUPPORT_SERVICE_ENDPOINT };
 const feedbackService = "support-bsk-feedback";
@@ -139,6 +146,7 @@ export function createSupportDeployment(
                 "SUPPORT_GITHUB_DELIVERY_TOKEN",
               ])
             : {}),
+          ...scoutSupportReceiverEnvironment(chart),
           ...flagsEnv({ deployment: "support/prod" }),
           ...telemetryEnv({ serviceName: "support" }),
           ...errorsEnv({
@@ -194,6 +202,7 @@ export function createSupportDeployment(
           {
             from: [
               nsPeer("tailscale"),
+              ...scoutRuntimePeers,
               {
                 ...nsPeer("alert-dashboard"),
                 podSelector: { matchLabels: { app: "alert-dashboard" } },

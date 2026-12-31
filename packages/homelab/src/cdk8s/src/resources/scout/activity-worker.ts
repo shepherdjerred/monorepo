@@ -17,6 +17,7 @@ import {
   setRevisionHistoryLimit,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
+import { scoutSupportToken } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/scout-support.ts";
 import {
   applyZfsVolumeSelinuxRelabeling,
   type ZfsVolumeSelinuxLevel,
@@ -116,6 +117,11 @@ export function createScoutActivityWorkerDeployment(
       ],
       envVariables: {
         ...options.envVariables,
+        SCOUT_SUPPORT_DELIVERY_TOKEN: scoutSupportToken(
+          chart,
+          stage,
+          "delivery",
+        ),
         ...scoutTemporalMetricsEnv,
         SCOUT_RUNTIME_ROLE: EnvValue.fromValue("activity-worker"),
         TELEMETRY_SERVICE_NAME: EnvValue.fromValue("scout-activity-worker"),
