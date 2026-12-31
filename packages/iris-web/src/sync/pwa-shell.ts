@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { isIrisApp } from "#src/sync/ios-bridge.ts";
 
 export type PwaShellSnapshot = {
   readonly updateAvailable: boolean;
@@ -265,7 +266,9 @@ export function createPwaShellController(deps: PwaShellControllerDeps = {}) {
   };
 }
 
-export const pwaShell = createPwaShellController();
+export const pwaShell = createPwaShellController(
+  isIrisApp() ? { serviceWorker: null } : {},
+);
 export const registerPwaShell = (): Promise<void> => pwaShell.register();
 export const usePwaShellSnapshot = (): PwaShellSnapshot =>
   useSyncExternalStore(

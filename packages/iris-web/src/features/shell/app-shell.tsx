@@ -9,6 +9,10 @@ import {
 } from "#src/features/mobile/mobile-hooks.ts";
 import { PwaStatusBanners } from "#src/features/mobile/pwa-banners.tsx";
 import { ToastStack } from "#src/features/mobile/toast-stack.tsx";
+import {
+  useIosNavigation,
+  type NavigateSession,
+} from "#src/features/mobile/use-ios-navigation.ts";
 import type { ChatActionHandlers } from "#src/features/shell/chat-actions-menu.tsx";
 import {
   MacOsPromptBanner,
@@ -97,9 +101,7 @@ function ShellMainLayout(props: {
     queries.pendingCount +
     queries.macosPrompts.length +
     queries.sessions.reduce((acc, s) => acc + s.unreadCount, 0);
-  const closeSidebar = () => {
-    ui.setSidebarOpen(false);
-  };
+  const closeSidebar = closeFlag(ui.setSidebarOpen);
   const openApprovals = () => {
     ui.setApprovalsOpen(true);
   };
@@ -209,10 +211,11 @@ export function AppShell({
 }: {
   readonly activeSessionId: string;
   readonly pageTitle: string;
-  readonly onNavigateSession: (sessionId: string, messageId?: string) => void;
+  readonly onNavigateSession: NavigateSession;
   readonly children: ReactNode;
 }) {
   const ui = useShellModalState();
+  useIosNavigation(activeSessionId, onNavigateSession, ui);
   const draftIds = useDraftSessionIds();
   const announcements = useStatusAnnouncements();
   useVisualViewportCssVar();
@@ -287,6 +290,9 @@ export function AppShell({
   useMacOsPromptAlerts(queries.macosPrompts, ui.openKvm);
 
   const activeSession = queries.sessions.find((s) => s.id === activeSessionId);
+  const openApprovals = () => {
+    ui.setApprovalsOpen(true);
+  };
 
   const chatActions: ChatActionHandlers = {
     onRenameChat: ui.setRenamingSession,
@@ -332,11 +338,7 @@ export function AppShell({
         onNewChat={handleNewChat}
         chatActions={chatActions}
       >
-        <ShellActionsProvider
-          onOpenApprovals={() => {
-            ui.setApprovalsOpen(true);
-          }}
-        >
+        <ShellActionsProvider onOpenApprovals={openApprovals}>
           {children}
         </ShellActionsProvider>
       </ShellMainLayout>
@@ -379,9 +381,7 @@ export function AppShell({
           ui.setUsageOpen(true);
         }}
         onOpenKvm={ui.openKvm}
-        onOpenApprovals={() => {
-          ui.setApprovalsOpen(true);
-        }}
+        onOpenApprovals={openApprovals}
         onOpenSettings={handleOpenSettings}
         onOpenShortcuts={handleOpenShortcuts}
         onRunHeartbeat={handleRunHeartbeat}

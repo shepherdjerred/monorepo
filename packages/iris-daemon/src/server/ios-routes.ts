@@ -1,0 +1,136 @@
+import { TRPCError } from "@trpc/server";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { z } from "zod";
+import { createShareHandler, MAX_SHARE_BYTES } from "#src/server/ios-share.ts";
+import type { IrisRouterContext } from "#src/server/router-helpers.ts";
+
+const Installation = z.object({ installationId: z.uuid().toLowerCase() });
+const Registration = Installation.extend({
+  token: z
+    .string()
+    .max(1024)
+    .regex(/^(?:[\da-f]{2})+$/iu)
+    .toLowerCase(),
+  environment: z.enum(["sandbox", "production"]),
+});
+
+export function createIosRoutes(ctx: IrisRouterContext) {
+  const app = new Hono();
+  const { config, store } = ctx;
+  const share = createShareHandler(ctx);
+  app.use("*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    // Trust the identity checked by the parent middleware only behind the
+    // loopback proxy. A directly exposed daemon could receive spoofed headers.
+    if (
+      !["127.0.0.1", "::1", "localhost"].includes(config.host) ||
+      (config.operatorLogins.length === 0 && !config.fixtureMode)
+    ) {
+      return c.json({ error: "Tailscale operator login required." }, 403);
+    }
+    // These endpoints are used by URLSession, never browser form posts.
+    if (
+      c.req.header("Origin") !== undefined ||
+      c.req.header("Sec-Fetch-Site") === "cross-site"
+    ) {
+      return c.json({ error: "Native requests only." }, 403);
+    }
+    return next();
+  });
+  app.onError((error, c) => {
+    if (error instanceof TRPCError) {
+      return Response.json(
+        { error: error.message },
+        { status: getHTTPStatusCodeFromError(error) },
+      );
+    }
+    return c.json({ error: "Iris could not complete the request." }, 500);
+  });
+
+  app.get("/destinations", (c) =>
+    c.json({
+      sessions: store
+        .listSessions()
+        .filter((session) => session.archivedAt === null)
+        .map(({ id, title }) => ({
+          id,
+          title,
+          activeStreamId: ctx.runner.getActiveRunInfo(id)?.streamId ?? null,
+        })),
+    }),
+  );
+  app.post(
+    "/share",
+    bodyLimit({
+      maxSize: MAX_SHARE_BYTES + 2 * 1024 * 1024,
+      onError: (c) => c.json({ error: "Share is too large." }, 413),
+    }),
+    async (c) => {
+      const form = await c.req.formData().catch(() => null);
+      if (
+        form === null ||
+        c.req.header("Content-Type")?.startsWith("multipart/form-data") !== true
+      ) {
+        return c.json({ error: "Expected multipart form data." }, 400);
+      }
+      return c.json({ sessionId: await share(form) });
+    },
+  );
+
+  app.use("/push/*", async (c, next) => {
+    if (config.operatorLogins.length === 0) {
+      return c.json({ error: "Tailscale operator login required." }, 403);
+    }
+    return next();
+  });
+  app.use(
+    "/push/*",
+    bodyLimit({
+      maxSize: 4096,
+      onError: (c) => c.json({ error: "Push request is too large." }, 413),
+    }),
+  );
+  app.post("/push/register", async (c) => {
+    const device = Registration.safeParse(
+      await c.req.json<unknown>().catch(() => null),
+    );
+    if (!device.success)
+      return c.json({ error: "Invalid APNs registration." }, 400);
+    if (!(await store.apns.configured())) {
+      return c.json({ error: "Apple push is not configured." }, 503);
+    }
+    await store.ios.register(device.data);
+    return c.json({ ok: true });
+  });
+  app.post("/push/unregister", async (c) => {
+    const input = Installation.safeParse(
+      await c.req.json<unknown>().catch(() => null),
+    );
+    if (!input.success) return c.json({ error: "Invalid installation." }, 400);
+    store.ios.unregister(input.data.installationId);
+    return c.json({ ok: true });
+  });
+  app.post("/push/test", async (c) => {
+    const input = Installation.safeParse(
+      await c.req.json<unknown>().catch(() => null),
+    );
+    if (!input.success) return c.json({ error: "Invalid installation." }, 400);
+    const device = store.ios
+      .devices()
+      .find((item) => item.installationId === input.data.installationId);
+    if (device === undefined)
+      return c.json({ error: "Register this device first." }, 404);
+    if (!(await store.apns.configured())) {
+      return c.json({ error: "Apple push is not configured." }, 503);
+    }
+    const sent = await store.apns
+      .send(device, { kind: "test", sessionId: "home" })
+      .catch(() => false);
+    if (!sent)
+      return c.json({ error: "Apple did not accept the notification." }, 502);
+    return c.json({ ok: true });
+  });
+  return app;
+}

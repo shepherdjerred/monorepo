@@ -96,7 +96,7 @@ export function MobileContextRingButton(props: {
         />
       </svg>
       <span className="iris-context-ring-label" aria-hidden="true">
-        {pct === null ? "0" : String(pct)}
+        {pct === null ? "–" : String(pct)}
       </span>
     </button>
   );

@@ -9,11 +9,13 @@ import {
   type SessionMeta,
 } from "@shepherdjerred/iris-protocol/sessions";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
+import { ApnsClient } from "#src/node/apns.ts";
 import {
   extractLastAssistantText,
   maybeDispatchPushForEvent,
 } from "#src/node/web-push.ts";
 import { ApprovalSqliteStore } from "#src/store/approval-store.ts";
+import { IosSqliteStore } from "#src/store/ios-store.ts";
 import { LibrarySqliteIndex } from "#src/store/library-index.ts";
 import { PhotonSqliteStore } from "#src/store/photon-store.ts";
 import { PushSqliteStore } from "#src/store/push-store.ts";
@@ -51,6 +53,8 @@ export class FileSqliteSessionStore {
   private readonly ensuredDirs = new Set<string>();
   private readonly lastMetaFlushAt = new Map<string, number>();
   readonly approvals: ApprovalSqliteStore;
+  readonly ios: IosSqliteStore;
+  readonly apns: ApnsClient;
   readonly library: LibrarySqliteIndex;
   readonly photon: PhotonSqliteStore;
   readonly push: PushSqliteStore;
@@ -60,6 +64,8 @@ export class FileSqliteSessionStore {
     this.config = config;
     this.db = new Database(config.indexDbPath);
     this.approvals = new ApprovalSqliteStore(this.db, config.approvalsDir);
+    this.ios = new IosSqliteStore(this.db, config.secretsDir);
+    this.apns = new ApnsClient(this.ios, config.secretsDir);
     this.library = new LibrarySqliteIndex(this.db);
     this.photon = new PhotonSqliteStore(this.db);
     this.push = new PushSqliteStore(this.db);
@@ -75,6 +81,7 @@ export class FileSqliteSessionStore {
   }
 
   async initialize(): Promise<void> {
+    await this.ios.loadRegistrations();
     await ensureDefaultPromptDocs(this.config.irisHome);
     await this.ensureHomeSession();
     await this.rebuildIndex();
@@ -306,6 +313,7 @@ export class FileSqliteSessionStore {
     maybeDispatchPushForEvent({
       config: this.config,
       pushStore: this.push,
+      apns: this.apns,
       getSession: (id) => this.getSession(id),
       getLastAssistantSnippet: (id) =>
         extractLastAssistantText(this.stateCache.peek(id)?.messages ?? []),
@@ -381,6 +389,8 @@ export class FileSqliteSessionStore {
   }
 
   close(): void {
+    this.apns.close();
+    this.ios.close();
     this.db.close();
   }
 }

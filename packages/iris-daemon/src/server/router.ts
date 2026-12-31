@@ -1,11 +1,9 @@
 import { ResolveApprovalInputSchema } from "@shepherdjerred/iris-protocol/approvals";
-import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import {
   RegenerateInputSchema,
   SendMessageInputSchema,
   StopRunInputSchema,
 } from "@shepherdjerred/iris-protocol/sessions";
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { getIrisBillingSummary } from "#src/brain/gateway-billing.ts";
 import {
@@ -27,18 +25,14 @@ import { getVaultSummary } from "#src/node/vault-broker.ts";
 import { fetchFirstPartyPreviews } from "#src/server/first-party-previews.ts";
 import { createBrainRouter } from "#src/server/router-brain.ts";
 import { createContextRouter } from "#src/server/router-context.ts";
-import {
-  irisTrpc,
-  requireSession,
-  updateTopicMetaOnSend,
-} from "#src/server/router-helpers.ts";
+import { irisTrpc, requireSession } from "#src/server/router-helpers.ts";
 import { createLibraryRouter } from "#src/server/router-library.ts";
 import { createPushRouter } from "#src/server/router-push.ts";
 import {
   createSessionMetaWriteRouter,
   createSessionScratchRouter,
 } from "#src/server/router-sessions.ts";
-import { buildUserMessageParts } from "#src/store/message-parts.ts";
+import { sendSessionMessage } from "#src/server/send-message.ts";
 
 const t = irisTrpc;
 
@@ -121,104 +115,7 @@ function createSessionTurnWriteRouter() {
   return {
     sendMessage: t.procedure
       .input(SendMessageInputSchema)
-      .mutation(async ({ ctx, input }) => {
-        const meta = requireSession(ctx.store, input.sessionId);
-        const rawAttachments = input.attachments ?? [];
-        if (input.text.trim() === "" && rawAttachments.length === 0) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Message must include text or an attachment",
-          });
-        }
-
-        const activeRun = ctx.runner.getActiveRunInfo(meta.id);
-        if (activeRun !== null && input.steer) {
-          await ctx.runner.enqueueSteer(meta.id, {
-            id: input.clientTempId,
-            text: input.text,
-            attachments: rawAttachments,
-            clientTempId: input.clientTempId,
-            source: input.source,
-          });
-          return {
-            userMessage: null,
-            assistantMessageId: activeRun.messageId,
-            streamId: activeRun.streamId,
-            steered: true,
-          };
-        }
-
-        const { messages } = await ctx.store.loadSessionState(meta.id);
-        const inferredParent =
-          input.parentMessageId === undefined
-            ? (messages.at(-1)?.id ?? null)
-            : input.parentMessageId;
-        const now = new Date().toISOString();
-        const userMsgId = `msg-${crypto.randomUUID().slice(0, 10)}`;
-
-        const parts = await buildUserMessageParts({
-          store: ctx.store,
-          sessionId: meta.id,
-          userMsgId,
-          text: input.text,
-          attachments: rawAttachments,
-        });
-        const seq = ctx.store.nextSeq(meta.id);
-
-        const userMessage: IrisMessage = {
-          id: userMsgId,
-          localKey: input.clientTempId,
-          clientTempId: input.clientTempId,
-          sessionId: meta.id,
-          parentMessageId: inferredParent,
-          role: "user",
-          source: input.source,
-          status: "complete",
-          createdAt: now,
-          updatedAt: now,
-          seq,
-          parts,
-        };
-        await ctx.store.appendEvent({
-          seq,
-          eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
-          sessionId: meta.id,
-          timestamp: now,
-          type: "message_created",
-          message: userMessage,
-        });
-
-        const needsAutoTitle =
-          meta.kind === "topic" && meta.title === "New Chat";
-        const nextMeta = await updateTopicMetaOnSend({
-          store: ctx.store,
-          meta,
-          text: input.text,
-          attachments: rawAttachments,
-          now,
-          sentSeq: seq,
-          source: input.source,
-        });
-        const run = await ctx.runner.startAssistantTurn({
-          session: nextMeta,
-          parentUserMessageId: userMsgId,
-          modelId: input.modelId ?? meta.modelId,
-        });
-        if (needsAutoTitle) {
-          ctx.runner.scheduleAutoTitle({
-            sessionId: nextMeta.id,
-            placeholderTitle: nextMeta.title,
-            userText: input.text,
-            attachments: rawAttachments,
-          });
-        }
-        return {
-          userMessage,
-          assistantMessageId: run.messageId,
-          streamId: run.streamId,
-          steered: false,
-        };
-      }),
+      .mutation(({ ctx, input }) => sendSessionMessage(ctx, input)),
 
     regenerate: t.procedure
       .input(RegenerateInputSchema)

@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { SheetModalDialog } from "#src/features/mobile/mobile-sheet.tsx";
+import { IosPushSection } from "#src/features/mobile/ios-push-section.tsx";
 import { SettingsPushSection } from "#src/features/mobile/pwa-banners.tsx";
+import { isIrisApp } from "#src/sync/ios-bridge.ts";
 import { SettingsSyncAppsSection } from "#src/features/shell/settings-sync-apps-section.tsx";
 import { SettingsAvatarRow } from "#src/features/shell/user-avatar.tsx";
 import { useThemePreference, type ThemePreference } from "#src/sync/theme.ts";
@@ -168,7 +170,12 @@ export function SettingsDialog({
 
       <hr className="iris-ui-divider" />
 
-      {open ? <SettingsPushSection open={open} /> : null}
+      {open &&
+        (isIrisApp() ? (
+          <IosPushSection />
+        ) : (
+          <SettingsPushSection open={open} />
+        ))}
 
       <hr className="iris-ui-divider" />
 

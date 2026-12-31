@@ -45,9 +45,13 @@ import {
   enqueueRunSteer,
 } from "#src/brain/runner-steer.ts";
 import {
+  createTurnQueue,
+  type StartTurn,
+  type TurnInput,
+} from "#src/brain/turn-queue.ts";
+import {
   buildRunCompletedMetadata,
   createTurnStepPreparer,
-  emitAssistantTurnStart,
   emitRunCompletedEvent,
   emitRunFailedEvent,
   extractMultiStepUsageSummary,
@@ -62,6 +66,7 @@ export class FreeHandGatewayRunner {
   private readonly target: ExecutionTarget;
   private readonly activeRuns = new Map<string, RunHandle>();
   private readonly inFlight = new InFlightRuns();
+  readonly withTurnStart: ReturnType<typeof createTurnQueue>;
   private llmRuntime: LlmRuntime | null = null;
   readonly interactive = new InteractiveCoordinator();
 
@@ -73,6 +78,12 @@ export class FreeHandGatewayRunner {
     this.config = options.config;
     this.store = options.store;
     this.target = options.target;
+    this.withTurnStart = createTurnQueue({
+      store: this.store,
+      activeRuns: this.activeRuns,
+      executeRun: (session, run, modelId) =>
+        this.inFlight.track(this.executeRun(session, run, modelId)),
+    });
   }
 
   private getRuntime(): LlmRuntime {
@@ -160,27 +171,8 @@ export class FreeHandGatewayRunner {
     });
   }
 
-  async startAssistantTurn(input: {
-    readonly session: SessionMeta;
-    readonly parentUserMessageId: string;
-    readonly modelId: string;
-  }): Promise<{ readonly streamId: string; readonly messageId: string }> {
-    const existing = this.activeRuns.get(input.session.id);
-    if (existing !== undefined) {
-      existing.controller.abort("superseded");
-    }
-
-    const run = await emitAssistantTurnStart({
-      store: this.store,
-      session: input.session,
-      parentUserMessageId: input.parentUserMessageId,
-      modelId: input.modelId,
-    });
-    this.activeRuns.set(input.session.id, run);
-    void this.inFlight.track(
-      this.executeRun(input.session, run, input.modelId),
-    );
-    return { streamId: run.streamId, messageId: run.messageId };
+  startAssistantTurn(input: TurnInput) {
+    return this.withTurnStart(input.session.id, (start) => start(input));
   }
 
   private async executeRun(
@@ -204,7 +196,9 @@ export class FreeHandGatewayRunner {
         modelId,
       });
     } finally {
-      await this.finalizeRun(session.id, run, modelId);
+      await this.withTurnStart(session.id, (start) =>
+        this.finalizeRun(session.id, run, modelId, start),
+      );
     }
   }
 
@@ -212,6 +206,7 @@ export class FreeHandGatewayRunner {
     sessionId: string,
     run: RunHandle,
     modelId: string,
+    start: StartTurn,
   ): Promise<void> {
     if (this.activeRuns.get(sessionId)?.streamId !== run.streamId) return;
     const cancelled = this.interactive.cancelSession(
@@ -239,7 +234,7 @@ export class FreeHandGatewayRunner {
         parentAssistantId: run.messageId,
         steers: pendingSteers,
       });
-      await this.startAssistantTurn({
+      await start({
         session: latestSession,
         parentUserMessageId: userMsgId,
         modelId,
