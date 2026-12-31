@@ -11,7 +11,7 @@ const work = {
   body: "Thanks for the report.",
 };
 const ids = { id: work.id, attemptId: work.attemptId };
-const check = async () => true;
+const check = async () => "ready" as const;
 
 test("long approved replies use the private history link", () => {
   const body = "a".repeat(1601);

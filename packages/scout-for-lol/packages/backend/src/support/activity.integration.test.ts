@@ -173,7 +173,7 @@ test("the activity drains all central queues when intake is paused and the legac
           },
         ],
       ],
-      ["adapters.checkDelivery", [true]],
+      ["adapters.checkDelivery", ["ready"]],
       ["adapters.updateDelivery", [{ updated: true }]],
       [
         "adapters.scoutNotifications.claim",
@@ -230,6 +230,7 @@ test("the activity drains all central queues when intake is paused and the legac
           channel: "scout-discord",
           id: approvalId,
           attemptId: approvalAttemptId,
+          includeMute: true,
         },
       },
       {
@@ -268,33 +269,51 @@ test("the activity drains all central queues when intake is paused and the legac
   expect(await db.feedback.count()).toBe(0);
 });
 
-test("an invalidated central reply never reaches Discord or settles an erased attempt", async () => {
-  configureActivityWorker();
-  await db.$queryRaw`SELECT scout_set_legacy_support_write_freeze(TRUE)`;
-  const delivery = {
-    id: crypto.randomUUID(),
-    attemptId: crypto.randomUUID(),
-    requesterId: `discord:${userId}`,
-    conversationId: `discord:${userId}`,
-    body: "Synthetic reply erased after claim",
-  };
-  const requests = serveSupportFixture(
-    new Map<string, unknown[]>([
-      ["adapters.scoutAttachments.claim", [null]],
-      ["adapters.claimDelivery", [delivery]],
-      ["adapters.checkDelivery", [false]],
-      ["adapters.scoutNotifications.claim", [null]],
-    ]),
-  );
-  const discord = vi
-    .spyOn(REST.prototype, "post")
-    .mockRejectedValue(new Error("An erased reply must never reach Discord"));
-  await runSupportActivity();
-  expect(requests.map(({ procedure }) => procedure)).toEqual([
-    "adapters.scoutAttachments.claim",
-    "adapters.claimDelivery",
-    "adapters.checkDelivery",
-    "adapters.scoutNotifications.claim",
-  ]);
-  expect(discord).not.toHaveBeenCalled();
-});
+test.each(["stale", "muted"] as const)(
+  "a %s central reply never reaches Discord",
+  async (permission) => {
+    configureActivityWorker();
+    await db.$queryRaw`SELECT scout_set_legacy_support_write_freeze(TRUE)`;
+    const delivery = {
+      id: crypto.randomUUID(),
+      attemptId: crypto.randomUUID(),
+      requesterId: `discord:${userId}`,
+      conversationId: `discord:${userId}`,
+      body: "Synthetic reply reviewed before the requester became unavailable",
+    };
+    const requests = serveSupportFixture(
+      new Map<string, unknown[]>([
+        ["adapters.scoutAttachments.claim", [null]],
+        ["adapters.claimDelivery", [delivery]],
+        ["adapters.checkDelivery", [permission]],
+        ["adapters.updateDelivery", [{ updated: true }]],
+        ["adapters.scoutNotifications.claim", [null]],
+      ]),
+    );
+    const discord = vi
+      .spyOn(REST.prototype, "post")
+      .mockRejectedValue(
+        new Error("An unavailable reply must never reach Discord"),
+      );
+    await runSupportActivity();
+    expect(requests.map(({ procedure }) => procedure)).toEqual([
+      "adapters.scoutAttachments.claim",
+      "adapters.claimDelivery",
+      "adapters.checkDelivery",
+      ...(permission === "muted" ? ["adapters.updateDelivery"] : []),
+      "adapters.scoutNotifications.claim",
+    ]);
+    if (permission === "muted") {
+      expect(
+        requests.find(
+          ({ procedure }) => procedure === "adapters.updateDelivery",
+        )?.input,
+      ).toMatchObject({
+        id: delivery.id,
+        attemptId: delivery.attemptId,
+        state: "failed",
+      });
+    }
+    expect(discord).not.toHaveBeenCalled();
+  },
+);

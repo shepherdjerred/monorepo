@@ -25,12 +25,16 @@ type Result =
   | { state: "delivered"; externalReceipt: string }
   | { state: "failed" | "unknown" };
 
+type ScoutReplyCheck = NonNullable<
+  ReturnType<typeof configuredScoutSupportDelivery>
+>["adapter"]["checkDelivery"]["query"];
+
 type ReplyQueue = {
   claim: (requestId: string) => Promise<Delivery | null>;
   check: (
     receipt: Pick<Delivery, "id" | "attemptId">,
     signal: AbortSignal,
-  ) => Promise<boolean>;
+  ) => Promise<Exclude<Awaited<ReturnType<ScoutReplyCheck>>, boolean>>;
   settle: (
     receipt: Pick<Delivery, "id" | "attemptId"> & Result,
   ) => Promise<void>;
@@ -47,12 +51,9 @@ async function sendUserReply(
       await tx.$executeRaw`SET LOCAL lock_timeout = '3s'`;
       await lockScoutSupportSender(tx, userId);
       if (!(await scoutLegacySupportFrozen(tx))) return { state: "failed" };
-      const conversation = await tx.supportConversation.findUnique({
-        where: { discordId: userId },
-        select: { muted: true },
-      });
-      if (conversation?.muted === true) return { state: "failed" };
-      if (!(await check(delivery, signal))) return null;
+      const permission = await check(delivery, signal);
+      if (permission === "muted") return { state: "failed" };
+      if (permission !== "ready") return null;
 
       const nonce = Buffer.from(
         delivery.id.replaceAll("-", ""),
@@ -160,10 +161,14 @@ export async function drainConfiguredScoutReply(
       ),
     check: async ({ id, attemptId }, deadline) => {
       const permission = await adapter.checkDelivery.query(
-        { ...scope, id, attemptId },
+        { ...scope, id, attemptId, includeMute: true },
         { signal: AbortSignal.any([options().signal, deadline]) },
       );
-      return z.boolean().parse(permission);
+      if (typeof permission === "boolean")
+        throw new TypeError(
+          "Support did not return the Scout reply permission",
+        );
+      return permission;
     },
     settle: async (receipt) => {
       await adapter.updateDelivery.mutate({ ...scope, ...receipt }, options());
