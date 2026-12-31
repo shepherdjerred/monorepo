@@ -1,4 +1,5 @@
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
+import type { MessagePart } from "@shepherdjerred/iris-protocol/messages";
 
 export const DEFAULT_PUBLIC_ORIGIN = "https://jobs.tailnet-1a49.ts.net";
 export const PUSH_SNIPPET_MAX_LEN = 160;
@@ -27,6 +28,14 @@ type EnvelopeParts = {
   readonly tag: string | undefined;
   readonly badge: number | undefined;
 };
+
+export function extractMessageText(parts: readonly MessagePart[]): string {
+  return parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text.trim())
+    .filter((text) => text !== "")
+    .join("\n");
+}
 
 export function formatPushReplySnippet(
   raw: string,

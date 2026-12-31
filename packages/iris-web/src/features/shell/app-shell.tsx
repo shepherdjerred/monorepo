@@ -99,9 +99,7 @@ function ShellMainLayout(props: {
     queries.macosPrompts.length +
     queries.sessions.reduce((acc, s) => acc + s.unreadCount, 0);
   const closeSidebar = closeFlag(ui.setSidebarOpen);
-  const openApprovals = () => {
-    ui.setApprovalsOpen(true);
-  };
+  const openApprovals = ui.setApprovalsOpen.bind(undefined, true);
 
   const sidebarNode = (
     <SidebarNav

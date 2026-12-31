@@ -5,7 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
-import { triggerHaptic } from "#src/features/mobile/haptics.ts";
+import { triggerHaptic } from "#src/sync/ios-bridge.ts";
 import { useLatestRef } from "#src/sync/use-latest-ref.ts";
 
 const DRAG_START_MIN_DY = 6;

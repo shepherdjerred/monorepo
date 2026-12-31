@@ -55,9 +55,9 @@ retry. Approval review opens on the phone.
 
 Use the project at `packages/iris-ios/Iris.xcodeproj` with the shared `Iris`
 scheme and automatic signing for the app, Share extension, Live Activity
-extension, and Watch companion. Use Xcode 27.3 or later for the Siri tool. The post-clone
-script regenerates the project using the repository's pinned XcodeGen version.
-The pre-build script writes the workflow build number for both targets through
-`Version.xcconfig`. The workflow tests on iPhone Simulator, archives Release
+extension, and Watch companion. Use Xcode 27.3 or later for the Siri tool. The
+post-clone script regenerates the project using the repository's pinned XcodeGen
+version. The pre-build script writes the workflow build number for the app and
+embedded targets through `Version.xcconfig`. The workflow tests on iPhone Simulator, archives Release
 and distributes only to the designated internal TestFlight group. Configure
 manual runs and changes to this package on `main` as start conditions.

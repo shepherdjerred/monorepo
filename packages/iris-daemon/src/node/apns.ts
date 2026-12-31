@@ -230,8 +230,10 @@ export class ApnsClient {
       try {
         try {
           await prior;
-        } catch {
+        } catch (error) {
           // A failed older update should not block a newer state.
+          const kind = error instanceof Error ? error.name : "Unknown error";
+          console.warn("[iris] Earlier Live Activity update failed", kind);
         }
         return await this.sendActivity(activity, content);
       } finally {

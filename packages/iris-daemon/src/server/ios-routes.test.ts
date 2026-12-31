@@ -431,6 +431,29 @@ describe("Iris iOS request status and approval routes", () => {
 });
 
 describe("Iris iOS push routes", () => {
+  test("rejects malformed multipart and JSON as client errors", async () => {
+    const { app, close } = await server(await makeTempHome());
+    try {
+      const malformedForm = await app.request("/api/ios/share", {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Type": "multipart/form-data; boundary=fixture",
+        },
+        body: "missing multipart framing",
+      });
+      expect(malformedForm.status).toBe(400);
+      const malformedJson = await app.request("/api/ios/push/register", {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: "missing JSON framing",
+      });
+      expect(malformedJson.status).toBe(400);
+    } finally {
+      await close();
+    }
+  });
+
   test("registers a Live Activity for the exact run and catches up a finished run", async () => {
     const { ctx, push, share, close } = await server(await makeTempHome());
     try {
@@ -529,6 +552,12 @@ describe("Iris iOS push routes", () => {
       );
       send.mockResolvedValue(false);
       expect(await push("test", target)).toMatchObject({ status: 502 });
+      send.mockRejectedValueOnce(new Error("Internal provider details"));
+      const unavailable = await push("test", target);
+      expect(unavailable.status).toBe(502);
+      expect(await unavailable.json()).toEqual({
+        error: "Apple did not accept the notification.",
+      });
       expect(await push("unregister", target)).toMatchObject({ status: 200 });
       expect(await push("unregister", target)).toMatchObject({ status: 200 });
       expect(await push("test", target)).toMatchObject({ status: 404 });

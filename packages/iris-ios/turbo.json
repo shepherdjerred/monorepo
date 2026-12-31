@@ -13,7 +13,7 @@
       "inputs": [
         "project.yml",
         "Version.xcconfig",
-        "{App,ShareExtension}/**/*.{plist,entitlements,xcprivacy}",
+        "{ActivityWidget,App,ShareExtension,Watch}/**/*.{plist,entitlements,xcprivacy}",
         ".swiftlint.yml",
         "$TURBO_ROOT$/scripts/checks/apple/check-apple-project.ts",
         "package.json"

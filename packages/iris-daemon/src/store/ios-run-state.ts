@@ -2,8 +2,10 @@ import type { ApprovalRequest } from "@shepherdjerred/iris-protocol/approvals";
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
 import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import type { ActivityContent, ApnsClient } from "#src/node/apns.ts";
-import { formatPushReplySnippet } from "#src/node/declarative-push.ts";
-import { extractMessageText } from "#src/node/web-push.ts";
+import {
+  extractMessageText,
+  formatPushReplySnippet,
+} from "#src/node/declarative-push.ts";
 import type { ApprovalSqliteStore } from "#src/store/approval-store.ts";
 import type { AppleActivity, IosSqliteStore } from "#src/store/ios-store.ts";
 import type { SessionStreamState } from "#src/store/session-state-cache.ts";
@@ -160,22 +162,32 @@ export function publishMobileActivities(
   updatedAt: string,
   interrupted = false,
 ): void {
-  void Promise.allSettled(
-    activities.map(async (activity) => {
-      const state = await store.loadSessionState(activity.sessionId);
-      const message = state.messages.find(
-        (item) => item.id === activity.messageId,
-      );
-      const status =
-        message === undefined
-          ? "failed"
-          : mobileRunStatus(
-              message,
-              state,
-              store.approvals.listPendingApprovals(),
-              interrupted,
-            );
-      await store.apns.updateActivity(activity, { status, updatedAt });
-    }),
-  );
+  for (const activity of activities) {
+    Promise.resolve(
+      publishMobileActivity(store, activity, updatedAt, interrupted),
+    ).catch((error: unknown) => {
+      const kind = error instanceof Error ? error.name : "Unknown error";
+      console.warn("[iris] Live Activity update could not be delivered", kind);
+    });
+  }
+}
+
+async function publishMobileActivity(
+  store: MobileRunStore,
+  activity: AppleActivity,
+  updatedAt: string,
+  interrupted: boolean,
+): Promise<void> {
+  const state = await store.loadSessionState(activity.sessionId);
+  const message = state.messages.find((item) => item.id === activity.messageId);
+  const status =
+    message === undefined
+      ? "failed"
+      : mobileRunStatus(
+          message,
+          state,
+          store.approvals.listPendingApprovals(),
+          interrupted,
+        );
+  await store.apns.updateActivity(activity, { status, updatedAt });
 }

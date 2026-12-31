@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { triggerHaptic } from "#src/features/mobile/haptics.ts";
 import {
   changePush,
   isIrisApp,
@@ -7,6 +6,7 @@ import {
   pushStatus,
   scanDocument,
   supportsNativeAction,
+  triggerHaptic,
 } from "#src/sync/ios-bridge.ts";
 
 function installBridge() {

@@ -165,7 +165,11 @@ After each edit, repeat step 1 and inspect the indicated stack's plan before app
    Set `internalTesting.archiveActionId` on the workflow. Apply
    `apple-portal` for the TestFlight post-action and build webhook.
    Confirm only the Development group receives successful builds.
-6. Once the project is on `main`, run
+6. Before the first archive, read the next build number with
+   `asc web xcode-cloud settings next-build-number show --product-id "$PRODUCT_ID"`.
+   If it overlaps a manual upload, use `next-build-number set` with a value
+   greater than the latest uploaded build number.
+   Once the project is on `main`, run
    `asc xcode-cloud run --app "$APP_ID" --workflow "Iris iOS" --branch main --wait`.
    Check that the tests and archive pass and the build appears in internal
    TestFlight. Automatic builds watch `packages/iris-ios` on `main`.

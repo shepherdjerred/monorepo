@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { UploadedAttachmentSchema } from "#src/sync/uploads.ts";
+import { prefersReducedMotion } from "#src/sync/view-transitions.ts";
 
 type PushAction = "enablePush" | "disablePush" | "openSettings" | "testPush";
+type HapticKind = "light" | "medium";
 type Message =
-  | { readonly type: "haptic"; readonly kind: "light" | "medium" | "error" }
+  | { readonly type: "haptic"; readonly kind: HapticKind | "error" }
   | {
       readonly type:
         | "ready"
@@ -37,6 +38,13 @@ const PushStatus = z.object({
   enabled: z.boolean(),
 });
 
+const ScannedAttachment = z.object({
+  blobRef: z.string().startsWith("attachments/"),
+  name: z.string().min(1),
+  mediaType: z.literal("application/pdf"),
+  sizeBytes: z.number().int().positive(),
+});
+
 const ApprovalId = z.string().regex(/^[\w-]{1,128}$/u);
 const NotificationTarget = z.object({
   sessionId: z.string().regex(/^(?:home|topic-[\w-]{1,128})$/u),
@@ -61,16 +69,88 @@ async function send(message: Message): Promise<unknown> {
   return bridge.postMessage({ version: 1, ...message });
 }
 
-async function notify(message: Message) {
-  try {
-    await send(message);
-  } catch {
+function notify(message: Message): void {
+  Promise.resolve(send(message)).catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === "AbortError") return;
     // A closing web view can drop one-way events. Never retry a haptic.
+    console.warn("Iris could not deliver a native event.", message.type);
+  });
+}
+
+function appHaptic(kind: HapticKind | "error"): void {
+  notify({ type: "haptic", kind });
+}
+
+export function triggerSendErrorHaptic(): void {
+  if (isIrisApp() && !prefersReducedMotion()) appHaptic("error");
+}
+
+const MEDIUM_SECOND_TICK_MS = 35;
+let cachedHapticLabel: HTMLLabelElement | null = null;
+
+function supportsSwitchHaptics(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    typeof HTMLInputElement !== "undefined" &&
+    "switch" in HTMLInputElement.prototype &&
+    typeof globalThis.matchMedia === "function" &&
+    globalThis.matchMedia("(pointer: coarse)").matches &&
+    !prefersReducedMotion()
+  );
+}
+
+function ensureHapticLabel(): HTMLLabelElement | null {
+  if (cachedHapticLabel?.isConnected === true) return cachedHapticLabel;
+  try {
+    const label = document.createElement("label");
+    label.setAttribute("aria-hidden", "true");
+    label.style.position = "fixed";
+    label.style.inlineSize = "1px";
+    label.style.blockSize = "1px";
+    label.style.opacity = "0";
+    label.style.pointerEvents = "none";
+    label.style.overflow = "hidden";
+
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("switch", "");
+    input.tabIndex = -1;
+    input.setAttribute("aria-hidden", "true");
+
+    label.append(input);
+    document.body.append(label);
+    cachedHapticLabel = label;
+    return label;
+  } catch {
+    return null;
   }
 }
 
-export function appHaptic(kind: "light" | "medium" | "error"): void {
-  void notify({ type: "haptic", kind });
+function clickHapticLabel(label: HTMLLabelElement): void {
+  try {
+    label.click();
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "NotAllowedError") {
+      return;
+    }
+    console.warn("Iris could not trigger browser haptic feedback.");
+  }
+}
+
+export function triggerHaptic(kind: HapticKind = "light"): void {
+  if (isIrisApp()) {
+    if (!prefersReducedMotion()) appHaptic(kind);
+    return;
+  }
+  if (!supportsSwitchHaptics()) return;
+  const label = ensureHapticLabel();
+  if (label === null) return;
+  clickHapticLabel(label);
+  if (kind === "medium") {
+    globalThis.setTimeout(() => {
+      if (label.isConnected) clickHapticLabel(label);
+    }, MEDIUM_SECOND_TICK_MS);
+  }
 }
 
 export async function pushStatus() {
@@ -90,14 +170,20 @@ export async function supportsNativeAction(
 ) {
   try {
     return isIrisApp() && (await send({ type })) === true;
-  } catch {
-    // Older installed versions reject unknown bridge commands.
+  } catch (error) {
+    // This is the response shipped in older native Iris builds.
+    if (!(
+      error instanceof Error &&
+      error.message === "Invalid Iris message or untrusted origin."
+    )) {
+      console.warn("Iris could not check a native feature.", type);
+    }
     return false;
   }
 }
 
 export async function scanDocument(sessionId: string) {
-  return UploadedAttachmentSchema.nullable().parse(
+  return ScannedAttachment.nullable().parse(
     await send({ type: "scanDocument", sessionId }),
   );
 }
@@ -146,7 +232,7 @@ export function observeAppNavigation(
     else navigate(currentSession, true, true);
   } else if (approval === "resolved")
     navigate(currentSession, false, true, { resolved: true });
-  void notify({ type: "ready" });
+  notify({ type: "ready" });
   return () => {
     globalThis.removeEventListener("iris:navigate", receive);
   };

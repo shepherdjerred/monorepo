@@ -5,11 +5,12 @@ import type {
 } from "@shepherdjerred/iris-protocol/sessions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState, type SetStateAction } from "react";
-import { restoreFailedSendDraft } from "#src/features/chat/composer/send-error.ts";
 import { announceStatus } from "#src/sync/announcer.ts";
 import { loadDraft, saveDraft } from "#src/sync/drafts-db.ts";
+import { triggerSendErrorHaptic } from "#src/sync/ios-bridge.ts";
 import {
   composerBusyListeners,
+  dispatchRestoreDraft,
   listenRestoreDraft,
   pendingRestoredFiles,
   pendingRestoredText,
@@ -29,8 +30,6 @@ import {
 import { useLatestRef } from "#src/sync/use-latest-ref.ts";
 
 const EMPTY_ATTACHMENTS: readonly ComposerAttachment[] = [];
-type Att = ComposerAttachment;
-type Effort = SessionReasoningEffort;
 type SendCtx = {
   readonly sid: string;
   readonly modelId: string;
@@ -45,7 +44,7 @@ type SendInput = {
 };
 type MetaPatch = Partial<{
   readonly modelId: string;
-  readonly reasoningEffort: Effort;
+  readonly reasoningEffort: SessionReasoningEffort;
   readonly webSearchEnabled: boolean;
   readonly researchMode: ResearchMode;
 }>;
@@ -78,21 +77,24 @@ function addOptimisticEntry(
   if (i.parentMessageId !== undefined)
     c.store.selectBranch(parent ?? "__root__", tmpId);
 }
-function handleSendError(
-  c: SendCtx,
-  i: SendInput,
-  tmpId: string,
-  err: unknown,
-): void {
-  c.store.removeOptimisticSteer(tmpId);
-  c.store.removeOptimisticUserMessage(tmpId);
-  const msg = err instanceof Error ? err.message : "Failed to send message.";
-  c.store.setLastRunError(msg);
-  restoreFailedSendDraft({
+function handleSendError(c: SendCtx, i: SendInput, id: string, error: unknown) {
+  c.store.removeOptimisticSteer(id);
+  c.store.removeOptimisticUserMessage(id);
+  const message =
+    error instanceof Error ? error.message : "Failed to send message.";
+  c.store.setLastRunError(message);
+  if (i.text !== "") {
+    Promise.resolve(saveDraft(c.sid, i.text)).catch(() => {
+      console.warn("Iris could not save the restored draft to this device.");
+    });
+  }
+  dispatchRestoreDraft({
     sessionId: c.sid,
     text: i.text,
     attachments: i.attachments ?? [],
   });
+  announceStatus("Failed to send message — draft restored.", "assertive");
+  triggerSendErrorHaptic();
 }
 async function dispatchOptimisticSend(c: SendCtx, i: SendInput) {
   const tmpId = `tmp-${crypto.randomUUID().slice(0, 8)}`;
@@ -193,11 +195,8 @@ export function useSessionMutations(opts: MutOpts) {
       onSettled: invGet,
     }),
     setPreferencesMutation: useMutation({
-      mutationFn: (i: {
-        readonly reasoningEffort?: Effort;
-        readonly webSearchEnabled?: boolean;
-        readonly researchMode?: ResearchMode;
-      }) => s.setPreferences.mutate({ sessionId: sid, ...i }),
+      mutationFn: (i: Omit<MetaPatch, "modelId">) =>
+        s.setPreferences.mutate({ sessionId: sid, ...i }),
       onMutate: patchSession,
       onError: (_e, v, c) => {
         const k =
@@ -315,7 +314,7 @@ export function useFileUploads(sid: string) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const attRef = useLatestRef(attachments);
   const setAttachments = useCallback(
-    (action: SetStateAction<readonly Att[]>) => {
+    (action: SetStateAction<readonly ComposerAttachment[]>) => {
       pendingRestoredFiles.delete(sid);
       setUploads((prev) => {
         const base = prev.sid === sid ? prev.items : EMPTY_ATTACHMENTS;

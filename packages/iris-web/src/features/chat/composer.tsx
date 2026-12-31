@@ -46,7 +46,6 @@ import {
   useVoiceRecorder,
   type VoiceRecorderState,
 } from "#src/features/chat/use-voice-recorder.ts";
-import { triggerHaptic } from "#src/features/mobile/haptics.ts";
 import {
   useIsCoarsePointer,
   useIsMobileViewport,
@@ -59,6 +58,7 @@ import {
   isIrisApp,
   scanDocument,
   supportsNativeAction,
+  triggerHaptic,
 } from "#src/sync/ios-bridge.ts";
 import { pushToast } from "#src/sync/toast-store.ts";
 import { announceStatus } from "#src/sync/announcer.ts";

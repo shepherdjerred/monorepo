@@ -32,6 +32,36 @@ const ActivityRegistration = Registration.extend({
 const ActivityInstallation = Installation.extend({ activityId: RouteId });
 const LiveActivityLifetimeMs = 8 * 60 * 60 * 1000;
 
+async function readJson(request: HonoRequest): Promise<unknown> {
+  try {
+    const value: unknown = await request.json();
+    return value;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+async function readShareForm(request: HonoRequest): Promise<FormData | null> {
+  if (
+    request.header("Content-Type")?.startsWith("multipart/form-data") !== true
+  ) {
+    return null;
+  }
+  try {
+    return await request.formData();
+  } catch (error) {
+    if (
+      error instanceof TypeError &&
+      "code" in error &&
+      error.code === "ERR_FORMDATA_PARSE_ERROR"
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function readIosRequest(ctx: IrisRouterContext, id: string) {
   const { store, runner } = ctx;
   const share = store.ios.getShare(id);
@@ -125,33 +155,6 @@ async function registerActivity(
     status,
     updatedAt: new Date().toISOString(),
   });
-}
-
-async function readJson(request: HonoRequest): Promise<unknown> {
-  try {
-    const value: unknown = await request.json();
-    return value;
-  } catch (error) {
-    if (error instanceof SyntaxError) return null;
-    throw error;
-  }
-}
-
-async function readShareForm(request: HonoRequest): Promise<FormData | null> {
-  const mediaType = request.header("Content-Type");
-  if (mediaType?.startsWith("multipart/form-data") !== true) return null;
-  try {
-    return await request.formData();
-  } catch (error) {
-    if (
-      error instanceof TypeError &&
-      "code" in error &&
-      error.code === "ERR_FORMDATA_PARSE_ERROR"
-    ) {
-      return null;
-    }
-    throw error;
-  }
 }
 
 export function createIosRoutes(ctx: IrisRouterContext) {
@@ -292,9 +295,7 @@ export function createIosRoutes(ctx: IrisRouterContext) {
     return c.json({ ok: true });
   });
   app.post("/push/activity/register", async (c) => {
-    const input = ActivityRegistration.safeParse(
-      await c.req.json<unknown>().catch(() => null),
-    );
+    const input = ActivityRegistration.safeParse(await readJson(c.req));
     if (!input.success)
       return c.json({ error: "Invalid Live Activity registration." }, 400);
     if (!(await store.apns.configured())) {
@@ -304,9 +305,7 @@ export function createIosRoutes(ctx: IrisRouterContext) {
     return c.json({ ok: true });
   });
   app.post("/push/activity/unregister", async (c) => {
-    const input = ActivityInstallation.safeParse(
-      await c.req.json<unknown>().catch(() => null),
-    );
+    const input = ActivityInstallation.safeParse(await readJson(c.req));
     if (!input.success) return c.json({ error: "Invalid Live Activity." }, 400);
     store.ios.unregisterActivity(
       input.data.installationId,
