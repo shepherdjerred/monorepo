@@ -769,7 +769,7 @@
         "versionedIds": 7,
         "workspaceDeps": 8
       },
-      "reason": "Scout redesign: public pages are React views on the shared design system; llms.txt and the region list are now generated from code."
+      "reason": "Requirement: public claims, llms.txt included, must match production. Existing module: the hand-written public/llms.txt did this job and is not kept, because its region count and list had drifted; llms-text.ts generates it and live-regions.ts takes the regions from RegionSchema, the module that owns them, which the support page shares. Deleted in exchange: public/llms.txt."
     },
     "packages/scout-for-lol/packages/report": {
       "mode": "growing",
