@@ -41,8 +41,8 @@ final class SurvivalRunner implements ArenaRunner {
       SurvivalProgress progress,
       LeaderboardStore leaderboard,
       com.shepherdjerred.thestorm.arena.app.SurvivalGate gate,
-      java.util.Optional<com.shepherdjerred.thestorm.messages.app.GameAnnouncements>
-          announcements) {}
+      java.util.Optional<com.shepherdjerred.thestorm.messages.app.GameAnnouncements> announcements,
+      ArenaRunHub runs) {}
 
   private final ArenaWorld world;
   private final Services services;
@@ -52,6 +52,7 @@ final class SurvivalRunner implements ArenaRunner {
   private final Revival revival = new Revival();
   private final PassiveRecovery recovery = new PassiveRecovery();
   private final Map<UUID, Long> xp = new HashMap<>();
+  private final SurvivalRunCount count;
   private final Set<UUID> spectators = new HashSet<>();
   private final Set<UUID> respawning = new HashSet<>();
   private UUID run;
@@ -87,8 +88,9 @@ final class SurvivalRunner implements ArenaRunner {
     this.world = world;
     this.services = services;
     SurvivalItems.validate(content);
+    count = new SurvivalRunCount(this, services.runs());
     map = new SettlementMap(world, content);
-    volatilePositions = volatileBlocks();
+    volatilePositions = map.volatileBlocks();
     run = runId();
     feedback = new SurvivalFeedback(this);
     talents = new SurvivalTalents(this);
@@ -127,11 +129,17 @@ final class SurvivalRunner implements ArenaRunner {
             run,
             items,
             this::credit,
+            count::bounty,
             tridents::force));
   }
 
   PaperContext context() {
     return services.context();
+  }
+
+  @Override
+  public RunCounter counter() {
+    return count.counter();
   }
 
   SurvivalGame game() {
@@ -241,7 +249,9 @@ final class SurvivalRunner implements ArenaRunner {
 
   @Override
   public Collection<Member> members() {
-    return game.players().stream().map(this::view).toList();
+    return game.players().stream()
+        .map(p -> SurvivalMembers.view(p, spectators.contains(p.id()), game.round()))
+        .toList();
   }
 
   @Override
@@ -273,27 +283,13 @@ final class SurvivalRunner implements ArenaRunner {
 
   @Override
   public Optional<Member> member(UUID id) {
-    return game.player(id).map(this::view);
+    return game.player(id)
+        .map(p -> SurvivalMembers.view(p, spectators.contains(p.id()), game.round()));
   }
 
   @Override
   public boolean isFighter(UUID id) {
     return game.player(id).filter(p -> p.status() == Survivor.Status.STANDING).isPresent();
-  }
-
-  private Member view(Survivor player) {
-    var kit = player.role().name().toLowerCase(Locale.ROOT);
-    return switch (player.status()) {
-      case JOINING ->
-          new Member.Pending(
-              player.id(),
-              player.name(),
-              spectators.contains(player.id()) ? Member.Role.SPECTATOR : Member.Role.PLAYER);
-      case LOBBY ->
-          new Member.InLobby(player.id(), player.name(), Optional.of(kit), player.ready());
-      case STANDING, DOWNED -> new Member.Fighter(player.id(), player.name(), kit, game.round());
-      case WAITING, SPECTATOR -> new Member.Watcher(player.id(), player.name());
-    };
   }
 
   @Override
@@ -590,25 +586,6 @@ final class SurvivalRunner implements ArenaRunner {
     return volatilePositions.contains(pos);
   }
 
-  private Set<com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos> volatileBlocks() {
-    var positions = new HashSet<com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos>();
-    for (var zone : map.content().zones()) {
-      positions.addAll(zone.gate());
-      positions.addAll(zone.purchaseSigns());
-      for (var defense : zone.defenses()) {
-        var spread = defense.type() == SurvivalContent.DefenseType.BARRICADE ? 1 : 0;
-        for (var dx = -spread; dx <= spread; dx++) {
-          var block = defense.block();
-          positions.add(
-              new com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos(
-                  block.x() + dx, block.y(), block.z()));
-        }
-      }
-    }
-    map.content().boxSites().forEach(site -> positions.add(site.beacon()));
-    return Set.copyOf(positions);
-  }
-
   private void cancelStartup() {
     if (startupTask != null) {
       startupTask.cancel();
@@ -634,15 +611,20 @@ final class SurvivalRunner implements ArenaRunner {
             game.player(p.id())
                 .filter(next -> next.status() == Survivor.Status.WAITING)
                 .isPresent())
-        .forEach(p -> waiting(p.id()));
+        .forEach(p -> {
+          count.died(p.id());
+          waiting(p.id());
+        });
     return before;
   }
 
   private void beginRound(Collection<Survivor> before) {
     if (before.stream().anyMatch(p -> p.status() == Survivor.Status.LOBBY)) {
       announcements.started();
+      count.start();
       context().activity().started(game.participants().stream().map(Survivor::id).toList());
     }
+    count.round();
     map.state().nextRound();
     var spawnIndex = 0;
     prepareDebug(before);
@@ -751,6 +733,7 @@ final class SurvivalRunner implements ArenaRunner {
 
   void revivePlayer(Player player, double health) {
     if (!game.revive(player.getUniqueId())) return;
+    count.revived(player.getUniqueId());
     player.setGameMode(GameMode.SURVIVAL);
     player.setHealth(
         Math.min(
@@ -785,6 +768,7 @@ final class SurvivalRunner implements ArenaRunner {
       return;
     }
     var self = game.down(player.getUniqueId(), context().time().instant());
+    if (!self) count.downed(player.getUniqueId());
     legendary.repeater().stop(player.getUniqueId());
     talents.interrupt(player.getUniqueId());
     machines.interrupt(player.getUniqueId());
@@ -846,6 +830,7 @@ final class SurvivalRunner implements ArenaRunner {
 
   private void credit(SurvivalProgress.Credit credit) {
     if (game.debug()) return;
+    count.credited(credit);
     context()
         .onMain(
             services.progress().credit(credit),
@@ -862,6 +847,7 @@ final class SurvivalRunner implements ArenaRunner {
   }
 
   private void died(UUID id) {
+    if (isFighter(id) || downed(id)) count.died(id);
     respawning.add(id);
     leave(id);
   }
@@ -900,6 +886,7 @@ final class SurvivalRunner implements ArenaRunner {
   private void stop() {
     if (game.running()) {
       announcements.ended();
+      count.end();
       context().activity().completed(game.players().stream().map(Survivor::id).toList());
     }
     cancelStartup();

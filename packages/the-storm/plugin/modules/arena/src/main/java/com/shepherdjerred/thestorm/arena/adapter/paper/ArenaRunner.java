@@ -39,6 +39,9 @@ interface ArenaRunner {
 
   void quitWhileDead(UUID player);
 
+  /** What the current run's fighters have done so far. */
+  RunCounter counter();
+
   void announce(com.shepherdjerred.thestorm.arena.domain.game.Notice notice);
 
   default java.util.concurrent.CompletableFuture<Void> prepareStartup() {

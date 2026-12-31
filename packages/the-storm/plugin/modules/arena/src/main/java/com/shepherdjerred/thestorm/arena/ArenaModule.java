@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.arena;
 
 import com.shepherdjerred.thestorm.arena.adapter.content.ContentFiles;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqArenaStatsRead;
+import com.shepherdjerred.thestorm.arena.adapter.db.JooqClassRunStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqCrystalRewardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqLeaderboardStore;
 import com.shepherdjerred.thestorm.arena.adapter.db.JooqRewardStore;
@@ -19,6 +20,7 @@ import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
 import com.shepherdjerred.thestorm.arena.app.ArenaIds;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
 import com.shepherdjerred.thestorm.arena.app.ArenaRecords;
+import com.shepherdjerred.thestorm.arena.app.ArenaRuns;
 import com.shepherdjerred.thestorm.arena.app.RewardPayer;
 import com.shepherdjerred.thestorm.arena.app.store.ArenaStatsRead;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
@@ -35,6 +37,8 @@ import com.shepherdjerred.thestorm.discord.app.DiscordRelay;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import com.shepherdjerred.thestorm.economy.app.Wallets;
 import com.shepherdjerred.thestorm.messages.app.GameAnnouncements;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
@@ -45,10 +49,10 @@ import org.jspecify.annotations.Nullable;
  * must be enabled first.
  *
  * <p>Publishes {@link ArenaPresence} (who is in an arena), {@link ArenaRecords} (best waves),
- * {@link ArenaCatalog} (mob-arena ids) and {@link ArenaEvents} (game transitions). When the discord
- * module is on, lobbies, rewarding boss waves and finished runs are announced there; when the
- * messages module is on, lobbies, starts and finished runs are announced in game with join and
- * watch buttons.
+ * {@link ArenaCatalog} (mob-arena ids), {@link ArenaEvents} (game transitions) and {@link
+ * ArenaRuns} (finished runs, with each fighter's numbers). When the discord module is on, lobbies,
+ * rewarding boss waves and finished runs are announced there; when the messages module is on,
+ * lobbies, starts and finished runs are announced in game with join and watch buttons.
  */
 public final class ArenaModule implements StormModule {
 
@@ -91,7 +95,12 @@ public final class ArenaModule implements StormModule {
     context
         .services()
         .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
-        .register(id(), reset::reset);
+        .register(
+            id(),
+            player ->
+                CompletableFuture.runAsync(
+                        () -> forgetRuns(player), context.scheduler().mainThread())
+                    .thenCompose(_ -> reset.reset(player)));
     var leaderboard = new JooqLeaderboardStore(database);
     com.shepherdjerred.thestorm.arena.app.SurvivalGate rollout;
     var flagsUrl = System.getenv("FLAGS_URL");
@@ -154,6 +163,21 @@ public final class ArenaModule implements StormModule {
             ArenaCatalog.class,
             new ArenaIds(content.arenas().stream().map(ArenaDefinition::id).toList()));
     context.services().provide(ArenaEvents.class, started.events());
+    var classRuns = new JooqClassRunStore(database);
+    var _ =
+        started
+            .runs()
+            .subscribe(run -> {
+              var _ =
+                  classRuns
+                      .record(run)
+                      .whenComplete((ignored, failure) -> {
+                        if (failure != null) {
+                          context.logger().error("Could not record the classes played", failure);
+                        }
+                      });
+            });
+    context.services().provide(ArenaRuns.class, started.runs());
     discordPosts =
         context
             .services()
@@ -192,6 +216,13 @@ public final class ArenaModule implements StormModule {
             .toList();
     liveMap =
         LiveMapPoints.start(context, "thestorm-arenas", ArenaCopy.mapSetLabel(), () -> points);
+  }
+
+  /** A run a reset player left may still be going; it must not report them. */
+  private void forgetRuns(UUID player) {
+    if (paper != null) {
+      paper.forget(player);
+    }
   }
 
   @Override

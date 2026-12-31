@@ -1,7 +1,7 @@
 package com.shepherdjerred.thestorm.stats.adapter.paper;
 
-import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.arena.app.ArenaRuns;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
 import com.shepherdjerred.thestorm.core.towns.TownDirectory;
@@ -26,7 +26,7 @@ public record StatsPaperPorts(
     Optional<AfkStatus> afkStatus,
     Optional<ActivityFeed> activityFeed,
     Optional<ArenaPresence> arenaPresence,
-    Optional<ArenaEvents> arenaEvents,
+    Optional<ArenaRuns> arenaRuns,
     Optional<TownRead> townRead,
     Optional<TownMembership> townMembership,
     Optional<TownDirectory> townDirectory,
@@ -47,7 +47,7 @@ public record StatsPaperPorts(
         services.find(AfkStatus.class),
         services.find(ActivityFeed.class),
         services.find(ArenaPresence.class),
-        services.find(ArenaEvents.class),
+        services.find(ArenaRuns.class),
         services.find(TownRead.class),
         services.find(TownMembership.class),
         services.find(TownDirectory.class),

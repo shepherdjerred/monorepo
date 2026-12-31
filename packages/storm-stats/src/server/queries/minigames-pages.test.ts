@@ -95,3 +95,70 @@ test("recent matches and career leaders continue beyond the original limits", ()
     db.close();
   }
 });
+
+const NOW = "2026-12-31T20:00:00.000Z";
+
+function openDatabase(): Database {
+  const db = new Database(":memory:");
+  initializeSchema(db);
+  return db;
+}
+
+function addRun(
+  db: Database,
+  arenaId: string,
+  mode: "classic" | "survival",
+  reached: number,
+): void {
+  db.query(
+    `INSERT INTO arena_runs (run_id, event_id, occurred_at, arena_id, mode, started_at, ended_at, waves_cleared, victory, ominous_tier)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
+  ).run(
+    `${arenaId}-run`,
+    `${arenaId}-event`,
+    NOW,
+    arenaId,
+    mode,
+    NOW,
+    NOW,
+    reached,
+  );
+}
+
+function addBestWaves(db: Database, waves: Record<string, number>): void {
+  db.query(
+    `INSERT INTO players (uuid, name, name_lower, first_seen_at, last_seen_at)
+     VALUES ('alice', 'Alice', 'alice', ?, ?)`,
+  ).run(NOW, NOW);
+  db.query(
+    `INSERT INTO player_gameplay (player_uuid, player_name, captured_at, arena_waves_json)
+     VALUES ('alice', 'Alice', ?, ?)`,
+  ).run(NOW, JSON.stringify(waves));
+}
+
+test("a survival run that got further does not raise the highest wave", () => {
+  const db = openDatabase();
+  addRun(db, "colosseum", "classic", 12);
+  addRun(db, "settlement", "survival", 31);
+
+  const { arenaKpis, arenaRecentRuns } = queryMinigamesOverview(db, NOW);
+
+  expect(arenaKpis.highestWave).toBe(12);
+  expect(arenaKpis.totalRuns).toBe(2);
+  expect(arenaRecentRuns).toHaveLength(2);
+});
+
+test("a player's best survival round does not raise the highest wave", () => {
+  const db = openDatabase();
+  addRun(db, "colosseum", "classic", 12);
+  addBestWaves(db, { colosseum: 15, settlement: 31, rustworks: 27 });
+
+  expect(queryMinigamesOverview(db, NOW).arenaKpis.highestWave).toBe(15);
+});
+
+test("survival alone leaves the highest wave at zero", () => {
+  const db = openDatabase();
+  addRun(db, "rustworks", "survival", 27);
+
+  expect(queryMinigamesOverview(db, NOW).arenaKpis.highestWave).toBe(0);
+});

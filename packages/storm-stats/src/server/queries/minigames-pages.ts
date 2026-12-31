@@ -129,3 +129,21 @@ export function queryRwfRecentMatches(
     };
   });
 }
+
+/** The only arena with waves; the others report the survival round reached. */
+const COLOSSEUM_ARENA_ID = "colosseum";
+
+/** The deepest Colosseum wave, from finished runs and from players' own bests. */
+export function highestColosseumWave(
+  db: Database,
+  leaders: readonly { readonly arena: string; readonly bestWave: number }[],
+): number {
+  const runs = db
+    .query<{ wave: number | null }, []>(
+      "SELECT MAX(waves_cleared) AS wave FROM arena_runs WHERE mode = 'classic'",
+    )
+    .get();
+  return leaders
+    .filter((row) => row.arena === COLOSSEUM_ARENA_ID)
+    .reduce((best, row) => Math.max(best, row.bestWave), runs?.wave ?? 0);
+}

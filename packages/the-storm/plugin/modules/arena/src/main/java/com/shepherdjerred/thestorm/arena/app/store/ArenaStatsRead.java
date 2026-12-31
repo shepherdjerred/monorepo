@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.arena.app.store;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -20,11 +21,17 @@ public interface ArenaStatsRead {
   /** Aggregate survival-run progress for one survival scope. */
   record SurvivalRunProgress(String arenaId, int runs, long xp, int bestEvent) {}
 
-  /** Combined arena summary for a single player. */
+  /**
+   * Combined arena summary for a single player.
+   *
+   * @param favoriteClass the class they have finished the most runs as, the most recent on a tie;
+   *     empty until they finish a run
+   */
   record PlayerArenaSummary(
       Map<String, Integer> bestWaves,
       int vaultsClaimed,
-      Map<String, SurvivalRunProgress> survivalProgress) {
+      Map<String, SurvivalRunProgress> survivalProgress,
+      Optional<String> favoriteClass) {
 
     public PlayerArenaSummary {
       bestWaves = Map.copyOf(bestWaves);
@@ -33,8 +40,8 @@ public interface ArenaStatsRead {
   }
 
   /**
-   * Reads {@code player}'s best waves per arena, total vault claims, and aggregated survival
-   * progress.
+   * Reads {@code player}'s best waves per arena, total vault claims, aggregated survival progress
+   * and favorite class.
    */
   CompletableFuture<PlayerArenaSummary> playerSummary(UUID player);
 

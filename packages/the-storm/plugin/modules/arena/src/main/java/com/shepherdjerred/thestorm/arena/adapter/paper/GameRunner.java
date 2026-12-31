@@ -3,7 +3,6 @@ package com.shepherdjerred.thestorm.arena.adapter.paper;
 import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
 import com.shepherdjerred.thestorm.arena.app.RewardPayer;
 import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Milestone;
-import com.shepherdjerred.thestorm.arena.app.store.CrystalRewardStore.Payment;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.game.ArenaGame;
@@ -19,17 +18,14 @@ import com.shepherdjerred.thestorm.arena.domain.kit.ItemSpec;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
 import com.shepherdjerred.thestorm.core.status.PublicGameDirectory;
-import com.shepherdjerred.thestorm.economy.app.Money;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -49,6 +45,8 @@ final class GameRunner implements ArenaRunner {
   private final ColosseumPursuit pursuit = new ColosseumPursuit();
   private final CarePackages carePackages;
   private final KitOutfitter outfitter;
+  private final ColosseumRunCount count;
+  private final PayoutNotices payouts;
   private ArenaGame game;
   private @Nullable UUID match;
   private boolean applying;
@@ -71,6 +69,7 @@ final class GameRunner implements ArenaRunner {
    * @param formatter formats crystal amounts
    * @param leaderboard best waves
    * @param events where accepted transitions are published
+   * @param runs where finished runs are reported
    */
   record Services(
       PaperContext context,
@@ -81,14 +80,22 @@ final class GameRunner implements ArenaRunner {
       RewardPayer payer,
       MoneyFormatter formatter,
       LeaderboardStore leaderboard,
-      ArenaEventHub events) {}
+      ArenaEventHub events,
+      ArenaRunHub runs) {}
 
   GameRunner(ArenaWorld world, Services services, ArenaGame game) {
     this.world = world;
     this.services = services;
     this.carePackages = new CarePackages(world, services.context(), world.keys());
     this.outfitter = new KitOutfitter(services.classes(), services.items());
+    this.count = new ColosseumRunCount(services.context(), services.runs(), id());
+    this.payouts = new PayoutNotices(services, count.counter());
     this.game = game;
+  }
+
+  @Override
+  public RunCounter counter() {
+    return count.counter();
   }
 
   CarePackages carePackages() {
@@ -190,7 +197,9 @@ final class GameRunner implements ArenaRunner {
             } finally {
               applying = false;
             }
-            services.events().publish(new ArenaNotification(event, step.effects(), previous, game));
+            var notification = new ArenaNotification(event, step.effects(), previous, game);
+            count.accept(notification);
+            services.events().publish(notification);
             if (game.phase() instanceof Phase.Countdown) {
               world.preload();
             } else if (game.phase() instanceof Phase.Lobby
@@ -409,6 +418,7 @@ final class GameRunner implements ArenaRunner {
       case GameEffect.PrepareArena _ -> {
         var random = services.context().random();
         match = new UUID(random.nextLong(), random.nextLong());
+        count.start(game);
         world.prepare();
       }
       case GameEffect.SpawnBoss spawn -> {
@@ -422,13 +432,13 @@ final class GameRunner implements ArenaRunner {
         }
       }
       case GameEffect.PayReward pay ->
-          announcePayment(
+          payouts.settle(
               pay.player(),
               pay.wave(),
               NoticeKind.REWARD,
               services.payer().pay(id(), Objects.requireNonNull(match, "arena match"), pay));
       case GameEffect.ClaimDailyBonus bonus ->
-          announcePayment(
+          payouts.settle(
               bonus.player(),
               bonus.wave(),
               NoticeKind.DAILY_BONUS,
@@ -438,20 +448,22 @@ final class GameRunner implements ArenaRunner {
                       bonus.player(),
                       bonus.crystals(),
                       new Milestone(bonus.wave(), bonus.day(), bonus.at())));
-      case GameEffect.RecordBestWave record ->
-          services
-              .context()
-              .logFailure(
-                  services
-                      .leaderboard()
-                      .record(
-                          new LeaderboardStore.Result(
-                              record.player(),
-                              record.name(),
-                              id(),
-                              record.wave(),
-                              services.context().time().instant())),
-                  "record " + record.name() + "'s best wave");
+      case GameEffect.RecordBestWave record -> {
+        count.reached(record);
+        services
+            .context()
+            .logFailure(
+                services
+                    .leaderboard()
+                    .record(
+                        new LeaderboardStore.Result(
+                            record.player(),
+                            record.name(),
+                            id(),
+                            record.wave(),
+                            services.context().time().instant())),
+                "record " + record.name() + "'s best wave");
+      }
       case GameEffect.ResetArena _ -> {
         carePackages.reset();
         pursuit.reset();
@@ -524,38 +536,6 @@ final class GameRunner implements ArenaRunner {
     }
     // A dead player is restored once they respawn.
     services.snapshots().restore(player);
-  }
-
-  private void announcePayment(
-      UUID recipient, int wave, NoticeKind kind, CompletableFuture<Optional<Payment>> payout) {
-    services
-        .context()
-        .onMain(
-            payout,
-            payment ->
-                withPlayer(
-                    recipient,
-                    player -> {
-                      if (payment.isPresent()) {
-                        var crystals = Money.crystals(payment.orElseThrow().crystals());
-                        services
-                            .texts()
-                            .notice(
-                                player,
-                                Notice.of(
-                                    kind,
-                                    Map.of(
-                                        "amount", services.formatter().words(crystals),
-                                        "wave", String.valueOf(wave))));
-                      } else if (kind == NoticeKind.DAILY_BONUS) {
-                        services
-                            .texts()
-                            .notice(
-                                player,
-                                Notice.of(NoticeKind.DAILY_BONUS_ALREADY_EARNED, "wave", wave));
-                      }
-                    }),
-            "pay an arena reward");
   }
 
   /** Every item spec this runner may hand out, for building at enable. */

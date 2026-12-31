@@ -1,6 +1,10 @@
 import type { Database } from "bun:sqlite";
 import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
-import { pageLeaderboard, queryRwfRecentMatches } from "./minigames-pages.ts";
+import {
+  highestColosseumWave,
+  pageLeaderboard,
+  queryRwfRecentMatches,
+} from "./minigames-pages.ts";
 import type { MinigamesOverviewResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   ArenaRunModeSchema,
@@ -237,14 +241,12 @@ function queryArenaSection(
 
   const skinHashOf = loadSkinHashLookup(db);
   const arenaLeaders: MinigamesOverviewResponse["arenaLeaders"] = [];
-  let maxWaveFromPlayers = 0;
 
   for (const g of gameplayRows) {
     const waves = parseNumberRecordJson(g.arena_waves_json);
     const detail = detailByUuid.get(g.player_uuid);
     for (const [arena, bestWave] of Object.entries(waves)) {
       if (bestWave > 0) {
-        maxWaveFromPlayers = Math.max(maxWaveFromPlayers, bestWave);
         arenaLeaders.push({
           arena,
           uuid: g.player_uuid,
@@ -297,13 +299,11 @@ function queryArenaSection(
       {
         total_runs: number;
         victories: number | null;
-        max_wave: number | null;
       },
       []
     >(
       `SELECT COUNT(*) AS total_runs,
-              SUM(victory) AS victories,
-              MAX(waves_cleared) AS max_wave
+              SUM(victory) AS victories
        FROM arena_runs`,
     )
     .get();
@@ -339,7 +339,7 @@ function queryArenaSection(
     arenaKpis: {
       totalRuns: runAgg?.total_runs ?? 0,
       totalVictories: runAgg?.victories ?? 0,
-      highestWave: Math.max(maxWaveFromPlayers, runAgg?.max_wave ?? 0),
+      highestWave: highestColosseumWave(db, arenaLeaders),
       totalVaultsClaimed: Math.max(detailVaults, runVaults),
       activeRuns,
     },

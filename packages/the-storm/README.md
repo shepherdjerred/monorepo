@@ -5271,6 +5271,14 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   therefore serializes sample snapshot batches to `../storm-stats/contracts/ingest-samples.json`,
   which storm-stats parses with its Zod schemas; after a deliberate wire change, rerun that test with
   `STORM_STATS_UPDATE_SAMPLES=1` to rewrite the fixture, then format it with `bunx oxfmt`.
+- Every finished arena run is exported with each human fighter's own numbers, from the arena
+  module's `ArenaRuns`. In the Colosseum a kill is the last hit, a death ends the fighter's run,
+  and crystals and vaults are the payouts and daily bonuses that were confirmed. In Settlement and
+  Rustworks a kill is an enemy the fighter was paid a bounty for, so several fighters can share one,
+  and a death is a down nobody revived. XP there is the permanent XP credited during the run; no
+  crystals are paid. Survival emeralds are counted in the plugin but have no wire field yet.
+  Fighters who leave or disconnect keep what they did. Stopped runs, survival practice runs and
+  fighters who never reached the first wave are not exported.
 - Safety decisions, Grim findings, Essentials moderation actions (kicks, bans, unbans and warnings) and chat mute history are exported
   from their game journals. Existing retained records are backfilled with durable per-source cursors;
   source-specific account-reset markers remove corresponding replicas. Older removed mute history

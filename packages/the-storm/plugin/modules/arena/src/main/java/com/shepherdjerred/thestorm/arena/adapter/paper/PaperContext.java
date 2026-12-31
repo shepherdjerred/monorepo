@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.hud.Hud;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.core.players.Friends;
+import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
 import java.time.InstantSource;
@@ -102,6 +103,12 @@ final class PaperContext {
       throw new IllegalStateException("arena presence is already connected");
     }
     presence = arenas;
+  }
+
+  /** Whether {@code player} is online and a real player, not an NPC or bot. */
+  boolean isHuman(UUID player) {
+    var online = server().getPlayer(player);
+    return online != null && Humans.isHuman(online);
   }
 
   boolean inArena(UUID player) {

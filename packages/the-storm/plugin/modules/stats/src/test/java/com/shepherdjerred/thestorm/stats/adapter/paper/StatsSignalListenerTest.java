@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.shepherdjerred.thestorm.arena.app.ArenaEvents;
-import com.shepherdjerred.thestorm.arena.app.ArenaNotification;
+import com.shepherdjerred.thestorm.arena.app.ArenaRun;
+import com.shepherdjerred.thestorm.arena.app.ArenaRuns;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.module.Services;
 import com.shepherdjerred.thestorm.mobs.app.MobLevels;
@@ -97,8 +97,8 @@ final class StatsSignalListenerTest {
           matchListenerRef.set(listener);
           return () -> matchListenerRef.set(null);
         };
-    var arenaListenerRef = new AtomicReference<@Nullable Consumer<ArenaNotification>>();
-    ArenaEvents arenaEvents =
+    var arenaListenerRef = new AtomicReference<@Nullable Consumer<ArenaRun>>();
+    ArenaRuns arenaRuns =
         listener -> {
           arenaListenerRef.set(listener);
           return () -> arenaListenerRef.set(null);
@@ -129,7 +129,7 @@ final class StatsSignalListenerTest {
     services.provide(SpellCasts.class, spellCasts);
     services.provide(MatchEvents.class, matchEvents);
     services.provide(SndCareers.class, rwfCareers);
-    services.provide(ArenaEvents.class, arenaEvents);
+    services.provide(ArenaRuns.class, arenaRuns);
     services.provide(SndAnalyticsRead.class, rwfAnalytics);
     services.provide(MobLevels.class, mobLevels);
 
@@ -234,16 +234,37 @@ final class StatsSignalListenerTest {
                           Optional.empty())));
           assertThat(listener.activeRwfMatches()).isZero();
 
-          // 6. Classic Mob Arena run ended -> arena_run_completed + arenaRuns/arenaVictories
-          listener.emitArenaRun(
-              new com.shepherdjerred.thestorm.arena.app.ArenaHeadlines.Headline.RunEnded(
-                  "colosseum",
-                  "The Colosseum",
-                  "T1",
-                  List.of(
-                      new com.shepherdjerred.thestorm.arena.app.ArenaHeadlines.Headline.Fighter(
-                          alice.getUniqueId(), "Alice", 15))),
-              true);
+          // 6. Finished arena runs -> arena_run_completed; only classic runs move arenaRuns
+          var bob = UUID.fromString("00000000-0000-4000-8000-00000000000b");
+          Objects.requireNonNull(arenaListenerRef.get())
+              .accept(
+                  new ArenaRun(
+                      new ArenaRun.Arena("colosseum", ArenaRun.Mode.CLASSIC),
+                      new ArenaRun.Time(now.minusSeconds(600), now),
+                      true,
+                      List.of(
+                          new ArenaRun.Fighter(
+                              new ArenaRun.Who(alice.getUniqueId(), "Alice", Optional.of("knight")),
+                              15,
+                              new ArenaRun.Combat(41, 0),
+                              new ArenaRun.Earned(155, 1, 0, 0)),
+                          new ArenaRun.Fighter(
+                              new ArenaRun.Who(bob, "Bob", Optional.empty()),
+                              9,
+                              new ArenaRun.Combat(12, 1),
+                              new ArenaRun.Earned(0, 0, 0, 0)))));
+          Objects.requireNonNull(arenaListenerRef.get())
+              .accept(
+                  new ArenaRun(
+                      new ArenaRun.Arena("rustworks", ArenaRun.Mode.SURVIVAL),
+                      new ArenaRun.Time(now.minusSeconds(300), now),
+                      false,
+                      List.of(
+                          new ArenaRun.Fighter(
+                              new ArenaRun.Who(alice.getUniqueId(), "Alice", Optional.of("medic")),
+                              4,
+                              new ArenaRun.Combat(23, 2),
+                              new ArenaRun.Earned(0, 0, 46, 86)))));
 
           // Wait for async SQLite writes to settle
           var counters = store.readPlayerCounters(alice.getUniqueId()).get();
@@ -266,6 +287,7 @@ final class StatsSignalListenerTest {
                   "advancement_unlocked",
                   "combat_event",
                   "rwf_match_completed",
+                  "arena_run_completed",
                   "arena_run_completed");
 
           var rwfJson = JSON.readTree(events.get(5).eventJson());
@@ -280,6 +302,30 @@ final class StatsSignalListenerTest {
           assertThat(arenaJson.required("ominousTier").asInt()).isZero();
           assertThat(arenaJson.required("wavesCleared").asInt()).isEqualTo(15);
           assertThat(arenaJson.required("victory").asBoolean()).isTrue();
+          assertThat(arenaJson.required("startedAt").asString()).isEqualTo("2026-11-22T17:50:00Z");
+          assertThat(arenaJson.required("players"))
+              .isEqualTo(
+                  JSON.readTree(
+                      """
+                      [{"uuid":"%s","name":"Alice","arenaClass":"knight","kills":41,"deaths":0,
+                        "crystalsEarned":155,"vaultsClaimed":1,"survivalXp":0},
+                       {"uuid":"%s","name":"Bob","arenaClass":null,"kills":12,"deaths":1,
+                        "crystalsEarned":0,"vaultsClaimed":0,"survivalXp":0}]
+                      """
+                          .formatted(alice.getUniqueId(), bob)));
+
+          var survivalJson = JSON.readTree(events.get(7).eventJson());
+          assertThat(survivalJson.required("arenaId").asString()).isEqualTo("rustworks");
+          assertThat(survivalJson.required("mode").asString()).isEqualTo("survival");
+          assertThat(survivalJson.required("wavesCleared").asInt()).isEqualTo(4);
+          assertThat(survivalJson.required("players"))
+              .isEqualTo(
+                  JSON.readTree(
+                      """
+                      [{"uuid":"%s","name":"Alice","arenaClass":"medic","kills":23,"deaths":2,
+                        "crystalsEarned":0,"vaultsClaimed":0,"survivalXp":86}]
+                      """
+                          .formatted(alice.getUniqueId())));
 
           var upgradedJson = JSON.readTree(events.get(0).eventJson());
           assertThat(upgradedJson.required("outcome").asString()).isEqualTo("upgraded");
