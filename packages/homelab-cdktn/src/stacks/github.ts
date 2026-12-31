@@ -72,7 +72,7 @@ export class GithubStack extends HomelabStack {
       repository: monorepo.name,
       name: "scout-support",
       color: "0e8a86",
-      description: "Marks a public Scout for LoL support issue",
+      description: "Routes a public Scout for LoL issue to Support",
     });
 
     new Repository(this, "shepherdjerred", {

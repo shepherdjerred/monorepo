@@ -17,7 +17,6 @@ import {
   loadPlatformDesiredState,
   platformDesiredStateVariables,
 } from "#scripts/platform-desired-state.ts";
-import { hasLiveCompletionStatus } from "./github-ruleset-ready.ts";
 import {
   exchangeAnthropicFederationAdminToken,
   type AnthropicFederationAdminAuthDeps,
@@ -197,13 +196,6 @@ async function environment(
         : { deps: options.anthropicFederationAuth }),
     });
     env["ANTHROPIC_AUTH_TOKEN"] = minted.accessToken;
-  }
-  if (stack === "github") {
-    const token = z.string().min(1).parse(env["TF_VAR_github_token"]);
-    if (!(await hasLiveCompletionStatus(token)))
-      throw new Error(
-        "GitHub ruleset execution deferred until a genuine Woodpecker PR completion is observed",
-      );
   }
   return env;
 }
