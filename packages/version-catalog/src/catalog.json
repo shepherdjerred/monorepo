@@ -118,7 +118,7 @@
         "registryUrl": "https://1password.github.io/connect-helm-charts/",
         "versioning": "semver"
       },
-      "value": "2.4.3",
+      "value": "2.4.4",
       "component": true
     },
     {
@@ -490,7 +490,7 @@
         "registryUrl": "https://ghcr.io",
         "versioning": "docker"
       },
-      "value": "v0.148.12-noble-full@sha256:dc6a3cdab95df0e42f726e3513b8a1445cf03631ce083e71007eaa1cc2ae2397"
+      "value": "v0.151.1-noble-full@sha256:46cae2db8866dadbe44d70ae6e9b139399aeb5f1a29c869cceeba043ddda11ad"
     },
     {
       "name": "fuatakgun/eufy_security",
@@ -705,7 +705,7 @@
         "versioning": "semver",
         "packageName": "grafana-community/helm-charts/tempo"
       },
-      "value": "3.2.1@sha256:7cf66b47c9b6693900b8886d9accf296d57e5a226164d236f043ada17ff54844",
+      "value": "3.2.2@sha256:3c22e16e3086d8ed07d771633547df9d43fa662a91e64f06869ce32dbe66f019",
       "component": true
     },
     {
@@ -788,7 +788,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "docker"
       },
-      "value": "TL2024-historic@sha256:fb0fed9b911b4836314f8041d27d7ff75dd1544d12ee359a2a91f765609c072d"
+      "value": "TL2024-historic@sha256:01213ad4d19f38646e6d82dc680075f2bf0892af26cd96d950a9b15c0e43ec00"
     },
     {
       "name": "grafana/tempo",
@@ -800,7 +800,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044",
+      "value": "3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731",
       "component": true
     },
     {
@@ -813,7 +813,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb"
+      "value": "0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
     },
     {
       "name": "semgrep/semgrep",
@@ -1259,7 +1259,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "1.8.4@sha256:0f74924c55c9156b8116f59f485223b2c2d30a5148d362562aa27838159bdffa"
+      "value": "1.8.5@sha256:9b653c5e6dc66e7cf61f247a27044b8bb2abecc7a55911eb32916d4fbfb3be12"
     },
     {
       "name": "1password/connect-sync",
@@ -1271,7 +1271,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "1.8.4@sha256:ca34850f2a20ca302e688a9347cdb696f29ce3bfc011d2554eff338e315c9089"
+      "value": "1.8.5@sha256:3e4210b2fd11871782d4aaf9c46c132787c97456f2c857986b38dd0465527020"
     },
     {
       "name": "1password/onepassword-operator",
