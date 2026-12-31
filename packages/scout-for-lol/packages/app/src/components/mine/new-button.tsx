@@ -16,11 +16,15 @@ import { useCreatableServers } from "#src/hooks/use-creatable-servers.ts";
 export function NewButton(props: {
   resource: "competitions" | "reports";
   label: string;
+  /** Beside another action it is the second one; on its own it leads. */
+  secondary?: boolean;
 }) {
   const servers = useCreatableServers(props.resource);
   const [first] = servers;
   if (first === undefined) return null;
-  const className = chipVariants({ variant: "go" });
+  const className = chipVariants({
+    variant: props.secondary === true ? "default" : "go",
+  });
   if (servers.length === 1) {
     return (
       <Link to={`/g/${first.id}/${props.resource}/new`} className={className}>

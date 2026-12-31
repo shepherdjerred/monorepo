@@ -201,7 +201,13 @@ export function MyCompetitions() {
           item={featured}
           showServer={showServer}
           now={now}
-          action={newButton}
+          action={
+            <NewButton
+              resource="competitions"
+              label="New competition"
+              secondary
+            />
+          }
         />
       )}
       <Rest
