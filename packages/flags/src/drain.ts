@@ -1,9 +1,7 @@
+import type { KubernetesReader } from "@shepherdjerred/console-server";
 import type { Env, MiddlewareHandler } from "hono";
 import { z } from "zod";
-import {
-  createProjectedFlagsKubernetesReader,
-  type FlagsKubernetesReader,
-} from "./ingress-proxy.ts";
+import { createProjectedFlagsKubernetesReader } from "./ingress-proxy.ts";
 
 /**
  * A rolling release deletes the outgoing pod once the incoming one is ready.
@@ -127,7 +125,7 @@ const EndpointSliceList = z.object({
  */
 export function createFlagsEndpointObserver(
   podName: string,
-  read: FlagsKubernetesReader,
+  read: KubernetesReader,
 ): () => Promise<boolean> {
   const path = `/apis/discovery.k8s.io/v1/namespaces/flags/endpointslices?labelSelector=${encodeURIComponent(
     "kubernetes.io/service-name=flags",

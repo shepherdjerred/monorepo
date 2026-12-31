@@ -1,10 +1,9 @@
 import { z } from "zod";
 
-export const KUBE_DNS_NAME = /^[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?$/u;
-const StringMap = z.record(z.string(), z.string());
-export const CodedFailure = z.object({ code: z.string() });
+const KUBE_DNS_NAME = /^[a-z0-9](?:[-a-z0-9.]*[a-z0-9])?$/u;
+const StringMapSchema = z.record(z.string(), z.string());
 
-type IngressTarget = {
+export type TailscaleIngressTarget = {
   readonly serviceName: string;
   readonly port: number;
   readonly host: string;
@@ -17,13 +16,15 @@ function kubeObjectHeader() {
     uid: z.string().min(1),
     resourceVersion: z.string().min(1),
     deletionTimestamp: z.string().nullable().optional(),
-    labels: StringMap.default({}),
+    labels: StringMapSchema.default({}),
   });
 }
 
-export function ingressDocument(identity: IngressTarget) {
+export function ingressDocumentSchema(identity: TailscaleIngressTarget) {
   return z.looseObject({
-    metadata: kubeObjectHeader().extend({ annotations: StringMap.default({}) }),
+    metadata: kubeObjectHeader().extend({
+      annotations: StringMapSchema.default({}),
+    }),
     spec: z.looseObject({
       ingressClassName: z.literal("tailscale"),
       defaultBackend: z.looseObject({
@@ -40,7 +41,7 @@ export function ingressDocument(identity: IngressTarget) {
   });
 }
 
-const ProxyControllerOwner = z.looseObject({
+const ProxyControllerOwnerSchema = z.looseObject({
   apiVersion: z.string(),
   kind: z.string(),
   name: z.string().regex(KUBE_DNS_NAME),
@@ -48,41 +49,45 @@ const ProxyControllerOwner = z.looseObject({
   controller: z.boolean().optional(),
 });
 
-const PodConditionEntry = z.looseObject({
+const PodConditionSchema = z.looseObject({
   type: z.string(),
   status: z.string(),
 });
 
-const PodIpEntry = z.object({ ip: z.string() });
+const PodIpSchema = z.object({ ip: z.string() });
 
-const PodRuntimeStatus = z.looseObject({
-  conditions: z.array(PodConditionEntry).default([]),
-  podIPs: z.array(PodIpEntry).optional(),
+const PodRuntimeStatusSchema = z.looseObject({
+  conditions: z.array(PodConditionSchema).default([]),
+  podIPs: z.array(PodIpSchema).optional(),
   podIP: z.string().optional(),
   phase: z.string().optional(),
 });
 
-export const ProxyPodDocument = z.looseObject({
+export const ProxyPodSchema = z.looseObject({
   metadata: kubeObjectHeader().extend({
-    ownerReferences: z.array(ProxyControllerOwner).default([]),
+    ownerReferences: z.array(ProxyControllerOwnerSchema).default([]),
   }),
-  status: PodRuntimeStatus.optional(),
+  status: PodRuntimeStatusSchema.optional(),
 });
 
-export const ProxyStatefulSetDocument = z.looseObject({
+export const ProxyStatefulSetSchema = z.looseObject({
   metadata: kubeObjectHeader(),
   spec: z.looseObject({
     selector: z.object({
-      matchLabels: StringMap,
+      matchLabels: StringMapSchema,
       matchExpressions: z.array(z.unknown()).max(0).optional(),
     }),
     template: z.looseObject({
-      metadata: z.looseObject({ labels: StringMap }),
+      metadata: z.looseObject({ labels: StringMapSchema }),
     }),
   }),
 });
 
-export const PodListPage = z.looseObject({
+export const PodListPageSchema = z.looseObject({
   metadata: z.looseObject({ continue: z.string().optional() }).optional(),
   items: z.array(z.record(z.string(), z.unknown())),
 });
+
+export type ProxyPod = z.infer<typeof ProxyPodSchema>;
+export type ProxyStatefulSet = z.infer<typeof ProxyStatefulSetSchema>;
+export type ProxyOwner = z.infer<typeof ProxyControllerOwnerSchema>;

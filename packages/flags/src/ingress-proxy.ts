@@ -1,16 +1,10 @@
-import { isIP } from "node:net";
 import {
-  reportRepeatingFailure,
+  createProjectedKubernetesReader,
+  createTrustedTailscaleProxyAddresses as createSharedTrustedTailscaleProxyAddresses,
+  type KubernetesReader,
   type ReportRepeatingFailure,
+  type TailscaleIngressIdentity,
 } from "@shepherdjerred/console-server";
-import { z } from "zod";
-import {
-  CodedFailure,
-  ingressDocument,
-  PodListPage,
-  ProxyPodDocument,
-  ProxyStatefulSetDocument,
-} from "./ingress/schemas.ts";
 
 /** Fixed operator-owned human ingress; verified independently on each human request. */
 export const FLAGS_TAILSCALE_INGRESS = {
@@ -29,314 +23,38 @@ export const FLAGS_TAILSCALE_INGRESS = {
   },
 } as const;
 
-export type FlagsKubernetesReader = (path: string) => Promise<unknown>;
-
-export type TailscaleIngressIdentity = {
-  readonly namespace: string;
-  readonly name: string;
-  readonly proxyNamespace: string;
-  readonly serviceName: string;
-  readonly port: number;
-  readonly host: string;
-  readonly directory: string;
-  readonly parentLabels: Readonly<Record<string, string>>;
-};
-
-export class FlagsIngressIdentityError extends Error {
-  override readonly name = "FlagsIngressIdentityError";
-}
-
-const MAX_RESPONSE_BYTES = 1024 * 1024;
-const MAX_POD_ITEMS = 1000;
-const POD_LIST_LIMIT = 50;
-
-function failVerification(reason: string, options?: ErrorOptions): never {
-  throw new FlagsIngressIdentityError(reason, options);
-}
-
-function assertVerified(condition: boolean): void {
-  if (!condition) {
-    failVerification("private ingress identity could not be verified");
-  }
-}
-
-function isActiveResource(meta: {
-  readonly deletionTimestamp?: string | null | undefined;
-}): boolean {
-  return (
-    meta.deletionTimestamp === undefined || meta.deletionTimestamp === null
-  );
-}
-
-function hasParentLabels(
-  identity: TailscaleIngressIdentity,
-  labels: Readonly<Record<string, string>>,
-): boolean {
-  for (const [key, expected] of Object.entries(identity.parentLabels)) {
-    if (labels[key] !== expected) return false;
-  }
-  return true;
-}
-
-async function readBoundedText(
-  response: Response,
-  bound: number,
-): Promise<string> {
-  const declared = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > bound) {
-    throw new Error("RESPONSE_TOO_LARGE");
-  }
-  if (response.body === null) return "";
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  const parts: string[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const step = await reader.read();
-      if (step.done) break;
-      total += step.value.byteLength;
-      if (total > bound) {
-        await reader.cancel();
-        throw new Error("RESPONSE_TOO_LARGE");
-      }
-      parts.push(decoder.decode(step.value, { stream: true }));
-    }
-    parts.push(decoder.decode());
-    return parts.join("");
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 /** Lazy projected, read-only identity. Health, evaluation, and bearer requests never load Kubernetes credentials. */
 export function createProjectedFlagsKubernetesReader(
   directory: string = FLAGS_TAILSCALE_INGRESS.directory,
-  bound: number = MAX_RESPONSE_BYTES,
+  bound?: number,
   service = "flags",
-): FlagsKubernetesReader {
-  return async (path) => {
-    try {
-      const [token, ca] = await Promise.all([
-        Bun.file(`${directory}/token`).text(),
-        Bun.file(`${directory}/ca.crt`).text(),
-      ]);
-      const response = await fetch(
-        new URL(path, "https://kubernetes.default.svc"),
-        {
-          headers: { authorization: `Bearer ${token.trim()}` },
-          tls: { ca },
-          signal: AbortSignal.timeout(5000),
-        },
-      );
-      if (response.status !== 200) {
-        throw new Error(`KUBE_HTTP_${String(response.status)}`);
-      }
-      const rawText = await readBoundedText(response, bound);
-      const decoded: unknown = JSON.parse(rawText);
-      return decoded;
-    } catch (error) {
-      const coded = CodedFailure.safeParse(error);
-      console.error(
-        JSON.stringify({
-          message: `${service}_kubernetes_read_failed`,
-          service,
-          path: path.split("?", 1)[0] ?? path,
-          errorType: error instanceof Error ? error.name : typeof error,
-          ...(coded.success ? { code: coded.data.code } : {}),
-        }),
-      );
-      return failVerification(
-        "private ingress identity verification unavailable",
-        { cause: error },
-      );
-    }
-  };
-}
-
-async function collectProxyNamespacePods(
-  identity: TailscaleIngressIdentity,
-  read: FlagsKubernetesReader,
-): Promise<z.infer<typeof ProxyPodDocument>[]> {
-  const endpoint = `/api/v1/namespaces/${identity.proxyNamespace}/pods`;
-  const rawItems: Record<string, unknown>[] = [];
-  let cursor: string | undefined;
-  do {
-    const params = new URLSearchParams({ limit: String(POD_LIST_LIMIT) });
-    if (cursor !== undefined) params.set("continue", cursor);
-    const page = PodListPage.parse(
-      await read(`${endpoint}?${params.toString()}`),
-    );
-    rawItems.push(...page.items);
-    if (rawItems.length > MAX_POD_ITEMS) {
-      failVerification("private ingress identity verification unavailable");
-    }
-    const nextCursor = page.metadata?.continue;
-    cursor =
-      nextCursor === undefined || nextCursor.length === 0
-        ? undefined
-        : nextCursor;
-  } while (cursor !== undefined);
-  return z.array(ProxyPodDocument).max(MAX_POD_ITEMS).parse(rawItems);
-}
-
-function isReadyProxyCandidate(
-  identity: TailscaleIngressIdentity,
-  pod: z.infer<typeof ProxyPodDocument>,
-): boolean {
-  if (!hasParentLabels(identity, pod.metadata.labels)) return false;
-  if (!isActiveResource(pod.metadata) || pod.status?.phase !== "Running") {
-    return false;
-  }
-  const trueConditions = new Set(
-    pod.status.conditions
-      .filter((entry) => entry.status === "True")
-      .map((entry) => entry.type),
-  );
-  return trueConditions.has("Ready") && trueConditions.has("ContainersReady");
-}
-
-function assertUniqueNamespaceAddresses(
-  identity: TailscaleIngressIdentity,
-  pods: readonly z.infer<typeof ProxyPodDocument>[],
-): void {
-  const seenIps = new Set<string>();
-  for (const pod of pods) {
-    assertVerified(pod.metadata.namespace === identity.proxyNamespace);
-    const podAddresses = new Set<string>();
-    if (pod.status?.podIP !== undefined) podAddresses.add(pod.status.podIP);
-    for (const entry of pod.status?.podIPs ?? []) podAddresses.add(entry.ip);
-    for (const ip of podAddresses) {
-      assertVerified(isIP(ip) !== 0 && !seenIps.has(ip));
-      seenIps.add(ip);
-    }
-  }
-}
-
-async function verifyProxyPodController(
-  identity: TailscaleIngressIdentity,
-  read: FlagsKubernetesReader,
-  pod: z.infer<typeof ProxyPodDocument>,
-  ingressUid: string,
-): Promise<{
-  readonly podUid: string;
-  readonly address: string;
-  readonly controllerUid: string;
-  readonly selectorEntries: readonly (readonly [string, string])[];
-}> {
-  assertVerified(pod.metadata.labels["app"] === ingressUid);
-  const controllers = pod.metadata.ownerReferences.filter(
-    (ref) => ref.controller === true,
-  );
-  const primaryOwner = controllers[0];
-  if (
-    controllers.length !== 1 ||
-    primaryOwner?.apiVersion !== "apps/v1" ||
-    primaryOwner.kind !== "StatefulSet"
-  ) {
-    failVerification("private ingress identity could not be verified");
-  }
-  const statefulSet = ProxyStatefulSetDocument.parse(
-    await read(
-      `/apis/apps/v1/namespaces/${identity.proxyNamespace}/statefulsets/${encodeURIComponent(primaryOwner.name)}`,
-    ),
-  );
-  const selectorLabels = statefulSet.spec.selector.matchLabels;
-  const templateLabels = statefulSet.spec.template.metadata.labels;
-  assertVerified(
-    statefulSet.metadata.name === primaryOwner.name &&
-      statefulSet.metadata.namespace === identity.proxyNamespace &&
-      statefulSet.metadata.uid === primaryOwner.uid &&
-      isActiveResource(statefulSet.metadata) &&
-      hasParentLabels(identity, statefulSet.metadata.labels) &&
-      selectorLabels["app"] === ingressUid &&
-      templateLabels["app"] === ingressUid &&
-      hasParentLabels(identity, templateLabels) &&
-      Object.entries(selectorLabels).every(
-        ([key, expected]) => pod.metadata.labels[key] === expected,
-      ),
-  );
-  const address = pod.status?.podIP;
-  if (address === undefined || isIP(address) === 0) {
-    failVerification("private ingress identity could not be verified");
-  }
-  return {
-    podUid: pod.metadata.uid,
-    address,
-    controllerUid: statefulSet.metadata.uid,
-    selectorEntries: Object.entries(selectorLabels).toSorted(([a], [b]) =>
-      a.localeCompare(b),
-    ),
-  };
-}
-
-async function snapshotProxyState(
-  identity: TailscaleIngressIdentity,
-  schema: ReturnType<typeof ingressDocument>,
-  read: FlagsKubernetesReader,
-) {
-  const ingressPath = `/apis/networking.k8s.io/v1/namespaces/${identity.namespace}/ingresses/${identity.name}`;
-  const [rawIngress, pods] = await Promise.all([
-    read(ingressPath),
-    collectProxyNamespacePods(identity, read),
-  ]);
-  const ingress = schema.parse(rawIngress);
-  assertVerified(
-    ingress.metadata.name === identity.name &&
-      ingress.metadata.namespace === identity.namespace &&
-      isActiveResource(ingress.metadata) &&
-      ingress.metadata.annotations["tailscale.com/funnel"] !== "true",
-  );
-  assertUniqueNamespaceAddresses(identity, pods);
-  const readyPods = pods.filter((pod) => isReadyProxyCandidate(identity, pod));
-  assertVerified(readyPods.length > 0);
-  const verified = await Promise.all(
-    readyPods.map((pod) =>
-      verifyProxyPodController(identity, read, pod, ingress.metadata.uid),
-    ),
-  );
-  const controllerUids = new Set(verified.map((item) => item.controllerUid));
-  assertVerified(controllerUids.size === 1);
-  return {
-    ingressUid: ingress.metadata.uid,
-    tags: ingress.metadata.annotations["tailscale.com/tags"] ?? "",
-    proxies: verified.toSorted((a, b) => a.podUid.localeCompare(b.podUid)),
-  };
+): KubernetesReader {
+  return createProjectedKubernetesReader({
+    directory,
+    service,
+    bound,
+  });
 }
 
 /** Fence the current Ingress UID, owner chain, and ready proxy Pod IP twice for each human request. */
 export function createTrustedTailscaleProxyAddresses(
   identity: TailscaleIngressIdentity,
-  read: FlagsKubernetesReader = createProjectedFlagsKubernetesReader(
+  read: KubernetesReader = createProjectedFlagsKubernetesReader(
     identity.directory,
-    MAX_RESPONSE_BYTES,
+    undefined,
     identity.serviceName,
   ),
-  reportFailure: ReportRepeatingFailure = reportRepeatingFailure,
+  reportFailure?: ReportRepeatingFailure,
 ): () => Promise<readonly string[]> {
-  const schema = ingressDocument(identity);
-  return async () => {
-    try {
-      const first = await snapshotProxyState(identity, schema, read);
-      const second = await snapshotProxyState(identity, schema, read);
-      assertVerified(Bun.deepEquals(first, second));
-      return second.proxies.map((proxy) => proxy.address);
-    } catch (error) {
-      // Callers answer 503 for this and leave the reporting to us.
-      reportFailure("ingress_identity_verification_failed", error, {
-        operation: "ingress-identity",
-        service: identity.serviceName,
-      });
-      if (error instanceof FlagsIngressIdentityError) throw error;
-      return failVerification(
-        "private ingress identity verification unavailable",
-      );
-    }
-  };
+  return createSharedTrustedTailscaleProxyAddresses(identity, {
+    read,
+    reportFailure,
+    service: identity.serviceName,
+  });
 }
 
 export function createFlagsTrustedProxyAddresses(
-  read?: FlagsKubernetesReader,
+  read?: KubernetesReader,
   reportFailure?: ReportRepeatingFailure,
 ): () => Promise<readonly string[]> {
   return createTrustedTailscaleProxyAddresses(
