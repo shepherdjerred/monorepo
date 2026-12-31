@@ -1867,6 +1867,7 @@
         "@spectrum-ts/core": "12.16.0",
         "@spectrum-ts/imessage": "12.16.0",
         "@trpc/server": "catalog:",
+        "age-encryption": "0.3.1",
         "ai": "7.0.186",
         "hono": "catalog:",
         "tldts": "7.6.4",

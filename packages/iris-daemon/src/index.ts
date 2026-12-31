@@ -1,4 +1,5 @@
 import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
+import { startBackupServer } from "#src/backup/backup-server.ts";
 import { PhotonBridge } from "#src/channels/photon/photon-bridge.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
@@ -65,15 +66,17 @@ async function main(): Promise<void> {
   });
 
   const kvmProxy = startKvmProxyServer(config);
+  const backupServer = startBackupServer(config);
 
   process.stderr.write(
-    `iris-daemon listening on http://${config.host}:${String(server.port)} (home=${config.irisHome}${kvmProxy === null ? "" : `, kvmProxy=:${String(kvmProxy.port)}`}, photon=${photonBridge.getStatus().state})\n`,
+    `iris-daemon listening on http://${config.host}:${String(server.port)} (home=${config.irisHome}${kvmProxy === null ? "" : `, kvmProxy=:${String(kvmProxy.port)}`}${backupServer === null ? "" : `, backup=:${String(backupServer.port)}`}, photon=${photonBridge.getStatus().state})\n`,
   );
 
   const shutdown = async () => {
     await photonBridge.stop();
     await broker.stop();
     if (kvmProxy !== null) await kvmProxy.stop(true);
+    if (backupServer !== null) await backupServer.stop(true);
     await server.stop(true);
     store.close();
     process.exit(0);

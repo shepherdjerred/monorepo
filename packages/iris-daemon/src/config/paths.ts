@@ -62,6 +62,11 @@ export type IrisDaemonConfig = {
   readonly maxSteps: number;
   readonly kvmTargetUrl: string;
   readonly kvmProxyPort: number;
+  /** Serves encrypted backups only. Off without a token and a recipient. */
+  readonly backupPort: number;
+  readonly backupToken: string;
+  /** An age public key, so this host cannot read its own backups. */
+  readonly backupRecipient: string;
   readonly kvmEmbedUrl: string;
   readonly vaultRequestSocketPath: string;
   readonly vaultBrokerTokenPath: string;
@@ -176,6 +181,8 @@ export async function loadDaemonConfig(
       ? kvmProxyPortRaw
       : 8444;
 
+  const backupPortRaw = Number(getSetting("IRIS_BACKUP_PORT", "8446"));
+
   const photonOwnersRaw = getSetting("IRIS_PHOTON_OWNERS", "");
   const photonOwners = photonOwnersRaw
     .split(",")
@@ -211,6 +218,9 @@ export async function loadDaemonConfig(
     maxSteps,
     kvmTargetUrl: getSetting("IRIS_KVM_TARGET_URL", ""),
     kvmProxyPort,
+    backupPort: Number.isInteger(backupPortRaw) ? backupPortRaw : 8446,
+    backupToken: getSetting("IRIS_BACKUP_TOKEN", ""),
+    backupRecipient: getSetting("IRIS_BACKUP_AGE_RECIPIENT", ""),
     kvmEmbedUrl: getSetting("IRIS_KVM_EMBED_URL", ""),
     vaultRequestSocketPath: getSetting(
       "IRIS_VAULT_REQUEST_SOCK",
