@@ -1,10 +1,23 @@
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useSelector } from "@tanstack/react-form";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUp, ImagePlus, Square } from "lucide-react";
 import type { ExploreMentionCandidate } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import {
+  AskBarFrame,
+  AskSendButton,
+} from "@scout-for-lol/design-system/domain/ask/ask-bar-frame";
 import { ExploreMentionPicker } from "#src/components/explore/transcript/explore-mention-picker.tsx";
+import type { ArrivingDraft } from "#src/hooks/use-explore-drafts.ts";
+import { addExploreDraft } from "#src/lib/explore/explore-draft-link.ts";
 import { useDebouncedValue } from "#src/hooks/use-debounced-value.ts";
 import {
   activeMentionSpan,
@@ -21,17 +34,15 @@ import {
 } from "#src/components/semantic-form.tsx";
 import { ExploreQuestionFormSchema } from "#src/lib/form-schemas.ts";
 import {
+  AttachImages,
   ComposerImageStrip,
   useComposerImages,
 } from "#src/components/explore/explore-composer-images.tsx";
-import {
-  EXPLORE_IMAGE_ACCEPT,
-  imageFiles,
-} from "#src/lib/explore/explore-attachments.ts";
+import { imageFiles } from "#src/lib/explore/explore-attachments.ts";
 
 /**
- * Keep in step with the `max-h-[200px]` class below — Tailwind cannot
- * interpolate a constant into a class name, so the ceiling lives twice.
+ * Keep in step with `max-height` on `textarea.scout-ask__input`: the height is
+ * set from the content here, and the stylesheet stops it at the same ceiling.
  */
 const MAX_COMPOSER_HEIGHT_PX = 200;
 
@@ -67,6 +78,8 @@ export function ExploreComposer(props: {
   disabled?: boolean;
   /** Question handed back by a failed turn, adopted into an empty box. */
   restoredDraft: string | null;
+  /** Words another page sent, to finish and send from here. */
+  arrivingDraft?: ArrivingDraft;
   /** The question, and the ids of the images uploaded with it. */
   /** Resolves true once the question was accepted. */
   onAsk: (
@@ -74,19 +87,22 @@ export function ExploreComposer(props: {
     attachmentIds: readonly string[],
   ) => Promise<boolean>;
   onStop: () => void;
+  placeholder: string;
+  /** Beside the send button: the model picker, for those who have one. */
+  settings?: ReactNode;
 }) {
   const { active, disabled = false, restoredDraft, onAsk, onStop } = props;
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const formElement = useRef<HTMLFormElement>(null);
-  const wasActiveRef = useRef(false);
-  const fileInput = useRef<HTMLInputElement>(null);
   const images = useComposerImages();
+  const hasAttachments = images.images.length > 0 || images.notice !== null;
+  const blocked = disabled || images.uploading || images.failed;
   const form = useScoutForm({
     defaultValues: { question: "" },
     validationLogic: submitThenChangeValidation,
     validators: { onDynamic: ExploreQuestionFormSchema },
     onSubmit: ({ value }) => {
-      if (active || disabled || images.uploading || images.failed) return;
+      if (active || blocked) return;
       const parsed = ExploreQuestionFormSchema.safeParse(value);
       if (!parsed.success) return;
       const attachmentIds = images.readyIds;
@@ -155,31 +171,6 @@ export function ExploreComposer(props: {
     setCaret(element.selectionStart);
   };
 
-  // Close the list when focus leaves the composer entirely. Done at the
-  // document level rather than with an `onBlur` prop for two reasons:
-  // `TextareaField` owns the field's own blur for validation, and focus moving
-  // *within* the composer — which is what picking a row does — must not count
-  // as leaving.
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const onFocusIn = (event: FocusEvent): void => {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        formElement.current?.contains(target) === true
-      ) {
-        return;
-      }
-      setDismissed(rawQuery);
-    };
-    document.addEventListener("focusin", onFocusIn);
-    return () => {
-      document.removeEventListener("focusin", onFocusIn);
-    };
-  }, [open, rawQuery]);
-
   /**
    * Keys the picker owns while it is open.
    *
@@ -239,7 +230,6 @@ export function ExploreComposer(props: {
     if (textarea === null) {
       return;
     }
-    textarea.style.minHeight = "24px";
     textarea.style.height = "auto";
     textarea.style.height = `${String(
       Math.min(textarea.scrollHeight, MAX_COMPOSER_HEIGHT_PX),
@@ -268,8 +258,148 @@ export function ExploreComposer(props: {
     };
   }, [active, onStop]);
 
+  const acceptingInput = !active && !disabled;
+  useFocusAfterTurn(textareaRef, active);
+  useComposerDrafts({
+    textareaRef,
+    change: (update) => {
+      form.setFieldValue("question", update);
+    },
+    ready: acceptingInput,
+    restored: restoredDraft,
+    arriving: props.arrivingDraft,
+  });
+
+  return (
+    <form.AppForm>
+      <AskBarFrame
+        ref={formElement}
+        className="w-full text-left"
+        disabled={disabled}
+        aria-busy={active}
+        onSubmit={(event) => {
+          handleFormSubmit(event, () => form.handleSubmit());
+        }}
+        // Close the suggestions when focus moves somewhere else. Moving within
+        // the box, which picking a row does, is not leaving it, and neither is
+        // switching to another window, which moves focus to nothing.
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (open && next !== null && !event.currentTarget.contains(next))
+            setDismissed(rawQuery);
+        }}
+        // Screenshots arrive by paste or drop as often as by the picker. A
+        // paste lands in the textarea and bubbles here, and a drop anywhere on
+        // the box counts.
+        onPaste={(event) => {
+          const pasted = imageFiles(event.clipboardData.files);
+          if (!acceptingInput || pasted.length === 0) return;
+          event.preventDefault();
+          images.add(pasted);
+        }}
+        onDragOver={(event) => {
+          if (carriesFiles(event)) event.preventDefault();
+        }}
+        onDrop={(event) => {
+          if (!carriesFiles(event)) return;
+          event.preventDefault();
+          if (acceptingInput) images.add(imageFiles(event.dataTransfer.files));
+        }}
+        attachments={
+          hasAttachments ? (
+            <ComposerImageStrip
+              images={images.images}
+              notice={images.notice}
+              onRemove={images.remove}
+            />
+          ) : undefined
+        }
+        actions={
+          <ComposerActions
+            active={active}
+            disabled={disabled}
+            sendDisabled={blocked || question.trim().length === 0}
+            settings={props.settings}
+            onAttach={images.add}
+            onStop={onStop}
+          />
+        }
+      >
+        <ExploreMentionPicker
+          id={listId}
+          candidates={candidates}
+          activeIndex={activeIndex}
+          loading={playerSearch.isFetching}
+          optionId={optionId}
+          onSelect={choose}
+        />
+        {/*
+          The combobox wrapper, rather than the textarea itself: ARIA allows
+          `role="combobox"` on a single-line input, not on a textarea, and
+          `aria-expanded` is not supported on the textarea's implicit `textbox`
+          either. Naming the container instead keeps the whole pattern legal —
+          the container owns the expanded state and points at the listbox,
+          while the textarea keeps the two attributes a textbox does support,
+          `aria-autocomplete` and `aria-activedescendant`.
+        */}
+        <div
+          className="min-w-0"
+          role="combobox"
+          aria-label="Question"
+          aria-expanded={open && candidates.length > 0}
+          aria-controls={listId}
+        >
+          <form.AppField name="question">
+            {(field) => (
+              <field.TextareaField
+                id="explore-question"
+                label={<span className="sr-only">Question</span>}
+                fieldClassName="min-w-0 !gap-0"
+                ref={textareaRef}
+                rows={1}
+                maxLength={2000}
+                className="scout-ask__input !min-h-7 !resize-none !border-0 !bg-transparent !p-0 !text-base sm:!text-lg !leading-7 placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap !shadow-none !outline-none"
+                onKeyDown={(event) => {
+                  // Committing an IME candidate fires Enter with isComposing
+                  // set; sending then would submit half-converted text.
+                  if (event.nativeEvent.isComposing) return;
+                  if (handlePickerKey(event)) return;
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                onKeyUp={(event) => {
+                  syncCaret(event.currentTarget);
+                }}
+                onClick={(event) => {
+                  syncCaret(event.currentTarget);
+                }}
+                aria-autocomplete="list"
+                {...(open && candidates.length > 0
+                  ? { "aria-activedescendant": optionId(activeIndex) }
+                  : {})}
+                placeholder={props.placeholder}
+                autoComplete="off"
+                disabled={active || disabled}
+                required
+              />
+            )}
+          </form.AppField>
+        </div>
+      </AskBarFrame>
+    </form.AppForm>
+  );
+}
+
+/** Keeps the cursor in the box from one question to the next. */
+function useFocusAfterTurn(
+  textareaRef: RefObject<HTMLTextAreaElement | null>,
+  active: boolean,
+): void {
   // Disabling the textarea when a turn starts blurs it to the document body;
   // hand focus back when the turn ends so the next question needs no mouse.
+  const wasActiveRef = useRef(false);
   useEffect(() => {
     if (active) {
       wasActiveRef.current = true;
@@ -279,195 +409,70 @@ export function ExploreComposer(props: {
       wasActiveRef.current = false;
       textareaRef.current?.focus();
     }
-  }, [active]);
+  }, [active, textareaRef]);
+}
 
-  // Screenshots arrive by paste or drop as often as by the picker. Native
-  // listeners on the form: a paste lands in the textarea and bubbles here, and
-  // a drop anywhere on the composer counts.
-  const acceptingImages = !active && !disabled;
-  const addImages = images.add;
-  useEffect(() => {
-    const element = formElement.current;
-    if (element === null) return;
-    const onPaste = (event: ClipboardEvent): void => {
-      const pasted = imageFiles(event.clipboardData?.files ?? []);
-      if (!acceptingImages || pasted.length === 0) return;
-      event.preventDefault();
-      addImages(pasted);
-    };
-    const carriesFiles = (event: DragEvent): boolean =>
-      event.dataTransfer?.types.includes("Files") === true;
-    const onDragOver = (event: DragEvent): void => {
-      if (carriesFiles(event)) event.preventDefault();
-    };
-    const onDrop = (event: DragEvent): void => {
-      if (!carriesFiles(event)) return;
-      event.preventDefault();
-      if (acceptingImages)
-        addImages(imageFiles(event.dataTransfer?.files ?? []));
-    };
-    element.addEventListener("paste", onPaste);
-    element.addEventListener("dragover", onDragOver);
-    element.addEventListener("drop", onDrop);
-    return () => {
-      element.removeEventListener("paste", onPaste);
-      element.removeEventListener("dragover", onDragOver);
-      element.removeEventListener("drop", onDrop);
-    };
-  }, [acceptingImages, addImages]);
+/** Puts text into the ask box that the reader did not type there just now. */
+function useComposerDrafts(input: {
+  readonly textareaRef: RefObject<HTMLTextAreaElement | null>;
+  /** Changes the question given what is in the box. */
+  readonly change: (update: (current: string) => string) => void;
+  /** False while the box cannot be typed in, and so cannot take focus. */
+  readonly ready: boolean;
+  readonly restored: string | null;
+  readonly arriving: ArrivingDraft | undefined;
+}): void {
+  const { textareaRef, ready, restored } = input;
+  const change = useEffectEvent(input.change);
 
   // Adopt a restored draft only into an empty box — a user who already
   // started retyping is never clobbered.
   useEffect(() => {
-    if (restoredDraft === null) {
+    if (restored === null) return;
+    change((current) => (current.length === 0 ? restored : current));
+  }, [restored]);
+
+  // Words from another page, once the box can be typed in.
+  const arriving = input.arriving?.text ?? null;
+  const onTaken = input.arriving?.onTaken;
+  const takenRef = useRef(false);
+  useEffect(() => {
+    if (arriving !== null) {
+      if (!ready || takenRef.current) return;
+      takenRef.current = true;
+      change((current) => addExploreDraft(current, arriving));
+      void onTaken?.();
       return;
     }
-    form.setFieldValue("question", (current) =>
-      current.length === 0 ? restoredDraft : current,
-    );
-  }, [form, restoredDraft]);
+    if (!takenRef.current) return;
+    takenRef.current = false;
+    // Only now: arriving on a page moves focus to its heading, and that is
+    // over once the history entry has been replaced.
+    const textarea = textareaRef.current;
+    textarea?.focus();
+    textarea?.setSelectionRange(textarea.value.length, textarea.value.length);
+  }, [arriving, onTaken, ready, textareaRef]);
+}
 
+function carriesFiles(event: DragEvent): boolean {
+  return event.dataTransfer.types.includes("Files");
+}
+
+/** The end of the row: settings, images, and send or stop. */
+function ComposerActions(props: {
+  readonly active: boolean;
+  readonly disabled: boolean;
+  readonly sendDisabled: boolean;
+  readonly settings: ReactNode;
+  readonly onAttach: (files: File[]) => void;
+  readonly onStop: () => void;
+}) {
+  if (props.active) return <AskSendButton onStop={props.onStop} />;
   return (
-    <form.AppForm>
-      <form
-        ref={formElement}
-        className="relative flex w-full flex-col rounded-2xl border border-scout-border bg-scout-surface p-1.5 pl-3.5 shadow-sm transition-all focus-within:border-scout-primary focus-within:ring-1 focus-within:ring-scout-primary"
-        aria-busy={active}
-        onSubmit={(event) => {
-          handleFormSubmit(event, () => form.handleSubmit());
-        }}
-      >
-        <ComposerImageStrip
-          images={images.images}
-          notice={images.notice}
-          onRemove={images.remove}
-        />
-        <div className="flex w-full items-end gap-2">
-          <ExploreMentionPicker
-            id={listId}
-            candidates={candidates}
-            activeIndex={activeIndex}
-            loading={playerSearch.isFetching}
-            optionId={optionId}
-            onSelect={choose}
-          />
-          {/*
-          The combobox wrapper, rather than the textarea itself: ARIA allows
-          `role="combobox"` on a single-line input, not on a textarea, and
-          `aria-expanded` is not supported on the textarea's implicit `textbox`
-          either. Naming the container instead keeps the whole pattern legal —
-          the container owns the expanded state and points at the listbox,
-          while the textarea keeps the two attributes a textbox does support,
-          `aria-autocomplete` and `aria-activedescendant`.
-        */}
-          <div
-            className="min-w-0 flex-1"
-            role="combobox"
-            aria-label="Question"
-            aria-expanded={open && candidates.length > 0}
-            aria-controls={listId}
-          >
-            <form.AppField name="question">
-              {(field) => (
-                <field.TextareaField
-                  id="explore-question"
-                  label={<span className="sr-only">Question</span>}
-                  fieldClassName="min-w-0 py-1 !gap-0"
-                  ref={textareaRef}
-                  rows={1}
-                  maxLength={2000}
-                  className="max-h-[200px] !min-h-[24px] w-full !resize-none !border-0 !bg-transparent !p-0 text-sm sm:text-base leading-6 !shadow-none !outline-none focus:!border-0 focus:!outline-none focus:!ring-0 focus-visible:!ring-0"
-                  onKeyDown={(event) => {
-                    // Committing an IME candidate fires Enter with isComposing
-                    // set; sending then would submit half-converted text.
-                    if (event.nativeEvent.isComposing) return;
-                    if (handlePickerKey(event)) return;
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      event.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  onKeyUp={(event) => {
-                    syncCaret(event.currentTarget);
-                  }}
-                  onClick={(event) => {
-                    syncCaret(event.currentTarget);
-                  }}
-                  aria-autocomplete="list"
-                  {...(open && candidates.length > 0
-                    ? { "aria-activedescendant": optionId(activeIndex) }
-                    : {})}
-                  placeholder="Ask a question about match data…"
-                  autoComplete="off"
-                  disabled={active || disabled}
-                  required
-                />
-              )}
-            </form.AppField>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1 pb-0.5">
-            {!active && (
-              <>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept={EXPLORE_IMAGE_ACCEPT}
-                  multiple
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  onChange={(event) => {
-                    images.add([...(event.currentTarget.files ?? [])]);
-                    event.currentTarget.value = "";
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-8 !rounded-full text-scout-subtle hover:bg-scout-hover"
-                  aria-label="Attach an image"
-                  title="Attach an image (or paste one)"
-                  disabled={disabled}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <ImagePlus className="size-4" />
-                </Button>
-              </>
-            )}
-            {active ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                className="size-8 !rounded-full border-scout-border hover:bg-scout-hover"
-                title="Stop (Esc)"
-                aria-label="Stop (Esc)"
-                onClick={onStop}
-              >
-                <Square className="size-3.5 fill-current" />
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="icon-sm"
-                className="size-8 !rounded-full bg-scout-primary text-scout-brand-ink transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
-                disabled={
-                  disabled ||
-                  images.uploading ||
-                  images.failed ||
-                  question.trim().length === 0
-                }
-                aria-label="Send question"
-                title="Send"
-              >
-                <ArrowUp className="size-4" />
-              </Button>
-            )}
-          </div>
-        </div>
-      </form>
-    </form.AppForm>
+    <>
+      {props.settings}
+      <AttachImages disabled={props.disabled} onAdd={props.onAttach} />
+      <AskSendButton disabled={props.sendDisabled} />
+    </>
   );
 }

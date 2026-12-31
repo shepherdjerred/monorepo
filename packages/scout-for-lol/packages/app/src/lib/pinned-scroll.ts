@@ -19,3 +19,32 @@ export function isScrolledToBottom(input: {
   const slack = input.slackPx ?? PINNED_BOTTOM_SLACK_PX;
   return input.innerHeight + input.scrollY >= input.scrollHeight - slack;
 }
+
+/** Where the window is over the document, as it was last seen. */
+export type ScrollPlace = {
+  innerHeight: number;
+  scrollY: number;
+  scrollHeight: number;
+};
+
+/**
+ * Whether the page should keep following its content after a scroll or a
+ * change of height.
+ *
+ * Any move up stops it, however small. A trackpad scrolls a few pixels at a
+ * time, and with only the slack to go by each new piece of an answer put the
+ * reader back at the bottom before they could leave it. Coming back down to
+ * the bottom starts it again.
+ */
+export function stillPinned(input: {
+  pinned: boolean;
+  before: ScrollPlace;
+  now: ScrollPlace;
+}): boolean {
+  const { before, now } = input;
+  // To the pixel, and first: content that got shorter also moves the page up.
+  if (isScrolledToBottom({ ...now, slackPx: 1 })) return true;
+  if (now.scrollY < before.scrollY) return false;
+  const movedDown = now.scrollY > before.scrollY;
+  return (input.pinned || movedDown) && isScrolledToBottom(now);
+}

@@ -76,8 +76,6 @@ export function mergeServers(sources: ServerSources): MyServer[] {
 
 /** How many servers a long list opens with. */
 export const MENU_SERVERS = 8;
-/** Explore's chat list shares the menu, and has to stay on screen under it. */
-export const EXPLORE_MENU_SERVERS = 3;
 
 /**
  * The servers a long menu opens with. The one being looked at is always among

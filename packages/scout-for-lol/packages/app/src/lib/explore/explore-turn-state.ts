@@ -250,6 +250,25 @@ export function turnHasLanded(
 }
 
 /**
+ * Whether Explore is still at its first question, with no chat to show.
+ *
+ * A turn the server has not accepted yet counts as still there: the ask box
+ * holds uploaded images until the question is accepted, and leaving early
+ * would drop them when a start is refused.
+ */
+export function atExploreLanding(input: {
+  conversationId: string | null;
+  messageCount: number;
+  pendingTurn: ExplorePendingTurn | null;
+}): boolean {
+  return (
+    input.conversationId === null &&
+    input.messageCount === 0 &&
+    (input.pendingTurn?.runId ?? null) === null
+  );
+}
+
+/**
  * What the transcript should render for this turn, given which conversation
  * is on screen and what the persisted transcript already contains.
  *
@@ -264,18 +283,6 @@ export function turnHasLanded(
  * once the turn has landed — so there is never a frame showing both copies,
  * and never a frame showing neither.
  */
-export function shouldShowExploreSuggestions(input: {
-  messageCount: number;
-  pendingQuestion: string | null;
-  pendingTurn: ExplorePendingTurn | null;
-}): boolean {
-  return (
-    input.messageCount === 0 &&
-    input.pendingQuestion === null &&
-    input.pendingTurn === null
-  );
-}
-
 export function visiblePending(
   turn: ExplorePendingTurn | null,
   displayedConversationId: string | null,

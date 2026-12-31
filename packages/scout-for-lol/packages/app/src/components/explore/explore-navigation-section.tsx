@@ -10,7 +10,12 @@ import { RenameConversationDialog } from "#src/components/dialogs/rename-convers
 import { ConfirmDeleteDialog } from "#src/components/dialogs/confirm-delete-dialog.tsx";
 import { analyticsMeta } from "#src/lib/analytics.ts";
 
-export function ExploreNavigationSection(props: { activeId: string | null }) {
+/** The chat list with its data: opening, renaming and deleting chats. */
+export function ExploreNavigationSection(props: {
+  activeId: string | null;
+  /** After a chat or a new chat is opened, so a sheet can close. */
+  onOpened?: () => void;
+}) {
   const trpc = useTRPC();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -39,10 +44,12 @@ export function ExploreNavigationSection(props: { activeId: string | null }) {
 
   const handleSelect = (id: string) => {
     void navigate(`/explore/${id}`);
+    props.onOpened?.();
   };
 
   const handleNew = () => {
     void navigate("/explore");
+    props.onOpened?.();
   };
 
   const handleStartRename = (conversation: ExploreConversation) => {
@@ -126,7 +133,13 @@ export function ExploreNavigationSection(props: { activeId: string | null }) {
         onRename={handleStartRename}
         onDelete={handleStartDelete}
         statusForConversation={statusForConversation}
-        showNewButton={false}
+        onRetry={
+          conversationsQuery.isError
+            ? () => {
+                void conversationsQuery.refetch();
+              }
+            : undefined
+        }
       />
 
       <RenameConversationDialog

@@ -30,7 +30,7 @@ export function ExploreMentionPicker(props: {
       id={props.id}
       role="listbox"
       aria-label="Mention suggestions"
-      className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-full overflow-y-auto rounded-lg border border-scout-border bg-scout-surface py-1 shadow-lg"
+      className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-full overflow-y-auto rounded-3xl bg-[var(--scout-color-surface-raised)] py-2 shadow-[var(--scout-shadow-float)]"
     >
       {props.candidates.map((candidate, index) => (
         <div
@@ -38,7 +38,7 @@ export function ExploreMentionPicker(props: {
           id={props.optionId(index)}
           role="option"
           aria-selected={index === props.activeIndex}
-          className={`flex cursor-pointer items-baseline justify-between gap-3 px-3 py-1.5 text-sm ${
+          className={`flex cursor-pointer items-baseline justify-between gap-3 px-5 py-2 text-[0.9375rem] ${
             index === props.activeIndex ? "bg-scout-hover" : ""
           }`}
           // Pointer-down rather than click: a click fires after the textarea

@@ -1,496 +1,230 @@
-import { Loaded } from "@shepherdjerred/loaded";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ExploreQuota } from "#src/components/explore/explore-quota.tsx";
-import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
-import {
-  refusalText,
-  type AccessRefusal,
-} from "#src/lib/query/access-refusal.ts";
-import { Link, useLocation, useNavigate } from "react-router";
-import { ArrowDown } from "lucide-react";
-import { Button } from "@scout-for-lol/design-system/components/button";
-import { ExploreSuggestionChips } from "#src/components/explore/transcript/explore-suggestion-chips.tsx";
-import { ExploreErrorBanner } from "#src/components/explore/transcript/explore-error-banner.tsx";
-import { ExploreComposer } from "#src/components/explore/explore-composer.tsx";
-import { ExploreHeader } from "#src/components/explore/explore-header.tsx";
-import { ExploreShareRow } from "#src/components/explore/explore-share.tsx";
-import { ExploreTranscript } from "#src/components/explore/transcript/explore-transcript.tsx";
-import type { ExploreTranscriptActions } from "#src/components/explore/transcript/explore-transcript-actions.ts";
-import { ForbiddenPanel } from "#src/components/chrome/forbidden-panel.tsx";
-import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
+import { useMemo, useState, type ReactNode } from "react";
+import { Navigate } from "react-router";
+import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { SectionSkeleton } from "#src/components/chrome/section-skeleton.tsx";
-import { useExploreConversation } from "#src/hooks/use-explore-conversation.ts";
-import { useExploreModel } from "#src/hooks/use-explore-model.ts";
+import { ExploreChatsSheet } from "#src/components/explore/page/explore-chats-sheet.tsx";
+import { ExploreComposer } from "#src/components/explore/explore-composer.tsx";
+import { ExploreLanding } from "#src/components/explore/page/explore-landing.tsx";
+import { ExploreQuota } from "#src/components/explore/explore-quota.tsx";
+import { ExploreShareRow } from "#src/components/explore/explore-share.tsx";
+import { ExploreThread } from "#src/components/explore/page/explore-thread.tsx";
 import { ExploreModelControls } from "#src/components/explore/inspection/explore-model-controls.tsx";
-import { useExploreTurnActions } from "#src/hooks/use-explore-turn-actions.ts";
-import {
-  exploreTurnIsActive,
-  shouldShowExploreSuggestions,
-  visiblePending,
-} from "#src/lib/explore/explore-turn-state.ts";
-import {
-  conversationToMarkdown,
-  downloadMarkdown,
-  exportFilename,
-} from "#src/lib/explore/explore-export.ts";
-import { analyticsMeta, track } from "#src/lib/analytics.ts";
-import { useExploreParams } from "#src/lib/routes/route-params.ts";
-import { useExploreShare } from "#src/hooks/use-explore-share.ts";
-import { useExploreRuns } from "#src/components/explore/explore-runs-context.ts";
-import { usePinnedScroll } from "#src/hooks/use-pinned-scroll.ts";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import { ExploreErrorBanner } from "#src/components/explore/transcript/explore-error-banner.tsx";
+import type { ExploreTranscriptActions } from "#src/components/explore/transcript/explore-transcript-actions.ts";
+import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
+import { useArrivingExploreDraft } from "#src/hooks/use-explore-drafts.ts";
+import { atExploreLanding } from "#src/lib/explore/explore-turn-state.ts";
+import { refusalText } from "#src/lib/query/access-refusal.ts";
+import { useExplorePage } from "#src/routes/explore-page-state.ts";
 
-/**
- * Explore: ask questions of every match Scout has ingested.
- *
- * Turns stream over SSE while conversation management goes through tRPC, so
- * the transcript is authoritative on the server and this page only mirrors
- * it. The active conversation lives in the URL (`/explore/:conversationId`),
- * so refresh, Back, and deep links keep their place; the in-flight turn's
- * state lives in the route-level Explore provider and is keyed by conversation,
- * so navigation detaches the page without cancelling or misplacing the run.
- */
-const EXPLORE_CONTAINER_CLASS =
-  "mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl flex-col gap-4 px-6 py-8 sm:px-8 sm:py-12 [overscroll-behavior:none]";
+const STATE_CLASS = "mx-auto w-full max-w-[1128px] px-4 py-6 sm:px-8 sm:py-8";
 
-function conversationLayout(empty: boolean, composerHeight: number) {
-  return {
-    transcriptClass: empty ? "space-y-4" : "min-h-0 flex-1 space-y-4 pb-4",
-    transcriptStyle:
-      composerHeight === 0 || empty
-        ? undefined
-        : { paddingBottom: `${composerHeight.toString()}px` },
-    composerClass: empty
-      ? "w-full pb-4"
-      : "sticky bottom-0 w-full pointer-events-none pt-8 pb-4 explore-composer-fade",
-  };
-}
-
+/** Explore: ask questions of every match Scout has ingested. */
 export function Explore() {
-  const { conversationId: routeConversationId = null } = useExploreParams();
-  const conversationId = routeConversationId;
-  const [composerElement, setComposerElement] = useState<HTMLDivElement | null>(
-    null,
-  );
-  const [composerHeight, setComposerHeight] = useState(0);
-  const location = useLocation();
-  const locationKeyRef = useRef(location.key);
-  locationKeyRef.current = location.key;
-  const navigate = useNavigate();
-  const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const [restoredDraft, setRestoredDraft] = useState<string | null>(null);
-  const runs = useExploreRuns();
-
-  const {
-    status,
-    conversationState,
-    statusQuery,
-    enabled,
-    refusal,
-    servers,
-    quota,
-    transcript,
-    messages,
-    title,
-    origin,
-    shared,
-    modelPickerEnabled,
-    preferredModel,
-    spending,
-  } = useExploreConversation(conversationId);
-  const { model, chooseModel, requestModel } = useExploreModel(
-    conversationId,
-    preferredModel,
-    modelPickerEnabled,
-  );
-
-  const pendingTurn = runs.pendingTurn(conversationId);
-  const turnActive = exploreTurnIsActive(pendingTurn, runs.discoverySettled);
-
-  useEffect(() => {
-    if (conversationId === null) return;
-    runs.acknowledgeVisibleAnswer(conversationId, messages);
-  }, [conversationId, messages, runs]);
-
-  const share = useExploreShare({ conversationId, shareToken: shared });
-
-  const setLeafMutation = useMutation(
-    trpc.explore.setLeaf.mutationOptions({
-      meta: analyticsMeta("explore_branch_selected"),
-    }),
-  );
-  const refreshList = useCallback(async (): Promise<void> => {
-    await queryClient.invalidateQueries({
-      queryKey: trpc.explore.list.queryKey(),
-    });
-  }, [queryClient, trpc.explore.list]);
-
-  const refreshConversation = useCallback(
-    async (_id: string): Promise<void> => {
-      await queryClient.invalidateQueries({
-        queryKey: trpc.explore.get.queryKey(),
-      });
-      await refreshList();
-    },
-    [queryClient, refreshList, trpc.explore.get],
-  );
-
-  const { ask, handleEdit, handleRegenerate, handleRetry } =
-    useExploreTurnActions({
-      model: requestModel,
-      conversationId,
-      messages,
-      runs,
-      locationKeyRef,
-      setRestoredDraft,
-      navigate,
-    });
-
-  const lastFailedVersionRef = useRef<string | null>(null);
-
-  const handleSelectVersion = useCallback(
-    async (messageId: string): Promise<void> => {
-      if (conversationId === null) {
-        return;
-      }
-      setError(null);
-      lastFailedVersionRef.current = null;
-      try {
-        await setLeafMutation.mutateAsync({ conversationId, messageId });
-        await refreshConversation(conversationId);
-      } catch (mutationError) {
-        lastFailedVersionRef.current = messageId;
-        setError(errorText(mutationError));
-      }
-    },
-    [conversationId, refreshConversation, setLeafMutation],
-  );
-
-  const transcriptActions = useMemo<ExploreTranscriptActions>(
+  const page = useExplorePage();
+  const [chatsOpen, setChatsOpen] = useState(false);
+  const { conversationId, conversation, turn } = page;
+  const arrivingDraft = useArrivingExploreDraft(conversationId);
+  const { ask, selectVersion, messageActions } = turn;
+  // Memoized: the turns in a chat redraw when these change.
+  const actions = useMemo<ExploreTranscriptActions>(
     () => ({
-      onFollowUp: (question: string) => {
+      ...messageActions,
+      onFollowUp: (question) => {
         void ask(question);
       },
-      onEdit: handleEdit,
-      onRegenerate: handleRegenerate,
-      onRetry: handleRetry,
       onSelectVersion: (messageId) => {
-        void handleSelectVersion(messageId);
+        void selectVersion(messageId);
       },
     }),
-    [ask, handleEdit, handleRegenerate, handleRetry, handleSelectVersion],
+    [ask, selectVersion, messageActions],
   );
 
-  const retryTarget = useMemo(() => {
-    const last = messages.at(-1);
-    return last?.role === "user" ? last : null;
-  }, [messages]);
+  const closed = closedPage(page);
+  if (closed !== null) return <div className={STATE_CLASS}>{closed}</div>;
 
-  const onRetryError = useCallback(() => {
-    if (error !== null) {
-      setError(null);
-      const failedVersion = lastFailedVersionRef.current;
-      if (failedVersion !== null) {
-        void handleSelectVersion(failedVersion);
-      } else if (conversationId !== null) {
-        void refreshConversation(conversationId);
-      }
-    } else if (runs.error(conversationId) !== null) {
-      runs.clearError(conversationId);
-      if (retryTarget !== null) {
-        handleRetry(retryTarget);
-      } else if (conversationId !== null) {
-        void refreshConversation(conversationId);
-      }
-    } else if (share.error !== null) {
-      if (shared === null) {
-        share.share();
-      } else {
-        share.revoke();
-      }
-    }
-  }, [
+  const landing = atExploreLanding({
     conversationId,
-    error,
-    handleRetry,
-    handleSelectVersion,
-    refreshConversation,
-    retryTarget,
-    runs,
-    share,
-    shared,
-  ]);
+    messageCount: conversation.messages.length,
+    pendingTurn: turn.pending,
+  });
 
-  // Memoized because `visiblePending` returns fresh literals — `trace: []`
-  // among them — on every call, and those values are the dependencies of the
-  // follow-the-stream effect below. Unmemoized, the effect fired on *every*
-  // render, including the ones `usePinnedScroll` itself causes when the
-  // reader's scroll position crosses the pinned threshold. The result was a
-  // page that scrolled itself to the bottom the moment a reader scrolled into
-  // the last 120px, with no turn streaming at all.
-  const {
-    pendingQuestion,
-    pendingAnswer,
-    activity,
-    stopping,
-    trace: pendingTrace,
-    preview: pendingPreview,
-    visualization: pendingVisualization,
-  } = useMemo(
-    () => visiblePending(pendingTurn, conversationId, messages),
-    [pendingTurn, conversationId, messages],
+  // The ask box and what belongs with it, the same in both views.
+  const composer = (
+    <>
+      <ServersUnavailable servers={page.servers} spaced />
+      <ExploreComposer
+        active={turn.pending !== null}
+        disabled={turn.discovering}
+        restoredDraft={turn.restoredDraft}
+        arrivingDraft={arrivingDraft}
+        onAsk={ask}
+        onStop={turn.stop}
+        placeholder={landing ? "Who should I duo with?" : "Ask something else"}
+        settings={<ExploreModelControls {...page.model} />}
+      />
+      <ExploreQuota quota={page.quota} spending={page.model.spending} />
+    </>
   );
-
-  const { scrollIfPinned, pinned, scrollToBottom } = usePinnedScroll();
-  useEffect(() => {
-    if (composerElement === null) return;
-    const updateHeight = () => {
-      setComposerHeight(
-        Math.ceil(composerElement.getBoundingClientRect().height),
-      );
-    };
-    updateHeight();
-    const observer = new ResizeObserver(updateHeight);
-    observer.observe(composerElement);
-    return () => {
-      observer.disconnect();
-    };
-  }, [composerElement]);
-  useEffect(() => {
-    scrollIfPinned();
-  }, [
-    transcript.data,
-    pendingAnswer,
-    activity,
-    pendingTrace,
-    pendingPreview,
-    scrollIfPinned,
-  ]);
-
-  if (status.status === "loading") {
-    return (
-      <div className={EXPLORE_CONTAINER_CLASS}>
-        <SectionSkeleton />
-      </div>
+  const error =
+    turn.error === null ? null : (
+      <ExploreErrorBanner
+        pageError={turn.error}
+        conversationId={conversationId}
+        runId={turn.pending?.runId}
+        retryTargetId={turn.retryTargetId}
+        executedSteps={turn.pending?.trace.length ?? 0}
+        onRetry={
+          turn.canRetry
+            ? () => {
+                void turn.retry();
+              }
+            : undefined
+        }
+        onDismiss={() => {
+          turn.dismiss();
+          // The button that had focus is gone with the banner.
+          document.querySelector<HTMLElement>("#explore-question")?.focus();
+        }}
+      />
     );
-  }
+  const { share } = page;
 
-  // `strict` above turns a failed transcript refetch into `error`, and
-  // `getOrElse` then hands the page `undefined` — which is indistinguishable
-  // from "new conversation". Without this branch an existing conversation URL
-  // renders as an empty composer, silently discarding the thread.
-  if (conversationId !== null && conversationState.status === "error") {
-    return (
-      <div className={EXPLORE_CONTAINER_CLASS}>
-        <ExploreHeader title="Explore" />
-        <ErrorPanel
-          title="This conversation couldn't load"
-          message={Loaded.messageOf(conversationState.errors[0].error)}
-          onRetry={() => {
-            void transcript.refetch();
+  return (
+    <>
+      {/* Replace, not push: the blank page should not be a Back stop in the
+          middle of a chat. */}
+      {turn.startedConversationId !== null && (
+        <Navigate to={`/explore/${turn.startedConversationId}`} replace />
+      )}
+      {landing ? (
+        <ExploreLanding
+          composer={composer}
+          error={error}
+          disabled={turn.active}
+          onAsk={(question) => {
+            void ask(question);
           }}
-          action={
-            <Button asChild variant="outline" size="sm">
-              <Link to="/explore">New conversation</Link>
-            </Button>
-          }
+          onSeeAll={() => {
+            setChatsOpen(true);
+          }}
         />
-      </div>
+      ) : (
+        <ExploreThread
+          conversationId={conversationId}
+          title={conversation.title}
+          voice={conversation.voice}
+          loading={conversation.loading}
+          messages={conversation.messages}
+          pendingTurn={turn.pending}
+          turnActive={turn.active}
+          actions={actions}
+          chat={page.chat}
+          error={error}
+          shareLink={
+            share.showShareLink && share.shareLink !== null ? (
+              <ExploreShareRow
+                shareLink={share.shareLink}
+                copied={share.copied}
+              />
+            ) : null
+          }
+          composer={composer}
+          onOpenChats={() => {
+            setChatsOpen(true);
+          }}
+          onNew={() => {
+            void page.startNew();
+          }}
+        />
+      )}
+      <ExploreChatsSheet
+        open={chatsOpen}
+        onOpenChange={setChatsOpen}
+        activeId={conversationId}
+      />
+    </>
+  );
+}
+
+/** What stands in for the page when there is nothing to ask or show. */
+function closedPage(page: ReturnType<typeof useExplorePage>): ReactNode {
+  const { conversation } = page;
+  if (page.status.status === "loading") {
+    return <SectionSkeleton />;
+  }
+
+  // `strict` turns a failed transcript refetch into an error, and the page
+  // would otherwise read that as a new chat and show an empty composer.
+  if (conversation.failed !== null) {
+    return (
+      <PageState
+        id="explore-state"
+        kind="unavailable"
+        level={1}
+        title="This chat couldn't load"
+        detail={conversation.failed}
+        actions={
+          <>
+            <Chip
+              onClick={() => {
+                void conversation.retry();
+              }}
+            >
+              Retry
+            </Chip>
+            <Chip
+              variant="ghost"
+              onClick={() => {
+                void page.startNew();
+              }}
+            >
+              New chat
+            </Chip>
+          </>
+        }
+      />
     );
   }
 
-  if (status.status === "error") {
+  if (page.status.status === "error") {
     // A failed availability check is not a denial — say so, and offer the
     // narrow retry (just this query) rather than a whole-page reload.
     return (
-      <div className={EXPLORE_CONTAINER_CLASS}>
-        <ExploreHeader title="Explore" />
-        <ErrorPanel
-          title="Explore couldn't load"
-          message="Checking your access failed. You can try again — if it keeps happening, reload the page."
-          onRetry={() => {
-            void statusQuery.refetch();
-          }}
-        />
-      </div>
-    );
-  }
-
-  if (!enabled) {
-    return (
-      <div className={EXPLORE_CONTAINER_CLASS}>
-        <ExploreRefused refusal={refusal} />
-      </div>
-    );
-  }
-
-  const pageError = error ?? runs.error(conversationId) ?? share.error;
-
-  const headerActions =
-    conversationId !== null && messages.length > 0
-      ? {
-          shared: shared !== null,
-          sharing: share.sharing,
-          revoking: share.revoking,
-          onExport: () => {
-            track("explore_exported");
-            downloadMarkdown(
-              exportFilename(title),
-              conversationToMarkdown(title, messages),
-            );
-          },
-          onShare: share.share,
-          onRevoke: share.revoke,
-        }
-      : undefined;
-
-  const emptyConversation = shouldShowExploreSuggestions({
-    messageCount: messages.length,
-    pendingQuestion,
-    pendingTurn,
-  });
-  const layout = conversationLayout(emptyConversation, composerHeight);
-  return (
-    <div className={EXPLORE_CONTAINER_CLASS}>
-      <ExploreHeader
-        title={conversationId === null ? "Explore" : title}
-        voiceConversation={origin === "voice"}
-        {...(headerActions === undefined ? {} : { actions: headerActions })}
-      />
-
-      {shouldShowExploreSuggestions({
-        messageCount: messages.length,
-        pendingQuestion,
-        pendingTurn,
-      }) && (
-        <ExploreSuggestionChips
-          onSelect={(question) => {
-            void ask(question);
-          }}
-          enabled={enabled}
-        />
-      )}
-
-      <div className={layout.transcriptClass} style={layout.transcriptStyle}>
-        <ExploreTranscript
-          messages={messages}
-          pendingQuestion={pendingQuestion}
-          pendingAnswer={pendingAnswer}
-          activity={activity}
-          stopping={stopping}
-          pendingTrace={pendingTrace}
-          pendingPreview={pendingPreview}
-          pendingVisualization={pendingVisualization}
-          turnActive={turnActive}
-          showRawTrace
-          allowIntentActions
-          conversationId={conversationId ?? undefined}
-          actions={transcriptActions}
-          hasError={pageError !== null}
-        />
-
-        {pageError !== null && (
-          <ExploreErrorBanner
-            pageError={pageError}
-            conversationId={conversationId}
-            runId={pendingTurn?.runId}
-            retryTargetId={retryTarget?.id}
-            executedSteps={pendingTrace.length}
-            onRetry={onRetryError}
-          />
-        )}
-
-        {share.showShareLink && share.shareLink !== null && (
-          <ExploreShareRow shareLink={share.shareLink} copied={share.copied} />
-        )}
-      </div>
-
-      {/* Pinned to the bottom of the viewport with a translucent gradient fade:
-          allows chat text to remain visible below the composer through the fade
-          effect. `explore-composer-fade` carries the gradient (see global.css
-          for why it is not built from `from-*`/`to-*`); it is the canvas colour
-          in every theme, which switches with `data-scout-mode`. */}
-      <div ref={setComposerElement} className={layout.composerClass}>
-        <ExploreJumpToLatest pinned={pinned} onClick={scrollToBottom} />
-        <div className="pointer-events-auto rounded-lg bg-scout-canvas">
-          <ExploreModelControls
-            enabled={modelPickerEnabled}
-            model={model}
-            chooseModel={chooseModel}
-            spending={spending}
-          />
-          <ServersUnavailable servers={servers} spaced />
-          <ExploreComposer
-            active={pendingTurn !== null}
-            disabled={!runs.discoverySettled}
-            restoredDraft={restoredDraft}
-            onAsk={ask}
-            onStop={() => {
-              runs.stop(conversationId);
+      <PageState
+        id="explore-state"
+        kind="unavailable"
+        level={1}
+        title="Explore couldn't load"
+        actions={
+          <Chip
+            onClick={() => {
+              void page.retryStatus();
             }}
-          />
-          <ExploreQuota quota={quota} />
-        </div>
-      </div>
-    </div>
-  );
-}
+          >
+            Retry
+          </Chip>
+        }
+      />
+    );
+  }
 
-function ExploreRefused(props: { refusal: AccessRefusal | null }) {
-  return (
-    <ForbiddenPanel
-      title="Explore isn't available yet"
-      message={
-        props.refusal === null
-          ? "Explore is in a limited rollout and is not available on your account yet."
-          : refusalText(props.refusal)
-      }
-    />
-  );
+  if (!page.enabled) {
+    const { refusal } = page;
+    return (
+      <PageState
+        id="explore-state"
+        kind="unavailable"
+        level={1}
+        title={
+          refusal === null
+            ? "Explore isn't available on your account yet"
+            : "Explore isn't available yet"
+        }
+        {...(refusal === null ? {} : { detail: refusalText(refusal) })}
+      />
+    );
+  }
+  return null;
 }
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * Only while the reader is away from the bottom, so the idle page is
- * unchanged and nothing overlaps the composer at rest.
- *
- * Absolutely positioned, not a flow sibling of the composer. In flow the pill
- * added its own height to the sticky footer, so appearing and disappearing
- * changed the document's height by ~40px — and it appears and disappears
- * exactly when the reader is scrolling near the bottom, which shunted the page
- * under them in whichever direction they had just moved.
- *
- * It carries its own surface because `outline` is transparent by design: over
- * the transcript it otherwise read as loose text sitting on the conversation.
- */
-function ExploreJumpToLatest(props: { pinned: boolean; onClick: () => void }) {
-  if (props.pinned) return null;
-  return (
-    <div className="pointer-events-none absolute inset-x-0 -top-2 flex justify-center">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="pointer-events-auto rounded-full bg-scout-surface shadow-sm hover:bg-scout-hover"
-        onClick={props.onClick}
-      >
-        <ArrowDown className="size-3.5" aria-hidden="true" />
-        Jump to latest
-      </Button>
-    </div>
-  );
-}
-
-/**
- * Load everything the page reads: availability, the conversation list, and the
- * active transcript with its derived fields.
- *
- * Separated from the component so the route's own logic stays about handling
- * turns rather than unwrapping query state.
- */

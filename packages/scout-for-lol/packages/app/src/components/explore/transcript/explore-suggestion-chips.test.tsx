@@ -20,18 +20,19 @@ describe("ExploreSuggestionChips", () => {
     expect(renderChips()).toBe(renderChips());
   });
 
-  test("renders the explore description, shuffle button, and chips", () => {
+  test("offers the starters and a way to see others", () => {
     const markup = renderChips();
-    expect(markup).toContain("Ask about your players, champions, or matches.");
-    expect(markup).not.toContain("League ladder");
-    expect(markup).toContain("Shuffle");
+    for (const starter of [
+      "Who dies the most?",
+      "Our best five",
+      "Who wins the most?",
+    ])
+      expect(markup).toContain(starter);
     expect(markup).toContain('aria-label="Shuffle suggestions"');
-    expect(markup).toContain("scout-button--outline");
   });
 
   test("renders prompt options including persistent what can you do", () => {
     const markup = renderChips();
     expect(markup).toContain("What can you do?");
-    expect(markup).toContain("?");
   });
 });

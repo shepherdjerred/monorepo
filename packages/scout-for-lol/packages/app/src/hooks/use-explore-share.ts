@@ -6,6 +6,7 @@ import {
   resolveShareToken,
 } from "#src/lib/explore/explore-share-link.ts";
 import { track } from "#src/lib/analytics.ts";
+import { pageFailure, type PageFailure } from "#src/lib/query/page-failure.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { EXPLORE_TRANSCRIPT_VERSION } from "#src/hooks/use-explore-conversation.ts";
 
@@ -43,7 +44,8 @@ export function useExploreShare(params: {
   copied: boolean;
   sharing: boolean;
   revoking: boolean;
-  error: string | null;
+  error: PageFailure | null;
+  clearError: () => void;
   share: () => void;
   revoke: () => void;
 } {
@@ -51,7 +53,7 @@ export function useExploreShare(params: {
   const queryClient = useQueryClient();
   const [showShareLink, setShowShareLink] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PageFailure | null>(null);
   const [mintedToken, setMintedToken] = useState<string | null>(null);
   const shareMutation = useMutation(trpc.explore.share.mutationOptions());
   const revokeMutation = useMutation(
@@ -123,9 +125,7 @@ export function useExploreShare(params: {
         setShowShareLink(true);
         await refresh(conversationId);
       } catch (shareError) {
-        setError(
-          shareError instanceof Error ? shareError.message : String(shareError),
-        );
+        setError(pageFailure(shareError));
       }
     })();
   }, [params.conversationId, refresh, shareMutation]);
@@ -145,11 +145,7 @@ export function useExploreShare(params: {
         setMintedToken(null);
         await refresh(conversationId);
       } catch (revokeError) {
-        setError(
-          revokeError instanceof Error
-            ? revokeError.message
-            : String(revokeError),
-        );
+        setError(pageFailure(revokeError));
       }
     })();
   }, [params.conversationId, refresh, revokeMutation]);
@@ -164,6 +160,9 @@ export function useExploreShare(params: {
     sharing: shareMutation.isPending,
     revoking: revokeMutation.isPending,
     error,
+    clearError: () => {
+      setError(null);
+    },
     share,
     revoke,
   };

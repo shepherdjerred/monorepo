@@ -1,6 +1,27 @@
 import { z } from "zod";
 import { accessRefusalIn } from "#src/lib/query/access-refusal.ts";
 
+const TrpcErrorSchema = z.object({ data: z.object({ code: z.string() }) });
+
+/** Refusals that stay true however often the same thing is asked. */
+const FINAL_CODES: ReadonlySet<string> = new Set([
+  "BAD_REQUEST",
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "PRECONDITION_FAILED",
+]);
+
+/**
+ * Whether to offer someone a Retry button after this failure. Unlike a read
+ * retried on its own, they may wait first, so busy and rate-limited count.
+ */
+export function canTryAgain(error: unknown): boolean {
+  if (accessRefusalIn(error) === "servers_unavailable") return true;
+  const parsed = TrpcErrorSchema.safeParse(error);
+  return !parsed.success || !FINAL_CODES.has(parsed.data.data.code);
+}
+
 const HttpStatusErrorSchema = z.object({
   data: z.object({ httpStatus: z.number() }),
 });

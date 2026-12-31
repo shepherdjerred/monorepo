@@ -80,10 +80,12 @@ describe("ExploreTranscript", () => {
       <ExploreTranscript messages={[]} pendingQuestion="test" />,
     );
 
-    expect(markup).toContain('<div class="flex w-full justify-end"><p');
+    expect(markup).toContain(
+      '<div class="flex w-full items-center justify-end gap-1"><p',
+    );
   });
 
-  test("renders assistant timestamps as <time> with an absolute title", () => {
+  test("renders assistant timestamps as <time>", () => {
     const markup = renderToStaticMarkup(
       <ExploreTranscript messages={[assistantMessage({})]} />,
     );
@@ -155,26 +157,13 @@ describe("ExploreTranscript", () => {
       />,
     );
     expect(markup).toContain('aria-expanded="false"');
-    expect(markup).toContain("ScoutQL query");
-    expect(markup).toContain("Steps (1)");
+    expect(markup).toContain("How it&#x27;s worked out");
+    expect(markup).not.toContain("ScoutQL query");
 
     const queryMarkup = renderToStaticMarkup(
       <ScoutQlCode queryText="FROM matches SELECT games" />,
     );
     expect(queryMarkup).toContain('data-scoutql-token="keyword"');
-  });
-
-  test("shows accessible answer actions for copy, regenerate, and more options", () => {
-    const markup = renderToStaticMarkup(
-      <ExploreTranscript
-        messages={[assistantMessage({})]}
-        actions={{ onRegenerate: (message) => message.content }}
-      />,
-    );
-
-    expect(markup).toContain('aria-label="Copy"');
-    expect(markup).toContain('aria-label="Answer again"');
-    expect(markup).toContain('aria-label="More options"');
   });
 
   test("hides suggested responses as soon as a new turn starts", () => {
@@ -271,37 +260,11 @@ describe("ExploreTranscript", () => {
   });
 });
 
-describe("Explore expandable artifacts", () => {
-  test("offers an expand control only when there is a result", () => {
-    // A turn answered from the transcript runs no query, so there is nothing
-    // behind the button and it must not appear.
-    const withoutResult = renderToStaticMarkup(
-      <ExploreTranscript messages={[assistantMessage({})]} />,
-    );
-    expect(withoutResult).not.toContain('aria-label="Expand result"');
-
-    const withResult = renderToStaticMarkup(
-      <ExploreTranscript
-        messages={[
-          assistantMessage({
-            preview: {
-              columns: [{ key: "label", label: "Player", format: "text" }],
-              rows: [{ label: "Faker", values: [] }],
-              rowsScanned: 12,
-              renderKind: "TABLE",
-            },
-          }),
-        ]}
-      />,
-    );
-    expect(withResult).toContain('aria-label="Expand result"');
-  });
-
-  test("does not offer it for an empty result set", () => {
+describe("Explore results", () => {
+  test("draws no card for an empty result set", () => {
     // The fixture carries a visualization on purpose: every executed query
-    // gets one — including TABLE and empty results — so a version of this
-    // test without it passed while the real behaviour offered a button onto
-    // a blank dialog.
+    // gets one — including TABLE and empty results — so "has a
+    // visualization" is not "has something to show".
     const markup = renderToStaticMarkup(
       <ExploreTranscript
         messages={[
@@ -336,7 +299,7 @@ describe("Explore expandable artifacts", () => {
         ]}
       />,
     );
-    expect(markup).not.toContain('aria-label="Expand result"');
+    expect(markup).not.toContain("scout-soft-panel");
   });
 });
 
@@ -364,7 +327,7 @@ describe("Explore live progress", () => {
         activity="Running the query…"
       />,
     );
-    expect(markup).toContain("Running the query…");
+    expect(markup).toContain("Thinking");
   });
 
   test("keeps the status line visible once tool steps have started", () => {
@@ -391,7 +354,7 @@ describe("Explore live progress", () => {
       />,
     );
 
-    expect(markup).toContain("Querying match data.");
+    expect(markup).toContain("Reading games");
     expect(markup).toContain("Steps (1)");
   });
 
@@ -464,6 +427,33 @@ describe("Explore Dare transcript cards", () => {
     expect(ownerStreaming).toContain("Dare #42 draft");
     expect(ownerPersisted).toContain("One game: Virmel gets 8 CS/min");
     expect(shared).not.toContain("Dare #42 draft");
+  });
+
+  test("lets a shared chat without an answer stop being shared", () => {
+    const question = ExploreMessageSchema.parse({
+      id: QUESTION_ID,
+      role: "user",
+      parentId: null,
+      content: "Why did we lose?",
+      createdAt: "2026-08-14T12:00:00.000Z",
+    });
+    const render = (shared: boolean): string =>
+      renderToStaticMarkup(
+        <ExploreTranscript
+          messages={[question]}
+          chat={{
+            shared,
+            sharing: false,
+            revoking: false,
+            onShare: vi.fn(),
+            onRevoke: vi.fn(),
+            onExport: vi.fn(),
+            reportGuildIds: new Set(),
+          }}
+        />,
+      );
+    expect(render(true)).toContain("Stop sharing");
+    expect(render(false)).not.toContain("Stop sharing");
   });
 
   test("suppresses interrupted turn banner when an error is already present", () => {

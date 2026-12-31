@@ -12,7 +12,7 @@ import {
   createPendingTurn,
   exploreTurnIsActive,
   markStopping,
-  shouldShowExploreSuggestions,
+  atExploreLanding,
   turnHasLanded,
   visiblePending,
   type ExplorePendingTurn,
@@ -122,28 +122,32 @@ describe("exploreTurnIsActive", () => {
   });
 });
 
-describe("shouldShowExploreSuggestions", () => {
-  test("hides the empty-state copy while a turn is in flight", () => {
+describe("atExploreLanding", () => {
+  const starting = createPendingTurn({
+    conversationId: null,
+    question: "Who wins?",
+    leafIdAtStart: null,
+  });
+
+  test("stays until the server has accepted the first question", () => {
+    const at = { conversationId: null, messageCount: 0 };
+    expect(atExploreLanding({ ...at, pendingTurn: null })).toBe(true);
+    expect(atExploreLanding({ ...at, pendingTurn: starting })).toBe(true);
     expect(
-      shouldShowExploreSuggestions({
-        messageCount: 0,
-        pendingQuestion: null,
-        pendingTurn: createPendingTurn({
-          conversationId: null,
-          question: "Who wins?",
-          leafIdAtStart: null,
-        }),
+      atExploreLanding({
+        ...at,
+        pendingTurn: { ...starting, runId: crypto.randomUUID() },
       }),
     ).toBe(false);
   });
 
-  test("shows the empty-state copy only on a blank idle explore view", () => {
+  test("never covers an open chat", () => {
     expect(
-      shouldShowExploreSuggestions({
+      atExploreLanding({
+        conversationId: crypto.randomUUID(),
         messageCount: 0,
-        pendingQuestion: null,
         pendingTurn: null,
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 });

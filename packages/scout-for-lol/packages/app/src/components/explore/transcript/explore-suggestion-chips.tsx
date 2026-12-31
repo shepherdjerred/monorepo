@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Sparkles } from "lucide-react";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Shuffle } from "lucide-react";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import {
   EXPLORE_SUGGESTIONS,
   PERSISTENT_EXPLORE_SUGGESTION,
@@ -10,25 +10,29 @@ import {
 import { pickDiverseSuggestions } from "#src/components/explore/transcript/explore-suggestions.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
+/** Short on the page, sent as a question that stands on its own. */
+type Starter = { readonly label: string; readonly prompt: string };
+
+const STARTERS: readonly Starter[] = [
+  { label: "Who dies the most?", prompt: "Who dies the most?" },
+  {
+    label: "Our best five",
+    prompt: "Which five of us win the most when we play together?",
+  },
+  { label: "Who wins the most?", prompt: "Who wins the most?" },
+];
+
+/** The first questions on offer, and a way to see others. */
 export function ExploreSuggestionChips(props: {
   readonly onSelect: (prompt: string) => void;
-  readonly enabled?: boolean;
+  readonly disabled?: boolean;
 }) {
-  const { onSelect, enabled = true } = props;
+  const { onSelect, disabled = false } = props;
   const trpc = useTRPC();
 
-  const daresQuery = useQuery({
-    ...trpc.dares.status.queryOptions(),
-    enabled,
-  });
-  const challengesQuery = useQuery({
-    ...trpc.challenge.status.queryOptions(),
-    enabled,
-  });
-  const guildsQuery = useQuery({
-    ...trpc.guild.listManageable.queryOptions(),
-    enabled,
-  });
+  const daresQuery = useQuery(trpc.dares.status.queryOptions());
+  const challengesQuery = useQuery(trpc.challenge.status.queryOptions());
+  const guildsQuery = useQuery(trpc.guild.listManageable.queryOptions());
 
   const featureContext = useMemo<ExploreFeatureContext>(
     () => ({
@@ -46,80 +50,59 @@ export function ExploreSuggestionChips(props: {
     [daresQuery.data, challengesQuery.data, guildsQuery.data],
   );
 
-  const defaultChips = useMemo(
-    () =>
-      pickDiverseSuggestions(EXPLORE_SUGGESTIONS, featureContext, {
-        count: 4,
-        exclude: [PERSISTENT_EXPLORE_SUGGESTION],
-        random: () => 0,
-      }),
-    [featureContext],
-  );
   const [shuffled, setShuffled] = useState<{
     context: ExploreFeatureContext;
-    chips: string[];
+    prompts: string[];
   } | null>(null);
-  const suggestionChips =
-    shuffled?.context === featureContext ? shuffled.chips : defaultChips;
+  // What a reader can ask about can change under a shuffled set, so a set
+  // picked for other abilities is dropped.
+  const prompts =
+    shuffled?.context === featureContext ? shuffled.prompts : null;
+  const starters =
+    prompts?.map((prompt): Starter => ({ label: prompt, prompt })) ?? STARTERS;
 
   const handleShuffle = useCallback(() => {
-    setShuffled((prev) => {
-      const current =
-        prev?.context === featureContext ? prev.chips : defaultChips;
-      return {
-        context: featureContext,
-        chips: pickDiverseSuggestions(EXPLORE_SUGGESTIONS, featureContext, {
-          count: 4,
-          exclude: [PERSISTENT_EXPLORE_SUGGESTION, ...current],
-        }),
-      };
-    });
-  }, [featureContext, defaultChips]);
+    setShuffled((prev) => ({
+      context: featureContext,
+      prompts: pickDiverseSuggestions(EXPLORE_SUGGESTIONS, featureContext, {
+        count: STARTERS.length,
+        exclude: [
+          PERSISTENT_EXPLORE_SUGGESTION,
+          ...(prev?.prompts ?? STARTERS.map((starter) => starter.prompt)),
+        ],
+      }),
+    }));
+  }, [featureContext]);
 
   return (
-    <div className="space-y-3 py-4">
-      <div className="flex items-start justify-between gap-4">
-        <p className="text-sm">
-          Ask about your players, champions, or matches.
-        </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="shrink-0 gap-1.5 text-xs text-scout-subtle hover:text-scout-ink"
-          onClick={handleShuffle}
-          title="Shuffle suggestions"
-          aria-label="Shuffle suggestions"
-        >
-          <RefreshCw className="size-3.5" />
-          <span className="hidden sm:inline">Shuffle</span>
-        </Button>
-      </div>
-      <div className="flex flex-wrap gap-2 pt-1">
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-scout-border/80 font-medium hover:border-scout-primary/40 hover:bg-scout-surface-hover"
+    <div className="flex flex-wrap justify-center gap-2.5">
+      {[
+        ...starters,
+        {
+          label: PERSISTENT_EXPLORE_SUGGESTION,
+          prompt: PERSISTENT_EXPLORE_SUGGESTION,
+        },
+      ].map((starter) => (
+        <Chip
+          key={starter.prompt}
+          className="!h-auto min-h-10 bg-scout-canvas py-2 !leading-snug !whitespace-normal max-sm:min-h-11"
+          disabled={disabled}
           onClick={() => {
-            onSelect(PERSISTENT_EXPLORE_SUGGESTION);
+            onSelect(starter.prompt);
           }}
         >
-          <Sparkles className="mr-1.5 size-3.5 text-scout-primary" />
-          {PERSISTENT_EXPLORE_SUGGESTION}
-        </Button>
-        {suggestionChips.map((example) => (
-          <Button
-            key={example}
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              onSelect(example);
-            }}
-          >
-            {example}
-          </Button>
-        ))}
-      </div>
+          {starter.label}
+        </Chip>
+      ))}
+      <Chip
+        variant="ghost"
+        className="!w-10 justify-center !px-0 max-sm:!w-11"
+        aria-label="Shuffle suggestions"
+        title="Shuffle"
+        onClick={handleShuffle}
+      >
+        <Shuffle className="size-4" aria-hidden="true" />
+      </Chip>
     </div>
   );
 }

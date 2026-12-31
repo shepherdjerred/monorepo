@@ -89,8 +89,9 @@ export function ExploreRunsProvider(props: { children: ReactNode }) {
   const displayedConversationRef = useRef(displayedConversationId);
   displayedConversationRef.current = displayedConversationId;
 
-  const { markers, updateMarkers, acknowledgeVisibleAnswer } =
-    useExploreRunMarkers(displayedConversationId);
+  const { markers, updateMarkers } = useExploreRunMarkers(
+    displayedConversationId,
+  );
   const markersRef = useRef(markers);
   markersRef.current = markers;
   const [activated, setActivated] = useState(
@@ -415,7 +416,6 @@ export function ExploreRunsProvider(props: { children: ReactNode }) {
           clearExploreClientError(current, conversationKey(conversationId)),
         );
       },
-      acknowledgeVisibleAnswer,
       startTurn,
       stop,
       status: (conversationId) => {
@@ -425,16 +425,7 @@ export function ExploreRunsProvider(props: { children: ReactNode }) {
               ?.state ?? null);
       },
     }),
-    [
-      acknowledgeVisibleAnswer,
-      activated,
-      activeRuns.isSuccess,
-      errors,
-      markers,
-      runs,
-      startTurn,
-      stop,
-    ],
+    [activated, activeRuns.isSuccess, errors, markers, runs, startTurn, stop],
   );
 
   return (

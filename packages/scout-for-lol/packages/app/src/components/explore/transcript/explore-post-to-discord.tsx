@@ -1,11 +1,16 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Send } from "lucide-react";
 import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
 import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@scout-for-lol/design-system/components/overlays/popover";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
 type PostableGuild = {
@@ -32,11 +37,7 @@ function PostToDiscordDialog(props: {
   readonly onPost: () => void;
 }) {
   return (
-    <div
-      role="dialog"
-      aria-label="Post answer to Discord"
-      className="absolute bottom-9 left-0 z-20 w-64 space-y-2 rounded-lg border border-scout-border bg-scout-surface p-3 text-xs shadow-md"
-    >
+    <div className="space-y-3 p-2 text-sm">
       {props.guilds.length > 1 && (
         <label className="flex flex-col gap-1">
           <span className="font-medium text-scout-subtle">Server</span>
@@ -46,7 +47,7 @@ function PostToDiscordDialog(props: {
             onChange={(event) => {
               props.onSelectGuild(event.target.value);
             }}
-            className="h-8 rounded-md border border-scout-border bg-scout-canvas px-2 text-xs text-scout-ink"
+            className="h-10 rounded-md border border-scout-subtle/60 bg-scout-canvas px-2 text-sm text-scout-ink"
           >
             {props.guilds.map((guild) => (
               <option key={guild.id} value={guild.id}>
@@ -65,7 +66,7 @@ function PostToDiscordDialog(props: {
           onChange={(event) => {
             props.onSelectChannel(event.target.value);
           }}
-          className="h-8 rounded-md border border-scout-border bg-scout-canvas px-2 text-xs text-scout-ink"
+          className="h-10 rounded-md border border-scout-subtle/60 bg-scout-canvas px-2 text-sm text-scout-ink"
         >
           {props.channels.length === 0 ? (
             <option value="">
@@ -83,14 +84,13 @@ function PostToDiscordDialog(props: {
         </select>
       </label>
       {props.errorMessage !== null && (
-        <p className="text-xs text-scout-danger">{props.errorMessage}</p>
+        <p className="text-sm text-scout-danger">{props.errorMessage}</p>
       )}
       <div className="flex justify-end gap-1.5 pt-1">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 px-2 text-xs"
           onClick={props.onCancel}
         >
           Cancel
@@ -98,7 +98,6 @@ function PostToDiscordDialog(props: {
         <Button
           type="button"
           size="sm"
-          className="h-7 px-2.5 text-xs"
           disabled={
             props.pending ||
             props.activeGuildId === null ||
@@ -202,29 +201,24 @@ export function PostToDiscordButton(props: {
   }
 
   return (
-    <div className="relative flex items-center gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="h-7 gap-1.5 px-2 text-xs text-scout-subtle hover:text-scout-ink"
-        aria-label="Post to Discord"
-        title="Post to Discord"
-        aria-expanded={open}
-        onClick={() => {
-          setPostedChannelName(null);
-          setOpen((current) => !current);
-        }}
-      >
-        <Send className="size-3.5" aria-hidden="true" />
-        <span>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setPostedChannelName(null);
+        setOpen(next);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Chip>
           {postedChannelName === null
             ? "Post to Discord"
             : `Posted to #${postedChannelName}`}
-        </span>
-      </Button>
-
-      {open && (
+        </Chip>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label="Post answer to Discord"
+        className="w-72 max-w-[calc(100vw-2rem)]"
+      >
         <PostToDiscordDialog
           guilds={postableGuilds}
           activeGuildId={activeGuildId}
@@ -243,7 +237,7 @@ export function PostToDiscordButton(props: {
           }}
           onPost={handlePost}
         />
-      )}
-    </div>
+      </PopoverContent>
+    </Popover>
   );
 }

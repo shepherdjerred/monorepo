@@ -129,10 +129,12 @@ export function clearFailedExploreRunMarker(
   markers: ExploreRunMarker[],
   conversationId: string,
 ): ExploreRunMarker[] {
-  return markers.filter(
-    (marker) =>
-      marker.conversationId !== conversationId || marker.state !== "failed",
-  );
+  const failed = (marker: ExploreRunMarker): boolean =>
+    marker.conversationId === conversationId && marker.state === "failed";
+  // The same list when there is nothing to clear, so nothing re-renders.
+  return markers.some((marker) => failed(marker))
+    ? markers.filter((marker) => !failed(marker))
+    : markers;
 }
 
 export function clearVisibleExploreRunMarker(

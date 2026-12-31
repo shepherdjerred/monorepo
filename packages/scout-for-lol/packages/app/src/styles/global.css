@@ -93,14 +93,14 @@
      but from stops that are already the canvas colour. */
   background-image: linear-gradient(
     to top,
-    color-mix(in srgb, var(--scout-color-canvas) 80%, transparent) 0%,
-    color-mix(in srgb, var(--scout-color-canvas) 30%, transparent) 40%,
+    var(--scout-color-canvas) 0%,
+    var(--scout-color-canvas) 45%,
     transparent 100%
   );
   background-image: linear-gradient(
     to top,
-    rgb(from var(--scout-color-canvas) r g b / 0.8) 0%,
-    rgb(from var(--scout-color-canvas) r g b / 0.3) 40%,
+    rgb(from var(--scout-color-canvas) r g b / 1) 0%,
+    rgb(from var(--scout-color-canvas) r g b / 1) 45%,
     rgb(from var(--scout-color-canvas) r g b / 0) 100%
   );
 }
