@@ -170,6 +170,7 @@ test("rendered manifests read declared per-workload and shared gateway keys", as
       "storm-brain-secrets/LLM_GATEWAY_API_KEY",
       "streambot-curators-llm-gateway/LLM_GATEWAY_API_KEY",
       "streambot-voice-llm-gateway/LLM_GATEWAY_API_KEY",
+      "support-drafting-llm-gateway/LLM_GATEWAY_API_KEY",
       "tasknotes-tasknotes-1p/LLM_GATEWAY_API_KEY",
       "temporal-glitter-context-llm-gateway/LLM_GATEWAY_API_KEY",
       "temporal-homelab-audit-llm-gateway/LLM_GATEWAY_API_KEY",

@@ -108,3 +108,38 @@ test("Support admits only the Paper workload from the Minecraft namespace", () =
     }),
   );
 });
+
+test("gives Support a read-only image checkout and its dedicated Gateway credential", () => {
+  const resources = z
+    .array(Manifest)
+    .parse(createSupportChart(new App(), true).toJson());
+  expect(resources.find(({ kind }) => kind === "Deployment")).toMatchObject({
+    spec: {
+      template: {
+        spec: {
+          containers: [
+            {
+              securityContext: { readOnlyRootFilesystem: true },
+              env: expect.arrayContaining([
+                {
+                  name: "SUPPORT_CODE_CHECKOUT_DIR",
+                  value: "/opt/support-code",
+                },
+                { name: "LLM_GATEWAY_CALLER", value: "support-drafting" },
+                {
+                  name: "LLM_GATEWAY_API_KEY",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: "support-drafting-llm-gateway",
+                      key: "LLM_GATEWAY_API_KEY",
+                    },
+                  },
+                },
+              ]),
+            },
+          ],
+        },
+      },
+    },
+  });
+});

@@ -180,11 +180,12 @@ export function machineCredentials(config: Bootstrap) {
 
 export function createBehaviorConfig() {
   const replies = "support-replies-enabled";
+  const codeDrafts = "support-code-drafts-enabled";
   return defineConfig({
     sources: {
       flag: createFlagConfigSource({
         targetingKey: "support",
-        kinds: { [replies]: "boolean" },
+        kinds: { [replies]: "boolean", [codeDrafts]: "boolean" },
       }),
     },
     definition: {
@@ -193,6 +194,12 @@ export function createBehaviorConfig() {
         sources: ["flag", "default"],
         names: { flag: replies },
         default: managedBooleanDefault(replies),
+      },
+      codeDraftsEnabled: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        names: { flag: codeDrafts },
+        default: managedBooleanDefault(codeDrafts),
       },
     },
   });

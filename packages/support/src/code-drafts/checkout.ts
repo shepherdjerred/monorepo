@@ -1,12 +1,5 @@
 import type { Product } from "@shepherdjerred/ops-model/support/contract.ts";
-
-const productPaths = {
-  scout: "packages/scout-for-lol",
-  media: "packages/media",
-  streambot: "packages/streambot",
-  tsmc: "packages/the-storm",
-  bsk: "packages/better-skill-capped",
-} satisfies Record<Product, string>;
+import { productSourceSpec } from "./source-scope.ts";
 
 const ignoredWords = new Set([
   "about",
@@ -70,7 +63,7 @@ function searchTerms(question: string): string[] {
 async function grepCheckout(
   checkout: string,
   revision: string,
-  root: string,
+  product: Product,
   terms: string[],
 ): Promise<CodeMatch[]> {
   const { stdout, code } = await git(checkout, [
@@ -85,16 +78,7 @@ async function grepCheckout(
     ...terms.flatMap((term) => ["-e", term]),
     revision,
     "--",
-    ...["ts", "tsx", "java", "rs", "md", "mdx", "astro"].map(
-      (extension) => `:(glob)${root}/**/*.${extension}`,
-    ),
-    ":(exclude,glob)**/*.test.*",
-    ":(exclude,glob)**/*test-fixture*",
-    ":(exclude,glob)**/test/**",
-    ":(exclude,glob)**/tests/**",
-    ":(exclude,glob)**/testing/**",
-    ":(exclude,glob)**/fixtures/**",
-    ":(exclude,glob)**/generated/**",
+    ...productSourceSpec(product),
   ]);
   if (code !== 0 && code !== 1) throw new Error("Code checkout search failed");
   return stdout
@@ -124,7 +108,7 @@ export async function readCodeEvidence(
     matches = await grepCheckout(
       checkout,
       revision,
-      productPaths[product],
+      product,
       terms.slice(0, count),
     );
   }

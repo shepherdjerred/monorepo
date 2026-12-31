@@ -52,6 +52,7 @@ type Context = ConsoleTRPCContext & {
   readonly store: SupportStore;
   readonly repliesEnabled: () => Promise<boolean>;
   readonly codeDrafts?: CodeDraftGenerator | undefined;
+  readonly codeDraftsEnabled: () => Promise<boolean>;
 };
 
 const { router, publicProcedure } = createConsoleTRPC<Context>();
@@ -274,12 +275,13 @@ export const appRouter = router({
       perform(() => ctx.store.draft(ctx.actor, input)),
     ),
   codeDraftsAvailable: operatorProcedure.query(
-    ({ ctx }) => ctx.codeDrafts !== undefined,
+    async ({ ctx }) =>
+      ctx.codeDrafts !== undefined && (await ctx.codeDraftsEnabled()),
   ),
   draftFromCode: operatorProcedure
     .input(DraftFromCodeSchema)
-    .mutation(({ ctx, input }) => {
-      if (ctx.codeDrafts === undefined) {
+    .mutation(async ({ ctx, input }) => {
+      if (ctx.codeDrafts === undefined || !(await ctx.codeDraftsEnabled())) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message: "Code drafting is unavailable",

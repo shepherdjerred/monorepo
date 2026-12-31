@@ -754,7 +754,11 @@
     },
     "packages/support": {
       // check-architecture loads this config by filename from the package root.
-      "entry": ["architecture.config.ts"],
+      // The Support Dockerfile runs the checkout packager directly.
+      "entry": [
+        "architecture.config.ts",
+        "src/code-drafts/package-checkout.ts"
+      ],
       // The CI toolchain supplies uvx for the pinned SQLFluff runner.
       "ignoreBinaries": ["uvx"]
     },

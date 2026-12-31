@@ -227,6 +227,10 @@ export function createLlmGatewayDeployment(
                 nsPeer("scout-prod"),
                 nsPeer("scout-beta"),
                 nsPeer("temporal"),
+                {
+                  ...nsPeer("support"),
+                  podSelector: { matchLabels: { app: "support" } },
+                },
               ],
               ports: [LLM_GATEWAY_ENDPOINT.tcp()],
             },

@@ -68,4 +68,9 @@ ENV CI_IMAGE_SMOKE_TARGET=${SMOKE_TARGET}
 RUN bunx --no-install prisma --version && \
     bun /app/ci/scripts/images/smoke-app-in-image.ts
 
+FROM runtime AS source-checkout
+ARG GIT_SHA
+RUN bun src/code-drafts/package-checkout.ts /tmp/support-code "${GIT_SHA}"
+
 FROM runtime AS image
+COPY --from=source-checkout --chown=1000:1000 /tmp/support-code/.git /opt/support-code/.git

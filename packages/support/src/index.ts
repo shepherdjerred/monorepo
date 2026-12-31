@@ -45,6 +45,7 @@ await runWithServerErrors(async () => {
     credentials,
     repliesEnabled: () => behavior.value("repliesEnabled"),
     codeDrafts: createCodeDraftGenerator(config.SUPPORT_CODE_CHECKOUT_DIR),
+    codeDraftsEnabled: () => behavior.value("codeDraftsEnabled"),
     ...(config.SUPPORT_INGRESS_IDENTITY_DIR === undefined
       ? {}
       : {
