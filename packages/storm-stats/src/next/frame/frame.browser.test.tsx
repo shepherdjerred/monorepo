@@ -205,14 +205,18 @@ describe("navigation", () => {
 
 describe("old links inside the site", () => {
   test.each([
-    ["/activity", "/server#activity"],
-    ["/economy?tab=towns", "/towns"],
-    ["/minigames?tab=rwf&match=12", "/games?match=12#search-and-destroy"],
-    ["/player/Sample?tab=combat", "/player/Sample#fighting"],
-    ["/server?window=7d", "/server?window=7d#health"],
-  ])("%s opens %s", async (from, to) => {
+    ["/activity", "/server#activity", "Server and trends"],
+    ["/economy?tab=towns", "/towns", "Towns"],
+    [
+      "/minigames?tab=rwf&match=12",
+      "/games?match=12#search-and-destroy",
+      "Games",
+    ],
+    ["/player/Sample?tab=combat", "/player/Sample#fighting", "Sample"],
+    ["/server?window=7d", "/server?window=7d#health", "Server and trends"],
+  ])("%s opens %s", async (from, to, name) => {
     const router = await openSite(from);
-    await expect.element(page.getByText("Not built yet")).toBeVisible();
+    await expect.element(heading(name)).toBeVisible();
     expect(router.state.location.href).toBe(to);
   });
 });
