@@ -1,4 +1,5 @@
 import { itemSheet, itemSheetPosition } from "@shepherdjerred/storm-theme/art";
+import "./item-icon.css";
 
 const ROWS = Math.ceil(itemSheet.items.length / itemSheet.columns);
 const PICTURED: ReadonlySet<string> = new Set(

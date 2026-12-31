@@ -1,0 +1,12 @@
+.itemsIcon {
+  display: inline-block;
+  flex: none;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.itemsNoPicture {
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}

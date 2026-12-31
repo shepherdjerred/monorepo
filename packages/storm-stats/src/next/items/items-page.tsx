@@ -23,12 +23,8 @@ import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.ts
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { ItemIcon } from "./item-icon.tsx";
 import { HowPricesWork } from "./how-prices-work.tsx";
-import {
-  BASIS_WORDS,
-  BOUND_WORDS,
-  economyGroups,
-  useItemRows,
-} from "./shared.tsx";
+import { BASIS_WORDS, BOUND_WORDS, useItemRows } from "./shared.tsx";
+import { economyGroups } from "@shepherdjerred/storm-stats/next/economy/side-nav.tsx";
 import "./items.css";
 
 const FIRST_ROWS = 40;
@@ -270,7 +266,7 @@ export function ItemsPage() {
     <SideNavLayout
       title="Economy"
       header={<PageHeader title="Item prices" />}
-      groups={economyGroups(itemsHref(filter))}
+      groups={economyGroups({ itemsHref: itemsHref(filter) })}
     >
       <div className="itemsColumn">
         <QueryRegion query={query} label="Loading item prices">
