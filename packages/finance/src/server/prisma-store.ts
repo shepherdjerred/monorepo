@@ -226,16 +226,19 @@ export class PrismaFinanceStore {
     });
     if (existing !== null) {
       if (event.isUpdate === true) {
-        const transactionId = await this.prisma.$transaction(async (tx) =>
-          updateWalletFeedTx(tx, existing.id, event, this.clock()),
+        const transactionId = await this.prisma.$transaction(
+          async (tx) =>
+            updateWalletFeedTx(tx, existing.id, event, this.clock()),
+          BATCH_TRANSACTION,
         );
         return { accepted: true, transactionId };
       }
       return { accepted: true, transactionId: existing.id };
     }
 
-    const transactionId = await this.prisma.$transaction(async (tx) =>
-      ingestWalletFeedTx(tx, event, dedupHash, this.clock()),
+    const transactionId = await this.prisma.$transaction(
+      async (tx) => ingestWalletFeedTx(tx, event, dedupHash, this.clock()),
+      BATCH_TRANSACTION,
     );
     return { accepted: true, transactionId };
   }

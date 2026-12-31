@@ -8,7 +8,10 @@ import {
 } from "@shepherdjerred/finance/engine/matching.ts";
 import { formatFullDate } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
 import type { FinancePrismaTx } from "@shepherdjerred/finance/server/prisma-store-types.ts";
-import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
+import {
+  lockPurchasesOf,
+  lockTransactions,
+} from "@shepherdjerred/finance/server/row-lock.ts";
 import { moveItems } from "@shepherdjerred/finance/server/split-items.ts";
 import { resolveCategoryId } from "./categories.ts";
 import { mergeRefs, sourceIdsOf } from "./source-refs.ts";
@@ -115,10 +118,33 @@ async function settle(
 }
 
 /**
+ * Records a source's rows in order. Whatever they may match is locked first and
+ * read after, so nothing that was saved in between is lost.
+ */
+export async function ingestTransactions(
+  tx: FinancePrismaTx,
+  incoming: readonly IncomingTransaction[],
+): Promise<readonly IngestOutcome[]> {
+  const days = incoming.map((row) => atMidnight(row.date).getTime());
+  if (days.length === 0) return [];
+  await lockPurchasesOf(
+    tx,
+    [...new Set(incoming.map((row) => row.accountId))],
+    {
+      from: new Date(Math.min(...days) - LOOKUP_DAYS * DAY_MS),
+      to: new Date(Math.max(...days) + LOOKUP_DAYS * DAY_MS),
+    },
+  );
+  const outcomes: IngestOutcome[] = [];
+  for (const row of incoming) outcomes.push(await ingestTransaction(tx, row));
+  return outcomes;
+}
+
+/**
  * Records one row: updates the row it describes if the ledger has it, and
  * creates it otherwise. A person's category and notes are never replaced.
  */
-export async function ingestTransaction(
+async function ingestTransaction(
   tx: FinancePrismaTx,
   incoming: IncomingTransaction,
 ): Promise<IngestOutcome> {

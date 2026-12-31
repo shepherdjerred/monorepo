@@ -14,7 +14,11 @@ import {
   type FinancePrismaClient,
   type FinancePrismaTx,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
-import { lockAccount } from "@shepherdjerred/finance/server/row-lock.ts";
+import {
+  lockAccount,
+  lockAccounts,
+  lockPurchasesOf,
+} from "@shepherdjerred/finance/server/row-lock.ts";
 import { mergedIntoId } from "./account-links.ts";
 import { ledgerDay } from "./date.ts";
 import { ESTIMATED_SOURCE, refreshEstimatedBalance } from "./estimates.ts";
@@ -207,6 +211,7 @@ export function createAccountAdmin(
         if (fromId === intoId) {
           throw new Error("Cannot merge an account into itself");
         }
+        await lockAccounts(tx, [fromId, intoId]);
         const from = await requireAccount(tx, fromId);
         const into = await requireAccount(tx, intoId);
         if (into.status === "excluded") {
@@ -214,6 +219,7 @@ export function createAccountAdmin(
             `${into.name} is excluded, so nothing can merge into it`,
           );
         }
+        await lockPurchasesOf(tx, [fromId]);
         const moved = await tx.transaction.updateMany({
           where: { accountId: fromId },
           data: { accountId: intoId },

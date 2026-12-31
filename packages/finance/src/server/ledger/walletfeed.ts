@@ -4,8 +4,14 @@ import {
   dollarsToCents,
   formatFullDate,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
-import type { FinancePrismaTx } from "@shepherdjerred/finance/server/prisma-store-types.ts";
-import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
+import type {
+  FinancePrismaTx,
+  PrismaTransactionWithRelations,
+} from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import {
+  lockAccount,
+  lockTransactionsAndAccounts,
+} from "@shepherdjerred/finance/server/row-lock.ts";
 import { moveItems } from "@shepherdjerred/finance/server/split-items.ts";
 import type { WalletFeedEvent } from "@shepherdjerred/finance/server/types.ts";
 import { followMerge } from "./account-links.ts";
@@ -13,7 +19,7 @@ import { resolveCategoryId } from "./categories.ts";
 import { recordPush } from "./connections.ts";
 import { ledgerDay } from "./date.ts";
 import { refreshEstimatedBalance } from "./estimates.ts";
-import { ingestTransaction } from "./ingest.ts";
+import { ingestTransactions } from "./ingest.ts";
 import { NEW_ACCOUNT_REASON } from "./source-health.ts";
 import { mergeRefs } from "./source-refs.ts";
 
@@ -67,18 +73,38 @@ function walletFeedDate(occurredAt: string, now: Date): string {
   );
 }
 
+/**
+ * Whether somebody has filed it. Flagging it, or a changed amount, sends it
+ * back to Review, but does not take their choice of category away.
+ */
+async function isFiled(
+  tx: FinancePrismaTx,
+  row: PrismaTransactionWithRelations,
+): Promise<boolean> {
+  if (row.reviewedAt !== null) return true;
+  const decision = await tx.auditEvent.findFirst({
+    where: {
+      entityType: "transaction",
+      entityId: row.id,
+      action: { in: ["transaction.set_category", "transaction.approve"] },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return decision !== null;
+}
+
 export async function updateWalletFeedTx(
   tx: FinancePrismaTx,
   existingId: string,
   event: WalletFeedEvent,
   now: Date,
 ): Promise<string> {
-  const rows = await lockTransactions(tx, [existingId]);
+  await recordPush(tx, "walletfeed", now);
+  const rows = await lockTransactionsAndAccounts(tx, [existingId]);
   const row = rows.get(existingId);
   if (row === undefined) throw new Error(`No transaction ${existingId}`);
-  // Once somebody has filed it, the source's idea of a category is old news.
   const categoryId =
-    event.category === undefined || row.reviewedAt !== null
+    event.category === undefined || (await isFiled(tx, row))
       ? undefined
       : await resolveCategoryId(tx, event.category);
   const txDate = new Date(
@@ -86,7 +112,6 @@ export async function updateWalletFeedTx(
   );
   const amountCents = dollarsToCents(event.amount);
 
-  await recordPush(tx, "walletfeed", now);
   const { changes, refs } = await moveItems(tx, row, {
     amountCents,
     date: txDate,
@@ -126,6 +151,7 @@ export async function ingestWalletFeedTx(
 ): Promise<string> {
   const targetAccount = await resolveWalletFeedAccount(tx, event.accountId);
   const connectionId = await recordPush(tx, "walletfeed", now);
+  await lockAccount(tx, targetAccount.id);
   if (targetAccount.connectionId === null) {
     await tx.account.update({
       where: { id: targetAccount.id },
@@ -133,24 +159,27 @@ export async function ingestWalletFeedTx(
     });
   }
   const amountCents = dollarsToCents(event.amount);
-  const row = await ingestTransaction(tx, {
-    source: "walletfeed",
-    sourceId: event.id,
-    accountId: targetAccount.id,
-    date: walletFeedDate(event.occurredAt, now),
-    amountCents,
-    merchantName: event.merchant,
-    originalStatement: null,
-    category: event.category,
-    pending: false,
-    dedupHash,
-    refs: {
-      source: "WalletFeed",
-      walletFeedId: event.id,
-      sourceTruth: true,
-      confidence: 0.96,
+  const [row] = await ingestTransactions(tx, [
+    {
+      source: "walletfeed",
+      sourceId: event.id,
+      accountId: targetAccount.id,
+      date: walletFeedDate(event.occurredAt, now),
+      amountCents,
+      merchantName: event.merchant,
+      originalStatement: null,
+      category: event.category,
+      pending: false,
+      dedupHash,
+      refs: {
+        source: "WalletFeed",
+        walletFeedId: event.id,
+        sourceTruth: true,
+        confidence: 0.96,
+      },
     },
-  });
+  ]);
+  if (row === undefined) throw new Error("The push was not recorded");
   if (row.matched.length === 1 && event.isUpdate === true) {
     return updateWalletFeedTx(tx, row.id, event, now);
   }

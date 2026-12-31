@@ -186,7 +186,8 @@ with any other.
 When a source moves a split purchase to another day, its items move too. When it
 changes the amount and the items no longer add up, the whole purchase counts
 again and waits in Review, with the old items in its note
-(`src/server/split-items.ts`). Grooming and bulk accepting leave it alone.
+(`src/server/split-items.ts`). An update never replaces a category somebody has
+filed or approved, even after they flag the purchase. Grooming and bulk accepting leave it alone.
 
 ## Where balances come from
 
@@ -268,6 +269,8 @@ as rules. Emails are kept in `finance_email_refs`.
 
 Every writer that decides from a row's state locks the row first and reads it
 again (`src/server/row-lock.ts`), so two of them cannot overwrite each other.
+They all lock in one order, accounts before purchases and each by id, so they
+cannot block each other either.
 
 The page offers an undo for up to a minute. It restores only rows that are still
 as the edit left them; anything a person or a sync changed since stays. The server keeps the last 100 changes

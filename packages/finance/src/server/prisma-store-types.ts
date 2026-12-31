@@ -315,6 +315,7 @@ export type FinancePrismaTx = DocumentDelegates & {
       readonly where: {
         readonly entityType: string;
         readonly entityId: string;
+        readonly action?: { readonly in: string[] };
       };
       readonly orderBy: { readonly createdAt: "desc" };
     }) => Promise<PrismaAuditEvent | null>;

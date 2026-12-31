@@ -15,7 +15,10 @@ import {
   type FinancePrismaTx,
   type PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
-import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
+import {
+  lockTransactions,
+  lockTransactionsAndAccounts,
+} from "@shepherdjerred/finance/server/row-lock.ts";
 import type { TransactionSplit } from "@shepherdjerred/finance/server/types.ts";
 import { TRPCError } from "@trpc/server";
 import { isUsual, loadQueue } from "./suggestions.ts";
@@ -62,8 +65,9 @@ const NOTHING_CHANGED: EditResult = { ids: [], undoId: null };
 async function requireRow(
   tx: FinancePrismaTx,
   id: string,
+  lock = lockTransactions,
 ): Promise<PrismaTransactionWithRelations> {
-  const rows = await lockTransactions(tx, [id]);
+  const rows = await lock(tx, [id]);
   const row = rows.get(id);
   if (row === undefined) {
     throw new TRPCError({
@@ -271,9 +275,10 @@ export function createTransactionEdits(
       tx: FinancePrismaTx,
       row: PrismaTransactionWithRelations,
     ) => Promise<void>,
+    lock = lockTransactions,
   ): Promise<EditResult> {
     return edit(async (tx) => {
-      const row = await requireRow(tx, id);
+      const row = await requireRow(tx, id, lock);
       await change(tx, row);
       return [row];
     });
@@ -315,13 +320,18 @@ export function createTransactionEdits(
       }),
 
     setHidden: ({ id, hidden }) =>
-      editRow(id, async (tx, row) => {
-        await hideRow(tx, row, hidden, clock());
-        await audit(tx, hidden ? "hide" : "unhide", id, {
-          before: { isHidden: row.isHidden },
-          after: { isHidden: hidden },
-        });
-      }),
+      editRow(
+        id,
+        async (tx, row) => {
+          await hideRow(tx, row, hidden, clock());
+          await audit(tx, hidden ? "hide" : "unhide", id, {
+            before: { isHidden: row.isHidden },
+            after: { isHidden: hidden },
+          });
+          // Hiding a purchase changes an estimated balance.
+        },
+        lockTransactionsAndAccounts,
+      ),
 
     setFlagged: ({ id, flagged }) =>
       editRow(id, async (tx, row) => {
@@ -348,13 +358,13 @@ export function createTransactionEdits(
     async saveSplits({ id, splits }) {
       await prisma.$transaction(async (tx) => {
         await replaceSplits(tx, await requireRow(tx, id), splits);
-      });
+      }, BATCH_TRANSACTION);
     },
 
     async undo(undoId) {
       const entry = undoLog.lookup(undoId);
       const ids = await prisma.$transaction(async (tx) => {
-        const rows = await lockTransactions(
+        const rows = await lockTransactionsAndAccounts(
           tx,
           entry.rows.map(({ before }) => before.id),
         );

@@ -5,6 +5,7 @@ import type {
 import type {
   ConnectorSyncResult,
   NormalizedAccount,
+  NormalizedTransaction,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import {
   isAssetAccountType,
@@ -16,9 +17,12 @@ import { markCardPayments } from "./ledger/card-payments.ts";
 import { recordSync } from "./ledger/connections.ts";
 import { ledgerDay } from "./ledger/date.ts";
 import { ESTIMATED_SOURCE } from "./ledger/estimates.ts";
-import { ingestTransaction } from "./ledger/ingest.ts";
+import {
+  type IncomingTransaction,
+  ingestTransactions,
+} from "./ledger/ingest.ts";
 import { NEW_ACCOUNT_REASON, type SourceId } from "./ledger/source-health.ts";
-import { lockAccount } from "./row-lock.ts";
+import { lockAccount, lockAccounts } from "./row-lock.ts";
 import { asJsonRecord } from "./prisma-store-mappers.ts";
 import {
   BATCH_TRANSACTION,
@@ -171,6 +175,37 @@ async function syncAccount(
   return existing.id;
 }
 
+/** Nothing for an account that is not counted. */
+function toIncoming(
+  source: SourceId,
+  item: NormalizedTransaction,
+  accountIds: ReadonlyMap<string, string | null>,
+): IncomingTransaction[] {
+  const accountId = accountIds.get(item.accountExternalId);
+  if (accountId === undefined) {
+    throw new Error(
+      `${source} sent a transaction for an account it did not list`,
+    );
+  }
+  if (accountId === null) return [];
+  return [
+    {
+      source,
+      sourceId: item.externalId,
+      accountId,
+      date: item.postedDate,
+      purchaseDate: item.authorizedDate,
+      amountCents: BigInt(item.amountCents),
+      merchantName: item.merchantName,
+      originalStatement: item.statementDescription,
+      category: item.category,
+      pending: item.pending,
+      dedupHash: item.dedupHash,
+      refs: { source, adapterKey: item.adapterKey },
+    },
+  ];
+}
+
 export async function ingestConnectorSyncResultOp(
   prisma: FinancePrismaClient,
   source: SourceId,
@@ -179,8 +214,15 @@ export async function ingestConnectorSyncResultOp(
 ): Promise<ConnectorIngestSummary> {
   const syncedAt = new Date(result.syncedAt);
 
-  return prisma.$transaction(async (tx) => {
+  const summary = await prisma.$transaction(async (tx) => {
     const connectionIds = await recordSync(tx, source, result, syncedAt);
+    const found = await Promise.all(
+      result.accounts.map((acc) => findSyncedAccount(tx, acc)),
+    );
+    await lockAccounts(
+      tx,
+      found.flatMap((account) => (account === null ? [] : [account.id])),
+    );
     const accountIds = new Map<string, string | null>();
     for (const acc of result.accounts) {
       const connectionId = connectionIds.get(acc.institutionName) ?? null;
@@ -189,42 +231,26 @@ export async function ingestConnectorSyncResultOp(
         await syncAccount(tx, acc, { source, connectionId, syncedAt }),
       );
     }
-
-    let transactionsIngested = 0;
-    for (const item of result.transactions) {
-      const accountId = accountIds.get(item.accountExternalId);
-      if (accountId === undefined) {
-        throw new Error(
-          `${source} sent a transaction for an account it did not list`,
-        );
-      }
-      if (accountId === null) continue;
-      const outcome = await ingestTransaction(tx, {
-        source,
-        sourceId: item.externalId,
-        accountId,
-        date: item.postedDate,
-        purchaseDate: item.authorizedDate,
-        amountCents: BigInt(item.amountCents),
-        merchantName: item.merchantName,
-        originalStatement: item.statementDescription,
-        category: item.category,
-        pending: item.pending,
-        dedupHash: item.dedupHash,
-        refs: { source, adapterKey: item.adapterKey },
-      });
-      if (outcome.created) transactionsIngested += 1;
-    }
-    await markCardPayments(tx, ledgerDay(now));
-
+    const outcomes = await ingestTransactions(
+      tx,
+      result.transactions.flatMap((item) =>
+        toIncoming(source, item, accountIds),
+      ),
+    );
     return {
-      transactionsIngested,
+      transactionsIngested: outcomes.filter((row) => row.created).length,
       balancesUpdated: new Set(
         [...accountIds.values()].filter((id) => id !== null),
       ).size,
       syncedAt: syncedAt.toISOString(),
     };
   }, BATCH_TRANSACTION);
+  // By itself, because it locks purchases of every account.
+  await prisma.$transaction(
+    (tx) => markCardPayments(tx, ledgerDay(now)),
+    BATCH_TRANSACTION,
+  );
+  return summary;
 }
 
 export async function getMailboxCursorOp(

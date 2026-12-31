@@ -234,7 +234,9 @@ export function createFakeFinancePrisma(): {
       findFirst: ({ where }) => {
         const matching = state.audits.filter(
           (a) =>
-            a.entityType === where.entityType && a.entityId === where.entityId,
+            a.entityType === where.entityType &&
+            a.entityId === where.entityId &&
+            where.action?.in.includes(a.action) !== false,
         );
         return Promise.resolve(matching.at(-1) ?? null);
       },

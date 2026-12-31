@@ -1,5 +1,6 @@
 import type { GroomedProposal } from "@shepherdjerred/finance/server/grooming/types.ts";
 import type { FinancePrismaClient } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { sourceIdsOf } from "@shepherdjerred/finance/server/ledger/source-refs.ts";
 import { PrismaFinanceStore } from "@shepherdjerred/finance/server/prisma-store.ts";
 import {
   createTestLedger,
@@ -183,4 +184,72 @@ it("undoes only what nothing else has changed since", async () => {
     countsAs: "transfer",
   });
   expect(await read(untouched)).toMatchObject({ status: "review" });
+});
+
+describe("a source's row", () => {
+  /** Runs `onLock` whenever something waits for a lock. */
+  function locking(l: ReturnType<typeof createTestLedger>, onLock: Locked) {
+    const prisma: FinancePrismaClient = {
+      ...l.prisma,
+      $transaction: (work, options) =>
+        l.prisma.$transaction(
+          (tx) =>
+            work({ ...tx, $queryRaw: (query) => onLock(query.join("?")) }),
+          options,
+        ),
+    };
+    return new PrismaFinanceStore(prisma, { clock: () => LEDGER_NOW });
+  }
+  type Locked = (query: string) => Promise<unknown>;
+  const push = {
+    id: "w1",
+    merchant: "Example Shop",
+    amount: -50,
+    accountId: "Card",
+    occurredAt: "2030-04-05",
+  };
+
+  it("keeps what was saved about a purchase while it waited", async () => {
+    const { l, waiting } = await setup();
+    const id = await waiting();
+    const store = locking(l, async (query) => {
+      if (query.includes('"transactions"')) {
+        await l.prisma.transaction.update({
+          where: { id },
+          data: { externalRefs: { sources: { simplefin: "s1" } } },
+        });
+      }
+    });
+    expect(await store.ingestWalletFeed(push)).toMatchObject({
+      transactionId: id,
+    });
+    const [row] = await l.prisma.transaction.findMany({
+      where: { id: { in: [id] } },
+    });
+    expect(sourceIdsOf(row?.externalRefs)).toEqual({
+      simplefin: "s1",
+      walletfeed: "w1",
+    });
+  });
+
+  it("is locked after its account, whoever changes it", async () => {
+    const { l, waiting } = await setup();
+    const id = await waiting();
+    const locked: string[] = [];
+    const store = locking(l, (query) => {
+      locked.push(query.includes('"accounts"') ? "account" : "purchase");
+      return Promise.resolve();
+    });
+    const changes: [string, () => Promise<unknown>][] = [
+      ["push", () => store.ingestWalletFeed(push)],
+      ["update", () => store.ingestWalletFeed({ ...push, isUpdate: true })],
+      ["hide", () => store.edits.setHidden({ id, hidden: true })],
+    ];
+    for (const [name, change] of changes) {
+      locked.length = 0;
+      await change();
+      const first = locked.indexOf("purchase");
+      expect([name, first > 0, locked[0]]).toEqual([name, true, "account"]);
+    }
+  });
 });

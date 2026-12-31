@@ -419,6 +419,39 @@ describe("an update to a split purchase", () => {
   });
 });
 
+describe("a category somebody chose", () => {
+  it("outlives an update, also after they flag the purchase", async () => {
+    const { store, account, purchase } = setup();
+    await account("Example Card", "credit_card");
+    const { transactionId: id } = await purchase("w1", -50, "2030-04-19");
+    const update = (category: string) =>
+      store.ingestWalletFeed({
+        id: "w1",
+        merchant: "Example Shop",
+        amount: -50,
+        category,
+        accountId: "Example Card",
+        occurredAt: "2030-04-19",
+        isUpdate: true,
+      });
+    // Until then, the source may correct itself.
+    await update("Groceries");
+    await update("Pets");
+    expect(await store.transactions.get(id)).toMatchObject({
+      category: "Pets",
+    });
+    await store.edits.setCategory({ id, category: "Groceries" });
+    await update("Pets");
+    await store.edits.setFlagged({ id, flagged: true });
+    await store.edits.setFlagged({ id, flagged: false });
+    await update("Pets");
+    expect(await store.transactions.get(id)).toMatchObject({
+      category: "Groceries",
+      status: "review",
+    });
+  });
+});
+
 describe("a balance typed in", () => {
   const typed = { account: 500_000n, netWorth: 5000, chart: 5000 };
 
