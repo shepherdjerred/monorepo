@@ -21,11 +21,21 @@ function readSource(file: string) {
   return Bun.file(path.join(REPOSITORY_ROOT, file)).text();
 }
 
+// The deployed reader still consumes the old pins during the first PR of
+// an image removal. Once both readers drop a pin it must leave the catalog.
+function readerConsumers(head: string, deployed: string | undefined) {
+  return new Set([
+    ...extractCatalogImageNames(head),
+    ...(deployed === undefined ? [] : extractCatalogImageNames(deployed)),
+  ]);
+}
+
 // The generated map contains every entry, including unused ones. Count
 // authored references and the other places that consume upstream images.
 async function managedImageConsumers(): Promise<Set<string>> {
-  const consumers = new Set(
-    extractCatalogImageNames(await readSource(IMAGES_SOURCE_PATH)),
+  const consumers = readerConsumers(
+    await readSource(IMAGES_SOURCE_PATH),
+    readGitBlob(resolveDefaultBaseRef(), IMAGES_SOURCE_PATH),
   );
   const source = "packages/homelab/src/cdk8s/src";
   const files = [
@@ -104,6 +114,22 @@ export type CatalogImageName = (typeof CATALOG_IMAGE_NAMES)[number];
 `;
 
 describe("extractCatalogImageNames", () => {
+  test("counts a retiring pin only while the base reader still needs it", () => {
+    const migrating = readerConsumers(
+      CONST_ARRAY_IMAGES_SOURCE,
+      LEGACY_IMAGES_SOURCE,
+    );
+    expect(migrating.has("minio/mc")).toBe(true);
+    expect(migrating.has("new/scanner")).toBe(true);
+    expect(migrating.has("unused/image")).toBe(false);
+
+    for (const base of [CONST_ARRAY_IMAGES_SOURCE, undefined]) {
+      const retired = readerConsumers(CONST_ARRAY_IMAGES_SOURCE, base);
+      expect(retired.has("minio/mc")).toBe(false);
+      expect(retired.has("new/scanner")).toBe(true);
+    }
+  });
+
   test("extracts names from both legacy union/reference and CATALOG_IMAGE_NAMES forms", () => {
     expect(extractCatalogImageNames(LEGACY_IMAGES_SOURCE)).toEqual([
       "aquasec/trivy",
