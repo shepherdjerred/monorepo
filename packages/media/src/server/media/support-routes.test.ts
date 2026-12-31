@@ -131,6 +131,18 @@ test("Support history and capability derive from the session and stay disabled i
     "status",
     404,
   );
+  const retiredReport = await unconfigured.request(
+    `${origin}/api/v1/media/media-1/issues`,
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        category: "subtitles",
+        description: "Captions are delayed.",
+      }),
+    },
+  );
+  expect(retiredReport.status).toBe(404);
   const unconfiguredProfile = await unconfigured.request(
     `${origin}/api/v1/me`,
     {
