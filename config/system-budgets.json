@@ -998,11 +998,11 @@
     "packages/toolkit": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 111614,
+        "sourceLines": 111637,
         "modules": 541,
         "transitivePairs": 8140,
         "edgesPerModule": 2.91,
-        "exports": 2915,
+        "exports": 2917,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 27
