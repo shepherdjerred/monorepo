@@ -233,30 +233,28 @@ export function parseRenovateLookupInventory(
   rawConfig: unknown,
   now: Date,
   evidence: {
+    baseSha?: string;
     resolveInstalledVersion?: InstalledVersionResolver;
     sourceLookups?: readonly RenovateSourceLookup[];
   } = {},
 ): LookupInventory {
   const report = ReportSchema.parse(raw);
-  const repository = Object.values(report.repositories);
-  const problems = [report, ...repository].flatMap(
+  const repositories = Object.values(report.repositories);
+  const problems = [report, ...repositories].flatMap(
     (item) => item.problems ?? [],
   );
-  const lookup = repository[0];
-  if (
-    lookup === undefined ||
-    repository.length !== 1 ||
-    Object.keys(lookup.packageFiles).length === 0
-  ) {
-    throw new MissingInventoryError(problems);
-  }
+  const lookup = repositories[0];
+  const { baseSha } = evidence;
+  const missingInventory = () =>
+    new MissingInventoryError({ baseSha, repositories, problems });
+  if (lookup === undefined || repositories.length !== 1)
+    throw missingInventory();
   const config = AgeConfigSchema.parse(rawConfig);
   const reported = lookupDeclarations(
     lookup.packageFiles,
     evidence.resolveInstalledVersion,
   );
-  if (reported.length === 0)
-    throw new Error("Renovate returned an empty dependency inventory.");
+  if (reported.length === 0) throw missingInventory();
   const declarations = applySourceLookups(
     reported,
     evidence.sourceLookups ?? [],

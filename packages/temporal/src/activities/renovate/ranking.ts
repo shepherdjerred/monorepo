@@ -273,7 +273,7 @@ async function collectRenovateRanking(input: {
     locked.report,
     config,
     scannedAt,
-    { resolveInstalledVersion, sourceLookups },
+    { baseSha, resolveInstalledVersion, sourceLookups },
   );
   const warnings = [
     ...inventory.warnings,

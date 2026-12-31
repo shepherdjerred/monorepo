@@ -105,12 +105,33 @@ export type RenovateRankingSnapshot = z.infer<
   typeof RenovateRankingSnapshotSchema
 >;
 
+export const RenovateInventoryStatusSchema = z.literal([
+  401, 403, 404, 408, 429, 500, 502, 503, 504,
+]);
+
+export const RenovateInventoryFailureSchema = z.object({
+  kind: z.enum([
+    "no-repository",
+    "multiple-repositories",
+    "no-package-files",
+    "no-dependencies",
+  ]),
+  repositoryCount: z.int().nonnegative(),
+  packageFileCount: z.int().nonnegative(),
+  problemCount: z.int().nonnegative(),
+  httpStatuses: z.array(RenovateInventoryStatusSchema),
+});
+export type RenovateInventoryFailure = z.infer<
+  typeof RenovateInventoryFailureSchema
+>;
+
 export const RenovateScanAttemptSchema = z.object({
   startedAt: z.iso.datetime(),
   finishedAt: z.iso.datetime(),
   status: z.enum(["succeeded", "failed"]),
   baseSha: CommitShaSchema.optional(),
   reason: z.string().optional(),
+  inventoryFailure: RenovateInventoryFailureSchema.optional(),
 });
 export type RenovateScanAttempt = z.infer<typeof RenovateScanAttemptSchema>;
 
