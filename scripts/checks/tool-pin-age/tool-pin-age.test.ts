@@ -2,13 +2,13 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
   ageViolations,
-  catalogRenovateViolations,
   parseExtraPins,
   parsePins,
   parseRecords,
   startingListGrowth,
   type PinRecord,
 } from "./judge.ts";
+import { catalogRenovateViolations } from "./renovate-policy.ts";
 import { lookupPinRelease, releaseFrom, updateRecords } from "./update.ts";
 
 const NOW = new Date("2026-12-24T12:00:00.000Z");

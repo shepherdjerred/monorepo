@@ -20,7 +20,6 @@ import { run } from "../../lib/run.ts";
 import { resolveChangeBase, textAt } from "../../tools/change-scope.ts";
 import {
   ageViolations,
-  catalogRenovateViolations,
   parseExtraPins,
   parsePins,
   parseRecords,
@@ -28,6 +27,7 @@ import {
   RECORDS_FILE,
   startingListGrowth,
 } from "./judge.ts";
+import { catalogRenovateViolations } from "./renovate-policy.ts";
 import {
   lookupPinRelease,
   releaseFrom,
