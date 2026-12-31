@@ -1,7 +1,4 @@
-import type {
-  CachedLeaderboard,
-  CompetitionWithCriteria,
-} from "@scout-for-lol/data/index.ts";
+import type { CompetitionWithCriteria } from "@scout-for-lol/data/index.ts";
 import { parseCompetition } from "@scout-for-lol/data/index.ts";
 import {
   unscopedPrisma,
@@ -9,10 +6,9 @@ import {
 } from "#src/database/tenancy/unscoped.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { createSnapshotsForAllParticipants } from "#src/league/competition/snapshots.ts";
-import { playersWithoutRecordedRank } from "#src/league/competition/snapshot-store.ts";
-import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
-import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
-import { z } from "zod";
+import { calculateStandings } from "#src/league/competition/leaderboard.ts";
+import { cachedStandings } from "#src/league/competition/leaderboard-types.ts";
+import { finalLeaderboardMessage } from "#src/league/tasks/competition/final-leaderboard-message.ts";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
 import type { RankLookup } from "#src/league/competition/current-ranks.ts";
@@ -25,8 +21,6 @@ import {
 import { queueCompetitionLifecycle } from "#src/league/tasks/competition/durable-announcements.ts";
 
 const logger = createLogger("competition-lifecycle");
-
-type UnrecordedPlayer = NonNullable<CachedLeaderboard["unrecorded"]>[number];
 
 type LifecycleDependencies = {
   lookUp?: RankLookup;
@@ -54,112 +48,6 @@ Ask a server admin to add you if you are not in yet — Scout has no
 self-service join.
 
 Good luck! 🍀`;
-}
-
-/**
- * Format a leaderboard entry for display
- */
-function formatLeaderboardEntry(entry: RankedLeaderboardEntry): string {
-  let rankEmoji: string;
-  switch (entry.rank) {
-    case 1:
-      rankEmoji = "🥇";
-      break;
-    case 2:
-      rankEmoji = "🥈";
-      break;
-    case 3:
-      rankEmoji = "🥉";
-      break;
-    default:
-      rankEmoji = `${entry.rank.toString()}.`;
-      break;
-  }
-
-  let scoreDisplay: string;
-
-  const NumberScoreSchema = z.number();
-  const RankScoreSchema = z.object({
-    tier: z.string(),
-    division: z.number(),
-    lp: z.number(),
-  });
-  const ScoreSchema = z.union([NumberScoreSchema, RankScoreSchema]);
-
-  const scoreValidation = ScoreSchema.safeParse(entry.score);
-
-  if (!scoreValidation.success) {
-    throw new Error(
-      `Invalid score type in leaderboard entry: ${JSON.stringify(entry.score)}`,
-    );
-  }
-
-  const numberScoreResult = NumberScoreSchema.safeParse(scoreValidation.data);
-  if (numberScoreResult.success) {
-    scoreDisplay = numberScoreResult.data.toString();
-  } else {
-    // It's a Rank object
-    const rankScore = RankScoreSchema.parse(scoreValidation.data);
-    scoreDisplay = `${rankScore.tier} ${rankScore.division.toString()} ${rankScore.lp.toString()} LP`;
-  }
-
-  const playerName =
-    entry.metadata?.["participantStatus"] === "LEFT"
-      ? `${entry.playerName} (left)`
-      : entry.playerName;
-
-  const resetNote = z.string().safeParse(entry.metadata?.["resetNote"]);
-  return `${rankEmoji} **${playerName}** - ${scoreDisplay}${resetNote.success ? ` · ${resetNote.data}` : ""}`;
-}
-
-/**
- * Post final leaderboard to the competition's channel
- */
-function finalLeaderboardMessage(
-  competition: CompetitionWithCriteria,
-  leaderboard: RankedLeaderboardEntry[],
-  {
-    resetDay,
-    unrecorded,
-  }: { resetDay: string | undefined; unrecorded: readonly UnrecordedPlayer[] },
-): string {
-  // Take top 10 entries
-  const topEntries = leaderboard.slice(0, 10);
-
-  let message = `🏆 **Competition Ended!**
-
-**${competition.title}**
-${
-  resetDay === undefined
-    ? ""
-    : `
-Riot reset ranks on ${resetDay}, so this climb ended early. These are the standings from just before the reset.
-`
-}
-**Final Leaderboard:**
-`;
-
-  if (topEntries.length === 0 && unrecorded.length === 0) {
-    message += "\nNo participants completed the competition.";
-  } else {
-    message +=
-      "\n" +
-      topEntries.map((entry) => formatLeaderboardEntry(entry)).join("\n");
-
-    if (leaderboard.length > 10) {
-      message += `\n\n_...and ${(leaderboard.length - 10).toString()} more participants_`;
-    }
-  }
-
-  if (unrecorded.length > 0) {
-    const names = unrecorded
-      .slice(0, 10)
-      .map(({ playerName }) => `• **${playerName}** - No rank recorded`);
-    message += `\n${names.join("\n")}`;
-  }
-
-  message += `\n\nThank you for participating! 🎉`;
-  return message;
 }
 
 // ============================================================================
@@ -317,32 +205,25 @@ export async function handleCompetitionEnds(
 
       // Calculate and queue final leaderboard. A climb a reset stopped is over
       // as of its last server's close, whatever end was planned.
-      const leaderboard = await calculateLeaderboard(
+      const standings = await calculateStandings(
         prismaClient,
         reset === undefined
           ? competition
           : { ...competition, endDate: reset.closesBy },
         dependencies.lookUp,
       );
-      const unrecorded = await playersWithoutRecordedRank(
-        prismaClient,
-        competition.id,
-      );
       // What anything asking about the finished competition reads from now on.
-      await (dependencies.saveStandings ?? saveCachedLeaderboard)({
-        version: "v1",
-        competitionId: competition.id,
-        calculatedAt: now.toISOString(),
-        entries: leaderboard,
-        ...(unrecorded.length === 0 ? {} : { unrecorded }),
-      });
+      await (dependencies.saveStandings ?? saveCachedLeaderboard)(
+        cachedStandings(competition.id, standings, now),
+      );
       await queueCompetitionLifecycle(prismaClient, {
         competition,
         phase: "end",
-        message: finalLeaderboardMessage(competition, leaderboard, {
-          resetDay: reset?.resetDay,
-          unrecorded,
-        }),
+        message: finalLeaderboardMessage(
+          competition,
+          standings,
+          reset?.resetDay,
+        ),
         now,
         endedEarlyAt: reset?.closesBy,
       });

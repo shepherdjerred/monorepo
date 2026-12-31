@@ -16,7 +16,7 @@ export type StandingsEntry = {
   metadata?: Record<string, unknown>;
 };
 
-/** Someone whose rank at the end nobody knows, so they have no place. */
+/** Someone in a rank competition who has no rank, so no place. */
 export type UnrecordedPlayer = { playerId: number; playerName: string };
 
 /** A player's name, and why their climb stopped before everyone else's. */
@@ -47,6 +47,8 @@ export function formatScore(score: unknown): string {
 export function StandingsTable(props: {
   entries: StandingsEntry[];
   unrecorded?: UnrecordedPlayer[];
+  /** Whether a player without a rank can still get one. */
+  running?: boolean;
   scoreFormatter?: (entry: StandingsEntry) => string;
 }) {
   return (
@@ -73,7 +75,7 @@ export function StandingsTable(props: {
             <TableCell />
             <TableCell className="font-medium">{playerName}</TableCell>
             <TableCell className="text-scout-subtle">
-              No rank recorded
+              {props.running === true ? "No rank yet" : "No rank recorded"}
             </TableCell>
           </TableRow>
         ))}

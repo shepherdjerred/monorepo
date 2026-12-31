@@ -22,7 +22,7 @@ const io = vi.hoisted(() => ({
   })),
 }));
 vi.mock("#src/league/competition/leaderboard.ts", () => ({
-  calculateLeaderboard: vi.fn(async () => []),
+  calculateStandings: vi.fn(async () => ({ entries: [], unrecorded: [] })),
 }));
 vi.mock(
   "#src/database/competition/participants.ts",

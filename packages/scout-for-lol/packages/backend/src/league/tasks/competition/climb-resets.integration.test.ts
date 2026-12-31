@@ -346,7 +346,10 @@ describe("a climb between North American players alone", () => {
     await check("2027-02-01T00:05Z");
     // Up 120 LP since being placed; the other one never was.
     expect(saved).toMatchObject([
-      { entries: [{ playerName: "Active", score: 120 }] },
+      {
+        entries: [{ playerName: "Active", score: 120 }],
+        unrecorded: [{ playerName: "Waiting" }],
+      },
     ]);
   });
 
@@ -386,7 +389,7 @@ describe("ranks Scout must not score a climb on", () => {
     expect(saved).toMatchObject([{ entries: [{ score: 30 }] }]);
     expect(saved[0]?.entries).toHaveLength(1);
     const [post] = await finalPosts();
-    expect(post).not.toContain("Oceania");
+    expect(post).toContain("**Oceania** - No rank recorded");
   });
 
   test.each([

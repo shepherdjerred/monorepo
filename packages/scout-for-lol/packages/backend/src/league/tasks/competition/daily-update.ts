@@ -5,8 +5,8 @@ import {
 import { prisma } from "#src/database/index.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { getActiveCompetitions } from "#src/database/competition/queries.ts";
-import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
-import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
+import { calculateStandings } from "#src/league/competition/leaderboard.ts";
+import type { Standings } from "#src/league/competition/leaderboard-types.ts";
 import { generateLeaderboardEmbed } from "#src/discord/embeds/competition.ts";
 import {
   send as sendChannelMessage,
@@ -30,10 +30,10 @@ export async function prepareDurableCompetitionUpdate(
   calculatedAt: Date,
 ) {
   await backfillStartSnapshots(competition);
-  const leaderboard = await calculateLeaderboard(prisma, competition);
+  const standings = await calculateStandings(prisma, competition);
   const { rendered } = await cacheLeaderboardArtifacts({
     competition,
-    entries: leaderboard,
+    standings,
     calculatedAt,
     requireCache: true,
   });
@@ -49,7 +49,7 @@ export async function prepareDurableCompetitionUpdate(
   return {
     message: {
       content: `📊 **Daily Leaderboard Update** - ${competition.title}`,
-      embeds: [generateLeaderboardEmbed(competition, leaderboard)],
+      embeds: [generateLeaderboardEmbed(competition, standings)],
     },
     artifacts,
   };
@@ -215,9 +215,9 @@ async function backfillStartSnapshots(
  */
 async function calculateLeaderboardSafely(
   competition: CompetitionWithCriteria,
-): Promise<RankedLeaderboardEntry[] | null> {
+): Promise<Standings | null> {
   try {
-    return await calculateLeaderboard(prisma, competition);
+    return await calculateStandings(prisma, competition);
   } catch (error) {
     const errorMessage = String(error);
     const isMissingSnapshot =
@@ -265,8 +265,8 @@ async function postLeaderboardUpdate(
     // MOST_RANK_CLIMB-specific: late-ranked participants get their START snapshot now.
     await backfillStartSnapshots(competition);
 
-    const leaderboard = await calculateLeaderboardSafely(competition);
-    if (!leaderboard) {
+    const standings = await calculateLeaderboardSafely(competition);
+    if (!standings) {
       return { success: false };
     }
 
@@ -274,11 +274,11 @@ async function postLeaderboardUpdate(
     // Discord post) and reuse the rendered chart as the message attachment.
     const { chartAttachment } = await cacheLeaderboardArtifacts({
       competition,
-      entries: leaderboard,
+      standings,
       calculatedAt: new Date(),
     });
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = generateLeaderboardEmbed(competition, standings);
 
     logNotification("DAILY_LEADERBOARD", "daily-update:postLeaderboardUpdate", {
       competitionId: competition.id,

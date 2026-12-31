@@ -2,6 +2,7 @@ import type {
   CompetitionWithCriteria,
   HighestRankCriteria,
   MostRankClimbCriteria,
+  PlayerId,
   Rank,
   RankedQueueType,
   Ranks,
@@ -15,7 +16,11 @@ import {
   setRankForQueue,
 } from "@scout-for-lol/data/index.ts";
 import { assignRanks } from "#src/league/competition/leaderboard-ranking.ts";
-import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
+import type {
+  RankedLeaderboardEntry,
+  Standings,
+  UnrankedPlayers,
+} from "#src/league/competition/leaderboard-types.ts";
 import { sortBy } from "remeda";
 import { match } from "ts-pattern";
 import { z } from "zod";
@@ -27,6 +32,7 @@ import type {
 } from "#src/league/competition/processors/types.ts";
 import {
   processRankCriteria,
+  type RankCompetitionCriteria,
   type SnapshotData,
 } from "#src/league/competition/processors/index.ts";
 import {
@@ -78,6 +84,33 @@ type RankStandingsInput = {
   lookUp: RankLookup;
 };
 
+/** What a rank competition is scored on. */
+type RankData = {
+  snapshots: SnapshotData;
+  /** Players who may well have a rank, but Riot did not give it just now. */
+  unanswered: ReadonlySet<PlayerId>;
+};
+
+/**
+ * A rank competition's entries, and the players who have no rank to score. One
+ * Riot did not answer for is in neither: they are not without a rank.
+ */
+function rankStandings(
+  criteria: RankCompetitionCriteria,
+  players: PlayerWithAccounts[],
+  { snapshots, unanswered }: RankData,
+): { entries: LeaderboardEntry[]; unrecorded: UnrankedPlayers } {
+  const entries = processRankCriteria(criteria, players, snapshots);
+  const scored = new Set(entries.map(({ playerId }) => playerId));
+  const unrecorded = players
+    .filter(
+      ({ id, participantStatus }) =>
+        !scored.has(id) && !unanswered.has(id) && participantStatus !== "LEFT",
+    )
+    .map(({ id, alias }) => ({ playerId: id, playerName: alias }));
+  return { entries, unrecorded };
+}
+
 /**
  * Each player's starting and closing ranks for a climb. A finished climb reads
  * both from its snapshots; until then the closing rank is Riot's answer now,
@@ -85,7 +118,7 @@ type RankStandingsInput = {
  */
 async function climbSnapshots(
   input: RankStandingsInput & { criteria: MostRankClimbCriteria },
-): Promise<SnapshotData> {
+): Promise<RankData> {
   const { prisma, competition, criteria, players, status, lookUp } = input;
   const { startDate, endDate } = competition;
   if (startDate === null || endDate === null) {
@@ -145,7 +178,29 @@ async function climbSnapshots(
       if (end !== undefined) endSnapshots[player.id] = end;
     }),
   );
-  return { startSnapshots, endSnapshots, currentRanks: {} };
+  // Someone with a starting rank has one now too, whatever Riot answered.
+  const ranked = status === "ENDED" ? [] : players;
+  return {
+    snapshots: { startSnapshots, endSnapshots, currentRanks: {} },
+    unanswered: new Set(
+      ranked.flatMap(({ id }) =>
+        startSnapshots[id] === undefined ? [] : [id],
+      ),
+    ),
+  };
+}
+
+/** Riot's answer now for the accounts a competition already counts. */
+async function ranksOnLadder(
+  lookUp: RankLookup,
+  startDate: Date | null,
+  { id, accounts }: PlayerWithAccounts,
+): Promise<CurrentRanks | undefined> {
+  if (startDate === null) return undefined;
+  return await lookUp({
+    id,
+    accounts: accountsOnLadder(startDate, accounts, new Date()),
+  });
 }
 
 /**
@@ -155,23 +210,17 @@ async function climbSnapshots(
  */
 async function highestRankSnapshots(
   input: RankStandingsInput & { criteria: HighestRankCriteria },
-): Promise<SnapshotData> {
+): Promise<RankData> {
   const { prisma, competition, criteria, players, status, lookUp } = input;
   const currentRanks: SnapshotData["currentRanks"] = {};
+  const unanswered = new Set<PlayerId>();
   await Promise.all(
     players.map(async (player) => {
       const { startDate } = competition;
       const endDate = status === "ACTIVE" ? new Date() : competition.endDate;
       const current =
-        status === "ACTIVE" && startDate !== null
-          ? await lookUp({
-              id: player.id,
-              accounts: accountsOnLadder(
-                startDate,
-                player.accounts,
-                new Date(),
-              ),
-            })
+        status === "ACTIVE"
+          ? await ranksOnLadder(lookUp, startDate, player)
           : undefined;
       const endSnapshot =
         status === "ENDED"
@@ -212,17 +261,31 @@ async function highestRankSnapshots(
         }
       }
       if (hasAnyRank(selected)) currentRanks[player.id] = selected;
+      else if (current?.complete === false) unanswered.add(player.id);
     }),
   );
-  return { startSnapshots: {}, endSnapshots: {}, currentRanks };
+  return {
+    snapshots: { startSnapshots: {}, endSnapshots: {}, currentRanks },
+    unanswered,
+  };
 }
 
 // ============================================================================
 // Main Leaderboard Calculation
 // ============================================================================
 
+/** The ranked entries of {@link calculateStandings}, without the others. */
+export async function calculateLeaderboard(
+  prisma: ExtendedPrismaClient,
+  competition: CompetitionWithCriteria,
+  lookUp?: RankLookup,
+): Promise<RankedLeaderboardEntry[]> {
+  const { entries } = await calculateStandings(prisma, competition, lookUp);
+  return entries;
+}
+
 /**
- * Calculate leaderboard for a competition
+ * Calculate the standings of a competition
  *
  * Orchestrates the entire pipeline:
  * 1. Validate competition status
@@ -234,14 +297,14 @@ async function highestRankSnapshots(
  * @param prisma Prisma client instance
  * @param competition Competition with parsed criteria
  * @param lookUp How to ask Riot where a player stands now
- * @returns Sorted and ranked leaderboard entries
+ * @returns Sorted and ranked entries, and the players with no rank to score
  * @throws Error if competition is in DRAFT status
  */
-export async function calculateLeaderboard(
+export async function calculateStandings(
   prisma: ExtendedPrismaClient,
   competition: CompetitionWithCriteria,
   lookUp: RankLookup = lookUpCurrentRanks,
-): Promise<RankedLeaderboardEntry[]> {
+): Promise<Standings> {
   const status = getCompetitionStatus(competition);
 
   logger.info(
@@ -272,7 +335,7 @@ export async function calculateLeaderboard(
 
   if (participants.length === 0) {
     logger.info("[Leaderboard] No participants found");
-    return [];
+    return { entries: [], unrecorded: [] };
   }
 
   // Map to PlayerWithAccounts type
@@ -293,16 +356,16 @@ export async function calculateLeaderboard(
   logger.info(`[Leaderboard] Found ${players.length.toString()} participants`);
 
   const standings = { prisma, competition, players, status, lookUp };
-  const entries = await match(competition.criteria)
+  const { entries, unrecorded } = await match(competition.criteria)
     .with({ type: "HIGHEST_RANK" }, async (criteria) =>
-      processRankCriteria(
+      rankStandings(
         criteria,
         players,
         await highestRankSnapshots({ ...standings, criteria }),
       ),
     )
     .with({ type: "MOST_RANK_CLIMB" }, async (criteria) =>
-      processRankCriteria(
+      rankStandings(
         criteria,
         players,
         await climbSnapshots({ ...standings, criteria }),
@@ -313,13 +376,15 @@ export async function calculateLeaderboard(
       { type: "MOST_WINS_PLAYER" },
       { type: "MOST_WINS_CHAMPION" },
       { type: "HIGHEST_WIN_RATE" },
-      async (matchCriteria) =>
-        await calculateMatchLeaderboardEntries(
+      async (matchCriteria) => ({
+        entries: await calculateMatchLeaderboardEntries(
           prisma,
           competition,
           matchCriteria,
           players,
         ),
+        unrecorded: [],
+      }),
     )
     .exhaustive();
 
@@ -376,5 +441,5 @@ export async function calculateLeaderboard(
     `[Leaderboard] ✅ Leaderboard calculated with ${ranked.length.toString()} entries`,
   );
 
-  return ranked;
+  return { entries: ranked, unrecorded };
 }

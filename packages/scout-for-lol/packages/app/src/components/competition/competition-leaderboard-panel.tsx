@@ -1,28 +1,23 @@
-import {
-  type DiscordGuildId,
-  type CompetitionId,
-  type CompetitionStatus,
-  type CompetitionAnalysisPreset,
-  type CompetitionCriteria,
-  type VisualizationSnapshot,
-  QueueTypeSchema,
-  queueTypeToDisplayString,
+import type {
+  DiscordGuildId,
+  CompetitionId,
+  CompetitionStatus,
+  CompetitionAnalysisPreset,
+  CompetitionCriteria,
+  VisualizationSnapshot,
 } from "@scout-for-lol/data";
 import {
-  formatScore,
   type StandingsEntry,
   StandingsTable,
-  type UnrecordedPlayer,
 } from "#src/components/competition/standings-table.tsx";
+import { OfficialStandings } from "#src/components/competition/official-standings.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { analyticsMeta } from "#src/lib/analytics.ts";
 import { competitionAnalysisDateInput } from "#src/lib/competitions/competition-analysis-date.ts";
-import { formatDate } from "#src/lib/format/format.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import { Button } from "@scout-for-lol/design-system/components/button";
-import { ChartImage } from "#src/components/scoutql/chart-image.tsx";
 import { Section } from "#src/components/chrome/section.tsx";
 import {
   Field,
@@ -40,30 +35,6 @@ import {
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
 import { CompetitionAnalysisTimezoneFormSchema } from "#src/lib/form-schemas.ts";
-
-function formatOfficialScore(
-  score: unknown,
-  criteria: CompetitionCriteria,
-  metadata: Record<string, unknown> | undefined,
-): string {
-  const winningQueue = metadata?.["winningQueue"];
-  const parsedQueue = QueueTypeSchema.safeParse(winningQueue);
-  const queueSuffix = parsedQueue.success
-    ? ` · ${queueTypeToDisplayString(parsedQueue.data)}`
-    : "";
-
-  if (criteria.type === "HIGHEST_RANK") {
-    return typeof score === "number" && criteria.aggregation === "SUM"
-      ? `${score.toString()} combined ladder points`
-      : `${formatScore(score)}${queueSuffix}`;
-  }
-  if (typeof score === "number" && criteria.type === "MOST_RANK_CLIMB") {
-    return criteria.aggregation === "SUM"
-      ? `${score.toString()} combined LP`
-      : `${score.toString()} LP${queueSuffix}`;
-  }
-  return formatScore(score);
-}
 
 export function CompetitionLeaderboardPanel(props: {
   guildId: DiscordGuildId;
@@ -177,6 +148,7 @@ export function CompetitionLeaderboardPanel(props: {
         />
         <OfficialStandings
           visible={mode === "official" && preset === "criterion_score"}
+          status={status}
           leaderboard={leaderboard}
           chartSrc={chartSrc}
           criteria={props.criteria}
@@ -376,41 +348,6 @@ function StandingsStatus(props: {
             : ""}
         </p>
       )}
-    </>
-  );
-}
-
-function OfficialStandings(props: {
-  visible: boolean;
-  leaderboard:
-    | {
-        calculatedAt: Date | string;
-        entries: StandingsEntry[];
-        unrecorded?: UnrecordedPlayer[] | undefined;
-      }
-    | null
-    | undefined;
-  chartSrc: string;
-  criteria: CompetitionCriteria;
-}) {
-  const { visible, leaderboard } = props;
-  if (!visible || leaderboard === null || leaderboard === undefined)
-    return null;
-  const { entries, unrecorded = [] } = leaderboard;
-  if (entries.length + unrecorded.length === 0) return null;
-  return (
-    <>
-      <p className="text-xs text-scout-subtle">
-        Updated {formatDate(leaderboard.calculatedAt)}
-      </p>
-      <StandingsTable
-        entries={entries}
-        unrecorded={unrecorded}
-        scoreFormatter={(entry) =>
-          formatOfficialScore(entry.score, props.criteria, entry.metadata)
-        }
-      />
-      <ChartImage src={props.chartSrc} alt="Leaderboard chart" />
     </>
   );
 }

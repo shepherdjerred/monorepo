@@ -8,7 +8,7 @@ import {
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import type { RankLookup } from "#src/league/competition/current-ranks.ts";
-import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
+import { calculateStandings } from "#src/league/competition/leaderboard.ts";
 import { createSnapshotsForAllParticipants } from "#src/league/competition/snapshots.ts";
 import { saveMatchRankHistory } from "#src/league/model/rank-history.ts";
 import {
@@ -30,11 +30,12 @@ const EMERALD = rank("emerald", 2);
 const IRON = rank("iron", 4);
 
 /** What Riot answers now; an account it is not told of fails. */
-const riot = new Map<LeaguePuuid, Rank>();
+const riot = new Map<LeaguePuuid, Rank | "unranked">();
 const lookUp: RankLookup = async ({ accounts }) => {
   const byAccount = accounts.flatMap(({ puuid }) => {
-    const solo = riot.get(puuid);
-    return solo === undefined ? [] : [{ puuid, ranks: { solo } }];
+    const answer = riot.get(puuid);
+    if (answer === undefined) return [];
+    return [{ puuid, ranks: answer === "unranked" ? {} : { solo: answer } }];
   });
   return { byAccount, complete: byAccount.length === accounts.length };
 };
@@ -81,14 +82,21 @@ async function seed(
   return id;
 }
 
-/** Each player and the tier the standings give them at a moment. */
-async function standingsAt(id: Awaited<ReturnType<typeof seed>>, at: string) {
+async function allStandingsAt(
+  id: Awaited<ReturnType<typeof seed>>,
+  at: string,
+) {
   holdTestClock(new Date(at).getTime());
   const row = await db.competition.findUniqueOrThrow({
     where: { id },
     include: competitionWithSeasonInclude,
   });
-  const entries = await calculateLeaderboard(db, parseCompetition(row), lookUp);
+  return await calculateStandings(db, parseCompetition(row), lookUp);
+}
+
+/** Each player and the tier the standings give them at a moment. */
+async function standingsAt(id: Awaited<ReturnType<typeof seed>>, at: string) {
+  const { entries } = await allStandingsAt(id, at);
   return entries.map(({ playerName, score }) => [playerName, score]);
 }
 
@@ -261,4 +269,39 @@ describe("a player without a recorded game", () => {
       ]);
     },
   );
+});
+
+describe("players a running competition has no score for", () => {
+  test("are listed apart when Riot says they are unranked", async () => {
+    const id = await seed(
+      { start: "2027-01-08T00:00Z", end: "2027-02-20T00:00Z" },
+      ["AMERICA_NORTH", "OCEANIA", "KOREA"],
+    );
+    riot.set(NORTH, IRON);
+    riot.set(testPuuid("KOREA"), "unranked");
+    const { entries, unrecorded } = await allStandingsAt(
+      id,
+      "2027-01-10T00:00Z",
+    );
+    expect(entries.map(({ playerName }) => playerName)).toEqual([
+      "AMERICA_NORTH",
+    ]);
+    // Riot did not answer for Oceania, so nobody can say it has no rank.
+    expect(unrecorded).toEqual([
+      { playerId: expect.any(Number), playerName: "KOREA" },
+    ]);
+  });
+
+  test("are left out once they have left", async () => {
+    const id = await seed({
+      start: "2027-01-08T00:00Z",
+      end: "2027-02-20T00:00Z",
+    });
+    riot.set(NORTH, "unranked");
+    await db.competitionParticipant.updateMany({ data: { status: "LEFT" } });
+    expect(await allStandingsAt(id, "2027-01-10T00:00Z")).toEqual({
+      entries: [],
+      unrecorded: [],
+    });
+  });
 });

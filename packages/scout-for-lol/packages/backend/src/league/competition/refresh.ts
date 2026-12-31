@@ -1,13 +1,16 @@
 import {
-  type CachedLeaderboard,
   type CompetitionWithCriteria,
   getCompetitionStatus,
 } from "@scout-for-lol/data/index.ts";
 import { AttachmentBuilder } from "discord.js";
 import * as Sentry from "@sentry/bun";
 import { prisma } from "#src/database/index.ts";
-import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
-import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
+import { calculateStandings } from "#src/league/competition/leaderboard.ts";
+import {
+  cachedStandings,
+  type RankedLeaderboardEntry,
+  type Standings,
+} from "#src/league/competition/leaderboard-types.ts";
 import { renderCompetitionChartBuffer } from "#src/league/competition/chart-builder.ts";
 import { saveCachedLeaderboard } from "#src/storage/s3-leaderboard.ts";
 import { saveLeaderboardImage } from "#src/storage/s3-leaderboard-image.ts";
@@ -28,24 +31,19 @@ const logger = createLogger("competition-refresh");
  */
 export async function cacheLeaderboardArtifacts(params: {
   competition: CompetitionWithCriteria;
-  entries: RankedLeaderboardEntry[];
+  standings: Standings;
   calculatedAt: Date;
   requireCache?: boolean;
 }): Promise<{
   chartAttachment: AttachmentBuilder | null;
   rendered: Awaited<ReturnType<typeof renderCompetitionChartBuffer>>;
 }> {
-  const { competition, entries, calculatedAt } = params;
-
-  const cachedLeaderboard: CachedLeaderboard = {
-    version: "v1",
-    competitionId: competition.id,
-    calculatedAt: calculatedAt.toISOString(),
-    entries,
-  };
+  const { competition, standings, calculatedAt } = params;
 
   try {
-    await saveCachedLeaderboard(cachedLeaderboard);
+    await saveCachedLeaderboard(
+      cachedStandings(competition.id, standings, calculatedAt),
+    );
   } catch (error) {
     if (params.requireCache === true) throw error;
     logger.error(
@@ -63,7 +61,10 @@ export async function cacheLeaderboardArtifacts(params: {
   let chartAttachment: AttachmentBuilder | null = null;
   let rendered: Awaited<ReturnType<typeof renderCompetitionChartBuffer>> = null;
   try {
-    rendered = await renderCompetitionChartBuffer(competition, entries);
+    rendered = await renderCompetitionChartBuffer(
+      competition,
+      standings.entries,
+    );
     if (rendered !== null) {
       await saveLeaderboardImage(competition.id, calculatedAt, rendered.data);
       chartAttachment = new AttachmentBuilder(rendered.data, {
@@ -91,7 +92,7 @@ export async function cacheLeaderboardArtifacts(params: {
  * Recompute a competition's leaderboard and persist all artifacts to S3.
  *
  * Used by the web "Refresh standings" mutation. The heavy lifting
- * ({@link calculateLeaderboard}) hits the Riot API (for rank criteria) or the
+ * ({@link calculateStandings}) hits the Riot API (for rank criteria) or the
  * DuckDB report lake (for match criteria), so this is an explicit,
  * user-triggered action — never a hot path.
  *
@@ -109,11 +110,11 @@ export async function refreshAndCacheLeaderboard(
     );
   }
 
-  const entries = await calculateLeaderboard(prisma, competition);
+  const standings = await calculateStandings(prisma, competition);
   await cacheLeaderboardArtifacts({
     competition,
-    entries,
+    standings,
     calculatedAt: new Date(),
   });
-  return entries;
+  return standings.entries;
 }

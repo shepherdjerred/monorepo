@@ -3,66 +3,19 @@ import {
   ChampionIdSchema,
   CompetitionIdSchema,
   PlayerIdSchema,
-  type CompetitionWithCriteria,
 } from "@scout-for-lol/data";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
 import {
   generateLeaderboardEmbed,
   generateCompetitionDetailsEmbed,
 } from "#src/discord/embeds/competition.ts";
+import { createTestCompetition } from "#src/testing/competitions/test-competition.ts";
 import { formatScore } from "#src/discord/embeds/competition-format-helpers.ts";
 
-import {
-  testGuildId,
-  testAccountId,
-  testChannelId,
-} from "#src/testing/test-ids.ts";
+import { testAccountId, testChannelId } from "#src/testing/test-ids.ts";
 // ============================================================================
 // Test Data Factories
 // ============================================================================
-
-/**
- * Create a test competition with sensible defaults
- */
-function createTestCompetition(
-  overrides: Partial<CompetitionWithCriteria> = {},
-): CompetitionWithCriteria {
-  return {
-    id: CompetitionIdSchema.parse(1),
-    serverId: testGuildId("12300"),
-    ownerId: testAccountId("123"),
-    title: "Test Competition",
-    description: "A test competition for unit tests",
-    channelId: testChannelId("4560"),
-    isCancelled: false,
-    visibility: "OPEN",
-    maxParticipants: 50,
-    analysisTimezone: "UTC",
-    startDate: new Date("2025-01-01T00:00:00Z"),
-    endDate: new Date("2025-01-31T23:59:59Z"),
-    seasonId: null,
-    startProcessedAt: null,
-    endProcessedAt: null,
-    updateCronExpression: null,
-    nextScheduledUpdateAt: null,
-    lastScheduledUpdateAt: null,
-    startNotifiedAt: null,
-    endNotifiedAt: null,
-    startNotificationMessageId: null,
-    endNotificationMessageId: null,
-    creatorDiscordId: testAccountId("789"),
-    createdTime: new Date("2024-12-01T00:00:00Z"),
-    updatedTime: new Date("2024-12-01T00:00:00Z"),
-    criteria: {
-      type: "MOST_GAMES_PLAYED",
-      queues: ["solo"],
-    },
-    ...overrides,
-    gameVariant: overrides.gameVariant ?? "MODERN",
-    scheduledUpdatesEnabled: overrides.scheduledUpdatesEnabled ?? false,
-    scheduleTimezone: overrides.scheduleTimezone ?? "UTC",
-  };
-}
 
 /**
  * Create a test leaderboard entry
@@ -88,6 +41,14 @@ function createTestLeaderboardEntry(
   return entry;
 }
 
+/** The embed of a competition in which everyone has a score. */
+function scoredEmbed(
+  competition: Parameters<typeof generateLeaderboardEmbed>[0],
+  entries: RankedLeaderboardEntry[],
+) {
+  return generateLeaderboardEmbed(competition, { entries, unrecorded: [] });
+}
+
 // ============================================================================
 // Tests: generateLeaderboardEmbed
 // ============================================================================
@@ -103,7 +64,7 @@ describe("generateLeaderboardEmbed", () => {
       createTestLeaderboardEntry(2, 45, "ProGamer"),
     ];
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = scoredEmbed(competition, leaderboard);
     const embedData = embed.toJSON();
 
     expect(embedData.title).toBe("🏆 January Grind Challenge");
@@ -122,7 +83,7 @@ describe("generateLeaderboardEmbed", () => {
         ),
     );
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = scoredEmbed(competition, leaderboard);
     const embedData = embed.toJSON();
 
     // Should have standings field
@@ -159,7 +120,7 @@ describe("generateLeaderboardEmbed", () => {
       createTestLeaderboardEntry(4, 60, "FourthPlace"), // Next rank is 4, not 3
     ];
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = scoredEmbed(competition, leaderboard);
     const embedData = embed.toJSON();
 
     const standingsField = embedData.fields?.find((f) =>
@@ -182,7 +143,7 @@ describe("generateLeaderboardEmbed", () => {
       createTestLeaderboardEntry(4, 70, "Fourth"),
     ];
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = scoredEmbed(competition, leaderboard);
     const embedData = embed.toJSON();
 
     const standingsField = embedData.fields?.find((f) =>
@@ -199,7 +160,7 @@ describe("generateLeaderboardEmbed", () => {
     const competition = createTestCompetition();
     const leaderboard: RankedLeaderboardEntry[] = [];
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = scoredEmbed(competition, leaderboard);
     const embedData = embed.toJSON();
 
     const standingsField = embedData.fields?.find((f) =>
@@ -216,7 +177,7 @@ describe("generateLeaderboardEmbed", () => {
       },
     });
 
-    const embed = generateLeaderboardEmbed(competition, []);
+    const embed = scoredEmbed(competition, []);
     const embedData = embed.toJSON();
 
     expect(embedData.footer?.text).toContain(
@@ -236,7 +197,7 @@ describe("generateLeaderboardEmbed", () => {
       createTestLeaderboardEntry(1, 100, "Player1"),
     ];
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = scoredEmbed(competition, leaderboard);
     const embedData = embed.toJSON();
 
     const standingsField = embedData.fields?.find((f) =>
@@ -255,7 +216,7 @@ describe("generateLeaderboardEmbed", () => {
       createTestLeaderboardEntry(1, 100, "Player1"),
     ];
 
-    const embed = generateLeaderboardEmbed(competition, leaderboard);
+    const embed = scoredEmbed(competition, leaderboard);
     const embedData = embed.toJSON();
 
     const standingsField = embedData.fields?.find((f) =>

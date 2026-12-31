@@ -1122,7 +1122,6 @@
     "packages/pr-fleet-controller/src/workers/wip-tools.ts": 457,
     "packages/scout-for-lol/packages/app/src/components/chrome/app-navigation.tsx": 417,
     "packages/scout-for-lol/packages/app/src/components/competition/competition-form-fields.tsx": 454,
-    "packages/scout-for-lol/packages/app/src/components/competition/competition-leaderboard-panel.tsx": 455,
     "packages/scout-for-lol/packages/app/src/components/dares/dare-editor.tsx": 437,
     "packages/scout-for-lol/packages/app/src/components/explore/explore-composer.tsx": 403,
     "packages/scout-for-lol/packages/app/src/components/explore/explore-loadout-cards.tsx": 449,
