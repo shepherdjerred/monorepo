@@ -5,6 +5,7 @@ import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/comm
 import { smallConsoleResources } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/console-resources.ts";
 import {
   ERRORS_INGEST_ENDPOINT,
+  LLM_GATEWAY_ENDPOINT,
   SUPPORT_ENDPOINT as SUPPORT_SERVICE_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
@@ -36,6 +37,7 @@ import {
   tailnetService,
 } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
+import { llmDedicatedKeyEnvVars } from "@shepherdjerred/homelab/cdk8s/src/misc/llm-provider-credentials.ts";
 import {
   SUPPORT_GITHUB_WORKER_COMPONENT,
   supportGitHubBridgeCredentials,
@@ -117,6 +119,8 @@ export function createSupportDeployment(
             `https://${feedback.hostname}`,
           ),
           SUPPORT_BSK_PORT: EnvValue.fromValue(String(feedbackPort)),
+          SUPPORT_CODE_CHECKOUT_DIR: EnvValue.fromValue("/opt/support-code"),
+          ...llmDedicatedKeyEnvVars(chart, "support-drafting"),
           SUPPORT_AGENT_TOKEN: supportPassword(
             chart,
             "support-toolkit",
@@ -220,6 +224,10 @@ export function createSupportDeployment(
           kubernetesApiEgressRule(),
           flagsEgress(),
           otlpEgress(),
+          {
+            to: [LLM_GATEWAY_ENDPOINT.peer()],
+            ports: [LLM_GATEWAY_ENDPOINT.tcp()],
+          },
           {
             to: [ERRORS_INGEST_ENDPOINT.peer()],
             ports: [ERRORS_INGEST_ENDPOINT.tcp()],

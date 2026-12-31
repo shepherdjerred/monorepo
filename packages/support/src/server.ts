@@ -21,6 +21,7 @@ export type AppOptions = {
   readonly trustedProxies?: TrustedProxies;
   readonly repliesEnabled?: () => Promise<boolean>;
   readonly codeDrafts?: CodeDraftGenerator | undefined;
+  readonly codeDraftsEnabled?: () => Promise<boolean>;
   readonly credentials?: readonly MachineCredential[];
   readonly ready?: Readonly<Record<string, () => Promise<boolean>>>;
   readonly onShutdown?: () => Promise<void>;
@@ -54,6 +55,8 @@ export function createApp(options: AppOptions): ConsoleServer {
         store: options.store,
         repliesEnabled: options.repliesEnabled ?? (() => Promise.resolve(true)),
         codeDrafts: options.codeDrafts,
+        codeDraftsEnabled:
+          options.codeDraftsEnabled ?? (() => Promise.resolve(false)),
       }),
     },
     middleware: (app) => {

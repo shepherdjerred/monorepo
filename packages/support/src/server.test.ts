@@ -29,6 +29,8 @@ const db = new PrismaClient({
 const server = createApp({
   store: new SupportStore(db),
   repliesEnabled: () => Promise.resolve(false),
+  codeDrafts: () =>
+    Promise.reject(new Error("The disabled flag must block model access")),
   credentials: [
     {
       id: "toolkit",
@@ -188,6 +190,22 @@ test("limits code drafting to operators and rejects pasted case context", async 
     }),
   ]);
   expect(responses.map(({ status }) => status)).toEqual([403, 400, 400]);
+});
+
+test("keeps configured code drafting unavailable while its rollout flag is off", async () => {
+  const available = await rpc("codeDraftsAvailable", { viewer: login });
+  expect(await available.json()).toMatchObject({ result: { data: false } });
+  const attempt = await rpc("draftFromCode", {
+    viewer: login,
+    from: origin,
+    input: {
+      id: "SUP-1",
+      question: "Can Scout disable automatic match notifications?",
+      expectedRevision: 1,
+      requestId: "disabled-draft",
+    },
+  });
+  expect(attempt.status).toBe(412);
 });
 
 test("separates agent attribution from operator authority", async () => {

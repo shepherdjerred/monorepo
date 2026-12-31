@@ -2431,6 +2431,14 @@
         "count": 1
       }
     ],
+    "support-code-drafts-enabled": [
+      {
+        "package": "@shepherdjerred/support",
+        "file": "packages/support/src/config.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "support-replies-enabled": [
       {
         "package": "@shepherdjerred/support",
@@ -3256,7 +3264,6 @@
   },
   "unreferenced": [
     "finance-sync-enabled",
-    "scout_support_central_intake_enabled",
-    "support-code-drafts-enabled"
+    "scout_support_central_intake_enabled"
   ]
 }

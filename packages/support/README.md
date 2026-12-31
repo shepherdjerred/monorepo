@@ -55,6 +55,16 @@ The process needs Git on its path and a dedicated LLM Gateway credential.
 Support searches the selected product at the checkout's current commit and
 uses that commit in every citation.
 
+The production image packages the build commit at `/opt/support-code` from
+the public monorepo. The image build verifies the Git objects against the
+product source allowlist. Support reads the image's checkout through its
+read-only root filesystem.
+
+Declare and provision the `support-drafting` virtual key before releasing the
+chart that projects it. After verifying the image and the projected Gateway
+credential, enable `support-code-drafts-enabled` in `support/prod` to expose
+the composer action.
+
 ## Verification
 
 ```bash
