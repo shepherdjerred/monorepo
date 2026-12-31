@@ -75,6 +75,26 @@ export function createMailboxDeployment(chart: Chart) {
         secret: credentialsSecret,
         key: "GMAIL_APP_PASSWORD",
       }),
+      MS_GRAPH_CLIENT_ID: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "MS_GRAPH_CLIENT_ID",
+      }),
+      LIVE_EMAIL: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "LIVE_EMAIL",
+      }),
+      LIVE_REFRESH_TOKEN: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "LIVE_REFRESH_TOKEN",
+      }),
+      OUTLOOK_EMAIL: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "OUTLOOK_EMAIL",
+      }),
+      OUTLOOK_REFRESH_TOKEN: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "OUTLOOK_REFRESH_TOKEN",
+      }),
     },
     extraEgress: [
       flagsEgress(),

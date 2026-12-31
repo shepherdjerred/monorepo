@@ -101,6 +101,51 @@ test("an activated mailbox chart renders workload, Mailbox-Automation credential
                     },
                   },
                 },
+                {
+                  name: "MS_GRAPH_CLIENT_ID",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: "mailbox-credentials",
+                      key: "MS_GRAPH_CLIENT_ID",
+                    },
+                  },
+                },
+                {
+                  name: "LIVE_EMAIL",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: "mailbox-credentials",
+                      key: "LIVE_EMAIL",
+                    },
+                  },
+                },
+                {
+                  name: "LIVE_REFRESH_TOKEN",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: "mailbox-credentials",
+                      key: "LIVE_REFRESH_TOKEN",
+                    },
+                  },
+                },
+                {
+                  name: "OUTLOOK_EMAIL",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: "mailbox-credentials",
+                      key: "OUTLOOK_EMAIL",
+                    },
+                  },
+                },
+                {
+                  name: "OUTLOOK_REFRESH_TOKEN",
+                  valueFrom: {
+                    secretKeyRef: {
+                      name: "mailbox-credentials",
+                      key: "OUTLOOK_REFRESH_TOKEN",
+                    },
+                  },
+                },
               ]),
             }),
           ]),
