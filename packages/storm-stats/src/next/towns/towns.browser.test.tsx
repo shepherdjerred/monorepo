@@ -1,0 +1,108 @@
+import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
+import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
+import {
+  TOWNS_API_PATH,
+  townApiAddress,
+} from "@shepherdjerred/storm-stats/shared/next/towns.ts";
+import { ODD_NAME, town, towns } from "./fixtures.ts";
+
+const LIST = { [TOWNS_API_PATH]: { body: towns } };
+const detail = (name: string, body: unknown) => ({
+  ...LIST,
+  [townApiAddress(name)]: { body },
+});
+
+const region = (name: string | RegExp) => page.getByRole("region", { name });
+const table = () => page.getByRole("table", { name: "Towns and camps" });
+const headers = () =>
+  table()
+    .getByRole("columnheader")
+    .elements()
+    .map((element) => element.textContent);
+
+test("lists towns, keeps the filters in the address, and passes axe", async () => {
+  const router = await openSite("/towns", { answers: LIST });
+  await expect.element(region("Who holds the land")).toBeVisible();
+  await expect.element(region("Started each week")).toBeVisible();
+  await expect.element(region("Creative plots")).toBeVisible();
+  await expect
+    .element(table().getByRole("link", { name: "Exampleton" }))
+    .toBeVisible();
+  // A name is text, never markup, and is encoded in its link.
+  await expect
+    .element(table().getByRole("link", { name: ODD_NAME }))
+    .toHaveAttribute("href", `/towns/${encodeURIComponent(ODD_NAME)}`);
+  await expectAccessible();
+
+  await page.getByRole("combobox", { name: "Show" }).selectOptions("camps");
+  await expect.poll(() => router.state.location.href).toBe("/towns?show=camps");
+  await page.getByRole("button", { name: "Show all 17" }).click();
+  await expect
+    .element(table().getByRole("link", { name: "Camper_17" }))
+    .toBeVisible();
+  await table().getByRole("button", { name: "Name" }).click();
+  await expect
+    .poll(() => router.state.location.href)
+    .toBe("/towns?show=camps&sort=name");
+});
+
+test("an address naming the plots opens at them", async () => {
+  await page.viewport(390, 844);
+  await openSite("/towns#plots", { answers: LIST });
+  await expect.element(region("Creative plots")).toBeInViewport();
+});
+
+test("on a phone the table keeps the name and what it is sorted by", async () => {
+  await page.viewport(390, 844);
+  await openSite("/towns?sort=crystals", { answers: LIST });
+  await expect.element(table()).toBeVisible();
+  expect(headers().filter(Boolean)).toContain("Crystals");
+  await expect
+    .element(table().getByRole("columnheader", { name: "Owner" }))
+    .not.toBeInTheDocument();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  const scroller = document.querySelector(".stormTableScroll");
+  expect(scroller?.scrollWidth).toBeLessThanOrEqual(scroller?.clientWidth ?? 0);
+  await expectAccessible();
+});
+
+test("a town with an odd name opens at its own address", async () => {
+  await openSite(`/towns/${encodeURIComponent(ODD_NAME)}`, {
+    answers: detail(ODD_NAME, { town: { ...town.town, name: ODD_NAME } }),
+  });
+  await expect
+    .element(page.getByRole("heading", { level: 1, name: ODD_NAME }))
+    .toBeVisible();
+  await expect.element(region("Members")).toBeVisible();
+});
+
+test("a town's page fits a phone and passes axe", async () => {
+  await page.viewport(390, 844);
+  await openSite("/towns/Exampleton", {
+    answers: detail("Exampleton", town),
+  });
+  await expect.element(region("Members")).toBeVisible();
+  await expect.element(region("What this town is best at")).toBeVisible();
+  await expect.element(region("Neighbours")).toBeVisible();
+  await expect
+    .element(page.getByText("chunks claimed, 1st of 10 towns"))
+    .toBeVisible();
+  await expect.element(page.getByText(/4 members not listed/u)).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  await expectAccessible();
+});
+
+test("an unknown or renamed town says so", async () => {
+  await openSite("/towns/Atlantis", {
+    answers: detail("Atlantis", { town: null }),
+  });
+  await expect
+    .element(page.getByText(/no town or camp called Atlantis/u))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "All towns" }).first())
+    .toBeVisible();
+  await expectAccessible();
+});

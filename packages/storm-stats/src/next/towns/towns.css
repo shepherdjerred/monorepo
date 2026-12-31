@@ -1,1 +1,205 @@
 /* The towns pages only. Shared styles are in next/styles/. */
+.townsColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+/* The grid spaces them; the margin between stacked panels would offset one. */
+.townsColumns > .stormPanel + .stormPanel {
+  margin-top: 0;
+}
+
+.townsNote {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.townsShare {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+}
+
+.townsShare span {
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 2px;
+}
+
+@media (forced-colors: active) {
+  .townsShare,
+  .townsKey,
+  .townsWeeks {
+    forced-color-adjust: none;
+  }
+}
+
+.townsKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.townsKey li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.townsSwatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.townsWeeks {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.townsWeeks li {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr) 3em;
+  gap: 8px;
+  align-items: center;
+}
+
+.townsWeeks b {
+  text-align: end;
+}
+
+.townsWeekBar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.townsWeekBar span {
+  border-radius: 2px;
+}
+
+.townsFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.townsTable {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.townsKind {
+  display: block;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+/* A narrow table keeps the name, the chunks and what it is sorted by. Sorted
+   by name or chunks, the other column is the members. */
+@container (max-width: 560px) {
+  .townsTable :is(th, td):is(:nth-child(2), :nth-child(n + 3)) {
+    display: none;
+  }
+
+  .townsTable :is(th, td) {
+    padding-inline: 4px;
+  }
+
+  .townsTable :is(th, td):nth-child(4),
+  .townsTable:is([data-sort="name"], [data-sort="land"], [data-sort="members"])
+    :is(th, td):nth-child(3),
+  .townsTable[data-sort="power"] :is(th, td):nth-child(5),
+  .townsTable[data-sort="crystals"] :is(th, td):nth-child(6),
+  .townsTable[data-sort="newest"] :is(th, td):nth-child(7) {
+    display: table-cell;
+  }
+}
+
+.townsList,
+.townsNeighbours {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.townsList li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.townsNeighbours li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.townsList li + li {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+
+.townsList li > b:last-child {
+  margin-inline-start: auto;
+}
+
+.townsMember,
+.townsPower {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.townsPower {
+  align-items: flex-end;
+}
+
+.townsMember > span,
+.townsPower span {
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.townsPlotNames {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.townsNeighbours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
+  gap: 12px 16px;
+}
+
+.townsNeighbours span {
+  font-size: 12px;
+}
+
+.townsAbout {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  align-items: center;
+  margin: 0;
+}
+
+.townsShare span:focus-visible {
+  outline: 2px solid var(--storm-focus-color);
+  outline-offset: 2px;
+}
