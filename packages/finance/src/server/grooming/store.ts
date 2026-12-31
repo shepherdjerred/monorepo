@@ -25,7 +25,9 @@ import { z } from "zod";
 import { AUTO_REVIEWER, applyProposals, readGroomingRecord } from "./apply.ts";
 import type { GroomingInput, GroomingStore } from "./types.ts";
 
-export const UNCATEGORIZED = "Uncategorized";
+const UNCATEGORIZED = "Uncategorized";
+/** Names that sort nothing, so nothing should be filed under them. */
+const NOT_CATEGORIES = new Set([UNCATEGORIZED, "other"]);
 
 /** Receipts arrive around the purchase; statements within a month or two. */
 const EMAIL_WINDOW_DAYS = 200;
@@ -195,7 +197,7 @@ async function readInput(
     history: toHistory(reviewed),
     categories: uniqueCategories(
       categories
-        .filter((category) => category.name !== UNCATEGORIZED)
+        .filter((category) => !NOT_CATEGORIES.has(category.name))
         .map(({ id, name }) => ({ id, name, type: categoryTypeForName(name) })),
     ),
     rules: rules.map((row) => toRule(row)),

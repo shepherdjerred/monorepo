@@ -27,6 +27,8 @@ export type GroomingBatchResult = {
     readonly configured: boolean;
     readonly calls: number;
     readonly costUsd: number;
+    /** The model is unavailable; asking again now would not help. */
+    readonly stopped: boolean;
     readonly failures: Readonly<Record<string, number>>;
   };
 };
@@ -37,6 +39,22 @@ function countFailures(
   const counts: Record<string, number> = {};
   for (const { kind } of failures) counts[kind] = (counts[kind] ?? 0) + 1;
   return counts;
+}
+
+function describeModel(
+  model: LlmCategorizerRun | undefined,
+): GroomingBatchResult["model"] {
+  if (model === undefined) {
+    return {
+      configured: false,
+      calls: 0,
+      costUsd: 0,
+      stopped: false,
+      failures: {},
+    };
+  }
+  const { failures, ...spent } = model.summary();
+  return { configured: true, ...spent, failures: countFailures(failures) };
 }
 
 function saysSomething(proposal: EnrichmentProposal): boolean {
@@ -104,7 +122,6 @@ export async function runGroomingBatch(
       uncategorized.delete(proposal.transactionId);
     }
   }
-  const spent = model?.summary();
   return {
     transactionsProcessed: input.transactions.length,
     tier1Categorized: inTier(1),
@@ -114,11 +131,6 @@ export async function runGroomingBatch(
     awaitingReview: input.transactions.length - autoApproved,
     uncategorizedRemaining: uncategorized.size,
     remaining: batch?.deferred.size ?? 0,
-    model: {
-      configured: model !== undefined,
-      calls: spent?.calls ?? 0,
-      costUsd: spent?.costUsd ?? 0,
-      failures: countFailures(spent?.failures ?? []),
-    },
+    model: describeModel(model),
   };
 }

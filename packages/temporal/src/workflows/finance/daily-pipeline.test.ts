@@ -94,7 +94,13 @@ const SAMPLE_ENRICHMENT: RunDailyEnrichmentResult = {
   awaitingReview: 1,
   uncategorizedRemaining: 0,
   remaining: 0,
-  model: { configured: true, calls: 1, costUsd: 0.01, failures: {} },
+  model: {
+    configured: true,
+    calls: 1,
+    costUsd: 0.01,
+    stopped: false,
+    failures: {},
+  },
 };
 
 const SAMPLE_HEALTH: VerifyAdapterHealthResult = {

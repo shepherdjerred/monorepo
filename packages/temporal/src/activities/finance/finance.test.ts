@@ -184,7 +184,7 @@ describe("mailbox, enrichment, and adapter health activities", () => {
     ]);
   });
 
-  test("pollMailboxSinceCursor resolves persisted cursor when omitted and forwards excerptText", async () => {
+  test("pollMailboxSinceCursor resolves persisted cursor when omitted and forwards the message text", async () => {
     const calls: {
       url: string;
       auth?: string | undefined;
@@ -218,6 +218,7 @@ describe("mailbox, enrichment, and adapter health activities", () => {
                 sender: "receipts@costco.com",
                 receivedAt: "2026-12-26T12:00:00.000Z",
                 excerptText: "Order #9981 Total $124.50",
+                rawBody: "Order #9981\nExample item $124.50\nTotal $124.50",
                 financeRelevant: true,
               },
               {
@@ -278,6 +279,7 @@ describe("mailbox, enrichment, and adapter health activities", () => {
               sender: "receipts@costco.com",
               receivedAt: "2026-12-26T12:00:00.000Z",
               excerptText: "Order #9981 Total $124.50",
+              rawBody: "Order #9981\nExample item $124.50\nTotal $124.50",
               financeRelevant: true,
             },
           ],
@@ -334,13 +336,22 @@ function enrichmentBatch(
     awaitingReview: 21,
     uncategorizedRemaining: 0,
     remaining,
-    model: { configured: true, calls: 5, costUsd: 0.25, failures },
+    model: {
+      configured: true,
+      calls: 5,
+      costUsd: 0.25,
+      stopped: failures["budget_exceeded"] !== undefined,
+      failures,
+    },
   });
 }
 
 describe("runDailyEnrichment", () => {
   test("runs batches until none is left and adds them up", async () => {
-    const replies = [enrichmentBatch(10), enrichmentBatch(0)];
+    const replies = [
+      enrichmentBatch(10, { invalid_answer: 1 }),
+      enrichmentBatch(0),
+    ];
     const result = await runDailyEnrichment(
       {},
       {
@@ -358,7 +369,7 @@ describe("runDailyEnrichment", () => {
     });
   });
 
-  test("stops when the model fails", async () => {
+  test("stops when the model is unavailable", async () => {
     const replies = [
       enrichmentBatch(10, { budget_exceeded: 2 }),
       enrichmentBatch(0),

@@ -20,7 +20,12 @@ function fakeModel(answer: Answer) {
       asked.push(input);
       return Promise.resolve(answer(input));
     },
-    summary: () => ({ calls: asked.length, costUsd: 0, failures: [] }),
+    summary: () => ({
+      calls: asked.length,
+      costUsd: 0,
+      stopped: false,
+      failures: [],
+    }),
   };
   return { asked, run };
 }

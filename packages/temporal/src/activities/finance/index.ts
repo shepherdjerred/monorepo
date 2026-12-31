@@ -36,6 +36,7 @@ const MailboxEventsResponseSchema = z.object({
       sender: z.string(),
       receivedAt: z.string(),
       excerptText: z.string().default(""),
+      rawBody: z.string().optional(),
       financeRelevant: z.boolean(),
     }),
   ),
@@ -236,7 +237,8 @@ async function pollMailboxSinceCursor(
   });
   const financeRelevant = res.events.filter((e) => e.financeRelevant);
   let ingestedCount = 0;
-  if (financeRelevant.length > 0) {
+  // Also without finance mail, or the same pages would be read again.
+  if (financeRelevant.length > 0 || res.nextCursor > res.previousCursor) {
     hb(deps, "ingest-mailbox-events");
     const ingest = await requestJson(c.fetchImpl, {
       url: `${c.financeBaseUrl}/internal/mailbox/ingest`,

@@ -11,7 +11,7 @@ import {
   createLlmCategorizerRun,
   type LlmCategorizerRunOptions,
 } from "./categorizer.ts";
-import { CLASSIFY_MODEL, VERIFY_MODEL } from "./model-calls.ts";
+import { CLASSIFY_MODEL, VERIFY_MODEL, RESEARCH_MODEL } from "./model-calls.ts";
 
 const CATEGORIES: readonly CategoryOption[] = [
   { id: "cat-pets", name: "Pets", type: "expense" },
@@ -158,7 +158,7 @@ describe("passes", () => {
     });
     expect(requests.map(({ model }) => model)).toEqual([
       CLASSIFY_MODEL,
-      VERIFY_MODEL,
+      RESEARCH_MODEL,
       VERIFY_MODEL,
     ]);
     expect(requests[1]?.body).not.toContain("42.00");

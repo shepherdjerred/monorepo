@@ -787,8 +787,8 @@
       "description": "Finance: transaction categorizer and merchant research",
       "providers": ["openai"],
       "models": ["gpt-6-luna", "gpt-6.1-terra"],
-      "rpmLimit": 60,
-      "tpmLimit": 300000,
+      "rpmLimit": 240,
+      "tpmLimit": 1000000,
       "budgets": {
         "daily": {
           "softUsd": 1,

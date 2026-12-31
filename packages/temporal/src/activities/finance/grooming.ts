@@ -16,6 +16,7 @@ export const GroomingBatchSchema = z.object({
     configured: z.boolean(),
     calls: Count,
     costUsd: z.number().nonnegative(),
+    stopped: z.boolean(),
     failures: z.record(z.string(), Count),
   }),
 });
@@ -46,6 +47,7 @@ function addBatch(
       configured: batch.model.configured,
       calls: total.model.calls + batch.model.calls,
       costUsd: total.model.costUsd + batch.model.costUsd,
+      stopped: batch.model.stopped,
       failures,
     },
   };
@@ -67,9 +69,8 @@ export async function groomInBatches(
     for (;;) {
       const batch = await requestBatch();
       total = addBatch(total, batch);
-      // A failing model would fail the next batch too; the next run retries.
-      const modelFailed = Object.keys(batch.model.failures).length > 0;
-      if (modelFailed || batch.remaining === 0 || Date.now() >= stopAt) {
+      const { stopped } = batch.model;
+      if (stopped || batch.remaining === 0 || Date.now() >= stopAt) {
         return total;
       }
     }

@@ -21,6 +21,8 @@ import type { LlmCategorizerLimits, RunSpend } from "./run-limits.ts";
  */
 export const CLASSIFY_MODEL = "gpt-6-luna";
 export const VERIFY_MODEL = "gpt-6.1-terra";
+/** Search results are long, and were 92% of the cost on the larger model. */
+export const RESEARCH_MODEL = CLASSIFY_MODEL;
 
 const MAX_OUTPUT_TOKENS = 4096;
 /** Only Anthropic models apply this; the run's cost limit bounds the others. */
@@ -107,28 +109,28 @@ export function createModelCalls(
     research: async (query) => {
       spend.startCall();
       const result = await generateText({
-        model: runtime.languageModel(VERIFY_MODEL, ["tools", "webSearch"]),
+        model: runtime.languageModel(RESEARCH_MODEL, ["tools", "webSearch"]),
         instructions: RESEARCH_SYSTEM_PROMPT,
         prompt: query,
         tools: {
-          web_search: webSearchTool(runtime, VERIFY_MODEL, MAX_WEB_SEARCHES),
+          web_search: webSearchTool(runtime, RESEARCH_MODEL, MAX_WEB_SEARCHES),
         },
         maxOutputTokens: MAX_OUTPUT_TOKENS,
         abortSignal: AbortSignal.timeout(limits.callTimeoutMs),
         ...runtime.callOptions({
           workload: "finance.categorize.research",
-          model: VERIFY_MODEL,
+          model: RESEARCH_MODEL,
         }),
       });
       const { catalogCostUsd } = parseNativeUsage({
-        requestedModel: VERIFY_MODEL,
-        provider: runtime.providerFor(VERIFY_MODEL).provider,
+        requestedModel: RESEARCH_MODEL,
+        provider: runtime.providerFor(RESEARCH_MODEL).provider,
         providerExecutedWebSearchRequests:
           countProviderExecutedWebSearchRequests(result.content),
         usage: result.usage,
       });
       if (catalogCostUsd === undefined) {
-        throw new Error(`No catalog price for web search on ${VERIFY_MODEL}`);
+        throw new Error(`No catalog price for web search on ${RESEARCH_MODEL}`);
       }
       spend.record({ costUsd: catalogCostUsd });
       return result.text.slice(0, MAX_RESEARCH_CHARS);

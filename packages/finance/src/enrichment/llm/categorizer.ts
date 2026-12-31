@@ -71,6 +71,8 @@ export type LlmCategorizerFailure = {
 export type LlmCategorizerRunSummary = {
   readonly calls: number;
   readonly costUsd: number;
+  /** The run gave up, so another one now would fail the same way. */
+  readonly stopped: boolean;
   readonly failures: readonly LlmCategorizerFailure[];
 };
 
@@ -301,6 +303,7 @@ export function createLlmCategorizerRun(
     summary: () => ({
       calls: spend.calls,
       costUsd: spend.costUsd,
+      stopped: stoppedBy !== undefined,
       failures: [...failures],
     }),
   };
