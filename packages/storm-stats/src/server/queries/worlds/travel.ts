@@ -1,10 +1,10 @@
 /** Trips between worlds, and refusals in protected land. */
+import { MIN_PEOPLE_FOR_PLACES } from "@shepherdjerred/storm-stats/shared/next/shown-places.ts";
 import type { Database } from "bun:sqlite";
-import {
-  MIN_WORLD_PLAYERS,
-  type Days,
-  type WorldId,
-  type WorldsResponse,
+import type {
+  Days,
+  WorldId,
+  WorldsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { addCalendarDays } from "@shepherdjerred/storm-stats/server/time.ts";
@@ -19,13 +19,14 @@ export type Trip = {
 };
 
 /**
- * The days' trips from one shown world to another. A trip with either end in a
- * world left out is left out too, so no sum of trips gives that world away.
+ * The days' trips on routes that enough players took, between shown worlds. A
+ * route is one world to another. Every trip figure comes from these alone, so no
+ * sum of trips gives away a route or a world that was left out.
  */
 export function shownTrips(
   db: Database,
   days: Days,
-  shown: ReadonlyMap<WorldId, unknown>,
+  shown: ReadonlySet<WorldId>,
 ): Trip[] {
   if (days === null) return [];
   const rows = db
@@ -44,13 +45,24 @@ export function shownTrips(
        FROM world_changes WHERE pacific_day BETWEEN ?1 AND ?2`,
     )
     .all(days.from, days.to);
-  return countedPlayers(rows).flatMap(({ uuid, day, source, target, way }) => {
-    const from = worldId(source);
-    const to = worldId(target);
-    if (from === null || to === null || from === to) return [];
-    if (!shown.has(from) || !shown.has(to)) return [];
-    return [{ uuid, day, from, to, way }];
-  });
+  const trips = countedPlayers(rows).flatMap(
+    ({ uuid, day, source, target, way }) => {
+      const from = worldId(source);
+      const to = worldId(target);
+      if (from === null || to === null || from === to) return [];
+      if (!shown.has(from) || !shown.has(to)) return [];
+      return [{ uuid, day, from, to, way }];
+    },
+  );
+  const travellers = new Map<string, Set<string>>();
+  for (const trip of trips) {
+    const route = `${trip.from} ${trip.to}`;
+    travellers.set(route, (travellers.get(route) ?? new Set()).add(trip.uuid));
+  }
+  return trips.filter(
+    ({ from, to }) =>
+      (travellers.get(`${from} ${to}`)?.size ?? 0) >= MIN_PEOPLE_FOR_PLACES,
+  );
 }
 
 /** The days a trip could have been recorded on. */
@@ -76,13 +88,12 @@ export function travelSummary(
   trips: readonly Trip[],
 ): WorldsResponse["travel"] {
   if (days === null || trips.length === 0) return null;
-  const travellers = new Set(trips.map(({ uuid }) => uuid)).size;
   const perDay = new Map(
     tally(trips, ({ day }) => day).map(({ key, total }) => [key, total]),
   );
   return {
     trips: trips.length,
-    travellers: travellers < MIN_WORLD_PLAYERS ? null : travellers,
+    travellers: new Set(trips.map(({ uuid }) => uuid)).size,
     stargate: trips.filter(({ way }) => way === "stargate").length,
     routes: tally(trips, ({ from, to }) => `${from} ${to}`)
       .slice(0, 8)

@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import {
   lastDays,
+  shownHours,
   shownWorlds,
   tally,
   worldId,
@@ -28,7 +29,7 @@ const WEEK = 7;
 function worlds(db: Database, now: Date): WorldsResponse {
   const month = lastDays(now, MONTH);
   const week = lastDays(now, WEEK);
-  const overMonth = shownWorlds(db, month);
+  const overMonth = shownHours(db, month);
   const overWeek = shownWorlds(db, week);
   const trips = shownTrips(db, week, overWeek);
   return {
@@ -37,9 +38,7 @@ function worlds(db: Database, now: Date): WorldsResponse {
     worlds: WORLD_IDS.map((id) => ({
       id,
       activeMs: overMonth.get(id)?.activeMs ?? null,
-      tripsIn: overWeek.has(id)
-        ? trips.filter(({ to }) => to === id).length
-        : null,
+      tripsIn: some(trips.filter(({ to }) => to === id)),
       deaths:
         week !== null && overWeek.has(id)
           ? weekDetail(db, week, id).deaths
@@ -48,6 +47,11 @@ function worlds(db: Database, now: Date): WorldsResponse {
     travel: travelSummary(db, week, trips),
     blocked: blockedActions(db, week),
   };
+}
+
+/** How many trips, or null when none are on a route that may be shown. */
+function some(trips: readonly Trip[]): number | null {
+  return trips.length === 0 ? null : trips.length;
 }
 
 /** The other ends of trips, busiest first. */
@@ -68,12 +72,12 @@ function worldDetail(db: Database, now: Date, id: WorldId): WorldResponse {
   return {
     id,
     days: { month, week },
-    month: shownWorlds(db, month).get(id) ?? null,
+    month: shownHours(db, month).get(id) ?? null,
     week:
       week !== null && overWeek.has(id)
         ? {
-            tripsIn: arrivals.length,
-            tripsOut: departures.length,
+            tripsIn: some(arrivals),
+            tripsOut: some(departures),
             arrivals: ends(arrivals, "from"),
             departures: ends(departures, "to"),
             ...weekDetail(db, week, id),

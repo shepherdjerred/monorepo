@@ -1,9 +1,10 @@
 /** What stands in a world: towns, camps and Creative plots. Not who is there. */
 import type { Database } from "bun:sqlite";
-import type {
-  Days,
-  WorldId,
-  WorldResponse,
+import {
+  PLOTS_SENT,
+  type Days,
+  type WorldId,
+  type WorldResponse,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import {
   CREATIVE_BORDER_RADIUS,
@@ -58,7 +59,7 @@ function newCamps(camps: readonly Home[], days: Days): Places["newCamps"] {
  * The plots the live map marks, by the label it shows: the plot's own name,
  * else its builder's. Nothing says when a builder was last there.
  */
-function plots(db: Database): Places["plots"] {
+function plots(db: Database): Pick<Places, "plots" | "plotsCapped"> {
   const rows = db
     .query<
       {
@@ -86,11 +87,12 @@ function plots(db: Database): Places["plots"] {
       ) <= CREATIVE_BORDER_RADIUS,
   );
   const listed = new Set(countedPlayers(inside).map(({ uuid }) => uuid));
-  return inside.map(({ uuid, plot, builder }) => {
+  const labelled = inside.map(({ uuid, plot, builder }) => {
     const named = plot?.trim() ?? "";
     if (named !== "") return { label: named };
     return { label: listed.has(uuid) ? knownPlayerName(builder, uuid) : null };
   });
+  return { plots: labelled, plotsCapped: rows.length >= PLOTS_SENT };
 }
 
 export function places(db: Database, world: WorldId, month: Days): Places {
@@ -109,6 +111,6 @@ export function places(db: Database, world: WorldId, month: Days): Places {
     camps: camps.length,
     distances: distances([...towns, ...camps]),
     newCamps: newCamps(camps, month),
-    plots: world === "creative" ? plots(db) : [],
+    ...(world === "creative" ? plots(db) : { plots: [], plotsCapped: false }),
   };
 }

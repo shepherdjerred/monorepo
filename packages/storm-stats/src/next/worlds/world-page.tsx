@@ -1,9 +1,9 @@
+import { MIN_PEOPLE_FOR_PLACES } from "@shepherdjerred/storm-stats/shared/next/shown-places.ts";
 import { useParams } from "@tanstack/react-router";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { WORLD_FACTS } from "@shepherdjerred/storm-stats/shared/next/worlds-content.ts";
 import {
-  MIN_WORLD_PLAYERS,
   WORLD_IDS,
   WorldResponseSchema,
   worldApiPath,
@@ -30,7 +30,7 @@ function WorldFigures({ id }: { readonly id: WorldId }) {
           <WorldTiles data={data} />
           {data.week === null ? (
             <p className="stormPanel statsWorldsNote">
-              Fewer than {MIN_WORLD_PLAYERS} players were here in the last 7
+              Fewer than {MIN_PEOPLE_FOR_PLACES} players were here in the last 7
               days, so there are no figures on trips or deaths.
             </p>
           ) : (

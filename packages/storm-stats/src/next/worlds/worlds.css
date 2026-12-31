@@ -156,6 +156,22 @@ p.stormPanel.statsWorldsNote {
   text-anchor: middle;
 }
 
+/* Short panels that belong together, side by side where there is room. */
+.statsWorldPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.statsWorldPair > .stormPanel + .stormPanel {
+  margin-block-start: 0;
+}
+
+.statsWorldPair:empty {
+  display: none;
+}
+
 .statsWorldTiles {
   padding: 14px 20px;
 }

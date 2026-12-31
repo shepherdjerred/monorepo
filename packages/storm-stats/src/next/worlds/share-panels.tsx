@@ -1,4 +1,5 @@
 /** The front page's worlds: their pictures, and how the month was split. */
+import { MIN_PEOPLE_FOR_PLACES } from "@shepherdjerred/storm-stats/shared/next/shown-places.ts";
 import {
   BarList,
   DataTable,
@@ -7,14 +8,24 @@ import {
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import {
-  MIN_WORLD_PLAYERS,
   WORLD_IDS,
   type WorldsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import { BANNERS } from "./banners.ts";
 import { count, daysNote, hours, worldHref, worldName } from "./names.ts";
 
-export const LEFT_OUT = `A world with fewer than ${String(MIN_WORLD_PLAYERS)} players in that time is left out.`;
+const MIN = String(MIN_PEOPLE_FOR_PLACES);
+export const FEW_ROUTES = `Trips count only routes that at least ${MIN} players took.`;
+const FEW_HOURS = `A world with fewer than ${MIN} players has no hours here, and a second world may go with it.`;
+
+function cardFigures(figures: Row | undefined): string {
+  if (figures === undefined) return "";
+  const { activeMs, tripsIn } = figures;
+  return [
+    ...(activeMs === null ? [] : [`${hours(activeMs)} played`]),
+    ...(tripsIn === null ? [] : [`${count(tripsIn)} trips in`]),
+  ].join(" · ");
+}
 
 export function WorldCards({
   data,
@@ -31,14 +42,7 @@ export function WorldCards({
               <img src={BANNERS[id]} alt="" loading="lazy" />
               <span className="statsWorldCardText">
                 <b>{worldName(id)}</b>
-                {figures?.activeMs == null ? null : (
-                  <span>
-                    {hours(figures.activeMs)} played
-                    {figures.tripsIn === null
-                      ? null
-                      : ` · ${count(figures.tripsIn)} trips in`}
-                  </span>
-                )}
+                <span>{cardFigures(figures)}</span>
               </span>
             </SiteLink>
           </li>
@@ -109,7 +113,7 @@ export function SharePanels({ data }: { readonly data: WorldsResponse }) {
             }))}
         />
         <p className="statsWorldsNote">
-          Shares of the hours in the worlds listed. {LEFT_OUT}
+          Shares of the hours in the worlds listed. {FEW_HOURS}
         </p>
       </DataPanel>
       <DataPanel title="World by world" hasData={some.length > 0}>
@@ -120,7 +124,9 @@ export function SharePanels({ data }: { readonly data: WorldsResponse }) {
           rowKey={({ id }) => id}
         />
         <p className="statsWorldsNote">
-          Hours over 30 days, trips and deaths over 7. {LEFT_OUT}
+          Hours over 30 days, trips and deaths over 7. {FEW_HOURS} A world with
+          fewer than {MIN} players in the week has no trips or deaths.{" "}
+          {FEW_ROUTES}
         </p>
       </DataPanel>
     </>

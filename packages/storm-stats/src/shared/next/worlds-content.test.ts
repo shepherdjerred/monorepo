@@ -8,7 +8,7 @@ import {
   TOWERS,
   WORLD_FACTS,
 } from "./worlds-content.ts";
-import { WORLD_IDS } from "./worlds.ts";
+import { PLOTS_SENT, WORLD_IDS } from "./worlds.ts";
 
 const CONFIG = path.resolve(
   import.meta.dirname,
@@ -74,6 +74,16 @@ test("the launch towers and Creative's plots are the server's", async () => {
   );
   expect(CREATIVE_BORDER_RADIUS).toBe(creative.borderSize / 2);
   expect(CREATIVE_PLOT_HALF_WIDTH).toBe(Math.ceil(creative.plotWidth / 2));
+});
+
+test("the game sends as many plots as the page says", async () => {
+  const sender = await Bun.file(
+    path.resolve(
+      CONFIG,
+      "../../../../plugin/modules/stats/src/main/java/com/shepherdjerred/thestorm/stats/app/StatsBackfillCoordinator.java",
+    ),
+  ).text();
+  expect(sender).toContain(`PLOTS_LIMIT = ${String(PLOTS_SENT)};`);
 });
 
 test("old builds and quest givers are counted from the server's content", async () => {
