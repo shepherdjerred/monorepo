@@ -65,6 +65,12 @@ samp,
   outline-offset: 2px;
 }
 
+/* A heading takes focus only when the app moves there on arrival, for screen
+   readers. It is not a control, so no ring is drawn around it. */
+:is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

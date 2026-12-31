@@ -1,4 +1,8 @@
-import { LaneSchema, type PersonId } from "@scout-for-lol/data";
+import {
+  LaneSchema,
+  championNameToDisplayName,
+  type PersonId,
+} from "@scout-for-lol/data";
 import type { ScoutRank } from "@scout-for-lol/design-system/assets";
 import { gameSentence } from "@scout-for-lol/design-system/domain/rows/game-sentence-row";
 import { relativeWhen } from "#src/lib/format/relative-time.ts";
@@ -139,7 +143,7 @@ export function feedLine(item: HomeFeedItem, nowMs: number): FeedLine {
     case "game": {
       const { lead, rest } = gameSentence({
         result: item.win ? "win" : "loss",
-        championName: item.championName,
+        championName: championNameToDisplayName(item.championName),
         person: item.alias,
         ...(item.withYou ? { suffix: "with you" } : {}),
         kda: {
@@ -164,7 +168,7 @@ export function feedLine(item: HomeFeedItem, nowMs: number): FeedLine {
         key: `pentakill-${item.playerId.toString()}-${item.matchId}`,
         championId: item.championId,
         lead: item.alias,
-        rest: ` got a pentakill as ${item.championName}`,
+        rest: ` got a pentakill as ${championNameToDisplayName(item.championName)}`,
         highlight: "Pentakill",
         to: matchPath(item.playerId, item.matchId),
       };

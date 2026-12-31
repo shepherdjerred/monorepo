@@ -2,6 +2,7 @@ import {
   parseQueueType,
   type DiscordGuildId,
   type PersonId,
+  championNameToDisplayName,
 } from "@scout-for-lol/data";
 import { getBrowserChampionName } from "@scout-for-lol/data/browser-assets";
 import { relativeWhenInline } from "#src/lib/format/relative-time.ts";
@@ -81,7 +82,7 @@ export function latestLine(
   const game = player.latestGame;
   if (game === null) return undefined;
   const when = relativeWhenInline(game.gameCreationMs, nowMs);
-  return `${game.win ? "Won" : "Lost"} as ${game.championName}, ${when}`;
+  return `${game.win ? "Won" : "Lost"} as ${championNameToDisplayName(game.championName)}, ${when}`;
 }
 
 /** "Won 12 of the last 20, and on a 3-game win streak." */

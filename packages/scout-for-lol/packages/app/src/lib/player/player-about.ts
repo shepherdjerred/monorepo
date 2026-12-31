@@ -1,3 +1,4 @@
+import { championNameToDisplayName } from "@scout-for-lol/data";
 import { formatRiotId } from "#src/lib/format/riot-id-format.ts";
 import { regionName } from "#src/lib/regions.ts";
 import { compactPoints } from "#src/lib/champions/champion-pages.ts";
@@ -45,7 +46,7 @@ export function masterySentence(accounts: Accounts): string | undefined {
     )[0];
   return top === undefined
     ? undefined
-    : `${top.championName} is the highest, level ${top.level.toString()} with ${compactPoints(top.points)} points.`;
+    : `${championNameToDisplayName(top.championName)} is the highest, level ${top.level.toString()} with ${compactPoints(top.points)} points.`;
 }
 
 /** The fewest games that say anything about when someone plays. */

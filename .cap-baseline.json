@@ -1121,7 +1121,7 @@
     "packages/scout-for-lol/packages/app/src/components/match/match-scoreboard.tsx": 474,
     "packages/scout-for-lol/packages/app/src/components/match/match-timeline.stories.tsx": 407,
     "packages/scout-for-lol/packages/app/src/components/player/player-detail-sections.tsx": 454,
-    "packages/scout-for-lol/packages/app/src/components/player/player-profile-sections.tsx": 427,
+    "packages/scout-for-lol/packages/app/src/components/player/player-profile-sections.tsx": 424,
     "packages/scout-for-lol/packages/app/src/components/player/player-profile.stories.tsx": 436,
     "packages/scout-for-lol/packages/app/src/components/player/player-rank-history.tsx": 436,
     "packages/scout-for-lol/packages/app/src/components/report/report-data-explorer.tsx": 465,

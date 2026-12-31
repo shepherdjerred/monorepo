@@ -1,3 +1,4 @@
+import { championNameToDisplayName } from "@scout-for-lol/data";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { ChampionFace } from "@scout-for-lol/design-system/domain/profile/champion-face";
 import { Sticker } from "@scout-for-lol/design-system/domain/rows/sticker";
@@ -63,7 +64,7 @@ export function ServerPlays(props: {
               >
                 <ChampionFace champion={champion.championId} size={92} alt="" />
                 <b className="mt-3 font-display text-[21px] leading-tight">
-                  {champion.championName}
+                  {championNameToDisplayName(champion.championName)}
                 </b>
               </Link>
             </li>
