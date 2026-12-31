@@ -45,6 +45,8 @@ import com.shepherdjerred.thestorm.mechanics.domain.stargate.StargateNetwork;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -150,21 +152,44 @@ final class StargateTripCountingTest {
   }
 
   @Test
-  void aPlayerGateTripCountsOnceWhenThePlayerArrives() {
-    var network = new StargateNetwork(new UUID(0, 1), "Road", new NetworkAccess.Public());
+  void aPublicGateTripCountsItsPairOnceWhenThePlayerArrives() {
+    var trip = dialAndEnter(new NetworkAccess.Public());
+
+    assertCountedOnArrival(StargateCounterKeys.trip(trip.source(), trip.target()));
+  }
+
+  @Test
+  void aPrivateGateTripRecordsNoGate() {
+    dialAndEnter(new NetworkAccess.Private(player.getUniqueId(), Set.of()));
+
+    assertCountedOnArrival("private");
+  }
+
+  @Test
+  void aTownGateTripRecordsNoGate() {
+    dialAndEnter(new NetworkAccess.Town(new UUID(0, 4)));
+
+    assertCountedOnArrival("private");
+  }
+
+  private record Dialled(UUID source, UUID target) {}
+
+  /** A player stepping into an open gate on a network with this access. */
+  private Dialled dialAndEnter(NetworkAccess policy) {
+    var network = new StargateNetwork(new UUID(0, 1), "Road", policy);
     var source = playerGate(new UUID(0, 2), network, "Here", 0);
     var target = playerGate(new UUID(0, 3), network, "There", 40);
-    when(book.registry())
-        .thenReturn(
-            new StargateRegistry(
-                new StargateStore.Snapshot(List.of(network), List.of(source, target))));
+    var registry =
+        new StargateRegistry(new StargateStore.Snapshot(List.of(network), List.of(source, target)));
+    when(book.registry()).thenReturn(registry);
+    when(book.committed()).thenReturn(Optional.of(registry));
     var access = mock(StargateAccess.class);
     when(access.mayUse(any(), any())).thenReturn(true);
     build(target, network);
     var gates = new StargateTravel(context, book, access, open -> open.equals(source));
 
     gates.go(player, source, target);
-    assertCountedOnArrival(StargateCounterKeys.trip(source.id(), target.id()));
+    return new Dialled(source.id(), target.id());
   }
 
   @Test

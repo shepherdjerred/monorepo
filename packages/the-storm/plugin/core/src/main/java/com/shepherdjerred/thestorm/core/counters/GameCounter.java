@@ -13,8 +13,9 @@ public enum GameCounter {
   /** Clicks that open a conversation with a quest giver, by NPC id. Content has under 30 givers. */
   QUEST_GIVER_VISITS("quest_giver_visits", 96),
   /**
-   * Stargate arrivals, by {@code from>to} gate keys. A network of n gates has n(n-1) pairs, so 512
-   * holds every pair of a 23-gate network; only travelled pairs take a place.
+   * Stargate arrivals, by {@code from>to} gate keys on public networks and as {@code private} on
+   * every other network. A network of n gates has n(n-1) pairs, so 512 holds about every pair of a
+   * 23-gate public network; only travelled pairs take a place.
    */
   STARGATE_TRIPS("stargate_trips", 512),
   /** Successful elevator rides and player-used bridges, gates, doors and hidden switches. */

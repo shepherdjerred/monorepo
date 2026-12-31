@@ -13,6 +13,7 @@ import com.shepherdjerred.thestorm.mechanics.app.StargateMilestones;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
+import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import java.util.LinkedHashSet;
 import java.util.Optional;
@@ -112,8 +113,7 @@ final class StargateTravel {
                         location,
                         release,
                         () -> {
-                          counted.arrived(
-                              StargateCounterKeys.trip(source.id(), target.id()), world);
+                          counted.arrived(tripKey(source, target), world);
                           context.services().require(StargateMilestones.class).travelled(id);
                         },
                         StargateMount.transport(
@@ -134,6 +134,16 @@ final class StargateTravel {
               if (failure != null) trips.finish(id, trip);
             },
             context.scheduler().mainThread());
+  }
+
+  /** Only a network known to be public records which gates were travelled between. */
+  private String tripKey(Stargate source, Stargate target) {
+    var open =
+        book.committed()
+            .flatMap(registry -> registry.network(target.networkId()))
+            .filter(network -> network.access() instanceof NetworkAccess.Public)
+            .isPresent();
+    return open ? StargateCounterKeys.trip(source.id(), target.id()) : StargateCounterKeys.PRIVATE;
   }
 
   private java.util.List<Chunk> hold(World world, Set<Chunk> chunks) {

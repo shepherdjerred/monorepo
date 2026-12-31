@@ -14,6 +14,12 @@ import java.util.UUID;
  */
 public final class StargateCounterKeys {
 
+  /**
+   * Every arrival on a network that is not public. Such a gate is often used by one person, so its
+   * pair counts would be that person's movements.
+   */
+  public static final String PRIVATE = "private";
+
   private static final int HASH_BYTES = 6;
 
   private StargateCounterKeys() {}
@@ -30,7 +36,7 @@ public final class StargateCounterKeys {
     }
   }
 
-  /** A trip from one gate to another. */
+  /** A trip from one gate to another on a public network. */
   public static String trip(UUID from, UUID to) {
     return gate(from) + ">" + gate(to);
   }

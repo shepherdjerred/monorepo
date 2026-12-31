@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
+import com.shepherdjerred.thestorm.mechanics.app.StargateCounterKeys;
 import java.util.List;
 import org.bukkit.World;
 
@@ -15,10 +16,10 @@ final class GateTrips {
 
   GateTrips(GameCounters counters) {
     this.counters = counters;
-    counters.declare(GameCounter.STARGATE_TRIPS, List.of());
+    counters.declare(GameCounter.STARGATE_TRIPS, List.of(StargateCounterKeys.PRIVATE));
   }
 
-  /** One player arrived in {@code world}; {@code trip} is a {@code StargateCounterKeys} pair. */
+  /** One player arrived in {@code world}; {@code trip} comes from {@code StargateCounterKeys}. */
   void arrived(String trip, World world) {
     counters.declare(GameCounter.STARGATE_TRIPS, List.of(trip));
     counters.add(GameCounter.STARGATE_TRIPS, trip, world);
