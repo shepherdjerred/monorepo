@@ -363,28 +363,44 @@ describe("toolkit experiments create --start", () => {
   });
 });
 
+function runInlineMutation(url: URL, revision: string, ...flags: string[]) {
+  return run(
+    [
+      ...flags.slice(0, 1),
+      ID,
+      "--expected-revision",
+      revision,
+      ...flags.slice(1),
+      "--request-id",
+      REQUEST_ID,
+      "--json",
+    ],
+    url,
+  );
+}
+
+function expectedWrite(revision: number, input: object) {
+  return {
+    id: ID,
+    input: { ...input, expectedRevision: revision, requestId: REQUEST_ID },
+  };
+}
+
 describe("toolkit experiments inline flags", () => {
   test("builds link, evidence, and review writes without --file", async () => {
     const { server, calls } = recordingServer(() => answer(RECORD));
-    const inline = (revision: string, ...flags: string[]) =>
-      run(
-        [
-          ...flags.slice(0, 1),
-          ID,
-          "--expected-revision",
-          revision,
-          ...flags.slice(1),
-          "--request-id",
-          REQUEST_ID,
-          "--json",
-        ],
-        server.url,
-      );
     try {
       const results = [
-        await inline("2", "link", "--tracker", "AI-42"),
-        await inline("3", "link", "--flag", "scout/prod:dares_enabled"),
-        await inline(
+        await runInlineMutation(server.url, "2", "link", "--tracker", "AI-42"),
+        await runInlineMutation(
+          server.url,
+          "3",
+          "link",
+          "--flag",
+          "scout/prod:dares_enabled",
+        ),
+        await runInlineMutation(
+          server.url,
           "4",
           "evidence",
           "--note",
@@ -394,7 +410,8 @@ describe("toolkit experiments inline flags", () => {
           "--label",
           "PR #5850",
         ),
-        await inline(
+        await runInlineMutation(
+          server.url,
           "5",
           "review",
           "--outcome",
@@ -408,18 +425,14 @@ describe("toolkit experiments inline flags", () => {
       for (const result of results) {
         expect(result).toMatchObject({ code: 0, stderr: "" });
       }
-      const write = (revision: number, input: object) => ({
-        id: ID,
-        input: { ...input, expectedRevision: revision, requestId: REQUEST_ID },
-      });
       expect(calls).toEqual([
         {
           procedure: "experiments.link",
-          body: write(2, { link: { kind: "tracker", issue: "AI-42" } }),
+          body: expectedWrite(2, { link: { kind: "tracker", issue: "AI-42" } }),
         },
         {
           procedure: "experiments.link",
-          body: write(3, {
+          body: expectedWrite(3, {
             link: {
               kind: "flag",
               deployment: "scout/prod",
@@ -429,7 +442,7 @@ describe("toolkit experiments inline flags", () => {
         },
         {
           procedure: "experiments.evidence",
-          body: write(4, {
+          body: expectedWrite(4, {
             note: "Median CI duration dropped from 12m to 8m.",
             link: {
               kind: "url",
@@ -440,7 +453,7 @@ describe("toolkit experiments inline flags", () => {
         },
         {
           procedure: "experiments.review",
-          body: write(5, {
+          body: expectedWrite(5, {
             outcome: "extend",
             rationale: "Need 2 more days of traffic.",
             reviewDate: "2026-12-10",
@@ -451,7 +464,115 @@ describe("toolkit experiments inline flags", () => {
       await server.stop(true);
     }
   });
+});
 
+describe("toolkit experiments --link entity-ref shorthand", () => {
+  test("supports canonical --link <entity-ref> on link and evidence", async () => {
+    const { server, calls } = recordingServer(() => answer(RECORD));
+    const cases: readonly {
+      revision: number;
+      flags: readonly string[];
+      procedure: string;
+      input: object;
+    }[] = [
+      {
+        revision: 2,
+        flags: ["link", "--link", "AI-42"],
+        procedure: "experiments.link",
+        input: { link: { kind: "tracker", issue: "AI-42" } },
+      },
+      {
+        revision: 3,
+        flags: ["link", "--link", "INC-45"],
+        procedure: "experiments.link",
+        input: {
+          link: {
+            kind: "url",
+            label: "INC-45",
+            url: "https://hub.tailnet-1a49.ts.net/incidents/INC-45",
+          },
+        },
+      },
+      {
+        revision: 4,
+        flags: ["evidence", "--note", "Landed fix in PR", "--link", "PR-7895"],
+        procedure: "experiments.evidence",
+        input: {
+          note: "Landed fix in PR",
+          link: {
+            kind: "url",
+            label: "PR #7895",
+            url: "https://github.com/shepherdjerred/monorepo/pull/7895",
+          },
+        },
+      },
+      {
+        revision: 5,
+        flags: ["link", "--link", "go/foo", "--label", "Runbook"],
+        procedure: "experiments.link",
+        input: {
+          link: {
+            kind: "url",
+            label: "Runbook",
+            url: "https://go.tailnet-1a49.ts.net/foo",
+          },
+        },
+      },
+    ];
+    try {
+      for (const entry of cases) {
+        const result = await runInlineMutation(
+          server.url,
+          String(entry.revision),
+          ...entry.flags,
+        );
+        expect(result).toMatchObject({ code: 0, stderr: "" });
+      }
+      expect(calls).toEqual(
+        cases.map(({ revision, procedure, input }) => ({
+          procedure,
+          body: expectedWrite(revision, input),
+        })),
+      );
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  test("rejects invalid or mixed --link flags", async () => {
+    const { server, calls } = recordingServer(() => answer(RECORD));
+    try {
+      const [invalid, mixed] = await Promise.all([
+        run(
+          ["link", ID, "--expected-revision", "2", "--link", "not-an-entity"],
+          server.url,
+        ),
+        run(
+          [
+            "link",
+            ID,
+            "--expected-revision",
+            "2",
+            "--link",
+            "AI-42",
+            "--tracker",
+            "AI-42",
+          ],
+          server.url,
+        ),
+      ]);
+      expect(invalid.code).toBe(1);
+      expect(invalid.stderr).toContain("Invalid --link entity reference");
+      expect(mixed.code).toBe(1);
+      expect(mixed.stderr).toContain("Supply only one link kind");
+      expect(calls).toHaveLength(0);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe("toolkit experiments inline flag conflicts", () => {
   test("rejects mixing --file with inline flags", async () => {
     const { server, calls } = recordingServer(() => answer(RECORD));
     try {

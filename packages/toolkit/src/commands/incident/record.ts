@@ -9,13 +9,11 @@
  */
 import {
   IncidentKindSchema,
-  IncidentLinkInputSchema,
   IncidentSeveritySchema,
   IncidentStatusSchema,
   type ActorInput,
   type CheckIncidentsResult,
   type DeclareIncidentInput,
-  type IncidentLinkInput,
   type IncidentSystem,
 } from "@shepherdjerred/incidents/contract";
 import { textInput } from "#commands/tracker/options.ts";
@@ -41,6 +39,7 @@ import {
 import {
   INCIDENT_EXIT,
   IncidentUsageError,
+  linkFromOptions,
   parseLink,
   positiveInt,
   refArg,
@@ -353,23 +352,6 @@ async function recordMutation(
     }
   })();
   return result(INCIDENT_EXIT.ok, detail, formatChange(detail));
-}
-
-/** `link --kind K --ref R [--url U] [--title T]`, validated like `--link`. */
-function linkFromOptions(options: IncidentOptions): IncidentLinkInput {
-  const base = parseLink(
-    `${requireValue(options.kind, "--kind")}=${requireValue(options.ref, "--ref")}`,
-  );
-  const link = IncidentLinkInputSchema.safeParse({
-    ...base,
-    ...(options.url === undefined ? {} : { url: options.url }),
-    ...(options.title === undefined ? {} : { title: options.title }),
-  });
-  if (!link.success)
-    throw new IncidentUsageError(
-      `link: ${link.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join("; ")}`,
-    );
-  return link.data;
 }
 
 function editInput(ref: string, actor: ActorInput, options: IncidentOptions) {

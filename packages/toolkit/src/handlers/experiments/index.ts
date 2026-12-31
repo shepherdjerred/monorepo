@@ -35,8 +35,8 @@ const HELP = `toolkit experiments - Plan, run, and review experiments in Hub
   start <id> --expected-revision <n>
   discard <id> --expected-revision <n> [--reason <text> | --file <path|->]
   amend <id> --expected-revision <n> --file <path|->
-  link <id> --expected-revision <n> (--file <path|-> | --tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>)
-  evidence <id> --expected-revision <n> (--file <path|-> | --note <text> [--tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>])
+  link <id> --expected-revision <n> (--file <path|-> | --link <entity-ref> [--label <text>] | --tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>)
+  evidence <id> --expected-revision <n> (--file <path|-> | --note <text> [--link <entity-ref> [--label <text>] | --tracker <ISSUE> | --flag <deployment:key> | --link-url <url> --label <text>])
   handoff <id> --expected-revision <n> (--file <path|-> | --to <actor> [--note <text>])
   review <id> --expected-revision <n> (--file <path|-> | --outcome <keep|revert|inconclusive|extend> --rationale <text> [--review-date <YYYY-MM-DD>] [--waive-evidence <reason>])
 

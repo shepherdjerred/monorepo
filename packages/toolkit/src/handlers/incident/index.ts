@@ -43,14 +43,14 @@ Commands:
   check [--system X]...                 Open incidents with your relation and the next command
   view <INC-N>
   declare --title T --system X... --severity sev1|sev2|sev3 --exit-condition TEXT
-          [--summary T] [--impact T] [--component C]... [--link kind=ref[,url]]...
+          [--summary T] [--impact T] [--component C]... [--link <entity-ref>|kind=ref[,url]]...
           [--suspect-pr N] [--suspect-commit SHA] [--suspect-branch B] [--take]
           [--kind maintenance --start ISO --end ISO]
   update <INC-N> --body TEXT|--body-file PATH
   status <INC-N> <STATUS> --expected-revision N [--note TEXT]
   edit <INC-N> --expected-revision N [--title --summary --impact T|none --severity
           --system X... --component C... --exit-condition --suspect-* | --clear-suspect]
-  link <INC-N> --kind KIND --ref REF [--url URL] [--title T]
+  link <INC-N> (--link <entity-ref>|kind=ref[,url] | --kind KIND --ref REF) [--url URL] [--title T]
   join <INC-N> [--note T] | leave <INC-N> [--note T]
   take <INC-N> [--force] [--spawn] [--note T]
   claim <INC-N> --dispatch-handle H     Redeem a dispatch lease (run by the spawned session)

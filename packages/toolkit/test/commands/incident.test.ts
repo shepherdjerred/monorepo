@@ -117,7 +117,7 @@ const DECLARE = [
 ];
 
 describe("argument parsing", () => {
-  test("--link takes kind=ref[,url] and validates the kind", () => {
+  test("--link takes canonical entity refs or kind=ref[,url] and validates the kind", () => {
     expect(parseLink("pr=5144,https://github.com/o/r/pull/5144")).toEqual({
       kind: "pr",
       ref: "5144",
@@ -126,6 +126,51 @@ describe("argument parsing", () => {
     expect(parseLink("tracker-issue=AI-12")).toEqual({
       kind: "tracker-issue",
       ref: "AI-12",
+    });
+    expect(parseLink("AI-123")).toEqual({
+      kind: "tracker-issue",
+      ref: "AI-123",
+      url: "https://tracker.tailnet-1a49.ts.net/issues/AI-123",
+    });
+    expect(parseLink("PR-7895")).toEqual({
+      kind: "pr",
+      ref: "7895",
+      url: "https://github.com/shepherdjerred/monorepo/pull/7895",
+    });
+    expect(parseLink("INC-45")).toEqual({
+      kind: "url",
+      ref: "INC-45",
+      url: "https://hub.tailnet-1a49.ts.net/incidents/INC-45",
+    });
+    expect(parseLink("FM-1125")).toEqual({
+      kind: "forum-thread",
+      ref: "FM-1125",
+      url: "https://tracker.tailnet-1a49.ts.net/forum/FM-1125",
+    });
+    expect(parseLink("EXP-7")).toEqual({
+      kind: "url",
+      ref: "EXP-7",
+      url: "https://hub.tailnet-1a49.ts.net/experiments/EXP-7",
+    });
+    expect(parseLink("ERR-9")).toEqual({
+      kind: "url",
+      ref: "ERR-9",
+      url: "https://errors.tailnet-1a49.ts.net/issues/ERR-9",
+    });
+    expect(parseLink("SEC-3")).toEqual({
+      kind: "url",
+      ref: "SEC-3",
+      url: "https://hub.tailnet-1a49.ts.net/security/findings?q=SEC-3&focus=0",
+    });
+    expect(parseLink("MB-1216")).toEqual({
+      kind: "url",
+      ref: "MB-1216",
+      url: "https://hub.tailnet-1a49.ts.net/merge",
+    });
+    expect(parseLink("go/foo")).toEqual({
+      kind: "url",
+      ref: "go/foo",
+      url: "https://go.tailnet-1a49.ts.net/foo",
     });
     expect(() => parseLink("5144")).toThrow(IncidentUsageError);
     expect(() => parseLink("nope=1")).toThrow(/--link nope=1: kind/u);
@@ -435,6 +480,9 @@ describe("command claims against the fixture Hub", () => {
       ]),
     ).resolves.toMatchObject({ exitCode: 0 });
     await expect(
+      runArgs(hub, me, ["link", id, "--link", "AI-123"]),
+    ).resolves.toMatchObject({ exitCode: 0 });
+    await expect(
       run(hub, agentActor("b"), `join ${id}`),
     ).resolves.toMatchObject({ exitCode: 0 });
     await expect(
@@ -454,6 +502,11 @@ describe("command claims against the fixture Hub", () => {
         kind: "pipeline",
         ref: "19260",
         title: "red run",
+      }),
+      expect.objectContaining({
+        kind: "tracker-issue",
+        ref: "AI-123",
+        url: "https://tracker.tailnet-1a49.ts.net/issues/AI-123",
       }),
     ]);
     expect(detail.timeline.map((event) => event.type)).toEqual(
