@@ -1,0 +1,272 @@
+/* The shared charts in next/ui/charts/. */
+.statsChart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.statsChartEmpty {
+  margin: 0;
+}
+
+.statsChartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsChartLegend li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.statsChartLegend svg {
+  flex: none;
+}
+
+.statsChartPlot {
+  min-width: 0;
+}
+
+.statsChart svg {
+  display: block;
+  font-size: 11px;
+}
+
+.statsChart svg text {
+  fill: var(--storm-text-color-muted);
+}
+
+.statsChartGrid {
+  stroke: var(--storm-border-color-light);
+}
+
+.statsChartBase {
+  stroke: var(--storm-border-color-heavy);
+}
+
+.statsChartLine {
+  fill: none;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.statsChartDot {
+  stroke: var(--storm-content-bg);
+  stroke-width: 2px;
+}
+
+/* A day's hit area, which doubles as the crosshair. */
+.statsChartDay {
+  fill: transparent;
+}
+
+.statsChartDay:is(:hover, :focus-visible) {
+  fill: color-mix(in srgb, var(--storm-text-color) 12%, transparent);
+}
+
+.statsChart [data-storm-mark]:focus-visible {
+  outline: 2px solid var(--storm-focus-color);
+  outline-offset: -1px;
+}
+
+.statsChartTable summary {
+  width: fit-content;
+  padding: 4px 0;
+  color: var(--storm-link-color);
+  cursor: pointer;
+}
+
+/* Room for a date on one line. */
+.statsChartRow {
+  display: inline-block;
+  min-width: 7.5em;
+}
+
+/* Heatmaps */
+.statsHeatWeek,
+.statsHeatYear {
+  display: grid;
+  gap: 2px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--storm-text-color-muted);
+}
+
+.statsHeatWeek {
+  grid-template-columns: max-content repeat(24, minmax(0, 1fr));
+  grid-auto-rows: 18px;
+}
+
+.statsHeatScroll {
+  overflow-x: auto;
+  /* Room for the focus outline of an edge cell. */
+  padding: 2px;
+}
+
+.statsHeatYear {
+  grid-auto-rows: 12px;
+  width: max-content;
+  line-height: 12px;
+}
+
+.statsHeatWeekday {
+  position: sticky;
+  left: 0;
+  background: var(--storm-content-bg);
+}
+
+.statsHeatCell {
+  display: block;
+  box-sizing: border-box;
+  block-size: 100%;
+  min-inline-size: 0;
+  border-radius: 2px;
+}
+
+.statsHeatCell[data-shade="0"] {
+  background: color-mix(in srgb, var(--storm-text-color) 12%, transparent);
+}
+
+.statsHeatCell[data-shade="1"] {
+  background: color-mix(
+    in srgb,
+    var(--storm-accent) 30%,
+    var(--storm-content-bg)
+  );
+}
+
+.statsHeatCell[data-shade="2"] {
+  background: color-mix(
+    in srgb,
+    var(--storm-accent) 52%,
+    var(--storm-content-bg)
+  );
+}
+
+.statsHeatCell[data-shade="3"] {
+  background: color-mix(
+    in srgb,
+    var(--storm-accent) 76%,
+    var(--storm-content-bg)
+  );
+}
+
+.statsHeatCell[data-shade="4"] {
+  background: var(--storm-accent);
+}
+
+.statsHeatCell[data-shade="none"] {
+  border: 1px dotted var(--storm-border-color);
+}
+
+.statsHeatWeek .statsHeatCell {
+  align-self: stretch;
+}
+
+.statsHeatKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 0;
+  font-size: 11px;
+  color: var(--storm-text-color-muted);
+}
+
+.statsHeatKey .statsHeatCell {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.statsHeatKey .statsHeatCell[data-shade="none"] {
+  margin-inline-start: 10px;
+}
+
+/* The flow diagram */
+.statsFlow {
+  position: relative;
+}
+
+.statsFlowHit {
+  fill: transparent;
+}
+
+.statsFlowLink {
+  fill: var(--storm-accent);
+  opacity: 0.4;
+}
+
+.statsFlowLink[data-side="sink"] {
+  fill: var(--storm-text-color-emphasized);
+  opacity: 0.22;
+}
+
+.statsFlowPart:is(:hover, :focus-visible) .statsFlowLink {
+  opacity: 0.7;
+}
+
+.statsFlowTotal {
+  fill: var(--storm-text-color-muted);
+}
+
+.statsFlowName,
+.statsFlowSum {
+  position: absolute;
+  font-size: 12px;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+.statsFlowName {
+  display: grid;
+  translate: 0 -50%;
+}
+
+.statsFlowName[data-side="source"] {
+  left: 0;
+  text-align: end;
+}
+
+.statsFlowName[data-side="sink"] {
+  right: 0;
+}
+
+.statsFlowName > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statsFlowSum {
+  left: 50%;
+  translate: -50%;
+  /* It can sit over the start of a link. */
+  text-shadow:
+    0 0 3px var(--storm-content-bg),
+    0 0 3px var(--storm-content-bg);
+  white-space: nowrap;
+}
+
+/* Forced colours remove backgrounds and repaint fills that carry the data. */
+@media (forced-colors: active) {
+  .statsChart svg,
+  .statsHeatCell {
+    forced-color-adjust: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .statsFlowLink {
+    transition: opacity 120ms;
+  }
+}
