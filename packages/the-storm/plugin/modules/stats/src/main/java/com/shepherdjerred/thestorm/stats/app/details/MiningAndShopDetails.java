@@ -22,7 +22,11 @@ public final class MiningAndShopDetails {
         DetailStream.whole(DetailsWire.SHOP_LISTINGS, SHOP_PERIOD, this::readShops));
   }
 
-  /** PLUG-IN POINT A7 (ores and blocks by type). Return a row per player, keyed by UUID. */
+  /**
+   * PLUG-IN POINT A7 (ores and blocks by type). Return a row per player, keyed by UUID. A reset
+   * erases vanilla files after the module resets, so leave out a player whose reset has not
+   * finished.
+   */
   private CompletableFuture<List<Row<DetailsWire.Mining>>> readMining() {
     return DetailStream.notCollected();
   }

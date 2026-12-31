@@ -21,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Queues detail events for rows that changed since they were last queued. What was sent is kept in
  * memory, so each server start sends everything once more and repairs a storm-stats that lost data.
+ * So does a player reset.
  */
 public final class DetailsStore {
   /** storm-stats takes 2 MiB per request, and one it can't take would block the queue. */
@@ -48,26 +49,28 @@ public final class DetailsStore {
     return database
         .write(dsl -> {
           long cursor = StaffEvidenceExporter.cursor(dsl, RESET_CURSOR);
-          var players = new ArrayList<String>();
+          int resets = 0;
           for (var row :
               dsl.fetch(
                   "SELECT sequence, player, at_ms FROM stats_mining_reset WHERE sequence > ? ORDER BY sequence",
                   cursor)) {
             cursor = row.get("sequence", Long.class);
-            var player = row.get("player", String.class);
             enqueue(
                 dsl,
                 "reset:" + cursor,
                 Instant.ofEpochMilli(row.get("at_ms", Long.class)),
-                new DetailsWire.PlayerReset(player));
-            players.add(player);
+                new DetailsWire.PlayerReset(row.get("player", String.class)));
+            resets++;
           }
           StaffEvidenceExporter.checkpoint(dsl, RESET_CURSOR, cursor);
-          return players;
+          return resets;
         })
-        .thenApply(players -> {
-          sent.keySet().removeIf(row -> players.contains(row.key()));
-          return players.size();
+        .thenApply(resets -> {
+          // storm-stats also removes the player from complete sets, whose rows name no player.
+          if (resets > 0) {
+            sent.clear();
+          }
+          return resets;
         });
   }
 

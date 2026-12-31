@@ -33,6 +33,13 @@ final class DetailsStoreTest {
           () -> CompletableFuture.completedFuture(List.of()),
           new DetailStream.Pages<>(1, DetailsWire.PlayerMining::new));
 
+  private static final DetailStream<DetailsWire.TownDetails> TOWNS =
+      new DetailStream<DetailsWire.TownDetails>(
+          DetailsWire.TOWN_DETAILS,
+          Duration.ofMinutes(15),
+          () -> CompletableFuture.completedFuture(List.of()),
+          new DetailStream.Pages<>(1, List::getFirst));
+
   @TempDir Path directory;
   private StormDatabase database;
   private JooqStatsStore stats;
@@ -76,8 +83,27 @@ final class DetailsStoreTest {
     assertThat(reset.required("occurredAt").asString()).isEqualTo(NOON.plusSeconds(10).toString());
 
     // Read before the reset: storm-stats would drop it, so it isn't sent or remembered.
-    assertThat(enqueue(NOON.plusSeconds(9), List.of(mined(ALICE, 5), mined(BOB, 5)))).isZero();
-    assertThat(enqueue(NOON.plusSeconds(20), List.of(mined(ALICE, 5), mined(BOB, 5)))).isEqualTo(1);
+    assertThat(enqueue(NOON.plusSeconds(9), List.of(mined(ALICE, 5)))).isZero();
+    assertThat(enqueue(NOON.plusSeconds(20), List.of(mined(ALICE, 5), mined(BOB, 5)))).isEqualTo(2);
+  }
+
+  @Test
+  void anUnchangedCompleteSetIsSentAgainAfterAReset() {
+    var member = new DetailsWire.TownMember(ALICE.toString(), "Alice", "owner");
+    var town =
+        new DetailsWire.Town(
+            new DetailsWire.TownHeader(BOB.toString(), "Exampleton", "town"),
+            List.of(member),
+            List.of());
+    var rows =
+        List.of(new Row<>("towns", new DetailsWire.TownDetails(List.of(town), List.of(), null)));
+    assertThat(store.enqueue(TOWNS, rows, NOON).join()).isEqualTo(1);
+    deliver();
+    assertThat(store.enqueue(TOWNS, rows, NOON.plusSeconds(5)).join()).isZero();
+
+    stats.resetPlayer(ALICE, NOON.plusSeconds(10)).join();
+    store.enqueueResets().join();
+    assertThat(store.enqueue(TOWNS, rows, NOON.plusSeconds(20)).join()).isEqualTo(1);
   }
 
   @Test
@@ -105,14 +131,8 @@ final class DetailsStoreTest {
                 ALICE.toString(), "x".repeat(DetailsStore.MAX_EVENT_BYTES), "town"),
             List.of(),
             List.of());
-    var towns =
-        new DetailStream<DetailsWire.TownDetails>(
-            DetailsWire.TOWN_DETAILS,
-            Duration.ofMinutes(15),
-            () -> CompletableFuture.completedFuture(List.of()),
-            new DetailStream.Pages<>(1, List::getFirst));
     var row = new Row<>("towns", new DetailsWire.TownDetails(List.of(town), List.of(), null));
-    assertThat(store.enqueue(towns, List.of(row), NOON))
+    assertThat(store.enqueue(TOWNS, List.of(row), NOON))
         .failsWithin(Duration.ofSeconds(5))
         .withThrowableThat()
         .withMessageContaining("the limit is");

@@ -132,10 +132,8 @@ function applyTrackPromotions(
      VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(ledger_id) DO NOTHING`,
   );
   for (const row of event.promotions) {
-    if (
-      excluded(row.playerUuid) ||
-      wasReset(db, row.playerUuid, event.occurredAt)
-    ) {
+    // A read during a reset can still hold old promotions, so go by their own time.
+    if (excluded(row.playerUuid) || wasReset(db, row.playerUuid, row.at)) {
       continue;
     }
     add.run(

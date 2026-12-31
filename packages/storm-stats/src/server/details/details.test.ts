@@ -304,4 +304,26 @@ describe("player reset", () => {
       { values_json: '{"mining":2}' },
     ]);
   });
+
+  test("refuses promotions from before it in an event dated after it", () => {
+    const promotion = {
+      playerUuid: ALICE,
+      track: "mechanic",
+      level: 1,
+      price: 500,
+    };
+    send([reset(ALICE, "2026-12-19T12:00:00.000Z")]);
+    send([
+      sample("track_promotions", {
+        occurredAt: "2026-12-20T12:00:00.000Z",
+        promotions: [
+          { ...promotion, ledgerId: 1, at: "2026-12-18T12:00:00.000Z" },
+          { ...promotion, ledgerId: 2, at: "2026-12-19T13:00:00.000Z" },
+        ],
+      }),
+    ]);
+    expect(rows("SELECT ledger_id FROM track_promotions")).toEqual([
+      { ledger_id: 2 },
+    ]);
+  });
 });
