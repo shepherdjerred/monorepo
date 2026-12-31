@@ -1,0 +1,91 @@
+import type { ReactNode } from "react";
+import { BarList, Panel } from "@shepherdjerred/storm-theme/react";
+import {
+  PlayerPageFightingSchema,
+  type PlayerPageFighting,
+} from "@shepherdjerred/storm-stats/shared/next/players-profile.ts";
+import type { CombatFeedRow } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
+import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import {
+  formatDateTime,
+  formatDecimal,
+  formatInt,
+  formatTitleIdentifier,
+  formatWorldLabel,
+} from "@shepherdjerred/storm-stats/web/format.ts";
+import { FactsPanel, ProfileRead, ProfileTable } from "./parts.tsx";
+
+function opponent(
+  uuid: string | null,
+  name: string | null,
+  mob: string | null,
+) {
+  if (uuid !== null) return displayPlayerName(name, uuid);
+  return mob === null ? "The world" : formatTitleIdentifier(mob);
+}
+
+function fight(row: CombatFeedRow) {
+  const killer = opponent(row.killerUuid, row.killerName, row.mobType);
+  const victim = opponent(row.victimUuid, row.victimName, row.mobType);
+  return {
+    key: row.eventId,
+    cells: [
+      `${killer} killed ${victim}`,
+      formatWorldLabel(row.world),
+      formatDateTime(row.occurredAt),
+    ],
+  };
+}
+
+function Fighting({ combat }: PlayerPageFighting) {
+  return (
+    <>
+      <FactsPanel
+        title="Combat"
+        items={[
+          ["Player kills", formatInt(combat.pvpKills)],
+          ["Killed by players", formatInt(combat.pvpDeaths)],
+          ["Kills per death", formatDecimal(combat.kdr, 2)],
+          ["Mobs slain", formatInt(combat.mobKills)],
+          ["Killed by mobs", formatInt(combat.mobDeaths)],
+          ["Other deaths", formatInt(combat.envDeaths)],
+          ["Toughest mob level", formatInt(combat.highestMobLevelSlain)],
+        ]}
+      />
+      {combat.favoriteWeapons.length === 0 ? null : (
+        <Panel variant="minor" title="Favourite weapons">
+          <BarList
+            rows={combat.favoriteWeapons.map((weapon) => ({
+              key: weapon.weapon,
+              label: formatTitleIdentifier(weapon.weapon),
+              value: weapon.kills,
+            }))}
+          />
+        </Panel>
+      )}
+      <ProfileTable
+        title="Recent fights"
+        headers={["What happened", "World", "When"]}
+        empty="No fights recorded yet."
+        rows={combat.recentCombat.map((row) => fight(row))}
+      />
+    </>
+  );
+}
+
+export function FightingSection({
+  uuid,
+}: {
+  readonly uuid: string;
+}): ReactNode {
+  return (
+    <ProfileRead
+      uuid={uuid}
+      section="fighting"
+      schema={PlayerPageFightingSchema}
+      label="Loading fights"
+    >
+      {(data) => <Fighting {...data} />}
+    </ProfileRead>
+  );
+}
