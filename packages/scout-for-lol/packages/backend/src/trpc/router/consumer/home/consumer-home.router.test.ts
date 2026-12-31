@@ -105,21 +105,37 @@ async function rankMove(options: {
   after: string;
   queueType?: "solo" | "flex";
 }) {
-  history += 1;
-  const at = new Date(NOW - options.hoursAgo * HOURS);
-  await prisma.matchRankHistory.create({
-    data: {
-      matchId: RiotMatchIdSchema.parse(
-        `NA1_9${history.toString().padStart(8, "0")}`,
-      ),
-      puuid: options.puuid,
-      queueType: options.queueType ?? "solo",
-      rankBefore: options.before,
-      rankAfter: options.after,
-      matchGameEndAt: at,
-      capturedAt: at,
-    },
+  const { puuid, queueType = "solo" } = options;
+  const save = async (
+    hoursAgo: number,
+    before: string | null,
+    after: string,
+  ) => {
+    history += 1;
+    const at = new Date(NOW - hoursAgo * HOURS);
+    await prisma.matchRankHistory.create({
+      data: {
+        matchId: RiotMatchIdSchema.parse(
+          `NA1_9${history.toString().padStart(8, "0")}`,
+        ),
+        puuid,
+        queueType,
+        rankBefore: before,
+        rankAfter: after,
+        matchGameEndAt: at,
+        capturedAt: at,
+      },
+    });
+  };
+  // A change runs from the game before, so the first one needs a game before
+  // the week.
+  const played = await prisma.matchRankHistory.count({
+    where: { puuid, queueType },
   });
+  if (played === 0 && options.before !== null) {
+    await save(options.hoursAgo + 8 * 24, null, options.before);
+  }
+  await save(options.hoursAgo, options.before, options.after);
 }
 
 async function writeFacts(facts: TestLakeMatchFact[], both = false) {
@@ -417,6 +433,35 @@ describe("consumerHome.overview: the week", () => {
       { playerId: viewer.id, alias: "Northstar", isYou: true, lpDelta: 63 },
       { playerId: halcyon.id, alias: "Halcyon", isYou: false, lpDelta: 41 },
       { playerId: oak.id, alias: "Oakheart", isYou: false, lpDelta: 38 },
+    ]);
+  });
+
+  test("a climb into Master counts its LP, and a new season counts nothing", async () => {
+    await clearState();
+    const { viewer, halcyon, tidal } = await seedWeek();
+    await rankMove({
+      puuid: TIDAL,
+      hoursAgo: 4,
+      before: rank("diamond", 1, 50),
+      after: rank("master", 1, 12),
+    });
+    await rankMove({
+      puuid: HALCYON,
+      hoursAgo: 4,
+      before: rank("platinum", 1, 31),
+      after: JSON.stringify({
+        tier: "gold",
+        division: 4,
+        lp: 0,
+        wins: 3,
+        losses: 2,
+      }),
+    });
+    const home = await caller().consumerHome.overview();
+    expect(home.climbers).toEqual([
+      { playerId: viewer.id, alias: "Northstar", isYou: true, lpDelta: 63 },
+      { playerId: tidal.id, alias: "TidalWren", isYou: false, lpDelta: 62 },
+      { playerId: halcyon.id, alias: "Halcyon", isYou: false, lpDelta: 41 },
     ]);
   });
 

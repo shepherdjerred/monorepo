@@ -74,6 +74,15 @@ describe("gapBehind", () => {
     expect(gapBehind(rank("master", 1, 220), rank("master", 1, 140))).toBe(
       "80 LP behind",
     );
+    expect(gapBehind(rank("master", 1, 20), rank("diamond", 1, 99))).toBe(
+      "21 LP behind",
+    );
+    expect(gapBehind(rank("challenger", 1, 900), rank("master", 1, 220))).toBe(
+      "680 LP behind",
+    );
+    expect(gapBehind(rank("grandmaster", 1, 300), rank("master", 1, 310))).toBe(
+      "0 LP behind",
+    );
   });
 });
 

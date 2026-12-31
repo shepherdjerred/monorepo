@@ -62,17 +62,28 @@ async function recordSoloGame(options: {
   before: string | null;
   after: string;
 }) {
-  await trpc.prisma.matchRankHistory.create({
-    data: {
-      matchId: matchId(options.n),
-      puuid: options.puuid,
-      queueType: "solo",
-      rankBefore: options.before,
-      rankAfter: options.after,
-      matchGameEndAt: new Date(NOW - options.hoursAgo * HOURS),
-      capturedAt: new Date(NOW - options.hoursAgo * HOURS),
-    },
-  });
+  const { puuid, before } = options;
+  const save = async (n: number, hoursAgo: number, after: string) => {
+    const at = new Date(NOW - hoursAgo * HOURS);
+    await trpc.prisma.matchRankHistory.create({
+      data: {
+        matchId: matchId(n),
+        puuid,
+        queueType: "solo",
+        rankBefore: n === options.n ? before : null,
+        rankAfter: after,
+        matchGameEndAt: at,
+        capturedAt: at,
+      },
+    });
+  };
+  // A change runs from the game before, so the first one needs a game before
+  // the week.
+  const played = await trpc.prisma.matchRankHistory.count({ where: { puuid } });
+  if (before !== null && played === 0) {
+    await save(options.n + 1000, options.hoursAgo + 8 * 24, before);
+  }
+  await save(options.n, options.hoursAgo, options.after);
 }
 
 /**
@@ -280,6 +291,36 @@ describe("consumerGuild.server: empty states", () => {
 });
 
 describe("consumerGuild.server: the page", () => {
+  test("the biggest climb counts LP into Master, and nothing across a new season", async () => {
+    profileFeature.enable(guildId);
+    await seedGroup();
+    await recordSoloGame({
+      n: 905,
+      puuid: TIDAL,
+      hoursAgo: 24,
+      before: rankJson("diamond", 1, 90),
+      after: rankJson("master", 1, 12),
+    });
+    await recordSoloGame({
+      n: 906,
+      puuid: RIVER,
+      hoursAgo: 24,
+      before: JSON.stringify({
+        tier: "silver",
+        division: 4,
+        lp: 0,
+        wins: 200,
+        losses: 190,
+      }),
+      after: rankJson("gold", 1, 50),
+    });
+    const page = await caller().consumerGuild.server({ guildId });
+    expect(page.awards.biggestClimb).toMatchObject({
+      player: { alias: "TidalWren" },
+      lp: 22,
+    });
+  });
+
   test("ranks the ladder, hands out the week's awards, and lists duos and plays", async () => {
     profileFeature.enable(guildId, otherGuildId);
     await seedGroup();

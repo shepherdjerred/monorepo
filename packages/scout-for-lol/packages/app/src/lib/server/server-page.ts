@@ -1,8 +1,4 @@
-import {
-  rankToLeaguePoints,
-  tierToOrdinal,
-  type Rank,
-} from "@scout-for-lol/data";
+import { ladderPoints, tierToOrdinal, type Rank } from "@scout-for-lol/data";
 import type { FriendRowRank } from "@scout-for-lol/design-system/domain/rows/friend-row";
 import {
   rankCrestTier,
@@ -80,10 +76,9 @@ export function gapBehind(leader: Rank, viewer: Rank): string {
       return `${countWord(divisions)} ${divisions === 1 ? "division" : "divisions"} behind`;
     }
   }
-  const points = Math.max(
-    0,
-    rankToLeaguePoints(leader) - rankToLeaguePoints(viewer),
-  );
+  // Grandmaster and Challenger cutoffs move once a day, so a leader can hold a
+  // higher tier on less LP; that is not a negative gap.
+  const points = Math.max(0, ladderPoints(leader) - ladderPoints(viewer));
   return `${points.toString()} LP behind`;
 }
 

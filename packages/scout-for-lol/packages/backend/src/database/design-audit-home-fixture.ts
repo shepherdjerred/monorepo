@@ -136,6 +136,20 @@ async function seedRankMoves(input: HomeSeedInput) {
   // The viewer's own rank history belongs to the Player page and is left alone.
   for (const [index, move] of moves.entries()) {
     const at = new Date(input.now.getTime() - move.hoursAgo * HOUR_MS);
+    // A change runs from the game before, so each friend has one from last week.
+    if (move.before !== null) {
+      const earlier = new Date(at.getTime() - 8 * 24 * HOUR_MS);
+      await input.prisma.matchRankHistory.create({
+        data: {
+          matchId: homeMatchId(200 + index),
+          puuid: move.puuid,
+          queueType: "solo",
+          rankAfter: move.before,
+          matchGameEndAt: earlier,
+          capturedAt: earlier,
+        },
+      });
+    }
     await input.prisma.matchRankHistory.create({
       data: {
         matchId: homeMatchId(100 + index),

@@ -1,17 +1,16 @@
 import {
-  leaguePointsDelta,
   RankSchema,
   type Rank,
   type RankedQueueType,
 } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { prisma } from "#src/database/index.ts";
+import { loadLpChanges } from "#src/league/model/lp-changes.ts";
 
 /**
  * A tracked participant's rank change from one ranked game, as `MatchRankHistory`
- * captured it. `delta` is `null` where the two snapshots do not state a
- * difference: no rank before (placements) or a move across the Master line,
- * whose division arithmetic Riot does not publish.
+ * captured it. `delta` is `null` where the difference is not known: no earlier
+ * rank (placements), a new season since it, or a rank captured too late.
  */
 export type MatchLpDelta = {
   queueType: RankedQueueType;
@@ -19,8 +18,6 @@ export type MatchLpDelta = {
   rankBefore: Rank | null;
   rankAfter: Rank;
 };
-
-const APEX_TIERS = new Set(["master", "grandmaster", "challenger"]);
 
 /** The ranked queue a Riot queue id is scored in; `null` for any other queue. */
 export function rankedQueueTypeForQueueId(
@@ -34,17 +31,6 @@ export function parseSnapshot(json: string | null): Rank | null {
   return json === null || json.length === 0
     ? null
     : RankSchema.parse(JSON.parse(json));
-}
-
-export function lpDeltaBetween(
-  before: Rank | null,
-  after: Rank,
-): number | null {
-  if (before === null) return null;
-  const crossesApex =
-    before.tier !== after.tier &&
-    (APEX_TIERS.has(before.tier) || APEX_TIERS.has(after.tier));
-  return crossesApex ? null : leaguePointsDelta(before, after);
 }
 
 /**
@@ -69,7 +55,22 @@ export async function loadMatchLpDeltas(options: {
       queueType,
       puuid: { in: [...options.puuids] },
     },
-    select: { puuid: true, rankBefore: true, rankAfter: true },
+    select: {
+      puuid: true,
+      rankBefore: true,
+      rankAfter: true,
+      matchGameEndAt: true,
+      capturedAt: true,
+    },
+  });
+  const playedAt = records.map((record) =>
+    (record.matchGameEndAt ?? record.capturedAt).getTime(),
+  );
+  const changes = await loadLpChanges({
+    puuids: records.map((record) => record.puuid),
+    queues: [queueType],
+    from: new Date(Math.min(...playedAt)),
+    to: new Date(Math.max(...playedAt)),
   });
   for (const record of records) {
     const rankAfter = parseSnapshot(record.rankAfter);
@@ -77,7 +78,11 @@ export async function loadMatchLpDeltas(options: {
     const rankBefore = parseSnapshot(record.rankBefore);
     result.set(record.puuid, {
       queueType,
-      delta: lpDeltaBetween(rankBefore, rankAfter),
+      delta:
+        changes.find(
+          (change) =>
+            change.matchId === options.matchId && change.puuid === record.puuid,
+        )?.lpChange ?? null,
       rankBefore,
       rankAfter,
     });

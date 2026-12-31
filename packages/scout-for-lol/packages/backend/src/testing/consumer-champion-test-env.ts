@@ -4,6 +4,7 @@ import {
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
 import {
+  NOW,
   seedGroup as seedChampionGroup,
   writeLobbies as writeChampionLobbies,
 } from "#src/testing/consumer-champion-group.ts";
@@ -12,18 +13,20 @@ import {
   configureConsumerProfileFeatureTest,
   registerConsumerProfileFeatureTestLifecycle,
 } from "#src/testing/consumer-profile-feature-test.ts";
+import { holdTestClock } from "#src/testing/riot/test-clock.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 
 /**
  * The shared setup of the champion-page router suites: two rollout servers,
  * the offline tRPC harness acting as the viewer, an empty database and lake
- * before every test, and the group's seeding helpers bound to them. Call it
+ * before every test, the clock held still, and the group's seeding helpers bound to them. Call it
  * once at the top of a test file, after any `vi.mock`.
  */
 export async function createChampionPageTestEnv(
   testName: string,
   options: { onPrepare?: () => void } = {},
 ) {
+  holdTestClock(NOW);
   const guildId = DiscordGuildIdSchema.parse("100000000000000051");
   const otherGuildId = DiscordGuildIdSchema.parse("100000000000000052");
   const viewerDiscordId = DiscordAccountIdSchema.parse("300000000000000051");

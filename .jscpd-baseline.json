@@ -908,10 +908,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/scout-for-lol/packages/backend/src/database/design-audit-player-fixture.ts|packages/scout-for-lol/packages/backend/src/trpc/router/consumer/champion-matchup/champion-matchup.router.test.ts": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/scout-for-lol/packages/backend/src/discord/scout/visualization.test.ts|packages/scout-for-lol/packages/backend/src/discord/scout/visualization.test.ts": {
       "clones": 1,
       "tokens": 68
