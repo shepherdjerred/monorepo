@@ -1,8 +1,6 @@
-/**
- * The Games page's address. `?match=`, `board`, `player`, `group`, the page
- * numbers and the sort are the ones old links carry.
- */
+/** The Games page's address, with the query parameters that old links carry. */
 import { useLocation, useRouter } from "@tanstack/react-router";
+import { reportCaughtBrowserError } from "@shepherdjerred/errors-config/browser";
 import {
   boardSearch,
   minigamesSearch,
@@ -50,6 +48,8 @@ export function apiAddress(path: string, query: MinigamesQuery): string {
 export function useShow(): (href: string) => void {
   const router = useRouter();
   return (href) => {
-    void router.navigate({ href, resetScroll: false });
+    Promise.resolve(router.navigate({ href, resetScroll: false })).catch(
+      reportCaughtBrowserError,
+    );
   };
 }
