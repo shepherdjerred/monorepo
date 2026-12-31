@@ -1,8 +1,8 @@
 import type { ItemSources } from "./items-catalog.ts";
 
 // What one of each item is worth in crystals. The best evidence wins: trades
-// between players, then the server's shops, then what it is made from, then a
-// similar item.
+// between players, then the server's shops, then a similar item, then what it
+// is made from. A recipe never replaces any of the first three.
 
 /** Trades before their average outranks the shops. */
 const ENOUGH_TRADES = 3;
