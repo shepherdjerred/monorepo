@@ -10,7 +10,7 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import {
   formatCalendarDayLabel,
-  formatDecimal,
+  formatCount,
   formatInt,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { useServerAddress, useServerReport } from "./address.ts";
@@ -19,6 +19,7 @@ import { CLEARED, Filters } from "./filters.tsx";
 import { METRIC_LABELS } from "./labels.ts";
 import { PairedColumns } from "./paired-columns.tsx";
 import { PlayerList } from "./players.tsx";
+import { hourCount } from "./numbers.ts";
 
 type Summary = ExploreResponse["current"];
 type Metric = (typeof EXPLORE_METRICS)[number];
@@ -26,7 +27,7 @@ type Metric = (typeof EXPLORE_METRICS)[number];
 function formatMetric(metric: Metric, value: number | null): string {
   if (value === null) return "—";
   return metric === "activeHours" || metric === "connectedHours"
-    ? formatDecimal(value)
+    ? hourCount(value)
     : formatInt(value);
 }
 
@@ -215,7 +216,7 @@ export function Compare() {
                 >
                   {open
                     ? "Hide the players"
-                    : `See the ${formatInt(loaded.players.total)} players`}
+                    : `See the ${formatCount(loaded.players.total, "player")}`}
                 </button>
                 {params.has("milestone") ? (
                   <SiteLink href="/server#coming-back">

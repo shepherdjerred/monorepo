@@ -11,12 +11,11 @@ import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.ts
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCalendarDayLabel,
-  formatDecimal,
-  formatHours,
   formatModeLabel,
   formatWorldLabel,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { useServerReport } from "./address.ts";
+import { hourCount, hoursText } from "./numbers.ts";
 
 const PLAYER_DAYS = 30;
 
@@ -49,7 +48,7 @@ function Charts({
       >
         <WeekHourHeatmap
           label="Hours played by weekday and hour"
-          format={formatHours}
+          format={hoursText}
           cells={data.punchcard.map((cell) => ({
             dayOfWeek: cell.dayOfWeek,
             hour: cell.hour,
@@ -66,8 +65,8 @@ function Charts({
               .map((cell) => (
                 <li key={`${String(cell.dayOfWeek)}-${String(cell.hour)}`}>
                   {WEEKDAYS[cell.dayOfWeek]} at {String(cell.hour)}:00 ·{" "}
-                  {formatHours(cell.activeHours)} by {cell.uniquePlayers}{" "}
-                  players in {cell.sessions} sessions
+                  {hoursText(cell.activeHours)} by {cell.uniquePlayers} players
+                  in {cell.sessions} sessions
                 </li>
               ))}
           </ul>
@@ -80,7 +79,7 @@ function Charts({
       >
         <ColumnChart
           label="Hours played each day"
-          format={formatDecimal}
+          format={hourCount}
           series={[
             {
               name: "Hours played",
@@ -137,7 +136,7 @@ const rows = (
     key,
     label,
     value: hours,
-    display: formatHours(hours),
+    display: hoursText(hours),
   }));
 
 /** Hours played in each world and game mode over the chosen dates. */

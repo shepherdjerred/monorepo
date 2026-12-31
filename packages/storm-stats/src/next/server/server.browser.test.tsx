@@ -69,6 +69,46 @@ describe("server and trends", () => {
       .toBeVisible();
   });
 
+  test("hours by world and mode hide when none are sent", async () => {
+    const explore = SERVER_ANSWERS["/api/v1/server-page/explore"];
+    await openSite("/server", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-page/explore": {
+          ...explore,
+          body: { ...explore.body, playtime: { worlds: [], modes: [] } },
+        },
+      },
+    });
+    await expect
+      .element(page.getByRole("button", { name: "See the 64 players" }))
+      .toBeVisible();
+    for (const name of ["Hours played by world", "Hours played by game mode"])
+      await expect.element(heading(2, name)).not.toBeInTheDocument();
+  });
+
+  test("the list button counts the people in the list", async () => {
+    const explore = SERVER_ANSWERS["/api/v1/server-page/explore"];
+    await openSite("/server", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-page/explore": {
+          ...explore,
+          body: {
+            ...explore.body,
+            players: {
+              ...explore.body.players,
+              total: explore.body.players.total - 3,
+            },
+          },
+        },
+      },
+    });
+    await expect
+      .element(page.getByRole("button", { name: "See the 61 players" }))
+      .toBeVisible();
+  });
+
   test("a public visitor sees no staff links or addresses", async () => {
     await openSite("/server#community", { answers: { ...SERVER_ANSWERS } });
     await expect.element(heading(2, "Joins")).toBeVisible();

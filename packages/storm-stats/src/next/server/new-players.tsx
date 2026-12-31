@@ -16,7 +16,6 @@ import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.ts
 import {
   formatCalendarDayLabel,
   formatCount,
-  formatDecimal,
   formatInt,
   formatMinutes,
   formatPacificDay,
@@ -24,6 +23,7 @@ import {
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { useServerAddress } from "./address.ts";
 import { useTrends } from "./history.tsx";
+import { decimalText, percentText } from "./numbers.ts";
 
 const WINDOW_LABELS = {
   "30d": "Last 30 days",
@@ -122,13 +122,13 @@ function Journey({ journey }: { readonly journey: NewPlayerJourney }) {
               key: "median",
               header: "Middle player",
               align: "end",
-              cell: (row) => formatDecimal(row.median),
+              cell: (row) => decimalText(row.median),
             },
             {
               key: "p75",
               header: "3 in 4 are under",
               align: "end",
-              cell: (row) => formatDecimal(row.p75),
+              cell: (row) => decimalText(row.p75),
             },
             {
               key: "players",
@@ -159,7 +159,7 @@ export function NewPlayers() {
                 items={[
                   {
                     key: "stay",
-                    value: formatPercent(first.tenMinutePercent),
+                    value: percentText(first.tenMinutePercent),
                     label: "stay past 10 minutes",
                   },
                   {

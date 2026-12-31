@@ -14,13 +14,13 @@ import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx
 import {
   formatCalendarDayLabel,
   formatCount,
-  formatHours,
   formatInt,
   formatPlatform,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { useServerAddress } from "./address.ts";
 import { downloadCsv } from "./csv.ts";
 import { useNarrow } from "./narrow.ts";
+import { hoursText } from "./numbers.ts";
 
 type Row = ExploreResponse["rows"][number];
 
@@ -32,7 +32,7 @@ const SORTS = [
 ] as const;
 
 const hours = (value: number | null) =>
-  value === null ? "—" : formatHours(value);
+  value === null ? "—" : hoursText(value);
 
 const COLUMNS: readonly DataColumn<Row>[] = [
   {
