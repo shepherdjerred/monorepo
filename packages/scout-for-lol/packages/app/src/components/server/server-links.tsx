@@ -1,8 +1,12 @@
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { ServerLink } from "#src/lib/server/my-servers.ts";
 
-/** Managing a server, and the features switched on for it. */
+/**
+ * One row of ways on: what the page itself starts, then managing the server and
+ * the features switched on for it.
+ */
 export function ServerLinks(props: {
   links: readonly ServerLink[];
   /** Join the row the links are placed in, instead of starting their own. */
@@ -15,6 +19,7 @@ export function ServerLinks(props: {
         props.inline === true ? "contents" : "mt-5 flex flex-wrap gap-2"
       }
     >
+      {own}
       {props.links.map((link) => (
         <Link
           key={link.to}

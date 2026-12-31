@@ -1,11 +1,9 @@
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { FriendRow } from "@scout-for-lol/design-system/domain/rows/friend-row";
 import { useState } from "react";
 import { useSpaLink } from "#src/hooks/use-spa-link.ts";
-import {
-  SECTION_HEADING,
-  TEXT_LINK,
-} from "#src/components/server/server-classes.ts";
+import { SECTION_HEADING } from "#src/components/server/server-classes.ts";
 import {
   LADDER_PREVIEW,
   personPath,
@@ -43,7 +41,7 @@ export function ServerLadder(props: { ladder: readonly ServerRung[] }) {
           {all || props.ladder.length <= LADDER_PREVIEW ? null : (
             <button
               type="button"
-              className={`${TEXT_LINK} inline-flex min-h-11 items-center`}
+              className={chipVariants({ variant: "ghost" })}
               onClick={() => {
                 setAll(true);
               }}

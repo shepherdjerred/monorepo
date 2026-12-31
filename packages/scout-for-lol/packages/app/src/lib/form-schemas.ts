@@ -20,7 +20,6 @@ import {
   ReportQueryTextSchema,
   ReportTitleSchema,
   RankAggregationSchema,
-  RoleSchema,
   RiotIdSchema,
   SeasonIdSchema,
   SubscriptionFilterSpecSchema,
@@ -61,36 +60,21 @@ export const DiscordUserFormSchema = z.object({
   discordUserId: DiscordAccountIdSchema,
 });
 
-export const GuildAccessRoleSchema = z.object({
-  role: z.union([RoleSchema, z.literal("custom")]),
-});
-
 export const GuildCustomPermissionsSchema = z.object({
   permissions: z
     .array(PermissionSchema)
     .min(1, "Choose at least one permission."),
 });
 
-export const GuildAccessFormSchema = z
-  .object({
-    discordUserId: DiscordAccountIdSchema,
-    role: GuildAccessRoleSchema.shape.role,
-    permissions: z.array(PermissionSchema),
-  })
-  .superRefine((value, context) => {
-    if (value.role === "custom" && value.permissions.length === 0) {
-      context.addIssue({
-        code: "custom",
-        path: ["permissions"],
-        message: "Choose at least one custom permission.",
-      });
-    }
-  });
+export const GuildAccessFormSchema = z.object({
+  discordUserId: DiscordAccountIdSchema,
+  permissions: GuildCustomPermissionsSchema.shape.permissions,
+});
 
 export type GuildAccessFormValue = z.input<typeof GuildAccessFormSchema>;
 
 export function emptyGuildAccessFormValue(): GuildAccessFormValue {
-  return { discordUserId: "", role: "viewer", permissions: [] };
+  return { discordUserId: "", permissions: [] };
 }
 
 export const FeedbackFormSchema = z.object({ body: FeedbackBodySchema });

@@ -1,47 +1,49 @@
+import { CompassStar, PeopleRings } from "@scout-for-lol/design-system/art";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
-import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
-import { Link } from "react-router";
 import { ServerLinks } from "#src/components/server/server-links.tsx";
 import type { ServerLink } from "#src/lib/server/my-servers.ts";
 import {
-  crowdOf,
   heroLines,
-  personPath,
+  rankRings,
+  ringRungs,
   rungRankName,
+  type ServerAwards,
   type ServerRung,
 } from "#src/lib/server/server-page.ts";
 
-function Crowd(props: { ladder: readonly ServerRung[] }) {
+const ART = "size-44 flex-none self-center sm:size-64";
+
+/** A ring each for the top of the ladder; the star while nobody is ranked. */
+function Art(props: { ladder: readonly ServerRung[] }) {
+  const rungs = ringRungs(props.ladder);
+  if (rungs.every((rung) => rung.rank === null)) {
+    return <CompassStar size="hero" className={ART} />;
+  }
+  const names = rungs.map(
+    (rung) =>
+      `${rung.alias}${rung.isYou ? " (you)" : ""} ${rungRankName(rung)}`,
+  );
   return (
-    <ul
-      aria-label="Players"
-      className="m-0 flex max-w-[22rem] list-none flex-wrap gap-2 p-0 sm:justify-center sm:gap-2.5"
-    >
-      {crowdOf(props.ladder).map((rung) => (
-        <li key={rung.playerId}>
-          <Link
-            to={personPath(rung.playerId)}
-            aria-label={`${rung.alias}${rung.isYou ? " (you)" : ""}, ${rungRankName(rung)}`}
-            className="inline-block rounded-full no-underline hover:shadow-[0_0_0_2px_var(--scout-color-primary)]"
-          >
-            <PersonInitial name={rung.alias} you={rung.isYou} size="l" />
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <PeopleRings
+      className={ART}
+      label={`Solo/Duo rank, one ring each: ${names.join(", ")}.`}
+      people={rankRings(rungs)}
+    />
   );
 }
 
-/** The lead panel of a server: its name, who leads, and everyone on it. */
+/** The lead panel of a server: its name, the week, and its ranks as rings. */
 export function ServerHero(props: {
   name: string;
   ladder: readonly ServerRung[];
   links: readonly ServerLink[];
+  mostGames: ServerAwards["mostGames"];
 }) {
-  const lines = heroLines(props.ladder);
+  const lines = heroLines(props.ladder, props.mostGames);
   return (
-    <HeroPanel aria-labelledby="server-h">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10">
+    <HeroPanel aria-labelledby="server-h" className="[&>*]:w-full">
+      <div className="flex flex-col-reverse gap-6 sm:flex-row sm:items-center sm:justify-between sm:gap-10">
         <div className="min-w-0">
           <h1
             id="server-h"
@@ -54,12 +56,26 @@ export function ServerHero(props: {
               {lines.lead}
             </p>
           )}
-          <p className="mt-3 mb-0 max-w-[46ch] text-lg text-pretty text-scout-subtle">
-            {lines.sub}
-          </p>
-          <ServerLinks links={props.links} />
+          {lines.sub === undefined ? null : (
+            <p className="mt-3 mb-0 max-w-[46ch] text-lg text-pretty text-scout-subtle">
+              {lines.sub}
+            </p>
+          )}
+          <ServerLinks links={props.links}>
+            {props.ladder.length === 0 ? null : (
+              <button
+                type="button"
+                className={chipVariants({ variant: "go" })}
+                onClick={() => {
+                  document.querySelector("#ladder-h")?.scrollIntoView();
+                }}
+              >
+                See the ladder
+              </button>
+            )}
+          </ServerLinks>
         </div>
-        {props.ladder.length === 0 ? null : <Crowd ladder={props.ladder} />}
+        {props.ladder.length === 0 ? null : <Art ladder={props.ladder} />}
       </div>
     </HeroPanel>
   );

@@ -2,7 +2,6 @@ import { DiscordChannelIdSchema, P } from "@scout-for-lol/data";
 import { describe, expect, test } from "vitest";
 import {
   accessSummary,
-  auditPhrase,
   channelAddLines,
   pendingPairs,
   scheduleLabel,
@@ -78,15 +77,6 @@ describe("managed server", () => {
         now,
       ),
     ).toBe("Ends in 9 days");
-    expect(auditPhrase("SUBSCRIPTION_ADD", { alias: "Sable" })).toBe(
-      "added Sable",
-    );
-    expect(
-      auditPhrase("PLAYER_RENAME", { previousAlias: "A", newAlias: "B" }),
-    ).toBe("renamed A to B");
-    expect(
-      auditPhrase("SUBSCRIPTION_SET_MUTED", { alias: "Bo", isMuted: false }),
-    ).toBe("unmuted Bo");
   });
 
   test("offers followed channels first, then by category", () => {

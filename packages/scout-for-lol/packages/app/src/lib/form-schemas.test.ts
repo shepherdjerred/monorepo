@@ -45,21 +45,13 @@ describe("Scout editable value schemas", () => {
     expect(parsed.filters).toBeNull();
   });
 
-  test("requires a permission for a custom guild role", () => {
+  test("requires a permission to give access", () => {
     expect(
       GuildAccessFormSchema.safeParse({
         discordUserId: DISCORD_USER_ID,
-        role: "custom",
         permissions: [],
       }).success,
     ).toBe(false);
-    expect(
-      GuildAccessFormSchema.safeParse({
-        discordUserId: DISCORD_USER_ID,
-        role: "viewer",
-        permissions: [],
-      }).success,
-    ).toBe(true);
   });
 
   test("reports conditional competition date and criteria errors", () => {
