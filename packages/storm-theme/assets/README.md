@@ -25,4 +25,6 @@ client file for file. The pictures are rendered from them, not copied unchanged:
   the item ids and their English names in cell order.
 
 The scripts that rendered these are not in this repository, so `generate` does
-not rebuild them.
+not rebuild them. To add a picture for an item the sheet has, cut its cell out
+of `sheet.png`: flat items go back to 16px with nearest-neighbour scaling, which
+gives the same pixels, and blocks stay at 32px.
