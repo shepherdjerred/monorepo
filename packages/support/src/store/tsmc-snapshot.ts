@@ -1,3 +1,4 @@
+import { CaseIdSchema } from "@shepherdjerred/ops-model/support/contract.ts";
 import { Database } from "bun:sqlite";
 import { z } from "zod";
 import { SupportStoreError } from "./primitives.ts";
@@ -89,12 +90,56 @@ const TsmcSnapshotSchema = TsmcHistoryScopeSchema.extend({
 
 export type TsmcSnapshot = z.infer<typeof TsmcSnapshotSchema>;
 
+export const TsmcStaffEvidenceSchema = z.object({
+  ticket: TicketSchema,
+  comments: z.array(CommentSchema.extend({ sequence: number })),
+  triages: z.array(TriageSchema).max(1),
+  duplicateLinks: z.array(DuplicateSchema),
+  staffStatus: TicketSchema.shape.status.optional(),
+  lastCommentNumber: number.optional(),
+});
+
 function hasDuplicates<Row>(
   rows: readonly Row[],
   key: (row: Row) => string | number,
 ): boolean {
   return new Set(rows.map((row) => key(row))).size !== rows.length;
 }
+
+const ticketFields = TsmcStaffEvidenceSchema.shape.ticket.shape;
+const millis = ticketFields.updated_ms;
+const cleanText = (limit: number) => z.string().trim().min(1).max(limit);
+const staffChange = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("handling"),
+    status: ticketFields.status.optional(),
+    priority,
+    claimer: z.uuid().nullable().optional(),
+  }),
+  z.strictObject({
+    type: z.literal("triage"),
+    priority,
+    duplicateNumbers: z.array(number).max(500),
+    evidence: cleanText(2000),
+    draftReply: cleanText(2000),
+    atMillis: millis,
+  }),
+  z.strictObject({
+    type: z.literal("comment"),
+    authorId: z.uuid(),
+    author: cleanText(100),
+    staffOnly: z.boolean(),
+    body: cleanText(1000),
+    atMillis: millis,
+  }),
+]);
+export const TsmcStaffWriteSchema = TsmcHistoryScopeSchema.extend({
+  id: CaseIdSchema,
+  ticketNumber: number,
+  requestId: z.uuid(),
+  expectedRevision: z.int().positive(),
+  change: staffChange,
+}).strict();
 
 export function parseTsmcSnapshot(input: unknown): TsmcSnapshot {
   const snapshot = TsmcSnapshotSchema.safeParse(input).data;
@@ -147,11 +192,28 @@ export function parseTsmcSnapshot(input: unknown): TsmcSnapshot {
 const limit = TSMC_SNAPSHOT_ROW_LIMIT + 1;
 
 /** Read one staged SQLite snapshot in a single read-only transaction. */
-export function readTsmcHistory(file: string, input: TsmcHistoryScope) {
+export function readTsmcHistory(
+  file: string,
+  input: TsmcHistoryScope,
+  expectedFenceRun?: string,
+) {
   const scope = TsmcHistoryScopeSchema.parse(input);
   using db = new Database(file, { readonly: true });
   db.run("PRAGMA query_only = ON");
   return db.transaction(() => {
+    if (expectedFenceRun !== undefined) {
+      const run = z.uuid().parse(expectedFenceRun);
+      const fence = db
+        .query("SELECT run_id FROM ticket_export_fence WHERE server = ?")
+        .get(scope.server);
+      if (
+        z.object({ run_id: z.string() }).safeParse(fence).data?.run_id !== run
+      ) {
+        throw new Error(
+          "SQLite snapshot belongs to a different ticket export fence",
+        );
+      }
+    }
     const tickets = db
       .query("SELECT * FROM ticket WHERE server = ? ORDER BY id LIMIT ?")
       .all(scope.server, limit);

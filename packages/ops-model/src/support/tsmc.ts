@@ -10,8 +10,26 @@ export type TsmcHistoryScope = z.infer<typeof TsmcHistoryScopeSchema>;
 export const TsmcCredentialGrantSchema = TsmcHistoryScopeSchema.extend({
   product: z.literal("tsmc"),
   channel: z.literal("minecraft"),
-  operation: z.enum(["intake", "import", "erase"]),
+  operation: z.enum(["intake", "import", "erase", "staff"]),
 }).strict();
+
+export const tsmcProdSurvival = {
+  environment: "prod",
+  server: "survival",
+  credentialEnv: {
+    intake: "SUPPORT_TSMC_SURVIVAL_PROD_INTAKE_TOKEN",
+    import: "SUPPORT_TSMC_SURVIVAL_PROD_IMPORT_TOKEN",
+    erase: "SUPPORT_TSMC_SURVIVAL_PROD_ERASE_TOKEN",
+    staff: "SUPPORT_TSMC_SURVIVAL_PROD_STAFF_TOKEN",
+  },
+} as const;
+
+export const tsmcProdSurvivalOperations = [
+  "intake",
+  "import",
+  "erase",
+  "staff",
+] as const;
 
 export function tsmcHistoryScope(
   { environment, server }: TsmcHistoryScope,

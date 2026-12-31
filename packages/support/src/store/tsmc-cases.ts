@@ -26,16 +26,28 @@ function nameUuidV3(name: string): string {
 }
 
 const systemReporter = nameUuidV3("thestorm:agent");
+export function isTsmcSystemReporter(reporter: string): boolean {
+  return reporter === systemReporter;
+}
 // The Storm uses this redaction for system-authored comments in player views.
 const playerIdPattern =
   /\b[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\b/giu;
-const states = {
+export function tsmcDisplayText(author: string, body: string): string {
+  return author === systemReporter
+    ? body.replaceAll(playerIdPattern, "Unknown player")
+    : body;
+}
+export const tsmcCaseStates = {
   open: "needs-reply",
   claimed: "investigating",
   escalated: "needs-reply",
   resolved: "resolved",
 } as const;
-const priorities = { low: "low", normal: "normal", urgent: "high" } as const;
+export const tsmcCasePriorities = {
+  low: "low",
+  normal: "normal",
+  urgent: "high",
+} as const;
 
 function sourceLocation({ world, x, y, z }: TsmcTicket): string | undefined {
   if (world === null || x === null || y === null || z === null) return;
@@ -69,9 +81,7 @@ function messages(
             : fromReporter
               ? "Reporter"
               : "Staff",
-        body: fromAgent
-          ? comment.body.replaceAll(playerIdPattern, "Unknown player")
-          : comment.body,
+        body: tsmcDisplayText(comment.author, comment.body),
         createdAt: new Date(comment.at_ms),
       };
     }),
@@ -98,7 +108,7 @@ export function prepareTsmcCases(snapshot: TsmcSnapshot) {
         .get(ticket.id)
         ?.toSorted((left, right) => left.id - right.id) ?? []
     ).map((comment, index) => ({ ...comment, sequence: index + 2 }));
-    const system = ticket.reporter === systemReporter;
+    const system = isTsmcSystemReporter(ticket.reporter);
     const thread = messages(ticket, comments, system);
     const submissionId = tsmcLegacySubmissionId(ticket);
     const location = sourceLocation(ticket);
@@ -118,8 +128,8 @@ export function prepareTsmcCases(snapshot: TsmcSnapshot) {
           ...(location === undefined ? {} : { location }),
         },
         kind: ticket.category === "feedback" ? "idea" : "question",
-        state: states[ticket.status],
-        priority: priorities[ticket.priority],
+        state: tsmcCaseStates[ticket.status],
+        priority: tsmcCasePriorities[ticket.priority],
         owner: ticket.claimer,
         revision: thread.length,
         lastInboundRevision:

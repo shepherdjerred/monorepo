@@ -214,3 +214,7 @@ export async function deleteLockedCase(
   });
   await tx.supportCase.delete({ where: { number } });
 }
+
+export function lockScope(tx: Prisma.TransactionClient, scope: string) {
+  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${scope}, 0))`;
+}

@@ -1632,7 +1632,7 @@
     "packages/homelab/src/cdk8s/grafana/web-insights-dashboard.ts#createWebInsightsDashboard": 244,
     "packages/homelab/src/cdk8s/src/cdk8s-charts/platform/temporal.ts#createTemporalChart": 225,
     "packages/homelab/src/cdk8s/src/resources/arcade.ts#arcadeContainer": 224,
-    "packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts#createMinecraftTsmcApp": 212,
+    "packages/homelab/src/cdk8s/src/resources/argo-applications/games/minecraft-tsmc.ts#createMinecraftTsmcApp": 211,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus-network-policies.ts#createPrometheusNetworkPolicies": 257,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/observability/prometheus.ts#createPrometheusApp": 312,
     "packages/homelab/src/cdk8s/src/resources/argo-applications/platform/argocd.ts#createArgoCdApp": 203,
