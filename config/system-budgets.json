@@ -1054,16 +1054,16 @@
     "scripts": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 63134,
-        "modules": 328,
-        "transitivePairs": 975,
-        "edgesPerModule": 1.69,
-        "exports": 1547,
+        "sourceLines": 67720,
+        "modules": 347,
+        "transitivePairs": 1031,
+        "edgesPerModule": 1.67,
+        "exports": 1625,
         "entryPoints": 19,
         "versionedIds": 3,
         "workspaceDeps": 9
       },
-      "reason": "AI-2662 adds one validated page-date reader shared by verification and Scout archive builds. This records the measured scripts graph after one additional export and the import paths to it crossed the growth limits. No new dependencies, entry points or allowances."
+      "reason": "Requirement: adds the permanent check-retired-services CI guard (scripts/checks/retired-services/index.ts, 1 export) with a shrink-only G41 allowlist in config/retired-services.json, pushing scripts exports from 1624 to 1625 past the 1624 ceiling. Existing modules: scripts/checks/single-owners and scripts/checks/platform-conventions only cover narrow env/URL/ownership rules and cannot enforce repo-wide retired-service bans with categorized allowlists and stale-entry detection. Deleted in exchange: nothing — existing guards remain required for their own contracts while this guard enforces the cross-repo retirement invariant."
     }
   }
 }

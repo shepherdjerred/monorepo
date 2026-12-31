@@ -394,6 +394,13 @@
         "!packages/dotfiles/dot_agents/skills/**"
       ]
     },
+    "//#check-retired-services": {
+      "cache": false,
+      "inputs": [
+        "config/retired-services.json",
+        "scripts/checks/retired-services/**"
+      ]
+    },
     "//#check-react-suspense": {
       "cache": false,
       "passThroughEnv": ["CI_CHANGED_BASE"]
