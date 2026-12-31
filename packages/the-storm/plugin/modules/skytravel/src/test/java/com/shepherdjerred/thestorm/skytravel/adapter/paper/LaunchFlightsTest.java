@@ -151,7 +151,9 @@ final class LaunchFlightsTest {
     assertThat(counters.drain().counts())
         .containsExactly(
             Map.entry(
-                new GameCounters.Cell(GameCounter.LAUNCH_TOWER_FLIGHTS, "h", "skylands"), 1L));
+                new GameCounters.Cell(
+                    GameCounter.LAUNCH_TOWER_FLIGHTS, "h", "skylands", Instant.EPOCH),
+                1L));
   }
 
   @Test

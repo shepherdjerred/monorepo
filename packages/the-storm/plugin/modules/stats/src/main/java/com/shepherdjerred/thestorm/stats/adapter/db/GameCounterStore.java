@@ -27,10 +27,10 @@ public final class GameCounterStore {
   }
 
   /**
-   * Adds {@code batch} to the hour containing {@code at}. Returns the counts kept as {@link
+   * Adds each count in {@code batch} to the hour it happened in. Returns the counts kept as {@link
    * GameCounters#OTHER}, because their subkey was undeclared or past the limit.
    */
-  public CompletableFuture<Map<GameCounter, Long>> save(GameCounters.Batch batch, Instant at) {
+  public CompletableFuture<Map<GameCounter, Long>> save(GameCounters.Batch batch) {
     return database.write(dsl -> {
       batch
           .started()
@@ -42,7 +42,6 @@ public final class GameCounterStore {
                   """,
                   counter.key(),
                   since.toEpochMilli()));
-      long bucket = at.truncatedTo(ChronoUnit.HOURS).toEpochMilli();
       var folded = new EnumMap<GameCounter, Long>(GameCounter.class);
       batch
           .counts()
@@ -58,7 +57,7 @@ public final class GameCounterStore {
                 ON CONFLICT(bucket_ms, counter, subkey, world)
                 DO UPDATE SET amount = amount + excluded.amount
                 """,
-                bucket,
+                cell.hour().toEpochMilli(),
                 cell.counter().key(),
                 subkey,
                 WorldClassifier.classifyWorld(cell.world(), false).wire(),

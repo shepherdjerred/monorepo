@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import org.bukkit.World;
 import org.junit.jupiter.api.AfterEach;
@@ -47,7 +48,10 @@ final class GameCountersTest {
     assertThat(batch.counts())
         .isEqualTo(
             Map.of(
-                new Cell(FLIGHTS, "h", "skylands"), 2L, new Cell(FLIGHTS, "i1", "skylands"), 1L));
+                new Cell(FLIGHTS, "h", "skylands", NOW),
+                2L,
+                new Cell(FLIGHTS, "i1", "skylands", NOW),
+                1L));
     assertThat(counters.drain().isEmpty()).isTrue();
   }
 
@@ -61,7 +65,37 @@ final class GameCountersTest {
 
     var batch = counters.drain();
     assertThat(batch.started()).containsKey(FLIGHTS);
-    assertThat(batch.counts()).containsExactly(Map.entry(new Cell(FLIGHTS, "h", "skylands"), 2L));
+    assertThat(batch.counts())
+        .containsExactly(Map.entry(new Cell(FLIGHTS, "h", "skylands", NOW), 2L));
+  }
+
+  @Test
+  void countsEitherSideOfAnHourBoundaryStayApart() {
+    var clock = new AtomicReference<>(Instant.parse("2026-12-31T12:59:59Z"));
+    var hourly = new GameCounters(clock::get);
+    hourly.declare(FLIGHTS, List.of("h"));
+    hourly.add(FLIGHTS, "h", skylands);
+    clock.set(Instant.parse("2026-12-31T13:00:00Z"));
+    hourly.add(FLIGHTS, "h", skylands);
+
+    assertThat(hourly.drain().counts())
+        .containsOnly(
+            Map.entry(new Cell(FLIGHTS, "h", "skylands", NOW), 1L),
+            Map.entry(new Cell(FLIGHTS, "h", "skylands", NOW.plusSeconds(3600)), 1L));
+  }
+
+  @Test
+  void aFailedSaveRetriedInTheNextHourKeepsItsHour() {
+    var clock = new AtomicReference<>(Instant.parse("2026-12-31T12:59:00Z"));
+    var hourly = new GameCounters(clock::get);
+    hourly.declare(FLIGHTS, List.of("h"));
+    hourly.add(FLIGHTS, "h", skylands);
+    var failed = hourly.drain();
+    clock.set(Instant.parse("2026-12-31T13:01:00Z"));
+    hourly.restore(failed);
+
+    assertThat(hourly.drain().counts())
+        .containsExactly(Map.entry(new Cell(FLIGHTS, "h", "skylands", NOW), 1L));
   }
 
   @Test
@@ -70,7 +104,7 @@ final class GameCountersTest {
     counters.add(FLIGHTS, "alice", skylands);
     counters.add(FLIGHTS, "bob", skylands);
     assertThat(counters.drain().counts())
-        .containsExactly(Map.entry(new Cell(FLIGHTS, GameCounters.OTHER, "skylands"), 2L));
+        .containsExactly(Map.entry(new Cell(FLIGHTS, GameCounters.OTHER, "skylands", NOW), 2L));
   }
 
   @Test
@@ -80,7 +114,7 @@ final class GameCountersTest {
     many.forEach(subkey -> counters.add(FLIGHTS, subkey, skylands));
     var counts = counters.drain().counts();
     assertThat(counts).hasSize(FLIGHTS.maxSubkeys() + 1);
-    assertThat(counts).containsEntry(new Cell(FLIGHTS, GameCounters.OTHER, "skylands"), 5L);
+    assertThat(counts).containsEntry(new Cell(FLIGHTS, GameCounters.OTHER, "skylands", NOW), 5L);
   }
 
   @Test
@@ -112,7 +146,7 @@ final class GameCountersTest {
   void acceptsContentIds(String subkey) {
     counters.declare(FLIGHTS, List.of(subkey));
     counters.add(FLIGHTS, subkey, skylands);
-    assertThat(counters.drain().counts()).containsKey(new Cell(FLIGHTS, subkey, "skylands"));
+    assertThat(counters.drain().counts()).containsKey(new Cell(FLIGHTS, subkey, "skylands", NOW));
   }
 
   @Test

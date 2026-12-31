@@ -2,6 +2,7 @@ package com.shepherdjerred.thestorm.core.counters;
 
 import java.time.Instant;
 import java.time.InstantSource;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -37,8 +38,8 @@ public final class GameCounters {
           "^(?!.*[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12})"
               + "[a-z][a-z0-9_]*(?:[.:/>-][a-z][a-z0-9_]*)*$");
 
-  /** One running count. {@code world} is the Bukkit world name. */
-  public record Cell(GameCounter counter, String subkey, String world) {}
+  /** One running count. {@code world} is the Bukkit world name; {@code hour} is the UTC hour. */
+  public record Cell(GameCounter counter, String subkey, String world, Instant hour) {}
 
   /**
    * Counts taken for saving. {@code started} holds counters declared since the last one, with the
@@ -98,7 +99,8 @@ public final class GameCounters {
       throw new IllegalStateException("counter " + counter.key() + " was never declared");
     }
     var kept = allowed.contains(subkey) ? subkey : OTHER;
-    pending.merge(new Cell(counter, kept, world.getName()), 1L, Long::sum);
+    var hour = time.instant().truncatedTo(ChronoUnit.HOURS);
+    pending.merge(new Cell(counter, kept, world.getName(), hour), 1L, Long::sum);
   }
 
   /** Removes and returns everything counted since the last call. */

@@ -76,7 +76,7 @@ final class GameCounterExport implements AutoCloseable {
       return CompletableFuture.completedFuture(true);
     }
     return store
-        .save(batch, context.time().instant())
+        .save(batch)
         .handle((other, failure) -> {
           if (failure != null) {
             counters.restore(batch);

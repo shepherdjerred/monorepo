@@ -9,6 +9,7 @@ import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.stats.app.GameCounterWire;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +37,7 @@ final class GameCounterStoreTest {
     database = StormDatabase.open(directory.resolve("counters.db"));
     database.migrate("stats", JooqStatsStore.class.getClassLoader());
     store = new GameCounterStore(database);
-    store.save(new GameCounters.Batch(Map.of(FLIGHTS, NOON), Map.of()), NOON).join();
+    store.save(new GameCounters.Batch(Map.of(FLIGHTS, NOON), Map.of())).join();
   }
 
   @AfterEach
@@ -128,11 +129,16 @@ final class GameCounterStoreTest {
   }
 
   private static Cell flight(String tower) {
-    return new Cell(FLIGHTS, tower, "skylands");
+    return new Cell(FLIGHTS, tower, "skylands", NOON);
   }
 
   private Map<GameCounter, Long> save(Instant at, Map<Cell, Long> counts) {
-    return store.save(new GameCounters.Batch(Map.of(), counts), at).join();
+    var hourly = new HashMap<Cell, Long>();
+    counts.forEach((cell, count) ->
+        hourly.put(
+            new Cell(cell.counter(), cell.subkey(), cell.world(), at.truncatedTo(ChronoUnit.HOURS)),
+            count));
+    return store.save(new GameCounters.Batch(Map.of(), hourly)).join();
   }
 
   private int enqueue(Instant at) {
