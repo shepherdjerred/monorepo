@@ -881,8 +881,11 @@
       // check-architecture loads this config by filename from the package root.
       // knip can't load vite.config.ts: it imports the pages' HTML parts, which
       // only Vite understands.
+      // The architecture fixtures are deliberately unimported production-invalid
+      // modules, so Knip needs them as explicit entries.
       "entry": [
         "architecture.config.ts",
+        "architecture-fixtures/**/*.ts",
         "vite.config.ts",
         "src/**/*.test.{ts,tsx}"
       ],

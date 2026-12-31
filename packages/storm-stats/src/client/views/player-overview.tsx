@@ -1,17 +1,25 @@
-import type { PlayerProfileResponse } from "@shepherdjerred/storm-stats/shared/player-contract.ts";
+import { Flame, Skull, Swords, Trophy } from "lucide-react";
+import type {
+  PlayerCombatSummary,
+  PlayerProfileResponse,
+} from "@shepherdjerred/storm-stats/shared/player-contract.ts";
 import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import {
   formatCount,
+  formatDecimal,
   formatHours,
+  formatInt,
+  formatTitleIdentifier,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
   ActivityCalendarHeatmap,
   ShareBreakdownPanel,
 } from "@shepherdjerred/storm-stats/client/components/charts-matrix.tsx";
+import { CombatFeedTable } from "@shepherdjerred/storm-stats/client/components/combat-feed-table.tsx";
 import { SessionsAccordion } from "@shepherdjerred/storm-stats/client/components/sessions-accordion.tsx";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
-import { PanelFrame } from "./player-profile-panels.tsx";
+import { kpi, KpiGrid, PanelFrame } from "./player-profile-panels.tsx";
 export function PlayerOverviewTab({
   data,
 }: {
@@ -69,5 +77,68 @@ export function PlayerOverviewTab({
         </SpaLink>
       </PanelFrame>
     </>
+  );
+}
+
+export function PlayerCombatPanel({
+  combat,
+  highestMobLevelSlain,
+}: {
+  readonly combat: PlayerCombatSummary;
+  readonly highestMobLevelSlain: number;
+}) {
+  return (
+    <div className="stack-lg">
+      <KpiGrid
+        ariaLabel="Player combat summary"
+        items={[
+          kpi(
+            "Survival PvP K/D",
+            Swords,
+            formatDecimal(combat.kdr, 2),
+            `${formatInt(combat.pvpKills)} kills / ${formatInt(combat.pvpDeaths)} deaths`,
+          ),
+          kpi(
+            "Mobs Defeated",
+            Trophy,
+            formatInt(combat.mobKills),
+            `Killed by mobs: ${formatInt(combat.mobDeaths)}`,
+          ),
+          kpi(
+            "Highest Mob Slain",
+            Flame,
+            highestMobLevelSlain > 0
+              ? `Lv ${formatInt(highestMobLevelSlain)}`
+              : "—",
+            "Levelled mobs (Lv 1–50)",
+          ),
+          kpi(
+            "Environmental Deaths",
+            Skull,
+            formatInt(combat.envDeaths),
+            "Fall, lava, void & hazard deaths",
+          ),
+        ]}
+      />
+      <ShareBreakdownPanel
+        title="Favorite Weapons"
+        subtitle="Share of player combat kills"
+        items={combat.favoriteWeapons.map((w) => ({
+          key: w.weapon,
+          label: formatTitleIdentifier(w.weapon),
+          sharePercent: w.sharePercent,
+          detail: formatCount(w.kills, "kill"),
+        }))}
+      />
+      <PanelFrame
+        title="Recent Combat Log"
+        subtitle={`Latest ${formatInt(combat.recentCombat.length)} combat encounters`}
+      >
+        <CombatFeedTable
+          rows={combat.recentCombat}
+          caption="Player recent combat log"
+        />
+      </PanelFrame>
+    </div>
   );
 }

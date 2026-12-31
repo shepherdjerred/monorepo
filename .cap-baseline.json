@@ -1279,7 +1279,7 @@
     "packages/storm-stats/src/client/views/domains/progression-shards-quests.tsx": 490,
     "packages/storm-stats/src/client/views/player-domain-panels.tsx": 497,
     "packages/storm-stats/src/client/views/player-profile-panels.tsx": 496,
-    "packages/storm-stats/src/client/views/player-profile-view.tsx": 457,
+    "packages/storm-stats/src/client/views/player-profile-view.tsx": 456,
     "packages/storm-stats/src/client/views/staff-query-view.tsx": 466,
     "packages/storm-stats/src/seed-demo.ts": 491,
     "packages/storm-stats/src/server/demo/domains-events.ts": 437,
