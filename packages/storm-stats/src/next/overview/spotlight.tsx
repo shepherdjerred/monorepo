@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { TownLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
@@ -22,6 +24,7 @@ function Perks({
         {perks.map(({ track, players, topLevel }) => (
           <Row
             key={track}
+            lead={<Picture file={iconFile(track)} size={32} slot />}
             title={
               <SiteLink href={`/perks/${track}`}>
                 <b>{inWords(track)}</b>
@@ -60,6 +63,10 @@ function Towns({
   );
 }
 
+function FlowArt({ file }: { readonly file: string }) {
+  return <Picture file={file} size={32} slot />;
+}
+
 function Economy({
   economy,
 }: {
@@ -72,21 +79,25 @@ function Economy({
     <Column title="Economy" href="/economy" linkLabel="All of it">
       <ul className="overviewList">
         <Row
+          lead={<FlowArt file={iconFile("crystal")} />}
           title={<b>{formatInt(earned)} crystals earned</b>}
           detail="in the last 7 full days"
         />
         <Row
+          lead={<FlowArt file={itemPictureFile("ender_pearl")} />}
           title={<b>{formatInt(spent)} crystals spent</b>}
           detail="in the same days"
         />
         {fromEvents === 0 ? null : (
           <Row
+            lead={<FlowArt file={itemPictureFile("firework_rocket")} />}
             title={<b>{formatInt(fromEvents)} from events</b>}
             detail={share(fromEvents)}
           />
         )}
         {fromQuests === 0 ? null : (
           <Row
+            lead={<FlowArt file={itemPictureFile("writable_book")} />}
             title={<b>{formatInt(fromQuests)} from quests</b>}
             detail={share(fromQuests)}
           />

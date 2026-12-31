@@ -64,6 +64,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A title with its picture stays one line beside it. */
+.overviewColumnTitle h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .overviewList {
   margin: 0;
   padding: 0;

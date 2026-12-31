@@ -5,10 +5,10 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import type { OverviewLatelyResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import {
-  formatArenaLabel,
+  formatArenaInSentence,
   formatCalendarDayLabel,
   formatCount,
-  formatTrackLevel,
+  formatShardTier,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { Head, Name } from "./parts.tsx";
 
@@ -17,9 +17,9 @@ type Item = OverviewLatelyResponse["items"][number];
 function What({ item }: { readonly item: Item }): ReactNode {
   switch (item.kind) {
     case "shard":
-      return `forged a ${inWords(item.material.toLowerCase()).toLowerCase()} to Storm Shard ${formatTrackLevel(item.tier).replace("Level", "tier")}`;
+      return `forged a ${inWords(item.material.toLowerCase()).toLowerCase()} to ${formatShardTier(item.tier)}`;
     case "arena":
-      return `beat ${formatArenaLabel(item.arena)}${item.others === 0 ? "" : ` with ${formatCount(item.others, "other")}`}`;
+      return `beat ${formatArenaInSentence(item.arena)}${item.others === 0 ? "" : ` with ${formatCount(item.others, "other")}`}`;
     case "founded":
       return (
         <>

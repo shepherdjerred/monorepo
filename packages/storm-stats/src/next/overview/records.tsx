@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { itemPictureFile } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import {
@@ -11,23 +13,29 @@ import {
   formatCalendarDayLabel,
   formatCount,
   formatInt,
-  formatTrackLevel,
+  formatShardTier,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { Column, Head, Name, Row } from "./parts.tsx";
 
 type First = OverviewFirstsResponse["firsts"][number];
 
-const tierName = (tier: number) =>
-  `Storm Shard ${formatTrackLevel(tier).replace("Level", "tier")}`;
+function FirstArt({ item }: { readonly item: string }) {
+  return <Picture file={itemPictureFile(item)} size={32} slot />;
+}
 
 function FirstRow({ first }: { readonly first: First }): ReactNode {
   const { player } = first;
   const day = formatCalendarDayLabel(first.day);
   return (
     <Row
+      lead={
+        <FirstArt
+          item={first.kind === "shard" ? "netherite_sword" : "shield"}
+        />
+      }
       title={
         first.kind === "shard" ? (
-          <b>{tierName(first.tier)}</b>
+          <b>{formatShardTier(first.tier)}</b>
         ) : (
           <SiteLink href={arenaHref(first.arena)}>
             <b>{formatArenaLabel(first.arena)} cleared</b>
@@ -71,7 +79,8 @@ export function Firsts({
         ))}
         {openTier === null ? null : (
           <Row
-            title={<b className="stormMuted">{tierName(openTier)}</b>}
+            lead={<FirstArt item="nether_star" />}
+            title={<b className="stormMuted">{formatShardTier(openTier)}</b>}
             detail="Still up for grabs"
           />
         )}

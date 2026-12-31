@@ -4,8 +4,8 @@ import type { OverviewSpotlightResponse } from "@shepherdjerred/storm-stats/shar
 import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { playedSinceRecordsBegan } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
 import { loadTownsDirectory } from "@shepherdjerred/storm-stats/server/queries/economy.ts";
-import { publicFlows } from "@shepherdjerred/storm-stats/server/queries/economy-history.ts";
-import type { EconomyFlowSnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import { economyCategory } from "@shepherdjerred/storm-stats/server/queries/economy/categories.ts";
+import type { EconomyCategory } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
 import { parseNumberRecordJson } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { fullDays } from "./days.ts";
 import { playerLookup } from "./people.ts";
@@ -77,17 +77,21 @@ function weekOfCrystals(
   now: Date,
 ): OverviewSpotlightResponse["economy"] {
   const { first, last } = fullDays(now, DAYS);
-  const flows = publicFlows(
-    db
-      .query<EconomyFlowSnapshot, [string, string]>(
-        `SELECT day, reason, inflows, outflows, net FROM economy_daily_flows
-         WHERE day BETWEEN ? AND ?`,
-      )
-      .all(first, last),
-  );
-  const earnedFrom = (source?: string) =>
+  const flows = db
+    .query<
+      { reason: string; inflows: number; outflows: number },
+      [string, string]
+    >(
+      `SELECT reason, inflows, outflows FROM economy_daily_flows
+       WHERE day BETWEEN ? AND ?`,
+    )
+    .all(first, last);
+  const earnedFrom = (source?: EconomyCategory) =>
     flows
-      .filter(({ reason }) => source === undefined || reason === source)
+      .filter(
+        ({ reason }) =>
+          source === undefined || economyCategory(reason) === source,
+      )
       .reduce((sum, { inflows }) => sum + inflows, 0);
   const earned = earnedFrom();
   const spent = flows.reduce((sum, { outflows }) => sum + outflows, 0);
@@ -96,7 +100,7 @@ function weekOfCrystals(
     : {
         earned,
         spent,
-        fromEvents: earnedFrom("seasonal"),
+        fromEvents: earnedFrom("events"),
         fromQuests: earnedFrom("quests"),
       };
 }

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { iconFile, itemPictureFile } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import type { OverviewEventResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
@@ -13,6 +15,19 @@ type Activity = OverviewEventResponse["events"][number]["activities"][number];
 
 /** A hunt and the calendar count how far each player is towards all of it. */
 const COUNTS_EACH: ReadonlySet<string> = new Set(["hunt", "doors"]);
+
+/** A picture for each kind of activity the server runs. */
+const ACTIVITY_ART: ReadonlyMap<string, string> = new Map([
+  ["hunt", itemPictureFile("spyglass")],
+  ["goal", itemPictureFile("target")],
+  ["doors", itemPictureFile("oak_door")],
+  ["contest", itemPictureFile("gold_ingot")],
+  ["quests", itemPictureFile("writable_book")],
+  ["shop", iconFile("shopkeeper")],
+  ["drops", itemPictureFile("rotten_flesh")],
+  ["xpBoost", itemPictureFile("experience_bottle")],
+  ["npc", itemPictureFile("name_tag")],
+]);
 
 function About({ activity }: { readonly activity: Activity }): ReactNode {
   const { kind, total, target, name } = activity;
@@ -52,10 +67,14 @@ function ActivityColumn({
   readonly activity: Activity;
 }): ReactNode {
   const { kind, target, leaders, name, participants } = activity;
+  const art = ACTIVITY_ART.get(kind);
   return (
     <div className="overviewColumn">
       <div className="overviewColumnTitle">
-        <h3>{name}</h3>
+        <h3>
+          {art === undefined ? null : <Picture file={art} />}
+          {name}
+        </h3>
         <span className="stormMuted">
           {formatCount(participants, "player")}
         </span>
