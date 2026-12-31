@@ -65,6 +65,7 @@ export function registerIngestCapabilities(
         townClaimLimits: true,
         rwfKills: true,
         tradeShops: true,
+        seasonalResults: true,
       },
       200,
       {

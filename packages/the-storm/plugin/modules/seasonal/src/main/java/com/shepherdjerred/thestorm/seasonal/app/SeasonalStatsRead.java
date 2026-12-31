@@ -13,6 +13,44 @@ public interface SeasonalStatsRead {
   /** Reads a snapshot of running/grace events, upcoming events, and activity leaderboards. */
   CompletableFuture<Snapshot> snapshot();
 
+  /** Every configured event with its running or next occurrence, in authored order. */
+  List<YearlyEvent> calendar();
+
+  /**
+   * Results of every occurrence that someone took part in and that started in 2026 or later,
+   * running or over. Names and rewards come from today's configuration, so an occurrence read after
+   * its event was edited is described by the edit. An event no longer configured is left out.
+   */
+  CompletableFuture<List<Result>> results();
+
+  /** {@code activities} includes those without results, such as shops and quests. */
+  record YearlyEvent(EventMeta meta, Dates dates, List<ActivityMeta> activities) {
+    public YearlyEvent {
+      activities = List.copyOf(activities);
+    }
+  }
+
+  record Dates(String firstDay, String lastDay) {}
+
+  /** {@code year} is the one it starts in. {@code complete} means nothing more can count. */
+  record Edition(int year, boolean complete, int participants) {}
+
+  record Result(EventMeta meta, Dates dates, Edition edition, List<ActivityResult> activities) {
+    public Result {
+      activities = List.copyOf(activities);
+    }
+  }
+
+  /**
+   * {@code milestones} are the totals (goal) or finds (hunt) that paid out, rising. Places up to
+   * {@code prizedPlaces} won a contest prize; 0 for other activities.
+   */
+  record ActivityResult(ActivitySnapshot activity, List<Long> milestones, int prizedPlaces) {
+    public ActivityResult {
+      milestones = List.copyOf(milestones);
+    }
+  }
+
   record Snapshot(
       String timeZone, List<ActiveEvent> activeEvents, List<UpcomingEvent> upcomingEvents) {
     public Snapshot {

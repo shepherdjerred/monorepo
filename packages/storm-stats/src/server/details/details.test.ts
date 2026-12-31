@@ -165,6 +165,10 @@ test("detail schemas match contracts/ingest-v1.json", () => {
       details.SeasonalCalendarEventSchema.shape.activities.element,
       INGEST_CONTRACT.seasonalCalendarActivityFields,
     ],
+    [
+      details.SeasonalActivityResultSchema,
+      INGEST_CONTRACT.seasonalActivityResultFields,
+    ],
     [details.TownVisitSchema, INGEST_CONTRACT.townVisitFields],
     [details.RwfKillSchema, INGEST_CONTRACT.rwfKillFields],
     [details.RwfFighterSchema, INGEST_CONTRACT.rwfFighterFields],
@@ -428,7 +432,7 @@ test("a replayed older event leaves newer specializations", () => {
 
 test("a later result replaces the event's standings", () => {
   send([sample("seasonal_result")]);
-  expect(rows("SELECT * FROM seasonal_standings")).toHaveLength(2);
+  expect(rows("SELECT * FROM seasonal_standings")).toHaveLength(3);
   send([
     sample("seasonal_result", {
       occurredAt: "2026-12-10T12:00:00.000Z",

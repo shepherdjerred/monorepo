@@ -1,5 +1,8 @@
 package com.shepherdjerred.thestorm.seasonal.adapter.db;
 
+import static com.shepherdjerred.thestorm.seasonal.adapter.db.JooqSeasonalSummaries.doorRows;
+import static com.shepherdjerred.thestorm.seasonal.adapter.db.JooqSeasonalSummaries.huntRows;
+import static com.shepherdjerred.thestorm.seasonal.adapter.db.JooqSeasonalSummaries.tallyRows;
 import static com.shepherdjerred.thestorm.seasonal.adapter.db.generated.Tables.SEASONAL_CONTEST_SETTLEMENTS;
 import static com.shepherdjerred.thestorm.seasonal.adapter.db.generated.Tables.SEASONAL_DOOR_VISITS;
 import static com.shepherdjerred.thestorm.seasonal.adapter.db.generated.Tables.SEASONAL_HUNT_FINDS;
@@ -308,6 +311,11 @@ public final class JooqSeasonalStore implements SeasonalStore {
   }
 
   @Override
+  public CompletableFuture<List<Played>> played() {
+    return database.read(JooqSeasonalSummaries::played);
+  }
+
+  @Override
   public CompletableFuture<List<Leader>> leaders(ActivityRef ref, Board board, int limit) {
     return database.read(dsl -> JooqSeasonalSummaries.leaders(dsl, ref, board, limit));
   }
@@ -469,29 +477,5 @@ public final class JooqSeasonalStore implements SeasonalStore {
         .and(SEASONAL_REWARD_CLAIMS.YEAR.eq(claim.year()))
         .and(SEASONAL_REWARD_CLAIMS.PLAYER_ID.eq(player))
         .and(SEASONAL_REWARD_CLAIMS.REWARD_KEY.eq(claim.rewardKey()));
-  }
-
-  private static Condition doorRows(ActivityRef ref) {
-    return SEASONAL_DOOR_VISITS
-        .EVENT_ID
-        .eq(ref.eventId())
-        .and(SEASONAL_DOOR_VISITS.YEAR.eq(ref.year()))
-        .and(SEASONAL_DOOR_VISITS.ACTIVITY_ID.eq(ref.activityId()));
-  }
-
-  private static Condition huntRows(ActivityRef ref) {
-    return SEASONAL_HUNT_FINDS
-        .EVENT_ID
-        .eq(ref.eventId())
-        .and(SEASONAL_HUNT_FINDS.YEAR.eq(ref.year()))
-        .and(SEASONAL_HUNT_FINDS.ACTIVITY_ID.eq(ref.activityId()));
-  }
-
-  private static Condition tallyRows(ActivityRef ref) {
-    return SEASONAL_TALLIES
-        .EVENT_ID
-        .eq(ref.eventId())
-        .and(SEASONAL_TALLIES.YEAR.eq(ref.year()))
-        .and(SEASONAL_TALLIES.ACTIVITY_ID.eq(ref.activityId()));
   }
 }

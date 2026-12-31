@@ -216,6 +216,10 @@ function applySeasonalCalendar(
   }
 }
 
+/**
+ * The first complete result is kept as it was. The game describes a past event
+ * with its current settings, so a later copy could rename it or move its goals.
+ */
 function applySeasonalResult(
   db: Database,
   event: EventOf<"seasonal_result">,
@@ -232,7 +236,7 @@ function applySeasonalResult(
         theme = excluded.theme, currency = excluded.currency,
         first_day = excluded.first_day, last_day = excluded.last_day,
         complete = excluded.complete, participants = excluded.participants
-      WHERE excluded.captured_at > captured_at`,
+      WHERE complete = 0 AND excluded.captured_at > captured_at`,
     )
     .run(
       seasonal.id,
@@ -258,8 +262,9 @@ function applySeasonalResult(
   }
   const addActivity = db.query(
     `INSERT INTO seasonal_result_activities (
-      event_id, year, activity_id, name, kind, total, target, participants
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      event_id, year, activity_id, name, kind, total, target, participants,
+      milestones_json, prized_places
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const addStanding = db.query(
     `INSERT INTO seasonal_standings (
@@ -276,9 +281,14 @@ function applySeasonalResult(
       activity.total,
       activity.target,
       activity.participants,
+      JSON.stringify(activity.milestones),
+      activity.prizedPlaces,
     );
     for (const leader of activity.leaders) {
-      if (!wasReset(db, leader.uuid, event.occurredAt)) {
+      if (
+        !excluded(leader.uuid) &&
+        !wasReset(db, leader.uuid, event.occurredAt)
+      ) {
         addStanding.run(
           seasonal.id,
           year,

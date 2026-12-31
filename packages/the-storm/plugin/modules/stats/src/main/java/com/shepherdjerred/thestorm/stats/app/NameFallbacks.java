@@ -24,36 +24,52 @@ public final class NameFallbacks {
     this.logger = logger;
   }
 
-  /** The stats module's own names, filled from {@code sources}. */
+  /** {@code everySourceRead} is false when some store failed, so names it holds may be missing. */
+  public record Names(Map<UUID, String> byPlayer, boolean everySourceRead) {
+    public Names {
+      byPlayer = Map.copyOf(byPlayer);
+    }
+  }
+
+  /** What one store returned, or an empty value when it failed. */
+  private record Attempt<T>(T value, boolean worked) {}
+
+  /** The stats module's own names, filled from {@code sources}. A store that fails is skipped. */
   public static CompletableFuture<Map<UUID, String>> read(
       StatsStore store, List<RecordedNames> sources, Logger logger) {
-    var own =
-        store
-            .knownPlayerNames()
-            .exceptionally(failure -> {
-              logger.warn("Could not read known player names: {}", failure.getMessage());
-              return Map.of();
-            });
-    return own.thenCompose(new NameFallbacks(sources, logger)::fill);
+    return readNoting(store, sources, logger).thenApply(Names::byPlayer);
+  }
+
+  /** The names {@link #read} returns, and whether a store was skipped. */
+  public static CompletableFuture<Names> readNoting(
+      StatsStore store, List<RecordedNames> sources, Logger logger) {
+    var fallbacks = new NameFallbacks(sources, logger);
+    return fallbacks
+        .attempt(store.knownPlayerNames(), Map.of(), "known player names")
+        .thenCompose(own ->
+            fallbacks
+                .fillNoting(own.value())
+                .thenApply(
+                    names -> new Names(names.byPlayer(), own.worked() && names.everySourceRead())));
   }
 
   /** {@code own} with a name added for every other player some source can name. */
   public CompletableFuture<Map<UUID, String>> fill(Map<UUID, String> own) {
+    return fillNoting(own).thenApply(Names::byPlayer);
+  }
+
+  /** What {@link #fill} returns, and whether a source was skipped. */
+  public CompletableFuture<Names> fillNoting(Map<UUID, String> own) {
     var reads =
         sources.stream()
             .map(source ->
-                source
-                    .recordedNames()
-                    .exceptionally(failure -> {
-                      logger.warn("Could not read recorded names: {}", failure.getMessage());
-                      return List.of();
-                    }))
+                attempt(source.recordedNames(), List.<RecordedName>of(), "recorded names"))
             .toList();
     return CompletableFuture.allOf(reads.toArray(CompletableFuture[]::new))
         .thenApply(ignored -> {
           var best = new HashMap<UUID, RecordedName>();
           for (var read : reads) {
-            for (var candidate : read.join()) {
+            for (var candidate : read.join().value()) {
               if (!candidate.name().isBlank()) {
                 best.merge(candidate.player(), candidate, NameFallbacks::newer);
               }
@@ -62,7 +78,16 @@ public final class NameFallbacks {
           var names = new HashMap<UUID, String>();
           best.forEach((player, recorded) -> names.put(player, recorded.name()));
           names.putAll(own);
-          return Map.copyOf(names);
+          return new Names(names, reads.stream().allMatch(read -> read.join().worked()));
+        });
+  }
+
+  private <T> CompletableFuture<Attempt<T>> attempt(
+      CompletableFuture<T> read, T empty, String what) {
+    return read.thenApply(value -> new Attempt<>(value, true))
+        .exceptionally(failure -> {
+          logger.warn("Could not read {}: {}", what, failure.getMessage());
+          return new Attempt<>(empty, false);
         });
   }
 

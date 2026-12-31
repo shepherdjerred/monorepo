@@ -76,6 +76,12 @@ public interface SeasonalStore {
   CompletableFuture<ActivitySummary> activitySummary(
       ActivityRef ref, Activity activity, int leaderLimit);
 
+  /**
+   * Every occurrence some player took part in, by event and year. Contests no one entered don't
+   * count.
+   */
+  CompletableFuture<List<Played>> played();
+
   /** The best players by finds (hunts) or tally (goals and contests). */
   CompletableFuture<List<Leader>> leaders(ActivityRef ref, Board board, int limit);
 
@@ -174,6 +180,9 @@ public interface SeasonalStore {
       doors = Map.copyOf(doors);
     }
   }
+
+  /** An occurrence, by the year it starts in, and how many players took part in any of it. */
+  record Played(String eventId, int year, int participants) {}
 
   /** What a leaderboard ranks by. */
   enum Board {

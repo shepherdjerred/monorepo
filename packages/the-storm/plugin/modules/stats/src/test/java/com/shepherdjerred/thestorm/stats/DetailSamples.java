@@ -121,12 +121,20 @@ final class DetailSamples {
             winterVigil(),
             new DetailsWire.SeasonalEdition(2026, false, 2),
             List.of(
-                new SeasonalWire.ActivitySnapshot(
-                    new SeasonalWire.ActivityHeader("doors", "Vigil Doors", "doors"),
-                    new SeasonalWire.ActivityTotals(14L, 24L, 2),
-                    List.of(
-                        new SeasonalWire.Standing(ALICE, "Alice", 9L),
-                        new SeasonalWire.Standing(BOB, "Bob", 5L))))));
+                new DetailsWire.SeasonalActivityResult(
+                    new SeasonalWire.ActivitySnapshot(
+                        new SeasonalWire.ActivityHeader("lights", "Light the Vigil", "goal"),
+                        new SeasonalWire.ActivityTotals(140L, 240L, 2),
+                        List.of(
+                            new SeasonalWire.Standing(ALICE, "Alice", 90L),
+                            new SeasonalWire.Standing(BOB, "Bob", 50L))),
+                    new DetailsWire.SeasonalRewards(List.of(100L, 240L), 0)),
+                new DetailsWire.SeasonalActivityResult(
+                    new SeasonalWire.ActivitySnapshot(
+                        new SeasonalWire.ActivityHeader("derby", "Ice Derby", "contest"),
+                        new SeasonalWire.ActivityTotals(12L, 0L, 1),
+                        List.of(new SeasonalWire.Standing(BOB, "Bob", 12L))),
+                    new DetailsWire.SeasonalRewards(List.of(), 5)))));
   }
 
   /** The week of Monday, November 30, which was over when the sample was sent. */
