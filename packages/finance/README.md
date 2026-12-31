@@ -36,3 +36,24 @@ pages cannot disagree.
 - Split items count in their own categories; the parent row does not count.
 - A transaction's `flowOverride` wins over its category.
 - Months follow Pacific time.
+
+## How rows are matched
+
+`ingestTransaction` (`src/server/ledger/ingest.ts`) is the only way a source
+adds a transaction. It finds the row by the source's own id, then by account,
+amount and a date within three days, so a purchase two sources report is one
+row. `externalRefs.sources` keeps every source's id.
+
+After each sync, `markCardPayments` pairs money leaving a bank account with the
+same amount reaching a card within five days and marks both as transfers.
+
+## Correcting an account
+
+```bash
+toolkit finance account list
+toolkit finance account status "<account>" excluded --reason "Duplicate"
+toolkit finance account balance --date 2030-01-31 -- "<account>" 1234.56
+toolkit finance account merge "<stray account>" "<real account>"
+```
+
+Every correction is recorded in `audit_events`.

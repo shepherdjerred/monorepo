@@ -85,6 +85,10 @@ export function createAccountDelegates(
           type: data.type ?? existing.type,
           isAsset: data.isAsset ?? existing.isAsset,
           status: data.status ?? existing.status,
+          statusReason:
+            data.statusReason === undefined
+              ? existing.statusReason
+              : data.statusReason,
           balanceCents: data.balanceCents ?? existing.balanceCents,
           externalId:
             data.externalId === undefined
@@ -114,12 +118,21 @@ export function createAccountDelegates(
       },
     },
     balanceSnapshot: {
-      findMany: () =>
-        Promise.resolve(
-          [...state.snapshots.values()].toSorted(
-            (a, b) => a.asOfDate.getTime() - b.asOfDate.getTime(),
-          ),
-        ),
+      findMany: (args) => {
+        const direction = args?.orderBy?.asOfDate === "desc" ? -1 : 1;
+        return Promise.resolve(
+          [...state.snapshots.values()]
+            .filter(
+              (snapshot) =>
+                args?.where === undefined ||
+                snapshot.accountId === args.where.accountId,
+            )
+            .toSorted(
+              (a, b) =>
+                direction * (a.asOfDate.getTime() - b.asOfDate.getTime()),
+            ),
+        );
+      },
       upsert: ({ where, update, create }) => {
         const key = `${where.accountId_asOfDate.accountId}:${where.accountId_asOfDate.asOfDate.toISOString()}`;
         const existing = state.snapshots.get(key);

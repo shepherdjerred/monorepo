@@ -137,6 +137,7 @@ export type FinancePrismaTx = {
   };
   readonly balanceSnapshot: {
     readonly findMany: (args?: {
+      readonly where?: { readonly accountId: string };
       readonly orderBy?: { readonly asOfDate: "asc" | "desc" };
     }) => Promise<PrismaBalanceSnapshot[]>;
     readonly upsert: (args: {
@@ -256,6 +257,8 @@ export type FinancePrismaTx = {
       readonly where: { readonly id: string };
       readonly data: {
         readonly needsReview?: boolean;
+        readonly pending?: boolean;
+        readonly isTransfer?: boolean;
         readonly reviewedAt?: Date | null;
         readonly reviewedBy?: string | null;
         readonly isSplitParent?: boolean;
@@ -268,6 +271,10 @@ export type FinancePrismaTx = {
       };
       readonly include?: PrismaTransactionInclude;
     }) => Promise<PrismaTransactionWithRelations>;
+    readonly updateMany: (args: {
+      readonly where: { readonly accountId: string };
+      readonly data: { readonly accountId: string };
+    }) => Promise<{ readonly count: number }>;
     readonly deleteMany: (args: {
       readonly where: { readonly parentTransactionId: string };
     }) => Promise<{ readonly count: number }>;
@@ -355,6 +362,7 @@ export type FinancePrismaTx = {
 export type FinancePrismaClient = FinancePrismaTx & {
   readonly $transaction: <T>(
     fn: (tx: FinancePrismaTx) => Promise<T>,
+    options?: { readonly timeout?: number },
   ) => Promise<T>;
   readonly $queryRaw?: (
     query: TemplateStringsArray,
@@ -371,6 +379,9 @@ export type MonarchImportSummary = {
   readonly balanceSnapshotsUpserted: number;
   readonly errors: readonly MonarchImportError[];
 };
+
+/** Prisma's five-second default is too short for a full account sync. */
+export const BATCH_TRANSACTION = { timeout: 120_000 } as const;
 
 export type UndoEntry = {
   readonly ids: readonly string[];

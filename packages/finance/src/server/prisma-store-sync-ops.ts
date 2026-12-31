@@ -3,7 +3,6 @@ import type {
   NormalizedAccount,
   NormalizedTransaction,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
-import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import { absCents } from "@shepherdjerred/finance/engine/money.ts";
 import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
 import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
@@ -12,8 +11,14 @@ import {
   mapNormalizedAccountType,
   reconcileSplitCents,
 } from "./enrichment-apply-helpers.ts";
+import { markCardPayments } from "./ledger/card-payments.ts";
+import { resolveCategoryId } from "./ledger/categories.ts";
+import { ledgerDay } from "./ledger/date.ts";
+import { ingestTransaction } from "./ledger/ingest.ts";
+import { mergeRefs } from "./ledger/source-refs.ts";
 import { asJsonRecord } from "./prisma-store-mappers.ts";
 import {
+  BATCH_TRANSACTION,
   TX_INCLUDE,
   type FinancePrismaClient,
   type FinancePrismaTx,
@@ -24,12 +29,14 @@ function parseDateOrFallback(iso: string, fallback: Date): Date {
   return Number.isNaN(parsed.getTime()) ? fallback : parsed;
 }
 
+type SyncedAccount = { readonly id: string; readonly excluded: boolean };
+
 async function upsertPrismaAccount(
   tx: FinancePrismaTx,
   acc: NormalizedAccount,
   connector: string,
   syncedAt: Date,
-): Promise<string> {
+): Promise<SyncedAccount> {
   const prismaType = mapNormalizedAccountType(acc.type);
   const isAsset = isAssetAccountType(acc.type);
   const balanceCents = BigInt(acc.balance.currentCents);
@@ -37,6 +44,10 @@ async function upsertPrismaAccount(
   const existing =
     (await tx.account.findFirst({ where: { externalId: acc.externalId } })) ??
     (await tx.account.findFirst({ where: { name: acc.name } }));
+
+  if (existing?.status === "excluded") {
+    return { id: existing.id, excluded: true };
+  }
 
   const keepExistingType =
     existing !== null && existing.type !== "other" && prismaType === "other";
@@ -75,95 +86,31 @@ async function upsertPrismaAccount(
     update: { balanceCents, source: connector },
     create: { accountId: saved.id, asOfDate, balanceCents, source: connector },
   });
-  return saved.id;
+  return { id: saved.id, excluded: false };
 }
 
-const GROUP_NAMES = {
-  income: "Income",
-  expense: "Expenses",
-  transfer: "Transfers",
-} as const;
-
-async function resolveCategoryId(
+async function resolveSyncedAccount(
   tx: FinancePrismaTx,
-  categoryName: string,
-): Promise<string> {
-  const catType = categoryTypeForName(categoryName);
-  const groupName = GROUP_NAMES[catType];
-  const group = await tx.categoryGroup.upsert({
-    where: { name: groupName },
-    update: {},
-    create: { name: groupName, type: catType },
+  item: NormalizedTransaction,
+  connector: string,
+  syncedAt: Date,
+): Promise<SyncedAccount> {
+  const found = await tx.account.findFirst({
+    where: { externalId: item.accountExternalId },
   });
-  const cat = await tx.category.upsert({
-    where: { name: categoryName },
-    update: {},
-    create: { name: categoryName, groupId: group.id, type: catType },
-  });
-  return cat.id;
-}
-
-async function insertSyncedTransaction(params: {
-  readonly tx: FinancePrismaTx;
-  readonly item: NormalizedTransaction;
-  readonly accountIdByExternal: Map<string, string>;
-  readonly connector: string;
-  readonly syncedAt: Date;
-}): Promise<boolean> {
-  const { tx, item, accountIdByExternal, connector, syncedAt } = params;
-  const existing = await tx.transaction.findUnique({
-    where: { dedupHash: item.dedupHash },
-  });
-  if (existing !== null) return false;
-
-  let accountId = accountIdByExternal.get(item.accountExternalId);
-  if (accountId === undefined) {
-    const found = await tx.account.findFirst({
-      where: { externalId: item.accountExternalId },
-    });
-    if (found === null) {
-      const created = await tx.account.create({
-        data: {
-          name: item.accountExternalId,
-          type: "other",
-          isAsset: true,
-          externalId: item.accountExternalId,
-          lastSyncedAt: syncedAt,
-          externalRefs: { connector, adapterKey: item.adapterKey },
-        },
-      });
-      accountId = created.id;
-    } else {
-      accountId = found.id;
-    }
-    accountIdByExternal.set(item.accountExternalId, accountId);
-  }
-
-  const amountCents = BigInt(item.amountCents);
-  const categoryId =
-    item.category === undefined
-      ? null
-      : await resolveCategoryId(tx, item.category);
-
-  await tx.transaction.create({
-    data: {
-      accountId,
-      categoryId,
-      date: parseDateOrFallback(`${item.postedDate}T00:00:00.000Z`, syncedAt),
-      amountCents,
-      merchantName: item.merchantName,
-      originalStatement: item.statementDescription,
-      pending: item.pending,
-      needsReview: true,
-      dedupHash: item.dedupHash,
-      externalRefs: {
-        source: connector,
-        externalId: item.externalId,
-        adapterKey: item.adapterKey,
+  const account =
+    found ??
+    (await tx.account.create({
+      data: {
+        name: item.accountExternalId,
+        type: "other",
+        isAsset: true,
+        externalId: item.accountExternalId,
+        lastSyncedAt: syncedAt,
+        externalRefs: { connector, adapterKey: item.adapterKey },
       },
-    },
-  });
-  return true;
+    }));
+  return { id: account.id, excluded: account.status === "excluded" };
 }
 
 export async function ingestConnectorSyncResultOp(
@@ -175,54 +122,64 @@ export async function ingestConnectorSyncResultOp(
   const syncedAt = parseDateOrFallback(result.syncedAt, now);
 
   return prisma.$transaction(async (tx) => {
-    const accountIdByExternal = new Map<string, string>();
+    const accounts = new Map<string, SyncedAccount>();
     const updatedBalanceAccounts = new Set<string>();
 
     for (const acc of result.accounts) {
-      const accountId = await upsertPrismaAccount(tx, acc, connector, syncedAt);
-      accountIdByExternal.set(acc.externalId, accountId);
-      updatedBalanceAccounts.add(accountId);
+      const account = await upsertPrismaAccount(tx, acc, connector, syncedAt);
+      accounts.set(acc.externalId, account);
+      if (!account.excluded) updatedBalanceAccounts.add(account.id);
     }
 
     for (const bal of result.balances) {
-      let accountId = accountIdByExternal.get(bal.accountExternalId);
-      if (accountId === undefined) {
-        const foundAccount = await tx.account.findFirst({
-          where: { externalId: bal.accountExternalId },
-        });
-        accountId = foundAccount?.id;
-      }
-      if (accountId === undefined) continue;
+      // The account pass above already stored this balance.
+      if (accounts.has(bal.accountExternalId)) continue;
+      const account = await tx.account.findFirst({
+        where: { externalId: bal.accountExternalId },
+      });
+      if (account === null || account.status === "excluded") continue;
       const balanceCents = BigInt(bal.currentCents);
       const asOfDate = parseDateOrFallback(bal.asOf, syncedAt);
       await tx.account.update({
-        where: { id: accountId },
+        where: { id: account.id },
         data: { balanceCents, lastSyncedAt: syncedAt },
       });
       await tx.balanceSnapshot.upsert({
-        where: { accountId_asOfDate: { accountId, asOfDate } },
+        where: { accountId_asOfDate: { accountId: account.id, asOfDate } },
         update: { balanceCents, source: connector },
         create: {
-          accountId,
+          accountId: account.id,
           asOfDate,
           balanceCents,
           source: connector,
         },
       });
-      updatedBalanceAccounts.add(accountId);
+      updatedBalanceAccounts.add(account.id);
     }
 
     let transactionsIngested = 0;
     for (const item of result.transactions) {
-      const inserted = await insertSyncedTransaction({
-        tx,
-        item,
-        accountIdByExternal,
-        connector,
-        syncedAt,
+      const account =
+        accounts.get(item.accountExternalId) ??
+        (await resolveSyncedAccount(tx, item, connector, syncedAt));
+      accounts.set(item.accountExternalId, account);
+      if (account.excluded) continue;
+      const outcome = await ingestTransaction(tx, {
+        source: connector,
+        sourceId: item.externalId,
+        accountId: account.id,
+        date: item.postedDate,
+        amountCents: BigInt(item.amountCents),
+        merchantName: item.merchantName,
+        originalStatement: item.statementDescription,
+        category: item.category,
+        pending: item.pending,
+        dedupHash: item.dedupHash,
+        refs: { source: connector, adapterKey: item.adapterKey },
       });
-      if (inserted) transactionsIngested += 1;
+      if (outcome.created) transactionsIngested += 1;
     }
+    await markCardPayments(tx, ledgerDay(now));
 
     await tx.syncConnection.updateMany({
       where: { provider: connector, status: { not: "archived" } },
@@ -234,7 +191,7 @@ export async function ingestConnectorSyncResultOp(
       balancesUpdated: updatedBalanceAccounts.size,
       syncedAt: syncedAt.toISOString(),
     };
-  });
+  }, BATCH_TRANSACTION);
 }
 
 async function replaceEnrichmentSplitsTx(params: {
@@ -317,11 +274,11 @@ async function applySingleEnrichmentTx(
       reviewedAt: isAutoApproved ? now : null,
       reviewedBy: isAutoApproved ? "enrichment:auto" : null,
       isSplitParent: hasSplits || existing.isSplitParent,
-      externalRefs: {
+      externalRefs: mergeRefs(existing.externalRefs, {
         sourceTruth: nextSourceTruth,
         confidence: proposal.confidence,
-        ...(proposal.vendor === null ? {} : { source: proposal.vendor }),
-      },
+        ...(proposal.vendor === null ? {} : { enrichedBy: proposal.vendor }),
+      }),
     },
   });
 
@@ -357,7 +314,7 @@ export async function applyEnrichmentProposalsOp(
       }
     }
     return { appliedCount };
-  });
+  }, BATCH_TRANSACTION);
 }
 
 export async function getMailboxCursorOp(

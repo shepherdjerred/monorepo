@@ -3,6 +3,10 @@ import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/por
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
 import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
 import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
+import {
+  type AccountAdmin,
+  createAccountAdmin,
+} from "./ledger/accounts-admin.ts";
 import { ledgerDay } from "./ledger/date.ts";
 import { importMonarchDataTx } from "./prisma-monarch-import.ts";
 import {
@@ -38,10 +42,11 @@ import {
   ingestConnectorSyncResultOp,
   setMailboxCursorOp,
 } from "./prisma-store-sync-ops.ts";
-import type {
-  FinancePrismaClient,
-  MonarchImportSummary,
-  UndoEntry,
+import {
+  BATCH_TRANSACTION,
+  type FinancePrismaClient,
+  type MonarchImportSummary,
+  type UndoEntry,
 } from "./prisma-store-types.ts";
 import type { FinanceStore } from "./store.ts";
 import type {
@@ -81,6 +86,7 @@ export class PrismaFinanceStore implements FinanceStore {
   private readonly prisma: FinancePrismaClient;
   private readonly undoStack: UndoEntry[] = [];
   private readonly clock: () => Date;
+  readonly accountAdmin: AccountAdmin;
 
   constructor(
     prisma: FinancePrismaClient,
@@ -88,6 +94,7 @@ export class PrismaFinanceStore implements FinanceStore {
   ) {
     this.prisma = prisma;
     this.clock = options?.clock ?? (() => new Date());
+    this.accountAdmin = createAccountAdmin(prisma, this.clock);
   }
 
   /** Months, budgets and due dates follow the ledger's calendar day. */
@@ -103,8 +110,9 @@ export class PrismaFinanceStore implements FinanceStore {
     transactionsCsv: string,
     balancesCsv?: string,
   ): Promise<MonarchImportSummary> {
-    return this.prisma.$transaction(async (tx) =>
-      importMonarchDataTx(tx, transactionsCsv, balancesCsv),
+    return this.prisma.$transaction(
+      async (tx) => importMonarchDataTx(tx, transactionsCsv, balancesCsv),
+      BATCH_TRANSACTION,
     );
   }
 

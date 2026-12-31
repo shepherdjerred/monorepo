@@ -44,6 +44,16 @@ type ConnectorSyncItemResult = {
   readonly detail?: string;
 };
 
+/** Late postings and corrections arrive within weeks; sources keep 90 days. */
+const ROUTINE_SYNC_DAYS = 45;
+const FULL_SYNC_DAYS = 89;
+
+/** Sources return balances alone unless they are given a start date. */
+function syncStartDate(now: Date, full: boolean): string {
+  const days = full ? FULL_SYNC_DAYS : ROUTINE_SYNC_DAYS;
+  return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+}
+
 async function runSingleConnectorSync(
   connector: FinanceConnectorId,
   forceFullSync: boolean,
@@ -63,9 +73,9 @@ async function runSingleConnectorSync(
   }
 
   try {
-    const syncResult = await adapter.syncAccountsAndTransactions(
-      forceFullSync ? {} : undefined,
-    );
+    const syncResult = await adapter.syncAccountsAndTransactions({
+      startDate: syncStartDate(new Date(), forceFullSync),
+    });
     const ingested = await state.store.ingestConnectorSyncResult(
       connector,
       syncResult,

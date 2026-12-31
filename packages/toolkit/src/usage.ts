@@ -46,7 +46,7 @@ Monorepo workflows:
   pr asset [PR] <FILE|DIR...>  Upload review media to public.sjer.red
   share <public|private> <PATH...> Share files by URL (private = tailnet-only; public = world-readable)
   monarch <status|ls|download|cat> Download and inspect daily Monarch exports from SeaweedFS
-  finance <auth|status|import-monarch> On-demand finance auth, connector status, and Monarch CSV import
+  finance <account|auth|status|import-monarch> Account corrections, connector status, finance auth, and Monarch CSV import
   ha <COMMAND>                Inspect and control Home Assistant (status, states, services, call, history, logbook, template, automations)
   pr review <ACTION> <PR>      Inspect or resolve review-provider findings
   pr orphans|claim|unclaim|handoff Audit, claim, release, or hand off PR ownership

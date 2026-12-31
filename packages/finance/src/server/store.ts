@@ -19,6 +19,7 @@ import {
   type ConnectorIngestSummary,
 } from "./demo-store-sync-ops.ts";
 import { createInitialConnectors, IMAP_PROVIDERS } from "./demo-sync.ts";
+import type { AccountAdmin } from "./ledger/accounts-admin.ts";
 import {
   createInitialRules,
   INITIAL_HINTS_TXT,
@@ -148,6 +149,8 @@ export type FinanceStore = {
   ) => MaybePromise<{ readonly appliedCount: number }>;
   readonly getMailboxCursor: () => MaybePromise<number>;
   readonly setMailboxCursor: (cursor: number) => MaybePromise<number>;
+  /** Present when a database backs the store. */
+  readonly accountAdmin?: AccountAdmin;
   readonly importMonarchData?: (
     transactionsCsv: string,
     balancesCsv?: string,

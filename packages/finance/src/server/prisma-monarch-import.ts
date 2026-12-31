@@ -2,6 +2,7 @@ import type { CategoryType as PrismaCategoryType } from "#generated/prisma/clien
 import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import type { ParsedMonarchTransaction } from "@shepherdjerred/finance/import/monarch-csv-types.ts";
 import { buildMonarchImportPlan } from "@shepherdjerred/finance/import/monarch-csv.ts";
+import { mergeRefs, sourceIdsOf } from "./ledger/source-refs.ts";
 import type {
   FinancePrismaTx,
   MonarchImportSummary,
@@ -106,6 +107,18 @@ async function upsertTransactions(
       where: { dedupHash: parsed.dedupHash },
     });
     if (existing !== null) {
+      // An earlier grooming run dropped some rows' references.
+      if (sourceIdsOf(existing.externalRefs)["monarch"] === undefined) {
+        await tx.transaction.update({
+          where: { id: existing.id },
+          data: {
+            externalRefs: mergeRefs(existing.externalRefs, {
+              ...parsed.externalRefs,
+              source: "Monarch CSV",
+            }),
+          },
+        });
+      }
       skipped += 1;
       continue;
     }

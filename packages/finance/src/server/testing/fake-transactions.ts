@@ -282,6 +282,8 @@ export function createTransactionDelegate(
       const updated: PrismaTransaction = {
         ...existing,
         needsReview: data.needsReview ?? existing.needsReview,
+        pending: data.pending ?? existing.pending,
+        isTransfer: data.isTransfer ?? existing.isTransfer,
         reviewedAt:
           data.reviewedAt === undefined ? existing.reviewedAt : data.reviewedAt,
         reviewedBy:
@@ -301,6 +303,15 @@ export function createTransactionDelegate(
       };
       state.transactions.set(updated.id, updated);
       return Promise.resolve(hydrateTx(state, updated));
+    },
+    updateMany: ({ where, data }) => {
+      let count = 0;
+      for (const [key, item] of state.transactions.entries()) {
+        if (item.accountId !== where.accountId) continue;
+        state.transactions.set(key, { ...item, accountId: data.accountId });
+        count += 1;
+      }
+      return Promise.resolve({ count });
     },
     deleteMany: ({ where }) => {
       let count = 0;
