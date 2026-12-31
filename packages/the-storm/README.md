@@ -5375,6 +5375,13 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   casts are already in the stats snapshot). A shove with no damage, such as Gust, is a blow. Spells
   that never strike through `Harm` (Swap, Banish, Snare and other movement, trap and help spells)
   never count, nor do the retaliation of a defensive buff or a summoned creature's own attacks.
+- World activity leaves out NPCs and staff in vanish too. `blocks` counts `placed` and `broken` by
+  world with no block type; WorldEdit and arena resets fire no player event, so they are not in it.
+  `dragon_fights` counts `started` (the first blow a player lands on a dragon) and `won` (that
+  dragon dies). `distance_metres` is read from vanilla's movement statistics every 30 seconds, on
+  leaving a world and on quitting, so nothing runs as players move. `creative_visits` counts visits
+  that open, not ones resumed after a reconnect; blocks placed there are `blocks` in `creative`.
+  Structures found are not counted: the game has no cheap per-structure signal.
 
 ### Game health metrics
 

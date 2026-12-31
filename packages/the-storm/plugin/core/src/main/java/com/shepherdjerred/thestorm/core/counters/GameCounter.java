@@ -23,7 +23,15 @@ public enum GameCounter {
   /** Skill abilities that started, by ability id. */
   SKILL_ABILITIES("skill_abilities", 96),
   /** Spell casts that landed a blow on a creature, once per cast, by spell. */
-  SPELL_HITS("spell_hits", 192);
+  SPELL_HITS("spell_hits", 192),
+  /** Blocks players placed and broke, as {@code placed} and {@code broken}. No block types. */
+  BLOCKS("blocks", 4),
+  /** Ender Dragons a player started to fight and then beat, as {@code started} and {@code won}. */
+  DRAGON_FIGHTS("dragon_fights", 4),
+  /** Whole metres players moved themselves, by the way of moving. */
+  DISTANCE_METRES("distance_metres", 32),
+  /** Creative visits that opened, as {@code entered}. */
+  CREATIVE_VISITS("creative_visits", 4);
 
   private final String key;
   private final int maxSubkeys;
