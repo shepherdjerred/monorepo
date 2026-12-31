@@ -1,13 +1,32 @@
 /**
- * Stargate networks and their newest gates, for listed players only. Gate
- * owners' UUIDs stay on the server except as a listed player.
+ * Stargate networks and their newest gates. A private network is for its owner
+ * and invited players, so nothing about one is sent: only the game's public and
+ * town kinds are read, and any other stays out. Gate owners' UUIDs stay on the
+ * server except as a listed player.
  */
 import type { Database } from "bun:sqlite";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import type { PerkStargatesResponse } from "@shepherdjerred/storm-stats/shared/next/perks/tracks-api.ts";
 import type { PerkPerson } from "./people.ts";
 
-const NEWEST_SHOWN = 8;
+const SHOWN = 10;
+
+/** True for a network anyone, or a whole town, may see. */
+const OPEN_NETWORK = "stargate_networks.kind IN ('public', 'town')";
+
+export function loadNetworks(
+  db: Database,
+): Pick<PerkStargatesResponse, "networks" | "networkCount"> {
+  const all = db
+    .query<{ name: string; town: string | null; gates: number }, []>(
+      `SELECT name, town_name AS town, gate_count AS gates
+       FROM stargate_networks
+       WHERE ${OPEN_NETWORK} AND gate_count > 0
+       ORDER BY gate_count DESC, name`,
+    )
+    .all();
+  return { networks: all.slice(0, SHOWN), networkCount: all.length };
+}
 
 export function loadNewestGates(
   db: Database,
@@ -19,7 +38,8 @@ export function loadNewestGates(
       `SELECT network_name AS network, owner_uuid AS uuid,
               newest_built_at AS builtAt
        FROM stargate_gate_owners
-       WHERE newest_built_at IS NOT NULL
+       JOIN stargate_networks ON stargate_networks.name = network_name
+       WHERE ${OPEN_NETWORK} AND newest_built_at IS NOT NULL
          AND ${sinceStatsStart("newest_built_at")}
        ORDER BY newest_built_at DESC, network_name, owner_uuid`,
     )
@@ -33,27 +53,5 @@ export function loadNewestGates(
         ? []
         : [{ network: newest.network, builder, builtAt: newest.builtAt }];
     })
-    .slice(0, NEWEST_SHOWN);
-}
-
-export function loadNetworks(
-  db: Database,
-  people: readonly PerkPerson[],
-): PerkStargatesResponse["networks"] {
-  const listed = new Map(people.map(({ player }) => [player.name, player]));
-  return db
-    .query<
-      { name: string; owner: string; town: string | null; gates: number },
-      []
-    >(
-      `SELECT name, owner_name AS owner, town_name AS town, gate_count AS gates
-       FROM stargate_networks
-       WHERE owner_name IS NOT NULL AND gate_count > 0
-       ORDER BY gate_count DESC, name`,
-    )
-    .all()
-    .flatMap((network) => {
-      const owner = listed.get(network.owner);
-      return owner === undefined ? [] : [{ ...network, owner }];
-    });
+    .slice(0, SHOWN);
 }

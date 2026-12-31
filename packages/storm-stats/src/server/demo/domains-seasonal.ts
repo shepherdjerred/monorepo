@@ -15,21 +15,21 @@ const NETWORKS: readonly DemoNetwork[] = [
   {
     name: "altaria-express",
     kind: "town",
-    ownerName: "Jerred",
+    ownerName: null,
     townName: "Altaria",
     gateCount: 6,
   },
   {
     name: "karthil-skyline",
     kind: "town",
-    ownerName: "AetherialKite",
+    ownerName: null,
     townName: "Karthil",
     gateCount: 5,
   },
   {
     name: "frost-circuit",
     kind: "town",
-    ownerName: "ValkyrieFrost",
+    ownerName: null,
     townName: "Frost Falls",
     gateCount: 4,
   },
@@ -42,17 +42,27 @@ const NETWORKS: readonly DemoNetwork[] = [
   },
 ];
 
-/** Each owned network's gates are its owner's, the newest built days apart. */
+/** Who built each network's gates, by demo player. */
+const BUILDERS: Readonly<Record<string, string>> = {
+  "altaria-express": "Jerred",
+  "karthil-skyline": "AetherialKite",
+  "frost-circuit": "ValkyrieFrost",
+  "nether-rail": "NetherNomad",
+};
+
+/** The newest gate in each network was built days apart. */
 export const DEMO_STARGATE_NETWORKS: readonly IngestStargateNetwork[] =
   NETWORKS.map((network, index) => {
-    const owner = DEMO_PLAYERS.find(({ name }) => name === network.ownerName);
-    return owner === undefined
+    const builder = DEMO_PLAYERS.find(
+      ({ name }) => name === BUILDERS[network.name],
+    );
+    return builder === undefined
       ? network
       : {
           ...network,
           gateOwners: [
             {
-              ownerUuid: playerUuidFor(owner.index),
+              ownerUuid: playerUuidFor(builder.index),
               gates: network.gateCount,
               newestBuiltAt: `2026-12-${String(20 - 3 * index).padStart(2, "0")}T20:00:00.000Z`,
             },
