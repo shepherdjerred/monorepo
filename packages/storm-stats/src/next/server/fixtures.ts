@@ -85,14 +85,13 @@ export const EXPLORE: ServerExploreResponse = {
   })),
   rates: rates(),
   previousRates: rates(),
-  comparisons: (["ten", "spawn", "town", "quest"] as const).flatMap(
-    (milestone) =>
-      (["yes", "no"] as const).map((outcome) => ({
-        milestone,
-        outcome,
-        size: outcome === "yes" ? 24 : 16,
-        d7: rate(outcome === "yes" ? 10 : 2, outcome === "yes" ? 20 : 12),
-      })),
+  comparisons: (["ten", "town", "quest"] as const).flatMap((milestone) =>
+    (["yes", "no"] as const).map((outcome) => ({
+      milestone,
+      outcome,
+      size: outcome === "yes" ? 24 : 16,
+      d7: rate(outcome === "yes" ? 10 : 2, outcome === "yes" ? 20 : 12),
+    })),
   ),
   features: {
     coverage: "complete",
