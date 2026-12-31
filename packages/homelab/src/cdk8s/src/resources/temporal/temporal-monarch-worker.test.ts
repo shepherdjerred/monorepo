@@ -23,7 +23,6 @@ describe("Temporal Monarch export isolation boundary", () => {
       "AWS_DEFAULT_REGION",
       "AWS_REGION",
       "AWS_SECRET_ACCESS_KEY",
-      "BUGSINK_DSN",
       "ENVIRONMENT",
       "ERRORS_DSN",
       "FEATURE_FLAGS_MODE",

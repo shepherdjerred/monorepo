@@ -59,9 +59,6 @@ export function createStormBrainDeployment(chart: Chart) {
           ERRORS_DSN: EnvValue.fromValue(
             "https://2f83d0f9d435493a8e22bfcfbcb6db3f@logging.sjer.red/22",
           ),
-          BUGSINK_DSN: EnvValue.fromValue(
-            "https://2f83d0f9d435493a8e22bfcfbcb6db3f@logging.sjer.red/22",
-          ),
           STORM_BRAIN_BEARER_TOKEN: EnvValue.fromSecretValue({
             secret: brainSecretRef,
             key: "STORM_BRAIN_BEARER_TOKEN",

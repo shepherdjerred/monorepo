@@ -77,9 +77,6 @@ export function createWoodpeckerConfigExtension(chart: Chart): void {
             ERRORS_DSN: EnvValue.fromValue(
               "https://0713744a497b424e879ea7b88157323a@logging.sjer.red/45",
             ),
-            BUGSINK_DSN: EnvValue.fromValue(
-              "https://0713744a497b424e879ea7b88157323a@logging.sjer.red/45",
-            ),
             CI_GATE_IMAGE: EnvValue.fromValue(
               firstPartyImageRecipe("woodpecker-config-extension"),
             ),

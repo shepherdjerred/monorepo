@@ -127,8 +127,7 @@ export function temporalWorkersWithoutErrorReporting(fleet: Fleet): string[] {
       (container) =>
         !(container.spec.env ?? []).some(
           ({ name, value = "" }) =>
-            (name === "ERRORS_DSN" || name === "BUGSINK_DSN") &&
-            ERRORS_DSN.test(value),
+            name === "ERRORS_DSN" && ERRORS_DSN.test(value),
         ),
     )
     .map((container) => container.key);

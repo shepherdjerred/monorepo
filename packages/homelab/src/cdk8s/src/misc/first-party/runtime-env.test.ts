@@ -3,7 +3,6 @@ import { Deployment, Secret, type EnvValue } from "cdk8s-plus-31";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import {
-  bugsinkEnv,
   bunServerEnv,
   errorsEnv,
   flagsEnv,
@@ -151,7 +150,7 @@ describe("telemetryEnv", () => {
 });
 
 describe("errorsEnv", () => {
-  test("emits canonical ERRORS_DSN and backward-compatible BUGSINK_DSN for inline project config", () => {
+  test("emits canonical ERRORS_DSN for inline project config", () => {
     const dsn = inClusterErrorsDsn(47, "a7f3c1e8b4d249068e5a2f9c71b40d63");
     expect(dsn).toBe(
       "http://a7f3c1e8b4d249068e5a2f9c71b40d63@errors-ingest.errors.svc.cluster.local:7371/47",
@@ -163,41 +162,28 @@ describe("errorsEnv", () => {
           publicKey: "a7f3c1e8b4d249068e5a2f9c71b40d63",
         }),
       ),
-    ).toEqual([`ERRORS_DSN=${dsn}`, `BUGSINK_DSN=${dsn}`]);
+    ).toEqual([`ERRORS_DSN=${dsn}`]);
   });
 
-  test("emits canonical ERRORS_DSN and BUGSINK_DSN from secret", () => {
+  test("emits canonical ERRORS_DSN from secret", () => {
     expect(
       render((chart) =>
         errorsEnv(Secret.fromSecretName(chart, "secret", "app-secrets")),
       ),
-    ).toEqual([
-      "ERRORS_DSN<-app-secrets/BUGSINK_DSN",
-      "BUGSINK_DSN<-app-secrets/BUGSINK_DSN",
-    ]);
-  });
-});
-
-describe("bugsinkEnv", () => {
-  test("by default it is the DSN from the workload's secret", () => {
-    expect(
-      render((chart) =>
-        bugsinkEnv(Secret.fromSecretName(chart, "secret", "app-secrets")),
-      ),
-    ).toEqual(["BUGSINK_DSN<-app-secrets/BUGSINK_DSN"]);
+    ).toEqual(["ERRORS_DSN<-app-secrets/BUGSINK_DSN"]);
   });
 
   test("a report adds the switch, environment and release around the DSN", () => {
     expect(
       render((chart) =>
-        bugsinkEnv(Secret.fromSecretName(chart, "secret", "app-secrets"), {
+        errorsEnv(Secret.fromSecretName(chart, "secret", "app-secrets"), {
           environment: "production",
           release: "1.2.3",
         }),
       ),
     ).toEqual([
       "BUGSINK_ENABLED=true",
-      "BUGSINK_DSN<-app-secrets/BUGSINK_DSN",
+      "ERRORS_DSN<-app-secrets/BUGSINK_DSN",
       "BUGSINK_ENVIRONMENT=production",
       "BUGSINK_RELEASE=1.2.3",
     ]);

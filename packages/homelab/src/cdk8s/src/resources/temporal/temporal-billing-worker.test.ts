@@ -33,7 +33,6 @@ describe("Temporal LLM billing boundary", () => {
         "AIRVPN_API_KEY",
         "ANTHROPIC_ADMIN_API_KEY",
         "ANTI_CAPTCHA_API_KEY",
-        "BUGSINK_DSN",
         "ENVIRONMENT",
         "ERRORS_DSN",
         "FEATURE_FLAGS_MODE",

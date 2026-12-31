@@ -314,24 +314,13 @@ describe("temporalWorkersWithoutErrorReporting", () => {
 
   test.each([
     ["no DSN", role, ["temporal/worker/main"]],
-    ["an empty DSN", { ...role, BUGSINK_DSN: "" }, ["temporal/worker/main"]],
+    ["an empty DSN", { ...role, ERRORS_DSN: "" }, ["temporal/worker/main"]],
     [
       "another host",
-      { ...role, BUGSINK_DSN: "http://key@example.com/12" },
+      { ...role, ERRORS_DSN: "http://key@example.com/12" },
       ["temporal/worker/main"],
     ],
-    ["the Errors DSN via BUGSINK_DSN", { ...role, BUGSINK_DSN: dsn }, []],
     ["the Errors DSN via ERRORS_DSN", { ...role, ERRORS_DSN: dsn }, []],
-    [
-      "both ERRORS_DSN and BUGSINK_DSN",
-      { ...role, ERRORS_DSN: dsn, BUGSINK_DSN: dsn },
-      [],
-    ],
-    [
-      "an empty ERRORS_DSN",
-      { ...role, ERRORS_DSN: "" },
-      ["temporal/worker/main"],
-    ],
     ["no worker role", {}, []],
   ])("a container with %s", (_name, env, expected) => {
     expect(
