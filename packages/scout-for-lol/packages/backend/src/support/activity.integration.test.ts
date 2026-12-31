@@ -240,8 +240,13 @@ test("the activity drains all central queues when intake is paused and the legac
     `/support-fixture/${objectKey}`,
   ]);
   expect(await db.supportJob.findMany()).toMatchObject([
-    { id: exploreJobId, status: "SENT" },
+    {
+      id: exploreJobId,
+      status: "SKIPPED",
+      errorCode: "explore-outbox-transfer",
+    },
   ]);
+  expect(await db.exploreAttachmentDeletion.count()).toBe(0);
   expect(await db.supportAttachment.count()).toBe(0);
   expect(await db.supportSenderThrottle.count()).toBe(0);
   expect(await db.feedback.count()).toBe(0);

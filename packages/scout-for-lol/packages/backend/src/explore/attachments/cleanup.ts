@@ -1,46 +1,10 @@
-import type { Prisma } from "#generated/prisma/client/index.js";
-import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
-
-/**
- * Removing Explore images.
- *
- * Objects are deleted through the support job queue's `DELETE_OBJECT` jobs:
- * the images live in the support bucket, and those jobs already retry with a
- * stable key and are drained on a schedule. A row is deleted in the same
- * transaction that queues its object, so nothing is left untracked.
- */
+import type { ExtendedPrismaClient } from "#src/database/index.ts";
 
 /** Unsent uploads older than this were abandoned in the composer. */
 const UNSENT_TTL_MS = 24 * 60 * 60_000;
 const SWEEP_BATCH = 50;
 
-export async function queueExploreAttachmentDeletion(
-  tx: Db,
-  where: Prisma.ExploreAttachmentWhereInput,
-): Promise<number> {
-  const rows = await tx.exploreAttachment.findMany({
-    where,
-    select: { id: true, objectKey: true },
-  });
-  for (const row of rows) {
-    await tx.supportJob.upsert({
-      where: { id: `delete:explore:${row.id}` },
-      create: {
-        id: `delete:explore:${row.id}`,
-        kind: "DELETE_OBJECT",
-        objectKey: row.objectKey,
-      },
-      update: {},
-    });
-  }
-  if (rows.length > 0)
-    await tx.exploreAttachment.deleteMany({
-      where: { id: { in: rows.map((row) => row.id) } },
-    });
-  return rows.length;
-}
-
-/** Queue the objects of uploads nobody sent. Run before the support drain. */
+/** Queue the objects of uploads nobody sent. Run before draining Explore deletions. */
 export async function collectUnsentExploreAttachments(
   db: ExtendedPrismaClient,
   now: Date = new Date(),
@@ -62,9 +26,9 @@ export async function collectUnsentExploreAttachments(
       where: { createdAt: { lt: cutoff } },
     });
     if (stale.length === 0) return 0;
-    return await queueExploreAttachmentDeletion(tx, {
-      id: { in: stale.map((row) => row.id) },
-      questionId: null,
+    const { count } = await tx.exploreAttachment.deleteMany({
+      where: { id: { in: stale.map(({ id }) => id) }, questionId: null },
     });
+    return count;
   });
 }

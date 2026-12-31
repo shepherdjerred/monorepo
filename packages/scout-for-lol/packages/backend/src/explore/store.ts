@@ -1,5 +1,4 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
-import { queueExploreAttachmentDeletion } from "#src/explore/attachments/cleanup.ts";
 import {
   EXPLORE_TITLE_MAX_LENGTH,
   type ScoutUserId,
@@ -558,17 +557,11 @@ export async function deleteExploreConversation(
   conversationId: string,
   userId: ScoutUserId,
 ): Promise<boolean> {
-  // The attachment rows would cascade with their messages; queue their
-  // objects for deletion first, in the same transaction.
-  return await prisma.$transaction(async (tx) => {
-    await queueExploreAttachmentDeletion(tx, {
-      question: { conversation: { id: conversationId, userId } },
-    });
-    const result = await tx.exploreConversation.deleteMany({
-      where: { id: conversationId, userId },
-    });
-    return result.count > 0;
+  // Cascaded attachment deletes queue their object keys in the same statement.
+  const { count } = await prisma.exploreConversation.deleteMany({
+    where: { id: conversationId, userId },
   });
+  return count > 0;
 }
 
 export async function renameExploreConversation(

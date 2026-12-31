@@ -105,6 +105,14 @@ automatic resends. Storage work uses deterministic keys and bounded retries.
 Operations shows delivery failures and detached file-deletion failures, with
 retry controls only for repeatable storage work. DM audit content is redacted.
 
+Explore attachment deletion uses its own outbox in the Scout database. Deleting
+an attachment records its object key in the same transaction, including when a
+conversation deletion cascades. The existing recovery Schedule drains that
+outbox with durable retry times. During rolling releases it also transfers
+pending Explore deletions from `SupportJob` and records the transfer on the old
+rows. Keep the transfer until all legacy producers have stopped and their
+pending Explore deletes are gone.
+
 After Scout's case cutover, the Activity worker can claim approved private
 replies from first-party Support using a stage-specific
 `SCOUT_SUPPORT_DELIVERY_TOKEN`. Each claim verifies the requester and

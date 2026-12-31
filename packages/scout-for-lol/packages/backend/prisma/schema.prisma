@@ -1153,8 +1153,8 @@ model ExploreConversation {
 ///
 /// Uploaded before the turn starts, so `questionId` is null until the question
 /// that carries it is written. The bytes live in the private support bucket
-/// under `objectKey`; deleting the question (or its conversation) cascades the
-/// row, and the conversation delete path queues the object's deletion.
+/// under `objectKey`. A database trigger queues the object's deletion whenever
+/// the attachment row is deleted, including through a question cascade.
 model ExploreAttachment {
   id         String          @id @default(uuid())
   ownerId    String
@@ -1184,6 +1184,16 @@ model ExploreAttachmentUpload {
   createdAt DateTime @default(now())
 
   @@index([ownerId, createdAt])
+}
+
+/// Private Explore objects awaiting deletion after their attachment rows disappear.
+model ExploreAttachmentDeletion {
+  objectKey     String   @id
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  attempts      BigInt   @default(0)
+  nextAttemptAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([nextAttemptAt, objectKey])
 }
 
 /// Full inspection data is fetched on demand, never replayed into model history.

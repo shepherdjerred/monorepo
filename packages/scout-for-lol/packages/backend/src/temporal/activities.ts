@@ -17,9 +17,12 @@ async function drainScoutSupportJobs(): Promise<void> {
   const { drainSupportJobs } = await import("#src/support/jobs.ts");
   const { collectUnsentExploreAttachments } =
     await import("#src/explore/attachments/cleanup.ts");
+  const { drainExploreAttachmentDeletions } =
+    await import("#src/explore/attachments/deletion-worker.ts");
   const { prisma } = await import("#src/database/index.ts");
-  // Abandoned Explore uploads queue DELETE_OBJECT jobs the drain then runs.
+  const { cancellationSignal } = Context.current();
   await collectUnsentExploreAttachments(prisma);
+  await drainExploreAttachmentDeletions(prisma, cancellationSignal);
   await drainSupportJobs();
 
   const { scoutLegacySupportFrozen } =
@@ -31,7 +34,6 @@ async function drainScoutSupportJobs(): Promise<void> {
     await import("#src/support/central-attachment-worker.ts");
   const { drainConfiguredScoutNotifications } =
     await import("#src/support/central-notification-worker.ts");
-  const { cancellationSignal } = Context.current();
   // The fence keeps existing work in Support even when new intake is paused.
   await drainConfiguredScoutAttachments(cancellationSignal);
   await drainConfiguredScoutReply(cancellationSignal);
