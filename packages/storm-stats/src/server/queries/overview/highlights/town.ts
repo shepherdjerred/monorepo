@@ -48,17 +48,15 @@ export const newTownHighlight: HighlightSource = (db, now) => {
   if (town === undefined || createdAt === null) return null;
   const day = toPacificDay(createdAt);
   const owner = ownerOf(db, town);
-  const founded =
-    owner === null
-      ? `Founded on ${formatCalendarDayLabel(day)}.`
-      : `${owner.name} founded it on ${formatCalendarDayLabel(day)}.`;
+  // The owner is whoever leads it now, who may not have founded it.
+  const led = owner === null ? "" : ` and led by ${owner.name}`;
   return {
     kind: "newTown",
     day,
     highlight: {
       id: `new town ${town.name}`,
       title: `${town.name} is a new town`,
-      text: `${founded} It holds ${formatCount(town.claims, "chunk")}.`,
+      text: `Founded on ${formatCalendarDayLabel(day)}${led}. It holds ${formatCount(town.claims, "chunk")}.`,
       href: townHref(town.name),
       action: "Visit the town page",
       player: owner,

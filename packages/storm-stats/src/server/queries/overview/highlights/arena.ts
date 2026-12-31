@@ -1,8 +1,10 @@
 import {
   formatCalendarDayLabel,
   formatArenaLabel,
+  formatCount,
   formatInt,
 } from "@shepherdjerred/storm-stats/web/format.ts";
+import { arenaHref } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
 import {
   loadArenaRuns,
@@ -15,10 +17,16 @@ import type { HighlightSource } from "./candidate.ts";
 
 const DAYS = 30;
 
-/** The run that got furthest; the earlier one keeps a tie. */
+/**
+ * The Colosseum run that got furthest; the earlier one keeps a tie. Survival
+ * stores rounds in the same column, so its runs never compete here.
+ */
 function recordRun(runs: readonly ArenaRun[]): ArenaRun | undefined {
   return runs
-    .filter(({ waves }) => waves > 0)
+    .filter(
+      ({ mode, arena, waves }) =>
+        mode === "classic" && arena === "colosseum" && waves > 0,
+    )
     .toSorted((a, b) => b.waves - a.waves || a.at.localeCompare(b.at))[0];
 }
 
@@ -37,7 +45,7 @@ export const recordHighlight: HighlightSource = (db) => {
       id: `record ${run.id}`,
       title: `${player.name} holds the Colosseum record`,
       text: `${who} reached wave ${formatInt(run.waves)} on ${formatCalendarDayLabel(day)}${run.victory === 1 ? " and won" : ""}.`,
-      href: "/games#colosseum",
+      href: arenaHref(run.arena),
       action: "Mob arenas",
       player,
     },
@@ -64,8 +72,8 @@ export const winHighlight: HighlightSource = (db, now) => {
     highlight: {
       id: `win ${run.id}`,
       title: `${player.name}${size === 1 ? "" : "'s team"} beat ${arena}`,
-      text: `${size === 1 ? "Alone" : `${formatInt(size)} players`}, ${formatInt(run.waves)} waves, on ${formatCalendarDayLabel(day)}.`,
-      href: "/games#colosseum",
+      text: `${size === 1 ? "Alone" : `${formatInt(size)} players`}, ${formatCount(run.waves, run.mode === "survival" ? "round" : "wave")}, on ${formatCalendarDayLabel(day)}.`,
+      href: arenaHref(run.arena),
       action: "Mob arenas",
       player,
     },

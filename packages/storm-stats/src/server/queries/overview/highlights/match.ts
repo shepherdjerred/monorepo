@@ -46,7 +46,7 @@ export const matchHighlight: HighlightSource = (db, now) => {
       highlight: {
         id: `match ${match.id}`,
         title: `A close match on ${inWords(match.map)}`,
-        text: `${winner} won on ${formatCalendarDayLabel(day)}, with kills at ${String(won.kills)} to ${String(lost.kills)}.`,
+        text: `${winner} won on ${formatCalendarDayLabel(day)}; kills finished ${String(won.kills)} to ${String(lost.kills)}.`,
         href: `/games?match=${encodeURIComponent(match.id)}#search-and-destroy`,
         action: "See the match",
         player: null,

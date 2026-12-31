@@ -118,6 +118,38 @@ test("the record is the furthest run, and another win is told apart", () => {
   );
 });
 
+test("survival rounds never take the Colosseum record", () => {
+  const db = emptyDb((database) => {
+    const alice = addPlayer(database, 1, "Alice");
+    const bob = addPlayer(database, 2, "Bob");
+    addArenaRun(database, {
+      id: "waves",
+      at: "2026-12-23T20:00:00.000Z",
+      waves: 30,
+      victory: false,
+      team: [alice],
+    });
+    addArenaRun(database, {
+      id: "rounds",
+      arena: "settlement",
+      mode: "survival",
+      at: "2026-12-28T20:00:00.000Z",
+      waves: 90,
+      victory: true,
+      team: [bob],
+    });
+  });
+  expect(recordHighlight(db, NOW)?.highlight).toMatchObject({
+    title: "Alice holds the Colosseum record",
+    text: "A solo run reached wave 30 on Dec 23.",
+    href: "/games#colosseum",
+  });
+  expect(winHighlight(db, NOW)?.highlight).toMatchObject({
+    text: "Alone, 90 rounds, on Dec 28.",
+    href: "/games#settlement",
+  });
+});
+
 test("a peak needs more than one player", () => {
   const db = emptyDb((database) => {
     database.run(
@@ -147,7 +179,7 @@ test("a town is new for two weeks, and only one with land counts", () => {
   addTown(db, { name: "Far Side", claims: 3, owner: "Alice" });
   expect(newTownHighlight(db, NOW)?.highlight).toMatchObject({
     title: "Far Side is a new town",
-    text: "Alice founded it on Dec 20. It holds 3 chunks.",
+    text: "Founded on Dec 20 and led by Alice. It holds 3 chunks.",
     href: "/towns/Far%20Side",
   });
 });
@@ -191,7 +223,7 @@ test("a match is close when its teams end a kill apart", () => {
   db.run("UPDATE rwf_match_players SET kills = 4 WHERE team = 'BLUE'");
   expect(matchHighlight(db, NOW)?.highlight).toMatchObject({
     title: "A close match on Dock yard",
-    text: "Red won on Dec 30, with kills at 5 to 4.",
+    text: "Red won on Dec 30; kills finished 5 to 4.",
     href: "/games?match=m#search-and-destroy",
   });
 });
