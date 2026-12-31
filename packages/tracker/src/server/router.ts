@@ -6,6 +6,7 @@ import {
 } from "./events-route.ts";
 import { dispatchRouter } from "./dispatch-router.ts";
 import { forumRouter } from "./forum-router.ts";
+import { issueLifecycle } from "./issue-lifecycle.ts";
 import {
   actorSummarySelect,
   presentActor,
@@ -212,6 +213,7 @@ export const appRouter = t.router({
       ),
   }),
   issues: t.router({
+    lifecycle: issueLifecycle,
     list: procedure
       .input(IssueListSchema)
       .query(({ ctx, input }) => ctx.issues.list(input)),

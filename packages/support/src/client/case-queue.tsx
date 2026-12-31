@@ -17,19 +17,14 @@ import {
   type CaseSummary,
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import { loadFailed, protectedResult } from "./inbox-data.ts";
-import { inboxHref, PRODUCTS, VIEWS, type InboxSearch } from "./inbox-model.ts";
+import {
+  CHANNEL_LABELS,
+  inboxHref,
+  PRODUCTS,
+  VIEWS,
+  type InboxSearch,
+} from "./inbox-model.ts";
 import { useTRPCClient } from "./trpc.ts";
-
-export const CHANNEL_LABELS = {
-  manual: "Manual intake",
-  "scout-discord": "Discord DM",
-  "scout-web": "Scout web",
-  "github-issue": "GitHub issue",
-  media: "Title report",
-  "streambot-web": "Web remote",
-  minecraft: "Minecraft /ticket",
-  "bsk-web": "Lesson support",
-} as const;
 
 function CaseRow({
   item,

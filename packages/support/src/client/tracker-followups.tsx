@@ -12,9 +12,19 @@ import {
 } from "@shepherdjerred/console-ui";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { CHANNEL_LABELS } from "./case-queue.tsx";
 import { loadFailed, protectedResult } from "./inbox-data.ts";
-import { DELIVERY_LABELS, inboxHref, PRODUCTS, VIEWS } from "./inbox-model.ts";
+import {
+  CHANNEL_LABELS,
+  DELIVERY_LABELS,
+  inboxHref,
+  PRODUCTS,
+  VIEWS,
+} from "./inbox-model.ts";
+import {
+  needsTrackerReview,
+  type ReplyEvidence,
+  type TrackerTerminal,
+} from "@shepherdjerred/ops-model/support/tracker-lifecycle.ts";
 import { useTRPCClient } from "./trpc.ts";
 
 type FollowupsProps = {
@@ -25,8 +35,12 @@ type FollowupsProps = {
 function CaseFollowups({
   scope,
   trackerId,
+  terminal,
   onSelect,
-}: FollowupsProps & { readonly onSelect: () => void }) {
+}: FollowupsProps & {
+  readonly terminal: TrackerTerminal | null;
+  readonly onSelect: () => void;
+}) {
   const client = useTRPCClient();
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
@@ -74,8 +88,13 @@ function CaseFollowups({
                     >
                       Review {item.id}
                     </ButtonLink>
-                    <Chip>{VIEWS[item.state].label}</Chip>
-                    {item.environment === "beta" && <Chip>Beta</Chip>}
+                    <div className="ui-chips">
+                      <Chip>{VIEWS[item.state].label}</Chip>
+                      {item.environment === "beta" && <Chip>Beta</Chip>}
+                      {needsTrackerReview(terminal, item.lastReply) && (
+                        <Chip severity="warning">Needs follow-up</Chip>
+                      )}
+                    </div>
                   </div>
                   <p className="support-copy-muted">
                     {PRODUCTS[item.product].label} ·{" "}
@@ -135,26 +154,83 @@ function CaseFollowups({
   );
 }
 
-export function TrackerFollowups({ scope, trackerId }: FollowupsProps) {
+function useTrackerReviewStatus({
+  scope,
+  trackerId,
+  caseId,
+}: FollowupsProps & { readonly caseId: string }) {
+  const client = useTRPCClient();
+  const status = useQuery({
+    queryKey: ["support", scope, "tracker-lifecycle", caseId, trackerId],
+    queryFn: ({ signal }) =>
+      protectedResult(() =>
+        client.trackerIssueLifecycle.query({ id: caseId }, { signal }),
+      ),
+  });
+  const current = status.data?.kind === "data" ? status.data.value : null;
+  const lifecycle = current?.trackerId === trackerId ? current.lifecycle : null;
+  const terminal =
+    lifecycle !== null && lifecycle.kind !== "other" ? lifecycle : null;
+  const unavailable =
+    status.isError ||
+    status.data?.kind === "unavailable" ||
+    current?.lifecycle === null;
+  const notice =
+    terminal === null
+      ? "Tracker status is unavailable."
+      : "Showing the last available Tracker status.";
+  return { terminal, notice: unavailable ? notice : null };
+}
+
+export function TrackerFollowups({
+  scope,
+  trackerId,
+  caseId,
+  lastReply,
+}: FollowupsProps & {
+  readonly caseId: string;
+  readonly lastReply: ReplyEvidence | null;
+}) {
   const [open, setOpen] = useState(false);
+  const { terminal, notice } = useTrackerReviewStatus({
+    scope,
+    trackerId,
+    caseId,
+  });
   return (
-    <Dialog
-      title={`Follow-ups for ${trackerId}`}
-      description="Check the Tracker issue and verify the release before replying to each case."
-      open={open}
-      onOpenChange={setOpen}
-      trigger={<Button type="button">Review linked cases</Button>}
-      size="lg"
-    >
-      {open && (
-        <CaseFollowups
-          scope={scope}
-          trackerId={trackerId}
-          onSelect={() => {
-            setOpen(false);
-          }}
-        />
+    <>
+      {terminal !== null && needsTrackerReview(terminal, lastReply) && (
+        <Chip severity="warning">Tracker {terminal.kind} · review reply</Chip>
       )}
-    </Dialog>
+      <Dialog
+        title={`Follow-ups for ${trackerId}`}
+        description="Check the Tracker issue and verify the release before replying to each case."
+        open={open}
+        onOpenChange={setOpen}
+        trigger={<Button type="button">Review linked cases</Button>}
+        size="lg"
+      >
+        {terminal !== null && (
+          <p className="support-copy-muted">
+            Tracker {terminal.kind} <RelativeTime value={terminal.closedAt} />
+          </p>
+        )}
+        {notice !== null && (
+          <Banner severity="warning" role="status">
+            {notice}
+          </Banner>
+        )}
+        {open && (
+          <CaseFollowups
+            scope={scope}
+            trackerId={trackerId}
+            terminal={terminal}
+            onSelect={() => {
+              setOpen(false);
+            }}
+          />
+        )}
+      </Dialog>
+    </>
   );
 }

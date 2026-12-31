@@ -203,6 +203,7 @@ export function CaseControls({
         }).format(new Date(record.dueAt));
   const trackerLink =
     record.trackerId === null ? undefined : trackerHref(record.trackerId);
+  const lastReply = record.messages.findLast(({ kind }) => kind === "reply");
   function close(): void {
     setEditor(undefined);
     actions.clearError();
@@ -320,6 +321,15 @@ export function CaseControls({
               key={record.trackerId}
               scope={scope}
               trackerId={record.trackerId}
+              caseId={record.id}
+              lastReply={
+                lastReply === undefined
+                  ? null
+                  : {
+                      createdAt: lastReply.createdAt,
+                      delivery: lastReply.delivery,
+                    }
+              }
             />
           </>
         )}

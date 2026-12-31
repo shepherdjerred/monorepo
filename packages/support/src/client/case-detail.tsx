@@ -22,9 +22,8 @@ import { useCaseActions } from "./case-actions.ts";
 import { CaseComposer } from "./case-composer.tsx";
 import { CaseControls } from "./case-controls.tsx";
 import { CONTEXT_LABELS } from "./case-form.tsx";
-import { CHANNEL_LABELS } from "./case-queue.tsx";
 import { loadFailed, protectedResult } from "./inbox-data.ts";
-import { DELIVERY_LABELS, PRODUCTS } from "./inbox-model.ts";
+import { CHANNEL_LABELS, DELIVERY_LABELS, PRODUCTS } from "./inbox-model.ts";
 import { useTRPCClient } from "./trpc.ts";
 
 function Conversation({

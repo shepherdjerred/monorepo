@@ -19,6 +19,7 @@ import { createDatabaseAdapter } from "./db.ts";
 import { supportIngressProxyAddresses } from "./ingress.ts";
 import { createApp } from "./server.ts";
 import { SupportStore } from "./store/index.ts";
+import { trackerLifecycleReader } from "./adapters/tracker-lifecycle.ts";
 
 await runWithServerErrors(async () => {
   const config = loadBootstrap();
@@ -46,6 +47,7 @@ await runWithServerErrors(async () => {
     repliesEnabled: () => behavior.value("repliesEnabled"),
     codeDrafts: createCodeDraftGenerator(config.SUPPORT_CODE_CHECKOUT_DIR),
     codeDraftsEnabled: () => behavior.value("codeDraftsEnabled"),
+    trackerLifecycle: trackerLifecycleReader(config.SUPPORT_TRACKER_URL),
     ...(config.SUPPORT_INGRESS_IDENTITY_DIR === undefined
       ? {}
       : {

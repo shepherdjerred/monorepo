@@ -435,6 +435,12 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: alert-dashboard
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: support
+          podSelector:
+            matchLabels:
+              app: support
       ports:
         - port: 7351
           protocol: TCP

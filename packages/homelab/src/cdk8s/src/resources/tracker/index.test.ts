@@ -141,7 +141,7 @@ test("preregisters a hardened service and migration with operator-owned PostgreS
   );
 });
 
-test("admits only tailnet, monitoring and the infra worker to the unauthenticated API", () => {
+test("admits only the declared Tracker API peers, including Support pods", () => {
   const policy = manifests().find(
     (resource) => resource.kind === "NetworkPolicy",
   );
@@ -196,6 +196,12 @@ test("admits only tailnet, monitoring and the infra worker to the unauthenticate
           namespaceSelector: {
             matchLabels: { "kubernetes.io/metadata.name": "alert-dashboard" },
           },
+        },
+        {
+          namespaceSelector: {
+            matchLabels: { "kubernetes.io/metadata.name": "support" },
+          },
+          podSelector: { matchLabels: { app: "support" } },
         },
       ],
       ports: [{ port: 7351 }],
