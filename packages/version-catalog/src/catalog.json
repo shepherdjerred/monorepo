@@ -733,7 +733,7 @@
         "versioning": "semver",
         "packageName": "grafana/helm-charts/alloy"
       },
-      "value": "1.16.0@sha256:b55a879497d59b66b65c9147d1e4fe3d25f93e18aff046bdf014fbcf8871ea87",
+      "value": "1.17.0@sha256:6210a850475c0e6aaba496b07c6b9c1f5413444fb29b40b7a39f21a02a8094d7",
       "component": true
     },
     {
@@ -1720,7 +1720,7 @@
         "registryUrl": "https://docker.io",
         "versioning": "semver"
       },
-      "value": "v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189",
+      "value": "v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74",
       "component": true
     },
     {

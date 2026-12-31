@@ -335,7 +335,7 @@ export type AlloyHelmValuesConfigReloader = {
 
 export type AlloyHelmValuesConfigReloaderImage = {
   /**
-   * Config reloader image registry (defaults to docker.io)
+   * Config reloader image registry.
    *
    * @default "quay.io"
    */
@@ -569,25 +569,25 @@ export type AlloyHelmValuesControllerAutoscaling = {
    */
   enabled?: boolean;
   /**
-   * The lower limit for the number of replicas to which the autoscaler can scale down.
+   * The lower limit for the number of replicas to which the autoscaler can scale down. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default 1
    */
   minReplicas?: number;
   /**
-   * The upper limit for the number of replicas to which the autoscaler can scale up.
+   * The upper limit for the number of replicas to which the autoscaler can scale up. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default 5
    */
   maxReplicas?: number;
   /**
-   * Average CPU utilization across all relevant pods, a percentage of the requested value of the resource for the pods. Setting `targetCPUUtilizationPercentage` to 0 will disable CPU scaling.
+   * Average CPU utilization across all relevant pods, a percentage of the requested value of the resource for the pods. Setting `targetCPUUtilizationPercentage` to 0 will disable CPU scaling. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default 0
    */
   targetCPUUtilizationPercentage?: number;
   /**
-   * Average Memory utilization across all relevant pods, a percentage of the requested value of the resource for the pods. Setting `targetMemoryUtilizationPercentage` to 0 will disable Memory scaling.
+   * Average Memory utilization across all relevant pods, a percentage of the requested value of the resource for the pods. Setting `targetMemoryUtilizationPercentage` to 0 will disable Memory scaling. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default 80
    */
@@ -617,13 +617,13 @@ export type AlloyHelmValuesControllerAutoscaling = {
 export type AlloyHelmValuesControllerAutoscalingScaleDown = {
   policies?: unknown[];
   /**
-   * Determines which of the provided scaling-down policies to apply if multiple are specified.
+   * Determines which of the provided scaling-down policies to apply if multiple are specified. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default "Max"
    */
   selectPolicy?: string;
   /**
-   * The duration that the autoscaling mechanism should look back on to make decisions about scaling down.
+   * The duration that the autoscaling mechanism should look back on to make decisions about scaling down. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default 300
    */
@@ -633,13 +633,13 @@ export type AlloyHelmValuesControllerAutoscalingScaleDown = {
 export type AlloyHelmValuesControllerAutoscalingScaleUp = {
   policies?: unknown[];
   /**
-   * Determines which of the provided scaling-up policies to apply if multiple are specified.
+   * Determines which of the provided scaling-up policies to apply if multiple are specified. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default "Max"
    */
   selectPolicy?: string;
   /**
-   * The duration that the autoscaling mechanism should look back on to make decisions about scaling up.
+   * The duration that the autoscaling mechanism should look back on to make decisions about scaling up. Deprecated: Please use the matching field under controller.autoscaling.horizontal instead.
    *
    * @default 0
    */
@@ -789,10 +789,14 @@ export type AlloyHelmValuesControllerVolumes = {
 
 export type AlloyHelmValuesNetworkPolicy = {
   /**
+   * Whether to create a NetworkPolicy for the Alloy pods.
+   *
    * @default false
    */
   enabled?: boolean;
   /**
+   * NetworkPolicy flavor. Only `kubernetes` renders a NetworkPolicy.
+   *
    * @default "kubernetes"
    */
   flavor?: string;
@@ -849,6 +853,7 @@ export type AlloyHelmValuesService = {
    */
   trafficDistribution?: string;
   /**
+   * Annotations to add to the Service.
    * cloud.google.com/load-balancer-type: Internal
    *
    * @default {}
@@ -866,6 +871,8 @@ export type AlloyHelmValuesServiceAnnotations = {
 
 export type AlloyHelmValuesServiceMonitor = {
   /**
+   * Whether to create a ServiceMonitor for Alloy.
+   *
    * @default false
    */
   enabled?: boolean;
@@ -903,9 +910,14 @@ export type AlloyHelmValuesIngress = {
    */
   enabled?: boolean;
   /**
-   * For Kubernetes >= 1.18 you should specify the ingress-controller via the field ingressClassName
+   * Ingress class to use, for example `nginx`. Only used for Kubernetes >= 1.18.
    * See https://kubernetes.io/blog/2020/04/02/improvements-to-the-ingress-api-in-kubernetes-1.18/#specifying-the-class-of-an-ingress
-   * Values can be templated
+   *
+   * @default ""
+   */
+  ingressClassName?: string;
+  /**
+   * Annotations to add to the Ingress.
    * kubernetes.io/ingress.class: nginx
    * kubernetes.io/tls-acme: "true"
    *
@@ -913,19 +925,25 @@ export type AlloyHelmValuesIngress = {
    */
   annotations?: AlloyHelmValuesIngressAnnotations;
   /**
+   * Extra labels to add to the Ingress.
+   *
    * @default {}
    */
   labels?: AlloyHelmValuesIngressLabels;
   /**
+   * Path to route to the Alloy Service.
+   *
    * @default "/"
    */
   path?: string;
   /**
+   * Port on the Alloy Service that the Ingress routes to.
+   *
    * @default 12347
    */
   faroPort?: number;
   /**
-   * pathType is only for k8s >= 1.1=
+   * Path type for the Ingress paths. Only used for Kubernetes >= 1.18.
    *
    * @default "Prefix"
    */
@@ -1011,7 +1029,7 @@ export type AlloyHelmValues = {
   /**
    * Extra k8s manifests to deploy
    *
-   * @default {...} (9 keys)
+   * @default {...} (10 keys)
    */
   ingress?: AlloyHelmValuesIngress;
   extraObjects?: unknown[];
@@ -1153,6 +1171,7 @@ export type AlloyHelmParameters = {
   "serviceMonitor.metricRelabelings"?: string;
   "serviceMonitor.relabelings"?: string;
   "ingress.enabled"?: string;
+  "ingress.ingressClassName"?: string;
   "ingress.path"?: string;
   "ingress.faroPort"?: string;
   "ingress.pathType"?: string;
