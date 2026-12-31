@@ -463,3 +463,77 @@ describe("Zero-baseline security lint gates", () => {
     expect([okNodeEnv.exitCode, okConfig.exitCode]).toEqual([0, 0]);
   });
 });
+
+describe("Ratcheted probation lint gates", () => {
+  it("registers custom-rules/no-swallowed-catch for probation enforcement and rejects swallowed errors", async () => {
+    expect(
+      recommended({ typeAware: false }).rules?.[
+        "custom-rules/no-swallowed-catch"
+      ],
+    ).toBeUndefined();
+    const enable = { "custom-rules/no-swallowed-catch": "error" as const };
+    const bad = await runRecommendedOxlint(
+      "src/server/handler.ts",
+      [
+        "export async function run(work: () => Promise<void>): Promise<void> {",
+        "  try { await work(); } catch { /* ignore */ }",
+        "  await work().catch(() => undefined);",
+        "}",
+        "",
+      ].join("\n"),
+      enable,
+    );
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.output).toContain("custom-rules(no-swallowed-catch)");
+    expect(bad.output).toContain("empty `catch` block");
+    expect(bad.output).toContain("promise rejections in `.catch(...)`");
+
+    const okHandled = await runRecommendedOxlint(
+      "src/server/handler.ts",
+      [
+        "export async function run(",
+        "  work: () => Promise<void>,",
+        "  onError: (error: unknown) => void,",
+        "): Promise<void> {",
+        "  try { await work(); } catch (error) { onError(error); }",
+        "}",
+        "",
+      ].join("\n"),
+      enable,
+    );
+    const okTest = await runRecommendedOxlint(
+      "src/server/handler.test.ts",
+      "export function run(work: () => void): void { try { work(); } catch { /* ignore */ } }\n",
+      enable,
+    );
+    expect([okHandled.exitCode, okTest.exitCode]).toEqual([0, 0]);
+  });
+
+  it("registers custom-rules/no-bare-void-call for probation enforcement and exempts .tsx", async () => {
+    expect(
+      recommended({ typeAware: false }).rules?.[
+        "custom-rules/no-bare-void-call"
+      ],
+    ).toBeUndefined();
+    const enable = { "custom-rules/no-bare-void-call": "error" as const };
+    const bad = await runRecommendedOxlint(
+      "src/server/worker.ts",
+      "export function kick(run: () => Promise<void>): void {\n  void run();\n}\n",
+      enable,
+    );
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.output).toContain("custom-rules(no-bare-void-call)");
+
+    const okTsx = await runRecommendedOxlint(
+      "src/client/button.tsx",
+      "export function onClick(run: () => Promise<void>): void {\n  void run();\n}\n",
+      enable,
+    );
+    const okTest = await runRecommendedOxlint(
+      "src/server/worker.test.ts",
+      "export function kick(run: () => Promise<void>): void {\n  void run();\n}\n",
+      enable,
+    );
+    expect([okTsx.exitCode, okTest.exitCode]).toEqual([0, 0]);
+  });
+});

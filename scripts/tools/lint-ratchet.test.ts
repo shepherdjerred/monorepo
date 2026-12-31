@@ -134,6 +134,11 @@ const SEEDED_MARKUP: readonly [rule: string, markup: string][] = [
 const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
   [
     [
+      "custom-rules/no-bare-void-call",
+      "src/server/worker.ts",
+      "export function kick(run: () => Promise<void>): void {\n  void run();\n}\n",
+    ],
+    [
       "custom-rules/no-direct-env-access",
       "src/server/handler.ts",
       "export const apiKey = process.env.API_KEY;\n",
@@ -147,6 +152,11 @@ const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
       "custom-rules/no-re-exports",
       "src/alias.ts",
       'import * as ns from "./local.ts";\nexport const X = ns.X;\n',
+    ],
+    [
+      "custom-rules/no-swallowed-catch",
+      "src/server/swallow.ts",
+      "export function run(work: () => void): void {\n  try { work(); } catch { /* ignore */ }\n}\n",
     ],
     [
       "custom-rules/require-fetch-signal",
@@ -370,7 +380,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 7 rules, expected 13/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 9 rules, expected 15/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {
