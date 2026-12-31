@@ -6,7 +6,7 @@ import { FriendlyPageLoading } from "#src/components/friendly-page.tsx";
 import { GuildOverview } from "#src/routes/lazy-routes.ts";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import type { Permission } from "@scout-for-lol/data";
+import type { DiscordGuildId, Permission } from "@scout-for-lol/data";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import {
@@ -94,35 +94,20 @@ export function GuildWorkspace() {
       }
     >
       {ownHeading ? null : (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-scout-subtle">
-                Guild
-              </p>
-              <h1 className="font-serif text-3xl font-bold tracking-tight text-scout-ink">
-                {(hasAccess ? guild?.name : undefined) ?? "…"}
-              </h1>
-            </div>
-            <Link
-              to="/welcome"
-              className="text-sm font-medium text-scout-subtle hover:text-scout-ink"
-            >
-              Setup guide
-            </Link>
-          </div>
-          {hasAccess ? (
-            <GuildSectionNav
-              guildId={guildId}
-              items={visibleGuildNavigationItems(
-                (permission) =>
-                  perms.can(permission.resource, permission.action),
-                guild?.customsHistoryAvailable ?? false,
-                guild?.hallOfFameEnabled ?? false,
-              )}
-            />
-          ) : null}
-        </>
+        <SharedHeading
+          guildId={guildId}
+          guild={hasAccess ? guild : undefined}
+          sections={
+            hasAccess
+              ? visibleGuildNavigationItems(
+                  (permission) =>
+                    perms.can(permission.resource, permission.action),
+                  guild?.customsHistoryAvailable ?? false,
+                  guild?.hallOfFameEnabled ?? false,
+                )
+              : undefined
+          }
+        />
       )}
       <LoadingBlock
         values={{ access }}
@@ -161,6 +146,37 @@ export function GuildWorkspace() {
         }}
       </LoadingBlock>
     </div>
+  );
+}
+
+/** Heading and section tabs for the pages that don't draw their own. */
+function SharedHeading(props: {
+  guildId: DiscordGuildId;
+  guild: { name: string } | undefined;
+  sections: ReturnType<typeof visibleGuildNavigationItems> | undefined;
+}) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wider text-scout-subtle">
+            Guild
+          </p>
+          <h1 className="font-serif text-3xl font-bold tracking-tight text-scout-ink">
+            {props.guild?.name ?? "…"}
+          </h1>
+        </div>
+        <Link
+          to="/welcome"
+          className="text-sm font-medium text-scout-subtle hover:text-scout-ink"
+        >
+          Setup guide
+        </Link>
+      </div>
+      {props.sections === undefined ? null : (
+        <GuildSectionNav guildId={props.guildId} items={props.sections} />
+      )}
+    </>
   );
 }
 
