@@ -58,9 +58,6 @@ describe("ci image resolution", () => {
     { name: "aquasec/trivy", value: pin("0.72.0", "1") },
     { name: "semgrep/semgrep", value: pin("1.170.0", "2") },
     { name: "texlive/texlive", value: pin("TL2024-historic", "3") },
-    { name: "grafana/tempo", value: pin("3.0.3", "4") },
-    { name: "mikefarah/yq", value: pin("4.54.3", "5") },
-    { name: "pgsty/silo", value: pin("RELEASE", "6") },
     {
       name: "plexinc/pms-docker",
       value: pin("1.43.4.10903-e5521bd8c-amd64", "c"),
@@ -89,6 +86,11 @@ describe("ci image resolution", () => {
   test("reads scanner versions from the catalog at that commit", async () => {
     const images = await resolveCiImages("abc123", async (path) =>
       fetchFixture(path),
+    );
+    expect(images.catalog).toEqual(
+      Object.fromEntries(
+        validEntries.map(({ name, value }) => [name, `${name}:${value}`]),
+      ),
     );
     expect(images.catalog["aquasec/trivy"]).toBe(
       `aquasec/trivy:${pin("0.72.0", "1")}`,

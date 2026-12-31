@@ -13,9 +13,6 @@ const images = {
     "aquasec/trivy": "trivy",
     "semgrep/semgrep": "semgrep",
     "texlive/texlive": "texlive",
-    "grafana/tempo": "tempo",
-    "mikefarah/yq": "yq",
-    "pgsty/silo": "silo",
     "plexinc/pms-docker": `plexinc/pms-docker:1.43.4.10903-e5521bd8c-amd64@sha256:${"c".repeat(64)}`,
   },
 };

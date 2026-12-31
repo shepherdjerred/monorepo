@@ -41,9 +41,6 @@ export const TEST_IMAGES: CiImages = {
     "aquasec/trivy": `aquasec/trivy:0.72.0@sha256:${"1".repeat(64)}`,
     "semgrep/semgrep": `semgrep/semgrep:1.170.0@sha256:${"2".repeat(64)}`,
     "texlive/texlive": `texlive/texlive:TL2024-historic@sha256:${"3".repeat(64)}`,
-    "grafana/tempo": `grafana/tempo:3.0.3@sha256:${"4".repeat(64)}`,
-    "mikefarah/yq": `mikefarah/yq:4.54.3@sha256:${"5".repeat(64)}`,
-    "pgsty/silo": `pgsty/silo:RELEASE@sha256:${"6".repeat(64)}`,
     "plexinc/pms-docker": `plexinc/pms-docker:1.43.4.10903-e5521bd8c-amd64@sha256:${"c".repeat(64)}`,
   },
 };

@@ -21,6 +21,12 @@ export const UNDECLARED_READERS: readonly {
     readers: [EVERY_WORKSPACE],
   },
   {
+    // The catalog compatibility test compares active lane references with
+    // the images resolved by the deployed pipeline extension.
+    input: "packages/woodpecker-config-extension/src/pipeline/**/*.ts",
+    readers: ["@shepherdjerred/root-scripts"],
+  },
+  {
     // Script Kit checks the installed engines. The verification toolchain
     // and its tests in scripts read the lockfile to scope the engine key.
     input: "bun.lock",

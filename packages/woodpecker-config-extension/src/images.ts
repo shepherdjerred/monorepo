@@ -33,9 +33,6 @@ export const CATALOG_IMAGE_NAMES = [
   "aquasec/trivy",
   "semgrep/semgrep",
   "texlive/texlive",
-  "grafana/tempo",
-  "mikefarah/yq",
-  "pgsty/silo",
   "plexinc/pms-docker",
 ] as const;
 
@@ -164,9 +161,6 @@ export async function resolveCiImages(
       "aquasec/trivy": reference(catalog, "aquasec/trivy"),
       "semgrep/semgrep": reference(catalog, "semgrep/semgrep"),
       "texlive/texlive": reference(catalog, "texlive/texlive"),
-      "grafana/tempo": reference(catalog, "grafana/tempo"),
-      "mikefarah/yq": reference(catalog, "mikefarah/yq"),
-      "pgsty/silo": reference(catalog, "pgsty/silo"),
       "plexinc/pms-docker": reference(catalog, "plexinc/pms-docker"),
     },
   };
