@@ -8,7 +8,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import type { UnlocksResponse } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
 import { byCount, people } from "./people.ts";
-import { revealsPlace } from "./places.ts";
+import { revealsPlace } from "@shepherdjerred/storm-stats/server/queries/overview/places.ts";
 
 const LATEST_LISTED = 20;
 
