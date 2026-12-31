@@ -2567,6 +2567,12 @@ registry failure, or an unrecognized cause. The reason appears in the Temporal
 failure and in the last attempt. Command output is never forwarded because it
 may contain credentials. Dependency installation retries only network failures.
 
+The CLI can exit successfully after a registry refuses a request, leaving no
+inventory. The worker rejects that report and keeps the last usable ranking.
+If a reported HTTP response has status 429, the failed attempt says the lookup
+was rate-limited. Docker Hub request limits use a separate host rule so they
+still apply when the worker removes the optional login for anonymous lookups.
+
 Renovate leaves some Docker updates undated. The ranking dates those from
 Docker Hub's anonymous tag API, but only while the tag still names the exact
 proposed digest; images whose digest cannot be matched stay `unknown` and

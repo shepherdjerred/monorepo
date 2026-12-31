@@ -21,6 +21,7 @@ import {
 } from "./dispatch.ts";
 import { candidatesForDispatch } from "./dispatch-state.ts";
 import { rankRenovateUpdates } from "./ranking.ts";
+import { MissingInventoryError } from "./ranking-diagnostics.ts";
 import { createRenovateStore, type CriticalAlertEntry } from "./store.ts";
 
 const log = createStructuredLogger("renovate.proposal");
@@ -192,11 +193,15 @@ async function collectAndSaveRanking(
       startedAt: startedAt.toISOString(),
       finishedAt: new Date().toISOString(),
       status: "failed",
-      reason:
-        error instanceof ClassifiedCommandError
-          ? `The Renovate scan failed: ${error.summary}. See Temporal.`
-          : "The Renovate scan or snapshot write failed. See Temporal.",
+      reason: scanFailureReason(error),
     });
     throw error;
   }
+}
+
+function scanFailureReason(error: unknown): string {
+  if (error instanceof MissingInventoryError) return error.reason;
+  if (error instanceof ClassifiedCommandError)
+    return `The Renovate scan failed: ${error.summary}. See Temporal.`;
+  return "The Renovate scan or snapshot write failed. See Temporal.";
 }

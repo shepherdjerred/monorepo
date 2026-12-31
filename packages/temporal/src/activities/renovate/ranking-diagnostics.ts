@@ -8,6 +8,30 @@ import { sanitizeHttpsUrl } from "#activities/ops/renovate-delta/semver-utils.ts
 import type { AgeConfig } from "./ranking-age.ts";
 import type { Dependency } from "./ranking-lookup/ranking-report-schema.ts";
 
+// The CLI can exit successfully after a host failure, without recording
+// packageFiles. Problem records include request headers and private URLs.
+const RateLimitProblem = z.object({
+  err: z.object({ response: z.object({ statusCode: z.literal(429) }) }),
+});
+
+export class MissingInventoryError extends Error {
+  override readonly name = "MissingInventoryError";
+  readonly reason: string;
+
+  constructor(problems: readonly unknown[]) {
+    const missing =
+      "Renovate did not return an inventory for the cloned repository.";
+    const limited = problems.some(
+      (problem) => RateLimitProblem.safeParse(problem).success,
+    );
+    const reason = limited
+      ? `${missing} An upstream service rate-limited the lookup (HTTP 429).`
+      : missing;
+    super(reason);
+    this.reason = reason;
+  }
+}
+
 export function publicEvidenceUrl(raw: string | undefined): string | undefined {
   const safe = sanitizeHttpsUrl(raw);
   if (safe === undefined) return undefined;
