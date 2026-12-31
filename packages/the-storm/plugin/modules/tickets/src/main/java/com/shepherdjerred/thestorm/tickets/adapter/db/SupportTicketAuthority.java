@@ -73,6 +73,19 @@ public final class SupportTicketAuthority {
     }
   }
 
+  static void requireReviewed(DSLContext dsl, ReviewedReceipt receipt) {
+    var server = receipt.links().server();
+    var row =
+        authority(dsl, server)
+            .orElseThrow(() ->
+                new IllegalStateException("Support authority requires the active export fence"));
+    if (!row.getEnvironment().equals(receipt.environment().id())
+        || !row.getRunId().equals(receipt.run().toString())
+        || !row.getReceiptDigest().equals(receipt.digest())) {
+      throw new IllegalStateException("Support authority belongs to another reviewed receipt");
+    }
+  }
+
   private static Optional<TicketSupportAuthorityRecord> authority(DSLContext dsl, String server) {
     return dsl.select(TICKET_SUPPORT_AUTHORITY.fields())
         .from(TICKET_SUPPORT_AUTHORITY)

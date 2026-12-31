@@ -2150,6 +2150,20 @@ review and moderation. Account reset erases Support data first and then
 deletes the subject's retained SQLite tickets and Agent evidence in one
 transaction.
 
+The in-game ticket and feedback commands and the Discord ticket form tell
+players that OpenAI may check ticket text for harmful content before staff
+review. Publish these entry points before screening imported TSMC tickets.
+
+After verifying live Support history and the writer for the exact server,
+use `preview-retire <beta|prod> <server> <digest> <receipt-file> <sqlite-file> <run-uuid>`
+with that same receipt. With Paper stopped, repeat with `retire` to remove the
+reviewed legacy ticket, comment and triage rows from the live database. The
+command checks the recorded writer authority and exact applied links. It
+rejects references from other servers and preserves the shared schema,
+Support case links, ticket number reservations, and the live Agent journal.
+Run the preview again to confirm zero legacy tickets before restarting Paper.
+Keep the existing backup retention schedule.
+
 `thaw <server> <sqlite-file> <run-uuid>` restores the legacy writer before
 the authority switch. After the switch, returning authority to SQLite
 requires reconciling subsequent Support writes.
