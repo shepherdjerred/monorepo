@@ -3,6 +3,8 @@ package com.shepherdjerred.thestorm.tickets.adapter.http;
 import com.shepherdjerred.thestorm.tickets.adapter.http.SupportStaffTicketClient.Case;
 import com.shepherdjerred.thestorm.tickets.adapter.http.SupportStaffTicketClient.CaseDetail;
 import com.shepherdjerred.thestorm.tickets.adapter.http.SupportStaffTicketClient.Message;
+import com.shepherdjerred.thestorm.tickets.adapter.http.SupportStaffTicketClient.MessageAuthor;
+import com.shepherdjerred.thestorm.tickets.adapter.http.SupportStaffTicketClient.MessageContent;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
 import com.shepherdjerred.thestorm.tickets.domain.TicketCategory;
 import com.shepherdjerred.thestorm.tickets.domain.TicketLocation;
@@ -121,14 +123,14 @@ final class SupportStaffTicketJson {
     var id = number.isNull() ? (long) Integer.MAX_VALUE + sequence : integer(number);
     var visibility = row.required("staffOnly");
     if (!visibility.isBoolean()) throw SupportTicketJson.invalid();
-    return new Message(
-        id,
-        sequence,
-        optionalText(row, "authorId").map(UUID::fromString),
-        text(row, "author"),
-        visibility.booleanValue(),
-        text(row, "body"),
-        Instant.ofEpochMilli(integer(row, "createdMillis")));
+    var author =
+        new MessageAuthor(optionalText(row, "authorId").map(UUID::fromString), text(row, "author"));
+    var content =
+        new MessageContent(
+            visibility.booleanValue(),
+            text(row, "body"),
+            Instant.ofEpochMilli(integer(row, "createdMillis")));
+    return new Message(id, sequence, author, content);
   }
 
   private static String text(JsonNode row, String name) {

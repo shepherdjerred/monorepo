@@ -173,13 +173,15 @@ public final class SupportTicketStore implements TicketStore, AutoCloseable {
   }
 
   private static TicketComment comment(Message message) {
+    var author = message.author();
+    var content = message.content();
     return new TicketComment(
         message.id(),
-        message.playerId().orElse(SUPPORT_OPERATOR),
-        message.staffOnly(),
-        message.body(),
-        message.at(),
-        message.playerId().isPresent() ? Optional.empty() : Optional.of(message.author()));
+        author.playerId().orElse(SUPPORT_OPERATOR),
+        content.staffOnly(),
+        content.body(),
+        content.at(),
+        author.playerId().isPresent() ? Optional.empty() : Optional.of(author.label()));
   }
 
   @Override

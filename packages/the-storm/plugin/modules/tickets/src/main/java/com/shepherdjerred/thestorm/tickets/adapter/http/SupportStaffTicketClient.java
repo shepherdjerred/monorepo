@@ -31,14 +31,11 @@ public final class SupportStaffTicketClient implements AutoCloseable {
 
   public record Comment(CommentDraft draft, String author, Instant at) {}
 
-  public record Message(
-      long id,
-      int sequence,
-      Optional<UUID> playerId,
-      String author,
-      boolean staffOnly,
-      String body,
-      Instant at) {}
+  public record MessageAuthor(Optional<UUID> playerId, String label) {}
+
+  public record MessageContent(boolean staffOnly, String body, Instant at) {}
+
+  public record Message(long id, int sequence, MessageAuthor author, MessageContent content) {}
 
   public record CaseDetail(Case ticket, List<Message> messages) {
     public CaseDetail {
