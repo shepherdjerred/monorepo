@@ -4,7 +4,6 @@ import { Panel, StatTiles } from "@shepherdjerred/storm-theme/react";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import {
   SideNavLayout,
-  sectionGroup,
   useCurrentSection,
 } from "@shepherdjerred/storm-stats/next/ui/page-sections.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
@@ -26,6 +25,7 @@ import { FlowPanels, periodName, useFlowFilters } from "./flows.tsx";
 import { Market } from "./market.tsx";
 import { Prices } from "./prices.tsx";
 import { economySections } from "./sections.ts";
+import { economyGroups } from "./side-nav.tsx";
 import { Wealth } from "./wealth.tsx";
 import "./economy.css";
 
@@ -76,29 +76,6 @@ function TopNumbers({
   );
 }
 
-const EARNING = [
-  {
-    label: "Crystals",
-    href: "https://docs.ts-mc.net/trading/crystals/",
-  },
-  {
-    label: "Daily and weekly quests",
-    href: "https://docs.ts-mc.net/adventures/daily-and-weekly-quests/",
-  },
-  {
-    label: "Skill milestones",
-    href: "https://docs.ts-mc.net/progression/skills/",
-  },
-  {
-    label: "Your own chest shop",
-    href: "https://docs.ts-mc.net/trading/shops/",
-  },
-  {
-    label: "Seasonal events",
-    href: "https://docs.ts-mc.net/adventures/seasonal-events/",
-  },
-];
-
 export function EconomyPage() {
   const current = useCurrentSection(economySections)?.id ?? null;
   const flows = useApiQuery(ECONOMY_FLOWS_API_PATH, EconomyFlowsResponseSchema);
@@ -110,17 +87,13 @@ export function EconomyPage() {
     ECONOMY_MARKET_API_PATH,
     EconomyMarketResponseSchema,
   );
-  const { links } = sectionGroup("/economy", economySections);
   const shows = (id: (typeof economySections)[number]["id"]) =>
     current === null || current === id;
   return (
     <SideNavLayout
       title="Economy"
       header={<PageHeader title="Economy" />}
-      groups={[
-        { links: [...links, { href: "/items", label: "Item prices" }] },
-        { label: "Earning crystals", links: EARNING },
-      ]}
+      groups={economyGroups()}
     >
       <TopNumbers
         flows={Loaded.getOrElse(flows.state, undefined)}

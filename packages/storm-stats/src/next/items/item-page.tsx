@@ -16,7 +16,8 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import { ItemDetails } from "./item-details.tsx";
 import { ItemIcon } from "./item-icon.tsx";
-import { BOUND_WORDS, economyGroups, useItemRows } from "./shared.tsx";
+import { BOUND_WORDS, useItemRows } from "./shared.tsx";
+import { economyGroups } from "@shepherdjerred/storm-stats/next/economy/side-nav.tsx";
 import "./items.css";
 
 const FROM_WORDS = {
@@ -66,7 +67,7 @@ export function ItemPage() {
           </PageHeader>
         )
       }
-      groups={economyGroups("/items", true)}
+      groups={economyGroups({ underItems: true })}
     >
       <div className="itemsColumn">
         {item === undefined ? (
