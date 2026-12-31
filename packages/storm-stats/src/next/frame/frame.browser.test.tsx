@@ -198,7 +198,7 @@ describe("navigation", () => {
 
 describe("old links inside the site", () => {
   test.each([
-    ["/activity", "/server#activity", "Server and trends"],
+    ["/activity", "/server#activity", "Activity"],
     ["/economy?tab=towns", "/towns", "Towns"],
     [
       "/minigames?tab=rwf&match=12",
@@ -206,7 +206,7 @@ describe("old links inside the site", () => {
       "Search and Destroy",
     ],
     ["/player/Sample?tab=combat", "/player/Sample#fighting", "Sample"],
-    ["/server?window=7d", "/server?window=7d#health", "Server and trends"],
+    ["/server?window=7d", "/server?window=7d#health", "Health"],
   ])("%s opens %s", async (from, to, name) => {
     const router = await openSite(from);
     await expect.element(heading(name)).toBeVisible();
