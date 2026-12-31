@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { z } from "zod";
 import { Loaded, type QueryOutcome } from "@shepherdjerred/loaded";
-import { PlayerUuidSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   StaffModerationResponseSchema,
   type StaffModerationResponse,
@@ -13,35 +11,13 @@ import {
 } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
+import { ApiError } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
-  ApiError,
   fetchForum,
-} from "@shepherdjerred/storm-stats/client/api.ts";
-import { formatDateTime } from "@shepherdjerred/storm-stats/client/format.ts";
+  useForumViewer,
+} from "@shepherdjerred/storm-stats/web/forum.ts";
+import { formatDateTime } from "@shepherdjerred/storm-stats/web/format.ts";
 import { ChunkEvidence } from "./moderation-evidence.tsx";
-
-const ForumViewerSchema = z.object({
-  viewer: z
-    .object({ id: z.number().int().positive(), username: z.string() })
-    .nullable(),
-  canView: z.boolean(),
-  linkedPlayer: z
-    .object({ uuid: PlayerUuidSchema, name: z.string() })
-    .nullable()
-    .optional(),
-});
-
-export function useForumViewer() {
-  return useQuery({
-    queryKey: ["storm-forum-viewer"],
-    queryFn: ({ signal }) => fetchForum("viewer", ForumViewerSchema, signal),
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnWindowFocus: true,
-    refetchInterval: 60_000,
-  });
-}
 
 /** The viewer the last settled access check allowed; a check in flight keeps it. */
 function useConfirmedViewerId(viewer: ReturnType<typeof useForumViewer>) {

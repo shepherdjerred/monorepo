@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { formatInt } from "@shepherdjerred/storm-stats/client/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
 import "@shepherdjerred/storm-stats/client/styles/leaderboards.css";
 
 const STORAGE_KEY = "storm-stats:find-me";

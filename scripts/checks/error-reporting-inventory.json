@@ -579,7 +579,7 @@
       "browser": {
         "kind": "project",
         "project": "storm-stats",
-        "source": "packages/storm-stats/src/client/main.tsx"
+        "source": "packages/storm-stats/src/web/start-page.ts"
       },
       "public-staff-and-ingest-listeners": {
         "kind": "unverified",

@@ -5,7 +5,7 @@ import {
   type ServerHealthLatest,
   type ServerOverviewResponse,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatDateTime,
@@ -13,17 +13,15 @@ import {
   formatDurationMs,
   formatHours,
   formatInt,
-  formatMoonPhase,
   formatPing,
   formatRelativeTime,
   formatWorldMode,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatMoonPhase } from "@shepherdjerred/storm-stats/web/format-minecraft.ts";
 import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
 import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
-import {
-  PlayerAvatar,
-  renderQueryGate,
-} from "@shepherdjerred/storm-stats/client/components/brand.tsx";
+import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
+import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {
   DailyPlayersChart,
   DailyPlaytimeChart,

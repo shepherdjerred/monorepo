@@ -1,6 +1,10 @@
 import { resolveTheme, themeCatalog } from "@shepherdjerred/storm-theme";
 import { renderSiteNavigation } from "@shepherdjerred/storm-theme/navigation";
-import { PUBLIC_SECTIONS } from "@shepherdjerred/storm-stats/client/sections.ts";
+import type { SiteSection } from "@shepherdjerred/storm-theme/navigation";
+import footer from "./chrome/footer.html?raw";
+import head from "./chrome/head.html?raw";
+import header from "./chrome/header.html?raw";
+import localPreferences from "./chrome/local-preferences.html?raw";
 
 type StormTheme = (typeof themeCatalog.themes)[number];
 
@@ -30,16 +34,24 @@ function initialPaletteCss(theme: StormTheme): string {
 
 function replaceMarker(html: string, marker: string, value: string): string {
   if (!html.includes(marker))
-    throw new Error(`index.html is missing ${marker}`);
-  return html.replaceAll(marker, value);
+    throw new Error(`The page HTML is missing ${marker}`);
+  return html.replaceAll(marker, () => value);
 }
 
 /**
- * Fills the static Storm chrome in index.html from the shared theme catalog
- * and navigation (the Vite build's `transformIndexHtml` step). The browser
- * adapter reads this chrome at load, before React mounts.
+ * Fills a page's static Storm chrome (the Vite build's `transformIndexHtml`
+ * step): the head, header and footer both clients share, the theme catalog's
+ * palette, and the shared navigation with the client's own sections. The
+ * browser adapter reads this chrome at load, before React mounts.
+ *
+ * One HTML file serves both listeners, so `sections` names only the public
+ * ones; the client adds the staff ones for staff viewers.
  */
-export function renderStatsChrome(html: string, now: Date): string {
+export function renderStatsChrome(
+  html: string,
+  now: Date,
+  sections: readonly SiteSection[],
+): string {
   const id = resolveTheme("auto", true, now);
   const theme = themeCatalog.themes.find((entry) => entry.id === id);
   if (theme === undefined) throw new Error("Missing Storm theme");
@@ -49,20 +61,21 @@ export function renderStatsChrome(html: string, now: Date): string {
         `<option value="${entry.id}">${entry.name.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</option>`,
     )
     .join("");
-  // The browser adapter reads this chrome at load, before React mounts.
   const navigation = renderSiteNavigation({
     surface: "stats",
     forum: "https://ts-mc.net",
     forumMenus: true,
-    // One HTML file serves both listeners, so it names only the public
-    // sections; the client adds the staff ones for staff viewers.
-    sections: PUBLIC_SECTIONS.map((section) => ({
-      id: section.id,
-      title: section.label,
-      href: section.href,
-    })),
+    sections,
   });
-  let output = replaceMarker(html, "__STORM_THEME__", theme.id);
+  let output = replaceMarker(html, "<!-- storm:head -->", head.trim());
+  output = replaceMarker(output, "<!-- storm:header -->", header.trim());
+  output = replaceMarker(output, "<!-- storm:footer -->", footer.trim());
+  output = replaceMarker(
+    output,
+    "<!-- storm:local-preferences -->",
+    localPreferences.trim(),
+  );
+  output = replaceMarker(output, "__STORM_THEME__", theme.id);
   output = replaceMarker(output, "<!-- storm:navigation -->", navigation.tabs);
   output = replaceMarker(
     output,

@@ -7,13 +7,13 @@ import {
   ConnectionReportsSchema,
   type ConnectionReport,
 } from "@shepherdjerred/storm-stats/shared/connection-diagnostics.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {
   formatDateTime,
   formatInt,
   formatPing,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 
 import "@shepherdjerred/storm-stats/client/styles/connection-reports.css";
 

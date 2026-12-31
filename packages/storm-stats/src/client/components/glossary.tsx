@@ -2,8 +2,8 @@ import { ACTIVITY_GROUPS } from "@shepherdjerred/storm-stats/shared/contract.ts"
 import {
   activityGroupDescription,
   activityGroupLabel,
-  activityGroupPillClass,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
+import { activityGroupPillClass } from "@shepherdjerred/storm-stats/client/activity-group-pill.ts";
 
 /**
  * Collapsed glossary for the stats jargon. The definitions mirror the server:

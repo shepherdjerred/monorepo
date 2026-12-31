@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { ApiError, projectApiQuery, apiQueryOptions } from "./api.ts";
-import { renderQueryGate } from "./components/brand.tsx";
+import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 
 describe("API render and authorization state", () => {
   test("shows retained public data and refresh error, then clears the notice after recovery", () => {

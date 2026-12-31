@@ -5,7 +5,7 @@ import {
   formatDurationMs,
   formatPing,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { HEALTH_IMPACT_MINUTES } from "@shepherdjerred/storm-stats/shared/health-sample.ts";
 import {
   MIN_COMPARISON_PLAYERS,

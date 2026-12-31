@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { StaffEvidenceResponseSchema } from "@shepherdjerred/storm-stats/shared/staff-retention.ts";
-import { fetchForum } from "@shepherdjerred/storm-stats/client/api.ts";
+import { fetchForum } from "@shepherdjerred/storm-stats/web/forum.ts";
 
 /** Opens one safety record's original JSON, a part at a time. */
 export function ChunkEvidence({

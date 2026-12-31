@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatInt } from "@shepherdjerred/storm-stats/client/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
 
 /** One column of a player leaderboard on the combat page. */
 export type LeaderboardColumn<Row> = {

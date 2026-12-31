@@ -1,3 +1,4 @@
+import type { SiteSection } from "@shepherdjerred/storm-theme/navigation";
 import type { AppRoute } from "./router.ts";
 
 export type SectionLink = {
@@ -65,6 +66,11 @@ export const PUBLIC_SECTIONS: readonly SectionLink[] = [
     current: (r) => r.kind === "server",
   },
 ];
+
+/** The public sections as the shared navigation lists them. */
+export const PUBLIC_SITE_SECTIONS: readonly SiteSection[] = PUBLIC_SECTIONS.map(
+  ({ id, label, href }) => ({ id, title: label, href }),
+);
 
 /** Staff-listener sections; the public listener answers them with 404. */
 export const STAFF_SECTIONS: readonly SectionLink[] = [

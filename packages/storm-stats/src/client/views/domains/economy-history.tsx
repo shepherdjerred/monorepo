@@ -7,7 +7,7 @@ import {
   formatInt,
   formatPercent,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { ResponsiveTable } from "@shepherdjerred/storm-stats/client/components/sortable-table.tsx";
 import "./economy.css";
 

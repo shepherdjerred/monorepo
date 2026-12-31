@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { PUBLIC_SITE_SECTIONS } from "./src/client/sections.ts";
 import { renderStatsChrome } from "./src/rendering/stats-chrome.ts";
 
 function stormChrome(): Plugin {
@@ -7,7 +8,8 @@ function stormChrome(): Plugin {
     name: "storm-stats-chrome",
     transformIndexHtml: {
       order: "pre",
-      handler: (html) => renderStatsChrome(html, new Date()),
+      handler: (html) =>
+        renderStatsChrome(html, new Date(), PUBLIC_SITE_SECTIONS),
     },
   };
 }

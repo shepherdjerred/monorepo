@@ -11,10 +11,8 @@ import {
   type PlayerHistoryFilters,
   type PlayerHistoryResponse,
 } from "@shepherdjerred/storm-stats/shared/player-history.ts";
-import {
-  buildPlayerApiUrl,
-  useApiQuery,
-} from "@shepherdjerred/storm-stats/client/api.ts";
+import { buildPlayerApiUrl } from "@shepherdjerred/storm-stats/client/api-urls.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { SessionsAccordion } from "@shepherdjerred/storm-stats/client/components/sessions-accordion.tsx";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
@@ -25,7 +23,7 @@ import {
   formatModeLabel,
   formatPlatform,
   formatWorldLabel,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   navigate,
   playerProfilePath,

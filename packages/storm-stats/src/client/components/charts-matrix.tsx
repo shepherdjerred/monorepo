@@ -10,7 +10,7 @@ import {
   formatHours,
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   dayPath,
   heatFillForRatio,

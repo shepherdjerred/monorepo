@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   activityGroupLabel,
-  buildAvatarDescriptor,
   buildLiveMapUrl,
   formatActiveRatio,
   formatAdvancementTab,
@@ -18,10 +17,8 @@ import {
   formatHours,
   formatInt,
   formatKdr,
-  formatMinecraftTime,
   formatMinutes,
   formatModeLabel,
-  formatMoonPhase,
   formatPercent,
   formatPing,
   formatPlatform,
@@ -33,6 +30,8 @@ import {
   formatWorldLabel,
   formatWorldMode,
 } from "./format.ts";
+import { buildAvatarDescriptor } from "./player-head.tsx";
+import { formatMinecraftTime, formatMoonPhase } from "./format-minecraft.ts";
 
 describe("duration and numeric formatters", () => {
   test("formats millisecond durations across seconds, minutes, hours, and days", () => {

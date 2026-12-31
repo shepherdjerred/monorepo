@@ -5,7 +5,7 @@ import {
   buildStaffPlayerApiUrl,
   buildStaffPlayerRawUrl,
   buildStaffQueryApiUrl,
-} from "./api.ts";
+} from "./api-urls.ts";
 import {
   buildRouteHref,
   DEFAULT_PLAYERS_QUERY,

@@ -10,7 +10,7 @@ import {
   formatRelativeTime,
   formatTitleIdentifier,
   formatWorldLabel,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { PlayerIdentityLink } from "./brand.tsx";
 import { ShareBreakdownPanel } from "./charts-matrix.tsx";
 import { ResponsiveTable } from "./sortable-table.tsx";

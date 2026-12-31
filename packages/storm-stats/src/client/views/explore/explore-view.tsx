@@ -1,5 +1,5 @@
 import { Filters } from "./explore-filters.tsx";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/client/components/page-header.tsx";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
@@ -7,7 +7,7 @@ import { ResponsiveTable } from "@shepherdjerred/storm-stats/client/components/s
 import {
   formatPlatform,
   formatHours,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { playerProfilePathFor } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
   ExploreQuerySchema,

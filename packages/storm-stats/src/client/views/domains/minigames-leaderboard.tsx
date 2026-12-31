@@ -12,8 +12,8 @@ import {
 import {
   formatArenaLabel,
   formatInt,
-} from "@shepherdjerred/storm-stats/client/format.ts";
-import { useForumViewer } from "@shepherdjerred/storm-stats/client/views/moderation-view.tsx";
+} from "@shepherdjerred/storm-stats/web/format.ts";
+import { useForumViewer } from "@shepherdjerred/storm-stats/web/forum.ts";
 import {
   BOARD_SIZE,
   boardSearch,

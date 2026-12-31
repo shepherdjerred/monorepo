@@ -6,7 +6,7 @@ import {
   formatCount,
   formatHours,
   formatInt,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   dayPath,
   type CalendarHeatmapPoint,

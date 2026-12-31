@@ -8,16 +8,14 @@ import {
   StaffQueryResponseSchema,
   type StaffQueryResponse,
 } from "@shepherdjerred/storm-stats/shared/staff-contract.ts";
-import {
-  buildStaffQueryApiUrl,
-  useApiQuery,
-} from "@shepherdjerred/storm-stats/client/api.ts";
+import { buildStaffQueryApiUrl } from "@shepherdjerred/storm-stats/client/api-urls.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   activityGroupLabel,
   formatCount,
   formatHours,
   formatInt,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { useAnnounce } from "@shepherdjerred/storm-stats/client/live-announcer.tsx";
 import {
   buildRouteHref,

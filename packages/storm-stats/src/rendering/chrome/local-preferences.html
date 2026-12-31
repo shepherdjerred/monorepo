@@ -1,0 +1,9 @@
+<script>
+  // The forum's CORS policy admits only the production origin; local and
+  // tailnet hosts keep appearance preferences in a local cookie.
+  if (location.hostname !== "stats.ts-mc.net") {
+    const stormRoot = document.getElementById("storm-theme-root");
+    stormRoot.dataset.stormSync = "local";
+    delete stormRoot.dataset.stormApi;
+  }
+</script>

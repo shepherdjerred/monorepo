@@ -8,7 +8,7 @@ import {
   fetchApi,
   QUERY_ERROR_RETRY_MS,
   QUERY_STALE_TIME_MS,
-} from "./api.ts";
+} from "@shepherdjerred/storm-stats/web/api.ts";
 import { App } from "./app.tsx";
 import { ResponsiveTable, SortableTh } from "./components/sortable-table.tsx";
 import {

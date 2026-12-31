@@ -4,7 +4,7 @@ import {
   formatDateTime,
   formatDecimal,
   formatInt,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   HealthLineChartFrame,
   SERIES_PRIMARY,

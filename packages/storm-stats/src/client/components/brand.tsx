@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import type {
   ActivityGroup,
@@ -7,11 +6,10 @@ import type {
 import {
   activityGroupDescription,
   activityGroupLabel,
-  activityGroupPillClass,
-  buildAvatarDescriptor,
   formatDecimal,
   formatPlatform,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
+import { activityGroupPillClass } from "@shepherdjerred/storm-stats/client/activity-group-pill.ts";
 import {
   playerProfilePath,
   playerProfilePathFor,
@@ -22,70 +20,8 @@ import {
 } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
+import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
 import { SpaLink } from "./spa-link.tsx";
-
-type SkinHeadStyle = CSSProperties & { readonly "--skin": string };
-
-/**
- * Same-origin URL of a skin PNG (the CSP only allows `img-src 'self' data:`).
- * The path avoids words like avatar or track that content blockers match.
- */
-export function skinHeadUrl(skinHash: string): string {
-  return `/api/v1/heads/${skinHash}.png`;
-}
-
-/**
- * A player's head: their real skin when the server knows one (`skinHash`),
- * otherwise the generated avatar for the seed. A null hash means no custom
- * skin is known, which is a normal state, not an error.
- */
-export function PlayerAvatar({
-  seed,
-  skinHash = null,
-  large = false,
-}: {
-  readonly seed: string;
-  readonly skinHash?: string | null | undefined;
-  readonly large?: boolean;
-}) {
-  if (skinHash !== null) {
-    const style: SkinHeadStyle = {
-      "--skin": `url("${skinHeadUrl(skinHash)}")`,
-    };
-    return (
-      <span
-        aria-hidden="true"
-        data-skin-hash={skinHash}
-        className={large ? "mc-head mc-head-lg" : "mc-head"}
-        style={style}
-      />
-    );
-  }
-  const descriptor = buildAvatarDescriptor(seed);
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 8 8"
-      shapeRendering="crispEdges"
-      className={large ? "mc-avatar mc-avatar-lg" : "mc-avatar"}
-    >
-      <rect x="0" y="0" width="8" height="8" fill={descriptor.bg} />
-      <rect x="1" y="0" width="6" height="2" fill={descriptor.primary} />
-      {descriptor.activePixels.map(([x, y]) => (
-        <rect
-          key={`${String(x)}-${String(y)}`}
-          x={x}
-          y={y}
-          width="1"
-          height="1"
-          fill={y <= 2 ? descriptor.highlight : descriptor.primary}
-        />
-      ))}
-      <rect x="2" y="3" width="1" height="1" fill="#ffffff" />
-      <rect x="5" y="3" width="1" height="1" fill="#ffffff" />
-    </svg>
-  );
-}
 
 export function PlayerIdentityLink({
   uuid,

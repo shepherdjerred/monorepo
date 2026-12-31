@@ -6,9 +6,9 @@ import type { WorldHealthSnapshot } from "@shepherdjerred/storm-stats/shared/ing
 import {
   formatCount,
   formatInt,
-  formatMinecraftTime,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatMinecraftTime } from "@shepherdjerred/storm-stats/web/format-minecraft.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import {
   ResponsiveTable,

@@ -9,7 +9,7 @@ import type {
   ProgressionOverviewResponse,
   ServerHealthResponse,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
-import { ViewerRoleContext } from "@shepherdjerred/storm-stats/client/api.ts";
+import { ViewerRoleContext } from "@shepherdjerred/storm-stats/web/api.ts";
 import { EconomyView } from "./economy-view.tsx";
 import { MinigamesView } from "./minigames-view.tsx";
 import { ProgressionView } from "./progression-view.tsx";

@@ -9,13 +9,13 @@ import {
   OnlineActivityResponseSchema,
   type OnlineActivityResponse,
 } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatInt,
   formatMinutes,
   formatPercent,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import type { ColumnAccessor } from "@shepherdjerred/storm-stats/client/sort.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import {

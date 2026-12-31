@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { renderQueryGate } from "@shepherdjerred/storm-stats/client/components/brand.tsx";
 import { SpaLink } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
 import {
   formatCalendarDayLabel,
   formatInt,
   formatPercent,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import { navigate } from "@shepherdjerred/storm-stats/client/router.ts";
 import {
   ExploreQuerySchema,

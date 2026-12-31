@@ -8,27 +8,6 @@ import {
 } from "@tanstack/react-query";
 import { z } from "zod";
 import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
-import { buildPlayersSearchParams, type PlayersRouteQuery } from "./router.ts";
-import {
-  buildStaffQuerySearch,
-  type StaffQueryFilters,
-} from "./router-staff-query.ts";
-
-export function buildPlayersApiUrl(query: PlayersRouteQuery): string {
-  return `/api/v1/players?${buildPlayersSearchParams(query, false).toString()}`;
-}
-export function buildStaffQueryApiUrl(filters: StaffQueryFilters): string {
-  return `/api/staff/query${buildStaffQuerySearch(filters)}`;
-}
-export function buildPlayerApiUrl(id: string): string {
-  return `/api/v1/players/${encodeURIComponent(id)}`;
-}
-export function buildStaffPlayerApiUrl(id: string): string {
-  return `/api/staff/players/${encodeURIComponent(id)}`;
-}
-export function buildStaffPlayerRawUrl(id: string): string {
-  return `/api/staff/players/${encodeURIComponent(id)}/raw`;
-}
 
 export const QUERY_STALE_TIME_MS = 30_000;
 export const QUERY_ERROR_RETRY_MS = 30_000;
@@ -184,28 +163,4 @@ export function useApiQuery<T>(
       void query.refetch();
     },
   };
-}
-
-const FORUM = "https://ts-mc.net/storm-stats";
-
-/** Staff data comes through the forum, which checks the viewer's account. */
-export async function fetchForum<T>(
-  path: string,
-  schema: z.ZodType<T>,
-  signal: AbortSignal,
-): Promise<T> {
-  const response = await fetch(`${FORUM}/${path}`, {
-    credentials: "include",
-    cache: "no-store",
-    signal,
-    headers: { accept: "application/json" },
-  });
-  if (!response.ok)
-    throw new ApiError(
-      response.status === 403
-        ? "Your forum account cannot view moderation records."
-        : `Forum request failed (${String(response.status)}).`,
-      response.status,
-    );
-  return schema.parse(await response.json());
 }

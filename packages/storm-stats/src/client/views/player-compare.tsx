@@ -7,11 +7,11 @@ import {
   displayPlayerName,
   knownPlayerName,
 } from "@shepherdjerred/storm-stats/shared/player-name.ts";
+import { buildPlayerApiUrl } from "@shepherdjerred/storm-stats/client/api-urls.ts";
 import {
-  buildPlayerApiUrl,
   isNotFoundError,
   useApiQuery,
-} from "@shepherdjerred/storm-stats/client/api.ts";
+} from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   PlayerIdentityLink,
   renderQueryGate,
@@ -22,7 +22,7 @@ import {
   formatDurationMs,
   formatInt,
   formatPing,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   buildRouteHref,
   DEFAULT_PLAYERS_QUERY,
@@ -30,7 +30,7 @@ import {
   playerProfilePath,
 } from "@shepherdjerred/storm-stats/client/router.ts";
 import { PanelFrame, row, TablePanel } from "./player-profile-panels.tsx";
-import { useForumViewer } from "./moderation-view.tsx";
+import { useForumViewer } from "@shepherdjerred/storm-stats/web/forum.ts";
 import { verifiedPlayer } from "./player-owner.tsx";
 
 type Profile = PlayerProfileResponse;

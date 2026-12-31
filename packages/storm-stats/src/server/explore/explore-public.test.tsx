@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ViewerRoleContext } from "@shepherdjerred/storm-stats/client/api.ts";
+import { ViewerRoleContext } from "@shepherdjerred/storm-stats/web/api.ts";
 import { ExploreView } from "@shepherdjerred/storm-stats/client/views/explore/explore-view.tsx";
 import {
   ExploreResponseSchema,

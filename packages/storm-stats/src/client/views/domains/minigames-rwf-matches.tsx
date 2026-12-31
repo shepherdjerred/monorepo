@@ -6,7 +6,7 @@ import {
   type RwfMatchDetailResponse,
 } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import { displayPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
-import { useApiQuery } from "@shepherdjerred/storm-stats/client/api.ts";
+import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
   formatCount,
   formatDateTime,
@@ -15,7 +15,7 @@ import {
   formatPercent,
   formatRelativeTime,
   formatTitleIdentifier,
-} from "@shepherdjerred/storm-stats/client/format.ts";
+} from "@shepherdjerred/storm-stats/web/format.ts";
 import {
   PlayerIdentityLink,
   renderQueryGate,

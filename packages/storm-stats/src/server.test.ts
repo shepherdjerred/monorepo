@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ConfigSource } from "@shepherdjerred/config/source.ts";
 import { renderStatsChrome } from "./rendering/stats-chrome.ts";
-import { STAFF_SECTIONS } from "./client/sections.ts";
+import { PUBLIC_SITE_SECTIONS, STAFF_SECTIONS } from "./client/sections.ts";
 import { handle } from "./server.ts";
 import {
   createStormStatsBehaviorResolver,
@@ -373,7 +373,11 @@ describe("multi-port Bun.serve lifecycle & SPA serving", () => {
     const tempClientDir = `${os.tmpdir()}/storm-stats-chrome-${crypto.randomUUID()}`;
     await Bun.write(
       path.join(tempClientDir, "index.html"),
-      renderStatsChrome(source, new Date("2026-12-09T12:00:00Z")),
+      renderStatsChrome(
+        source,
+        new Date("2026-12-09T12:00:00Z"),
+        PUBLIC_SITE_SECTIONS,
+      ),
     );
     const running = await startStormStatsServer({
       port: 0,
