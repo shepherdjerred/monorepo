@@ -3,6 +3,10 @@ import { prefersReducedMotion } from "#src/sync/view-transitions.ts";
 
 export type HapticKind = "light" | "medium";
 
+export function triggerSendErrorHaptic(): void {
+  if (isIrisApp() && !prefersReducedMotion()) appHaptic("error");
+}
+
 const MEDIUM_SECOND_TICK_MS = 35;
 
 let cachedHapticLabel: HTMLLabelElement | null = null;

@@ -3,7 +3,11 @@ import { readFile } from "node:fs/promises";
 import { connect, type ClientHttp2Session } from "node:http2";
 import path from "node:path";
 import { z } from "zod";
-import type { AppleDevice, IosSqliteStore } from "#src/store/ios-store.ts";
+import type {
+  AppleActivity,
+  AppleDevice,
+  IosSqliteStore,
+} from "#src/store/ios-store.ts";
 
 const Credentials = z.object({
   keyId: z.string().regex(/^[A-Z0-9]{10}$/u),
@@ -23,6 +27,11 @@ type Alert = {
   readonly kind: keyof typeof AlertBody;
   readonly sessionId: string;
   readonly badge?: number;
+  readonly approvalId?: string;
+};
+export type ActivityContent = {
+  readonly status: "running" | "needsYou" | "done" | "failed";
+  readonly updatedAt: string;
 };
 type ProviderResponse = { readonly status: number; readonly reason?: string };
 export type ApnsPost = (
@@ -33,6 +42,21 @@ export type ApnsPost = (
 
 function encode(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
+}
+
+function apnsOrigin(environment: AppleDevice["environment"]): string {
+  return environment === "production"
+    ? "https://api.push.apple.com"
+    : "https://api.sandbox.push.apple.com";
+}
+
+function invalidToken(result: ProviderResponse): boolean {
+  return (
+    result.status === 410 ||
+    (result.status === 400 &&
+      (result.reason === "BadDeviceToken" ||
+        result.reason === "DeviceTokenNotForTopic"))
+  );
 }
 
 async function loadProviderToken(secretsDir: string) {
@@ -123,6 +147,7 @@ export class ApnsClient {
   private readonly secretsDir: string;
   private readonly post: ApnsPost;
   private provider: ReturnType<typeof loadProviderToken> | undefined;
+  private readonly pendingActivities = new Map<string, Promise<boolean>>();
 
   constructor(devices: IosSqliteStore, secretsDir: string, post?: ApnsPost) {
     this.devices = devices;
@@ -159,13 +184,13 @@ export class ApnsClient {
   }
 
   async send(device: AppleDevice, alert: Alert): Promise<boolean> {
-    const origin =
-      device.environment === "production"
-        ? "https://api.push.apple.com"
-        : "https://api.sandbox.push.apple.com";
-    const { kind, sessionId, badge } = alert;
+    const { kind, sessionId, badge, approvalId } = alert;
+    const approvalRef =
+      kind === "approval" && approvalId !== undefined
+        ? this.devices.approvalRef(sessionId, approvalId)
+        : undefined;
     const result = await this.post(
-      origin,
+      apnsOrigin(device.environment),
       {
         ":method": "POST",
         ":path": `/3/device/${device.token}`,
@@ -179,18 +204,83 @@ export class ApnsClient {
           alert: { title: "Iris", body: AlertBody[kind] },
           sound: "default",
           badge,
+          ...(kind === "approval" ? { category: "IRIS_APPROVAL" } : {}),
         },
         kind,
         sessionId,
+        approvalRef,
       }),
     );
-    if (
-      result.status === 410 ||
-      (result.status === 400 &&
-        (result.reason === "BadDeviceToken" ||
-          result.reason === "DeviceTokenNotForTopic"))
-    ) {
+    if (invalidToken(result)) {
       this.devices.prune(device);
+    }
+    if (result.status === 403 && result.reason === "ExpiredProviderToken") {
+      this.provider = undefined;
+    }
+    return result.status === 200;
+  }
+
+  updateActivity(
+    activity: AppleActivity,
+    content: ActivityContent,
+  ): Promise<boolean> {
+    const key = `${activity.installationId}/${activity.activityId}`;
+    const prior = this.pendingActivities.get(key);
+    const send = async () => {
+      try {
+        try {
+          await prior;
+        } catch {
+          // A failed older update should not block a newer state.
+        }
+        return await this.sendActivity(activity, content);
+      } finally {
+        if (this.pendingActivities.get(key) === pending)
+          this.pendingActivities.delete(key);
+      }
+    };
+    const pending = send();
+    this.pendingActivities.set(key, pending);
+    return pending;
+  }
+
+  private async sendActivity(
+    activity: AppleActivity,
+    content: ActivityContent,
+  ): Promise<boolean> {
+    const present = this.devices
+      .activities(activity.sessionId)
+      .some(
+        (item) =>
+          item.registrationId === activity.registrationId &&
+          item.messageId === activity.messageId,
+      );
+    if (!present) return false;
+    const end = content.status === "done" || content.status === "failed";
+    const now = Math.floor(Date.now() / 1000);
+    const result = await this.post(
+      apnsOrigin(activity.environment),
+      {
+        ":method": "POST",
+        ":path": `/3/device/${activity.token}`,
+        authorization: `bearer ${await this.token()}`,
+        "apns-topic": "red.sjer.iris.push-type.liveactivity",
+        "apns-push-type": "liveactivity",
+        "apns-priority": end || content.status === "needsYou" ? "10" : "5",
+        "apns-expiration": String(Math.floor(activity.expiresAt / 1000)),
+        "content-type": "application/json",
+      },
+      JSON.stringify({
+        aps: {
+          timestamp: now,
+          event: end ? "end" : "update",
+          "content-state": content,
+          ...(end ? { "dismissal-date": now + 5 * 60 } : {}),
+        },
+      }),
+    );
+    if (invalidToken(result) || (end && result.status === 200)) {
+      this.devices.pruneActivity(activity.registrationId);
     }
     if (result.status === 403 && result.reason === "ExpiredProviderToken") {
       this.provider = undefined;

@@ -9,6 +9,7 @@ import {
   FileUp,
   Image as ImageIcon,
   Plus,
+  ScanLine,
 } from "lucide-react";
 import {
   useRef,
@@ -57,7 +58,7 @@ export function MobileContextRingButton(props: {
   const ariaLabel =
     pct === null
       ? "Usage"
-      : `Usage (${String(pct)}%${contextNearXl ? ", approaching XL threshold" : ""})`;
+      : `${String(pct)}% context usage${contextNearXl ? ", approaching XL threshold" : ""}`;
   const title =
     pct === null
       ? "Usage — context tokens and API spend"
@@ -266,6 +267,7 @@ export function MobileAttachControl(props: {
   readonly acceptFiles: string;
   readonly disabled: boolean;
   readonly onUploadFiles: (files: readonly File[]) => void;
+  readonly onScanDocument?: (() => void) | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const closeSheet = () => {
@@ -343,6 +345,19 @@ export function MobileAttachControl(props: {
       </button>
       <MobileSheetDialog open={open} title="Attach" onClose={closeSheet}>
         <div className="iris-menu-list iris-sheet-actions">
+          {props.onScanDocument === undefined ? null : (
+            <button
+              type="button"
+              className="iris-menu-item iris-sheet-action-item"
+              onClick={() => {
+                closeSheet();
+                props.onScanDocument?.();
+              }}
+            >
+              <ScanLine size={16} aria-hidden="true" />
+              <span>Scan Document</span>
+            </button>
+          )}
           {sources.map(({ key, label, icon }) => (
             <button
               key={key}

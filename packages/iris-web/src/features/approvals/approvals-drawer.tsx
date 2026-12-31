@@ -7,6 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShieldCheck, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  labelForSession,
+  selectPendingApproval,
+} from "#src/features/approvals/approval-drawer-target.ts";
+import {
   ApprovalGrantFooter,
   ApprovalRiskBadge,
 } from "#src/features/approvals/approval-controls.tsx";
@@ -38,17 +42,9 @@ import {
 import { announceStatus } from "#src/sync/announcer.ts";
 import { useTRPC, useTRPCClient } from "#src/sync/trpc.ts";
 
-function labelForSession(
-  sessionId: string,
-  sessionsById: ReadonlyMap<string, SessionMeta>,
-): string {
-  const found = sessionsById.get(sessionId);
-  if (found !== undefined) return found.kind === "home" ? "Home" : found.title;
-  return sessionId === "home" ? "Home" : sessionId;
-}
-
 function PendingList({
   pending,
+  emptyNotice,
   sessionsById,
   resolving,
   activeApprovalId,
@@ -57,6 +53,7 @@ function PendingList({
   onResolve,
 }: {
   readonly pending: readonly ApprovalRequest[];
+  readonly emptyNotice?: string | undefined;
   readonly sessionsById: ReadonlyMap<string, SessionMeta>;
   readonly resolving: boolean;
   readonly activeApprovalId: string | undefined;
@@ -69,9 +66,9 @@ function PendingList({
 }) {
   if (pending.length === 0) {
     return (
-      <p className="iris-message-meta">
-        <ShieldCheck size={16} aria-hidden="true" /> No pending credential or
-        messaging approvals.
+      <p className="iris-message-meta" role="status">
+        <ShieldCheck size={16} aria-hidden="true" />{" "}
+        {emptyNotice ?? "No pending credential or messaging approvals."}
       </p>
     );
   }
@@ -219,12 +216,14 @@ function RulesList({
 
 export function ApprovalsDrawer({
   open,
+  targetApprovalId,
   vaultUrl,
   sessions,
   onNavigateSession,
   onClose,
 }: {
   readonly open: boolean;
+  readonly targetApprovalId: string | null;
   readonly vaultUrl: string | null;
   readonly sessions: readonly SessionMeta[];
   readonly onNavigateSession: (sessionId: string) => void;
@@ -286,7 +285,11 @@ export function ApprovalsDrawer({
     else if (!open && dialog.open) closeAnimatedDialog(dialog);
   }, [open]);
 
-  const pending = pendingQuery.data ?? [];
+  const selected = selectPendingApproval(
+    pendingQuery.data,
+    targetApprovalId,
+    pendingQuery.status,
+  );
   const rules = rulesQuery.data ?? [];
   const pendingVars = resolveMutation.isPending
     ? resolveMutation.variables
@@ -349,7 +352,7 @@ export function ApprovalsDrawer({
                 setTab("pending");
               }}
             >
-              Pending ({pending.length})
+              Pending ({selected.pending.length})
             </button>
             <button
               type="button"
@@ -366,7 +369,8 @@ export function ApprovalsDrawer({
 
           {tab === "pending" ? (
             <PendingList
-              pending={pending}
+              pending={selected.pending}
+              emptyNotice={selected.notice}
               sessionsById={sessionsById}
               resolving={resolveMutation.isPending}
               activeApprovalId={pendingVars?.approvalId}

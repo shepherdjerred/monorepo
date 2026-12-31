@@ -19,6 +19,7 @@ export function ShellDialogs({
   kvmRestoreNonce,
   kvmEmbedUrl,
   approvalsOpen,
+  targetApprovalId,
   vaultUrl,
   paletteOpen,
   settingsOpen,
@@ -54,6 +55,7 @@ export function ShellDialogs({
   readonly kvmRestoreNonce: number;
   readonly kvmEmbedUrl: string | null;
   readonly approvalsOpen: boolean;
+  readonly targetApprovalId: string | null;
   readonly vaultUrl: string | null;
   readonly paletteOpen: boolean;
   readonly settingsOpen: boolean;
@@ -84,7 +86,9 @@ export function ShellDialogs({
         onClose={onCloseKvm}
       />
       <ApprovalsDrawer
+        key={targetApprovalId ?? "approvals"}
         open={approvalsOpen}
+        targetApprovalId={targetApprovalId}
         vaultUrl={vaultUrl}
         sessions={sessions}
         onNavigateSession={onNavigateSession}

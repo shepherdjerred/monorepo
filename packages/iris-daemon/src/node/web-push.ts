@@ -369,6 +369,9 @@ export function maybeDispatchPushForEvent(
       kind,
       sessionId: options.event.sessionId,
       badge,
+      ...(options.event.type === "approval_requested"
+        ? { approvalId: options.event.approvalId }
+        : {}),
     });
   }
   if (!web) return;

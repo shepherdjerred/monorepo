@@ -5,11 +5,11 @@ import type {
 } from "@shepherdjerred/iris-protocol/sessions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState, type SetStateAction } from "react";
+import { restoreFailedSendDraft } from "#src/features/chat/composer/send-error.ts";
 import { announceStatus } from "#src/sync/announcer.ts";
 import { loadDraft, saveDraft } from "#src/sync/drafts-db.ts";
 import {
   composerBusyListeners,
-  dispatchRestoreDraft,
   listenRestoreDraft,
   pendingRestoredFiles,
   pendingRestoredText,
@@ -29,7 +29,6 @@ import {
 import { useLatestRef } from "#src/sync/use-latest-ref.ts";
 
 const EMPTY_ATTACHMENTS: readonly ComposerAttachment[] = [];
-
 type Att = ComposerAttachment;
 type Effort = SessionReasoningEffort;
 type SendCtx = {
@@ -89,10 +88,11 @@ function handleSendError(
   c.store.removeOptimisticUserMessage(tmpId);
   const msg = err instanceof Error ? err.message : "Failed to send message.";
   c.store.setLastRunError(msg);
-  if (i.text !== "") void saveDraft(c.sid, i.text);
-  const attachments = i.attachments ?? [];
-  dispatchRestoreDraft({ sessionId: c.sid, text: i.text, attachments });
-  announceStatus("Failed to send message — draft restored.", "assertive");
+  restoreFailedSendDraft({
+    sessionId: c.sid,
+    text: i.text,
+    attachments: i.attachments ?? [],
+  });
 }
 async function dispatchOptimisticSend(c: SendCtx, i: SendInput) {
   const tmpId = `tmp-${crypto.randomUUID().slice(0, 8)}`;

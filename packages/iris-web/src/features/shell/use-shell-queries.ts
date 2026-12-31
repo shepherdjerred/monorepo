@@ -320,6 +320,7 @@ export function useShellModalState() {
   const [sidebarResizing, setSidebarResizing] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [approvalsOpen, setApprovalsOpen] = useState(false);
+  const [targetApprovalId, setTargetApprovalId] = useState<string | null>(null);
   const [kvmOpen, setKvmOpen] = useState(false);
   const [kvmRestoreNonce, setKvmRestoreNonce] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -371,6 +372,12 @@ export function useShellModalState() {
     setPaletteOpen,
     approvalsOpen,
     setApprovalsOpen,
+    targetApprovalId,
+    setTargetApprovalId,
+    closeApprovals: () => {
+      setApprovalsOpen(false);
+      setTargetApprovalId(null);
+    },
     kvmOpen,
     setKvmOpen,
     kvmRestoreNonce,

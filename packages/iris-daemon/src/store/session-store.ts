@@ -2,8 +2,6 @@ import { Database } from "bun:sqlite";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
-import type { ResearchWorkerState } from "@shepherdjerred/iris-protocol/interactive";
-import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import {
   SessionMetaSchema,
   type SessionMeta,
@@ -15,12 +13,19 @@ import {
   maybeDispatchPushForEvent,
 } from "#src/node/web-push.ts";
 import { ApprovalSqliteStore } from "#src/store/approval-store.ts";
+import {
+  publishMobileActivities,
+  publishMobileRunEvent,
+} from "#src/store/ios-run-state.ts";
 import { IosSqliteStore } from "#src/store/ios-store.ts";
 import { LibrarySqliteIndex } from "#src/store/library-index.ts";
 import { PhotonSqliteStore } from "#src/store/photon-store.ts";
 import { PushSqliteStore } from "#src/store/push-store.ts";
 import { SearchSqliteIndex } from "#src/store/search-index.ts";
-import { SessionStateCache } from "#src/store/session-state-cache.ts";
+import {
+  SessionStateCache,
+  type SessionStreamState,
+} from "#src/store/session-state-cache.ts";
 import {
   discoverSessionDirs,
   ensureDefaultPromptDocs,
@@ -85,6 +90,14 @@ export class FileSqliteSessionStore {
     await ensureDefaultPromptDocs(this.config.irisHome);
     await this.ensureHomeSession();
     await this.rebuildIndex();
+    if (!this.config.fixtureMode) {
+      publishMobileActivities(
+        this,
+        this.ios.activities(),
+        new Date().toISOString(),
+        true,
+      );
+    }
   }
 
   sessionDir(kind: "home" | "topic", slug: string): string {
@@ -310,6 +323,7 @@ export class FileSqliteSessionStore {
     const current = this.runQueuedAppend(prev, event);
     this.appendQueues.set(event.sessionId, current);
     await current;
+    if (!this.config.fixtureMode) publishMobileRunEvent(this, event);
     maybeDispatchPushForEvent({
       config: this.config,
       pushStore: this.push,
@@ -339,19 +353,10 @@ export class FileSqliteSessionStore {
     return recovered.events.filter((event) => event.seq > afterSeq);
   }
 
-  async loadSessionState(sessionId: string): Promise<{
-    readonly messages: readonly IrisMessage[];
-    readonly highestSeq: number;
-    readonly researchWorkers: readonly ResearchWorkerState[];
-  }> {
-    const state = await this.stateCache.load(sessionId, () =>
+  loadSessionState(sessionId: string): Promise<SessionStreamState> {
+    return this.stateCache.load(sessionId, () =>
       this.readEventsAfter(sessionId, 0),
     );
-    return {
-      messages: state.messages,
-      highestSeq: state.highestSeq,
-      researchWorkers: state.researchWorkers,
-    };
   }
 
   writeOutputBlob(sessionId: string, callId: string, content: string) {

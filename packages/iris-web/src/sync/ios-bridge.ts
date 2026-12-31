@@ -1,9 +1,24 @@
 import { z } from "zod";
+import { UploadedAttachmentSchema } from "#src/sync/uploads.ts";
 
 type PushAction = "enablePush" | "disablePush" | "openSettings" | "testPush";
 type Message =
-  | { readonly type: "haptic"; readonly kind: "light" | "medium" }
-  | { readonly type: "ready" | "pushStatus" | PushAction };
+  | { readonly type: "haptic"; readonly kind: "light" | "medium" | "error" }
+  | {
+      readonly type:
+        | "ready"
+        | "pushStatus"
+        | "canScanDocument"
+        | "canFollowRun"
+        | "stopFollowing"
+        | PushAction;
+    }
+  | { readonly type: "scanDocument"; readonly sessionId: string }
+  | {
+      readonly type: "followRun";
+      readonly sessionId: string;
+      readonly messageId: string;
+    };
 
 type IrisHandler = {
   readonly postMessage: (
@@ -22,9 +37,12 @@ const PushStatus = z.object({
   enabled: z.boolean(),
 });
 
+const ApprovalId = z.string().regex(/^[\w-]{1,128}$/u);
 const NotificationTarget = z.object({
   sessionId: z.string().regex(/^(?:home|topic-[\w-]{1,128})$/u),
   kind: z.enum(["approval", "question", "plan", "heartbeat", "done", "test"]),
+  approvalId: ApprovalId.nullish(),
+  approvalResolved: z.boolean().optional(),
 });
 
 function handler(): IrisHandler | undefined {
@@ -43,16 +61,16 @@ async function send(message: Message): Promise<unknown> {
   return bridge.postMessage({ version: 1, ...message });
 }
 
-function notify(message: Message): void {
-  Promise.resolve(send(message)).catch((error: unknown) => {
-    if (error instanceof DOMException && error.name === "AbortError") return;
+async function notify(message: Message) {
+  try {
+    await send(message);
+  } catch {
     // A closing web view can drop one-way events. Never retry a haptic.
-    console.warn("Iris could not deliver a native event.", message.type);
-  });
+  }
 }
 
-export function appHaptic(kind: "light" | "medium"): void {
-  notify({ type: "haptic", kind });
+export function appHaptic(kind: "light" | "medium" | "error"): void {
+  void notify({ type: "haptic", kind });
 }
 
 export async function pushStatus() {
@@ -67,8 +85,42 @@ export async function changePush(action: PushAction) {
   return null;
 }
 
+export async function supportsNativeAction(
+  type: "canScanDocument" | "canFollowRun",
+) {
+  try {
+    return isIrisApp() && (await send({ type })) === true;
+  } catch {
+    // Older installed versions reject unknown bridge commands.
+    return false;
+  }
+}
+
+export async function scanDocument(sessionId: string) {
+  return UploadedAttachmentSchema.nullable().parse(
+    await send({ type: "scanDocument", sessionId }),
+  );
+}
+
+export async function followRun(sessionId: string, messageId: string) {
+  if ((await send({ type: "followRun", sessionId, messageId })) !== true) {
+    throw new Error("Could not follow this run.");
+  }
+}
+
+export async function stopFollowing() {
+  if ((await send({ type: "stopFollowing" })) !== true) {
+    throw new Error("Could not stop following this run.");
+  }
+}
+
 export function observeAppNavigation(
-  navigate: (sessionId: string, approval: boolean, replace: boolean) => void,
+  navigate: (
+    sessionId: string,
+    approval: boolean,
+    replace: boolean,
+    target?: { readonly approvalId?: string; readonly resolved?: boolean },
+  ) => void,
   currentSession: string,
 ) {
   if (!isIrisApp()) return;
@@ -76,16 +128,25 @@ export function observeAppNavigation(
     if (!(event instanceof CustomEvent)) return;
     const target = NotificationTarget.safeParse(event.detail);
     if (target.success) {
-      navigate(target.data.sessionId, target.data.kind === "approval", false);
+      const { sessionId, kind, approvalId, approvalResolved } = target.data;
+      if (approvalResolved === true)
+        navigate(sessionId, false, false, { resolved: true });
+      else if (kind === "approval" && approvalId != null)
+        navigate(sessionId, true, false, { approvalId });
+      else navigate(sessionId, kind === "approval", false);
     }
   }
   globalThis.addEventListener("iris:navigate", receive);
-  if (
-    new URLSearchParams(globalThis.location.search).get("irisApproval") === "1"
-  ) {
-    navigate(currentSession, true, true);
-  }
-  notify({ type: "ready" });
+  const query = new URLSearchParams(globalThis.location.search);
+  const approval = query.get("irisApproval");
+  if (approval === "1") {
+    const id = ApprovalId.safeParse(query.get("irisApprovalId"));
+    if (id.success)
+      navigate(currentSession, true, true, { approvalId: id.data });
+    else navigate(currentSession, true, true);
+  } else if (approval === "resolved")
+    navigate(currentSession, false, true, { resolved: true });
+  void notify({ type: "ready" });
   return () => {
     globalThis.removeEventListener("iris:navigate", receive);
   };

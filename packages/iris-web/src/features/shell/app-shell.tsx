@@ -360,6 +360,7 @@ export function AppShell({
         kvmRestoreNonce={ui.kvmRestoreNonce}
         kvmEmbedUrl={queries.kvmEmbedUrl}
         approvalsOpen={ui.approvalsOpen}
+        targetApprovalId={ui.targetApprovalId}
         vaultUrl={queries.vaultUrl}
         paletteOpen={ui.paletteOpen}
         settingsOpen={ui.settingsOpen}
@@ -371,7 +372,7 @@ export function AppShell({
         deletePending={chatMutations.deleteMutation.isPending}
         chatActions={chatActions}
         onCloseKvm={closeFlag(ui.setKvmOpen)}
-        onCloseApprovals={closeFlag(ui.setApprovalsOpen)}
+        onCloseApprovals={ui.closeApprovals}
         onClosePalette={closeFlag(ui.setPaletteOpen)}
         onCloseSettings={closeFlag(ui.setSettingsOpen)}
         onCloseShortcuts={closeFlag(ui.setShortcutsOpen)}
