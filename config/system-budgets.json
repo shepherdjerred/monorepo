@@ -340,11 +340,11 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 26549,
+        "sourceLines": 26567,
         "modules": 138,
         "transitivePairs": 1786,
         "edgesPerModule": 3.42,
-        "exports": 646,
+        "exports": 647,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 10
@@ -536,11 +536,11 @@
     "packages/mailbox": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5031,
-        "modules": 28,
-        "transitivePairs": 88,
-        "edgesPerModule": 2.11,
-        "exports": 139,
+        "sourceLines": 5914,
+        "modules": 33,
+        "transitivePairs": 120,
+        "edgesPerModule": 2.27,
+        "exports": 161,
         "entryPoints": 1,
         "versionedIds": 0,
         "workspaceDeps": 6
