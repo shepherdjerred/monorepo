@@ -89,6 +89,8 @@ Operational behavior is resolved via `@shepherdjerred/config` and `@shepherdjerr
 - `GET /api/v1/minigames/rwf/matches/:id` — `RwfMatchDetailResponse` (per-match full player scoreboard)
 - `GET /api/v1/server-health` — `ServerHealthResponse` (`?window=24h|7d|30d`: TPS, MSPT, chunks, entities, JVM heap, Windmill Altar weather, per-world live table)
 - `GET /api/v1/heads/:hash.png` — a player's skin PNG, served same-origin (see Player Heads)
+- `GET /api/v1/map-pictures` — overhead pictures of each world and town with their block bounds (see Map Pictures)
+- `GET /api/v1/map-pictures/:hash.webp` — one of those pictures
 - `GET /api/v1/world-changes` — `WorldChangesResponse` (`?window=24h|7d|30d`, default `7d`: world changes counted by from/to world, cause and travel route, totals, unexpected changes by anomaly, Pacific daily series). Aggregates only; no player identities.
 - `GET /api/v1/protection-denials` — `ProtectionDenialsResponse` (same `window`: refused actions counted by action, reason, land and their combination, Pacific daily series).
 
@@ -217,6 +219,16 @@ Every response row that carries a player UUID also carries `skinHash` (`killerSk
 The Content Security Policy is unchanged (`img-src 'self' data:`). The client draws the head as a CSS background of that same-origin URL, twice: the face at texel (8, 8) and the hat layer at (40, 8), scaled so one texel is an exact whole number of pixels with `image-rendering: pixelated`. Height is `auto` and both offsets are lengths, so legacy 64x32 skins line up like 64x64 ones with no server-side image processing.
 
 The pod reaches `textures.minecraft.net` through the `storm-stats-app-netpol` egress rule (TCP 443 to `MOJANG_TEXTURES_CIDR`, shared with BlueMap's rule in `packages/homelab/src/cdk8s/src/misc/mojang-textures.ts`, which also says how to refresh it). With `STORM_STATS_SEED_DEMO=1` the heads are original, generated demo skins and nothing leaves the process.
+
+## Map Pictures
+
+The daily Temporal schedule `storm-map-pictures` draws an overhead picture of each world and a close-up of each town from the public LiveMap's tiles, and stores them in the `map_pictures` table. Pages use them from this address because the Content Security Policy allows only same-origin images.
+
+`GET /api/v1/map-pictures` answers `{ "pictures": [...] }`. A world has the id `world-<map>`. For a town, match `kind: "town"` and `name`, since the other endpoints identify towns by name; its id `town-<UUID>` survives a rename. Each entry has a `url`, `width`, `height`, `capturedAt`, and `bounds` in blocks. A pin at `x`, `z` goes `(x - minX) / (maxX - minX)` across and `(z - minZ) / (maxZ - minZ)` down. A town that holds no land has no entry.
+
+Town pictures have one pixel per block, so scale them up with `image-rendering: pixelated`. The `url` contains the picture's hash and is cached for a year. A replaced picture's old `url` answers `404`, so take it from a fresh list; the list is sent with `Cache-Control: no-cache`.
+
+The job reads and writes through the ingest listener with `STORM_STATS_INGEST_TOKEN`: `GET /api/v1/map-pictures` adds the source digest and coverage it compares, `PUT /api/v1/map-pictures/:id` replaces one picture in a single statement, and `DELETE` removes a town that no longer exists. `PUT` refuses anything but a WebP of the stated size.
 
 ## Interface
 

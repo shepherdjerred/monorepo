@@ -92,6 +92,7 @@ import {
   queryEvidenceChunk,
   queryModeration,
 } from "./queries/moderation.ts";
+import { MapPictureRecords } from "./map-pictures/records.ts";
 import { deleteEvidenceChunks } from "./ingest/staff.ts";
 import {
   runStaffRetentionPage,
@@ -119,11 +120,13 @@ function resolveNowIso(now?: Date | string): string {
 
 export class StormStatsStore {
   readonly #db: Database;
+  readonly mapPictures: MapPictureRecords;
   #closed = false;
 
   private constructor(db: Database) {
     this.#db = db;
     initializeSchema(this.#db);
+    this.mapPictures = new MapPictureRecords(this.#db);
   }
 
   static open(databasePath = ":memory:"): StormStatsStore {

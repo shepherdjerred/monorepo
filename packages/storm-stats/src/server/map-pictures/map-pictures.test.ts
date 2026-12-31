@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import type { Hono } from "hono";
+import {
+  MAP_PICTURES_API_PATH,
+  MapPicturesResponseSchema,
+  StoredMapPicturesSchema,
+  type StoredMapPicture,
+} from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
+import {
+  createIngestApp,
+  createPublicApp,
+} from "@shepherdjerred/storm-stats/server/app.ts";
+import { encodeRgbaPng } from "@shepherdjerred/storm-stats/server/demo/skins.ts";
+import { classifyMetricRoute } from "@shepherdjerred/storm-stats/server/metrics.ts";
+import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
+import {
+  createTestSkinTextures,
+  requestJson,
+} from "@shepherdjerred/storm-stats/server/test-harness.ts";
+
+const TOKEN = "map-picture-test-token-0123456789";
+const TOWN: StoredMapPicture = {
+  id: "town-00000000-0000-4000-8000-000000000001",
+  kind: "town",
+  map: "frontier",
+  name: "Testville",
+  bounds: { minX: -8, minZ: -4, maxX: 0, maxZ: 0 },
+  width: 8,
+  height: 4,
+  capturedAt: "2026-12-30T10:40:00.000Z",
+  sourceDigest: "a".repeat(64),
+  coverage: 1,
+};
+
+async function webpOf(shade: number, width = 8, height = 4) {
+  const png = encodeRgbaPng(
+    width,
+    height,
+    new Uint8Array(width * height * 4).fill(shade),
+  );
+  return await new Bun.Image(png).webp({ lossless: true }).bytes();
+}
+
+let publicApp: Hono;
+let ingestApp: Hono;
+
+function send(method: string, id = "", body?: unknown, token = TOKEN) {
+  return ingestApp.request(`${MAP_PICTURES_API_PATH}${id && `/${id}`}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+}
+
+async function put(picture: StoredMapPicture, webp: Uint8Array) {
+  return await send("PUT", picture.id, { ...picture, webp: webp.toBase64() });
+}
+
+async function listed() {
+  return MapPicturesResponseSchema.parse(
+    await requestJson(publicApp, MAP_PICTURES_API_PATH),
+  ).pictures;
+}
+
+beforeEach(() => {
+  const store = StormStatsStore.open(":memory:");
+  publicApp = createPublicApp({
+    store,
+    skinTextures: createTestSkinTextures(store),
+    publicEnabled: async () => true,
+  });
+  ingestApp = createIngestApp({
+    store,
+    ingestToken: TOKEN,
+    ingestEnabled: async () => true,
+    staffRetentionMode: async () => "report",
+  });
+});
+
+describe("map pictures", () => {
+  test("a stored picture is listed with its bounds and served from its hash", async () => {
+    const webp = await webpOf(200);
+    const accepted = await put(TOWN, webp);
+    expect(accepted.status).toBe(204);
+
+    const { sourceDigest: _digest, coverage: _coverage, ...described } = TOWN;
+    const [picture] = await listed();
+    expect(picture).toEqual({ ...described, url: expect.any(String) });
+
+    const list = await publicApp.request(MAP_PICTURES_API_PATH);
+    expect(list.headers.get("Cache-Control")).toBe("no-cache");
+
+    const served = await publicApp.request(picture?.url ?? "");
+    expect(served.status).toBe(200);
+    expect(served.headers.get("Content-Type")).toBe("image/webp");
+    expect(served.headers.get("Cache-Control")).toContain("immutable");
+    expect(new Uint8Array(await served.arrayBuffer())).toEqual(
+      new Uint8Array(webp),
+    );
+  });
+
+  test("a new picture replaces the old one under a new address", async () => {
+    await put(TOWN, await webpOf(200));
+    const before = await listed();
+    await put(TOWN, await webpOf(90));
+    const after = await listed();
+    expect(after).toHaveLength(1);
+    expect(after[0]?.url).not.toBe(before[0]?.url);
+    const old = await publicApp.request(before[0]?.url ?? "");
+    expect(old.status).toBe(404);
+  });
+
+  test("the job reads back what it stored and can remove it", async () => {
+    await put(TOWN, await webpOf(200));
+    const response = await send("GET");
+    const stored = StoredMapPicturesSchema.parse(await response.json());
+    expect(stored.pictures).toEqual([TOWN]);
+    const removed = await send("DELETE", TOWN.id);
+    expect(removed.status).toBe(204);
+    expect(await listed()).toEqual([]);
+  });
+
+  test("a broken or mislabelled picture leaves the stored one alone", async () => {
+    await put(TOWN, await webpOf(200));
+    const before = await listed();
+    const webp = await webpOf(90);
+    const png = encodeRgbaPng(8, 4, new Uint8Array(8 * 4 * 4));
+    for (const refused of [
+      await put(TOWN, new TextEncoder().encode("not a picture")),
+      await put(TOWN, png),
+      await put({ ...TOWN, width: 9 }, webp),
+      await put({ ...TOWN, bounds: { ...TOWN.bounds, maxX: -8 } }, webp),
+      await send("PUT", "world-frontier", { ...TOWN, webp: webp.toBase64() }),
+    ])
+      expect(refused.status).toBe(400);
+    expect(await listed()).toEqual(before);
+  });
+
+  test("writes need the ingest token and never reach the public listener", async () => {
+    for (const method of ["GET", "PUT", "DELETE"]) {
+      const id = method === "GET" ? "" : TOWN.id;
+      const refused = await send(method, id, undefined, "wrong");
+      expect(refused.status).toBe(401);
+    }
+    for (const method of ["PUT", "DELETE"]) {
+      const response = await publicApp.request(
+        `${MAP_PICTURES_API_PATH}/${TOWN.id}`,
+        { method, headers: { Authorization: `Bearer ${TOKEN}` } },
+      );
+      expect(response.status).toBe(404);
+    }
+  });
+
+  test("picture addresses share one metrics label", () => {
+    expect(classifyMetricRoute(`${MAP_PICTURES_API_PATH}/abc.webp`)).toBe(
+      `${MAP_PICTURES_API_PATH}/:file`,
+    );
+  });
+});

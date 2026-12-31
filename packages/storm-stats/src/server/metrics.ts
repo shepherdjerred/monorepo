@@ -9,6 +9,7 @@ import {
   createFlagMetricSet,
   createFlagMetricsRecorder,
 } from "@shepherdjerred/feature-flags/observability.ts";
+import { MAP_PICTURES_API_PATH } from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
 import {
   PROTECTION_DENIALS_API_PATH,
   SEASONAL_API_PATH,
@@ -42,6 +43,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/v1/server-health/sample",
   WORLD_CHANGES_API_PATH,
   PROTECTION_DENIALS_API_PATH,
+  MAP_PICTURES_API_PATH,
   "/api/v1/ingest",
   "/api/v1/staff-records/retention",
   "/api/v1/livemap-presence",
@@ -66,6 +68,9 @@ export function classifyMetricRoute(pathname: string): string {
   }
   if (/^\/api\/v1\/heads\/[^/]+$/u.test(pathname)) {
     return "/api/v1/heads/:file";
+  }
+  if (pathname.startsWith(`${MAP_PICTURES_API_PATH}/`)) {
+    return `${MAP_PICTURES_API_PATH}/:file`;
   }
   if (/^\/api\/v1\/minigames\/rwf\/matches\/[^/]+$/u.test(pathname)) {
     return "/api/v1/minigames/rwf/matches/:id";
