@@ -7,6 +7,7 @@ import {
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   ExploreMessageSchema,
+  ExploreTraceEntrySchema,
   type CreationIntentKind,
   type ExploreMessage,
   type ExploreTraceEntry,
@@ -15,12 +16,14 @@ import {
   CreationConfirmationView,
   type CreationDetails,
 } from "#src/components/explore/intent/explore-creation-intent-card.tsx";
+import { ExploreIntentCards } from "#src/components/explore/intent/explore-intent-cards.tsx";
 import { ExploreTranscript } from "#src/components/explore/transcript/explore-transcript.tsx";
 import {
   intentCardsFromTrace,
   type CreationIntentCardData,
 } from "#src/lib/explore/explore-intent-cards.ts";
 import type { CreationConfirmationOutcome } from "#src/lib/intent-confirmation.ts";
+import { createStoryQueryClient } from "#src/lib/storybook/trpc-stub.ts";
 import { TRPCProvider, trpcClient } from "#src/lib/query/trpc.ts";
 
 const QUESTION_ID = "33333333-3333-4333-8333-333333333333";
@@ -80,8 +83,10 @@ function assistantMessage(trace: ExploreTraceEntry[]): ExploreMessage {
  * providers the page supplies. Nothing fetches: `renderToStaticMarkup` runs no
  * effects, so every card renders its unconfirmed state.
  */
-function renderOwnerTranscript(trace: ExploreTraceEntry[]): string {
-  const queryClient = new QueryClient();
+function renderOwnerTranscript(
+  trace: ExploreTraceEntry[],
+  queryClient = new QueryClient(),
+): string {
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
@@ -194,6 +199,145 @@ describe("creation cards in the transcript", () => {
     expect(shared).not.toContain("data-confirmation-state");
     expect(shared).not.toContain("Start it");
     expect(shared).not.toContain("A weekly KDA report in #general");
+  });
+});
+
+const DARE_TERMS = {
+  dareId: 42,
+  revision: 1,
+  canonicalScoutQl: "SELECT COUNT(*) >= 1 AS achieved FROM T1 p WHERE p.win",
+  originalText: "dare RiverQuartz to win one",
+  plainLanguage: "RiverQuartz wins at least one game.",
+  semanticProofPlan: "Counts RiverQuartz's wins.",
+  sqlIsBinding: true,
+};
+
+function dareTrace(kind: string, data: Record<string, unknown>) {
+  return [
+    ExploreTraceEntrySchema.parse({
+      toolCallId: "dare-call-1",
+      toolName: "prepare_dare_action",
+      message: "Saved.",
+      status: "succeeded",
+      durationMs: 30,
+      details: null,
+      rawInput: null,
+      rawOutput: {
+        kind: "value",
+        value: { kind, message: "Saved.", data: { ...DARE_TERMS, ...data } },
+        byteLength: 320,
+      },
+    }),
+  ];
+}
+
+function dareActionTrace(action: string, data: Record<string, unknown> = {}) {
+  return dareTrace("confirmation_required", {
+    ...data,
+    action,
+    intentId: INTENT_ID,
+    expiresAt: EXPIRES_AT,
+  });
+}
+
+describe("Dare cards in the transcript", () => {
+  test("draws a draft without its query hash", () => {
+    const markup = renderOwnerTranscript(
+      dareTrace("created", {
+        queryHash: "a".repeat(64),
+        preview: { achieved: false },
+        targetAliases: ["RiverQuartz"],
+      }),
+    );
+    expect(markup).toContain('data-confirmation-state="draft"');
+    expect(markup).toContain("RiverQuartz wins at least one game.");
+    expect(markup).not.toContain("Stake");
+    expect(
+      JSON.stringify(
+        intentCardsFromTrace(
+          dareTrace("created", {
+            queryHash: "a".repeat(64),
+            preview: { achieved: false },
+          }),
+        ),
+      ),
+    ).not.toMatch(/queryHash|preview/u);
+  });
+
+  test("still draws a revision saved before revisions said who", () => {
+    const markup = renderOwnerTranscript(dareTrace("revised", {}));
+    expect(markup).toContain("Dare #42 draft");
+    expect(markup).not.toContain(">Who<");
+  });
+
+  test.each([
+    ["publish", "Publish it"],
+    ["accept", "Accept it"],
+    ["decline", "Decline it"],
+    ["cancel", "Cancel the dare"],
+  ])("offers %s", (action, label) => {
+    const markup = renderOwnerTranscript(
+      dareActionTrace(action, { targetAliases: ["TidalWren"] }),
+    );
+    expect(markup).toContain("TidalWren");
+    expect(markup).toContain("Exact rule");
+    expect(markup).toContain('data-confirmation-state="pending"');
+    expect(markup).toContain(label);
+  });
+
+  test("opens an old action Scout has no record of without an error", () => {
+    const queryClient = createStoryQueryClient([
+      (trpc, client) => {
+        client.setDefaultOptions({ queries: { retryOnMount: false } });
+        client
+          .getQueryCache()
+          .build(client, {
+            queryKey: trpc.explore.intentStatus.queryKey({
+              intentId: INTENT_ID,
+            }),
+          })
+          .setState({
+            status: "error",
+            error: new Error("Confirmation not found."),
+          });
+      },
+    ]);
+    const markup = renderOwnerTranscript(
+      dareTrace("confirmation_required", {
+        action: "accept",
+        intentId: INTENT_ID,
+        expiresAt: "2026-09-12T10:00:00.000Z",
+      }),
+      queryClient,
+    );
+    expect(markup).toContain(">Past<");
+    expect(markup).not.toContain("Confirmation not found");
+    expect(markup).not.toContain("Accept it");
+  });
+
+  test("opens a staked draft as a past card", () => {
+    const [card] = intentCardsFromTrace(
+      dareTrace("created", { openingStake: 20, targetAliases: ["Oakheart"] }),
+    );
+    expect(card?.kind).toBe("dare_past");
+    const markup = renderOwnerTranscript(
+      dareTrace("created", { openingStake: 20, targetAliases: ["Oakheart"] }),
+    );
+    expect(markup).toContain('data-confirmation-state="past"');
+    expect(markup).toContain("20 BB");
+  });
+
+  test.each([
+    ["fund", "Fund"],
+    ["contribute", "Add to the stake"],
+  ])("opens %s as a past card with no button", (action, label) => {
+    const cards = renderToStaticMarkup(
+      <ExploreIntentCards trace={dareActionTrace(action)} />,
+    );
+    expect(cards).toContain('data-confirmation-state="past"');
+    expect(cards).toContain(label);
+    expect(cards).not.toContain("left");
+    expect(cards).not.toMatch(/Fund it|Add to it|Confirm/u);
   });
 });
 

@@ -749,6 +749,37 @@ describe("explore trace budget", () => {
       value: prepared,
     });
   });
+
+  test.each(["create_dare_draft", "revise_dare_draft"])(
+    "keeps the %s card after the turn budget is spent",
+    async (toolName) => {
+      const input = {
+        originalText: "Win one",
+        displayTitle: "Win one",
+        statusPhrases: {},
+        targetKeys: ["T1"],
+        queryText: "SELECT COUNT(*) >= 1 AS achieved FROM T1 p WHERE p.win",
+        plainLanguage: "Wins one game.",
+        deadlineSpec: { kind: "relative", days: 7 },
+        ...(toolName === "revise_dare_draft"
+          ? { dareId: 1, expectedRevision: 1 }
+          : {}),
+      };
+      const { events } = await collect([
+        ...oversizedValidateResults(),
+        { type: "tool-call", toolCallId: "call-dare", toolName, input },
+        {
+          type: "tool-result",
+          toolCallId: "call-dare",
+          toolName,
+          input,
+          output: { kind: "created", message: "Saved.", data: { dareId: 1 } },
+        },
+      ]);
+      const results = events.filter((event) => event.type === "tool_result");
+      expect(results.at(-1)?.rawOutput).toMatchObject({ kind: "value" });
+    },
+  );
 });
 
 /** Five validation results, each near the payload cap: enough to spend the turn budget. */

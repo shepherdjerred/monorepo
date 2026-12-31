@@ -239,7 +239,7 @@ export async function emitExploreStreamChunk(
         rawOutput: boundedRawValue(
           inspection.rawOutput,
           state,
-          chunk.toolName.startsWith("prepare_"),
+          makesCard(chunk.toolName),
         ),
       });
       // After the tool_result, so the step in the panel has already flipped to
@@ -307,6 +307,18 @@ function finishToolDuration(
   const startedAt = state.toolStartedAt.get(toolCallId);
   state.toolStartedAt.delete(toolCallId);
   return startedAt === undefined ? null : Math.max(0, state.now() - startedAt);
+}
+
+/**
+ * Tools whose result is drawn as a card. It is kept however much the turn has
+ * already traced: without it the reader is told of something they cannot see.
+ */
+function makesCard(toolName: string): boolean {
+  return (
+    toolName.startsWith("prepare_") ||
+    toolName === "create_dare_draft" ||
+    toolName === "revise_dare_draft"
+  );
 }
 
 /**

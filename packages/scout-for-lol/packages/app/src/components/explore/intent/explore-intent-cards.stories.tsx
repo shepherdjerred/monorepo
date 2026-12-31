@@ -60,30 +60,30 @@ const DARE_DRAFT: DareDraftCardData = {
   dareId: 42,
   revision: 3,
   canonicalScoutQl:
-    "SELECT kills FROM matches WHERE player = 'Hide on bush#KR1' AND champion = 'Ahri'",
+    "SELECT kills FROM matches WHERE player = 'RiverQuartz' AND champion = 'Ahri'",
   plainLanguage:
-    "Hide on bush gets a pentakill on Ahri before the end of Patch 16.17.",
+    "RiverQuartz gets a pentakill on Ahri before the end of Patch 16.17.",
   semanticProofPlan:
     "Settles from ingested Ranked Solo/Duo matches on Patch 16.17 where the champion is Ahri and pentaKills is at least 1.",
-  openingStake: 250,
-  targetAliases: ["Hide on bush#KR1"],
-  originalText: "bet faker pentas on ahri this patch",
+  targetAliases: ["RiverQuartz"],
+  originalText: "dare RiverQuartz to get a penta on ahri this patch",
   sqlIsBinding: true,
 };
 
 const DARE_INTENT: DareIntentCardData = {
   intentId: DARE_INTENT_ID,
-  action: "fund",
+  action: "publish",
+  targetAliases: ["RiverQuartz"],
   expiresAt: EXPIRES_AT,
   dareId: 42,
   revision: 3,
-  originalText: "bet faker pentas on ahri this patch",
+  originalText: "dare RiverQuartz to get a penta on ahri this patch",
   plainLanguage:
-    "Hide on bush gets a pentakill on Ahri before the end of Patch 16.17.",
+    "RiverQuartz gets a pentakill on Ahri before the end of Patch 16.17.",
   semanticProofPlan:
     "Settles from ingested Ranked Solo/Duo matches on Patch 16.17 where the champion is Ahri and pentaKills is at least 1.",
   canonicalScoutQl:
-    "SELECT kills FROM matches WHERE player = 'Hide on bush#KR1' AND champion = 'Ahri'",
+    "SELECT kills FROM matches WHERE player = 'RiverQuartz' AND champion = 'Ahri'",
   sqlIsBinding: true,
 };
 
@@ -124,7 +124,7 @@ export const CardsFromTrace: Story = {
       { kind: "created", message: "Drafted the dare.", data: DARE_DRAFT },
       {
         kind: "confirmation_required",
-        message: "Funding needs your confirmation.",
+        message: "Publishing needs your confirmation.",
         data: DARE_INTENT,
       },
       {
@@ -142,9 +142,31 @@ export const DareDraft: Story = {
 };
 
 /** The live dare card, unconfirmed: one button and a countdown. */
-export const DareFundingPending: Story = {
+export const DarePublishPending: Story = {
   args: { trace: [] },
   render: () => <ExploreDareIntentCard intent={DARE_INTENT} />,
+};
+
+/** Saved before Dares lost their stakes: readable, with nothing to press. */
+export const PastStakedDares: Story = {
+  args: {
+    trace: trace([
+      {
+        kind: "created",
+        message: "Drafted the dare.",
+        data: { ...DARE_DRAFT, openingStake: 250 },
+      },
+      {
+        kind: "confirmation_required",
+        message: "Funding needs your confirmation.",
+        data: {
+          ...DARE_INTENT,
+          action: "fund",
+          expiresAt: "2026-09-12T10:00:00.000Z",
+        },
+      },
+    ]),
+  },
 };
 
 export const CreationPending: Story = {

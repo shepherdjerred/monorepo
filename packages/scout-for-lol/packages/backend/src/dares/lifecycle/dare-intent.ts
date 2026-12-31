@@ -13,6 +13,7 @@ import {
   type DiscordAccountId,
   type DiscordGuildId,
 } from "@scout-for-lol/data";
+import type { DareAction } from "@scout-for-lol/data/model/dares/dare-tool-card.ts";
 
 /**
  * The bare action behind a dare confirmation kind.
@@ -27,20 +28,18 @@ const DARE_ACTION_BY_KIND = {
   dare_accept: "accept",
   dare_decline: "decline",
   dare_cancel: "cancel",
-} as const satisfies Record<DareIntentKind, string>;
+} as const satisfies Record<DareIntentKind, DareAction>;
 
-type DareIntentAction = (typeof DARE_ACTION_BY_KIND)[DareIntentKind];
-
-export function dareIntentAction(kind: DareIntentKind): DareIntentAction {
+export function dareIntentAction(kind: DareIntentKind): DareAction {
   return DARE_ACTION_BY_KIND[kind];
 }
 
-function actionNeedsFeature(action: DareIntentAction): boolean {
+function actionNeedsFeature(action: DareAction): boolean {
   return action === "publish" || action === "accept";
 }
 
 function actorAuthorized(
-  action: DareIntentAction,
+  action: DareAction,
   actor: DiscordAccountId,
   dare: {
     challengerDiscordId: string;

@@ -6,22 +6,22 @@ import {
 
 describe("Dare intent confirmation presentation", () => {
   test("marks only the action's successful domain result as confirmed", () => {
-    expect(classifyDareIntentConfirmation("fund", { kind: "funded" })).toEqual({
+    expect(
+      classifyDareIntentConfirmation("publish", { kind: "published" }),
+    ).toEqual({
       status: "confirmed",
-      message: "funded",
+      message: "published",
       retryable: false,
       deliveryWarning: null,
     });
     expect(
-      classifyDareIntentConfirmation("fund", {
-        kind: "insufficient",
-        balance: 3,
-        needed: 20,
+      classifyDareIntentConfirmation("publish", {
+        kind: "accepted",
       }),
     ).toEqual({
       status: "failed",
-      message: "insufficient",
-      retryable: true,
+      message: "accepted",
+      retryable: false,
       deliveryWarning: null,
     });
   });
@@ -46,9 +46,9 @@ describe("Dare intent confirmation presentation", () => {
     ).toBe("failed");
   });
 
-  test("keeps feature and balance failures available for retry", () => {
+  test("keeps a feature failure available for retry", () => {
     expect(
-      classifyDareIntentConfirmation("contribute", {
+      classifyDareIntentConfirmation("publish", {
         kind: "feature_disabled",
       }).retryable,
     ).toBe(true);
@@ -60,13 +60,13 @@ describe("Dare intent confirmation presentation", () => {
 
   test("separately warns when a committed action loses public delivery", () => {
     expect(
-      classifyDareIntentConfirmation("fund", {
-        kind: "funded",
+      classifyDareIntentConfirmation("publish", {
+        kind: "published",
         callout: "failed",
       }),
     ).toEqual({
       status: "confirmed",
-      message: "funded",
+      message: "published",
       retryable: false,
       deliveryWarning:
         "The action committed, but Scout could not post or refresh the public Dare callout. Nothing was reversed; delivery will be retried.",

@@ -14,6 +14,7 @@ import {
   type ConfirmationCardState,
   type DareDraftCardData,
   type DareIntentCardData,
+  type PastDareCardData,
 } from "#src/lib/explore/explore-intent-cards.ts";
 import type { FactRow } from "#src/lib/explore/explore-intent-facts.ts";
 import {
@@ -23,8 +24,8 @@ import {
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
 /**
- * The Dares half of the Explore cards. A draft stakes nothing until someone
- * funds it, so it has no button; an action does, and wears the same panel.
+ * The Dares half of the Explore cards. A draft is private until it is
+ * published, so it has no button; an action does, and wears the same panel.
  */
 
 function DareTerms(props: {
@@ -48,7 +49,7 @@ function DareTerms(props: {
         </p>
       )}
       {props.query !== undefined && (
-        <Disclosure label={props.binding ? "Binding SQL" : "ScoutQL"}>
+        <Disclosure label={props.binding ? "Exact rule" : "ScoutQL"}>
           <ScoutQlCode queryText={props.query} />
         </Disclosure>
       )}
@@ -62,6 +63,12 @@ function askedRow(originalText: string | undefined): FactRow[] {
     : [{ label: "Asked", value: originalText }];
 }
 
+function whoRow(targetAliases: readonly string[] | undefined): FactRow[] {
+  return targetAliases === undefined
+    ? []
+    : [{ label: "Who", value: targetAliases.join(", ") }];
+}
+
 export function ExploreDareDraftCard(props: { draft: DareDraftCardData }) {
   const { draft } = props;
   return (
@@ -73,13 +80,42 @@ export function ExploreDareDraftCard(props: { draft: DareDraftCardData }) {
       <DareTerms
         plainLanguage={draft.plainLanguage}
         proof={undefined}
-        rows={[
-          ...askedRow(draft.originalText),
-          { label: "Who", value: draft.targetAliases.join(", ") },
-          { label: "Stake", value: `${draft.openingStake.toString()} BB` },
-        ]}
+        rows={[...askedRow(draft.originalText), ...whoRow(draft.targetAliases)]}
         query={draft.canonicalScoutQl}
         binding={draft.sqlIsBinding === true}
+      />
+    </IntentPanel>
+  );
+}
+
+const PAST_ACTION = { fund: "Fund", contribute: "Add to the stake" } as const;
+
+function pastRows(past: PastDareCardData): FactRow[] {
+  return past.was === "draft"
+    ? [{ label: "Stake", value: `${past.dare.openingStake.toString()} BB` }]
+    : [{ label: "Action", value: PAST_ACTION[past.dare.action] }];
+}
+
+/** A Dare from when they had stakes: what it said, and nothing to press. */
+export function ExplorePastDareCard(props: { past: PastDareCardData }) {
+  const { dare, was } = props.past;
+  return (
+    <IntentPanel
+      state="past"
+      title={`Dare #${dare.dareId.toString()}${was === "draft" ? " draft" : ""}`}
+      status="Past"
+    >
+      <DareTerms
+        plainLanguage={dare.plainLanguage}
+        proof={undefined}
+        rows={[
+          ...askedRow(dare.originalText),
+          ...whoRow(dare.targetAliases),
+          ...pastRows(props.past),
+          { label: "Revision", value: dare.revision.toString() },
+        ]}
+        query={dare.canonicalScoutQl}
+        binding={dare.sqlIsBinding === true}
       />
     </IntentPanel>
   );
@@ -106,10 +142,13 @@ const DARE_WORDS: Record<
   DareIntentCardData["action"],
   { readonly confirm: string; readonly waiting: string; readonly done: string }
 > = {
-  fund: { confirm: "Fund it", waiting: "Not funded", done: "Funded" },
+  publish: {
+    confirm: "Publish it",
+    waiting: "Not published",
+    done: "Published",
+  },
   accept: { confirm: "Accept it", waiting: "Not accepted", done: "Accepted" },
   decline: { confirm: "Decline it", waiting: "Not declined", done: "Declined" },
-  contribute: { confirm: "Add to it", waiting: "Not added", done: "Added" },
   cancel: {
     confirm: "Cancel the dare",
     waiting: "Not cancelled",
@@ -172,6 +211,9 @@ export function ExploreDareIntentCard(props: { intent: DareIntentCardData }) {
   }
 
   const { intent } = props;
+  // Scout keeps no record of confirmations from before Dares lost their
+  // stakes, so an old one can say it is over but not how it went.
+  const unrecorded = state === "expired" && persisted.isError;
   const answerable =
     state !== "expired" &&
     expiresInMs > 0 &&
@@ -180,7 +222,7 @@ export function ExploreDareIntentCard(props: { intent: DareIntentCardData }) {
     <IntentPanel
       state={state}
       title={`Dare #${intent.dareId.toString()}`}
-      status={dareStatus(intent.action, state)}
+      status={unrecorded ? "Past" : dareStatus(intent.action, state)}
       expiresInMs={expiresInMs}
     >
       <DareTerms
@@ -188,6 +230,7 @@ export function ExploreDareIntentCard(props: { intent: DareIntentCardData }) {
         proof={intent.semanticProofPlan}
         rows={[
           ...askedRow(intent.originalText),
+          ...whoRow(intent.targetAliases),
           { label: "Revision", value: intent.revision.toString() },
         ]}
         query={intent.canonicalScoutQl}
@@ -205,7 +248,10 @@ export function ExploreDareIntentCard(props: { intent: DareIntentCardData }) {
       <DareMessages
         outcome={displayedOutcome}
         warning={outcome?.deliveryWarning}
-        errors={[persisted.error?.message, mutation.error?.message]}
+        errors={[
+          unrecorded ? undefined : persisted.error?.message,
+          mutation.error?.message,
+        ]}
       />
     </IntentPanel>
   );
