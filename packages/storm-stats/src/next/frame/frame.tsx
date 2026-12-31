@@ -1,5 +1,5 @@
 import { Outlet, useLocation } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { StormLinkProvider } from "@shepherdjerred/storm-theme/react";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
@@ -64,12 +64,20 @@ export function NotFoundPage() {
   );
 }
 
+/** Replaces the title the address gave the page. */
+function titleAsNotFound(node: HTMLSpanElement | null): void {
+  if (node !== null)
+    document.title = formatDocumentTitle(staticPageTitle("not-found"));
+}
+
 /** A staff page on the public listener, which must not be named. */
 function HiddenPage() {
-  useEffect(() => {
-    document.title = formatDocumentTitle(staticPageTitle("not-found"));
-  }, []);
-  return <NotFoundPage />;
+  return (
+    <>
+      <span hidden ref={titleAsNotFound} />
+      <NotFoundPage />
+    </>
+  );
 }
 
 function PausedPage() {
