@@ -11,6 +11,8 @@ import {
 import {
   TsmcCredentialGrantSchema,
   tsmcHistoryScope,
+  tsmcProdSurvival,
+  tsmcProdSurvivalOperations,
 } from "@shepherdjerred/ops-model/support/tsmc.ts";
 import {
   AdapterScopeSchema,
@@ -52,6 +54,10 @@ export const BootstrapSchema = z.object({
   SUPPORT_GITHUB_INGEST_TOKEN: z.string().min(32).optional(),
   SUPPORT_GITHUB_DELIVERY_TOKEN: z.string().min(32).optional(),
   ...ScoutCredentialSchema.shape,
+  [tsmcProdSurvival.credentialEnv.intake]: optionalToken,
+  [tsmcProdSurvival.credentialEnv.import]: optionalToken,
+  [tsmcProdSurvival.credentialEnv.erase]: optionalToken,
+  [tsmcProdSurvival.credentialEnv.staff]: optionalToken,
 });
 export type Bootstrap = z.infer<typeof BootstrapSchema>;
 
@@ -144,6 +150,24 @@ export function machineCredentials(config: Bootstrap) {
         },
       ],
     });
+  }
+  for (const operation of tsmcProdSurvivalOperations) {
+    const token = config[tsmcProdSurvival.credentialEnv[operation]];
+    if (token !== undefined) {
+      adapters.push({
+        id: `tsmc-support-survival-prod-${operation}`,
+        token,
+        grants: [
+          {
+            product: "tsmc",
+            channel: "minecraft",
+            environment: tsmcProdSurvival.environment,
+            server: tsmcProdSurvival.server,
+            operation,
+          },
+        ],
+      });
+    }
   }
   return [
     ...scoutMachineCredentials(config),

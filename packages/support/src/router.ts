@@ -48,6 +48,10 @@ import { TsmcHistoryScopeSchema } from "@shepherdjerred/ops-model/support/tsmc.t
 import { perform, type Context } from "./router/context.ts";
 import { scoutAttachmentRouter } from "./router/scout-attachments.ts";
 import { scoutNotificationRouter } from "./router/scout-notifications.ts";
+import { isTsmcSystemReporter } from "./store/tsmc-cases.ts";
+import { TsmcNativeIntakeSchema } from "./store/tsmc-native-intake.ts";
+import { requireTsmcStaff, TsmcStaffReadSchema } from "./store/tsmc-staff.ts";
+import { TsmcStaffWriteSchema } from "./store/tsmc-snapshot.ts";
 
 const { router, publicProcedure } = createConsoleTRPC<Context>();
 
@@ -209,6 +213,39 @@ const adapters = router({
     .mutation(({ ctx, input }) =>
       perform(() => ctx.store.eraseTsmcHistory(ctx.identity, input)),
     ),
+  tsmcNativeIntake: publicProcedure
+    .input(TsmcNativeIntakeSchema)
+    .mutation(async ({ ctx, input }) => {
+      if (isTsmcSystemReporter(input.reporter)) {
+        await perform(() =>
+          Promise.resolve(requireTsmcStaff(ctx.identity, input)),
+        );
+      } else {
+        requireRequesterAdapter(ctx.identity, {
+          product: "tsmc",
+          channel: "minecraft",
+          environment: input.environment,
+          requesterId: `${input.server}:${input.reporter}`,
+        });
+      }
+      return perform(() => ctx.store.tsmcNativeIntake(input));
+    }),
+  tsmcStaffRead: publicProcedure
+    .input(TsmcStaffReadSchema)
+    .query(({ ctx, input }) =>
+      perform(() => ctx.store.tsmcStaffRead(ctx.identity, input)),
+    ),
+  tsmcStaffWrite: publicProcedure
+    .input(TsmcStaffWriteSchema)
+    .mutation(async ({ ctx, input }) => {
+      if (input.change.type === "comment" && !input.change.staffOnly) {
+        await perform(() =>
+          Promise.resolve(requireTsmcStaff(ctx.identity, input)),
+        );
+        await requireRepliesEnabled(ctx);
+      }
+      return perform(() => ctx.store.tsmcStaffWrite(ctx.identity, input));
+    }),
   claimDelivery: publicProcedure
     .input(DeliveryClaimSchema)
     .mutation(async ({ ctx, input }) => {

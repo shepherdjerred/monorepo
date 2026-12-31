@@ -138,12 +138,19 @@ if the worker loses confirmation.
 Run `bun run --cwd packages/support migrate:tsmc inspect <environment> <server> <sqlite-file>`
 to read counts and the digest from a private SQLite snapshot. The `import` subcommand
 uses that reviewed digest, the scoped operator credential, and a private receipt file.
+For a writer handoff, pass the same final fence run UUID to `inspect` and `import`.
+Support checks the run in the source snapshot and records it on the receipt used by Paper.
 
 The extended suite includes a TSMC migration rehearsal. It reads a synthetic SQLite fixture built from The Storm's existing schemas and imports one server's history into disposable PostgreSQL. The importer requires an exact environment and server grant plus the digest reviewed before writing. It preserves public history and staff notes with their original timestamps, stores triage and agent records in private evidence that follows case deletion, and creates zero outbound deliveries.
 
 The TSMC erasure rehearsal uses a separate grant for the same environment and server. It removes the player's imported cases and agent decisions that name the player as the subject or a reviewer. Other requesters' public history and unrelated decisions remain available.
 
-A TSMC credential has one grant containing `product: "tsmc"`, `channel: "minecraft"`, its `environment` and `server`, and one `operation` of `intake`, `import` or `erase`. Intake uses the normal adapter procedures with the server in the requester and source IDs. The import procedure returns a server-specific receipt that The Storm can reconcile against the legacy ticket IDs and creation times.
+A TSMC credential grants one of `intake`, `import`, `staff` or `erase` for
+`product: "tsmc"`, `channel: "minecraft"` and one environment and server.
+Intake uses requester and source IDs scoped to that server. The staff credential
+can work its queue, post staff notes and authorized replies, and file Agent cases.
+Paper receives intake, staff and erase credentials. The operator holds the import
+credential and gives Paper the receipt for the exact legacy ticket IDs and creation times.
 
 ## Endpoints
 

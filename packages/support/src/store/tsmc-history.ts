@@ -9,6 +9,7 @@ import {
 } from "@shepherdjerred/ops-model/support/tsmc.ts";
 import {
   lockCase,
+  lockScope,
   signature,
   SupportStoreError,
   uniqueCollision,
@@ -30,13 +31,6 @@ function tsmcHistoryReceiver(
     identity.scopes.includes(tsmcHistoryScope(scope, operation))
     ? identity.id
     : null;
-}
-
-function lockTsmcHistory(
-  tx: Prisma.TransactionClient,
-  scope: TsmcHistoryScope,
-) {
-  return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${tsmcHistoryScope(scope)}, 0))`;
 }
 
 async function importLinks(
@@ -117,7 +111,7 @@ export async function importTsmcHistory(input: {
   try {
     return await input.db.$transaction(
       async (tx) => {
-        await lockTsmcHistory(tx, snapshot);
+        await lockScope(tx, tsmcHistoryScope(snapshot));
         const previous = await tx.supportTsmcImportReceipt.findUnique({
           where,
         });
@@ -189,7 +183,14 @@ async function eraseOwnedCases(
       environment,
       channel: "minecraft",
       requesterId: { equals: `${server}:${playerId}`, mode: "insensitive" },
-      tsmcHistory: { is: { environment, server } },
+      OR: [
+        { tsmcHistory: { is: { environment, server } } },
+        {
+          tsmcHistory: { is: null },
+          conversationId: { startsWith: `tsmc:${server}:ticket:` },
+          context: { path: ["server"], equals: server },
+        },
+      ],
     },
     select: { number: true },
     orderBy: { number: "asc" },
@@ -248,12 +249,12 @@ function eraseAuthoredComments(
   `;
 }
 
-function eraseLegacyClaims(
+async function eraseLegacyClaims(
   tx: Prisma.TransactionClient,
   { environment, server, playerId }: EraseTsmcHistory,
 ) {
   // A newer Support owner may have replaced the original Minecraft claimer.
-  return tx.$executeRaw`
+  const [result] = await tx.$queryRaw<{ count: number }[]>`
     WITH claimed AS (
       SELECT c.number AS case_number, history.conversation_id
       FROM support_tsmc_history AS history
@@ -262,13 +263,26 @@ function eraseLegacyClaims(
         AND lower(history.private_evidence #>> '{ticket,claimer}') = ${playerId}
     ), cleared AS (
       UPDATE support_cases AS c SET owner = NULL
-      FROM claimed WHERE c.number = claimed.case_number AND lower(c.owner) = ${playerId}
+      FROM support_tsmc_history AS history
+      WHERE (c.product, c.environment, c.channel, c.conversation_id) =
+        (history.product, history.environment, history.channel, history.conversation_id)
+        AND history.environment = ${environment} AND history.server = ${server}
+        AND lower(c.owner) = ${playerId}
+      RETURNING c.number AS case_number
+    ), redacted AS (
+      UPDATE support_tsmc_history AS history
+      SET private_evidence = jsonb_set(history.private_evidence, '{ticket,claimer}', 'null'::jsonb)
+      FROM claimed WHERE history.conversation_id = claimed.conversation_id
+        AND history.environment = ${environment} AND history.server = ${server}
+      RETURNING claimed.case_number
     )
-    UPDATE support_tsmc_history AS history
-    SET private_evidence = jsonb_set(history.private_evidence, '{ticket,claimer}', 'null'::jsonb)
-    FROM claimed WHERE history.conversation_id = claimed.conversation_id
-      AND history.environment = ${environment} AND history.server = ${server}
+    SELECT count(*)::integer FROM (
+      SELECT case_number FROM cleared UNION SELECT case_number FROM redacted
+    ) AS affected
   `;
+  if (result === undefined)
+    throw new Error("Missing TSMC claim erasure result");
+  return result.count;
 }
 
 function eraseLinkedDecisions(
@@ -305,7 +319,7 @@ function eraseLinkedDecisions(
   `;
 }
 
-/** Reset one verified player's imported TSMC data within a single server. */
+/** Reset one verified player's TSMC data within a single server. */
 export async function eraseTsmcHistory(input: {
   readonly db: PrismaClient;
   readonly identity: ConsoleIdentity;
@@ -322,7 +336,7 @@ export async function eraseTsmcHistory(input: {
     );
   }
   return input.db.$transaction(async (tx) => {
-    await lockTsmcHistory(tx, request);
+    await lockScope(tx, tsmcHistoryScope(request));
     const { environment, server } = request;
     const receipt = await tx.supportTsmcImportReceipt.findUnique({
       where: { environment_server: { environment, server } },

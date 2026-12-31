@@ -1,5 +1,9 @@
 import type { Chart } from "cdk8s";
 import { EnvValue, Secret, Service } from "cdk8s-plus-31";
+import {
+  tsmcProdSurvival,
+  tsmcProdSurvivalOperations,
+} from "@shepherdjerred/ops-model/support/tsmc.ts";
 import { createCloudflareTunnelBinding } from "@shepherdjerred/homelab/cdk8s/src/misc/cloudflare-tunnel.ts";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import { smallConsoleResources } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/console-resources.ts";
@@ -12,6 +16,7 @@ import {
   prismaMigrateInitContainer,
   singleAppDatabase,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/postgres-database.ts";
+import { tsmcSupportItems } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-support-credentials.ts";
 import {
   bunServerEnv,
   errorsEnv,
@@ -75,6 +80,19 @@ function supportPassword(chart: Chart, name: string, itemId: string): EnvValue {
     secret: Secret.fromSecretName(chart, `${name}-secret`, item.name),
     key: "password",
   });
+}
+
+function supportTsmcCredentials(chart: Chart) {
+  return Object.fromEntries(
+    tsmcProdSurvivalOperations.map((operation) => [
+      tsmcProdSurvival.credentialEnv[operation],
+      supportPassword(
+        chart,
+        `tsmc-support-survival-prod-${operation}`,
+        tsmcSupportItems[operation],
+      ),
+    ]),
+  );
 }
 
 /** The same counts-only credential is projected separately into Support and Hub. */
@@ -144,6 +162,7 @@ export function createSupportDeployment(
             "streambot-support",
             "o3vuu6wqvzdw7tulqsdpfv4efa",
           ),
+          ...supportTsmcCredentials(chart),
           ...(supportGitHubActive
             ? supportGitHubBridgeCredentials(chart, [
                 "SUPPORT_GITHUB_INGEST_TOKEN",

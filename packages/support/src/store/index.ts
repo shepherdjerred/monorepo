@@ -67,6 +67,16 @@ import {
   settleScoutNotification,
 } from "./scout-notifications.ts";
 import { eraseTsmcHistory, importTsmcHistory } from "./tsmc-history.ts";
+import {
+  ingestTsmcNative,
+  type TsmcNativeIntakeSchema,
+} from "./tsmc-native-intake.ts";
+import {
+  readTsmcStaff,
+  writeTsmcStaff,
+  type TsmcStaffReadSchema,
+} from "./tsmc-staff.ts";
+import type { TsmcStaffWriteSchema } from "./tsmc-snapshot.ts";
 
 function searchScope(
   actor: Principal,
@@ -306,6 +316,21 @@ export class SupportStore extends CaseWrites {
   }
   eraseTsmcHistory(identity: ConsoleIdentity, request: unknown) {
     return eraseTsmcHistory({ db: this.db, identity, request });
+  }
+  tsmcNativeIntake(input: z.output<typeof TsmcNativeIntakeSchema>) {
+    return ingestTsmcNative(this.db, input);
+  }
+  tsmcStaffRead(
+    identity: ConsoleIdentity,
+    input: z.output<typeof TsmcStaffReadSchema>,
+  ) {
+    return readTsmcStaff(this.db, identity, input);
+  }
+  tsmcStaffWrite(
+    identity: ConsoleIdentity,
+    input: z.output<typeof TsmcStaffWriteSchema>,
+  ) {
+    return writeTsmcStaff(this.db, identity, input);
   }
   claimDelivery(input: z.output<typeof DeliveryClaimSchema>) {
     return claimDelivery(this.db, input);

@@ -303,11 +303,228 @@ test("erases authored comments and linked decisions while preserving other playe
   });
 });
 
+type FixtureOperation = "import" | "intake" | "erase" | "staff";
+type FixtureRpc = (
+  procedure: string,
+  operation: FixtureOperation,
+  input: unknown,
+  query?: boolean,
+) => Promise<Response>;
+
+async function expectScopedStaffHistory(
+  rpc: FixtureRpc,
+  target: TsmcHistoryScope,
+  requesterRead: unknown,
+) {
+  const staffRequest = { ...target, view: "ticket", ticketNumber: 42 };
+  const deniedStaff = await Promise.all([
+    rpc("tsmcStaffRead", "intake", staffRequest, true),
+    rpc(
+      "tsmcStaffRead",
+      "staff",
+      { ...staffRequest, server: "another-server" },
+      true,
+    ),
+    rpc(
+      "tsmcStaffRead",
+      "staff",
+      { ...staffRequest, environment: "prod" },
+      true,
+    ),
+    rpc("get", "staff", requesterRead, true),
+  ]);
+  expect(deniedStaff.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+  const staff = await rpc("tsmcStaffRead", "staff", staffRequest, true);
+  expect(await staff.json()).toMatchObject({
+    result: {
+      data: {
+        ticket: {
+          ticket: { id: 42, reporter, status: "resolved" },
+          messages: expect.arrayContaining([
+            expect.objectContaining({
+              body: "Private note",
+              staffOnly: true,
+              authorId: reporter,
+            }),
+            expect.objectContaining({
+              body: "An extra detail",
+              staffOnly: false,
+            }),
+          ]),
+        },
+      },
+    },
+  });
+  const queue = await rpc(
+    "tsmcStaffRead",
+    "staff",
+    { ...target, view: "queue" },
+    true,
+  );
+  expect(await queue.json()).toMatchObject({
+    result: {
+      data: { tickets: [{ ticket: { id: 42 } }, { ticket: { id: 43 } }] },
+    },
+  });
+}
+
+async function expectScopedStaffWrites(
+  rpc: FixtureRpc,
+  target: TsmcHistoryScope,
+  id: string,
+  expectedRevision: number,
+) {
+  const base = { ...target, id, ticketNumber: 42, expectedRevision };
+  const handling = {
+    ...base,
+    requestId: crypto.randomUUID(),
+    change: {
+      type: "handling",
+      status: "claimed",
+      claimer: playerId,
+      priority: "urgent",
+    },
+  };
+  const denied = await Promise.all([
+    rpc("tsmcStaffWrite", "intake", handling),
+    rpc("tsmcStaffWrite", "staff", { ...handling, server: "another-server" }),
+    rpc("tsmcStaffWrite", "staff", { ...handling, ticketNumber: 43 }),
+  ]);
+  expect(denied.map(({ status }) => status)).toEqual([403, 403, 404]);
+  const claimed = await rpc("tsmcStaffWrite", "staff", handling);
+  const claimedBody: unknown = await claimed.json();
+  expect(claimedBody).toMatchObject({
+    result: { data: { id, revision: expectedRevision + 1 } },
+  });
+  const replay = await rpc("tsmcStaffWrite", "staff", handling);
+  expect(await replay.json()).toEqual(claimedBody);
+  const stale = await rpc("tsmcStaffWrite", "staff", {
+    ...handling,
+    requestId: crypto.randomUUID(),
+  });
+  expect(stale.status).toBe(409);
+  const triaged = await rpc("tsmcStaffWrite", "staff", {
+    ...base,
+    expectedRevision: expectedRevision + 1,
+    requestId: crypto.randomUUID(),
+    change: {
+      type: "triage",
+      priority: "urgent",
+      duplicateNumbers: [43],
+      evidence: "Private evidence",
+      draftReply: "Draft for review",
+      atMillis: happenedAt + 1000,
+    },
+  });
+  expect(triaged.status).toBe(200);
+  const note = await rpc("tsmcStaffWrite", "staff", {
+    ...base,
+    expectedRevision: expectedRevision + 2,
+    requestId: crypto.randomUUID(),
+    change: {
+      type: "comment",
+      authorId: playerId,
+      author: "Fixture staff",
+      staffOnly: true,
+      body: "New private note",
+      atMillis: happenedAt + 1001,
+    },
+  });
+  expect(note.status).toBe(200);
+  const paused = await rpc("tsmcStaffWrite", "staff", {
+    ...base,
+    expectedRevision: expectedRevision + 3,
+    requestId: crypto.randomUUID(),
+    change: {
+      type: "comment",
+      authorId: playerId,
+      author: "Fixture staff",
+      staffOnly: false,
+      body: "Paused reply",
+      atMillis: happenedAt + 1002,
+    },
+  });
+  expect(paused.status).toBe(503);
+  const staff = await rpc(
+    "tsmcStaffRead",
+    "staff",
+    { ...target, view: "ticket", ticketNumber: 42 },
+    true,
+  );
+  expect(await staff.json()).toMatchObject({
+    result: {
+      data: {
+        ticket: {
+          staffStatus: "claimed",
+          duplicateNumbers: [43],
+          triage: { evidence: "Private evidence" },
+          support: {
+            owner: playerId,
+            state: "investigating",
+            priority: "high",
+          },
+          messages: expect.arrayContaining([
+            expect.objectContaining({
+              body: "New private note",
+              staffOnly: true,
+            }),
+          ]),
+        },
+      },
+    },
+  });
+}
+
+async function expectNativeFiling(rpc: FixtureRpc, target: TsmcHistoryScope) {
+  const reserved = {
+    ...target,
+    reporter: playerId,
+    requester: "Fixture requester",
+    category: "grief",
+    summary: "A native Minecraft ticket",
+    ticketNumber: 77,
+    createdMillis: happenedAt + 1500,
+  };
+  const denied = await rpc("tsmcNativeIntake", "staff", reserved);
+  expect(denied.status).toBe(403);
+  const duplicate = await rpc("tsmcNativeIntake", "intake", {
+    ...reserved,
+    ticketNumber: 42,
+  });
+  expect(duplicate.status).toBe(409);
+  const filed = await rpc("tsmcNativeIntake", "intake", reserved);
+  expect(filed.status).toBe(200);
+  const receipt: unknown = await filed.json();
+  const replay = await rpc("tsmcNativeIntake", "intake", reserved);
+  expect(await replay.json()).toEqual(receipt);
+  const viewed = await rpc(
+    "tsmcStaffRead",
+    "staff",
+    {
+      ...target,
+      view: "ticket",
+      ticketNumber: 77,
+    },
+    true,
+  );
+  expect(await viewed.json()).toMatchObject({
+    result: {
+      data: {
+        ticket: {
+          ticket: { id: 77, reporter: playerId, summary: reserved.summary },
+          staffStatus: "open",
+        },
+      },
+    },
+  });
+  return reserved;
+}
+
 test("applies the configured stage and server grants from import to requester follow-up and reset", async () => {
   const target = { environment: "beta", server: "fixture-server" } as const;
   const source = snapshotFor(target);
   const { digest } = inspectTsmcHistory(source);
-  const operations = ["import", "intake", "erase"] as const;
+  const operations = ["import", "intake", "erase", "staff"] as const;
   const entries = operations.map((operation) => ({
     id: `fixture-${operation}`,
     token: crypto.randomUUID(),
@@ -319,10 +536,14 @@ test("applies the configured stage and server grants from import to requester fo
       SUPPORT_ADAPTER_CREDENTIALS: JSON.stringify(entries),
     }),
   );
-  const app = createApp({ store: new SupportStore(db), credentials });
+  const app = createApp({
+    store: new SupportStore(db),
+    credentials,
+    repliesEnabled: () => Promise.resolve(false),
+  });
   function rpc(
     procedure: string,
-    operation: (typeof operations)[number],
+    operation: FixtureOperation,
     input: unknown,
     query = false,
   ) {
@@ -344,6 +565,24 @@ test("applies the configured stage and server grants from import to requester fo
   }
 
   const importRequest = { snapshot: source, expectedDigest: digest };
+  const channel = {
+    product: "tsmc",
+    channel: "minecraft",
+    environment: target.environment,
+  };
+  const newEventId = `${target.server}:ticket:${crypto.randomUUID()}`;
+  const newTicket = {
+    ...channel,
+    requesterId: `${target.server}:${playerId}`,
+    requester: "Fixture player",
+    title: "New Minecraft ticket",
+    body: "A new ticket filed after the import",
+    eventId: newEventId,
+    conversationId: `tsmc:${newEventId}`,
+    context: { server: target.server },
+  };
+  const premature = await rpc("ingest", "intake", newTicket);
+  expect(premature.status).toBe(409);
   const deniedImport = await rpc("tsmcImport", "intake", importRequest);
   expect(deniedImport.status).toBe(403);
   const imported = await rpc("tsmcImport", "import", importRequest);
@@ -370,11 +609,16 @@ test("applies the configured stage and server grants from import to requester fo
     },
   });
 
-  const channel = {
-    product: "tsmc",
-    channel: "minecraft",
-    environment: target.environment,
-  };
+  const filed = await rpc("ingest", "intake", newTicket);
+  expect(filed.status).toBe(200);
+  const newCase = await db.supportCase.findUniqueOrThrow({
+    where: {
+      product_environment_channel_conversationId: {
+        ...channel,
+        conversationId: newTicket.conversationId,
+      },
+    },
+  });
   const requester = { ...channel, requesterId: `${target.server}:${reporter}` };
   const read = { ...requester, id: caseId(legacy.caseNumber) };
   const wrongServer = { ...read, requesterId: `another-server:${reporter}` };
@@ -402,6 +646,14 @@ test("applies the configured stage and server grants from import to requester fo
   expect(wrongEvent.status).toBe(400);
   const accepted = await rpc("ingest", "intake", followUp);
   expect(accepted.status).toBe(200);
+  await expectScopedStaffHistory(rpc, target, read);
+  await expectScopedStaffWrites(
+    rpc,
+    target,
+    read.id,
+    importedCase.revision + 1,
+  );
+  const reserved = await expectNativeFiling(rpc, target);
   const fresh = await rpc("get", "intake", read, true);
   expect(await fresh.json()).toMatchObject({
     result: {
@@ -427,8 +679,8 @@ test("applies the configured stage and server grants from import to requester fo
   expect(await result.json()).toMatchObject({
     result: {
       data: {
-        erasedCases: 1,
-        erasedComments: 2,
+        erasedCases: 3,
+        erasedComments: 3,
         clearedClaims: 1,
         updatedEvidence: 1,
       },
@@ -438,4 +690,15 @@ test("applies the configured stage and server grants from import to requester fo
     where: { number: legacy.caseNumber },
   });
   expect(reconciled.owner).toBe("newer-support-operator");
+  expect(
+    await db.supportCase.findUnique({ where: { number: newCase.number } }),
+  ).toBeNull();
+  const replay = await rpc("ingest", "intake", newTicket);
+  expect(await replay.json()).toMatchObject({
+    result: { data: { deleted: true } },
+  });
+  const nativeReplay = await rpc("tsmcNativeIntake", "intake", reserved);
+  expect(await nativeReplay.json()).toMatchObject({
+    result: { data: { deleted: true } },
+  });
 });

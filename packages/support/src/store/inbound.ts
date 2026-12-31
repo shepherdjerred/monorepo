@@ -10,9 +10,14 @@ import {
 } from "@shepherdjerred/ops-model/support/contract.ts";
 import type { z } from "zod";
 import { ScoutRequesterSchema } from "@shepherdjerred/ops-model/support/scout.ts";
+import {
+  tsmcHistoryScope,
+  TsmcHistoryScopeSchema,
+} from "@shepherdjerred/ops-model/support/tsmc.ts";
 import { caseHistorySelect, requesterHistory } from "./case-records.ts";
 import {
   lockCase,
+  lockScope,
   recordEvent,
   signature,
   SupportStoreError,
@@ -87,6 +92,27 @@ function isNativeScout(input: Inbound): boolean {
 
 function canonicalChannel(input: Inbound) {
   return isNativeScout(input) ? "scout-discord" : input.channel;
+}
+
+async function lockTsmcIntake(tx: Prisma.TransactionClient, input: Inbound) {
+  const scope = TsmcHistoryScopeSchema.safeParse({
+    environment: input.environment,
+    server: input.requesterId?.split(":")[0],
+  }).data;
+  if (scope === undefined) {
+    throw new SupportStoreError("BAD_REQUEST", "Invalid TSMC server");
+  }
+  await lockScope(tx, tsmcHistoryScope(scope));
+  const receipt = await tx.supportTsmcImportReceipt.findUnique({
+    where: { environment_server: scope },
+    select: { server: true },
+  });
+  if (receipt === null) {
+    throw new SupportStoreError(
+      "CONFLICT",
+      "TSMC history import is incomplete",
+    );
+  }
 }
 
 async function lockScoutSender(tx: Prisma.TransactionClient, input: Inbound) {
@@ -283,20 +309,24 @@ export async function ingest(
         },
   );
   const where = { key };
-  const original = await db.supportSourceEvent.findUnique({ where });
-  if (original !== null) return replay(original, expected, input);
+  const tsmc = product === "tsmc";
+  if (!tsmc) {
+    const original = await db.supportSourceEvent.findUnique({ where });
+    if (original !== null) return replay(original, expected, input);
+  }
 
   // Concurrent events for a brand-new conversation may both attempt creation.
   // A unique-key loser can append to the winner; a retried event replays its receipt.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       return await db.$transaction(async (tx) => {
+        if (tsmc) await lockTsmcIntake(tx, input);
         const scout = await lockScoutSender(tx, input);
-        if (scout !== null) {
+        if (tsmc || scout !== null) {
           const receipt = await tx.supportSourceEvent.findUnique({ where });
           if (receipt !== null) return replay(receipt, expected, input);
-          await consumeScoutBudget(tx, scout);
         }
+        if (scout !== null) await consumeScoutBudget(tx, scout);
         const existing = await locateCase(tx, input);
         const row =
           existing === null

@@ -434,9 +434,23 @@ test("runs preview and reviewed import through the staged operator tool", async 
   if (directory === undefined) throw new Error("Missing staged fixture");
   const file = path.join(directory, "legacy.sqlite");
   const receipt = path.join(directory, "staged-receipt.json");
-  const before = await Bun.file(file).bytes();
   const target = { ...scope, server: "creative" };
-  const source = readTsmcHistory(file, target);
+  const run = "c9643238-7072-467b-9d47-911ed672a5aa";
+  {
+    using sqlite = new Database(file);
+    sqlite.run(
+      "CREATE TABLE ticket_export_fence (server TEXT PRIMARY KEY, run_id TEXT NOT NULL)",
+    );
+    sqlite.run("INSERT INTO ticket_export_fence VALUES (?, ?)", [
+      target.server,
+      run,
+    ]);
+  }
+  const before = await Bun.file(file).bytes();
+  const source = readTsmcHistory(file, target, run);
+  expect(() =>
+    readTsmcHistory(file, target, "bb9fd51f-f40e-44fa-996b-fe32ecacb7e7"),
+  ).toThrow("SQLite snapshot belongs to a different ticket export fence");
   const { digest } = inspectTsmcHistory(source);
   const token = crypto.randomUUID();
   const setup = {
@@ -445,13 +459,18 @@ test("runs preview and reviewed import through the staged operator tool", async 
   };
   const command = [process.execPath, "run", "migrate:tsmc"];
   const invocation = [target.environment, target.server, file];
-  const inspect = Bun.spawn([...command, "inspect", ...invocation], {
+  const inspect = Bun.spawn([...command, "inspect", ...invocation, run], {
     ...setup,
     windowsHide: true,
   });
   expect(await inspect.exited).toBe(0);
   const summary: unknown = await new Response(inspect.stdout).json();
-  expect(summary).toMatchObject({ digest, ticketCount: 1, linkedDecisions: 1 });
+  expect(summary).toMatchObject({
+    digest,
+    exportFenceRun: run,
+    ticketCount: 1,
+    linkedDecisions: 1,
+  });
   const app = createApp({
     store: new SupportStore(db),
     hostname: "127.0.0.1",
@@ -468,12 +487,14 @@ test("runs preview and reviewed import through the staged operator tool", async 
         digest,
         listener.url.origin,
         receipt,
+        run,
       ],
       { ...setup, windowsHide: true },
     );
     expect(await apply.exited).toBe(0);
     const imported: unknown = await Bun.file(receipt).json();
     expect(imported).toMatchObject({
+      exportFenceRun: run,
       result: { data: { ...target, digest, links: [{ legacyNumber: 44 }] } },
     });
     const metadata = await stat(receipt);

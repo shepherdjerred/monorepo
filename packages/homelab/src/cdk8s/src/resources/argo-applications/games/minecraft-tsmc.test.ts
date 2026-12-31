@@ -10,6 +10,7 @@ import {
   minecraftChartRepository,
 } from "./minecraft-tsmc.ts";
 import { siteAnalyticsConfiguration } from "@shepherdjerred/homelab/cdk8s/src/misc/analytics.ts";
+import { tsmcSupportItems } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-support-credentials.ts";
 
 // minecraft-tsmc runs docker.io/shepherdjerred/the-storm-server, built from
 // packages/the-storm/server. These tests keep the chart values and that image
@@ -120,6 +121,36 @@ function expectOwnItem(secretName: string, itemId: string): void {
     items.filter(({ spec }) => spec.itemPath.endsWith(`/items/${itemId}`)),
   ).toHaveLength(1);
 }
+
+test("Paper mounts exact TSMC Support credentials and leaves import to the operator", () => {
+  const env = z.record(z.string(), z.unknown()).parse(tsmcValues()["extraEnv"]);
+  const scopes = [
+    ["intake", "TSMC_SUPPORT_INTAKE_TOKEN"],
+    ["staff", "TSMC_SUPPORT_STAFF_TOKEN"],
+    ["erase", "TSMC_SUPPORT_ERASE_TOKEN"],
+  ] as const;
+  expect(env["TSMC_SUPPORT_ORIGIN"]).toBe(
+    "http://support.support.svc.cluster.local:7486",
+  );
+  for (const [role, name] of scopes) {
+    const secret = `minecraft-tsmc-support-${role}`;
+    expect(env[name]).toEqual({
+      valueFrom: { secretKeyRef: { name: secret, key: "password" } },
+    });
+    expectOwnItem(secret, tsmcSupportItems[role]);
+  }
+  expect(
+    Object.keys(env)
+      .filter((name) => name.startsWith("TSMC_SUPPORT_"))
+      .toSorted(),
+  ).toEqual([
+    "TSMC_SUPPORT_ERASE_TOKEN",
+    "TSMC_SUPPORT_INTAKE_TOKEN",
+    "TSMC_SUPPORT_ORIGIN",
+    "TSMC_SUPPORT_STAFF_TOKEN",
+  ]);
+  expect(JSON.stringify(synthTsmc())).not.toContain(tsmcSupportItems.import);
+});
 
 function bedrockExtraPort(
   protocol: "TCP" | "UDP",

@@ -7,6 +7,10 @@ import { createMinecraftPublicStatus } from "@shepherdjerred/homelab/cdk8s/src/m
 import { createMinecraftTsmcDataVolume } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-data-volume.ts";
 import { createMinecraftTsmcEgress } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-egress.ts";
 import {
+  createTsmcPaperSupportSecrets,
+  tsmcPaperSupportEnv,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-support-credentials.ts";
+import {
   createMinecraftTsmcMetrics,
   TSMC_METRICS_PORT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/minecraft/tsmc-metrics.ts";
@@ -108,6 +112,7 @@ export function createMinecraftTsmcResources(chart: Chart): void {
   createMinecraftProxyTrust(chart, NAMESPACE, 25_565);
   createMinecraftPublicStatus(chart);
   createMinecraftTsmcEgress(chart);
+  createTsmcPaperSupportSecrets(chart, NAMESPACE);
   createMinecraftTsmcMetrics(chart);
   createMinecraftTsmcDataVolume(chart);
   // The Storm bridge credentials. Required fields (UPPERCASE_SNAKE labels, matching
@@ -205,6 +210,10 @@ export function createMinecraftTsmcResources(chart: Chart): void {
 
 export function createMinecraftTsmcApp(chart: Chart) {
   createMinecraftTsmcResources(chart);
+  const statusProbe = {
+    command: ["mc-monitor", "status", "--use-proxy", "--timeout", "2s"],
+    timeoutSeconds: 5,
+  };
 
   const minecraftValues: HelmValuesForChart<"minecraft"> = {
     replicaCount: 1,
@@ -298,6 +307,7 @@ export function createMinecraftTsmcApp(chart: Chart) {
     },
 
     extraEnv: {
+      ...tsmcPaperSupportEnv(),
       // Ensure the empty list reaches itzg's OPS_FILE synchronization logic.
       OPS: "",
       // Empty OPS must clear persisted ops.json entries, not merge with them.
@@ -406,17 +416,9 @@ export function createMinecraftTsmcApp(chart: Chart) {
     },
     // mc-health ignores positional arguments. Call mc-monitor directly so
     // Paper receives the required HAProxy PROXY header before the status ping.
-    livenessProbe: {
-      command: ["mc-monitor", "status", "--use-proxy", "--timeout", "2s"],
-      timeoutSeconds: 5,
-    },
-    readinessProbe: {
-      command: ["mc-monitor", "status", "--use-proxy", "--timeout", "2s"],
-      timeoutSeconds: 5,
-    },
+    livenessProbe: statusProbe,
+    readinessProbe: statusProbe,
   };
-
-  // DNS records are now managed by mc-router
 
   return helmApplication(chart, {
     name: "minecraft-tsmc",

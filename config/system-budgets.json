@@ -634,16 +634,16 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 15667,
+        "sourceLines": 15685,
         "modules": 99,
         "transitivePairs": 192,
         "edgesPerModule": 1,
-        "exports": 1000,
+        "exports": 1002,
         "entryPoints": 23,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "AI-2638 needs stage-scoped Scout history, screenshot, and automatic receipt schemas, plus the exact delivery attempt check for approved Discord replies. They reuse Support's environment and case contracts and replace the inline Discord attachment validator and repeated screenshot limit. TSMC's separate server and operation grant remains the authority for Minecraft history and erasure."
+      "reason": "The Minecraft Support receiver and Paper chart share the production Survival credential binding and add a distinct staff operation to the existing server-scoped grant. This reuses the TSMC scope and Support environment schema, so both deployments agree on the four role names. The generic channel grant has no server or operation identity. Existing grant contracts remain in use by their current workloads."
     },
     "packages/orange": {
       "mode": "growing",
@@ -886,16 +886,16 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 8561,
-        "modules": 50,
-        "transitivePairs": 533,
-        "edgesPerModule": 2.2,
-        "exports": 140,
+        "sourceLines": 9333,
+        "modules": 52,
+        "transitivePairs": 576,
+        "edgesPerModule": 2.38,
+        "exports": 153,
         "entryPoints": 1,
         "versionedIds": 1,
         "workspaceDeps": 14
       },
-      "reason": "AI-2638 needs Support to retain Scout requester history and private screenshots, reconcile automatic receipts, and recheck approved reply attempts against the deletion state. The case and message store keeps authority over case history and idempotency. This replaces the readiness placeholder and moves inline storage error translation to the shared router context. The same store retains TSMC's transactional ticket import and server-scoped erasure."
+      "reason": "Moving the Minecraft ticket writer to Support requires native ticket filing, revision-checked staff updates, agent triage, and server-scoped erasure. These procedures reuse Support cases, messages, and transaction primitives. The generic adapter cannot express SQLite ticket incarnations, staff triage, or moderation decision ownership. The legacy writer is required through receipt and link reconciliation, so this change retains it."
     },
     "packages/tasknotes-server": {
       "mode": "growing",
