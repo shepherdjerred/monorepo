@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
@@ -7,6 +8,7 @@ import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.app.StargateCounterKeys;
 import com.shepherdjerred.thestorm.mechanics.app.StargateMilestones;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
@@ -36,6 +38,7 @@ final class StargateTravel {
   private final ChunkTickets tickets;
   private final Predicate<Stargate> open;
   private final PendingGateTrips<Trip> trips = new PendingGateTrips<>();
+  private final GateTrips counted;
 
   StargateTravel(
       ModuleContext context, StargateBook book, StargateAccess access, Predicate<Stargate> open) {
@@ -45,6 +48,7 @@ final class StargateTravel {
     this.open = open;
     this.travel = context.services().require(TeleportTravel.class);
     this.tickets = context.services().require(ChunkTickets.class);
+    this.counted = new GateTrips(context.services().require(GameCounters.class));
     context.services().require(TeleportGuards.class).add(this::refusal);
   }
 
@@ -107,7 +111,11 @@ final class StargateTravel {
                     new TeleportTravel.Landing(
                         location,
                         release,
-                        () -> context.services().require(StargateMilestones.class).travelled(id),
+                        () -> {
+                          counted.arrived(
+                              StargateCounterKeys.trip(source.id(), target.id()), world);
+                          context.services().require(StargateMilestones.class).travelled(id);
+                        },
                         StargateMount.transport(
                             mount,
                             context

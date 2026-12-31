@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.quests.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.metrics.GameMetrics;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Nicknames;
@@ -113,6 +114,14 @@ public final class QuestsPaper {
                             "Quest event decisions by the listener.",
                             java.util.List.of("event", "world", "outcome")),
                     context.logger())),
+            context.plugin());
+    server
+        .getPluginManager()
+        .registerEvents(
+            new GiverVisits(
+                context.services().require(GameCounters.class),
+                service.content(),
+                config.board().npc()),
             context.plugin());
     var commands =
         new QuestCommands(

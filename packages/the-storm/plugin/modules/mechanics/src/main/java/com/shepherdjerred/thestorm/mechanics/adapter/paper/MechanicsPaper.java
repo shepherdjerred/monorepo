@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.world.BlockChanges;
@@ -23,6 +24,7 @@ public final class MechanicsPaper {
     context
         .services()
         .provide(com.shepherdjerred.thestorm.mechanics.app.MechanicActions.class, actions);
+    MechanicUses.count(actions, context.services().require(GameCounters.class), plugin.getServer());
     var kit =
         new Kit(
             config,

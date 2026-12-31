@@ -1,6 +1,8 @@
 package com.shepherdjerred.thestorm.qol.adapter.paper;
 
 import com.shepherdjerred.thestorm.core.analytics.ProductAnalytics;
+import com.shepherdjerred.thestorm.core.counters.GameCounter;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.protection.SettledLand;
 import com.shepherdjerred.thestorm.core.result.Result;
@@ -14,6 +16,8 @@ import com.shepherdjerred.thestorm.qol.domain.QolConfig;
 import com.shepherdjerred.thestorm.qol.domain.QolCopy;
 import com.shepherdjerred.thestorm.qol.domain.rtp.BlockPoint;
 import com.shepherdjerred.thestorm.world.app.WildWorlds;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -42,6 +46,7 @@ final class RtpFlow {
   private final WorldExits exits;
   private final TeleportTravel travel;
   private final StarterCompass compass;
+  private final GameCounters counters;
 
   RtpFlow(Ports ports, ModuleContext context, QolConfig config, LandingMemory memory) {
     this.worlds = ports.worlds();
@@ -56,6 +61,12 @@ final class RtpFlow {
     this.sealed = context.services().require(SealedWorlds.class);
     this.exits = context.services().require(WorldExits.class);
     this.travel = context.services().require(TeleportTravel.class);
+    this.counters = context.services().require(GameCounters.class);
+    counters.declare(
+        GameCounter.RANDOM_TELEPORTS,
+        RegistryAccess.registryAccess().getRegistry(RegistryKey.BIOME).stream()
+            .map(found -> found.getKey().getKey())
+            .toList());
   }
 
   void start(Player player, String worldName, Optional<String> biome) {
@@ -229,6 +240,10 @@ final class RtpFlow {
   private void arrive(
       Attempt attempt, Location destination, RtpSearch.Outcome outcome, long durationMs) {
     var player = attempt.player();
+    counters.add(
+        GameCounter.RANDOM_TELEPORTS,
+        attempt.world().getBiome(destination).getKey().getKey(),
+        attempt.world());
     memory.remember(
         attempt.world().getName(),
         destination.getBlockX(),

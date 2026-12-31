@@ -89,6 +89,9 @@ public class MechanicsTestPlugin extends JavaPlugin {
         com.shepherdjerred.thestorm.core.world.LoadedBlockEntities.class,
         chunk -> new org.bukkit.block.BlockState[0]);
     services.provide(BlockChanges.class, new AuditedBlockChanges(change -> {}));
+    services.provide(
+        com.shepherdjerred.thestorm.core.counters.GameCounters.class,
+        new com.shepherdjerred.thestorm.core.counters.GameCounters(InstantSource.system()));
     services.provide(SealedWorlds.class, sealed);
     var context =
         new ModuleContext(

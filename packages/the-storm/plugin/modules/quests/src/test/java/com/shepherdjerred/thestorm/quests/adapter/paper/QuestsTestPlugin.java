@@ -135,6 +135,8 @@ public class QuestsTestPlugin extends JavaPlugin {
   final SealedWorlds sealed = new SealedWorlds();
   final Set<UUID> inArena = new HashSet<>();
   final ActionRegistry actions = new ActionRegistry();
+  final com.shepherdjerred.thestorm.core.counters.GameCounters counters =
+      new com.shepherdjerred.thestorm.core.counters.GameCounters(InstantSource.system());
   final Map<UUID, Map<String, QuestMarker>> markers = new HashMap<>();
   final Map<UUID, Optional<Journal.Sidebar>> sidebars = new HashMap<>();
   final List<Journal.View> journals = new ArrayList<>();
@@ -155,6 +157,7 @@ public class QuestsTestPlugin extends JavaPlugin {
     db.migrate("quests", getClass().getClassLoader());
     var services = new Services();
     services.provide(SealedWorlds.class, sealed);
+    services.provide(com.shepherdjerred.thestorm.core.counters.GameCounters.class, counters);
     services.provide(ArenaPresence.class, new Arenas());
     services.provide(
         com.shepherdjerred.thestorm.core.metrics.GameMetrics.class,

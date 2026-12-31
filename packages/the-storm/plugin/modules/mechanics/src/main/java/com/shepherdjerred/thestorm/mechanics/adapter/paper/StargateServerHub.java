@@ -2,8 +2,8 @@ package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
-import com.shepherdjerred.thestorm.core.protection.ProtectedAction;
 import com.shepherdjerred.thestorm.core.protection.Protection;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.app.StargateCounterKeys;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
@@ -84,6 +85,8 @@ final class StargateServerHub implements Listener {
   private final Map<UUID, Open> active = new HashMap<>();
   private final PendingGateTrips<Hub> trips = new PendingGateTrips<>();
   private final Set<UUID> inside = new HashSet<>();
+  private final GateTrips counted;
+  private final CreativeGateEntry creativeEntry;
 
   StargateServerHub(
       ModuleContext context,
@@ -102,6 +105,8 @@ final class StargateServerHub implements Listener {
     this.guards = context.services().require(TeleportGuards.class);
     this.creative = context.services().require(CreativeEntry.class);
     this.guards.add(this::tripRefusal);
+    this.counted = new GateTrips(context.services().require(GameCounters.class));
+    this.creativeEntry = new CreativeGateEntry(context, counted);
     this.hubs = configs.stream().map(this::resolve).toList();
     var occupied = new HashSet<String>();
     for (var hub : hubs) {
@@ -303,28 +308,9 @@ final class StargateServerHub implements Listener {
     if (!inside.add(player.getUniqueId()) || !enabled.getAsBoolean() || !book.ready()) return;
     var entry = active.get(hub.orElseThrow().gate().id());
     if (entry == null || !intact(hub.orElseThrow(), true)) return;
-    if (entry.destination().kind() == ServerGate.Kind.CREATIVE) creative(player);
+    if (entry.destination().kind() == ServerGate.Kind.CREATIVE)
+      creativeEntry.enter(player, hub.orElseThrow().gate().id());
     else world(player, hub.orElseThrow(), entry.destination());
-  }
-
-  private void creative(Player player) {
-    if (player.isInsideVehicle()) {
-      tell(player, MechanicsCopy.stargateHubDismountCreative());
-      return;
-    }
-    var location = creative.destination();
-    var refusal = guards.check(player.getUniqueId(), location);
-    if (refusal.isPresent()) {
-      player.sendMessage(refusal.orElseThrow());
-      return;
-    }
-    if (!protection
-        .check(player.getUniqueId(), ProtectedAction.TELEPORT_INTO, location)
-        .isAllowed()) {
-      tell(player, MechanicsCopy.stargateHubCannotEnterCreative());
-      return;
-    }
-    creative.enter(player);
   }
 
   private void world(Player player, Hub hub, ServerGate.Destination destination) {
@@ -386,7 +372,10 @@ final class StargateServerHub implements Listener {
                     new TeleportTravel.Landing(
                         new Location(world, spawn.x() + 0.5, spawn.y(), spawn.z() + 0.5),
                         release,
-                        () -> {},
+                        () ->
+                            counted.arrived(
+                                StargateCounterKeys.worldTrip(hub.gate().id(), world.getName()),
+                                world),
                         StargateMount.transport(target.mount(), protection)));
               } catch (RuntimeException failure) {
                 release.run();

@@ -82,6 +82,9 @@ public final class MechanicsE2EPlugin extends JavaPlugin implements Listener {
                     change.after().getAsString());
           }
         }));
+    services.provide(
+        com.shepherdjerred.thestorm.core.counters.GameCounters.class,
+        new com.shepherdjerred.thestorm.core.counters.GameCounters(InstantSource.system()));
     services.provide(SealedWorlds.class, new SealedWorlds());
     var context =
         new ModuleContext(
