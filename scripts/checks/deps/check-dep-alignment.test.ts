@@ -73,6 +73,24 @@ describe("readRootWorkspaceConfig", () => {
 });
 
 describe("check-dep-alignment", () => {
+  test("rejects a new workspace using the old trace SDK even without divergent specs", async () => {
+    const dir = await makeTempRepo({
+      "package.json": { workspaces: ["packages/*"] },
+      "packages/new/package.json": {
+        dependencies: { "@opentelemetry/sdk-trace-base": "^2.12.1" },
+      },
+    });
+    try {
+      expect(await collectErrors(dir)).toEqual([
+        expect.stringContaining(
+          "packages/new/package.json#dependencies still declares @opentelemetry/sdk-trace-base",
+        ),
+      ]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   test("passes when cataloged deps use catalog: and shared deps share one spec", async () => {
     const dir = await makeTempRepo({
       "package.json": {
