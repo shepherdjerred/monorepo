@@ -7,17 +7,17 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/temporal-test-resources.ts";
 
 function resources() {
-  return synthesizeTemporalResources(".test-synth-temporal-monarch-worker");
+  return synthesizeTemporalResources(".test-synth-temporal-finance-worker");
 }
 
 describe("Temporal Monarch export isolation boundary", () => {
-  test("projects the Monarch session secret and monarch-exports bucket only into temporal-monarch-worker", () => {
+  test("projects the Monarch session secret and monarch-exports bucket only into temporal-finance-worker", () => {
     const synthesized = resources();
     const { pod, container } = findTemporalWorkerContainer(
       synthesized,
-      "temporal-temporal-monarch-worker",
+      "temporal-temporal-finance-worker",
     );
-    expect(pod.metadata.labels["component"]).toBe("monarch-worker");
+    expect(pod.metadata.labels["component"]).toBe("finance-worker");
     expect(container.env.map((entry) => entry.name).sort()).toEqual([
       "AWS_ACCESS_KEY_ID",
       "AWS_DEFAULT_REGION",
@@ -59,7 +59,7 @@ describe("Temporal Monarch export isolation boundary", () => {
       JSON.stringify(
         synthesized.filter(
           (resource) =>
-            resource.metadata.name !== "temporal-temporal-monarch-worker" &&
+            resource.metadata.name !== "temporal-temporal-finance-worker" &&
             resource.metadata.name !== "temporal-monarch-session",
         ),
       ),
@@ -80,7 +80,7 @@ describe("Temporal Monarch export isolation boundary", () => {
     const base = findTemporalResource(
       synthesized,
       "NetworkPolicy",
-      "temporal-monarch-worker-netpol",
+      "temporal-finance-worker-netpol",
     );
     const baseJson = JSON.stringify(base.spec);
     for (const port of [53, 443, 4318, 7233, 9464, 9465]) {
@@ -91,12 +91,12 @@ describe("Temporal Monarch export isolation boundary", () => {
       "NetworkPolicy",
       "temporal-workers-seaweedfs-netpol",
     );
-    expect(JSON.stringify(seaweed.spec)).toContain("monarch-worker");
+    expect(JSON.stringify(seaweed.spec)).toContain("finance-worker");
 
     const financeNetpol = findTemporalResource(
       synthesized,
       "NetworkPolicy",
-      "temporal-monarch-finance-netpol",
+      "temporal-finance-services-netpol",
     );
     const financeNetpolJson = JSON.stringify(financeNetpol.spec);
     expect(financeNetpolJson).toContain("7495");
@@ -107,13 +107,34 @@ describe("Temporal Monarch export isolation boundary", () => {
       "NetworkPolicy",
       "temporal-workers-flags-egress",
     );
-    expect(JSON.stringify(flags.spec)).not.toContain("monarch-worker");
+    expect(JSON.stringify(flags.spec)).not.toContain("finance-worker");
 
     const llm = findTemporalResource(
       synthesized,
       "NetworkPolicy",
       "temporal-workers-llm-gateway-egress",
     );
-    expect(JSON.stringify(llm.spec)).not.toContain("monarch-worker");
+    expect(JSON.stringify(llm.spec)).not.toContain("finance-worker");
+  });
+
+  test("keeps the old worker connected until it is removed", () => {
+    const policies = resources()
+      .filter((resource) => resource.kind === "NetworkPolicy")
+      .map((resource) => ({
+        name: resource.metadata.name,
+        spec: JSON.stringify(resource.spec),
+      }));
+    const naming = (component: string) =>
+      policies
+        .filter(({ spec }) => spec.includes(`"${component}"`))
+        .map(({ name }) => name);
+    // The old deployment keeps its own two policies in the cluster.
+    const own = new Set([
+      "temporal-finance-worker-netpol",
+      "temporal-finance-services-netpol",
+    ]);
+    const shared = naming("finance-worker").filter((name) => !own.has(name));
+    expect(shared).toContain("temporal-server-netpol");
+    expect(naming("monarch-worker")).toEqual(shared);
   });
 });

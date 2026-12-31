@@ -36,7 +36,7 @@ import {
 import { temporalFeatureFlagEnvironment } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/feature-flags.ts";
 import { createTemporalPromotionWorker } from "./promotion-worker.ts";
 import { createTemporalRenovateProposalWorker } from "./renovate-proposal-worker.ts";
-import { createTemporalMonarchWorker } from "./monarch-worker.ts";
+import { createTemporalFinanceWorker } from "./finance-worker.ts";
 import {
   createBillingWorkerSecrets,
   createOperationsSecretVolumes,
@@ -74,7 +74,7 @@ export function createTemporalWorkerDeployment(
   };
   const promotionDeployment = createTemporalPromotionWorker(chart, workerProps);
   createTemporalRenovateProposalWorker(chart, workerProps);
-  const monarchDeployment = createTemporalMonarchWorker(chart, workerProps);
+  const financeDeployment = createTemporalFinanceWorker(chart, workerProps);
   const flagsAuthItem = onePasswordSecret(
     chart,
     "temporal-flags-auth-1p",
@@ -316,7 +316,7 @@ export function createTemporalWorkerDeployment(
     repoDeployment,
     scoutDeployment,
     billingDeployment,
-    monarchDeployment,
+    financeDeployment,
     discordArchiveDeployment: archiveDeployment,
     glitterContextDeployment: contextDeployment,
   };

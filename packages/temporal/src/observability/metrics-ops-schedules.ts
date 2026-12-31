@@ -66,7 +66,7 @@ export const etcdSnapshotStoredBytes = new Gauge({
 });
 
 // ---------------------------------------------------------------------------
-// monarch-export-daily workflow metrics (temporal-monarch-worker)
+// monarch-export-daily workflow metrics (temporal-finance-worker)
 // ---------------------------------------------------------------------------
 
 export const monarchExportLastSuccessTimestampSeconds = new Gauge({

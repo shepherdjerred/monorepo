@@ -29,7 +29,7 @@ This writes `.monarch-session.json` after login. The session file contains cooki
 
 ### Daily automated export to SeaweedFS S3
 
-Temporal runs `monarch-export-daily` (05:00 PT daily) on the isolated `temporal-monarch-worker` pod, exporting all transactions (`Web_DownloadTransactions` CSV) and all account balance histories (`POST /download-balances/` CSV + GraphQL accounts metadata) into the protected `monarch-exports` SeaweedFS bucket (replicated off-site to Backblaze B2 via `filer.backup`).
+Temporal runs `monarch-export-daily` (05:00 PT daily) on the isolated `temporal-finance-worker` pod, exporting all transactions (`Web_DownloadTransactions` CSV) and all account balance histories (`POST /download-balances/` CSV + GraphQL accounts metadata) into the protected `monarch-exports` SeaweedFS bucket (replicated off-site to Backblaze B2 via `filer.backup`).
 
 When the 60-day `session_id` cookie expires, `MonarchExportAuthExpired` fires and the Hub `/reports` entry prompts a refresh. Run:
 
@@ -37,7 +37,7 @@ When the 60-day `session_id` cookie expires, `MonarchExportAuthExpired` fires an
 bun run --cwd packages/monarch login:sync
 ```
 
-This updates the `temporal-monarch-session` item in the Homelab 1Password vault; the 1Password Operator automatically restarts `temporal-monarch-worker` with the refreshed session.
+This updates the `temporal-monarch-session` item in the Homelab 1Password vault; the 1Password Operator automatically restarts `temporal-finance-worker` with the refreshed session.
 
 ## Usage
 
