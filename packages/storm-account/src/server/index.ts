@@ -184,6 +184,16 @@ if (process.argv.includes("--smoke")) {
     await stop();
   }
   process.stdout.write("Storm Account smoke passed\n");
+} else if (process.argv.includes("--end-discord-sessions")) {
+  // Runs beside the live server, on the same database. The README says when.
+  const store = new AccountStore(
+    Bootstrap.shape.STORM_ACCOUNT_DATABASE_PATH.parse(
+      Bun.env["STORM_ACCOUNT_DATABASE_PATH"],
+    ),
+  );
+  const ended = store.endSessionsFrom("discord");
+  store.close();
+  process.stdout.write(`Ended ${String(ended)} Discord sessions\n`);
 } else {
   const stop = await start(Bun.env);
   process.once("SIGTERM", () => void stop());

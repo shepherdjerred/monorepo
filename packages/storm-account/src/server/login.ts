@@ -58,8 +58,7 @@ export function addLoginRoutes(app: Hono, options: LoginOptions): void {
   // The answer to `switchPage`. The origin shows that it was asked here.
   app.post("/login", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
     if (c.req.header("Origin") !== origin) return c.text("Forbidden", 403);
-    const { t: link } = await c.req.parseBody();
-    return signIn(c, proofIn(typeof link === "string" ? link : undefined));
+    return signIn(c, proofIn(await linkInForm(c)));
   });
 
   function proofIn(link: string | undefined): Proof | null {
@@ -87,6 +86,16 @@ export function addLoginRoutes(app: Hono, options: LoginOptions): void {
       maxAge: SESSION_TTL_SECONDS.minecraft,
     });
     return c.redirect("/settings", 303);
+  }
+}
+
+/** Anyone can send a form that does not parse, so that is just a missing link. */
+async function linkInForm(c: Context): Promise<string | undefined> {
+  try {
+    const { t: link } = await c.req.parseBody();
+    return typeof link === "string" ? link : undefined;
+  } catch {
+    return undefined;
   }
 }
 

@@ -368,6 +368,24 @@ describe("a sign-in link the person did not choose to open", () => {
     expect(again.headers.get("Location")).toBe("/settings?login=expired");
   });
 
+  test("treats an answer it cannot read as a missing link", async () => {
+    const { cookie } = await signedInWithOtherLink();
+    const response = await publicServer.request("/login", {
+      method: "POST",
+      headers: {
+        cookie,
+        origin: ORIGIN,
+        "content-type": "multipart/form-data; boundary=made-up",
+      },
+      body: "not a form",
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe("/settings?login=expired");
+    expect(await browser(cookie).session.query()).toMatchObject({
+      playerId: PLAYER,
+    });
+  });
+
   test("does not ask when there is nothing to switch", async () => {
     const { cookie } = await signedInWithOtherLink();
     const own = await open(token({ nonce: crypto.randomUUID() }), { cookie });

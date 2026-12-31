@@ -3655,7 +3655,7 @@
           "status": "implementing",
           "reason": "A player who shares an ordinary settings link could have someone else's Discord connected to their account until the game issues a separate link for that.",
           "issue": "AI-2808",
-          "enableWhen": "All of these hold: the fixes from the independent security review have been reviewed; the plugin's connect-link warning and its notices about added and removed sign-in methods are live; the page where people confirm a change is built and reviewed; the Discord client secret, return address and outbound HTTPS access are in place; and one real person has signed in with Discord in a real browser.",
+          "enableWhen": "All of these hold: the fixes from the independent security review have been reviewed; the plugin's connect-link warning and its notices about added and removed sign-in methods are live; the page where people confirm a change is built and reviewed; the Discord client secret, return address and outbound HTTPS access are in place; and one real person has signed in with Discord in a real browser, which also confirms that Discord returns the `iss` value our callback requires. After an incident, run `storm-account --end-discord-sessions` as its README describes before turning this back on, because sessions that began with Discord work again with it.",
           "reviewBy": "2027-02-15"
         }
       ],

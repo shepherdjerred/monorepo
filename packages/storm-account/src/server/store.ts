@@ -11,7 +11,7 @@ import {
 import { Accounts } from "./accounts.ts";
 import { SESSION_TTL_SECONDS, nowSeconds } from "./auth.ts";
 import { accepts, webSettings } from "./catalog.ts";
-import { Identity, type Proof } from "./identity.ts";
+import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { openDatabase } from "./migrations.ts";
 import { prune } from "./retention.ts";
 import { Sessions, type Session } from "./sessions.ts";
@@ -113,6 +113,11 @@ export class AccountStore {
         );
       })
       .immediate();
+  }
+
+  /** For an incident: signs out everyone who signed in this way. */
+  endSessionsFrom(kind: IdentityKind): number {
+    return this.#sessions.endKind(kind);
   }
 
   /** The session's account and the identity that started it, for server use only. */

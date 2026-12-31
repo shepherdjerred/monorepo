@@ -135,6 +135,17 @@ function everything() {
   ].map((table) => rows(table));
 }
 
+test("ending everyone's Discord sessions leaves the others", () => {
+  const minecraft = signIn(PLAYER);
+  const discord = [signIn(DISCORD), signIn(DISCORD)];
+  // As the command does, beside the server that has the database open.
+  const beside = new AccountStore(file, TIME);
+  expect(beside.endSessionsFrom("discord")).toBe(2);
+  beside.close();
+  for (const token of discord) expect(store.session(token, TIME)).toBeNull();
+  expect(store.session(minecraft, TIME)).not.toBeNull();
+});
+
 describe("sign-in", () => {
   test("keeps the latest username, and only for Discord", () => {
     for (const username of ["made_up", "made_up_2"])

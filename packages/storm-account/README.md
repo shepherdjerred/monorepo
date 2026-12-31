@@ -126,6 +126,27 @@ off to stop everyone. Register
 5. It starts a session and ends the one this browser had. **It never links**: the
    intent is in the signed cookie, never in the address.
 
+**After an incident with Discord sign-in**, end its sessions before turning the
+flag back on, or they all work again:
+
+1. Turn `storm-account-connected-accounts-enabled` off, so no new ones start.
+2. Run this. It prints how many sessions it ended, and leaves the ones that began
+   in Minecraft alone:
+
+   ```sh
+   kubectl exec -n storm-account deploy/storm-account -- \
+     storm-account --end-discord-sessions
+   ```
+
+It does not disconnect anyone's Discord. Someone who connected theirs to another
+player's account can sign in to it again once the flag is on.
+
+**When first turning the flag on**, one person must sign in with their real
+Discord in a browser: on a local copy, or straight after the flag goes on, which
+is for everyone, and off again if it fails. The callback refuses an answer without
+`iss=https://discord.com`, and only a real sign-in shows that Discord sends it.
+If it does not, everyone gets `login=failed`.
+
 - The signing key is random for each process, so there is no key to manage. A
   restart ends sign-ins in progress, and those people start again.
 - Discord does not say when it checked someone. The proof counts from the start
