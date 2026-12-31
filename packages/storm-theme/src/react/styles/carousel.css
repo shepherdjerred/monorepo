@@ -1,0 +1,178 @@
+/* Carousel */
+.stormCarousel {
+  display: flex;
+  flex-direction: column;
+}
+.stormCarouselTrack {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  touch-action: manipulation;
+}
+.stormCarousel .stormCarouselTrack:focus-visible {
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stormCarouselTrack {
+    scroll-behavior: smooth;
+  }
+}
+/* Slides carry white text on a darkened picture in both modes. */
+.stormSlide {
+  position: relative;
+  display: flex;
+  flex: 0 0 100%;
+  align-items: end;
+  min-height: 310px;
+  color: #eee;
+  background: #101a17;
+  scroll-snap-align: center;
+}
+.stormSlide > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stormSlideContent {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  width: 100%;
+  padding: 90px 20px 20px;
+  background: linear-gradient(#101a1700, #101a17d9 90px, #101a17f2);
+}
+.stormSlideText {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.stormSlideText h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 25px;
+  font-weight: bold;
+  line-height: 1.2;
+  text-shadow: 0 1px 3px #000;
+}
+.stormSlideText p {
+  max-width: 58ch;
+  margin: 5px 0 0;
+  font-size: 14px;
+  text-shadow: 0 1px 2px #000;
+}
+.stormSlide .stormSlot {
+  width: 56px;
+  height: 56px;
+  background: #101a17b0;
+}
+.stormSlide .stormSlideAction,
+.stormSlide .stormSlideAction:hover {
+  padding: 7px 12px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+  font: bold 12px/1.4 var(--part-sans);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.stormSlide .stormSlideAction:hover {
+  border-color: var(--storm-accent);
+  text-decoration: underline;
+}
+.stormSlide .stormSlideAction:focus-visible {
+  outline-color: #fff;
+}
+.stormCarouselBar {
+  display: flex;
+  flex-wrap: wrap;
+  order: 2;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 9px 12px 9px 20px;
+  background: var(--storm-content-alt-bg);
+  border-top: 1px solid var(--storm-border-color);
+}
+.stormCarouselSummary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 26px;
+}
+.stormCarouselSummary b {
+  color: var(--storm-text-color-emphasized);
+  font-size: 17px;
+}
+.stormCarouselControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.stormCarouselControls button {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.stormCarouselArrow {
+  width: 34px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+.stormCarouselArrow:hover {
+  color: var(--storm-accent);
+  border-color: var(--storm-accent);
+}
+.stormCarouselArrow path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stormCarouselMarkers {
+  display: flex;
+}
+.stormCarouselMarkers button {
+  width: 26px;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+}
+.stormCarouselMarkers button::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  background: var(--storm-text-color-muted);
+  border-radius: 2px;
+}
+.stormCarouselMarkers button:hover::before {
+  background: var(--storm-text-color);
+}
+.stormCarouselMarkers button[aria-current="true"]::before {
+  width: 22px;
+  background: var(--storm-accent);
+}
+@media (max-width: 650px) {
+  .stormSlideText h2 {
+    font-size: 20px;
+  }
+}
+@media (forced-colors: active) {
+  .stormCarouselMarkers button::before {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .stormCarouselMarkers button[aria-current="true"]::before {
+    background: Highlight;
+  }
+}

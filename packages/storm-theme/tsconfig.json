@@ -9,8 +9,9 @@
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    "jsx": "react-jsx",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["bun"]
   },
-  "include": ["src", "scripts", "test", "oxlint.config.ts"]
+  "include": ["src", "scripts", "test", "*.config.ts"]
 }

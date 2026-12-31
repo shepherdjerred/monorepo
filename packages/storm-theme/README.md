@@ -63,6 +63,53 @@ a `.stormAppearanceMenu` of `[data-storm-appearance-option]` buttons) saves
 only System, Light, or Dark through the same preference sync, and the adapter
 marks the saved one with `aria-pressed`.
 
+### React parts
+
+`./react` has the parts Stats, Settings and LiveMap share, and `./react.css`
+styles them. Import the stylesheet once, after `styles.css` and `site.css`.
+Nothing else in the package imports either, so other consumers are unaffected.
+The parts use only `--storm-*` tokens and need an ancestor `color-scheme`,
+which the adapter sets.
+
+| Part                          | Use                                                                   |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `Panel`                       | A titled section; `flush` lets maps, tabs and tables reach its edges  |
+| `StatTiles`                   | A row of figures                                                      |
+| `BarList`                     | Labelled bars; `ranked` numbers them                                  |
+| `DataTable`                   | A table; the caller sorts the rows and `onSort` reports header clicks |
+| `Tabs`                        | Links when the items have `href`, otherwise keyboard tabs and a panel |
+| `Select`                      | The browser's `<select>`, styled where `base-select` works            |
+| `Tooltip`                     | Text for one control, on hover, keyboard focus and tap                |
+| `TooltipGroup`, `tooltipMark` | One tooltip and one tab stop for many marks, read with arrow keys     |
+| `PinnedMap`                   | A still map with pins and outlines in map units                       |
+| `Carousel`                    | Slides that move only when asked                                      |
+
+Icons are nodes the caller passes, and are always decorative. Never use the
+`title` attribute for a tooltip. A chart spreads `tooltipMark` on each point:
+
+```tsx
+<TooltipGroup label="Hours played each day">
+  <svg viewBox="0 0 100 30">
+    <rect
+      {...tooltipMark("Dec 8: 5 hours")}
+      x="0"
+      y="10"
+      width="8"
+      height="20"
+    />
+  </svg>
+</TooltipGroup>
+```
+
+Links are plain `<a>` elements unless the site wraps its tree in
+`StormLinkProvider` with its router's link.
+
+Base UI provides `Tabs` and the tooltip bubble's position and dismissal.
+`Select` is native by choice, and Base UI has no carousel, table or map.
+
+`bun run test:browser` runs the parts' browser and axe tests, which cover every
+theme in both modes.
+
 ### Breadcrumbs
 
 `site.css` styles the forum's `.p-breadcrumbs` panel. Like the forum, the

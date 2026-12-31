@@ -70,6 +70,7 @@ export const PLAYWRIGHT_PACKAGE_TARGETS: readonly PlaywrightPackageTarget[] = [
     "packages/orange/package.json",
     "packages/security/package.json",
     "packages/storm-livemap/package.json",
+    "packages/storm-theme/package.json",
     "packages/streambot/package.json",
     "packages/support/package.json",
     "packages/tracker/package.json",
@@ -84,13 +85,9 @@ export type CiImagePinState = {
   readonly digest: string;
 };
 
-export type CiImageCandidate = {
+export type CiImageCandidate = Omit<CiImagePinState, "schema"> & {
   readonly schema: "ci-image-candidate/v1";
   readonly image: CiImageName;
-  readonly buildNumber: number;
-  readonly sourceCommit: string;
-  readonly sourceFingerprint: string;
-  readonly digest: string;
 };
 
 export type CiImageRuntimePromotionOutcome =

@@ -35,6 +35,15 @@ export function playwrightReportFilename(task: PlaywrightTask): string {
   return task === "test:browser" ? "vitest-browser.xml" : "playwright.xml";
 }
 
+/** A `@shepherdjerred` package whose only suite here is `test:browser`. */
+function browserSuite(name: string): PlaywrightTarget {
+  return {
+    package: `@shepherdjerred/${name}`,
+    reportDirectory: `shepherdjerred__${name}`,
+    task: "test:browser",
+  };
+}
+
 export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
   {
     package: "@shepherdjerred/delivery",
@@ -81,76 +90,21 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
     reportDirectory: "scout-for-lol__design-system",
     task: "test:browser",
   },
-  {
-    package: "@shepherdjerred/console-ui",
-    reportDirectory: "shepherdjerred__console-ui",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/test-engine",
-    reportDirectory: "shepherdjerred__test-engine",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/console-client",
-    reportDirectory: "shepherdjerred__console-client",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/flags",
-    reportDirectory: "shepherdjerred__flags",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/finance",
-    reportDirectory: "shepherdjerred__finance",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/golink",
-    reportDirectory: "shepherdjerred__golink",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/mail",
-    reportDirectory: "shepherdjerred__mail",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/charts",
-    reportDirectory: "shepherdjerred__charts",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/ci-cache",
-    reportDirectory: "shepherdjerred__ci-cache",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/storm-livemap",
-    reportDirectory: "shepherdjerred__storm-livemap",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/streambot",
-    reportDirectory: "shepherdjerred__streambot",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/errors",
-    reportDirectory: "shepherdjerred__errors",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/console-audit",
-    reportDirectory: "shepherdjerred__console-audit",
-    task: "test:browser",
-  },
-  {
-    package: "@shepherdjerred/browser",
-    reportDirectory: "shepherdjerred__browser",
-    task: "test:browser",
-  },
+  browserSuite("console-ui"),
+  browserSuite("test-engine"),
+  browserSuite("console-client"),
+  browserSuite("flags"),
+  browserSuite("finance"),
+  browserSuite("golink"),
+  browserSuite("mail"),
+  browserSuite("charts"),
+  browserSuite("ci-cache"),
+  browserSuite("storm-livemap"),
+  browserSuite("storm-theme"),
+  browserSuite("streambot"),
+  browserSuite("errors"),
+  browserSuite("console-audit"),
+  browserSuite("browser"),
   {
     // Storm promotion's client against the real browser service.
     package: "@shepherdjerred/temporal",

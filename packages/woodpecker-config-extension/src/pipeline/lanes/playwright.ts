@@ -297,6 +297,7 @@ function browserStep(
         "packages/charts/**",
         "packages/ci-cache/**",
         "packages/storm-livemap/**",
+        "packages/storm-theme/**",
         "packages/streambot/**",
         "packages/browser/**",
         "packages/errors/**",

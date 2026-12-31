@@ -467,6 +467,7 @@ describe("Playwright candidate promotion", () => {
       "packages/orange/package.json",
       "packages/security/package.json",
       "packages/storm-livemap/package.json",
+      "packages/storm-theme/package.json",
       "packages/streambot/package.json",
       "packages/support/package.json",
       "packages/tracker/package.json",

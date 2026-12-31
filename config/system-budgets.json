@@ -858,16 +858,16 @@
     "packages/storm-theme": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 3479,
-        "modules": 17,
-        "transitivePairs": 33,
-        "edgesPerModule": 1.35,
-        "exports": 85,
-        "entryPoints": 11,
+        "sourceLines": 4896,
+        "modules": 30,
+        "transitivePairs": 54,
+        "edgesPerModule": 1.4,
+        "exports": 161,
+        "entryPoints": 13,
         "versionedIds": 0,
         "workspaceDeps": 2
       },
-      "reason": "1. Requirement: the approved Stats, Settings and LiveMap mockups use these drawings and item pictures, so storm sites need one typed lookup for them: the ./art entry point (1 leaf module with no code edges, so edges per module fall; the added lines and exports are that lookup). 2. Existing module: no storm-theme module looks up pixel art, and effects-sprites.ts only draws canvas particles. packages/mc-build/src/render renders builds offline from a textures folder; it ships no item pictures and no lookup a website can import. 3. Deleted in exchange: nothing, because the drawings and pictures were not in the repository before, so no older lookup exists to remove."
+      "reason": "1. Requirement: the approved Stats, Settings and LiveMap mockups use these drawings and item pictures, so storm sites need one typed lookup for them: the ./art entry point (1 leaf module with no code edges; its lines and exports are that lookup). The same redesigned sites share one look, so the ten React parts (panel, figures, bars, table, tabs, select, tooltip, tooltip group, map, carousel) live here once instead of in three sites, behind the ./react and ./react.css entry points; everything else in src/react is internal, the parts import each other, and no existing entry point imports them. 2. Existing modules: for the art, no storm-theme module looks up pixel art, and effects-sprites.ts only draws canvas particles. packages/mc-build/src/render renders builds offline from a textures folder; it ships no item pictures and no lookup a website can import. For the parts, console-ui has tabs and a data table, but with the ops consoles' look, colour tokens and fonts, not the seasonal --storm-* themes player sites use. The Stats client's tabs.tsx and sortable-table.tsx live inside that app and use its stylesheet classes and announcer, so the other sites cannot import them. 3. Deleted in exchange: nothing. The drawings and pictures were not in the repository before, so no older lookup exists to remove, and no site uses the parts yet, so removing the Stats copies now would break the live client."
     },
     "packages/streambot": {
       "mode": "growing",
