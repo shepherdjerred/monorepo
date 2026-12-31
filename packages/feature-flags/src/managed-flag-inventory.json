@@ -3651,6 +3651,12 @@
       "purpose": "Allow players to sign into Storm Account with Discord, and to connect, disconnect and merge sign-in methods.",
       "defaultOffExceptions": [
         {
+          "environment": "beta",
+          "status": "no_deployed_consumer",
+          "reason": "Nothing deployed reads the storm/beta document: no beta release is active, and Storm Account runs only in production.",
+          "enableWhen": "A beta Storm Account is deployed that reads storm/beta, and it meets the conditions listed for prod."
+        },
+        {
           "environment": "prod",
           "status": "implementing",
           "reason": "A player who shares an ordinary settings link could have someone else's Discord connected to their account until the game issues a separate link for that.",
