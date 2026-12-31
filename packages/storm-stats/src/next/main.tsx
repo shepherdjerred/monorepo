@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { reportCaughtBrowserError } from "@shepherdjerred/bugsink-config/browser";
+import { reportCaughtBrowserError } from "@shepherdjerred/errors-config/browser";
 import "@shepherdjerred/storm-theme/styles.css";
 import "@shepherdjerred/storm-theme/site.css";
 import "@shepherdjerred/storm-theme/react.css";

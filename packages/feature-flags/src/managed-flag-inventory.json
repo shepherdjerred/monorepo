@@ -3704,6 +3704,13 @@
       "thresholdRollouts": [],
       "defaultOffExceptions": [
         {
+          "environment": "beta",
+          "status": "no_deployed_consumer",
+          "reason": "No deployed workload reads the storm/beta flag document: the forum beta chart publishes no release.",
+          "issue": "AI-2807",
+          "enableWhen": "A deployed Storm Stats workload reads the storm/beta document."
+        },
+        {
           "environment": "prod",
           "status": "implementing",
           "reason": "The redesigned pages are being built. Public visitors keep the current site until every page is finished.",

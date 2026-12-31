@@ -191,6 +191,20 @@ async function writeBuiltPage(
   );
 }
 
+/** A page's own description, canonical and link preview tags. */
+async function previewTags(file: "index.html" | "next.html") {
+  const source = await Bun.file(new URL(`../${file}`, import.meta.url)).text();
+  return (source.match(/<(?:meta|link)\s[^>]*>/gu) ?? []).filter((tag) =>
+    /name="(?:description|twitter:)|property="og:|rel="canonical"/u.test(tag),
+  );
+}
+
+test("both pages declare the same search and link preview tags", async () => {
+  const current = await previewTags("index.html");
+  expect(current).toHaveLength(10);
+  expect(await previewTags("next.html")).toEqual(current);
+});
+
 describe("multi-port Bun.serve lifecycle & SPA serving", () => {
   test("binds public, staff admin, and ingest ports with SPA assets and strict route isolation", async () => {
     const tempClientDir = `${os.tmpdir()}/storm-stats-spa-${crypto.randomUUID()}`;
