@@ -112,7 +112,12 @@ export function rankResetNotice(
   criteriaType: string,
   dates: { startDate: Date; endDate: Date },
 ): string | null {
-  return criteriaType === "MOST_RANK_CLIMB" ? climbResetNotice(dates) : null;
+  if (criteriaType === "MOST_RANK_CLIMB") return climbResetNotice(dates);
+  if (criteriaType !== "HIGHEST_RANK") return null;
+  const reset = rankResetDuringClimb(dates);
+  return reset === null
+    ? null
+    : `Riot resets ranks on ${reset.lastDay}. Ranks from before then still count.`;
 }
 
 /**

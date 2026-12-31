@@ -231,49 +231,6 @@ function heldRank(
     : { rank, at: record.capturedAt, matchId: record.matchId };
 }
 
-async function latestRankInRange(
-  puuid: LeaguePuuid,
-  queueType: RankedQueueType,
-  range: { afterTimestamp?: number; timestamp: number },
-  prismaClient: ExtendedPrismaClient,
-): Promise<RecordedRank | undefined> {
-  const boundary = new Date(range.timestamp);
-  const after =
-    range.afterTimestamp === undefined
-      ? undefined
-      : new Date(range.afterTimestamp);
-  const [matched, legacy] = await Promise.all([
-    prismaClient.matchRankHistory.findFirst({
-      where: {
-        puuid,
-        queueType,
-        matchGameEndAt: {
-          ...(after === undefined ? {} : { gt: after }),
-          lte: boundary,
-        },
-        ...(after === undefined ? {} : { matchGameCreationAt: { gt: after } }),
-        ...(after === undefined ? {} : { capturedAt: { lte: boundary } }),
-      },
-      orderBy: { matchGameEndAt: "desc" },
-    }),
-    prismaClient.matchRankHistory.findFirst({
-      where: {
-        puuid,
-        queueType,
-        matchGameEndAt: null,
-        capturedAt: {
-          ...(after === undefined ? {} : { gt: after }),
-          lte: boundary,
-        },
-      },
-      orderBy: { capturedAt: "desc" },
-    }),
-  ]);
-  const matchedTime = matched?.matchGameEndAt?.getTime() ?? -Infinity;
-  const legacyTime = legacy?.capturedAt.getTime() ?? -Infinity;
-  return heldRank(matchedTime >= legacyTime ? matched : legacy);
-}
-
 /** The last rank Riot gave for an account after one moment, up to another. */
 export async function lastRankCapturedBetween(
   period: {
@@ -298,28 +255,59 @@ export async function lastRankCapturedBetween(
   return parseStoredRank(record?.rankAfter ?? null);
 }
 
-export async function getLatestRankAtOrBefore(
-  puuid: LeaguePuuid,
-  queueType: RankedQueueType,
-  timestamp: number,
+/** The last rank Riot gave for an account before a moment, and when. */
+export async function lastRankCapturedBefore(
+  query: { puuid: LeaguePuuid; queueType: RankedQueueType; before: Date },
   prismaClient: ExtendedPrismaClient = prisma,
-): Promise<Rank | undefined> {
-  const latest = await latestRankInRange(
-    puuid,
-    queueType,
-    { timestamp },
-    prismaClient,
+): Promise<RecordedRank | undefined> {
+  const { puuid, queueType, before } = query;
+  return heldRank(
+    await prismaClient.matchRankHistory.findFirst({
+      where: {
+        puuid,
+        queueType,
+        rankAfter: { not: null },
+        NOT: { rankAfter: "" },
+        capturedAt: { lt: before },
+      },
+      orderBy: [{ capturedAt: "desc" }, { matchGameEndAt: "desc" }],
+    }),
   );
-  return latest?.rank;
 }
 
+/** The last rank recorded for a game that began and ended within a period. */
 export async function getLatestRankAfterAndAtOrBefore(
   puuid: LeaguePuuid,
   queueType: RankedQueueType,
   range: { afterTimestamp: number; timestamp: number },
   prismaClient: ExtendedPrismaClient = prisma,
 ): Promise<RecordedRank | undefined> {
-  return await latestRankInRange(puuid, queueType, range, prismaClient);
+  const after = new Date(range.afterTimestamp);
+  const until = new Date(range.timestamp);
+  const [matched, legacy] = await Promise.all([
+    prismaClient.matchRankHistory.findFirst({
+      where: {
+        puuid,
+        queueType,
+        matchGameEndAt: { gt: after, lte: until },
+        matchGameCreationAt: { gt: after },
+        capturedAt: { lte: until },
+      },
+      orderBy: { matchGameEndAt: "desc" },
+    }),
+    prismaClient.matchRankHistory.findFirst({
+      where: {
+        puuid,
+        queueType,
+        matchGameEndAt: null,
+        capturedAt: { gt: after, lte: until },
+      },
+      orderBy: { capturedAt: "desc" },
+    }),
+  ]);
+  const matchedTime = matched?.matchGameEndAt?.getTime() ?? -Infinity;
+  const legacyTime = legacy?.capturedAt.getTime() ?? -Infinity;
+  return heldRank(matchedTime >= legacyTime ? matched : legacy);
 }
 
 function maxRank(
@@ -347,6 +335,8 @@ export async function getHighestRankForPuuidsInWindow(params: {
   queueType: RankedQueueType;
   startDate: Date;
   endDate: Date;
+  /** Leave out the rank from before each game, when a reset came between. */
+  ignoreRankBefore?: boolean;
 }): Promise<Rank | undefined> {
   const { prismaClient, puuids, queueType, startDate, endDate } = params;
   if (puuids.length === 0) {
@@ -366,7 +356,9 @@ export async function getHighestRankForPuuidsInWindow(params: {
 
   let highestRank: Rank | undefined;
   for (const record of records) {
-    highestRank = maxRank(highestRank, parseStoredRank(record.rankBefore));
+    if (params.ignoreRankBefore !== true) {
+      highestRank = maxRank(highestRank, parseStoredRank(record.rankBefore));
+    }
     highestRank = maxRank(highestRank, parseStoredRank(record.rankAfter));
   }
 

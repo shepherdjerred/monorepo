@@ -237,9 +237,11 @@ export const Review: Story = {
   ),
 };
 
-export const ReviewClimbEndingAtReset: Story = {
-  args: BASICS_ARGS,
-  render: () => (
+/** A rank competition whose dates run past the January 2027 reset. */
+function ReviewAcrossReset(props: {
+  criteriaType: "HIGHEST_RANK" | "MOST_RANK_CLIMB";
+}) {
+  return (
     <CompetitionBuilderReview
       state={{
         ...FILLED_STATE,
@@ -250,11 +252,21 @@ export const ReviewClimbEndingAtReset: Story = {
         },
         criteria: {
           ...FILLED_STATE.criteria,
-          criteriaType: "MOST_RANK_CLIMB",
+          criteriaType: props.criteriaType,
           queues: ["solo"],
         },
       }}
       channelName={CHANNELS[0]?.name}
     />
-  ),
+  );
+}
+
+export const ReviewClimbEndingAtReset: Story = {
+  args: BASICS_ARGS,
+  render: () => <ReviewAcrossReset criteriaType="MOST_RANK_CLIMB" />,
+};
+
+export const ReviewHighestRankAcrossReset: Story = {
+  args: BASICS_ARGS,
+  render: () => <ReviewAcrossReset criteriaType="HIGHEST_RANK" />,
 };

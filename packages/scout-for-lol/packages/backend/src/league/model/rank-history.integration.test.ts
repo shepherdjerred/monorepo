@@ -6,7 +6,6 @@ import {
 } from "@scout-for-lol/data";
 import {
   getLatestRankAfterAndAtOrBefore,
-  getLatestRankAtOrBefore,
   saveMatchRankHistory,
 } from "#src/league/model/rank-history.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
@@ -47,7 +46,7 @@ describe("deadline-bounded rank history", () => {
       rankAfter: BEFORE,
       matchGameCreationTimestamp: deadline.getTime() - 2000,
       matchGameEndTimestamp: deadline.getTime(),
-      capturedAt: new Date(deadline.getTime() + 60_000),
+      capturedAt: deadline,
       prismaClient: db,
     });
     await saveMatchRankHistory({
@@ -63,8 +62,16 @@ describe("deadline-bounded rank history", () => {
     });
 
     await expect(
-      getLatestRankAtOrBefore(PUUID, "solo", deadline.getTime(), db),
-    ).resolves.toEqual(BEFORE);
+      getLatestRankAfterAndAtOrBefore(
+        PUUID,
+        "solo",
+        {
+          afterTimestamp: deadline.getTime() - 86_400_000,
+          timestamp: deadline.getTime(),
+        },
+        db,
+      ),
+    ).resolves.toMatchObject({ rank: BEFORE });
   });
 
   test("ignores observations at or before activation", async () => {

@@ -47,9 +47,10 @@ import {
   snapshotRanksAt,
 } from "#src/league/competition/snapshot-store.ts";
 import {
-  getHigherRank,
-  getHighestRankForPuuidsInWindow,
-} from "#src/league/model/rank-history.ts";
+  accountsOnLadder,
+  highestRecordedRank,
+} from "#src/league/competition/highest-rank.ts";
+import { getHigherRank } from "#src/league/model/rank-history.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("competition-leaderboard");
@@ -161,7 +162,17 @@ async function highestRankSnapshots(
     players.map(async (player) => {
       const { startDate } = competition;
       const endDate = status === "ACTIVE" ? new Date() : competition.endDate;
-      const current = status === "ACTIVE" ? await lookUp(player) : undefined;
+      const current =
+        status === "ACTIVE" && startDate !== null
+          ? await lookUp({
+              id: player.id,
+              accounts: accountsOnLadder(
+                startDate,
+                player.accounts,
+                new Date(),
+              ),
+            })
+          : undefined;
       const endSnapshot =
         status === "ENDED"
           ? await getSnapshot(prisma, {
@@ -176,13 +187,16 @@ async function highestRankSnapshots(
         let highest =
           startDate === null || endDate === null
             ? undefined
-            : await getHighestRankForPuuidsInWindow({
-                prismaClient: prisma,
-                puuids: player.accounts.map((account) => account.puuid),
+            : await highestRecordedRank(
+                prisma,
+                {
+                  competitionId: competition.id,
+                  criteria,
+                  player,
+                  window: { startDate, endDate },
+                },
                 queueType,
-                startDate,
-                endDate,
-              });
+              );
         if (current !== undefined) {
           highest = getHigherRank(
             highest,

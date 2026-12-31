@@ -755,13 +755,15 @@ describe("prepare_competition_creation", () => {
     await expect(prisma.competition.count()).resolves.toBe(0);
   });
 
-  test("says when a rank reset will end a climb early", async () => {
+  test.each([
+    ["MOST_RANK_CLIMB", "Ranks reset around January 6. This climb ends then."],
+    [
+      "HIGHEST_RANK",
+      "Riot resets ranks on January 6. Ranks from before then still count.",
+    ],
+  ] as const)("says what a rank reset means for %s", async (type, notice) => {
     const input = competitionInput({
-      criteria: {
-        type: "MOST_RANK_CLIMB",
-        queues: ["solo"],
-        aggregation: "MAX",
-      },
+      criteria: { type, queues: ["solo"], aggregation: "MAX" },
       dates: {
         type: "FIXED_DATES",
         startDate: "2026-12-20T00:00:00.000Z",
@@ -769,9 +771,7 @@ describe("prepare_competition_creation", () => {
       },
     });
     const result = await executors().prepareCompetition(input);
-    expect(result.intent?.summary).toMatch(
-      /\. Ranks reset around January 6\. This climb ends then\.$/u,
-    );
+    expect(result.intent?.summary.endsWith(`. ${notice}`)).toBe(true);
   });
 
   test("allows explicit includeAllTrackedPlayers: false for an empty roster", async () => {
