@@ -135,7 +135,7 @@ export function accountMenuItems(
   input: AccountMenuAvailability,
 ): NavigationItem[] {
   return [
-    { label: "Settings", to: "/settings" },
+    { label: "Your accounts", to: "/settings" },
     { label: "Help", to: "/feedback" },
     // Only for an operator the server has already agreed to serve. Hiding it
     // is not the access control: the operations router refuses a non-operator

@@ -217,8 +217,8 @@ describe("PlayersView", () => {
     const page = view(alone);
     expect(page).toContain("reach your servers right now.");
     expect(page).not.toContain("No friends yet");
-    expect(
-      view(alone, { search: { kind: "found", players: [] } }),
-    ).not.toContain("No players found");
+    const searched = view(alone, { search: { kind: "found", players: [] } });
+    expect(searched).toContain("reach your servers right now.");
+    expect(searched).not.toContain("No player called");
   });
 });

@@ -23,7 +23,7 @@ A beta deployment of the same dashboard runs at
 
 A page that is not available to you is not listed. A server's page links to
 **Manage server** if you can manage it, and to its Hall of Fame, Duels, and
-Dares where those are on. Settings and Help are in the account menu, top right.
+Dares where those are on. Your accounts and Help are in the account menu, top right.
 
 ## Top level
 
