@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import type { Database } from "bun:sqlite";
 import { z } from "zod";
 import {
   Acknowledgement,
@@ -8,8 +8,13 @@ import {
   Snapshot,
   type NewChange,
 } from "#account/contract.ts";
+import { Accounts } from "./accounts.ts";
+import { SESSION_TTL_SECONDS, nowSeconds } from "./auth.ts";
 import { accepts, webSettings } from "./catalog.ts";
-import { SESSION_TTL_SECONDS, sessionHash } from "./auth.ts";
+import { Identity, type Proof } from "./identity.ts";
+import { openDatabase } from "./migrations.ts";
+import { prune } from "./retention.ts";
+import { Sessions, type Session } from "./sessions.ts";
 
 const ChangeState = z.strictObject({
   id: z.uuid(),
@@ -20,73 +25,59 @@ const ChangeState = z.strictObject({
 
 export class AccountStore {
   readonly #db: Database;
+  readonly #sessions: Sessions;
+  readonly accounts: Accounts;
 
-  constructor(path: string) {
-    this.#db = new Database(path, { strict: true, create: true });
-    this.#db.run(`
-      PRAGMA journal_mode = WAL;
-      PRAGMA busy_timeout = 3000;
-      CREATE TABLE IF NOT EXISTS login_nonces (nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL, expires_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS snapshots (player_id TEXT PRIMARY KEY, data TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS changes (
-        seq INTEGER PRIMARY KEY AUTOINCREMENT,
-        id TEXT NOT NULL UNIQUE,
-        player_id TEXT NOT NULL,
-        key TEXT NOT NULL,
-        value TEXT NOT NULL,
-        ack TEXT
-      );
-      CREATE INDEX IF NOT EXISTS change_history ON changes(player_id, key, seq);
-      CREATE INDEX IF NOT EXISTS pending_changes ON changes(player_id, key, seq) WHERE ack IS NULL;
-      CREATE INDEX IF NOT EXISTS nonce_expiry ON login_nonces(expires_at);
-      CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires_at);
-    `);
+  constructor(path: string, now = nowSeconds()) {
+    this.#db = openDatabase(path, now);
+    this.#sessions = new Sessions(this.#db);
+    this.accounts = new Accounts(this.#db, this.#sessions);
   }
 
   close(): void {
     this.#db.close();
   }
 
-  consume(
-    login: { nonce: string; playerId: string; expiresAt: number },
-    token: string,
-    now: number,
-  ): boolean {
+  /**
+   * Uses up a proof and starts a session, creating an account if needed.
+   * Returns false if the proof is used, expired, or refused.
+   */
+  consume(proof: Proof, token: string, now: number): boolean {
+    const identity = Identity.parse(proof.identity);
     return this.#db
       .transaction(() => {
-        this.#db.run("DELETE FROM login_nonces WHERE expires_at <= ?", [now]);
-        this.#db.run("DELETE FROM sessions WHERE expires_at <= ?", [now]);
-        const inserted = this.#db.run(
-          "INSERT OR IGNORE INTO login_nonces (nonce, expires_at) VALUES (?, ?)",
-          [login.nonce, login.expiresAt],
-        );
-        if (inserted.changes === 0) return false;
-        this.#db.run(
-          "INSERT INTO sessions (token_hash, player_id, expires_at) VALUES (?, ?, ?)",
-          [sessionHash(token), login.playerId, now + SESSION_TTL_SECONDS],
-        );
+        prune(this.#db, now);
+        const checked = { ...proof, identity };
+        if (!this.#sessions.acceptsProof(checked, now)) return false;
+        this.#sessions.spend(checked);
+        this.#sessions.start(token, {
+          accountId: this.accounts.findOrCreate(identity, now),
+          source: identity,
+          startedAt: now,
+          expiresAt: now + SESSION_TTL_SECONDS[identity.kind],
+        });
         return true;
       })
       .immediate();
   }
 
+  /** The session's account and the identity that started it, for server use only. */
+  session(token: string | undefined, now: number): Session | null {
+    return this.#sessions.live(token, now);
+  }
+
+  /** The Minecraft player on the session's account, whichever way it signed in. */
   playerForSession(token: string | undefined, now: number): string | null {
-    if (token === undefined || !/^[\w-]{43}$/u.test(token)) return null;
-    const result = this.#db
-      .query(
-        "SELECT player_id FROM sessions WHERE token_hash = ? AND expires_at > ?",
-      )
-      .get(sessionHash(token), now);
-    return result === null
-      ? null
-      : z.object({ player_id: PlayerId }).parse(result).player_id;
+    const session = this.session(token, now);
+    if (session === null) return null;
+    const player = this.accounts
+      .identities(session.accountId)
+      .find(({ kind }) => kind === "minecraft");
+    return player?.subject ?? null;
   }
 
   signOut(token: string): void {
-    this.#db.run("DELETE FROM sessions WHERE token_hash = ?", [
-      sessionHash(token),
-    ]);
+    this.#sessions.end(token);
   }
 
   snapshot(playerId: string): Snapshot | null {

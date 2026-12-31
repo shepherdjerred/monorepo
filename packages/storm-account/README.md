@@ -2,8 +2,8 @@
 
 Storm Account serves Minecraft player settings on the web. It builds a React
 client and a Bun server with independent public and internal listeners.
-SQLite stores one-time nonces, session token hashes, the latest game snapshot,
-and the queue of requested changes.
+SQLite stores accounts and their linked identities, one-time nonces, session
+token hashes, the latest game snapshot, and the queue of requested changes.
 
 ## Run locally
 
@@ -30,6 +30,58 @@ exposed on the public port. Deploy one replica on the persistent SQLite volume.
 All listeners expose `GET /healthz`. The `storm-account-enabled` flag can close
 the website while the internal listener continues to synchronize settings and
 drain requests.
+
+## Accounts
+
+An account holds at most one Minecraft player, one Discord user and one forum
+user, and each of those belongs to at most one account. Unique keys in the
+database enforce both rules. Only Minecraft sign-in exists today; the store
+operations for the others are in [`accounts.ts`](src/server/accounts.ts).
+
+- **Proofs.** A proof shows that someone controls an identity now: the identity, a
+  nonce, and when it was issued and expires. The store refuses one that is used,
+  expired or longer than ten minutes. The caller must check where it came from,
+  and that this browser asked for it to do this action.
+- **Link, unlink and merge** need a live session and a new proof of an identity
+  already on its account, so a stolen session cannot change who the account
+  belongs to. Link and merge also need a proof of what they add. A refusal leaves
+  every proof unused for the next step.
+- **Sign-in** finds the identity's account or creates one. A session belongs to
+  the account and records the identity that started it. Minecraft and Discord
+  sessions last 30 days and forum sessions 12 hours.
+- **Link** refuses an identity that another account holds, and a second identity
+  of a kind the account already has.
+- **Unlink** ends the sessions that identity started. It refuses to remove the
+  last identity that can sign in.
+- **Merge** moves everything from the proven identity's account to the session's
+  account. It refuses if both hold the same kind of identity, since choosing one
+  would silently unlink the other.
+- **Link and merge end every session** on the accounts involved, and refuse proofs
+  issued up to that second, because each would open the larger account. The
+  caller gets a replacement with the same end time, and must set its cookie.
+- **Ending an identity's sessions**, for example after a forum ban, also refuses
+  its proofs issued up to a given time. Take that time from the issuer's clock,
+  not this server's.
+- **`identity_events`** records each link, unlink and merge, never tokens. An ID
+  is erased from it at the first write 90 days after the identity was unlinked,
+  or sooner with `eraseUnlinked`. Triggers refuse every other change. Backups
+  keep an erased ID until they expire.
+
+Discord user IDs are private. No endpoint returns them, and none may start to.
+
+**After restoring a backup, empty `account_sessions` and `sessions` before you
+start the service.** The backup holds sessions that have since been signed out,
+unlinked or ended by a ban, and they would work again. `sessions` matters for a
+backup from before accounts, because the migration carries its rows over.
+Everyone must sign in again. Links and unlinks made since the backup are also
+lost.
+
+Schema changes are ordered steps in [`migrations.ts`](src/server/migrations.ts),
+applied in one transaction at startup and counted by `PRAGMA user_version`. An
+image refuses a database newer than it knows. The longest allowed sessions are
+fixed in the schema, so raising one in `auth.ts` needs a new step. The first account release leaves
+the old `sessions` table in place and empty: the image before it still runs after a
+rollback, but everyone must sign in again.
 
 ## Production image
 

@@ -2,9 +2,18 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { LoginClaims } from "#account/contract.ts";
 import type { z } from "zod";
+import type { IdentityKind } from "./identity.ts";
 
 export const LOGIN_TTL_SECONDS = 10 * 60;
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+/**
+ * How long a session lasts, by the identity that started it. A forum session is
+ * short because it must end after a forum ban even if the forum's notice is lost.
+ */
+export const SESSION_TTL_SECONDS = {
+  minecraft: 30 * 24 * 60 * 60,
+  discord: 30 * 24 * 60 * 60,
+  forum: 12 * 60 * 60,
+} as const satisfies Record<IdentityKind, number>;
 export const SESSION_COOKIE = "__Host-storm-account";
 export const SESSION_OPTIONS = {
   path: "/",

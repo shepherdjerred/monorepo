@@ -220,7 +220,7 @@ describe("Storm Account login", () => {
       playerId: PLAYER,
       playerName: null,
     });
-    clock += SESSION_TTL_SECONDS;
+    clock += SESSION_TTL_SECONDS.minecraft;
     expect(await rpc.session.query()).toBeNull();
   });
 
