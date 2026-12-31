@@ -90,6 +90,10 @@ still need to be connected before the transfer.
 
 ## Rehearse a TSMC history import
 
+Run `bun run --cwd packages/support migrate:tsmc inspect <environment> <server> <sqlite-file>`
+to read counts and the digest from a private SQLite snapshot. The `import` subcommand
+uses that reviewed digest, the scoped operator credential, and a private receipt file.
+
 The extended suite includes a TSMC migration rehearsal. It reads a synthetic SQLite fixture built from The Storm's existing schemas and imports one server's history into disposable PostgreSQL. The importer requires an exact environment and server grant plus the digest reviewed before writing. It preserves public history and staff notes with their original timestamps, stores triage and agent records in private evidence that follows case deletion, and creates zero outbound deliveries.
 
 The TSMC erasure rehearsal uses a separate grant for the same environment and server. It removes the player's imported cases and agent decisions that name the player as the subject or a reviewer. Other requesters' public history and unrelated decisions remain available.

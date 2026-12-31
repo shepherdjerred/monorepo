@@ -443,7 +443,7 @@ test("runs preview and reviewed import through the staged operator tool", async 
     cwd: packageRoot,
     env: { TSMC_SUPPORT_IMPORT_TOKEN: token },
   };
-  const command = [process.execPath, "src/tsmc-history-tool.ts"];
+  const command = [process.execPath, "run", "migrate:tsmc"];
   const invocation = [target.environment, target.server, file];
   const inspect = Bun.spawn([...command, "inspect", ...invocation], {
     ...setup,
