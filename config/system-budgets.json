@@ -769,7 +769,7 @@
         "versionedIds": 7,
         "workspaceDeps": 8
       },
-      "reason": "Scout redesign: the public pages are now React views on the shared design system, one module per page."
+      "reason": "Requirement: the approved homepage and sign-in screens of the Scout redesign. Existing module: the homepage's Astro marketing components (cards, previews, banner) did this job and are not reused, because they are the old look and cannot compose the React design-system panels and art; Panel, ArtStage, the rows and portraits come from design-system, and only page sections are new, one module each to stay under the file caps. Deleted in exchange: ConsumerExperiencePreviews.astro, WhatsNewBanner.astro and consumer-previews.ts."
     },
     "packages/scout-for-lol/packages/report": {
       "mode": "growing",
