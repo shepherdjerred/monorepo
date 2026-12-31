@@ -89,6 +89,17 @@ test("a forge is told only with someone who may be named", () => {
   });
 });
 
+test("the top tier has nothing better than it", () => {
+  const db = emptyDb((database) => {
+    const alice = addPlayer(database, 1, "Alice");
+    addForge(database, alice, 4, "2026-12-26T20:00:00.000Z");
+    addForge(database, alice, 5, "2026-12-27T20:00:00.000Z");
+  });
+  expect(forgeHighlight(db, NOW)?.highlight.text).toBe(
+    "On Dec 27. Tier V has been forged 1 time.",
+  );
+});
+
 test("the record is the furthest run, and another win is told apart", () => {
   const db = emptyDb((database) => {
     const alice = addPlayer(database, 1, "Alice");

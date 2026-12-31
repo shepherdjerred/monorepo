@@ -12,6 +12,7 @@ import type { HighlightSource } from "./candidate.ts";
 
 const DAYS = 30;
 const LOWEST_TIER_TOLD = 3;
+const TOP_TIER = 5;
 
 /** The highest Storm Shard tier forged lately, newest first. */
 export const forgeHighlight: HighlightSource = (db, now) => {
@@ -27,13 +28,16 @@ export const forgeHighlight: HighlightSource = (db, now) => {
     const times = forges.filter((other) => other.tier >= forge.tier).length;
     const day = toPacificDay(forge.at);
     const item = inWords(forge.material.toLowerCase()).toLowerCase();
+    const tier = formatTier(forge.tier).replace("tier", "Tier");
+    // Nothing is better than the top tier.
+    const told = forge.tier < TOP_TIER ? `${tier} or better` : tier;
     return {
       kind: "forge",
       day,
       highlight: {
         id: `forge ${forge.id}`,
         title: `${player.name} forged a ${formatTier(forge.tier)} ${item}`,
-        text: `On ${formatCalendarDayLabel(day)}. ${formatTier(forge.tier).replace("tier", "Tier")} or better has been forged ${formatCount(times, "time")}.`,
+        text: `On ${formatCalendarDayLabel(day)}. ${told} has been forged ${formatCount(times, "time")}.`,
         href: "/adventure#shards",
         action: "Storm Shards",
         player,
