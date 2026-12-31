@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { LlmCategorizerRun } from "@shepherdjerred/finance/enrichment/llm/categorizer.ts";
 import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
@@ -28,6 +29,8 @@ export type CreateHandlerOptions = {
   readonly clientRoot?: string;
   readonly walletFeedSecret?: string;
   readonly internalToken?: string;
+  /** Starts a model run for grooming; its metrics go to the given registry. */
+  readonly startModelRun?: (register: Registry) => Promise<LlmCategorizerRun>;
 };
 
 const SPA_ROUTES = new Set([
@@ -179,8 +182,11 @@ export function createHandler(
     },
   );
 
+  const { startModelRun } = options;
   registerInternalRoutes(app, {
     store,
+    startModelRun:
+      startModelRun === undefined ? undefined : () => startModelRun(register),
     connectorRegistry: options.connectorRegistry,
     internalToken,
     requestsTotal,
@@ -224,7 +230,8 @@ export function startServer(
   isReadyOrOptions?: (() => boolean) | CreateHandlerOptions,
 ) {
   const { handle } = createHandler(isReadyOrOptions);
-  const server = Bun.serve({ port, hostname, fetch: handle });
+  // A grooming batch waits on the model for minutes; the caller has a timeout.
+  const server = Bun.serve({ port, hostname, fetch: handle, idleTimeout: 0 });
   console.warn(`finance listening on :${String(server.port)}`);
   return server;
 }

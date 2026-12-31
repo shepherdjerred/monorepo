@@ -116,15 +116,23 @@ test("an activated finance chart renders web/Postgres/Ingress/Finances-Automatio
     },
   });
 
-  // Only finance-credentials Finances-Automation 1Password item renders
+  // The bank credentials and the model key come from separate vaults.
   const opItems = manifests.filter(
     (manifest) => manifest.kind === "OnePasswordItem",
   );
-  expect(opItems).toHaveLength(1);
-  expect(opItems[0]).toMatchObject({
-    metadata: { name: "finance-credentials" },
+  expect(opItems).toHaveLength(2);
+  expect(
+    opItems.find((item) => item.metadata?.name === "finance-credentials"),
+  ).toMatchObject({
     spec: {
       itemPath: expect.stringContaining("/items/Finances-Automation"),
     },
   });
+  expect(financeDeployment).toHaveProperty(
+    "spec.template.spec.containers.0.env",
+    expect.arrayContaining([
+      expect.objectContaining({ name: "LLM_GATEWAY_API_KEY" }),
+      expect.objectContaining({ name: "LLM_GATEWAY_URL" }),
+    ]),
+  );
 });

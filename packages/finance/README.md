@@ -84,6 +84,27 @@ toolkit finance account merge "<stray account>" "<real account>"
 
 Every correction is recorded in `audit_events`.
 
+## How transactions are groomed
+
+The daily Temporal run calls `POST /internal/enrichment/daily` until nothing is
+left. Each call (`src/server/grooming`) reads the whole review queue, decides
+what it can, asks the model about at most 25 rows and saves.
+
+1. Rules, then what a person filed for the same merchant before. Finance's own
+   approvals never count as history.
+2. Receipts and statements found in email. They add a note and items.
+3. The model, for everything else.
+
+- A decision is filed without review at 0.90 confidence or more. Below that the
+  best guess is shown with its reason in `externalRefs.grooming`.
+- A change between income, expense and transfer is only ever a suggestion.
+- The model is not asked again about a row until its receipt, notes, the hints
+  or the category list change.
+- A person's note, and a row reviewed while the model was answering, are kept.
+
+Hints are plain sentences for the model, or `pattern => Category` lines that act
+as rules. Emails are kept in `finance_email_refs`.
+
 ## How the model sorts transactions
 
 Rules and merchant history come first. `createLlmCategorizerRun`

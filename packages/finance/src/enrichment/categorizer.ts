@@ -64,6 +64,7 @@ export type CategorizationDecision = {
   readonly confidence: number;
   readonly status: EnrichmentDecisionStatus;
   readonly reasoning?: string;
+  readonly suggestedCategory?: string;
   readonly blockedByTransferGuard: readonly BlockedRuleRecord[];
 };
 
@@ -93,6 +94,31 @@ function buildCombinedRules(
         )
       : [];
   return [...explicitRules, ...hintRules];
+}
+
+/** A category of another type is a suggestion: only a person may accept it. */
+function blockedDecision(
+  env: TierEvalEnv,
+  blocked: BlockedRuleRecord,
+  proposal: {
+    readonly tier?: CategorizationTier;
+    readonly category: string;
+    readonly because: string;
+  },
+): CategorizationDecision {
+  return {
+    ...(proposal.tier === undefined ? {} : { tier: proposal.tier }),
+    tags: env.tx.existingTags ?? [],
+    confidence: 0,
+    status: "review",
+    suggestedCategory: proposal.category,
+    reasoning: `Looks like ${proposal.category}, which would change this from ${blocked.fromType} to ${blocked.toType}. ${proposal.because}`,
+    blockedByTransferGuard: [blocked],
+  };
+}
+
+function describePastMatches(count: number, source: "merchant" | "item") {
+  return `You filed this ${source} the same way ${String(count)} times.`;
 }
 
 function tryTier1Rules(env: TierEvalEnv): CategorizationDecision | null {
@@ -164,14 +190,11 @@ function tryTier2Memory(env: TierEvalEnv): CategorizationDecision | null {
     sourceRuleId: "tier2-historical-memory",
   });
   if (!guardCheck.allowed) {
-    return {
+    return blockedDecision(env, guardCheck.blocked, {
       tier: 2,
-      tags: tx.existingTags ?? [],
-      confidence: 0,
-      status: "review",
-      reasoning: "Historical memory proposal blocked by Transfer Guard",
-      blockedByTransferGuard: [guardCheck.blocked],
-    };
+      category: match.category,
+      because: describePastMatches(match.sampleCount, match.source),
+    });
   }
 
   return {
@@ -183,7 +206,7 @@ function tryTier2Memory(env: TierEvalEnv): CategorizationDecision | null {
     tags: tx.existingTags ?? [],
     confidence: match.confidence,
     status: match.confidence >= threshold ? "auto_approved" : "review",
-    reasoning: `Historical ${match.source} memory (${String(match.sampleCount)} approved matches)`,
+    reasoning: describePastMatches(match.sampleCount, match.source),
     blockedByTransferGuard: [],
   };
 }
@@ -193,6 +216,14 @@ function tryVendorDefault(env: TierEvalEnv): CategorizationDecision | null {
   if (vendorContext?.vendorCategory === undefined) {
     return null;
   }
+  // A receipt parser may name a category this ledger does not have.
+  const { byNameLower } = lookup;
+  if (
+    byNameLower.size > 0 &&
+    !byNameLower.has(vendorContext.vendorCategory.toLowerCase())
+  ) {
+    return null;
+  }
   const guardCheck = checkProposedCategoryGuard({
     currentType,
     proposedCategory: vendorContext.vendorCategory,
@@ -200,12 +231,10 @@ function tryVendorDefault(env: TierEvalEnv): CategorizationDecision | null {
     sourceRuleId: `vendor-default:${vendorContext.vendor ?? "unknown"}`,
   });
   if (!guardCheck.allowed) {
-    return {
-      tags: tx.existingTags ?? [],
-      confidence: 0,
-      status: "review",
-      blockedByTransferGuard: [guardCheck.blocked],
-    };
+    return blockedDecision(env, guardCheck.blocked, {
+      category: vendorContext.vendorCategory,
+      because: "A receipt or statement matches it.",
+    });
   }
   return {
     category: vendorContext.vendorCategory,
@@ -215,6 +244,7 @@ function tryVendorDefault(env: TierEvalEnv): CategorizationDecision | null {
     tags: tx.existingTags ?? [],
     confidence: 0.95,
     status: 0.95 >= threshold ? "auto_approved" : "review",
+    reasoning: "A receipt or statement matches it.",
     blockedByTransferGuard: [],
   };
 }
@@ -261,14 +291,11 @@ async function tryTier3Llm(
   });
   const tags = tx.existingTags ?? [];
   if (!guardCheck.allowed) {
-    return {
+    return blockedDecision(env, guardCheck.blocked, {
       tier: 3,
-      tags,
-      confidence: 0,
-      status: "review",
-      reasoning: `LLM proposal blocked by Transfer Guard: ${llmOutput.reasoning}`,
-      blockedByTransferGuard: [guardCheck.blocked],
-    };
+      category: llmOutput.category,
+      because: llmOutput.reasoning,
+    });
   }
 
   const clamped = Math.max(0, Math.min(1, llmOutput.confidence));
@@ -304,11 +331,15 @@ export async function categorizeTransaction(
     ...(vendorContext === undefined ? {} : { vendorContext }),
   };
 
+  const settled = tryTier1Rules(env);
+  if (settled !== null) return settled;
+  // Mixed history settles nothing on its own, so the model gets a look first.
+  const remembered = tryTier2Memory(env);
+  if (remembered?.status === "auto_approved") return remembered;
   return (
-    tryTier1Rules(env) ??
-    tryTier2Memory(env) ??
     tryVendorDefault(env) ??
-    (await tryTier3Llm(env)) ?? {
+    (await tryTier3Llm(env)) ??
+    remembered ?? {
       tags: tx.existingTags ?? [],
       confidence: 0,
       status: "review",

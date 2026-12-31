@@ -220,6 +220,7 @@ export function createLlmGatewayDeployment(
                 blackboxExporterPeer(),
                 nsPeer("agents"),
                 nsPeer("alert-dashboard"),
+                nsPeer("finance"),
                 nsPeer("storm-brain"),
                 nsPeer("tasknotes"),
                 nsPeer("media"),

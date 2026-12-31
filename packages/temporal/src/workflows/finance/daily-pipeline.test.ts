@@ -90,7 +90,11 @@ const SAMPLE_ENRICHMENT: RunDailyEnrichmentResult = {
   tier1Categorized: 5,
   tier2Categorized: 1,
   tier3Categorized: 1,
+  autoApproved: 6,
+  awaitingReview: 1,
   uncategorizedRemaining: 0,
+  remaining: 0,
+  model: { configured: true, calls: 1, costUsd: 0.01, failures: {} },
 };
 
 const SAMPLE_HEALTH: VerifyAdapterHealthResult = {

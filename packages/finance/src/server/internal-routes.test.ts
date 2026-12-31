@@ -3,7 +3,9 @@ import { ConnectorAuthError } from "@shepherdjerred/finance/connectors/ports/typ
 import { createHandler } from "@shepherdjerred/finance/server.ts";
 import { describe, expect, test } from "vitest";
 import type { MonarchImportSummary } from "./prisma-store-types.ts";
+import { PrismaFinanceStore } from "./prisma-store.ts";
 import { createDemoFinanceStore, type FinanceStore } from "./store.ts";
+import { createFakeFinancePrisma } from "./testing/fake-prisma.ts";
 
 const SAMPLE_TRANSACTIONS_CSV = [
   "Date,Merchant,Category,Account,Original Statement,Notes,Amount,Tags,Owner,Reviewed,Reviewed At,Reviewed By,Pending,Id",
@@ -19,7 +21,10 @@ const SAMPLE_BALANCES_CSV = [
 
 describe("finance internal Temporal endpoints", () => {
   test("enforces 401 bearer auth on all /internal/* endpoints when internalToken is configured", async () => {
-    const { handle } = createHandler({ internalToken: "secret-internal-tok" });
+    const { handle } = createHandler({
+      internalToken: "secret-internal-tok",
+      store: new PrismaFinanceStore(createFakeFinancePrisma().prisma),
+    });
 
     const endpoints: { method: string; path: string; body?: string }[] = [
       { method: "POST", path: "/internal/connectors/sync", body: "{}" },
@@ -225,8 +230,10 @@ describe("finance internal connector sync endpoint", () => {
 
 describe("finance internal mailbox, enrichment, and health endpoints", () => {
   test("POST /internal/mailbox/ingest advances GET /internal/mailbox/cursor, preserves excerptText, and POST /internal/enrichment/daily durably mutates the store", async () => {
-    const store = createDemoFinanceStore();
-    // Seed a Costco review transaction via WalletFeed that matches the receipt excerpt
+    const fake = createFakeFinancePrisma();
+    const store = new PrismaFinanceStore(fake.prisma, {
+      clock: () => new Date("2026-12-27T12:00:00.000Z"),
+    });
     const seeded = await store.ingestWalletFeed({
       id: "costco-enrich-1",
       merchant: "COSTCO WHSE #001",
@@ -234,6 +241,16 @@ describe("finance internal mailbox, enrichment, and health endpoints", () => {
       category: "Uncategorized",
       occurredAt: "2026-12-26T10:00:00.000Z",
     });
+
+    // A wallet account seen for the first time is held until it is placed.
+    const [held] = fake.state.accounts.values();
+    if (held === undefined) throw new Error("Expected the wallet account");
+    await store.accountAdmin.setStatus({
+      id: held.id,
+      status: "active",
+      reason: "Mine",
+    });
+    await store.saveHints("Costco => Groceries");
 
     const { handle } = createHandler({ store, internalToken: "tok-enrich" });
 
@@ -345,7 +362,11 @@ describe("finance internal mailbox, enrichment, and health endpoints", () => {
 
     expect(enrichRes.status).toBe(200);
     expect(await enrichRes.json()).toMatchObject({
-      transactionsProcessed: 5,
+      transactionsProcessed: 1,
+      autoApproved: 1,
+      awaitingReview: 0,
+      remaining: 0,
+      model: { configured: false, calls: 0 },
       tier1Categorized: expect.any(Number),
       tier2Categorized: expect.any(Number),
       tier3Categorized: expect.any(Number),

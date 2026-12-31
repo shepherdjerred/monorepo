@@ -286,35 +286,6 @@ describe("mailbox, enrichment, and adapter health activities", () => {
     ]);
   });
 
-  test("runDailyEnrichment triggers enrichment and returns Tier 1-3 counts", async () => {
-    const fetchImpl = staticJsonFetch({
-      enrichedAt: "2026-12-26T13:35:00.000Z",
-      transactionsProcessed: 25,
-      tier1Categorized: 18,
-      tier2Categorized: 5,
-      tier3Categorized: 2,
-      uncategorizedRemaining: 0,
-    });
-
-    const result = await runDailyEnrichment(
-      {
-        sinceIso: "2026-12-26T13:30:00.000Z",
-        connectorSyncRunId: "sync-1",
-        mailboxCursor: 42,
-      },
-      { fetchImpl },
-    );
-
-    expect(result).toEqual({
-      enrichedAt: "2026-12-26T13:35:00.000Z",
-      transactionsProcessed: 25,
-      tier1Categorized: 18,
-      tier2Categorized: 5,
-      tier3Categorized: 2,
-      uncategorizedRemaining: 0,
-    });
-  });
-
   test("verifyAdapterHealth names each source that is not connected", async () => {
     const lastSuccessAt = "2026-12-26T13:30:00.000Z";
     const result = await verifyAdapterHealth({
@@ -346,5 +317,61 @@ describe("mailbox, enrichment, and adapter health activities", () => {
         "- Example Brokerage: `needs_login` — Reconnect it",
       ].join("\n"),
     );
+  });
+});
+
+function enrichmentBatch(
+  remaining: number,
+  failures: Record<string, number> = {},
+): Response {
+  return Response.json({
+    enrichedAt: "2026-12-26T13:35:00.000Z",
+    transactionsProcessed: 25,
+    tier1Categorized: 1,
+    tier2Categorized: 2,
+    tier3Categorized: 3,
+    autoApproved: 4,
+    awaitingReview: 21,
+    uncategorizedRemaining: 0,
+    remaining,
+    model: { configured: true, calls: 5, costUsd: 0.25, failures },
+  });
+}
+
+describe("runDailyEnrichment", () => {
+  test("runs batches until none is left and adds them up", async () => {
+    const replies = [enrichmentBatch(10), enrichmentBatch(0)];
+    const result = await runDailyEnrichment(
+      {},
+      {
+        fetchImpl: () =>
+          Promise.resolve(replies.shift() ?? new Response("", { status: 500 })),
+      },
+    );
+    expect(replies).toHaveLength(0);
+    expect(result).toMatchObject({
+      transactionsProcessed: 25,
+      tier3Categorized: 6,
+      autoApproved: 8,
+      remaining: 0,
+      model: { calls: 10, costUsd: 0.5 },
+    });
+  });
+
+  test("stops when the model fails", async () => {
+    const replies = [
+      enrichmentBatch(10, { budget_exceeded: 2 }),
+      enrichmentBatch(0),
+    ];
+    const result = await runDailyEnrichment(
+      {},
+      {
+        fetchImpl: () =>
+          Promise.resolve(replies.shift() ?? new Response("", { status: 500 })),
+      },
+    );
+    expect(replies).toHaveLength(1);
+    expect(result.remaining).toBe(10);
+    expect(result.model.failures).toEqual({ budget_exceeded: 2 });
   });
 });

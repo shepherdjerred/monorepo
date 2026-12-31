@@ -1,12 +1,13 @@
 import { PrismaClient } from "#generated/prisma/client.ts";
 import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
-import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
 import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
 import {
   type AccountAdmin,
   createAccountAdmin,
 } from "./ledger/accounts-admin.ts";
+import { createGroomingStore } from "./grooming/store.ts";
+import type { GroomingStore } from "./grooming/types.ts";
 import { recordFailure, type SourceFailure } from "./ledger/connections.ts";
 import { ledgerDay } from "./ledger/date.ts";
 import { SOURCE_IDS, type SourceId } from "./ledger/source-health.ts";
@@ -38,7 +39,6 @@ import {
 import { ingestWalletFeedTx, updateWalletFeedTx } from "./ledger/walletfeed.ts";
 import { queryRecurring } from "./ledger/recurring.ts";
 import {
-  applyEnrichmentProposalsOp,
   getMailboxCursorOp,
   ingestConnectorSyncResultOp,
   setMailboxCursorOp,
@@ -88,6 +88,7 @@ export class PrismaFinanceStore implements FinanceStore {
   private readonly clock: () => Date;
   private readonly sources: readonly SourceId[];
   readonly accountAdmin: AccountAdmin;
+  readonly grooming: GroomingStore;
 
   constructor(
     prisma: FinancePrismaClient,
@@ -101,6 +102,14 @@ export class PrismaFinanceStore implements FinanceStore {
     this.clock = options?.clock ?? (() => new Date());
     this.sources = options?.sources ?? SOURCE_IDS;
     this.accountAdmin = createAccountAdmin(prisma, this.clock);
+    this.grooming = createGroomingStore({
+      prisma,
+      clock: this.clock,
+      readHints: async () => {
+        const { hintsText } = await this.listRules();
+        return hintsText;
+      },
+    });
   }
 
   /** Months, budgets and due dates follow the ledger's calendar day. */
@@ -358,12 +367,6 @@ export class PrismaFinanceStore implements FinanceStore {
       result,
       this.clock(),
     );
-  }
-
-  async applyEnrichmentProposals(
-    proposals: readonly EnrichmentProposal[],
-  ): Promise<{ readonly appliedCount: number }> {
-    return applyEnrichmentProposalsOp(this.prisma, this.clock(), proposals);
   }
 
   async getMailboxCursor(): Promise<number> {

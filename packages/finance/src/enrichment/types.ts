@@ -86,10 +86,15 @@ export type EnrichmentProposal = {
   readonly confidence: number;
   readonly status: EnrichmentDecisionStatus;
   readonly tier?: CategorizationTier;
+  /** What a receipt or statement says; empty without one. */
   readonly note: string;
+  /** Why this category, or why a person has to decide. */
+  readonly reason: string;
   readonly proposedMerchant?: string;
   readonly proposedCategory?: string;
   readonly proposedCategoryId?: string;
+  /** Fits, but would change the type of the money, so it is not applied. */
+  readonly suggestedCategory?: string;
   readonly tags?: readonly string[];
   readonly splits?: readonly EnrichmentSplitProposal[];
   readonly emailRefIds: readonly string[];

@@ -1,0 +1,234 @@
+/** What grooming reads from the ledger, and the emails it keeps. */
+
+import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
+import type {
+  CategorizationRuleDef,
+  RuleMatchField,
+  RuleMatchOperator,
+} from "@shepherdjerred/finance/engine/hints-parser.ts";
+import type {
+  CategoryOption,
+  EnrichmentEmailInput,
+  EnrichmentTransactionInput,
+  HistoricalTransactionRecord,
+} from "@shepherdjerred/finance/enrichment/types.ts";
+import {
+  asJsonRecord,
+  readStringField,
+} from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
+import type {
+  FinancePrismaClient,
+  PrismaRuleWithCategory,
+  PrismaTransactionWithRelations,
+} from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { z } from "zod";
+import { AUTO_REVIEWER, applyProposals, readGroomingRecord } from "./apply.ts";
+import type { GroomingInput, GroomingStore } from "./types.ts";
+
+export const UNCATEGORIZED = "Uncategorized";
+
+/** Receipts arrive around the purchase; statements within a month or two. */
+const EMAIL_WINDOW_DAYS = 200;
+
+const MatchFieldSchema: z.ZodType<RuleMatchField> = z.enum([
+  "merchant",
+  "original_statement",
+  "notes",
+  "account",
+  "amount",
+]);
+const MatchOperatorSchema: z.ZodType<RuleMatchOperator> = z.enum([
+  "equals",
+  "contains",
+  "regex",
+  "starts_with",
+  "range",
+]);
+
+function toQueueRow(
+  row: PrismaTransactionWithRelations,
+): EnrichmentTransactionInput {
+  const category = row.category?.name ?? null;
+  // "Uncategorized" says nothing about the money, so it fixes no type.
+  const known = category !== null && category !== UNCATEGORIZED;
+  return {
+    id: row.id,
+    date: row.date.toISOString().slice(0, 10),
+    amountCents: row.amountCents,
+    merchant: row.merchantName,
+    accountName: row.account?.name ?? row.accountId,
+    originalStatement: row.originalStatement,
+    notes: row.notes,
+    isSplit: row.isSplitParent,
+    status: "review",
+    ...(known
+      ? {
+          category,
+          categoryId: row.categoryId,
+          categoryType: row.category?.type ?? null,
+        }
+      : {}),
+  };
+}
+
+/** Only a person's decisions teach; learning from our own would compound. */
+function toHistory(
+  rows: readonly PrismaTransactionWithRelations[],
+): HistoricalTransactionRecord[] {
+  return rows.flatMap((row) => {
+    const category = row.category?.name;
+    const taught =
+      row.reviewedBy !== null &&
+      row.reviewedBy !== AUTO_REVIEWER &&
+      !row.isSplitParent;
+    return category === undefined || category === UNCATEGORIZED || !taught
+      ? []
+      : [
+          {
+            merchant: row.merchantName,
+            category,
+            ...(row.categoryId === null ? {} : { categoryId: row.categoryId }),
+            approved: true,
+          },
+        ];
+  });
+}
+
+/** Imported history has a few names twice, e.g. "Shopping" and "shopping". */
+function uniqueCategories(categories: readonly CategoryOption[]) {
+  const byKey = new Map<string, CategoryOption>();
+  for (const category of categories) {
+    const key = category.name.toLowerCase();
+    const kept = byKey.get(key);
+    if (kept === undefined || category.name < kept.name) {
+      byKey.set(key, category);
+    }
+  }
+  return [...byKey.values()].toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+function toRule(row: PrismaRuleWithCategory): CategorizationRuleDef {
+  return {
+    id: row.id,
+    name: row.name,
+    priority: row.priority,
+    isEnabled: row.isEnabled,
+    matchField: MatchFieldSchema.parse(row.matchField),
+    matchOperator: MatchOperatorSchema.parse(row.matchOperator),
+    matchPattern: row.matchPattern,
+    minAmountCents: row.minAmountCents,
+    maxAmountCents: row.maxAmountCents,
+    targetCategoryId: row.targetCategoryId,
+    targetMerchantName: row.targetMerchantName,
+    addTags: row.addTags,
+    setNeedsReview: row.setNeedsReview,
+  };
+}
+
+async function readEmails(
+  prisma: FinancePrismaClient,
+  now: Date,
+): Promise<EnrichmentEmailInput[]> {
+  const rows = await prisma.financeEmailRef.findMany({
+    where: {
+      receivedAt: {
+        gte: new Date(now.getTime() - EMAIL_WINDOW_DAYS * 86_400_000),
+      },
+    },
+    orderBy: { receivedAt: "asc" },
+  });
+  return rows.map((row) => {
+    const data = asJsonRecord(row.extractedData);
+    const rawBody = readStringField(data, "rawBody", "");
+    return {
+      id: row.messageId,
+      subject: row.subject,
+      fromAddress: row.fromAddress,
+      receivedAt: row.receivedAt,
+      excerptText: readStringField(data, "excerptText", ""),
+      ...(rawBody === "" ? {} : { rawBody }),
+    };
+  });
+}
+
+async function readInput(
+  prisma: FinancePrismaClient,
+  now: Date,
+  readHints: () => Promise<string>,
+): Promise<GroomingInput> {
+  const [queue, reviewed, categories, rules, hintsText, emails] =
+    await Promise.all([
+      prisma.transaction.findMany({
+        where: {
+          isHidden: false,
+          parentTransactionId: null,
+          needsReview: true,
+          account: { status: { not: "excluded" } },
+        },
+        include: { account: true, category: true },
+        orderBy: { date: "desc" },
+      }),
+      prisma.transaction.findMany({
+        where: {
+          isHidden: false,
+          parentTransactionId: null,
+          needsReview: false,
+        },
+        include: { category: true },
+      }),
+      prisma.category.findMany({ where: { isHidden: false } }),
+      prisma.categorizationRule.findMany({ orderBy: { priority: "asc" } }),
+      readHints(),
+      readEmails(prisma, now),
+    ]);
+
+  const answered = new Map<string, string>();
+  for (const row of queue) {
+    const asked = readGroomingRecord(row.externalRefs)?.fingerprint;
+    if (asked !== undefined && asked !== null) answered.set(row.id, asked);
+  }
+  return {
+    transactions: queue
+      .map((row) => toQueueRow(row))
+      .toSorted((a, b) => a.merchant.localeCompare(b.merchant)),
+    answered,
+    history: toHistory(reviewed),
+    categories: uniqueCategories(
+      categories
+        .filter((category) => category.name !== UNCATEGORIZED)
+        .map(({ id, name }) => ({ id, name, type: categoryTypeForName(name) })),
+    ),
+    rules: rules.map((row) => toRule(row)),
+    hintsText,
+    emails,
+  };
+}
+
+export function createGroomingStore(options: {
+  readonly prisma: FinancePrismaClient;
+  readonly clock: () => Date;
+  readonly readHints: () => Promise<string>;
+}): GroomingStore {
+  const { prisma, clock, readHints } = options;
+  return {
+    readInput: () => readInput(prisma, clock(), readHints),
+    apply: (proposals) => applyProposals(prisma, clock(), proposals),
+    async saveEmails(emails) {
+      const saved = await prisma.financeEmailRef.createMany({
+        data: emails.map((email) => ({
+          messageId: email.id,
+          fromAddress: email.fromAddress,
+          subject: email.subject,
+          receivedAt: new Date(email.receivedAt),
+          kind: "email",
+          extractedData: {
+            excerptText: email.excerptText,
+            ...(email.rawBody === undefined ? {} : { rawBody: email.rawBody }),
+          },
+        })),
+        skipDuplicates: true,
+      });
+      return saved.count;
+    },
+  };
+}

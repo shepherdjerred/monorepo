@@ -206,7 +206,7 @@ describe("ingestion", () => {
     await sync("simplefin", [item({ externalId: "s1" })]);
     const [before] = rows.values();
     if (before === undefined) throw new Error("Expected a row");
-    await store.applyEnrichmentProposals([
+    await store.grooming.apply([
       {
         transactionId: before.id,
         vendor: "amazon",
@@ -214,6 +214,7 @@ describe("ingestion", () => {
         confidence: 0.99,
         status: "auto_approved",
         note: "",
+        reason: "",
         proposedCategory: "Shopping",
         emailRefIds: [],
       },

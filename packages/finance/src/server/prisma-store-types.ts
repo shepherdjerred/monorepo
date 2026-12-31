@@ -1,3 +1,4 @@
+import type { EmailRefDelegate } from "./grooming/types.ts";
 import type { SyncConnectionDelegate } from "./ledger/connection-types.ts";
 import type {
   Account as PrismaAccount,
@@ -319,6 +320,7 @@ export type FinancePrismaTx = {
     }) => Promise<PrismaRuleWithCategory>;
   };
   readonly syncConnection: SyncConnectionDelegate;
+  readonly financeEmailRef: EmailRefDelegate;
   readonly auditEvent: {
     readonly create: (args: {
       readonly data: {
