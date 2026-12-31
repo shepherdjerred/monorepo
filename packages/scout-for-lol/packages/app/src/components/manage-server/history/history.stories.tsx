@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { HistoryView } from "#src/components/manage-server/history-view.tsx";
+import { HistoryView } from "#src/components/manage-server/history/history-view.tsx";
 import {
   MANAGE_GUILD_ID,
   manageWorld,

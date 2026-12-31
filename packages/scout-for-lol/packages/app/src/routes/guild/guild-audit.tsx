@@ -5,7 +5,7 @@ import {
   FriendlyPageLoading,
   FriendlyPageUnavailable,
 } from "#src/components/friendly-page.tsx";
-import { HistoryView } from "#src/components/manage-server/history-view.tsx";
+import { HistoryView } from "#src/components/manage-server/history/history-view.tsx";
 import { useDiscordNames } from "#src/hooks/use-discord-names.ts";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import { useViewerDiscordId } from "#src/hooks/use-viewer-discord-id.ts";
