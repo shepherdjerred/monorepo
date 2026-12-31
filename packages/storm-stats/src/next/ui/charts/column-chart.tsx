@@ -129,7 +129,13 @@ export function ColumnChart({
     return `${name} ${total(index, direction)}${list}`;
   };
   const describe = (index: number) => {
-    if (!stacked) return `${period(index)}: ${total(index, "up")}`;
+    if (!stacked) {
+      const direction = series[0]?.direction ?? "up";
+      // "Spent 25", not a bare number that reads as earned.
+      const named = mirrored && columns[index]?.missing !== true;
+      const name = named ? `${sides[direction]} ` : "";
+      return `${period(index)}: ${name}${total(index, direction)}`;
+    }
     if (columns[index]?.missing === true) return `${period(index)}: No data`;
     return `${period(index)}: ${directions.map((direction) => side(index, direction)).join(". ")}`;
   };
