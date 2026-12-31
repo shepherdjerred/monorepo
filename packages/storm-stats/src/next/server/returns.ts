@@ -1,10 +1,8 @@
 /** Reading a join week's return numbers. */
 import type { RetentionCohortRow } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type { ReturnRate } from "@shepherdjerred/storm-stats/shared/explore.ts";
-import {
-  formatInt,
-  formatPercent,
-} from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { percentText } from "./numbers.ts";
 
 export const RETURN_WEEKS = [1, 2, 4] as const;
 
@@ -29,12 +27,12 @@ export function weekReturn(
   if (row.newPlayers === 0) return "—";
   const start = plusDays(row.cohortWeek, 7 * week);
   if (today < start) return "Too soon";
-  const percent = formatPercent(row[PERCENTS[week]]);
+  const percent = percentText(row[PERCENTS[week]]);
   return today <= plusDays(start, 6) ? `${percent} so far` : percent;
 }
 
 export function rateText(rate: ReturnRate): string {
-  if (rate.percent !== null) return formatPercent(rate.percent);
+  if (rate.percent !== null) return percentText(rate.percent);
   return rate.pending > 0 ? "Too soon" : "No data";
 }
 

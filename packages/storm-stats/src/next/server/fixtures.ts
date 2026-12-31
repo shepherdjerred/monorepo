@@ -100,22 +100,22 @@ export const EXPLORE: ServerExploreResponse = {
     through: AT,
     actions: [
       {
-        feature: "quest",
-        action: "complete",
+        feature: "quests",
+        action: "completed",
         users: 31,
         events: 204,
         repeatUsers: 19,
       },
       {
-        feature: "shop",
-        action: "trade",
+        feature: "shops",
+        action: "bought",
         users: 27,
         events: 388,
         repeatUsers: 21,
       },
       {
-        feature: "stargate",
-        action: "travel",
+        feature: "survival",
+        action: "warp_used",
         users: 18,
         events: 97,
         repeatUsers: 9,

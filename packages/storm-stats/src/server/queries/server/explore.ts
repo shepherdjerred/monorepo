@@ -11,18 +11,22 @@ import {
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { activityPeriods } from "@shepherdjerred/storm-stats/server/explore/activity-summary.ts";
 import { queryExplore } from "@shepherdjerred/storm-stats/server/explore/explore.ts";
-import {
-  listPlayers,
-  type ExplorerPlayer,
-} from "@shepherdjerred/storm-stats/server/explore/explore-activity.ts";
+import { listPlayers } from "@shepherdjerred/storm-stats/server/explore/explore-activity.ts";
 import {
   community,
   joinSources,
 } from "@shepherdjerred/storm-stats/server/explore/explore-community.ts";
 import { engagement } from "@shepherdjerred/storm-stats/server/explore/explore-engagement.ts";
 import { matchesReturn } from "@shepherdjerred/storm-stats/server/explore/explore-retention.ts";
-import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
+import {
+  countedPlayers,
+  topPlayers,
+} from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { RECORDS_BEGAN_DAY } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
+import {
+  MIN_PEOPLE_FOR_PLACES,
+  shownPlaces,
+} from "@shepherdjerred/storm-stats/shared/next/shown-places.ts";
 import { msToHours } from "@shepherdjerred/storm-stats/server/time.ts";
 
 type Periods = ReturnType<typeof activityPeriods>;
@@ -76,40 +80,58 @@ function playerList(
   };
 }
 
-/** Active hours by world and by game mode over the chosen days. */
-function playtime(
+type PlaceRow = {
+  uuid: string;
+  world: string;
+  mode: string;
+  active: number;
+};
+
+/**
+ * Everyone's active time over the chosen dates. No filter or chosen day narrows
+ * this: a narrow one could leave a single named player.
+ */
+function placeRows(
   db: Database,
-  players: Iterable<ExplorerPlayer>,
   { from, to }: { readonly from: string; readonly to: string },
-): ServerExploreResponse["playtime"] {
-  const chosen = new Set([...players].map((player) => player.uuid));
-  const rows = db
-    .query<
-      { player_uuid: string; world: string; mode: string; active: number },
-      [string, string]
-    >(
-      `SELECT player_uuid, world, mode, SUM(active_ms) AS active
+): PlaceRow[] {
+  const found = db
+    .query<PlaceRow, [string, string]>(
+      `SELECT player_uuid AS uuid, world, mode, SUM(active_ms) AS active
        FROM session_intervals WHERE pacific_day BETWEEN ? AND ?
        GROUP BY player_uuid, world, mode`,
     )
-    .all(from, to)
-    .filter((row) => chosen.has(row.player_uuid));
-  const sum = <Key extends string>(
-    key: (row: (typeof rows)[number]) => Key,
-  ) => {
-    const totals = new Map<Key, number>();
-    for (const row of rows)
-      totals.set(key(row), (totals.get(key(row)) ?? 0) + row.active);
-    return [...totals].filter(([, ms]) => ms > 0).sort(([, a], [, b]) => b - a);
-  };
+    .all(from, to);
+  return countedPlayers(found).filter((row) => row.active > 0);
+}
+
+/** The places shown by the rule Worlds follows too, in hours. */
+function placeHours<Key extends string>(
+  rows: readonly PlaceRow[],
+  key: (row: PlaceRow) => Key,
+): { key: Key; hours: number }[] {
+  return shownPlaces(rows, key).map(({ key: name, active }) => ({
+    key: name,
+    hours: msToHours(active),
+  }));
+}
+
+/** Active hours by world and by game mode. */
+function playtime(
+  rows: readonly PlaceRow[],
+): ServerExploreResponse["playtime"] {
+  const world = (row: PlaceRow) => WorldBucketSchema.parse(row.world);
+  const mode = (row: PlaceRow) => GameModeSchema.parse(row.mode);
+  const worlds = placeHours(rows, world);
+  const modes = placeHours(rows, mode);
+  // A mode is mostly one set of worlds, so it could give away a world that was
+  // left out. Modes are sent only when nothing at all is left out.
+  const whole =
+    worlds.length === new Set(rows.map((row) => world(row))).size &&
+    modes.length === new Set(rows.map((row) => mode(row))).size;
   return {
-    worlds: sum((row) => WorldBucketSchema.parse(row.world)).map(
-      ([world, ms]) => ({ world, hours: msToHours(ms) }),
-    ),
-    modes: sum((row) => GameModeSchema.parse(row.mode)).map(([mode, ms]) => ({
-      mode,
-      hours: msToHours(ms),
-    })),
+    worlds: worlds.map(({ key, hours }) => ({ world: key, hours })),
+    modes: whole ? modes.map(({ key, hours }) => ({ mode: key, hours })) : [],
   };
 }
 
@@ -137,6 +159,15 @@ export function loadServerExplore(
   const comparable = range.previousFrom >= recordsSince;
   const report = queryExplore(db, query, at);
   const social = query.section === "community";
+  const places = placeRows(db, range);
+  const enoughPlayed =
+    new Set(places.map((row) => row.uuid)).size >= MIN_PEOPLE_FOR_PLACES;
+  // Feature use says where people went too. Only Community shows it, and that
+  // report refuses every filter.
+  const features =
+    social && enoughPlayed
+      ? report.features
+      : { ...report.features, actions: [] };
   return {
     today: limits.today,
     recordsSince,
@@ -153,10 +184,10 @@ export function loadServerExplore(
     rates: report.rates,
     previousRates: comparable ? report.previousRates : null,
     comparisons: report.comparisons,
-    features: report.features,
+    features,
     community: social ? community(db, buckets.current.keys(), range, at) : null,
     joins: social ? joinTotals(joinSources(db, range.from, range.to)) : null,
-    playtime: playtime(db, buckets.current.keys(), range),
+    playtime: playtime(places),
     players: social ? { total: 0, rows: [] } : playerList(db, query, periods),
   };
 }

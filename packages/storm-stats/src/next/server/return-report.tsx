@@ -23,6 +23,7 @@ import { downloadCsv } from "./csv.ts";
 import { CLEARED, Filters } from "./filters.tsx";
 import { HORIZON_LABELS, MILESTONE_LABELS } from "./labels.ts";
 import { PlayerList } from "./players.tsx";
+import { percentText } from "./numbers.ts";
 import { rateCounts, rateText } from "./returns.ts";
 
 const RESULTS = [
@@ -57,29 +58,31 @@ function cohortCsv({ cohorts }: ServerExploreResponse) {
 function Windows({ data }: { readonly data: ServerExploreResponse }) {
   const { href } = useServerAddress();
   return (
-    <StatTiles
-      items={HORIZONS.map((key) => {
-        const rate = data.rates[key];
-        const before = data.previousRates?.[key];
-        const counts = rateCounts(rate);
-        return {
-          key,
-          value: rateText(rate),
-          label: `${HORIZON_LABELS[key]}${counts === "" ? "" : ` · ${counts}`}`,
-          ...(before === undefined
-            ? {}
-            : { note: `${rateText(before)} before` }),
-          ...(rate.eligible === 0
-            ? {}
-            : {
-                href: href(
-                  { cohort: undefined, horizon: key, result: "eligible" },
-                  "coming-back",
-                ),
-              }),
-        };
-      })}
-    />
+    <div className="serverRates">
+      <StatTiles
+        items={HORIZONS.map((key) => {
+          const rate = data.rates[key];
+          const earlier = data.previousRates?.[key].percent ?? null;
+          const counts = rateCounts(rate);
+          return {
+            key,
+            value: rateText(rate),
+            label: `${HORIZON_LABELS[key]}${counts === "" ? "" : ` · ${counts}`}`,
+            ...(earlier === null
+              ? {}
+              : { note: `${percentText(earlier)} before` }),
+            ...(rate.eligible === 0
+              ? {}
+              : {
+                  href: href(
+                    { cohort: undefined, horizon: key, result: "eligible" },
+                    "coming-back",
+                  ),
+                }),
+          };
+        })}
+      />
+    </div>
   );
 }
 

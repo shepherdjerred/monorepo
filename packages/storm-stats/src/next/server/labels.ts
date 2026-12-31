@@ -37,3 +37,47 @@ export const MILESTONE_LABELS: Readonly<Record<Milestone, string>> = {
   town: "In a town",
   quest: "Finished a quest",
 };
+
+/** Every feature and action in the ingest contract, in plain words. */
+const FEATURE_LABELS: ReadonlyMap<string, string> = new Map([
+  ["onboarding/guide_opened", "Guides opened"],
+  ["survival/home_set", "Homes set"],
+  ["survival/home_used", "Trips home"],
+  ["survival/warp_used", "Warps"],
+  ["survival/random_teleport", "Random teleports"],
+  ["economy/balance_viewed", "Balance checks"],
+  ["economy/money_transferred", "Payments to players"],
+  ["shops/opened", "Shops opened"],
+  ["shops/bought", "Shop purchases"],
+  ["shops/sold", "Shop sales"],
+  ["towns/viewed", "Town pages viewed"],
+  ["towns/created", "Towns founded"],
+  ["towns/joined", "Towns joined"],
+  ["towns/land_claimed", "Land claimed"],
+  ["quests/journal_opened", "Quest journal opened"],
+  ["quests/started", "Quests started"],
+  ["quests/completed", "Quests finished"],
+  ["spells/cast", "Spells cast"],
+  ["arena/joined", "Colosseum joins"],
+  ["arena/match_started", "Colosseum runs started"],
+  ["arena/match_completed", "Colosseum runs finished"],
+  ["arena/left", "Colosseum runs left"],
+  ["search_and_destroy/joined", "Search and Destroy joins"],
+  ["search_and_destroy/match_started", "Search and Destroy matches started"],
+  ["search_and_destroy/match_completed", "Search and Destroy matches finished"],
+  ["search_and_destroy/left", "Search and Destroy matches left"],
+  ["seasonal/overview_opened", "Seasons overview opened"],
+  ["seasonal/doors_opened", "Advent doors opened"],
+  ["seasonal/top_opened", "Season standings opened"],
+  ["voice/connected", "Voice chat connections"],
+  ["voice/spoke", "Voice chat talking"],
+  ["voice/group_created", "Voice groups made"],
+  ["voice/group_joined", "Voice groups joined"],
+]);
+
+export function featureLabel(feature: string, action: string): string {
+  const label = FEATURE_LABELS.get(`${feature}/${action}`);
+  if (label === undefined)
+    throw new Error(`No label for the feature ${feature}/${action}`);
+  return label;
+}

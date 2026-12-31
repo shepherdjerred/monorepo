@@ -64,6 +64,30 @@
   cursor: pointer;
 }
 
+/* Six return windows: three across, two on a phone. */
+.serverRates .stormStatTiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Tiles stand clear of the table above them and the lines below. */
+.stormTable + .stormStatTiles {
+  margin-block-start: 16px;
+}
+
+.serverAfterTiles {
+  margin-block-start: 16px;
+}
+
+.serverDates input {
+  min-height: 36px;
+}
+
+@media (max-width: 600px) {
+  .serverRates .stormStatTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Five columns of short figures fit a phone once they may wrap. */
 @media (max-width: 600px) {
   .serverCohorts :is(th, td) {

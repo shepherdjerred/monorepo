@@ -6,14 +6,14 @@ import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.ts
 import {
   formatCalendarDayLabel,
   formatDateTime,
-  formatDecimal,
   formatInt,
   formatPacificDay,
-  formatTitleIdentifier,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { useServerReport } from "./address.ts";
 import { downloadCsv } from "./csv.ts";
 import { Filters } from "./filters.tsx";
+import { featureLabel } from "./labels.ts";
+import { decimalText } from "./numbers.ts";
 
 function Together({ data }: { readonly data: ServerExploreResponse }) {
   const report = data.community;
@@ -96,8 +96,7 @@ function FeatureUse({ data }: { readonly data: ServerExploreResponse }) {
             key: "action",
             header: "Feature",
             rowHeader: true,
-            cell: (row) =>
-              `${formatTitleIdentifier(row.feature)}: ${formatTitleIdentifier(row.action).toLowerCase()}`,
+            cell: (row) => featureLabel(row.feature, row.action),
           },
           {
             key: "users",
@@ -144,7 +143,7 @@ function FeatureUse({ data }: { readonly data: ServerExploreResponse }) {
 }
 
 const number = (value: number | null) =>
-  value === null ? "—" : formatDecimal(value);
+  value === null ? "—" : decimalText(value);
 
 function SessionStats({ data }: { readonly data: ServerExploreResponse }) {
   const report = data.engagement;
