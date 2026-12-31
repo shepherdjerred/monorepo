@@ -7,12 +7,14 @@ import {
   ECONOMY_MARKET_API_PATH,
   ECONOMY_WEALTH_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/economy.ts";
-import { flows, market, wealth } from "./fixtures.ts";
+import { ECONOMY_SHOPS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/economy-shops.ts";
+import { flows, market, shops, wealth } from "./fixtures.ts";
 
 const ANSWERS = {
   [ECONOMY_FLOWS_API_PATH]: { body: flows },
   [ECONOMY_WEALTH_API_PATH]: { body: wealth },
   [ECONOMY_MARKET_API_PATH]: { body: market },
+  [ECONOMY_SHOPS_API_PATH]: { body: shops },
 };
 
 const region = (name: string | RegExp) => page.getByRole("region", { name });
@@ -83,4 +85,20 @@ test("panels without data are left out", async () => {
   expect(region("Who holds them").query()).toBeNull();
   expect(region(/^Market/u).query()).toBeNull();
   expect(page.getByText("chest shops opened in 2026").query()).toBeNull();
+});
+
+test("shops show prices and stock, and no buyer", async () => {
+  await page.viewport(390, 844);
+  await openSite("/economy#market", { answers: ANSWERS });
+  await expect
+    .element(region("Busiest shops, last 30 days"))
+    .toMatchTextContent(/Bread.*Sampleton.*9 trades.*90 crystals/u);
+  const listed = region("Player shops");
+  await expect
+    .element(listed)
+    .toMatchTextContent(/Buy 16 for 12Sell 16 for 4none in stock/u);
+  await page.getByRole("button", { name: "Show all 12 shops" }).click();
+  await expect.element(listed).toMatchTextContent(/Buy 16 for 23/u);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  await expectAccessible();
 });
