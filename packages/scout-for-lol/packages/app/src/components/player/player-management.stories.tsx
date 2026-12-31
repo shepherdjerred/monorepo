@@ -15,7 +15,7 @@ import { PlayerAliasCombobox } from "./player-alias-combobox.tsx";
 import { PlayerAliasFormField } from "./player-alias-form-field.tsx";
 import { PlayerSubscriptionsManager } from "./player-subscriptions-manager.tsx";
 import { RecordedMatchHistory } from "./recorded-match-history.tsx";
-import type { PlayerSubscriptionRow } from "./player-detail-sections.tsx";
+import type { PlayerPosting } from "#src/components/player/manage/player-types.ts";
 
 const CREATOR_ACCOUNT = DiscordAccountIdSchema.parse("833685354864292628");
 
@@ -84,12 +84,17 @@ const seedAliasSearch: StorySeed = (trpc, queryClient) => {
   );
 };
 
-const SUBSCRIPTIONS: PlayerSubscriptionRow[] = [
+const SUBSCRIPTIONS: PlayerPosting[] = [
   {
     id: 1,
     channelId: DiscordChannelIdSchema.parse("1102938475610293847"),
     creatorDiscordId: CREATOR_ACCOUNT,
-    creatorDiscordUser: { username: "sjerred", displayName: "Jerred" },
+    creatorDiscordUser: {
+      id: CREATOR_ACCOUNT,
+      username: "riverquartz",
+      displayName: "RiverQuartz",
+      avatar: null,
+    },
     createdTime: "2026-06-01T18:30:00.000Z",
     filters: {
       version: 1,
@@ -101,7 +106,12 @@ const SUBSCRIPTIONS: PlayerSubscriptionRow[] = [
     id: 2,
     channelId: DiscordChannelIdSchema.parse("1102938475610293848"),
     creatorDiscordId: "445",
-    creatorDiscordUser: { username: "chovy", displayName: "Chovy" },
+    creatorDiscordUser: {
+      id: "445",
+      username: "northstar",
+      displayName: "Northstar",
+      avatar: null,
+    },
     createdTime: "2026-07-14T09:05:00.000Z",
     filters: null,
     isMuted: true,

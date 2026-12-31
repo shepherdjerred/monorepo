@@ -67,6 +67,7 @@ export function LinkDiscordDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <form.AppForm>
         <SemanticDialogForm
+          dialogClassName="scout-friendly"
           formRef={formElement}
           title="Link Discord user"
           description={

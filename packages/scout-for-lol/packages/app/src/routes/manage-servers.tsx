@@ -13,25 +13,9 @@ import { trackOutboundClick } from "#src/lib/analytics.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { plural } from "#src/lib/server/manage.ts";
+import { useLadderServers } from "#src/hooks/use-ladder-servers.ts";
 
 const INSTALL_URL = "/api/discord/install?surface=manage_servers";
-
-/** Servers with a community page this viewer can open. */
-function useLadderServers(): ReadonlySet<string> {
-  const trpc = useTRPC();
-  const status = useQuery(
-    trpc.consumerPlayer.status.queryOptions(undefined, { retry: 2 }),
-  );
-  // The list refuses someone with no shared server, so it waits for the probe
-  // that answers the same question without an error.
-  const shared = useQuery(
-    trpc.consumerGuild.list.queryOptions(undefined, {
-      enabled: status.data?.state === "available",
-      staleTime: STALE_TIME_SLOW_LIST,
-    }),
-  );
-  return new Set(shared.data?.map((guild) => guild.id));
-}
 
 function AddScout() {
   return (

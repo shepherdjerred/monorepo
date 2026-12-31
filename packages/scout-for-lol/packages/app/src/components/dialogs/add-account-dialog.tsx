@@ -69,6 +69,7 @@ export function AddAccountDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <form.AppForm>
         <SemanticDialogForm
+          dialogClassName="scout-friendly"
           formRef={formElement}
           title="Add account"
           description={

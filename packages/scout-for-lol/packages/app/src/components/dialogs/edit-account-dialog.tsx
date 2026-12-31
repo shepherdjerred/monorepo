@@ -75,6 +75,7 @@ export function EditAccountDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <form.AppForm>
         <SemanticDialogForm
+          dialogClassName="scout-friendly"
           formRef={formElement}
           title="Edit account"
           description="Update the account's alias and region."

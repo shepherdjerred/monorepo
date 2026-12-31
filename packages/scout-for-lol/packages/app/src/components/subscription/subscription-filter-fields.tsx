@@ -10,7 +10,6 @@ import {
   type SubscriptionFilterSpec,
 } from "@scout-for-lol/data";
 import { Check, ChevronDown, Minus } from "lucide-react";
-import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   Popover,
   PopoverContent,
@@ -28,14 +27,14 @@ function queuesToSpec(queues: QueueType[]): SubscriptionFilterSpec | null {
 /**
  * Short human summary of a filter spec for triggers/table cells. Tolerates
  * `undefined` (a backend deployed before the `filters` field omits it — see
- * `subscriptionFilterQueues`): a missing spec renders as "All queues" instead
+ * `subscriptionFilterQueues`): a missing spec renders as "Every game" instead
  * of crashing the subscriptions table.
  */
-export function summarizeFilters(
+function summarizeFilters(
   spec: SubscriptionFilterSpec | null | undefined,
 ): string {
   const queues = subscriptionFilterQueues(spec);
-  return queues.length === 0 ? "All queues" : describeSubscriptionFilters(spec);
+  return queues.length === 0 ? "Every game" : describeSubscriptionFilters(spec);
 }
 
 /**
@@ -178,15 +177,15 @@ export function SubscriptionFilterFields(props: {
       />
       <Popover>
         <PopoverTrigger asChild>
-          <Button
+          {/* Drawn as the channel picker beside it is. */}
+          <button
             id={props.id}
             type="button"
-            variant="outline"
-            className="w-full justify-between font-normal"
+            className="scout-multi-select__trigger"
           >
-            <span className="truncate">{summarizeFilters(props.value)}</span>
-            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+            <span>{summarizeFilters(props.value)}</span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </button>
         </PopoverTrigger>
         <PopoverContent
           className="max-h-72 w-64 overflow-y-auto p-1"
@@ -219,7 +218,7 @@ export function SubscriptionFilterFields(props: {
               props.onChange(null);
             }}
           >
-            <span>All queues</span>
+            <span>Every game</span>
             {selected.length === 0 ? <Check className="h-4 w-4" /> : null}
           </button>
           <div className="my-1 h-px bg-border" />

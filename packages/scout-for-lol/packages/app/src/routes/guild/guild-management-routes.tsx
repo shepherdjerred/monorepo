@@ -7,6 +7,7 @@ import {
   subscriptionsLoader,
 } from "#src/lib/routes/route-loaders.ts";
 import {
+  GuildAddPlayer,
   GuildChannel,
   GuildOverview,
   GuildPermissionsGate,
@@ -32,6 +33,17 @@ export const guildManagementRoutes: RouteObject[] = [
       </GuildPermissionsGate>
     ),
     loader: subscriptionsLoader,
+    errorElement: <RouteErrorPanel />,
+  },
+  {
+    path: "add-player",
+    element: (
+      <GuildPermissionsGate
+        permissions={[{ resource: "subscriptions", action: "create" }]}
+      >
+        <GuildAddPlayer />
+      </GuildPermissionsGate>
+    ),
     errorElement: <RouteErrorPanel />,
   },
   {

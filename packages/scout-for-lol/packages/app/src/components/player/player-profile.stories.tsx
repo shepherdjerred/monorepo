@@ -1,15 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Loaded } from "@shepherdjerred/loaded";
-import {
-  RankSchema,
-  ROLE_CATALOG,
-  createPermissionSet,
-  RiotMatchIdSchema,
-  DiscordChannelIdSchema,
-  DiscordGuildIdSchema,
-  LeaguePuuidSchema,
-} from "@scout-for-lol/data";
+import { RankSchema, RiotMatchIdSchema } from "@scout-for-lol/data";
 import type { PlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import { ChampionPoolTable } from "./champion-pool-table.tsx";
 import {
@@ -18,16 +10,9 @@ import {
   RankCard,
   RecentFormCard,
 } from "./player-profile-sections.tsx";
-import {
-  CompetitionSection,
-  PlayerAccountsTable,
-  PlayerSubscriptionsTable,
-  Section,
-  type PlayerSubscriptionRow,
-} from "./player-detail-sections.tsx";
+import { Section } from "./player-detail-sections.tsx";
 import { CombinedPerformance } from "./player-combined-performance.tsx";
 import { PlayerProfileFilterBar } from "./player-profile-filter-bar.tsx";
-import { PlayerHeaderActions } from "./player-header-actions.tsx";
 
 const GUILD_ID = "377554990325301252";
 const PLAYER_ID = 42;
@@ -159,102 +144,6 @@ const MATCH_ENTRIES = [
   },
 ];
 
-const SUBSCRIPTIONS: PlayerSubscriptionRow[] = [
-  {
-    id: 1,
-    channelId: DiscordChannelIdSchema.parse("1102938475610293847"),
-    creatorDiscordId: "444",
-    creatorDiscordUser: { username: "sjerred", displayName: "Jerred" },
-    createdTime: "2026-06-01T18:30:00.000Z",
-    filters: {
-      version: 1,
-      filters: [{ type: "queue", queues: ["solo", "flex"] }],
-    },
-    isMuted: false,
-  },
-  {
-    id: 2,
-    channelId: DiscordChannelIdSchema.parse("1102938475610293848"),
-    creatorDiscordId: "445",
-    creatorDiscordUser: null,
-    createdTime: "2026-07-14T09:05:00.000Z",
-    filters: null,
-    isMuted: true,
-  },
-];
-
-const ACCOUNTS = [
-  {
-    id: 11,
-    alias: "sjerred",
-    puuid: LeaguePuuidSchema.parse(
-      "story-puuid-sjerred-na1-000000000000000000000000000000000000000000000000000000",
-    ),
-    region: "NA",
-    riotGameName: "sjerred",
-    riotTagLine: "NA1",
-    lastMatchTime: "2026-09-12T22:41:00.000Z",
-    lastCheckedAt: "2026-09-13T01:02:00.000Z",
-  },
-  {
-    id: 12,
-    alias: "sjerred",
-    puuid: LeaguePuuidSchema.parse(
-      "story-puuid-sjerred-euw-111111111111111111111111111111111111111000000000000000",
-    ),
-    region: "EUW",
-    riotGameName: null,
-    riotTagLine: null,
-    lastMatchTime: null,
-    lastCheckedAt: "2026-09-13T01:02:00.000Z",
-  },
-];
-
-const COMPETITION_ROWS = [
-  {
-    id: 5,
-    status: "JOINED",
-    invitedBy: "444",
-    invitedByUser: { username: "sjerred", displayName: "Jerred" },
-    invitedAt: "2026-08-01T12:00:00.000Z",
-    joinedAt: "2026-08-01T12:30:00.000Z",
-    leftAt: null,
-    competition: {
-      id: 5,
-      title: "September CS/min sprint",
-      visibility: "OPEN",
-      isCancelled: false,
-      status: "ACTIVE",
-      startDate: "2026-09-01T00:00:00.000Z",
-      endDate: "2026-09-30T00:00:00.000Z",
-    },
-  },
-  {
-    id: 6,
-    status: "INVITED",
-    invitedBy: null,
-    invitedByUser: null,
-    invitedAt: null,
-    joinedAt: null,
-    leftAt: null,
-    competition: {
-      id: 6,
-      title: "Summer flex ladder",
-      visibility: "INVITE_ONLY",
-      isCancelled: false,
-      status: "ENDED",
-      startDate: "2026-06-01T00:00:00.000Z",
-      endDate: "2026-08-31T00:00:00.000Z",
-    },
-  },
-];
-
-const MANAGER_PERMISSIONS = createPermissionSet(
-  ROLE_CATALOG.manager.permissions,
-);
-const VIEWER_PERMISSIONS = createPermissionSet(ROLE_CATALOG.viewer.permissions);
-
-/** `PlayerProfileFilterBar` is controlled, so the story owns the selection. */
 function FilterBarHarness() {
   const [filters, setFilters] = useState<PlayerProfileFilters>({
     games: 50,
@@ -325,55 +214,6 @@ export const MatchHistory: Story = {
   ),
 };
 
-export const DetailTables: Story = {
-  args: { ranks: {}, recentForm: null },
-  render: () => (
-    <div className="space-y-6">
-      <Section title="Subscriptions">
-        <PlayerSubscriptionsTable
-          subscriptions={SUBSCRIPTIONS}
-          channels={[
-            {
-              id: DiscordChannelIdSchema.parse("1102938475610293847"),
-              name: "match-reports",
-            },
-            {
-              id: DiscordChannelIdSchema.parse("1102938475610293848"),
-              name: "ranked-grind",
-            },
-          ]}
-          canUpdate
-          canCreate
-          canDelete
-          mutationPending={false}
-          onEditFilters={noop}
-          onMove={noop}
-          onToggleMute={noop}
-          onAddChannel={noop}
-          onRemove={noop}
-        />
-      </Section>
-      <Section title="Accounts">
-        <PlayerAccountsTable
-          accounts={ACCOUNTS}
-          canEdit
-          canTransfer
-          canDelete
-          deletePending={false}
-          onEdit={noop}
-          onTransfer={noop}
-          onDelete={noop}
-        />
-      </Section>
-      <CompetitionSection
-        title="Competitions"
-        guildId={DiscordGuildIdSchema.parse(GUILD_ID)}
-        rows={COMPETITION_ROWS}
-      />
-    </div>
-  ),
-};
-
 export const CombinedPerformanceLoaded: Story = {
   args: { ranks: {}, recentForm: null },
   render: () => (
@@ -407,32 +247,4 @@ export const CombinedPerformanceLoaded: Story = {
 export const ProfileFilterBar: Story = {
   args: { ranks: {}, recentForm: null },
   render: () => <FilterBarHarness />,
-};
-
-export const HeaderActions: Story = {
-  args: { ranks: {}, recentForm: null },
-  render: () => (
-    <div className="space-y-4">
-      <PlayerHeaderActions
-        guildId={DiscordGuildIdSchema.parse(GUILD_ID)}
-        alias="sjerred"
-        playerLoaded
-        permissions={MANAGER_PERMISSIONS}
-        deletePending={false}
-        onRename={noop}
-        onMerge={noop}
-        onDelete={noop}
-      />
-      <PlayerHeaderActions
-        guildId={DiscordGuildIdSchema.parse(GUILD_ID)}
-        alias="sjerred"
-        playerLoaded
-        permissions={VIEWER_PERMISSIONS}
-        deletePending={false}
-        onRename={noop}
-        onMerge={noop}
-        onDelete={noop}
-      />
-    </div>
-  ),
 };

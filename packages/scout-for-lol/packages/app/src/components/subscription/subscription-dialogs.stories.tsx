@@ -3,7 +3,6 @@ import {
   type SubscriptionFilterSpec,
 } from "@scout-for-lol/data";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { AddSubscriptionDialog } from "./add-subscription-dialog.tsx";
 import { SubscriptionChannelDialog } from "./subscription-channel-dialog.tsx";
 import { SubscriptionFilterDialog } from "./subscription-filter-dialog.tsx";
 import {
@@ -77,24 +76,13 @@ const RANKED_FILTERS: SubscriptionFilterSpec = {
 
 const meta = {
   title: "Subscription/Dialogs",
-  component: AddSubscriptionDialog,
   tags: ["autodocs"],
   parameters: { seedQueries: [seedPickers] },
-} satisfies Meta<typeof AddSubscriptionDialog>;
+} satisfies Meta;
 
 export default meta;
 
 type Story = StoryObj<typeof meta>;
-
-const BASE_ARGS = {
-  guildId: GUILD_ID,
-  channels: CHANNELS,
-  channelAvailability: { status: "ready" as const },
-  onRetryChannels: noop,
-  open: true,
-  onOpenChange: noop,
-  onAdded: noop,
-};
 
 /**
  * Every story renders its dialog open. Only non-focusable text sits outside it:
@@ -105,35 +93,7 @@ function Caption(props: { children: string }) {
   return <p className="text-sm text-scout-subtle">{props.children}</p>;
 }
 
-export const AddSubscription: Story = {
-  args: BASE_ARGS,
-  render: (args) => (
-    <>
-      <Caption>Add subscription — opened from the Subscriptions tab.</Caption>
-      <AddSubscriptionDialog {...args} />
-    </>
-  ),
-};
-
-export const ChannelsUnavailable: Story = {
-  args: {
-    ...BASE_ARGS,
-    channels: [],
-    channelAvailability: {
-      status: "error",
-      message: "Discord timed out",
-    },
-  },
-  render: (args) => (
-    <>
-      <Caption>Add subscription — channel lookup failed.</Caption>
-      <AddSubscriptionDialog {...args} />
-    </>
-  ),
-};
-
 export const MoveChannel: Story = {
-  args: BASE_ARGS,
   render: () => (
     <>
       <Caption>Move an existing subscription to another channel.</Caption>
@@ -153,7 +113,6 @@ export const MoveChannel: Story = {
 };
 
 export const AddChannel: Story = {
-  args: BASE_ARGS,
   render: () => (
     <>
       <Caption>Subscribe an existing player in a second channel.</Caption>
@@ -169,7 +128,6 @@ export const AddChannel: Story = {
 };
 
 export const EditFilters: Story = {
-  args: BASE_ARGS,
   render: () => (
     <>
       <Caption>Edit the queue filters for one subscription.</Caption>
@@ -190,7 +148,6 @@ export const EditFilters: Story = {
 };
 
 export const BulkFilters: Story = {
-  args: BASE_ARGS,
   render: () => (
     <>
       <Caption>Apply one queue filter to a whole channel.</Caption>

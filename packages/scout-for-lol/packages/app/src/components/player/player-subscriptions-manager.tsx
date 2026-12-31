@@ -1,14 +1,23 @@
 import type { DiscordGuildId, DiscordChannelId } from "@scout-for-lol/data";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import type { usePermissions } from "#src/hooks/use-permissions.ts";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { RowIcon } from "@scout-for-lol/design-system/domain/rows/row-icon";
+import { RowList } from "@scout-for-lol/design-system/domain/rows/row-list";
+import { SentenceRow } from "@scout-for-lol/design-system/domain/rows/sentence-row";
+import { Hash } from "lucide-react";
 import {
-  PlayerSubscriptionsTable,
-  Section,
-  type PlayerSubscriptionRow,
-} from "#src/components/player/player-detail-sections.tsx";
+  ChangeMenu,
+  type SubscriptionChange,
+} from "#src/components/manage-server/change-menu.tsx";
+import {
+  ManageSection,
+  NothingYet,
+} from "#src/components/manage-server/manage-section.tsx";
+import type { PlayerPosting } from "#src/components/player/manage/player-types.ts";
+import { channelName, gamesLabel } from "#src/lib/server/manage.ts";
 import {
   SubscriptionChannelDialog,
   type SubscriptionChannelAction,
@@ -25,18 +34,13 @@ import {
 type PlayerPermissions = ReturnType<typeof usePermissions>["perms"];
 
 /**
- * The fully-manageable subscriptions section of the player page: hosts the
- * same channel/filter dialogs as the Subscriptions tab plus remove and an
+ * Where a player's games post: the channel and filter forms, remove, and an
  * optimistic mute toggle against the player payload.
  */
-function Allowed(props: { when: boolean; children: ReactNode }) {
-  return props.when ? props.children : null;
-}
-
 export function PlayerSubscriptionsManager(props: {
   guildId: DiscordGuildId;
   alias: string;
-  subscriptions: PlayerSubscriptionRow[];
+  subscriptions: PlayerPosting[];
   channels: { id: DiscordChannelId; name: string }[] | undefined;
   perms: PlayerPermissions;
   refresh: () => void;
@@ -106,77 +110,108 @@ export function PlayerSubscriptionsManager(props: {
     }),
   );
 
-  return (
-    <>
-      <Section
-        title="Subscriptions"
-        action={
-          <Allowed when={props.perms.can("subscriptions", "create")}>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setChannelAction({ kind: "add-channel", alias });
-              }}
-            >
-              + Add to channel
-            </Button>
-          </Allowed>
-        }
-      >
-        <PlayerSubscriptionsTable
-          subscriptions={props.subscriptions}
-          channels={props.channels}
-          canUpdate={props.perms.can("subscriptions", "update")}
-          canCreate={props.perms.can("subscriptions", "create")}
-          canDelete={props.perms.can("subscriptions", "delete")}
-          mutationPending={
-            muteSubscriptionMutation.isPending ||
-            removeSubscriptionMutation.isPending
-          }
-          onEditFilters={(subscription) => {
+  const canUpdate = props.perms.can("subscriptions", "update");
+  const canCreate = props.perms.can("subscriptions", "create");
+  const labelOf = (channelId: DiscordChannelId) =>
+    channelName(props.channels ?? [], channelId);
+  const change: SubscriptionChange<PlayerPosting> = {
+    ...(canUpdate
+      ? {
+          onEditFilters: (subscription) => {
             setFilterAction({
               kind: "edit",
               alias,
               channelId: subscription.channelId,
               initial: subscription.filters ?? null,
             });
-          }}
-          onMove={(subscription) => {
+          },
+          onMove: (subscription) => {
             setChannelAction({
               kind: "move",
               alias,
               fromChannelId: subscription.channelId,
             });
-          }}
-          onToggleMute={(subscription) => {
+          },
+          onToggleMute: (subscription) => {
             muteSubscriptionMutation.mutate({
               guildId,
               channelId: subscription.channelId,
               alias,
               isMuted: !subscription.isMuted,
             });
-          }}
-          onAddChannel={() => {
-            setChannelAction({ kind: "add-channel", alias });
-          }}
-          onRemove={(subscription) => {
-            if (
-              !globalThis.confirm(
-                `Remove "${alias}" from ${subscription.channelId}?`,
-              )
-            ) {
-              return;
-            }
+          },
+        }
+      : {}),
+    ...(props.perms.can("subscriptions", "delete")
+      ? {
+          onRemove: (subscription) => {
             removeSubscriptionMutation.mutate({
               guildId,
               channelId: subscription.channelId,
               alias,
             });
-          }}
-        />
-      </Section>
+          },
+        }
+      : {}),
+    mutePending: muteSubscriptionMutation.isPending,
+    removePending: removeSubscriptionMutation.isPending,
+  };
+
+  return (
+    <>
+      <ManageSection
+        title="Posts to"
+        action={
+          canCreate ? (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className={chipVariants({ variant: "ghost" })}
+              onClick={() => {
+                setChannelAction({ kind: "add-channel", alias });
+              }}
+            >
+              Add a channel
+            </button>
+          ) : undefined
+        }
+      >
+        {props.subscriptions.length === 0 ? (
+          <NothingYet>Not posting anywhere.</NothingYet>
+        ) : (
+          <RowList aria-label="Posts to">
+            {props.subscriptions.map((subscription) => (
+              <SentenceRow
+                key={subscription.id}
+                className="max-sm:gap-3 max-sm:px-0"
+                leading={
+                  <RowIcon>
+                    <Hash size={20} />
+                  </RowIcon>
+                }
+                sentence={
+                  <b className="[overflow-wrap:anywhere]">
+                    {labelOf(subscription.channelId)}
+                  </b>
+                }
+                detail={
+                  subscription.isMuted
+                    ? "Muted"
+                    : gamesLabel(subscription.filters ?? null)
+                }
+                trailing={
+                  <ChangeMenu
+                    subject={labelOf(subscription.channelId)}
+                    confirmRemove={`Remove "${alias}" from ${labelOf(subscription.channelId)}?`}
+                    subscription={subscription}
+                    change={change}
+                  />
+                }
+              />
+            ))}
+          </RowList>
+        )}
+      </ManageSection>
 
       <SubscriptionChannelDialog
         guildId={guildId}

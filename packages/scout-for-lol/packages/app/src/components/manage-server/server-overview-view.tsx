@@ -2,6 +2,7 @@ import type { DiscordGuildId, PermissionSet } from "@scout-for-lol/data";
 import { useEveryPlayer } from "#src/components/manage-server/use-every-player.ts";
 import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { FriendlyPage } from "#src/components/friendly-page.tsx";
 import { TWO_COLUMNS } from "#src/components/friendly-classes.ts";
 import { AddToChannelsDialog } from "#src/components/manage-server/add-to-channels-dialog.tsx";
@@ -16,7 +17,6 @@ import { ReportsPanel } from "#src/components/manage-server/reports-panel.tsx";
 import { ServerManageHero } from "#src/components/manage-server/server-manage-hero.tsx";
 import { ChannelsColumn } from "#src/components/manage-server/channels-column.tsx";
 import { useSubscriptionForms } from "#src/components/manage-server/use-subscription-forms.tsx";
-import { AddSubscriptionDialogFromQuery } from "#src/components/subscription/add-subscription-dialog.tsx";
 import {
   useChangeNotice,
   useGuildSubscriptions,
@@ -39,8 +39,6 @@ export type ManagedServer = {
   more: readonly { to: string; label: string }[];
 };
 
-type OpenDialog = { kind: "add-player" } | { kind: "add-channel" } | undefined;
-
 /** One column when the viewer may see nothing that belongs in the second. */
 function columnsFor(perms: PermissionSet): string {
   return perms.can("players", "read") ||
@@ -50,42 +48,11 @@ function columnsFor(perms: PermissionSet): string {
     : "grid gap-7";
 }
 
-/** Adding a new player, or putting followed players into another channel. */
-function OverviewDialogs(props: {
-  guildId: DiscordGuildId;
-  data: ReturnType<typeof useGuildSubscriptions>;
-  open: OpenDialog;
-  usedChannelIds: readonly string[];
-  players: string[];
-  onClose: () => void;
-  onDone: (message: string) => void;
-  onAdded: () => void;
-}) {
-  const { guildId, data } = props;
-  return (
-    <>
-      <AddSubscriptionDialogFromQuery
-        guildId={guildId}
-        channelsQuery={data.channelsQuery}
-        open={props.open?.kind === "add-player"}
-        onOpenChange={(open) => {
-          if (!open) props.onClose();
-        }}
-        onAdded={props.onAdded}
-      />
-      {props.open?.kind === "add-channel" ? (
-        <AddToChannelsDialog
-          guildId={guildId}
-          channels={data.channels}
-          channelsLoading={data.channelsQuery.isPending}
-          usedChannelIds={new Set(props.usedChannelIds)}
-          players={props.players}
-          onClose={props.onClose}
-          onDone={props.onDone}
-        />
-      ) : null}
-    </>
-  );
+/** Why the list on show is old, when it is. */
+function staleErrors(
+  subscriptions: ReturnType<typeof useGuildSubscriptions>["subscriptions"],
+) {
+  return subscriptions.status === "degraded" ? subscriptions.errors : [];
 }
 
 /** Everything one server has set up, each part shown if the viewer may read it. */
@@ -94,6 +61,7 @@ export function ServerOverviewView(props: {
   server: ManagedServer;
 }) {
   const { guildId, server } = props;
+  const navigate = useNavigate();
   const { perms, access } = usePermissions(guildId);
   const viewerId = useViewerDiscordId();
   const everyPlayer = useEveryPlayer(guildId, perms.can("players", "read"));
@@ -104,14 +72,14 @@ export function ServerOverviewView(props: {
   const notice = useChangeNotice();
   const actions = useSubscriptionActions(guildId, notice);
   const invalidate = useInvalidateSubscriptions();
-  const [dialog, setDialog] = useState<OpenDialog>();
+  const [addingChannel, setAddingChannel] = useState(false);
   const subscriptions = data.query.data ?? [];
   const channels = followedChannels(subscriptions, data.channels);
   const players = followedPlayers(subscriptions);
   const sourceChannelIds = channels.map((channel) => channel.id);
   const changed = (message: string) => {
     notice.done(message);
-    setDialog(undefined);
+    setAddingChannel(false);
     void invalidate();
   };
   const forms = useSubscriptionForms({
@@ -147,7 +115,7 @@ export function ServerOverviewView(props: {
         onAddPlayer={
           canCreate
             ? () => {
-                setDialog({ kind: "add-player" });
+                void navigate(`/g/${guildId}/add-player`);
               }
             : undefined
         }
@@ -166,13 +134,7 @@ export function ServerOverviewView(props: {
         }
       />
       <ChangeNotice message={notice.message} error={notice.error} />
-      <StaleState
-        errors={
-          data.subscriptions.status === "degraded"
-            ? data.subscriptions.errors
-            : []
-        }
-      />
+      <StaleState errors={staleErrors(data.subscriptions)} />
       {access.status === "loading" ? <SectionPending state="loading" /> : null}
       <div className={columnsFor(perms)}>
         <div className="grid min-w-0 gap-7">
@@ -184,7 +146,7 @@ export function ServerOverviewView(props: {
               onAddChannel={
                 canCreate && players.length > 0
                   ? () => {
-                      setDialog({ kind: "add-channel" });
+                      setAddingChannel(true);
                     }
                   : undefined
               }
@@ -206,21 +168,19 @@ export function ServerOverviewView(props: {
           more={server.more}
         />
       </div>
-      <OverviewDialogs
-        guildId={guildId}
-        data={data}
-        open={dialog}
-        usedChannelIds={sourceChannelIds}
-        players={players.map((player) => player.alias)}
-        onClose={() => {
-          setDialog(undefined);
-        }}
-        onDone={changed}
-        onAdded={() => {
-          void invalidate();
-          setDialog(undefined);
-        }}
-      />
+      {addingChannel ? (
+        <AddToChannelsDialog
+          guildId={guildId}
+          channels={data.channels}
+          channelsLoading={data.channelsQuery.isPending}
+          usedChannelIds={new Set(sourceChannelIds)}
+          players={players.map((player) => player.alias)}
+          onClose={() => {
+            setAddingChannel(false);
+          }}
+          onDone={changed}
+        />
+      ) : null}
       {forms.dialogs}
     </FriendlyPage>
   );
