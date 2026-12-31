@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { initialPromotionState } from "#shared/promotion/model.ts";
+import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
 import { ProviderBudgetExceeded } from "#lib/agent-runner/provider-budget.ts";
+import { stormRedditOutreachPublisherLastStartupFailureTimestampSeconds } from "#observability/metrics-promotion.ts";
 import { memoryPromotionStore } from "#activities/promotion/test-support.ts";
 import { PromotionTaskJournal } from "#activities/promotion/publication/task.ts";
 import type { PromotionTaskResult } from "#activities/promotion/publication/task-contract.ts";
@@ -491,6 +493,66 @@ describe("Reddit author contact", () => {
       expect(() => redditAuthorKey(author)).toThrow();
     },
   );
+});
+
+describe("Reddit publisher startup alert", () => {
+  it.each([
+    { name: "startup failure", started: false, effects: false, alerts: true },
+    {
+      name: "generation failure",
+      started: true,
+      effects: false,
+      alerts: false,
+    },
+    {
+      name: "possible submission",
+      started: true,
+      effects: true,
+      alerts: false,
+    },
+  ])("only reports a publisher startup failure for $name", async (scenario) => {
+    const metric =
+      stormRedditOutreachPublisherLastStartupFailureTimestampSeconds;
+    metric.reset();
+    const test = harness();
+    const failure = new AgentTurnExecutionError("Publisher execution failed", {
+      provider: "codex",
+      generationStarted: scenario.started,
+      possiblyAppliedEffects: scenario.effects,
+      authOrQuotaFailure: false,
+    });
+    await expect(
+      executeRedditOutreachReply({
+        ...test.input,
+        run: () => Promise.reject(failure),
+      }),
+    ).resolves.toMatchObject({ status: "blocked", summary: failure.message });
+    const { values } = await metric.get();
+    expect(values[0]?.value).toBe(scenario.alerts ? now.getTime() / 1000 : 0);
+  });
+
+  it("leaves provider budget deferrals out of the publisher startup alert", async () => {
+    const metric =
+      stormRedditOutreachPublisherLastStartupFailureTimestampSeconds;
+    metric.reset();
+    const test = harness();
+    const budget = new ProviderBudgetExceeded("project_spend_limit_exceeded");
+    const failure = new AgentTurnExecutionError(budget.message, {
+      provider: "codex",
+      generationStarted: false,
+      possiblyAppliedEffects: false,
+      authOrQuotaFailure: true,
+      cause: budget,
+    });
+    await expect(
+      executeRedditOutreachReply({
+        ...test.input,
+        run: () => Promise.reject(failure),
+      }),
+    ).rejects.toBe(budget);
+    const { values } = await metric.get();
+    expect(values[0]?.value).toBe(0);
+  });
 });
 
 describe("Reddit reply execution", () => {

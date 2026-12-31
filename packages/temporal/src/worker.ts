@@ -2,6 +2,7 @@ import "./lib/worker-environment/start.ts";
 import "@shepherdjerred/llm-runtime/take-workload-keys";
 import { Client, Connection } from "@temporalio/client";
 import { z } from "zod/v4";
+import { access, constants } from "node:fs/promises";
 import { NativeConnection, Runtime, Worker } from "@temporalio/worker";
 import { registerSchedules } from "./schedules/register-schedules.ts";
 import { reconcileSchedulesWhenReady } from "./schedules/reconciliation/retry-schedule-startup.ts";
@@ -61,6 +62,7 @@ import { cleanupOrphanedBotCloneTempDirs } from "./activities/bot-clone.ts";
 import { connectTemporalWhenReady } from "./lib/temporal-startup-connection.ts";
 import { createShutdownSafeGrpcRetryInterceptor } from "./lib/grpc-retry-shutdown.ts";
 import { createWorkerShutdown } from "./lib/worker-shutdown.ts";
+import { codexLauncherPath } from "./lib/agent-runner/codex-launcher.ts";
 
 const DEFAULT_ADDRESS = "temporal-server.temporal.svc.cluster.local:7233";
 
@@ -187,7 +189,7 @@ async function startRoleServices(options: StartRoleServicesOptions): Promise<{
   };
 }
 
-function runSmoke(): void {
+async function runSmoke(): Promise<void> {
   if (
     typeof Client !== "function" ||
     typeof Worker.create !== "function" ||
@@ -200,6 +202,10 @@ function runSmoke(): void {
   const total = getWorkerRoleContract("all").workers.length;
   if (total === 0 || !control.runsGateway)
     throw new Error("Temporal worker role contracts failed to initialize");
+  if (process.argv.includes("--check-codex-launcher")) {
+    await access(await codexLauncherPath(), constants.X_OK);
+    jsonLog("info", "Temporal worker Codex launcher smoke passed");
+  }
   jsonLog("info", "Temporal worker AOT smoke passed", {
     controlRunsGateway: control.runsGateway,
     totalWorkers: total,
@@ -229,7 +235,7 @@ function resolveWorkflowPaths() {
 
 async function main(): Promise<void> {
   if (process.argv.includes("--smoke")) {
-    runSmoke();
+    await runSmoke();
     return;
   }
   initializeErrorReporting();

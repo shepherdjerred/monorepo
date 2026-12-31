@@ -29,6 +29,13 @@ export const stormRedditOutreachSweepsTotal = new Counter({
   registers: [register],
 });
 
+export const stormRedditOutreachPublisherLastStartupFailureTimestampSeconds =
+  new Gauge({
+    name: "storm_reddit_outreach_publisher_last_startup_failure_timestamp_seconds",
+    help: "Unix timestamp of the latest Reddit outreach publisher startup failure before generation or publication",
+    registers: [register],
+  });
+
 export const stormRedditOutreachAccountHold = new Gauge({
   name: "storm_reddit_outreach_account_hold",
   help: "Whether the shared Reddit promotion account currently has an active hold (1 = active, 0 = clear)",

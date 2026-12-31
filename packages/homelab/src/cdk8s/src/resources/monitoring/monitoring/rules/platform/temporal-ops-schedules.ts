@@ -26,6 +26,9 @@ export const MONARCH_EXPORT_STALE_EXPR =
 export const STORM_REDDIT_OUTREACH_HOLD_EXPR =
   "max by (hold) (storm_reddit_outreach_account_hold) == 1";
 
+const STORM_REDDIT_OUTREACH_PUBLISHER_STARTUP_FAILURE_EXPR =
+  "max(max_over_time(storm_reddit_outreach_publisher_last_startup_failure_timestamp_seconds[30m])) > time() - 1800";
+
 export function getTemporalOpsScheduleRuleGroups(): PrometheusRuleSpecGroups[] {
   return [
     {
@@ -145,6 +148,20 @@ export function getTemporalOpsScheduleRuleGroups(): PrometheusRuleSpecGroups[] {
     {
       name: "storm-promotion",
       rules: [
+        {
+          alert: "StormRedditOutreachPublisherStartupFailed",
+          annotations: {
+            summary: "The Storm Reddit outreach publisher failed to start",
+            description:
+              "A prepared comment could not enter the publisher in the last 30 minutes. The sweep can still complete. Check the failed comment in Hub /promotion and the storm-promotion activity history for the startup error.",
+          },
+          expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
+            STORM_REDDIT_OUTREACH_PUBLISHER_STARTUP_FAILURE_EXPR,
+          ),
+          labels: {
+            severity: "warning",
+          },
+        },
         {
           alert: "StormRedditOutreachAccountHold",
           annotations: {

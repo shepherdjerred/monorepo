@@ -20,14 +20,12 @@ describe("pinned official Codex bubblewrap artifacts", () => {
           new URL("../../../package.json", import.meta.url),
         ).json(),
       );
+    const launcher = await codexLauncherPath();
     const cli = z
       .object({ name: z.string(), version: z.string() })
       .parse(
         await Bun.file(
-          path.join(
-            path.dirname(path.dirname(codexLauncherPath())),
-            "package.json",
-          ),
+          path.join(path.dirname(path.dirname(launcher)), "package.json"),
         ).json(),
       );
     const policies = z

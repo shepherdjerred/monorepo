@@ -1,9 +1,11 @@
 import { z } from "zod/v4";
 import { PromotionTargetSchema } from "#shared/promotion/model.ts";
+import { AgentTurnExecutionError } from "#lib/agent-runner/errors.ts";
 import {
   providerBudgetFailure,
   type ProviderBudgetExceeded,
 } from "#lib/agent-runner/provider-budget.ts";
+import { stormRedditOutreachPublisherLastStartupFailureTimestampSeconds } from "#observability/metrics-promotion.ts";
 import { runBudgetedPromotion } from "#activities/promotion/control/budgeted-agent.ts";
 import { promotionSpendDay } from "#activities/promotion/control/budget.ts";
 import {
@@ -288,6 +290,12 @@ export async function executeRedditOutreachReply(
           summary = result.result.summary;
         } catch (error) {
           providerBudget = providerBudgetFailure(error);
+          recordPublisherStartupFailure(
+            error,
+            providerBudget,
+            input.signal,
+            now,
+          );
           summary =
             providerBudget?.message ??
             (error instanceof Error
@@ -310,6 +318,25 @@ export async function executeRedditOutreachReply(
     if (error instanceof RedditAccountBusy)
       return outcome("deferred", error.message);
     throw error;
+  }
+}
+
+function recordPublisherStartupFailure(
+  error: unknown,
+  providerBudget: ProviderBudgetExceeded | undefined,
+  signal: AbortSignal | undefined,
+  now: () => Date,
+): void {
+  if (
+    providerBudget === undefined &&
+    signal?.aborted !== true &&
+    error instanceof AgentTurnExecutionError &&
+    !error.generationStarted &&
+    !error.possiblyAppliedEffects
+  ) {
+    stormRedditOutreachPublisherLastStartupFailureTimestampSeconds.set(
+      now().getTime() / 1000,
+    );
   }
 }
 
