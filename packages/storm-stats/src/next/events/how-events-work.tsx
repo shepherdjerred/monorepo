@@ -20,8 +20,8 @@ export function HowEventsWork() {
           milestone’s reward.
         </li>
         <li>
-          Each event has its own currency, spent at that event’s shop. Some
-          shops stay open for a few days afterwards.
+          Each event has its own currency. Where an event has a shop, spend it
+          there; those shops stay open for a few days afterwards.
         </li>
         <li>
           Days change at midnight Pacific. Rewards earned while you’re away are

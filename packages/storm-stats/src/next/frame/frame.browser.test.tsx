@@ -18,7 +18,7 @@ const DESKTOP: [number, number] = [1280, 900];
 const PAGES = [
   ["/", "Overview", "Overview"],
   ["/events", "Events", "On now"],
-  ["/events/deep-freeze/2026", "Deep freeze 2026", null],
+  ["/events/deep-freeze/2026", "Deep Freeze 2026", null],
   ["/perks", "Perks", "Perks"],
   ["/perks/mining", "Mining", "Perks"],
   ["/towns", "Towns", "Towns"],

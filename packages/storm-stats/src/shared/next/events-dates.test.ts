@@ -4,6 +4,7 @@ import {
   currentOrNextOccurrence,
   daysBetween,
   inTime,
+  runDates,
   startsIn,
 } from "./events-dates.ts";
 
@@ -38,6 +39,15 @@ describe("event dates", () => {
     expect(daysBetween("2027-02-28", "2027-03-14")).toBe(14);
     expect(daysBetween("2028-02-28", "2028-03-14")).toBe(15);
     expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+  });
+
+  test.each([
+    ["2026-12-24", "2027-01-01", "December 24, 2026 to January 1, 2027"],
+    ["2027-01-15", "2027-01-21", "January 15 to 21, 2027"],
+    ["2027-03-28", "2027-04-03", "March 28 to April 3, 2027"],
+    ["2028-02-29", "2028-02-29", "February 29, 2028"],
+  ])("writes the run from %s to %s", (first, last, text) => {
+    expect(runDates(first, last)).toBe(text);
   });
 
   test("says one day in the singular", () => {

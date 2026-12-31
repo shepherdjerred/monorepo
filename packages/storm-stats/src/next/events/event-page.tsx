@@ -1,7 +1,7 @@
 import { useParams } from "@tanstack/react-router";
 import { z } from "zod";
 import { Panel } from "@shepherdjerred/storm-theme/react";
-import { formatSeasonalDates } from "@shepherdjerred/storm-theme/seasonal-calendar";
+import { runDates } from "@shepherdjerred/storm-stats/shared/next/events-dates.ts";
 import {
   EVENTS_API_PATH,
   EventResponseSchema,
@@ -42,12 +42,11 @@ function Block({ block }: { readonly block: EventTextBlock }) {
 
 function EventContentView({ data }: { readonly data: EventResponse }) {
   const { event, live, today } = data;
-  const dates = formatSeasonalDates({ ...event, activities: [] });
   return (
     <>
       <PageHeader title={event.title}>
         <p className="eventDates">
-          {dates}, {event.occurrence.year}
+          {runDates(event.occurrence.firstDate, event.occurrence.lastDate)}
         </p>
       </PageHeader>
       <section className="stormPanel eventNow" aria-label="Where it stands">
@@ -80,7 +79,7 @@ function EventContentView({ data }: { readonly data: EventResponse }) {
           <code>/{event.command}</code>.
         </p>
       </Panel>
-      <Panel title={`About ${event.title}`} variant="minor">
+      <Panel title="The announcement" variant="minor">
         <div className="eventAbout">
           {event.about.map((block) => (
             <Block key={JSON.stringify(block)} block={block} />

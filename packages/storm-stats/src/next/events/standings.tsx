@@ -15,7 +15,13 @@ import {
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { ACTIVITY_LOOKS } from "./event-art.ts";
 
-function GoalProgress({ live }: { readonly live: LiveActivity }) {
+function GoalProgress({
+  live,
+  howTo,
+}: {
+  readonly live: LiveActivity;
+  readonly howTo: string | null;
+}) {
   const reached = live.total >= live.target;
   return (
     <>
@@ -28,6 +34,7 @@ function GoalProgress({ live }: { readonly live: LiveActivity }) {
         {reached ? <b>Goal reached. </b> : null}
         {formatInt(live.total)} of {formatInt(live.target)}
       </p>
+      {howTo === null ? null : <p>{howTo}</p>}
     </>
   );
 }
@@ -52,7 +59,7 @@ function Standing({
         </span>
       </h3>
       {activity.kind === "goal" && live.target > 0 ? (
-        <GoalProgress live={live} />
+        <GoalProgress live={live} howTo={activity.howTo} />
       ) : (
         <p>{activity.rules.join(" ")}</p>
       )}

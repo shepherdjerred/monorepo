@@ -147,6 +147,7 @@ function eventActivity(activity: Activity): EventActivity {
     name,
     kind: activity.type,
     rules: [...activityRules(activity)],
+    howTo: activity.type === "goal" ? `${activity.howTo}.` : null,
     outOf,
   };
 }

@@ -30,6 +30,7 @@
         "name": "Deep Freeze Fishing Derby",
         "kind": "contest",
         "rules": ["The top 5 win prizes when it ends."],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -41,6 +42,7 @@
           "Server milestones at 128, 384, and 768.",
           "Add at least 16 yourself to share the rewards."
         ],
+        "howTo": "Hold ice or packed ice and use /seasonal deliver.",
         "outOf": null
       },
       {
@@ -48,6 +50,7 @@
         "name": "Winter Training",
         "kind": "xpBoost",
         "rules": ["1.5× skill XP on weekends of the event."],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -79,6 +82,7 @@
         "name": "Hidden Hearts",
         "kind": "hunt",
         "rules": ["10 to find.", "Rewards at 3, 6, and 10 finds."],
+        "howTo": null,
         "outOf": 10
       },
       {
@@ -86,6 +90,7 @@
         "name": "Gift Deliveries",
         "kind": "quests",
         "rules": [],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -93,6 +98,7 @@
         "name": "Heartstorm Gift Stall",
         "kind": "shop",
         "rules": ["Open it with /shop heartstorm."],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -127,6 +133,7 @@
           "Fern can drop from: zombie, husk, drowned, skeleton, and stray.",
           "Fern can drop from: spider and cave spider."
         ],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -134,6 +141,7 @@
         "name": "Clover Hunt",
         "kind": "hunt",
         "rules": ["8 to find.", "Rewards at 3 and 8 finds."],
+        "howTo": null,
         "outOf": 8
       }
     ]
@@ -165,6 +173,7 @@
         "name": "Thaw Egg Hunt",
         "kind": "hunt",
         "rules": ["12 to find.", "Rewards at 4, 8, and 12 finds."],
+        "howTo": null,
         "outOf": 12
       },
       {
@@ -172,6 +181,7 @@
         "name": "Mera the Chick Keeper",
         "kind": "npc",
         "rules": [],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -179,6 +189,7 @@
         "name": "Feed the Flock",
         "kind": "quests",
         "rules": [],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -186,6 +197,7 @@
         "name": "Thaw Market",
         "kind": "shop",
         "rules": ["Open it with /shop thaw-festival."],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -221,6 +233,7 @@
           "Server milestones at 500, 2,000, and 5,000.",
           "Add at least 20 yourself to share the rewards."
         ],
+        "howTo": "Plant saplings or common small flowers in Survival.",
         "outOf": null
       },
       {
@@ -228,6 +241,7 @@
         "name": "Perry the Beekeeper",
         "kind": "npc",
         "rules": [],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -235,6 +249,7 @@
         "name": "Hives for the Bloom",
         "kind": "quests",
         "rules": [],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -266,6 +281,7 @@
         "name": "Long Day Training",
         "kind": "xpBoost",
         "rules": ["1.25× skill XP every day of the event."],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -276,6 +292,7 @@
           "3 doors around Spawn.",
           "Each one can be opened once a day."
         ],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -283,6 +300,7 @@
         "name": "Sunflowers for Solstice",
         "kind": "quests",
         "rules": [],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -318,6 +336,7 @@
           "Server milestones at 300, 1,000, and 2,000.",
           "Add at least 30 yourself to share the rewards."
         ],
+        "howTo": "Craft firework rockets in Survival.",
         "outOf": null
       },
       {
@@ -325,6 +344,7 @@
         "name": "Rocket Crafting Contest",
         "kind": "contest",
         "rules": ["The top 5 win prizes when it ends."],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -332,6 +352,7 @@
         "name": "Skyfire Supply Stall",
         "kind": "shop",
         "rules": ["Open it with /shop skyfire."],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -363,6 +384,7 @@
         "name": "Summer Catch",
         "kind": "contest",
         "rules": ["The top 5 win prizes when it ends."],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -370,6 +392,7 @@
         "name": "Shipwreck Treasure",
         "kind": "hunt",
         "rules": ["10 to find.", "Rewards at 3, 7, and 10 finds."],
+        "howTo": null,
         "outOf": 10
       }
     ]
@@ -405,6 +428,7 @@
           "Server milestones at 2,000, 8,000, and 20,000.",
           "Add at least 128 yourself to share the rewards."
         ],
+        "howTo": "Harvest grown crops in Survival.",
         "outOf": null
       },
       {
@@ -412,6 +436,7 @@
         "name": "Harvest Market",
         "kind": "shop",
         "rules": ["Open it with /shop harvest-moon."],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -458,6 +483,7 @@
           "11 doors around Spawn.",
           "Each one can be opened once a day."
         ],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -465,6 +491,7 @@
         "name": "Lost jack-o'-lanterns",
         "kind": "hunt",
         "rules": ["12 to find.", "Rewards at 3, 6, and 12 finds."],
+        "howTo": null,
         "outOf": 12
       },
       {
@@ -476,6 +503,7 @@
           "Pumpkin pie can drop from: skeleton, stray, spider, and cave spider.",
           "Sugar can drop from: witch."
         ],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -483,6 +511,7 @@
         "name": "Stormnight Candy Market",
         "kind": "shop",
         "rules": ["Open it with /shop stormnight."],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -518,6 +547,7 @@
           "Server milestones at 5, 15, and 30.",
           "Add at least 1 yourself to share the rewards."
         ],
+        "howTo": "Complete the Hearthfeast Bakery Order quest.",
         "outOf": null
       },
       {
@@ -525,6 +555,7 @@
         "name": "Hearthfeast Bakery Order",
         "kind": "quests",
         "rules": [],
+        "howTo": null,
         "outOf": null
       }
     ]
@@ -586,6 +617,7 @@
           "9 doors around Spawn.",
           "A new one opens each day, for one visit."
         ],
+        "howTo": null,
         "outOf": 9
       },
       {
@@ -593,6 +625,7 @@
         "name": "Lost Presents",
         "kind": "hunt",
         "rules": ["15 to find.", "Rewards at 5, 10, and 15 finds."],
+        "howTo": null,
         "outOf": 15
       },
       {
@@ -604,6 +637,7 @@
           "Server milestones at 250, 750, and 1,500.",
           "Add at least 10 yourself to share the rewards."
         ],
+        "howTo": "Place lanterns, candles or campfires in Survival.",
         "outOf": null
       },
       {
@@ -611,6 +645,7 @@
         "name": "Winter Vigil Quests",
         "kind": "quests",
         "rules": [],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -618,6 +653,7 @@
         "name": "Winter Vigil Market",
         "kind": "shop",
         "rules": ["Open it with /shop winter-vigil."],
+        "howTo": null,
         "outOf": null
       },
       {
@@ -625,6 +661,7 @@
         "name": "Vigil Keeper",
         "kind": "npc",
         "rules": [],
+        "howTo": null,
         "outOf": null
       }
     ]
