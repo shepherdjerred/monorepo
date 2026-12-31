@@ -16,6 +16,7 @@ import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.Services;
+import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.protection.SettledLand;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.schedule.Scheduler;
@@ -128,6 +129,11 @@ final class RtpLandingCountTest {
     landing.release().run();
     assertThat(counters.drain().counts()).isEmpty();
 
+    PlayerVisibility.set(player, true);
+    landing.arrived().run();
+    assertThat(counters.drain().counts()).isEmpty();
+
+    PlayerVisibility.set(player, false);
     landing.arrived().run();
     assertThat(counters.drain().counts())
         .containsExactly(

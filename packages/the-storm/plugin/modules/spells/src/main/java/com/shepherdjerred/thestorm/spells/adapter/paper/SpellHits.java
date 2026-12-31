@@ -1,4 +1,4 @@
-package com.shepherdjerred.thestorm.spells.app;
+package com.shepherdjerred.thestorm.spells.adapter.paper;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import org.bukkit.entity.Player;
 
 /**
  * Tells listeners the first time a cast lands a blow on a creature, so one cast counts once however
@@ -17,9 +18,9 @@ public final class SpellHits {
   private record Pending(UUID caster, String spell) {}
 
   private final Set<Pending> unlanded = new HashSet<>();
-  private final List<BiConsumer<UUID, String>> listeners = new ArrayList<>();
+  private final List<BiConsumer<Player, String>> listeners = new ArrayList<>();
 
-  public void subscribe(BiConsumer<UUID, String> listener) {
+  public void subscribe(BiConsumer<Player, String> listener) {
     listeners.add(listener);
   }
 
@@ -28,10 +29,18 @@ public final class SpellHits {
     unlanded.add(new Pending(caster, spell));
   }
 
-  /** A blow of {@code caster}'s {@code spell} landed. */
-  public void landed(UUID caster, String spell) {
-    if (unlanded.remove(new Pending(caster, spell))) {
+  /**
+   * A blow of {@code caster}'s {@code spell} landed. Listeners get the player the spell holds,
+   * which may have left the server since.
+   */
+  public void landed(Player caster, String spell) {
+    if (unlanded.remove(new Pending(caster.getUniqueId(), spell))) {
       listeners.forEach(listener -> listener.accept(caster, spell));
     }
+  }
+
+  /** Drops what {@code caster} cast that has not landed, when they leave. */
+  public void forget(UUID caster) {
+    unlanded.removeIf(pending -> pending.caster().equals(caster));
   }
 }

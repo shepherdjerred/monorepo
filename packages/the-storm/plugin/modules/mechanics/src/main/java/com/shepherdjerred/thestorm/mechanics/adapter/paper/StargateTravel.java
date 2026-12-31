@@ -113,7 +113,7 @@ final class StargateTravel {
                         location,
                         release,
                         () -> {
-                          counted.arrived(tripKey(source, target), world);
+                          counted.arrived(player, tripKey(source, target), world);
                           context.services().require(StargateMilestones.class).travelled(id);
                         },
                         StargateMount.transport(

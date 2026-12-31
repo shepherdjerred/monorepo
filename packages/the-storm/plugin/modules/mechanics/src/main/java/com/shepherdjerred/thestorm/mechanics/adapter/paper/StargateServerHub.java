@@ -14,7 +14,6 @@ import com.shepherdjerred.thestorm.creative.app.CreativeEntry;
 import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
-import com.shepherdjerred.thestorm.mechanics.app.StargateCounterKeys;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
@@ -372,10 +371,7 @@ final class StargateServerHub implements Listener {
                     new TeleportTravel.Landing(
                         new Location(world, spawn.x() + 0.5, spawn.y(), spawn.z() + 0.5),
                         release,
-                        () ->
-                            counted.arrived(
-                                StargateCounterKeys.worldTrip(hub.gate().id(), world.getName()),
-                                world),
+                        () -> counted.arrivedInWorld(player, hub.gate().id(), world),
                         StargateMount.transport(target.mount(), protection)));
               } catch (RuntimeException failure) {
                 release.run();

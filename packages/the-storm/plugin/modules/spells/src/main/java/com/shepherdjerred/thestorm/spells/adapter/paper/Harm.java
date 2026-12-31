@@ -1,6 +1,5 @@
 package com.shepherdjerred.thestorm.spells.adapter.paper;
 
-import com.shepherdjerred.thestorm.spells.app.SpellHits;
 import com.shepherdjerred.thestorm.spells.domain.SpellKind;
 import com.shepherdjerred.thestorm.spells.domain.SpellsCopy;
 import java.time.InstantSource;
@@ -18,6 +17,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
@@ -187,7 +187,7 @@ public final class Harm implements Listener {
       target.setFreezeTicks(Math.max(target.getFreezeTicks(), blow.freezeTicks()));
     }
     blow.extras().forEach(extra -> extra.accept(target));
-    spell.ifPresent(kind -> hits.landed(caster.getUniqueId(), kind.id()));
+    spell.ifPresent(kind -> hits.landed(caster, kind.id()));
     return true;
   }
 
@@ -223,6 +223,11 @@ public final class Harm implements Listener {
     } finally {
       hurting = null;
     }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR)
+  void onQuit(PlayerQuitEvent event) {
+    hits.forget(event.getPlayer().getUniqueId());
   }
 
   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

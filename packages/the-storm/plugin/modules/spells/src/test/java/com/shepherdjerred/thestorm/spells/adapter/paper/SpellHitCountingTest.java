@@ -26,7 +26,7 @@ final class SpellHitCountingTest {
 
   @BeforeEach
   void setUp() {
-    SpellHitCounts.count(harm.hits(), counters, harness.server);
+    SpellHitCounts.count(harm.hits(), counters);
     caster = harness.server.addPlayer();
     victim = harness.server.addPlayer();
     // West of x = 0 is open wilderness, where PvP is allowed.
@@ -79,6 +79,28 @@ final class SpellHitCountingTest {
     cast(SpellKind.SPARK);
 
     assertThat(strike(SpellKind.SPARK, Harm.Blow.none().withDamage(4))).isFalse();
+    assertThat(counters.drain().counts()).isEmpty();
+  }
+
+  @Test
+  void aBlowThatLandsAfterItsCasterLeftNeedsNoOnlinePlayer() {
+    cast(SpellKind.GUST);
+    // Harm is not registered here, so the quit is not heard and the cast is still waiting.
+    caster.disconnect();
+
+    assertThat(strike(SpellKind.GUST, Harm.Blow.none().withFire(20))).isTrue();
+
+    assertThat(counters.drain().counts()).containsOnly(hits(SpellKind.GUST, 1));
+  }
+
+  @Test
+  void leavingDropsTheCastsStillWaiting() {
+    harness.server.getPluginManager().registerEvents(harm, harness.plugin);
+    cast(SpellKind.GUST);
+
+    caster.disconnect();
+    assertThat(strike(SpellKind.GUST, Harm.Blow.none().withFire(20))).isTrue();
+
     assertThat(counters.drain().counts()).isEmpty();
   }
 

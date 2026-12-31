@@ -93,7 +93,7 @@ public final class SpellsPaper {
     var waypoints = new Waypoints(store, async);
     var targets = new Targets(immune(config));
     var harm = new Harm(guard, state, context.time(), say);
-    SpellHitCounts.count(harm.hits(), context.services().require(GameCounters.class), server);
+    SpellHitCounts.count(harm.hits(), context.services().require(GameCounters.class));
     var changes = context.services().require(BlockChanges.class);
     var fx = fx(config);
     var blocks =

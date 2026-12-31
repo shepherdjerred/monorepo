@@ -267,13 +267,17 @@ public final class LaunchFlights implements Listener {
                   if (!assistChecks(player)) return;
                   player.setFallDistance(0);
                   player.setVelocity(new Vector(0, 3.5, 0));
-                  counters.add(
-                      GameCounter.LAUNCH_TOWER_FLIGHTS,
-                      writing.tower().counterKey(),
-                      player.getWorld());
+                  countFlight(player, writing);
                   player.sendMessage(Component.text(SkytravelCopy.launchStarted()));
                 },
                 context.scheduler().mainThread());
+  }
+
+  private void countFlight(Player player, Pending launch) {
+    if (GameCounters.countable(player)) {
+      counters.add(
+          GameCounter.LAUNCH_TOWER_FLIGHTS, launch.tower().counterKey(), player.getWorld());
+    }
   }
 
   private void update(Player player, FlightLease lease, Instant now) {
