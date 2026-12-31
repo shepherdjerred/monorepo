@@ -68,6 +68,8 @@ const VAGUE_SALE_CATEGORIES = new Set(["uncategorized", "sell", "interest"]);
 const PAYMENT_PATTERN = /\b(?:payment|autopay|pymt|thank you)\b/iu;
 
 const UNCATEGORIZED = "uncategorized";
+/** On a loan account, anything else below zero is interest or a fee. */
+const LOAN_PAYMENT_CATEGORIES = new Set([...DEBT_CATEGORIES, UNCATEGORIZED]);
 const INCOME_NAME_PATTERN = /\b(?:salary|paychecks?|income)$/iu;
 
 /** Whether a bank's wording describes paying a bill rather than a refund. */
@@ -117,7 +119,7 @@ function isInternalMove(tx: FlowTransaction, category: string): boolean {
       return true;
     case "loan":
       // Lenders report a payment with either sign.
-      return tx.amountCents > 0n || category === UNCATEGORIZED;
+      return tx.amountCents > 0n || LOAN_PAYMENT_CATEGORIES.has(category);
     case "card":
       return (
         tx.amountCents > 0n &&

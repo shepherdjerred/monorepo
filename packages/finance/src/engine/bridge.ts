@@ -123,9 +123,37 @@ type InvestmentMoves = {
   readonly byAccount: ReadonlyMap<string, Cents>;
   /** Money a bank sent to investments that no investment account recorded. */
   readonly unplacedCents: Cents;
-  /** Share sale money that reached a bank. */
+  /** Share sale money that left the investments. */
   readonly sales: readonly SaleMoney[];
 };
+
+/**
+ * A brokerage may record the sale itself and then the money leaving. Together
+ * they are one sale, whose shares may have been new.
+ */
+function takeSalesThatLeft(
+  ledger: Ledger,
+  unmatched: Set<BridgeRow>,
+): readonly SaleMoney[] {
+  const counted = new Set(
+    ledger.accounts
+      .filter((account) => account.group === "investment" && isCounted(account))
+      .map((account) => account.id),
+  );
+  return ledger.rows.flatMap((row) => {
+    if (row.flow !== "equity_sale" || !counted.has(row.accountId)) return [];
+    const twin = [...unmatched].find(
+      (other) =>
+        other.accountId === row.accountId &&
+        other.amountCents === -row.amountCents &&
+        other.date >= row.date &&
+        diffDays(row.date, other.date) <= MOVE_WINDOW_DAYS,
+    );
+    if (twin === undefined) return [];
+    unmatched.delete(twin);
+    return [{ row, twin }];
+  });
+}
 
 /** Each move once, though the bank and the brokerage may both report it. */
 function investmentMoves(ledger: Ledger): InvestmentMoves {
@@ -160,6 +188,7 @@ function investmentMoves(ledger: Ledger): InvestmentMoves {
       );
     }
   }
+  sales.push(...takeSalesThatLeft(ledger, unmatched));
   for (const row of unmatched) {
     byAccount.set(
       row.accountId,

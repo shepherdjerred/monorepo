@@ -57,7 +57,7 @@ const SimpleFinAccountsResponseSchema = z.object({
 });
 
 const AUTH_ERROR_PATTERN =
-  /mfa|two-factor|2fa|re-?auth|credential|password|login|expired|unauthorized|connection.*broken/iu;
+  /mfa|two-factor|2fa|re-?auth|auth(?:entication)? required|credential|password|login|expired|unauthorized|connection.*broken/iu;
 
 function inferSimpleFinAccountType(name: string): AccountType {
   const lower = name.toLowerCase();
