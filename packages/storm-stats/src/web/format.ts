@@ -45,6 +45,16 @@ const PACIFIC_SHORT_DATE = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 });
 
+const PACIFIC_FULL_DATE = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles",
+  dateStyle: "medium",
+});
+
+/** The Pacific day of a timestamp: "Nov 3, 2026". */
+export function formatPacificDay(iso: string): string {
+  return PACIFIC_FULL_DATE.format(new Date(iso));
+}
+
 export function formatInt(value: number): string {
   return INT_FORMAT.format(Math.round(value));
 }

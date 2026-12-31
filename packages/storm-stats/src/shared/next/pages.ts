@@ -35,7 +35,7 @@ const WORLD_PAGES = [
 const PERKS: ReadonlySet<string> = new Set([...STORM_TRACKS, ...STORM_SKILLS]);
 
 /** `deep-freeze` or `oak_log` in words. */
-function inWords(slug: string): string {
+export function inWords(slug: string): string {
   const words = slug.replaceAll(/[-_]/gu, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

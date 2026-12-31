@@ -19,7 +19,7 @@
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 index.html next.html \"src/rendering/chrome/*.html\" && stylelint --max-warnings 0 \"src/next/**/*.css\""
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 index.html next.html \"src/rendering/chrome/*.html\" && stylelint --max-warnings 0 \"src/{next,web}/**/*.css\""
   },
   "stylelint": {
     "extends": [
