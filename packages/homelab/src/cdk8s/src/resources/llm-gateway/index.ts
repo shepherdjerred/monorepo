@@ -231,6 +231,10 @@ export function createLlmGatewayDeployment(
                   ...nsPeer("support"),
                   podSelector: { matchLabels: { app: "support" } },
                 },
+                {
+                  ...nsPeer("antispam"),
+                  podSelector: { matchLabels: { app: "antispam" } },
+                },
               ],
               ports: [LLM_GATEWAY_ENDPOINT.tcp()],
             },

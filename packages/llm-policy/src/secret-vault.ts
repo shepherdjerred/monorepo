@@ -27,6 +27,24 @@ export type OpRun = (
 const PIPE_TO_OP = 'cat | op "$@"';
 
 export const runOp: OpRun = async ({ argv, token, stdin }) => {
+  if (stdin !== undefined && process.platform === "win32") {
+    const child = Bun.spawn(["op", ...argv], {
+      env: { ...Bun.env, OP_SERVICE_ACCOUNT_TOKEN: token },
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: OP_TIMEOUT_MS,
+      windowsHide: true,
+    });
+    await child.stdin.write(stdin);
+    await child.stdin.end();
+    const [stdout, stderr, exit] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    return { exit, stdout, stderr };
+  }
   const command =
     stdin === undefined
       ? ["op", ...argv]
@@ -70,11 +88,6 @@ export type OpenOnePasswordVaultOptions = {
 export async function openOnePasswordVault(
   options: OpenOnePasswordVaultOptions,
 ): Promise<SecretVault> {
-  if (options.creates === true && process.platform === "win32") {
-    throw new Error(
-      "Writing a secret to 1Password needs a real pipe, which toolkit has only on macOS and Linux. Run this command there.",
-    );
-  }
   const run = options.run ?? runOp;
   const token = await options.resolveToken();
   const vault = ["--vault", options.vaultId];

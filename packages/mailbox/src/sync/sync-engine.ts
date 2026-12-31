@@ -70,6 +70,7 @@ export class MailboxSyncEngine {
       uidValidity: folder.uidValidity,
       highestModSeq: folder.highestModSeq,
       lastSeenUid: folder.lastSeenUid,
+      deltaLink: folder.deltaLink ?? null,
     });
 
     let arrivedCount = 0;
@@ -91,7 +92,8 @@ export class MailboxSyncEngine {
       if (existing !== undefined) {
         if (
           existing.folderId === folder.id &&
-          existing.currentUid === rawMessage.uid
+          (existing.currentUid === rawMessage.uid ||
+            account.transportKey === "ms_graph")
         ) {
           skippedCount += 1;
           continue;
@@ -102,6 +104,8 @@ export class MailboxSyncEngine {
           targetFolderId: folder.id,
           targetFolderPath: folder.folderPath,
           newUid: rawMessage.uid,
+          newProviderMessageId:
+            rawMessage.providerMessageId ?? existing.providerMessageId ?? null,
         });
         movedCount += 1;
         emittedEvents.push(moved.event);
@@ -117,6 +121,7 @@ export class MailboxSyncEngine {
         folderId: folder.id,
         folderPath: folder.folderPath,
         currentUid: rawMessage.uid,
+        providerMessageId: rawMessage.providerMessageId ?? null,
         s3RawKey,
         parsed,
       });
@@ -167,6 +172,10 @@ export class MailboxSyncEngine {
       sourceFolder: previousFolder,
       targetFolder: input.targetFolder,
       currentUid: message.currentUid,
+      ...(message.providerMessageId === null ||
+      message.providerMessageId === undefined
+        ? {}
+        : { providerMessageId: message.providerMessageId }),
     });
 
     const targetFolderRecord = await this.store.getOrCreateFolder(
@@ -178,6 +187,8 @@ export class MailboxSyncEngine {
       targetFolderId: targetFolderRecord.id,
       targetFolderPath: targetFolderRecord.folderPath,
       newUid: movedResult.newUid ?? message.currentUid,
+      newProviderMessageId:
+        movedResult.providerMessageId ?? message.providerMessageId ?? null,
     });
 
     const actionLog = await this.store.createActionLog({

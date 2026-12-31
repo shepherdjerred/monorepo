@@ -1,0 +1,10 @@
+{
+  "id": "antispam/prod",
+  "serviceId": "antispam",
+  "name": "prod",
+  "application": "antispam",
+  "pipelineRevisionId": "antispam/prod/1",
+  "configurationRevision": "antispam/prod/1",
+  "configuration": {},
+  "automatic": true
+}

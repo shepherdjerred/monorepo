@@ -3,7 +3,6 @@ import { createDatabaseAdapter } from "@shepherdjerred/mailbox/db.ts";
 import type {
   FolderSyncCursor,
   FolderWatchMode,
-  NormalizedEmailMessage,
 } from "@shepherdjerred/mailbox/transport/types.ts";
 import {
   isUniqueConstraintError,
@@ -55,6 +54,7 @@ async function createMessageWithArrivedEvent(
       stableKey: params.parsed.stableKey,
       folderId: params.folderId,
       currentUid: params.currentUid,
+      providerMessageId: params.providerMessageId ?? null,
       s3RawKey: params.s3RawKey,
       toAddresses: [...params.parsed.toAddresses],
       xSpamHeadersJson: serializeSpamHeaders(params.parsed.xSpamHeaders),
@@ -90,6 +90,7 @@ async function moveExistingMessageInTx(
     readonly targetFolderId: string;
     readonly targetFolderPath: string;
     readonly newUid: number;
+    readonly newProviderMessageId?: string | null | undefined;
   },
 ): Promise<{
   readonly message: MailboxMessageRecord;
@@ -110,6 +111,9 @@ async function moveExistingMessageInTx(
     data: {
       folderId: target.targetFolderId,
       currentUid: target.newUid,
+      ...(target.newProviderMessageId === undefined
+        ? {}
+        : { providerMessageId: target.newProviderMessageId }),
       eventSeq: eventRow.eventSeq,
     },
     include: FOLDER_INCLUDE,
@@ -185,6 +189,9 @@ export class PrismaMailboxStore implements MailboxStore {
         uidValidity: cursor.uidValidity,
         highestModSeq: cursor.highestModSeq,
         lastSeenUid: cursor.lastSeenUid,
+        ...(cursor.deltaLink === undefined
+          ? {}
+          : { deltaLink: cursor.deltaLink }),
       },
     });
     return mapFolder(row);
@@ -232,14 +239,7 @@ export class PrismaMailboxStore implements MailboxStore {
     return rows.map((row) => mapMessage(row));
   }
 
-  async insertMessageWithEvent(params: {
-    readonly accountId: string;
-    readonly folderId: string;
-    readonly folderPath: string;
-    readonly currentUid: number;
-    readonly s3RawKey: string;
-    readonly parsed: NormalizedEmailMessage;
-  }): Promise<{
+  async insertMessageWithEvent(params: UpsertMailboxMessageParams): Promise<{
     readonly message: MailboxMessageRecord;
     readonly event: MailboxEventRecord;
   }> {
@@ -253,6 +253,7 @@ export class PrismaMailboxStore implements MailboxStore {
     readonly targetFolderId: string;
     readonly targetFolderPath: string;
     readonly newUid: number;
+    readonly newProviderMessageId?: string | null | undefined;
   }): Promise<{
     readonly message: MailboxMessageRecord;
     readonly event: MailboxEventRecord;
@@ -269,6 +270,7 @@ export class PrismaMailboxStore implements MailboxStore {
         targetFolderId: params.targetFolderId,
         targetFolderPath: params.targetFolderPath,
         newUid: params.newUid,
+        newProviderMessageId: params.newProviderMessageId,
       });
     });
   }

@@ -60,6 +60,7 @@ export class InMemoryMailboxStore implements MailboxStore {
       uidValidity: null,
       highestModSeq: null,
       lastSeenUid: 0,
+      deltaLink: null,
     };
     this.folders.set(created.id, created);
     return Promise.resolve(created);
@@ -78,6 +79,9 @@ export class InMemoryMailboxStore implements MailboxStore {
       uidValidity: cursor.uidValidity,
       highestModSeq: cursor.highestModSeq,
       lastSeenUid: cursor.lastSeenUid,
+      ...(cursor.deltaLink === undefined
+        ? {}
+        : { deltaLink: cursor.deltaLink }),
     };
     this.folders.set(folderId, updated);
     return Promise.resolve(updated);
@@ -123,6 +127,7 @@ export class InMemoryMailboxStore implements MailboxStore {
     readonly folderId: string;
     readonly folderPath: string;
     readonly currentUid: number;
+    readonly providerMessageId?: string | null | undefined;
     readonly s3RawKey: string;
     readonly parsed: NormalizedEmailMessage;
   }): Promise<{
@@ -139,6 +144,7 @@ export class InMemoryMailboxStore implements MailboxStore {
       folderId: params.folderId,
       folderPath: params.folderPath,
       currentUid: params.currentUid,
+      providerMessageId: params.providerMessageId ?? null,
       s3RawKey: params.s3RawKey,
       toAddresses: [...params.parsed.toAddresses],
       xSpamHeadersJson: params.parsed.xSpamHeaders,
@@ -166,6 +172,7 @@ export class InMemoryMailboxStore implements MailboxStore {
     readonly targetFolderId: string;
     readonly targetFolderPath: string;
     readonly newUid: number;
+    readonly newProviderMessageId?: string | null | undefined;
   }): Promise<{
     readonly message: MailboxMessageRecord;
     readonly event: MailboxEventRecord;
@@ -183,6 +190,9 @@ export class InMemoryMailboxStore implements MailboxStore {
       folderId: params.targetFolderId,
       folderPath: params.targetFolderPath,
       currentUid: params.newUid,
+      ...(params.newProviderMessageId === undefined
+        ? {}
+        : { providerMessageId: params.newProviderMessageId }),
       eventSeq,
     };
 

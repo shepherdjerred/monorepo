@@ -4,6 +4,7 @@
     "agents": "agents/prod",
     "alert-dashboard": "ops-dashboard/prod",
     "analytics": "analytics/prod",
+    "antispam": "antispam/prod",
     "arcade": "arcade/prod",
     "artifacts": "artifacts/prod",
     "browser": "browser/prod",
@@ -1119,15 +1120,20 @@
       "package": "antispam",
       "aliases": [],
       "namespaces": ["antispam"],
-      "argoApps": [],
-      "charts": ["antispam"],
-      "rootReleaseExclusions": { "antispam": "inactive" },
+      "argoApps": ["antispam"],
+      "charts": [],
       "images": ["antispam"],
       "bootstrapImages": [],
       "bugsinkProjects": ["antispam"],
       "analyticsSites": [],
       "grafanaDashboards": [],
-      "deploy": []
+      "deploy": [
+        {
+          "name": "prod",
+          "versionKey": "shepherdjerred/antispam",
+          "argoApp": "antispam"
+        }
+      ]
     },
     {
       "id": "finance",

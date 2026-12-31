@@ -54,6 +54,7 @@ export type FolderSyncCursor = {
   readonly uidValidity: bigint | null;
   readonly highestModSeq: bigint | null;
   readonly lastSeenUid: number;
+  readonly deltaLink?: string | null | undefined;
 };
 
 export type RawTransportMessage = {

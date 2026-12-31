@@ -12,19 +12,8 @@ import type {
   MailboxFolderRecord,
   MailboxMessageRecord,
   MailboxStore,
+  MoveExecutor,
 } from "@shepherdjerred/mailbox/sync/store-types.ts";
-
-export type MoveExecutor = (params: {
-  readonly idempotencyKey: string;
-  readonly accountId: string;
-  readonly messageId: string;
-  readonly targetFolder: string;
-  readonly reason: string;
-  readonly actorConsumerId: string;
-}) => Promise<{
-  readonly deduplicated: boolean;
-  readonly actionLog: MailboxActionLogRecord;
-}>;
 
 export type MailboxTrpcContext = {
   readonly consumer: AuthenticatedConsumer | null;

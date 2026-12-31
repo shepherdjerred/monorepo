@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { createMsGraphTokenRefresher } from "@shepherdjerred/mailbox/transport/ms-graph.ts";
+import { createMsGraphTokenRefresher } from "@shepherdjerred/mailbox/transport/ms-graph-auth.ts";
 import {
   resolveLiveAccountsFromEnv,
   startMailboxLivePoller,
@@ -236,16 +236,21 @@ describe("startMailboxLivePoller MS Graph integration", () => {
       }
 
       if (url.includes("/messages/delta")) {
-        return Promise.resolve(
-          makeJsonResponse({
-            value: [
-              {
-                id: isLive ? "live-msg-1" : "outlook-msg-1",
-                receivedDateTime: "2026-12-30T12:00:00Z",
-              },
-            ],
-          }),
-        );
+        if (url.includes("inbox-folder-id")) {
+          return Promise.resolve(
+            makeJsonResponse({
+              value: [
+                {
+                  id: isLive ? "live-msg-1" : "outlook-msg-1",
+                  receivedDateTime: "2026-12-30T12:00:00Z",
+                },
+              ],
+              "@odata.deltaLink":
+                "https://graph.microsoft.com/v1.0/me/mailFolders/inbox-folder-id/messages/delta?$deltatoken=tok1",
+            }),
+          );
+        }
+        return Promise.resolve(new Response("Not Found", { status: 404 }));
       }
 
       if (url.includes("/$value")) {
@@ -313,6 +318,159 @@ describe("startMailboxLivePoller MS Graph integration", () => {
       ]);
       expect(bearerTokensSeen).toContain("Bearer access-for-live");
       expect(bearerTokensSeen).toContain("Bearer access-for-outlook");
+    } finally {
+      handle.stop();
+    }
+  });
+});
+
+describe("startMailboxLivePoller deltaLink and move execution", () => {
+  test("persists deltaLink, avoids duplicate message.moved on re-poll, and executes real Graph moves", async () => {
+    const store = new InMemoryMailboxStore();
+    store.seedAccount({
+      id: "acct:live@example.com",
+      provider: "outlook_live",
+      emailAddress: "live@example.com",
+      imapHost: "outlook.office365.com",
+      imapPort: 993,
+      authMode: "xoauth2",
+      transportKey: "ms_graph",
+      status: "active",
+      lastError: null,
+    });
+
+    const prisma: AccountUpsertPrismaClient = {
+      mailboxAccount: {
+        upsert: () => Promise.resolve({ id: "acct:live@example.com" }),
+      },
+    };
+
+    let deltaCalls = 0;
+    const moveCalls: { url: string; body: string }[] = [];
+
+    const mockFetch = makeMockFetch((input, init) => {
+      const url = extractUrlString(input);
+
+      if (url.endsWith("/oauth2/v2.0/token")) {
+        return Promise.resolve(
+          makeJsonResponse({
+            access_token: "access-for-live",
+            expires_in: 3600,
+          }),
+        );
+      }
+
+      if (url.includes("/me/mailFolders?")) {
+        return Promise.resolve(
+          makeJsonResponse({
+            value: [
+              { id: "inbox-folder-id", displayName: "Inbox" },
+              { id: "spam-folder-id", displayName: "Suspected Spam" },
+            ],
+          }),
+        );
+      }
+
+      if (url.includes("/messages/delta")) {
+        deltaCalls += 1;
+        if (url.includes("$deltatoken=tok1")) {
+          return Promise.resolve(
+            makeJsonResponse({
+              value: [],
+              "@odata.deltaLink":
+                "https://graph.microsoft.com/v1.0/me/mailFolders/inbox-folder-id/messages/delta?$deltatoken=tok2",
+            }),
+          );
+        }
+        if (url.includes("inbox-folder-id")) {
+          return Promise.resolve(
+            makeJsonResponse({
+              value: [
+                {
+                  id: "live-msg-stable",
+                  receivedDateTime: "2026-12-30T12:00:00Z",
+                },
+              ],
+              "@odata.deltaLink":
+                "https://graph.microsoft.com/v1.0/me/mailFolders/inbox-folder-id/messages/delta?$deltatoken=tok1",
+            }),
+          );
+        }
+        return Promise.resolve(makeJsonResponse({ value: [] }));
+      }
+
+      if (url.includes("/$value")) {
+        return Promise.resolve(
+          new Response(
+            makeRawMime(
+              "live@example.com",
+              "live-msg-stable@example.com",
+              "Stable Live Msg",
+            ),
+            { status: 200 },
+          ),
+        );
+      }
+
+      if (url.includes("/messages/live-msg-stable/move")) {
+        moveCalls.push({
+          url,
+          body: typeof init?.body === "string" ? init.body : "",
+        });
+        return Promise.resolve(makeJsonResponse({ id: "live-msg-moved-id" }));
+      }
+
+      return Promise.resolve(new Response("Not Found", { status: 404 }));
+    });
+
+    const handle = startMailboxLivePoller({
+      prisma,
+      store,
+      env: {
+        MS_GRAPH_CLIENT_ID: "client-id-123",
+        LIVE_EMAIL: "live@example.com",
+        LIVE_REFRESH_TOKEN: "live-rt",
+      },
+      fetchImpl: mockFetch,
+      initialDelayMs: 5,
+      intervalMs: 25,
+      checkSyncEnabled: () => Promise.resolve(true),
+    });
+
+    try {
+      await vi.waitFor(
+        () => {
+          expect(deltaCalls).toBeGreaterThanOrEqual(4);
+        },
+        { timeout: 2000 },
+      );
+
+      const eventsBeforeMove = await store.listEventsSince(0n, 100);
+      expect(
+        eventsBeforeMove.filter((e) => e.kind === "message.moved"),
+      ).toHaveLength(0);
+      expect(
+        eventsBeforeMove.filter((e) => e.kind === "message.arrived"),
+      ).toHaveLength(1);
+
+      const messages = await store.listMessages({});
+      const msg = messages[0];
+      expect(msg?.providerMessageId).toBe("live-msg-stable");
+
+      expect(handle.executeMove).toBeDefined();
+      const moveResult = await handle.executeMove!({
+        idempotencyKey: "move-1",
+        accountId: "acct:live@example.com",
+        messageId: msg!.id,
+        targetFolder: "Suspected Spam",
+        reason: "spam",
+        actorConsumerId: "antispam",
+      });
+      expect(moveResult.deduplicated).toBe(false);
+      expect(moveCalls).toHaveLength(1);
+      expect(JSON.parse(moveCalls[0]!.body)).toEqual({
+        destinationId: "spam-folder-id",
+      });
     } finally {
       handle.stop();
     }

@@ -7,16 +7,13 @@ import {
   type ConsumerTokenStore,
 } from "./auth/scopes.ts";
 import { isFinanceRelevantEmail } from "./server/finance-relevance.ts";
-import {
-  mailboxRouter,
-  serializeEvent,
-  type MoveExecutor,
-} from "./server/router.ts";
+import { mailboxRouter, serializeEvent } from "./server/router.ts";
 import {
   InProcessEventHub,
   type EventHub,
   type MailboxEventRecord,
   type MailboxStore,
+  type MoveExecutor,
 } from "./sync/store-types.ts";
 import { InMemoryMailboxStore } from "./sync/store.ts";
 

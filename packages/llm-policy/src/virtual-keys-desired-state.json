@@ -559,6 +559,24 @@
       }
     },
     {
+      "name": "antispam",
+      "workload": "antispam",
+      "owner": "jerred",
+      "description": "Antispam: personal email spam classification (tier1 + tier2 escalation)",
+      "providers": ["openai"],
+      "models": ["gpt-6-luna", "gpt-6.1-terra"],
+      "rpmLimit": 60,
+      "tpmLimit": 300000,
+      "budgets": {
+        "daily": { "softUsd": 1, "hardUsd": 3 },
+        "monthly": { "softUsd": 10, "hardUsd": 25 }
+      },
+      "onePassword": {
+        "item": "antispam-llm-gateway",
+        "field": "LLM_GATEWAY_API_KEY"
+      }
+    },
+    {
       "name": "storm-brain-v2",
       "workload": "storm-brain",
       "owner": "homelab",

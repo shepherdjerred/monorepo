@@ -59,6 +59,10 @@ export function createMailboxDeployment(chart: Chart) {
         secret: credentialsSecret,
         key: "MAILBOX_FINANCE_TOKEN",
       }),
+      MAILBOX_ANTISPAM_TOKEN: EnvValue.fromSecretValue({
+        secret: credentialsSecret,
+        key: "MAILBOX_ANTISPAM_TOKEN",
+      }),
       FASTMAIL_EMAIL: EnvValue.fromSecretValue({
         secret: credentialsSecret,
         key: "FASTMAIL_EMAIL",
@@ -106,6 +110,10 @@ export function createMailboxDeployment(chart: Chart) {
       {
         ...nsPeer("finance"),
         podSelector: { matchLabels: { app: "finance" } },
+      },
+      {
+        ...nsPeer("antispam"),
+        podSelector: { matchLabels: { app: "antispam" } },
       },
       {
         ...nsPeer("temporal"),

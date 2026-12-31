@@ -42,6 +42,7 @@ export type MailboxMessageMinAggregateOutputType = {
   stableKey: string | null
   folderId: string | null
   currentUid: number | null
+  providerMessageId: string | null
   s3RawKey: string | null
   subject: string | null
   fromAddress: string | null
@@ -67,6 +68,7 @@ export type MailboxMessageMaxAggregateOutputType = {
   stableKey: string | null
   folderId: string | null
   currentUid: number | null
+  providerMessageId: string | null
   s3RawKey: string | null
   subject: string | null
   fromAddress: string | null
@@ -92,6 +94,7 @@ export type MailboxMessageCountAggregateOutputType = {
   stableKey: number
   folderId: number
   currentUid: number
+  providerMessageId: number
   s3RawKey: number
   subject: number
   fromAddress: number
@@ -131,6 +134,7 @@ export type MailboxMessageMinAggregateInputType = {
   stableKey?: true
   folderId?: true
   currentUid?: true
+  providerMessageId?: true
   s3RawKey?: true
   subject?: true
   fromAddress?: true
@@ -156,6 +160,7 @@ export type MailboxMessageMaxAggregateInputType = {
   stableKey?: true
   folderId?: true
   currentUid?: true
+  providerMessageId?: true
   s3RawKey?: true
   subject?: true
   fromAddress?: true
@@ -181,6 +186,7 @@ export type MailboxMessageCountAggregateInputType = {
   stableKey?: true
   folderId?: true
   currentUid?: true
+  providerMessageId?: true
   s3RawKey?: true
   subject?: true
   fromAddress?: true
@@ -295,6 +301,7 @@ export type MailboxMessageGroupByOutputType = {
   stableKey: string
   folderId: string
   currentUid: number
+  providerMessageId: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -345,6 +352,7 @@ export type MailboxMessageWhereInput = {
   stableKey?: Prisma.StringFilter<"MailboxMessage"> | string
   folderId?: Prisma.StringFilter<"MailboxMessage"> | string
   currentUid?: Prisma.IntFilter<"MailboxMessage"> | number
+  providerMessageId?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   s3RawKey?: Prisma.StringFilter<"MailboxMessage"> | string
   subject?: Prisma.StringFilter<"MailboxMessage"> | string
   fromAddress?: Prisma.StringFilter<"MailboxMessage"> | string
@@ -376,6 +384,7 @@ export type MailboxMessageOrderByWithRelationInput = {
   stableKey?: Prisma.SortOrder
   folderId?: Prisma.SortOrder
   currentUid?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrderInput | Prisma.SortOrder
   s3RawKey?: Prisma.SortOrder
   subject?: Prisma.SortOrder
   fromAddress?: Prisma.SortOrder
@@ -411,6 +420,7 @@ export type MailboxMessageWhereUniqueInput = Prisma.AtLeast<{
   stableKey?: Prisma.StringFilter<"MailboxMessage"> | string
   folderId?: Prisma.StringFilter<"MailboxMessage"> | string
   currentUid?: Prisma.IntFilter<"MailboxMessage"> | number
+  providerMessageId?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   s3RawKey?: Prisma.StringFilter<"MailboxMessage"> | string
   subject?: Prisma.StringFilter<"MailboxMessage"> | string
   fromAddress?: Prisma.StringFilter<"MailboxMessage"> | string
@@ -442,6 +452,7 @@ export type MailboxMessageOrderByWithAggregationInput = {
   stableKey?: Prisma.SortOrder
   folderId?: Prisma.SortOrder
   currentUid?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrderInput | Prisma.SortOrder
   s3RawKey?: Prisma.SortOrder
   subject?: Prisma.SortOrder
   fromAddress?: Prisma.SortOrder
@@ -477,6 +488,7 @@ export type MailboxMessageScalarWhereWithAggregatesInput = {
   stableKey?: Prisma.StringWithAggregatesFilter<"MailboxMessage"> | string
   folderId?: Prisma.StringWithAggregatesFilter<"MailboxMessage"> | string
   currentUid?: Prisma.IntWithAggregatesFilter<"MailboxMessage"> | number
+  providerMessageId?: Prisma.StringNullableWithAggregatesFilter<"MailboxMessage"> | string | null
   s3RawKey?: Prisma.StringWithAggregatesFilter<"MailboxMessage"> | string
   subject?: Prisma.StringWithAggregatesFilter<"MailboxMessage"> | string
   fromAddress?: Prisma.StringWithAggregatesFilter<"MailboxMessage"> | string
@@ -502,6 +514,7 @@ export type MailboxMessageCreateInput = {
   id?: string
   stableKey: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -533,6 +546,7 @@ export type MailboxMessageUncheckedCreateInput = {
   stableKey: string
   folderId: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -560,6 +574,7 @@ export type MailboxMessageUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -591,6 +606,7 @@ export type MailboxMessageUncheckedUpdateInput = {
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   folderId?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -620,6 +636,7 @@ export type MailboxMessageCreateManyInput = {
   stableKey: string
   folderId: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -645,6 +662,7 @@ export type MailboxMessageUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -672,6 +690,7 @@ export type MailboxMessageUncheckedUpdateManyInput = {
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   folderId?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -714,6 +733,7 @@ export type MailboxMessageCountOrderByAggregateInput = {
   stableKey?: Prisma.SortOrder
   folderId?: Prisma.SortOrder
   currentUid?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrder
   s3RawKey?: Prisma.SortOrder
   subject?: Prisma.SortOrder
   fromAddress?: Prisma.SortOrder
@@ -746,6 +766,7 @@ export type MailboxMessageMaxOrderByAggregateInput = {
   stableKey?: Prisma.SortOrder
   folderId?: Prisma.SortOrder
   currentUid?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrder
   s3RawKey?: Prisma.SortOrder
   subject?: Prisma.SortOrder
   fromAddress?: Prisma.SortOrder
@@ -771,6 +792,7 @@ export type MailboxMessageMinOrderByAggregateInput = {
   stableKey?: Prisma.SortOrder
   folderId?: Prisma.SortOrder
   currentUid?: Prisma.SortOrder
+  providerMessageId?: Prisma.SortOrder
   s3RawKey?: Prisma.SortOrder
   subject?: Prisma.SortOrder
   fromAddress?: Prisma.SortOrder
@@ -924,6 +946,7 @@ export type MailboxMessageCreateWithoutAccountInput = {
   id?: string
   stableKey: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -953,6 +976,7 @@ export type MailboxMessageUncheckedCreateWithoutAccountInput = {
   stableKey: string
   folderId: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1011,6 +1035,7 @@ export type MailboxMessageScalarWhereInput = {
   stableKey?: Prisma.StringFilter<"MailboxMessage"> | string
   folderId?: Prisma.StringFilter<"MailboxMessage"> | string
   currentUid?: Prisma.IntFilter<"MailboxMessage"> | number
+  providerMessageId?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   s3RawKey?: Prisma.StringFilter<"MailboxMessage"> | string
   subject?: Prisma.StringFilter<"MailboxMessage"> | string
   fromAddress?: Prisma.StringFilter<"MailboxMessage"> | string
@@ -1036,6 +1061,7 @@ export type MailboxMessageCreateWithoutFolderInput = {
   id?: string
   stableKey: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1065,6 +1091,7 @@ export type MailboxMessageUncheckedCreateWithoutFolderInput = {
   accountId: string
   stableKey: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1118,6 +1145,7 @@ export type MailboxMessageCreateWithoutEventsInput = {
   id?: string
   stableKey: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1148,6 +1176,7 @@ export type MailboxMessageUncheckedCreateWithoutEventsInput = {
   stableKey: string
   folderId: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1190,6 +1219,7 @@ export type MailboxMessageUpdateWithoutEventsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1220,6 +1250,7 @@ export type MailboxMessageUncheckedUpdateWithoutEventsInput = {
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   folderId?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1246,6 +1277,7 @@ export type MailboxMessageCreateWithoutActionLogsInput = {
   id?: string
   stableKey: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1276,6 +1308,7 @@ export type MailboxMessageUncheckedCreateWithoutActionLogsInput = {
   stableKey: string
   folderId: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1318,6 +1351,7 @@ export type MailboxMessageUpdateWithoutActionLogsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1348,6 +1382,7 @@ export type MailboxMessageUncheckedUpdateWithoutActionLogsInput = {
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   folderId?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1375,6 +1410,7 @@ export type MailboxMessageCreateManyAccountInput = {
   stableKey: string
   folderId: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1400,6 +1436,7 @@ export type MailboxMessageUpdateWithoutAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1429,6 +1466,7 @@ export type MailboxMessageUncheckedUpdateWithoutAccountInput = {
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   folderId?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1457,6 +1495,7 @@ export type MailboxMessageUncheckedUpdateManyWithoutAccountInput = {
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   folderId?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1483,6 +1522,7 @@ export type MailboxMessageCreateManyFolderInput = {
   accountId: string
   stableKey: string
   currentUid: number
+  providerMessageId?: string | null
   s3RawKey: string
   subject: string
   fromAddress: string
@@ -1508,6 +1548,7 @@ export type MailboxMessageUpdateWithoutFolderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1537,6 +1578,7 @@ export type MailboxMessageUncheckedUpdateWithoutFolderInput = {
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1565,6 +1607,7 @@ export type MailboxMessageUncheckedUpdateManyWithoutFolderInput = {
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
   stableKey?: Prisma.StringFieldUpdateOperationsInput | string
   currentUid?: Prisma.IntFieldUpdateOperationsInput | number
+  providerMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   s3RawKey?: Prisma.StringFieldUpdateOperationsInput | string
   subject?: Prisma.StringFieldUpdateOperationsInput | string
   fromAddress?: Prisma.StringFieldUpdateOperationsInput | string
@@ -1632,6 +1675,7 @@ export type MailboxMessageSelect<ExtArgs extends runtime.Types.Extensions.Intern
   stableKey?: boolean
   folderId?: boolean
   currentUid?: boolean
+  providerMessageId?: boolean
   s3RawKey?: boolean
   subject?: boolean
   fromAddress?: boolean
@@ -1664,6 +1708,7 @@ export type MailboxMessageSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   stableKey?: boolean
   folderId?: boolean
   currentUid?: boolean
+  providerMessageId?: boolean
   s3RawKey?: boolean
   subject?: boolean
   fromAddress?: boolean
@@ -1693,6 +1738,7 @@ export type MailboxMessageSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   stableKey?: boolean
   folderId?: boolean
   currentUid?: boolean
+  providerMessageId?: boolean
   s3RawKey?: boolean
   subject?: boolean
   fromAddress?: boolean
@@ -1722,6 +1768,7 @@ export type MailboxMessageSelectScalar = {
   stableKey?: boolean
   folderId?: boolean
   currentUid?: boolean
+  providerMessageId?: boolean
   s3RawKey?: boolean
   subject?: boolean
   fromAddress?: boolean
@@ -1743,7 +1790,7 @@ export type MailboxMessageSelectScalar = {
   updatedAt?: boolean
 }
 
-export type MailboxMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "stableKey" | "folderId" | "currentUid" | "s3RawKey" | "subject" | "fromAddress" | "toAddresses" | "receivedAt" | "excerptText" | "replyTo" | "returnPath" | "deliveredTo" | "inReplyTo" | "referencesHeader" | "authenticationResults" | "listUnsubscribe" | "listId" | "xSpamHeadersJson" | "contentSha256" | "eventSeq" | "createdAt" | "updatedAt", ExtArgs["result"]["mailboxMessage"]>
+export type MailboxMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "stableKey" | "folderId" | "currentUid" | "providerMessageId" | "s3RawKey" | "subject" | "fromAddress" | "toAddresses" | "receivedAt" | "excerptText" | "replyTo" | "returnPath" | "deliveredTo" | "inReplyTo" | "referencesHeader" | "authenticationResults" | "listUnsubscribe" | "listId" | "xSpamHeadersJson" | "contentSha256" | "eventSeq" | "createdAt" | "updatedAt", ExtArgs["result"]["mailboxMessage"]>
 export type MailboxMessageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.MailboxAccountDefaultArgs<ExtArgs>
   folder?: boolean | Prisma.MailboxFolderDefaultArgs<ExtArgs>
@@ -1774,6 +1821,7 @@ export type $MailboxMessagePayload<ExtArgs extends runtime.Types.Extensions.Inte
     stableKey: string
     folderId: string
     currentUid: number
+    providerMessageId: string | null
     s3RawKey: string
     subject: string
     fromAddress: string
@@ -2225,6 +2273,7 @@ export interface MailboxMessageFieldRefs {
   readonly stableKey: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly folderId: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly currentUid: Prisma.FieldRef<"MailboxMessage", 'Int'>
+  readonly providerMessageId: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly s3RawKey: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly subject: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly fromAddress: Prisma.FieldRef<"MailboxMessage", 'String'>

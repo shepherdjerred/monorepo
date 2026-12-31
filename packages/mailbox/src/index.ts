@@ -9,7 +9,10 @@ import {
   resolveMigrationsDir,
   runCliPrismaMigrations,
 } from "@shepherdjerred/prisma-migrator";
-import { bootstrapFinanceConsumerToken } from "./auth/bootstrap.ts";
+import {
+  bootstrapAntispamConsumerToken,
+  bootstrapFinanceConsumerToken,
+} from "./auth/bootstrap.ts";
 import { PrismaConsumerTokenStore } from "./auth/prisma-token-store.ts";
 import { loadBootstrap } from "./config.ts";
 import {
@@ -22,6 +25,7 @@ import {
   createMailboxPrismaClient,
   PrismaMailboxStore,
 } from "./sync/prisma-store.ts";
+import { InProcessEventHub } from "./sync/store-types.ts";
 
 const SMOKE_DATABASE_URL = "postgresql://smoke:smoke@127.0.0.1:15432/mailbox";
 
@@ -70,21 +74,30 @@ async function bootMailbox(): Promise<void> {
       : createMailboxPrismaClient(cfg.DATABASE_URL);
   if (prisma !== undefined) {
     await bootstrapFinanceConsumerToken(prisma);
+    await bootstrapAntispamConsumerToken(prisma);
   }
   const dbStore =
     prisma === undefined ? undefined : new PrismaMailboxStore(prisma);
   const dbTokenStore =
     prisma === undefined ? undefined : new PrismaConsumerTokenStore(prisma);
+  const eventHub = new InProcessEventHub();
   const livePoller =
     prisma === undefined || dbStore === undefined
       ? undefined
-      : startMailboxLivePoller({ prisma, store: dbStore });
+      : startMailboxLivePoller({ prisma, store: dbStore, eventHub });
   const httpServer = startServer(
     cfg.PORT,
     cfg.HOST,
     dbStore === undefined || dbTokenStore === undefined
       ? undefined
-      : { store: dbStore, tokenStore: dbTokenStore },
+      : {
+          store: dbStore,
+          tokenStore: dbTokenStore,
+          eventHub,
+          ...(livePoller?.executeMove === undefined
+            ? {}
+            : { executeMove: livePoller.executeMove }),
+        },
   );
   const stopAll = () => {
     void (async () => {

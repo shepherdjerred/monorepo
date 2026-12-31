@@ -5,30 +5,28 @@ import type {
   MailboxTransportKey as PrismaMailboxTransportKey,
 } from "#generated/prisma/client.ts";
 import { ImapIdleTransport } from "@shepherdjerred/mailbox/transport/imap-idle.ts";
-import {
-  createMsGraphTokenRefresher,
-  MicrosoftGraphTransport,
-  type MsGraphTokenRefresher,
-} from "@shepherdjerred/mailbox/transport/ms-graph.ts";
+import { MicrosoftGraphTransport } from "@shepherdjerred/mailbox/transport/ms-graph.ts";
 import { connectTlsImapSession } from "@shepherdjerred/mailbox/transport/tls-imap-driver.ts";
 import type {
   AccountConnectionConfig,
   MailboxTransport,
 } from "@shepherdjerred/mailbox/transport/types.ts";
 import {
+  MS_GRAPH_POLL_SCOPES,
+  resolveLiveTargetsFromEnv,
+  type LivePollTarget,
+} from "./live-targets.ts";
+import {
   InProcessEventHub,
+  type EventHub,
   type MailboxStore,
+  type MoveExecutor,
   type RawEmailObjectStore,
 } from "./store-types.ts";
 import { MailboxSyncEngine } from "./sync-engine.ts";
 
 const DEFAULT_INITIAL_DELAY_MS = 5000;
 const DEFAULT_POLL_INTERVAL_MS = 60_000;
-const MS_GRAPH_POLL_SCOPES = [
-  "https://graph.microsoft.com/Mail.ReadWrite",
-  "offline_access",
-  "User.Read",
-] as const;
 
 export type AccountUpsertPrismaClient = {
   readonly mailboxAccount: {
@@ -57,117 +55,6 @@ const NOOP_OBJECT_STORE: RawEmailObjectStore = {
   getRawEmail: () => Promise.resolve(undefined),
 };
 
-function nonEmpty(value: string | undefined): string | undefined {
-  const trimmed = value?.trim();
-  return trimmed !== undefined && trimmed.length > 0 ? trimmed : undefined;
-}
-
-type LivePollTarget = {
-  readonly account: AccountConnectionConfig;
-  readonly tokenRefresher?: MsGraphTokenRefresher;
-};
-
-const MS_GRAPH_ACCOUNT_ENV_PAIRS = [
-  ["LIVE_EMAIL", "LIVE_REFRESH_TOKEN"],
-  ["OUTLOOK_EMAIL", "OUTLOOK_REFRESH_TOKEN"],
-] as const;
-
-function buildMsGraphAccount(emailAddress: string): AccountConnectionConfig {
-  return {
-    accountId: emailAddress,
-    provider: "outlook_live",
-    emailAddress,
-    imapHost: "outlook.office365.com",
-    imapPort: 993,
-    authMode: "xoauth2",
-    transportKey: "ms_graph",
-    credentials: {
-      authMode: "xoauth2",
-      username: emailAddress,
-      accessToken: "",
-      scopes: MS_GRAPH_POLL_SCOPES,
-    },
-    watchedFolders: [{ folderPath: "INBOX", watchMode: "idle" }],
-  };
-}
-
-function resolveLiveTargetsFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
-  options?: {
-    readonly fetchImpl?: typeof fetch | undefined;
-    readonly tokenUrl?: string | undefined;
-    readonly now?: (() => number) | undefined;
-  },
-): readonly LivePollTarget[] {
-  const targets: LivePollTarget[] = [];
-
-  const fastmailEmail = nonEmpty(env["FASTMAIL_EMAIL"]);
-  const fastmailPassword = nonEmpty(env["FASTMAIL_APP_PASSWORD"]);
-  if (fastmailEmail !== undefined && fastmailPassword !== undefined) {
-    targets.push({
-      account: {
-        accountId: fastmailEmail,
-        provider: "fastmail",
-        emailAddress: fastmailEmail,
-        imapHost: "imap.fastmail.com",
-        imapPort: 993,
-        authMode: "app_password",
-        transportKey: "imap_idle",
-        credentials: {
-          authMode: "app_password",
-          username: fastmailEmail,
-          password: fastmailPassword,
-        },
-        watchedFolders: [{ folderPath: "INBOX", watchMode: "idle" }],
-      },
-    });
-  }
-
-  const gmailEmail = nonEmpty(env["GMAIL_EMAIL"]);
-  const gmailPassword = nonEmpty(env["GMAIL_APP_PASSWORD"]);
-  if (gmailEmail !== undefined && gmailPassword !== undefined) {
-    targets.push({
-      account: {
-        accountId: gmailEmail,
-        provider: "gmail",
-        emailAddress: gmailEmail,
-        imapHost: "imap.gmail.com",
-        imapPort: 993,
-        authMode: "app_password",
-        transportKey: "imap_idle",
-        credentials: {
-          authMode: "app_password",
-          username: gmailEmail,
-          password: gmailPassword,
-        },
-        watchedFolders: [{ folderPath: "INBOX", watchMode: "idle" }],
-      },
-    });
-  }
-
-  const msGraphClientId = nonEmpty(env["MS_GRAPH_CLIENT_ID"]);
-  if (msGraphClientId !== undefined) {
-    for (const [emailKey, tokenKey] of MS_GRAPH_ACCOUNT_ENV_PAIRS) {
-      const email = nonEmpty(env[emailKey]);
-      const refreshToken = nonEmpty(env[tokenKey]);
-      if (email !== undefined && refreshToken !== undefined) {
-        targets.push({
-          account: buildMsGraphAccount(email),
-          tokenRefresher: createMsGraphTokenRefresher({
-            clientId: msGraphClientId,
-            refreshToken,
-            fetchImpl: options?.fetchImpl,
-            tokenUrl: options?.tokenUrl,
-            now: options?.now,
-          }),
-        });
-      }
-    }
-  }
-
-  return targets;
-}
-
 export function resolveLiveAccountsFromEnv(
   env: Readonly<Record<string, string | undefined>> = Bun.env,
 ): readonly AccountConnectionConfig[] {
@@ -176,11 +63,13 @@ export function resolveLiveAccountsFromEnv(
 
 export type LivePollerHandle = {
   readonly stop: () => void;
+  readonly executeMove?: MoveExecutor | undefined;
 };
 
 export type StartMailboxLivePollerOptions = {
   readonly prisma: AccountUpsertPrismaClient;
   readonly store: MailboxStore;
+  readonly eventHub?: EventHub;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly transport?: MailboxTransport;
   readonly msGraphTransport?: MailboxTransport;
@@ -211,11 +100,39 @@ type SyncLiveTargetDeps = {
   readonly msGraphTransport: MailboxTransport;
 };
 
+async function resolveAccountWithCredentials(
+  target: LivePollTarget,
+  accountId: string,
+): Promise<AccountConnectionConfig> {
+  if (
+    target.tokenRefresher !== undefined &&
+    target.account.transportKey === "ms_graph"
+  ) {
+    const accessToken = await target.tokenRefresher.getAccessToken();
+    return {
+      ...target.account,
+      accountId,
+      credentials: {
+        authMode: "xoauth2",
+        username: target.account.emailAddress,
+        accessToken,
+        scopes: MS_GRAPH_POLL_SCOPES,
+      },
+    };
+  }
+  return { ...target.account, accountId };
+}
+
+function isMissingOptionalFolderError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /nonexistent|doesn't exist|not found|404|NO\b/iu.test(message);
+}
+
 async function syncLiveTarget(
   target: LivePollTarget,
   deps: SyncLiveTargetDeps,
 ): Promise<void> {
-  const { account, tokenRefresher } = target;
+  const { account } = target;
   const row = await deps.prisma.mailboxAccount.upsert({
     where: { emailAddress: account.emailAddress },
     update: {
@@ -234,32 +151,27 @@ async function syncLiveTarget(
     },
   });
 
-  if (tokenRefresher !== undefined && account.transportKey === "ms_graph") {
-    const accessToken = await tokenRefresher.getAccessToken();
-    await deps.syncEngine.syncFolder(
-      {
-        ...account,
-        accountId: row.id,
-        credentials: {
-          authMode: "xoauth2",
-          username: account.emailAddress,
-          accessToken,
-          scopes: MS_GRAPH_POLL_SCOPES,
-        },
-      },
-      deps.msGraphTransport,
-      "INBOX",
-      "idle",
-    );
-    return;
-  }
+  const resolvedAccount = await resolveAccountWithCredentials(target, row.id);
+  const transport =
+    resolvedAccount.transportKey === "ms_graph"
+      ? deps.msGraphTransport
+      : deps.imapTransport;
 
-  await deps.syncEngine.syncFolder(
-    { ...account, accountId: row.id },
-    deps.imapTransport,
-    "INBOX",
-    "idle",
-  );
+  for (const folder of resolvedAccount.watchedFolders) {
+    try {
+      await deps.syncEngine.syncFolder(
+        resolvedAccount,
+        transport,
+        folder.folderPath,
+        folder.watchMode,
+      );
+    } catch (error) {
+      if (folder.watchMode !== "idle" && isMissingOptionalFolderError(error)) {
+        continue;
+      }
+      throw error;
+    }
+  }
 }
 
 export function startMailboxLivePoller(
@@ -289,8 +201,48 @@ export function startMailboxLivePoller(
   const syncEngine = new MailboxSyncEngine({
     store: options.store,
     objectStore: NOOP_OBJECT_STORE,
-    eventHub: new InProcessEventHub(),
+    eventHub: options.eventHub ?? new InProcessEventHub(),
   });
+  const targetsByEmail = new Map(
+    targets.map((target) => [
+      target.account.emailAddress.trim().toLowerCase(),
+      target,
+    ]),
+  );
+  const executeMove: MoveExecutor = async (params) => {
+    const accountRecord = await options.store.getAccount(params.accountId);
+    if (accountRecord === undefined) {
+      throw new Error(`MailboxAccount ${params.accountId} not found`);
+    }
+    const target = targetsByEmail.get(
+      accountRecord.emailAddress.trim().toLowerCase(),
+    );
+    if (target === undefined) {
+      throw new Error(
+        `No live transport configured for account ${accountRecord.emailAddress}`,
+      );
+    }
+    const resolvedAccount = await resolveAccountWithCredentials(
+      target,
+      accountRecord.id,
+    );
+    const transport =
+      resolvedAccount.transportKey === "ms_graph"
+        ? msGraphTransport
+        : imapTransport;
+    const result = await syncEngine.moveMessageWithAudit(transport, {
+      idempotencyKey: params.idempotencyKey,
+      account: resolvedAccount,
+      messageId: params.messageId,
+      targetFolder: params.targetFolder,
+      reason: params.reason,
+      actorConsumerId: params.actorConsumerId,
+    });
+    return {
+      deduplicated: result.deduplicated,
+      actionLog: result.actionLog,
+    };
+  };
   const checkEnabled = options.checkSyncEnabled ?? defaultCheckSyncEnabled;
   const initialDelayMs = options.initialDelayMs ?? DEFAULT_INITIAL_DELAY_MS;
   const intervalMs = options.intervalMs ?? DEFAULT_POLL_INTERVAL_MS;
@@ -346,5 +298,6 @@ export function startMailboxLivePoller(
         timer = undefined;
       }
     },
+    executeMove,
   };
 }

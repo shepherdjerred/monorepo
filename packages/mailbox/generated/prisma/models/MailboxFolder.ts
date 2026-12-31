@@ -46,6 +46,7 @@ export type MailboxFolderMinAggregateOutputType = {
   uidValidity: bigint | null
   highestModSeq: bigint | null
   lastSeenUid: number | null
+  deltaLink: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -58,6 +59,7 @@ export type MailboxFolderMaxAggregateOutputType = {
   uidValidity: bigint | null
   highestModSeq: bigint | null
   lastSeenUid: number | null
+  deltaLink: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -70,6 +72,7 @@ export type MailboxFolderCountAggregateOutputType = {
   uidValidity: number
   highestModSeq: number
   lastSeenUid: number
+  deltaLink: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -96,6 +99,7 @@ export type MailboxFolderMinAggregateInputType = {
   uidValidity?: true
   highestModSeq?: true
   lastSeenUid?: true
+  deltaLink?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -108,6 +112,7 @@ export type MailboxFolderMaxAggregateInputType = {
   uidValidity?: true
   highestModSeq?: true
   lastSeenUid?: true
+  deltaLink?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -120,6 +125,7 @@ export type MailboxFolderCountAggregateInputType = {
   uidValidity?: true
   highestModSeq?: true
   lastSeenUid?: true
+  deltaLink?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -219,6 +225,7 @@ export type MailboxFolderGroupByOutputType = {
   uidValidity: bigint | null
   highestModSeq: bigint | null
   lastSeenUid: number
+  deltaLink: string | null
   createdAt: Date
   updatedAt: Date
   _count: MailboxFolderCountAggregateOutputType | null
@@ -254,6 +261,7 @@ export type MailboxFolderWhereInput = {
   uidValidity?: Prisma.BigIntNullableFilter<"MailboxFolder"> | bigint | number | null
   highestModSeq?: Prisma.BigIntNullableFilter<"MailboxFolder"> | bigint | number | null
   lastSeenUid?: Prisma.IntFilter<"MailboxFolder"> | number
+  deltaLink?: Prisma.StringNullableFilter<"MailboxFolder"> | string | null
   createdAt?: Prisma.DateTimeFilter<"MailboxFolder"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"MailboxFolder"> | Date | string
   account?: Prisma.XOR<Prisma.MailboxAccountScalarRelationFilter, Prisma.MailboxAccountWhereInput>
@@ -268,6 +276,7 @@ export type MailboxFolderOrderByWithRelationInput = {
   uidValidity?: Prisma.SortOrderInput | Prisma.SortOrder
   highestModSeq?: Prisma.SortOrderInput | Prisma.SortOrder
   lastSeenUid?: Prisma.SortOrder
+  deltaLink?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   account?: Prisma.MailboxAccountOrderByWithRelationInput
@@ -286,6 +295,7 @@ export type MailboxFolderWhereUniqueInput = Prisma.AtLeast<{
   uidValidity?: Prisma.BigIntNullableFilter<"MailboxFolder"> | bigint | number | null
   highestModSeq?: Prisma.BigIntNullableFilter<"MailboxFolder"> | bigint | number | null
   lastSeenUid?: Prisma.IntFilter<"MailboxFolder"> | number
+  deltaLink?: Prisma.StringNullableFilter<"MailboxFolder"> | string | null
   createdAt?: Prisma.DateTimeFilter<"MailboxFolder"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"MailboxFolder"> | Date | string
   account?: Prisma.XOR<Prisma.MailboxAccountScalarRelationFilter, Prisma.MailboxAccountWhereInput>
@@ -300,6 +310,7 @@ export type MailboxFolderOrderByWithAggregationInput = {
   uidValidity?: Prisma.SortOrderInput | Prisma.SortOrder
   highestModSeq?: Prisma.SortOrderInput | Prisma.SortOrder
   lastSeenUid?: Prisma.SortOrder
+  deltaLink?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.MailboxFolderCountOrderByAggregateInput
@@ -320,6 +331,7 @@ export type MailboxFolderScalarWhereWithAggregatesInput = {
   uidValidity?: Prisma.BigIntNullableWithAggregatesFilter<"MailboxFolder"> | bigint | number | null
   highestModSeq?: Prisma.BigIntNullableWithAggregatesFilter<"MailboxFolder"> | bigint | number | null
   lastSeenUid?: Prisma.IntWithAggregatesFilter<"MailboxFolder"> | number
+  deltaLink?: Prisma.StringNullableWithAggregatesFilter<"MailboxFolder"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"MailboxFolder"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"MailboxFolder"> | Date | string
 }
@@ -331,6 +343,7 @@ export type MailboxFolderCreateInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   account: Prisma.MailboxAccountCreateNestedOneWithoutFoldersInput
@@ -345,6 +358,7 @@ export type MailboxFolderUncheckedCreateInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   messages?: Prisma.MailboxMessageUncheckedCreateNestedManyWithoutFolderInput
@@ -357,6 +371,7 @@ export type MailboxFolderUpdateInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   account?: Prisma.MailboxAccountUpdateOneRequiredWithoutFoldersNestedInput
@@ -371,6 +386,7 @@ export type MailboxFolderUncheckedUpdateInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   messages?: Prisma.MailboxMessageUncheckedUpdateManyWithoutFolderNestedInput
@@ -384,6 +400,7 @@ export type MailboxFolderCreateManyInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -395,6 +412,7 @@ export type MailboxFolderUpdateManyMutationInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -407,6 +425,7 @@ export type MailboxFolderUncheckedUpdateManyInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -434,6 +453,7 @@ export type MailboxFolderCountOrderByAggregateInput = {
   uidValidity?: Prisma.SortOrder
   highestModSeq?: Prisma.SortOrder
   lastSeenUid?: Prisma.SortOrder
+  deltaLink?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -452,6 +472,7 @@ export type MailboxFolderMaxOrderByAggregateInput = {
   uidValidity?: Prisma.SortOrder
   highestModSeq?: Prisma.SortOrder
   lastSeenUid?: Prisma.SortOrder
+  deltaLink?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -464,6 +485,7 @@ export type MailboxFolderMinOrderByAggregateInput = {
   uidValidity?: Prisma.SortOrder
   highestModSeq?: Prisma.SortOrder
   lastSeenUid?: Prisma.SortOrder
+  deltaLink?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -554,6 +576,7 @@ export type MailboxFolderCreateWithoutAccountInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   messages?: Prisma.MailboxMessageCreateNestedManyWithoutFolderInput
@@ -566,6 +589,7 @@ export type MailboxFolderUncheckedCreateWithoutAccountInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   messages?: Prisma.MailboxMessageUncheckedCreateNestedManyWithoutFolderInput
@@ -608,6 +632,7 @@ export type MailboxFolderScalarWhereInput = {
   uidValidity?: Prisma.BigIntNullableFilter<"MailboxFolder"> | bigint | number | null
   highestModSeq?: Prisma.BigIntNullableFilter<"MailboxFolder"> | bigint | number | null
   lastSeenUid?: Prisma.IntFilter<"MailboxFolder"> | number
+  deltaLink?: Prisma.StringNullableFilter<"MailboxFolder"> | string | null
   createdAt?: Prisma.DateTimeFilter<"MailboxFolder"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"MailboxFolder"> | Date | string
 }
@@ -619,6 +644,7 @@ export type MailboxFolderCreateWithoutMessagesInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   account: Prisma.MailboxAccountCreateNestedOneWithoutFoldersInput
@@ -632,6 +658,7 @@ export type MailboxFolderUncheckedCreateWithoutMessagesInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -659,6 +686,7 @@ export type MailboxFolderUpdateWithoutMessagesInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   account?: Prisma.MailboxAccountUpdateOneRequiredWithoutFoldersNestedInput
@@ -672,6 +700,7 @@ export type MailboxFolderUncheckedUpdateWithoutMessagesInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -683,6 +712,7 @@ export type MailboxFolderCreateManyAccountInput = {
   uidValidity?: bigint | number | null
   highestModSeq?: bigint | number | null
   lastSeenUid?: number
+  deltaLink?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -694,6 +724,7 @@ export type MailboxFolderUpdateWithoutAccountInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   messages?: Prisma.MailboxMessageUpdateManyWithoutFolderNestedInput
@@ -706,6 +737,7 @@ export type MailboxFolderUncheckedUpdateWithoutAccountInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   messages?: Prisma.MailboxMessageUncheckedUpdateManyWithoutFolderNestedInput
@@ -718,6 +750,7 @@ export type MailboxFolderUncheckedUpdateManyWithoutAccountInput = {
   uidValidity?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   highestModSeq?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   lastSeenUid?: Prisma.IntFieldUpdateOperationsInput | number
+  deltaLink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -761,6 +794,7 @@ export type MailboxFolderSelect<ExtArgs extends runtime.Types.Extensions.Interna
   uidValidity?: boolean
   highestModSeq?: boolean
   lastSeenUid?: boolean
+  deltaLink?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   account?: boolean | Prisma.MailboxAccountDefaultArgs<ExtArgs>
@@ -776,6 +810,7 @@ export type MailboxFolderSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   uidValidity?: boolean
   highestModSeq?: boolean
   lastSeenUid?: boolean
+  deltaLink?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   account?: boolean | Prisma.MailboxAccountDefaultArgs<ExtArgs>
@@ -789,6 +824,7 @@ export type MailboxFolderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   uidValidity?: boolean
   highestModSeq?: boolean
   lastSeenUid?: boolean
+  deltaLink?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   account?: boolean | Prisma.MailboxAccountDefaultArgs<ExtArgs>
@@ -802,11 +838,12 @@ export type MailboxFolderSelectScalar = {
   uidValidity?: boolean
   highestModSeq?: boolean
   lastSeenUid?: boolean
+  deltaLink?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type MailboxFolderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "folderPath" | "watchMode" | "uidValidity" | "highestModSeq" | "lastSeenUid" | "createdAt" | "updatedAt", ExtArgs["result"]["mailboxFolder"]>
+export type MailboxFolderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "folderPath" | "watchMode" | "uidValidity" | "highestModSeq" | "lastSeenUid" | "deltaLink" | "createdAt" | "updatedAt", ExtArgs["result"]["mailboxFolder"]>
 export type MailboxFolderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.MailboxAccountDefaultArgs<ExtArgs>
   messages?: boolean | Prisma.MailboxFolder$messagesArgs<ExtArgs>
@@ -833,6 +870,7 @@ export type $MailboxFolderPayload<ExtArgs extends runtime.Types.Extensions.Inter
     uidValidity: bigint | null
     highestModSeq: bigint | null
     lastSeenUid: number
+    deltaLink: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["mailboxFolder"]>
@@ -1267,6 +1305,7 @@ export interface MailboxFolderFieldRefs {
   readonly uidValidity: Prisma.FieldRef<"MailboxFolder", 'BigInt'>
   readonly highestModSeq: Prisma.FieldRef<"MailboxFolder", 'BigInt'>
   readonly lastSeenUid: Prisma.FieldRef<"MailboxFolder", 'Int'>
+  readonly deltaLink: Prisma.FieldRef<"MailboxFolder", 'String'>
   readonly createdAt: Prisma.FieldRef<"MailboxFolder", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"MailboxFolder", 'DateTime'>
 }

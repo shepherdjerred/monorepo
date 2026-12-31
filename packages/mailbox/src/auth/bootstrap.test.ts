@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  bootstrapAntispamConsumerToken,
   bootstrapFinanceConsumerToken,
   type ConsumerTokenBootstrapPrismaClient,
 } from "./bootstrap.ts";
@@ -69,5 +70,28 @@ describe("bootstrapFinanceConsumerToken", () => {
     expect(await bootstrapFinanceConsumerToken(prisma, raw)).toBe(true);
     expect(byHash.size).toBe(1);
     expect(byHash.get(expectedHash)?.revokedAt).toBeNull();
+  });
+});
+
+describe("bootstrapAntispamConsumerToken", () => {
+  test("skips when token is undefined or blank", async () => {
+    const { prisma, byHash } = createFakeBootstrapPrisma();
+    expect(await bootstrapAntispamConsumerToken(prisma, undefined)).toBe(false);
+    expect(await bootstrapAntispamConsumerToken(prisma, "   ")).toBe(false);
+    expect(byHash.size).toBe(0);
+  });
+
+  test("idempotently upserts a read_move_only antispam token by SHA-256 hash", async () => {
+    const { prisma, byHash } = createFakeBootstrapPrisma();
+    const raw = "mailbox-antispam-live-secret";
+    const expectedHash = hashBearerToken(raw);
+
+    expect(await bootstrapAntispamConsumerToken(prisma, ` ${raw} `)).toBe(true);
+    expect(byHash.get(expectedHash)).toEqual({
+      consumerId: "antispam",
+      tokenHash: expectedHash,
+      scope: "read_move_only",
+      revokedAt: null,
+    });
   });
 });

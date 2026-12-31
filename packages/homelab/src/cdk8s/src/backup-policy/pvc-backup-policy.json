@@ -749,6 +749,12 @@
     "reason": "Finance PostgreSQL database (accounts, transactions, net worth history, budgets, and financial planning state)"
   },
   {
+    "namespace": "antispam",
+    "name": "pgdata-antispam-postgresql-0",
+    "backup": "enabled",
+    "reason": "Antispam PostgreSQL database (verdicts, rules, account policies, feedback events, and alias stats)"
+  },
+  {
     "namespace": "mailbox",
     "name": "pgdata-mailbox-postgresql-0",
     "backup": "enabled",
