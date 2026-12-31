@@ -1,0 +1,21 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // The game catalog test compares the committed copy with the server's own
+    // files, which live outside this package.
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/kits.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/maps/*/map.yml"
+      ]
+    },
+    "test:ci": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/kits.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/snd/maps/*/map.yml"
+      ]
+    }
+  }
+}
