@@ -3,6 +3,7 @@
  * pages put in theirs, so old links keep their view.
  */
 import { useLocation, useRouter } from "@tanstack/react-router";
+import { reportCaughtBrowserError } from "@shepherdjerred/errors-config/browser";
 import { Loaded } from "@shepherdjerred/loaded";
 import {
   SERVER_EXPLORE_API_PATH,
@@ -67,11 +68,13 @@ export function useServerAddress() {
     params,
     href,
     set: (changes: Changes, to?: ServerSectionId) => {
-      void router.navigate({
-        href: href(changes, to),
-        replace: true,
-        resetScroll: false,
-      });
+      Promise.resolve(
+        router.navigate({
+          href: href(changes, to),
+          replace: true,
+          resetScroll: false,
+        }),
+      ).catch(reportCaughtBrowserError);
     },
   };
 }
