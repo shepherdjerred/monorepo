@@ -224,7 +224,12 @@ export class LiveMap {
     const response = await this.#get(`maps/${map}/live/markers.json`);
     if (response.status !== 200)
       throw new LiveMapUnavailable(`${map} markers answered 204`);
-    return parseMarkers(map, await this.#attempt(() => response.json()));
+    const body = await this.#attempt(async () => {
+      // parseMarkers checks the shape with its schema.
+      const json: unknown = await response.json();
+      return json;
+    });
+    return parseMarkers(map, body);
   }
 
   /** Draws `bounds` from its tiles. Missing tiles stay transparent. */
