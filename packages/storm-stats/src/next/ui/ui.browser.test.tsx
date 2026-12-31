@@ -7,6 +7,7 @@ import { Panel } from "@shepherdjerred/storm-theme/react";
 import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
 import { DataPanel } from "./data-panel.tsx";
 import { ItemLink, PlayerLink, TownLink } from "./entity-links.tsx";
+import { NotBuiltYet } from "./not-built.tsx";
 import { SideNavLayout, sectionGroup } from "./page-sections.tsx";
 import { Picture } from "./picture.tsx";
 import { QueryRegion } from "./query-region.tsx";
@@ -178,4 +179,11 @@ test("a section's picture is in the side list, but not in the phone's row", asyn
     false,
     false,
   ]);
+});
+
+test("a part that isn't built says so", async () => {
+  await openSite("/", { part: <NotBuiltYet title="Sample part" /> });
+  await expect.element(page.getByText("Sample part")).toBeVisible();
+  await expect.element(page.getByText("Not built yet")).toBeVisible();
+  await expectAccessible();
 });
