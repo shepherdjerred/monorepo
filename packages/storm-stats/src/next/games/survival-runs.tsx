@@ -59,7 +59,7 @@ function Bars({
 /** A cause as the game names it: `zombie`, or `unknown` when it saw none. */
 const causeName = (cause: string) =>
   cause === "unknown"
-    ? "Not seen"
+    ? "Unknown"
     : formatTitleIdentifier(cause.replace(/^minecraft:/u, ""));
 
 export function Runs({
