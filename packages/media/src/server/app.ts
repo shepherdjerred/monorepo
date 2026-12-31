@@ -5,10 +5,9 @@ import {
   registerInteractiveSearchRoutes,
   type InteractiveSearchPort,
 } from "./media/interactive-search-routes.ts";
-import type { MediaIssuesPort } from "./media/issue-routes.ts";
 import {
   reporterProfile,
-  registerIssueWriterRoutes,
+  registerMediaSupportRoutes,
   type MediaSupportIssuesPort,
 } from "./media/support-routes.ts";
 import { registerVariantRoutes } from "./media/variant-routes.ts";
@@ -115,7 +114,6 @@ export type MediaAppDependencies = Parameters<typeof mediaRequestContext>[0] & {
   numberingAdmin: NumberingAdministration;
   subtitleReplace: SubtitleReplacementPort;
   interactiveSearch?: InteractiveSearchPort;
-  issues?: MediaIssuesPort;
   supportIssues?: MediaSupportIssuesPort;
   publicOrigin: string;
   authRateLimitClock?: () => number;
@@ -155,7 +153,9 @@ function registerOptionalReadRoutes(
     registerQualityGuideRoutes(app, dependencies.qualityGuide);
   if (dependencies.interactiveSearch !== undefined)
     registerInteractiveSearchRoutes(app, dependencies.interactiveSearch);
-  registerIssueWriterRoutes(app, dependencies);
+  if (dependencies.supportIssues !== undefined) {
+    registerMediaSupportRoutes(app, dependencies.supportIssues);
+  }
 }
 
 export function createMediaApp(dependencies: MediaAppDependencies) {

@@ -12,7 +12,6 @@ import {
   type CreateMediaIssueRequest,
   type IssueSnapshot,
 } from "#shared/issues/contract.ts";
-import { registerIssueRoutes, type MediaIssuesPort } from "./issue-routes.ts";
 
 export type ReportSupportIssue = {
   readonly actor: MediaActor;
@@ -42,24 +41,7 @@ export function reporterProfile(
     : { ...actor, issueWriter: "support" as const };
 }
 
-export function registerIssueWriterRoutes(
-  app: IssuesApp,
-  {
-    issues,
-    supportIssues,
-  }: { issues?: MediaIssuesPort; supportIssues?: MediaSupportIssuesPort },
-): void {
-  if (issues !== undefined)
-    registerIssueRoutes(
-      app,
-      issues,
-      supportIssues === undefined ? "read-write" : "read-only",
-    );
-  if (supportIssues !== undefined)
-    registerMediaSupportRoutes(app, supportIssues);
-}
-
-function registerMediaSupportRoutes(
+export function registerMediaSupportRoutes(
   app: IssuesApp,
   support: MediaSupportIssuesPort,
 ): void {

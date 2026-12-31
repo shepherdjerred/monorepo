@@ -159,18 +159,6 @@ export function PreferencesForm({
           }}
         />
         <Check
-          label="Issue updates"
-          hint={
-            isOwner
-              ? "When library members report playback or media issues."
-              : "When the owner updates or resolves an issue you reported."
-          }
-          checked={draft.issues}
-          onChange={(issues) => {
-            setDraft({ ...draft, issues });
-          }}
-        />
-        <Check
           label="Stalled requests"
           hint="When a download stalls and needs attention or another release."
           checked={draft.requestStalled}

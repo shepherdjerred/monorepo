@@ -83,48 +83,6 @@ function interactiveSearchFixture(): NonNullable<
   };
 }
 
-function issuesFixture(): NonNullable<MediaAppDependencies["issues"]> {
-  return {
-    createIssue(current, mediaId, input) {
-      return Promise.resolve({
-        id: "issue-1",
-        mediaId,
-        mediaTitle: "Fixture Title",
-        mediaKind: "movie",
-        mediaYear: 2024,
-        rootMediaId: mediaId,
-        rootTitle: "Fixture Title",
-        reporter: { id: current.id, displayName: current.displayName },
-        category: input.category,
-        state: "open",
-        seasonNumber: input.seasonNumber ?? null,
-        episodeNumber: input.episodeNumber ?? null,
-        description: input.description,
-        ownerNote: null,
-        resolutionSummary: null,
-        createdAt: new Date(0).toISOString(),
-        updatedAt: new Date(0).toISOString(),
-        resolvedAt: null,
-        eventCount: 1,
-      });
-    },
-    listIssues(current, query) {
-      if (query.scope === "all") requireOwner(current);
-      return Promise.resolve({ items: [] });
-    },
-    getIssue() {
-      return Promise.reject(
-        new MediaError("issue_not_found", "Issue not found", 404),
-      );
-    },
-    updateIssue() {
-      return Promise.reject(
-        new MediaError("issue_not_found", "Issue not found", 404),
-      );
-    },
-  };
-}
-
 function mediaFixture() {
   const act = vi.fn<MediaApplication["act"]>(() =>
     Promise.resolve({
@@ -363,7 +321,6 @@ export function fixture() {
     numberingAdmin: numberingFixture,
     subtitleReplace: subtitleReplaceFixture(),
     interactiveSearch: interactiveSearchFixture(),
-    issues: issuesFixture(),
     catalog: {
       search: emptyCatalogPage,
       discover: emptyCatalogPage,

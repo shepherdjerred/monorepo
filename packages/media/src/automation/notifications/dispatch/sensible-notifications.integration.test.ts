@@ -10,10 +10,6 @@ import {
 import { emitRequestStalledNotification } from "./stalled.ts";
 import { queueSharedPublication } from "#automation/notifications/shared.ts";
 import { createNotificationActivities } from "#automation/notifications.ts";
-import {
-  createMediaIssue,
-  updateMediaIssue,
-} from "#infrastructure/issues/service.ts";
 import { PrismaMediaApplication } from "#infrastructure/media-service.ts";
 import { PrismaNotificationApplication } from "#infrastructure/notification-service.ts";
 import { readNotificationList } from "#infrastructure/notifications/list.ts";
@@ -37,7 +33,6 @@ async function createUser(input: {
     inAppEnabled?: boolean;
     emailEnabled?: boolean;
     subtitlesReady?: boolean;
-    issues?: boolean;
     requestStalled?: boolean;
     newRequests?: boolean;
   };
@@ -317,134 +312,6 @@ test("in_app bell populates without email/Discord and supports mark-read and mar
   const afterMarkAll = await readNotificationList(db, member);
   expect(unreadCount(afterMarkAll)).toBe(0);
   expect(afterMarkAll.every((row) => row.readAt !== null)).toBe(true);
-});
-
-test("issue_reported notifies owners and issue_updated/issue_resolved notify reporter (never self)", async () => {
-  const db = database();
-  const owner = await createUser({
-    displayName: "Issue Owner",
-    role: "owner",
-    email: "owner-issues@example.com",
-    preference: { emailEnabled: true, issues: true },
-  });
-  const quietOwner = await createUser({
-    displayName: "Quiet Owner",
-    role: "owner",
-    email: "quiet-owner@example.com",
-    preference: { emailEnabled: true, issues: false },
-  });
-  const reporter = await createUser({
-    displayName: "Issue Reporter",
-    role: "member",
-    email: "reporter@example.com",
-    preference: { emailEnabled: true, issues: true },
-  });
-  const movie = await db.mediaItem.create({
-    data: {
-      kind: "movie",
-      title: "Dune: Part Two",
-      availability: "available",
-      intents: { create: { generation: 1 } },
-    },
-  });
-
-  const issue = await createMediaIssue(db, {
-    actor: reporter,
-    mediaId: movie.id,
-    request: {
-      category: "subtitles",
-      description: "English subtitles drift by two seconds",
-    },
-  });
-
-  const ownerDeliveries = await db.notificationDelivery.findMany({
-    where: { userId: owner.id, event: { kind: "issue_reported" } },
-  });
-  expect(ownerDeliveries.map((d) => d.channel).sort()).toEqual([
-    "email",
-    "in_app",
-  ]);
-  const ownerInApp = ownerDeliveries.find((d) => d.channel === "in_app");
-  expect(ownerInApp).toMatchObject({
-    href: "/manage/issues",
-    state: "accepted",
-    readAt: null,
-  });
-  expect(
-    await db.notificationDelivery.count({
-      where: { userId: quietOwner.id, event: { kind: "issue_reported" } },
-    }),
-  ).toBe(0);
-
-  const ownerEmail = ownerDeliveries.find((d) => d.channel === "email");
-  if (ownerEmail === undefined) throw new Error("Missing owner email");
-  const sent: { subject: string; text: string }[] = [];
-  const activities = createNotificationActivities({
-    ...context(),
-    notify: async (message) => {
-      sent.push({ subject: message.subject, text: message.text });
-      return { receipt: `fixture:${crypto.randomUUID()}` };
-    },
-  });
-  const ownerOp = await db.operation.findFirstOrThrow({
-    where: { kind: "deliver_notification", targetId: ownerEmail.id },
-  });
-  expect(
-    await activities.deliverMediaNotification({
-      operationId: ownerOp.id,
-      notificationId: ownerEmail.id,
-    }),
-  ).toMatchObject({ status: "accepted" });
-  expect(sent[0]?.text).toContain("/manage/issues");
-
-  await updateMediaIssue(db, {
-    actor: owner,
-    issueId: issue.id,
-    request: {
-      state: "resolved",
-      resolutionSummary: "Replaced with synced English SRT",
-    },
-  });
-
-  const reporterDeliveries = await db.notificationDelivery.findMany({
-    where: { userId: reporter.id, event: { kind: "issue_resolved" } },
-  });
-  expect(reporterDeliveries.map((d) => d.channel).sort()).toEqual([
-    "email",
-    "in_app",
-  ]);
-  const reporterInApp = reporterDeliveries.find((d) => d.channel === "in_app");
-  expect(reporterInApp).toMatchObject({
-    href: "/issues",
-    state: "accepted",
-    readAt: null,
-  });
-  expect(reporterInApp?.body).toContain("Replaced with synced English SRT");
-
-  const reporterEmail = reporterDeliveries.find((d) => d.channel === "email");
-  if (reporterEmail === undefined) throw new Error("Missing reporter email");
-  const reporterOp = await db.operation.findFirstOrThrow({
-    where: { kind: "deliver_notification", targetId: reporterEmail.id },
-  });
-  expect(
-    await activities.deliverMediaNotification({
-      operationId: reporterOp.id,
-      notificationId: reporterEmail.id,
-    }),
-  ).toMatchObject({ status: "accepted" });
-  expect(sent[1]?.text).toContain("/issues");
-
-  // Reporter updating/reopening their own issue does not self-notify.
-  await updateMediaIssue(db, {
-    actor: reporter,
-    issueId: issue.id,
-    request: { state: "open", note: "Still slightly off in act 3" },
-  });
-  expect(
-    await db.notificationDelivery.count({
-      where: { userId: reporter.id, event: { kind: "issue_updated" } },
-    }),
-  ).toBe(0);
 });
 
 test("new_request notifies only owners who opted into newRequests", async () => {

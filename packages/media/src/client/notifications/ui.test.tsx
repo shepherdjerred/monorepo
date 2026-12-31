@@ -76,7 +76,7 @@ describe("Wave 5.3 sensible notifications UI", () => {
     );
     expect(memberHtml).toContain("In-app notifications");
     expect(memberHtml).toContain("Subtitles ready");
-    expect(memberHtml).toContain("Issue updates");
+    expect(memberHtml).not.toContain("Issue updates");
     expect(memberHtml).toContain("Stalled requests");
     expect(memberHtml).not.toContain("New member requests");
 

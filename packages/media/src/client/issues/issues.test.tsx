@@ -3,11 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { describe, expect, test } from "vitest";
 import type { MediaUser } from "#shared/contract.ts";
-import type {
-  MediaIssueDetail,
-  MediaIssueSummary,
-} from "#shared/issues/contract.ts";
-import { ManageIssuesView } from "./manage-page.tsx";
+import { ManageIssuesPage } from "./manage-page.tsx";
 import { MemberIssuesPage } from "./member-page.tsx";
 import { ReportIssueButton, ReportIssueForm } from "./report-issue-sheet.tsx";
 import { supportHistoryKey } from "./issue-api.ts";
@@ -19,6 +15,7 @@ const owner: MediaUser = {
   role: "owner",
   restricted: false,
   version: 1,
+  issueWriter: "support",
 };
 
 const member: MediaUser = {
@@ -28,97 +25,7 @@ const member: MediaUser = {
   role: "member",
   restricted: false,
   version: 1,
-};
-
-const openSummary: MediaIssueSummary = {
-  id: "issue-open-1",
-  mediaId: "episode-1",
-  mediaTitle: "In Perpetuity",
-  mediaKind: "episode",
-  mediaYear: 2022,
-  rootMediaId: "series-1",
-  rootTitle: "Severance",
-  reporter: { id: member.id, displayName: member.displayName },
-  category: "subtitles",
-  state: "open",
-  seasonNumber: 1,
-  episodeNumber: 3,
-  description: "English subtitles lag by two seconds.",
-  ownerNote: null,
-  resolutionSummary: null,
-  createdAt: "2026-12-21T10:00:00.000Z",
-  updatedAt: "2026-12-21T10:00:00.000Z",
-  resolvedAt: null,
-  eventCount: 1,
-};
-
-const resolvedSummary: MediaIssueSummary = {
-  ...openSummary,
-  id: "issue-resolved-1",
-  mediaId: "movie-1",
-  mediaTitle: "Dune: Part Two",
-  mediaKind: "movie",
-  mediaYear: 2024,
-  rootMediaId: "movie-1",
-  rootTitle: "Dune: Part Two",
-  category: "quality",
-  state: "resolved",
-  seasonNumber: null,
-  episodeNumber: null,
-  description: "Dark scenes had heavy macroblocking.",
-  ownerNote: "Replaced with 2160p Remux.",
-  resolutionSummary: "Grabbed PrivateHD Remux and locked upgrades.",
-  resolvedAt: "2026-12-21T12:00:00.000Z",
-  eventCount: 2,
-};
-
-const openDetail: MediaIssueDetail = {
-  ...openSummary,
-  events: [
-    {
-      id: "evt-1",
-      issueId: openSummary.id,
-      kind: "created",
-      fromState: null,
-      toState: "open",
-      note: openSummary.description,
-      metadata: null,
-      createdAt: openSummary.createdAt,
-      actor: { id: member.id, displayName: member.displayName, role: "member" },
-    },
-  ],
-  snapshot: {
-    schemaVersion: 1,
-    capturedAt: openSummary.createdAt,
-    target: {
-      mediaId: "episode-1",
-      kind: "episode",
-      title: "In Perpetuity",
-      year: 2022,
-      tmdbId: 3_321_991,
-      availability: "available",
-      parentId: "season-1",
-      seasonNumber: 1,
-      episodeNumber: 3,
-      reportedSeasonNumber: 1,
-      reportedEpisodeNumber: 3,
-    },
-    intent: {
-      edition: "default",
-      variant: null,
-      plexEditionLabel: null,
-      upgradeLocked: false,
-      availability: "available",
-      monitoring: true,
-      desiredPresence: true,
-      profileName: "TV 2160p",
-    },
-    assets: [],
-    subtitles: [],
-    attempts: [],
-    plexBindings: [],
-    recentOperations: [],
-  },
+  issueWriter: "support",
 };
 
 function renderPage(
@@ -137,45 +44,39 @@ function renderPage(
 }
 
 describe("client/issues UI surfaces", () => {
-  test("the Support writer shows requester replies and earlier Media resolution notes", () => {
-    const html = renderPage(
-      <MemberIssuesPage
-        user={{ ...member, issueWriter: "support" }}
-        initialItems={[resolvedSummary]}
-      />,
-      (client) => {
-        client.setQueryData(supportHistoryKey(member.id), {
-          kind: "data",
-          value: [
-            {
-              id: "SUP-23",
-              title: "Subtitles · In Perpetuity",
-              state: "waiting-on-customer",
-              media: {
-                mediaId: "episode-1",
-                title: "In Perpetuity",
-                episode: "Season 1, episode 3",
-              },
-              messages: [
-                {
-                  id: "message-1",
-                  body: "The subtitles were replaced.",
-                  kind: "reply",
-                  createdAt: "2026-12-21T11:00:00.000Z",
-                },
-              ],
+  test("shows requester replies from Support", () => {
+    const html = renderPage(<MemberIssuesPage user={member} />, (client) => {
+      client.setQueryData(supportHistoryKey(member.id), {
+        kind: "data",
+        value: [
+          {
+            id: "SUP-23",
+            title: "Subtitles · In Perpetuity",
+            state: "waiting-on-customer",
+            media: {
+              mediaId: "episode-1",
+              title: "In Perpetuity",
+              episode: "Season 1, episode 3",
             },
-          ],
-        });
-      },
-    );
+            messages: [
+              {
+                id: "message-1",
+                body: "The subtitles were replaced.",
+                kind: "reply",
+                createdAt: "2026-12-21T11:00:00.000Z",
+              },
+            ],
+          },
+        ],
+      });
+    });
     expect(html).toContain("Support cases");
     expect(html).toContain("SUP-23");
     expect(html).toContain("Waiting on you");
     expect(html).toContain("/media/episode-1");
     expect(html).toContain("The subtitles were replaced.");
-    expect(html).toContain("Replaced with 2160p Remux.");
-    expect(html).not.toContain("Reopen issue");
+    expect(html).toContain("Refresh");
+    expect(html).not.toContain("Earlier reports");
   });
 
   test("renders ReportIssueButton for both members and owners", () => {
@@ -226,45 +127,9 @@ describe("client/issues UI surfaces", () => {
     expect(html).toContain("required");
   });
 
-  test("MemberIssuesPage renders status pills, category badges, title links, resolution notes, and reopen button", () => {
-    const html = renderPage(
-      <MemberIssuesPage
-        user={member}
-        initialItems={[openSummary, resolvedSummary]}
-      />,
-    );
-    expect(html).toContain("My reported issues");
-    expect(html).toContain("Severance — In Perpetuity");
-    expect(html).toContain("Dune: Part Two");
-    expect(html).toContain("S01E03");
-    expect(html).toContain("Subtitles");
-    expect(html).toContain("Open");
-    expect(html).toContain("Resolved");
-    expect(html).toContain("Grabbed PrivateHD Remux and locked upgrades.");
-    expect(html).toContain("Replaced with 2160p Remux.");
-    expect(html).toContain("Reopen issue");
-  });
-
-  test("ManageIssuesView renders triage filters, one-click state transitions, manage links, and diagnostic snapshot JSON inspector", () => {
-    const html = renderPage(
-      <ManageIssuesView
-        user={owner}
-        initialItems={[openSummary, resolvedSummary]}
-        initialDetails={{ [openSummary.id]: openDetail }}
-      />,
-    );
-    expect(html).toContain("Issues triage");
-    expect(html).toContain("Reported by");
-    expect(html).toContain("Mei");
-    expect(html).toContain("Acknowledge");
-    expect(html).toContain("Start triage");
-    expect(html).toContain("Resolve");
-    expect(html).toContain("Won&#x27;t fix");
-    expect(html).toContain("Reopen");
-    expect(html).toContain("Manage title (Interactive Search &amp; Subtitles)");
-    expect(html).toContain("Diagnostic snapshot (JSON)");
-    expect(html).toContain("schemaVersion");
-    expect(html).toContain("TV 2160p");
-    expect(html).toContain("Copy JSON");
+  test("links operators to the Media Support queue", () => {
+    const html = renderPage(<ManageIssuesPage />);
+    expect(html).toContain("support.tailnet-1a49.ts.net/?product=media");
+    expect(html).toContain("report-time diagnostics");
   });
 });

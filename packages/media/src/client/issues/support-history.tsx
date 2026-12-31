@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { ApiError } from "#client/api.ts";
 import { dateLabel } from "#client/components.tsx";
 import { mediaPath } from "#client/title/seasons.tsx";
+import { Button } from "#client/ui/button.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Callout, LoadError } from "#client/ui/feedback.tsx";
 import { EmptyNote, Panel, SkeletonRows } from "#client/ui/panel.tsx";
@@ -91,6 +92,17 @@ export function SupportHistory({ actorId }: { actorId: string }) {
       title="Support cases"
       description="Open any title page to report a new issue."
     >
+      <div className={cx("historyActions")}>
+        <Button
+          variant="quiet"
+          busy={history.isFetching}
+          onClick={() => {
+            void history.refetch();
+          }}
+        >
+          Refresh
+        </Button>
+      </div>
       <LoadingBlock
         values={{ items: Loaded.fromQueryOutcome(history) }}
         fallback={<SkeletonRows label="Loading your Support cases" rows={3} />}
