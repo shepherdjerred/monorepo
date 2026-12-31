@@ -13,12 +13,14 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/healthz",
   "/metrics",
   "/login",
+  "/login/discord/callback",
   "/logout",
   "/settings",
   "/internal/v1/changes",
   "/api/trpc/session",
   "/api/trpc/settings",
   "/api/trpc/change",
+  "/api/trpc/startDiscordSignIn",
 ]);
 
 export function classifyMetricRoute(pathname: string): string {

@@ -136,6 +136,19 @@ function everything() {
 }
 
 describe("sign-in", () => {
+  test("keeps the latest username, and only for Discord", () => {
+    for (const username of ["made_up", "made_up_2"])
+      store.consume({ ...proofOf(DISCORD), username }, sessionToken(), TIME);
+    signIn(DISCORD);
+    signIn(PLAYER);
+    expect(
+      raw.query("SELECT kind, username FROM identities ORDER BY kind").all(),
+    ).toEqual([
+      { kind: "discord", username: "made_up_2" },
+      { kind: "minecraft", username: null },
+    ]);
+  });
+
   test("creates one account for a player and reuses it", () => {
     const first = store.session(signIn(PLAYER), TIME);
     const second = store.session(signIn(PLAYER), TIME);
@@ -799,6 +812,7 @@ test("no public response names the Discord or forum user on the account", async 
     clientRoot: "/missing-test-client",
     now: () => TIME,
     enabled: async () => true,
+    connections: { enabled: async () => false, discord: null },
   });
   const headers = { cookie: `__Host-storm-account=${signIn(DISCORD)}` };
   const input = encodeURIComponent(

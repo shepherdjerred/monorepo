@@ -14,6 +14,7 @@ import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-sou
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
 import { ChangeQueue } from "./change-queue.ts";
+import { Discord } from "./discord.ts";
 import { internalApp } from "./internal.ts";
 import { createStormAccountMetrics, metricsApp } from "./metrics.ts";
 import { publicApp } from "./public.ts";
@@ -44,6 +45,8 @@ const Bootstrap = z.object({
     .default(path.resolve(import.meta.dir, "../client")),
   STORM_ACCOUNT_LOGIN_HMAC_KEY: z.string().regex(/^[\w-]{43}$/u),
   STORM_ACCOUNT_INTERNAL_TOKEN: z.string().regex(/^\S{32,}$/u),
+  // Absent until the deployment supplies it. The flag stays off until then.
+  STORM_ACCOUNT_DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
   FEATURE_FLAGS_MODE: z.enum(["disabled", "flags"]).default("disabled"),
 });
 
@@ -80,12 +83,21 @@ async function start(
         default: managedBooleanDefault("storm-account-enabled", "prod"),
         names: { flag: "storm-account-enabled" },
       },
+      connections: {
+        schema: z.boolean(),
+        sources: ["flag", "default"],
+        default: managedBooleanDefault(
+          "storm-account-connected-accounts-enabled",
+          "prod",
+        ),
+        names: { flag: "storm-account-connected-accounts-enabled" },
+      },
     },
     sources: flags
       ? {
           flag: createFlagConfigSource({
             targetingKey: "storm-account",
-            kinds: { enabled: "boolean" },
+            kinds: { enabled: "boolean", connections: "boolean" },
           }),
         }
       : {},
@@ -104,6 +116,16 @@ async function start(
     origin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
     clientRoot: env.STORM_ACCOUNT_CLIENT_ROOT,
     enabled: () => behavior.value("enabled"),
+    connections: {
+      enabled: () => behavior.value("connections"),
+      discord:
+        env.STORM_ACCOUNT_DISCORD_CLIENT_SECRET === undefined
+          ? null
+          : new Discord({
+              secret: env.STORM_ACCOUNT_DISCORD_CLIENT_SECRET,
+              origin: env.STORM_ACCOUNT_PUBLIC_ORIGIN,
+            }),
+    },
     metrics,
   });
   const internal = internalApp(

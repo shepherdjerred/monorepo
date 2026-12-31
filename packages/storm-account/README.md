@@ -19,6 +19,7 @@ synthetic credentials and a separate SQLite path for local testing.
 | `STORM_ACCOUNT_INTERNAL_TOKEN`                                              | The internal bearer token shared with the Minecraft plugin.                                                                           |
 | `STORM_ACCOUNT_DATABASE_PATH`                                               | Writable database path. The image default is `/var/lib/storm-account/account.sqlite`.                                                 |
 | `STORM_ACCOUNT_CLIENT_ROOT`                                                 | Directory of the built client. Defaults to `dist/client` beside the bundled server; the image sets `/usr/share/storm-account/client`. |
+| `STORM_ACCOUNT_DISCORD_CLIENT_SECRET`                                       | Optional. The Discord application's client secret. Discord sign-in fails without it.                                                  |
 | `HOST`, `PORT`, `STORM_ACCOUNT_INTERNAL_PORT`, `STORM_ACCOUNT_METRICS_PORT` | Bind host and distinct public, internal, and metrics ports. Defaults are `0.0.0.0`, `7424`, `7425`, and `9464`.                       |
 | `FEATURE_FLAGS_MODE`, `FLAGS_URL`, `FLAGS_DEPLOYMENT`                       | Managed Flags bootstrap. The hosted service uses `FEATURE_FLAGS_MODE=flags` and `FLAGS_DEPLOYMENT=storm/prod`.                        |
 
@@ -35,8 +36,9 @@ drain requests.
 
 An account holds at most one Minecraft player, one Discord user and one forum
 user, and each of those belongs to at most one account. Unique keys in the
-database enforce both rules. Only Minecraft sign-in exists today; the store
-operations for the others are in [`accounts.ts`](src/server/accounts.ts).
+database enforce both rules. People sign in from Minecraft, or with Discord once
+its flag is on. The store operations for linking, unlinking and merging are in
+[`accounts.ts`](src/server/accounts.ts), and no route calls them yet.
 
 - **Proofs.** A proof shows that someone controls an identity now: the identity, a
   nonce, and when it was issued and expires. The store refuses one that is used,
@@ -68,6 +70,9 @@ operations for the others are in [`accounts.ts`](src/server/accounts.ts).
   keep an erased ID until they expire.
 
 Discord user IDs are private. No endpoint returns them, and none may start to.
+Discord usernames follow the same rule, with one exception: the owner of the
+account may see the one linked to it, to recognize a stranger's. Neither is
+logged.
 
 **After restoring a backup, empty `account_sessions` and `sessions` before you
 start the service.** The backup holds sessions that have since been signed out,
@@ -83,6 +88,36 @@ cannot be rolled back to the image before it.** Ship each step in a release that
 does not use it yet. The release that does can then be rolled back to that one.
 The longest allowed sessions are fixed in the schema, so raising one in `auth.ts`
 needs a new step. The old `sessions` table stays in place and empty.
+
+## Discord sign-in
+
+`storm-account-connected-accounts-enabled` turns it on. While it is off, its
+callback route and procedure answer exactly like names that do not exist, and
+Discord sessions already started keep working. Register
+`<public origin>/login/discord/callback` on the Discord application.
+
+1. The page calls `startDiscordSignIn`, a POST that must come from this origin,
+   and sends the browser to the address it returns.
+2. That call sets `__Host-storm-attempt`: a signed cookie holding the intent, an
+   expiry ten minutes away and a random secret. **Nothing is stored**, so starting
+   many sign-ins cannot fill the database.
+3. Discord returns to the callback. The cookie must be signed, current, and match
+   `state`. The state is then recorded as used in `login_nonces`, before anything
+   slow, so it works once. The state and the PKCE verifier are hashes of the
+   cookie's secret, so the address bar reveals neither.
+4. The server trades the code for a token, reads the user ID and username, and
+   forgets the token. It asks for the `identify` scope only.
+5. It starts a session and ends the one this browser had. **It never links**: the
+   intent is in the signed cookie, never in the address.
+
+- The signing key is random for each process, so there is no key to manage. A
+  restart ends sign-ins in progress, and those people start again.
+- Discord does not say when it checked someone. The proof counts from the start
+  of the attempt, so ending someone's sessions also refuses attempts begun before.
+- A callback can only lead to `/settings`, with `login=expired`, `cancelled` or
+  `failed` if it did not work.
+- Errors name the step that failed, never what Discord sent. A refused code is not
+  reported, because anyone can cause one.
 
 ## Production image
 

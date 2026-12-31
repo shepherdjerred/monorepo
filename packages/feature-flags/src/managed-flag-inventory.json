@@ -3644,6 +3644,28 @@
       "thresholdRollouts": []
     },
     {
+      "key": "storm-account-connected-accounts-enabled",
+      "owner": "storm",
+      "namespace": "storm",
+      "source": "storm-account",
+      "purpose": "Allow players to sign into Storm Account with Discord, and to connect, disconnect and merge sign-in methods.",
+      "defaultOffExceptions": [
+        {
+          "environment": "prod",
+          "status": "implementing",
+          "reason": "A player who shares an ordinary settings link could have someone else's Discord connected to their account until the game issues a separate link for that.",
+          "issue": "AI-2808",
+          "enableWhen": "The plugin issues separate connect links and tells players when a sign-in method is added or removed, an independent security review of the account service has passed, and the Discord client secret and return address are in place.",
+          "reviewBy": "2027-02-15"
+        }
+      ],
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-web-settings-enabled",
       "owner": "the-storm",
       "namespace": "the-storm",

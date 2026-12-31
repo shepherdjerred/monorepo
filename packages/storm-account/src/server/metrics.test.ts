@@ -74,6 +74,7 @@ describe("Storm Account metrics", () => {
       origin: ORIGIN,
       clientRoot: "/missing-test-client",
       enabled: async () => true,
+      connections: { enabled: async () => false, discord: null },
       metrics,
     });
     const internal = internalApp(queue, INTERNAL_TOKEN, metrics);

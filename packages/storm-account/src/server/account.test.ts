@@ -48,6 +48,7 @@ beforeEach(() => {
     clientRoot: "/missing-test-client",
     now: () => clock,
     enabled: async () => enabled,
+    connections: { enabled: async () => false, discord: null },
   });
 });
 afterEach(() => store.close());

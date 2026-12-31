@@ -40,9 +40,15 @@ export class AccountStore {
 
   /**
    * Uses up a proof and starts a session, creating an account if needed.
-   * Returns false if the proof is used, expired, or refused.
+   * Returns false if the proof is used, expired, or refused. `replaces` is the
+   * session this browser already had, which ends with the change.
    */
-  consume(proof: Proof, token: string, now: number): boolean {
+  consume(
+    proof: Proof,
+    token: string,
+    now: number,
+    replaces?: string,
+  ): boolean {
     const identity = Identity.parse(proof.identity);
     return this.#db
       .transaction(() => {
@@ -50,13 +56,31 @@ export class AccountStore {
         const checked = { ...proof, identity };
         if (!this.#sessions.acceptsProof(checked, now)) return false;
         this.#sessions.spend(checked);
+        const accountId = this.accounts.findOrCreate(identity, now);
+        this.accounts.rememberUsername(checked);
+        if (replaces !== undefined) this.#sessions.end(replaces);
         this.#sessions.start(token, {
-          accountId: this.accounts.findOrCreate(identity, now),
+          accountId,
           source: identity,
           startedAt: now,
           expiresAt: now + SESSION_TTL_SECONDS[identity.kind],
         });
         return true;
+      })
+      .immediate();
+  }
+
+  /** Records a nonce. Returns false if it was already used. */
+  useOnce(nonce: string, expiresAt: number, now: number): boolean {
+    return this.#db
+      .transaction(() => {
+        prune(this.#db, now);
+        return (
+          this.#db.run(
+            "INSERT OR IGNORE INTO login_nonces (nonce, expires_at) VALUES (?, ?)",
+            [nonce, expiresAt],
+          ).changes === 1
+        );
       })
       .immediate();
   }

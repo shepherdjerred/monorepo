@@ -15,7 +15,8 @@ import {
 } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
-import { accountRouter } from "./rpc.ts";
+import { Connections, type ConnectionOptions } from "./connections.ts";
+import { accountRouter, connectedAccountRouter } from "./rpc.ts";
 
 export type PublicOptions = {
   queue: ChangeQueue;
@@ -23,6 +24,7 @@ export type PublicOptions = {
   origin: string;
   clientRoot: string;
   enabled: () => Promise<boolean>;
+  connections: ConnectionOptions;
   now?: () => number;
   metrics?: StormAccountMetrics;
 };
@@ -38,6 +40,7 @@ export function publicApp(options: PublicOptions) {
     now = nowSeconds,
     metrics,
   } = options;
+  const connections = new Connections(options.connections, queue.store, now);
   if (metrics !== undefined) {
     attachRequestMetrics(app, metrics, "public");
   }
@@ -111,6 +114,8 @@ export function publicApp(options: PublicOptions) {
     return c.redirect("/settings", 303);
   });
 
+  connections.addRoutes(app);
+
   app.post("/logout", (c) => {
     if (c.req.header("Origin") !== origin) return c.text("Forbidden", 403);
     const token = getCookie(c, SESSION_COOKIE);
@@ -126,14 +131,22 @@ export function publicApp(options: PublicOptions) {
     return fetchRequestHandler({
       endpoint: "/api/trpc",
       req: c.req.raw,
-      router: accountRouter,
-      createContext: () => ({
-        playerId: queue.store.playerForSession(
-          getCookie(c, SESSION_COOKIE),
-          now(),
-        ),
-        queue,
-      }),
+      router: (await connections.enabled())
+        ? connectedAccountRouter
+        : accountRouter,
+      createContext: ({ resHeaders }) => {
+        // Hono drops the header set above from a response it did not build.
+        resHeaders.set("Cache-Control", "no-store");
+        return {
+          playerId: queue.store.playerForSession(
+            getCookie(c, SESSION_COOKIE),
+            now(),
+          ),
+          queue,
+          connections,
+          headers: resHeaders,
+        };
+      },
     });
   });
 
