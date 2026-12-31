@@ -14,13 +14,22 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/metrics",
   "/login",
   "/login/discord/callback",
+  "/connect",
   "/logout",
   "/settings",
   "/internal/v1/changes",
+  "/internal/v1/notices",
   "/api/trpc/session",
   "/api/trpc/settings",
   "/api/trpc/change",
   "/api/trpc/startDiscordSignIn",
+  "/api/trpc/connections.list",
+  "/api/trpc/connections.startLink",
+  "/api/trpc/connections.startUnlink",
+  "/api/trpc/connections.proveWithDiscord",
+  "/api/trpc/connections.pending",
+  "/api/trpc/connections.confirm",
+  "/api/trpc/connections.cancel",
 ]);
 
 export function classifyMetricRoute(pathname: string): string {
@@ -35,6 +44,9 @@ export function classifyMetricRoute(pathname: string): string {
   }
   if (/^\/internal\/v1\/changes\/[^/]+\/ack$/u.test(pathname)) {
     return "/internal/v1/changes/:id/ack";
+  }
+  if (/^\/internal\/v1\/notices\/[^/]+\/ack$/u.test(pathname)) {
+    return "/internal/v1/notices/:id/ack";
   }
   if (pathname.startsWith("/api/trpc/")) {
     return "/api/trpc/:unknown";

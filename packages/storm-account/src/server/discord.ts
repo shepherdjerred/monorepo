@@ -20,13 +20,16 @@ const User = z.object({
 
 /** Names the step that failed, and never what Discord sent or was sent. */
 export class DiscordError extends Error {
-  /** Discord refused this code, which anyone can cause by inventing one. */
-  readonly refusedCode: boolean;
+  /**
+   * `refused-code` is Discord refusing the code, which anyone can cause by
+   * inventing one. `busy` is Discord or our own limit asking us to wait.
+   */
+  readonly reason: "failed" | "refused-code" | "busy";
 
-  constructor(step: string, refusedCode = false) {
+  constructor(step: string, reason: DiscordError["reason"] = "failed") {
     super(`Discord sign-in failed: ${step}`);
     this.name = "DiscordError";
-    this.refusedCode = refusedCode;
+    this.reason = reason;
   }
 }
 
@@ -34,6 +37,29 @@ export type DiscordUser = {
   identity: Extract<Identity, { kind: "discord" }>;
   username: string;
 };
+
+/** Sign-ins sent to Discord at once, and how many more it allows each second. */
+const BURST = 30;
+const PER_SECOND = 1;
+
+/**
+ * Bounds how fast strangers can make this server call Discord, which would
+ * otherwise block everyone's sign-in for a while. It is shared by all visitors,
+ * so a flood can still make others wait.
+ */
+export class Throttle {
+  #left = BURST;
+  #at = 0;
+
+  take(now: number): boolean {
+    const refill = Math.max(0, now - this.#at) * PER_SECOND;
+    this.#left = Math.min(BURST, this.#left + refill);
+    this.#at = Math.max(this.#at, now);
+    if (this.#left < 1) return false;
+    this.#left--;
+    return true;
+  }
+}
 
 type Request = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -49,7 +75,19 @@ export class Discord {
     this.#request = options.request ?? fetch;
   }
 
-  authorizeUrl({ state, verifier }: { state: string; verifier: string }) {
+  /**
+   * `prompt` is `none` to send back someone who approved before, or `consent` to
+   * show which Discord account is in use and let them change it.
+   */
+  authorizeUrl({
+    state,
+    verifier,
+    prompt,
+  }: {
+    state: string;
+    verifier: string;
+    prompt: "none" | "consent";
+  }) {
     const url = new URL("https://discord.com/oauth2/authorize");
     url.search = new URLSearchParams({
       client_id: DISCORD_CLIENT_ID,
@@ -59,8 +97,7 @@ export class Discord {
       state,
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
       code_challenge_method: "S256",
-      // Someone who approved before is sent straight back.
-      prompt: "none",
+      prompt,
     }).toString();
     return url.href;
   }
@@ -103,7 +140,11 @@ export class Discord {
       if (!response.ok)
         throw new DiscordError(
           `${step} request returned ${String(response.status)}`,
-          step === "token" && response.status === 400,
+          response.status === 429
+            ? "busy"
+            : step === "token" && response.status === 400
+              ? "refused-code"
+              : "failed",
         );
       body = await response.json();
     } catch (error) {

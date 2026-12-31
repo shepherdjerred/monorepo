@@ -16,11 +16,17 @@ import { z } from "zod";
 import {
   ChangeBatch,
   LoginClaims,
+  NoticeBatch,
   type Acknowledgement,
   type Snapshot,
 } from "#account/contract.ts";
-import { LOGIN_TTL_SECONDS, SESSION_TTL_SECONDS } from "./auth.ts";
+import {
+  LOGIN_TTL_SECONDS,
+  SESSION_TTL_SECONDS,
+  sessionToken,
+} from "./auth.ts";
 import { ChangeQueue } from "./change-queue.ts";
+import type { Identity } from "./identity.ts";
 import { internalApp } from "./internal.ts";
 import { publicApp } from "./public.ts";
 import type { AccountRouter } from "./rpc.ts";
@@ -456,6 +462,51 @@ describe("Storm Account sign-out", () => {
       });
     },
   );
+});
+
+/** Gives one made-up player a Discord user, and so a notice. */
+function connect(index: number): void {
+  const proof = (identity: Identity) => ({
+    nonce: crypto.randomUUID(),
+    identity,
+    issuedAt: TIME,
+    expiresAt: TIME + 60,
+  });
+  const player = { kind: "minecraft", subject: crypto.randomUUID() } as const;
+  const discord = {
+    kind: "discord",
+    subject: String(100_000_000_000_000_000n + BigInt(index)),
+  } as const;
+  const session = sessionToken();
+  store.consume(proof(player), session, TIME);
+  store.accounts.link(
+    session,
+    { own: proof(player), added: proof(discord) },
+    TIME,
+  );
+}
+
+describe("notices for the game", () => {
+  const path = "/internal/v1/notices";
+
+  test("page in order, stay until acknowledged, and need the token", async () => {
+    for (let index = 0; index < 51; index++) connect(index);
+    const read = async (after = "") => {
+      const response = await internal(`${path}${after}`);
+      return NoticeBatch.parse(await response.json()).notices;
+    };
+    const first = await read();
+    expect(first).toHaveLength(50);
+    const last = first.at(-1)?.id ?? "";
+    expect(await read(`?after=${last}`)).toHaveLength(1);
+    expect(await status(internal(`${path}/${last}/ack`, "POST"))).toBe(204);
+    expect(await status(internal(`${path}/${last}/ack`, "POST"))).toBe(204);
+    expect(await status(internal(`${path}?after=${last}`))).toBe(404);
+    expect(await status(internal(`${path}?after=bad`))).toBe(400);
+    expect(await read()).toHaveLength(50);
+    expect(await status(internalServer.request(path))).toBe(401);
+    expect(await status(publicServer.request(path))).toBe(404);
+  });
 });
 
 describe("Storm Account synchronization", () => {

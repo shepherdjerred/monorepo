@@ -14,6 +14,10 @@ export type Session = {
 /** The session that replaces the caller's. Its token must become the cookie. */
 export type FreshSession = { token: string; expiresAt: number };
 
+/** What changed on the account when a session ended early. */
+const EndReason = z.enum(["linked", "unlinked", "merged"]);
+export type EndReason = z.infer<typeof EndReason>;
+
 const SessionRow = z.object({
   accountId: z.uuid(),
   kind: z.string(),
@@ -64,8 +68,8 @@ export class Sessions {
    * Ends every session on the account and starts one in place of `session`. It
    * keeps the same end time, so linking cannot stretch a short forum session.
    */
-  replaceAll(session: Session): FreshSession {
-    this.endAll(session.accountId);
+  replaceAll(session: Session, reason: EndReason): FreshSession {
+    this.endAll(session.accountId, reason);
     const token = sessionToken();
     this.start(token, session);
     return { token, expiresAt: session.expiresAt };
@@ -77,7 +81,12 @@ export class Sessions {
     ]);
   }
 
-  endAll(accountId: string): void {
+  endAll(accountId: string, reason: EndReason): void {
+    this.#db.run(
+      `INSERT OR REPLACE INTO ended_sessions (token_hash, reason, expires_at)
+       SELECT token_hash, ?, expires_at FROM account_sessions WHERE account_id = ?`,
+      [reason, accountId],
+    );
     this.#db.run("DELETE FROM account_sessions WHERE account_id = ?", [
       accountId,
     ]);
@@ -88,6 +97,30 @@ export class Sessions {
     return this.#db.run("DELETE FROM account_sessions WHERE source_kind = ?", [
       kind,
     ]).changes;
+  }
+
+  /** Ends the sessions of an identity that is about to be unlinked. */
+  endUnlinked(identity: Identity): void {
+    this.#db.run(
+      `INSERT OR REPLACE INTO ended_sessions (token_hash, reason, expires_at)
+       SELECT token_hash, 'unlinked', expires_at FROM account_sessions
+       WHERE source_kind = ? AND source_subject = ?`,
+      [identity.kind, identity.subject],
+    );
+    this.endFrom(identity);
+  }
+
+  /** Why a session was ended early, for whoever still holds its token. */
+  endReason(token: string | undefined, now: number): EndReason | null {
+    if (token === undefined) return null;
+    const row = this.#db
+      .query(
+        "SELECT reason FROM ended_sessions WHERE token_hash = ? AND expires_at > ?",
+      )
+      .get(sessionHash(token), now);
+    return row === null
+      ? null
+      : z.object({ reason: EndReason }).parse(row).reason;
   }
 
   /** Ends every session an identity started, and returns how many. */

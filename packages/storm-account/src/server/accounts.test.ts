@@ -550,6 +550,116 @@ function endForum(issuedThrough: number, now = issuedThrough): number {
   return store.accounts.endSessionsFrom(FORUM, { issuedThrough, now });
 }
 
+const names = (set: readonly Identity[]) =>
+  set.map(({ kind }) => kind).join("+");
+
+const news = () =>
+  (store.notices(undefined) ?? []).map(
+    ({ playerId, action, kind }) => `${playerId.slice(0, 1)} ${action} ${kind}`,
+  );
+
+describe("every pair of accounts", () => {
+  const SETS = [
+    [PLAYER],
+    [DISCORD],
+    [FORUM],
+    [PLAYER, DISCORD],
+    [PLAYER, FORUM],
+    [DISCORD, FORUM],
+    [PLAYER, DISCORD, FORUM],
+  ] as const;
+  const TWIN = {
+    minecraft: OTHER_PLAYER,
+    discord: OTHER_DISCORD,
+    forum: { kind: "forum", subject: "7654322" },
+  } as const;
+  const pairs = SETS.flatMap((yours) =>
+    SETS.map((theirs) => ({
+      yours,
+      theirs,
+      label: `${names(yours)} with ${names(theirs)}`,
+      shared: theirs
+        .filter(({ kind }) => yours.some((held) => held.kind === kind))
+        .map(({ kind }) => kind),
+    })),
+  );
+
+  test("covers 12 merges and 37 refusals", () => {
+    expect(pairs.filter(({ shared }) => shared.length === 0)).toHaveLength(12);
+    expect(pairs).toHaveLength(49);
+  });
+
+  test.each(pairs)("$label", ({ yours, theirs, shared }) => {
+    const [first, ...rest] = theirs.map(({ kind }) => TWIN[kind]);
+    if (first === undefined) throw new Error("Empty account");
+    const other = accountWith(first, ...rest);
+    const [own, ...more] = yours;
+    const token = accountWith(own, ...more);
+    const before = everything();
+    const result = store.accounts.merge(
+      token,
+      { own: ownProof(token), other: proofOf(first) },
+      TIME,
+    );
+    if (shared.length > 0) {
+      expect(result).toMatchObject({ status: "kind-conflict" });
+      if (result.status === "kind-conflict")
+        expect(new Set(result.kinds)).toEqual(new Set(shared));
+      expect(everything()).toEqual(before);
+      return;
+    }
+    if (result.status !== "merged") throw new Error(result.status);
+    expect(
+      store.accounts.identities(accountOf(result.session.token)),
+    ).toHaveLength(yours.length + theirs.length);
+    expect([token, other].map((old) => store.session(old, TIME))).toEqual([
+      null,
+      null,
+    ]);
+    expect([token, other].map((old) => store.endReason(old, TIME))).toEqual([
+      "merged",
+      "merged",
+    ]);
+  });
+});
+
+describe("notices for the player", () => {
+  test("say what was added and removed, from the player's side", () => {
+    const token = accountWith(DISCORD, PLAYER);
+    expect(news()).toEqual(["1 added discord"]);
+    link(token, FORUM);
+    expect(news()).toEqual(["1 added discord", "1 added forum"]);
+  });
+
+  test("tell a player who arrives by a merge about everything there", () => {
+    accountWith(PLAYER);
+    const token = accountWith(DISCORD, FORUM);
+    store.accounts.merge(
+      token,
+      { own: ownProof(token), other: proofOf(PLAYER) },
+      TIME,
+    );
+    expect(news()).toEqual(["1 added discord", "1 added forum"]);
+  });
+
+  test("tell a player who was removed, and never name a Discord user", () => {
+    const token = accountWith(DISCORD, PLAYER);
+    unlink(token, "minecraft");
+    expect(news()).toEqual(["1 added discord", "1 removed minecraft"]);
+    expect(JSON.stringify(rows("player_notices"))).not.toContain(
+      DISCORD.subject,
+    );
+  });
+
+  test("wait 90 days for the player, then go", () => {
+    accountWith(DISCORD, PLAYER);
+    signIn(FORUM, TIME + 89 * 24 * 60 * 60);
+    expect(news()).toHaveLength(1);
+    signIn(FORUM, TIME + 90 * 24 * 60 * 60);
+    expect(news()).toEqual([]);
+  });
+});
+
 describe("ending an identity's sessions", () => {
   test("ends the ones it started, on every device", () => {
     const minecraft = accountWith(PLAYER, FORUM);

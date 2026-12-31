@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { constantTimeEqual } from "@shepherdjerred/console-server";
-import { LoginClaims } from "#account/contract.ts";
 import type { z } from "zod";
+import { ConnectClaims, LoginClaims } from "#account/contract.ts";
 import type { IdentityKind } from "./identity.ts";
 
 export const LOGIN_TTL_SECONDS = 10 * 60;
@@ -48,11 +48,30 @@ export function sessionHash(token: string): string {
   return digest(token).toString("hex");
 }
 
+/** Reads a link that signs a player in. It cannot prove one for a change. */
 export function readLogin(
   token: string | undefined,
   key: Uint8Array,
   now: number,
-): z.infer<typeof LoginClaims> | null {
+) {
+  return readLink(LoginClaims, token, key, now);
+}
+
+/** Reads a link that proves a player for a change. It cannot sign them in. */
+export function readConnect(
+  token: string | undefined,
+  key: Uint8Array,
+  now: number,
+) {
+  return readLink(ConnectClaims, token, key, now);
+}
+
+function readLink<Claims extends { issuedAt: number; expiresAt: number }>(
+  schema: z.ZodType<Claims>,
+  token: string | undefined,
+  key: Uint8Array,
+  now: number,
+): Claims | null {
   const match = /^([\w-]{1,800})\.([\w-]{43})$/u.exec(token ?? "");
   const payload = match?.[1];
   const signature = match?.[2];
@@ -65,7 +84,7 @@ export function readLogin(
     return null;
   }
   try {
-    const parsed = LoginClaims.safeParse(
+    const parsed = schema.safeParse(
       JSON.parse(Buffer.from(payload, "base64url").toString("utf8")),
     );
     if (!parsed.success) return null;

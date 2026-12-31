@@ -10,7 +10,11 @@ import { SESSION_COOKIE, SESSION_OPTIONS, nowSeconds } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
 import { addLoginRoutes } from "./login.ts";
 import { attachRequestMetrics, type StormAccountMetrics } from "./metrics.ts";
-import { Connections, type ConnectionOptions } from "./connections.ts";
+import {
+  Connections,
+  holderOf,
+  type ConnectionOptions,
+} from "./connections.ts";
 import { accountRouter, connectedAccountRouter } from "./rpc.ts";
 
 export type PublicOptions = {
@@ -36,7 +40,11 @@ export function publicApp(options: PublicOptions) {
     metrics,
   } = options;
   const { report = reportServerError } = options.connections;
-  const connections = new Connections(options.connections, queue.store, now);
+  const connections = new Connections(options.connections, {
+    store: queue.store,
+    linkKey: loginKey,
+    now,
+  });
   if (metrics !== undefined) {
     attachRequestMetrics(app, metrics, "public");
   }
@@ -127,7 +135,7 @@ export function publicApp(options: PublicOptions) {
           ),
           queue,
           connections,
-          headers: resHeaders,
+          exchange: { cookies: holderOf(c), headers: resHeaders },
         };
       },
     });

@@ -5,13 +5,24 @@ import { LOGIN_TTL_SECONDS } from "./auth.ts";
 
 export const ATTEMPT_COOKIE = "__Host-storm-attempt";
 
-const Attempt = z.strictObject({
-  /** What the callback may do. It never comes from the URL. */
-  intent: z.literal("sign-in"),
+const common = {
   secret: z.string().regex(/^[\w-]{43}$/u),
   expiresAt: z.int(),
-});
+};
+/** What the callback may do. The intent never comes from the URL. */
+const Attempt = z.discriminatedUnion("intent", [
+  z.strictObject({ intent: z.literal("sign-in"), ...common }),
+  /** Prove a Discord user for a change, named by its browser secret's hash. */
+  z.strictObject({
+    intent: z.literal("prove"),
+    change: z.string(),
+    ...common,
+  }),
+]);
 export type Attempt = z.infer<typeof Attempt>;
+export type Intent =
+  | { intent: "sign-in" }
+  | { intent: "prove"; change: string };
 
 /** A value made from an attempt's secret, which does not reveal the secret. */
 function derive(purpose: string, { secret }: Attempt): string {
@@ -41,9 +52,9 @@ export const proofNonceOf = (attempt: Attempt) => derive("proof", attempt);
 export class Attempts {
   readonly #key = randomBytes(32);
 
-  start(intent: Attempt["intent"], now: number) {
+  start(intent: Intent, now: number) {
     const attempt: Attempt = {
-      intent,
+      ...intent,
       secret: randomBytes(32).toString("base64url"),
       expiresAt: now + LOGIN_TTL_SECONDS,
     };

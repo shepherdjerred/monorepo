@@ -2,7 +2,21 @@ import type { Database } from "bun:sqlite";
 import { z } from "zod";
 import { Identity, type IdentityKind, type Proof } from "./identity.ts";
 import { prune } from "./retention.ts";
-import type { FreshSession, Session, Sessions } from "./sessions.ts";
+import type { EndReason, FreshSession, Session, Sessions } from "./sessions.ts";
+
+const Name = z.object({ name: z.string().nullable() });
+
+/** A sign-in method as its owner sees it. A Discord ID is never included. */
+export type Method = { kind: IdentityKind; name: string | null };
+
+export type AccountOverview = {
+  methods: (Method & { canUnlink: boolean })[];
+  /**
+   * This very sign-in created the account, from Discord. Someone who expected
+   * their old account may be signed in to a different Discord.
+   */
+  startedWithDiscord: boolean;
+};
 
 const Owner = z.object({ account_id: z.uuid() });
 
@@ -78,6 +92,61 @@ export class Accounts {
       );
   }
 
+  /**
+   * What an identity's owner may call it: the player's name, or the Discord
+   * username. A player who never synced has only their public ID.
+   */
+  describe({ kind, subject }: Identity): Method {
+    switch (kind) {
+      case "minecraft": {
+        const row = this.#db
+          .query(
+            "SELECT data ->> 'playerName' AS name FROM snapshots WHERE player_id = ?",
+          )
+          .get(subject);
+        return { kind, name: row === null ? subject : Name.parse(row).name };
+      }
+      case "discord": {
+        const row = this.#db
+          .query(
+            "SELECT username AS name FROM identities WHERE kind = ? AND subject = ?",
+          )
+          .get(kind, subject);
+        return { kind, name: row === null ? null : Name.parse(row).name };
+      }
+      case "forum":
+        return { kind, name: null };
+    }
+  }
+
+  /** The account's methods, for its owner only. */
+  overview(
+    { accountId, source, startedAt }: Session,
+    signInKinds: ReadonlySet<IdentityKind>,
+  ): AccountOverview {
+    const linked = this.identities(accountId);
+    const { created_at: createdAt } = z
+      .object({ created_at: z.int() })
+      .parse(
+        this.#db
+          .query("SELECT created_at FROM accounts WHERE id = ?")
+          .get(accountId),
+      );
+    return {
+      methods: linked.map((identity) => ({
+        ...this.describe(identity),
+        canUnlink: linked.some(
+          (other) =>
+            other.kind !== identity.kind && signInKinds.has(other.kind),
+        ),
+      })),
+      startedWithDiscord:
+        source.kind === "discord" &&
+        linked.length === 1 &&
+        createdAt === startedAt,
+    };
+  }
+
   findOrCreate(input: Identity, now: number): string {
     const identity = Identity.parse(input);
     return this.#db
@@ -93,6 +162,11 @@ export class Accounts {
         return id;
       })
       .immediate();
+  }
+
+  /** Which account an identity belongs to. */
+  ownerOf(input: Identity): string | null {
+    return this.#owner(Identity.parse(input));
   }
 
   /** Keeps the username a proof names. It can change between sign-ins. */
@@ -126,7 +200,8 @@ export class Accounts {
         return { status: "kind-taken" };
       this.#sessions.spend(proof);
       this.#insert(accountId, identity, now);
-      return { status: "linked", session: this.#renew(session, now) };
+      this.#notifyAdded(accountId, [identity], now);
+      return { status: "linked", session: this.#renew(session, "linked", now) };
     });
   }
 
@@ -157,12 +232,14 @@ export class Accounts {
         )
       )
         return { status: "last-sign-in" };
-      // The foreign key deletes this identity's sessions.
+      this.#sessions.endUnlinked(identity);
       this.#db.run("DELETE FROM identities WHERE kind = ? AND subject = ?", [
         identity.kind,
         identity.subject,
       ]);
       this.#record({ action: "unlink", accountId }, identity, now);
+      const player = linked.find((entry) => entry.kind === "minecraft");
+      if (player !== undefined) this.#notify(player, "removed", kind, now);
       return { status: "unlinked" };
     });
   }
@@ -197,7 +274,7 @@ export class Accounts {
       if (kinds.length > 0) return { status: "kind-conflict", kinds };
 
       this.#sessions.spend(proof);
-      this.#sessions.endAll(absorbedId);
+      this.#sessions.endAll(absorbedId, "merged");
       this.#db.run(
         "UPDATE identities SET account_id = ? WHERE account_id = ?",
         [accountId, absorbedId],
@@ -209,7 +286,8 @@ export class Accounts {
           moved,
           now,
         );
-      return { status: "merged", session: this.#renew(session, now) };
+      this.#notifyAdded(accountId, moving, now);
+      return { status: "merged", session: this.#renew(session, "merged", now) };
     });
   }
 
@@ -290,10 +368,37 @@ export class Accounts {
    * The cutoff uses this server's clock, because nobody told us the issuer's.
    * A proof from an issuer whose clock is ahead can outlive it by that much.
    */
-  #renew(session: Session, now: number): FreshSession {
+  #renew(session: Session, reason: EndReason, now: number): FreshSession {
     for (const identity of this.identities(session.accountId))
       this.#sessions.cutOff(identity, now);
-    return this.#sessions.replaceAll(session);
+    return this.#sessions.replaceAll(session, reason);
+  }
+
+  /**
+   * Tells the account's player what they now share an account with. `added` is
+   * what just arrived. If that is the player, everything else is news to them.
+   */
+  #notifyAdded(accountId: string, added: Identity[], now: number): void {
+    const all = this.identities(accountId);
+    const player = all.find(({ kind }) => kind === "minecraft");
+    if (player === undefined) return;
+    const arrived = added.some(({ kind }) => kind === "minecraft");
+    const news = arrived
+      ? all.filter(({ kind }) => added.every((entry) => entry.kind !== kind))
+      : added;
+    for (const { kind } of news) this.#notify(player, "added", kind, now);
+  }
+
+  #notify(
+    player: Identity,
+    action: "added" | "removed",
+    kind: IdentityKind,
+    now: number,
+  ): void {
+    this.#db.run(
+      "INSERT INTO player_notices (id, player_id, action, kind, at) VALUES (?, ?, ?, ?, ?)",
+      [crypto.randomUUID(), player.subject, action, kind, now],
+    );
   }
 
   #owner(identity: Identity): string | null {
