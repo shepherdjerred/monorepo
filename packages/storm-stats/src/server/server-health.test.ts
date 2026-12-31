@@ -71,7 +71,7 @@ test("pin detail is exact, public, weighted by measured session and isolated fro
     addSession(db, [null], "kick");
     addSession(db, [3000], "shutdown", OWNER_PLAYER_UUID);
     const result = ServerHealthSampleSchema.parse(
-      queryServerHealthSample(db, time),
+      queryServerHealthSample(db, time, "staff"),
     );
     expect(result).toMatchObject({
       sample: { capturedAt: time, worlds: sample.worlds },
@@ -269,3 +269,45 @@ test("health sample endpoint validates timestamps and respects the public pause"
     store.close();
   }
 });
+
+test.each([
+  [4, false],
+  [5, true],
+])(
+  "with %i players online, the public is told where they are: %s",
+  async (online, told) => {
+    const { store, publicApp, staffApp, setRedesignEnabled } =
+      openSeededTestApps(new Date(time));
+    setRedesignEnabled(true);
+    const at = "2026-11-22T19:59:30.000Z";
+    store.read((db) => {
+      db.run("DELETE FROM server_health_samples");
+      applyServerHealthSample(
+        db,
+        at,
+        online,
+        buildDemoHealthSnapshot(Date.parse(at), online, () => 0.5, true),
+      );
+    });
+    for (const [app, sees] of [
+      [publicApp, told],
+      [staffApp, true],
+    ] as const) {
+      const health = ServerHealthResponseSchema.parse(
+        await requestJson(app, "/api/v1/server-health"),
+      );
+      const moment = ServerHealthSampleSchema.parse(
+        await requestJson(app, `/api/v1/server-health/sample?at=${at}`),
+      );
+      expect(moment.onlinePlayers).toBe(online);
+      for (const detail of [health.latest, moment.sample]) {
+        if (detail === null) throw new Error("Missing the reading");
+        expect(detail.worlds.length > 0).toBe(sees);
+        expect(detail.activeRwfMatches !== undefined).toBe(sees);
+        expect(detail.activeArenaRuns !== undefined).toBe(sees);
+        expect(detail.activeBots).toBeDefined();
+      }
+    }
+    store.close();
+  },
+);

@@ -64,6 +64,44 @@
   cursor: pointer;
 }
 
+.serverCharts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 20px;
+  margin-block-start: 12px;
+}
+
+.serverLine {
+  stroke: var(--stats-chart-blue);
+}
+
+.serverDot {
+  fill: var(--stats-chart-blue);
+}
+
+.serverSlot {
+  cursor: pointer;
+}
+
+.serverSlot[data-pinned="true"] {
+  stroke: var(--storm-focus-color);
+}
+
+.serverCheck {
+  display: block;
+  margin-block: 12px 8px;
+}
+
+.serverLinkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--storm-link-color);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 /* Six return windows: three across, two on a phone. */
 .serverRates .stormStatTiles {
   grid-template-columns: repeat(3, minmax(0, 1fr));

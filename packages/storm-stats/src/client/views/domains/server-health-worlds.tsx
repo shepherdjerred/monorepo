@@ -83,6 +83,9 @@ export function LiveWorldsPanel({
     },
   });
 
+  // None to show is not zero of anything: the panel goes.
+  if (worlds.length === 0) return null;
+
   return (
     <div className="panel">
       <div className="panel-header">
@@ -91,92 +94,88 @@ export function LiveWorldsPanel({
           {formatCount(worlds.length, "loaded world")}
         </span>
       </div>
-      {worldSort.sortedRows.length === 0 ? (
-        <p className="panel-subtitle">No per-world snapshot data available.</p>
-      ) : (
-        <ResponsiveTable caption={label}>
-          <thead>
-            <tr>
-              <SortableTh label="World" {...worldSort.headerProps("world")} />
-              <SortableTh
-                label="Players"
-                numeric
-                {...worldSort.headerProps("players")}
-              />
-              <SortableTh
-                label="Loaded Chunks"
-                numeric
-                {...worldSort.headerProps("loadedChunks")}
-              />
-              <SortableTh
-                label="Entities"
-                numeric
-                {...worldSort.headerProps("entities")}
-              />
-              <SortableTh
-                label="Simulation"
-                numeric
-                {...worldSort.headerProps("simulationDistance")}
-              />
-              <SortableTh
-                label="Monsters"
-                numeric
-                {...worldSort.headerProps("monsterCap")}
-              />
-              <SortableTh
-                label="Animals"
-                numeric
-                {...worldSort.headerProps("animalCap")}
-              />
-              <SortableTh
-                label="Time of Day"
-                numeric
-                {...worldSort.headerProps("dayTime")}
-              />
-              <th scope="col">Weather</th>
+      <ResponsiveTable caption={label}>
+        <thead>
+          <tr>
+            <SortableTh label="World" {...worldSort.headerProps("world")} />
+            <SortableTh
+              label="Players"
+              numeric
+              {...worldSort.headerProps("players")}
+            />
+            <SortableTh
+              label="Loaded Chunks"
+              numeric
+              {...worldSort.headerProps("loadedChunks")}
+            />
+            <SortableTh
+              label="Entities"
+              numeric
+              {...worldSort.headerProps("entities")}
+            />
+            <SortableTh
+              label="Simulation"
+              numeric
+              {...worldSort.headerProps("simulationDistance")}
+            />
+            <SortableTh
+              label="Monsters"
+              numeric
+              {...worldSort.headerProps("monsterCap")}
+            />
+            <SortableTh
+              label="Animals"
+              numeric
+              {...worldSort.headerProps("animalCap")}
+            />
+            <SortableTh
+              label="Time of Day"
+              numeric
+              {...worldSort.headerProps("dayTime")}
+            />
+            <th scope="col">Weather</th>
+          </tr>
+        </thead>
+        <tbody>
+          {worldSort.sortedRows.map((row) => (
+            <tr key={row.world}>
+              <th scope="row">{formatWorldName(row.world)}</th>
+              <td data-label="Players" className="num-col">
+                <strong>{formatInt(row.players)}</strong>
+              </td>
+              <td data-label="Loaded Chunks" className="num-col">
+                {formatInt(row.loadedChunks)}
+              </td>
+              <td data-label="Entities" className="num-col">
+                {formatInt(row.entities)}
+              </td>
+              <td data-label="Simulation" className="num-col">
+                {formatOptionalInt(row.simulationDistance)}
+              </td>
+              <td data-label="Monsters" className="num-col">
+                {formatOptionalInt(row.monsterCap)}
+              </td>
+              <td data-label="Animals" className="num-col">
+                {formatOptionalInt(row.animalCap)}
+              </td>
+              <td data-label="Time of Day" className="num-col mono">
+                {formatMinecraftTime(row.dayTime)}
+              </td>
+              <td data-label="Weather">
+                <span
+                  className={
+                    row.thundering || row.raining
+                      ? "pill pill-group pill-active"
+                      : "pill"
+                  }
+                >
+                  {formatWorldWeather(row)}
+                </span>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {worldSort.sortedRows.map((row) => (
-              <tr key={row.world}>
-                <th scope="row">{formatWorldName(row.world)}</th>
-                <td data-label="Players" className="num-col">
-                  <strong>{formatInt(row.players)}</strong>
-                </td>
-                <td data-label="Loaded Chunks" className="num-col">
-                  {formatInt(row.loadedChunks)}
-                </td>
-                <td data-label="Entities" className="num-col">
-                  {formatInt(row.entities)}
-                </td>
-                <td data-label="Simulation" className="num-col">
-                  {formatOptionalInt(row.simulationDistance)}
-                </td>
-                <td data-label="Monsters" className="num-col">
-                  {formatOptionalInt(row.monsterCap)}
-                </td>
-                <td data-label="Animals" className="num-col">
-                  {formatOptionalInt(row.animalCap)}
-                </td>
-                <td data-label="Time of Day" className="num-col mono">
-                  {formatMinecraftTime(row.dayTime)}
-                </td>
-                <td data-label="Weather">
-                  <span
-                    className={
-                      row.thundering || row.raining
-                        ? "pill pill-group pill-active"
-                        : "pill"
-                    }
-                  >
-                    {formatWorldWeather(row)}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </ResponsiveTable>
-      )}
+          ))}
+        </tbody>
+      </ResponsiveTable>
     </div>
   );
 }

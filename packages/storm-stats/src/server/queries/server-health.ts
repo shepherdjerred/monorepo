@@ -1,5 +1,8 @@
 import type { Database } from "bun:sqlite";
-import type { ServerHealthLatest } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type {
+  ServerHealthLatest,
+  ViewerRole,
+} from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   HEALTH_IMPACT_MINUTES,
   HEALTH_WINDOW_SETTINGS,
@@ -19,6 +22,7 @@ import {
   parseWorldHealthArrayJson,
   type ServerHealthSampleRow,
 } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
+import { visibleDetail } from "./server/health-visibility.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 import { ANALYTICS_EXCLUDED_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 
@@ -84,6 +88,7 @@ function isFreshHealthSample(capturedAt: string, nowIso: string): boolean {
 export function queryServerHealthSample(
   db: Database,
   at: string,
+  viewer: ViewerRole = "public",
 ): ServerHealthSample | null {
   const row = db
     .query<ServerHealthSampleRow, [string]>(
@@ -125,7 +130,7 @@ export function queryServerHealthSample(
   if (totals === null) throw new Error("Missing session endings aggregate");
   const { timedOutPlayers, ...endings } = totals;
   return {
-    sample: rowToHealthDetail(row),
+    sample: visibleDetail(rowToHealthDetail(row), row.online_players, viewer),
     onlinePlayers: row.online_players,
     sessions: sessions.length,
     measuredSessions: ping.length,
@@ -341,6 +346,7 @@ export function queryServerHealth(
   db: Database,
   window: ServerHealthWindow,
   nowIso: string,
+  viewer: ViewerRole = "public",
 ): ServerHealthResponse {
   const sinceIso = new Date(
     Date.parse(nowIso) - HEALTH_WINDOW_SETTINGS[window].days * DAY_MS,
@@ -362,10 +368,18 @@ export function queryServerHealth(
     )
     .get();
 
-  const latest: ServerHealthDetail | null =
-    latestRow === null
-      ? parseStoredHealthJson(loadServerState(db).row.health_json)
-      : rowToHealthDetail(latestRow);
+  let latest: ServerHealthDetail | null;
+  if (latestRow === null) {
+    const stored = parseStoredHealthJson(loadServerState(db).row.health_json);
+    const online = stored?.worlds.reduce((sum, w) => sum + w.players, 0) ?? 0;
+    latest = stored === null ? null : visibleDetail(stored, online, viewer);
+  } else {
+    latest = visibleDetail(
+      rowToHealthDetail(latestRow),
+      latestRow.online_players,
+      viewer,
+    );
+  }
 
   return {
     generatedAt: nowIso,

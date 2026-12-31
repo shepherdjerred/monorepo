@@ -179,7 +179,7 @@ function registerV1ReadRoutes(
     app.get(path, (c) => c.json(query(nowFn()), 200));
   }
 
-  registerDomainReads(app, deps.store, nowFn);
+  registerDomainReads(app, deps.store, nowFn, viewer);
 
   // Same-origin skin PNGs: the CSP only allows `img-src 'self' data:`, and
   // the neutral path avoids the avatar/track/ad words content blockers match.

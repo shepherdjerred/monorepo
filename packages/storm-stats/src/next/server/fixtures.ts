@@ -1,10 +1,12 @@
 /** Made-up answers for every read of the server page. */
+import type { ServerHealthResponse } from "@shepherdjerred/storm-stats/shared/domain-contracts.ts";
 import {
   NEW_PLAYER_JOURNEY_STEP_KEYS,
   NEW_PLAYER_JOURNEY_WINDOWS,
   type OnlineActivityResponse,
 } from "@shepherdjerred/storm-stats/shared/activity-contract.ts";
 import type { ReturnRate } from "@shepherdjerred/storm-stats/shared/explore.ts";
+import type { ServerHealthSample } from "@shepherdjerred/storm-stats/shared/health-sample.ts";
 import {
   SERVER_EXPLORE_API_PATH,
   type ServerExploreResponse,
@@ -234,6 +236,104 @@ export const TRENDS: OnlineActivityResponse = {
   },
 };
 
+const world = (name: string, players: number, loadedChunks: number) => ({
+  world: name,
+  players,
+  loadedChunks,
+  entities: Math.round(loadedChunks / 3),
+  dayTime: 6000,
+  raining: players > 3,
+  thundering: false,
+  simulationDistance: 8,
+  monsterCap: 70,
+  animalCap: 10,
+});
+
+const DETAIL = {
+  capturedAt: AT,
+  tps1m: 19.8,
+  tps5m: 19.9,
+  tps15m: 20,
+  msptAvg: 18.4,
+  msptP95: 31,
+  msptMax: 74,
+  heapUsedMb: 6420,
+  heapMaxMb: 12_288,
+  activeBots: 2,
+  activeRwfMatches: 1,
+  activeArenaRuns: 1,
+  windmillRaining: true,
+  windmillThundering: false,
+  moonPhase: 0,
+  simulationLevel: 1,
+  simulationDistance: 8,
+  monsterCap: 70,
+  animalCap: 10,
+  worlds: [world("world", 6, 1840), world("creative", 2, 420)],
+};
+
+const minutesAgo = (minutes: number) =>
+  new Date(Date.parse(AT) - minutes * 60_000).toISOString();
+
+export const HEALTH: ServerHealthResponse = {
+  generatedAt: AT,
+  window: "24h",
+  latest: DETAIL,
+  series: range(96)
+    .toReversed()
+    .map((index) => ({
+      capturedAt: minutesAgo(index * 15),
+      tps1m: index === 40 ? 14.2 : 19.5 + (index % 5) / 10,
+      tps5m: 19.8,
+      tps15m: 19.9,
+      msptAvg: wave(index / 4, 14, 8),
+      msptP95: 31,
+      msptMax: 70,
+      heapUsedMb: wave(index / 6, 4000, 1800),
+      heapMaxMb: 12_288,
+      loadedChunks: wave(index / 8, 1400, 500),
+      entities: wave(index / 8, 500, 200),
+      onlinePlayers: wave(index / 8, 2, 5),
+      activeBots: 2,
+      simulationLevel: 1,
+      simulationDistance: 8,
+      monsterCap: 70,
+      animalCap: 10,
+    })),
+  connections: {
+    timeouts: 7,
+    timedOutPlayers: 5,
+    bucketMinutes: 5,
+    buckets: range(12).map((index) => ({
+      startedAt: minutesAgo((index + 1) * 5),
+      endedAt: minutesAgo(index * 5),
+      timeouts: index % 4 === 0 ? 2 : 0,
+      timedOutPlayers: index % 4 === 0 ? 1 : 0,
+      players: 9,
+      measuredPlayers: 8,
+      pingP50: 62,
+      pingP95: 180,
+      pingMax: 260,
+      minTps: 19.4,
+      inspectAt: minutesAgo(index * 5),
+    })),
+  },
+};
+
+export const SAMPLE: ServerHealthSample = {
+  sample: DETAIL,
+  onlinePlayers: 8,
+  sessions: 11,
+  measuredSessions: 10,
+  highLatencySessions: 1,
+  pingP50: 58,
+  pingP95: 171,
+  pingP99: 240,
+  pingMax: 260,
+  timedOutPlayers: 1,
+  endings: { disconnected: 6, timedOut: 1, shutdown: 0, other: 0 },
+};
+
 export const SERVER_ANSWERS = {
   [SERVER_EXPLORE_API_PATH]: { body: EXPLORE },
   [`${SERVER_EXPLORE_API_PATH}?section=retention`]: { body: EXPLORE },
@@ -241,4 +341,8 @@ export const SERVER_ANSWERS = {
     body: { ...EXPLORE, players: { total: 0, rows: [] } },
   },
   "/api/v1/trends": { body: TRENDS },
+  "/api/v1/server-health?window=24h": { body: HEALTH },
+  [`/api/v1/server-health/sample?at=${encodeURIComponent(AT)}`]: {
+    body: SAMPLE,
+  },
 };
