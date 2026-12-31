@@ -5216,7 +5216,7 @@ version = "0.25.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
 dependencies = [
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -7815,7 +7815,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b"
 dependencies = [
  "globset",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "walkdir",
 ]
 
@@ -8144,7 +8144,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tar",
  "thiserror 2.0.21",
  "tokio",
@@ -8171,7 +8171,7 @@ dependencies = [
  "sentry",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tokio",
  "url",
@@ -8190,7 +8190,7 @@ dependencies = [
  "reqwest",
  "scout-client-core",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tokio",
  "tracing",
  "uuid",
@@ -8241,7 +8241,7 @@ dependencies = [
  "scout-desktop-ipc",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -8270,7 +8270,7 @@ dependencies = [
  "scout-client-core",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sherpa-onnx",
  "thiserror 2.0.21",
  "tract-onnx",
@@ -8320,7 +8320,7 @@ dependencies = [
  "num",
  "once_cell",
  "serde",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "zbus 5.19.0",
 ]
 
@@ -8619,9 +8619,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -9635,9 +9635,9 @@ dependencies = [
 
 [[package]]
 name = "tract-core"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5690191b7344a995507bed7523aeea052f907aa1316c0500540eec801e824a1c"
+checksum = "8799a9ad4034395973948b8cffc4c4d1248fc96dd2b408679eaccd15f6d7d944"
 dependencies = [
  "anyhow",
  "anymap3",
@@ -9665,9 +9665,9 @@ dependencies = [
 
 [[package]]
 name = "tract-data"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5feff0e09b8cf92be4932457bda1b2156e348bbaf8311753da7f9b102c4af0b3"
+checksum = "6b04003230c4a1b22e7ad8c185583f8a15331b460d501a64d2480e31fd6939c9"
 dependencies = [
  "anyhow",
  "downcast-rs 2.0.2",
@@ -9691,18 +9691,18 @@ dependencies = [
 
 [[package]]
 name = "tract-extra"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da9b3105cbc51d3a24e6b640e18c7d6cdedebeef5b9435a74518e7658ee93578"
+checksum = "6fc2c03c37e38cca8a2d1726941ab06a72c334d8381b2181ae029d113e13ad2d"
 dependencies = [
  "tract-nnef",
 ]
 
 [[package]]
 name = "tract-hir"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a84e8187c517f1a641dcd1b764f1dca2b6b8d39d4c78b2743e1b69874e65b735"
+checksum = "02ebc78950b54e7c565eb77fe8cbee951672cba4dcf43b0e6c0ed91e0410c002"
 dependencies = [
  "derive-new",
  "log",
@@ -9711,9 +9711,9 @@ dependencies = [
 
 [[package]]
 name = "tract-linalg"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88d389398bb62713b4dd4fc92c3a36ae1552faf522e17b1ae3f636537893a55c"
+checksum = "5fd17d8527b69a6f2c17ccd027dd84329770099e2cb46746459ee42e42806972"
 dependencies = [
  "byteorder",
  "cc",
@@ -9735,9 +9735,9 @@ dependencies = [
 
 [[package]]
 name = "tract-nnef"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "def0bced596beb4318148cac90de95dc9953089bb1df86ce2ef4c733ee450773"
+checksum = "fdec7117f248d8243fecba656c3f6b60283c9012eb932d1fcc40e009789cad89"
 dependencies = [
  "byteorder",
  "erased-serde",
@@ -9754,9 +9754,9 @@ dependencies = [
 
 [[package]]
 name = "tract-onnx"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "994cd1cb5ea6747ac82707e39ae9588784f6794f96a4a86d137e71ebc49e2689"
+checksum = "16baa7c8d80bfd43cff4b287eedce660186e151b8d523694d42d10d79fc84613"
 dependencies = [
  "bytes",
  "derive-new",
@@ -9778,9 +9778,9 @@ dependencies = [
 
 [[package]]
 name = "tract-onnx-opl"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee1b86a41af0b03fa2bb6d50c86d79ec363ba12e8c76fb0bff1d899d584bf310"
+checksum = "8ff2e6a8daf63905ab610851dc67b68011cbb96dd5cfae4d7e1acefc52877bf0"
 dependencies = [
  "getrandom 0.4.3",
  "log",
@@ -9793,9 +9793,9 @@ dependencies = [
 
 [[package]]
 name = "tract-transformers"
-version = "0.23.10"
+version = "0.23.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77f24c7b447fb64b64e90b2e8194d33f729efe9022ac9136c10ed2e70abb6de0"
+checksum = "1ef0cd445fa1255e04b390c713a4b7730d5e84a7e911fb24988e4324297d595d"
 dependencies = [
  "float-ord",
  "rayon",
@@ -12041,9 +12041,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.8.2"
+version = "9.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d8dbe089cf6b0448b78f5fc50139ab5aaa40d08ac07cdc1baf2c13add35fcce"
+checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "aes 0.9.4",
  "bzip2 0.6.1",
