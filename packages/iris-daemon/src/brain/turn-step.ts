@@ -53,6 +53,9 @@ export async function emitRunCompletedEvent(input: {
   });
 }
 
+/** Why a run ended when the daemon stopped; startup recovery writes the same. */
+export const DAEMON_RESTARTED = "daemon_restarted";
+
 export async function emitRunFailedEvent(input: {
   readonly store: FileSqliteSessionStore;
   readonly sessionId: string;
@@ -68,9 +71,15 @@ export async function emitRunFailedEvent(input: {
     timestamp: new Date().toISOString(),
     messageId: input.run.messageId,
   };
+  const { signal } = input.run.controller;
   await input.store.appendEvent(
-    input.run.controller.signal.aborted
-      ? { ...base, type: "run_aborted", reason: "user_stop" }
+    signal.aborted
+      ? {
+          ...base,
+          type: "run_aborted",
+          reason:
+            signal.reason === DAEMON_RESTARTED ? DAEMON_RESTARTED : "user_stop",
+        }
       : {
           ...base,
           type: "run_error",

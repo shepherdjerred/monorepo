@@ -11,6 +11,8 @@ import { FileSqliteSessionStore } from "#src/store/session-store.ts";
 /** Bun refuses more than 128 MB by default, which is too small for a video. */
 const MAX_REQUEST_BYTES = 512 * 1024 * 1024;
 
+const RUN_STOP_TIMEOUT_MS = 5000;
+
 async function main(): Promise<void> {
   const config = await loadDaemonConfig();
   await ensureIrisDirectories(config);
@@ -78,6 +80,8 @@ async function main(): Promise<void> {
     if (kvmProxy !== null) await kvmProxy.stop(true);
     if (backupServer !== null) await backupServer.stop(true);
     await server.stop(true);
+    // A tool that ignores being stopped must not hold up a restart.
+    await Promise.race([runner.stop(), Bun.sleep(RUN_STOP_TIMEOUT_MS)]);
     store.close();
     process.exit(0);
   };

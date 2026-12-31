@@ -6,6 +6,7 @@ import {
 import { getModel, requireNativeRoute } from "@shepherdjerred/llm-models";
 import {
   createLlmRuntime,
+  mergeProviderOptions,
   type LlmRuntime,
   type ProviderOptions,
 } from "@shepherdjerred/llm-runtime";
@@ -261,5 +262,27 @@ export function buildTurnProviderConfig(input: {
     webSearchLocation:
       provider === "openai" ? OPENAI_WEB_SEARCH_LOCATION : undefined,
     effectiveEffort: built.effectiveEffort,
+  };
+}
+
+/** Gateway settings plus the provider's own, ready to spread into an AI SDK call. */
+export function buildTurnCallOptions(input: {
+  readonly llm: LlmRuntime;
+  readonly workload: string;
+  readonly modelId: string;
+  readonly providerConfig: TurnProviderConfig;
+}): Omit<ReturnType<LlmRuntime["callOptions"]>, "providerOptions"> & {
+  readonly providerOptions?: ProviderOptions;
+} {
+  const { promptCacheKey, providerOptions } = input.providerConfig;
+  const base = input.llm.callOptions({
+    workload: input.workload,
+    model: input.modelId,
+    ...(promptCacheKey === undefined ? {} : { promptCacheKey }),
+  });
+  const merged = mergeProviderOptions(base.providerOptions, providerOptions);
+  return {
+    ...base,
+    ...(merged === undefined ? {} : { providerOptions: merged }),
   };
 }
