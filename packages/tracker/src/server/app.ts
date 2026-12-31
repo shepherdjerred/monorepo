@@ -84,6 +84,9 @@ export function createApp(options: AppOptions): Hono<ConsoleEnv> {
             400,
           );
         }
+        if (supplied !== undefined) {
+          context.header("x-request-id", supplied);
+        }
         await next();
         if (supplied !== undefined) {
           context.res.headers.set("x-request-id", supplied);
@@ -215,7 +218,7 @@ export function createApp(options: AppOptions): Hono<ConsoleEnv> {
                   file,
                   actor,
                   max,
-                  c.res.headers.get("x-request-id") ?? crypto.randomUUID(),
+                  c.req.header(CLIENT_REQUEST_ID_HEADER) ?? c.var.requestId,
                 ),
                 201,
               );
