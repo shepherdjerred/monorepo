@@ -44,7 +44,7 @@ import {
   type BatchJobResult,
   createTipBatchClient,
   runBatchJobs,
-} from "../tips-batch.ts";
+} from "#scripts/tips-batch.ts";
 
 const GENERATED_DIRECTORY = `${import.meta.dir}/../../src/tips/generated`;
 const WIKI_CACHE_DIRECTORY = `${import.meta.dir}/../../.tips-cache/wiki`;

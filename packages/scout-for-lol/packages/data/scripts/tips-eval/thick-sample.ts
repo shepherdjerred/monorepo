@@ -17,7 +17,7 @@ import { planTips } from "#src/tips/plan.ts";
 import { lanePriorTipPlanSource } from "#src/tips/plan-sources.ts";
 import { ALL_TIPS, type TipKind, selectWork } from "#src/tips/select.ts";
 import { EVAL_RAW_DIRECTORY } from "#src/tips/eval/raw-directory.ts";
-import { type PipelineUnit, runPipeline } from "../sample/pipeline.ts";
+import { type PipelineUnit, runPipeline } from "#scripts/sample/pipeline.ts";
 
 const outputPath = (generator: string): string =>
   `${EVAL_RAW_DIRECTORY}/thick-sample.${generator}.json`;

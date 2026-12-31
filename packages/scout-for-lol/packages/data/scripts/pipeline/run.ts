@@ -13,7 +13,7 @@
 
 import { parseArgs } from "node:util";
 import { mkdir } from "node:fs/promises";
-import { createTipBatchClient, SearchLimit } from "../tips-batch.ts";
+import { createTipBatchClient, SearchLimit } from "#scripts/tips-batch.ts";
 import { currentLanePriors } from "#src/lane-priors/current.ts";
 import { GenerationBudget } from "#src/tips/model.ts";
 import { loadAbilityNameIndex } from "#src/tips/grounding.ts";
@@ -22,8 +22,8 @@ import { createTipStore } from "#src/tips/store.ts";
 import { createWikiClient } from "#src/tips/wiki.ts";
 import { planTips } from "#src/tips/plan.ts";
 import { lanePriorTipPlanSource } from "#src/tips/plan-sources.ts";
-import { createTipDecisions } from "../decisions/client.ts";
-import { select } from "../sample/review-set.ts";
+import { createTipDecisions } from "#scripts/decisions/client.ts";
+import { select } from "#scripts/sample/review-set.ts";
 import { escalateCombos, generateCombos, referenceCombos } from "./combos.ts";
 import { generatePass } from "./generate.ts";
 import { MARKS_PATH, agreementWithMarks, readMarks } from "./marks.ts";

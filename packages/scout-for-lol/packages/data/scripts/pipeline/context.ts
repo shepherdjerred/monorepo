@@ -6,8 +6,8 @@ import { GenerationBudget } from "#src/tips/model.ts";
 import { TIP_PROMPT_VERSION } from "#src/tips/prompt.ts";
 import { createTipStore } from "#src/tips/store.ts";
 import { createWikiClient } from "#src/tips/wiki.ts";
-import { createTipDecisions } from "../decisions/client.ts";
-import { SearchLimit, createTipBatchClient } from "../tips-batch.ts";
+import { createTipDecisions } from "#scripts/decisions/client.ts";
+import { SearchLimit, createTipBatchClient } from "#scripts/tips-batch.ts";
 import { Ledger, type Context, type Thresholds } from "./state.ts";
 import { THRESHOLDS } from "./triage.ts";
 

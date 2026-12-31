@@ -8,7 +8,7 @@ import { z } from "zod";
 import { sharedWordRun } from "#src/tips/copy-check.ts";
 import { DraftTipSchema } from "#src/tips/prompt.ts";
 import { lookupWikiPage } from "#src/tips/wiki.ts";
-import type { BatchJob } from "../tips-batch.ts";
+import type { BatchJob } from "#scripts/tips-batch.ts";
 import { checkUnit, runJobs } from "./draft.ts";
 import { MATCHUP_MAX_TOKENS, basePrompt } from "./generate.ts";
 import {
@@ -125,7 +125,7 @@ export async function repair(
       }
       const before = { text: tip.text, cites: tip.cites, basis: tip.basis };
       tip.text = fix.text;
-      tip.cites = fix.cites as never;
+      tip.cites = fix.cites;
       tip.basis = fix.basis;
       const checked = checkUnit(ctx, entry.unit);
       if (

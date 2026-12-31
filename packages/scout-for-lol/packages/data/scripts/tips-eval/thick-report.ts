@@ -14,7 +14,7 @@ import {
   planFigures,
 } from "./projection-inputs.ts";
 import { EVAL_RAW_DIRECTORY } from "#src/tips/eval/raw-directory.ts";
-import { tipModelPricing } from "../tips-model.ts";
+import { tipModelPricing } from "#scripts/tips-model.ts";
 
 const DIRECTORY = `${import.meta.dir}/../../src/tips/eval`;
 const GENERATORS = ["claude-sonnet-5-5", "claude-opus-5-5"] as const;

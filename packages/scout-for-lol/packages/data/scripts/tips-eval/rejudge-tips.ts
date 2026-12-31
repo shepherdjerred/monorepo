@@ -29,7 +29,7 @@ import {
   type BatchJob,
   createTipBatchClient,
   runBatchJobs,
-} from "../tips-batch.ts";
+} from "#scripts/tips-batch.ts";
 import { reportedUnits } from "./reported-units.ts";
 import { writeFormatted } from "./write-formatted.ts";
 

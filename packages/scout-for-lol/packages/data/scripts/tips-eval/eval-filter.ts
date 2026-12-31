@@ -26,7 +26,7 @@ import {
   planFigures,
 } from "./projection-inputs.ts";
 import { EVAL_RAW_DIRECTORY } from "#src/tips/eval/raw-directory.ts";
-import { tipModelPricing } from "../tips-model.ts";
+import { tipModelPricing } from "#scripts/tips-model.ts";
 
 const EVAL_DIRECTORY = `${import.meta.dir}/../../src/tips/eval`;
 const SAMPLE_PATH = `${EVAL_RAW_DIRECTORY}/batch-sample.json`;

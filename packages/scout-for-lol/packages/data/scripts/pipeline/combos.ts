@@ -21,7 +21,7 @@ import type { ChampionGrounding } from "#src/tips/grounding.ts";
 import { describeChampion } from "#src/tips/prompt.ts";
 import type { TipValidationContext } from "#src/tips/validate.ts";
 import { lookupWikiPage } from "#src/tips/wiki.ts";
-import type { BatchJob } from "../tips-batch.ts";
+import type { BatchJob } from "#scripts/tips-batch.ts";
 import { runJobs } from "./draft.ts";
 import { ESCALATION_RULES } from "./escalate.ts";
 import { type Context, type ComboState, type UnitState } from "./state.ts";
@@ -87,11 +87,12 @@ function parseStep(
   if (/^attack$/iu.test(text)) {
     return "attack";
   }
-  if (/^[PQWER]$/u.test(text)) {
+  const slot = z.enum(["P", "Q", "W", "E", "R"]).safeParse(text);
+  if (slot.success) {
     return {
       kind: "ability",
       champion: champion.championId,
-      slot: text as "P" | "Q" | "W" | "E" | "R",
+      slot: slot.data,
     };
   }
   const [kind, ...rest] = text.split(":");

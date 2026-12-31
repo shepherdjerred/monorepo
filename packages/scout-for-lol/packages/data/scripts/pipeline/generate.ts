@@ -1,19 +1,22 @@
 // Pass 1: write the first tips of the units that have none, as batches, with
 // the one retry (the validators' findings fed back), as the interactive path does.
 
+import type { z } from "zod";
 import { lookupWikiPage } from "#src/tips/wiki.ts";
 import {
+  type GeneralDraft,
   GeneralDraftSchema,
+  type MatchupDraft,
   MatchupDraftSchema,
   type TipPrompt,
   buildGeneralPrompt,
   buildMatchupPrompt,
   buildRetryPrompt,
 } from "#src/tips/prompt.ts";
-import type { BatchJob } from "../tips-batch.ts";
+import type { BatchJob } from "#scripts/tips-batch.ts";
 import { checkUnit, newTip, runJobs } from "./draft.ts";
 import type { TipIssue } from "#src/tips/validate.ts";
-import type { Context, GlossaryDraft, UnitState } from "./state.ts";
+import type { Context, UnitState } from "./state.ts";
 
 export const MATCHUP_MAX_TOKENS = 4500;
 export const GENERAL_MAX_TOKENS = 3500;
@@ -41,7 +44,9 @@ export function basePrompt(ctx: Context, unit: UnitState): TipPrompt {
       });
 }
 
-export function draftSchemaFor(unit: UnitState) {
+export type Draft = MatchupDraft | GeneralDraft;
+
+export function draftSchemaFor(unit: UnitState): z.ZodType<Draft> {
   return unit.groundings.length === 2 ? MatchupDraftSchema : GeneralDraftSchema;
 }
 
@@ -51,7 +56,7 @@ export function writeJob(
   id: string,
   rest: string,
   prompt: TipPrompt,
-): BatchJob<unknown> {
+): BatchJob<Draft> {
   return {
     id,
     model: ctx.generator,
@@ -66,30 +71,20 @@ export function writeJob(
   };
 }
 
-type Draft = {
-  forward?: { text: string; cites: unknown[]; basis: string[] }[];
-  reverse?: { text: string; cites: unknown[]; basis: string[] }[];
-  tips?: { text: string; cites: unknown[]; basis: string[] }[];
-  glossary: GlossaryDraft[];
-};
-
 /** Put a drafted answer's tips into the unit's sets. */
 export function takeDraft(
   unit: UnitState,
   draft: Draft,
   history: Record<string, unknown> & { pass: string },
 ): void {
-  const sides =
-    unit.groundings.length === 2
-      ? [draft.forward, draft.reverse]
-      : [draft.tips];
+  const sides = "tips" in draft ? [draft.tips] : [draft.forward, draft.reverse];
   for (const [index, set] of unit.sets.entries()) {
     for (const tip of sides[index] ?? []) {
       newTip(
         set,
         {
           text: tip.text,
-          cites: tip.cites as never,
+          cites: tip.cites,
           basis: tip.basis,
         },
         history,
@@ -120,7 +115,7 @@ export async function generatePass(
       unit.origin = "failed";
       continue;
     }
-    const draft = result.outcome.object as Draft;
+    const draft = result.outcome.object;
     takeDraft(unit, draft, { pass: "generate", origin: "generated" });
     const checked = checkUnit(ctx, unit);
     if (checked.result !== undefined) {
@@ -152,7 +147,7 @@ export async function generatePass(
       unit.origin = "failed";
       continue;
     }
-    takeDraft(unit, result.outcome.object as Draft, {
+    takeDraft(unit, result.outcome.object, {
       pass: "generate",
       origin: "generated",
       retried: true,

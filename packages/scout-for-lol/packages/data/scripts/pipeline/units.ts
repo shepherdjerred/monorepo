@@ -6,10 +6,9 @@ import { z } from "zod";
 import type { ChampionId } from "#src/model/core/identifiers.ts";
 import type { Lane } from "#src/model/riot/lane.ts";
 import { ComboSchema } from "#src/tips/combos/combo-schema.ts";
-import type { Cite } from "#src/tips/schema.ts";
 import { loadChampionGrounding } from "#src/tips/grounding.ts";
 import { type WikiClient, prefetchChampionWiki } from "#src/tips/wiki.ts";
-import type { SetState, TipState, UnitState } from "./state.ts";
+import type { DraftCite, SetState, TipState, UnitState } from "./state.ts";
 
 const ReviewTipSchema = z.object({
   id: z.string(),
@@ -69,9 +68,9 @@ function tipState(
   return {
     id: unit.id,
     text: unit.text,
-    cites: (unit.abilityRefs ?? []).map((ref): Cite => ({
+    cites: (unit.abilityRefs ?? []).map((ref): DraftCite => ({
       kind: "ability",
-      champion: ref.champion as ChampionId,
+      champion: ref.champion,
       slot: ref.slot,
       name: ref.name,
     })),

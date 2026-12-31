@@ -38,13 +38,13 @@ import {
 import {
   type DecisionTipInput,
   createTipDecisions,
-} from "../decisions/client.ts";
+} from "#scripts/decisions/client.ts";
 import {
   type BatchJob,
   type BatchJobResult,
   createTipBatchClient,
   runBatchJobs,
-} from "../tips-batch.ts";
+} from "#scripts/tips-batch.ts";
 import type { TipScores } from "#src/tips/eval/decisions.ts";
 
 const GENERATED_DIRECTORY = `${import.meta.dir}/../../src/tips/generated`;

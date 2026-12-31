@@ -20,17 +20,13 @@ import { checkUnit, newTip, runJobs } from "./draft.ts";
 import { basePrompt, writeJob } from "./generate.ts";
 import {
   type Context,
+  type DraftCite,
   type SetState,
   type UnitState,
   liveTips,
 } from "./state.ts";
 
-type NewTip = { text: string; cites: unknown[]; basis: string[] };
-type FillDraft = {
-  forward?: NewTip[];
-  reverse?: NewTip[];
-  tips?: NewTip[];
-};
+type NewTip = { text: string; cites: DraftCite[]; basis: string[] };
 
 const maxFor = (unit: UnitState): number =>
   unit.groundings.length === 2 ? MATCHUP_TIPS_MAX : GENERAL_TIPS_MAX;
@@ -102,7 +98,7 @@ function addCandidates(
       set,
       {
         text: candidate.text,
-        cites: candidate.cites as never,
+        cites: candidate.cites,
         basis: candidate.basis,
       },
       { pass },
@@ -202,11 +198,9 @@ export async function fillPasses(
         ctx.ledger.bump(label, "failed jobs");
         continue;
       }
-      const draft = result.outcome.object as FillDraft;
+      const draft = result.outcome.object;
       const sides =
-        unit.groundings.length === 2
-          ? [draft.forward, draft.reverse]
-          : [draft.tips];
+        "tips" in draft ? [draft.tips] : [draft.forward, draft.reverse];
       const stats: Stats = { added: 0, duplicate: 0, copied: 0, invalid: 0 };
       const fresh = new Set<string>();
       for (const [setIndex, set] of unit.sets.entries()) {

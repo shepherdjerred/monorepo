@@ -25,7 +25,7 @@ import {
 import { loadFactIndex } from "#src/tips/output/refs.ts";
 import { TIP_PROMPT_VERSION } from "#src/tips/prompt.ts";
 import { GENERAL_TIPS_MIN, MATCHUP_TIPS_MIN } from "#src/tips/schema.ts";
-import { DECISION_MODEL } from "../decisions/client.ts";
+import { DECISION_MODEL } from "#scripts/decisions/client.ts";
 import { createContext } from "./context.ts";
 import { toStored } from "./full-run.ts";
 import { generatePass } from "./generate.ts";

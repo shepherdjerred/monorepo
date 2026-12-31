@@ -11,21 +11,25 @@ import type {
 } from "#src/tips/grounding.ts";
 import { buildJudgePrompt } from "#src/tips/eval/judge.ts";
 import type { GenerationBudget } from "#src/tips/model.ts";
-import type { Cite, GlossaryEntry, GlossaryId } from "#src/tips/schema.ts";
+import type { DraftTipSchema } from "#src/tips/prompt.ts";
+import type { GlossaryEntry, GlossaryId } from "#src/tips/schema.ts";
 import type { WikiClient } from "#src/tips/wiki.ts";
-import type { createTipDecisions } from "../decisions/client.ts";
-import type { SearchLimit } from "../tips-batch.ts";
+import type { createTipDecisions } from "#scripts/decisions/client.ts";
+import type { SearchLimit } from "#scripts/tips-batch.ts";
+import type { z } from "zod";
 
 export type Verdict = "correct" | "wrong" | "not-checkable";
 
 /** One step in a tip's or combo's life; JSON-serialisable, never holds search text. */
 export type History = { pass: string } & Record<string, unknown>;
 
+export type DraftCite = z.infer<typeof DraftTipSchema>["cites"][number];
+
 export type TipState = {
   /** Stable: the unit id and the tip's index; a repaired tip keeps its id. */
   id: string;
   text: string;
-  cites: Cite[];
+  cites: DraftCite[];
   basis: string[];
   history: History[];
   decision?: { verdict: Verdict; pWrong: number } | undefined;

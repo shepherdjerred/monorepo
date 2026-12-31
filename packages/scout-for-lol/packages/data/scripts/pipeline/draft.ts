@@ -18,7 +18,7 @@ import {
   type BatchJob,
   type BatchJobResult,
   runBatchJobs,
-} from "../tips-batch.ts";
+} from "#scripts/tips-batch.ts";
 import {
   type Context,
   type SetState,
@@ -32,10 +32,7 @@ const ZERO_HASH = "0".repeat(64);
 function draftTips(set: SetState): MatchupDraft["forward"] {
   return liveTips(set).map((tip) => ({
     text: tip.text,
-    // A tip's cites are ability and keyword cites only, as the draft schema takes.
-    cites: tip.cites.filter(
-      (cite) => cite.kind === "ability" || cite.kind === "keyword",
-    ) as unknown as MatchupDraft["forward"][number]["cites"],
+    cites: tip.cites,
     basis: tip.basis,
   }));
 }

@@ -23,7 +23,7 @@ import { GenerationBudget, TipBudgetExceededError } from "#src/tips/model.ts";
 import { TIP_PROMPT_VERSION } from "#src/tips/prompt.ts";
 import { createTipStore } from "#src/tips/store.ts";
 import { addMissingAbilityCites, validateTip } from "#src/tips/validate.ts";
-import type { BatchJob } from "../tips-batch.ts";
+import type { BatchJob } from "#scripts/tips-batch.ts";
 import { describeCombo } from "./combos.ts";
 import { createContext } from "./context.ts";
 import { runJobs } from "./draft.ts";

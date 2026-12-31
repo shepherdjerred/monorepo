@@ -15,8 +15,8 @@ import { readReports, reportKey } from "#src/tips/eval/rejudge.ts";
 import { EVAL_MODELS } from "#src/tips/eval/report.ts";
 import { mapPool } from "#src/tips/pool.ts";
 import { createWikiClient } from "#src/tips/wiki.ts";
-import { reportedUnits } from "../tips-eval/reported-units.ts";
-import { writeFormatted } from "../tips-eval/write-formatted.ts";
+import { reportedUnits } from "#scripts/tips-eval/reported-units.ts";
+import { writeFormatted } from "#scripts/tips-eval/write-formatted.ts";
 import {
   DECISION_MODEL,
   type DecisionTipInput,
