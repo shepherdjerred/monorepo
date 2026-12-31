@@ -146,6 +146,53 @@
   transform: translateX(18px);
 }
 
+.field label {
+  display: grid;
+  gap: 5px;
+}
+
+.field label > span {
+  font-size: 0.875rem;
+}
+
+.field .bad {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.hint-box {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+
+.score-form {
+  display: grid;
+  gap: 14px;
+}
+
+.score-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  align-items: start;
+  gap: 10px 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.score-fields legend {
+  padding: 0 6px;
+  font-weight: 700;
+}
+
+.score-fields > :nth-child(n + 4) {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 1000px) {
   .filters {
     grid-template-columns: 1fr 1fr;

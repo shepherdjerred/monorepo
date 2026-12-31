@@ -51,9 +51,9 @@ export const transactionsRouter = t.router({
     .input(IdSchema.extend({ hidden: z.boolean() }))
     .mutation(({ ctx, input }) => ctx.store.edits.setHidden(input)),
 
-  flagReview: t.procedure
-    .input(IdSchema)
-    .mutation(({ ctx, input }) => ctx.store.edits.flagReview(input.id)),
+  setFlagged: t.procedure
+    .input(IdSchema.extend({ flagged: z.boolean() }))
+    .mutation(({ ctx, input }) => ctx.store.edits.setFlagged(input)),
 
   saveSplits: t.procedure
     .input(IdSchema.extend({ splits: z.array(SplitInputSchema).min(1) }))
@@ -69,7 +69,14 @@ export const reviewRouter = t.router({
 
   list: t.procedure.query(({ ctx }) => ctx.store.transactions.queue()),
 
-  acceptMatches: t.procedure
+  acceptUsual: t.procedure
     .input(z.object({ ids: z.array(z.string().min(1)).min(1).max(1000) }))
-    .mutation(({ ctx, input }) => ctx.store.edits.acceptMatches(input.ids)),
+    .mutation(({ ctx, input }) => ctx.store.edits.acceptUsual(input.ids)),
+
+  /** Everything new since `markSeen`, filed or not. */
+  recent: t.procedure.query(({ ctx }) => ctx.store.recent.get()),
+
+  markSeen: t.procedure
+    .input(z.object({ until: z.iso.datetime() }))
+    .mutation(({ ctx, input }) => ctx.store.recent.markSeen(input.until)),
 });

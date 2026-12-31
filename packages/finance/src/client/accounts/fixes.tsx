@@ -138,13 +138,16 @@ export function Fixes({
   const added = uncounted.filter((account) => account.isNew);
   if (broken.length + added.length === 0) return null;
   return (
-    <ul className="fixes" aria-label="Needs your attention">
-      {broken.map((source) => (
-        <SourceFix key={source.id} source={source} />
-      ))}
-      {added.map((account) => (
-        <NewAccount key={account.id} account={account} />
-      ))}
-    </ul>
+    <section id="fixes">
+      <h2 className="group-head">Needs your attention</h2>
+      <ul className="fixes">
+        {broken.map((source) => (
+          <SourceFix key={source.id} source={source} />
+        ))}
+        {added.map((account) => (
+          <NewAccount key={account.id} account={account} />
+        ))}
+      </ul>
+    </section>
   );
 }

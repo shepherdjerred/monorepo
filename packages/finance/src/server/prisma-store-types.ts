@@ -1,4 +1,5 @@
 import type { EmailRefDelegate } from "./grooming/types.ts";
+import type { CreditScoreDelegate } from "./credit/delegate.ts";
 import type { DocumentDelegates } from "./documents/delegates.ts";
 import type { SyncConnectionDelegate } from "./ledger/connection-types.ts";
 import type {
@@ -11,6 +12,7 @@ import type {
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
   CategoryType as PrismaCategoryType,
+  CreditLimitSource,
   FlowType as PrismaFlowType,
   Prisma,
   SyncConnection as PrismaSyncConnection,
@@ -50,6 +52,10 @@ type PrismaAccountMutableFields = {
   readonly status?: PrismaAccountStatus;
   readonly statusReason?: string | null;
   readonly balanceCents?: bigint;
+  readonly availableCents?: bigint | null;
+  readonly creditLimitCents?: bigint | null;
+  readonly creditLimitSource?: CreditLimitSource | null;
+  readonly creditLimitAsOf?: Date | null;
   readonly externalId?: string | null;
   readonly institutionName?: string | null;
   readonly mask?: string | null;
@@ -85,6 +91,7 @@ export type PrismaTransactionWhereInput = {
     readonly some: { readonly category: { readonly name: string } };
   };
   readonly date?: { readonly gte?: Date; readonly lte?: Date };
+  readonly createdAt?: { readonly gt: Date };
   readonly AND?: PrismaTransactionWhereInput[];
   readonly OR?: PrismaTransactionWhereInput[];
 };
@@ -132,6 +139,7 @@ export type FinancePrismaTx = DocumentDelegates & {
       };
       readonly update: {
         readonly balanceCents: bigint;
+        readonly availableCents?: bigint | null;
         readonly source: string;
         readonly createdAt?: Date;
       };
@@ -139,6 +147,7 @@ export type FinancePrismaTx = DocumentDelegates & {
         readonly accountId: string;
         readonly asOfDate: Date;
         readonly balanceCents: bigint;
+        readonly availableCents?: bigint | null;
         readonly source: string;
       };
     }) => Promise<PrismaBalanceSnapshot>;
@@ -246,6 +255,7 @@ export type FinancePrismaTx = DocumentDelegates & {
         readonly externalRefs?: Prisma.InputJsonValue;
         readonly isHidden?: boolean;
         readonly flowOverride?: PrismaFlowType | null;
+        readonly flaggedAt?: Date | null;
       };
       readonly include?: PrismaTransactionInclude;
     }) => Promise<PrismaTransactionWithRelations>;
@@ -278,6 +288,7 @@ export type FinancePrismaTx = DocumentDelegates & {
   };
   readonly syncConnection: SyncConnectionDelegate;
   readonly financeEmailRef: EmailRefDelegate;
+  readonly creditScore: CreditScoreDelegate;
   readonly auditEvent: {
     readonly create: (args: {
       readonly data: {

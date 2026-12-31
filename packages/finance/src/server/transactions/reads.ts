@@ -23,7 +23,8 @@ import {
   TX_INCLUDE,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import type { TransactionRow } from "@shepherdjerred/finance/server/types.ts";
-import { loadQueue, type Suggestion } from "./suggestions.ts";
+import { isUsual, loadQueue, type Suggestion } from "./suggestions.ts";
+import { loadLedger, type SurpriseView } from "./surprises.ts";
 
 export type TransactionFilter = {
   readonly search?: string | undefined;
@@ -57,12 +58,17 @@ export type TransactionDetail = TransactionRow & {
   readonly filedOn: string | null;
   /** Why this category was picked or suggested. */
   readonly reason: string | null;
+  readonly surprises: readonly SurpriseView[];
 };
 
 export type ReviewItem = {
   readonly transaction: TransactionRow;
   readonly suggestion: Suggestion | null;
   readonly reason: string | null;
+  /** What stands out against this person's own history, worst first. */
+  readonly surprises: readonly SurpriseView[];
+  /** Nothing stands out, so it can be accepted with the others. */
+  readonly isUsual: boolean;
 };
 
 export type TransactionReads = {
@@ -131,6 +137,7 @@ function buildWhere(filter: TransactionFilter): PrismaTransactionWhereInput {
 function toDetail(
   row: PrismaTransactionWithRelations,
   receipts: readonly Receipt[],
+  surprises: readonly SurpriseView[],
 ): TransactionDetail {
   if (row.account === null || row.account === undefined) {
     throw new Error(`Transaction ${row.id} has no account`);
@@ -157,6 +164,7 @@ function toDetail(
           : "person",
     filedOn: row.reviewedAt === null ? null : formatFullDate(row.reviewedAt),
     reason: reason === "" ? null : reason,
+    surprises,
   };
 }
 
@@ -180,9 +188,10 @@ export function createTransactionReads(
     },
 
     async get(id) {
-      const [row, emails] = await Promise.all([
+      const [row, emails, ledger] = await Promise.all([
         prisma.transaction.findUnique({ where: { id }, include: TX_INCLUDE }),
         prisma.financeEmailRef.findMany({ where: { transactionId: id } }),
+        loadLedger(prisma),
       ]);
       return row === null
         ? null
@@ -194,6 +203,7 @@ export function createTransactionReads(
               from: email.fromAddress,
               receivedAt: email.receivedAt.toISOString(),
             })),
+            ledger.judge([id])(id).views,
           );
     },
 
@@ -201,10 +211,12 @@ export function createTransactionReads(
 
     async queue() {
       const items = await loadQueue(prisma);
-      return items.map(({ row, suggestion, reason }) => ({
-        transaction: mapTransaction(row),
-        suggestion,
-        reason,
+      return items.map((item) => ({
+        transaction: mapTransaction(item.row),
+        suggestion: item.suggestion,
+        reason: item.reason,
+        surprises: item.judged.views,
+        isUsual: isUsual(item),
       }));
     },
   };

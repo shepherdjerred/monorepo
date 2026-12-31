@@ -131,6 +131,105 @@ a.row:hover .row-title {
   margin-top: 20px;
 }
 
+.card-total {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+
+.card-row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.card-link {
+  display: grid;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.card-link:hover .row-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card-head,
+.card-unknown,
+.use-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+
+.card-unknown {
+  margin-top: 8px;
+}
+
+.use {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+}
+
+.use-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.use-track i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.use-text {
+  font-size: 0.9375rem;
+}
+
+.credit {
+  display: grid;
+  gap: 12px;
+}
+
+.credit .group-head {
+  padding-bottom: 0;
+}
+
+.score {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+
+.credit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.credit-actions a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: 3px;
+}
+
+.two .notice {
+  grid-template-columns: 1fr;
+  justify-items: start;
+}
+
+.credit .more {
+  margin-top: 0;
+}
+
 @media (max-width: 1000px) {
   .two {
     grid-template-columns: 1fr;
@@ -145,10 +244,6 @@ a.row:hover .row-title {
   .two > :first-child > .group-head:first-child,
   .two > :first-child > section:first-child > .group-head {
     padding-top: 4px;
-  }
-
-  .fixes + .two {
-    margin-top: 24px;
   }
 
   .row-title a {

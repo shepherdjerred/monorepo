@@ -420,6 +420,7 @@ export const ModelName = {
   EquityVest: 'EquityVest',
   ArchivedDocument: 'ArchivedDocument',
   FinanceEmailRef: 'FinanceEmailRef',
+  CreditScore: 'CreditScore',
   AuditEvent: 'AuditEvent'
 } as const
 
@@ -436,7 +437,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "syncConnection" | "connectorDriftEvent" | "account" | "balanceSnapshot" | "categoryGroup" | "category" | "merchant" | "categorizationRule" | "transaction" | "tag" | "transactionTag" | "transactionEnrichment" | "budgetAllocation" | "recurringSeries" | "security" | "securityPrice" | "holding" | "loanProfile" | "payslip" | "equityGrant" | "equityVest" | "archivedDocument" | "financeEmailRef" | "auditEvent"
+    modelProps: "syncConnection" | "connectorDriftEvent" | "account" | "balanceSnapshot" | "categoryGroup" | "category" | "merchant" | "categorizationRule" | "transaction" | "tag" | "transactionTag" | "transactionEnrichment" | "budgetAllocation" | "recurringSeries" | "security" | "securityPrice" | "holding" | "loanProfile" | "payslip" | "equityGrant" | "equityVest" | "archivedDocument" | "financeEmailRef" | "creditScore" | "auditEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2142,6 +2143,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    CreditScore: {
+      payload: Prisma.$CreditScorePayload<ExtArgs>
+      fields: Prisma.CreditScoreFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CreditScoreFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CreditScoreFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>
+        }
+        findFirst: {
+          args: Prisma.CreditScoreFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CreditScoreFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>
+        }
+        findMany: {
+          args: Prisma.CreditScoreFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>[]
+        }
+        create: {
+          args: Prisma.CreditScoreCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>
+        }
+        createMany: {
+          args: Prisma.CreditScoreCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CreditScoreCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>[]
+        }
+        delete: {
+          args: Prisma.CreditScoreDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>
+        }
+        update: {
+          args: Prisma.CreditScoreUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>
+        }
+        deleteMany: {
+          args: Prisma.CreditScoreDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CreditScoreUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CreditScoreUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>[]
+        }
+        upsert: {
+          args: Prisma.CreditScoreUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CreditScorePayload>
+        }
+        aggregate: {
+          args: Prisma.CreditScoreAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCreditScore>
+        }
+        groupBy: {
+          args: Prisma.CreditScoreGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CreditScoreGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CreditScoreCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CreditScoreCountAggregateOutputType> | number
+        }
+      }
+    }
     AuditEvent: {
       payload: Prisma.$AuditEventPayload<ExtArgs>
       fields: Prisma.AuditEventFieldRefs
@@ -2301,6 +2376,8 @@ export const AccountScalarFieldEnum = {
   balanceCents: 'balanceCents',
   availableCents: 'availableCents',
   creditLimitCents: 'creditLimitCents',
+  creditLimitSource: 'creditLimitSource',
+  creditLimitAsOf: 'creditLimitAsOf',
   isAsset: 'isAsset',
   isHidden: 'isHidden',
   isArchived: 'isArchived',
@@ -2419,6 +2496,7 @@ export const TransactionScalarFieldEnum = {
   needsReview: 'needsReview',
   reviewedAt: 'reviewedAt',
   reviewedBy: 'reviewedBy',
+  flaggedAt: 'flaggedAt',
   dedupHash: 'dedupHash',
   externalRefs: 'externalRefs',
   createdAt: 'createdAt',
@@ -2658,6 +2736,21 @@ export const FinanceEmailRefScalarFieldEnum = {
 export type FinanceEmailRefScalarFieldEnum = (typeof FinanceEmailRefScalarFieldEnum)[keyof typeof FinanceEmailRefScalarFieldEnum]
 
 
+export const CreditScoreScalarFieldEnum = {
+  id: 'id',
+  bureau: 'bureau',
+  model: 'model',
+  score: 'score',
+  asOfDate: 'asOfDate',
+  sourceName: 'sourceName',
+  origin: 'origin',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CreditScoreScalarFieldEnum = (typeof CreditScoreScalarFieldEnum)[keyof typeof CreditScoreScalarFieldEnum]
+
+
 export const AuditEventScalarFieldEnum = {
   id: 'id',
   actor: 'actor',
@@ -2826,6 +2919,20 @@ export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMod
 
 
 /**
+ * Reference to a field of type 'CreditLimitSource'
+ */
+export type EnumCreditLimitSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CreditLimitSource'>
+    
+
+
+/**
+ * Reference to a field of type 'CreditLimitSource[]'
+ */
+export type ListEnumCreditLimitSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CreditLimitSource[]'>
+    
+
+
+/**
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
@@ -2969,6 +3076,34 @@ export type EnumEquityVestStatusFieldRefInput<$PrismaModel> = FieldRefInputType<
  * Reference to a field of type 'EquityVestStatus[]'
  */
 export type ListEnumEquityVestStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'EquityVestStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'CreditBureau'
+ */
+export type EnumCreditBureauFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CreditBureau'>
+    
+
+
+/**
+ * Reference to a field of type 'CreditBureau[]'
+ */
+export type ListEnumCreditBureauFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CreditBureau[]'>
+    
+
+
+/**
+ * Reference to a field of type 'CreditScoreOrigin'
+ */
+export type EnumCreditScoreOriginFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CreditScoreOrigin'>
+    
+
+
+/**
+ * Reference to a field of type 'CreditScoreOrigin[]'
+ */
+export type ListEnumCreditScoreOriginFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CreditScoreOrigin[]'>
     
 
 
@@ -3159,6 +3294,7 @@ export type GlobalOmitConfig = {
   equityVest?: Prisma.EquityVestOmit
   archivedDocument?: Prisma.ArchivedDocumentOmit
   financeEmailRef?: Prisma.FinanceEmailRefOmit
+  creditScore?: Prisma.CreditScoreOmit
   auditEvent?: Prisma.AuditEventOmit
 }
 

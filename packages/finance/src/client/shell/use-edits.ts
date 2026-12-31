@@ -18,6 +18,8 @@ type Edit = {
   readonly done: (result: EditResult) => string;
   /** Leave the review list at once, without waiting for the server. */
   readonly sorted?: readonly string[];
+  /** Move to the flagged ones, or back, just as quickly. */
+  readonly flagged?: { readonly id: string; readonly to: boolean };
 };
 
 type Named = { readonly id: string; readonly merchant: string };
@@ -33,8 +35,8 @@ export function useEdits() {
     // One at a time and in order, however quickly they are tapped.
     scope: { id: "edit" },
     mutationFn: (edit: Edit) => edit.run(),
-    onMutate: async ({ sorted }) => {
-      if (sorted === undefined) return;
+    onMutate: async ({ sorted, flagged }) => {
+      if (sorted === undefined && flagged === undefined) return;
       const list = trpc.review.list.queryKey();
       const count = trpc.review.count.queryKey();
       await Promise.all([
@@ -42,9 +44,17 @@ export function useEdits() {
         queryClient.cancelQueries({ queryKey: count }),
       ]);
       const before = queryClient.getQueryData(list);
-      const after = before?.filter(
-        (item) => !sorted.includes(item.transaction.id),
-      );
+      const after = before
+        ?.filter((item) => sorted?.includes(item.transaction.id) !== true)
+        .map((item) =>
+          item.transaction.id === flagged?.id
+            ? {
+                ...item,
+                isUsual: false,
+                transaction: { ...item.transaction, flagged: flagged.to },
+              }
+            : item,
+        );
       if (after === undefined) return;
       queryClient.setQueryData(list, after);
       queryClient.setQueryData(count, after.length);
@@ -102,9 +112,9 @@ export function useEdits() {
         sorted: [id],
       });
     },
-    acceptMatches: (ids: readonly string[]) => {
+    acceptUsual: (ids: readonly string[]) => {
       mutate({
-        run: () => client.review.acceptMatches.mutate({ ids: [...ids] }),
+        run: () => client.review.acceptUsual.mutate({ ids: [...ids] }),
         done: (result) => `${plural(result.ids.length, "transaction")} sorted.`,
         sorted: ids,
       });
@@ -119,10 +129,14 @@ export function useEdits() {
         ...(hidden ? { sorted: [id] } : {}),
       });
     },
-    sendToReview: ({ id, merchant }: Named) => {
+    setFlagged: ({ id, merchant }: Named, flagged: boolean) => {
       mutate({
-        run: () => client.transactions.flagReview.mutate({ id }),
-        done: () => `${merchant} is back in Review.`,
+        run: () => client.transactions.setFlagged.mutate({ id, flagged }),
+        done: () =>
+          flagged
+            ? `${merchant} stays in Review until you settle it.`
+            : `${merchant} is not marked as wrong any more.`,
+        flagged: { id, to: flagged },
       });
     },
   };

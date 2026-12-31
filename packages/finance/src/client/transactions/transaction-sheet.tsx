@@ -8,6 +8,10 @@ import {
   cents,
 } from "@shepherdjerred/finance/client/format.ts";
 import { useCloseDetail } from "@shepherdjerred/finance/client/shell/detail.tsx";
+import {
+  RepeatLink,
+  Surprises,
+} from "@shepherdjerred/finance/client/review/surprise-text.tsx";
 import { StaleNotice } from "@shepherdjerred/finance/client/shell/load-failed.tsx";
 import { Row } from "@shepherdjerred/finance/client/shell/rows.tsx";
 import { Sheet } from "@shepherdjerred/finance/client/shell/sheet.tsx";
@@ -202,16 +206,18 @@ function Hiding({ item }: { readonly item: TransactionDetail }) {
   const close = useCloseDetail();
   return (
     <section className="quiet">
-      {item.status === "review" || item.hidden ? null : (
+      {item.hidden ? null : (
         <button
           type="button"
           className="button plain"
           onClick={() => {
-            edits.sendToReview(item);
+            edits.setFlagged(item, !item.flagged);
             close();
           }}
         >
-          Put it back in Review
+          {item.flagged
+            ? "It does not look wrong after all"
+            : "This looks wrong"}
         </button>
       )}
       <button
@@ -238,6 +244,17 @@ function Body({ item }: { readonly item: TransactionDetail }) {
     <>
       <p className="lead">{signedCents(item.amount)}</p>
       <p className="soft">{longDay(item.date)}</p>
+      {item.hidden ? null : (
+        <>
+          <p>
+            <Surprises surprises={item.surprises} today={localToday()} />
+          </p>
+          {item.flagged ? (
+            <p>You said this looks wrong. It stays in Review for now.</p>
+          ) : null}
+          <RepeatLink surprises={item.surprises} />
+        </>
+      )}
       <Facts item={item} />
       {item.status === "review" ? null : <FiledBy item={item} />}
       {item.hidden ? null : <Category item={item} />}

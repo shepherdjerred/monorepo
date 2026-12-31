@@ -3,7 +3,7 @@
  * Pure TypeScript — zero DB, DOM, or React dependencies.
  */
 
-import { absCents, type Cents, ratioBps } from "./money.ts";
+import { absCents, type Cents, medianCents, ratioBps } from "./money.ts";
 
 export type RecurringCadence =
   | "weekly"
@@ -165,11 +165,6 @@ export function classifyCadenceFromIntervals(
   }
 
   return { cadence: matchedWindow.cadence, confidenceBps };
-}
-
-function medianCents(values: readonly Cents[]): Cents {
-  const sorted = [...values].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  return sorted[Math.floor(sorted.length / 2)] ?? 0n;
 }
 
 function normalizeMerchantKey(name: string): string {

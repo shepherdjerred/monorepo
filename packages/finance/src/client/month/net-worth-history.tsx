@@ -4,6 +4,7 @@ import {
   signedDollars,
 } from "@shepherdjerred/finance/client/format.ts";
 import type { MonthSummary } from "@shepherdjerred/finance/server/ledger/months.ts";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { HistoryChart } from "@shepherdjerred/finance/client/shell/history-chart.tsx";
 
@@ -53,7 +54,18 @@ export function NetWorthHistory({
           </div>
         )}
       </div>
-      <HistoryChart points={shown} label="Net worth over time" today={today} />
+      <HistoryChart
+        months={shown.map(({ month }) => month)}
+        lines={[
+          {
+            name: "Net worth",
+            color: "--accent",
+            values: shown.map(({ value }) => value),
+          },
+        ]}
+        label="Net worth over time"
+        today={today}
+      />
       <details className="more">
         <summary>Show as a table</summary>
         <table>
@@ -79,6 +91,9 @@ export function NetWorthHistory({
           </tbody>
         </table>
       </details>
+      <p className="page-link">
+        <Link to="/trends">See trends in everything else</Link>
+      </p>
     </section>
   );
 }

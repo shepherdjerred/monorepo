@@ -22,6 +22,8 @@ export type TransactionRow = {
   readonly status: TransactionStatus;
   readonly pending: boolean;
   readonly hidden: boolean;
+  /** A person said it looks wrong and has not settled it. */
+  readonly flagged: boolean;
   readonly note: string | null;
   readonly splits: readonly TransactionSplit[];
 };

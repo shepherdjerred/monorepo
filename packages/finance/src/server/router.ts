@@ -1,12 +1,20 @@
 import { z } from "zod";
+import { creditRouter } from "./credit/router.ts";
 import { documentsRouter } from "./documents/router.ts";
-import { accountsRouter, billsRouter, monthsRouter } from "./ledger/router.ts";
+import {
+  accountsRouter,
+  billsRouter,
+  monthsRouter,
+  trendsRouter,
+} from "./ledger/router.ts";
 import { reviewRouter, transactionsRouter } from "./transactions/router.ts";
 import { t } from "./trpc.ts";
 
 export const appRouter = t.router({
   months: monthsRouter,
   review: reviewRouter,
+  trends: trendsRouter,
+  credit: creditRouter,
   bills: billsRouter,
   accounts: accountsRouter,
   transactions: transactionsRouter,

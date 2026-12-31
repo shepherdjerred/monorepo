@@ -12,6 +12,7 @@ export type RowState = Pick<
   | "needsReview"
   | "reviewedAt"
   | "reviewedBy"
+  | "flaggedAt"
   | "isHidden"
 >;
 
@@ -38,6 +39,7 @@ export class UndoLog {
         needsReview: row.needsReview,
         reviewedAt: row.reviewedAt,
         reviewedBy: row.reviewedBy,
+        flaggedAt: row.flaggedAt,
         isHidden: row.isHidden,
       })),
     });

@@ -38,6 +38,15 @@ export const monthsRouter = t.router({
     .query(({ ctx, input }) => ctx.store.months.rows(input)),
 });
 
+/** The current month and up to ten years before it. */
+const RangeSchema = z.number().int().min(1).max(120).nullable();
+
+export const trendsRouter = t.router({
+  get: t.procedure
+    .input(z.object({ range: RangeSchema }))
+    .query(({ ctx, input }) => ctx.store.trends.get(input.range)),
+});
+
 export const billsRouter = t.router({
   get: t.procedure.query(({ ctx }) => ctx.store.bills.get()),
 });
@@ -84,6 +93,28 @@ export const accountsRouter = t.router({
       ctx.store.accountAdmin.setBalance({
         id: input.id,
         balanceCents: parseDollarsToCents(input.balance),
+        date: input.date,
+      }),
+    ),
+
+  setLimit: t.procedure
+    .input(
+      z.object({
+        id: z.string().min(1),
+        /** Dollars above zero, or null to forget the limit. */
+        limit: z
+          .string()
+          .regex(/^\d{1,12}(?:\.\d{1,2})?$/u)
+          .refine((limit) => Number(limit) > 0, "A limit is above zero")
+          .nullable(),
+        date: z.iso.date(),
+      }),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.store.accountAdmin.setLimit({
+        id: input.id,
+        limitCents:
+          input.limit === null ? null : parseDollarsToCents(input.limit),
         date: input.date,
       }),
     ),

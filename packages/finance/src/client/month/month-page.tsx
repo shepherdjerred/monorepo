@@ -27,13 +27,22 @@ function Story({
   readonly today: string;
 }) {
   const { bridge, netWorth } = month;
-  const daysLeft = today.startsWith(month.month)
+  const isCurrent = today.startsWith(month.month);
+  const daysLeft = isCurrent
     ? daysBetween(today, lastDayOfMonth(month.month))
     : 0;
   const name = longMonth(month.month, today);
   return (
     <section className="story">
-      <h1>{monthTitle(month.month, month.change, today)}</h1>
+      <div>
+        {netWorth === null ? null : (
+          <p className="worth">
+            <b>{dollars(netWorth)}</b>{" "}
+            {isCurrent ? "net worth today" : `net worth at the end of ${name}`}
+          </p>
+        )}
+        <h1>{monthTitle(month.month, month.change, today)}</h1>
+      </div>
       {bridge === null ? (
         <p>
           {netWorth === null

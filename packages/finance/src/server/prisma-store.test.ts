@@ -81,7 +81,7 @@ describe("PrismaFinanceStore", () => {
     });
 
     await store.edits.approve(waitingTx.id);
-    await store.edits.flagReview(waitingTx.id);
+    await store.edits.setFlagged({ id: waitingTx.id, flagged: true });
     expect(await store.transactions.get(waitingTx.id)).toMatchObject({
       status: "review",
     });

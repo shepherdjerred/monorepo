@@ -75,6 +75,9 @@ function toQueueRow(
   };
 }
 
+/** A person saw nothing unusual and let our guess stand, among many others. */
+export const GUESS_REVIEWER = "workbench:bulk-guess";
+
 /** Only a person's decisions teach; learning from our own would compound. */
 export function toHistory(
   rows: readonly PrismaTransactionWithRelations[],
@@ -84,6 +87,7 @@ export function toHistory(
     const taught =
       row.reviewedBy !== null &&
       row.reviewedBy !== AUTO_REVIEWER &&
+      row.reviewedBy !== GUESS_REVIEWER &&
       !row.isSplitParent;
     return category === undefined || category === UNCATEGORIZED || !taught
       ? []
@@ -195,6 +199,8 @@ async function readInput(
   }
   return {
     transactions: queue
+      // A person thinks it is wrong, so no rule or model may file it.
+      .filter((row) => row.flaggedAt === null)
       .map((row) => toQueueRow(row))
       .toSorted((a, b) => a.merchant.localeCompare(b.merchant)),
     answered,

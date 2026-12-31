@@ -8,6 +8,7 @@ import {
   mapNormalizedAccountType,
 } from "./enrichment-apply-helpers.ts";
 import { followMerge } from "./ledger/account-links.ts";
+import { syncedLimit } from "./ledger/card-limits.ts";
 import { markCardPayments } from "./ledger/card-payments.ts";
 import { recordSync } from "./ledger/connections.ts";
 import { ledgerDay } from "./ledger/date.ts";
@@ -62,6 +63,7 @@ async function holdNewAccount(
       status: "excluded",
       statusReason: NEW_ACCOUNT_REASON,
       balanceCents: BigInt(acc.balance.currentCents),
+      ...syncedLimit(acc.balance, ledgerDay(new Date(acc.balance.asOf))),
       externalId: acc.externalId,
       connectionId: sync.connectionId,
       institutionName: acc.institutionName,
@@ -90,6 +92,8 @@ async function syncAccount(
   // The source's own reading time, not ours: a disconnected bank keeps
   // returning its last balance.
   const readAt = new Date(acc.balance.asOf);
+  const asOfDate = ledgerDay(readAt);
+  const limit = syncedLimit(acc.balance, asOfDate);
   await tx.account.update({
     where: { id: existing.id },
     data: {
@@ -98,6 +102,7 @@ async function syncAccount(
         ? existing.isAsset
         : isAssetAccountType(acc.type),
       balanceCents,
+      ...limit,
       ...(existing.externalId === null ? { externalId: acc.externalId } : {}),
       connectionId: sync.connectionId,
       institutionName: acc.institutionName,
@@ -105,14 +110,20 @@ async function syncAccount(
       lastSyncedAt: readAt,
     },
   });
-  const asOfDate = ledgerDay(readAt);
+  const { availableCents } = limit;
   await tx.balanceSnapshot.upsert({
     where: { accountId_asOfDate: { accountId: existing.id, asOfDate } },
-    update: { balanceCents, source: sync.source, createdAt: sync.syncedAt },
+    update: {
+      balanceCents,
+      availableCents,
+      source: sync.source,
+      createdAt: sync.syncedAt,
+    },
     create: {
       accountId: existing.id,
       asOfDate,
       balanceCents,
+      availableCents,
       source: sync.source,
     },
   });

@@ -20,6 +20,7 @@ import {
 import { createAccountDelegates } from "./fake-accounts.ts";
 import { createEmailDelegate } from "./fake-emails.ts";
 import { createDocumentDelegates } from "./fake-documents.ts";
+import { createCreditScoreDelegate } from "./fake-credit.ts";
 
 function createCategoryDelegates(
   state: FakeFinanceState,
@@ -109,6 +110,7 @@ export function createFakeFinancePrisma(): {
     emails: new Map(),
     documents: new Map(),
     payslips: new Map(),
+    creditScores: new Map(),
     disconnected: false,
   };
 
@@ -116,6 +118,7 @@ export function createFakeFinancePrisma(): {
     ...createAccountDelegates(state),
     ...createCategoryDelegates(state),
     financeEmailRef: createEmailDelegate(state),
+    creditScore: createCreditScoreDelegate(state.creditScores),
     ...createDocumentDelegates(state),
     transaction: createTransactionDelegate(state),
     categorizationRule: {

@@ -116,6 +116,18 @@
   line-height: 1;
 }
 
+.story .worth {
+  max-width: none;
+  margin-bottom: 10px;
+  font-size: 1.125rem;
+}
+
+.worth b {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
 .story p {
   max-width: 38ch;
   color: var(--soft);
@@ -227,7 +239,10 @@ a.amount:hover .amount-name {
   background: var(--wash);
 }
 
-.segments button {
+.segments button,
+.segments a {
+  display: inline-flex;
+  align-items: center;
   min-height: 34px;
   padding: 4px 14px;
   border: 0;
@@ -235,8 +250,10 @@ a.amount:hover .amount-name {
   background: none;
   color: var(--soft);
   font-weight: 600;
+  text-decoration: none;
 }
 
+.segments [aria-current],
 .segments [aria-pressed="true"] {
   background: var(--card);
   color: var(--ink);
@@ -245,6 +262,23 @@ a.amount:hover .amount-name {
 
 .chart-space {
   height: 230px;
+}
+
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  font-size: 0.875rem;
+}
+
+.chart-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-key i {
+  width: 20px;
 }
 
 .chart {
@@ -260,7 +294,7 @@ a.amount:hover .amount-name {
 .chart-tip {
   position: absolute;
   top: 0;
-  left: calc(62px + (100% - 82px) * var(--x));
+  left: calc(62px + (100% - 62px - var(--room)) * var(--x));
   padding: 5px 10px;
   border-radius: 6px;
   background: var(--ink);
@@ -270,6 +304,93 @@ a.amount:hover .amount-name {
   pointer-events: none;
   transform: translateX(calc(-100% * var(--x)));
   white-space: nowrap;
+}
+
+.trend-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 20px;
+}
+
+.switch-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trends .section > h2,
+.trends .section > .soft,
+.trends .section > .chart-key {
+  margin-bottom: 14px;
+}
+
+.trends .section > h3 {
+  margin: 24px 0 8px;
+}
+
+.trends .section > p {
+  max-width: 70ch;
+}
+
+.trends .section > h2 + p {
+  margin-bottom: 14px;
+}
+
+.trend-categories {
+  row-gap: 24px;
+}
+
+.trends .section > .chart-space + .soft {
+  margin-top: 10px;
+}
+
+.trends .section > .more,
+.trend-categories .more {
+  margin-top: 8px;
+}
+
+.trend-categories h3 {
+  margin-bottom: 10px;
+}
+
+.trend-category {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 64px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.trend-category > :last-child {
+  text-align: right;
+}
+
+.trend-category:hover > :first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.trend-category[aria-current] {
+  border-radius: var(--radius);
+  background: var(--wash);
+  font-weight: 650;
+}
+
+.spark {
+  width: 100%;
+  height: 24px;
+}
+
+.years small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.875rem;
 }
 
 @media (max-width: 1000px) {
@@ -314,6 +435,7 @@ a.amount:hover .amount-name {
   }
 
   .segments button,
+  .segments a,
   .more summary {
     min-height: 44px;
   }

@@ -91,6 +91,7 @@ export function mapTransaction(
     status: toTransactionStatus(row),
     pending: row.pending,
     hidden: row.isHidden,
+    flagged: row.flaggedAt !== null,
     note: row.notes === "" ? null : row.notes,
     splits: mapSplits(row),
   };

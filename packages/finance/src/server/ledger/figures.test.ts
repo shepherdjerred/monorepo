@@ -372,8 +372,8 @@ describe("accounts", () => {
     expect(views.get("Wallet card")).toMatchObject({ origin: "estimated" });
     expect(overview.groups.map((group) => [group.id, group.total])).toEqual([
       ["cash", 50],
-      ["property", 15_000],
       ["cards", -70],
+      ["property", 15_000],
     ]);
     const detail = await l.store.accounts.get(car);
     expect(detail?.history.map((point) => point.balance)).toEqual([

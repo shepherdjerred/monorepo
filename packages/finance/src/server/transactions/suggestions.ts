@@ -1,6 +1,7 @@
 /** The category Finance would pick for a waiting transaction, and why. */
 
 import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
+import { severityOf } from "@shepherdjerred/finance/engine/surprise.ts";
 import {
   type HistoricalMemoryMatch,
   HistoricalMemoryIndex,
@@ -14,6 +15,7 @@ import {
   type PrismaTransactionWithRelations,
   TX_INCLUDE,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { type Judged, loadLedger } from "./surprises.ts";
 
 export type Suggestion = {
   readonly category: string;
@@ -21,6 +23,8 @@ export type Suggestion = {
   readonly reason: string | null;
   /** Every earlier choice for this merchant was this category. */
   readonly isMatch: boolean;
+  /** It would not turn a purchase into a transfer or income, or back. */
+  readonly keepsKind: boolean;
 };
 
 type MerchantHistory = (
@@ -52,15 +56,28 @@ function describeHistory(match: HistoricalMemoryMatch): string {
   return `You put ${count} from here in ${match.category}.`;
 }
 
+function keepsKind(
+  row: PrismaTransactionWithRelations,
+  category: string,
+): boolean {
+  const type = categoryTypeForName(category);
+  const current = row.category;
+  // A move between accounts is not a purchase, whatever it was called.
+  if (row.isTransfer !== (type === "transfer")) return false;
+  return current === null ||
+    current === undefined ||
+    current.name === UNCATEGORIZED
+    ? type !== "income" || row.amountCents > 0n
+    : current.type === type;
+}
+
 export function suggest(
   row: PrismaTransactionWithRelations,
   history: MerchantHistory,
 ): { readonly suggestion: Suggestion | null; readonly reason: string | null } {
   const past = history(row);
   if (past !== null) {
-    // A move between accounts is not a purchase, whatever it was called.
-    const isSameKind =
-      row.isTransfer === (categoryTypeForName(past.category) === "transfer");
+    const isSameKind = keepsKind(row, past.category);
     const reason = describeHistory(past);
     return {
       reason,
@@ -68,6 +85,7 @@ export function suggest(
         category: past.category,
         reason,
         isMatch: isSameKind && !row.isSplitParent,
+        keepsKind: isSameKind,
       },
     };
   }
@@ -81,28 +99,55 @@ export function suggest(
   return {
     reason,
     suggestion:
-      category === undefined ? null : { category, reason, isMatch: false },
+      category === undefined
+        ? null
+        : {
+            category,
+            reason,
+            isMatch: false,
+            keepsKind: keepsKind(row, category),
+          },
   };
 }
 
-export async function loadQueue(prisma: FinancePrismaClient): Promise<
-  readonly {
-    readonly row: PrismaTransactionWithRelations;
-    readonly suggestion: Suggestion | null;
-    readonly reason: string | null;
-  }[]
-> {
-  const [waiting, reviewed] = await Promise.all([
+export type QueueEntry = {
+  readonly row: PrismaTransactionWithRelations;
+  readonly suggestion: Suggestion | null;
+  readonly reason: string | null;
+  readonly judged: Judged;
+};
+
+/**
+ * Nothing stands out and there is somewhere to file it, so one tap can settle
+ * it with the others like it.
+ */
+export function isUsual({ row, suggestion, judged }: QueueEntry): boolean {
+  return (
+    row.flaggedAt === null &&
+    judged.surprises.length === 0 &&
+    (row.isSplitParent || suggestion?.keepsKind === true)
+  );
+}
+
+/** Everything waiting for a person, the most surprising first. */
+export async function loadQueue(
+  prisma: FinancePrismaClient,
+): Promise<readonly QueueEntry[]> {
+  const [waiting, ledger] = await Promise.all([
     prisma.transaction.findMany({
       where: AWAITING_REVIEW,
       include: TX_INCLUDE,
       orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     }),
-    prisma.transaction.findMany({
-      where: { isHidden: false, parentTransactionId: null, needsReview: false },
-      include: { category: true },
-    }),
+    loadLedger(prisma),
   ]);
-  const history = merchantHistory(reviewed);
-  return waiting.map((row) => ({ row, ...suggest(row, history) }));
+  const history = merchantHistory(
+    ledger.rows.filter((row) => !row.needsReview),
+  );
+  const judged = ledger.judge(waiting.map((row) => row.id));
+  return waiting
+    .map((row) => ({ row, ...suggest(row, history), judged: judged(row.id) }))
+    .toSorted(
+      (a, b) => severityOf(b.judged.surprises) - severityOf(a.judged.surprises),
+    );
 }

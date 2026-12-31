@@ -11,8 +11,9 @@ import { ThemeButton } from "./theme-button.tsx";
 const PAGES = [
   { to: "/", label: "Month" },
   { to: "/review", label: "Review" },
-  { to: "/bills", label: "Bills" },
+  { to: "/trends", label: "Trends" },
   { to: "/accounts", label: "Accounts" },
+  { to: "/bills", label: "Bills" },
 ] as const;
 
 function Nav({
@@ -39,7 +40,7 @@ function Nav({
               <span className="count">
                 <span className="visually-hidden">, </span>
                 {waiting}
-                <span className="visually-hidden"> to sort</span>
+                <span className="visually-hidden"> to check</span>
               </span>
             ) : null}
           </Link>
@@ -57,7 +58,7 @@ function SourceAlert({
   const count = sources.filter((source) => needsAttention(source)).length;
   if (count === 0) return null;
   return (
-    <Link to="/accounts" className="alert">
+    <Link to="/accounts" hash="fixes" className="alert">
       <TriangleAlert size={16} aria-hidden />
       <span>
         {count} {count === 1 ? "needs attention" : "need attention"}

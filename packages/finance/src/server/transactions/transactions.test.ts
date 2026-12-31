@@ -68,6 +68,7 @@ describe("setting a category", () => {
             category: "Eating out",
             reason: "You put both earlier ones from here in Eating out.",
             isMatch: true,
+            keepsKind: true,
           },
         ],
       ],
@@ -122,7 +123,7 @@ describe("setting a category", () => {
   });
 });
 
-describe("accepting matches", () => {
+describe("accepting what is usual", () => {
   it("offers a match only when every earlier choice agrees", async () => {
     for (const [past, expected] of [
       [["Groceries", "Groceries"], true],
@@ -136,7 +137,7 @@ describe("accepting matches", () => {
     }
   });
 
-  it("does not take a refund, a transfer or a guess for a match", async () => {
+  it("lets a guess through without learning from it, but not a change of kind", async () => {
     const { l, waiting } = await withPast("Example Mart", [
       "Groceries",
       "Groceries",
@@ -164,13 +165,28 @@ describe("accepting matches", () => {
       category: "Pets",
       reason: "The name suggests a pet shop.",
       isMatch: false,
+      keepsKind: true,
     });
-    const accepted = await l.store.edits.acceptMatches([
-      refund,
-      transfer,
-      guess,
-    ]);
-    expect(accepted).toEqual({ ids: [], undoId: null });
+    expect(items.filter((item) => item.isUsual)).toHaveLength(1);
+    const accepted = await l.store.edits.acceptUsual([refund, transfer, guess]);
+    expect(accepted.ids).toEqual([guess]);
+    const again = await l.store.edits.acceptUsual([refund, transfer]);
+    expect(again).toEqual({ ids: [], undoId: null });
+
+    for (const day of ["11", "12"]) {
+      const next = await waiting({
+        merchant: "Somewhere New",
+        category: "Pets",
+        date: `2030-04-${day}`,
+      });
+      await l.store.edits.acceptUsual([next]);
+    }
+    const later = await waiting({ merchant: "Somewhere New" });
+    const stillWaiting = await l.store.transactions.queue();
+    const item = stillWaiting.find(
+      ({ transaction }) => transaction.id === later,
+    );
+    expect(item?.suggestion).toBeNull();
   });
 
   it("accepts a group together and undoes it together", async () => {
@@ -178,9 +194,12 @@ describe("accepting matches", () => {
       "Groceries",
       "Groceries",
     ]);
-    const ids = [await waiting(), await waiting({ category: "Pets" })];
+    const ids = [
+      await waiting(),
+      await waiting({ category: "Pets", amountCents: -1300n }),
+    ];
     const other = await waiting({ merchant: "Somewhere New" });
-    const accepted = await l.store.edits.acceptMatches([...ids, other]);
+    const accepted = await l.store.edits.acceptUsual([...ids, other]);
     expect(accepted.ids.toSorted()).toEqual(ids.toSorted());
     expect(await l.store.transactions.waitingCount()).toBe(1);
 
@@ -290,7 +309,7 @@ describe("undo", () => {
       id,
       category: "Groceries",
     });
-    const second = await l.store.edits.flagReview(id);
+    const second = await l.store.edits.setFlagged({ id, flagged: true });
     await expect(l.store.edits.undo(undoIdOf(first))).rejects.toThrow(
       "newer change",
     );
@@ -298,6 +317,52 @@ describe("undo", () => {
     await l.store.edits.undo(undoIdOf(first));
     expect(await l.store.transactions.get(id)).toMatchObject({
       category: null,
+    });
+  });
+});
+
+describe("a transaction that looks wrong", () => {
+  it("waits, out of every group and every rule, until a person settles it", async () => {
+    const { l, waiting } = await withPast("Example Mart", [
+      "Groceries",
+      "Groceries",
+    ]);
+    const id = await waiting();
+    await l.store.edits.setFlagged({ id, flagged: true });
+    const [item] = await l.store.transactions.queue();
+    expect(item).toMatchObject({
+      isUsual: false,
+      transaction: { flagged: true },
+    });
+    expect(await l.store.edits.acceptUsual([id])).toEqual({
+      ids: [],
+      undoId: null,
+    });
+    const { transactions } = await l.store.grooming.readInput();
+    expect(transactions).toEqual([]);
+
+    await l.store.edits.setCategory({ id, category: "Groceries" });
+    expect(await l.store.transactions.get(id)).toMatchObject({
+      flagged: false,
+      status: "approved",
+    });
+  });
+
+  it("brings back a filed one, and undo files it again", async () => {
+    const { l, waiting } = await withPast("Example Mart", ["Groceries"]);
+    const id = await waiting({ needsReview: false, category: "Groceries" });
+    const flag = await l.store.edits.setFlagged({ id, flagged: true });
+    expect(await l.store.transactions.waitingCount()).toBe(1);
+    await l.store.edits.setFlagged({ id, flagged: false });
+    expect(await l.store.transactions.get(id)).toMatchObject({
+      flagged: false,
+      status: "review",
+    });
+    const second = await l.store.edits.setFlagged({ id, flagged: true });
+    await l.store.edits.undo(undoIdOf(second));
+    expect(undoIdOf(flag)).not.toBe("");
+    expect(await l.store.transactions.get(id)).toMatchObject({
+      flagged: false,
     });
   });
 });

@@ -40,6 +40,12 @@ export type AccountAdmin = {
     readonly balanceCents: bigint;
     readonly date: string;
   }) => Promise<AccountRecord>;
+  /** Null forgets the limit. */
+  readonly setLimit: (input: {
+    readonly id: string;
+    readonly limitCents: bigint | null;
+    readonly date: string;
+  }) => Promise<AccountRecord>;
   readonly merge: (input: {
     readonly fromId: string;
     readonly intoId: string;
@@ -68,6 +74,14 @@ async function requireAccount(
   const row = await tx.account.findFirst({ where: { id } });
   if (row === null) throw new Error(`Account not found: ${id}`);
   return row;
+}
+
+function dayUpTo(date: string, now: Date, what: string): Date {
+  const day = new Date(`${date}T00:00:00.000Z`);
+  if (day.getTime() > ledgerDay(now).getTime()) {
+    throw new Error(`${what} date is in the future: ${date}`);
+  }
+  return day;
 }
 
 export function createAccountAdmin(
@@ -114,10 +128,7 @@ export function createAccountAdmin(
     setBalance: ({ id, balanceCents, date }) =>
       prisma.$transaction(async (tx) => {
         const before = await requireAccount(tx, id);
-        const asOfDate = new Date(`${date}T00:00:00.000Z`);
-        if (asOfDate.getTime() > ledgerDay(clock()).getTime()) {
-          throw new Error(`Balance date is in the future: ${date}`);
-        }
+        const asOfDate = dayUpTo(date, clock(), "Balance");
         const snapshots = await tx.balanceSnapshot.findMany({
           where: { accountId: id },
           orderBy: { asOfDate: "desc" },
@@ -147,6 +158,37 @@ export function createAccountAdmin(
               balanceCents: balanceCents.toString(),
               date: formatFullDate(asOfDate),
             },
+          },
+        });
+        return toRecord(after);
+      }),
+
+    setLimit: ({ id, limitCents, date }) =>
+      prisma.$transaction(async (tx) => {
+        const before = await requireAccount(tx, id);
+        if (before.type !== "credit_card") {
+          throw new Error(`${before.name} is not a credit card`);
+        }
+        const asOf = dayUpTo(date, clock(), "Limit");
+        const after = await tx.account.update({
+          where: { id },
+          data: {
+            creditLimitCents: limitCents,
+            creditLimitSource: limitCents === null ? null : "manual",
+            creditLimitAsOf: limitCents === null ? null : asOf,
+          },
+        });
+        await tx.auditEvent.create({
+          data: {
+            actor: "operator",
+            action: "account.set_limit",
+            entityType: "account",
+            entityId: id,
+            before: {
+              limitCents: before.creditLimitCents?.toString() ?? null,
+              source: before.creditLimitSource,
+            },
+            after: { limitCents: limitCents?.toString() ?? null, date },
           },
         });
         return toRecord(after);

@@ -139,8 +139,10 @@ async function applyProposal(
     where: { id: proposal.transactionId },
     include: TX_INCLUDE,
   });
-  // Somebody may have reviewed the row while the model was answering.
-  if (existing?.needsReview !== true) return false;
+  // Somebody may have reviewed or flagged the row while the model was answering.
+  if (existing?.needsReview !== true || existing.flaggedAt !== null) {
+    return false;
+  }
   if (
     proposal.status === "review" &&
     Bun.deepEquals(

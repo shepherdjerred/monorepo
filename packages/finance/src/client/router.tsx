@@ -9,10 +9,16 @@ import { BillsPage } from "./bills/bills-page.tsx";
 import { MonthPage } from "./month/month-page.tsx";
 import { ReviewPage } from "./review/review-page.tsx";
 import { RulesPage } from "./rules/rules-page.tsx";
-import { readDetail, readTransactionSearch } from "./search.ts";
+import {
+  readDetail,
+  readReviewSearch,
+  readTransactionSearch,
+  readTrendsSearch,
+} from "./search.ts";
 import { NotFound } from "./shell/not-found.tsx";
 import { Shell } from "./shell/shell.tsx";
 import { TransactionsPage } from "./transactions/transactions-page.tsx";
+import { TrendsPage } from "./trends/trends-page.tsx";
 
 const rootRoute = createRootRoute({
   validateSearch: readDetail,
@@ -33,7 +39,14 @@ const monthRoute = createRoute({
 const reviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/review",
+  validateSearch: readReviewSearch,
   component: ReviewPage,
+});
+const trendsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/trends",
+  validateSearch: readTrendsSearch,
+  component: TrendsPage,
 });
 const billsRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -61,6 +74,7 @@ const routeTree = rootRoute.addChildren([
   homeRoute,
   monthRoute,
   reviewRoute,
+  trendsRoute,
   billsRoute,
   accountsRoute,
   transactionsRoute,

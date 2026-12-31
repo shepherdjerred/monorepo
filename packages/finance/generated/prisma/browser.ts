@@ -133,6 +133,12 @@ export type ArchivedDocument = Prisma.ArchivedDocumentModel
  */
 export type FinanceEmailRef = Prisma.FinanceEmailRefModel
 /**
+ * Model CreditScore
+ * One reading of one bureau's score. Scores of different models or bureaus are
+ * on different scales, so nothing compares them.
+ */
+export type CreditScore = Prisma.CreditScoreModel
+/**
  * Model AuditEvent
  * 
  */

@@ -20,18 +20,20 @@ data: tests use an in-memory database (`src/server/testing`).
 
 ## Pages
 
-| Address          | What it is for                                                    |
-| ---------------- | ----------------------------------------------------------------- |
-| `/`              | This month: what changed net worth, what was kept and spent       |
-| `/month/2030-04` | The same for any month with history                               |
-| `/review`        | Transactions waiting for a category                               |
-| `/bills`         | Regular payments still to come and already paid this month        |
-| `/accounts`      | Balances, how fresh each one is, and connections that need a fix  |
-| `/transactions`  | Search and filters over everything, including hidden transactions |
-| `/rules`         | Rules and hints                                                   |
+| Address            | What it is for                                                        |
+| ------------------ | --------------------------------------------------------------------- |
+| `/`                | Net worth today, what changed it this month, what was kept and spent  |
+| `/month/2030-04`   | The same for any month with history                                   |
+| `/review`          | Is anything surprising? Transactions waiting for a person             |
+| `/review?view=new` | Everything new since the last look, also what was filed automatically |
+| `/trends`          | Net worth, income, spending, categories and credit scores over years  |
+| `/accounts`        | Balances, card limits, credit scores, and connections that need a fix |
+| `/bills`           | Regular payments still to come and already paid this month            |
+| `/transactions`    | Search and filters over everything, including hidden transactions     |
+| `/rules`           | Rules and hints                                                       |
 
 A transaction, an account or one figure of a month opens as a sheet whose id is
-in the address (`?tx=`, `?account=`, `?figure=`), so back closes it.
+in the address (`?tx=`, `?account=`, `?figure=`, `?score=`), so back closes it.
 
 ## Endpoints
 
@@ -77,6 +79,61 @@ A share sale is not a step. The shares already counted, so selling them moves
 money from investments to cash and changes nothing. The page draws it hollow.
 
 A month with no balance before it has no bridge. The page says so.
+
+## Which months are complete
+
+History arrived account by account, so early months hold only a few accounts and
+look cheap. `ledgerCoverage` (`src/engine/coverage.ts`) calls the ledger complete
+from the first month in which more than half of all accounts that ever earned or
+spent had started by the 7th. Trends shades the months before it and leaves them
+out of averages, rates and year comparisons. A month with nothing recorded is a
+gap, not zero. Two years are compared only over months that both have in full.
+
+## What counts as unusual
+
+`findSurprises` (`src/engine/surprise.ts`) compares a transaction with everything
+before it, the worst first:
+
+| Surprise        | When                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------- |
+| Possible repeat | Same account, merchant and amount within three days, unless that is a habit there           |
+| Price went up   | A regular charge that arrives on schedule and costs more                                    |
+| Much larger     | At least twice the usual amount and $20 more, after four visits, unless 1 in 20 is as large |
+| First time      | A new merchant, once the ledger is 90 days old                                              |
+
+Moves between accounts are only checked for repeats.
+
+- Review lists surprises first. The rest say "Nothing unusual", and the ones with
+  a suggested category can be accepted together. The server judges each one again
+  when the button is pressed. That never turns spending into a transfer or income.
+- Accepting a guess in bulk does not teach later suggestions; choosing or
+  accepting it by itself does.
+- "This looks wrong" sets `flagged_at`. The transaction stays in Review, out of
+  bulk accepting and grooming, until a person settles it.
+- "I have seen these" stores the moment in `audit_events` as `review_seen`.
+
+## Card limits
+
+A limit a source sends is stored as `reported`. No source sends one today, so a
+limit is typed in on the card's sheet and stored as `manual` with its date. A
+reported limit replaces a typed one.
+
+SimpleFIN sends an available balance but does not say whether it means credit
+left, so it never becomes a limit by itself. The card's sheet shows it and offers
+the limit it would imply for a person to confirm. Totals and percent used cover
+only cards with a known limit, and the page says how many that is.
+
+## Credit scores
+
+`credit_scores` keeps every reading: bureau, model, score, date, where it was
+read and whether a person or something automatic added it. Models use different
+scales, so a change is only worked out within one bureau and model. The known
+models accept 300 to 850; any other accepts 250 to 900, which industry versions
+of FICO use.
+
+`store.credit.record(origin, scores)` (`src/server/credit/scores.ts`) is the one
+way in. Nothing adds scores automatically today. The Accounts page suggests new ones when a
+bureau's newest score is more than 35 days old.
 
 ## How bills are found
 
@@ -155,9 +212,7 @@ what it can, asks the model about at most 25 rows and saves.
 Hints are plain sentences for the model, or `pattern => Category` lines that act
 as rules. Emails are kept in `finance_email_refs`.
 
-In Review, "Accept N matches" covers only merchants a person filed at least twice
-before, always under the same category. The server checks that again when the
-button is pressed. Every change can be undone until the service restarts or 100
+Every change can be undone until the service restarts or 100
 more are made, unless a later change touched the same transaction.
 
 ## Unused tables

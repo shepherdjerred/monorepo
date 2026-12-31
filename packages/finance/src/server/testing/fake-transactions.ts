@@ -6,6 +6,7 @@ import type {
   CategorizationRule as PrismaCategorizationRule,
   Category as PrismaCategory,
   CategoryGroup as PrismaCategoryGroup,
+  CreditScore as PrismaCreditScore,
   FinanceEmailRef,
   Payslip as PrismaPayslip,
   Prisma,
@@ -56,6 +57,7 @@ export type FakeFinanceState = {
   readonly emails: Map<string, FinanceEmailRef>;
   readonly documents: Map<string, PrismaArchivedDocument>;
   readonly payslips: Map<string, PrismaPayslip>;
+  readonly creditScores: Map<string, PrismaCreditScore>;
   disconnected: boolean;
 };
 
@@ -99,7 +101,7 @@ function matchesStringFilter(
 }
 
 /** Prisma leaves a column alone when its value is undefined. */
-function changed<T>(next: T | undefined, now: T): T {
+export function changed<T>(next: T | undefined, now: T): T {
   if (next === undefined) return now;
   return next;
 }
@@ -123,6 +125,8 @@ function matchesTxFlags(
     w.reviewedAt !== null || t.reviewedAt === null,
     w.reviewedAt?.not !== null || t.reviewedAt !== null,
     w.date?.gte === undefined || t.date.getTime() >= w.date.gte.getTime(),
+    w.createdAt === undefined ||
+      t.createdAt.getTime() > w.createdAt.gt.getTime(),
     w.date?.lte === undefined || t.date.getTime() <= w.date.lte.getTime(),
   ];
   return checks.every(Boolean);
@@ -274,6 +278,7 @@ export function createTransactionDelegate(
         needsReview: data.needsReview ?? false,
         reviewedAt: data.reviewedAt ?? null,
         reviewedBy: data.reviewedBy ?? null,
+        flaggedAt: null,
         dedupHash: data.dedupHash,
         externalRefs: toJsonValue(data.externalRefs),
         createdAt: now,
@@ -294,6 +299,7 @@ export function createTransactionDelegate(
         isTransfer: changed(data.isTransfer, existing.isTransfer),
         reviewedAt: changed(data.reviewedAt, existing.reviewedAt),
         reviewedBy: changed(data.reviewedBy, existing.reviewedBy),
+        flaggedAt: changed(data.flaggedAt, existing.flaggedAt),
         isSplitParent: changed(data.isSplitParent, existing.isSplitParent),
         isHidden: changed(data.isHidden, existing.isHidden),
         flowOverride: changed(data.flowOverride, existing.flowOverride),

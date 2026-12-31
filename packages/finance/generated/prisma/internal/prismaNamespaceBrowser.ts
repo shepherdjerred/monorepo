@@ -74,6 +74,7 @@ export const ModelName = {
   EquityVest: 'EquityVest',
   ArchivedDocument: 'ArchivedDocument',
   FinanceEmailRef: 'FinanceEmailRef',
+  CreditScore: 'CreditScore',
   AuditEvent: 'AuditEvent'
 } as const
 
@@ -139,6 +140,8 @@ export const AccountScalarFieldEnum = {
   balanceCents: 'balanceCents',
   availableCents: 'availableCents',
   creditLimitCents: 'creditLimitCents',
+  creditLimitSource: 'creditLimitSource',
+  creditLimitAsOf: 'creditLimitAsOf',
   isAsset: 'isAsset',
   isHidden: 'isHidden',
   isArchived: 'isArchived',
@@ -257,6 +260,7 @@ export const TransactionScalarFieldEnum = {
   needsReview: 'needsReview',
   reviewedAt: 'reviewedAt',
   reviewedBy: 'reviewedBy',
+  flaggedAt: 'flaggedAt',
   dedupHash: 'dedupHash',
   externalRefs: 'externalRefs',
   createdAt: 'createdAt',
@@ -494,6 +498,21 @@ export const FinanceEmailRefScalarFieldEnum = {
 } as const
 
 export type FinanceEmailRefScalarFieldEnum = (typeof FinanceEmailRefScalarFieldEnum)[keyof typeof FinanceEmailRefScalarFieldEnum]
+
+
+export const CreditScoreScalarFieldEnum = {
+  id: 'id',
+  bureau: 'bureau',
+  model: 'model',
+  score: 'score',
+  asOfDate: 'asOfDate',
+  sourceName: 'sourceName',
+  origin: 'origin',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type CreditScoreScalarFieldEnum = (typeof CreditScoreScalarFieldEnum)[keyof typeof CreditScoreScalarFieldEnum]
 
 
 export const AuditEventScalarFieldEnum = {

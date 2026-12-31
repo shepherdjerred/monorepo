@@ -19,13 +19,17 @@ import { observable } from "@trpc/server/observable";
 type Inputs = inferRouterInputs<AppRouter>;
 type Outputs = inferRouterOutputs<AppRouter>;
 
-export const TODAY = "2030-04-18";
+import { ACCOUNT, BILLS, OVERVIEW, SOURCES, TODAY } from "./fake-accounts.ts";
+import { createFakeScores } from "./fake-scores.ts";
+import { trendsOf } from "./fake-trends.ts";
+
 const CATEGORIES = ["Books", "Eating out", "Groceries", "Pets"];
 
 function waiting(
   id: string,
   merchant: string,
   suggestion: ReviewItem["suggestion"],
+  surprises: ReviewItem["surprises"] = [],
 ): ReviewItem {
   return {
     transaction: {
@@ -39,11 +43,14 @@ function waiting(
       status: "review",
       pending: false,
       hidden: false,
+      flagged: false,
       note: null,
       splits: [],
     },
     suggestion,
     reason: suggestion?.reason ?? null,
+    surprises,
+    isUsual: suggestion !== null && surprises.length === 0,
   };
 }
 
@@ -52,10 +59,15 @@ function match(category: string): ReviewItem["suggestion"] {
     category,
     reason: `You put all 9 earlier ones from here in ${category}.`,
     isMatch: true,
+    keepsKind: true,
   };
 }
 
-function detailOf({ transaction, reason }: ReviewItem): TransactionDetail {
+function detailOf({
+  transaction,
+  reason,
+  surprises,
+}: ReviewItem): TransactionDetail {
   return {
     ...transaction,
     statement: `${transaction.merchant.toUpperCase()} 0001`,
@@ -64,6 +76,7 @@ function detailOf({ transaction, reason }: ReviewItem): TransactionDetail {
     filedBy: null,
     filedOn: null,
     reason,
+    surprises,
   };
 }
 
@@ -127,91 +140,15 @@ const MONTHS: Outputs["months"]["list"] = {
   }),
 };
 
-const BILL = {
-  account: "Example Card",
-  category: "Pets",
-  cadence: "monthly",
-  isEstimate: false,
-  priceChange: null,
-} as const;
-
-const BILLS: Outputs["bills"]["get"] = {
-  today: TODAY,
-  month: "2030-04",
-  due: [
-    {
-      ...BILL,
-      id: "gym",
-      merchant: "Example Gym",
-      status: "due",
-      date: "2030-04-25",
-      amount: 40,
-      transactionId: null,
-    },
-  ],
-  paid: [
-    {
-      ...BILL,
-      id: "stream",
-      merchant: "Example Stream",
-      status: "paid",
-      date: "2030-04-12",
-      amount: 15,
-      priceChange: { from: 10, to: 15, since: "2030-04-12" },
-      transactionId: "cafe",
-    },
-  ],
-  later: [],
-  dueTotal: 40,
-  paidTotal: 15,
-};
-
-const ACCOUNT: Outputs["accounts"]["get"] = {
-  id: "card",
-  name: "Example Card",
-  institution: "Example Bank",
-  mask: "0001",
-  group: "cards",
-  balance: -250,
-  origin: "estimated",
-  asOf: TODAY,
-  isOld: false,
-  history: [
-    { month: "2030-03", balance: -200 },
-    { month: "2030-04", balance: -250 },
-  ],
-};
-
-const OVERVIEW: Outputs["accounts"]["overview"] = {
-  today: TODAY,
-  netWorth: 1150,
-  owned: 1400,
-  owed: 250,
-  count: 1,
-  groups: [{ id: "cards", total: -250, accounts: [ACCOUNT] }],
-  uncounted: [
-    {
-      id: "new",
-      name: "New Savings",
-      status: "excluded",
-      reason: null,
-      balance: 75,
-      isNew: true,
-    },
-  ],
-};
-
-const SOURCES: Outputs["sources"]["list"] = [
-  {
-    id: "bank",
-    provider: "simplefin",
-    name: "Example Bank",
-    status: "needs_login",
-    detail: null,
-    lastSuccessAt: "2030-04-10T12:00:00.000Z",
-    accounts: ["Example Card"],
+/** Filed without asking anybody, though the price went up. */
+const FILED: Outputs["review"]["recent"]["items"][number] = {
+  transaction: {
+    ...waiting("stream", "Example Stream", null).transaction,
+    category: "Pets",
+    status: "auto",
   },
-];
+  surprises: [{ kind: "price_rise", from: 10, to: 15 }],
+};
 
 export type FakeApi = {
   readonly client: TRPCClient<AppRouter>;
@@ -219,23 +156,32 @@ export type FakeApi = {
   readonly edits: readonly (readonly [string, unknown])[];
   /** Makes one procedure fail until told otherwise. */
   readonly fail: (path: string | null) => void;
+  readonly clearScores: () => void;
 };
 
 export function createFakeApi(): FakeApi {
   let queue: readonly ReviewItem[] = [
+    waiting(
+      "books",
+      "Example Books",
+      {
+        category: "Books",
+        reason: "The name suggests a book shop.",
+        isMatch: false,
+        keepsKind: true,
+      },
+      [{ kind: "larger", usual: 4 }],
+    ),
+    waiting("odd", "ODDCO 77", null, [{ kind: "first_time" }]),
     waiting("cafe", "Example Cafe", match("Eating out")),
     waiting("shop", "Example Shop", match("Groceries")),
-    waiting("books", "Example Books", {
-      category: "Books",
-      reason: "The name suggests a book shop.",
-      isMatch: false,
-    }),
-    waiting("odd", "ODDCO 77", null),
   ];
   const all = new Map(queue.map((item) => [item.transaction.id, item]));
   const undo = new Map<string, readonly ReviewItem[]>();
   const edits: (readonly [string, unknown])[] = [];
   const hidden = new Set<string>();
+  const scores = createFakeScores(TODAY);
+  let seenUntil: string | null = null;
   let failing: string | null = null;
 
   const take = (ids: readonly string[]) => {
@@ -274,11 +220,34 @@ export function createFakeApi(): FakeApi {
     }),
     "review.list": () => queue,
     "review.count": () => queue.length,
-    "review.acceptMatches": ({ ids }: Inputs["review"]["acceptMatches"]) =>
+    "review.acceptUsual": ({ ids }: Inputs["review"]["acceptUsual"]) =>
       take(ids),
+    "review.recent": () => ({
+      since: seenUntil,
+      until: `${TODAY}T18:00:00.000Z`,
+      items: seenUntil === null ? [FILED] : [],
+    }),
+    "review.markSeen": ({ until }: Inputs["review"]["markSeen"]) => {
+      seenUntil = until;
+      return null;
+    },
+    "trends.get": ({ range }: Inputs["trends"]["get"]) =>
+      trendsOf(TODAY, range),
+    "credit.get": () => scores.get(),
+    "credit.add": ({ scores: added }: Inputs["credit"]["add"]) =>
+      scores.add(added),
+    "credit.correct": (score: Inputs["credit"]["correct"]) => {
+      scores.correct(score);
+      return null;
+    },
+    "credit.remove": ({ id }: Inputs["credit"]["remove"]) => {
+      scores.remove(id);
+      return null;
+    },
     "bills.get": () => BILLS,
     "accounts.overview": () => OVERVIEW,
     "accounts.get": () => ACCOUNT,
+    "accounts.setLimit": () => null,
     "accounts.all": () => [{ id: "card", name: "Example Card" }],
     "sources.list": () => SOURCES,
     "categories.list": () => CATEGORIES,
@@ -305,6 +274,19 @@ export function createFakeApi(): FakeApi {
     "transactions.setHidden": ({ id }: Inputs["transactions"]["setHidden"]) => {
       hidden.add(id);
       return take([id]);
+    },
+    "transactions.setFlagged": ({
+      id,
+      flagged,
+    }: Inputs["transactions"]["setFlagged"]) => {
+      const undoId = `undo-${String(undo.size + 1)}`;
+      undo.set(undoId, queue);
+      queue = queue.map((item) =>
+        item.transaction.id === id
+          ? { ...item, transaction: { ...item.transaction, flagged } }
+          : item,
+      );
+      return { ids: [id], undoId };
     },
     "transactions.undo": ({ undoId }: Inputs["transactions"]["undo"]) => {
       queue = undo.get(undoId) ?? queue;
@@ -338,6 +320,9 @@ export function createFakeApi(): FakeApi {
     edits,
     fail: (path) => {
       failing = path;
+    },
+    clearScores: () => {
+      scores.clear();
     },
   };
 }

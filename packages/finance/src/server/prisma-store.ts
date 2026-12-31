@@ -3,6 +3,10 @@ import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/por
 import { TRPCError } from "@trpc/server";
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
 import {
+  createCreditScoreStore,
+  type CreditScoreStore,
+} from "./credit/scores.ts";
+import {
   createDocumentArchive,
   type DocumentArchive,
 } from "./documents/archive.ts";
@@ -26,6 +30,7 @@ import {
 } from "./ledger/accounts-view.ts";
 import { type BillReports, createBillReports } from "./ledger/bills.ts";
 import { createMonthReports, type MonthReports } from "./ledger/months.ts";
+import { createTrendReports, type TrendReports } from "./ledger/trends.ts";
 import {
   asJsonRecord,
   mapRule,
@@ -52,6 +57,10 @@ import {
   createTransactionReads,
   type TransactionReads,
 } from "./transactions/reads.ts";
+import {
+  createRecentActivity,
+  type RecentActivity,
+} from "./transactions/recent.ts";
 import type { RuleItem, SourceHealth, WalletFeedEvent } from "./types.ts";
 
 /** Creates a PrismaClient backed by `@prisma/adapter-pg` for the finance database. */
@@ -76,8 +85,11 @@ export class PrismaFinanceStore {
   private readonly sources: readonly SourceId[];
   readonly months: MonthReports;
   readonly bills: BillReports;
+  readonly trends: TrendReports;
+  readonly credit: CreditScoreStore;
   readonly accounts: AccountReports;
   readonly transactions: TransactionReads;
+  readonly recent: RecentActivity;
   readonly edits: TransactionEdits;
   readonly accountAdmin: AccountAdmin;
   readonly grooming: GroomingStore;
@@ -97,9 +109,12 @@ export class PrismaFinanceStore {
     // Months and due dates follow the ledger's calendar day.
     const today = () => ledgerDay(this.clock());
     this.months = createMonthReports(prisma, today);
+    this.trends = createTrendReports(prisma, this.months);
+    this.credit = createCreditScoreStore(prisma, this.clock);
     this.bills = createBillReports(prisma, today);
     this.accounts = createAccountReports(prisma, this.clock);
     this.transactions = createTransactionReads(prisma);
+    this.recent = createRecentActivity(prisma, this.clock);
     this.edits = createTransactionEdits(prisma, this.clock);
     this.accountAdmin = createAccountAdmin(prisma, this.clock);
     this.documents = createDocumentArchive(prisma);

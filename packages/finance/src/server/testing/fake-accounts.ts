@@ -4,7 +4,11 @@ import type {
 } from "#generated/prisma/client.ts";
 import type { FinancePrismaTx } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 
-import { type FakeFinanceState, toJsonValue } from "./fake-transactions.ts";
+import {
+  changed,
+  type FakeFinanceState,
+  toJsonValue,
+} from "./fake-transactions.ts";
 
 export function createAccountDelegates(
   state: FakeFinanceState,
@@ -58,8 +62,10 @@ export function createAccountDelegates(
           subtype: null,
           currency: "USD",
           balanceCents: data.balanceCents ?? 0n,
-          availableCents: null,
-          creditLimitCents: null,
+          availableCents: data.availableCents ?? null,
+          creditLimitCents: data.creditLimitCents ?? null,
+          creditLimitSource: data.creditLimitSource ?? null,
+          creditLimitAsOf: data.creditLimitAsOf ?? null,
           isAsset: data.isAsset,
           isHidden: false,
           isArchived: false,
@@ -82,35 +88,33 @@ export function createAccountDelegates(
         }
         const updated: PrismaAccount = {
           ...existing,
-          connectionId:
-            data.connectionId === undefined
-              ? existing.connectionId
-              : data.connectionId,
+          connectionId: changed(data.connectionId, existing.connectionId),
           type: data.type ?? existing.type,
           isAsset: data.isAsset ?? existing.isAsset,
           status: data.status ?? existing.status,
-          statusReason:
-            data.statusReason === undefined
-              ? existing.statusReason
-              : data.statusReason,
+          statusReason: changed(data.statusReason, existing.statusReason),
           balanceCents: data.balanceCents ?? existing.balanceCents,
-          externalId:
-            data.externalId === undefined
-              ? existing.externalId
-              : data.externalId,
-          institutionName:
-            data.institutionName === undefined
-              ? existing.institutionName
-              : data.institutionName,
-          mask: data.mask === undefined ? existing.mask : data.mask,
-          lastActivityAt:
-            data.lastActivityAt === undefined
-              ? existing.lastActivityAt
-              : data.lastActivityAt,
-          lastSyncedAt:
-            data.lastSyncedAt === undefined
-              ? existing.lastSyncedAt
-              : data.lastSyncedAt,
+          availableCents: changed(data.availableCents, existing.availableCents),
+          creditLimitCents: changed(
+            data.creditLimitCents,
+            existing.creditLimitCents,
+          ),
+          creditLimitSource: changed(
+            data.creditLimitSource,
+            existing.creditLimitSource,
+          ),
+          creditLimitAsOf: changed(
+            data.creditLimitAsOf,
+            existing.creditLimitAsOf,
+          ),
+          externalId: changed(data.externalId, existing.externalId),
+          institutionName: changed(
+            data.institutionName,
+            existing.institutionName,
+          ),
+          mask: changed(data.mask, existing.mask),
+          lastActivityAt: changed(data.lastActivityAt, existing.lastActivityAt),
+          lastSyncedAt: changed(data.lastSyncedAt, existing.lastSyncedAt),
           externalRefs:
             data.externalRefs === undefined
               ? existing.externalRefs
@@ -144,6 +148,10 @@ export function createAccountDelegates(
           const updated: PrismaBalanceSnapshot = {
             ...existing,
             balanceCents: update.balanceCents,
+            availableCents: changed(
+              update.availableCents,
+              existing.availableCents,
+            ),
             source: update.source,
             createdAt: update.createdAt ?? existing.createdAt,
           };
@@ -155,7 +163,7 @@ export function createAccountDelegates(
           accountId: create.accountId,
           asOfDate: create.asOfDate,
           balanceCents: create.balanceCents,
-          availableCents: null,
+          availableCents: create.availableCents ?? null,
           source: create.source,
           createdAt: new Date(),
         };

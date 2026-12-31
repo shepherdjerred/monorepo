@@ -17,7 +17,9 @@ import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { BalanceForm } from "./balance-form.tsx";
+import { UseBar } from "./cards.tsx";
 import { Freshness } from "./freshness.tsx";
+import { LimitForm } from "./limit-form.tsx";
 
 const LATEST = 12;
 
@@ -64,14 +66,17 @@ function Latest({ accountId }: { readonly accountId: string }) {
 function History({ account }: { readonly account: AccountDetail }) {
   const today = localToday();
   if (account.history.length < 2) return null;
-  const points = account.history.map(({ month, balance }) => ({
-    month,
-    value: balance,
-  }));
   return (
     <section>
       <HistoryChart
-        points={points}
+        months={account.history.map(({ month }) => month)}
+        lines={[
+          {
+            name: "Balance",
+            color: "--accent",
+            values: account.history.map(({ balance }) => balance),
+          },
+        ]}
         label={`${account.name} balance over time`}
         today={today}
       />
@@ -85,10 +90,10 @@ function History({ account }: { readonly account: AccountDetail }) {
             </tr>
           </thead>
           <tbody>
-            {points.toReversed().map(({ month, value }) => (
+            {account.history.toReversed().map(({ month, balance }) => (
               <tr key={month}>
                 <th scope="row">{longMonth(month, today)}</th>
-                <td>{cents(value)}</td>
+                <td>{cents(balance)}</td>
               </tr>
             ))}
           </tbody>
@@ -112,6 +117,12 @@ function Body({ account }: { readonly account: AccountDetail }) {
       <p>
         <Freshness account={account} today={localToday()} />
       </p>
+      {account.card === null ? null : (
+        <>
+          {account.card.use === null ? null : <UseBar use={account.card.use} />}
+          <LimitForm account={account} card={account.card} />
+        </>
+      )}
       <History account={account} />
       {account.origin === "synced" && !account.isOld ? null : (
         <BalanceForm account={account} />

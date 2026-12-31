@@ -36,7 +36,7 @@ export type CreateHandlerOptions = {
 
 /** Pages the client router owns; a reload of any of them serves the app. */
 const SPA_ROUTE =
-  /^\/(?:month\/\d{4}-\d{2}|review|bills|accounts|transactions|rules)?$/u;
+  /^\/(?:month\/\d{4}-\d{2}|review|trends|accounts|bills|transactions|rules)?$/u;
 
 /**
  * Answers kubelet liveness/readiness probes, Prometheus scrapes, tRPC API,

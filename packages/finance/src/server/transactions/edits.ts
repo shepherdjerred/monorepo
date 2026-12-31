@@ -8,6 +8,7 @@ import {
   centsToDollars,
   dollarsToCents,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
+import { GUESS_REVIEWER } from "@shepherdjerred/finance/server/grooming/store.ts";
 import {
   BATCH_TRANSACTION,
   type FinancePrismaClient,
@@ -17,7 +18,7 @@ import {
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import type { TransactionSplit } from "@shepherdjerred/finance/server/types.ts";
 import { TRPCError } from "@trpc/server";
-import { loadQueue } from "./suggestions.ts";
+import { isUsual, loadQueue } from "./suggestions.ts";
 import { UndoLog } from "./undo-log.ts";
 
 export type EditResult = {
@@ -33,14 +34,18 @@ export type TransactionEdits = {
     readonly id: string;
     readonly category: string;
   }) => Promise<EditResult>;
-  /** Files the given rows where every earlier choice for them went. */
-  readonly acceptMatches: (ids: readonly string[]) => Promise<EditResult>;
+  /** Files those of the given rows that nothing is unusual about. */
+  readonly acceptUsual: (ids: readonly string[]) => Promise<EditResult>;
   /** A hidden transaction counts nowhere until it is shown again. */
   readonly setHidden: (input: {
     readonly id: string;
     readonly hidden: boolean;
   }) => Promise<EditResult>;
-  readonly flagReview: (id: string) => Promise<EditResult>;
+  /** A flagged transaction waits in Review until a person settles it. */
+  readonly setFlagged: (input: {
+    readonly id: string;
+    readonly flagged: boolean;
+  }) => Promise<EditResult>;
   readonly saveSplits: (input: {
     readonly id: string;
     readonly splits: readonly TransactionSplit[];
@@ -127,6 +132,7 @@ async function fileRow(
         ? {}
         : { isTransfer: category.type === "transfer", flowOverride: null }),
       needsReview: false,
+      flaggedAt: null,
       reviewedAt: choice.now,
       reviewedBy: choice.reviewer,
     },
@@ -199,6 +205,26 @@ async function replaceSplits(
   });
 }
 
+async function approveRow(
+  tx: FinancePrismaTx,
+  id: string,
+  choice: { readonly now: Date; readonly reviewer: string },
+): Promise<void> {
+  await tx.transaction.update({
+    where: { id },
+    data: {
+      needsReview: false,
+      flaggedAt: null,
+      reviewedAt: choice.now,
+      reviewedBy: choice.reviewer,
+    },
+  });
+  await audit(tx, "approve", id, {
+    before: { needsReview: true },
+    after: { needsReview: false },
+  });
+}
+
 export function createTransactionEdits(
   prisma: FinancePrismaClient,
   clock: () => Date,
@@ -225,20 +251,9 @@ export function createTransactionEdits(
     async approve(id) {
       const row = await requireRow(prisma, id);
       if (!row.needsReview) return NOTHING_CHANGED;
-      return edit(id, async (tx) => {
-        await tx.transaction.update({
-          where: { id },
-          data: {
-            needsReview: false,
-            reviewedAt: clock(),
-            reviewedBy: ACTOR,
-          },
-        });
-        await audit(tx, "approve", id, {
-          before: { needsReview: true },
-          after: { needsReview: false },
-        });
-      });
+      return edit(id, (tx) =>
+        approveRow(tx, id, { now: clock(), reviewer: ACTOR }),
+      );
     },
 
     setCategory: ({ id, category }) =>
@@ -246,28 +261,29 @@ export function createTransactionEdits(
         fileRow(tx, row, { category, now: clock(), reviewer: ACTOR }),
       ),
 
-    async acceptMatches(ids) {
+    async acceptUsual(ids) {
       const wanted = new Set(ids);
       const queue = await loadQueue(prisma);
-      // Checked again here: a choice made since the page loaded may disagree.
-      const matches = queue.flatMap(({ row, suggestion }) =>
-        wanted.has(row.id) && suggestion?.isMatch === true
-          ? [{ row, category: suggestion.category }]
-          : [],
+      // Judged again here: something since the page loaded may stand out.
+      const usual = queue.filter(
+        (entry) => wanted.has(entry.row.id) && isUsual(entry),
       );
-      if (matches.length === 0) return NOTHING_CHANGED;
+      if (usual.length === 0) return NOTHING_CHANGED;
       await prisma.$transaction(async (tx) => {
-        for (const { row, category } of matches) {
-          await fileRow(tx, row, {
-            category,
-            now: clock(),
-            reviewer: BULK_REVIEWER,
-          });
+        for (const { row, suggestion } of usual) {
+          const now = clock();
+          await (suggestion === null || row.isSplitParent
+            ? approveRow(tx, row.id, { now, reviewer: BULK_REVIEWER })
+            : fileRow(tx, row, {
+                category: suggestion.category,
+                now,
+                reviewer: suggestion.isMatch ? BULK_REVIEWER : GUESS_REVIEWER,
+              }));
         }
       }, BATCH_TRANSACTION);
       return {
-        ids: matches.map(({ row }) => row.id),
-        undoId: undoLog.record(matches.map(({ row }) => row)),
+        ids: usual.map(({ row }) => row.id),
+        undoId: undoLog.record(usual.map(({ row }) => row)),
       };
     },
 
@@ -280,13 +296,26 @@ export function createTransactionEdits(
         });
       }),
 
-    flagReview: (id) =>
-      edit(id, async (tx) => {
+    setFlagged: ({ id, flagged }) =>
+      edit(id, async (tx, row) => {
         await tx.transaction.update({
           where: { id },
-          data: { needsReview: true, reviewedAt: null, reviewedBy: null },
+          data: flagged
+            ? {
+                needsReview: true,
+                flaggedAt: clock(),
+                reviewedAt: null,
+                reviewedBy: null,
+              }
+            : { flaggedAt: null },
         });
-        await audit(tx, "flag_review", id, { after: { needsReview: true } });
+        await audit(tx, flagged ? "flag" : "unflag", id, {
+          before: {
+            flagged: row.flaggedAt !== null,
+            needsReview: row.needsReview,
+          },
+          after: { flagged },
+        });
       }),
 
     async saveSplits({ id, splits }) {

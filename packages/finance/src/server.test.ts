@@ -65,6 +65,7 @@ test("serves the app at every page address, and nowhere else", async () => {
       "/",
       "/month/2030-04?category=Groceries",
       "/review",
+      "/trends",
       "/bills",
       "/accounts",
       "/transactions?search=shop",

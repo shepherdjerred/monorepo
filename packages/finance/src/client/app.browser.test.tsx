@@ -42,9 +42,12 @@ beforeEach(async () => {
 describe("every page", () => {
   for (const [url, title] of [
     ["/", "Up $150 in April"],
-    ["/review", "4 transactions to sort"],
+    ["/review", "4 transactions to check"],
+    ["/review?view=new", "1 new transaction"],
+    ["/trends?range=All", "Up $1,050 since July 2028"],
+    ["/trends?range=6M&category=Pets", "Up $300 since October 2029"],
     ["/bills", "$40 of bills left in April"],
-    ["/accounts", "$1,150 across 1 account"],
+    ["/accounts", "$1,150 across 2 accounts"],
     ["/transactions", "Transactions"],
     ["/rules", "Rules for sorting"],
     ["/nowhere", "There is no page here"],
@@ -56,12 +59,19 @@ describe("every page", () => {
     }, 20_000);
   }
 
-  test("a transaction sheet does too", async () => {
-    await open("/review?tx=odd");
-    await expect.element(page.getByRole("dialog")).toBeVisible();
-    await expect.element(button("Pets")).toBeVisible();
-    await assertResponsiveAndAccessible();
-  }, 20_000);
+  for (const [name, url, control] of [
+    ["a transaction", "/review?tx=odd", "Pets"],
+    ["a card", "/accounts?account=card", "Save limit"],
+    ["adding scores", "/accounts?score=new", "Save scores"],
+    ["correcting a score", "/accounts?score=c", "Delete this score"],
+  ] as const) {
+    test(`the sheet for ${name} does too`, async () => {
+      await open(url);
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+      await expect.element(button(control)).toBeVisible();
+      await assertResponsiveAndAccessible();
+    }, 20_000);
+  }
 });
 
 describe("month", () => {
@@ -128,60 +138,244 @@ describe("month", () => {
 });
 
 describe("review on a phone", () => {
-  test("accepts, chooses, skips and undoes from the dock", async () => {
+  beforeEach(async () => {
     await setViewport(VIEWPORTS.mobile);
+  });
+
+  test("leads with what is unusual, and settles it from the dock", async () => {
     const { api } = await open("/review");
     const dock = page.getByRole("region", {
-      name: "Sort the next transaction",
+      name: "Check the next transaction",
     });
-    await dock.getByRole("button", { name: "Put in Eating out" }).click();
-    await expect.element(heading("3 transactions to sort")).toBeVisible();
     await expect
-      .element(page.getByText("Example Cafe is in Eating out."))
+      .element(
+        dock.getByText(
+          "Much larger than usual: you usually spend about $4 here.",
+        ),
+      )
+      .toBeVisible();
+    await dock.getByRole("button", { name: "Looks right, Books" }).click();
+    await expect.element(heading("3 transactions to check")).toBeVisible();
+    await expect
+      .element(page.getByText("Example Books is in Books."))
       .toBeVisible();
 
-    await dock.getByRole("button", { name: "Skip for now" }).click();
-    await expect.element(dock.getByText("Example Books")).toBeVisible();
+    await expect.element(dock.getByText("ODDCO 77")).toBeVisible();
+    await dock.getByRole("button", { name: "Skip" }).click();
+    await expect.element(dock.getByText("Example Cafe")).toBeVisible();
     await dock.getByRole("link", { name: "Other" }).click();
     await page.getByLabelText("Find a category").fill("pet");
     await button("Pets").click();
-    await expect.element(heading("2 transactions to sort")).toBeVisible();
-    await expect.element(dock.getByText("ODDCO 77")).toBeVisible();
-    await expect
-      .element(dock.getByRole("link", { name: "Choose a category" }))
-      .toBeVisible();
+    await expect.element(heading("2 transactions to check")).toBeVisible();
 
     await button("Undo").first().click();
-    await expect.element(heading("3 transactions to sort")).toBeVisible();
+    await expect.element(heading("3 transactions to check")).toBeVisible();
     expect(api.edits).toEqual([
-      ["transactions.setCategory", { id: "cafe", category: "Eating out" }],
-      ["transactions.setCategory", { id: "books", category: "Pets" }],
+      ["transactions.setCategory", { id: "books", category: "Books" }],
+      ["transactions.setCategory", { id: "cafe", category: "Pets" }],
       ["transactions.undo", { undoId: "undo-2" }],
     ]);
   });
 
-  test("accepts only the real matches together", async () => {
-    await setViewport(VIEWPORTS.mobile);
+  test("accepts only the ones with nothing unusual together", async () => {
     const { api } = await open("/review");
-    await button("Accept 2 matches").click();
-    await expect.element(heading("2 transactions to sort")).toBeVisible();
+    await button("Accept 2").click();
+    await expect.element(heading("2 transactions to check")).toBeVisible();
     expect(api.edits).toEqual([
-      ["review.acceptMatches", { ids: ["cafe", "shop"] }],
+      ["review.acceptUsual", { ids: ["cafe", "shop"] }],
     ]);
     await expect.element(button(/^Accept/u)).not.toBeInTheDocument();
   });
 
+  test("keeps what looks wrong until a person settles it", async () => {
+    const { api } = await open("/review");
+    const dock = page.getByRole("region", {
+      name: "Check the next transaction",
+    });
+    await dock.getByRole("button", { name: "Looks wrong" }).click();
+    await expect
+      .element(page.getByRole("heading", { name: "You said this looks wrong" }))
+      .toBeVisible();
+    await expect.element(dock.getByText("ODDCO 77")).toBeVisible();
+    await expect.element(heading("4 transactions to check")).toBeVisible();
+    await button("It is fine: Example Books in Books").click();
+    await expect.element(heading("3 transactions to check")).toBeVisible();
+    expect(api.edits[0]).toEqual([
+      "transactions.setFlagged",
+      { id: "books", flagged: true },
+    ]);
+  });
+});
+
+describe("review", () => {
   test("puts a row back when the change fails", async () => {
     const { api } = await open("/review");
-    await expect.element(heading("4 transactions to sort")).toBeVisible();
+    await expect.element(heading("4 transactions to check")).toBeVisible();
     api.fail("transactions.setCategory");
-    await button("Put Example Cafe in Eating out").click();
+    await button("Looks right: Example Cafe in Eating out").click();
     await expect
       .element(
         page.getByText("That did not work. The database is away").first(),
       )
       .toBeVisible();
-    await expect.element(heading("4 transactions to sort")).toBeVisible();
+    await expect.element(heading("4 transactions to check")).toBeVisible();
+  });
+
+  test("shows what was filed without asking, until it was seen", async () => {
+    await open("/review");
+    await page
+      .getByRole("link", { name: /^1 transaction that Finance filed/u })
+      .click();
+    await expect.element(heading("1 new transaction")).toBeVisible();
+    await expect
+      .element(page.getByText("Price went up from $10.00 to $15.00."))
+      .toBeVisible();
+    await expect.element(page.getByText("Filed in Pets")).toBeVisible();
+    await button("I have seen these").click();
+    await expect.element(heading("Nothing new")).toBeVisible();
+  });
+});
+
+describe("cards", () => {
+  test("a missing limit is asked for, never shown as zero", async () => {
+    const { api } = await open("/accounts");
+    await expect
+      .element(page.getByText(/^This covers 1 of 2 cards/u))
+      .toBeVisible();
+    await expect.element(page.getByText("Limit not known")).toBeVisible();
+    await page.getByRole("link", { name: "Add limit of Example Card" }).click();
+    const limit = page.getByLabelText("Credit limit");
+    const problem = page.getByText("Write an amount above zero, like 5,000.");
+    await limit.fill("0");
+    await expect.element(problem).not.toBeInTheDocument();
+    await userEvent.tab();
+    await expect.element(problem).toBeVisible();
+    await button("Fill in $1,000").click();
+    await expect.element(limit).toHaveValue("1000.00");
+    await button("Save limit").click();
+    await expect.poll(() => api.edits.length).toBe(1);
+    expect(api.edits[0]).toMatchObject([
+      "accounts.setLimit",
+      { id: "card", limit: "1000.00" },
+    ]);
+  });
+});
+
+describe("credit scores", () => {
+  const dialog = page.getByRole("dialog");
+  const bureau = (name: string) => dialog.getByRole("group", { name });
+
+  test("start with the form and no made-up scores", async () => {
+    await open("/accounts", (api) => {
+      api.clearScores();
+    });
+    await expect.element(button("Save scores")).toBeVisible();
+    await button("Save scores").click();
+    await expect
+      .element(page.getByText("Write in at least one score."))
+      .toBeVisible();
+    expect(page.getByText("See or correct").elements()).toHaveLength(0);
+  });
+
+  test("compare only the same bureau and model", async () => {
+    await open("/accounts");
+    await expect
+      .element(page.getByText(/Up 11 points since Feb 10$/u))
+      .toBeVisible();
+    await expect
+      .element(page.getByText(/First VantageScore 3.0 score here$/u))
+      .toBeVisible();
+    await expect.element(page.getByText("Not added yet")).toBeVisible();
+  });
+
+  test("are added for some bureaus, with last time's model", async () => {
+    const { api } = await open("/accounts");
+    await page.getByRole("link", { name: "Add scores" }).click();
+    await expect
+      .element(bureau("Experian").getByRole("combobox", { name: "Model" }))
+      .toHaveValue("VantageScore 3.0");
+    const score = bureau("Experian").getByLabelText("Score", { exact: true });
+    await score.fill("900");
+    await button("Save 1 score").click();
+    await expect
+      .element(page.getByText("Write a whole number from 300 to 850."))
+      .toBeVisible();
+    expect(api.edits).toEqual([]);
+    await score.fill("668");
+    await button("Save 1 score").click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect
+      .element(page.getByText(/Up 13 points since Apr 10$/u))
+      .toBeVisible();
+    expect(api.edits).toMatchObject([
+      [
+        "credit.add",
+        {
+          scores: [
+            {
+              bureau: "experian",
+              model: "VantageScore 3.0",
+              score: 668,
+              source: "Example Site",
+            },
+          ],
+        },
+      ],
+    ]);
+  });
+
+  test("can be corrected and deleted", async () => {
+    await open("/accounts");
+    await page
+      .getByRole("link", { name: /^Equifax/u })
+      .first()
+      .click();
+    await dialog.getByLabelText("Score", { exact: true }).fill("721");
+    await button("Save").click();
+    await expect
+      .element(page.getByText(/Up 20 points since Feb 10$/u))
+      .toBeVisible();
+    await page
+      .getByRole("link", { name: /^Equifax/u })
+      .first()
+      .click();
+    await button("Delete this score").click();
+    await button("Yes, delete it").click();
+    await expect
+      .element(page.getByText(/First FICO 8 score here$/u))
+      .toBeVisible();
+  });
+});
+
+describe("trends", () => {
+  test("says which months are incomplete instead of drawing zeros", async () => {
+    await open("/trends?range=All");
+    await expect
+      .element(page.getByText(/^Before May 2028, only 2 of 5 accounts have/u))
+      .toBeVisible();
+    await expect
+      .element(
+        page.getByText("Only Jan to Mar of both years", { exact: false }),
+      )
+      .toBeVisible();
+    await page.getByText("Show as a table").nth(1).click();
+    await expect
+      .element(
+        page.getByRole("row", { name: "February 2028 Nothing recorded" }),
+      )
+      .toBeVisible();
+  });
+
+  test("keeps the range and category in the address", async () => {
+    const { history } = await open("/trends");
+    await page.getByRole("link", { name: /^6M/u }).click();
+    await page.getByRole("link", { name: /^Pets/u }).click();
+    await expect
+      .element(
+        page.getByRole("heading", { name: "Pets, $60 in a usual month" }),
+      )
+      .toBeVisible();
+    expect(history.location.search).toBe("?range=6M&category=Pets");
   });
 });
 

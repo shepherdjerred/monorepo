@@ -51,6 +51,8 @@ export type AccountMinAggregateOutputType = {
   balanceCents: bigint | null
   availableCents: bigint | null
   creditLimitCents: bigint | null
+  creditLimitSource: $Enums.CreditLimitSource | null
+  creditLimitAsOf: Date | null
   isAsset: boolean | null
   isHidden: boolean | null
   isArchived: boolean | null
@@ -76,6 +78,8 @@ export type AccountMaxAggregateOutputType = {
   balanceCents: bigint | null
   availableCents: bigint | null
   creditLimitCents: bigint | null
+  creditLimitSource: $Enums.CreditLimitSource | null
+  creditLimitAsOf: Date | null
   isAsset: boolean | null
   isHidden: boolean | null
   isArchived: boolean | null
@@ -101,6 +105,8 @@ export type AccountCountAggregateOutputType = {
   balanceCents: number
   availableCents: number
   creditLimitCents: number
+  creditLimitSource: number
+  creditLimitAsOf: number
   isAsset: number
   isHidden: number
   isArchived: number
@@ -141,6 +147,8 @@ export type AccountMinAggregateInputType = {
   balanceCents?: true
   availableCents?: true
   creditLimitCents?: true
+  creditLimitSource?: true
+  creditLimitAsOf?: true
   isAsset?: true
   isHidden?: true
   isArchived?: true
@@ -166,6 +174,8 @@ export type AccountMaxAggregateInputType = {
   balanceCents?: true
   availableCents?: true
   creditLimitCents?: true
+  creditLimitSource?: true
+  creditLimitAsOf?: true
   isAsset?: true
   isHidden?: true
   isArchived?: true
@@ -191,6 +201,8 @@ export type AccountCountAggregateInputType = {
   balanceCents?: true
   availableCents?: true
   creditLimitCents?: true
+  creditLimitSource?: true
+  creditLimitAsOf?: true
   isAsset?: true
   isHidden?: true
   isArchived?: true
@@ -304,6 +316,8 @@ export type AccountGroupByOutputType = {
   balanceCents: bigint
   availableCents: bigint | null
   creditLimitCents: bigint | null
+  creditLimitSource: $Enums.CreditLimitSource | null
+  creditLimitAsOf: Date | null
   isAsset: boolean
   isHidden: boolean
   isArchived: boolean
@@ -353,6 +367,8 @@ export type AccountWhereInput = {
   balanceCents?: Prisma.BigIntFilter<"Account"> | bigint | number
   availableCents?: Prisma.BigIntNullableFilter<"Account"> | bigint | number | null
   creditLimitCents?: Prisma.BigIntNullableFilter<"Account"> | bigint | number | null
+  creditLimitSource?: Prisma.EnumCreditLimitSourceNullableFilter<"Account"> | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
   isAsset?: Prisma.BoolFilter<"Account"> | boolean
   isHidden?: Prisma.BoolFilter<"Account"> | boolean
   isArchived?: Prisma.BoolFilter<"Account"> | boolean
@@ -385,6 +401,8 @@ export type AccountOrderByWithRelationInput = {
   balanceCents?: Prisma.SortOrder
   availableCents?: Prisma.SortOrderInput | Prisma.SortOrder
   creditLimitCents?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditLimitSource?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditLimitAsOf?: Prisma.SortOrderInput | Prisma.SortOrder
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
@@ -420,6 +438,8 @@ export type AccountWhereUniqueInput = Prisma.AtLeast<{
   balanceCents?: Prisma.BigIntFilter<"Account"> | bigint | number
   availableCents?: Prisma.BigIntNullableFilter<"Account"> | bigint | number | null
   creditLimitCents?: Prisma.BigIntNullableFilter<"Account"> | bigint | number | null
+  creditLimitSource?: Prisma.EnumCreditLimitSourceNullableFilter<"Account"> | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
   isAsset?: Prisma.BoolFilter<"Account"> | boolean
   isHidden?: Prisma.BoolFilter<"Account"> | boolean
   isArchived?: Prisma.BoolFilter<"Account"> | boolean
@@ -452,6 +472,8 @@ export type AccountOrderByWithAggregationInput = {
   balanceCents?: Prisma.SortOrder
   availableCents?: Prisma.SortOrderInput | Prisma.SortOrder
   creditLimitCents?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditLimitSource?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditLimitAsOf?: Prisma.SortOrderInput | Prisma.SortOrder
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
@@ -486,6 +508,8 @@ export type AccountScalarWhereWithAggregatesInput = {
   balanceCents?: Prisma.BigIntWithAggregatesFilter<"Account"> | bigint | number
   availableCents?: Prisma.BigIntNullableWithAggregatesFilter<"Account"> | bigint | number | null
   creditLimitCents?: Prisma.BigIntNullableWithAggregatesFilter<"Account"> | bigint | number | null
+  creditLimitSource?: Prisma.EnumCreditLimitSourceNullableWithAggregatesFilter<"Account"> | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.DateTimeNullableWithAggregatesFilter<"Account"> | Date | string | null
   isAsset?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
   isHidden?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
   isArchived?: Prisma.BoolWithAggregatesFilter<"Account"> | boolean
@@ -511,6 +535,8 @@ export type AccountCreateInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -543,6 +569,8 @@ export type AccountUncheckedCreateInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -573,6 +601,8 @@ export type AccountUpdateInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -605,6 +635,8 @@ export type AccountUncheckedUpdateInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -636,6 +668,8 @@ export type AccountCreateManyInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -661,6 +695,8 @@ export type AccountUpdateManyMutationInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -687,6 +723,8 @@ export type AccountUncheckedUpdateManyInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -723,6 +761,8 @@ export type AccountCountOrderByAggregateInput = {
   balanceCents?: Prisma.SortOrder
   availableCents?: Prisma.SortOrder
   creditLimitCents?: Prisma.SortOrder
+  creditLimitSource?: Prisma.SortOrder
+  creditLimitAsOf?: Prisma.SortOrder
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
@@ -755,6 +795,8 @@ export type AccountMaxOrderByAggregateInput = {
   balanceCents?: Prisma.SortOrder
   availableCents?: Prisma.SortOrder
   creditLimitCents?: Prisma.SortOrder
+  creditLimitSource?: Prisma.SortOrder
+  creditLimitAsOf?: Prisma.SortOrder
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
@@ -780,6 +822,8 @@ export type AccountMinOrderByAggregateInput = {
   balanceCents?: Prisma.SortOrder
   availableCents?: Prisma.SortOrder
   creditLimitCents?: Prisma.SortOrder
+  creditLimitSource?: Prisma.SortOrder
+  creditLimitAsOf?: Prisma.SortOrder
   isAsset?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isArchived?: Prisma.SortOrder
@@ -868,6 +912,10 @@ export type NullableBigIntFieldUpdateOperationsInput = {
   decrement?: bigint | number
   multiply?: bigint | number
   divide?: bigint | number
+}
+
+export type NullableEnumCreditLimitSourceFieldUpdateOperationsInput = {
+  set?: $Enums.CreditLimitSource | null
 }
 
 export type BoolFieldUpdateOperationsInput = {
@@ -962,6 +1010,8 @@ export type AccountCreateWithoutConnectionInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -992,6 +1042,8 @@ export type AccountUncheckedCreateWithoutConnectionInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1052,6 +1104,8 @@ export type AccountScalarWhereInput = {
   balanceCents?: Prisma.BigIntFilter<"Account"> | bigint | number
   availableCents?: Prisma.BigIntNullableFilter<"Account"> | bigint | number | null
   creditLimitCents?: Prisma.BigIntNullableFilter<"Account"> | bigint | number | null
+  creditLimitSource?: Prisma.EnumCreditLimitSourceNullableFilter<"Account"> | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.DateTimeNullableFilter<"Account"> | Date | string | null
   isAsset?: Prisma.BoolFilter<"Account"> | boolean
   isHidden?: Prisma.BoolFilter<"Account"> | boolean
   isArchived?: Prisma.BoolFilter<"Account"> | boolean
@@ -1077,6 +1131,8 @@ export type AccountCreateWithoutBalanceSnapshotsInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1108,6 +1164,8 @@ export type AccountUncheckedCreateWithoutBalanceSnapshotsInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1153,6 +1211,8 @@ export type AccountUpdateWithoutBalanceSnapshotsInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1184,6 +1244,8 @@ export type AccountUncheckedUpdateWithoutBalanceSnapshotsInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1213,6 +1275,8 @@ export type AccountCreateWithoutTransactionsInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1244,6 +1308,8 @@ export type AccountUncheckedCreateWithoutTransactionsInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1289,6 +1355,8 @@ export type AccountUpdateWithoutTransactionsInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1320,6 +1388,8 @@ export type AccountUncheckedUpdateWithoutTransactionsInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1349,6 +1419,8 @@ export type AccountCreateWithoutRecurringSeriesInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1380,6 +1452,8 @@ export type AccountUncheckedCreateWithoutRecurringSeriesInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1425,6 +1499,8 @@ export type AccountUpdateWithoutRecurringSeriesInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1456,6 +1532,8 @@ export type AccountUncheckedUpdateWithoutRecurringSeriesInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1485,6 +1563,8 @@ export type AccountCreateWithoutHoldingsInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1516,6 +1596,8 @@ export type AccountUncheckedCreateWithoutHoldingsInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1561,6 +1643,8 @@ export type AccountUpdateWithoutHoldingsInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1592,6 +1676,8 @@ export type AccountUncheckedUpdateWithoutHoldingsInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1621,6 +1707,8 @@ export type AccountCreateWithoutLoanProfileInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1652,6 +1740,8 @@ export type AccountUncheckedCreateWithoutLoanProfileInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1697,6 +1787,8 @@ export type AccountUpdateWithoutLoanProfileInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1728,6 +1820,8 @@ export type AccountUncheckedUpdateWithoutLoanProfileInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1757,6 +1851,8 @@ export type AccountCreateManyConnectionInput = {
   balanceCents?: bigint | number
   availableCents?: bigint | number | null
   creditLimitCents?: bigint | number | null
+  creditLimitSource?: $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Date | string | null
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1782,6 +1878,8 @@ export type AccountUpdateWithoutConnectionInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1812,6 +1910,8 @@ export type AccountUncheckedUpdateWithoutConnectionInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1842,6 +1942,8 @@ export type AccountUncheckedUpdateManyWithoutConnectionInput = {
   balanceCents?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   availableCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
   creditLimitCents?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  creditLimitSource?: Prisma.NullableEnumCreditLimitSourceFieldUpdateOperationsInput | $Enums.CreditLimitSource | null
+  creditLimitAsOf?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   isAsset?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isArchived?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1926,6 +2028,8 @@ export type AccountSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   balanceCents?: boolean
   availableCents?: boolean
   creditLimitCents?: boolean
+  creditLimitSource?: boolean
+  creditLimitAsOf?: boolean
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1959,6 +2063,8 @@ export type AccountSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   balanceCents?: boolean
   availableCents?: boolean
   creditLimitCents?: boolean
+  creditLimitSource?: boolean
+  creditLimitAsOf?: boolean
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -1986,6 +2092,8 @@ export type AccountSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   balanceCents?: boolean
   availableCents?: boolean
   creditLimitCents?: boolean
+  creditLimitSource?: boolean
+  creditLimitAsOf?: boolean
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -2013,6 +2121,8 @@ export type AccountSelectScalar = {
   balanceCents?: boolean
   availableCents?: boolean
   creditLimitCents?: boolean
+  creditLimitSource?: boolean
+  creditLimitAsOf?: boolean
   isAsset?: boolean
   isHidden?: boolean
   isArchived?: boolean
@@ -2026,7 +2136,7 @@ export type AccountSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "connectionId" | "name" | "officialName" | "institutionName" | "mask" | "type" | "subtype" | "currency" | "balanceCents" | "availableCents" | "creditLimitCents" | "isAsset" | "isHidden" | "isArchived" | "status" | "statusReason" | "externalId" | "externalRefs" | "lastActivityAt" | "lastSyncedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
+export type AccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "connectionId" | "name" | "officialName" | "institutionName" | "mask" | "type" | "subtype" | "currency" | "balanceCents" | "availableCents" | "creditLimitCents" | "creditLimitSource" | "creditLimitAsOf" | "isAsset" | "isHidden" | "isArchived" | "status" | "statusReason" | "externalId" | "externalRefs" | "lastActivityAt" | "lastSyncedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["account"]>
 export type AccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   connection?: boolean | Prisma.Account$connectionArgs<ExtArgs>
   balanceSnapshots?: boolean | Prisma.Account$balanceSnapshotsArgs<ExtArgs>
@@ -2066,6 +2176,11 @@ export type $AccountPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     balanceCents: bigint
     availableCents: bigint | null
     creditLimitCents: bigint | null
+    /**
+     * Who said what the limit is. Null while no limit is known.
+     */
+    creditLimitSource: $Enums.CreditLimitSource | null
+    creditLimitAsOf: Date | null
     isAsset: boolean
     isHidden: boolean
     /**
@@ -2524,6 +2639,8 @@ export interface AccountFieldRefs {
   readonly balanceCents: Prisma.FieldRef<"Account", 'BigInt'>
   readonly availableCents: Prisma.FieldRef<"Account", 'BigInt'>
   readonly creditLimitCents: Prisma.FieldRef<"Account", 'BigInt'>
+  readonly creditLimitSource: Prisma.FieldRef<"Account", 'CreditLimitSource'>
+  readonly creditLimitAsOf: Prisma.FieldRef<"Account", 'DateTime'>
   readonly isAsset: Prisma.FieldRef<"Account", 'Boolean'>
   readonly isHidden: Prisma.FieldRef<"Account", 'Boolean'>
   readonly isArchived: Prisma.FieldRef<"Account", 'Boolean'>

@@ -78,6 +78,22 @@ enum LoanType {
   personal
 }
 
+enum CreditLimitSource {
+  reported
+  manual
+}
+
+enum CreditBureau {
+  equifax
+  experian
+  transunion
+}
+
+enum CreditScoreOrigin {
+  manual
+  automatic
+}
+
 enum EquityGrantType {
   rsu
   iso
@@ -131,31 +147,34 @@ model ConnectorDriftEvent {
 }
 
 model Account {
-  id               String        @id @default(uuid())
-  connectionId     String?       @map("connection_id")
-  name             String
-  officialName     String?       @map("official_name")
-  institutionName  String?       @map("institution_name")
-  mask             String?
-  type             AccountType   @default(other)
-  subtype          String?
-  currency         String        @default("USD")
-  balanceCents     BigInt        @default(0) @map("balance_cents")
-  availableCents   BigInt?       @map("available_cents")
-  creditLimitCents BigInt?       @map("credit_limit_cents")
-  isAsset          Boolean       @default(true) @map("is_asset")
-  isHidden         Boolean       @default(false) @map("is_hidden")
+  id                String             @id @default(uuid())
+  connectionId      String?            @map("connection_id")
+  name              String
+  officialName      String?            @map("official_name")
+  institutionName   String?            @map("institution_name")
+  mask              String?
+  type              AccountType        @default(other)
+  subtype           String?
+  currency          String             @default("USD")
+  balanceCents      BigInt             @default(0) @map("balance_cents")
+  availableCents    BigInt?            @map("available_cents")
+  creditLimitCents  BigInt?            @map("credit_limit_cents")
+  /// Who said what the limit is. Null while no limit is known.
+  creditLimitSource CreditLimitSource? @map("credit_limit_source")
+  creditLimitAsOf   DateTime?          @map("credit_limit_as_of") @db.Date
+  isAsset           Boolean            @default(true) @map("is_asset")
+  isHidden          Boolean            @default(false) @map("is_hidden")
   /// Superseded by status; drop once no deployed version reads it.
-  isArchived       Boolean       @default(false) @map("is_archived")
+  isArchived        Boolean            @default(false) @map("is_archived")
   /// closed counts only in months it reported; excluded never counts.
-  status           AccountStatus @default(active)
-  statusReason     String?       @map("status_reason")
-  externalId       String?       @map("external_id")
-  externalRefs     Json          @default("{}") @map("external_refs")
-  lastActivityAt   DateTime?     @map("last_activity_at") @db.Timestamptz(6)
-  lastSyncedAt     DateTime?     @map("last_synced_at") @db.Timestamptz(6)
-  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  status            AccountStatus      @default(active)
+  statusReason      String?            @map("status_reason")
+  externalId        String?            @map("external_id")
+  externalRefs      Json               @default("{}") @map("external_refs")
+  lastActivityAt    DateTime?          @map("last_activity_at") @db.Timestamptz(6)
+  lastSyncedAt      DateTime?          @map("last_synced_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   connection       SyncConnection?   @relation(fields: [connectionId], references: [id], onDelete: SetNull)
   balanceSnapshots BalanceSnapshot[]
@@ -291,6 +310,8 @@ model Transaction {
   needsReview         Boolean   @default(false) @map("needs_review")
   reviewedAt          DateTime? @map("reviewed_at") @db.Timestamptz(6)
   reviewedBy          String?   @map("reviewed_by")
+  /// Set while a person says this looks wrong; nothing files it until then.
+  flaggedAt           DateTime? @map("flagged_at") @db.Timestamptz(6)
   dedupHash           String    @unique @map("dedup_hash")
   externalRefs        Json      @default("{}") @map("external_refs")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -596,6 +617,23 @@ model FinanceEmailRef {
   @@index([transactionId])
   @@index([kind])
   @@map("finance_email_refs")
+}
+
+/// One reading of one bureau's score. Scores of different models or bureaus are
+/// on different scales, so nothing compares them.
+model CreditScore {
+  id         String            @id @default(uuid())
+  bureau     CreditBureau
+  model      String
+  score      BigInt
+  asOfDate   DateTime          @map("as_of_date") @db.Date
+  sourceName String?           @map("source_name")
+  origin     CreditScoreOrigin @default(manual)
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([bureau, model, asOfDate])
+  @@map("credit_scores")
 }
 
 model AuditEvent {

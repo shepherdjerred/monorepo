@@ -1,5 +1,5 @@
 .review {
-  max-width: 1000px;
+  max-width: 1120px;
 }
 
 .matches {
@@ -19,7 +19,7 @@
 
 .review-row {
   display: grid;
-  grid-template-columns: 96px 1.35fr 92px 1fr;
+  grid-template-columns: 64px 1fr 92px 440px;
   align-items: center;
   gap: 8px 18px;
   padding: 12px 0;
@@ -51,10 +51,6 @@
   font-size: 0.875rem;
 }
 
-.review-who .review-guess {
-  display: none;
-}
-
 .review-amount {
   text-align: right;
   white-space: nowrap;
@@ -62,6 +58,7 @@
 
 .review-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -70,9 +67,93 @@
   display: none;
 }
 
+.review .segments {
+  width: fit-content;
+  margin-bottom: 20px;
+}
+
+.surprise,
+.odd-notice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.review-who .surprise,
+.surprise {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.review-who .surprise span {
+  color: inherit;
+}
+
+.surprise svg,
+.odd-notice svg {
+  flex: none;
+  color: var(--warn);
+  transform: translateY(2px);
+}
+
+.usual {
+  color: var(--soft);
+}
+
+.odd-notice {
+  margin-bottom: 16px;
+}
+
+.odd-notice a {
+  text-underline-offset: 3px;
+}
+
+.flagged {
+  margin-bottom: 28px;
+  padding: 16px 20px 4px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+
+.flagged li:last-child {
+  border-bottom: 0;
+}
+
+.recent {
+  border-top: 1px solid var(--line);
+}
+
+.recent-row {
+  display: grid;
+  grid-template-columns: 96px 1fr auto;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.recent-row:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.recent-done {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+@media (max-width: 1100px) {
+  .review-row {
+    grid-template-columns: 64px 1fr 92px 290px;
+  }
+}
+
 @media (max-width: 760px) {
   body:has(.dock) {
-    --dock: 180px;
+    --dock: 222px;
 
     padding-bottom: calc(var(--nav-height) + var(--dock));
   }
@@ -92,8 +173,19 @@
     display: none;
   }
 
-  .review-who .review-guess {
-    display: block;
+  .flagged {
+    padding: 14px 14px 2px;
+  }
+
+  .flagged .review-actions {
+    display: flex;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+
+  .recent-row {
+    grid-template-columns: 1fr auto;
   }
 
   .review-next {
@@ -107,6 +199,7 @@
     z-index: 15;
     inset: auto 0 var(--nav-height);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 12px var(--gutter) 14px;
     border-top: 1px solid var(--line);
@@ -114,16 +207,26 @@
     box-shadow: 0 -10px 24px rgb(42 24 56 / 0.1);
   }
 
-  .dock p {
+  .dock .surprise,
+  .dock .usual {
+    display: flex;
+    font-size: 0.875rem;
+  }
+
+  .dock-name {
     overflow: hidden;
-    font-size: 0.9375rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .dock-name {
+    display: block;
+    font-size: 0.9375rem;
+  }
+
   .dock-buttons {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1.5fr 1fr 1fr;
     gap: 8px;
   }
 

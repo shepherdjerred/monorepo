@@ -25,7 +25,11 @@ export type DetailSearch = {
   readonly figure?: Figure | undefined;
   /** One category of the `spending` figure. */
   readonly group?: string | undefined;
+  /** A credit score's id, or `NEW_SCORE` to add some. */
+  readonly score?: string | undefined;
 };
+
+export const NEW_SCORE = "new";
 
 export const NO_DETAIL: DetailSearch = {
   tx: undefined,
@@ -33,6 +37,7 @@ export const NO_DETAIL: DetailSearch = {
   pick: undefined,
   figure: undefined,
   group: undefined,
+  score: undefined,
 };
 
 export const SHOW_OPTIONS = ["all", "review", "splits", "hidden"] as const;
@@ -59,6 +64,7 @@ export function readDetail(search: Search): DetailSearch {
     pick: readText(search["pick"]),
     figure: FIGURES.find((figure) => figure === search["figure"]),
     group: readText(search["group"]),
+    score: readText(search["score"]),
   };
 }
 
@@ -73,5 +79,30 @@ export function readTransactionSearch(search: Search): TransactionSearch {
         ? month
         : undefined,
     show: SHOW_OPTIONS.find((option) => option === search["show"]),
+  };
+}
+
+export type ReviewSearch = {
+  /** Everything that arrived, however it was filed. */
+  readonly view?: "new" | undefined;
+};
+
+export function readReviewSearch(search: Search): ReviewSearch {
+  return { view: search["view"] === "new" ? "new" : undefined };
+}
+
+export const RANGES = ["6M", "1Y", "3Y", "All"] as const;
+export type Range = (typeof RANGES)[number];
+
+export type TrendsSearch = {
+  readonly range?: Range | undefined;
+  /** The spending category drawn as a chart. */
+  readonly category?: string | undefined;
+};
+
+export function readTrendsSearch(search: Search): TrendsSearch {
+  return {
+    range: RANGES.find((range) => range === search["range"]),
+    category: readText(search["category"]),
   };
 }

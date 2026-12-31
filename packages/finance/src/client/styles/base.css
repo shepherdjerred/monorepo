@@ -233,6 +233,11 @@ th:first-child {
   text-align: left;
 }
 
+th + th,
+td {
+  padding-left: 12px;
+}
+
 thead th {
   color: var(--soft);
 }

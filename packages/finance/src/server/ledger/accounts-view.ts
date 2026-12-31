@@ -22,6 +22,12 @@ import {
   type ClosingSnapshot,
   loadBalanceHistory,
 } from "./balances.ts";
+import {
+  type CardTotals,
+  type CardView,
+  toCardTotals,
+  toCardView,
+} from "./card-limits.ts";
 import { ledgerDay } from "./date.ts";
 import { ESTIMATED_SOURCE } from "./estimates.ts";
 import { LIVE_BALANCE_DAYS, NEW_ACCOUNT_REASON } from "./source-health.ts";
@@ -48,9 +54,9 @@ const GROUP_OF: Readonly<Record<PrismaAccountType, AccountGroupId>> = {
 };
 const GROUP_ORDER: readonly AccountGroupId[] = [
   "cash",
+  "cards",
   "investments",
   "property",
-  "cards",
   "loans",
   "other",
 ];
@@ -82,6 +88,8 @@ export type AccountView = {
   readonly asOf: string | null;
   /** The connection should have refreshed it by now, or cannot. */
   readonly isOld: boolean;
+  /** Null for anything but a credit card. */
+  readonly card: CardView | null;
 };
 
 export type UncountedAccount = {
@@ -105,6 +113,8 @@ export type AccountsOverview = {
     readonly total: number;
     readonly accounts: readonly AccountView[];
   }[];
+  /** Null without a card. */
+  readonly cards: CardTotals | null;
   readonly uncounted: readonly UncountedAccount[];
 };
 
@@ -154,6 +164,7 @@ function toView(
   latest: ClosingSnapshot | undefined,
   now: Date,
 ): AccountView {
+  const described = describeBalance(row, latest, now);
   return {
     id: row.id,
     name: row.name,
@@ -161,7 +172,11 @@ function toView(
     mask: row.mask,
     group: GROUP_OF[row.type],
     balance: centsToDollars(signedBalanceCents(row, row.balanceCents)),
-    ...describeBalance(row, latest, now),
+    ...described,
+    card:
+      row.type === "credit_card"
+        ? toCardView(row, described.origin === "synced")
+        : null,
   };
 }
 
@@ -206,6 +221,7 @@ export function createAccountReports(
       const point = netWorthPoint(current);
       const latest = latestSnapshots(history);
       const active = history.accounts.filter((row) => row.status === "active");
+      const cards = active.filter((row) => row.type === "credit_card");
       return {
         today: formatFullDate(today),
         netWorth: centsToDollars(point.netWorthCents),
@@ -227,6 +243,7 @@ export function createAccountReports(
             },
           ];
         }),
+        cards: cards.length === 0 ? null : toCardTotals(cards),
         uncounted: history.accounts.flatMap((row) => toUncounted(row)),
       };
     },

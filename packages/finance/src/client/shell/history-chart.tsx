@@ -1,24 +1,37 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
-import type { HistoryPoint } from "./line-chart.tsx";
+import type { ChartProps } from "./line-chart.tsx";
 
-/** One amount a month. The drawing code loads only when a chart is shown. */
-export function HistoryChart(props: {
-  readonly points: readonly HistoryPoint[];
-  readonly label: string;
-  readonly today: string;
-}) {
+/** Amounts month by month. The drawing code loads only when one is shown. */
+export function HistoryChart(props: ChartProps) {
   const chart = useQuery({
     queryKey: ["code", "line-chart"],
     queryFn: () => import("./line-chart.tsx"),
     staleTime: Infinity,
   });
+  const named = props.lines.filter((line) => line.shortName !== undefined);
   return (
-    <div className="chart-space">
-      <LoadingBlock values={{ code: Loaded.fromQuery(chart) }}>
-        {({ code }) => <code.LineChart {...props} />}
-      </LoadingBlock>
-    </div>
+    <>
+      {named.length === 0 ? null : (
+        <ul className="chart-key">
+          {named.map((line) => (
+            <li key={line.name}>
+              <i
+                style={{
+                  borderTop: `2px ${line.isDashed === true ? "dashed" : "solid"} var(${line.color})`,
+                }}
+              />
+              {line.name}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="chart-space">
+        <LoadingBlock values={{ code: Loaded.fromQuery(chart) }}>
+          {({ code }) => <code.LineChart {...props} />}
+        </LoadingBlock>
+      </div>
+    </>
   );
 }
