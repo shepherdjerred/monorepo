@@ -1,0 +1,135 @@
+import { beforeEach, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
+import {
+  openSite,
+  type SiteAnswers,
+} from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
+import type {
+  DirectoryEntry,
+  PlayerDirectorySummary,
+} from "@shepherdjerred/storm-stats/shared/next/players-directory.ts";
+
+const NOW = "2026-12-20T20:00:00.000Z";
+const id = (n: number) =>
+  `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+function entry(n: number, name: string): DirectoryEntry {
+  return {
+    uuid: id(n),
+    name,
+    skinHash: null,
+    nickname: null,
+    platform: "java",
+    online: n === 1,
+    activeMs: (40 - n) * 3_600_000,
+    connectedMs: (41 - n) * 3_600_000,
+    sessions: 12,
+    firstSeenAt: "2026-12-01T20:00:00.000Z",
+    lastSeenAt: "2026-12-18T20:00:00.000Z",
+    activity: null,
+    home: n === 1 ? { kind: "town", name: "Sample Town" } : null,
+    powerLevel: 1200,
+    crystals: 300,
+    rwfWins: 2,
+    questPoints: 10,
+    unlocks: 44,
+    blocksMined: 5000,
+    pvpKills: 1,
+    pvpDeaths: 2,
+  };
+}
+
+const summary: PlayerDirectorySummary = {
+  generatedAt: NOW,
+  players: 60,
+  newThisWeek: 4,
+  playedLastDay: 9,
+  peakOnline: 7,
+  maxPlayers: 20,
+  online: [
+    {
+      uuid: id(1),
+      name: "Aspen_Sample",
+      skinHash: null,
+      world: "frontier",
+      afk: true,
+      sessionStartedAt: "2026-12-20T19:00:00.000Z",
+    },
+  ],
+  newest: [
+    {
+      uuid: id(2),
+      name: "Birch_Sample",
+      skinHash: null,
+      firstSeenAt: "2026-12-19T20:00:00.000Z",
+    },
+  ],
+};
+
+function directory(items: DirectoryEntry[], total = items.length, at = 1) {
+  return {
+    body: { generatedAt: NOW, items, total, page: at, pageSize: 25 },
+  };
+}
+
+const everyone = [entry(1, "Aspen_Sample"), entry(2, "Birch_Sample")];
+const answers: SiteAnswers = {
+  "/api/v1/player-directory/summary": { body: summary },
+  "/api/v1/player-directory": directory(everyone, 60),
+  "/api/v1/player-directory?page=2": directory(everyone, 60, 2),
+  "/api/v1/player-directory?sort=crystals": directory(everyone, 60),
+  "/api/v1/player-directory?q=zed": directory([]),
+  "/api/v1/player-directory?sort=sessions": directory(everyone),
+};
+
+const table = () => page.getByRole("table", { name: "Players" });
+const headers = () =>
+  [...document.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+});
+
+test.each(["light", "dark"] as const)(
+  "the list and its panels pass axe in %s",
+  async (mode) => {
+    await openSite("/players", { mode, answers });
+    await expect.element(table()).toBeVisible();
+    await expect.element(page.getByText("players since Nov 25")).toBeVisible();
+    await expect
+      .element(page.getByRole("heading", { name: "Online now · 1 of 20" }))
+      .toBeVisible();
+    await expectAccessible();
+  },
+);
+
+test("sorting, paging and searching are kept in the address", async () => {
+  const router = await openSite("/players", { answers });
+  await userEvent.click(page.getByRole("button", { name: "Crystals" }));
+  await expect
+    .poll(() => router.state.location.href)
+    .toBe("/players?sort=crystals");
+  await userEvent.selectOptions(page.getByLabelText("Sort by"), "Hours played");
+  await userEvent.click(page.getByRole("link", { name: "Page 2" }));
+  await expect.poll(() => router.state.location.href).toBe("/players?page=2");
+  await userEvent.fill(page.getByLabelText("Name"), "zed");
+  await expect.poll(() => router.state.location.href).toBe("/players?q=zed");
+  await expect.element(page.getByText("No players match.")).toBeVisible();
+});
+
+test("the header's search link lands in the search box", async () => {
+  location.hash = "players-search-q";
+  await openSite("/players#players-search-q", { answers });
+  await expect.element(page.getByLabelText("Name")).toHaveFocus();
+  location.hash = "";
+});
+
+test("a phone shows the sorted column and still fits", async () => {
+  await page.viewport(390, 800);
+  await openSite("/players?sort=sessions", { answers });
+  await expect.element(table()).toBeVisible();
+  expect(headers()).toEqual(["Player", "Visits", "Last seen"]);
+  expect(document.documentElement.scrollWidth).toBe(390);
+  await expectAccessible();
+});

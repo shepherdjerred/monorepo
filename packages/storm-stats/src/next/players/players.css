@@ -1,1 +1,136 @@
-/* The players pages only. Shared styles are in next/styles/. */
+/* The list with its side panels, which follow it below 900px. */
+.playersLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--storm-sidebar-width);
+  grid-template-rows: auto 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.playersHead,
+.playersMain,
+.playersSide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.playersSide {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+@media (max-width: 900px) {
+  .playersLayout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .playersSide {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+.playersFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  margin-block-end: 12px;
+}
+
+.playersField {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.playersField input {
+  box-sizing: border-box;
+  inline-size: 180px;
+  min-block-size: 36px;
+  padding: 7px 9px;
+  color: var(--storm-input-text-color);
+  font:
+    13px "Trebuchet MS",
+    Helvetica,
+    Arial,
+    sans-serif;
+  background: var(--storm-input-bg-color);
+  border: 1px solid var(--storm-input-border-color);
+  border-radius: 4px;
+}
+
+.playersOnline::after {
+  display: inline-block;
+  inline-size: 7px;
+  block-size: 7px;
+  margin-inline-start: 5px;
+  content: "";
+  background: var(--storm-accent);
+  border-radius: 50%;
+}
+
+.playersFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  justify-content: space-between;
+  margin-block-start: 12px;
+}
+
+.playersPages ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playersPages a {
+  text-decoration: none;
+}
+
+.playersPages a[aria-current] {
+  background: var(--storm-selected-item-bg-color);
+  border-color: var(--storm-accent);
+}
+
+.playersList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playersList li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 6px;
+  font-size: 12px;
+}
+
+.playersList li + li {
+  border-block-start: 1px solid var(--storm-border-color);
+}
+
+.playersName {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Under the name, clear of the head. */
+.playersWhere {
+  padding-inline-start: 30px;
+}
+
+.playersNetwork {
+  white-space: nowrap;
+}
