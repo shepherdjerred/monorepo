@@ -11,3 +11,8 @@ tasks.test {
       .withPropertyName("shippedConfig")
       .withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+tasks.register<JavaExec>("reconcileSupportLinks") {
+  classpath = sourceSets.main.get().runtimeClasspath
+  mainClass.set("com.shepherdjerred.thestorm.tickets.adapter.db.SupportTicketReconcile")
+}

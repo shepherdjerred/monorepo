@@ -59,6 +59,14 @@ final class SupportTicketClientTest {
   private record Server(
       HttpServer server, SupportTicketClient client, ConcurrentLinkedQueue<Request> requests)
       implements AutoCloseable {
+    SupportTicketResetClient resetClient() {
+      return new SupportTicketResetClient(
+          origin(server),
+          "fixture-tsmc-erase-credential",
+          SupportTicketClient.Environment.BETA,
+          new TicketConfig(15, "survival"));
+    }
+
     @Override
     public void close() {
       try {
@@ -182,6 +190,60 @@ final class SupportTicketClientTest {
     }
   }
 
+  @Test
+  void resetsOneScopedPlayerWithTheSeparateCredential() throws Exception {
+    var receipt =
+        Reply.ok(
+            data(
+                """
+                {"erasedCases":2,"clearedClaims":1,"erasedComments":3,"updatedEvidence":4}
+                """));
+    var replay =
+        Reply.ok(
+            data(
+                """
+                {"erasedCases":0,"clearedClaims":0,"erasedComments":0,"updatedEvidence":0}
+                """));
+    try (var fixture = server(receipt, replay);
+        var reset = fixture.resetClient()) {
+      reset.reset(PLAYER).get(10, SECONDS);
+      reset.reset(PLAYER).get(10, SECONDS);
+
+      var requests = List.copyOf(fixture.requests());
+      assertThat(requests).hasSize(2);
+      var sent = requests.getFirst();
+      assertThat(requests.getLast()).isEqualTo(sent);
+      assertThat(sent.method()).isEqualTo("POST");
+      assertThat(sent.path()).isEqualTo("/trpc/adapters.tsmcErase");
+      assertThat(sent.auth()).isEqualTo("Bearer fixture-tsmc-erase-credential");
+      assertThat(sent.input().size()).isEqualTo(3);
+      assertThat(sent.input().path("environment").asString()).isEqualTo("beta");
+      assertThat(sent.input().path("server").asString()).isEqualTo("survival");
+      assertThat(sent.input().path("playerId").asString()).isEqualTo(PLAYER.toString());
+    }
+  }
+
+  @Test
+  void failsResetClosedWithoutDisclosingTheReceiversResponse() throws Exception {
+    var denied = new Reply(403, "{\"error\":{\"message\":\"fixture private body\"}}");
+    var malformed =
+        Reply.ok(
+            data(
+                """
+                {"erasedCases":0,"clearedClaims":0,"erasedComments":-1,"updatedEvidence":0}
+                """));
+    try (var fixture = server(denied, malformed);
+        var reset = fixture.resetClient()) {
+      assertThatThrownBy(() -> reset.reset(PLAYER).get(10, SECONDS))
+          .isInstanceOf(ExecutionException.class)
+          .hasRootCauseMessage("Support request failed with HTTP 403");
+      assertThatThrownBy(() -> reset.reset(PLAYER).get(10, SECONDS))
+          .isInstanceOf(ExecutionException.class)
+          .hasRootCauseMessage("Invalid Support erasure receipt");
+      assertThat(fixture.requests()).hasSize(2);
+    }
+  }
+
   private static String data(String content) {
     return "{\"result\":{\"data\":" + content + "}}";
   }
@@ -192,15 +254,18 @@ final class SupportTicketClientTest {
     var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
     server.createContext("/trpc/", exchange -> respond(exchange, requests, script.remove()));
     server.start();
-    var origin = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
     return new Server(
         server,
         new SupportTicketClient(
-            origin,
+            origin(server),
             "fixture-tsmc-credential",
             SupportTicketClient.Environment.BETA,
             new TicketConfig(15, "survival")),
         requests);
+  }
+
+  private static URI origin(HttpServer server) {
+    return URI.create("http://127.0.0.1:" + server.getAddress().getPort());
   }
 
   private static void respond(

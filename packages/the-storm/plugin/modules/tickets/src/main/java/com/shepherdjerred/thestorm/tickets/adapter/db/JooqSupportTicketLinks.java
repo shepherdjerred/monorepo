@@ -2,14 +2,17 @@ package com.shepherdjerred.thestorm.tickets.adapter.db;
 
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET;
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_SUPPORT_LINK;
+import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseThread;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.Condition;
+import org.jooq.DSLContext;
 
 /** Stores only the local record identity and the assigned Support case ID. */
 public final class JooqSupportTicketLinks implements SupportTicketLinks {
@@ -43,23 +46,67 @@ public final class JooqSupportTicketLinks implements SupportTicketLinks {
       if (!original) {
         throw new IllegalStateException("Legacy ticket changed before the Support link was saved");
       }
-      dsl.insertInto(TICKET_SUPPORT_LINK)
-          .set(TICKET_SUPPORT_LINK.SERVER, ticket.server())
-          .set(TICKET_SUPPORT_LINK.LEGACY_ID, ticket.number())
-          .set(TICKET_SUPPORT_LINK.LEGACY_CREATED_MS, ticket.createdMillis())
-          .set(TICKET_SUPPORT_LINK.CASE_ID, remote.value())
-          .onConflict(
-              TICKET_SUPPORT_LINK.SERVER,
-              TICKET_SUPPORT_LINK.LEGACY_ID,
-              TICKET_SUPPORT_LINK.LEGACY_CREATED_MS)
-          .doNothing()
-          .execute();
-      var stored = dsl.selectFrom(TICKET_SUPPORT_LINK).where(matches(ticket)).fetchSingle();
-      if (!stored.getCaseId().equals(remote.value())) {
-        throw new IllegalStateException("Legacy ticket already has a different Support case");
-      }
-      return new CaseThread(remote, ticket.submissionId());
+      return store(dsl, ticket, remote);
     });
+  }
+
+  @Override
+  public CompletableFuture<Reconciliation> preview(Reconciliation staged) {
+    return database.read(dsl ->
+        dsl.transactionResult(configuration -> {
+          checkReconciliation(configuration.dsl(), staged);
+          return staged;
+        }));
+  }
+
+  @Override
+  public CompletableFuture<List<CaseThread>> reconcile(Reconciliation reviewed) {
+    return database.write(dsl -> {
+      checkReconciliation(dsl, reviewed);
+      return reviewed.links().stream()
+          .map(link -> store(dsl, link.ticket(), link.caseId()))
+          .toList();
+    });
+  }
+
+  static void checkReconciliation(DSLContext dsl, Reconciliation staged) {
+    var originals =
+        dsl.select(TICKET.ID, TICKET.CREATED_MS)
+            .from(TICKET)
+            .where(TICKET.SERVER.eq(staged.server()))
+            .fetchSet(row -> new LegacyTicket(staged.server(), row.value1(), row.value2()));
+    var expected = staged.links().stream().map(StagedLink::ticket).collect(toUnmodifiableSet());
+    if (!originals.equals(expected)) {
+      throw new IllegalStateException(
+          "Staged Support links do not match the server's current tickets");
+    }
+    for (var link : staged.links()) {
+      var alias = matches(link.ticket());
+      var remote = TICKET_SUPPORT_LINK.CASE_ID.eq(link.caseId().value());
+      if (dsl.fetchExists(
+          TICKET_SUPPORT_LINK, alias.and(remote.not()).or(remote.and(alias.not())))) {
+        throw new IllegalStateException("A staged Support link conflicts with an existing link");
+      }
+    }
+  }
+
+  private static CaseThread store(DSLContext dsl, LegacyTicket ticket, CaseId remote) {
+    dsl.insertInto(TICKET_SUPPORT_LINK)
+        .set(TICKET_SUPPORT_LINK.SERVER, ticket.server())
+        .set(TICKET_SUPPORT_LINK.LEGACY_ID, ticket.number())
+        .set(TICKET_SUPPORT_LINK.LEGACY_CREATED_MS, ticket.createdMillis())
+        .set(TICKET_SUPPORT_LINK.CASE_ID, remote.value())
+        .onConflict(
+            TICKET_SUPPORT_LINK.SERVER,
+            TICKET_SUPPORT_LINK.LEGACY_ID,
+            TICKET_SUPPORT_LINK.LEGACY_CREATED_MS)
+        .doNothing()
+        .execute();
+    var stored = dsl.selectFrom(TICKET_SUPPORT_LINK).where(matches(ticket)).fetchSingle();
+    if (!stored.getCaseId().equals(remote.value())) {
+      throw new IllegalStateException("Legacy ticket already has a different Support case");
+    }
+    return new CaseThread(remote, ticket.submissionId());
   }
 
   private static Condition matches(LegacyTicket ticket) {

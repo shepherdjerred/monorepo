@@ -113,10 +113,11 @@ public final class JooqTicketStore implements TicketStore {
   public CompletableFuture<TicketComment> addComment(
       long ticketId, CommentDraft draft, Instant at) {
     return database.write(dsl -> {
+      var ownedId = requireTicket(dsl, ticketId);
       var id = nextId(dsl, "comment");
       dsl.insertInto(TICKET_COMMENT)
           .set(TICKET_COMMENT.ID, id)
-          .set(TICKET_COMMENT.TICKET_ID, Math.toIntExact(ticketId))
+          .set(TICKET_COMMENT.TICKET_ID, ownedId)
           .set(TICKET_COMMENT.AUTHOR, draft.author().toString())
           .set(TICKET_COMMENT.STAFF_ONLY, draft.staffOnly() ? 1 : 0)
           .set(TICKET_COMMENT.BODY, draft.body())
@@ -131,6 +132,9 @@ public final class JooqTicketStore implements TicketStore {
     return database.read(dsl ->
         dsl.selectFrom(TICKET_COMMENT)
             .where(TICKET_COMMENT.TICKET_ID.eq((int) ticketId))
+            .and(
+                TICKET_COMMENT.TICKET_ID.in(
+                    dsl.select(TICKET.ID).from(TICKET).where(TICKET.SERVER.eq(server))))
             .orderBy(TICKET_COMMENT.ID)
             .fetch(JooqTicketStore::toComment));
   }
@@ -139,7 +143,7 @@ public final class JooqTicketStore implements TicketStore {
   public CompletableFuture<Void> saveTriage(long ticketId, Triage triage) {
     return database
         .write(dsl -> {
-          var id = Math.toIntExact(ticketId);
+          var id = requireTicket(dsl, ticketId);
           dsl.deleteFrom(TICKET_TRIAGE_DUPLICATE)
               .where(TICKET_TRIAGE_DUPLICATE.TICKET_ID.eq(id))
               .execute();
@@ -160,6 +164,15 @@ public final class JooqTicketStore implements TicketStore {
           return true;
         })
         .thenAccept(done -> {});
+  }
+
+  private int requireTicket(DSLContext dsl, long ticketId) {
+    var id = Math.toIntExact(ticketId);
+    if (!dsl.fetchExists(
+        dsl.selectFrom(TICKET).where(TICKET.ID.eq(id), TICKET.SERVER.eq(server)))) {
+      throw new IllegalStateException("Ticket does not belong to this server");
+    }
+    return id;
   }
 
   private static int nextId(DSLContext dsl, String kind) {
