@@ -26,6 +26,8 @@ export type ReportCheckStatus = z.infer<typeof ReportCheckStatusSchema>;
 export const ReportEvidenceStatusSchema = z.enum(["success", "failure"]);
 export type ReportEvidenceStatus = z.infer<typeof ReportEvidenceStatusSchema>;
 
+export const REPORT_EVIDENCE_EXCERPT_LIMIT = 2000;
+
 export const ReportEvidenceReceiptV1Schema = z.object({
   id: z.string().min(1),
   source: z.string().min(1),
@@ -40,7 +42,7 @@ export const ReportEvidenceReceiptV1Schema = z.object({
   command: z.string().min(1).optional(),
   url: HttpUrlSchema.optional(),
   exitCode: z.number().int().optional(),
-  excerpt: z.string().min(1).max(2000).optional(),
+  excerpt: z.string().min(1).max(REPORT_EVIDENCE_EXCERPT_LIMIT).optional(),
   contentSha256: z
     .string()
     .regex(/^[a-f0-9]{64}$/u)
