@@ -13,7 +13,7 @@ import {
 import { generateText } from "ai";
 import { z } from "zod";
 import { RESEARCH_SYSTEM_PROMPT } from "./prompt.ts";
-import type { LlmCategorizerLimits, RunSpend } from "./run-limits.ts";
+import type { RunSpend } from "./run-limits.ts";
 
 /**
  * The `finance` key in `packages/llm-policy` allows exactly these models, so
@@ -51,7 +51,8 @@ export type AnswerRequest = {
 export function createModelCalls(
   runtime: LlmRuntime,
   spend: RunSpend,
-  limits: LlmCategorizerLimits,
+  /** When to give up on a call that starts now. */
+  deadline: () => AbortSignal,
 ): ModelCalls {
   async function answer(
     request: AnswerRequest,
@@ -75,7 +76,7 @@ export function createModelCalls(
         system: request.system,
         prompt: request.prompt,
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        abortSignal: AbortSignal.timeout(limits.callTimeoutMs),
+        abortSignal: deadline(),
       });
       spend.record({
         costUsd: result.usage.catalogCostUsd,
@@ -116,7 +117,7 @@ export function createModelCalls(
           web_search: webSearchTool(runtime, RESEARCH_MODEL, MAX_WEB_SEARCHES),
         },
         maxOutputTokens: MAX_OUTPUT_TOKENS,
-        abortSignal: AbortSignal.timeout(limits.callTimeoutMs),
+        abortSignal: deadline(),
         ...runtime.callOptions({
           workload: "finance.categorize.research",
           model: RESEARCH_MODEL,

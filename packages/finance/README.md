@@ -237,16 +237,26 @@ The daily Temporal run calls `POST /internal/enrichment/daily` until nothing is
 left. Each call (`src/server/grooming`) reads the whole review queue, decides
 what it can, asks the model about at most 25 rows and saves.
 
+Only one of these runs at a time, held by a PostgreSQL advisory lock; another
+call returns at once with `alreadyRunning`. A batch sends nothing new to the model
+after 2 minutes and ends its calls after 3.5, because the worker waits 290
+seconds for an answer.
+
 1. Rules, then what a person filed for the same merchant before. Finance's own
    approvals never count as history.
-2. Receipts and statements found in email. They add a note and items.
+2. Receipts and statements found in email. They add a note and items. An email
+   counts only when its one sender address is at the vendor's own domain, and
+   Mailbox leaves out mail that failed DMARC. A receipt explains one transaction:
+   once that row leaves the queue, no other row may use it.
 3. The model, for everything else.
 
 - A decision is filed without review at 0.90 confidence or more. Below that the
   best guess and its reason stay in `externalRefs.grooming`. The row's category,
   name and items do not change, so a guess moves no figure.
+- A row the model failed on rests for 12 hours, and later goes behind the rows
+  that never failed, so a few bad rows cannot hold up the queue.
 - A change between income, spending, debt payments, investments and transfers is
-  only ever a suggestion. The items of a receipt follow the same rule. Only a
+  only ever a suggestion, also when one of your rules asks for it. The items of a receipt follow the same rule. Only a
   lender's statement may split a payment into debt and interest.
 - The model is not asked again about a row until its receipt, notes, the hints
   or the category list change.
@@ -308,9 +318,12 @@ Rules and merchant history come first. `createLlmCategorizerRun`
 - One cheap call sorts each transaction. An unsure or large result, or an
   untyped transaction that would become a transfer or income, gets a second
   call on a stronger model. An unsure one also gets a web search first, which
-  sees only the merchant and its bank description.
+  sees only the merchant and its bank description, without card or account
+  digits. Transfers, checks, pay and payments to people are never searched.
 - A failed call gives no category. `summary()` lists each failure and its kind.
 - The run stops at the limits in `llmCategorizerLimits` (`src/config.ts`), when
-  a gateway budget is spent, or after three failures in a row.
+  a gateway budget is spent, or after three gateway failures in a row. The daily
+  run tells each batch what the earlier ones used, so the call and cost limits
+  hold for the whole run.
 - The pipeline, not the model, blocks changes between income, expense and
   transfer, and decides what to approve.

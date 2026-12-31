@@ -453,3 +453,40 @@ describe("Monarch CSV import endpoint", () => {
     expect(badRes.status).toBe(400);
   });
 });
+
+describe("POST /internal/enrichment/daily", () => {
+  test("starts the model with what the run already used", async () => {
+    const seen: unknown[] = [];
+    const { handle } = createHandler({
+      internalToken: "tok",
+      store: new PrismaFinanceStore(createFakeFinancePrisma().prisma),
+      startModelRun: (_register, spent) => {
+        seen.push(spent);
+        return Promise.resolve({
+          categorize: () => Promise.resolve(null),
+          summary: () => ({
+            calls: 0,
+            costUsd: 0,
+            stopped: false,
+            failures: [],
+            notStarted: [],
+          }),
+        });
+      },
+    });
+    const post = (body: object) =>
+      handle(
+        new Request("http://localhost/internal/enrichment/daily", {
+          method: "POST",
+          headers: { authorization: "Bearer tok" },
+          body: JSON.stringify(body),
+        }),
+      );
+    const spent = { calls: 12, costUsd: 0.5 };
+    const first = await post({ spent });
+    expect(first.status).toBe(200);
+    const refused = await post({ spent: { calls: -1, costUsd: 0 } });
+    expect(refused.status).toBe(400);
+    expect(seen).toEqual([spent]);
+  });
+});

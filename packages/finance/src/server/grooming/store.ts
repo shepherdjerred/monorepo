@@ -30,7 +30,9 @@ import {
   AUTO_REVIEWER,
   applyProposals,
   EVIDENCE_KEY,
+  FAILED_AT_KEY,
   readGroomingRecord,
+  rememberFailures,
 } from "./apply.ts";
 import type { GroomingInput, GroomingStore } from "./types.ts";
 
@@ -39,6 +41,14 @@ const NOT_CATEGORIES = new Set([UNCATEGORIZED, "other"]);
 
 /** Receipts arrive around the purchase; statements within a month or two. */
 const EMAIL_WINDOW_DAYS = 200;
+
+/** Shorter than the day between two runs, longer than any one run. */
+const FAILURE_REST_MS = 12 * 3_600_000;
+
+/** Longer than a batch can take, so the lock outlives the work it guards. */
+const LOCK_TIMEOUT_MS = 10 * 60_000;
+
+const LockSchema = z.tuple([z.object({ locked: z.boolean() })]);
 
 const MatchFieldSchema: z.ZodType<RuleMatchField> = z.enum([
   "merchant",
@@ -211,6 +221,13 @@ async function readInput(
     const asked = readGroomingRecord(row.externalRefs)?.fingerprint;
     if (asked !== undefined && asked !== null) answered.set(row.id, asked);
   }
+  const failedAt = new Map(
+    open.map((row) => [
+      row.id,
+      readStringField(asJsonRecord(row.externalRefs), FAILED_AT_KEY, ""),
+    ]),
+  );
+  const restingSince = new Date(now.getTime() - FAILURE_REST_MS).toISOString();
   const openIds = new Set(open.map((row) => row.id));
   const claimedEvidence = new Set(
     [...queue, ...reviewed]
@@ -223,9 +240,16 @@ async function readInput(
   return {
     transactions: open
       .map((row) => toQueueRow(row))
-      .toSorted((a, b) => a.merchant.localeCompare(b.merchant)),
+      .toSorted(
+        (a, b) =>
+          (failedAt.get(a.id) ?? "").localeCompare(failedAt.get(b.id) ?? "") ||
+          a.merchant.localeCompare(b.merchant),
+      ),
     versions: new Map(open.map((row) => [row.id, row.updatedAt])),
     answered,
+    resting: new Set(
+      [...failedAt].filter(([, at]) => at > restingSince).map(([id]) => id),
+    ),
     history: toHistory(reviewed),
     categories: uniqueCategories(
       categories
@@ -240,6 +264,31 @@ async function readInput(
   };
 }
 
+/**
+ * One groomer at a time, in any process. The lock belongs to a transaction that
+ * does nothing else, so PostgreSQL drops it if the process dies.
+ */
+function exclusively<T>(
+  prisma: FinancePrismaClient,
+  work: () => Promise<T>,
+): Promise<T | null> {
+  return prisma.$transaction(
+    async (tx) => {
+      // The in-memory database has one groomer.
+      if (tx.$queryRaw !== undefined) {
+        const [{ locked }] = LockSchema.parse(
+          await tx.$queryRaw`
+            SELECT pg_try_advisory_xact_lock(hashtext('finance-grooming')) AS "locked"
+          `,
+        );
+        if (!locked) return null;
+      }
+      return work();
+    },
+    { timeout: LOCK_TIMEOUT_MS },
+  );
+}
+
 export function createGroomingStore(
   prisma: FinancePrismaClient,
   clock: () => Date,
@@ -249,6 +298,8 @@ export function createGroomingStore(
     readInput: () => readInput(prisma, clock(), sources),
     apply: (proposals, versions) =>
       applyProposals(prisma, clock(), { proposals, versions }),
+    rememberFailures: (ids) => rememberFailures(prisma, clock(), ids),
+    exclusively: (work) => exclusively(prisma, work),
     async saveEmails(emails) {
       const saved = await prisma.financeEmailRef.createMany({
         data: emails.map((email) => ({

@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { LlmCategorizerRun } from "@shepherdjerred/finance/enrichment/llm/categorizer.ts";
+import type { ModelSpend } from "@shepherdjerred/finance/enrichment/llm/run-limits.ts";
 import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
@@ -31,7 +32,10 @@ export type CreateHandlerOptions = {
   readonly walletFeedSecret?: string;
   readonly internalToken?: string;
   /** Starts a model run for grooming; its metrics go to the given registry. */
-  readonly startModelRun?: (register: Registry) => Promise<LlmCategorizerRun>;
+  readonly startModelRun?: (
+    register: Registry,
+    spent: ModelSpend | undefined,
+  ) => Promise<LlmCategorizerRun>;
 };
 
 /** Pages the client router owns; a reload of any of them serves the app. */
@@ -181,7 +185,9 @@ export function createHandler(options: CreateHandlerOptions): ServerHandle {
   registerInternalRoutes(app, {
     store,
     startModelRun:
-      startModelRun === undefined ? undefined : () => startModelRun(register),
+      startModelRun === undefined
+        ? undefined
+        : (spent) => startModelRun(register, spent),
     connectorRegistry: options.connectorRegistry,
     internalToken,
     requestsTotal,

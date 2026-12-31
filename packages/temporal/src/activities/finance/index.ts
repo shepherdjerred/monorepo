@@ -61,6 +61,12 @@ const SourceHealthResponseSchema = z.object({
   ),
 });
 
+/**
+ * Ends a request before the shortest activity (5 minutes) does, and before
+ * Bun's own limit. Finance answers a grooming batch well within it.
+ */
+const REQUEST_TIMEOUT_MS = 290_000;
+
 type TriggerConnectorSyncInput = {
   /** Finance syncs every source it pulls from when this is omitted. */
   readonly connectors?: readonly string[];
@@ -175,6 +181,7 @@ async function requestJson<T>(
   const response = await fetchImpl(req.url, {
     method: req.method,
     headers,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     ...(req.body === undefined ? {} : { body: JSON.stringify(req.body) }),
   });
   if (!response.ok) return throwHttpError(response, req.label);
@@ -274,14 +281,14 @@ async function runDailyEnrichment(
 ) {
   const c = resolveConfig(deps);
   return groomInBatches(
-    () =>
+    (spent) =>
       requestJson(c.fetchImpl, {
         url: `${c.financeBaseUrl}/internal/enrichment/daily`,
         method: "POST",
         token: c.financeInternalToken,
         schema: GroomingBatchSchema,
         label: "finance.runDailyEnrichment",
-        body: input,
+        body: { ...input, spent },
       }),
     () => {
       hb(deps, "run-daily-enrichment");

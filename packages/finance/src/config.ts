@@ -47,6 +47,8 @@ const LlmCategorizerLimitsSchema = z.strictObject({
   maxCostUsdPerRun: z.number().positive(),
   largeAmountCents: z.int().positive(),
   callTimeoutMs: z.int().positive(),
+  startWindowMs: z.int().positive(),
+  batchTimeoutMs: z.int().positive(),
 });
 
 export function createBehaviorConfig() {
@@ -67,6 +69,10 @@ export function createBehaviorConfig() {
           maxCostUsdPerRun: 2,
           largeAmountCents: 50_000,
           callTimeoutMs: 90_000,
+          // The worker waits 290 seconds for a batch, so this leaves time to
+          // save it.
+          startWindowMs: 120_000,
+          batchTimeoutMs: 210_000,
         },
       },
     },

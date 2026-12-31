@@ -21,6 +21,8 @@ import type {
 } from "./types.ts";
 
 export const AUTO_REVIEWER = "enrichment:auto";
+/** In `externalRefs`: when the model last failed on a row. */
+export const FAILED_AT_KEY = "groomingFailedAt";
 /** In `externalRefs`: the receipt or statement a row was explained with. */
 export const EVIDENCE_KEY = "evidence";
 
@@ -151,6 +153,7 @@ function reviewChanges(
       sourceTruth: wasSourceTruth || proposal.sourceTruth,
       confidence: proposal.confidence,
       grooming: toRecord(proposal),
+      [FAILED_AT_KEY]: null,
       [EVIDENCE_KEY]: proposal.evidenceKey ?? null,
       ...(proposal.vendor === null ? {} : { enrichedBy: proposal.vendor }),
     }),
@@ -257,5 +260,27 @@ export async function applyProposals(
       if (await applyProposal(tx, row, proposal, now)) appliedCount += 1;
     }
     return { appliedCount };
+  }, BATCH_TRANSACTION);
+}
+
+export async function rememberFailures(
+  prisma: FinancePrismaClient,
+  now: Date,
+  ids: readonly string[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  await prisma.$transaction(async (tx) => {
+    const rows = await lockTransactions(tx, ids);
+    for (const row of rows.values()) {
+      if (!row.needsReview) continue;
+      await tx.transaction.update({
+        where: { id: row.id },
+        data: {
+          externalRefs: mergeRefs(row.externalRefs, {
+            [FAILED_AT_KEY]: now.toISOString(),
+          }),
+        },
+      });
+    }
   }, BATCH_TRANSACTION);
 }

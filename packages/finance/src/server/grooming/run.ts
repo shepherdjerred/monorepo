@@ -22,6 +22,8 @@ export type GroomingBatchResult = {
   /** Rows still waiting for a person after this batch. */
   readonly awaitingReview: number;
   readonly uncategorizedRemaining: number;
+  /** Another request is grooming now, so this one did nothing. */
+  readonly alreadyRunning: boolean;
   /** Rows another batch would ask the model about. */
   readonly remaining: number;
   readonly model: {
@@ -54,8 +56,27 @@ function describeModel(
       failures: {},
     };
   }
-  const { failures, ...spent } = model.summary();
-  return { configured: true, ...spent, failures: countFailures(failures) };
+  const { calls, costUsd, stopped, failures } = model.summary();
+  return {
+    configured: true,
+    calls,
+    costUsd,
+    stopped,
+    failures: countFailures(failures),
+  };
+}
+
+/** Which rows without an answer were tried, and which the batch never reached. */
+function splitUnanswered(model: LlmCategorizerRun | undefined) {
+  const { failures, notStarted } = model?.summary() ?? {
+    failures: [],
+    notStarted: [],
+  };
+  const spared = new Set([
+    ...notStarted,
+    ...failures.filter((f) => !f.isOwn).map((f) => f.transactionId),
+  ]);
+  return { isFailed: (id: string) => !spared.has(id), notStarted };
 }
 
 function saysSomething(proposal: EnrichmentProposal): boolean {
@@ -66,7 +87,7 @@ function saysSomething(proposal: EnrichmentProposal): boolean {
   );
 }
 
-export async function runGroomingBatch(
+async function groom(
   store: GroomingStore,
   model: LlmCategorizerRun | undefined,
 ): Promise<GroomingBatchResult> {
@@ -78,6 +99,7 @@ export async function runGroomingBatch(
           port: model,
           maxTransactions: MODEL_TRANSACTIONS_PER_BATCH,
           answered: input.answered,
+          resting: input.resting,
         });
   const { proposals } = await runEnrichmentPipeline({
     transactions: input.transactions,
@@ -99,7 +121,7 @@ export async function runGroomingBatch(
       batch === undefined ||
       !(
         batch.deferred.has(id) ||
-        batch.unchanged.has(id) ||
+        batch.settled.has(id) ||
         batch.unanswered.has(id)
       ),
   );
@@ -112,6 +134,10 @@ export async function runGroomingBatch(
         : { ...proposal, fingerprint };
     });
   await store.apply(decided, input.versions);
+  const { isFailed, notStarted } = splitUnanswered(model);
+  await store.rememberFailures(
+    [...(batch?.unanswered ?? [])].filter((id) => isFailed(id)),
+  );
 
   const inTier = (tier: number) =>
     decided.filter((proposal) => proposal.tier === tier).length;
@@ -139,7 +165,29 @@ export async function runGroomingBatch(
     autoApproved,
     awaitingReview: input.transactions.length - autoApproved,
     uncategorizedRemaining: uncategorized.size,
-    remaining: batch?.deferred.size ?? 0,
+    alreadyRunning: false,
+    remaining: (batch?.deferred.size ?? 0) + notStarted.length,
     model: describeModel(model),
   };
+}
+
+export async function runGroomingBatch(
+  store: GroomingStore,
+  model: LlmCategorizerRun | undefined,
+): Promise<GroomingBatchResult> {
+  const result = await store.exclusively(() => groom(store, model));
+  return (
+    result ?? {
+      transactionsProcessed: 0,
+      tier1Categorized: 0,
+      tier2Categorized: 0,
+      tier3Categorized: 0,
+      autoApproved: 0,
+      awaitingReview: 0,
+      uncategorizedRemaining: 0,
+      alreadyRunning: true,
+      remaining: 0,
+      model: describeModel(model),
+    }
+  );
 }

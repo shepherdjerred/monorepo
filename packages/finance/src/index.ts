@@ -93,10 +93,11 @@ function configureModel(): Pick<CreateHandlerOptions, "startModelRun"> {
   if (credentials.gateway === undefined) return {};
   const behavior = createBehaviorConfig();
   return {
-    startModelRun: async (metricsRegister) =>
+    startModelRun: async (metricsRegister, spent) =>
       createLlmCategorizerRun({
         credentials,
         limits: await behavior.value("llmCategorizerLimits"),
+        spent,
         metricsRegister,
       }),
   };

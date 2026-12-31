@@ -12,6 +12,8 @@ export const GroomingBatchSchema = z.object({
   awaitingReview: Count,
   uncategorizedRemaining: Count,
   remaining: Count,
+  /** Another run was grooming, so this batch did nothing. */
+  alreadyRunning: z.boolean().optional(),
   model: z.object({
     configured: z.boolean(),
     calls: Count,
@@ -22,7 +24,13 @@ export const GroomingBatchSchema = z.object({
 });
 type GroomingBatch = z.infer<typeof GroomingBatchSchema>;
 
-/** Leaves room in the activity's 15 minutes for the batch in progress. */
+/** What earlier batches used, so that a run's limits hold across all of them. */
+type ModelSpend = Pick<GroomingBatch["model"], "calls" | "costUsd">;
+
+/**
+ * Leaves room in the activity's 15 minutes for the batch in progress, which
+ * `REQUEST_TIMEOUT_MS` ends within five.
+ */
 const BUDGET_MS = 10 * 60_000;
 const HEARTBEAT_MS = 30_000;
 
@@ -58,7 +66,7 @@ function addBatch(
  * or the next run carries on from there.
  */
 export async function groomInBatches(
-  requestBatch: () => Promise<GroomingBatch>,
+  requestBatch: (spent: ModelSpend) => Promise<GroomingBatch>,
   heartbeat: () => void,
 ): Promise<GroomingBatch> {
   const stopAt = Date.now() + BUDGET_MS;
@@ -67,7 +75,10 @@ export async function groomInBatches(
   try {
     let total: GroomingBatch | undefined;
     for (;;) {
-      const batch = await requestBatch();
+      const batch = await requestBatch({
+        calls: total?.model.calls ?? 0,
+        costUsd: total?.model.costUsd ?? 0,
+      });
       total = addBatch(total, batch);
       const { stopped } = batch.model;
       if (stopped || batch.remaining === 0 || Date.now() >= stopAt) {

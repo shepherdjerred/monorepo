@@ -12,12 +12,17 @@ import type {
 
 /** Everything one grooming batch reads from the ledger. */
 export type GroomingInput = {
-  /** Every row waiting for review, the same merchant's rows together. */
+  /**
+   * Every row waiting for review, the same merchant's rows together. Rows the
+   * model failed on before come last, so that they cannot hold up the others.
+   */
   readonly transactions: readonly EnrichmentTransactionInput[];
   /** When each row last changed, so a later decision can be recognised. */
   readonly versions: ReadonlyMap<string, Date>;
   /** Questions the model already answered, by transaction. */
   readonly answered: ReadonlyMap<string, string>;
+  /** Rows the model failed on too recently to ask again. */
+  readonly resting: ReadonlySet<string>;
   readonly history: readonly HistoricalTransactionRecord[];
   readonly categories: readonly CategoryOption[];
   readonly rules: readonly CategorizationRuleDef[];
@@ -39,6 +44,10 @@ export type GroomingStore = {
     proposals: readonly GroomedProposal[],
     versions: GroomingInput["versions"],
   ) => Promise<{ readonly appliedCount: number }>;
+  /** The model was asked about these and had no answer; others go first. */
+  readonly rememberFailures: (ids: readonly string[]) => Promise<void>;
+  /** Runs the work unless grooming runs already; then it returns null. */
+  readonly exclusively: <T>(work: () => Promise<T>) => Promise<T | null>;
   /** Keeps each email once; returns how many were new. */
   readonly saveEmails: (
     emails: readonly EnrichmentEmailInput[],

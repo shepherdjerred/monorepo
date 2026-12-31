@@ -1,7 +1,7 @@
 {
   "version": 1,
   "whyNotSplit": "The new pages and the server queries behind them replace the old client and its budget queries together: the old client cannot run against the new router, and the new pages have no data without it. A split into the month, review, bills and accounts pages first, then trends, surprises, card limits and credit scores, was considered and rejected. The second part rewrites the review and accounts pages of the first and corrects how it shows share sales, so a reviewer would read code that the next pull request replaces, and both parts would still be over the limit.",
-  "addedSourceLines": 11365,
+  "addedSourceLines": 12515,
   "createdWorkspaces": [],
   "checks": {
     "bun run verify": {
@@ -11,7 +11,7 @@
       "notRun": "The extended tier runs nightly on main."
     },
     "bun run e2e:affected": {
-      "notRun": "Finance's own browser suite was run directly and its 37 tests passed. The change to the browser target list also selects every other suite, and those are left to CI."
+      "notRun": "Finance's own browser suite was run directly and its 40 tests passed. The change to the browser target list also selects every other suite, and those are left to CI."
     }
   }
 }

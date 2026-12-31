@@ -1,6 +1,7 @@
 /** Internal routes the daily Temporal run calls to groom the ledger. */
 
 import type { LlmCategorizerRun } from "@shepherdjerred/finance/enrichment/llm/categorizer.ts";
+import type { ModelSpend } from "@shepherdjerred/finance/enrichment/llm/run-limits.ts";
 import type { PrismaFinanceStore } from "@shepherdjerred/finance/server/prisma-store.ts";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -25,11 +26,23 @@ const MailboxIngestRequestSchema = z.object({
   ),
 });
 
+const GroomingRequestSchema = z.object({
+  /** What earlier batches of the same run used. */
+  spent: z
+    .object({
+      calls: z.number().int().nonnegative(),
+      costUsd: z.number().nonnegative(),
+    })
+    .optional(),
+});
+
 export type GroomingRoutesDeps = {
   readonly store: PrismaFinanceStore;
   readonly requestsTotal: Counter<"path" | "status">;
   /** Starts a model run; absent when the gateway key is not configured. */
-  readonly startModelRun?: (() => Promise<LlmCategorizerRun>) | undefined;
+  readonly startModelRun?:
+    | ((spent: ModelSpend | undefined) => Promise<LlmCategorizerRun>)
+    | undefined;
 };
 
 export function registerGroomingRoutes(
@@ -90,9 +103,18 @@ export function registerGroomingRoutes(
 
   app.post("/internal/enrichment/daily", async (c) => {
     const path = "/internal/enrichment/daily";
+    const body = GroomingRequestSchema.safeParse(
+      await c.req.json().catch(() => ({})),
+    );
+    if (!body.success) {
+      return respond(c, path, 400, {
+        error: "Validation failed",
+        issues: body.error.issues,
+      });
+    }
     const result = await runGroomingBatch(
       store.grooming,
-      await deps.startModelRun?.(),
+      await deps.startModelRun?.(body.data.spent),
     );
     return respond(c, path, 200, {
       enrichedAt: new Date().toISOString(),

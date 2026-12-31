@@ -1,4 +1,7 @@
-import type { LlmCategorizerRun } from "@shepherdjerred/finance/enrichment/llm/categorizer.ts";
+import type {
+  LlmCategorizerRun,
+  LlmCategorizerRunSummary,
+} from "@shepherdjerred/finance/enrichment/llm/categorizer.ts";
 import type {
   LlmCategorizerInput,
   LlmCategorizerOutput,
@@ -13,7 +16,10 @@ const NOW = new Date("2030-04-15T12:00:00.000Z");
 
 type Answer = (input: LlmCategorizerInput) => LlmCategorizerOutput | null;
 
-function fakeModel(answer: Answer) {
+function fakeModel(
+  answer: Answer,
+  summary: Partial<LlmCategorizerRunSummary> = {},
+) {
   const asked: LlmCategorizerInput[] = [];
   const run: LlmCategorizerRun = {
     categorize: (input) => {
@@ -25,6 +31,8 @@ function fakeModel(answer: Answer) {
       costUsd: 0,
       stopped: false,
       failures: [],
+      notStarted: [],
+      ...summary,
     }),
   };
   return { asked, run };
@@ -32,7 +40,8 @@ function fakeModel(answer: Answer) {
 
 async function setup() {
   const fake = createFakeFinancePrisma();
-  const store = new PrismaFinanceStore(fake.prisma, { clock: () => NOW });
+  const time = { now: NOW };
+  const store = new PrismaFinanceStore(fake.prisma, { clock: () => time.now });
   const account = await fake.prisma.account.create({
     data: { name: "Card", type: "credit_card", isAsset: false },
   });
@@ -93,7 +102,7 @@ async function setup() {
     if (row === undefined) throw new Error(`No row ${id}`);
     return { ...row, grooming: readGroomingRecord(row.externalRefs) };
   };
-  return { fake, store, add, read, ids };
+  return { fake, store, add, read, ids, time };
 }
 
 const says = (
@@ -359,11 +368,17 @@ describe("grooming", () => {
   });
 
   it("leaves a row alone when the model has no answer, and retries it", async () => {
-    const { store, add, read } = await setup();
+    const { store, add, read, time } = await setup();
     const id = await add("Mystery Shop");
     const model = fakeModel(() => null);
     await runGroomingBatch(store.grooming, model.run);
     expect(read(id).grooming).toBeUndefined();
+
+    // Not in the same run, but the next day's.
+    const again = await runGroomingBatch(store.grooming, model.run);
+    expect(again.remaining).toBe(0);
+    expect(model.asked).toHaveLength(1);
+    time.now = new Date(NOW.getTime() + 86_400_000);
     await runGroomingBatch(store.grooming, model.run);
     expect(model.asked).toHaveLength(2);
   });
@@ -427,5 +442,84 @@ describe("grooming", () => {
     await add("Example Store", { accountId: other.id });
     const result = await runGroomingBatch(store.grooming, undefined);
     expect(result.transactionsProcessed).toBe(0);
+  });
+});
+
+const asksFor = (asked: readonly LlmCategorizerInput[]) =>
+  asked.map(({ transaction }) => transaction.merchant);
+
+describe("a queue the model cannot clear", () => {
+  it("reaches the other rows when a full batch fails", async () => {
+    const { store, add, time } = await setup();
+    for (let i = 0; i < 26; i += 1) await add(`Bad ${String(i)}`);
+    await add("Example Store");
+    const model = fakeModel(({ transaction }) =>
+      transaction.merchant === "Example Store"
+        ? { category: "Shopping", confidence: 0.95, reasoning: "A shop." }
+        : null,
+    );
+    const first = await runGroomingBatch(store.grooming, model.run);
+    expect(first).toMatchObject({ autoApproved: 0, remaining: 2 });
+    const second = await runGroomingBatch(store.grooming, model.run);
+    expect(second).toMatchObject({ autoApproved: 1, remaining: 0 });
+    expect(new Set(asksFor(model.asked)).size).toBe(27);
+    expect(model.asked).toHaveLength(27);
+
+    // The next day a new row still goes before the ones that failed.
+    time.now = new Date(NOW.getTime() + 86_400_000);
+    await add("Zebra Store");
+    await runGroomingBatch(store.grooming, model.run);
+    expect(asksFor(model.asked)[27]).toBe("Zebra Store");
+  });
+
+  it("asks again soon about rows that were never tried", async () => {
+    const { store, add } = await setup();
+    const [late, stopped] = [await add("Late"), await add("Stopped")];
+    const model = fakeModel(() => null, {
+      notStarted: [late],
+      failures: [
+        {
+          transactionId: stopped,
+          kind: "budget_exceeded",
+          message: "Not attempted",
+          isOwn: false,
+        },
+      ],
+    });
+    const result = await runGroomingBatch(store.grooming, model.run);
+    expect(result.remaining).toBe(1);
+    await runGroomingBatch(store.grooming, model.run);
+    expect(model.asked).toHaveLength(4);
+  });
+
+  it("does nothing while another groomer runs", async () => {
+    const { fake, add } = await setup();
+    await add("Example Store");
+    const locks: string[] = [];
+    const store = new PrismaFinanceStore(
+      {
+        ...fake.prisma,
+        $transaction: (work) =>
+          fake.prisma.$transaction((tx) =>
+            work({
+              ...tx,
+              $queryRaw: (query) => {
+                locks.push(query.join(""));
+                return Promise.resolve([{ locked: false }]);
+              },
+            }),
+          ),
+      },
+      { clock: () => NOW },
+    );
+    const model = fakeModel(says("Shopping", 0.95));
+    expect(await runGroomingBatch(store.grooming, model.run)).toMatchObject({
+      alreadyRunning: true,
+      autoApproved: 0,
+      remaining: 0,
+    });
+    expect(model.asked).toEqual([]);
+    expect(locks).toHaveLength(1);
+    expect(locks[0]).toContain("pg_try_advisory_xact_lock");
   });
 });

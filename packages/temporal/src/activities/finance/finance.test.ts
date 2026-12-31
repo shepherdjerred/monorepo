@@ -369,6 +369,38 @@ describe("runDailyEnrichment", () => {
     });
   });
 
+  test("tells each batch what the run used, and ends a request in time", async () => {
+    const replies = [
+      enrichmentBatch(10),
+      enrichmentBatch(5),
+      enrichmentBatch(0),
+    ];
+    const bodies: unknown[] = [];
+    const signals: unknown[] = [];
+    await runDailyEnrichment(
+      { mailboxCursor: 12 },
+      {
+        fetchImpl: (_url, init) => {
+          bodies.push(
+            typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+          );
+          signals.push(init?.signal);
+          return Promise.resolve(
+            replies.shift() ?? new Response("", { status: 500 }),
+          );
+        },
+      },
+    );
+    expect(bodies).toEqual(
+      [
+        { calls: 0, costUsd: 0 },
+        { calls: 5, costUsd: 0.25 },
+        { calls: 10, costUsd: 0.5 },
+      ].map((spent) => ({ mailboxCursor: 12, spent })),
+    );
+    expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
+  });
+
   test("stops when the model is unavailable", async () => {
     const replies = [
       enrichmentBatch(10, { budget_exceeded: 2 }),

@@ -45,6 +45,20 @@ describe("researchQuery", () => {
   });
 
   it.each([
+    [
+      "CHECK CARD PURCHASE EXAMPLE KENNELS",
+      "CHECK CARD PURCHASE EXAMPLE KENNELS",
+    ],
+    ["EXAMPLE KENNELS CARD 4321", "EXAMPLE KENNELS"],
+    ["EXAMPLE KENNELS XX4321", "EXAMPLE KENNELS"],
+    ["EXAMPLE KENNELS ENDING IN 4321", "EXAMPLE KENNELS"],
+  ])("searches for %s as %s", (originalStatement, bankDescription) => {
+    expect(researchQuery(input("Example Kennels", { originalStatement }))).toBe(
+      JSON.stringify({ merchant: "Example Kennels", bankDescription }),
+    );
+  });
+
+  it.each([
     ["a payment service", input("Zelle to Jane Example")],
     [
       "a payment service in the bank description",
@@ -53,6 +67,24 @@ describe("researchQuery", () => {
     [
       "a transaction with vendor evidence",
       { ...input("Example Shop"), vendor: "amazon" as const },
+    ],
+    ...[
+      "Transfer to Jane Example",
+      "ONLINE XFER JANE EXAMPLE",
+      "CHECK 1042 JANE EXAMPLE",
+      "Check #1042",
+      "WIRE OUT JANE EXAMPLE",
+      "DIRECT DEP EXAMPLE CORP JANE EXAMPLE",
+      "EXAMPLE CORP PAYROLL",
+      "EXAMPLE CO DES:RENT INDN:JANE EXAMPLE",
+      "APPLE CASH SENT JANE EXAMPLE",
+    ].map((statement): [string, LlmCategorizerInput] => [
+      statement,
+      input("Jane Example", { originalStatement: statement }),
+    ]),
+    [
+      "money filed as a transfer",
+      input("Jane Example", { categoryType: "transfer" }),
     ],
     ["a merchant that is only a number", input("5550100123")],
   ])("never searches for %s", (_, value) => {

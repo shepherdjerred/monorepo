@@ -83,17 +83,21 @@ const LIMITS = {
   maxCostUsdPerRun: 1,
   largeAmountCents: 50_000,
   callTimeoutMs: 5000,
+  startWindowMs: 5000,
+  batchTimeoutMs: 5000,
 };
 
 function startRun(
   respond: Reply,
   limits: Partial<LlmCategorizerRunOptions["limits"]> = {},
+  options: Pick<LlmCategorizerRunOptions, "spent" | "now"> = {},
 ) {
   const requests: ModelRequest[] = [];
   const run = createLlmCategorizerRun({
     credentials: {
       gateway: { url: "http://llm-gateway.test", apiKey: "test-key" },
     },
+    ...options,
     limits: { ...LIMITS, ...limits },
     fetch: (_, init) => {
       if (typeof init?.body !== "string") throw new TypeError("expected JSON");
@@ -318,6 +322,28 @@ describe("failures", () => {
     ]);
   });
 
+  it("does not give up on the queue for rows the provider refuses", async () => {
+    const { run } = startRun((request) =>
+      request.body.includes("BAD")
+        ? gatewayError(400, "content not allowed")
+        : answer("Pets", 0.95),
+    );
+    for (const id of ["a", "b", "c"]) {
+      await run.categorize(input({ id, merchant: `BAD ${id}` }));
+    }
+    await expect(run.categorize(input({ id: "d" }))).resolves.toMatchObject({
+      category: "Pets",
+    });
+    expect(run.summary()).toMatchObject({
+      stopped: false,
+      failures: ["a", "b", "c"].map((transactionId) => ({
+        transactionId,
+        kind: "request_rejected",
+        isOwn: true,
+      })),
+    });
+  });
+
   it("throws a typed error when the key may not use the model", async () => {
     const { run } = startRun(() =>
       gatewayError(
@@ -350,6 +376,66 @@ describe("run limits", () => {
     expect(run.summary().failures).toMatchObject([
       { transactionId: "tx-2", kind: "run_limit" },
     ]);
+  });
+
+  it("counts what earlier batches of the run used", async () => {
+    for (const spent of [
+      { calls: LIMITS.maxCallsPerRun, costUsd: 0 },
+      { calls: 0, costUsd: LIMITS.maxCostUsdPerRun },
+    ]) {
+      const { run, requests } = startRun(
+        () => answer("Pets", 0.95),
+        {},
+        { spent },
+      );
+      await expect(run.categorize(input())).resolves.toBeNull();
+      expect(requests).toHaveLength(0);
+      expect(run.summary()).toMatchObject({
+        calls: 0,
+        costUsd: 0,
+        stopped: true,
+        failures: [{ kind: "run_limit", isOwn: false }],
+      });
+    }
+  });
+
+  it("starts nothing late in a batch", async () => {
+    let now = 0;
+    const { run, requests } = startRun(
+      () => answer("Pets", 0.95),
+      { startWindowMs: 100 },
+      { now: () => now },
+    );
+    await expect(run.categorize(input())).resolves.not.toBeNull();
+    now = 100;
+    await expect(run.categorize(input({ id: "late" }))).resolves.toBeNull();
+    expect(requests).toHaveLength(1);
+    expect(run.summary()).toMatchObject({
+      stopped: false,
+      failures: [],
+      notStarted: ["late"],
+    });
+  });
+
+  it("gives up running calls at the end of a batch, and not the run", async () => {
+    const run = createLlmCategorizerRun({
+      credentials: {
+        gateway: { url: "http://llm-gateway.test", apiKey: "test-key" },
+      },
+      limits: { ...LIMITS, maxConcurrency: 4, batchTimeoutMs: 5 },
+      fetch: (_, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("timed out", "TimeoutError"));
+          });
+        }),
+    });
+    const ids = ["a", "b", "c", "d"];
+    await Promise.all(ids.map((id) => run.categorize(input({ id }))));
+    expect(run.summary()).toMatchObject({
+      stopped: false,
+      failures: ids.map(() => ({ kind: "gateway_unavailable", isOwn: true })),
+    });
   });
 
   it("never sends more transactions at once than allowed", async () => {
