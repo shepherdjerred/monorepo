@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { ClassifiedCommandError } from "#activities/command-failure.ts";
 import { renovateAutomationActivities } from "./index.ts";
+import { MissingInventoryError } from "./ranking-diagnostics.ts";
 
 const dependencies = vi.hoisted(() => ({
   collect: vi.fn(),
@@ -33,6 +34,24 @@ describe("refreshRenovateRanking", () => {
       expect.objectContaining({
         status: "failed",
         reason: "The Renovate scan or snapshot write failed. See Temporal.",
+      }),
+    );
+  });
+
+  test("retains the prior ranking and publishes only the fixed rate-limit reason", async () => {
+    const failure = new MissingInventoryError([
+      { err: { response: { statusCode: 429, body: "sensitive" } } },
+    ]);
+    dependencies.collect.mockRejectedValueOnce(failure);
+    await expect(
+      renovateAutomationActivities.refreshRenovateRanking(),
+    ).rejects.toBe(failure);
+    expect(dependencies.writeRanking).not.toHaveBeenCalled();
+    expect(dependencies.writeScanAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "failed",
+        reason:
+          "Renovate did not return an inventory for the cloned repository. An upstream service rate-limited the lookup (HTTP 429).",
       }),
     );
   });

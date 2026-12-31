@@ -14,6 +14,11 @@
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "hostRules": [
     {
+      "matchHost": "docker.io",
+      "concurrentRequestLimit": 2,
+      "maxRequestsPerSecond": 3
+    },
+    {
       "hostType": "docker",
       "matchHost": "docker.io",
       "username": "shepherdjerred",

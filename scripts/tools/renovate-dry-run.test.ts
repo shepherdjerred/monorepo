@@ -84,6 +84,25 @@ describe("resolveRenovateSecrets", () => {
 });
 
 describe("sanitizeRenovateConfig", () => {
+  test("keeps Docker Hub pacing without sending anonymous lookups a login", async () => {
+    const raw = z
+      .record(z.string(), z.unknown())
+      .parse(
+        await Bun.file(new URL("../../renovate.json", import.meta.url)).json(),
+      );
+    // Renovate looks up request limits by URL without a hostType.
+    const rules = z
+      .array(z.looseObject({ matchHost: z.string().optional() }))
+      .parse(sanitizeRenovateConfig(raw, {})["hostRules"]);
+    expect(rules.filter((rule) => rule.matchHost === "docker.io")).toEqual([
+      {
+        matchHost: "docker.io",
+        concurrentRequestLimit: 2,
+        maxRequestsPerSecond: 3,
+      },
+    ]);
+  });
+
   const sampleConfig = {
     extends: ["config:recommended"],
     hostRules: [

@@ -14,6 +14,7 @@ import {
 } from "./ranking-age.ts";
 import {
   configuredReleaseSource,
+  MissingInventoryError,
   publicEvidenceUrl,
   rankingDiagnostics,
   registryMetadata,
@@ -238,15 +239,16 @@ export function parseRenovateLookupInventory(
 ): LookupInventory {
   const report = ReportSchema.parse(raw);
   const repository = Object.values(report.repositories);
+  const problems = [report, ...repository].flatMap(
+    (item) => item.problems ?? [],
+  );
   const lookup = repository[0];
   if (
     lookup === undefined ||
     repository.length !== 1 ||
     Object.keys(lookup.packageFiles).length === 0
   ) {
-    throw new Error(
-      "Renovate did not return an inventory for the cloned repository.",
-    );
+    throw new MissingInventoryError(problems);
   }
   const config = AgeConfigSchema.parse(rawConfig);
   const reported = lookupDeclarations(
@@ -265,18 +267,16 @@ export function parseRenovateLookupInventory(
   const incomplete = results.filter((result) => result.incomplete);
   const targets = results.flatMap((result) => result.targets);
   const incompleteLookups = incomplete.length;
-  const problems =
-    (report.problems?.length ?? 0) + (lookup.problems?.length ?? 0);
   const warnings = [
     ...(incompleteLookups === 0
       ? []
       : [
           `Renovate reported incomplete lookup data for ${String(incompleteLookups)} declarations or proposals.`,
         ]),
-    ...(problems === 0
+    ...(problems.length === 0
       ? []
       : [
-          `Renovate reported ${String(problems)} lookup or configuration problems.`,
+          `Renovate reported ${String(problems.length)} lookup or configuration problems.`,
         ]),
   ];
   const lookupWarnings = [
@@ -295,7 +295,7 @@ export function parseRenovateLookupInventory(
   ].sort();
   return {
     targets: applyRelatedLookupBlockers(targets, incomplete, config),
-    incompleteLookups: incompleteLookups + problems,
+    incompleteLookups: incompleteLookups + problems.length,
     warnings,
     lookupWarnings,
     ...rankingDiagnostics(declarations, config),
