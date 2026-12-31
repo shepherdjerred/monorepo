@@ -17,9 +17,11 @@ const ALPHABET = "34679CDFHJKMNPQRTVWXY";
 const LENGTH = 9;
 
 /**
- * Both kinds for each of the 20 players who fit on the server. More live codes
- * make a guess likelier to hit one. With this many, and ten guesses a second
- * without a break, a hit takes about 63 years.
+ * How many codes of each kind can be live: twice the 20 players who fit on the
+ * server, so that quick rejoins fit too. More live codes make a guess likelier to
+ * hit one. With this many, a hit takes about 63 years on average at ten guesses a
+ * second. Someone with more networks than `GuessThrottle` remembers can guess
+ * faster. At a thousand a second it takes about 230 days.
  */
 export const MAX_CODES = 40;
 
@@ -51,6 +53,7 @@ export class Codes {
     maxCallers: 2000,
   });
   readonly #guesses = new GuessThrottle();
+  #drops = 0;
   readonly #store: AccountStore;
   readonly #linkKey: Uint8Array;
   readonly #enabled: Record<CodeKind, () => Promise<boolean>>;
@@ -73,12 +76,14 @@ export class Codes {
 
   /**
    * Turns a signed link into a code, and cancels the player's older one of the
-   * same kind. The player and the kind come from the link alone.
+   * same kind. The player and the kind come from the link alone. `drops` is from
+   * before the request was read, so codes dropped since then stay dropped.
    */
-  async issue(link: string): Promise<Issued> {
+  async issue(link: string, drops: number): Promise<Issued> {
     const entry = this.#entryOf(link);
     if (entry === null) return { status: "invalid" };
-    if (!(await this.#enabled[entry.kind]())) return { status: "off" };
+    const enabled = await this.#enabled[entry.kind]();
+    if (!enabled || drops !== this.#drops) return { status: "off" };
     const now = this.#now();
     const { proof, kind } = entry;
     const player = proof.identity.subject;
@@ -90,7 +95,8 @@ export class Codes {
       if (replaced || held.proof.expiresAt <= now) this.#codes.delete(hash);
     }
     if (kind === "sign-in") this.#questions.delete(player);
-    if (this.#codes.size >= MAX_CODES) return { status: "full" };
+    const live = [...this.#codes.values()].filter((held) => held.kind === kind);
+    if (live.length >= MAX_CODES) return { status: "full" };
     const code = Array.from(
       { length: LENGTH },
       () => ALPHABET[randomInt(ALPHABET.length)],
@@ -140,7 +146,7 @@ export class Codes {
     return secret;
   }
 
-  /** The proof this browser was asked about, once. */
+  /** The proof this browser was asked about, once. This closes the question. */
   answer(secret: string | undefined): Proof | null {
     if (secret === undefined) return null;
     const hash = sessionHash(secret);
@@ -152,8 +158,14 @@ export class Codes {
     return null;
   }
 
+  /** How often every code was cancelled. */
+  get drops(): number {
+    return this.#drops;
+  }
+
   /** Cancels every code and open question. The game calls it when it is off. */
   drop(): void {
+    this.#drops += 1;
     this.#codes.clear();
     this.#questions.clear();
   }

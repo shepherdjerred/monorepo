@@ -116,7 +116,8 @@ does. The code is in [`codes.ts`](src/server/codes/codes.ts).
   link, which may last five minutes at most, and both share one nonce. Using
   either one ends the other.
 - **Always asked.** A code only leads to "Sign in as X?". The answer is a POST from
-  this site with a secret from the `__Host-storm-code` cookie, never the code.
+  this site with a secret from the `__Host-storm-code` cookie, never the code. "Do
+  not sign in" cancels the code.
 - **One answer.** Wrong, expired, used and wrong-kind codes look the same and all
   count as tries. Without a change started in this browser, a connect code is
   refused before it is looked at.
@@ -124,17 +125,21 @@ does. The code is in [`codes.ts`](src/server/codes/codes.ts).
   one replica. The memory holds a keyed hash of the code with the player, kind,
   nonce and times. The nonce is recorded as used in the database before anything
   acts on it.
-- **At most 40 at a time**: both kinds for each of the 20 players who fit on the
-  server. More live codes would make a guess likelier to hit. With 40, and ten
-  guesses a second without a break, a hit takes about 63 years. Beyond 40 the
-  game gets `codes_full`. Nobody's code is pushed out.
+- **At most 40 of each kind at a time**, twice the 20 players who fit on the
+  server, so neither kind can use up the other's room. Beyond that the game gets
+  `codes_full`. Nobody's code is pushed out.
 - **Limits on tries.** Each network has the limits from the table below, counted
   apart from Discord. A network over its limit is refused before its code is
   looked at, even if it is right. When everyone together passes ten tries a
   second, each IPv4 address or IPv6 /48 gets three tries in five minutes. That
   ends by itself, seconds after the flood does.
-- `StormAccountCodeGuessing` warns about more than 100 refused codes in ten
-  minutes.
+- **How long a guess takes to hit**, on average with 40 live codes: about 63 years
+  at ten guesses a second, and about 230 days at a thousand. The slow-down
+  remembers 10,000 networks, so someone who moves through more IPv6 /48s than that
+  gets past it. Those rates need an attack that never stops, and the alert fires
+  long before.
+- `StormAccountCodeGuessing` warns about more than 250 wrong codes in ten minutes,
+  which takes more than one network.
 
 **To turn codes off**, choose by what else may stop. No switch stops only codes:
 

@@ -120,6 +120,22 @@ async function confirm(browser: Browser, origin = ORIGIN) {
   return browser.send("/code/confirm", { method: "POST", headers: { origin } });
 }
 
+/** Sends a request whose body arrives in pieces. */
+function streamed(
+  send: (body: ReadableStream) => Response | Promise<Response>,
+) {
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  return {
+    answer: send(readable),
+    write: async (text: string) => writer.write(new TextEncoder().encode(text)),
+    finish: async () => writer.close(),
+  };
+}
+
+const playerNumber = (index: number) =>
+  `${index.toString().padStart(8, "0")}-1111-4111-8111-111111111111`;
+
 /** A browser that signed in from the game and began to link something. */
 async function linking(player = PLAYER): Promise<Browser> {
   const browser = new Browser(world);
@@ -183,6 +199,22 @@ describe("signing in with a code", () => {
     await confirm(browser);
     expect(await locationOf(confirm(twin))).toBe("/settings?login=expired");
     expect(twin.session()).toBeNull();
+  });
+
+  test("'Do not sign in' cancels the code, so the same browser cannot say yes later", async () => {
+    const browser = new Browser(world);
+    const asked = await type(browser, await codeFor("/login"));
+    expect(await asked.text()).toContain('method="post" action="/code/cancel"');
+    const twin = browser.copy();
+    const cancel = (origin: string) =>
+      browser.send("/code/cancel", { method: "POST", headers: { origin } });
+    expect(await statusOf(cancel("https://evil.example.com"))).toBe(403);
+    expect(await locationOf(cancel(ORIGIN))).toBe("/settings");
+    expect(browser.cookies.has("__Host-storm-code")).toBe(false);
+    for (const later of [browser, twin]) {
+      await confirm(later);
+      expect(later.session()).toBeNull();
+    }
   });
 
   test("the question expires with the code", async () => {
@@ -406,21 +438,23 @@ describe("asking for a code", () => {
     ).toBe(303);
   });
 
-  test("when storage is full new codes are refused, and nobody's code is pushed out", async () => {
+  test("when one kind is full new codes are refused, nobody's code is pushed out, and the other kind has room", async () => {
     const codes: string[] = [];
     for (let index = 0; index < MAX_CODES; index++)
-      codes.push(
-        await codeFor(
-          "/login",
-          `${index.toString().padStart(8, "0")}-1111-4111-8111-111111111111`,
-        ),
-      );
-    const refused = await request(fiveMinutes("/login", OTHER));
-    expect(refused.status).toBe(503);
-    expect(await refused.json()).toEqual({ error: "codes_full" });
+      await codeFor("/connect", playerNumber(index));
+    for (let index = 0; index < MAX_CODES; index++)
+      codes.push(await codeFor("/login", playerNumber(index)));
+    for (const path of ["/login", "/connect"] as const) {
+      const refused = await request(fiveMinutes(path, OTHER));
+      expect(refused.status).toBe(503);
+      expect(await refused.json()).toEqual({ error: "codes_full" });
+    }
     expect(await statusOf(type(new Browser(world), codes[0] ?? ""))).toBe(200);
-    world.clock += 300;
+    // That made room for one sign-in code, and for no connect code.
     await codeFor("/login", OTHER);
+    expect(await statusOf(request(fiveMinutes("/connect", OTHER)))).toBe(503);
+    world.clock += 300;
+    await codeFor("/connect", OTHER);
   });
 
   test("a player can ask five times at once, then once every 30 seconds", async () => {
@@ -466,6 +500,58 @@ describe("turning codes off", () => {
     world.site = false;
     expect(await statusOf(type(new Browser(world), signIn))).toBe(503);
     expect(await statusOf(request(fiveMinutes("/login")))).toBe(409);
+  });
+
+  test("connecting turned off while a connect code's form arrives refuses it unused", async () => {
+    const browser = await linking();
+    const code = await codeFor("/connect");
+    const { answer, write, finish } = streamed(async (body) =>
+      browser.send("/connect/code", {
+        method: "POST",
+        headers: {
+          origin: ORIGIN,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body,
+      }),
+    );
+    await write("code=");
+    world.flag = false;
+    await write(code);
+    await finish();
+    expect(await statusOf(answer)).toBe(404);
+    world.flag = true;
+    expect(await statusOf(type(browser, code, "/connect/code"))).toBe(303);
+  });
+
+  test("a request still reading its flag when the game drops every code gets none", async () => {
+    const reading = Promise.withResolvers<true>();
+    const asked = Promise.withResolvers<true>();
+    world.readFlag = () => {
+      asked.resolve(true);
+      return reading.promise;
+    };
+    const waiting = request(fiveMinutes("/connect"));
+    await asked.promise;
+    await drop();
+    reading.resolve(true);
+    expect(await statusOf(waiting)).toBe(409);
+    await codeFor("/connect");
+  });
+
+  test("a request whose body is still arriving when the game drops every code gets none", async () => {
+    const { answer, write, finish } = streamed((body) =>
+      world.game.request("/internal/v1/codes", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${INTERNAL_TOKEN}` },
+        body,
+      }),
+    );
+    await write('{"link":');
+    await drop();
+    await write(`"${tokenIn(fiveMinutes("/login"))}"}`);
+    await finish();
+    expect(await statusOf(answer)).toBe(409);
   });
 
   test("the game can drop every code and open question", async () => {

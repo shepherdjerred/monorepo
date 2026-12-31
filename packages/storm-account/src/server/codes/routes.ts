@@ -36,8 +36,11 @@ export function addCodeRoutes(app: Hono, options: CodeRouteOptions): void {
   );
 
   // The same check as for a link's answer: the form was sent from this site.
-  app.on("POST", ["/code", "/code/confirm", "/connect/code"], async (c, next) =>
-    c.req.header("Origin") === origin ? next() : c.text("Forbidden", 403),
+  app.on(
+    "POST",
+    ["/code", "/code/confirm", "/code/cancel", "/connect/code"],
+    async (c, next) =>
+      c.req.header("Origin") === origin ? next() : c.text("Forbidden", 403),
   );
   const small = bodyLimit({ maxSize: 16 * 1024 });
 
@@ -77,9 +80,17 @@ export function addCodeRoutes(app: Hono, options: CodeRouteOptions): void {
     return signIn(c, store, proof, now());
   });
 
+  app.post("/code/cancel", small, (c) => {
+    codes.answer(getCookie(c, QUESTION_COOKIE));
+    deleteCookie(c, QUESTION_COOKIE, SESSION_OPTIONS);
+    return c.redirect("/settings", 303);
+  });
+
   app.post("/connect/code", small, async (c) => {
     const typed = (await formField(c, "code")) ?? "";
     const built = await settingsPage();
+    // Again, because the sender decides how long the form takes to arrive.
+    if (!(await connections.enabled())) return c.notFound();
     if (built === null) return unbuilt(c);
     const result = connections.proveWithCode(c, codes, typed);
     return "to" in result

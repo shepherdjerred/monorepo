@@ -111,7 +111,7 @@ export function codeQuestion(
         <form method="post" action="/code/confirm">
           <button type="submit">Sign in as ${to}</button>
         </form>
-        <form action="/settings">
+        <form method="post" action="/code/cancel">
           <button type="submit" class="quiet">Do not sign in</button>
         </form>
       </div>`,

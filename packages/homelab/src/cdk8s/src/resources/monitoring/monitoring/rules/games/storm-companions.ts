@@ -14,9 +14,9 @@ const throttlingPeriods = (metric: "throttled_periods" | "periods") =>
   `sum by (namespace, container) (increase(container_cpu_cfs_${metric}_total{${SCOPE},container!=""}[15m]))`;
 const THROTTLED_EXPR = `${throttlingPeriods("throttled_periods")} / (${throttlingPeriods("periods")} > 0) > ${THROTTLED_SHARE.toString()}`;
 
-/** Far more wrong codes than the 20 players on the server could mistype. */
-const WRONG_CODES_PER_TEN_MINUTES = 100;
-const CODE_GUESSING_EXPR = `sum(increase(storm_account_codes_total{outcome=~"wrong|limited"}[10m])) > ${WRONG_CODES_PER_TEN_MINUTES.toString()}`;
+/** One IPv6 /48 can reach about 170, so this takes more than one network. */
+const WRONG_CODES_PER_TEN_MINUTES = 250;
+const CODE_GUESSING_EXPR = `sum(increase(storm_account_codes_total{outcome="wrong"}[10m])) > ${WRONG_CODES_PER_TEN_MINUTES.toString()}`;
 
 /** The services beside the game server: stats, account, forum and brain. */
 export function getStormCompanionRuleGroups(): PrometheusRuleSpecGroups[] {
@@ -60,7 +60,7 @@ export function getStormCompanionRuleGroups(): PrometheusRuleSpecGroups[] {
           annotations: {
             summary: "Someone is guessing Storm Account codes",
             description: escapePrometheusTemplate(
-              "{{ $value | humanize }} one-time codes were refused in ten minutes. The limits on tries make a hit very unlikely, but compare the right codes with the issued ones. The storm-account README says how to turn codes off.",
+              "{{ $value | humanize }} wrong one-time codes were typed in ten minutes, more than one network can. The limits on tries make a hit very unlikely, but compare the right codes with the issued ones. The storm-account README says how to turn codes off.",
             ),
           },
         },

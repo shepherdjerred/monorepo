@@ -113,7 +113,7 @@ describe("storm companion alerts", () => {
     });
   });
 
-  test("code guessing fires for a flood of wrong codes, not for a few mistakes or right codes", async () => {
+  test("code guessing fires for wrong codes from many networks, not for one network, refused tries or right codes", async () => {
     const at = (inputSeries: ReturnType<typeof codes>[], value?: number) => ({
       interval: "1m",
       input_series: inputSeries,
@@ -128,8 +128,13 @@ describe("storm companion alerts", () => {
     await expectPromtoolFixturePass({
       evaluation_interval: "1m",
       tests: [
-        at([codes("wrong", 10), codes("limited", 20)], 300),
-        at([codes("wrong", 5), codes("issued", 50), codes("right", 50)]),
+        at([codes("wrong", 30)], 300),
+        at([
+          codes("wrong", 17),
+          codes("limited", 500),
+          codes("issued", 50),
+          codes("right", 50),
+        ]),
       ],
     });
   });

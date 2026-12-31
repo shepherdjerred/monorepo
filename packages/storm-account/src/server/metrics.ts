@@ -18,6 +18,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/connect/code",
   "/code",
   "/code/confirm",
+  "/code/cancel",
   "/logout",
   "/settings",
   "/internal/v1/changes",
