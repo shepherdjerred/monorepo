@@ -5,47 +5,6 @@ import { deleteExploreAttachmentObject } from "./storage.ts";
 const logger = createLogger("explore-attachment-deletion");
 const BATCH_SIZE = 25;
 const MINUTE_MS = 60_000;
-const LEGACY_CLAIM_TTL_MS = 5 * MINUTE_MS;
-
-/**
- * Older processes can still enqueue into the shared Support outbox during
- * rollout. Copy pending work and acknowledge the old row atomically. Locks
- * prevent either worker from taking a row while its ownership changes.
- */
-async function transferLegacyDeletions(
-  db: ExtendedPrismaClient,
-  now: Date,
-): Promise<void> {
-  await db.$transaction(async (tx) => {
-    const staleBefore = new Date(now.getTime() - LEGACY_CLAIM_TTL_MS);
-    const jobs = await tx.$queryRaw<
-      { id: string; objectKey: string; createdAt: Date }[]
-    >`
-      SELECT job."id", job."objectKey", job."createdAt"
-      FROM "SupportJob" AS job
-      WHERE scout_is_explore_delete_job(job)
-        AND (
-          job."status" IN ('QUEUED', 'FAILED')
-          OR (job."status" = 'SENDING' AND job."updatedAt" < ${staleBefore})
-        )
-      ORDER BY job."createdAt", job."id"
-      LIMIT ${BATCH_SIZE}
-      FOR UPDATE OF job SKIP LOCKED`;
-    if (jobs.length === 0) return;
-    await tx.exploreAttachmentDeletion.createMany({
-      data: jobs.map(({ objectKey, createdAt }) => ({
-        objectKey,
-        createdAt,
-        nextAttemptAt: now,
-      })),
-      skipDuplicates: true,
-    });
-    await tx.supportJob.updateMany({
-      where: { id: { in: jobs.map(({ id }) => id) } },
-      data: { status: "SKIPPED", errorCode: "explore-outbox-transfer" },
-    });
-  });
-}
 
 export async function drainExploreAttachmentDeletions(
   db: ExtendedPrismaClient,
@@ -53,7 +12,10 @@ export async function drainExploreAttachmentDeletions(
   now: Date = new Date(),
 ): Promise<void> {
   signal.throwIfAborted();
-  await transferLegacyDeletions(db, now);
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SET LOCAL statement_timeout = '5s'`;
+    await tx.$executeRaw`SELECT scout_transfer_explore_attachment_deletions(${now}::timestamptz, ${BATCH_SIZE}::integer)`;
+  });
   const due = await db.exploreAttachmentDeletion.findMany({
     where: { nextAttemptAt: { lte: now } },
     orderBy: [{ nextAttemptAt: "asc" }, { objectKey: "asc" }],
