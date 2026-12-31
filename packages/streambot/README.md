@@ -500,7 +500,10 @@ in the remote to file a report or see replies to their own cases. Attaching
 playback context is optional and includes only the item's opaque reference
 and playback position. Streambot sends requests using its
 `SUPPORT_STREAMBOT_TOKEN` credential. The default connection goes to the
-in-cluster Support service. For local development, pair the token with a
+in-cluster Support service. The production chart projects the `password`
+field from the Homelab vault item `streambot-support` into Streambot.
+Activate the Support service and verify its API before deploying the
+Streambot connection. For local development, pair the token with a
 `SUPPORT_URL` override.
 
 The assistant adds pause, resume, restart, previous, play-now, richer subtitle

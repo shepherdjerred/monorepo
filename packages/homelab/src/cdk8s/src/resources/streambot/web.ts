@@ -2,14 +2,43 @@ import type { Chart } from "cdk8s";
 import {
   Service,
   EnvValue,
+  Secret,
   type Deployment,
   type ContainerPort,
   type ContainerProps,
   type ISecret,
 } from "cdk8s-plus-31";
 import { httpProbes } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/kubelet-probes.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import {
+  SUPPORT_ACTIVE,
+  SUPPORT_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/resources/support/index.ts";
 
 export const STREAMBOT_WEB_PUBLIC_ORIGIN = "https://streambot.sjer.red";
+
+function supportEnv(
+  chart: Chart,
+  active: boolean = SUPPORT_ACTIVE,
+): Record<string, EnvValue> {
+  if (!active) return {};
+  const item = onePasswordSecret(
+    chart,
+    "streambot-support",
+    "o3vuu6wqvzdw7tulqsdpfv4efa",
+  );
+  return {
+    SUPPORT_URL: EnvValue.fromValue(SUPPORT_ENDPOINT.url),
+    SUPPORT_STREAMBOT_TOKEN: EnvValue.fromSecretValue({
+      secret: Secret.fromSecretName(
+        chart,
+        "streambot-support-secret",
+        item.name,
+      ),
+      key: "password",
+    }),
+  };
+}
 
 /** Credential bootstrap is deliberate so an unprovisioned OAuth secret cannot break the bot. */
 export function streambotWebProbes(): Pick<
@@ -49,6 +78,7 @@ export function createStreambotWeb(
         secret,
         key: "DISCORD_CLIENT_SECRET",
       }),
+      ...supportEnv(chart),
     },
     ports: [{ number: 8080, name: "web" }],
   };
