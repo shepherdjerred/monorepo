@@ -1,18 +1,14 @@
 import {
   type DiscordGuildId,
   type DiscordChannelId,
-  type OnboardingStepKind,
   DiscordChannelIdSchema,
 } from "@scout-for-lol/data";
 import { useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "@tanstack/react-form";
 import { useTRPC } from "#src/lib/query/trpc.ts";
-import { Button } from "@scout-for-lol/design-system/components/button";
-import {
-  Card,
-  CardContent,
-} from "@scout-for-lol/design-system/components/card";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import {
   SubscriptionFields,
   subscriptionFormOptions,
@@ -136,21 +132,12 @@ export function OnboardingSubscribeStep(props: {
     transition.isNavigationAllowed,
   );
 
-  const step: OnboardingStepKind =
-    props.mode === "self" ? "subscribe-self" : "subscribe-more";
-  const title =
-    props.mode === "self" ? "Track your own account" : "Add friends";
-  const description =
-    props.mode === "self"
-      ? "Add your League account so you get a report after every game you play."
-      : "Track anyone else you want reports for. Add as many as you like — or skip and do it later.";
+  const title = props.mode === "self" ? "Who are you?" : "Add players";
 
   if (props.channels.length === 0) {
     return (
       <OnboardingShell
-        step={step}
         title={title}
-        description={description}
         onSkip={() => {
           transition.request(props.onSkip);
         }}
@@ -166,14 +153,12 @@ export function OnboardingSubscribeStep(props: {
 
   return (
     <OnboardingShell
-      step={step}
       title={title}
-      description={description}
       onSkip={() => {
         transition.request(props.onSkip);
       }}
     >
-      <div className="space-y-4">
+      <div className="grid gap-4">
         {props.mode === "more" && props.self !== null && (
           <TeammateSuggestions
             guildId={props.guildId}
@@ -183,20 +168,19 @@ export function OnboardingSubscribeStep(props: {
           />
         )}
         {props.mode === "more" && trackedAliases.length > 0 && (
-          <Card>
-            <CardContent className="space-y-1 p-4">
-              <p className="text-sm font-medium">
-                Tracking {trackedAliases.length.toString()} players so far
-              </p>
-              <ul className="grid max-h-48 grid-cols-2 gap-x-6 gap-y-1 overflow-y-auto pr-2 text-sm text-scout-subtle sm:grid-cols-3">
-                {trackedAliases.map((alias) => (
-                  <li key={alias} className="truncate">
-                    {alias}
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+          <Panel className="grid gap-2 p-5">
+            <p className="m-0 font-semibold">
+              Tracking {trackedAliases.length.toString()}{" "}
+              {trackedAliases.length === 1 ? "player" : "players"}
+            </p>
+            <ul className="grid max-h-48 grid-cols-2 gap-x-6 gap-y-1 overflow-y-auto pr-2 text-sm text-scout-subtle sm:grid-cols-3">
+              {trackedAliases.map((alias) => (
+                <li key={alias} className="truncate">
+                  {alias}
+                </li>
+              ))}
+            </ul>
+          </Panel>
         )}
 
         <form.AppForm>
@@ -206,7 +190,7 @@ export function OnboardingSubscribeStep(props: {
               handleFormSubmit(event, () => form.handleSubmit());
             }}
             aria-busy={isPending}
-            className="space-y-4"
+            className="scout-soft-panel scout-soft-panel--panel grid gap-5 p-5 sm:p-9"
           >
             <fieldset disabled={isPending} className="m-0 border-0 p-0">
               <SubscriptionFields
@@ -219,35 +203,37 @@ export function OnboardingSubscribeStep(props: {
 
             <ServerFormError error={error} />
 
-            <div className="flex items-center justify-between">
-              <Button
-                variant="ghost"
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                className={chipVariants({ variant: "ghost" })}
                 type="button"
                 onClick={() => {
                   transition.request(props.onBack);
                 }}
               >
-                ← Back
-              </Button>
-              <div className="flex gap-2">
-                <Button
+                Back
+              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
                   type="button"
-                  variant="outline"
+                  className={chipVariants({ variant: "default" })}
                   onClick={() => {
                     transition.request(props.onContinue);
                   }}
                 >
-                  Skip
-                </Button>
-                <Button type="submit" disabled={isPending}>
-                  {props.mode === "self"
-                    ? isPending
-                      ? "Adding…"
-                      : "Track me"
-                    : isPending
-                      ? "Adding…"
-                      : "Add friend"}
-                </Button>
+                  {props.mode === "self" ? "Skip" : "Done"}
+                </button>
+                <button
+                  type="submit"
+                  className={chipVariants({ variant: "go" })}
+                  disabled={isPending}
+                >
+                  {isPending
+                    ? "Adding…"
+                    : props.mode === "self"
+                      ? "Track me"
+                      : "Add player"}
+                </button>
               </div>
             </div>
             <FormPendingStatus pending={isPending}>

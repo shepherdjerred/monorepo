@@ -65,20 +65,19 @@ export function installLandingCopy(result: InstallLandingResult | null): {
   }
   if (result.outcome === "attributed" || result.outcome === "pending") {
     return {
-      title: "Scout added 🎉",
-      description: "Scout is now in your server. Let's finish setting it up.",
+      title: "Scout added",
+      description: "",
     };
   }
   if (result.outcome === "already_installed") {
     return {
       title: "Finish setup",
-      description:
-        "Scout was already in that server. Pick up where you left off.",
+      description: "Scout was already in that server.",
     };
   }
   return {
     title: "Finish setup",
-    description: "Pick up where you left off and finish setting up Scout.",
+    description: "",
   };
 }
 

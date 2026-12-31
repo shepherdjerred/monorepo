@@ -1,29 +1,25 @@
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { useId } from "react";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import type { ExtraChoice } from "#src/lib/onboarding/onboarding-steps.ts";
 import {
   COMPETITION_EXAMPLES,
   REPORT_EXAMPLES,
 } from "#src/lib/onboarding/onboarding-examples.ts";
+import { SECTION_HEADING } from "#src/components/friendly-classes.ts";
 import { OnboardingShell } from "#src/components/onboarding/onboarding-shell.tsx";
 
 type Option = {
   value: ExtraChoice;
   title: string;
-  body: string;
   examples: { id: string; label: string }[];
 };
 
 const OPTIONS: Option[] = [
-  {
-    value: "report",
-    title: "Report",
-    body: "A scheduled leaderboard or stats summary that Scout posts to a channel on a recurring schedule (e.g. every week).",
-    examples: REPORT_EXAMPLES,
-  },
+  { value: "report", title: "Reports", examples: REPORT_EXAMPLES },
   {
     value: "competition",
-    title: "Competition",
-    body: "A time-boxed event with a start and end date where members opt in and rank against each other on one metric — there's a winner.",
+    title: "Competitions",
     examples: COMPETITION_EXAMPLES,
   },
 ];
@@ -34,46 +30,53 @@ export function OnboardingChooseExtraStep(props: {
   onSkip: () => void;
 }) {
   return (
-    <OnboardingShell
-      step="choose-extra"
-      title="Report or competition?"
-      description="Two different things — pick an example to start from."
-      onSkip={props.onSkip}
-    >
-      <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {OPTIONS.map((option) => (
-            <div
-              key={option.value}
-              className="space-y-3 rounded-lg border border-border bg-scout-surface p-4 text-scout-ink"
-            >
-              <div className="space-y-1">
-                <p className="font-semibold">{option.title}</p>
-                <p className="text-sm text-scout-subtle">{option.body}</p>
-              </div>
-              <div className="flex flex-col gap-2">
-                {option.examples.map((example) => (
-                  <Button
-                    key={example.id}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="justify-start"
-                    onClick={() => {
-                      props.onChoose(option.value, example.id);
-                    }}
-                  >
-                    {example.label}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <Button variant="ghost" onClick={props.onBack}>
-          ← Back
-        </Button>
+    <OnboardingShell title="Report or competition?" onSkip={props.onSkip}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {OPTIONS.map((option) => (
+          <ExampleList
+            key={option.value}
+            option={option}
+            onChoose={props.onChoose}
+          />
+        ))}
+      </div>
+      <div>
+        <button
+          type="button"
+          className={chipVariants({ variant: "ghost" })}
+          onClick={props.onBack}
+        >
+          Back
+        </button>
       </div>
     </OnboardingShell>
+  );
+}
+
+function ExampleList(props: {
+  option: Option;
+  onChoose: (extra: ExtraChoice, exampleId: string) => void;
+}) {
+  const headingId = useId();
+  return (
+    <Panel asChild className="grid content-start gap-3 p-5">
+      <section aria-labelledby={headingId}>
+        <h2 id={headingId} className={SECTION_HEADING}>
+          {props.option.title}
+        </h2>
+        {props.option.examples.map((example) => (
+          <button
+            key={example.id}
+            type="button"
+            className={chipVariants({ variant: "default" })}
+            onClick={() => {
+              props.onChoose(props.option.value, example.id);
+            }}
+          >
+            {example.label}
+          </button>
+        ))}
+      </section>
+    </Panel>
   );
 }

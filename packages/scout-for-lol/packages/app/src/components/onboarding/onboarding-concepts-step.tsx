@@ -10,9 +10,7 @@ export function OnboardingConceptsStep(props: {
 }) {
   return (
     <OnboardingShell
-      step="concepts"
       title="How Scout thinks about players"
-      description="Three simple ideas. Once they click, the rest is easy."
       onSkip={props.onSkip}
     >
       <div className="space-y-4">

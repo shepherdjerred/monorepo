@@ -6,8 +6,6 @@ import { OnboardingStepFrame } from "#src/components/onboarding/onboarding-step-
 import { useUnsavedFormTransition } from "#src/hooks/use-unsaved-form.tsx";
 
 const TITLE = "Start a competition";
-const DESCRIPTION =
-  "A competition is a time-boxed race where members rank on one metric. Tweak the example and create.";
 
 export function OnboardingCompetitionStep(props: {
   guildId: DiscordGuildId;
@@ -25,9 +23,7 @@ export function OnboardingCompetitionStep(props: {
 
   return (
     <OnboardingStepFrame
-      step="build-competition"
       title={TITLE}
-      description={DESCRIPTION}
       hasChannels={props.channels.length > 0}
       onBack={() => {
         transition.request(props.onBack);
@@ -56,7 +52,7 @@ export function OnboardingCompetitionStep(props: {
             transition.request(props.onBack);
           }}
         >
-          ← Back
+          Back
         </Button>
         {transition.dialog}
       </div>

@@ -11,6 +11,7 @@ import { OnboardingConceptsStep } from "./onboarding-concepts-step.tsx";
 import { OnboardingCompetitionStep } from "./onboarding-competition-step.tsx";
 import { OnboardingDoneStep } from "./onboarding-done-step.tsx";
 import { OnboardingChooseExtraStep } from "./onboarding-extras-choice-step.tsx";
+import { OnboardingLinkStep } from "./onboarding-link-step.tsx";
 import { OnboardingInstallStep } from "./onboarding-install-step.tsx";
 import { OnboardingPickGuildStep } from "./onboarding-pick-guild-step.tsx";
 import { OnboardingReportStep } from "./onboarding-report-step.tsx";
@@ -250,10 +251,46 @@ export const DoneStep: Story = {
   args: stepArgs,
   render: () => (
     <OnboardingDoneStep
-      subCount={3}
-      onMore={noop}
+      guildId={GUILD_ID}
+      discordId="444"
+      players={[
+        { channelId: REPORTS_CHANNEL, player: { id: 1, discordId: "444" } },
+        { channelId: REPORTS_CHANNEL, player: { id: 2, discordId: null } },
+        { channelId: REPORTS_CHANNEL, player: { id: 3, discordId: null } },
+      ]}
+      channels={CHANNELS}
+      onAddPlayers={noop}
+      onPick={noop}
       onFinish={noop}
       onBack={noop}
+    />
+  ),
+};
+
+export const DoneStepWithoutPlayers: Story = {
+  args: stepArgs,
+  render: () => (
+    <OnboardingDoneStep
+      guildId={GUILD_ID}
+      discordId="444"
+      players={[]}
+      channels={CHANNELS}
+      onAddPlayers={noop}
+      onPick={noop}
+      onFinish={noop}
+      onBack={noop}
+    />
+  ),
+};
+
+export const LinkStep: Story = {
+  args: stepArgs,
+  render: () => (
+    <OnboardingLinkStep
+      username="northstar"
+      guildId={null}
+      error={null}
+      onLater={noop}
     />
   ),
 };

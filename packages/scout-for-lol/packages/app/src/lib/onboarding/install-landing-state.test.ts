@@ -70,13 +70,13 @@ describe("installLandingCopy", () => {
         outcome: "attributed",
         guildId: DiscordGuildIdSchema.parse(GUILD),
       }).title,
-    ).toBe("Scout added 🎉");
+    ).toBe("Scout added");
     expect(
       installLandingCopy({
         outcome: "pending",
         guildId: DiscordGuildIdSchema.parse(GUILD),
       }).title,
-    ).toBe("Scout added 🎉");
+    ).toBe("Scout added");
     expect(
       installLandingCopy({ outcome: "invalid", guildId: null }).title,
     ).toBe("Finish setup");

@@ -1,5 +1,9 @@
 import type { DiscordGuildId } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
+import { RowList } from "@scout-for-lol/design-system/domain/rows/row-list";
+import { SentenceRow } from "@scout-for-lol/design-system/domain/rows/sentence-row";
+import { ConsumerGuildAvatar } from "#src/components/consumer-guild-avatar.tsx";
 import { OnboardingShell } from "#src/components/onboarding/onboarding-shell.tsx";
 
 type Guild = {
@@ -16,45 +20,39 @@ export function OnboardingPickGuildStep(props: {
   onSkip: () => void;
 }) {
   return (
-    <OnboardingShell
-      step="pick-guild"
-      title="Which server?"
-      description="Pick the server you want to set Scout up in. You can do the others later."
-      onSkip={props.onSkip}
-    >
-      <div className="space-y-4">
-        <ul className="grid gap-2">
+    <OnboardingShell title="Which server?" onSkip={props.onSkip}>
+      <Panel className="p-3 sm:p-5">
+        <RowList aria-label="Servers">
           {props.guilds.map((g) => (
-            <li key={g.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  props.onSelect(g.id);
-                }}
-                className="flex w-full items-center gap-3 rounded-md border border-border bg-scout-surface p-3 text-left text-scout-ink transition-colors hover:bg-scout-accent hover:text-scout-accent-ink"
-              >
-                {g.icon === null ? (
-                  <div className="h-8 w-8 shrink-0 rounded-md bg-scout-hover" />
-                ) : (
-                  <img
-                    src={`https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=64`}
-                    alt=""
-                    width={32}
-                    height={32}
-                    className="h-8 w-8 shrink-0 rounded-md"
-                  />
-                )}
-                <span className="flex-1 truncate font-medium">{g.name}</span>
-                {g.isOwner && (
-                  <span className="text-xs text-scout-subtle">owner</span>
-                )}
-              </button>
-            </li>
+            <SentenceRow
+              key={g.id}
+              leading={
+                <ConsumerGuildAvatar
+                  name={g.name}
+                  guildId={g.id}
+                  icon={g.icon}
+                  size="compact"
+                />
+              }
+              sentence={<b>{g.name}</b>}
+              {...(g.isOwner ? { detail: "Owner" } : {})}
+              href={`/app/welcome?guild=${g.id}`}
+              onClick={(event) => {
+                event.preventDefault();
+                props.onSelect(g.id);
+              }}
+            />
           ))}
-        </ul>
-        <Button variant="ghost" onClick={props.onBack}>
-          ← Back
-        </Button>
+        </RowList>
+      </Panel>
+      <div>
+        <button
+          type="button"
+          className={chipVariants({ variant: "ghost" })}
+          onClick={props.onBack}
+        >
+          Back
+        </button>
       </div>
     </OnboardingShell>
   );

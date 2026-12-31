@@ -1,16 +1,29 @@
-import { Badge } from "@scout-for-lol/design-system/components/badge";
-import { Button } from "@scout-for-lol/design-system/components/button";
-import {
-  Card,
-  CardContent,
-} from "@scout-for-lol/design-system/components/card";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { Checkbox } from "@scout-for-lol/design-system/components/forms/checkbox";
+import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
+import { RowList } from "@scout-for-lol/design-system/domain/rows/row-list";
+import { SentenceRow } from "@scout-for-lol/design-system/domain/rows/sentence-row";
 import { regionLabel } from "#src/lib/regions.ts";
+import { SECTION_HEADING } from "#src/components/friendly-classes.ts";
 import type { GraphSuggestion } from "#src/components/onboarding/onboarding-auto-graph-helpers.ts";
 
+function detail(suggestion: GraphSuggestion): string {
+  return [
+    `#${suggestion.tagLine}`,
+    suggestion.gamesTogether === 1
+      ? "1 game together"
+      : `${suggestion.gamesTogether.toString()} games together`,
+    regionLabel(suggestion.region),
+    ...(suggestion.sharedWithCount >= 2
+      ? [`Plays with ${suggestion.sharedWithCount.toString()} tracked players`]
+      : []),
+  ].join(" · ");
+}
+
 /**
- * Discovered teammates list for Automatic Setup, supporting 1-click add,
- * multi-select batch add, and mutual-friend badges.
+ * The teammates the scan found, each addable on its own or ticked and added
+ * together.
  */
 export function AutoGraphSuggestionsCard(props: {
   suggestions: readonly GraphSuggestion[];
@@ -27,87 +40,57 @@ export function AutoGraphSuggestionsCard(props: {
   );
 
   return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-sm font-medium">
-              Suggested friends ({props.suggestions.length.toString()})
-            </p>
-            <p className="text-xs text-scout-subtle">
-              Adding friends also surfaces other teammates you play with.
-            </p>
-          </div>
-          {selectedSuggestions.length > 0 && (
-            <Button
-              type="button"
-              size="sm"
-              disabled={props.isBusy}
-              onClick={() => {
-                props.onAddSuggestions(selectedSuggestions);
-              }}
-            >
-              Add selected ({selectedSuggestions.length.toString()})
-            </Button>
-          )}
-        </div>
-
-        <ul className="space-y-2">
-          {props.suggestions.map((suggestion) => {
-            const isChecked = props.selectedPuuids.has(suggestion.puuid);
-            const isRowAdding = props.addingPuuids.has(suggestion.puuid);
-            return (
-              <li
-                key={suggestion.puuid}
-                className="flex flex-wrap items-center gap-2 rounded-md border border-border px-3 py-2 text-sm"
-              >
+    <Panel className="grid gap-3 p-3 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-2">
+        <h2 className={SECTION_HEADING}>
+          You play with {props.suggestions.length.toString()}
+        </h2>
+        {selectedSuggestions.length > 0 && (
+          <button
+            type="button"
+            className={chipVariants({ variant: "go" })}
+            disabled={props.isBusy}
+            onClick={() => {
+              props.onAddSuggestions(selectedSuggestions);
+            }}
+          >
+            Add selected ({selectedSuggestions.length.toString()})
+          </button>
+        )}
+      </div>
+      <RowList aria-label="Teammates">
+        {props.suggestions.map((suggestion) => (
+          <SentenceRow
+            key={suggestion.puuid}
+            leading={<PersonInitial name={suggestion.gameName} />}
+            sentence={<b>{suggestion.gameName}</b>}
+            detail={detail(suggestion)}
+            trailing={
+              <span className="flex items-center gap-3">
                 <Checkbox
                   aria-label={`Select ${suggestion.riotId}`}
-                  checked={isChecked}
+                  checked={props.selectedPuuids.has(suggestion.puuid)}
                   disabled={props.isBusy}
                   onCheckedChange={(checked) => {
                     props.onToggleSelected(suggestion.puuid, checked === true);
                   }}
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate font-medium">
-                      {suggestion.riotId}
-                    </span>
-                    <Badge variant="secondary">
-                      {regionLabel(suggestion.region)}
-                    </Badge>
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-scout-subtle">
-                    <span>
-                      {suggestion.gamesTogether === 1
-                        ? "1 game together"
-                        : `${suggestion.gamesTogether.toString()} games together`}
-                    </span>
-                    {suggestion.sharedWithCount >= 2 && (
-                      <Badge variant="default">
-                        Plays with {suggestion.sharedWithCount.toString()}{" "}
-                        tracked friends
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-                <Button
+                <button
                   type="button"
-                  size="sm"
-                  variant="outline"
+                  className={chipVariants({ variant: "default" })}
+                  aria-label={`Add ${suggestion.riotId}`}
                   disabled={props.isBusy}
                   onClick={() => {
                     props.onAddSuggestions([suggestion]);
                   }}
                 >
-                  {isRowAdding ? "Adding…" : "Add"}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      </CardContent>
-    </Card>
+                  {props.addingPuuids.has(suggestion.puuid) ? "Adding…" : "Add"}
+                </button>
+              </span>
+            }
+          />
+        ))}
+      </RowList>
+    </Panel>
   );
 }

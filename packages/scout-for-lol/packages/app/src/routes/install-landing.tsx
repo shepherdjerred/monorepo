@@ -1,14 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "@scout-for-lol/design-system/components/card";
+import { ArtFigure, PeopleRings } from "@scout-for-lol/design-system/art";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
+import { HERO_TITLE } from "#src/components/friendly-classes.ts";
+import { OnboardingShell } from "#src/components/onboarding/onboarding-shell.tsx";
 import { track } from "#src/lib/analytics.ts";
 import {
   installCompletedEventProps,
@@ -38,6 +36,7 @@ import { takeInstallTouch } from "#src/lib/install-touch.ts";
 export function InstallLanding() {
   const [params] = useSearchParams();
   const trpc = useTRPC();
+  const headingId = useId();
   const session = useQuery(
     trpc.auth.sessionState.queryOptions(undefined, SESSION_QUERY_OPTIONS),
   );
@@ -99,21 +98,37 @@ export function InstallLanding() {
   const continueTo = installContinueTarget(displayResult);
 
   return (
-    <div className="mx-auto max-w-md space-y-4 px-4 py-12">
-      <Card>
-        <CardHeader>
-          <h1 className="scout-card__title">{copy.title}</h1>
-          <CardDescription>{copy.description}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Button asChild>
-            <Link to={continueTo}>Continue setup</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/">Go to dashboard</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+    <OnboardingShell wide>
+      <HeroPanel
+        aria-labelledby={headingId}
+        artSlot={
+          <ArtFigure>
+            <PeopleRings people={[]} />
+          </ArtFigure>
+        }
+      >
+        <div className="grid justify-items-start gap-3 py-6">
+          <h1 id={headingId} className={HERO_TITLE}>
+            {copy.title}
+          </h1>
+          {copy.description === "" ? null : (
+            <p
+              role="status"
+              className="m-0 font-display text-2xl leading-tight text-balance"
+            >
+              {copy.description}
+            </p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Link className={chipVariants({ variant: "go" })} to={continueTo}>
+              Continue setup
+            </Link>
+            <Link className={chipVariants({ variant: "default" })} to="/">
+              Go to dashboard
+            </Link>
+          </div>
+        </div>
+      </HeroPanel>
+    </OnboardingShell>
   );
 }

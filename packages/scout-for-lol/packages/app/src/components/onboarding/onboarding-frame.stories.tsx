@@ -21,10 +21,7 @@ function noop(): void {
 
 export const Shell: Story = {
   args: {
-    step: "subscribe-self",
     title: "Track your own account",
-    description:
-      "Add your League account so you get a report after every game you play.",
     onSkip: noop,
     children: (
       <p className="text-sm text-scout-subtle">
@@ -36,10 +33,7 @@ export const Shell: Story = {
 
 export const ShellWithoutSkip: Story = {
   args: {
-    step: "done",
-    title: "You're all set 🎉",
-    description:
-      "Scout will post a match report to your channel after every game your tracked players finish.",
+    title: "You’re all set",
     children: (
       <Button variant="outline" onClick={noop}>
         Finish
@@ -49,12 +43,10 @@ export const ShellWithoutSkip: Story = {
 };
 
 export const StepFrameWithChannels: Story = {
-  args: { step: "build-report", title: "unused", children: null },
+  args: { title: "unused", children: null },
   render: () => (
     <OnboardingStepFrame
-      step="build-report"
       title="Set up a report"
-      description="A report posts a leaderboard to a channel on a schedule. Tweak the example and create."
       hasChannels
       onBack={noop}
       onSkip={noop}
@@ -67,12 +59,10 @@ export const StepFrameWithChannels: Story = {
 };
 
 export const StepFrameWithoutChannels: Story = {
-  args: { step: "build-competition", title: "unused", children: null },
+  args: { title: "unused", children: null },
   render: () => (
     <OnboardingStepFrame
-      step="build-competition"
       title="Start a competition"
-      description="A competition is a time-boxed race where members rank on one metric. Tweak the example and create."
       hasChannels={false}
       onBack={noop}
       onSkip={noop}
@@ -85,11 +75,11 @@ export const StepFrameWithoutChannels: Story = {
 };
 
 export const ConceptDiagram: Story = {
-  args: { step: "concepts", title: "unused", children: null },
+  args: { title: "unused", children: null },
   render: () => <OnboardingConceptDiagram />,
 };
 
 export const NoChannels: Story = {
-  args: { step: "subscribe-more", title: "unused", children: null },
+  args: { title: "unused", children: null },
   render: () => <OnboardingNoChannels onBack={noop} />,
 };
