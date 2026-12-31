@@ -311,8 +311,11 @@ describe("Library store, thumbnails, and router", () => {
 describe("artifacts-client", () => {
   test("fetches boards and artifacts and degrades offline", async () => {
     const actors: string[] = [];
+    const tokens: (string | null)[] = [];
     const okFetch: ArtifactsFetchFn = async (url, init) => {
-      actors.push(new Headers(init?.headers).get("X-Artifacts-Actor") ?? "");
+      const headers = new Headers(init?.headers);
+      actors.push(headers.get("X-Artifacts-Actor") ?? "");
+      tokens.push(headers.get("Authorization"));
       const body = url.includes("boards.list")
         ? `{"result":{"data":[{"id":"b1","slug":"iris-lib","title":"Iris Library","artifactCount":3,"lastActivityAt":"${TS}","owner":{"key":"iris:jobs","name":"Iris"}}]}}`
         : `{"result":{"data":[{"id":"art-42","boardSlug":"iris-lib","boardTitle":"Iris Library","title":"Diagram","kind":"image","ownerKey":"iris:jobs","versionCount":2,"openThreadCount":1,"createdAt":"${TS}"}]}}`;
@@ -323,6 +326,7 @@ describe("artifacts-client", () => {
 
     const live = await fetchRemoteArtifacts({
       limit: 12,
+      token: "synthetic-token",
       fixtureMode: false,
       fetchFn: okFetch,
     });
@@ -337,6 +341,10 @@ describe("artifacts-client", () => {
       Buffer.from(actors[0] ?? "", "base64").toString("utf8"),
     );
     expect(actor).toEqual({ key: "iris:jobs", kind: "agent", name: "Iris" });
+    expect(tokens).toEqual([
+      "Bearer synthetic-token",
+      "Bearer synthetic-token",
+    ]);
 
     const off = await fetchRemoteArtifacts({
       fixtureMode: false,
@@ -347,9 +355,13 @@ describe("artifacts-client", () => {
   });
 
   test("publishes via mocked toolkit runner and surfaces failures", async () => {
-    const seen: { cmd: string; key: string | undefined }[] = [];
+    const seen: Record<string, string | undefined>[] = [];
     const runner: ArtifactsPublishRunner = async (cmd, opts) => {
-      seen.push({ cmd: cmd.slice(1).join(" "), key: opts.env?.["AGENT_KEY"] });
+      seen.push({
+        cmd: cmd.slice(1).join(" "),
+        key: opts.env?.["AGENT_KEY"],
+        token: opts.env?.["ARTIFACTS_ASSISTANT_TOKEN"],
+      });
       return {
         exitCode: 0,
         stdout: `{"artifacts":[{"id":"art-99","reviewUrl":"${ARTIFACTS_BASE_URL}/a/art-99"}],"board":{"slug":"design"}}`,
@@ -361,6 +373,7 @@ describe("artifacts-client", () => {
       filePath: "/tmp/diagram.png",
       title: "Diagram",
       boardSlug: "design",
+      token: "synthetic-token",
       fixtureMode: false,
       runner,
     });
@@ -373,6 +386,7 @@ describe("artifacts-client", () => {
     expect(seen[0]).toEqual({
       cmd: "artifacts publish /tmp/diagram.png --title Diagram --board design --json",
       key: "iris:jobs",
+      token: "synthetic-token",
     });
 
     const flat = await publishFileToArtifacts({

@@ -29,8 +29,9 @@ reference.
   `@shepherdjerred/artifacts/contract` and `/procedures`. Workbook commands also
   use `/workbook` and `/workbook-procedures` for workbook schemas,
   `/workbook-anchors` for comment cell labels, and `/workbook-io` for file
-  interchange. Never import server code. The CLI sends no token (the Tailscale
-  login is the credential) and redacts content tokens from everything it prints.
+  interchange. Never import server code. The Tailscale login
+  is the credential; only `ARTIFACTS_ASSISTANT_TOKEN`, for Iris's tagged Mac,
+  adds a bearer token. The CLI redacts content tokens from everything it prints.
 - `incident wait` holds one change stream and arms one timer for the next
   server deadline; it never polls. The server's compare-and-set dispatch lease
   is the only lock: never add a client-side one. The dispatch token never

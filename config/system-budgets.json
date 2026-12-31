@@ -466,16 +466,16 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 34163,
+        "sourceLines": 34203,
         "modules": 164,
-        "transitivePairs": 3054,
-        "edgesPerModule": 2.48,
-        "exports": 715,
+        "transitivePairs": 3090,
+        "edgesPerModule": 2.49,
+        "exports": 717,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: one passkey approval covers a whole Iris task, and nothing outside the root vault can grant one (AI-2883). 2. Existing module: the approval broker, its rule store and four gates each kept their own approval logic; they now share one permission gate and vault client, and the old rule tables and resolve routes are gone. 3. Smaller alternative: keeping approvals in Iris's own database would let a changed database approve itself. Measured on top of the iPhone features: source lines 33613 to 34163, modules 154 to 164, exports 693 to 715."
+      "reason": "1. Requirement: one passkey approval covers a whole Iris task, and nothing outside the root vault can grant one (AI-2883). 2. Existing module: the approval broker, its rule store and four gates each kept their own approval logic; they now share one permission gate and vault client, and the old rule tables and resolve routes are gone. 3. Smaller alternative: keeping approvals in Iris's own database would let a changed database approve itself. Measured: source lines 33567 to 34163, modules 153 to 164, exports 690 to 715; 47 lines, one module and three exports of that came from other merged changes. Then, so Iris can run on a tagged Mac without a Tailscale login, Feeds and Artifacts calls send a limited token through one shared header helper, which replaces two copies of the actor header: source lines 34163 to 34203, exports 715 to 717."
     },
     "packages/iris-ui": {
       "mode": "growing",

@@ -25,6 +25,12 @@ the shell tools stay off, a notification goes out, `/healthz` reports
 every new way out, and add a Mach service to the profile only when a tool fails
 without it.
 
+On the tailnet, the Mac is meant to run as `tag:assistant`, which reaches web
+services and the Kubernetes API and can't SSH anywhere. A tagged Mac has no
+Tailscale login, so `~/.iris/secrets/env` holds `FEEDS_ASSISTANT_TOKEN` and
+`ARTIFACTS_ASSISTANT_TOKEN`. Commands can see only the Artifacts one, which
+publishes and answers comments as Iris.
+
 Known limits: a command can send anything it can read to the public internet, and
 `<(...)` fails with Apple's own tools.
 

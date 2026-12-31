@@ -235,7 +235,9 @@ export function createIrisRouter() {
       ),
       previewLinks: t.procedure
         .input(z.object({ urls: z.array(z.url()).max(8) }))
-        .query(({ input }) => fetchFirstPartyPreviews(input.urls)),
+        .query(({ ctx, input }) =>
+          fetchFirstPartyPreviews(input.urls, ctx.config.artifactsToken),
+        ),
       macosPrompts: t.procedure.query(({ ctx }) => ({
         prompts: detectMacOsPrompts({ fixtureMode: ctx.config.fixtureMode }),
       })),

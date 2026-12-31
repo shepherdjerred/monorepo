@@ -2,6 +2,7 @@ import { access, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
+import { artifactsTokenEnv } from "#src/node/artifacts-client.ts";
 import {
   startEgressProxy,
   type EgressProxy,
@@ -154,6 +155,9 @@ function buildSanitizedEnv(
     AGENT_KEY: "iris:jobs",
     AGENT_KIND: "agent",
     AGENT_NAME: "Iris",
+    // `toolkit artifacts` has to run in the sandbox. This token can publish and
+    // answer comments as Iris, and works only on the tailnet.
+    ...artifactsTokenEnv(config.artifactsToken),
     IRIS_HOME: config.irisHome,
     IRIS_BROKER_SOCK: config.brokerSocketPath,
     IRIS_EXEC_TOKEN: confinement.token,

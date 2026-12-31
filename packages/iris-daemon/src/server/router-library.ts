@@ -45,6 +45,7 @@ export function createLibraryRouter() {
       .query(({ ctx, input }) =>
         fetchRemoteArtifacts({
           limit: input?.limit ?? 24,
+          token: ctx.config.artifactsToken,
           fixtureMode: ctx.config.fixtureMode,
         }),
       ),
@@ -84,6 +85,7 @@ export function createLibraryRouter() {
             title: input.title,
             boardSlug: input.boardSlug,
             irisHome: ctx.config.irisHome,
+            token: ctx.config.artifactsToken,
             fixtureMode: ctx.config.fixtureMode,
           });
         } catch (error: unknown) {
