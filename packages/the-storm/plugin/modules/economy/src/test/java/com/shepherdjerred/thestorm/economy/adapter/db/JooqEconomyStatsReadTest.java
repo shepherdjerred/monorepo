@@ -108,7 +108,7 @@ final class JooqEconomyStatsReadTest {
       await(storeAt(when).transfer(SERVER, ALICE, Money.crystals(100), "grant"));
     }
     assertThat(await(stats.dailyLedgerFlows(DAY_2, 2)))
-        .containsExactly(new DailyLedgerFlow("2026-10-01", "grant", 200L, 0L, 200L));
+        .containsExactly(new DailyLedgerFlow("2026-10-01", "admin", 200L, 0L, 200L));
   }
 
   @Test
@@ -122,16 +122,19 @@ final class JooqEconomyStatsReadTest {
     await(day1.transfer(SERVER, ALICE, Money.crystals(100), "starting-balance"));
     await(day1.transfer(SERVER, ALICE, Money.sndCredits(100), "starting-balance"));
     await(day1.transfer(ALICE, BOB, Money.crystals(50), "pay"));
-    await(day1.transfer(ALICE, SERVER, Money.crystals(80), "town-upkeep"));
+    await(day1.transfer(ALICE, SERVER, Money.crystals(80), "lock:12"));
 
     var day2 = storeAt(DAY_2);
-    await(day2.transfer(SERVER, TOWN_A, Money.crystals(200), "eco-set"));
-    await(day2.transfer(TOWN_A, SERVER, Money.crystals(75), "eco-set"));
+    await(day2.transfer(SERVER, TOWN_A, Money.crystals(200), "eco-give by Example"));
+    await(day2.transfer(TOWN_A, SERVER, Money.crystals(75), "eco-take by Example"));
+    await(day2.transfer(ALICE, SERVER, Money.crystals(10), "shop:1:buy"));
+    await(day2.transfer(BOB, SERVER, Money.crystals(20), "shop:2:buy"));
 
     assertThat(await(stats.dailyLedgerFlows(DAY_2, 2)))
         .containsExactly(
+            new DailyLedgerFlow("2026-10-01", "lock:", 0L, 80L, -80L),
             new DailyLedgerFlow("2026-10-01", "starting-balance", 400L, 0L, 400L),
-            new DailyLedgerFlow("2026-10-01", "town-upkeep", 0L, 80L, -80L),
-            new DailyLedgerFlow("2026-10-02", "eco-set", 200L, 75L, 125L));
+            new DailyLedgerFlow("2026-10-02", "admin", 200L, 75L, 125L),
+            new DailyLedgerFlow("2026-10-02", "shop:", 0L, 30L, -30L));
   }
 }

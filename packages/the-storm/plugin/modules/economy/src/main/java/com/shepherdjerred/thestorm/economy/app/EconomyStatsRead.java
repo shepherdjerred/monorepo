@@ -33,7 +33,11 @@ public interface EconomyStatsRead extends RecordedNames {
   /** Sums all stored account balances by account kind and currency. */
   CompletableFuture<SupplySummary> supplySummary();
 
-  /** Aggregates server crystal flows over UTC calendar days through the current capture. */
+  /**
+   * Aggregates server crystal flows over UTC calendar days through the current capture, by what
+   * they were for: a label of {@link com.shepherdjerred.thestorm.economy.domain.FlowReason}, not
+   * the ledger's own reason.
+   */
   CompletableFuture<List<DailyLedgerFlow>> dailyLedgerFlows(Instant capturedAt, int days);
 
   /** Crystal balances of every town account. */

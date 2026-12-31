@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  INGEST_CONTRACT,
   BoundedNameSchema,
   DayStringSchema,
   IsoTimestampSchema,
@@ -289,7 +290,9 @@ export const EconomySummarySnapshotSchema = z.strictObject({
   totalTownCrystals: NonNegIntSchema,
   totalRwfCredits: NonNegIntSchema,
   activeChestShops: NonNegIntSchema,
-  dailyFlows: z.array(EconomyFlowSnapshotSchema).max(500),
+  dailyFlows: z
+    .array(EconomyFlowSnapshotSchema)
+    .max(INGEST_CONTRACT.maxEconomyFlows),
 });
 export type EconomySummarySnapshot = z.infer<
   typeof EconomySummarySnapshotSchema

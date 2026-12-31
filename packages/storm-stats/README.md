@@ -215,6 +215,12 @@ Both are stored one row per event (`world_changes`) or per event row (`protectio
 
 The game sends these only after `GET /api/v1/ingest/capabilities` answers `gameCounters: true`. Until then it keeps the counts in its own database, so either side can deploy first.
 
+## Economy Flows
+
+A server snapshot's `dailyFlows` are the crystals paid by and to the server on each of the last 30 UTC days. The game groups them by the 15 labels in `economyFlowReasons`, because ledger reasons carry ids and names and could pass the 500-row limit. A new label needs a higher `maxEconomyFlows`; a test in the plugin fails otherwise.
+
+A newer snapshot replaces every day from its first to its last in `economy_daily_flows`. An older one that arrives late only fills days with no rows. Days from before the grouping keep their original reasons.
+
 ## Game Details
 
 Thirteen event types carry details the snapshots don't: `town_details` (roster, roles, land and nations), `town_days` (claims and joins per day), `player_specializations`, `track_promotions`, `player_mining` (blocks mined by type), `shop_listings`, `seasonal_calendar`, `seasonal_result`, `town_visits`, `shared_play_optins`, `rwf_kills`, `item_recipes` and `player_reset`. Their schemas are in `src/shared/ingest-details.ts`; tables and ingest are in `src/server/details/`. Contract and tables came first: the game sends only `player_reset` until each collector is added.
