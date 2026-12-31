@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.DebugPreset;
@@ -18,6 +19,8 @@ import org.bukkit.entity.Player;
 /** Physical Zombies machines and optional, individual plane trips while combat keeps running. */
 final class ZombiesMachines {
   private record Boarding(Instant due, boolean returning, org.bukkit.Location from) {}
+
+  private static final Map<String, Integer> FOOD_PRICE = Map.of("EMERALD", 2);
 
   private final SurvivalRunner runner;
   private final PlaneQuest quest;
@@ -144,7 +147,8 @@ final class ZombiesMachines {
 
   private void buyFood(Player player) {
     if (runner.items().fits(player, Material.BREAD, 3)
-        && runner.items().spend(player, Map.of("EMERALD", 2))) {
+        && runner.items().spend(player, FOOD_PRICE)) {
+      runner.count().bought(player.getUniqueId(), EmeraldUse.FOOD, FOOD_PRICE);
       runner.items().give(player, Material.BREAD, 3);
       Texts.info(player, ArenaCopy.survivalMachineBoughtBread());
       runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);

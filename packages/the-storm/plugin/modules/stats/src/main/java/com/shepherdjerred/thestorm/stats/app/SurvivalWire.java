@@ -6,9 +6,9 @@ import java.util.Map;
 
 /**
  * Settlement and Rustworks details on a finished arena run. storm-stats takes them, and {@code
- * emeraldsEarned}, only after it answers {@code arenaRunDetails: true}; an older one refuses the
- * run. They are null until the game records them, and then left out of the JSON. A run's {@code
- * runId} must be its own id, because sending a run again replaces it.
+ * emeraldsEarned}, only after it answers {@code arenaRunDetails: true}; until then a run with them
+ * waits in the queue. Other arenas leave them null, which leaves them out of the JSON. A run's
+ * {@code runId} is its own id, because sending a run again replaces it.
  */
 public final class SurvivalWire {
   /** What emeralds can buy, in contract order. */

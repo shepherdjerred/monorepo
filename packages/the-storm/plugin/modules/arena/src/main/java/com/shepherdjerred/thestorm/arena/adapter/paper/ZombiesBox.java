@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.geometry.BlockPos;
 import com.shepherdjerred.thestorm.arena.domain.survival.LegendaryWeapon;
@@ -21,6 +22,8 @@ import org.jspecify.annotations.Nullable;
 
 /** Shared box animation has a private claim and follows authored sites behind purchased routes. */
 final class ZombiesBox {
+  private static final Map<String, Integer> PRICE = Map.of("EMERALD", 16);
+
   private final SurvivalRunner runner;
   private final MysteryBox box;
   private final Map<UUID, SurvivalItems.Payment> payments = new HashMap<>();
@@ -83,7 +86,7 @@ final class ZombiesBox {
       } else claim(player, roll.orElseThrow());
       return true;
     }
-    var payment = runner.items().reserve(player, Map.of("EMERALD", 16));
+    var payment = runner.items().reserve(player, PRICE);
     if (payment.isEmpty()) return true;
     payments.put(player.getUniqueId(), payment.orElseThrow());
     if (!box.start(player.getUniqueId(), reward(), runner.context().time().instant())) {
@@ -207,7 +210,7 @@ final class ZombiesBox {
   private void finishClaim(Player player, MysteryBox.Roll roll) {
     if (!box.claim(player.getUniqueId(), runner.context().time().instant()))
       throw new IllegalStateException("Delivered an unclaimable box reward");
-    runner.items().commit(java.util.Objects.requireNonNull(payments.remove(player.getUniqueId())));
+    charge(player.getUniqueId());
     clearDisplay();
     runner.feedback().play(player, SurvivalFeedback.Cue.PURCHASE);
     Texts.info(player, ArenaCopy.survivalBoxRewardClaimed(rewardName(roll.reward())));
@@ -295,11 +298,17 @@ final class ZombiesBox {
   void tick() {
     box.expire(runner.context().time().instant())
         .ifPresent(roll -> {
-          runner.items().commit(java.util.Objects.requireNonNull(payments.remove(roll.owner())));
+          charge(roll.owner());
           var player = runner.context().server().getPlayer(roll.owner());
           if (player != null) Texts.info(player, ArenaCopy.survivalBoxExpired());
           clearDisplay();
         });
+  }
+
+  /** Keeps the payment for a pull that was claimed, or that its buyer let go. */
+  private void charge(UUID id) {
+    runner.items().commit(java.util.Objects.requireNonNull(payments.remove(id)));
+    runner.count().bought(id, EmeraldUse.BOXES, PRICE);
   }
 
   private void refund(UUID id) {
@@ -348,7 +357,7 @@ final class ZombiesBox {
   void leave(UUID id) {
     box.cancel(id)
         .ifPresent(roll -> {
-          runner.items().commit(java.util.Objects.requireNonNull(payments.remove(id)));
+          charge(id);
           clearDisplay();
         });
   }

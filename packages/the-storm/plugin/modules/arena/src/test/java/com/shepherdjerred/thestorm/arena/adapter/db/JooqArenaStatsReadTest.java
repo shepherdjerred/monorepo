@@ -165,17 +165,17 @@ final class JooqArenaStatsReadTest {
   private static ArenaRun run(long hour, ArenaRun.Fighter... fighters) {
     var ended = T0.plusSeconds(hour * 3600);
     return new ArenaRun(
+        UUID.randomUUID(),
         new ArenaRun.Arena("colosseum", ArenaRun.Mode.CLASSIC),
-        new ArenaRun.Time(T0, ended),
-        false,
+        new ArenaRun.Course(T0, ended, ArenaRun.Ending.FALLEN, List.of()),
         List.of(fighters));
   }
 
   private static ArenaRun.Fighter fighter(UUID id, String name, Optional<String> arenaClass) {
     return new ArenaRun.Fighter(
         new ArenaRun.Who(id, name, arenaClass),
-        1,
-        new ArenaRun.Combat(0, 0),
-        new ArenaRun.Earned(0, 0, 0, 0));
+        new ArenaRun.Combat(1, 0, Map.of()),
+        new ArenaRun.Earned(0, 0, 0, 0),
+        ArenaRun.Progress.NONE);
   }
 }

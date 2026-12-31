@@ -37,7 +37,7 @@ final class InsightsExporterTest {
                 return true;
               })
           .join();
-      assertThat(outbox.pending(10).join())
+      assertThat(outbox.pending(10, true).join())
           .singleElement()
           .satisfies(event -> assertThat(event.eventId()).isEqualTo(snapshot));
     }

@@ -3,14 +3,42 @@ package com.shepherdjerred.thestorm.stats.app;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Chooses how many queued events fit in one request. */
 final class OutboxBatch {
+  private static final JsonMapper JSON = JsonMapper.builder().build();
   private static final int MAX_EVENT_BYTES = 1_000_000;
 
   private static final int MAX_BATCH_BYTES = 1_800_000;
 
   private OutboxBatch() {}
+
+  /**
+   * The oldest events storm-stats can take. One that does not know survival details yet would
+   * refuse those runs, so they wait in the queue until it does.
+   */
+  static CompletableFuture<List<StatsStore.PendingEvent>> pending(
+      StatsStore store, StatsTransport transport) {
+    return store
+        .pendingEvents(StatsWire.MAX_EVENTS_PER_BATCH)
+        .thenCompose(events ->
+            events.stream().noneMatch(OutboxBatch::hasSurvivalDetails)
+                ? CompletableFuture.completedFuture(events)
+                : transport
+                    .supportsArenaRunDetails()
+                    .thenCompose(supported ->
+                        supported
+                            ? CompletableFuture.completedFuture(events)
+                            : store.pendingEvents(StatsWire.MAX_EVENTS_PER_BATCH, false)));
+  }
+
+  /** Only a survival run has the key at its top level; reading each event settles it. */
+  private static boolean hasSurvivalDetails(StatsStore.PendingEvent event) {
+    return event.eventJson().contains("\"survival\"")
+        && JSON.readTree(event.eventJson()).has("survival");
+  }
 
   /** Whether {@code selected} leaves no room for the snapshots in the same request. */
   static boolean crowdsOut(List<StatsStore.PendingEvent> selected, String snapshotsJson) {

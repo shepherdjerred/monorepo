@@ -12,6 +12,7 @@ import com.shepherdjerred.thestorm.arena.testing.FakeClock;
 import com.shepherdjerred.thestorm.arena.testing.Samples;
 import com.shepherdjerred.thestorm.core.analytics.GameActivity;
 import com.shepherdjerred.thestorm.core.hud.Hud;
+import com.shepherdjerred.thestorm.core.schedule.Scheduler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -51,6 +52,7 @@ final class RunFixture implements AutoCloseable {
     when(context.plugin()).thenReturn(plugin);
     when(context.time()).thenReturn(clock);
     when(context.random()).thenReturn(new Random(1));
+    when(context.scheduler()).thenReturn(mock(Scheduler.class));
     when(context.mainThread()).thenReturn(Runnable::run);
     when(context.logger()).thenReturn(logger);
     when(context.hud()).thenReturn(mock(Hud.class, Answers.RETURNS_DEEP_STUBS));

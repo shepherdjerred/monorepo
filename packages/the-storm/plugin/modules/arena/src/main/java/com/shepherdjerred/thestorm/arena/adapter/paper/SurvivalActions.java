@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.arena.adapter.paper;
 
+import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import com.shepherdjerred.thestorm.arena.domain.ArenaCopy;
 import com.shepherdjerred.thestorm.arena.domain.survival.PurchaseConfirmation;
 import com.shepherdjerred.thestorm.arena.domain.survival.SurvivalClass;
@@ -27,6 +28,7 @@ final class SurvivalActions {
 
   void craft(Player player, SurvivalContent.Recipe recipe) {
     if (runner.items().craft(player, recipe)) {
+      runner.count().bought(player.getUniqueId(), EmeraldUse.CRAFTING, recipe.ingredients());
       Texts.info(player, ArenaCopy.survivalActionCrafted(recipe.name()));
       runner.feedback().play(player, SurvivalFeedback.Cue.CRAFT);
       runner
@@ -49,7 +51,10 @@ final class SurvivalActions {
       Texts.info(player, ArenaCopy.survivalActionZoneConfirm(zone.name(), zone.emeralds()));
       return;
     }
-    if (runner.items().spend(player, Map.of("EMERALD", zone.emeralds()))) {
+    var price = Map.of("EMERALD", zone.emeralds());
+    if (runner.items().spend(player, price)) {
+      runner.count().bought(player.getUniqueId(), EmeraldUse.DISTRICTS, price);
+      runner.count().opened(zone.id());
       runner.map().unlock(zone);
       runner.feedback().play(player, SurvivalFeedback.Cue.UNLOCK);
       runner.feedback().animate(player, sign, SurvivalFeedback.Cue.UNLOCK);
@@ -136,7 +141,9 @@ final class SurvivalActions {
               : ArenaCopy.survivalActionNodeOpenWorkshop());
       return;
     }
-    if (!runner.items().spend(player, Map.of("EMERALD", state.resourceTier(resource) * 8))) return;
+    var price = Map.of("EMERALD", state.resourceTier(resource) * 8);
+    if (!runner.items().spend(player, price)) return;
+    runner.count().bought(player.getUniqueId(), EmeraldUse.NODES, price);
     state.upgrade(resource);
     runner.feedback().play(player, SurvivalFeedback.Cue.UPGRADE);
     runner.feedback().animate(player, resource.block(), SurvivalFeedback.Cue.UPGRADE);
@@ -169,8 +176,11 @@ final class SurvivalActions {
   void equip(Player player, SurvivalPerk perk, Optional<SurvivalPerk> replace) {
     var loadout = loadout(player);
     if (!runner.machines().powered() || !loadout.canEquip(perk, replace)) return;
-    if (!loadout.purchased(perk) && !runner.items().spend(player, Map.of("EMERALD", perk.price())))
-      return;
+    if (!loadout.purchased(perk)) {
+      var price = Map.of("EMERALD", perk.price());
+      if (!runner.items().spend(player, price)) return;
+      runner.count().bought(player.getUniqueId(), EmeraldUse.BOONS, price);
+    }
     loadout.equip(perk, replace);
     runner.feedback().perk(player, perk);
     Texts.info(player, ArenaCopy.survivalActionPerkEquipped(perk.title(), perk.description()));
@@ -185,7 +195,9 @@ final class SurvivalActions {
       Texts.info(player, ArenaCopy.survivalActionEchoTotemUnavailable());
       return;
     }
-    if (!runner.items().spend(player, Map.of("EMERALD", 16, "BONE", 4))) return;
+    var price = Map.of("EMERALD", 16, "BONE", 4);
+    if (!runner.items().spend(player, price)) return;
+    runner.count().bought(id, EmeraldUse.TOTEMS, price);
     if (!runner.game().purchaseSelfRevive(id))
       throw new IllegalStateException("Echo Totem purchase rejected");
     selfPurchases.merge(id, 1, Integer::sum);

@@ -80,11 +80,12 @@ final class StatsOutbox {
               STATS_OUTBOX.SEQ.in(
                   dsl.select(STATS_OUTBOX.SEQ)
                       .from(STATS_OUTBOX)
-                      // Journal checkpoints cannot be rewound after an outbox trim.
+                      // Journal checkpoints cannot be rewound after an outbox trim, and nothing
+                      // else remembers a finished arena run.
                       // Retain those events until the receiving service acknowledges them.
                       .where(
                           DSL.condition(
-                              "json_extract({0}, '$.type') NOT IN ('insights_snapshot', 'game_counters', 'staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset', 'staff_standing', 'staff_standing_reset') AND json_extract({0}, '$.type') NOT IN ('"
+                              "json_extract({0}, '$.type') NOT IN ('arena_run_completed', 'insights_snapshot', 'game_counters', 'staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset', 'staff_standing', 'staff_standing_reset') AND json_extract({0}, '$.type') NOT IN ('"
                                   + String.join("', '", DetailsWire.TYPES)
                                   + "')",
                               STATS_OUTBOX.EVENT_JSON))
@@ -94,10 +95,15 @@ final class StatsOutbox {
     }
   }
 
-  CompletableFuture<List<PendingEvent>> pending(int limit) {
+  CompletableFuture<List<PendingEvent>> pending(int limit, boolean arenaDetails) {
     return database.read(dsl ->
         dsl.select(STATS_OUTBOX.EVENT_ID, STATS_OUTBOX.EVENT_JSON)
             .from(STATS_OUTBOX)
+            .where(
+                arenaDetails
+                    ? DSL.noCondition()
+                    : DSL.condition(
+                        "json_extract({0}, '$.survival') IS NULL", STATS_OUTBOX.EVENT_JSON))
             .orderBy(STATS_OUTBOX.SEQ.asc())
             .limit(limit)
             .fetch(row ->

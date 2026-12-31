@@ -1,6 +1,9 @@
 package com.shepherdjerred.thestorm.arena.app;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +18,9 @@ import org.jspecify.annotations.Nullable;
  */
 public final class RunTally {
 
+  /** A death the game could not tell the cause of. */
+  public static final String UNKNOWN_CAUSE = "unknown";
+
   /**
    * Someone going into the run.
    *
@@ -28,8 +34,11 @@ public final class RunTally {
     private boolean counted;
     private int reached;
     private int kills;
-    private int deaths;
-    private boolean down;
+    private final Map<String, Integer> deathCauses = new HashMap<>();
+    private final Map<EmeraldUse, ArenaRun.Purchases> purchases = new EnumMap<>(EmeraldUse.class);
+    private int talents;
+    private boolean dead;
+    private @Nullable String downedBy;
     private long crystals;
     private int vaults;
     private int emeralds;
@@ -41,24 +50,30 @@ public final class RunTally {
     }
 
     ArenaRun.Fighter fighter() {
-      // Someone still down was not revived before the run, or their part in it, was over.
-      var allDeaths = down ? deaths + 1 : deaths;
+      var causes = new HashMap<>(deathCauses);
+      if (downedBy != null) {
+        // Someone still down was not revived before the run, or their part in it, was over.
+        causes.merge(downedBy, 1, Integer::sum);
+      }
       return new ArenaRun.Fighter(
           entrant.who(),
-          reached,
-          new ArenaRun.Combat(kills, allDeaths),
-          new ArenaRun.Earned(crystals, vaults, emeralds, survivalXp));
+          new ArenaRun.Combat(reached, kills, causes),
+          new ArenaRun.Earned(crystals, vaults, emeralds, survivalXp),
+          new ArenaRun.Progress(purchases, talents));
     }
   }
 
+  private final UUID id;
   private final ArenaRun.Arena arena;
   private final Instant startedAt;
+  private final List<String> districtsOpened = new ArrayList<>();
   private final Map<UUID, Score> scores = new LinkedHashMap<>();
   private int openPayouts;
   private @Nullable Instant endedAt;
-  private boolean victory;
+  private ArenaRun.Ending ending = ArenaRun.Ending.FALLEN;
 
-  public RunTally(ArenaRun.Arena arena, Instant startedAt, List<Entrant> entrants) {
+  public RunTally(UUID id, ArenaRun.Arena arena, Instant startedAt, List<Entrant> entrants) {
+    this.id = id;
     this.arena = arena;
     this.startedAt = startedAt;
     for (var entrant : entrants) {
@@ -72,6 +87,7 @@ public final class RunTally {
   public void reached(UUID player, int wave) {
     var score = fighting(player);
     score.reached = Math.max(score.reached, positive(wave));
+    score.dead = false;
   }
 
   /** The arena credited {@code player} with an enemy. */
@@ -79,29 +95,57 @@ public final class RunTally {
     fighting(player).kills++;
   }
 
-  /** {@code player} was knocked down and can still be revived. */
-  public void downed(UUID player) {
+  /** {@code cause} knocked {@code player} down; they can still be revived. */
+  public void downed(UUID player, String cause) {
     var score = fighting(player);
-    if (score.down) {
+    if (score.downedBy != null) {
       throw new IllegalStateException(player + " is already down");
     }
-    score.down = true;
+    score.downedBy = cause;
   }
 
   /** {@code player} was picked up again. */
   public void revived(UUID player) {
     var score = fighting(player);
-    if (!score.down) {
+    if (score.downedBy == null) {
       throw new IllegalStateException(player + " is not down");
     }
-    score.down = false;
+    score.downedBy = null;
   }
 
-  /** {@code player} died, or bled out while down. Either way it is one death. */
+  /**
+   * {@code player} died, or bled out while down. Either way it is one death, by whatever knocked
+   * them down.
+   */
   public void died(UUID player) {
     var score = fighting(player);
-    score.down = false;
-    score.deaths++;
+    var cause = score.downedBy == null ? UNKNOWN_CAUSE : score.downedBy;
+    score.deathCauses.merge(cause, 1, Integer::sum);
+    score.downedBy = null;
+    score.dead = true;
+  }
+
+  /** Whether {@code player} is dead until the next wave or round. */
+  public boolean dead(UUID player) {
+    var score = scores.get(player);
+    return score != null && score.dead;
+  }
+
+  /** {@code player} paid {@code emeralds} for something. */
+  public void bought(UUID player, EmeraldUse use, int emeralds) {
+    var price = positive(emeralds);
+    var purchases = fighting(player).purchases;
+    purchases.put(use, purchases.getOrDefault(use, ArenaRun.Purchases.NONE).and(price));
+  }
+
+  /** The team opened {@code district}. */
+  public void opened(String district) {
+    districtsOpened.add(district);
+  }
+
+  /** {@code player} made a class choice. */
+  public void talent(UUID player) {
+    fighting(player).talents++;
   }
 
   /** {@code player} earned {@code amount} of the run's own emeralds. */
@@ -142,12 +186,12 @@ public final class RunTally {
   }
 
   /** The run finished. Only payouts already on their way can still be added. */
-  public void end(Instant at, boolean won) {
+  public void end(Instant at, ArenaRun.Ending how) {
     if (endedAt != null) {
       throw new IllegalStateException("the run already ended");
     }
     endedAt = at;
-    victory = won;
+    ending = how;
   }
 
   /** Leaves {@code player} out of the finished run: their account was reset. */
@@ -176,7 +220,12 @@ public final class RunTally {
             .toList();
     return fighters.isEmpty()
         ? Optional.empty()
-        : Optional.of(new ArenaRun(arena, new ArenaRun.Time(startedAt, ended), victory, fighters));
+        : Optional.of(
+            new ArenaRun(
+                id,
+                arena,
+                new ArenaRun.Course(startedAt, ended, ending, districtsOpened),
+                fighters));
   }
 
   private Score fighting(UUID player) {

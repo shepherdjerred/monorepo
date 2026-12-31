@@ -147,13 +147,14 @@ final class GameCounterStoreTest {
 
   private List<JsonNode> queued() {
     return new StatsOutbox(database, 100)
-        .pending(100).join().stream().map(event -> JSON.readTree(event.eventJson())).toList();
+        .pending(100, true).join().stream().map(event -> JSON.readTree(event.eventJson())).toList();
   }
 
   private void acknowledge() {
     var outbox = new StatsOutbox(database, 100);
     outbox
-        .acknowledge(outbox.pending(100).join().stream().map(event -> event.eventId()).toList())
+        .acknowledge(
+            outbox.pending(100, true).join().stream().map(event -> event.eventId()).toList())
         .join();
   }
 }

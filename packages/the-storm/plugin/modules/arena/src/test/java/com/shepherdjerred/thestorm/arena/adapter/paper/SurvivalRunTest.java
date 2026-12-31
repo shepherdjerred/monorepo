@@ -13,6 +13,7 @@ import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.when;
 
 import com.shepherdjerred.thestorm.arena.app.ArenaRun;
+import com.shepherdjerred.thestorm.arena.app.EmeraldUse;
 import com.shepherdjerred.thestorm.arena.app.store.LeaderboardStore;
 import com.shepherdjerred.thestorm.arena.app.store.SurvivalProgress;
 import com.shepherdjerred.thestorm.arena.domain.game.GameError;
@@ -24,6 +25,7 @@ import com.shepherdjerred.thestorm.core.config.ConfigFiles;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -192,30 +194,30 @@ final class SurvivalRunTest {
     assertThat(emeralds(bob)).isEqualTo(2);
     assertThat(fixture.finished).isEmpty();
 
-    runner.hurt(bob, LETHAL);
+    runner.hurt(bob, LETHAL, "zombie");
     runner.revivePlayer(bob, 8);
-    runner.hurt(bob, LETHAL);
-    runner.hurt(alice, LETHAL); // nobody is left standing
+    runner.hurt(bob, LETHAL, "zombie");
+    runner.hurt(alice, LETHAL, "zombie"); // nobody is left standing
 
     assertThat(fixture.finished).hasSize(1);
     var run = fixture.finished.getFirst();
     assertThat(run.arena().id()).isEqualTo(map);
     assertThat(run.arena().mode()).isEqualTo(ArenaRun.Mode.SURVIVAL);
-    assertThat(run.time().startedAt()).isEqualTo(T0);
-    assertThat(run.victory()).isFalse();
+    assertThat(run.course().startedAt()).isEqualTo(T0);
+    assertThat(run.course().ending()).isEqualTo(ArenaRun.Ending.FALLEN);
     assertThat(run.furthest()).isEqualTo(1);
     assertThat(run.fighters())
         .containsExactly(
             new ArenaRun.Fighter(
                 new ArenaRun.Who(ALICE, "Alice", Optional.of("medic")),
-                1,
-                new ArenaRun.Combat(3, 1),
-                new ArenaRun.Earned(0, 0, 6, 3)),
+                new ArenaRun.Combat(1, 3, Map.of("zombie", 1)),
+                new ArenaRun.Earned(0, 0, 6, 3),
+                ArenaRun.Progress.NONE),
             new ArenaRun.Fighter(
                 new ArenaRun.Who(BOB, "Bob", Optional.of("ranger")),
-                1,
-                new ArenaRun.Combat(1, 1),
-                new ArenaRun.Earned(0, 0, 2, 1)));
+                new ArenaRun.Combat(1, 1, Map.of("zombie", 1)),
+                new ArenaRun.Earned(0, 0, 2, 1),
+                ArenaRun.Progress.NONE));
   }
 
   @Test
@@ -226,17 +228,115 @@ final class SurvivalRunTest {
     arrive(runner, alice, "fighter");
     arrive(runner, bob, "fighter");
     start(runner);
-    runner.hurt(bob, LETHAL);
+    runner.hurt(bob, LETHAL, "zombie");
     fixture.clock.advance(Duration.ofSeconds(31));
     runner.tick();
     on(runner, new GameEvent.Leave(BOB));
-    runner.hurt(alice, LETHAL); // alone now: her self-revive picks her up
+    runner.hurt(alice, LETHAL, "zombie"); // alone now: her self-revive picks her up
     assertThat(fixture.finished).isEmpty();
     on(runner, new GameEvent.Disconnect(ALICE));
 
     assertThat(fixture.finished).hasSize(1);
     assertThat(fighter(BOB).combat().deaths()).isEqualTo(1);
     assertThat(fighter(ALICE).combat().deaths()).isZero();
+    assertThat(fixture.finished.getFirst().course().ending()).isEqualTo(ArenaRun.Ending.LEFT);
+  }
+
+  @Test
+  void aRunFallsWhenTheLastOneOutWasDeadEvenIfAnotherLeftBefore() {
+    var runner = runner("settlement");
+    arrive(runner, fixture.player(ALICE, "Alice"), "fighter");
+    arrive(runner, fixture.player(BOB, "Bob"), "fighter");
+    start(runner);
+    on(runner, new GameEvent.Leave(BOB));
+    on(runner, new GameEvent.Died(ALICE));
+
+    var run = fixture.finished.getFirst();
+    assertThat(run.course().ending()).isEqualTo(ArenaRun.Ending.FALLEN);
+    assertThat(fighter(ALICE).combat().deathCauses()).isEqualTo(Map.of("unknown", 1));
+  }
+
+  @Test
+  void aRunLeftByItsLastSurvivorIsLeftEvenAfterADeath() {
+    var runner = runner("settlement");
+    arrive(runner, fixture.player(ALICE, "Alice"), "fighter");
+    arrive(runner, fixture.player(BOB, "Bob"), "fighter");
+    start(runner);
+    on(runner, new GameEvent.Died(BOB));
+    on(runner, new GameEvent.Leave(ALICE));
+
+    assertThat(fixture.finished.getFirst().course().ending()).isEqualTo(ArenaRun.Ending.LEFT);
+  }
+
+  @Test
+  void aRunFallsWhenTheLastSurvivorLeavesATeammateWaitingForTheNextRound() {
+    var runner = runner("settlement");
+    var bob = fixture.player(BOB, "Bob");
+    arrive(runner, fixture.player(ALICE, "Alice"), "fighter");
+    arrive(runner, bob, "fighter");
+    start(runner);
+    runner.hurt(bob, LETHAL, "zombie");
+    fixture.clock.advance(Duration.ofSeconds(31));
+    runner.tick();
+    on(runner, new GameEvent.Leave(ALICE));
+
+    assertThat(fixture.finished).hasSize(1);
+    assertThat(fixture.finished.getFirst().course().ending()).isEqualTo(ArenaRun.Ending.FALLEN);
+    assertThat(fighter(BOB).combat().deaths()).isEqualTo(1);
+    assertThat(fighter(ALICE).combat().deaths()).isZero();
+  }
+
+  @Test
+  void everyRunHasItsOwnIdAndForgetsWhatTheLastOneBought() {
+    var runner = runner("settlement");
+    var alice = fixture.player(ALICE, "Alice");
+    for (var run = 0; run < 2; run++) {
+      arrive(runner, alice, "fighter");
+      start(runner);
+      if (run == 0) {
+        runner.count().bought(ALICE, EmeraldUse.FOOD, Map.of("EMERALD", 2));
+      }
+      on(runner, new GameEvent.Leave(ALICE));
+    }
+
+    assertThat(fixture.finished).extracting(ArenaRun::id).doesNotHaveDuplicates().hasSize(2);
+    assertThat(fixture.finished.getLast().fighters().getFirst().progress())
+        .isEqualTo(ArenaRun.Progress.NONE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"settlement", "rustworks"})
+  void purchasesCountForTheirBuyerAndGiftsForNobody(String map) {
+    var runner = runner(map);
+    var alice = fixture.player(ALICE, "Alice");
+    var bob = fixture.player(BOB, "Bob");
+    arrive(runner, alice, "fighter");
+    arrive(runner, bob, "fighter");
+    start(runner);
+    runner.items().give(alice, Material.EMERALD, 64);
+    runner.items().give(alice, Material.GLOWSTONE_DUST, 4);
+    var state = runner.map().state();
+    var district =
+        runner.map().content().zones().stream().filter(state::unlockable).findFirst().orElseThrow();
+    var sign = district.purchaseSigns().getFirst();
+    runner.actions().unlock(alice, district, sign); // asks first
+    fixture.clock.advance(Duration.ofSeconds(1));
+    runner.actions().unlock(alice, district, sign);
+    new SurvivalEquipment(runner).enchant(alice);
+    runner.actions().donate(alice, bob, Material.EMERALD, 5);
+    var left = 64 - district.emeralds() - 4 - 5;
+    assertThat(emeralds(alice)).isEqualTo(left);
+    on(runner, new GameEvent.Leave(BOB));
+    on(runner, new GameEvent.Leave(ALICE));
+
+    assertThat(fixture.finished.getFirst().course().districtsOpened())
+        .containsExactly(district.id());
+    assertThat(fighter(BOB).progress()).isEqualTo(ArenaRun.Progress.NONE);
+    assertThat(fighter(ALICE).progress().purchases())
+        .isEqualTo(
+            Map.of(
+                EmeraldUse.DISTRICTS, new ArenaRun.Purchases(1, district.emeralds()),
+                EmeraldUse.ENCHANTS, new ArenaRun.Purchases(1, 4)));
   }
 
   @Test

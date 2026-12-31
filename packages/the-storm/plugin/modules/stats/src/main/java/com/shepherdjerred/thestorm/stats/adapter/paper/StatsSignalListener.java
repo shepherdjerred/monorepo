@@ -202,9 +202,8 @@ public final class StatsSignalListener implements Listener, AutoCloseable {
         service.recordArenaRun(fighter.who().id(), run.victory());
       }
     }
-    var eventId = service.nextId();
     service.recordEvent(
-        eventId, run.time().endedAt(), ArenaRunMapper.toWireEvent(run, eventId, service.nextId()));
+        ArenaRunMapper.eventId(run.id()), run.course().endedAt(), ArenaRunMapper.toWireEvent(run));
   }
 
   @EventHandler(priority = EventPriority.MONITOR)

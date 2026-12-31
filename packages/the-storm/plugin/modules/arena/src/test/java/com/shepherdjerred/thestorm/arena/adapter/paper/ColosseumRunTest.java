@@ -27,6 +27,7 @@ import com.shepherdjerred.thestorm.arena.testing.Samples;
 import com.shepherdjerred.thestorm.economy.app.MoneyFormatter;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -158,20 +159,20 @@ final class ColosseumRunTest {
     assertThat(run.arena().id()).isEqualTo("colosseum");
     assertThat(run.arena().mode()).isEqualTo(ArenaRun.Mode.CLASSIC);
     assertThat(run.victory()).isTrue();
-    assertThat(run.time().startedAt()).isEqualTo(Samples.T0.plusSeconds(11));
-    assertThat(run.time().endedAt()).isEqualTo(fixture.clock.instant());
+    assertThat(run.course().startedAt()).isEqualTo(Samples.T0.plusSeconds(11));
+    assertThat(run.course().endedAt()).isEqualTo(fixture.clock.instant());
     assertThat(run.fighters())
         .containsExactlyInAnyOrder(
             new ArenaRun.Fighter(
                 new ArenaRun.Who(ALICE, "Alice", Optional.of("knight")),
-                4,
-                new ArenaRun.Combat(3, 0),
-                new ArenaRun.Earned(155, 1, 0, 0)),
+                new ArenaRun.Combat(4, 3, Map.of()),
+                new ArenaRun.Earned(155, 1, 0, 0),
+                ArenaRun.Progress.NONE),
             new ArenaRun.Fighter(
                 new ArenaRun.Who(BOB, "Bob", Optional.of("archer")),
-                2,
-                new ArenaRun.Combat(1, 1),
-                new ArenaRun.Earned(0, 0, 0, 0)));
+                new ArenaRun.Combat(2, 1, Map.of("unknown", 1)),
+                new ArenaRun.Earned(0, 0, 0, 0),
+                ArenaRun.Progress.NONE));
   }
 
   @Test

@@ -18,7 +18,7 @@ public final class JooqClassRunStore implements ClassRunStore {
 
   @Override
   public CompletableFuture<Void> record(ArenaRun run) {
-    var at = run.time().endedAt().toEpochMilli();
+    var at = run.course().endedAt().toEpochMilli();
     return Writes.done(
         database.write(dsl -> {
           for (var fighter : run.fighters()) {
