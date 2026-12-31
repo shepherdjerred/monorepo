@@ -62,6 +62,8 @@ export const PerkUsageResponseSchema = z.strictObject({
 });
 export type PerkUsageResponse = z.infer<typeof PerkUsageResponseSchema>;
 
+const NetworkName = z.string().min(1);
+
 export const PerkStargatesResponseSchema = z.strictObject({
   /** Gates owned by listed players. */
   total: NonNegIntSchema,
@@ -78,6 +80,26 @@ export const PerkStargatesResponseSchema = z.strictObject({
     z.strictObject({
       player: PerkPlayerSchema,
       level: TrackLevel,
+      gates: NonNegIntSchema,
+    }),
+  ),
+  /**
+   * The newest gate in each network, newest first. A network is left out when
+   * its newest gate's builder isn't listed.
+   */
+  newest: z.array(
+    z.strictObject({
+      network: NetworkName,
+      builder: PerkPlayerSchema,
+      builtAt: z.iso.datetime({ offset: true }),
+    }),
+  ),
+  /** Networks whose owner is listed, most gates first. */
+  networks: z.array(
+    z.strictObject({
+      name: NetworkName,
+      owner: PerkPlayerSchema,
+      town: z.string().nullable(),
       gates: NonNegIntSchema,
     }),
   ),

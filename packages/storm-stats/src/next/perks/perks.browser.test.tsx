@@ -53,6 +53,12 @@ const ANSWERS: SiteAnswers = {
     body: {
       total: 4,
       trips: [{ from: "frontier", to: "world", trips: 12 }],
+      newest: [
+        { network: "harbor", builder: player, builtAt: "2026-12-12T20:00:00Z" },
+      ],
+      networks: [
+        { name: "harbor", owner: player, town: "Exampleton", gates: 2 },
+      ],
       builders: [
         { player, level: 3, gates: 2 },
         {
@@ -125,6 +131,12 @@ test("Stargates show gates, trips between worlds and limits", async () => {
   await expect
     .element(region("Between worlds, last 7 days"))
     .toMatchTextContent(/Frontier to Hearthland \(Spawn\)12/u);
+  await expect
+    .element(region("Newest gate in each network"))
+    .toMatchTextContent(/harbor.*Tester1.*Dec 12, 2026/u);
+  await expect
+    .element(region("Networks"))
+    .toMatchTextContent(/harbor.*Tester1.*Exampleton.*2 gates/u);
   await expectAccessible();
 });
 

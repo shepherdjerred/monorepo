@@ -1,7 +1,10 @@
-import type { StargateNetworkSnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import type { IngestStargateNetwork } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import { DEMO_PLAYERS, playerUuidFor } from "./profiles.ts";
 import type { SeasonalSnapshot } from "@shepherdjerred/storm-stats/shared/ingest/seasonal-schemas.ts";
 
-export const DEMO_STARGATE_NETWORKS: readonly StargateNetworkSnapshot[] = [
+type DemoNetwork = Omit<IngestStargateNetwork, "gateOwners">;
+
+const NETWORKS: readonly DemoNetwork[] = [
   {
     name: "central",
     kind: "public",
@@ -38,6 +41,24 @@ export const DEMO_STARGATE_NETWORKS: readonly StargateNetworkSnapshot[] = [
     gateCount: 3,
   },
 ];
+
+/** Each owned network's gates are its owner's, the newest built days apart. */
+export const DEMO_STARGATE_NETWORKS: readonly IngestStargateNetwork[] =
+  NETWORKS.map((network, index) => {
+    const owner = DEMO_PLAYERS.find(({ name }) => name === network.ownerName);
+    return owner === undefined
+      ? network
+      : {
+          ...network,
+          gateOwners: [
+            {
+              ownerUuid: playerUuidFor(owner.index),
+              gates: network.gateCount,
+              newestBuiltAt: `2026-12-${String(20 - 3 * index).padStart(2, "0")}T20:00:00.000Z`,
+            },
+          ],
+        };
+  });
 
 type PlayerRef = { readonly uuid: string; readonly name: string };
 
