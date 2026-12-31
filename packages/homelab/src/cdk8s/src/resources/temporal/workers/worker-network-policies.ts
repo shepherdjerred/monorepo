@@ -134,6 +134,8 @@ const SEAWEEDFS_CONSUMER_COMPONENTS = [
   "glitter-context-worker",
   "infra-worker",
   "finance-worker",
+  // Its previous name, until that deployment is removed.
+  "monarch-worker",
 ] as const;
 
 const LLM_GATEWAY_CONSUMER_COMPONENTS = [

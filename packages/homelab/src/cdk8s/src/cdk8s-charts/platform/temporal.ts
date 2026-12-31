@@ -115,6 +115,8 @@ const grpcClientComponents = [
   "glitter-context-worker",
   "billing-worker",
   "finance-worker",
+  // Its previous name, until that deployment is removed.
+  "monarch-worker",
   "etcd-backup-worker",
   "central-workflows",
 ];

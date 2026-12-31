@@ -12,6 +12,8 @@ export const REPORTING_WORKER_COMPONENTS: readonly string[] = [
   "glitter-context-worker",
   "billing-worker",
   "finance-worker",
+  // Its previous name, until that deployment is removed.
+  "monarch-worker",
   "etcd-backup-worker",
   "central-workflows-candidate",
   "streambot-worker",

@@ -328,7 +328,12 @@ describe("Temporal internal service boundary", () => {
     expect(policy.spec).toEqual({
       podSelector: {
         matchExpressions: [
-          { key: "component", operator: "In", values: components },
+          {
+            key: "component",
+            operator: "In",
+            // The finance worker is also admitted under its previous name.
+            values: [...components, "monarch-worker"],
+          },
         ],
       },
       policyTypes: ["Egress"],

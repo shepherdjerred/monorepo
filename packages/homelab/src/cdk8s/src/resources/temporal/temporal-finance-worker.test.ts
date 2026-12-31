@@ -116,4 +116,25 @@ describe("Temporal Monarch export isolation boundary", () => {
     );
     expect(JSON.stringify(llm.spec)).not.toContain("finance-worker");
   });
+
+  test("keeps the old worker connected until it is removed", () => {
+    const policies = resources()
+      .filter((resource) => resource.kind === "NetworkPolicy")
+      .map((resource) => ({
+        name: resource.metadata.name,
+        spec: JSON.stringify(resource.spec),
+      }));
+    const naming = (component: string) =>
+      policies
+        .filter(({ spec }) => spec.includes(`"${component}"`))
+        .map(({ name }) => name);
+    // The old deployment keeps its own two policies in the cluster.
+    const own = new Set([
+      "temporal-finance-worker-netpol",
+      "temporal-finance-services-netpol",
+    ]);
+    const shared = naming("finance-worker").filter((name) => !own.has(name));
+    expect(shared).toContain("temporal-server-netpol");
+    expect(naming("monarch-worker")).toEqual(shared);
+  });
 });
