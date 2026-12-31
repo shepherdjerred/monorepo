@@ -46,19 +46,24 @@ async function importLinks(
   const links = await tx.supportTsmcHistory.findMany({
     where: { environment, server },
     orderBy: { legacyNumber: "asc" },
-    select: { caseNumber: true, legacyNumber: true, legacyCreatedAt: true },
+    select: {
+      legacyNumber: true,
+      legacyCreatedAt: true,
+      supportCase: { select: { number: true } },
+    },
   });
-  return links.map(({ caseNumber, legacyNumber, legacyCreatedAt }) => {
+  return links.map(({ supportCase, legacyNumber, legacyCreatedAt }) => {
+    const originalNumber = Number(legacyNumber);
     const createdMillis = legacyCreatedAt.getTime();
     return {
-      legacyNumber,
+      legacyNumber: originalNumber,
       createdMillis,
       submissionId: tsmcLegacySubmissionId({
         server,
-        id: legacyNumber,
+        id: originalNumber,
         created_ms: createdMillis,
       }),
-      caseId: caseId(caseNumber),
+      caseId: caseId(supportCase.number),
     };
   });
 }
@@ -106,6 +111,7 @@ export async function importTsmcHistory(input: {
     );
   }
   const prepared = prepareTsmcCases(snapshot);
+  const ticketCount = prepared.length;
   const { environment, server } = snapshot;
   const where = { environment_server: { environment, server } };
   try {
@@ -122,19 +128,29 @@ export async function importTsmcHistory(input: {
               "This TSMC server already imported a different snapshot",
             );
           }
+          if (previous.ticketCount !== BigInt(ticketCount)) {
+            throw new SupportStoreError(
+              "CONFLICT",
+              "TSMC import receipt does not match the reviewed ticket count",
+            );
+          }
           return {
             environment,
             server,
             digest,
-            ticketCount: previous.ticketCount,
+            ticketCount,
             replayed: true,
             links: await importLinks(tx, snapshot),
           };
         }
         for (const entry of prepared) await writeTsmcCase(tx, entry, actor);
-        const ticketCount = prepared.length;
         await tx.supportTsmcImportReceipt.create({
-          data: { environment, server, digest, ticketCount },
+          data: {
+            environment,
+            server,
+            digest,
+            ticketCount: BigInt(ticketCount),
+          },
         });
         return {
           environment,
@@ -205,9 +221,10 @@ function eraseAuthoredComments(
   // The imported sequence is stable after an earlier comment has been erased.
   return tx.$queryRaw<{ count: number }[]>`
     WITH comments AS (
-      SELECT history.case_number, item.value, item.position,
+      SELECT c.number AS case_number, history.conversation_id, item.value, item.position,
         lower(item.value ->> 'author') = ${playerId} AS erased
       FROM support_tsmc_history AS history
+      JOIN support_cases AS c USING (product, environment, channel, conversation_id)
       CROSS JOIN LATERAL jsonb_array_elements(history.private_evidence -> 'comments')
         WITH ORDINALITY AS item(value, position)
       WHERE history.environment = ${environment} AND history.server = ${server}
@@ -217,14 +234,15 @@ function eraseAuthoredComments(
         AND message.case_number = comments.case_number
         AND message.sequence = (comments.value ->> 'sequence')::integer
     ), retained AS (
-      SELECT case_number, coalesce(
+      SELECT conversation_id, coalesce(
         jsonb_agg(value ORDER BY position) FILTER (WHERE NOT erased), '[]'::jsonb
       ) AS items
-      FROM comments GROUP BY case_number HAVING bool_or(erased)
+      FROM comments GROUP BY conversation_id HAVING bool_or(erased)
     ), redacted AS (
       UPDATE support_tsmc_history AS history
       SET private_evidence = jsonb_set(history.private_evidence, '{comments}', retained.items)
-      FROM retained WHERE history.case_number = retained.case_number
+      FROM retained WHERE history.conversation_id = retained.conversation_id
+        AND history.environment = ${environment} AND history.server = ${server}
     )
     SELECT count(*)::integer FROM comments WHERE erased
   `;
@@ -237,16 +255,19 @@ function eraseLegacyClaims(
   // A newer Support owner may have replaced the original Minecraft claimer.
   return tx.$executeRaw`
     WITH claimed AS (
-      SELECT case_number FROM support_tsmc_history
-      WHERE environment = ${environment} AND server = ${server}
-        AND lower(private_evidence #>> '{ticket,claimer}') = ${playerId}
+      SELECT c.number AS case_number, history.conversation_id
+      FROM support_tsmc_history AS history
+      JOIN support_cases AS c USING (product, environment, channel, conversation_id)
+      WHERE history.environment = ${environment} AND history.server = ${server}
+        AND lower(history.private_evidence #>> '{ticket,claimer}') = ${playerId}
     ), cleared AS (
       UPDATE support_cases AS c SET owner = NULL
       FROM claimed WHERE c.number = claimed.case_number AND lower(c.owner) = ${playerId}
     )
     UPDATE support_tsmc_history AS history
     SET private_evidence = jsonb_set(history.private_evidence, '{ticket,claimer}', 'null'::jsonb)
-    FROM claimed WHERE history.case_number = claimed.case_number
+    FROM claimed WHERE history.conversation_id = claimed.conversation_id
+      AND history.environment = ${environment} AND history.server = ${server}
   `;
 }
 
@@ -259,7 +280,7 @@ function eraseLinkedDecisions(
   return tx.$executeRaw`
     WITH decisions AS (
       SELECT
-        history.case_number,
+        history.conversation_id,
         item.value,
         item.position,
         ${playerId} IN (
@@ -272,14 +293,15 @@ function eraseLinkedDecisions(
         WITH ORDINALITY AS item(value, position)
       WHERE history.environment = ${environment} AND history.server = ${server}
     ), retained AS (
-      SELECT case_number, coalesce(
+      SELECT conversation_id, coalesce(
         jsonb_agg(value ORDER BY position) FILTER (WHERE NOT erased), '[]'::jsonb
       ) AS items
-      FROM decisions GROUP BY case_number HAVING bool_or(erased)
+      FROM decisions GROUP BY conversation_id HAVING bool_or(erased)
     )
     UPDATE support_tsmc_history AS history
     SET private_evidence = jsonb_set(history.private_evidence, '{agentDecisions}', retained.items)
-    FROM retained WHERE history.case_number = retained.case_number
+    FROM retained WHERE history.conversation_id = retained.conversation_id
+      AND history.environment = ${environment} AND history.server = ${server}
   `;
 }
 

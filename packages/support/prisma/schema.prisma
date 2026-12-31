@@ -170,7 +170,7 @@ model SupportTsmcImportReceipt {
   environment String
   server      String
   digest      String
-  ticketCount Int      @map("ticket_count")
+  ticketCount BigInt   @map("ticket_count")
   importedAt  DateTime @default(now()) @map("imported_at") @db.Timestamptz(6)
 
   @@id([environment, server])
@@ -178,14 +178,17 @@ model SupportTsmcImportReceipt {
 }
 
 model SupportTsmcHistory {
-  caseNumber      Int         @id @map("case_number")
+  product         String
   environment     String
+  channel         String
+  conversationId  String      @map("conversation_id")
   server          String
-  legacyNumber    Int         @map("legacy_number")
+  legacyNumber    BigInt      @map("legacy_number")
   legacyCreatedAt DateTime    @map("legacy_created_at") @db.Timestamptz(6)
   privateEvidence Json        @map("private_evidence")
-  supportCase     SupportCase @relation(fields: [caseNumber], references: [number], onDelete: Cascade)
+  supportCase     SupportCase @relation(fields: [product, environment, channel, conversationId], references: [product, environment, channel, conversationId], onDelete: Cascade, map: "support_tsmc_history_case_fkey")
 
+  @@id([product, environment, channel, conversationId])
   @@unique([environment, server, legacyNumber, legacyCreatedAt], map: "support_tsmc_history_alias_key")
   @@map("support_tsmc_history")
 }

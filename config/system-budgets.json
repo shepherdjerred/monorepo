@@ -634,7 +634,7 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 15498,
+        "sourceLines": 15528,
         "modules": 97,
         "transitivePairs": 187,
         "edgesPerModule": 0.98,
@@ -886,7 +886,7 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 6958,
+        "sourceLines": 6979,
         "modules": 40,
         "transitivePairs": 339,
         "edgesPerModule": 2.1,

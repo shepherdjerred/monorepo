@@ -129,9 +129,8 @@ export function prepareTsmcCases(snapshot: TsmcSnapshot) {
         messages: { create: thread },
       },
       history: {
-        environment: snapshot.environment,
         server: ticket.server,
-        legacyNumber: ticket.id,
+        legacyNumber: BigInt(ticket.id),
         legacyCreatedAt: new Date(ticket.created_ms),
         privateEvidence: {
           version: 1,

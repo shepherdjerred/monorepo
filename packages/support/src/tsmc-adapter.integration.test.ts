@@ -173,10 +173,12 @@ function importScope(target: TsmcHistoryScope) {
   });
 }
 
-function history(target: TsmcHistoryScope, legacyNumber: number) {
-  return db.supportTsmcHistory.findFirstOrThrow({
-    where: { ...target, legacyNumber },
+async function history(target: TsmcHistoryScope, legacyNumber: number) {
+  const row = await db.supportTsmcHistory.findFirstOrThrow({
+    where: { ...target, legacyNumber: BigInt(legacyNumber) },
+    include: { supportCase: { select: { number: true } } },
   });
+  return { ...row, caseNumber: row.supportCase.number };
 }
 
 test("requires a valid player, an exact erase grant, and a completed import", async () => {
@@ -255,7 +257,7 @@ test("erases authored comments and linked decisions while preserving other playe
   ).toBe(0);
   expect(
     await db.supportTsmcHistory.count({
-      where: { caseNumber: owned.caseNumber },
+      where: { ...scope, legacyNumber: owned.legacyNumber },
     }),
   ).toBe(0);
   expect(

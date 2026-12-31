@@ -162,7 +162,7 @@ test("reads only the selected server and generates the Java legacy alias", () =>
   expect(snapshot.decisions.map(({ id }) => id)).toEqual([91]);
   const aliases = prepareTsmcCases(snapshot);
   expect(
-    aliases.find(({ history }) => history.legacyNumber === 42)?.history
+    aliases.find(({ history }) => history.legacyNumber === 42n)?.history
       .privateEvidence.submissionId,
   ).toBe(legacyId);
   for (const changed of [
@@ -270,7 +270,7 @@ test("replays concurrently and preserves exact history without creating deliveri
       location: "world 4 70 -9",
     },
     tsmcHistory: {
-      legacyNumber: 42,
+      legacyNumber: 42n,
       legacyCreatedAt: new Date(createdMs),
       privateEvidence: {
         comments: expect.arrayContaining([
@@ -377,7 +377,7 @@ test("replays concurrently and preserves exact history without creating deliveri
     },
   );
   expect(
-    await db.supportTsmcHistory.count({ where: { legacyNumber: 42 } }),
+    await db.supportTsmcHistory.count({ where: { legacyNumber: 42n } }),
   ).toBe(0);
   expect(await importTsmcHistory(load)).toMatchObject({
     digest,
@@ -395,7 +395,7 @@ test("rolls back an entire server snapshot when a canonical case already exists"
   if (overlapping === undefined)
     throw new Error("Missing overlapping ticket fixture");
   const prepared = prepareTsmcCases(beta).find(
-    ({ history }) => history.legacyNumber === overlapping.id,
+    ({ history }) => history.legacyNumber === BigInt(overlapping.id),
   );
   if (prepared === undefined) throw new Error("Missing prepared fixture");
   const { conversationId } = prepared.case;
