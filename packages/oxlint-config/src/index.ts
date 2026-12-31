@@ -106,9 +106,10 @@ export function baseJsPlugins(): ExternalPluginEntry[] {
 }
 
 /**
- * `custom-rules/no-use-effect` and `custom-rules/no-render-phase-updates` are
- * deliberately absent: their findings are counted per file by the root lint
- * ratchet (`bun run lint-ratchet`), not banned or warned about here.
+ * `custom-rules/no-use-effect`, `custom-rules/no-render-phase-updates`, and
+ * `custom-rules/require-fetch-signal` are deliberately absent: their findings
+ * are counted per file by the root lint ratchet (`bun run lint-ratchet`), not
+ * banned or warned about here.
  */
 export function buildCustomRuleSettings(): DummyRuleMap {
   return {

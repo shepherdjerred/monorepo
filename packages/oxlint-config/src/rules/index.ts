@@ -23,6 +23,7 @@ import {
   noUnsafeSecurityPatterns,
 } from "./no-unsafe-security-patterns.js";
 import { requireWindowsHide } from "./require-windows-hide.js";
+import { requireFetchSignal } from "./require-fetch-signal/rule.js";
 
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
@@ -59,5 +60,6 @@ export const customRulesPlugin = {
     "no-unsafe-security-patterns": noUnsafeSecurityPatterns,
     "no-nondeterministic-domain": noNondeterministicDomain,
     "require-windows-hide": requireWindowsHide,
+    "require-fetch-signal": requireFetchSignal,
   },
 };
