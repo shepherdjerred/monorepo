@@ -844,11 +844,11 @@
     "packages/storm-stats": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 43779,
+        "sourceLines": 43809,
         "modules": 209,
         "transitivePairs": 4401,
         "edgesPerModule": 4.6,
-        "exports": 1095,
+        "exports": 1096,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 8
