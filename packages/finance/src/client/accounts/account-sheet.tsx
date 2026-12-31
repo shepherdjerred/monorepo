@@ -112,10 +112,13 @@ function Body({ account }: { readonly account: AccountDetail }) {
     ...(account.institution === null ? [] : [account.institution]),
     ...(account.mask === null ? [] : [`ending in ${account.mask}`]),
   ].join(", ");
+  const isDebt = account.group === "cards" || account.group === "loans";
+  const isInFavor = isDebt && account.balance > 0;
   return (
     <>
       <p className="lead">
         {account.origin === "unknown" ? "Not known" : cents(account.balance)}
+        {isInFavor ? " in your favor" : null}
       </p>
       {place === "" ? null : <p className="soft">{place}</p>}
       <p>

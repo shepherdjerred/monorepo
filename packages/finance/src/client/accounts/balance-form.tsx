@@ -4,7 +4,8 @@ import type { AccountDetail } from "@shepherdjerred/finance/server/ledger/accoun
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SyntheticEvent, useId, useState } from "react";
 
-const AMOUNT = /^-?\d{1,12}(?:\.\d{1,2})?$/u;
+const AMOUNT = /^\d{1,12}(?:\.\d{1,2})?$/u;
+const SIGNED_AMOUNT = /^-?\d{1,12}(?:\.\d{1,2})?$/u;
 
 function clean(text: string): string {
   return text.replaceAll(/[$,\s]/gu, "");
@@ -17,6 +18,7 @@ export function BalanceForm({ account }: { readonly account: AccountDetail }) {
   const problemId = useId();
   const isDebt = account.group === "cards" || account.group === "loans";
   const [text, setText] = useState("");
+  const [isCredit, setIsCredit] = useState(false);
   const [date, setDate] = useState(() => localToday());
   const save = useMutation(
     trpc.accounts.setBalance.mutationOptions({
@@ -27,16 +29,14 @@ export function BalanceForm({ account }: { readonly account: AccountDetail }) {
     }),
   );
   const amount = clean(text);
-  const isValid = AMOUNT.test(amount);
+  const isValid = (isDebt ? AMOUNT : SIGNED_AMOUNT).test(amount);
   const showProblem = text !== "" && !isValid;
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
     if (!isValid || date === "") return;
     // Money owed is stored below zero; people write it without a minus.
-    const balance =
-      isDebt && !amount.startsWith("-") && Number(amount) !== 0
-        ? `-${amount}`
-        : amount;
+    const isOwed = isDebt && !isCredit && Number(amount) !== 0;
+    const balance = isOwed ? `-${amount}` : amount;
     save.mutate({ id: account.id, balance, date });
   };
   return (
@@ -44,7 +44,7 @@ export function BalanceForm({ account }: { readonly account: AccountDetail }) {
       <h3>Update it yourself</h3>
       <div className="fields">
         <label className="field">
-          <span>{isDebt ? "Amount owed" : "Balance"}</span>
+          <span>{isDebt ? "Amount" : "Balance"}</span>
           <input
             inputMode="decimal"
             autoComplete="off"
@@ -56,6 +56,20 @@ export function BalanceForm({ account }: { readonly account: AccountDetail }) {
             }}
           />
         </label>
+        {isDebt ? (
+          <label className="field">
+            <span>Who owes it</span>
+            <select
+              value={isCredit ? "bank" : "me"}
+              onChange={(event) => {
+                setIsCredit(event.target.value === "bank");
+              }}
+            >
+              <option value="me">I owe it</option>
+              <option value="bank">The bank owes me</option>
+            </select>
+          </label>
+        ) : null}
         <label className="field">
           <span>On</span>
           <input
@@ -77,7 +91,7 @@ export function BalanceForm({ account }: { readonly account: AccountDetail }) {
       </div>
       {showProblem ? (
         <p id={problemId} className="bad">
-          Write an amount like 1234.56.
+          Write an amount like 1234.56{isDebt ? ", without a minus" : ""}.
         </p>
       ) : null}
       {save.error === null ? null : (

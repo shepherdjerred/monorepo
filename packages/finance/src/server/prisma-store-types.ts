@@ -274,7 +274,8 @@ export type FinancePrismaTx = DocumentDelegates & {
         | { readonly parentTransactionId: string };
       readonly data:
         | { readonly accountId: string }
-        | { readonly isHidden: boolean };
+        | { readonly isHidden: boolean }
+        | { readonly date: Date };
     }) => Promise<{ readonly count: number }>;
     readonly deleteMany: (args: {
       readonly where: { readonly parentTransactionId: string };

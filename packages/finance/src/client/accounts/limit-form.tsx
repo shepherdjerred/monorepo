@@ -27,7 +27,7 @@ function Reported({
   readonly onUse: (limit: number) => void;
 }) {
   if (card.reportedAvailable === null) return null;
-  const limit = card.owed + card.reportedAvailable;
+  const limit = card.owed - card.credit + card.reportedAvailable;
   if (limit <= 0) return null;
   return (
     <div className="hint-box">

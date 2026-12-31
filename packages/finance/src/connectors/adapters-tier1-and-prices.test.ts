@@ -10,6 +10,16 @@ function requestUrl(input: string | URL | Request): string {
   return input.url;
 }
 
+const simpleFinCard = (id: string, balance: string) => ({
+  org: { name: "Example Bank" },
+  id,
+  name: `Example Credit Card ${id}`,
+  currency: "USD",
+  balance,
+  "balance-date": 1_776_297_600,
+  transactions: [],
+});
+
 describe("Tier-1 adapters & Yahoo EOD price provider", () => {
   it("claims SimpleFIN setup token and handles errlist MFA auth errors", async () => {
     const claimUrl = "https://bridge.simplefin.org/simplefin/claim/abc123";
@@ -60,6 +70,27 @@ describe("Tier-1 adapters & Yahoo EOD price provider", () => {
     expect(partialResult.accounts).toHaveLength(1);
     expect(partialResult.driftSignals).toHaveLength(1);
     expect(partialResult.driftSignals[0]?.kind).toBe("needs_auth");
+  });
+
+  it("keeps SimpleFIN's sign: owed below zero, a credit above", async () => {
+    const adapter = new SimpleFinAdapter({
+      accessUrl: "https://user:secret@bridge.simplefin.org/simplefin",
+      fetch: async () =>
+        Response.json({
+          errlist: [],
+          accounts: [
+            simpleFinCard("owed", "-250.75"),
+            simpleFinCard("credit", "30.00"),
+          ],
+        }),
+    });
+    const { accounts } = await adapter.syncAccountsAndTransactions();
+    expect(
+      accounts.map(({ type, balance }) => [type, balance.currentCents]),
+    ).toEqual([
+      ["credit_card", -25_075],
+      ["credit_card", 3000],
+    ]);
   });
 
   it("rejects unsafe SimpleFIN claim and access URLs before calling fetch", async () => {

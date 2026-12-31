@@ -53,10 +53,14 @@ pages cannot disagree.
 | `closed`       | No            | Only the months it reported | Yes       |
 | `excluded`     | No            | No                          | No        |
 
+- Balances are signed. Money owed on a card or loan is below zero; above zero on
+  one means the bank owes you, and counts as owned.
 - Loan payments are debt paydown and share sales are their own line; neither is
   spending or ordinary income. Moves inside a retirement account are not cash
   flow.
 - Split items count in their own categories; the parent row does not count.
+- A name like "Class A" makes a deposit a share sale only outside cards, and only
+  when its category is Uncategorized, Sell or Interest. Any other category wins.
 - A transaction's `flowOverride` wins over its category.
 - A hidden transaction, and the items of one, count nowhere.
 - Months follow Pacific time.
@@ -139,7 +143,8 @@ reported limit replaces a typed one unless it is from an earlier day.
 
 SimpleFIN sends an available balance but does not say whether it means credit
 left, so it never becomes a limit by itself. The card's sheet shows it and offers
-the limit it would imply for a person to confirm. Totals and percent used cover
+the limit it would imply for a person to confirm. A card the bank owes money on
+is 0% used, and its credit does not lower what other cards owe. Totals and percent used cover
 only cards with a known limit, and the page says how many that is.
 
 ## Credit scores
@@ -174,7 +179,14 @@ row. `externalRefs.sources` keeps every source's id. Two exceptions:
   the charge the bank reports, they are that charge.
 
 After each sync, `markCardPayments` pairs money leaving a bank account with the
-same amount reaching a card within five days and marks both as transfers.
+same amount reaching a card within five days and marks both as transfers. Ten
+days are allowed when nobody has sorted the bank's row and neither row could pair
+with any other.
+
+When a source moves a split purchase to another day, its items move too. When it
+changes the amount and the items no longer add up, the whole purchase counts
+again and waits in Review, with the old items in its note
+(`src/server/split-items.ts`). Grooming and bulk accepting leave it alone.
 
 ## Where balances come from
 
@@ -209,6 +221,9 @@ toolkit finance account status "<account>" excluded --reason "Duplicate"
 toolkit finance account balance --date 2030-01-31 -- "<account>" 1234.56
 toolkit finance account merge "<stray account>" "<real account>"
 ```
+
+On a card or loan, give the amount owed as a plain number, or add `--credit` when
+the bank owes you. The sheet asks "Who owes it" instead.
 
 An account's sheet can also close it or leave it out, with a reason, and count it
 again later. Counting it again brings back every figure. A merged account cannot

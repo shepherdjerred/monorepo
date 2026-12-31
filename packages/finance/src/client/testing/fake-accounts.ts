@@ -61,6 +61,7 @@ export const ACCOUNT: Outputs["accounts"]["get"] = {
   mergedInto: null,
   card: {
     owed: 250,
+    credit: 0,
     use: null,
     limitSource: null,
     limitAsOf: null,
@@ -85,6 +86,7 @@ const SHOP_CARD: Outputs["accounts"]["overview"]["groups"][number]["accounts"][n
     isOld: false,
     card: {
       owed: 100,
+      credit: 0,
       use: { limit: 400, available: 300, usedBps: 2500 },
       limitSource: "manual",
       limitAsOf: TODAY,

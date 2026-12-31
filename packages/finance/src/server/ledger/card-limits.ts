@@ -10,7 +10,6 @@ import {
   ratioBps,
   sumCents,
 } from "@shepherdjerred/finance/engine/money.ts";
-import { signedBalanceCents } from "@shepherdjerred/finance/engine/net-worth.ts";
 import {
   centsToDollars,
   formatFullDate,
@@ -24,8 +23,9 @@ export type CardUse = {
 };
 
 export type CardView = {
-  /** Positive when money is owed; negative when the bank owes it. */
   readonly owed: number;
+  /** What the bank owes, after a refund or paying too much. */
+  readonly credit: number;
   readonly use: CardUse | null;
   readonly limitSource: CreditLimitSource | null;
   /** The day the limit was true. */
@@ -37,6 +37,7 @@ export type CardView = {
   readonly reportedAvailable: number | null;
 };
 
+/** One card's credit does not pay another's debt, so credits are left out. */
 export type CardTotals = {
   readonly cards: number;
   readonly owed: number;
@@ -48,7 +49,6 @@ export type CardTotals = {
 
 type CardAccount = Pick<
   PrismaAccount,
-  | "isAsset"
   | "balanceCents"
   | "availableCents"
   | "creditLimitCents"
@@ -56,16 +56,16 @@ type CardAccount = Pick<
   | "creditLimitAsOf"
 >;
 
+/** A credit owes nothing. It is not a negative debt. */
 function owedCents(row: CardAccount): Cents {
-  return -signedBalanceCents(row, row.balanceCents);
+  return maxCents(-row.balanceCents, 0n);
 }
 
 function toUse(owed: Cents, limit: Cents): CardUse {
   return {
     limit: centsToDollars(limit),
     available: centsToDollars(limit - owed),
-    // A credit balance uses none of the limit.
-    usedBps: ratioBps(maxCents(owed, 0n), limit),
+    usedBps: ratioBps(owed, limit),
   };
 }
 
@@ -74,6 +74,7 @@ export function toCardView(row: CardAccount, isSynced: boolean): CardView {
   const { creditLimitCents: limit, availableCents: available } = row;
   return {
     owed: centsToDollars(owed),
+    credit: centsToDollars(maxCents(row.balanceCents, 0n)),
     use: limit === null ? null : toUse(owed, limit),
     limitSource: row.creditLimitSource,
     limitAsOf:
@@ -94,8 +95,6 @@ export function toCardTotals(rows: readonly CardAccount[]): CardTotals {
   );
   const owed = sumCents(known.map((card) => card.owed));
   const limit = sumCents(known.map((card) => card.limit));
-  // One card's credit does not pay another's debt.
-  const used = sumCents(known.map((card) => maxCents(card.owed, 0n)));
   return {
     cards: rows.length,
     owed: centsToDollars(sumCents(rows.map((row) => owedCents(row)))),
@@ -106,7 +105,6 @@ export function toCardTotals(rows: readonly CardAccount[]): CardTotals {
             cards: known.length,
             owed: centsToDollars(owed),
             ...toUse(owed, limit),
-            usedBps: ratioBps(used, limit),
           },
   };
 }

@@ -5,6 +5,8 @@ import {
   formatFullDate,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
 import type { FinancePrismaTx } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
+import { moveItems } from "@shepherdjerred/finance/server/split-items.ts";
 import type { WalletFeedEvent } from "@shepherdjerred/finance/server/types.ts";
 import { followMerge } from "./account-links.ts";
 import { resolveCategoryId } from "./categories.ts";
@@ -13,6 +15,7 @@ import { ledgerDay } from "./date.ts";
 import { refreshEstimatedBalance } from "./estimates.ts";
 import { ingestTransaction } from "./ingest.ts";
 import { NEW_ACCOUNT_REASON } from "./source-health.ts";
+import { mergeRefs } from "./source-refs.ts";
 
 async function resolveWalletFeedAccount(
   tx: FinancePrismaTx,
@@ -70,8 +73,12 @@ export async function updateWalletFeedTx(
   event: WalletFeedEvent,
   now: Date,
 ): Promise<string> {
+  const rows = await lockTransactions(tx, [existingId]);
+  const row = rows.get(existingId);
+  if (row === undefined) throw new Error(`No transaction ${existingId}`);
+  // Once somebody has filed it, the source's idea of a category is old news.
   const categoryId =
-    event.category === undefined
+    event.category === undefined || row.reviewedAt !== null
       ? undefined
       : await resolveCategoryId(tx, event.category);
   const txDate = new Date(
@@ -80,6 +87,10 @@ export async function updateWalletFeedTx(
   const amountCents = dollarsToCents(event.amount);
 
   await recordPush(tx, "walletfeed", now);
+  const { changes, refs } = await moveItems(tx, row, {
+    amountCents,
+    date: txDate,
+  });
   const updated = await tx.transaction.update({
     where: { id: existingId },
     data: {
@@ -87,6 +98,8 @@ export async function updateWalletFeedTx(
       amountCents,
       date: txDate,
       ...(categoryId === undefined ? {} : { categoryId }),
+      ...changes,
+      externalRefs: mergeRefs(row.externalRefs, refs),
     },
   });
   await refreshEstimatedBalance(tx, updated.accountId, now);

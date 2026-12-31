@@ -35,13 +35,15 @@ async function everyNetWorth(store: PrismaFinanceStore) {
   };
 }
 
+const DEBTS = new Set(["card", "loan", "old"]);
+
 /** Every kind of account, and balances with cents that are easy to lose. */
 async function household() {
   const l = createTestLedger();
   const accounts = {
     bank: await l.account("Bank", "checking", 1_234_567n),
     savings: await l.account("Savings", "savings", 1_000_001n),
-    card: await l.account("Card", "credit_card", 45_633n), // reported positive
+    card: await l.account("Card", "credit_card", -45_633n),
     broker: await l.account("Broker", "investment", 8_765_409n),
     car: await l.account("Car", "vehicle", 1_550_000n),
     loan: await l.account("Loan", "loan", -900_011n),
@@ -56,7 +58,7 @@ async function household() {
     ].entries()) {
       // A balance read this month is already out of date.
       const cents = BigInt(name.length * 10_007 + index * 333);
-      await l.balance(id, date, name === "loan" ? -cents : cents);
+      await l.balance(id, date, DEBTS.has(name) ? -cents : cents);
     }
     await l.tx({
       accountId: id,

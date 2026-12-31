@@ -6,10 +6,7 @@ import type {
   AccountType as PrismaAccountType,
 } from "#generated/prisma/client.ts";
 import { sumCents } from "@shepherdjerred/finance/engine/money.ts";
-import {
-  netWorthPoint,
-  signedBalanceCents,
-} from "@shepherdjerred/finance/engine/net-worth.ts";
+import { netWorthPoint } from "@shepherdjerred/finance/engine/net-worth.ts";
 import {
   centsToDollars,
   formatFullDate,
@@ -178,7 +175,7 @@ function toView(
     institution: row.institutionName,
     mask: row.mask,
     group: GROUP_OF[row.type],
-    balance: centsToDollars(signedBalanceCents(row, row.balanceCents)),
+    balance: centsToDollars(row.balanceCents),
     ...described,
     card:
       row.type === "credit_card"
@@ -208,7 +205,7 @@ function toUncounted(row: PrismaAccount): readonly UncountedAccount[] {
       name: row.name,
       status: row.status,
       reason: row.statusReason,
-      balance: centsToDollars(signedBalanceCents(row, row.balanceCents)),
+      balance: centsToDollars(row.balanceCents),
       isNew: row.statusReason === NEW_ACCOUNT_REASON,
     },
   ];
@@ -242,9 +239,7 @@ export function createAccountReports(
             {
               id,
               total: centsToDollars(
-                sumCents(
-                  rows.map((row) => signedBalanceCents(row, row.balanceCents)),
-                ),
+                sumCents(rows.map((row) => row.balanceCents)),
               ),
               accounts: rows.map((row) => toView(row, latest.get(row.id), now)),
             },

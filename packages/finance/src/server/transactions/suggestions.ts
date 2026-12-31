@@ -16,6 +16,7 @@ import {
   type PrismaTransactionWithRelations,
   TX_INCLUDE,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { isForAPerson } from "@shepherdjerred/finance/server/split-items.ts";
 import { type Judged, loadLedger } from "./surprises.ts";
 
 export type Suggestion = {
@@ -129,6 +130,7 @@ export type QueueEntry = {
 export function isUsual({ row, suggestion, judged }: QueueEntry): boolean {
   return (
     row.flaggedAt === null &&
+    !isForAPerson(row.externalRefs) &&
     judged.surprises.length === 0 &&
     (row.isSplitParent || suggestion?.keepsKind === true)
   );

@@ -306,6 +306,22 @@ describe("estimated balances", () => {
     ]);
   });
 
+  it("turns into a credit when more comes back than was owed", async () => {
+    const { store, account, purchase } = setup();
+    const card = await account("Example Card", "credit_card");
+    await store.accountAdmin.setBalance({
+      id: card.id,
+      balanceCents: -1000n,
+      date: "2030-04-18",
+    });
+    await purchase("w1", 40, "2030-04-19");
+    expect(await store.accounts.overview()).toMatchObject({
+      netWorth: 30,
+      owned: 30,
+      owed: 0,
+    });
+  });
+
   it("leaves an account with no known balance alone", async () => {
     const { fake, account, purchase } = setup();
     const card = await account("Example Card", "credit_card", -300n);
@@ -336,6 +352,72 @@ async function typedOver(typedOn: string) {
   };
   return { ...kit, id, read };
 }
+
+async function splitPurchase() {
+  const kit = setup();
+  const { fake, store, account, purchase } = kit;
+  await account("Example Card", "credit_card");
+  const { transactionId: id } = await purchase("w1", -50, "2030-04-19");
+  for (const name of ["Groceries", "Pets"]) {
+    await fake.prisma.category.upsert({
+      where: { name },
+      update: {},
+      create: { name, type: "expense", groupId: "none" },
+    });
+  }
+  await store.edits.saveSplits({
+    id,
+    splits: [
+      { id: "1", item: "Apples", sku: "", category: "Groceries", amount: 20 },
+      { id: "2", item: "Cat food", sku: "", category: "Pets", amount: 30 },
+    ],
+  });
+  await store.edits.approve(id);
+  const update = (amount: number, occurredAt: string) =>
+    store.ingestWalletFeed({
+      id: "w1",
+      merchant: "Example Shop",
+      amount,
+      accountId: "Example Card",
+      occurredAt,
+      isUpdate: true,
+    });
+  const spent = async (month: string) => {
+    const found = await store.months.get(month);
+    return found?.spending;
+  };
+  return { ...kit, id, update, spent };
+}
+
+describe("an update to a split purchase", () => {
+  it("takes the items to another day", async () => {
+    const { store, id, update, spent } = await splitPurchase();
+    await update(-50, "2030-03-31");
+    expect(await spent("2030-03")).toBe(50);
+    expect(await spent("2030-04")).toBe(0);
+    const row = await store.transactions.get(id);
+    expect(row).toMatchObject({ status: "approved" });
+    expect(row?.splits).toHaveLength(2);
+  });
+
+  it("counts the new amount, and leaves the items to a person", async () => {
+    const { store, id, update, spent } = await splitPurchase();
+    await update(-60, "2030-04-19");
+    expect(await spent("2030-04")).toBe(60);
+    const row = await store.transactions.get(id);
+    expect(row).toMatchObject({
+      status: "review",
+      amount: -60,
+      note: "Items before the amount changed: Apples $20.00 (Groceries), Cat food $30.00 (Pets)",
+    });
+    expect(row?.splits ?? []).toEqual([]);
+    expect(row?.reason).toContain("from $50.00 to $60.00");
+    // Nothing else may settle it.
+    const { transactions } = await store.grooming.readInput();
+    expect(transactions).toEqual([]);
+    expect(await store.edits.acceptUsual([id])).toMatchObject({ ids: [] });
+  });
+});
 
 describe("a balance typed in", () => {
   const typed = { account: 500_000n, netWorth: 5000, chart: 5000 };

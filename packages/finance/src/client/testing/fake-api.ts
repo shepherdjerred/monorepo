@@ -267,6 +267,7 @@ export function createFakeApi(): FakeApi {
       return null;
     },
     "accounts.setLimit": () => null,
+    "accounts.setBalance": () => null,
     "accounts.all": () => [{ id: "card", name: "Example Card" }],
     "sources.list": () => SOURCES,
     "categories.list": () => CATEGORIES,

@@ -43,6 +43,7 @@ async function cardOf(l: Ledger, id: string) {
 
 const NO_LIMIT = {
   owed: 1000,
+  credit: 0,
   use: null,
   limitSource: null,
   limitAsOf: null,
@@ -147,7 +148,7 @@ describe("all cards together", () => {
   it("compares only the ones with a limit", async () => {
     const l = createTestLedger();
     const first = await l.account("First", "credit_card", -100_000n);
-    const second = await l.account("Second", "credit_card", 20_000n);
+    const second = await l.account("Second", "credit_card", -20_000n);
     await l.account("Third", "credit_card", -30_000n);
     await l.account("Old", "credit_card", -5000n, "closed");
     const before = await l.store.accounts.overview();
@@ -169,6 +170,30 @@ describe("all cards together", () => {
         limit: 4000,
         available: 2800,
         usedBps: 3000,
+      },
+    });
+  });
+
+  it("uses nothing of a card the bank owes money on", async () => {
+    const l = createTestLedger();
+    const card = await l.account("Card", "credit_card", 3000n);
+    const other = await l.account("Other", "credit_card", -10_000n);
+    for (const id of [card, other]) {
+      await l.store.accountAdmin.setLimit({
+        id,
+        limitCents: 100_000n,
+        date: "2030-04-01",
+      });
+    }
+    const use = { limit: 1000, available: 1000, usedBps: 0 };
+    expect(await cardOf(l, card)).toMatchObject({ owed: 0, credit: 30, use });
+    expect(await l.store.accounts.overview()).toMatchObject({
+      netWorth: -70,
+      owned: 30,
+      owed: 100,
+      cards: {
+        owed: 100,
+        known: { owed: 100, limit: 2000, available: 1900, usedBps: 500 },
       },
     });
   });

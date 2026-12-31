@@ -8,6 +8,8 @@ import {
 } from "@shepherdjerred/finance/engine/matching.ts";
 import { formatFullDate } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
 import type { FinancePrismaTx } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
+import { moveItems } from "@shepherdjerred/finance/server/split-items.ts";
 import { resolveCategoryId } from "./categories.ts";
 import { mergeRefs, sourceIdsOf } from "./source-refs.ts";
 
@@ -85,6 +87,33 @@ async function freeDedupHash(
     : `${incoming.dedupHash}:${incoming.source}:${incoming.sourceId}`;
 }
 
+/** A pending row posts, sometimes on another day or for another amount. */
+async function settle(
+  tx: FinancePrismaTx,
+  id: string,
+  incoming: IncomingTransaction,
+): Promise<void> {
+  const rows = await lockTransactions(tx, [id]);
+  const row = rows.get(id);
+  if (row === undefined) throw new Error(`No transaction ${id}`);
+  const date = atMidnight(incoming.date);
+  const { amountCents } = incoming;
+  const { changes, refs } = await moveItems(tx, row, { amountCents, date });
+  await tx.transaction.update({
+    where: { id },
+    data: {
+      ...changes,
+      pending: false,
+      date,
+      amountCents,
+      externalRefs: mergeRefs(row.externalRefs, refs, {
+        key: incoming.source,
+        id: incoming.sourceId,
+      }),
+    },
+  });
+}
+
 /**
  * Records one row: updates the row it describes if the ledger has it, and
  * creates it otherwise. A person's category and notes are never replaced.
@@ -107,18 +136,13 @@ export async function ingestTransaction(
   for (const match of matched) {
     const stored = rows.find((row) => row.id === match.id);
     const settles = rest.length === 0 && match.pending && !incoming.pending;
+    if (settles) {
+      await settle(tx, match.id, incoming);
+      continue;
+    }
     await tx.transaction.update({
       where: { id: match.id },
-      data: {
-        externalRefs: mergeRefs(stored?.externalRefs, {}, source),
-        ...(settles
-          ? {
-              pending: false,
-              date: atMidnight(incoming.date),
-              amountCents: incoming.amountCents,
-            }
-          : {}),
-      },
+      data: { externalRefs: mergeRefs(stored?.externalRefs, {}, source) },
     });
   }
   if (first !== undefined) return { id: first.id, created: false, matched };

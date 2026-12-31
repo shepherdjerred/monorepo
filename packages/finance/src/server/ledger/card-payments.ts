@@ -37,6 +37,7 @@ function toCandidate(row: PrismaTransactionWithRelations): PaymentCandidate {
     accountKind: kind === "bank" || kind === "card" ? kind : "other",
     mayBePayment:
       row.isTransfer || row.category?.type === "transfer" || isLikelyPayment,
+    isUnsorted: category === "Uncategorized" && row.reviewedAt === null,
   };
 }
 

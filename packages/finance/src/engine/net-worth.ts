@@ -17,6 +17,7 @@ export type NetWorthAccount = {
   readonly id: string;
   readonly status: AccountStatus;
   readonly isAsset: boolean;
+  /** Below zero is owed. Above zero on a card or loan, the bank owes it. */
   readonly currentBalanceCents: Cents;
 };
 
@@ -32,14 +33,6 @@ export type NetWorthPoint = {
   readonly debtCents: Cents; // positive amount owed
   readonly netWorthCents: Cents;
 };
-
-/** Some sources report money owed as a positive number. */
-export function signedBalanceCents(
-  account: Pick<NetWorthAccount, "isAsset">,
-  balanceCents: Cents,
-): Cents {
-  return !account.isAsset && balanceCents > 0n ? -balanceCents : balanceCents;
-}
 
 function closingBalancesByAccount(
   snapshots: readonly NetWorthSnapshot[],
@@ -117,7 +110,7 @@ export function monthlyBalances(
         carried: carried.get(account.id),
       });
       if (balance !== undefined) {
-        balances.set(account.id, signedBalanceCents(account, balance));
+        balances.set(account.id, balance);
       }
     }
     return { month, balances };

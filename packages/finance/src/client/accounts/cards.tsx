@@ -12,9 +12,9 @@ import type {
 } from "@shepherdjerred/finance/server/ledger/card-limits.ts";
 import { Freshness } from "./freshness.tsx";
 
-function owedText(owed: number): string {
-  return Math.round(owed) < 0
-    ? `${dollars(-owed)} in your favor`
+function owedText({ owed, credit }: CardView): string {
+  return credit > 0
+    ? `${dollars(credit)} in your favor`
     : `${dollars(owed)} owed`;
 }
 
@@ -54,9 +54,7 @@ function Card({
       <DetailLink detail={{ account: account.id }} className="card-link">
         <span className="card-head">
           <span className="row-title">{account.name}</span>
-          <b>
-            {account.origin === "unknown" ? "Not known" : owedText(card.owed)}
-          </b>
+          <b>{account.origin === "unknown" ? "Not known" : owedText(card)}</b>
         </span>
         {card.use === null ? null : <UseBar use={card.use} />}
         <Freshness account={account} today={today} />
@@ -97,7 +95,7 @@ export function Cards({
     <section>
       <h2 className="group-head">
         <span>Cards</span>
-        <span>{owedText(totals.owed)}</span>
+        <span>{dollars(totals.owed)} owed</span>
       </h2>
       <div className="card-total">
         {totals.known === null ? null : (

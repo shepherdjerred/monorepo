@@ -285,6 +285,21 @@ describe("SnapTradeAdapter accounts", () => {
     const result = await adapter.syncAccountsAndTransactions();
     expect(result.accounts[0]?.type).toBe(expected);
   });
+
+  it.each(["-1500.00", "20.00"])(
+    "stores a loan balance of %s with the sign it came with",
+    async (amount) => {
+      const loan = account({ kind: "mortgage", raw_type: "MORTGAGE" });
+      const { adapter } = setup([loan], {
+        "/accounts/acct-brokerage/balances/v2": () => balances(amount),
+      });
+      const result = await adapter.syncAccountsAndTransactions();
+      expect(result.accounts[0]).toMatchObject({
+        type: "loan",
+        balance: { currentCents: Number(amount) * 100 },
+      });
+    },
+  );
 });
 
 describe("SnapTradeAdapter positions and activities", () => {

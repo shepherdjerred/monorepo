@@ -24,6 +24,7 @@ import {
   type PrismaRuleWithCategory,
   type PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { isForAPerson } from "@shepherdjerred/finance/server/split-items.ts";
 import { z } from "zod";
 import { AUTO_REVIEWER, applyProposals, readGroomingRecord } from "./apply.ts";
 import type { GroomingInput, GroomingStore } from "./types.ts";
@@ -195,7 +196,10 @@ async function readInput(
   // A person thinks a flagged one is wrong, and what counts of a split one is
   // its items. Neither is for a rule or a model to settle.
   const open = queue.filter(
-    (row) => row.flaggedAt === null && !row.isSplitParent,
+    (row) =>
+      row.flaggedAt === null &&
+      !row.isSplitParent &&
+      !isForAPerson(row.externalRefs),
   );
   const answered = new Map<string, string>();
   for (const row of open) {

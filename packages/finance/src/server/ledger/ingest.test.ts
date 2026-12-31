@@ -130,6 +130,33 @@ describe("ingestion", () => {
     ]);
   });
 
+  it("does not leave the items of a pending purchase behind when it posts", async () => {
+    const { store, account, sync } = setup();
+    await account("Card", "credit_card");
+    const charge = { externalId: "p1", amountCents: -5000 };
+    await sync("simplefin", [item({ ...charge, pending: true })]);
+    const { transactions } = await store.transactions.list({});
+    const id = transactions[0]?.id ?? "";
+    await store.edits.saveSplits({
+      id,
+      splits: [
+        {
+          id: "1",
+          item: "Dinner",
+          sku: "",
+          category: "Eating out",
+          amount: 50,
+        },
+      ],
+    });
+    await sync("simplefin", [item({ ...charge, amountCents: -6000 })]);
+    expect(await store.months.get("2030-04")).toMatchObject({ spending: 60 });
+    expect(await store.transactions.get(id)).toMatchObject({
+      status: "review",
+      pending: false,
+    });
+  });
+
   it("ignores an excluded account's transactions and balance", async () => {
     const { fake, store, account, rows } = setup();
     const card = await account("Card", "credit_card", "excluded");

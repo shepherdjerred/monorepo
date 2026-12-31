@@ -6,10 +6,11 @@ const USAGE = `toolkit finance account <command> [--json] [--url URL]
 
   list                                       Every account, with status and id
   status <account> <active|closed|excluded> --reason TEXT
-  balance <account> <dollars> [--date YYYY-MM-DD]
+  balance <account> <dollars> [--date YYYY-MM-DD] [--credit]
   merge <from> <into>                        Move transactions, exclude <from>
 
-<account> is an id or an exact name. closed keeps history; excluded never counts.`;
+<account> is an id or an exact name. closed keeps history; excluded never counts.
+For a card or loan, <dollars> is what you owe. Add --credit if the bank owes you.`;
 
 const AccountSchema = z.object({
   id: z.string(),
@@ -56,6 +57,20 @@ function required(value: string | undefined, name: string): string {
   return value;
 }
 
+/** Finance stores money owed below zero; people write it without a minus. */
+function signedBalance(
+  account: Account,
+  dollars: string,
+  { isCredit }: { readonly isCredit: boolean },
+): string {
+  const isDebt = account.type === "credit_card" || account.type === "loan";
+  if (isCredit && (!isDebt || dollars.startsWith("-"))) {
+    throw new Error("--credit is for an amount above zero on a card or loan");
+  }
+  const isOwed = isDebt && !isCredit && !dollars.startsWith("-");
+  return isOwed && Number(dollars) !== 0 ? `-${dollars}` : dollars;
+}
+
 export async function runAccountCommand(
   args: readonly string[],
   defaults: AccountCommandDeps,
@@ -67,6 +82,7 @@ export async function runAccountCommand(
       help: { type: "boolean", short: "h", default: false },
       reason: { type: "string" },
       date: { type: "string" },
+      credit: { type: "boolean", default: false },
       url: { type: "string" },
     },
     allowPositionals: true,
@@ -112,13 +128,16 @@ export async function runAccountCommand(
       return;
     }
     case "balance": {
+      const account = target();
       const updated = await callFinance(
         deps,
         AccountSchema,
         "accounts.setBalance",
         {
-          id: target().id,
-          balance: required(second, "<dollars>"),
+          id: account.id,
+          balance: signedBalance(account, required(second, "<dollars>"), {
+            isCredit: values.credit,
+          }),
           date: values.date ?? new Date().toLocaleDateString("en-CA"),
         },
       );

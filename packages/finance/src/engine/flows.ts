@@ -59,6 +59,12 @@ const EQUITY_SALE_CATEGORIES = new Set(["rsu sale", "stock sale"]);
 /** Brokerages name a share sale after the security, e.g. "Example Inc Class A". */
 const SHARE_CLASS_PATTERN = /\b(?:class|cl) [a-c]\b/iu;
 
+/**
+ * What a bank files such a deposit under. Any other category says what the
+ * money was, and that wins over a name: a dividend also names the security.
+ */
+const VAGUE_SALE_CATEGORIES = new Set(["uncategorized", "sell", "interest"]);
+
 const PAYMENT_PATTERN = /\b(?:payment|autopay|pymt|thank you)\b/iu;
 
 const UNCATEGORIZED = "uncategorized";
@@ -133,7 +139,13 @@ function isEquitySale(tx: FlowTransaction, category: string): boolean {
   const sellsShares =
     category === "sell" &&
     (tx.accountKind === "investment" || tx.accountKind === "other");
-  return sellsShares || SHARE_CLASS_PATTERN.test(tx.merchantName);
+  return (
+    sellsShares ||
+    // Money back on a card is a refund, as from a class at a studio.
+    (tx.accountKind !== "card" &&
+      VAGUE_SALE_CATEGORIES.has(category) &&
+      SHARE_CLASS_PATTERN.test(tx.merchantName))
+  );
 }
 
 export function classifyFlow(tx: FlowTransaction): FlowType {

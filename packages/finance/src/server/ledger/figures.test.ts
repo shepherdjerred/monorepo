@@ -16,7 +16,7 @@ describe("net worth figures", () => {
   it("shows one number in the month, the account list and the chart", async () => {
     const l = createTestLedger();
     const bank = await l.account("Bank", "checking", 100_000n);
-    const card = await l.account("Card", "credit_card", 20_000n); // owed, reported positive
+    const card = await l.account("Card", "credit_card", -20_000n);
     const oldLoan = await l.account("Old loan", "loan", -5_000_000n, "closed");
     const notMine = await l.account(
       "Not mine",
@@ -26,7 +26,7 @@ describe("net worth figures", () => {
     );
     for (const date of ["2030-03-31", "2030-04-19"]) {
       await l.balance(bank, date, 90_000n);
-      await l.balance(card, date, 20_000n);
+      await l.balance(card, date, -20_000n);
       await l.balance(oldLoan, date, -5_000_000n);
       await l.balance(notMine, date, 700_000n);
     }

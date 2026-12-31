@@ -11,7 +11,7 @@ import {
 import { describe, expect, test } from "vitest";
 import { classifyFlow, categoryTypeForName, totalFlows } from "./flows.ts";
 import type { FlowTransaction } from "./flows.ts";
-import { netWorthSeries, signedBalanceCents } from "./net-worth.ts";
+import { netWorthSeries } from "./net-worth.ts";
 import type { NetWorthAccount } from "./net-worth.ts";
 
 function account(
@@ -104,7 +104,7 @@ describe("netWorthSeries", () => {
         let expected = 0n;
         for (const a of accounts) {
           if (a.status !== "active") continue;
-          expected += signedBalanceCents(a, a.currentBalanceCents);
+          expected += a.currentBalanceCents;
         }
         expect(series.at(-1)?.netWorthCents).toBe(expected);
         expect(
@@ -153,6 +153,25 @@ describe("flows", () => {
         merchantName: "Example Inc Class A",
       },
       "equity_sale",
+    ],
+    [
+      {
+        amountCents: 2500n,
+        categoryName: "Dividends & Capital Gains",
+        categoryType: "income",
+        merchantName: "Example Inc Class A",
+      },
+      "income",
+    ],
+    [{ amountCents: 2500n, merchantName: "Example Yoga Class A" }, "spending"],
+    [
+      {
+        amountCents: 2500n,
+        categoryName: null,
+        accountKind: "card",
+        merchantName: "Example Yoga Class A",
+      },
+      "spending",
     ],
     [
       { amountCents: 5n, categoryName: "Interest", categoryType: "income" },

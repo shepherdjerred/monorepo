@@ -4,7 +4,6 @@
  */
 
 import type { FinancePrismaTx } from "@shepherdjerred/finance/server/prisma-store-types.ts";
-import { signedBalanceCents } from "@shepherdjerred/finance/engine/net-worth.ts";
 import { lockAccount } from "@shepherdjerred/finance/server/row-lock.ts";
 import { ledgerDay } from "./date.ts";
 
@@ -47,7 +46,7 @@ export async function refreshEstimatedBalance(
   );
   const balanceCents = since.reduce(
     (total, row) => total + row.amountCents,
-    signedBalanceCents(account, known.balanceCents),
+    known.balanceCents,
   );
   await tx.account.update({ where: { id: accountId }, data: { balanceCents } });
 

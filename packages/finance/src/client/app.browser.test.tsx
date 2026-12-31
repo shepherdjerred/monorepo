@@ -256,6 +256,34 @@ describe("review", () => {
 });
 
 describe("cards", () => {
+  test("a card's balance says who owes it", async () => {
+    const { api } = await open("/accounts?account=card");
+    const amount = page.getByLabelText("Amount", { exact: true });
+    const save = async (text: string) => {
+      await amount.fill(text);
+      await button("Save").click();
+      await expect.element(amount).toHaveValue("");
+    };
+    await save("30.00");
+    await page
+      .getByRole("combobox", { name: "Who owes it" })
+      .selectOptions("The bank owes me");
+    await save("30.00");
+    expect(
+      api.edits.map(([path, input]) => [
+        path,
+        typeof input === "object" && input !== null && "balance" in input
+          ? input.balance
+          : null,
+      ]),
+    ).toEqual([
+      ["accounts.setBalance", "-30.00"],
+      ["accounts.setBalance", "30.00"],
+    ]);
+    await amount.fill("-30");
+    await expect.element(page.getByText(/without a minus/u)).toBeVisible();
+  });
+
   test("a missing limit is asked for, never shown as zero", async () => {
     const { api } = await open("/accounts");
     await expect
