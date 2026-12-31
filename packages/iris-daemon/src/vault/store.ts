@@ -5,6 +5,7 @@ import { z } from "zod";
 import { decryptVaultPayload, encryptVaultPayload } from "./crypto.ts";
 import { areEquivalentDomains } from "./domain.ts";
 import { checkCoreBlocklistSyncedItem } from "./op-blocklist.ts";
+import { VaultPermissionStore } from "./store-permissions.ts";
 import { VaultAuthStore } from "./store-auth.ts";
 import { VaultRequestStore } from "./store-requests.ts";
 import {
@@ -40,6 +41,7 @@ export class VaultStore {
   private readonly masterKey: Buffer;
   readonly auth: VaultAuthStore;
   readonly requests: VaultRequestStore;
+  readonly permissions: VaultPermissionStore;
 
   private constructor(db: Database, masterKey: Buffer) {
     this.db = db;
@@ -55,6 +57,11 @@ export class VaultStore {
     };
     this.auth = new VaultAuthStore(db, audit);
     this.requests = new VaultRequestStore(db, audit, throwVaultStoreError);
+    this.permissions = new VaultPermissionStore(
+      db,
+      audit,
+      throwVaultStoreError,
+    );
   }
 
   static async open(dbPath: string, masterKey: Buffer): Promise<VaultStore> {
@@ -173,6 +180,7 @@ export class VaultStore {
       for (const id of toPrune) {
         deleteStmt.run(id);
         this.db.query("DELETE FROM domain_grants WHERE item_id = ?").run(id);
+        this.db.query("DELETE FROM permissions WHERE item_id = ?").run(id);
       }
     });
     tx();
@@ -232,6 +240,7 @@ export class VaultStore {
     if (res.changes === 0) throw new VaultStoreError(404, "Item not found");
     if (policy === "deny") {
       this.db.query("DELETE FROM domain_grants WHERE item_id = ?").run(id);
+      this.db.query("DELETE FROM permissions WHERE item_id = ?").run(id);
       this.db
         .query(
           "UPDATE leases SET revoked_at = ? WHERE item_id = ? AND revoked_at IS NULL",
@@ -251,6 +260,8 @@ export class VaultStore {
       this.db.run("DELETE FROM webauthn_challenges");
       this.db.run("DELETE FROM operator_sessions");
       this.db.run("DELETE FROM domain_grants");
+      this.db.run("DELETE FROM chat_login_grants");
+      this.db.run("DELETE FROM permissions");
       this.db
         .query("UPDATE leases SET revoked_at = ? WHERE revoked_at IS NULL")
         .run(new Date().toISOString());

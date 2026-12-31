@@ -103,6 +103,34 @@ CREATE TABLE IF NOT EXISTS chat_login_grants (
   UNIQUE(chat_session_id, domain, item_id)
 );
 
+CREATE TABLE IF NOT EXISTS permission_tasks (
+  id TEXT PRIMARY KEY,
+  chat_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  items_json TEXT NOT NULL,
+  status TEXT NOT NULL,
+  duration TEXT,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  resolved_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS permissions (
+  id TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  label TEXT NOT NULL,
+  scope_key TEXT NOT NULL,
+  chat_id TEXT,
+  fingerprint TEXT,
+  item_id TEXT,
+  identity_item_id TEXT,
+  single_use INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT,
+  last_used_at TEXT
+);
+
 CREATE TABLE IF NOT EXISTS sync_tokens (
   id TEXT PRIMARY KEY,
   label TEXT NOT NULL,

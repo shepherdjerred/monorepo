@@ -28,6 +28,23 @@ without it.
 Known limits: a command can send anything it can read to the public internet, and
 `<(...)` fails with Apple's own tools.
 
+## Approvals in the vault
+
+`iris-vault` runs as root and stores what Iris asks for and what you allowed
+(`src/vault/store-permissions.ts`). A request is a **task**: a title and a list of
+actions, logins and cards. One passkey approval covers the list and nothing else.
+
+| Choice             | Covers                               | Lasts              |
+| ------------------ | ------------------------------------ | ------------------ |
+| Once               | Each listed action, one time         | 2 hours, if unused |
+| This chat          | The same kind of action in this chat | 30 days            |
+| All chats, 30 days | The same kind of action              | 30 days            |
+| Always             | The same kind of action              | Until turned off   |
+
+Cards, addresses and actions marked `onceOnly` always use **Once**. The passkey
+signs the exact task and choice, and the vault checks the signature itself. The
+daemon passes the answer along but cannot approve anything.
+
 ## Live Minecraft access
 
 `mc` runs `toolkit mc --target live` through the approval broker. Reads run

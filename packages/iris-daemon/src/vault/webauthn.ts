@@ -18,6 +18,11 @@ export type WebAuthnConfig = {
   readonly operatorLogin: string;
 };
 
+/** An assertion may come from more than one of our pages. */
+export type PasskeyCheckConfig = Omit<WebAuthnConfig, "expectedOrigin"> & {
+  readonly expectedOrigin: string | string[];
+};
+
 const TransportSchema = z.enum(["ble", "hybrid", "internal", "nfc", "usb"]);
 
 const ClientExtensionResultsSchema = z
@@ -214,7 +219,7 @@ export async function finishPasskeyRegistration(params: {
 
 export async function beginPasskeyAssertion(params: {
   readonly store: VaultStore;
-  readonly cfg: WebAuthnConfig;
+  readonly cfg: PasskeyCheckConfig;
   readonly purpose: "approve" | "admin";
   readonly requestId?: string | undefined;
   readonly payloadBinding?: unknown;
@@ -252,7 +257,7 @@ export async function beginPasskeyAssertion(params: {
 
 export async function finishPasskeyAssertion(params: {
   readonly store: VaultStore;
-  readonly cfg: WebAuthnConfig;
+  readonly cfg: PasskeyCheckConfig;
   readonly challengeId: string;
   readonly expectedPurpose: "approve" | "admin";
   readonly expectedRequestId?: string | undefined;
