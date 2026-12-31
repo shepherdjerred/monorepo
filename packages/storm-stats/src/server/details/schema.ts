@@ -56,7 +56,7 @@ export function initializeDetailSchema(db: Database): void {
     CREATE TABLE IF NOT EXISTS town_visits (
       town_id TEXT NOT NULL,
       week_start TEXT NOT NULL,
-      visits INTEGER NOT NULL,
+      visitors INTEGER NOT NULL,
       PRIMARY KEY (town_id, week_start)
     );
     CREATE INDEX IF NOT EXISTS idx_town_visits_week ON town_visits(week_start);

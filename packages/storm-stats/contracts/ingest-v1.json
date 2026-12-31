@@ -143,6 +143,11 @@
   "townRoles": ["owner", "assistant", "member"],
   "maxGateOwners": 200,
   "maxDetailTowns": 512,
+  "minTownVisitors": 5,
+  "excludedPlayers": [
+    "807ed616-a77d-4a4a-9a0f-b3932ed1bbee",
+    "455dad50-64e1-45ce-a45e-550b90c1d7b0"
+  ],
   "maxTownDays": 500,
   "maxSharedPlayOptIns": 5000,
   "maxDetailPlayers": 100,
@@ -649,7 +654,7 @@
   "townChunkFields": ["x", "z"],
   "nationFields": ["nationId", "name", "leadTownId", "townIds"],
   "townDayFields": ["townId", "day", "claims", "joins"],
-  "townVisitFields": ["townId", "visits"],
+  "townVisitFields": ["townId", "visitors"],
   "itemRecipeFields": ["item", "makes", "smelted", "ingredients"],
   "recipeIngredientFields": ["anyOf", "needs"],
   "rwfKillFields": [

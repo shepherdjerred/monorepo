@@ -12,6 +12,7 @@ import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWN
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_PLOT_RECOVERIES;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_PVP;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_TOWN;
+import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_VISITOR;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import java.util.UUID;
@@ -58,6 +59,7 @@ public final class JooqPlayerReset {
           dsl.deleteFrom(TOWNS_PLOT_RECOVERIES)
               .where(TOWNS_PLOT_RECOVERIES.OWNER_ID.eq(id))
               .execute();
+          dsl.deleteFrom(TOWNS_VISITOR).where(TOWNS_VISITOR.PLAYER_ID.eq(id)).execute();
           return true;
         })
         .thenAccept(ignored -> {});

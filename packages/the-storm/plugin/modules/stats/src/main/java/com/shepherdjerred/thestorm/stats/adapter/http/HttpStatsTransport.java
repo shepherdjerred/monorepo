@@ -94,6 +94,11 @@ public final class HttpStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsTownVisits() {
+    return supports("townVisits");
+  }
+
+  @Override
   public CompletableFuture<Boolean> supportsRecipes() {
     return supports("recipes");
   }

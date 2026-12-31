@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  INGEST_CONTRACT,
   PlayersDirectoryResponseSchema,
   ServerOverviewResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -9,13 +10,17 @@ import type {
   ServerSnapshot,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
 import { createPublicApp, createStaffApp } from "./app.ts";
-import { OWNER_PLAYER_UUID } from "./hygiene.ts";
+import { ANALYTICS_EXCLUDED_UUIDS, OWNER_PLAYER_UUID } from "./hygiene.ts";
 import { StormStatsStore } from "./store.ts";
 import { createTestSkinTextures, requestJson } from "./test-harness.ts";
 
 const FIXED_NOW = new Date("2026-11-22T20:00:00Z");
 const HUMAN_UUID = "22222222-2222-4111-8111-222222222222";
 const STARTED = "2026-11-22T18:00:00Z";
+
+test("the game leaves out the same accounts where it sends only a total", () => {
+  expect(INGEST_CONTRACT.excludedPlayers).toEqual(ANALYTICS_EXCLUDED_UUIDS);
+});
 
 function sessionEvents(input: {
   readonly eventPrefix: string;

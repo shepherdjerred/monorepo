@@ -108,7 +108,7 @@ function visits(occurredAt: string, weekStart: string, count: number) {
   return sample("town_visits", {
     occurredAt,
     weekStart,
-    towns: [{ townId: TOWN, visits: count }],
+    towns: [{ townId: TOWN, visitors: count }],
   });
 }
 
@@ -299,17 +299,23 @@ describe("town visits", () => {
   test("a week keeps its highest count", () => {
     send([visits("2026-12-07T08:00:00.000Z", "2026-11-30", 9)]);
     send([visits("2026-12-08T08:00:00.000Z", "2026-11-30", 7)]);
-    expect(rows("SELECT week_start, visits FROM town_visits")).toEqual([
-      { week_start: "2026-11-30", visits: 9 },
+    expect(rows("SELECT week_start, visitors FROM town_visits")).toEqual([
+      { week_start: "2026-11-30", visitors: 9 },
     ]);
+  });
+
+  test("a number small enough to give away who came is refused", () => {
+    expect(() => visits("2026-12-08T08:00:00.000Z", "2026-11-30", 4)).toThrow(
+      "visitors",
+    );
   });
 
   test("a week that is still running in Pacific time is refused", () => {
     // 23:59 on Sunday, then midnight.
-    expect(() => visits("2026-12-07T07:59:00.000Z", "2026-11-30", 1)).toThrow(
+    expect(() => visits("2026-12-07T07:59:00.000Z", "2026-11-30", 5)).toThrow(
       "over",
     );
-    expect(() => visits("2026-12-20T00:00:00.000Z", "2026-12-01", 1)).toThrow(
+    expect(() => visits("2026-12-20T00:00:00.000Z", "2026-12-01", 5)).toThrow(
       "Monday",
     );
   });

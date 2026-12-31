@@ -141,7 +141,7 @@ final class DetailSamples {
   static DetailsWire.Event townVisits() {
     return event(
         new DetailsWire.TownVisits(
-            "2026-11-30", "2026-12-02T18:00:00Z", List.of(new DetailsWire.TownVisit(TOWN, 17L))));
+            "2026-11-30", "2026-12-02T18:00:00Z", List.of(new DetailsWire.TownVisit(TOWN, 17))));
   }
 
   static DetailsWire.Event sharedPlayOptIns() {
