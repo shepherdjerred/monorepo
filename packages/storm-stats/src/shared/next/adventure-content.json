@@ -1,0 +1,541 @@
+{
+  "collections": 20,
+  "spells": {
+    "mark": {
+      "name": "Mark",
+      "item": "compass"
+    },
+    "recall": {
+      "name": "Recall",
+      "item": "recovery_compass"
+    },
+    "haste": {
+      "name": "Haste",
+      "item": "sugar"
+    },
+    "firenova": {
+      "name": "Fire Nova",
+      "item": "blaze_powder"
+    },
+    "cripple": {
+      "name": "Cripple",
+      "item": "fermented_spider_eye"
+    },
+    "confusion": {
+      "name": "Confusion",
+      "item": "spider_eye"
+    },
+    "roar": {
+      "name": "Roar",
+      "item": "goat_horn"
+    },
+    "silence": {
+      "name": "Silence",
+      "item": "ink_sac"
+    },
+    "dowse": {
+      "name": "Dowse",
+      "item": "prismarine_crystals"
+    },
+    "cleanse": {
+      "name": "Cleanse",
+      "item": "glistering_melon_slice"
+    },
+    "phase": {
+      "name": "Phase",
+      "item": "ender_pearl"
+    },
+    "wall": {
+      "name": "Wall",
+      "item": "brick"
+    },
+    "geyser": {
+      "name": "Geyser",
+      "item": "heart_of_the_sea"
+    },
+    "stealth": {
+      "name": "Stealth",
+      "item": "phantom_membrane"
+    },
+    "farm": {
+      "name": "Farm",
+      "item": "bone_meal"
+    },
+    "forcepush": {
+      "name": "Force Push",
+      "item": "wind_charge"
+    },
+    "disarm": {
+      "name": "Disarm",
+      "item": "tripwire_hook"
+    },
+    "shadowstep": {
+      "name": "Shadowstep",
+      "item": "echo_shard"
+    },
+    "divine": {
+      "name": "Divine",
+      "item": "amethyst_shard"
+    },
+    "leap": {
+      "name": "Leap",
+      "item": "rabbit_foot"
+    },
+    "dawn": {
+      "name": "Dawn",
+      "item": "sunflower"
+    },
+    "dusk": {
+      "name": "Dusk",
+      "item": "clock"
+    },
+    "freeze": {
+      "name": "Freeze",
+      "item": "snowball"
+    },
+    "drainlife": {
+      "name": "Drain Life",
+      "item": "nether_wart"
+    },
+    "blink": {
+      "name": "Blink",
+      "item": "chorus_fruit"
+    },
+    "carpet": {
+      "name": "Carpet",
+      "item": "ghast_tear"
+    },
+    "entomb": {
+      "name": "Entomb",
+      "item": "tinted_glass"
+    },
+    "purge": {
+      "name": "Purge",
+      "item": "glowstone_dust"
+    },
+    "stormcall": {
+      "name": "Storm Call",
+      "item": "lightning_rod"
+    },
+    "ward": {
+      "name": "Ward",
+      "item": "shield"
+    },
+    "thunderclap": {
+      "name": "Thunderclap",
+      "item": "breeze_rod"
+    },
+    "chainlightning": {
+      "name": "Chain Lightning",
+      "item": "prismarine_shard"
+    },
+    "glimmer": {
+      "name": "Glimmer",
+      "item": "glow_ink_sac"
+    },
+    "snare": {
+      "name": "Snare",
+      "item": "cobweb"
+    },
+    "pebble": {
+      "name": "Pebble",
+      "item": "flint"
+    },
+    "bubble": {
+      "name": "Air Bubble",
+      "item": "nautilus_shell"
+    },
+    "lullaby": {
+      "name": "Lullaby",
+      "item": "note_block"
+    },
+    "enderpocket": {
+      "name": "Ender Pocket",
+      "item": "ender_chest"
+    },
+    "ember": {
+      "name": "Ember",
+      "item": "fire_charge"
+    },
+    "frostbolt": {
+      "name": "Frostbolt",
+      "item": "blue_ice"
+    },
+    "swap": {
+      "name": "Swap",
+      "item": "ender_eye"
+    },
+    "quake": {
+      "name": "Quake",
+      "item": "mace"
+    },
+    "pillar": {
+      "name": "Pillar",
+      "item": "pointed_dripstone"
+    },
+    "charm": {
+      "name": "Charm",
+      "item": "poppy"
+    },
+    "fear": {
+      "name": "Fear",
+      "item": "skeleton_skull"
+    },
+    "rally": {
+      "name": "Rally",
+      "item": "bell"
+    },
+    "transfuse": {
+      "name": "Transfusion",
+      "item": "red_dye"
+    },
+    "harvest": {
+      "name": "Harvest",
+      "item": "golden_hoe"
+    },
+    "dome": {
+      "name": "Dome",
+      "item": "glass"
+    },
+    "stairway": {
+      "name": "Stairway",
+      "item": "stone_stairs"
+    },
+    "echo": {
+      "name": "Echo",
+      "item": "calibrated_sculk_sensor"
+    },
+    "levitate": {
+      "name": "Levitate",
+      "item": "feather"
+    },
+    "thornskin": {
+      "name": "Thornskin",
+      "item": "cactus"
+    },
+    "frostwalk": {
+      "name": "Frostwalk",
+      "item": "packed_ice"
+    },
+    "hex": {
+      "name": "Hex",
+      "item": "wither_rose"
+    },
+    "mist": {
+      "name": "Mist",
+      "item": "light_gray_dye"
+    },
+    "spores": {
+      "name": "Spores",
+      "item": "brown_mushroom"
+    },
+    "pixie": {
+      "name": "Pixie",
+      "item": "glow_berries"
+    },
+    "skyhook": {
+      "name": "Skyhook",
+      "item": "fishing_rod"
+    },
+    "wallcrawl": {
+      "name": "Wallcrawl",
+      "item": "spider_eye"
+    },
+    "surge": {
+      "name": "Surge",
+      "item": "trident"
+    },
+    "staticfield": {
+      "name": "Static Field",
+      "item": "copper_ingot"
+    },
+    "hailstorm": {
+      "name": "Hailstorm",
+      "item": "snowball"
+    },
+    "whirlpool": {
+      "name": "Whirlpool",
+      "item": "nautilus_shell"
+    },
+    "cyclone": {
+      "name": "Cyclone",
+      "item": "wind_charge"
+    },
+    "thunderstep": {
+      "name": "Thunderstep",
+      "item": "echo_shard"
+    },
+    "flamewreath": {
+      "name": "Flame Wreath",
+      "item": "fire_charge"
+    },
+    "cauterize": {
+      "name": "Cauterize",
+      "item": "flint_and_steel"
+    },
+    "emberwalk": {
+      "name": "Emberwalk",
+      "item": "magma_cream"
+    },
+    "gravitywell": {
+      "name": "Gravity Well",
+      "item": "heavy_core"
+    },
+    "displace": {
+      "name": "Displace",
+      "item": "ender_pearl"
+    },
+    "bulwark": {
+      "name": "Bulwark",
+      "item": "cobblestone_wall"
+    },
+    "mirrorimage": {
+      "name": "Mirror Image",
+      "item": "glass_pane"
+    },
+    "barkskin": {
+      "name": "Barkskin",
+      "item": "oak_log"
+    },
+    "lifebloom": {
+      "name": "Lifebloom",
+      "item": "flowering_azalea"
+    },
+    "sentinel": {
+      "name": "Sentinel",
+      "item": "amethyst_cluster"
+    },
+    "swarm": {
+      "name": "Swarm",
+      "item": "honeycomb"
+    },
+    "banish": {
+      "name": "Banish",
+      "item": "ender_eye"
+    },
+    "overcharge": {
+      "name": "Overcharge",
+      "item": "lightning_rod"
+    },
+    "repel": {
+      "name": "Repel",
+      "item": "shield"
+    },
+    "shatter": {
+      "name": "Shatter",
+      "item": "ice"
+    },
+    "astral": {
+      "name": "Astral Projection",
+      "item": "phantom_membrane"
+    },
+    "rift": {
+      "name": "Rift",
+      "item": "end_portal_frame"
+    },
+    "glacier": {
+      "name": "Glacier",
+      "item": "blue_ice"
+    },
+    "sanctuary": {
+      "name": "Sanctuary",
+      "item": "beacon"
+    },
+    "stormshield": {
+      "name": "Storm Shield",
+      "item": "copper_bulb"
+    },
+    "whirlwind": {
+      "name": "Whirlwind",
+      "item": "iron_sword"
+    },
+    "vortex": {
+      "name": "Vortex",
+      "item": "breeze_spawn_egg"
+    },
+    "soullink": {
+      "name": "Soul Link",
+      "item": "soul_lantern"
+    },
+    "plague": {
+      "name": "Plague",
+      "item": "rotten_flesh"
+    },
+    "earthguard": {
+      "name": "Earthguard",
+      "item": "iron_block"
+    },
+    "skyfall": {
+      "name": "Skyfall",
+      "item": "elytra"
+    },
+    "tether": {
+      "name": "Tether",
+      "item": "iron_chain"
+    },
+    "stasis": {
+      "name": "Stasis",
+      "item": "clock"
+    },
+    "phoenix": {
+      "name": "Phoenix",
+      "item": "ghast_tear"
+    },
+    "meteor": {
+      "name": "Meteor",
+      "item": "magma_block"
+    },
+    "seismic": {
+      "name": "Seismic Wave",
+      "item": "cracked_stone_bricks"
+    },
+    "tempest": {
+      "name": "Tempest",
+      "item": "breeze_rod"
+    },
+    "eyeofstorm": {
+      "name": "Eye of the Storm",
+      "item": "heart_of_the_sea"
+    },
+    "singularity": {
+      "name": "Singularity",
+      "item": "ender_eye"
+    },
+    "starfall": {
+      "name": "Starfall",
+      "item": "nether_star"
+    },
+    "colossus": {
+      "name": "Colossus",
+      "item": "anvil"
+    },
+    "maelstrom": {
+      "name": "Maelstrom",
+      "item": "conduit"
+    },
+    "timestop": {
+      "name": "Time Stop",
+      "item": "recovery_compass"
+    },
+    "aegis": {
+      "name": "Aegis",
+      "item": "shield"
+    },
+    "inferno": {
+      "name": "Inferno",
+      "item": "blaze_rod"
+    },
+    "avalanche": {
+      "name": "Avalanche",
+      "item": "powder_snow_bucket"
+    },
+    "yggdrasil": {
+      "name": "Yggdrasil",
+      "item": "oak_sapling"
+    },
+    "wyrmfire": {
+      "name": "Wyrmfire",
+      "item": "dragon_breath"
+    },
+    "exodus": {
+      "name": "Exodus",
+      "item": "end_portal_frame"
+    },
+    "deathmark": {
+      "name": "Death Mark",
+      "item": "wither_skeleton_skull"
+    },
+    "stormlord": {
+      "name": "Stormlord",
+      "item": "mace"
+    },
+    "spark": {
+      "name": "Spark",
+      "item": "redstone"
+    },
+    "featherfall": {
+      "name": "Featherfall",
+      "item": "feather"
+    },
+    "gills": {
+      "name": "Gills",
+      "item": "dried_kelp"
+    },
+    "owleyes": {
+      "name": "Owl Eyes",
+      "item": "glow_berries"
+    },
+    "kindle": {
+      "name": "Kindle",
+      "item": "coal"
+    },
+    "mend": {
+      "name": "Mend",
+      "item": "bone_meal"
+    },
+    "gust": {
+      "name": "Gust",
+      "item": "feather"
+    },
+    "magnet": {
+      "name": "Lodestone Pull",
+      "item": "iron_nugget"
+    },
+    "pathfinder": {
+      "name": "Pathfinder",
+      "item": "lapis_lazuli"
+    },
+    "lastrites": {
+      "name": "Last Rites",
+      "item": "bone"
+    },
+    "sounding": {
+      "name": "Sounding",
+      "item": "stone"
+    },
+    "barometer": {
+      "name": "Barometer",
+      "item": "copper_ingot"
+    },
+    "tremor": {
+      "name": "Tremorsense",
+      "item": "flint"
+    },
+    "chill": {
+      "name": "Chill",
+      "item": "snowball"
+    },
+    "stoneskin": {
+      "name": "Stoneskin",
+      "item": "stone"
+    },
+    "scaffold": {
+      "name": "Scaffold",
+      "item": "stick"
+    },
+    "bridge": {
+      "name": "Bridge",
+      "item": "oak_planks"
+    },
+    "workbench": {
+      "name": "Pocket Workbench",
+      "item": "crafting_table"
+    },
+    "whistle": {
+      "name": "Whistle",
+      "item": "bone"
+    },
+    "dash": {
+      "name": "Dash",
+      "item": "feather"
+    },
+    "snowglobe": {
+      "name": "Snowglobe",
+      "item": "snowball"
+    },
+    "hearthglow": {
+      "name": "Hearthglow",
+      "item": "lantern"
+    }
+  }
+}
