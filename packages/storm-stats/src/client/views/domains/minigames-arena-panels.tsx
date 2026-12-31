@@ -23,6 +23,22 @@ function computeDurationMs(startedAt: string, endedAt: string): number {
     : Math.max(0, endMs - startMs);
 }
 
+/** Survival runs go on until the party falls, so they are never won or lost. */
+function ArenaRunResult({
+  run,
+}: {
+  readonly run: MinigamesOverviewResponse["arenaRecentRuns"][number];
+}) {
+  if (run.mode === "survival") {
+    return "—";
+  }
+  return (
+    <span className={run.victory ? "pill pill-group pill-regular" : "pill"}>
+      {run.victory ? "Victory" : "Defeat"}
+    </span>
+  );
+}
+
 export function ArenaTabPanel({
   data,
 }: {
@@ -109,13 +125,7 @@ export function ArenaTabPanel({
                       <strong>{formatInt(run.wavesCleared)}</strong>
                     </td>
                     <td data-label="Result">
-                      <span
-                        className={
-                          run.victory ? "pill pill-group pill-regular" : "pill"
-                        }
-                      >
-                        {run.victory ? "Victory" : "Defeat"}
-                      </span>
+                      <ArenaRunResult run={run} />
                     </td>
                     <td data-label="Ominous" className="num-col">
                       {run.ominousTier > 0

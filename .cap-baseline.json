@@ -378,7 +378,7 @@
     "packages/storm-stats/src/server/index.ts#startStormStatsServer": 20,
     "packages/storm-stats/src/server/ingest/batch.ts#dispatchPlayerEvent": 18,
     "packages/storm-stats/src/server/queries/combat-gameplay.ts#queryPvpOverview": 18,
-    "packages/storm-stats/src/server/queries/minigames.ts#queryArenaSection": 20,
+    "packages/storm-stats/src/server/queries/minigames.ts#queryArenaSection": 18,
     "packages/storm-stats/src/server/queries/players.ts#compareDirectoryRows": 17,
     "packages/storm-stats/src/server/queries/players.ts#matchesPlayersFilter": 20,
     "packages/storm-stats/src/server/queries/shares.ts#buildModeShares": 17,
