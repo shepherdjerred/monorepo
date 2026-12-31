@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.reset.adapter.files.VanillaPlayerReset;
 import com.shepherdjerred.thestorm.reset.adapter.luckperms.LuckPermsReset;
 import com.shepherdjerred.thestorm.reset.adapter.paper.PaperResetOperations;
 import com.shepherdjerred.thestorm.reset.adapter.paper.ResetPaper;
+import com.shepherdjerred.thestorm.reset.app.PendingResets;
 import com.shepherdjerred.thestorm.reset.app.PlayerResetService;
 import com.shepherdjerred.thestorm.reset.domain.ResetConfig;
 import net.luckperms.api.LuckPermsProvider;
@@ -45,6 +46,7 @@ public final class ResetModule implements StormModule {
                 context.scheduler(),
                 context.time(),
                 message -> context.logger().info("{}", message)));
+    context.services().provide(PendingResets.class, resets.pendingResets());
     paper = ResetPaper.start(context, config, resets);
     context
         .scheduler()

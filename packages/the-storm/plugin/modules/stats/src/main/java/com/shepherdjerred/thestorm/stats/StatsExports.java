@@ -6,6 +6,7 @@ import com.shepherdjerred.thestorm.core.players.Friends;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.economy.app.EconomyStatsRead;
+import com.shepherdjerred.thestorm.reset.app.PendingResets;
 import com.shepherdjerred.thestorm.skills.app.SkillStatsRead;
 import com.shepherdjerred.thestorm.stats.adapter.db.InsightsExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
@@ -17,6 +18,7 @@ import com.shepherdjerred.thestorm.stats.app.NameFallbacks;
 import com.shepherdjerred.thestorm.stats.app.StatsAnalyticsPorts;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
+import com.shepherdjerred.thestorm.stats.app.VanillaPlayerData;
 import com.shepherdjerred.thestorm.stats.app.details.DetailStream;
 import com.shepherdjerred.thestorm.stats.app.details.MiningAndShopDetails;
 import com.shepherdjerred.thestorm.stats.app.details.RecipeDetails;
@@ -50,8 +52,11 @@ final class StatsExports implements AutoCloseable {
   private volatile boolean stopped;
   private volatile boolean insightsSupported;
 
-  StatsExports(
-      ModuleContext context, StatsService service, Supplier<UUID> ids, StatsAnalyticsPorts ports) {
+  /** What the exports read from: other modules' ports and the server's saved player files. */
+  record Reads(StatsAnalyticsPorts analytics, VanillaPlayerData saved) {}
+
+  StatsExports(ModuleContext context, StatsService service, Supplier<UUID> ids, Reads reads) {
+    var ports = reads.analytics();
     this.context = context;
     this.service = service;
     this.ids = ids;
@@ -69,11 +74,21 @@ final class StatsExports implements AutoCloseable {
     unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
     counters = new GameCounterExport(context, service, ids);
     worldActivity = WorldActivityCounts.start(context);
-    details = new DetailsExport(context, service, detailStreams(context, service, ports));
+    var miningAndShops =
+        new MiningAndShopDetails.Sources(
+            reads.saved(),
+            context.services().find(PendingResets.class),
+            ports.shopStats(),
+            service.store()::knownPlayerNames);
+    details =
+        new DetailsExport(context, service, detailStreams(context, service, ports, miningAndShops));
   }
 
   private static List<DetailStream<?>> detailStreams(
-      ModuleContext context, StatsService service, StatsAnalyticsPorts ports) {
+      ModuleContext context,
+      StatsService service,
+      StatsAnalyticsPorts ports,
+      MiningAndShopDetails.Sources miningAndShops) {
     var towns =
         ports
             .townAnalytics()
@@ -127,7 +142,7 @@ final class StatsExports implements AutoCloseable {
                     context.services().find(SkillStatsRead.class),
                     context.services().find(EconomyStatsRead.class))
                 .streams(),
-            new MiningAndShopDetails().streams(),
+            new MiningAndShopDetails(miningAndShops).streams(),
             seasonal,
             kills,
             recipes.streams())

@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jspecify.annotations.Nullable;
 
 /** Read-only analytics over player shops and trade history for other modules. */
 public interface ShopStatsRead extends RecordedNames {
@@ -20,6 +21,34 @@ public interface ShopStatsRead extends RecordedNames {
       int merchants) {}
 
   CompletableFuture<Progress> progress(UUID player);
+
+  /** Who a listed shop trades for. */
+  enum OwnerKind {
+    PLAYER,
+    TOWN,
+    ADMIN
+  }
+
+  /**
+   * A shop's owner. The id is the player's or town's, or null for an admin shop, and the sign name
+   * was stored when the shop was made.
+   */
+  record ListingOwner(OwnerKind kind, @Nullable UUID id, String signName) {}
+
+  /** What one trade moves. {@code special} marks an enchanted, named or otherwise changed item. */
+  record ListingItem(String material, boolean special, int quantity) {}
+
+  /** Crystal prices for one trade; null when the shop does not offer that side. */
+  record ListingPrices(@Nullable Long buy, @Nullable Long sell) {}
+
+  /** A shop's offer, without where it stands. */
+  record Listing(long shopId, ListingOwner owner, ListingItem item, ListingPrices prices) {}
+
+  /**
+   * Every shop open for trade with its item set, by shop id. Leaves out closed shops and shops
+   * imported from older maps.
+   */
+  CompletableFuture<List<Listing>> listings();
 
   /** Aggregated trade activity for one item material in a window. */
   record MarketItemRow(

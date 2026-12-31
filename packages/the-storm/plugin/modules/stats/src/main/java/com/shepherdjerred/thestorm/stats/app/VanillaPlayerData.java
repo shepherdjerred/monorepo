@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.stats.app;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -27,6 +29,20 @@ public interface VanillaPlayerData {
         new SavedPlayerData(null, null, AdvancementCounts.EMPTY);
   }
 
+  /**
+   * Lifetime blocks mined by one player, by the types Stats hears about, as of when the statistics
+   * file was last saved.
+   */
+  record SavedMining(UUID player, Instant capturedAt, Map<String, Long> mined) {
+
+    public SavedMining {
+      mined = Map.copyOf(mined);
+    }
+  }
+
+  /** Every saved statistics file that can be read. */
+  CompletableFuture<List<SavedMining>> readMining();
+
   /** Lists all player UUIDs that have saved vanilla statistics files. */
   CompletableFuture<Set<UUID>> discoverPlayerUuids();
 
@@ -35,6 +51,11 @@ public interface VanillaPlayerData {
 
   static VanillaPlayerData empty() {
     return new VanillaPlayerData() {
+      @Override
+      public CompletableFuture<List<SavedMining>> readMining() {
+        return CompletableFuture.completedFuture(List.of());
+      }
+
       @Override
       public CompletableFuture<Set<UUID>> discoverPlayerUuids() {
         return CompletableFuture.completedFuture(Set.of());
