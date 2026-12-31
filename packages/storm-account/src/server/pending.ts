@@ -65,8 +65,7 @@ export type ConfirmResult =
 
 const StoredProof = z
   .string()
-  .transform((text): unknown => JSON.parse(text))
-  .pipe(Proof)
+  .transform((text) => Proof.parse(JSON.parse(text)))
   .nullable();
 const ChangeRow = z.object({
   action: z.enum(["link", "unlink"]),
