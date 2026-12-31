@@ -141,7 +141,12 @@ function dependencies(state: World): CoachReviewDependencies {
   };
   return {
     client,
-    guildIds: () => Promise.resolve(state.access ? [] : null),
+    caller: (ownerId) =>
+      Promise.resolve(
+        state.access
+          ? { identity: { userId: ownerId, pool: "server" }, guildIds: [] }
+          : null,
+      ),
     coachEnabled: () => Promise.resolve(state.coach),
     matchParticipants: () => Promise.resolve(state.participants),
     startRun: (...args) => {
@@ -237,7 +242,7 @@ test("starts one app_postgame turn that carries only the postgame section", asyn
   const result = await startCoachReview(dependencies(state), input);
   expect(result).toEqual({ outcome: "started", runId: RUN.runId });
   expect(state.starts).toHaveLength(1);
-  const [, request, , coach] = state.starts[0] ?? [];
+  const [, request, coach] = state.starts[0] ?? [];
   expect(request?.question).not.toBeNull();
   expect(coach?.initiation).toBe("app_postgame");
   expect(coach?.gameKey).toBe(MATCH);

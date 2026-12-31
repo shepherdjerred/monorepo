@@ -1,3 +1,4 @@
+import type { LakeQueryScope } from "#src/reports/duckdb/scope.ts";
 import { QueueTypeSchema, queueHasPostMatchData } from "@scout-for-lol/data";
 import type {
   ScoutQlPredicate,
@@ -115,11 +116,25 @@ export function queueConstraintOf(
 }
 
 export type EmptyResultContext = {
-  /** True when the query was scoped to one or more of the user's servers. */
-  readonly serverScoped?: boolean;
+  /** Whose games the query was limited to. */
+  readonly scope?: LakeQueryScope["kind"];
   /** Number of rows scanned by the query engine before filtering/aggregation. */
   readonly rowsScanned?: number;
 };
+
+/** Why a scope with no recorded games at all came back empty. */
+function noGamesReason(scope: EmptyResultContext["scope"]): string | null {
+  switch (scope) {
+    case "accounts":
+      return "Scout has recorded none of this person's games yet. Say so plainly; do NOT answer with other players' games instead. If acquire_match_history is available, offer to import their recent games.";
+    case "guild":
+    case "servers":
+      return "This server has 0 recorded games in Scout's data (no tracked players with recorded matches yet). Tell the user plainly that their server has no recorded games yet and direct them to add/track players first (or offer to track a player if creation is enabled). Do NOT fall back to unrelated global leaderboard rows from other servers.";
+    case "global":
+    case undefined:
+      return null;
+  }
+}
 
 /**
  * An extra sentence for the zero-row tool message, or null when the plan says
@@ -146,8 +161,5 @@ export function emptyResultReason(
       }
     }
   }
-  if (context?.serverScoped === true && context.rowsScanned === 0) {
-    return "This server has 0 recorded games in Scout's data (no tracked players with recorded matches yet). Tell the user plainly that their server has no recorded games yet and direct them to add/track players first (or offer to track a player if creation is enabled). Do NOT fall back to unrelated global leaderboard rows from other servers.";
-  }
-  return null;
+  return context?.rowsScanned === 0 ? noGamesReason(context.scope) : null;
 }

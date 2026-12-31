@@ -5,10 +5,8 @@ import {
 } from "@scout-for-lol/domain/identity/brands.ts";
 import { describe, expect, test } from "vitest";
 import { balanceGuildTeams } from "#src/trpc/router/consumer/community-balancer.ts";
-import {
-  buildCommunityInsights,
-  squadChemistry,
-} from "#src/trpc/router/consumer/community-insights.ts";
+import { buildCommunityInsights } from "#src/trpc/router/consumer/community-insights.ts";
+import { squadChemistry } from "#src/trpc/router/consumer/squad-chemistry.ts";
 import type { GuildMatchRow } from "#src/reports/duckdb/community/community-lake.ts";
 
 const roles = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];

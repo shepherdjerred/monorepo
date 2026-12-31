@@ -191,7 +191,7 @@ const startRun: DesktopRouteHandler = async ({ caller, body }) => {
     // A coach turn's audit row is written in the transaction that reserves
     // the run, and its projected context is what the agent reads.
     const run = await exploreRunManager.start(
-      { userId: caller.userId },
+      caller.identity,
       turn,
       caller.guildIds,
       coach === null ? { surface: "desktop" } : { surface: "desktop", coach },
@@ -293,7 +293,7 @@ const startAppTurn: DesktopRouteHandler = async ({ caller, body }) => {
   }
   try {
     const run = await exploreRunManager.start(
-      { userId: caller.userId },
+      caller.identity,
       ExploreTurnRequestSchema.parse({
         conversationId,
         question: APP_TURN_QUESTIONS[initiation],

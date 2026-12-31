@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  type AccountIdSchema,
   ChallengeContractV1Schema,
   ChallengeCoverageSchema,
   ChallengeProgressSchema,
@@ -9,16 +8,17 @@ import {
   SelectableAccountIdSchema,
   freezeChallengeCatalogs,
   type ScoutUserId,
+  type SelectableAccountId,
 } from "@scout-for-lol/data";
 import {
   scoutChallengeRunRecomputeWorkflowId,
   type ScoutStage,
 } from "@scout-for-lol/temporal";
 import type { Db, ExtendedPrismaClient } from "#src/database/index.ts";
-import { authorizedGuildsWhere } from "#src/database/tenancy/prisma.ts";
 import type { AuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import { lockChallengeProgression } from "#src/progression/challenges/locking.ts";
 import { resolveNonOwnerAccountDisplayNames } from "#src/progression/challenges/run-display.ts";
+import { selectOwnedAccounts } from "#src/progression/challenges/selectable-accounts.ts";
 import { parseProgressionJson } from "#src/progression/json.ts";
 import { fetchProgressionMatches } from "#src/progression/progression-lake-reads.ts";
 
@@ -40,34 +40,6 @@ async function lockChallengeTemplate(
   templateId: string,
 ): Promise<void> {
   await tx.$executeRaw`SELECT 1 FROM "ChallengeTemplate" WHERE "id" = ${templateId} FOR UPDATE`;
-}
-
-async function selectOwnedAccounts(
-  db: ExtendedPrismaClient,
-  scope: AuthorizedGuildScope,
-  accountIds: readonly z.infer<typeof AccountIdSchema>[],
-) {
-  if (new Set(accountIds).size !== accountIds.length) {
-    throw new Error("A challenge run cannot select an account twice");
-  }
-  const accounts = await db.account.findMany({
-    where: authorizedGuildsWhere(scope, {
-      id: { in: [...accountIds] },
-      player: { discordId: scope.discordId },
-    }),
-  });
-  if (accounts.length !== accountIds.length) {
-    throw new Error(
-      "Every selected Riot account must belong to the signed-in user",
-    );
-  }
-  return ChallengeSelectedAccountsSchema.parse(
-    accounts.map((account) => ({
-      accountId: account.id,
-      puuid: account.puuid,
-      alias: account.alias,
-    })),
-  );
 }
 
 async function earliestKnownMatch(
@@ -105,7 +77,7 @@ export async function startChallengeRun(
     readonly scope: AuthorizedGuildScope;
     readonly templateId: string;
     readonly templateVersionId: string;
-    readonly accountIds: z.infer<typeof AccountIdSchema>[];
+    readonly accountIds: SelectableAccountId[];
     readonly mode:
       | { readonly kind: "clean_slate" }
       | { readonly kind: "import"; readonly startAt: Date }
@@ -202,7 +174,7 @@ export async function changeChallengeRunAccounts(
   options: {
     readonly scope: AuthorizedGuildScope;
     readonly runId: string;
-    readonly accountIds: z.infer<typeof AccountIdSchema>[];
+    readonly accountIds: SelectableAccountId[];
     readonly stage: ScoutStage;
   },
 ) {

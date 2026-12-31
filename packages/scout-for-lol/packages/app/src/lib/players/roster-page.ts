@@ -1,4 +1,8 @@
-import { parseQueueType, type DiscordGuildId } from "@scout-for-lol/data";
+import {
+  parseQueueType,
+  type DiscordGuildId,
+  type PersonId,
+} from "@scout-for-lol/data";
 import { getBrowserChampionName } from "@scout-for-lol/data/browser-assets";
 import { relativeWhenInline } from "#src/lib/format/relative-time.ts";
 import { streakPhrase, wonOfLast } from "#src/lib/player/form-text.ts";
@@ -36,7 +40,7 @@ export function playersIn(
 /** The roster's people in the order a search ranked them; anyone it does not list is left out. */
 export function playersMatching(
   roster: Roster,
-  playerIds: readonly number[],
+  playerIds: readonly PersonId[],
 ): RosterPlayer[] {
   const byId = new Map(
     roster.players.flatMap((player) =>

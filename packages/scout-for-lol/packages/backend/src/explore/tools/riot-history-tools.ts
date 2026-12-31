@@ -1,4 +1,3 @@
-import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { tool } from "ai";
 import { z } from "zod";
@@ -7,12 +6,15 @@ import {
   DiscordGuildIdSchema,
   RegionSchema,
   RiotIdSchema,
-  type DiscordAccountId,
+  type DiscordGuildId,
 } from "@scout-for-lol/data";
 import { ScoutExploreHistoryResultSchema } from "@scout-for-lol/temporal";
 import configuration from "#src/configuration.ts";
+import { flagUserOf } from "#src/configuration/flag-user.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
+import { soloAccessEnabled } from "#src/consumer/viewer/solo-access.ts";
 import { prisma } from "#src/database/index.ts";
+import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import { resolveCurrentLaneOpponent } from "#src/explore/tools/current-opponent.ts";
 import { resolveRiotIdToPuuid } from "#src/lib/riot/resolve-puuid.ts";
 import { currentScoutTemporalSupervisor } from "#src/temporal/runtime.ts";
@@ -88,11 +90,48 @@ export const RankedHistoryTargetSchema = z.discriminatedUnion("kind", [
     .strict(),
 ]);
 
+/** Whose question a Riot read answers. */
+export type RiotToolAsker = Pick<
+  ExploreAgentParams,
+  "ownerId" | "requesterId" | "guildIds" | "pool" | "ownAccounts"
+>;
+
+/**
+ * Whether the answer will read this account through "my games", which holds
+ * tracked and imported games and never the crawl.
+ */
+export function readsOwnGames(
+  asker: Pick<RiotToolAsker, "pool" | "ownAccounts">,
+  puuid: LeaguePuuid,
+): boolean {
+  return (
+    asker.pool === "solo" &&
+    asker.ownAccounts.some((account) => account.puuid === puuid)
+  );
+}
+
+/**
+ * Whether this turn may read from Riot. Switched on per server, so someone who
+ * shares none is asked about by themselves: solo access must be on for them,
+ * and so must this flag. Their reads use the same interactive budget class as
+ * everyone's, below the live and scheduled work.
+ */
 export async function riotHistoryExploreEnabled(
-  guildIds: DiscordGuildId[],
+  asker:
+    | RiotToolAsker
+    | { readonly pool: "server"; readonly guildIds: readonly DiscordGuildId[] },
 ): Promise<boolean> {
+  if (asker.pool === "solo") {
+    const account = { id: asker.ownerId, discordId: asker.requesterId };
+    return (
+      (await soloAccessEnabled(account)) &&
+      (await isPolicyEnabled("explore_on_demand_riot_enabled", {
+        user: flagUserOf(account),
+      }))
+    );
+  }
   const decisions = await Promise.all(
-    guildIds.map(
+    asker.guildIds.map(
       async (guildId) =>
         await isPolicyEnabled("explore_on_demand_riot_enabled", {
           server: DiscordGuildIdSchema.parse(guildId),
@@ -104,8 +143,7 @@ export async function riotHistoryExploreEnabled(
 
 export async function resolveRiotPlayerTarget(
   target: z.infer<typeof RankedHistoryTargetSchema>,
-  requesterId: DiscordAccountId,
-  guildIds: DiscordGuildId[],
+  asker: RiotToolAsker,
 ): Promise<
   | {
       kind: "ok";
@@ -117,10 +155,18 @@ export async function resolveRiotPlayerTarget(
   | { kind: "error"; message: string }
 > {
   if (target.kind === "current_lane_opponent") {
+    if (asker.pool === "solo" || asker.requesterId === null) {
+      // Their linked accounts name no region, which a live lookup needs.
+      return {
+        kind: "error",
+        message:
+          "Scout cannot look up this person's live game. Ask for the opponent's full Riot ID and region.",
+      };
+    }
     const opponent = await resolveCurrentLaneOpponent({
       database: prisma,
-      requesterId,
-      guildIds,
+      requesterId: asker.requesterId,
+      guildIds: asker.guildIds,
     });
     return opponent.kind === "found"
       ? {
@@ -155,8 +201,7 @@ export async function resolveRiotPlayerTarget(
 }
 
 export function createRiotHistoryExploreTools(input: {
-  requesterId: DiscordAccountId;
-  guildIds: DiscordGuildId[];
+  asker: RiotToolAsker;
   track: ToolTracker;
   abortSignal?: AbortSignal | undefined;
 }) {
@@ -169,11 +214,7 @@ export function createRiotHistoryExploreTools(input: {
     input.track(
       toolName,
       async (): Promise<z.infer<typeof HistoryOutputSchema>> => {
-        const resolved = await resolveRiotPlayerTarget(
-          target,
-          input.requesterId,
-          input.guildIds,
-        );
+        const resolved = await resolveRiotPlayerTarget(target, input.asker);
         if (resolved.kind === "error") {
           return {
             ok: false,
@@ -197,6 +238,9 @@ export function createRiotHistoryExploreTools(input: {
           acquisitionBucket: Math.floor(Date.now() / ACQUISITION_BUCKET_MS),
           requestedMatches: HISTORY_MATCH_COUNT,
           ...(legacy ? {} : { matchType }),
+          ...(readsOwnGames(input.asker, resolved.puuid)
+            ? { purpose: "own_games" as const }
+            : {}),
         });
         const waited = await waitForExploreHistory(
           handle.result(),

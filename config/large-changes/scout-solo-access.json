@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "whyNotSplit": "One viewer scope replaces the separate assert functions behind every consumer, challenge, coach and Explore read, and player-access is deleted with its last caller. Landing half would leave some pages deciding access the old way and others the new way, which is the kind of gap this change must not have. Considered and rejected: landing the Explore spending pools and the accounts lake scope first. Both would be code nothing calls until the viewer scope exists, and the security review covered access, query scope and money together.",
+  "addedSourceLines": 3770,
+  "createdWorkspaces": [],
+  "checks": {
+    "bun run verify": {
+      "result": "Run on bcc2c6894b: 664 of 670 tasks passed. Three failed the same way on plain main (478591c0d0): check-agent-guidance (this Mac's AGENTS.md differs), dotnet-metrics-ratchet, and four dotfiles bootstrap-downloads tests. Three had single tests hit the 5 second limit on a loaded machine (root-scripts checks and ci, toolkit core) and passed when rerun as full tasks on the same commit. Not repeated after the later restacks. Rerun on 1207ccc111 instead: all 1,289 app tests and 3,332 backend tests in 330 files, covering the viewer scope and the folders that restack touched. Rerun on 97284cd0be, which left this change's own code identical: typecheck, lint, the ratchets, budgets and 788 backend tests in 74 files, covering the folders it touched and the viewer isolation tests."
+    },
+    "bun run verify:extended": {
+      "result": "Run on bcc2c6894b for the Scout backend, the only Scout workspace with an extended tier: 175 files and 1,565 tests passed. Not repeated after the later restacks. Rerun on 1207ccc111 instead: all 1,289 app tests and 3,332 backend tests in 330 files, covering the viewer scope and the folders that restack touched. Rerun on 97284cd0be, which left this change's own code identical: typecheck, lint, the ratchets, budgets and 788 backend tests in 74 files, covering the folders it touched and the viewer isolation tests."
+    },
+    "bun run e2e:affected": {
+      "result": "Run on bcc2c6894b in the Linux image, emulated amd64. The command failed twice and never finished: 4 Temporal tests in promotion-browser.integration.test.ts hit their 5 second limit both times, and it stops at the first failure. The 12 other affected packages were then run on their own: 14 of 15 suites passed, including Scout app (239 tests) and design system (2,069). In the last, Delivery, one accessibility test (model.spec.ts:471, dark mode) hit its 30 second limit twice. Run alone on a quieter machine, the Temporal suite passed twice on bcc2c6894b and once on plain main (478591c0d0), and the Delivery test passed on both. Main's own CI ran the Temporal suite uncached and passed all 23 tests: https://woodpecker.sjer.red/repos/1/pipeline/34509. The timeouts are recorded on AI-1360. Scout's stored page pictures were not run locally; the merge train runs them. Not repeated after the later restacks. Rerun on 1207ccc111 instead: all 1,289 app tests and 3,332 backend tests in 330 files, covering the viewer scope and the folders that restack touched. Rerun on 97284cd0be, which left this change's own code identical: typecheck, lint, the ratchets, budgets and 788 backend tests in 74 files, covering the folders it touched and the viewer isolation tests."
+    }
+  }
+}

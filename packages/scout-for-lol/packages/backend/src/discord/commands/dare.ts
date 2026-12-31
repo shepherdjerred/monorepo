@@ -226,7 +226,7 @@ async function draftDareInExplore(
     });
     const question = questionForDare(input.text);
     const terminal = await runTurn({
-      identity: { userId: account.id },
+      identity: { userId: account.id, pool: "server" },
       request: ExploreTurnRequestSchema.parse({
         conversationId: null,
         question,

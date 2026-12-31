@@ -1,5 +1,6 @@
 import { getChampionDisplayName, RegionSchema } from "@scout-for-lol/data";
 import {
+  getCachedChampionMasterySnapshots,
   getChampionMasterySnapshot,
   topChampionMastery,
 } from "#src/league/champion-mastery/snapshots.ts";
@@ -8,15 +9,30 @@ import {
   type ProfileAccount,
 } from "#src/lib/player-profile/profile-resolution.ts";
 
+/**
+ * Mastery for an account, refreshed when it is old. A linked Riot account has
+ * no region, and Riot answers mastery by region, so it only gets what Scout
+ * already holds.
+ */
+async function accountMastery(account: ProfileAccount) {
+  if (account.region === null) {
+    const cached = await getCachedChampionMasterySnapshots({
+      puuids: [account.puuid],
+    });
+    return cached.get(account.puuid);
+  }
+  return await getChampionMasterySnapshot({
+    puuid: account.puuid,
+    region: RegionSchema.parse(account.region),
+  });
+}
+
 export async function accountSummaries(accounts: ProfileAccount[]) {
   return Promise.all(
     accounts.map(async (account) => {
       const [ranks, mastery] = await Promise.all([
         latestRanks([account.puuid]),
-        getChampionMasterySnapshot({
-          puuid: account.puuid,
-          region: RegionSchema.parse(account.region),
-        }),
+        accountMastery(account),
       ]);
       return {
         gameName: account.riotGameName,

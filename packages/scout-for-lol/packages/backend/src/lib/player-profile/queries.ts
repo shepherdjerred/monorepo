@@ -6,12 +6,12 @@ import { z } from "zod";
 import {
   isArenaQueueOrMode,
   QueueTypeSchema,
-  type DiscordGuildId,
   type MatchLoadout,
-  type PlayerId,
+  type PersonRef,
   type PlayerProfileGameWindow,
   type QueueType,
 } from "@scout-for-lol/data";
+import type { ViewerScope } from "#src/lib/viewer/scope.ts";
 import { prisma } from "#src/database/index.ts";
 import { lpChangesOfRecords } from "#src/league/model/lp-changes.ts";
 import { matchLoadoutFromLakeRow } from "#src/report-lake/loadout.ts";
@@ -38,11 +38,11 @@ import { readHistoryRosters } from "#src/reports/duckdb/community/history-roster
 /**
  * Read models for the player profile surface.
  *
- * Authorization note: `resolveGuildPuuids` is the only way into the lake here.
- * The matches parquet carries no `server_id`, so the puuid list these queries
- * pass down IS the guild boundary — it comes from `getPlayerOrThrow`, which
- * looks a player up by the `(serverId, alias)` unique and returns only that
- * server's accounts. Never source puuids any other way.
+ * Authorization note: `resolveGuildPuuids` and `resolveConsumerPlayerPuuids`
+ * are the only ways into the lake here. The matches parquet carries no
+ * `server_id`, so the puuid list these queries pass down IS the boundary: one
+ * server's accounts from `getPlayerOrThrow`, or one person from the viewer's
+ * own scope. Never source puuids any other way.
  */
 
 /** Games summarised for "recent form"; also the default history page size. */
@@ -100,7 +100,7 @@ export type MatchHistoryEntry = {
   account: {
     gameName: string | null;
     tagLine: string | null;
-    region: string;
+    region: string | null;
   };
 };
 
@@ -315,8 +315,8 @@ export async function getPlayerMatchHistory(
 }
 
 export async function getConsumerPlayerMatchHistory(input: {
-  playerId: PlayerId;
-  guildIds: DiscordGuildId[];
+  playerId: PersonRef;
+  viewer: ViewerScope;
   limit: number;
   cursor?: MatchHistoryCursor;
   queues?: QueueType[];

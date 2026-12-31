@@ -2,7 +2,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import type { ExploreMessage, ExploreQuotaSnapshot } from "@scout-for-lol/data";
 import { ExploreTranscriptSchema } from "@scout-for-lol/data";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
 
 /**
  * One empty transcript, shared by every render that has no conversation.
@@ -24,6 +24,19 @@ export const EXPLORE_TRANSCRIPT_VERSION = 6;
 
 const NO_MESSAGES: ExploreMessage[] = [];
 const NO_QUOTA: ExploreQuotaSnapshot[] = [];
+
+/** Why the page is closed, or what its owner may still use. */
+function allowanceOf(
+  availability: RouterOutputs["explore"]["status"] | undefined,
+) {
+  return {
+    refusal: availability?.refusal ?? null,
+    servers: availability?.servers,
+    quota: availability?.quota ?? NO_QUOTA,
+    modelPickerEnabled: availability?.modelPickerEnabled === true,
+    spending: availability?.spending,
+  };
+}
 
 export function useExploreConversation(conversationId: string | null) {
   const trpc = useTRPC();
@@ -59,9 +72,7 @@ export function useExploreConversation(conversationId: string | null) {
     conversationState,
     statusQuery,
     enabled,
-    quota: availability?.quota ?? NO_QUOTA,
-    modelPickerEnabled: availability?.modelPickerEnabled === true,
-    spending: availability?.spending,
+    ...allowanceOf(availability),
     preferredModel: conversation?.conversation.preferredModel ?? "gpt-6-luna",
     transcript,
     messages: conversation?.messages ?? NO_MESSAGES,

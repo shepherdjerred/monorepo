@@ -31,6 +31,7 @@ function game(
 export function matchupFixture(overrides?: Partial<MatchupData>): MatchupData {
   return {
     status: "available",
+    servers: "available",
     champion: { championId: 103, name: "Ahri" },
     opponent: { championId: 134, name: "Syndra" },
     lane: "middle",

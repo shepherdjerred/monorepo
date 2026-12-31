@@ -39,6 +39,7 @@ const NOTHING = {
   profilesAvailable: false,
   challengesAvailable: false,
   clashAvailable: false,
+  sharesNoServer: false,
   servers: [],
 };
 const EVERYTHING = {
@@ -46,6 +47,7 @@ const EVERYTHING = {
   profilesAvailable: true,
   challengesAvailable: true,
   clashAvailable: true,
+  sharesNoServer: false,
   servers: [],
 };
 
@@ -77,6 +79,12 @@ describe("app menu", () => {
         clashAvailable: false,
       },
       you: ["Home", "Explore", "Friends", "Competitions", "Reports"],
+      league: ["Champions"],
+    },
+    {
+      name: "no shared server, let in anyway",
+      input: { ...EVERYTHING, clashAvailable: false, sharesNoServer: true },
+      you: ["Home", "Explore", "Friends", "Challenges"],
       league: ["Champions"],
     },
     {

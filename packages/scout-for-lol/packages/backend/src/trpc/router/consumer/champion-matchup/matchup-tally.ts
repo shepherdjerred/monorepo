@@ -1,4 +1,5 @@
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
+import type { PersonId } from "@scout-for-lol/data";
 import type { LaneResultReadRow } from "#src/report-lake/lane-results/lane-result-columns.ts";
 import {
   addAheadAt15,
@@ -22,7 +23,7 @@ export type MatchupTally = {
 export type MatchupRecentGame = {
   matchId: RiotMatchId;
   /** The player row that owns the account in the game: the Match page opens for it. */
-  playerId: number;
+  playerId: PersonId;
   win: boolean;
   playedAtMs: number;
   kills: number;
@@ -38,7 +39,7 @@ export type MatchupRecentGame = {
 export type MatchupGame = {
   isViewer: boolean;
   /** The player row that tracks the account the game was played on. */
-  playerId: number;
+  playerId: PersonId;
   row: LaneResultReadRow;
 };
 
@@ -46,7 +47,7 @@ export type MatchupGame = {
 function owningPlayerId(
   person: ChampionPagePerson,
   row: LaneResultReadRow,
-): number {
+): PersonId {
   const playerId =
     row.puuid === null ? undefined : person.playerIdByPuuid.get(row.puuid);
   if (playerId === undefined) {

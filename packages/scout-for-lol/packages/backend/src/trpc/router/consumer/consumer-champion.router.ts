@@ -1,6 +1,4 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
-import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
-import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { z } from "zod";
 import {
   ChampionComparisonCohortSchema,
@@ -9,12 +7,12 @@ import {
   ChampionIdSchema,
   computeKda,
   DiscordGuildIdSchema,
-  PlayerIdSchema,
+  PersonRefSchema,
   PlayerProfileGameWindowSchema,
   PlayerProfileQueueSelectionSchema,
   getChampionDisplayName,
   LaneSchema,
-  type ChampionComparisonSort,
+  type PersonId,
 } from "@scout-for-lol/data";
 import { fetchChampionIndex } from "#src/reports/duckdb/consumer/pages/champion-index-reads.ts";
 import { fetchChampionBuildInputs } from "#src/reports/duckdb/consumer/pages/champion-build-reads.ts";
@@ -33,10 +31,17 @@ import { buildChampionBuilds } from "#src/trpc/router/consumer/champion-builds/c
 import { buildChampionMatchups } from "#src/trpc/router/consumer/consumer-champion-matchups.ts";
 import { getChampionMatchup } from "#src/trpc/router/consumer/champion-matchup/get-champion-matchup.ts";
 import { getPublicMatchup } from "#src/trpc/router/consumer/champion-matchup/get-public-matchup.ts";
-import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
+import { assertPlayerViewer } from "#src/consumer/viewer/player-viewer.ts";
+import {
+  byGuildThenPlayer,
+  comparisonOrder,
+  rowGuild,
+  type ComparisonRow,
+  type RowGuild,
+} from "#src/trpc/router/consumer/champion-rows.ts";
 import { publishedMetaReader } from "#src/meta/published-meta-reader.ts";
 import { LANE_DELTA_CHECKPOINT_MS } from "#src/reports/lanes/role-matchups.ts";
-import { discordProcedure, router } from "#src/trpc/trpc.ts";
+import { webProcedure, router } from "#src/trpc/trpc.ts";
 import { enqueueChampionMasteryRefresh } from "#src/temporal/starts.ts";
 import {
   getCachedChampionMasterySnapshots,
@@ -64,7 +69,7 @@ const ComparisonInput = z.object({
    * friend does on the champion they are playing. A player outside the
    * viewer's scope has no row, as for any player that does not exist.
    */
-  playerId: PlayerIdSchema.optional(),
+  playerId: PersonRefSchema.optional(),
   cohort: ChampionComparisonCohortSchema.default("qualified"),
   sort: ChampionComparisonSortSchema.default("win_rate"),
   cursor: ChampionComparisonCursorSchema.optional(),
@@ -95,149 +100,80 @@ const BuildsInput = PageScopeInput.extend({
   lane: LaneSchema.optional(),
 });
 
-type ComparisonRow = {
-  playerId: number;
-  alias: string;
-  guild: { guildId: DiscordGuildId; name: string };
-  viewerLinked: boolean;
-  games: number;
-  wins: number;
-  losses: number;
-  winRate: number;
-  /**
-   * Ahead at 15 minutes over the same games, or `null` while the published
-   * lake holds no `lane_results` rows. Only games with a 15:00 checkpoint count.
-   */
-  ahead15: { games: number; ahead: number } | null;
-  /** The newest games on the champion, newest first, at most 10. */
-  last10: { matchId: RiotMatchId; win: boolean; playedAtMs: number }[];
-  kda: number;
-  csPerMinute: number;
-  damagePerMinute: number;
-  goldPerMinute: number;
-  visionPerMinute: number;
-};
-
 type MasteryRow = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
-  guild: { guildId: DiscordGuildId; name: string };
+  guild: RowGuild | null;
   viewerLinked: boolean;
-  account: { gameName: string | null; tagLine: string | null; region: string };
+  account: {
+    gameName: string | null;
+    tagLine: string | null;
+    region: string | null;
+  };
   level: number;
   points: number;
   fetchedAt: Date;
   freshness: "fresh" | "stale";
 };
 
-function metric(row: ComparisonRow, sort: ChampionComparisonSort): number {
-  switch (sort) {
-    case "win_rate":
-      return row.winRate;
-    case "games":
-      return row.games;
-    case "kda":
-      return row.kda;
-    case "cs_per_minute":
-      return row.csPerMinute;
-    case "damage_per_minute":
-      return row.damagePerMinute;
-    case "gold_per_minute":
-      return row.goldPerMinute;
-    case "vision_per_minute":
-      return row.visionPerMinute;
-    case "alias":
-      return 0;
-  }
-}
-
-function comparisonOrder(
-  sort: ChampionComparisonSort,
-): (left: ComparisonRow, right: ComparisonRow) => number {
-  return (left, right) => {
-    if (sort === "alias") {
-      const alias = left.alias.localeCompare(right.alias);
-      if (alias !== 0) return alias;
-    } else {
-      const selected = metric(right, sort) - metric(left, sort);
-      if (selected !== 0) return selected;
-    }
-    if (sort !== "games" && right.games !== left.games) {
-      return right.games - left.games;
-    }
-    if (sort !== "kda" && right.kda !== left.kda) {
-      return right.kda - left.kda;
-    }
-    if (sort !== "alias") {
-      const alias = left.alias.localeCompare(right.alias);
-      if (alias !== 0) return alias;
-    }
-    const guild = left.guild.name.localeCompare(right.guild.name);
-    return guild === 0 ? left.playerId - right.playerId : guild;
-  };
-}
-
 export const consumerChampionRouter = router({
-  index: discordProcedure
-    .input(PageScopeInput)
-    .query(async ({ ctx, input }) => {
-      const { accessibleGuilds, people } = await getChampionPagePeople(
-        ctx.user,
-        input.guildIds,
-      );
-      const rows = await fetchChampionIndex({
-        entries: pageEntries(people),
-        games: input.games,
-        queues: input.queues,
-      });
-      return {
-        qualifyingGames: QUALIFYING_GAMES,
-        availableGuilds: accessibleGuilds.map((guild) => ({
-          guildId: guild.id,
-          name: guild.name,
-        })),
-        champions: buildChampionIndex({ rows, people }),
-      };
-    }),
-  matchups: discordProcedure
-    .input(MatchupsInput)
-    .query(async ({ ctx, input }) => {
-      const { people } = await getChampionPagePeople(ctx.user, input.guildIds);
-      const inputs = await fetchChampionMatchupInputs({
+  index: webProcedure.input(PageScopeInput).query(async ({ ctx, input }) => {
+    const { accessibleGuilds, people, servers } = await getChampionPagePeople(
+      ctx.user,
+      input.guildIds,
+    );
+    const rows = await fetchChampionIndex({
+      entries: pageEntries(people),
+      games: input.games,
+      queues: input.queues,
+    });
+    return {
+      qualifyingGames: QUALIFYING_GAMES,
+      availableGuilds: accessibleGuilds.map((guild) => ({
+        guildId: guild.id,
+        name: guild.name,
+      })),
+      servers,
+      champions: buildChampionIndex({ rows, people }),
+    };
+  }),
+  matchups: webProcedure.input(MatchupsInput).query(async ({ ctx, input }) => {
+    const { people } = await getChampionPagePeople(ctx.user, input.guildIds);
+    const inputs = await fetchChampionMatchupInputs({
+      championId: input.championId,
+      lane: input.lane,
+      entries: pageEntries(people),
+      games: input.games,
+      queues: input.queues,
+      checkpointMs: LANE_DELTA_CHECKPOINT_MS,
+    });
+    return {
+      champion: {
         championId: input.championId,
+        name: getChampionDisplayName(input.championId),
+      },
+      lane: input.lane,
+      matchups: buildChampionMatchups({
         lane: input.lane,
-        entries: pageEntries(people),
-        games: input.games,
-        queues: input.queues,
-        checkpointMs: LANE_DELTA_CHECKPOINT_MS,
-      });
-      return {
-        champion: {
-          championId: input.championId,
-          name: getChampionDisplayName(input.championId),
-        },
-        lane: input.lane,
-        matchups: buildChampionMatchups({
-          lane: input.lane,
-          inputs,
-          people,
-        }),
-      };
-    }),
-  matchup: discordProcedure
+        inputs,
+        people,
+      }),
+    };
+  }),
+  matchup: webProcedure
     .input(MatchupInput)
     .query(async ({ ctx, input }) => await getChampionMatchup(ctx.user, input)),
   /**
    * The public win rate of a matchup (games, patch, queue and rank bracket),
    * for the Matchup page's hero. Behind the same consumer gate as the page.
    */
-  publicMatchup: discordProcedure
+  publicMatchup: webProcedure
     .input(PublicMatchupInput)
     .query(async ({ ctx, input }) => {
-      await assertConsumerPlayerScope(ctx.user);
+      await assertPlayerViewer(ctx.user);
       return await getPublicMatchup(publishedMetaReader, input);
     }),
-  builds: discordProcedure.input(BuildsInput).query(async ({ ctx, input }) => {
+  builds: webProcedure.input(BuildsInput).query(async ({ ctx, input }) => {
     const { people } = await getChampionPagePeople(ctx.user, input.guildIds);
     const inputs = await fetchChampionBuildInputs({
       championId: input.championId,
@@ -253,7 +189,7 @@ export const consumerChampionRouter = router({
       people,
     });
   }),
-  masteryLeaderboard: discordProcedure
+  masteryLeaderboard: webProcedure
     .input(
       z.object({
         championId: ChampionIdSchema,
@@ -277,7 +213,10 @@ export const consumerChampionRouter = router({
       for (const player of players) {
         for (const account of player.accounts) {
           const snapshot = snapshots.get(account.puuid);
-          if (snapshot?.freshness === "fresh") continue;
+          // Riot answers mastery by region, which a linked account lacks.
+          if (snapshot?.freshness === "fresh" || account.region === null) {
+            continue;
+          }
           refreshesByPuuid.set(account.puuid, {
             puuid: account.puuid,
             region: account.region,
@@ -294,10 +233,6 @@ export const consumerChampionRouter = router({
         accessibleGuilds.map((guild) => [guild.id, guild] as const),
       );
       const rows = players.flatMap((player): MasteryRow[] => {
-        const guild = guildById.get(player.serverId);
-        if (guild === undefined) {
-          throw new Error("Champion mastery returned an unscoped guild");
-        }
         const candidates = player.accounts.flatMap((account) => {
           const snapshot = snapshots.get(account.puuid);
           if (snapshot === undefined) return [];
@@ -319,8 +254,8 @@ export const consumerChampionRouter = router({
           {
             playerId: player.id,
             alias: player.alias,
-            guild: { guildId: guild.id, name: guild.name },
-            viewerLinked: player.discordId === ctx.user.discordId,
+            guild: rowGuild(player, guildById),
+            viewerLinked: player.isViewer,
             account: {
               gameName: best.account.riotGameName,
               tagLine: best.account.riotTagLine,
@@ -340,8 +275,7 @@ export const consumerChampionRouter = router({
         if (level !== 0) return level;
         const alias = left.alias.localeCompare(right.alias);
         if (alias !== 0) return alias;
-        const guild = left.guild.name.localeCompare(right.guild.name);
-        return guild === 0 ? left.playerId - right.playerId : guild;
+        return byGuildThenPlayer(left, right);
       });
       const accountCount = players.reduce(
         (count, player) => count + player.accounts.length,
@@ -364,84 +298,82 @@ export const consumerChampionRouter = router({
         accountCount,
       };
     }),
-  compare: discordProcedure
-    .input(ComparisonInput)
-    .query(async ({ ctx, input }) => {
-      const { accessibleGuilds, players: scopedPlayers } =
-        await getScopedChampionPlayers(ctx.user, input.guildIds);
-      const players =
-        input.playerId === undefined
-          ? scopedPlayers
-          : scopedPlayers.filter((player) => player.id === input.playerId);
-      const lakeRows = await fetchChampionComparisons({
-        championId: input.championId,
-        games: input.games,
-        entries: players.map((player) => ({
-          entryKey: player.id.toString(),
-          puuids: player.accounts.map((account) => account.puuid),
-        })),
-        ...(input.queues === undefined ? {} : { queues: input.queues }),
-      });
-      const playerById = new Map(
-        players.map((player) => [player.id.toString(), player] as const),
-      );
-      const guildById = new Map(
-        accessibleGuilds.map((guild) => [guild.id, guild] as const),
-      );
-      const rows = lakeRows.map((lakeRow): ComparisonRow => {
-        const player = playerById.get(lakeRow.entry_key);
-        if (player === undefined) {
-          throw new Error("Champion comparison returned an unrequested player");
-        }
-        const guild = guildById.get(player.serverId);
-        if (guild === undefined) {
-          throw new Error("Champion comparison returned an unscoped guild");
-        }
-        const minutes = lakeRow.time_played / 60;
-        return {
-          playerId: player.id,
-          alias: player.alias,
-          guild: { guildId: guild.id, name: guild.name },
-          viewerLinked: player.discordId === ctx.user.discordId,
-          games: lakeRow.games,
-          wins: lakeRow.wins,
-          losses: lakeRow.games - lakeRow.wins,
-          winRate: lakeRow.wins / lakeRow.games,
-          ahead15: lakeRow.ahead15,
-          last10: lakeRow.recent,
-          kda: computeKda(lakeRow),
-          csPerMinute: minutes > 0 ? lakeRow.creep_score / minutes : 0,
-          damagePerMinute:
-            minutes > 0 ? lakeRow.damage_to_champions / minutes : 0,
-          goldPerMinute: minutes > 0 ? lakeRow.gold_earned / minutes : 0,
-          visionPerMinute: minutes > 0 ? lakeRow.vision_score / minutes : 0,
-        };
-      });
-      const cohortRows = rows
-        .filter(
-          (row) =>
-            input.playerId !== undefined ||
-            (input.cohort === "qualified"
-              ? row.games >= QUALIFYING_GAMES
-              : row.games < QUALIFYING_GAMES),
-        )
-        .toSorted(comparisonOrder(input.sort));
-      const offset = input.cursor?.offset ?? 0;
-      const page = cohortRows.slice(offset, offset + PAGE_SIZE);
-      const nextOffset = offset + page.length;
+  compare: webProcedure.input(ComparisonInput).query(async ({ ctx, input }) => {
+    const {
+      accessibleGuilds,
+      players: scopedPlayers,
+      servers,
+    } = await getScopedChampionPlayers(ctx.user, input.guildIds);
+    const players =
+      input.playerId === undefined
+        ? scopedPlayers
+        : scopedPlayers.filter((player) => player.id === input.playerId);
+    const lakeRows = await fetchChampionComparisons({
+      championId: input.championId,
+      games: input.games,
+      entries: players.map((player) => ({
+        entryKey: player.id.toString(),
+        puuids: player.accounts.map((account) => account.puuid),
+      })),
+      ...(input.queues === undefined ? {} : { queues: input.queues }),
+    });
+    const playerById = new Map(
+      players.map((player) => [player.id.toString(), player] as const),
+    );
+    const guildById = new Map(
+      accessibleGuilds.map((guild) => [guild.id, guild] as const),
+    );
+    const rows = lakeRows.map((lakeRow): ComparisonRow => {
+      const player = playerById.get(lakeRow.entry_key);
+      if (player === undefined) {
+        throw new Error("Champion comparison returned an unrequested player");
+      }
+      const minutes = lakeRow.time_played / 60;
       return {
-        champion: {
-          championId: input.championId,
-          name: getChampionDisplayName(input.championId),
-        },
-        qualifyingGames: QUALIFYING_GAMES,
-        availableGuilds: accessibleGuilds.map((guild) => ({
-          guildId: guild.id,
-          name: guild.name,
-        })),
-        rows: page,
-        nextCursor:
-          nextOffset < cohortRows.length ? { offset: nextOffset } : null,
+        playerId: player.id,
+        alias: player.alias,
+        guild: rowGuild(player, guildById),
+        viewerLinked: player.isViewer,
+        games: lakeRow.games,
+        wins: lakeRow.wins,
+        losses: lakeRow.games - lakeRow.wins,
+        winRate: lakeRow.wins / lakeRow.games,
+        ahead15: lakeRow.ahead15,
+        last10: lakeRow.recent,
+        kda: computeKda(lakeRow),
+        csPerMinute: minutes > 0 ? lakeRow.creep_score / minutes : 0,
+        damagePerMinute:
+          minutes > 0 ? lakeRow.damage_to_champions / minutes : 0,
+        goldPerMinute: minutes > 0 ? lakeRow.gold_earned / minutes : 0,
+        visionPerMinute: minutes > 0 ? lakeRow.vision_score / minutes : 0,
       };
-    }),
+    });
+    const cohortRows = rows
+      .filter(
+        (row) =>
+          input.playerId !== undefined ||
+          (input.cohort === "qualified"
+            ? row.games >= QUALIFYING_GAMES
+            : row.games < QUALIFYING_GAMES),
+      )
+      .toSorted(comparisonOrder(input.sort));
+    const offset = input.cursor?.offset ?? 0;
+    const page = cohortRows.slice(offset, offset + PAGE_SIZE);
+    const nextOffset = offset + page.length;
+    return {
+      champion: {
+        championId: input.championId,
+        name: getChampionDisplayName(input.championId),
+      },
+      qualifyingGames: QUALIFYING_GAMES,
+      availableGuilds: accessibleGuilds.map((guild) => ({
+        guildId: guild.id,
+        name: guild.name,
+      })),
+      servers,
+      rows: page,
+      nextCursor:
+        nextOffset < cohortRows.length ? { offset: nextOffset } : null,
+    };
+  }),
 });

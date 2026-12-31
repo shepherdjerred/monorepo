@@ -34,7 +34,7 @@ export async function resolveReplayCapabilities(input: {
       dareExploreEnabled(capability),
       challengeExploreEnabled(guildIds),
       resolveCreationCapability({ surface: input.surface, guildIds }),
-      riotHistoryExploreEnabled(guildIds),
+      riotHistoryExploreEnabled({ pool: "server", guildIds }),
       clashExploreEnabled(guildIds),
       resolveHallCapability(guildIds),
     ]);

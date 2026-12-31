@@ -1,10 +1,6 @@
 import { MutationCache, QueryClient } from "@tanstack/react-query";
-import { z } from "zod";
 import { trackMutationMeta } from "#src/lib/analytics.ts";
-
-const HttpStatusErrorSchema = z.object({
-  data: z.object({ httpStatus: z.number() }),
-});
+import { retryRead } from "#src/lib/query/retry-read.ts";
 
 /**
  * The single QueryClient shared by the React tree (via QueryClientProvider) and
@@ -15,14 +11,7 @@ const HttpStatusErrorSchema = z.object({
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // Retry once, but never for client errors — auth/permission/validation
-      // failures (4xx) won't succeed on retry.
-      retry: (failureCount, error) => {
-        const parsed = HttpStatusErrorSchema.safeParse(error);
-        const isClientError =
-          parsed.success && parsed.data.data.httpStatus < 500;
-        return !isClientError && failureCount < 1;
-      },
+      retry: retryRead(1),
       staleTime: 30_000,
     },
   },

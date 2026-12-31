@@ -27,7 +27,9 @@ export function RankingPanel(props: {
         <div className="mt-3">{props.controls}</div>
         <ol className="m-0 mt-3.5 grid list-none gap-0.5 p-0 sm:-mx-3.5">
           {props.rows.map((row, index) => (
-            <li key={`${row.guild.guildId}:${row.playerId.toString()}`}>
+            <li
+              key={`${row.guild?.guildId ?? "own"}:${row.playerId.toString()}`}
+            >
               <RankingRow row={row} place={index + 1} />
             </li>
           ))}
@@ -50,7 +52,7 @@ function RankingRow(props: { row: ComparisonRow; place: number }) {
       onClick={link.onClick}
       place={props.place}
       you={row.viewerLinked}
-      latest={row.guild.name}
+      {...(row.guild === null ? {} : { latest: row.guild.name })}
       record={{
         games: row.games,
         winRate: row.winRate * 100,

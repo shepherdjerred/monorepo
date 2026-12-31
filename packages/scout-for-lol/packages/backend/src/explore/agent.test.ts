@@ -75,6 +75,8 @@ describe("buildMessages with a game context", () => {
       guildIds: [],
       ownerId: testScoutUserId(asker),
       requesterId: asker,
+      pool: "server",
+      ownAccounts: [],
       originChannelId: null,
       surface: "desktop",
       abortSignal: new AbortController().signal,

@@ -18,7 +18,7 @@ import {
   type ReadableGuilds,
 } from "#src/trpc/readable-guilds.ts";
 import { PAGE_INPUT } from "#src/trpc/router/mine/page-input.ts";
-import { discordProcedure } from "#src/trpc/trpc.ts";
+import { webProcedure } from "#src/trpc/trpc.ts";
 
 /** Channel names for the listed servers; a server Discord won't answer for has none. */
 async function channelNames(
@@ -42,7 +42,7 @@ async function channelNames(
   return new Map(perGuild.flat().map((channel) => [channel.id, channel.name]));
 }
 
-export const reportMine = discordProcedure
+export const reportMine = webProcedure
   .input(z.object(PAGE_INPUT))
   .query(async ({ ctx, input }) => {
     const { guilds, partial } = await readableGuildsWithItems({

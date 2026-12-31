@@ -7,6 +7,7 @@ import {
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
+import { playersLinkedTo } from "#src/database/identity/account.ts";
 import { prisma } from "#src/database/index.ts";
 
 /** What an end-of-game review reads about the asker, replaceable in tests. */
@@ -18,7 +19,7 @@ export type EndOfGameReviewReads = {
    */
   readonly askerPuuids: (input: {
     readonly ownerId: ScoutUserId;
-    readonly requesterId: DiscordAccountId;
+    readonly requesterId: DiscordAccountId | null;
     readonly guildIds: readonly DiscordGuildId[];
   }) => Promise<ReadonlySet<string>>;
   /**
@@ -41,7 +42,7 @@ export const endOfGameReviewReads: EndOfGameReviewReads = {
       }),
       prisma.account.findMany({
         where: {
-          player: { discordId: requesterId },
+          player: playersLinkedTo(requesterId),
           serverId: { in: [...guildIds] },
         },
         select: { puuid: true },

@@ -10,7 +10,8 @@ import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
 import { executeReportQuery } from "#src/reports/query/query-engine.ts";
 import {
-  QueryServersSchema,
+  queryServersSchema,
+  type QueryServers,
   resolveTurnScope,
 } from "#src/explore/tools/server-scope.ts";
 import { ReportQueryTextSchema } from "@scout-for-lol/data";
@@ -39,7 +40,6 @@ type Dataset = {
   generation: string;
   scope: QueryServers;
 };
-type QueryServers = z.infer<typeof QueryServersSchema>;
 const NameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
 const DescriptionSchema = z.strictObject({
   dataset: NameSchema,
@@ -192,14 +192,14 @@ export function createAnalysisTools(
       inputSchema: z.strictObject({
         name: NameSchema,
         queryText: ReportQueryTextSchema,
-        servers: QueryServersSchema,
+        servers: queryServersSchema(params.pool),
       }),
       outputSchema: DescriptionSchema,
       execute: (input, { toolCallId }) =>
         track("materialize_query_dataset", async () => {
           if (++queries > 20)
             throw new Error("This turn has used its 20 dataset queries.");
-          const scope = resolveTurnScope(input.servers, params.guildIds);
+          const scope = resolveTurnScope(input.servers, params);
           if (!scope.ok) throw new Error(scope.message);
           const before = await captureAnalysisGeneration();
           const result = await executeReportQuery({

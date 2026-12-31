@@ -91,6 +91,8 @@ async function resolvePlanPlayerRefs(
   const guildIds = match(params.scope)
     .with({ kind: "guild" }, (scope) => [scope.serverId])
     .with({ kind: "servers" }, (scope) => [...scope.serverIds])
+    // A server's names for people stay inside that server.
+    .with({ kind: "accounts" }, () => [])
     .with({ kind: "global" }, () => params.askerGuildIds ?? [])
     .exhaustive();
   return await resolvePlayerRefPuuids({

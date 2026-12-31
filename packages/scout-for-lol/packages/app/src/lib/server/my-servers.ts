@@ -3,6 +3,7 @@ import {
   guildWorkspacePath,
   type ServerMenuEntry,
 } from "#src/lib/routes/app-navigation.ts";
+import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 
 type NamedGuild = { id: string; name: string };
 
@@ -22,6 +23,17 @@ export type ServerSources = {
   duels: readonly NamedGuild[];
   dares: readonly NamedGuild[];
 };
+
+/** Let in while sharing no server, which Scout checked rather than assumed. */
+export function sharesNoServer(
+  status: RouterOutputs["consumerPlayer"]["status"] | undefined,
+): boolean {
+  return (
+    status?.state === "available" &&
+    status.servers === "available" &&
+    status.guildCount === 0
+  );
+}
 
 function holds(guilds: readonly NamedGuild[], id: DiscordGuildId): boolean {
   return guilds.some((guild) => guild.id === id);

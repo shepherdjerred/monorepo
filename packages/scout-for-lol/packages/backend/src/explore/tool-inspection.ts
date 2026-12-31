@@ -37,7 +37,10 @@ import {
   HallToolInputSchema,
   HallToolResultSchema,
 } from "#src/explore/tools/hall-tools.ts";
-import { QueryServersSchema } from "#src/explore/tools/server-scope.ts";
+import {
+  ExploreRunQueryInputSchema,
+  recordedQueryInput,
+} from "#src/explore/inspection/recorded-query.ts";
 import {
   EmptyToolInputSchema,
   FormatToolOutputSchema,
@@ -188,42 +191,6 @@ const FEATURE_READ_TOOL_SCHEMAS = new Map<
     },
   ],
 ]);
-
-/**
- * Explore's run_report_query input: the shared query input plus the servers
- * it reads. The servers are accepted but never recorded: traces are served
- * to share-link holders, and which servers a user is in stays private, as
- * the turn's own server list does.
- */
-const ExploreRunQueryInputSchema = ScoutQlQueryToolInputSchema.extend({
-  // Optional here, though the tool requires it: traces recorded before the
-  // field existed must still inspect.
-  servers: QueryServersSchema.optional(),
-});
-
-/**
- * What a trace records of a query: its text, and which kind of scope it
- * read — never which servers. The kind is what grading and debugging need:
- * whether an answer covered every match or only a server's tracked players.
- */
-function recordedQueryInput(input: unknown): {
-  queryText: string;
-  scope: "global" | "one server" | "several servers" | "all servers";
-} {
-  const parsed = ExploreRunQueryInputSchema.parse(input);
-  const servers = parsed.servers;
-  return {
-    queryText: parsed.queryText,
-    scope:
-      servers === null || servers === undefined
-        ? "global"
-        : servers === "all_my_servers"
-          ? "all servers"
-          : servers.length === 1
-            ? "one server"
-            : "several servers",
-  };
-}
 
 const JsonValueSchema = z.json();
 type JsonValue = z.infer<typeof JsonValueSchema>;

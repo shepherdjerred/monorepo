@@ -49,6 +49,8 @@ test("oversized calculations remain selectively readable without spending anothe
         DiscordAccountIdSchema.parse("100000000000000001"),
       ),
       requesterId: DiscordAccountIdSchema.parse("100000000000000001"),
+      pool: "server",
+      ownAccounts: [],
       originChannelId: null,
       surface: "web",
       abortSignal: new AbortController().signal,

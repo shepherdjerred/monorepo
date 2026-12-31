@@ -96,7 +96,7 @@ describe("/dare", () => {
     });
 
     expect(runTurn).toHaveBeenCalledWith({
-      identity: { userId: ACCOUNT_ID },
+      identity: { userId: ACCOUNT_ID, pool: "server" },
       request: expect.objectContaining({
         conversationId: null,
         attach: { kind: "leaf" },
@@ -117,6 +117,7 @@ describe("/dare", () => {
     expect(JSON.stringify(fake.edits)).toContain(CONVERSATION_ID);
     const inMemoryMinute = getExploreQuotaStatus({
       userId: ACCOUNT_ID,
+      pool: "server",
     }).quota.find(
       (entry) => entry.scope === "user" && entry.window === "minute",
     );

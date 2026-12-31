@@ -313,3 +313,48 @@ describe("report.mine", () => {
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
 });
+
+const person = () => trpc.authedCaller(viewer, { discordId: null });
+
+describe("someone with no Discord", () => {
+  test("sees two empty lists, and Discord is never asked", async () => {
+    // Membership is by person, so an accidental lookup would find both.
+    memberOf(here, there);
+    const climb = await seedCompetition(here, "Climb");
+    await seedReport(there, "Weekly");
+    const unclaimed = await testPrisma.player.create({
+      data: {
+        alias: "Northstar",
+        serverId: here,
+        creatorDiscordId: someoneElse,
+        createdTime: new Date(),
+        updatedTime: new Date(),
+      },
+    });
+    await testPrisma.competitionParticipant.create({
+      data: {
+        competitionId: climb.id,
+        playerId: unclaimed.id,
+        status: "JOINED",
+      },
+    });
+    const lookedUp = trpc.discordLookups.length;
+
+    await expect(
+      person().competition.mine({ state: "active" }),
+    ).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+      total: 0,
+      partial: false,
+    });
+    await expect(person().report.mine({})).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+      total: 0,
+      nextRunAt: null,
+      partial: false,
+    });
+    expect(trpc.discordLookups).toHaveLength(lookedUp);
+  });
+});

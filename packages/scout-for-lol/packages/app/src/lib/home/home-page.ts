@@ -1,4 +1,4 @@
-import { LaneSchema } from "@scout-for-lol/data";
+import { LaneSchema, type PersonId } from "@scout-for-lol/data";
 import type { ScoutRank } from "@scout-for-lol/design-system/assets";
 import { gameSentence } from "@scout-for-lol/design-system/domain/rows/game-sentence-row";
 import { relativeWhen } from "#src/lib/format/relative-time.ts";
@@ -119,7 +119,7 @@ export type FeedLine = {
   to: string;
 };
 
-function matchPath(playerId: number, matchId: string): string {
+function matchPath(playerId: PersonId, matchId: string): string {
   return `/players/${playerId.toString()}/matches/${matchId}`;
 }
 
@@ -270,7 +270,7 @@ export function challengeLines(challenge: HomeChallengeData): ChallengeLines {
 }
 
 export type ClimberRow = {
-  playerId: number;
+  playerId: PersonId;
   name: string;
   you: boolean;
   points: string;

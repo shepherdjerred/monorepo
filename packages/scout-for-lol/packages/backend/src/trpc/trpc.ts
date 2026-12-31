@@ -7,6 +7,10 @@
 import { initTRPC, TRPCError } from "@trpc/server";
 import { PermissionDeniedCauseSchema } from "@scout-for-lol/data";
 import type { z } from "zod";
+import {
+  AccessRefusalCauseSchema,
+  type AccessRefusal,
+} from "#src/trpc/access-refusal.ts";
 import type { Context } from "#src/trpc/context.ts";
 import {
   DiscordLinkRequiredCauseSchema,
@@ -33,6 +37,11 @@ function findCause<T>(
   return "cause" in error ? findCause(schema, error.cause, depth + 1) : null;
 }
 
+/** Why an ordinary person was turned away, when that is what `error` says. */
+export function accessRefusalOf(error: unknown): AccessRefusal | null {
+  return findCause(AccessRefusalCauseSchema, error)?.accessRefusal ?? null;
+}
+
 const t = initTRPC.context<Context>().create({
   errorFormatter({ shape, error }) {
     return {
@@ -46,6 +55,7 @@ const t = initTRPC.context<Context>().create({
         missingPermission:
           findCause(PermissionDeniedCauseSchema, error)?.missingPermission ??
           null,
+        accessRefusal: accessRefusalOf(error),
         // True when the account has no Discord and the procedure needs one, so
         // the SPA can offer to link it.
         discordLinkRequired:

@@ -1,4 +1,4 @@
-import type { DiscordGuildId } from "@scout-for-lol/data";
+import type { DiscordGuildId, PersonId } from "@scout-for-lol/data";
 import { Link } from "react-router";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
@@ -11,7 +11,7 @@ import {
 } from "@scout-for-lol/design-system/components/table";
 
 export type ChampionComparisonRow = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
   guild: { guildId: DiscordGuildId; name: string };
   viewerLinked: boolean;

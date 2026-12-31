@@ -1,5 +1,6 @@
 /**
  * GET /api/dev/login[?discordId=...&username=...&returnTo=/app/...]
+ * GET /api/dev/login?persona=riot-linked|nothing-linked|no-discord
  *
  * Dev-only instant sign-in: mints a real session for a chosen (or fake
  * default) Discord user without the Discord OAuth round-trip, so local UI
@@ -22,7 +23,12 @@ import {
 } from "#src/trpc/auth-web-helpers.ts";
 import { CSRF_COOKIE, SESSION_COOKIE } from "#src/trpc/context.ts";
 import { signSession } from "#src/trpc/jwt.ts";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import {
+  DEV_PERSONAS,
+  DevPersonaNameSchema,
+  type DevPersonaName,
+} from "#src/configuration/dev-persona.ts";
+import { DiscordAccountIdSchema, type ScoutUserId } from "@scout-for-lol/data";
 import { createLogger } from "#src/logger.ts";
 import configuration from "#src/configuration.ts";
 
@@ -46,15 +52,23 @@ export async function handleDevLogin(
   }
 
   const url = new URL(request.url);
+  const persona = DevPersonaNameSchema.nullable().safeParse(
+    url.searchParams.get("persona"),
+  );
+  if (!persona.success) {
+    return badRequest("persona", persona.error);
+  }
+  if (persona.data !== null) {
+    const accountId = await ensureDevPersona(prisma, persona.data);
+    logger.info(`Dev login minted for persona ${persona.data}`);
+    return await signedInResponse(accountId, url);
+  }
   const rawDiscordId = url.searchParams.get("discordId");
   const discordIdResult = DiscordAccountIdSchema.safeParse(
     rawDiscordId ?? DEV_LOGIN_DEFAULT_DISCORD_ID,
   );
   if (!discordIdResult.success) {
-    return new Response(
-      `Invalid discordId query param: ${z.prettifyError(discordIdResult.error)}`,
-      { status: 400, headers: { "Content-Type": "text/plain" } },
-    );
+    return badRequest("discordId", discordIdResult.error);
   }
   const discordId = discordIdResult.data;
   // Only overwrite an existing user's username when one was explicitly passed;
@@ -72,8 +86,59 @@ export async function handleDevLogin(
     create: { discordUsername: username, discordAvatar: null },
   });
 
+  logger.info(`Dev login minted for discordId=${discordId} (${username})`);
+  return await signedInResponse(account.id, url);
+}
+
+function badRequest(param: string, error: z.ZodError): Response {
+  return new Response(
+    `Invalid ${param} query param: ${z.prettifyError(error)}`,
+    { status: 400, headers: { "Content-Type": "text/plain" } },
+  );
+}
+
+/** The persona's account, made whole again on every sign-in. */
+async function ensureDevPersona(
+  prisma: Pick<ExtendedPrismaClient, "$transaction">,
+  name: DevPersonaName,
+): Promise<ScoutUserId> {
+  const { username, discordId, riot } = DEV_PERSONAS[name];
+  const id = devAccountId(discordId ?? name);
+  const profile = { discordUsername: username, discordAvatar: null };
+  if (discordId !== null) {
+    await ensureDiscordUser(prisma, {
+      discordId,
+      newAccountId: id,
+      update: profile,
+      create: profile,
+    });
+  }
+  await prisma.$transaction(async (tx) => {
+    if (discordId === null) {
+      await tx.user.upsert({
+        where: { id },
+        update: profile,
+        create: { id, ...profile },
+      });
+    }
+    if (riot === null) return;
+    const { puuid, ...riotId } = riot;
+    const link = { ownerId: id, ...riotId, verifiedAt: new Date() };
+    await tx.riotAccountPreference.upsert({
+      where: { puuid },
+      update: link,
+      create: { puuid, ...link },
+    });
+  });
+  return id;
+}
+
+async function signedInResponse(
+  accountId: ScoutUserId,
+  url: URL,
+): Promise<Response> {
   const { jwt } = await signSession({
-    userId: account.id,
+    userId: accountId,
     ttlSeconds: DEV_LOGIN_TTL_SECONDS,
   });
   const csrfToken = generateCsrfToken();
@@ -107,6 +172,5 @@ export async function handleDevLogin(
   );
   headers.set("Location", `${appOrigin}${returnTo}`);
 
-  logger.info(`Dev login minted for discordId=${discordId} (${username})`);
   return new Response(null, { status: 302, headers });
 }

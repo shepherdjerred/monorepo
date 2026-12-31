@@ -1,4 +1,4 @@
-import type { RiotMatchId } from "@scout-for-lol/data";
+import type { RiotMatchId, PersonId } from "@scout-for-lol/data";
 import type { ComponentProps } from "react";
 import type { Loaded } from "@shepherdjerred/loaded";
 import { Button } from "@scout-for-lol/design-system/components/button";
@@ -41,7 +41,7 @@ export function RecordedMatchHistory(props: {
   entries: ComponentProps<typeof MatchHistoryList>["entries"];
   nextCursor: HistoryCursor | null;
   page: number;
-  playerId: number;
+  playerId: PersonId;
   profileSearch: string;
   onRetry: () => void;
   onPrevious: () => void;

@@ -9,6 +9,8 @@ import { Loaded } from "@shepherdjerred/loaded";
 export const SESSION_QUERY_OPTIONS = {
   retry: 10,
   retryDelay: 500,
+  // Another tab may have signed someone else in since the last answer.
+  refetchOnWindowFocus: "always" as const,
   refetchInterval: (query: { state: { status: string } }) =>
     query.state.status === "error" && 2000,
 };

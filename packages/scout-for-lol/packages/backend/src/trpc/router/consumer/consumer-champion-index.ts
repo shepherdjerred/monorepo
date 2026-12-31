@@ -1,9 +1,11 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import {
+  comparePersonIds,
   LANE_ORDER,
   getChampionDisplayName,
   parseLane,
   type Lane,
+  type PersonId,
 } from "@scout-for-lol/data";
 import type { LakeChampionIndexRow } from "#src/reports/duckdb/consumer/pages/champion-index-reads.ts";
 import type { ChampionPagePerson } from "#src/trpc/router/consumer/consumer-champion-people.ts";
@@ -21,7 +23,7 @@ export type ChampionIndexPublicMeta = {
 type Tally = { games: number; wins: number };
 
 export type ChampionIndexPerson = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
   guilds: { guildId: DiscordGuildId; name: string }[];
   games: number;
@@ -67,7 +69,7 @@ function bestFriendOrder(
     right.winRate - left.winRate ||
     right.games - left.games ||
     left.alias.localeCompare(right.alias) ||
-    left.playerId - right.playerId
+    comparePersonIds(left.playerId, right.playerId)
   );
 }
 

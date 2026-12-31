@@ -42,6 +42,8 @@ export type ChampionMatchup =
       champion: ChampionRef;
       opponent: ChampionRef;
       lane: Lane;
+      /** Whether `friends` covers their servers, or Scout could not ask. */
+      servers: "available" | "unavailable";
       /** The viewer's games, however many accounts they played them on. */
       you: MatchupTally;
       /** The other people in scope, one game per person and match. */
@@ -107,7 +109,7 @@ export async function getChampionMatchup(
   user: Parameters<typeof getChampionPagePeople>[0],
   input: ChampionMatchupInput,
 ): Promise<ChampionMatchup> {
-  const { people } = await getChampionPagePeople(user, input.guildIds);
+  const { people, servers } = await getChampionPagePeople(user, input.guildIds);
   const read = await readMatchupLake({ ...input, people });
   if (read.status === "unavailable") {
     return { status: "unavailable", reason: "lane-data" };
@@ -118,6 +120,7 @@ export async function getChampionMatchup(
     champion: championRef(input.championId),
     opponent: championRef(input.opponentChampionId),
     lane: input.lane,
+    servers,
     you: tallyMatchupGames(viewerGames),
     friends: tallyMatchupGames(read.games.filter((game) => !game.isViewer)),
     standings: splitMatchupLane(read.games),

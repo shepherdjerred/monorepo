@@ -4,16 +4,16 @@ import {
   isStandardFiveVsFive,
   ownersByPuuid,
   selectedRows,
-  squadChemistry,
-  type CommunityPlayer,
 } from "#src/trpc/router/consumer/community-insights.ts";
+import type { MatchOwner } from "#src/trpc/router/consumer/match-owner.ts";
+import { squadChemistry } from "#src/trpc/router/consumer/squad-chemistry.ts";
 
 /**
  * A pair's shared history: games on one team (their squad chemistry) and games
  * on opposite teams, newest first. A remake has no winner and is left out.
  */
 export function duoHistory(options: {
-  players: CommunityPlayer[];
+  players: readonly MatchOwner[];
   rows: GuildMatchRow[];
   playerIds: readonly [number, number];
 }) {

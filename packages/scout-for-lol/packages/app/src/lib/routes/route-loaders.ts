@@ -4,7 +4,6 @@ import {
   CompetitionIdSchema,
   DiscordGuildIdSchema,
   ExploreConversationIdSchema,
-  PlayerIdSchema,
   ReportIdSchema,
   RiotMatchIdSchema,
 } from "@scout-for-lol/data";
@@ -16,8 +15,10 @@ import {
 } from "#src/lib/player/player-history-input.ts";
 import { parsePlayerProfileFilters } from "#src/lib/player/player-profile-filters.ts";
 import {
+  ConsumerCompareParamsSchema,
   ConsumerMatchupParamsSchema,
   ConsumerMatchParamsSchema,
+  PersonParamSchema,
 } from "#src/lib/routes/route-params.ts";
 import { queryClient } from "#src/lib/query/query-client.ts";
 import { trpcOptions } from "#src/lib/query/trpc-options.ts";
@@ -123,7 +124,7 @@ export function consumerPlayerLoader({
   params,
   request,
 }: LoaderFunctionArgs): null {
-  const parsed = PlayerIdSchema.safeParse(Number(params["playerId"]));
+  const parsed = PersonParamSchema.safeParse(params["playerId"]);
   if (!parsed.success) return null;
   const filters = parsePlayerPageFilters(new URL(request.url).searchParams);
   void preloadQuery(
@@ -154,15 +155,11 @@ export function consumerPlayerLoader({
 }
 
 export function consumerCompareLoader({ params }: LoaderFunctionArgs): null {
-  const left = PlayerIdSchema.safeParse(Number(params["leftPlayerId"]));
-  const right = PlayerIdSchema.safeParse(Number(params["rightPlayerId"]));
-  if (!left.success || !right.success) return null;
+  const parsed = ConsumerCompareParamsSchema.safeParse(params);
+  if (!parsed.success) return null;
   void preloadQuery(
     queryClient.query(
-      trpcOptions.consumerPlayer.compare.queryOptions({
-        leftPlayerId: left.data,
-        rightPlayerId: right.data,
-      }),
+      trpcOptions.consumerPlayer.compare.queryOptions(parsed.data),
     ),
   );
   return null;
@@ -174,7 +171,7 @@ export function consumerCompareLoader({ params }: LoaderFunctionArgs): null {
  */
 export function consumerLiveLoader(): null {
   void preloadQuery(
-    queryClient.query(trpcOptions.consumerLive.list.queryOptions({})),
+    queryClient.query(trpcOptions.consumerLive.games.queryOptions({})),
   );
   return null;
 }

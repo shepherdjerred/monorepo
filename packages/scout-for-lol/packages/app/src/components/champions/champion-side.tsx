@@ -30,7 +30,7 @@ export function WarmingUp(props: { rows: readonly ComparisonRow[] }) {
         <ul className="m-0 mt-3 grid list-none gap-1 p-0">
           {props.rows.map((row) => (
             <li
-              key={`${row.guild.guildId}:${row.playerId.toString()}`}
+              key={`${row.guild?.guildId ?? "own"}:${row.playerId.toString()}`}
               className="flex min-h-11 items-center gap-3"
             >
               <PersonInitial name={row.alias} size="s" you={row.viewerLinked} />
@@ -62,7 +62,7 @@ export function MasteryPanel(props: { rows: readonly MasteryRow[] }) {
         <ol className="m-0 mt-3.5 grid list-none gap-2 p-0">
           {props.rows.slice(0, MASTERY_LIMIT).map((row) => (
             <li
-              key={`${row.guild.guildId}:${row.playerId.toString()}`}
+              key={`${row.guild?.guildId ?? "own"}:${row.playerId.toString()}`}
               className="flex min-h-11 items-center gap-3"
             >
               <PersonInitial name={row.alias} size="s" you={row.viewerLinked} />

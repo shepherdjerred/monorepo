@@ -1279,6 +1279,9 @@ model ExploreSpend {
   id             String    @id @default(uuid())
   runId          String
   ownerId        String
+  /// Which shared allowance this drew from: `server` or `solo`. Fixed when the
+  /// question was admitted; a person's own cap counts both.
+  pool           String    @default("server")
   month          String
   model          String
   reservedMicros Int
@@ -1848,6 +1851,8 @@ model ScoutInteractiveRun {
   guildId           String?
   conversationId    String?
   quotaExempt       Boolean   @default(false)
+  /// The allowance that admitted an Explore question: `server` or `solo`.
+  pool              String    @default("server")
   payload           String
   state             String    @default("PENDING")
   providerAttemptAt DateTime?

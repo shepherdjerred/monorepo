@@ -1,3 +1,5 @@
+import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
+import { refusalText } from "#src/lib/query/access-refusal.ts";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
 import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
@@ -26,6 +28,10 @@ export function ChampionView(props: {
   small: readonly ComparisonRow[];
   /** More qualified rows exist than the page read. */
   truncated: boolean;
+  /** Whether there are servers to speak of, or only the viewer. */
+  sharesServer: boolean;
+  /** Whether Scout could find out what their servers are. */
+  serversState: "available" | "unavailable";
   servers: ReactNode;
   matchupPicker?: ReactNode;
   matchups: ReactNode;
@@ -46,7 +52,13 @@ export function ChampionView(props: {
           level={1}
           id="champion-empty"
           title={props.name}
-          lead={`Nobody in your servers has played ${props.name}`}
+          lead={
+            props.serversState === "unavailable"
+              ? refusalText("servers_unavailable")
+              : props.sharesServer
+                ? `Nobody in your servers has played ${props.name}`
+                : `You have not played ${props.name} yet`
+          }
           actions={
             <Link
               to="/champions"
@@ -87,6 +99,7 @@ export function ChampionView(props: {
         />
         {props.matchupPicker ?? null}
       </HeroPanel>
+      <ServersUnavailable servers={props.serversState} />
       <div
         className={`grid items-start gap-7 ${hasSide ? "min-[1181px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : ""}`}
       >

@@ -1,6 +1,7 @@
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 import { isArenaQueueOrMode } from "@scout-for-lol/data";
 import type { GuildMatchRow } from "#src/reports/duckdb/community/community-lake.ts";
+import type { MatchOwner } from "#src/trpc/router/consumer/match-owner.ts";
 import { isStandardRiftGame } from "#src/reports/lanes/standard-rift.ts";
 
 export type CommunityPlayer = {
@@ -420,7 +421,9 @@ export function buildCommunityInsights(options: {
 }
 
 /** The guild player owning each PUUID, and each selected player's row. */
-export function ownersByPuuid(players: CommunityPlayer[]): Map<string, number> {
+export function ownersByPuuid(
+  players: readonly MatchOwner[],
+): Map<string, number> {
   return new Map<string, number>(
     players.flatMap((player) =>
       player.accounts.map((account) => [account.puuid, player.id] as const),
@@ -439,35 +442,4 @@ export function selectedRows(
     if (owner !== undefined && selected.has(owner)) rowByPlayer.set(owner, row);
   }
   return rowByPlayer;
-}
-
-export function squadChemistry(options: {
-  players: CommunityPlayer[];
-  rows: GuildMatchRow[];
-  playerIds: number[];
-}) {
-  const selected = new Set(options.playerIds);
-  const ownerByPuuid = ownersByPuuid(options.players);
-  const shared = groupMatches(options.rows)
-    .filter((match) => isStandardFiveVsFive(match))
-    .flatMap((match) => {
-      const teamByPlayer = selectedRows(match, ownerByPuuid, selected);
-      if (teamByPlayer.size !== selected.size) return [];
-      const participants = [...teamByPlayer.values()];
-      const teamId = participants[0]?.team_id;
-      if (
-        teamId === undefined ||
-        !participants.every((participant) => participant.team_id === teamId)
-      )
-        return [];
-      return [
-        { matchId: match.id, at: match.at, win: participants[0]?.win ?? false },
-      ];
-    });
-  return {
-    games: shared.length,
-    wins: shared.filter((match) => match.win).length,
-    lowSample: shared.length < 3,
-    matches: shared.slice(0, 20),
-  };
 }

@@ -264,7 +264,7 @@ describe("watchLines", () => {
 });
 
 describe("the list", () => {
-  const games = liveListFixture();
+  const games = liveListFixture().games;
 
   test("names who is playing", () => {
     expect(liveListLead(games)).toBe(

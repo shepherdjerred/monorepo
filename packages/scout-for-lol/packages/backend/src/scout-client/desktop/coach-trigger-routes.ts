@@ -134,7 +134,7 @@ const startTrigger: DesktopRouteHandler = async ({ caller, body }) => {
 
   try {
     const run = await exploreRunManager.start(
-      { userId: caller.userId },
+      caller.identity,
       ExploreTurnRequestSchema.parse({
         conversationId,
         question: proactiveTriggerQuestion(trigger),

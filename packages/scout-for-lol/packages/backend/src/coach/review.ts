@@ -26,6 +26,7 @@ import {
   projectGameContext,
   type CoachPolicyFlags,
 } from "#src/coach/context-policy.ts";
+import type { ExploreCaller } from "#src/explore/access.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("coach-review");
@@ -132,10 +133,8 @@ export type CoachReviewClient = {
 /** What the review needs from the rest of the backend, replaceable in tests. */
 export type CoachReviewDependencies = {
   readonly client: CoachReviewClient;
-  /** The owner's Explore-eligible guilds, or null when Explore is closed to them. */
-  readonly guildIds: (
-    ownerId: ScoutUserId,
-  ) => Promise<readonly DiscordGuildId[] | null>;
+  /** The owner as an Explore caller, or null when Explore is closed to them. */
+  readonly caller: (ownerId: ScoutUserId) => Promise<ExploreCaller | null>;
   /** `scout_desktop_coach` for this owner. */
   readonly coachEnabled: (
     ownerId: ScoutUserId,
@@ -150,9 +149,8 @@ export type CoachReviewDependencies = {
   ) => Promise<readonly string[] | null>;
   /** `exploreRunManager.start`; throws what it throws. */
   readonly startRun: (
-    ownerId: ScoutUserId,
+    caller: ExploreCaller,
     request: ReturnType<typeof ExploreTurnRequestSchema.parse>,
-    guildIds: readonly DiscordGuildId[],
     coach: CoachTurnRecord,
   ) => Promise<ExploreActiveRun>;
   readonly durableOutcome: (
@@ -238,7 +236,7 @@ export async function readReviewEvidence(
 }
 
 type Gate =
-  | { readonly ok: true; readonly guildIds: readonly DiscordGuildId[] }
+  | { readonly ok: true; readonly caller: ExploreCaller }
   | {
       readonly ok: false;
       readonly reason: Extract<
@@ -252,10 +250,10 @@ async function coachGate(
   deps: CoachReviewDependencies,
   ownerId: ScoutUserId,
 ): Promise<Gate> {
-  const guildIds = await deps.guildIds(ownerId);
-  if (guildIds === null) return { ok: false, reason: "no_explore_access" };
-  return (await deps.coachEnabled(ownerId, guildIds))
-    ? { ok: true, guildIds }
+  const caller = await deps.caller(ownerId);
+  if (caller === null) return { ok: false, reason: "no_explore_access" };
+  return (await deps.coachEnabled(ownerId, caller.guildIds))
+    ? { ok: true, caller }
     : { ok: false, reason: "coach_disabled" };
 }
 
@@ -349,13 +347,12 @@ export async function startCoachReview(
   }
   try {
     const run = await deps.startRun(
-      ownerId,
+      gate.caller,
       ExploreTurnRequestSchema.parse({
         conversationId: null,
         question: REVIEW_TURN_QUESTION,
         attach: { kind: "leaf" },
       }),
-      gate.guildIds,
       {
         deviceId: evidence.deviceId,
         initiation: "app_postgame",

@@ -6,7 +6,9 @@ import {
   ExploreConversationIdSchema,
   LaneSchema,
   RiotMatchIdSchema,
+  PersonRefSchema,
   PlayerIdSchema,
+  SELF_PERSON_REF,
   ReportIdSchema,
   DiscordGuildIdSchema,
   type DiscordGuildId,
@@ -27,8 +29,16 @@ export const PlayerParamsSchema = z.object({
   alias: z.string().min(1),
 });
 
+/** A person's segment: a player's row, or `me` for the viewer themself. */
+export const PersonParamSchema = z
+  .string()
+  .transform((segment) =>
+    segment === SELF_PERSON_REF ? segment : Number(segment),
+  )
+  .pipe(PersonRefSchema);
+
 export const ConsumerPlayerParamsSchema = z.object({
-  playerId: z.coerce.number().pipe(PlayerIdSchema),
+  playerId: PersonParamSchema,
 });
 
 export const ConsumerCompareParamsSchema = z.object({
@@ -51,7 +61,7 @@ export const ConsumerLiveGameParamsSchema = z.object({
 });
 
 export const ConsumerMatchParamsSchema = z.object({
-  playerId: z.coerce.number().pipe(PlayerIdSchema),
+  playerId: PersonParamSchema,
   matchId: RiotMatchIdSchema,
 });
 

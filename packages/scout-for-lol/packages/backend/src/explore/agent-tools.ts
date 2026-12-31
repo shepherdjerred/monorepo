@@ -28,7 +28,7 @@ import { createLeagueExploreTools } from "#src/explore/tools/league-tools.ts";
 import { createResolvePlayerTool } from "#src/explore/tools/resolve-player-tool.ts";
 import {
   createListMyServersTool,
-  QueryServersSchema,
+  queryServersSchema,
   resolveTurnScope,
 } from "#src/explore/tools/server-scope.ts";
 import { createTrackedToolRunner } from "#src/lib/llm-runtime.ts";
@@ -156,7 +156,10 @@ export function createExploreTools(options: ExploreToolsOptions) {
     description:
       "Run a valid ScoutQL query and return the resulting rows: over all ingested match data, or, with servers, over those servers' tracked players. Every statistic you state must come from a result of this tool.",
     inputSchema: z
-      .object({ queryText: ReportQueryTextSchema, servers: QueryServersSchema })
+      .object({
+        queryText: ReportQueryTextSchema,
+        servers: queryServersSchema(params.pool),
+      })
       .strict(),
     outputSchema: QueryResultToolOutputSchema,
     execute: (inputData) =>
@@ -174,7 +177,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
             preview: null,
           };
         }
-        const turn = resolveTurnScope(inputData.servers, params.guildIds);
+        const turn = resolveTurnScope(inputData.servers, params);
         if (!turn.ok) {
           return {
             ok: false,
@@ -239,7 +242,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
         const emptyReason =
           preview.rowsReturned === 0 && planFacts.plan !== null
             ? emptyResultReason(planFacts.plan, {
-                serverScoped: turn.scope.kind !== "global",
+                scope: turn.scope.kind,
                 rowsScanned: preview.rowsScanned,
               })
             : null;
@@ -288,18 +291,21 @@ export function createExploreTools(options: ExploreToolsOptions) {
       },
     }),
     resolve_player: resolvePlayer,
-    list_my_servers: createListMyServersTool({
-      db: prisma,
-      guildIds: params.guildIds,
-      track,
-    }),
+    ...(params.pool === "solo"
+      ? {}
+      : {
+          list_my_servers: createListMyServersTool({
+            db: prisma,
+            guildIds: params.guildIds,
+            track,
+          }),
+        }),
     validate_report_query: createValidateTool(track),
     run_report_query: runReportQuery,
     format_report_query: createFormatTool(track),
     ...createLeagueExploreTools({
       abortSignal: params.abortSignal,
-      requesterId: params.requesterId,
-      guildIds: params.guildIds,
+      asker: params,
       riotHistoryEnabled,
       eligibleTimelineMatchIds: () => state.lastQueryMatchIds,
       track,
@@ -310,11 +316,7 @@ export function createExploreTools(options: ExploreToolsOptions) {
       challengesEnabled,
       creationCapability,
       hallCapability,
-      ownerId: params.ownerId,
-      requesterId: params.requesterId,
-      guildIds: params.guildIds,
-      conversationId: params.conversationId,
-      originChannelId: params.originChannelId,
+      params,
       track,
     }),
     ...(clashEnabled

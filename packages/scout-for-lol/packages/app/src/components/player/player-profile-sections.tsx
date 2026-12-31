@@ -5,6 +5,7 @@ import {
   type MatchLoadout,
   type Rank,
   type RiotMatchId,
+  type PersonId,
 } from "@scout-for-lol/data";
 import { SCOUT_RANKS } from "@scout-for-lol/design-system/assets";
 import { Link } from "react-router";
@@ -265,11 +266,9 @@ function LeaguePointsBadge(props: { delta: number | null }) {
   const positive = props.delta >= 0;
   return (
     <span
-      className={
-        positive
-          ? "text-xs font-medium text-scout-success"
-          : "text-xs font-medium text-red-600 dark:text-red-400"
-      }
+      className={`text-xs font-medium ${
+        positive ? "text-scout-success" : "text-red-600 dark:text-red-400"
+      }`}
     >
       {positive ? "+" : ""}
       {props.delta.toString()} LP
@@ -279,7 +278,7 @@ function LeaguePointsBadge(props: { delta: number | null }) {
 
 export function MatchHistoryList(props: {
   entries: MatchEntry[];
-  playerId?: number;
+  playerId?: PersonId;
   profileSearch: string;
 }) {
   if (props.entries.length === 0) {

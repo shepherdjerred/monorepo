@@ -32,6 +32,7 @@ export const layers = [
   "activity-contracts",
   "contracts",
   "execution-metadata",
+  "explore-history",
   "identifiers",
   "match-receipts",
   "notification-suppression-result",
@@ -52,6 +53,7 @@ const contractModules = [
   "activity-contracts",
   "workflow-contracts",
   "rank-refresh-contracts",
+  "explore-history",
   "match-receipts",
   "silent-postmatch-backfill",
 ];
@@ -91,6 +93,14 @@ export default defineArchitecture({
         "The rank-refresh Workflow, Activity and Schedule share these schemas, so they may depend on the contracts only.",
       from: "rank-refresh-contracts",
       to: everythingExcept("rank-refresh-contracts", "contracts"),
+    },
+    {
+      name: "explore-history-is-contracts-only",
+      comment:
+        "The Explore history import's schemas and Workflow ID are shared by clients, the Activity " +
+        "and the Workflow sandbox, so they may depend on the contracts only.",
+      from: "explore-history",
+      to: everythingExcept("explore-history", "contracts"),
     },
     {
       name: "contracts-is-a-leaf",

@@ -1,6 +1,7 @@
 import { Loaded } from "@shepherdjerred/loaded";
 import { useQuery } from "@tanstack/react-query";
 import { HomeLoading } from "#src/components/home/home-shell.tsx";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { ConsumerHome } from "#src/routes/consumer/consumer-home.tsx";
 import { GuildPicker } from "#src/routes/guild/guild-picker.tsx";
@@ -13,7 +14,7 @@ import { GuildPicker } from "#src/routes/guild/guild-picker.tsx";
 export function HomeLanding() {
   const trpc = useTRPC();
   const statusQuery = useQuery(
-    trpc.consumerPlayer.status.queryOptions(undefined, { retry: 2 }),
+    trpc.consumerPlayer.status.queryOptions(undefined, { retry: retryRead(2) }),
   );
   const status = Loaded.strict(
     Loaded.fromQuery(statusQuery, ["consumerPlayer.status"]),

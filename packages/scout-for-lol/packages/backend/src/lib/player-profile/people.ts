@@ -1,8 +1,13 @@
-import type { DiscordAccountId, LeaguePuuid } from "@scout-for-lol/data";
+import {
+  comparePersonIds,
+  type DiscordAccountId,
+  type LeaguePuuid,
+  type PersonId,
+} from "@scout-for-lol/data";
 
 /** What a Player row needs to be placed in a person. */
 export type PersonRow = {
-  id: number;
+  id: PersonId;
   discordId: DiscordAccountId | null;
   accounts: readonly { puuid: LeaguePuuid }[];
 };
@@ -21,7 +26,9 @@ export type PersonRow = {
 export function groupPeople<Player extends PersonRow>(
   players: readonly Player[],
 ): Player[][] {
-  const ordered = players.toSorted((left, right) => left.id - right.id);
+  const ordered = players.toSorted((left, right) =>
+    comparePersonIds(left.id, right.id),
+  );
   const parent = ordered.map((_, index) => index);
   const find = (index: number): number => {
     let root = index;
@@ -51,21 +58,18 @@ export function groupPeople<Player extends PersonRow>(
 /** The person a Player row belongs to, or undefined when it is not in scope. */
 export function personOfPlayer<Player extends PersonRow>(
   people: readonly Player[][],
-  playerId: number,
+  playerId: PersonId,
 ): Player[] | undefined {
   return people.find((members) =>
     members.some((member) => member.id === playerId),
   );
 }
 
-/** The viewer: the person any of whose rows carries their Discord link. */
-export function personOfViewer<Player extends PersonRow>(
-  people: readonly Player[][],
-  viewerDiscordId: DiscordAccountId,
-): Player[] | undefined {
-  return people.find((members) =>
-    members.some((member) => member.discordId === viewerDiscordId),
-  );
+/** The viewer: the person any of whose rows is them. */
+export function personOfViewer<
+  Player extends PersonRow & { isViewer: boolean },
+>(people: readonly Player[][]): Player[] | undefined {
+  return people.find((members) => members.some((member) => member.isViewer));
 }
 
 /** Every account of a person once, in row id then account order. */

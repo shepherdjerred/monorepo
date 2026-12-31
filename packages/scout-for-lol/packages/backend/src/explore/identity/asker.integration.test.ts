@@ -102,12 +102,16 @@ describe("loadExploreAsker", () => {
         ownerId: testScoutUserId(ASKER),
         requesterId: ASKER,
         guildIds: [SERVER],
+        pool: "server",
+        ownAccounts: [],
       },
       prisma,
     );
 
     expect(asker).toEqual({
       username: "ava",
+      pool: "server",
+      ownRiotIds: [],
       players: [
         { serverName: "Harbor Lane", alias: "Tarrow", riotIds: ["Tarrow#NA1"] },
       ],
@@ -120,6 +124,8 @@ describe("loadExploreAsker", () => {
         ownerId: testScoutUserId(ASKER),
         requesterId: ASKER,
         guildIds: [SERVER],
+        pool: "server",
+        ownAccounts: [],
       },
       prisma,
     );
@@ -132,6 +138,8 @@ describe("exploreAskerSection", () => {
     const section = exploreAskerSection(
       {
         username: "ava",
+        pool: "server",
+        ownRiotIds: [],
         players: [
           {
             serverName: "Harbor Lane",
@@ -153,6 +161,8 @@ describe("exploreAskerSection", () => {
     const section = exploreAskerSection(
       {
         username: "ava",
+        pool: "server",
+        ownRiotIds: [],
         players: [
           {
             serverName: "Harbor Lane",
@@ -169,7 +179,7 @@ describe("exploreAskerSection", () => {
 
   test("an unlinked asker is told so, with a way to get linked", () => {
     const section = exploreAskerSection(
-      { username: "ava", players: [] },
+      { username: "ava", players: [], pool: "server", ownRiotIds: [] },
       { canCreate: true },
     );
     expect(section).toContain("not linked to a tracked player");
@@ -180,7 +190,7 @@ describe("exploreAskerSection", () => {
 
   test("without creation, an unlinked asker is pointed at the Players page", () => {
     const section = exploreAskerSection(
-      { username: "ava", players: [] },
+      { username: "ava", players: [], pool: "server", ownRiotIds: [] },
       { canCreate: false },
     );
     expect(section).not.toContain("offer to track them");

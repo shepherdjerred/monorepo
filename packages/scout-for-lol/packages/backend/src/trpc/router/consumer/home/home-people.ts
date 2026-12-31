@@ -1,7 +1,8 @@
-import type {
-  DiscordAccountId,
-  DiscordGuildId,
-  LeaguePuuid,
+import {
+  comparePersonIds,
+  type DiscordGuildId,
+  type LeaguePuuid,
+  type PersonId,
 } from "@scout-for-lol/data";
 import { groupPeople } from "#src/lib/player-profile/people.ts";
 import {
@@ -19,9 +20,9 @@ import type { RosterGameRow } from "#src/reports/duckdb/consumer/pages/roster-la
  */
 export type HomePerson = {
   /** The lowest Player id among the person's rows; the stable identity. */
-  playerId: number;
+  playerId: PersonId;
   /** Every Player row of the person, in the viewer's servers. */
-  playerIds: number[];
+  playerIds: PersonId[];
   alias: string;
   isYou: boolean;
   guildIds: DiscordGuildId[];
@@ -71,14 +72,15 @@ function personCompleteSinceMs(
 export function resolveHomePeople(input: {
   players: RosterPlayerRow[];
   games: readonly RosterGameRow[];
-  viewerDiscordId: DiscordAccountId;
   /** The start of the window whose games the read kept in full. */
   sinceMs: number;
 }): HomePerson[] {
   const byPuuid = groupGamesByPuuid(input.games);
   return groupPeople(input.players)
     .map((members) => {
-      const sorted = members.toSorted((left, right) => left.id - right.id);
+      const sorted = members.toSorted((left, right) =>
+        comparePersonIds(left.id, right.id),
+      );
       const primary = sorted[0];
       if (primary === undefined) throw new Error("A person has no player");
       const puuids = new Set(
@@ -90,16 +92,18 @@ export function resolveHomePeople(input: {
         playerId: primary.id,
         playerIds: sorted.map((member) => member.id),
         alias: primary.alias,
-        isYou: members.some(
-          (member) => member.discordId === input.viewerDiscordId,
-        ),
+        isYou: members.some((member) => member.isViewer),
         guildIds: [
-          ...new Set(sorted.map((member) => member.serverId)),
+          ...new Set(
+            sorted.flatMap((member) =>
+              member.serverId === null ? [] : [member.serverId],
+            ),
+          ),
         ].toSorted(),
         puuids,
         games: personGames(puuids, byPuuid),
         completeSinceMs: personCompleteSinceMs(puuids, byPuuid, input.sinceMs),
       };
     })
-    .toSorted((left, right) => left.playerId - right.playerId);
+    .toSorted((left, right) => comparePersonIds(left.playerId, right.playerId));
 }

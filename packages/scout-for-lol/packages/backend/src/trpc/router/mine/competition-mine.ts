@@ -19,7 +19,7 @@ import { prisma } from "#src/database/index.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { readableGuildsWithItems } from "#src/trpc/readable-guilds.ts";
 import { PAGE_INPUT } from "#src/trpc/router/mine/page-input.ts";
-import { discordProcedure } from "#src/trpc/trpc.ts";
+import { webProcedure } from "#src/trpc/trpc.ts";
 
 const CompetitionStateSchema = z.enum(["active", "upcoming", "finished"]);
 
@@ -34,7 +34,7 @@ function stateWhere(state: z.infer<typeof CompetitionStateSchema>, now: Date) {
   return { isCancelled: false, OR: [dates, { season: { is: dates } }] };
 }
 
-export const competitionMine = discordProcedure
+export const competitionMine = webProcedure
   .input(z.object({ state: CompetitionStateSchema, ...PAGE_INPUT }))
   .query(async ({ ctx, input }) => {
     const viewerId = ctx.user.discordId;
@@ -74,14 +74,17 @@ export const competitionMine = discordProcedure
         where: { competitionId: { in: ids }, status: { not: "LEFT" } },
         _count: { _all: true },
       }),
-      prisma.competitionParticipant.findMany({
-        where: {
-          competitionId: { in: ids },
-          status: { not: "LEFT" },
-          player: { discordId: viewerId },
-        },
-        select: { competitionId: true, playerId: true, status: true },
-      }),
+      // A null ID would match every player nobody has claimed.
+      viewerId === null
+        ? []
+        : prisma.competitionParticipant.findMany({
+            where: {
+              competitionId: { in: ids },
+              status: { not: "LEFT" },
+              player: { discordId: viewerId },
+            },
+            select: { competitionId: true, playerId: true, status: true },
+          }),
     ]);
     const countById = new Map(
       counts.map((row) => [row.competitionId, row._count._all]),

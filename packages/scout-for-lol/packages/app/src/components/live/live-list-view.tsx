@@ -8,6 +8,8 @@ import {
   SECTION_HEADING,
   TEXT_LINK,
 } from "#src/components/live/live-classes.ts";
+import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
+import { refusalText } from "#src/lib/query/access-refusal.ts";
 import {
   friendsTitle,
   liveListLead,
@@ -62,9 +64,15 @@ function GamePanel(props: { game: LiveSummary; now: Instant }) {
 }
 
 /** The games the viewer's friends are in right now. */
-export function LiveListView(props: { games: LiveListData; now: Instant }) {
-  const [first] = props.games;
-  const lead = first === undefined ? NOBODY_LIVE : liveListLead(props.games);
+export function LiveListView(props: { list: LiveListData; now: Instant }) {
+  const { games, servers } = props.list;
+  const [first] = games;
+  const lead =
+    first === undefined
+      ? servers === "unavailable"
+        ? refusalText("servers_unavailable")
+        : NOBODY_LIVE
+      : liveListLead(games);
   const art = first?.friends[0];
   return (
     <LiveShell>
@@ -85,7 +93,8 @@ export function LiveListView(props: { games: LiveListData; now: Instant }) {
           {lead}
         </p>
       </HeroPanel>
-      {props.games.map((game) => (
+      {first === undefined ? null : <ServersUnavailable servers={servers} />}
+      {games.map((game) => (
         <GamePanel key={game.riotMatchId} game={game} now={props.now} />
       ))}
     </LiveShell>

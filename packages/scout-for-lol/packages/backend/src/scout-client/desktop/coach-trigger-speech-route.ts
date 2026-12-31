@@ -154,7 +154,7 @@ const speakProactiveAnswer: DesktopRouteHandler = async ({
   }
 
   const spoken = await speakHeld({
-    ownerId: caller.userId,
+    payer: caller.identity,
     credential,
     runId,
     text,

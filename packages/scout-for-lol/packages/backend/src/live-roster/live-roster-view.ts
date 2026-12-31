@@ -1,7 +1,6 @@
-import type { Rank } from "@scout-for-lol/data";
+import type { LeaguePuuid, PersonId, Rank } from "@scout-for-lol/data";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
-import { MULTI_GUILD_SERVER_ORDER } from "#src/database/tenancy/prisma.ts";
 import { LIVE_ROSTER_LIVE_WINDOW_MS } from "#src/live-roster/live-roster-retention.ts";
 import {
   LiveRecentFormMapSchema,
@@ -22,10 +21,19 @@ import {
 /** The most live games one viewer is shown. A friend group is not this big. */
 const MAX_LISTED_GAMES = 20;
 
-export type LiveFriend = {
-  readonly playerId: number;
+/** Someone the viewer may see, already resolved by the caller. */
+type VisiblePerson = {
+  readonly id: PersonId;
   readonly alias: string;
-  readonly guildId: DiscordGuildId;
+  readonly serverId: DiscordGuildId | null;
+  readonly accounts: readonly { readonly puuid: LeaguePuuid }[];
+};
+
+export type LiveFriend = {
+  readonly playerId: PersonId;
+  readonly alias: string;
+  /** Null for the viewer when no server of theirs tracks them. */
+  readonly guildId: DiscordGuildId | null;
 };
 
 export type LiveGameParticipantView = {
@@ -74,28 +82,20 @@ type RosterRow = NonNullable<
   Awaited<ReturnType<ExtendedPrismaClient["liveGameRoster"]["findUnique"]>>
 >;
 
-/** The viewer's friends in these servers, by the PUUID of each account. */
-async function friendsByPuuid(
-  guildIds: readonly DiscordGuildId[],
-  database: ExtendedPrismaClient,
-): Promise<Map<string, LiveFriend>> {
-  const accounts = await database.account.findMany({
-    where: { serverId: { in: [...guildIds] } },
-    orderBy: MULTI_GUILD_SERVER_ORDER,
-    select: {
-      puuid: true,
-      serverId: true,
-      player: { select: { id: true, alias: true } },
-    },
-  });
+/** The people the viewer may see, by the PUUID of each account. */
+function friendsByPuuid(
+  people: readonly VisiblePerson[],
+): Map<string, LiveFriend> {
   const byPuuid = new Map<string, LiveFriend>();
-  for (const account of accounts) {
-    if (!byPuuid.has(account.puuid)) {
-      byPuuid.set(account.puuid, {
-        playerId: account.player.id,
-        alias: account.player.alias,
-        guildId: account.serverId,
-      });
+  for (const player of people) {
+    for (const account of player.accounts) {
+      if (!byPuuid.has(account.puuid)) {
+        byPuuid.set(account.puuid, {
+          playerId: player.id,
+          alias: player.alias,
+          guildId: player.serverId,
+        });
+      }
     }
   }
   return byPuuid;
@@ -162,7 +162,7 @@ function viewOf(
 }
 
 /**
- * The games a viewer's servers have someone in that are still being played,
+ * The games the given people are in that are still being played,
  * newest first.
  *
  * A game is listed while it is inside its live window and the post-match core
@@ -170,11 +170,11 @@ function viewOf(
  * account in their servers is never listed, whatever else the table holds.
  */
 export async function listLiveGames(
-  guildIds: readonly DiscordGuildId[],
+  people: readonly VisiblePerson[],
   now: Date,
   database: ExtendedPrismaClient = prisma,
 ): Promise<LiveGameSummary[]> {
-  const friends = await friendsByPuuid(guildIds, database);
+  const friends = friendsByPuuid(people);
   if (friends.size === 0) return [];
   const rows = await database.liveGameRoster.findMany({
     where: {
@@ -223,7 +223,7 @@ export async function listLiveGames(
  */
 export async function getLiveGame(
   input: {
-    guildIds: readonly DiscordGuildId[];
+    people: readonly VisiblePerson[];
     riotMatchId: string;
     now: Date;
   },
@@ -234,7 +234,7 @@ export async function getLiveGame(
   });
   // A row past its window is gone, however long the purge takes to say so.
   if (row === null || row.expiresAt <= input.now) return null;
-  const friends = await friendsByPuuid(input.guildIds, database);
+  const friends = friendsByPuuid(input.people);
   if (!row.trackedPuuids.some((puuid) => friends.has(puuid))) return null;
   const ended = await endedAmong([row.riotMatchId], database);
   return viewOf(row, friends, ended.has(row.riotMatchId));

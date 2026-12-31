@@ -4,6 +4,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
   DiscordGuildIdSchema,
+  PersonRefSchema,
   PlayerIdSchema,
   PlayerProfileGameWindowSchema,
   PlayerProfileQueueSelectionSchema,
@@ -11,18 +12,32 @@ import {
 import { Prisma } from "#generated/prisma/client/index.js";
 import { prisma } from "#src/database/index.ts";
 import {
-  assertConsumerPlayerScope,
-  resolveConsumerPlayerScope,
-} from "#src/consumer/player-access.ts";
+  assertPlayerViewer,
+  resolvePlayerViewer,
+} from "#src/consumer/viewer/player-viewer.ts";
+import {
+  loadPeopleInScope,
+  selfPlayer,
+  type ScopedPlayer,
+} from "#src/lib/viewer/people-in-scope.ts";
+import {
+  requireViewerGuilds,
+  serversState,
+  viewerGuildIds,
+  viewerGuilds,
+  type ViewerScope,
+} from "#src/lib/viewer/scope.ts";
+import type { PartialGuild } from "#src/lib/discord-rest.ts";
+import { accessRefused } from "#src/trpc/access-refusal.ts";
 import { getConsumerPlayerMatchHistory } from "#src/lib/player-profile/queries.ts";
 import { getConsumerPlayerProfileSummary } from "#src/lib/player-profile/profile-summary.ts";
 import { getConsumerCompare } from "#src/trpc/router/consumer/compare/compare.ts";
 import { getConsumerRoster } from "#src/lib/player-profile/roster.ts";
 import { getConsumerPlayerRankHistory } from "#src/lib/player-profile/rank-history.ts";
-import { discordProcedure, router } from "#src/trpc/trpc.ts";
+import { webProcedure, router } from "#src/trpc/trpc.ts";
 
 const ConsumerPlayerInput = z.object({
-  playerId: PlayerIdSchema,
+  playerId: PersonRefSchema,
 });
 
 const CompareInput = z.object({
@@ -169,191 +184,185 @@ async function rankedConsumerPlayerIds(input: {
   return RankedPlayerRowsSchema.parse(rows).map((row) => row.id);
 }
 
-function guildDisplay(
-  guilds: { id: DiscordGuildId; name: string; icon: string | null }[],
-  guildId: DiscordGuildId,
-) {
-  const guild = guilds.find((candidate) => candidate.id === guildId);
+/** The server a row is from; null for a row no server has. */
+function guildOf(
+  viewer: ViewerScope,
+  guildId: DiscordGuildId | null,
+): PartialGuild | null {
+  if (guildId === null) return null;
+  const guild = viewerGuilds(viewer).find(
+    (candidate) => candidate.id === guildId,
+  );
   if (guild === undefined) {
     throw new Error("Authorized player resolved outside its request scope");
   }
-  return {
-    name: guild.name,
-  };
+  return guild;
+}
+
+function guildDisplay(viewer: ViewerScope, guildId: DiscordGuildId | null) {
+  const guild = guildOf(viewer, guildId);
+  return guild === null ? null : { name: guild.name };
 }
 
 function guildProfileDisplay(
-  guilds: { id: DiscordGuildId; name: string; icon: string | null }[],
-  guildId: DiscordGuildId,
+  viewer: ViewerScope,
+  guildId: DiscordGuildId | null,
 ) {
-  const guild = guilds.find((candidate) => candidate.id === guildId);
-  if (guild === undefined) {
-    throw new Error("Authorized player resolved outside its request scope");
-  }
-  return {
-    id: guild.id,
-    name: guild.name,
-    icon: guild.icon,
-  };
+  const guild = guildOf(viewer, guildId);
+  return guild === null
+    ? null
+    : { id: guild.id, name: guild.name, icon: guild.icon };
+}
+
+function riotIdOf(account: ScopedPlayer["accounts"][number]): string {
+  return `${account.riotGameName ?? ""}#${account.riotTagLine ?? ""}`.toLowerCase();
+}
+
+/** The person asking, when the query is part of one of their Riot IDs. */
+function selfMatches(viewer: ViewerScope, query: string): ScopedPlayer[] {
+  const self = selfPlayer(viewer);
+  const wanted = query.toLowerCase();
+  return self?.accounts.some((account) =>
+    riotIdOf(account).includes(wanted),
+  ) === true
+    ? [self]
+    : [];
+}
+
+/** Players matching a search, best first, from the viewer's servers. */
+async function searchServerPlayers(
+  viewer: ViewerScope,
+  query: string,
+): Promise<ScopedPlayer[]> {
+  const rankedIds = await rankedConsumerPlayerIds({
+    guildIds: viewerGuildIds(viewer),
+    query,
+  });
+  const players = await loadPeopleInScope(viewer);
+  const playersById = new Map(
+    players.map((player) => [player.id, player] as const),
+  );
+  return rankedIds.map((playerId) => {
+    const player = playersById.get(playerId);
+    if (player === undefined) {
+      throw new Error("Ranked consumer player disappeared during search");
+    }
+    return player;
+  });
 }
 
 export const consumerPlayerRouter = router({
-  status: discordProcedure
+  status: webProcedure
     .input(ConsumerPlayerStatusInput)
     .query(async ({ ctx, input }) => {
-      const scope = await resolveConsumerPlayerScope(ctx.user);
-      if (scope.kind === "unavailable") {
-        throw new TRPCError({
-          code: "SERVICE_UNAVAILABLE",
-          message:
-            "Scout could not verify its connected servers. Try again soon.",
-        });
+      const result = await resolvePlayerViewer(ctx.user);
+      if (result.kind === "unavailable") {
+        throw accessRefused(
+          "servers_unavailable",
+          "Scout could not verify its connected servers. Try again soon.",
+        );
       }
-      if (scope.kind === "forbidden") {
-        return { state: scope.reason } as const;
+      if (result.kind === "forbidden") {
+        return { state: result.reason } as const;
       }
+      const guilds = viewerGuilds(result.viewer);
       return input?.guildId === undefined ||
-        scope.guilds.some((guild) => guild.id === input.guildId)
-        ? ({ state: "available", guildCount: scope.guilds.length } as const)
+        guilds.some((guild) => guild.id === input.guildId)
+        ? ({
+            state: "available",
+            guildCount: guilds.length,
+            servers: serversState(result.viewer),
+          } as const)
         : ({ state: "feature_disabled" } as const);
     }),
 
-  roster: discordProcedure.query(async ({ ctx }) => {
-    const guilds = await assertConsumerPlayerScope(ctx.user);
-    return getConsumerRoster({
-      guilds,
-      viewerDiscordId: ctx.user.discordId,
-    });
-  }),
-
-  compare: discordProcedure
-    .input(CompareInput)
-    .query(async ({ ctx, input }) => {
-      const guilds = await assertConsumerPlayerScope(ctx.user);
-      return getConsumerCompare({
-        guildIds: guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id)),
-        leftId: input.leftPlayerId,
-        rightId: input.rightPlayerId,
-        viewerDiscordId: ctx.user.discordId,
-      });
-    }),
-
-  search: discordProcedure.input(SearchInput).query(async ({ ctx, input }) => {
-    const guilds = await assertConsumerPlayerScope(ctx.user);
-    const guildIds = guilds.map((guild) =>
-      DiscordGuildIdSchema.parse(guild.id),
-    );
-    const rankedIds = await rankedConsumerPlayerIds({
-      guildIds,
-      query: input.query,
-    });
-    const players = await prisma.player.findMany({
-      where: {
-        id: { in: rankedIds },
-        serverId: { in: guildIds },
-      },
-      select: {
-        id: true,
-        alias: true,
-        serverId: true,
-        accounts: {
-          select: {
-            riotGameName: true,
-            riotTagLine: true,
-            region: true,
-            lastCheckedAt: true,
-          },
-        },
-      },
-    });
-
-    const playersById = new Map(
-      players.map((player) => [player.id, player] as const),
-    );
-
+  roster: webProcedure.query(async ({ ctx }) => {
+    const viewer = await assertPlayerViewer(ctx.user);
     return {
-      results: rankedIds.map((playerId) => {
-        const player = playersById.get(playerId);
-        if (player === undefined) {
-          throw new Error("Ranked consumer player disappeared during search");
-        }
-        return {
-          playerId: player.id,
-          alias: player.alias,
-          guild: guildDisplay(guilds, player.serverId),
-          accounts: player.accounts.map((account) => ({
-            gameName: account.riotGameName,
-            tagLine: account.riotTagLine,
-            region: account.region,
-            lastCheckedAt: account.lastCheckedAt,
-          })),
-        };
-      }),
+      ...(await getConsumerRoster(viewer)),
+      servers: serversState(viewer),
     };
   }),
 
-  multisearch: discordProcedure
-    .input(LobbyInput)
-    .query(async ({ ctx, input }) => {
-      const guilds = await assertConsumerPlayerScope(ctx.user);
-      const ids = lobbyRiotIds(input.riotIds);
-      const players = await prisma.player.findMany({
-        where: { serverId: { in: guilds.map((guild) => guild.id) } },
-        select: {
-          id: true,
-          alias: true,
-          serverId: true,
-          accounts: {
-            select: { riotGameName: true, riotTagLine: true, region: true },
-          },
-        },
-      });
-      return {
-        rows: ids.map((id) => ({
-          riotId: id,
-          matches: players.flatMap((player) =>
-            player.accounts
-              .filter(
-                (account) =>
-                  `${account.riotGameName ?? ""}#${account.riotTagLine ?? ""}`.toLowerCase() ===
-                  id.toLowerCase(),
-              )
-              .map((account) => ({
-                playerId: player.id,
-                alias: player.alias,
-                guild: guildProfileDisplay(guilds, player.serverId),
-                region: account.region,
-              })),
-          ),
-        })),
-      };
-    }),
+  compare: webProcedure.input(CompareInput).query(async ({ ctx, input }) => {
+    const viewer = await assertPlayerViewer(ctx.user);
+    // Two people to compare are always two of a server's players.
+    requireViewerGuilds(viewer);
+    return getConsumerCompare({
+      viewer,
+      leftId: input.leftPlayerId,
+      rightId: input.rightPlayerId,
+    });
+  }),
 
-  profileSummary: discordProcedure
+  search: webProcedure.input(SearchInput).query(async ({ ctx, input }) => {
+    const viewer = await assertPlayerViewer(ctx.user);
+    const players =
+      viewer.audience === "server"
+        ? await searchServerPlayers(viewer, input.query)
+        : selfMatches(viewer, input.query);
+    return {
+      servers: serversState(viewer),
+      results: players.map((player) => ({
+        playerId: player.id,
+        alias: player.alias,
+        guild: guildDisplay(viewer, player.serverId),
+        accounts: player.accounts.map((account) => ({
+          gameName: account.riotGameName,
+          tagLine: account.riotTagLine,
+          region: account.region,
+          lastCheckedAt: account.lastCheckedAt,
+        })),
+      })),
+    };
+  }),
+
+  multisearch: webProcedure.input(LobbyInput).query(async ({ ctx, input }) => {
+    const viewer = await assertPlayerViewer(ctx.user);
+    const ids = lobbyRiotIds(input.riotIds);
+    const players = await loadPeopleInScope(viewer);
+    return {
+      servers: serversState(viewer),
+      rows: ids.map((id) => ({
+        riotId: id,
+        matches: players.flatMap((player) =>
+          player.accounts
+            .filter((account) => riotIdOf(account) === id.toLowerCase())
+            .map((account) => ({
+              playerId: player.id,
+              alias: player.alias,
+              guild: guildProfileDisplay(viewer, player.serverId),
+              region: account.region,
+            })),
+        ),
+      })),
+    };
+  }),
+
+  profileSummary: webProcedure
     .input(ConsumerPlayerInput.extend(FilterInput.shape))
     .query(async ({ ctx, input }) => {
-      const guilds = await assertConsumerPlayerScope(ctx.user);
+      const viewer = await assertPlayerViewer(ctx.user);
       const summary = await getConsumerPlayerProfileSummary({
         playerId: input.playerId,
-        guildIds: guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id)),
+        viewer,
         games: input.games,
         ...(input.queues === undefined ? {} : { queues: input.queues }),
       });
       const { guildId, ...profile } = summary;
-      return { ...profile, guild: guildProfileDisplay(guilds, guildId) };
+      return { ...profile, guild: guildProfileDisplay(viewer, guildId) };
     }),
 
-  rankHistory: discordProcedure
+  rankHistory: webProcedure
     .input(ConsumerPlayerInput)
     .query(async ({ ctx, input }) => {
-      const guilds = await assertConsumerPlayerScope(ctx.user);
       return getConsumerPlayerRankHistory({
         playerId: input.playerId,
-        guildIds: guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id)),
+        viewer: await assertPlayerViewer(ctx.user),
       });
     }),
 
-  matchHistory: discordProcedure
+  matchHistory: webProcedure
     .input(
       ConsumerPlayerInput.extend(FilterInput.shape).extend({
         limit: z.number().int().min(1).max(50).default(20),
@@ -362,10 +371,9 @@ export const consumerPlayerRouter = router({
       }),
     )
     .query(async ({ ctx, input }) => {
-      const guilds = await assertConsumerPlayerScope(ctx.user);
       return getConsumerPlayerMatchHistory({
         playerId: input.playerId,
-        guildIds: guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id)),
+        viewer: await assertPlayerViewer(ctx.user),
         limit: input.limit,
         games: input.games,
         ...(input.cursor === undefined ? {} : { cursor: input.cursor }),

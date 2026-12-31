@@ -11,6 +11,7 @@ import {
 } from "#src/components/server/server-shell.tsx";
 import { useMyServers } from "#src/hooks/use-my-servers.ts";
 import { track } from "#src/lib/analytics.ts";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { useGuildParams } from "#src/lib/routes/route-params.ts";
 import { isServerGone } from "#src/lib/server/server-errors.ts";
@@ -22,8 +23,7 @@ export function ConsumerServer() {
   const server = useQuery(
     trpc.consumerGuild.server.queryOptions(
       { guildId },
-      // Asking again cannot make a server the viewer is not in theirs.
-      { retry: (count, error) => !isServerGone(error) && count < 3 },
+      { retry: retryRead(3) },
     ),
   );
   const myServers = useMyServers();

@@ -4,6 +4,7 @@ import {
   parseLane,
   type Rank,
   type RiotMatchId,
+  type PersonId,
 } from "@scout-for-lol/data";
 import type { GameResult } from "@scout-for-lol/design-system/domain/profile/result-strip";
 import { tallyDots } from "#src/lib/format/tally-dots.ts";
@@ -91,7 +92,8 @@ export function heroRank(ranks: PlayerSummary["ranks"]): HeroRank | undefined {
 export type HeroAbout = {
   /** "Mid main", when one position is half the games. */
   main: string | undefined;
-  guild: { id: DiscordGuildId; name: string };
+  /** Null on someone's own page when no server tracks them. */
+  guild: { id: DiscordGuildId; name: string } | null;
   champions: { championId: number; name: string }[];
 };
 
@@ -116,7 +118,10 @@ export function heroAbout(summary: PlayerSummary): HeroAbout {
       : undefined;
   return {
     main,
-    guild: { id: summary.guild.id, name: summary.guild.name },
+    guild:
+      summary.guild === null
+        ? null
+        : { id: summary.guild.id, name: summary.guild.name },
     champions: summary.championPool
       .toSorted(byGames)
       .slice(0, HERO_CHAMPIONS)
@@ -155,7 +160,7 @@ export function bestChampions(summary: PlayerSummary): BestChampion[] {
 }
 
 export type PlaysWithFriend = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
   /** "9 games together, won 6". */
   text: string;

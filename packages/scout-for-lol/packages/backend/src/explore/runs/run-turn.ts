@@ -96,7 +96,7 @@ async function turnQuota(
 ) {
   if (!durable) return getExploreQuotaStatus(input, dependencies.now()).quota;
   const status = await durableExploreQuotaStatus(
-    input.userId,
+    input,
     dependencies.now(),
     dependencies.client,
   );
@@ -324,16 +324,15 @@ export async function runPersistedExploreTurn(
       conversationId: input.started.conversationId,
       questionMessageId: input.started.messageId,
     });
-    const requesterId = await resolveTurnRequester(
+    const requester = await resolveTurnRequester(
       dependencies.client,
-      input.identity.userId,
+      input.identity,
       cancellation.signal,
     );
     const result = await dependencies.executeAgent({
       ...chosenModel(input.started.model),
       runId: input.ticket.runId,
       conversationId: input.started.conversationId,
-      subject: { kind: "discord_user", id: requesterId },
       question: input.started.question,
       images: await questionImages(
         dependencies.client,
@@ -345,7 +344,8 @@ export async function runPersistedExploreTurn(
       history: input.history.slice(0, -1),
       guildIds: input.guildIds,
       ownerId: input.identity.userId,
-      requesterId,
+      ...requester,
+      pool: input.identity.pool,
       originChannelId: input.originChannelId ?? null,
       surface: input.surface,
       coach: input.coach ?? null,

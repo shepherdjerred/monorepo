@@ -7,11 +7,10 @@ import configuration from "#src/configuration.ts";
 import { prisma } from "#src/database/index.ts";
 import {
   accountIds,
-  asDiscordLinked,
   toAccountUser,
   withDiscordIdentity,
 } from "#src/database/identity/account.ts";
-import { assertExploreAccess } from "#src/explore/access.ts";
+import { assertExploreCaller } from "#src/explore/access.ts";
 import { resolveResultEvidence } from "#src/evidence/results.ts";
 import {
   ExploreRunRateLimitedError,
@@ -37,15 +36,14 @@ const logger = createLogger("coach-review-runtime");
 export function coachReviewDependencies(): CoachReviewDependencies {
   return {
     client: prisma,
-    guildIds: async (ownerId) => {
+    caller: async (ownerId) => {
       const user = await prisma.user.findUnique({
         where: { id: ownerId },
         include: withDiscordIdentity,
       });
-      const owner = user === null ? null : asDiscordLinked(toAccountUser(user));
-      if (owner === null) return null;
+      if (user === null) return null;
       try {
-        return await assertExploreAccess(owner);
+        return await assertExploreCaller(toAccountUser(user));
       } catch (error) {
         // Explore closed to this owner is a skip; an upstream outage is not.
         if (error instanceof TRPCError && error.code === "FORBIDDEN") {
@@ -92,13 +90,11 @@ export function coachReviewDependencies(): CoachReviewDependencies {
         },
         matchId,
       ),
-    startRun: async (ownerId, request, guildIds, coach) =>
-      await exploreRunManager.start(
-        { userId: ownerId },
-        request,
-        [...guildIds],
-        { surface: "desktop", coach },
-      ),
+    startRun: async (caller, request, coach) =>
+      await exploreRunManager.start(caller.identity, request, caller.guildIds, {
+        surface: "desktop",
+        coach,
+      }),
     durableOutcome: async (runId, ownerId) =>
       await exploreRunManager.durableOutcome(runId, ownerId),
     isQuotaRefusal: (error) => error instanceof ExploreRunRateLimitedError,

@@ -21,7 +21,18 @@ function guild(index: number, name = `Server ${index.toString()}`) {
   };
 }
 
-function setup(profiles: "available" | "no_shared_guild" | "pending") {
+type Profiles = "available" | "solo" | "outage" | "no_shared_guild" | "pending";
+
+function profileStatus(profiles: Exclude<Profiles, "pending">) {
+  if (profiles === "no_shared_guild") return { state: profiles } as const;
+  return {
+    state: "available",
+    servers: profiles === "outage" ? "unavailable" : "available",
+    guildCount: profiles === "available" ? 1 : 0,
+  } as const;
+}
+
+function setup(profiles: Profiles) {
   const client = createStoryQueryClient([]);
   // A failed query stays failed, rather than asking again as it renders.
   client.setDefaultOptions({
@@ -32,14 +43,13 @@ function setup(profiles: "available" | "no_shared_guild" | "pending") {
     queryClient: client,
   });
   const list = trpc.consumerGuild.list.queryOptions();
+  const manageable = trpc.guild.listManageable.queryOptions();
   if (profiles !== "pending") {
     client.setQueryData(
       trpc.consumerPlayer.status.queryOptions(undefined).queryKey,
-      profiles === "available"
-        ? { state: profiles, guildCount: 1 }
-        : { state: profiles },
+      profileStatus(profiles),
     );
-    client.setQueryData(trpc.guild.listManageable.queryOptions().queryKey, []);
+    client.setQueryData(manageable.queryKey, []);
   }
   return {
     servers: (guilds: ReturnType<typeof guild>[]) => {
@@ -52,6 +62,18 @@ function setup(profiles: "available" | "no_shared_guild" | "pending") {
           queryFn: () => Promise.reject(new Error("Discord is down")),
         }),
       ).rejects.toThrow("Discord is down");
+    },
+    noDiscord: async () => {
+      client.removeQueries({ queryKey: manageable.queryKey });
+      const refusal = Object.assign(new Error("Link Discord first"), {
+        data: { discordLinkRequired: true, httpStatus: 403 },
+      });
+      await expect(
+        client.query({
+          ...manageable,
+          queryFn: () => Promise.reject(refusal),
+        }),
+      ).rejects.toThrow("Link Discord first");
     },
     render: (path = "/") =>
       renderToStaticMarkup(
@@ -101,6 +123,32 @@ describe("the server list", () => {
     expect(html).not.toContain("didn&#x27;t load");
     expect(html).not.toContain("League");
     expect(links(html)).toEqual(["/", "/competitions", "/reports", "/manage"]);
+  });
+
+  const SOLO_LINKS = ["/", "/players", "/champions", "/manage"];
+
+  test("sharing none but let in, only what works without a server", () => {
+    const menu = setup("solo");
+    menu.servers([]);
+    expect(links(menu.render())).toEqual(SOLO_LINKS);
+  });
+
+  test("with no Discord, the same menu and no failed server list", async () => {
+    const menu = setup("solo");
+    menu.servers([]);
+    await menu.noDiscord();
+    const html = menu.render();
+    expect(html).not.toContain("didn&#x27;t load");
+    expect(links(html)).toEqual(SOLO_LINKS);
+  });
+
+  test("while Discord cannot say, nothing is hidden", async () => {
+    const menu = setup("outage");
+    await menu.failServers();
+    const html = menu.render();
+    expect(html).toContain("Servers didn&#x27;t load");
+    expect(links(html)).toContain("/competitions");
+    expect(links(html)).toContain("/reports");
   });
 
   test("with thirty, opens on eight and always keeps the open one", () => {

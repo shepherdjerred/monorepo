@@ -94,7 +94,7 @@ export async function runDurableDiscordExploreTurn(
   const { outcome, result } = awaited;
   if (result !== null) {
     const { quota } = await durableExploreQuotaStatus(
-      input.identity.userId,
+      input.identity,
       Date.now(),
       database,
     );

@@ -1,8 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { needsDiscord } from "#src/lib/query/access-refusal.ts";
+import { STATUS_READ } from "#src/lib/query/retry-read.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
-import { type MyServer, mergeServers } from "#src/lib/server/my-servers.ts";
+import {
+  type MyServer,
+  mergeServers,
+  sharesNoServer,
+} from "#src/lib/server/my-servers.ts";
 import { isServerGone } from "#src/lib/server/server-errors.ts";
 
 export type MyServers = {
@@ -10,8 +16,15 @@ export type MyServers = {
   servers: readonly MyServer[];
   loading: boolean;
   failed: boolean;
+  /** Scout is sure this person shares no server, and lets them in anyway. */
+  none: boolean;
   retry: () => void;
 };
+
+/** Someone with no Discord manages no server, and asking again won't help. */
+function isListFailure(error: unknown): boolean {
+  return error !== null && !needsDiscord(error);
+}
 
 /**
  * The servers this person shares with Scout, and what each one's page may link
@@ -20,7 +33,7 @@ export type MyServers = {
 export function useMyServers(): MyServers {
   const trpc = useTRPC();
   const profiles = useQuery(
-    trpc.consumerPlayer.status.queryOptions(undefined, { retry: 2 }),
+    trpc.consumerPlayer.status.queryOptions(undefined, STATUS_READ),
   );
   // The list refuses someone with no shared server, so it waits for the probe
   // that answers the same question without an error.
@@ -29,7 +42,7 @@ export function useMyServers(): MyServers {
     trpc.consumerGuild.list.queryOptions(undefined, {
       enabled: hasShared,
       staleTime: STALE_TIME_SLOW_LIST,
-      retry: (count, error) => !isServerGone(error) && count < 2,
+      ...STATUS_READ,
     }),
   );
   const manageable = useQuery(
@@ -37,14 +50,10 @@ export function useMyServers(): MyServers {
       staleTime: STALE_TIME_SLOW_LIST,
     }),
   );
-  const halls = useQuery(
-    trpc.hall.status.queryOptions(undefined, { retry: 2 }),
-  );
-  const duels = useQuery(
-    trpc.duel.status.queryOptions(undefined, { retry: 2 }),
-  );
+  const halls = useQuery(trpc.hall.status.queryOptions(undefined, STATUS_READ));
+  const duels = useQuery(trpc.duel.status.queryOptions(undefined, STATUS_READ));
   const dares = useQuery(
-    trpc.dares.status.queryOptions(undefined, { retry: 2 }),
+    trpc.dares.status.queryOptions(undefined, STATUS_READ),
   );
 
   const servers = useMemo(
@@ -73,18 +82,25 @@ export function useMyServers(): MyServers {
     shared.isError && shared.data === undefined && !isServerGone(shared.error)
       ? shared
       : undefined,
-    manageable.isError && manageable.data === undefined
+    manageable.data === undefined && isListFailure(manageable.error)
       ? manageable
       : undefined,
   ].filter((query) => query !== undefined);
 
+  const loading =
+    profiles.isPending ||
+    manageable.isPending ||
+    (hasShared && shared.isPending);
+  const failed = failures.length > 0;
   return {
     servers,
-    loading:
-      profiles.isPending ||
-      manageable.isPending ||
-      (hasShared && shared.isPending),
-    failed: failures.length > 0,
+    loading,
+    failed,
+    none:
+      !loading &&
+      !failed &&
+      servers.length === 0 &&
+      sharesNoServer(profiles.data),
     retry: () => {
       for (const query of failures) void query.refetch();
     },

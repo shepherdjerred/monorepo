@@ -52,6 +52,7 @@ export function playerSummary(
   overrides: Partial<PopulatedSummary> = {},
 ): PopulatedSummary {
   return {
+    playerId: PLAYER_ID,
     alias: "Northstar",
     accountCount: 1,
     accounts: [

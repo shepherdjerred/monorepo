@@ -1,4 +1,4 @@
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { comparePersonIds, DiscordAccountIdSchema } from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -597,7 +597,7 @@ describe("consumerHome.overview: one person, however many rows", () => {
           .flatMap((participant) =>
             participant.scoutAliases.map((alias) => alias.playerId),
           )
-          .toSorted((left, right) => left - right);
+          .toSorted(comparePersonIds);
       }),
     );
     expect(opened).toEqual([[first.id, second.id], [second.id]]);

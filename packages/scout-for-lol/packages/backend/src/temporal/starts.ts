@@ -111,7 +111,7 @@ export async function startScoutExploreHistory(
     input.stage,
     input.puuid,
     input.acquisitionBucket,
-    input.matchType,
+    { matchType: input.matchType, purpose: input.purpose },
   );
   return await startOrReuseWorkflow<
     WorkflowHandle<typeof scoutExploreHistoryWorkflow>

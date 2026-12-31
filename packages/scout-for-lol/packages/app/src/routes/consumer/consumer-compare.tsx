@@ -9,6 +9,12 @@ import {
 } from "#src/components/live/live-shell.tsx";
 import { track } from "#src/lib/analytics.ts";
 import { compareFailure } from "#src/lib/compare/compare-errors.ts";
+import {
+  accessRefusalIn,
+  refusalLead,
+  refusalText,
+} from "#src/lib/query/access-refusal.ts";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { useConsumerCompareParams } from "#src/lib/routes/route-params.ts";
 
@@ -19,11 +25,7 @@ export function ConsumerCompare() {
   const compare = useQuery(
     trpc.consumerPlayer.compare.queryOptions(
       { leftPlayerId, rightPlayerId },
-      {
-        // Asking again cannot turn "not found" into a player.
-        retry: (count, error) =>
-          compareFailure(error) === "unavailable" && count < 3,
-      },
+      { retry: retryRead(3) },
     ),
   );
   const opened = useRef(false);
@@ -47,9 +49,17 @@ export function ConsumerCompare() {
     if (failure === "same_person") {
       return <CompareUnavailable title="Choose two different players" />;
     }
+    const refusal = accessRefusalIn(compare.error);
+    // Only an outage can pass; the other refusals are the answer.
+    if (refusal !== null && refusal !== "servers_unavailable") {
+      return <CompareUnavailable title={refusalText(refusal)} />;
+    }
     return (
       <LiveUnavailable
-        title="This comparison could not be loaded"
+        title={refusalLead(
+          compare.error,
+          "This comparison could not be loaded",
+        )}
         onRetry={() => void compare.refetch()}
       />
     );

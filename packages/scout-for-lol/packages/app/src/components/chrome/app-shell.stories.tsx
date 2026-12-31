@@ -64,13 +64,14 @@ const seedEverythingEnabled: StorySeed = (trpc, queryClient) => {
   });
   queryClient.setQueryData(
     trpc.consumerPlayer.status.queryOptions(undefined).queryKey,
-    { state: "available", guildCount: 1 },
+    { state: "available", servers: "available", guildCount: 1 },
   );
   queryClient.setQueryData(trpc.consumerGuild.list.queryOptions().queryKey, [
     { id: GUILD_ID, name: "Summoner's Lounge", icon: null },
   ]);
   queryClient.setQueryData(trpc.challenge.status.queryOptions().queryKey, {
     enabled: true,
+    servers: "available",
   });
   queryClient.setQueryData(trpc.clash.status.queryOptions().queryKey, {
     state: "available",
@@ -180,6 +181,7 @@ const seedToolsDisabled: StorySeed = (trpc, queryClient) => {
   );
   queryClient.setQueryData(trpc.challenge.status.queryOptions().queryKey, {
     enabled: false,
+    servers: "available",
   });
   queryClient.setQueryData(trpc.clash.status.queryOptions().queryKey, {
     state: "feature_disabled",

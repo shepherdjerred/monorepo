@@ -1,4 +1,4 @@
-import type { PlayerId } from "@scout-for-lol/data";
+import type { PersonRef } from "@scout-for-lol/data";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import type { ReactNode } from "react";
@@ -78,7 +78,7 @@ function splitSection(split: SplitSection): ReactNode {
  * the rest on the right.
  */
 export function ProfileView(props: {
-  playerId: PlayerId;
+  playerId: PersonRef;
   summary: PlayerSummary;
   filters: PlayerProfileFilters;
   onFilters: (filters: PlayerProfileFilters, kind: FilterKind) => void;

@@ -22,6 +22,7 @@ import {
   resolveGuildContext,
 } from "#src/lib/analytics.ts";
 import { cn } from "#src/lib/cn.ts";
+import { retryRead } from "#src/lib/query/retry-read.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
 export type DaresOutletContext = {
@@ -121,7 +122,7 @@ export function DaresWorkspace() {
   const trpc = useTRPC();
   const location = useLocation();
   const statusQuery = useQuery(
-    trpc.dares.status.queryOptions(undefined, { retry: 2 }),
+    trpc.dares.status.queryOptions(undefined, { retry: retryRead(2) }),
   );
   // A server's page links here with itself already chosen.
   const [selectedGuildId, setSelectedGuildId] = useState<string | null>(() =>

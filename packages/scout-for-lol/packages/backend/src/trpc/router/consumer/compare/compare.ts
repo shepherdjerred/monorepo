@@ -1,9 +1,6 @@
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
-import type {
-  DiscordAccountId,
-  DiscordGuildId,
-  LeaguePuuid,
-} from "@scout-for-lol/data";
+import type { LeaguePuuid } from "@scout-for-lol/data";
+import type { ViewerScope } from "#src/lib/viewer/scope.ts";
 import { freshest, ROSTER_FORM_GAMES } from "#src/lib/player-profile/roster.ts";
 import {
   latestRanksByPuuid,
@@ -120,10 +117,9 @@ function soloRank(person: ComparedPerson, ranks: Map<LeaguePuuid, PuuidRanks>) {
  * is an empty list when they never met.
  */
 export async function getConsumerCompare(input: {
-  guildIds: DiscordGuildId[];
+  viewer: ViewerScope;
   leftId: number;
   rightId: number;
-  viewerDiscordId: DiscordAccountId;
 }) {
   const [left, right] = await resolveComparedPeople(input);
   const puuids = [...left.puuids, ...right.puuids];

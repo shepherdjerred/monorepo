@@ -1,4 +1,9 @@
-import { ladderPoints, tierToOrdinal, type Rank } from "@scout-for-lol/data";
+import {
+  ladderPoints,
+  tierToOrdinal,
+  type PersonId,
+  type Rank,
+} from "@scout-for-lol/data";
 import type { FriendRowRank } from "@scout-for-lol/design-system/domain/rows/friend-row";
 import {
   rankCrestTier,
@@ -24,7 +29,7 @@ const APEX_TIERS: ReadonlySet<Rank["tier"]> = new Set([
   "challenger",
 ]);
 
-export function personPath(playerId: number): string {
+export function personPath(playerId: PersonId): string {
   return `/players/${playerId.toString()}`;
 }
 
@@ -32,7 +37,7 @@ export function championPath(championId: number): string {
   return `/champions/${championId.toString()}`;
 }
 
-export function matchPath(playerId: number, matchId: string): string {
+export function matchPath(playerId: PersonId, matchId: string): string {
   return `${personPath(playerId)}/matches/${matchId}`;
 }
 

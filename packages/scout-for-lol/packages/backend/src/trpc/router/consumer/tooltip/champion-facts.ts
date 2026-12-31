@@ -1,4 +1,4 @@
-import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import { getChampionDisplayName, type QueueType } from "@scout-for-lol/data";
 import { fetchChampionIndex } from "#src/reports/duckdb/consumer/pages/champion-index-reads.ts";
 import {
@@ -24,7 +24,7 @@ export const DAY_MS = 86_400_000;
  * One lake statement on one slot; the people are read from PostgreSQL.
  */
 export async function getChampionTooltipFacts(input: {
-  user: DiscordLinkedUser;
+  user: AccountUser;
   championId: number;
   queues: QueueType[] | undefined;
   nowMs: number;

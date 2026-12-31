@@ -151,6 +151,8 @@ describe("confirmation cards in replayed history", () => {
         guildIds: [GUILD],
         ownerId: testScoutUserId(ASKER),
         requesterId: ASKER,
+        pool: "server",
+        ownAccounts: [],
         originChannelId: null,
         surface: "web",
         abortSignal: new AbortController().signal,

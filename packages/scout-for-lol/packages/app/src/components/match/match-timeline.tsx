@@ -1,4 +1,4 @@
-import type { RiotMatchId } from "@scout-for-lol/data";
+import type { RiotMatchId, PersonId } from "@scout-for-lol/data";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
@@ -99,7 +99,7 @@ export function retainedEventFields(event: object): [string, string][] {
 }
 
 type MatchTimelineProps = {
-  source: { kind: "consumer"; playerId: number } | { kind: "explore" };
+  source: { kind: "consumer"; playerId: PersonId } | { kind: "explore" };
   matchId: RiotMatchId;
   coverage: Coverage;
   participantIds: number[];
@@ -114,7 +114,7 @@ export function MatchTimeline(props: MatchTimelineProps) {
 }
 
 function ConsumerMatchTimeline(
-  props: Omit<MatchTimelineProps, "source"> & { playerId: number },
+  props: Omit<MatchTimelineProps, "source"> & { playerId: PersonId },
 ) {
   const trpc = useTRPC();
   const state = useTimelineState();

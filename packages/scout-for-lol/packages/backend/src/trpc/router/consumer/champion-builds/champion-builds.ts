@@ -1,4 +1,9 @@
-import { getChampionDisplayName, type Lane } from "@scout-for-lol/data";
+import {
+  comparePersonIds,
+  getChampionDisplayName,
+  type Lane,
+  type PersonId,
+} from "@scout-for-lol/data";
 import {
   buildGameKey,
   type ChampionBuildInputs,
@@ -41,7 +46,7 @@ export type ChampionSetup = {
 
 /** A friend whose usual first finished item is not the group's. */
 export type FirstItemNote = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
   itemId: number;
   /** Their games that opened with `itemId`, and how many were won. */
@@ -153,7 +158,7 @@ function firstItemNotes(options: {
       (left, right) =>
         right.games - left.games ||
         left.alias.localeCompare(right.alias) ||
-        left.playerId - right.playerId,
+        comparePersonIds(left.playerId, right.playerId),
     )
     .slice(0, MAX_FIRST_ITEM_NOTES);
 }

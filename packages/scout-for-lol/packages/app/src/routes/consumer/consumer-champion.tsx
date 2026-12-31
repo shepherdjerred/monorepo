@@ -127,6 +127,8 @@ export function ConsumerChampion() {
           void navigate(href);
         },
       })}
+      sharesServer={page.data.qualified.availableGuilds.length > 0}
+      serversState={page.data.qualified.servers}
       servers={
         <ServerChips
           servers={page.data.qualified.availableGuilds}

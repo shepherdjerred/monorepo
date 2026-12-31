@@ -2,7 +2,10 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
+import { SELF_PERSON_REF } from "@scout-for-lol/data";
+import { playerPath } from "#src/lib/compare/compare-paths.ts";
+import { refusalLead } from "#src/lib/query/access-refusal.ts";
 import {
   FriendlyPageLoading,
   FriendlyPageUnavailable,
@@ -92,7 +95,10 @@ function ConsumerPlayerProfileContent() {
       <FriendlyPageUnavailable
         id="player-unavailable"
         title="Player unavailable"
-        lead="This player could not be loaded."
+        lead={refusalLead(
+          summary.errors[0].error,
+          "This player could not be loaded.",
+        )}
         onRetry={() => {
           void summaryQuery.refetch();
           void historyQuery.refetch();
@@ -114,6 +120,11 @@ function ConsumerPlayerProfileContent() {
     ranks.status === "loading"
   ) {
     return <FriendlyPageLoading />;
+  }
+  // `me` is for someone no server tracks. Everyone else has a page others can
+  // open too, so the address becomes that one.
+  if (playerId === SELF_PERSON_REF && summary.data.playerId !== playerId) {
+    return <Navigate to={playerPath(summary.data.playerId)} replace />;
   }
   const climb = ranks.status === "done" ? splitClimb(ranks.data) : null;
   return (

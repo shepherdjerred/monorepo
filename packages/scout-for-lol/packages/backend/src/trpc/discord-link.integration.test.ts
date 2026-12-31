@@ -79,15 +79,20 @@ describe("a signed-in account without Discord", () => {
     });
   });
 
-  test.each([
-    "guild.listManageable",
-    `competition.mine?input=${encodeURIComponent('{"state":"active"}')}`,
-    "report.mine?input=%7B%7D",
-  ])("is told to link Discord where Discord is needed: %s", async (path) => {
-    const refusal = ErrorSchema.parse(await query(path));
+  test("is told to link Discord where Discord is needed", async () => {
+    const refusal = ErrorSchema.parse(await query("guild.listManageable"));
     expect(refusal.error.data).toEqual({
       code: "FORBIDDEN",
       discordLinkRequired: true,
+    });
+  });
+
+  test.each([
+    `competition.mine?input=${encodeURIComponent('{"state":"active"}')}`,
+    "report.mine?input=%7B%7D",
+  ])("has an empty list across servers: %s", async (path) => {
+    expect(await query(path)).toMatchObject({
+      result: { data: { items: [], total: 0, partial: false } },
     });
   });
 });

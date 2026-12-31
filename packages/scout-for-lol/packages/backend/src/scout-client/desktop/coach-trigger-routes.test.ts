@@ -29,7 +29,11 @@ vi.mock("#src/database/index.ts", () => ({
 // about what happens after a device is let in, in every environment.
 vi.mock("#src/explore/access.ts", async (importOriginal) => ({
   ...(await importOriginal()),
-  assertExploreAccess: () => Promise.resolve(["111111111111111111"]),
+  assertExploreCaller: (user: { id: string }) =>
+    Promise.resolve({
+      identity: { userId: user.id, pool: "server" },
+      guildIds: ["111111111111111111"],
+    }),
 }));
 vi.mock("#src/configuration/flags.ts", async (importOriginal) => ({
   ...(await importOriginal()),

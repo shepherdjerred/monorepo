@@ -3,7 +3,7 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
-import { testPuuid } from "#src/testing/test-ids.ts";
+import { testPuuid, testScoutUserId } from "#src/testing/test-ids.ts";
 
 const puuid = testPuuid("normal-history-target");
 const resolve = vi.fn(() =>
@@ -32,8 +32,15 @@ vi.doMock("#src/temporal/starts.ts", () => ({
 const { createRiotHistoryExploreTools } =
   await import("./riot-history-tools.ts");
 const tools = createRiotHistoryExploreTools({
-  requesterId: DiscordAccountIdSchema.parse("160509172704739328"),
-  guildIds: [DiscordGuildIdSchema.parse("1337623164146155593")],
+  asker: {
+    ownerId: testScoutUserId(
+      DiscordAccountIdSchema.parse("160509172704739328"),
+    ),
+    requesterId: DiscordAccountIdSchema.parse("160509172704739328"),
+    guildIds: [DiscordGuildIdSchema.parse("1337623164146155593")],
+    pool: "server",
+    ownAccounts: [],
+  },
   track: async (_name, work) => await work(),
 });
 const target = {
@@ -106,4 +113,34 @@ test("a slow import reports pending without inventing completed counts", async (
   });
   expect(output).not.toHaveProperty("ingested");
   expect(output).not.toHaveProperty("found");
+});
+
+test('only someone\'s own account is imported for "my games"', async () => {
+  const solo = (ownPuuid: typeof puuid) =>
+    createRiotHistoryExploreTools({
+      asker: {
+        ownerId: testScoutUserId(
+          DiscordAccountIdSchema.parse("160509172704739328"),
+        ),
+        requesterId: null,
+        guildIds: [],
+        pool: "solo",
+        ownAccounts: [{ puuid: ownPuuid, gameName: "Target", tagLine: "NA1" }],
+      },
+      track: async (_name, work) => await work(),
+    });
+  const input = { target, matchType: "ranked" } as const;
+  await solo(puuid).acquire_match_history.execute?.(input, options);
+  expect(start).toHaveBeenLastCalledWith(
+    {},
+    expect.objectContaining({ purpose: "own_games" }),
+  );
+  await solo(testPuuid("somebody-else")).acquire_match_history.execute?.(
+    input,
+    options,
+  );
+  expect(start).toHaveBeenLastCalledWith(
+    {},
+    expect.not.objectContaining({ purpose: expect.anything() }),
+  );
 });

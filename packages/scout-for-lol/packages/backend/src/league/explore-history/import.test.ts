@@ -38,6 +38,13 @@ const fetchMatch = vi.fn(
     });
   },
 );
+/** What the lake holds: a tracked game, and one only the crawl has. */
+const buildSource = vi.fn(
+  (_files: object, _where: object, options: { population?: unknown }) => ({
+    sql: options.population === undefined ? "tracked" : "all",
+    params: [],
+  }),
+);
 const store = vi.fn(() => Promise.resolve({ stored: true, staged: true }));
 vi.doMock("#src/league/api/api.ts", () => ({
   riotClient: { match: { list } },
@@ -51,9 +58,17 @@ vi.doMock("#src/report-store/live-ingest.ts", () => ({
 vi.doMock("#src/reports/duckdb/instance.ts", () => ({
   withDuckDBConnection: (
     work: (session: {
-      run: () => Promise<typeof knownRows>;
+      run: (sql: string) => Promise<{ match_id: RiotMatchId | undefined }[]>;
     }) => Promise<unknown>,
-  ) => work({ run: () => Promise.resolve(knownRows) }),
+  ) =>
+    work({
+      run: (sql) =>
+        Promise.resolve(
+          sql.includes("(all)")
+            ? [...knownRows, { match_id: ids[1] }]
+            : knownRows,
+        ),
+    }),
 }));
 vi.doMock("#src/reports/duckdb/lake/statement.ts", () => ({
   bindParams: () => [],
@@ -63,7 +78,7 @@ vi.doMock("#src/reports/duckdb/lake.ts", () => ({
     _dir: string,
     work: (files: object) => Promise<unknown>,
   ) => work({}),
-  buildMatchDimensionSource: () => ({ sql: "known matches", params: [] }),
+  buildMatchDimensionSource: buildSource,
   listParam: (values: unknown) => values,
 }));
 const { importExploreRankedHistory } = await import("./import.ts");
@@ -88,8 +103,8 @@ describe("on-demand match acquisition", () => {
       expect(await importExploreRankedHistory(input)).toEqual({
         requested: 100,
         found: 12,
-        alreadyAvailable: 1,
-        ingested: 10,
+        alreadyAvailable: 2,
+        ingested: 9,
         skipped: 1,
       });
       expect(list).toHaveBeenCalledWith(
@@ -98,14 +113,33 @@ describe("on-demand match acquisition", () => {
         { count: 100, type: matchType ?? "ranked" },
         { maxRetries: 0, priority: "interactive" },
       );
-      expect(fetchMatch).toHaveBeenCalledTimes(11);
+      expect(fetchMatch).toHaveBeenCalledTimes(10);
       expect(
         fetchMatch.mock.calls.some(([call]) => call.matchId === ids[0]),
       ).toBe(false);
-      expect(store).toHaveBeenCalledTimes(10);
+      expect(store).toHaveBeenCalledTimes(9);
       expect(peak).toBeLessThanOrEqual(5);
     },
   );
+
+  test("someone's own import brings in a game only the crawl had", async () => {
+    const result = await importExploreRankedHistory({
+      stage: "dev",
+      puuid,
+      region: "AMERICA_NORTH",
+      acquisitionBucket: 123,
+      requestedMatches: 100,
+      purpose: "own_games",
+    });
+    expect(result).toMatchObject({ alreadyAvailable: 1, ingested: 10 });
+    // Stored through the same door as every other import, not read from the crawl.
+    expect(store).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "explore_on_demand" }),
+    );
+    expect(fetchMatch.mock.calls.map(([call]) => call.matchId)).toContain(
+      ids[1],
+    );
+  });
 
   test("rejects oversized imports before reaching Riot", async () => {
     await expect(

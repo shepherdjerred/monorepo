@@ -4,26 +4,24 @@ import {
   LeaguePuuidSchema,
   RankSchema,
   type DiscordGuildId,
-  type PlayerId,
+  type PersonId,
+  type PersonRef,
   type Rank,
 } from "@scout-for-lol/data";
 import { z } from "zod";
 import { Prisma } from "#generated/prisma/client/index.js";
 import { prisma } from "#src/database/index.ts";
-import { getPlayerOrThrow, notFound } from "#src/lib/player-admin/shared.ts";
+import {
+  requirePersonInScope,
+  type ScopedPlayer,
+} from "#src/lib/viewer/people-in-scope.ts";
+import type { ViewerScope } from "#src/lib/viewer/scope.ts";
+import { getPlayerOrThrow } from "#src/lib/player-admin/shared.ts";
 
-export type ProfileAccount = {
-  puuid: LeaguePuuid;
-  region: string;
-  riotGameName: string | null;
-  riotTagLine: string | null;
-  riotIdUpdatedAt: Date | null;
-  lastMatchTime: Date | null;
-  lastCheckedAt: Date | null;
-};
+export type ProfileAccount = ScopedPlayer["accounts"][number];
 
 export type ResolvedPlayerProfile = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
   puuids: string[];
   accounts: ProfileAccount[];
@@ -60,22 +58,16 @@ export async function resolveGuildPuuids(input: {
 }
 
 export async function resolveConsumerPlayerPuuids(input: {
-  playerId: PlayerId;
-  guildIds: DiscordGuildId[];
-}): Promise<ResolvedPlayerProfile & { guildId: DiscordGuildId }> {
-  const player = await prisma.player.findFirst({
-    where: { id: input.playerId, serverId: { in: input.guildIds } },
-    include: { accounts: true },
-  });
-  if (player === null) {
-    throw notFound("Player was not found");
-  }
+  playerId: PersonRef;
+  viewer: ViewerScope;
+}): Promise<ResolvedPlayerProfile & { guildId: DiscordGuildId | null }> {
+  const player = await requirePersonInScope(input.viewer, input.playerId);
   return {
     playerId: player.id,
     alias: player.alias,
     guildId: player.serverId,
     puuids: player.accounts.map((account) => account.puuid),
-    accounts: player.accounts.map((account) => profileAccount(account)),
+    accounts: player.accounts,
   };
 }
 

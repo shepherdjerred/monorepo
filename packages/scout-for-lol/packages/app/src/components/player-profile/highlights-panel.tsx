@@ -1,3 +1,4 @@
+import type { PersonId } from "@scout-for-lol/data";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
 import { Sticker } from "@scout-for-lol/design-system/domain/rows/sticker";
 import { SECTION_HEADING } from "#src/components/friendly-classes.ts";
@@ -6,7 +7,7 @@ import { relativeWhen } from "#src/lib/format/relative-time.ts";
 import type { PlayerSticker } from "#src/lib/player/player-page.ts";
 
 function GameSticker(props: {
-  playerId: number;
+  playerId: PersonId;
   sticker: PlayerSticker;
   nowMs: number;
 }) {
@@ -27,7 +28,7 @@ function GameSticker(props: {
 
 /** What the newest game earned. */
 export function HighlightsPanel(props: {
-  playerId: number;
+  playerId: PersonId;
   stickers: readonly PlayerSticker[];
   nowMs: number;
 }) {

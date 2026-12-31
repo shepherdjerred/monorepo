@@ -12,6 +12,7 @@ import {
 } from "@scout-for-lol/design-system/components/card";
 import { Badge } from "@scout-for-lol/design-system/components/badge";
 import { Input } from "@scout-for-lol/design-system/components/forms/field";
+import { ServersUnavailable } from "#src/components/servers-unavailable.tsx";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 
 export function ChallengeCatalog() {
@@ -23,6 +24,7 @@ export function ChallengeCatalog() {
     ),
   );
   const runs = useQuery(trpc.challenge.runHistory.queryOptions());
+  const status = useQuery(trpc.challenge.status.queryOptions());
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-6 py-8 sm:px-8 sm:py-12">
@@ -41,6 +43,7 @@ export function ChallengeCatalog() {
           </Link>
         </Button>
       </header>
+      <ServersUnavailable servers={status.data?.servers} />
 
       <section className="space-y-3" aria-labelledby="challenge-catalog-title">
         <div className="flex flex-wrap items-end justify-between gap-3">

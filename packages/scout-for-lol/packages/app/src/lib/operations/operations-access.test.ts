@@ -138,6 +138,7 @@ describe("the account menu", () => {
       profilesAvailable: true,
       challengesAvailable: true,
       clashAvailable: true,
+      sharesNoServer: false,
       servers: [],
     }).flatMap((group) => group.items.map((item) => item.to));
     expect(links.filter((to) => to.startsWith("/operations"))).toEqual([]);

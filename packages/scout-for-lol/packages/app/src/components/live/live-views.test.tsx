@@ -318,7 +318,7 @@ describe("a lobby whose tips did not arrive", () => {
 describe("LiveListView", () => {
   test("names who is playing and links each game to its lobby", () => {
     const html = render(
-      <LiveListView games={liveListFixture()} now={LIVE_NOW} />,
+      <LiveListView list={liveListFixture()} now={LIVE_NOW} />,
     );
     const words = text(html);
     expect(words).toContain(
@@ -333,7 +333,7 @@ describe("LiveListView", () => {
   });
 
   test("names each game's region by who is in it when the queue and clock match", () => {
-    const [first, second] = liveListFixture();
+    const [first, second] = liveListFixture().games;
     if (first === undefined || second === undefined) {
       throw new Error("The list fixture needs two games");
     }
@@ -341,7 +341,12 @@ describe("LiveListView", () => {
       first,
       { ...second, queueId: first.queueId, startedAt: first.startedAt },
     ];
-    const html = render(<LiveListView games={alike} now={LIVE_NOW} />);
+    const html = render(
+      <LiveListView
+        list={{ servers: "available", games: alike }}
+        now={LIVE_NOW}
+      />,
+    );
     const names = [...html.matchAll(/<section aria-label="([^"]+)"/g)].map(
       (match) => match[1],
     );
@@ -355,9 +360,27 @@ describe("LiveListView", () => {
   });
 
   test("with nobody in a game it says so and lists nothing", () => {
-    const html = render(<LiveListView games={[]} now={LIVE_NOW} />);
+    const html = render(
+      <LiveListView
+        list={{ servers: "available", games: [] }}
+        now={LIVE_NOW}
+      />,
+    );
     expect(text(html)).toContain("No friends are in a game right now.");
     expect(html).not.toContain("/live/");
+  });
+
+  test("an outage is not worded as nobody being in a game", () => {
+    const words = text(
+      render(
+        <LiveListView
+          list={{ servers: "unavailable", games: [] }}
+          now={LIVE_NOW}
+        />,
+      ),
+    );
+    expect(words).toContain("reach your servers right now.");
+    expect(words).not.toContain("No friends");
   });
 });
 

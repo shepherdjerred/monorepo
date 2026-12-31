@@ -63,8 +63,13 @@ export function ordinal(value: number): string {
 export type PageLines = { lead: string; sub?: string };
 
 /** The hero of the index: the champion the servers play most, and who is best on it. */
-export function championsIndexLines(champion: IndexChampion): PageLines {
-  const lead = `${champion.name} is the favourite in your servers.`;
+export function championsIndexLines(
+  champion: IndexChampion,
+  sharesServer: boolean,
+): PageLines {
+  const lead = sharesServer
+    ? `${champion.name} is the favourite in your servers.`
+    : `${champion.name} is your favourite.`;
   const best = champion.bestFriend;
   if (champion.friendCount > 0 && best?.qualified === true) {
     return {
@@ -151,6 +156,11 @@ function viewerLines(input: ChampionHeroInput, index: number): PageLines {
   const viewer = input.qualified[index];
   if (viewer === undefined) throw new Error("Viewer row is out of range");
   const count = input.qualified.length;
+  if (viewer.guild === null) {
+    return {
+      lead: `You have won ${percent(viewer.winRate)} of ${gamesText(viewer.games)} on ${input.name}.`,
+    };
+  }
   if (count === 1) {
     return {
       lead: `You are the only one in your servers with ${input.qualifyingGames.toString()} games on ${input.name}.`,

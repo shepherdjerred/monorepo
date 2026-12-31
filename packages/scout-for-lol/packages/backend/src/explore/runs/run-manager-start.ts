@@ -36,10 +36,9 @@ import type {
   ActiveRun,
   StartedTurn,
 } from "#src/explore/runs/run-manager-types.ts";
-import {
-  exploreModelPickerEnabled,
-  resolveExploreModel,
-} from "#src/config/dynamic.ts";
+import { resolveExploreModel } from "#src/config/dynamic.ts";
+import { EXPLORE_SOLO_MODEL } from "#src/configuration/explore-spend.ts";
+import { modelPickerEnabledFor } from "#src/explore/spending/status.ts";
 
 type PreparedExploreRun = {
   started: StartedTurn;
@@ -54,7 +53,7 @@ export async function refreshExploreRejectionQuota(
   rejection: ExploreRateLimitRejection,
 ) {
   const { quota } = await durableExploreQuotaStatus(
-    identity.userId,
+    identity,
     Date.now(),
     client,
   );
@@ -72,7 +71,11 @@ async function prepareExploreRun(
   },
   client: ExploreTurnStoreClient,
 ): Promise<PreparedExploreRun> {
-  if (input.request.model !== undefined && !exploreModelPickerEnabled()) {
+  const solo = input.identity.pool === "solo";
+  if (
+    input.request.model !== undefined &&
+    !modelPickerEnabledFor(input.identity)
+  ) {
     throw new ExploreInvalidTurnError("Model selection is not enabled.");
   }
   const started = await resolveTurnTarget({
@@ -85,10 +88,9 @@ async function prepareExploreRun(
   const conversation = await client.exploreConversation.findUniqueOrThrow({
     where: { id: started.conversationId },
   });
-  started.model = resolveExploreModel(
-    input.request.model,
-    conversation.preferredModel,
-  );
+  started.model = solo
+    ? EXPLORE_SOLO_MODEL
+    : resolveExploreModel(input.request.model, conversation.preferredModel);
   if (input.request.model !== undefined) {
     await client.exploreConversation.update({
       where: { id: started.conversationId },
@@ -268,7 +270,7 @@ async function prepareDurableExploreRun(input: {
   const reservation = await input.client.$transaction(async (tx) => {
     const rejection = await durableExploreReservationRejection({
       database: tx,
-      ownerId: input.identity.userId,
+      identity: input.identity,
       conversationId: input.conversationId,
       allowance,
     });
@@ -279,7 +281,7 @@ async function prepareDurableExploreRun(input: {
     await createDurableExploreRunReservation({
       database: tx,
       id: prepared.summary.runId,
-      ownerId: input.identity.userId,
+      identity: input.identity,
       conversationId: prepared.summary.conversationId,
       payload: durableExplorePayload({
         ...input,
@@ -301,7 +303,7 @@ async function prepareDurableExploreRun(input: {
   });
   if (reservation.status === "rejected") {
     const status = await durableExploreQuotaStatus(
-      input.identity.userId,
+      input.identity,
       Date.now(),
       input.client,
     );

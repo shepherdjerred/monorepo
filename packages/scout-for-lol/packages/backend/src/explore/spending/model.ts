@@ -4,6 +4,7 @@ import {
   reserveExploreCall,
   settleExploreCall,
 } from "#src/explore/spending/ledger.ts";
+import type { ExplorePool } from "#src/config/explore-policy-definition.ts";
 import { exploreSpendPolicy } from "#src/config/dynamic.ts";
 import { prisma } from "#src/database/index.ts";
 import {
@@ -36,6 +37,7 @@ export function exploreOpenAiProviderOptions(
 export function exploreSpendMiddleware(input: {
   ownerId: ScoutUserId;
   runId: string;
+  pool: ExplorePool;
   model: string;
   /** Provider reasoning effort; every Explore turn but an in-game one runs high. */
   reasoningEffort?: "low" | "medium" | "high";
@@ -48,7 +50,7 @@ export function exploreSpendMiddleware(input: {
         ...reservationInput,
         inputBound,
         maxOutputTokens: params.maxOutputTokens ?? 32_768,
-        policy: exploreSpendPolicy("server"),
+        policy: exploreSpendPolicy(input.pool),
       });
       const result = await model.doGenerate({
         ...params,
@@ -68,7 +70,7 @@ export function exploreSpendMiddleware(input: {
         ...reservationInput,
         inputBound,
         maxOutputTokens: params.maxOutputTokens ?? 32_768,
-        policy: exploreSpendPolicy("server"),
+        policy: exploreSpendPolicy(input.pool),
       });
       const result = await model.doStream({
         ...params,

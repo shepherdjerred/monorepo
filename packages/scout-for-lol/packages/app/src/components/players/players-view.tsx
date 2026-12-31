@@ -10,6 +10,7 @@ import { HeroSearch } from "#src/components/hero-search.tsx";
 import { ComparePanel } from "#src/components/players/compare-panel.tsx";
 import { PlayersPanel } from "#src/components/players/friends-panel.tsx";
 import { YouPanel } from "#src/components/players/you-panel.tsx";
+import { refusalText } from "#src/lib/query/access-refusal.ts";
 import {
   playersIn,
   rosterHero,
@@ -25,7 +26,16 @@ export type SearchState =
   | { kind: "failed"; onRetry: () => void }
   | { kind: "found"; players: readonly RosterPlayer[] };
 
-function SearchResults(props: { state: SearchState; nowMs: number }) {
+/** An empty list, unless Scout could not look in their servers. */
+function emptyText(servers: Roster["servers"], empty: string): string {
+  return servers === "unavailable" ? refusalText("servers_unavailable") : empty;
+}
+
+function SearchResults(props: {
+  state: SearchState;
+  servers: Roster["servers"];
+  nowMs: number;
+}) {
   const { state } = props;
   if (state.kind === "failed") {
     return (
@@ -52,7 +62,11 @@ function SearchResults(props: { state: SearchState; nowMs: number }) {
       title="Results"
       players={state.kind === "found" ? state.players : []}
       nowMs={props.nowMs}
-      empty={state.kind === "loading" ? "Searching…" : "No players found"}
+      empty={
+        state.kind === "loading"
+          ? "Searching…"
+          : emptyText(props.servers, "No players found")
+      }
       everyone
     />
   );
@@ -77,7 +91,7 @@ export function PlayersView(props: {
           level={1}
           id="players-empty"
           title="Players"
-          lead="No players yet"
+          lead={emptyText(roster.servers, "No players yet")}
         />
       </FriendlyPage>
     );
@@ -118,7 +132,7 @@ export function PlayersView(props: {
             title="Your friends"
             players={friends}
             nowMs={props.nowMs}
-            empty="No friends yet"
+            empty={emptyText(roster.servers, "No friends yet")}
             controls={
               <ServerChips
                 servers={roster.guilds.map((guild) => ({
@@ -131,7 +145,11 @@ export function PlayersView(props: {
             }
           />
         ) : (
-          <SearchResults state={props.search} nowMs={props.nowMs} />
+          <SearchResults
+            state={props.search}
+            servers={roster.servers}
+            nowMs={props.nowMs}
+          />
         )}
         {you === undefined ? null : (
           <div className="grid gap-7">

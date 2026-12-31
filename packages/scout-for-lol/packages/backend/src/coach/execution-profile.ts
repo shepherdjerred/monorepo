@@ -73,7 +73,7 @@ export type CoachRunSettings = {
   readonly maxOutputTokens: number;
   /**
    * Which allowance admits the turn: an in-game turn has its own
-   * (`IN_GAME_COACH_QUOTA_RULES` in `temporal/durable-quota.ts`), so Explore's
+   * (`IN_GAME_COACH_QUOTA_RULES` in `explore/spending/in-game-quota.ts`), so Explore's
    * per-hour question limit cannot cut a player off mid-game.
    */
   readonly quota: "explore" | "in_game";

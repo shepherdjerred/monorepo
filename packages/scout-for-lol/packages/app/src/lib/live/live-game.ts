@@ -11,9 +11,9 @@ import { getBrowserChampionName } from "@scout-for-lol/data/browser-assets";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
 
 export type LiveGameData = RouterOutputs["consumerLive"]["game"];
-export type LiveListData = RouterOutputs["consumerLive"]["list"];
+export type LiveListData = RouterOutputs["consumerLive"]["games"];
 export type LiveParticipant = LiveGameData["participants"][number];
-export type LiveSummary = LiveListData[number];
+export type LiveSummary = LiveListData["games"][number];
 
 /** How often a page refreshes while the game it shows is still being played. */
 export const LIVE_REFRESH_MS = 45_000;

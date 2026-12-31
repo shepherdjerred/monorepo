@@ -1,12 +1,15 @@
 import { tool } from "ai";
 import { z } from "zod";
 import { DiscordGuildIdSchema, type DiscordGuildId } from "@scout-for-lol/data";
+import type { ExplorePool } from "#src/config/explore-policy-definition.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   GLOBAL_SCOPE,
+  ownAccountsScope,
   serversScope,
   type LakeQueryScope,
 } from "#src/reports/duckdb/scope.ts";
+import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import { serverNames } from "#src/explore/tools/hall-tools.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
 import { ALL_POPULATION } from "#src/reports/duckdb/lake/all-population.ts";
@@ -41,7 +44,25 @@ export const QueryServersSchema = z
     "null for most questions: the query then reads every ingested match. Set it only for 'our', 'the server's' or 'my group's' players and for player_groups: a list of server ids from list_my_servers, or \"all_my_servers\" for every server the user is in (never for every match — use null for that). With servers the query reads only those servers' tracked players, labelled by their Scout names.",
   );
 
-export type QueryServers = z.infer<typeof QueryServersSchema>;
+/** The same question for someone who shares no server: everyone, or them. */
+export const QueryOwnAccountsSchema = z
+  .literal("my_accounts")
+  .nullable()
+  .describe(
+    'null for most questions: the query then reads every ingested match. Set "my_accounts" only for questions about the user\'s own games: the query then reads only their linked Riot accounts, as one person labelled by Riot ID.',
+  );
+
+export type QueryServers =
+  | z.infer<typeof QueryServersSchema>
+  | z.infer<typeof QueryOwnAccountsSchema>;
+
+/**
+ * What `servers` may be in this turn. People who share a server keep exactly
+ * the choices they have; "my_accounts" exists only for people who share none.
+ */
+export function queryServersSchema(pool: ExplorePool): z.ZodType<QueryServers> {
+  return pool === "solo" ? QueryOwnAccountsSchema : QueryServersSchema;
+}
 
 export type TurnScope =
   | {
@@ -64,17 +85,31 @@ export type TurnScope =
  */
 export function resolveTurnScope(
   servers: QueryServers,
-  turnGuildIds: readonly string[],
+  asker: Pick<ExploreAgentParams, "guildIds" | "pool" | "ownAccounts">,
 ): TurnScope {
-  const turn = turnGuildIds.map((guildId) =>
-    DiscordGuildIdSchema.parse(guildId),
-  );
+  const turn = asker.guildIds;
   if (servers === null) {
     return {
       ok: true,
       scope: GLOBAL_SCOPE,
-      guildIds: turn,
+      guildIds: [...turn],
       population: ALL_POPULATION,
+    };
+  }
+  if (servers === "my_accounts") {
+    if (asker.pool !== "solo" || asker.ownAccounts.length === 0) {
+      return {
+        ok: false,
+        message:
+          "The user has linked no Riot account, so Scout does not know which games are theirs. Tell them they can link one on their settings page.",
+      };
+    }
+    return {
+      ok: true,
+      scope: ownAccountsScope(asker.ownAccounts),
+      guildIds: [],
+      // Never the crawl: it is published as not describing a person.
+      population: "tracked",
     };
   }
   const chosen = servers === "all_my_servers" ? turn : servers;

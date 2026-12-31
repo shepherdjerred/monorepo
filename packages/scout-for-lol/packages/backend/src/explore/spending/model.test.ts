@@ -80,6 +80,7 @@ describe("withExploreSpend", () => {
       });
       const model = withExploreSpend(provider, {
         ownerId: testScoutUserId(testAccountId("9001")),
+        pool: "server",
         runId: "3d8f1a62-7b4c-4e29-9a05-c61e2f7b8d43",
         model: "gpt-6-luna",
         reasoningEffort,

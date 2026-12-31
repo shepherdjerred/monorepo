@@ -7,8 +7,6 @@ import type {
   ScoutChampionMasteryRefreshInput,
   ScoutIngestionReconciliationInput,
   ScoutInitialHistoryInput,
-  ScoutExploreHistoryInput,
-  ScoutExploreHistoryResult,
   ScoutExploreTimelineInput,
   ScoutExploreTimelineResult,
   ScoutInteractiveRunInput,
@@ -31,6 +29,10 @@ import type {
   ScoutCoachReviewStartResult,
   ScoutDuelSeriesRefreshResult,
 } from "./contracts.ts";
+import type {
+  ScoutExploreHistoryInput,
+  ScoutExploreHistoryResult,
+} from "./explore-history.ts";
 import type {
   ScoutGameRef,
   ScoutDurableCommit,

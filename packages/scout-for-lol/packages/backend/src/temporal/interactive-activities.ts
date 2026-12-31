@@ -20,7 +20,7 @@ import {
 } from "#src/explore/runs/run-manager.ts";
 import { persistPartialAnswer } from "#src/explore/partial-answer.ts";
 import { ExploreNotFoundError } from "#src/explore/store.ts";
-import { ExploreDurablePayloadSchema } from "#src/explore/runs/durable-payload.ts";
+import { durableExploreRun } from "#src/explore/runs/durable-payload.ts";
 import {
   createReportAiProgressBuffer,
   type ReportAiProgressBuffer,
@@ -56,9 +56,7 @@ async function salvageAmbiguousExploreRun(input: {
   database: ExtendedPrismaClient;
   run: ScoutInteractiveRun;
 }): Promise<InteractiveOutcome> {
-  const parsedPayload = ExploreDurablePayloadSchema.parse(
-    JSON.parse(input.run.payload),
-  );
+  const parsedPayload = durableExploreRun(input.run);
   const trace = z
     .array(ExploreTraceEntrySchema)
     .parse(input.run.trace === null ? [] : JSON.parse(input.run.trace));
@@ -251,7 +249,7 @@ export async function executeRecoveredExplore(
   database: ExtendedPrismaClient,
   suppliedManager?: ExploreRunManager,
 ): Promise<ExploreRunOutcome> {
-  const payload = ExploreDurablePayloadSchema.parse(JSON.parse(run.payload));
+  const payload = durableExploreRun(run);
   const manager =
     suppliedManager ??
     (database === prisma
@@ -260,7 +258,7 @@ export async function executeRecoveredExplore(
   try {
     await manager.rehydrateTemporalRun({
       summary: ExploreActiveRunSchema.parse(payload.summary),
-      identity: { userId: run.ownerId },
+      identity: payload.identity,
       guildIds: payload.guildIds,
       started: payload.started,
       surface: payload.surface,

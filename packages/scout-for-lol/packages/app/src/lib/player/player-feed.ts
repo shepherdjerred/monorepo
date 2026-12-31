@@ -1,7 +1,7 @@
 import {
   QueueTypeSchema,
   queueTypeToDisplayString,
-  type PlayerId,
+  type PersonRef,
   type Rank,
   type RiotMatchId,
 } from "@scout-for-lol/data";
@@ -23,7 +23,7 @@ export const FEED_PREVIEW = 6;
 
 /** What `matchHistory` reads behind the games a cursor has already passed. */
 export function olderGamesInput(
-  playerId: PlayerId,
+  playerId: PersonRef,
   filters: PlayerProfileFilters,
   cursor: HistoryCursor,
 ) {

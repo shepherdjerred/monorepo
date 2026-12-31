@@ -20,6 +20,11 @@ export type NavigationAvailability = {
   profilesAvailable: boolean;
   challengesAvailable: boolean;
   clashAvailable: boolean;
+  /**
+   * Known to share no server. Hides Competitions and Reports, which all belong
+   * to a server today; they come back with personal ones (AI-2803).
+   */
+  sharesNoServer: boolean;
 };
 
 /** Where "Add a server" goes: Discord's install flow, and every server you manage. */
@@ -44,8 +49,12 @@ export function navigationGroups(
         ...(input.profilesAvailable
           ? [{ label: "Friends", to: "/players" }]
           : []),
-        { label: "Competitions", to: "/competitions" },
-        { label: "Reports", to: "/reports" },
+        ...(input.sharesNoServer
+          ? []
+          : [
+              { label: "Competitions", to: "/competitions" },
+              { label: "Reports", to: "/reports" },
+            ]),
         ...(input.challengesAvailable
           ? [{ label: "Challenges", to: "/challenges" }]
           : []),

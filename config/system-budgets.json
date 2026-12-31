@@ -704,16 +704,16 @@
     "packages/scout-for-lol/packages/backend": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 213631,
-        "modules": 1285,
-        "transitivePairs": 135542,
-        "edgesPerModule": 3.85,
-        "exports": 5344,
+        "sourceLines": 215241,
+        "modules": 1304,
+        "transitivePairs": 139065,
+        "edgesPerModule": 3.89,
+        "exports": 5418,
         "entryPoints": 3,
         "versionedIds": 16,
         "workspaceDeps": 17
       },
-      "reason": "1. Requirement: players without a rank must be named in standings, or a climb that starts after the January 2027 reset posts an empty table (AI-2853). 2. Existing modules: the Discord update (competition.ts) and the final post (lifecycle.ts) each cut and formatted their own list, inside code that does nothing reusable, so standings-lines.ts holds the one rule for who is named, who is counted and what fits. final-leaderboard-message.ts is code moved out of lifecycle.ts, which was near its size limit. climb-ranks.ts also learns to tell last season's rank from this one's while Riot is late. 3. Deleted in exchange: playersWithoutRecordedRank and its query, the two separate top-ten lists, and stillOnOldLadder."
+      "reason": "1. Requirement: someone who shares no server with Scout must be able to use it and see only their own things (AI-2799). 2. Existing modules: consumer/access.ts answers which servers a person shares and is still what resolve-viewer.ts asks, but it has no answer for someone with none, so lib/viewer and consumer/viewer hold the one viewer scope that every consumer, challenge, coach and Explore read now takes. The Explore ledger and quota are reused with a second pool. New modules are also the typed access refusals and the dev-login people. 3. Deleted in exchange: consumer/player-access.ts and the separate assert functions behind those routers."
     },
     "packages/scout-for-lol/packages/data": {
       "mode": "growing",

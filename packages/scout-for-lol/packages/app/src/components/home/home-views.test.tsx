@@ -105,6 +105,14 @@ describe("HomeView", () => {
     );
   });
 
+  test("an outage says nothing about the friends' week", () => {
+    const words = text(
+      home({ servers: "unavailable", guilds: [], feed: [], challenge: null }),
+    );
+    expect(words).toContain("reach your servers right now.");
+    expect(words).not.toContain("Nothing from your friends");
+  });
+
   test("explains nothing about itself", () => {
     const words = text(home());
     for (const filler of [

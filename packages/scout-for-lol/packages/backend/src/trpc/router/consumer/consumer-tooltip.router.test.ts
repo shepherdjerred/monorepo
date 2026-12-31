@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { DiscordAccountIdSchema, PlayerIdSchema } from "@scout-for-lol/data";
+import {
+  comparePersonIds,
+  DiscordAccountIdSchema,
+  PlayerIdSchema,
+} from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   createChampionPageTestEnv,
@@ -521,7 +525,7 @@ describe("consumerTooltip.facts: who a player is", () => {
     expect(
       rosterRiver[0]?.memberships
         .map((membership) => membership.playerId)
-        .toSorted((left, right) => left - right),
+        .toSorted(comparePersonIds),
     ).toEqual([river.id, riverElsewhere.id]);
 
     // The champion hover counts River once: River and Tidal, three Ahri games.

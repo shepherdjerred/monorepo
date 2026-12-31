@@ -45,8 +45,9 @@ primitives in `./span-helpers` rather than by a per-provider wrapper.
 ## Subject attribution
 
 `./subject` carries the vocabulary for _who_ a call was made on behalf of:
-`LlmSubject` is a `{ kind, id }` pair over `discord_user`, `guild`,
-`tracked_player`, and `system`. Not every workload has a requester — match
+`LlmSubject` is a `{ kind, id }` pair over `discord_user`,
+`scout_user` (a Scout account with no Discord), `guild`, `tracked_player`, and
+`system`. Not every workload has a requester — match
 reports are generated for a tracked player and scheduled summaries can cover a
 whole guild — so the kind travels with the id rather than every caller pretending to
 have a user.

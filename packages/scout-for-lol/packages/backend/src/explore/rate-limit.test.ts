@@ -21,7 +21,7 @@ beforeEach(() => {
 
 /** Reserve, charge, and release — what a turn that actually ran does. */
 function completeTurn(id: ScoutUserId, at: number): void {
-  const ticket = tryStartExploreTurn({ userId: id }, at);
+  const ticket = tryStartExploreTurn({ userId: id, pool: "server" }, at);
   if (!ticket.allowed) {
     throw new Error(`expected an allowed turn: ${ticket.reason}`);
   }
@@ -30,9 +30,10 @@ function completeTurn(id: ScoutUserId, at: number): void {
 }
 
 function minuteSnapshot(id: ScoutUserId, at: number): ExploreQuotaSnapshot {
-  const snapshot = getExploreQuotaStatus({ userId: id }, at).quota.find(
-    (entry) => entry.scope === "user" && entry.window === "minute",
-  );
+  const snapshot = getExploreQuotaStatus(
+    { userId: id, pool: "server" },
+    at,
+  ).quota.find((entry) => entry.scope === "user" && entry.window === "minute");
   if (snapshot === undefined) {
     throw new Error("expected a per-minute user quota snapshot");
   }
@@ -60,25 +61,32 @@ function exhaustMinute(id: ScoutUserId, at: number): void {
 
 describe("explore rate limit", () => {
   test("one user has one active turn across every conversation", () => {
-    const first = tryStartExploreTurn({ userId }, now);
+    const first = tryStartExploreTurn({ userId, pool: "server" }, now);
     if (!first.allowed) {
       throw new Error("expected the first turn to be allowed");
     }
 
-    const second = tryStartExploreTurn({ userId }, now);
+    const second = tryStartExploreTurn({ userId, pool: "server" }, now);
     expect(second.allowed).toBe(false);
-    expect(getExploreQuotaStatus({ userId }, now).activeRun).toBe(true);
+    expect(
+      getExploreQuotaStatus({ userId, pool: "server" }, now).activeRun,
+    ).toBe(true);
 
     first.finish();
-    expect(getExploreQuotaStatus({ userId }, now).activeRun).toBe(false);
-    const next = tryStartExploreTurn({ userId }, now);
+    expect(
+      getExploreQuotaStatus({ userId, pool: "server" }, now).activeRun,
+    ).toBe(false);
+    const next = tryStartExploreTurn({ userId, pool: "server" }, now);
     expect(next.allowed).toBe(true);
     if (next.allowed) next.finish();
   });
 
   test("conversation claims serialize turns across adapters", async () => {
-    const first = tryStartExploreTurn({ userId }, now);
-    const second = tryStartExploreTurn({ userId: otherUserId }, now);
+    const first = tryStartExploreTurn({ userId, pool: "server" }, now);
+    const second = tryStartExploreTurn(
+      { userId: otherUserId, pool: "server" },
+      now,
+    );
     if (!first.allowed || !second.allowed) {
       throw new Error("expected both turn slots to be allowed");
     }
@@ -95,13 +103,19 @@ describe("explore rate limit", () => {
   test("the sixth concurrent turn is rejected by the global cap", () => {
     const tickets = Array.from({ length: 5 }, (_, index) =>
       tryStartExploreTurn(
-        { userId: testScoutUserId(testAccountId((index + 10).toString())) },
+        {
+          userId: testScoutUserId(testAccountId((index + 10).toString())),
+          pool: "server",
+        },
         now,
       ),
     );
     expect(tickets.every((ticket) => ticket.allowed)).toBe(true);
 
-    const rejected = tryStartExploreTurn({ userId: otherUserId }, now);
+    const rejected = tryStartExploreTurn(
+      { userId: otherUserId, pool: "server" },
+      now,
+    );
     expect(rejected.allowed).toBe(false);
     if (rejected.allowed) {
       throw new Error("expected the global-cap rejection");
@@ -116,7 +130,7 @@ describe("explore rate limit", () => {
   test("the per-minute allowance is enforced and then resets", () => {
     exhaustMinute(userId, now);
 
-    const limited = tryStartExploreTurn({ userId }, now);
+    const limited = tryStartExploreTurn({ userId, pool: "server" }, now);
     expect(limited.allowed).toBe(false);
     if (limited.allowed) {
       throw new Error("expected a rejection");
@@ -128,20 +142,28 @@ describe("explore rate limit", () => {
 
     // A fixed window starts at its first request, so it clears a minute later.
     const afterWindow = now + MINUTE_MS + 1;
-    const allowed = tryStartExploreTurn({ userId }, afterWindow);
+    const allowed = tryStartExploreTurn(
+      { userId, pool: "server" },
+      afterWindow,
+    );
     expect(allowed.allowed).toBe(true);
   });
 
   test("quotas are charged per user, not shared between people", () => {
     exhaustMinute(userId, now);
-    expect(tryStartExploreTurn({ userId }, now).allowed).toBe(false);
+    expect(tryStartExploreTurn({ userId, pool: "server" }, now).allowed).toBe(
+      false,
+    );
 
-    const other = tryStartExploreTurn({ userId: otherUserId }, now);
+    const other = tryStartExploreTurn(
+      { userId: otherUserId, pool: "server" },
+      now,
+    );
     expect(other.allowed).toBe(true);
   });
 
   test("finish is idempotent so a double release cannot free a slot twice", () => {
-    const ticket = tryStartExploreTurn({ userId }, now);
+    const ticket = tryStartExploreTurn({ userId, pool: "server" }, now);
     if (!ticket.allowed) {
       throw new Error("expected an allowed turn");
     }
@@ -150,8 +172,12 @@ describe("explore rate limit", () => {
 
     // Still only one slot was ever taken: a fresh turn is allowed, and the
     // user has no run in flight.
-    expect(getExploreQuotaStatus({ userId }, now).activeRun).toBe(false);
-    expect(tryStartExploreTurn({ userId }, now).allowed).toBe(true);
+    expect(
+      getExploreQuotaStatus({ userId, pool: "server" }, now).activeRun,
+    ).toBe(false);
+    expect(tryStartExploreTurn({ userId, pool: "server" }, now).allowed).toBe(
+      true,
+    );
   });
 
   /**
@@ -163,7 +189,7 @@ describe("explore rate limit", () => {
   test("a reserved turn that never commits costs no quota", () => {
     const before = minuteRemaining(userId, now);
 
-    const ticket = tryStartExploreTurn({ userId }, now);
+    const ticket = tryStartExploreTurn({ userId, pool: "server" }, now);
     if (!ticket.allowed) {
       throw new Error("expected an allowed turn");
     }
@@ -171,7 +197,9 @@ describe("explore rate limit", () => {
     ticket.finish();
 
     expect(minuteRemaining(userId, now)).toBe(before);
-    expect(getExploreQuotaStatus({ userId }, now).activeRun).toBe(false);
+    expect(
+      getExploreQuotaStatus({ userId, pool: "server" }, now).activeRun,
+    ).toBe(false);
   });
 
   test("concurrent reservations cannot over-admit the final quota slot", () => {
@@ -179,17 +207,17 @@ describe("explore rate limit", () => {
       completeTurn(userId, now);
     }
 
-    const finalSlot = tryStartExploreTurn({ userId }, now);
+    const finalSlot = tryStartExploreTurn({ userId, pool: "server" }, now);
     if (!finalSlot.allowed) {
       throw new Error("expected the final quota slot to be reserved");
     }
-    const overLimit = tryStartExploreTurn({ userId }, now);
+    const overLimit = tryStartExploreTurn({ userId, pool: "server" }, now);
     expect(overLimit.allowed).toBe(false);
     expect(minuteRemaining(userId, now)).toBe(0);
 
     finalSlot.finish();
     expect(minuteRemaining(userId, now)).toBe(1);
-    const retry = tryStartExploreTurn({ userId }, now);
+    const retry = tryStartExploreTurn({ userId, pool: "server" }, now);
     expect(retry.allowed).toBe(true);
     if (retry.allowed) retry.finish();
   });
@@ -199,7 +227,7 @@ describe("explore rate limit", () => {
     // would read as "unlimited free turns" rather than as a bug.
     const before = minuteRemaining(userId, now);
 
-    const ticket = tryStartExploreTurn({ userId }, now);
+    const ticket = tryStartExploreTurn({ userId, pool: "server" }, now);
     if (!ticket.allowed) {
       throw new Error("expected an allowed turn");
     }
@@ -212,7 +240,7 @@ describe("explore rate limit", () => {
   test("commit is idempotent so a turn cannot be charged twice", () => {
     const before = minuteRemaining(userId, now);
 
-    const ticket = tryStartExploreTurn({ userId }, now);
+    const ticket = tryStartExploreTurn({ userId, pool: "server" }, now);
     if (!ticket.allowed) {
       throw new Error("expected an allowed turn");
     }
@@ -225,7 +253,7 @@ describe("explore rate limit", () => {
 
   test("a rejected turn reports the quota it hit", () => {
     exhaustMinute(userId, now);
-    const limited = tryStartExploreTurn({ userId }, now);
+    const limited = tryStartExploreTurn({ userId, pool: "server" }, now);
     if (limited.allowed) {
       throw new Error("expected a rejection");
     }

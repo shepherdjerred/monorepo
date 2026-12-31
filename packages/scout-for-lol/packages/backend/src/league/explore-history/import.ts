@@ -32,16 +32,19 @@ const KnownMatchRowSchema = z.object({ match_id: RiotMatchIdSchema });
 
 async function fetchKnownMatchIds(
   matchIds: RiotMatchId[],
+  purpose: ScoutExploreHistoryInput["purpose"],
 ): Promise<Set<string>> {
   if (matchIds.length === 0) return new Set();
   return await withLakeQueryRetry(resolveLakeDir(), async (files) => {
     // A crawled game already answers a global question, so it is not fetched
     // from Riot again. It stays crawl-only: the import does not copy it into
-    // the tracked lake, and retention drops it with its crawl day.
+    // the tracked lake, and retention drops it with its crawl day. "My games"
+    // never reads the crawl, so for someone's own import only a tracked game
+    // is there already, and the rest are fetched like any other.
     const source = buildMatchDimensionSource(
       files,
       { sql: "match_id IN (SELECT unnest(?))", params: [listParam(matchIds)] },
-      { population: ALL_POPULATION },
+      purpose === "own_games" ? {} : { population: ALL_POPULATION },
     );
     if (source === undefined) return new Set();
     return await withDuckDBConnection(async (session) => {
@@ -89,7 +92,7 @@ export async function importExploreRankedHistory(
 ): Promise<ScoutExploreHistoryResult> {
   const input = ScoutExploreHistoryInputSchema.parse(rawInput);
   const matchIds = await fetchMatchIds(input);
-  const knownMatchIds = await fetchKnownMatchIds(matchIds);
+  const knownMatchIds = await fetchKnownMatchIds(matchIds, input.purpose);
   const missingMatchIds = matchIds.filter(
     (matchId) => !knownMatchIds.has(matchId),
   );

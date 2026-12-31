@@ -2,6 +2,7 @@ import { requireCliValue } from "#scripts/migration-core.ts";
 import { parseDevOrigin } from "./dev-origin.ts";
 
 type DevLoginOptions = {
+  readonly persona: string | undefined;
   readonly discordId: string | undefined;
   readonly username: string | undefined;
   readonly returnTo: string;
@@ -27,6 +28,7 @@ function parseReturnTo(value: string): string {
 export function parseDevLoginArgs(args: readonly string[]): ParseResult {
   let discordId: string | undefined;
   let username: string | undefined;
+  let persona: string | undefined;
   let returnTo = DEFAULT_RETURN_TO;
 
   for (let index = 0; index < args.length; index += 1) {
@@ -36,6 +38,11 @@ export function parseDevLoginArgs(args: readonly string[]): ParseResult {
     }
     if (argument === "--discord-id") {
       discordId = requireCliValue(args, index, argument);
+      index += 1;
+      continue;
+    }
+    if (argument === "--persona") {
+      persona = requireCliValue(args, index, argument);
       index += 1;
       continue;
     }
@@ -55,6 +62,7 @@ export function parseDevLoginArgs(args: readonly string[]): ParseResult {
   return {
     kind: "options",
     options: {
+      persona,
       discordId,
       username,
       returnTo,
@@ -72,6 +80,9 @@ export function parseDevLoginArgs(args: readonly string[]): ParseResult {
 
 export function buildDevLoginUrl(options: DevLoginOptions): string {
   const url = new URL("/api/dev/login", options.webOrigin);
+  if (options.persona !== undefined) {
+    url.searchParams.set("persona", options.persona);
+  }
   if (options.discordId !== undefined) {
     url.searchParams.set("discordId", options.discordId);
   }
@@ -87,6 +98,8 @@ function printHelp(): void {
 
 Options:
   --discord-id <snowflake>  Sign in as a chosen Discord user
+  --persona <name>          Sign in as someone who shares no server:
+                            riot-linked, nothing-linked or no-discord
   --username <name>         Set the local user's display name when provided
   --return-to <path>        Local app path after sign-in (default: /app/)
   --help                    Show this help

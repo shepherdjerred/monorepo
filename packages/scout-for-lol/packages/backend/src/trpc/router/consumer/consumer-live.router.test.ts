@@ -154,9 +154,9 @@ afterEach(() => {
 
 describe("consumerLive scope", () => {
   test("forbidden when the rollout is off, with no shared server, or signed out", async () => {
-    await expect(trpc.authedCaller().consumerLive.list()).rejects.toMatchObject(
-      { code: "FORBIDDEN" },
-    );
+    await expect(
+      trpc.authedCaller().consumerLive.games(),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(
       trpc.authedCaller().consumerLive.game({ riotMatchId: LIVE_MATCH_ID }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -168,11 +168,11 @@ describe("consumerLive scope", () => {
         asAdmin: false,
       },
     ]);
-    await expect(trpc.authedCaller().consumerLive.list()).rejects.toMatchObject(
-      { code: "FORBIDDEN" },
-    );
+    await expect(
+      trpc.authedCaller().consumerLive.games(),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-    await expect(trpc.anonCaller().consumerLive.list()).rejects.toMatchObject({
+    await expect(trpc.anonCaller().consumerLive.games()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });
   });
@@ -181,9 +181,9 @@ describe("consumerLive scope", () => {
     profileFeature.enable(guildId);
     external.scopeUnavailable = true;
 
-    await expect(trpc.authedCaller().consumerLive.list()).rejects.toMatchObject(
-      { code: "SERVICE_UNAVAILABLE" },
-    );
+    await expect(
+      trpc.authedCaller().consumerLive.games(),
+    ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
     await expect(
       trpc.authedCaller().consumerLive.game({ riotMatchId: LIVE_MATCH_ID }),
     ).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
@@ -192,12 +192,12 @@ describe("consumerLive scope", () => {
   test("a server outside the viewer's scope is not found", async () => {
     profileFeature.enable(guildId);
     await expect(
-      trpc.authedCaller().consumerLive.list({ guildId: otherGuildId }),
+      trpc.authedCaller().consumerLive.games({ guildId: otherGuildId }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 
-describe("consumerLive.list", () => {
+describe("consumerLive.games", () => {
   test("lists only live games with a friend in the viewer's servers", async () => {
     profileFeature.enable(guildId, otherGuildId);
     const friend = await seedPlayer("RiverQuartz", guildId, seatPuuid(2));
@@ -210,7 +210,7 @@ describe("consumerLive.list", () => {
       testPrisma,
     );
 
-    const games = await trpc.authedCaller().consumerLive.list();
+    const { games } = await trpc.authedCaller().consumerLive.games();
     expect(games).toHaveLength(1);
     expect(games[0]).toMatchObject({
       riotMatchId: LIVE_MATCH_ID,
@@ -224,10 +224,18 @@ describe("consumerLive.list", () => {
       { guildId, asAdmin: false },
       { guildId: otherGuildId, asAdmin: false },
     ]);
-    expect(await trpc.authedCaller().consumerLive.list()).toHaveLength(2);
+    const both = await trpc.authedCaller().consumerLive.games();
+    expect(both.games).toHaveLength(2);
+    const other = await trpc
+      .authedCaller()
+      .consumerLive.games({ guildId: otherGuildId });
+    expect(other.games).toHaveLength(1);
+
+    // Tabs opened before `games` existed still read a bare list.
+    expect(await trpc.authedCaller().consumerLive.list()).toEqual(both.games);
     expect(
       await trpc.authedCaller().consumerLive.list({ guildId: otherGuildId }),
-    ).toHaveLength(1);
+    ).toEqual(other.games);
   });
 
   test("a game whose match has been recorded is no longer live", async () => {
@@ -238,7 +246,10 @@ describe("consumerLive.list", () => {
       data: { riotMatchId: LIVE_MATCH_ID, puuid: seatPuuid(2) },
     });
 
-    expect(await trpc.authedCaller().consumerLive.list()).toEqual([]);
+    expect(await trpc.authedCaller().consumerLive.games()).toEqual({
+      servers: "available",
+      games: [],
+    });
   });
 });
 
@@ -326,7 +337,7 @@ describe("a page view", () => {
     await seedLobby();
     const network = vi.spyOn(globalThis, "fetch");
 
-    await trpc.authedCaller().consumerLive.list();
+    await trpc.authedCaller().consumerLive.games();
     await trpc.authedCaller().consumerLive.game({ riotMatchId: LIVE_MATCH_ID });
 
     expect(external.riotCalls).toEqual([]);

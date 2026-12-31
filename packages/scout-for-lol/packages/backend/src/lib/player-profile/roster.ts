@@ -1,13 +1,16 @@
 import {
-  DiscordGuildIdSchema,
+  comparePersonIds,
   rankToLeaguePoints,
-  type DiscordAccountId,
   type DiscordGuildId,
   type LeaguePuuid,
   type Rank,
 } from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
-import { prisma } from "#src/database/index.ts";
+import {
+  loadPeopleInScope,
+  type ScopedPlayer,
+} from "#src/lib/viewer/people-in-scope.ts";
+import { viewerGuilds, type ViewerScope } from "#src/lib/viewer/scope.ts";
 import type { PlayerStreak } from "#src/lib/player-profile/behavior.ts";
 import { groupPeople } from "#src/lib/player-profile/people.ts";
 import {
@@ -32,11 +35,7 @@ export const ROSTER_FORM_GAMES = 20;
 const DAY_MS = 86_400_000;
 export const ROSTER_ACTIVITY_DAYS = 7;
 
-export type RosterPlayerRow = {
-  id: number;
-  alias: string;
-  serverId: DiscordGuildId;
-  discordId: DiscordAccountId | null;
+export type RosterPlayerRow = Omit<ScopedPlayer, "accounts"> & {
   accounts: { puuid: LeaguePuuid }[];
 };
 
@@ -102,7 +101,6 @@ function soloPoints(rank: Rank | null): number {
 export function buildRoster(input: {
   players: RosterPlayerRow[];
   guilds: RosterGuild[];
-  viewerDiscordId: DiscordAccountId;
   games: RosterGameRow[];
   ranks: Map<LeaguePuuid, PuuidRanks>;
   live: readonly LivePrematchGame[];
@@ -113,7 +111,9 @@ export function buildRoster(input: {
   const sinceMs = input.nowMs - ROSTER_ACTIVITY_DAYS * DAY_MS;
 
   const people = groupPeople(input.players).map((members) => {
-    const sorted = members.toSorted((left, right) => left.id - right.id);
+    const sorted = members.toSorted((left, right) =>
+      comparePersonIds(left.id, right.id),
+    );
     const primary = sorted[0];
     if (primary === undefined) throw new Error("A roster person has no player");
     const puuids = new Set(
@@ -136,21 +136,18 @@ export function buildRoster(input: {
     return {
       playerId: primary.id,
       alias: primary.alias,
-      isYou: members.some(
-        (member) => member.discordId === input.viewerDiscordId,
-      ),
+      isYou: members.some((member) => member.isViewer),
       accountCount: puuids.size,
       memberships: sorted
-        .map((member) => {
-          const guild = guildById.get(
-            DiscordGuildIdSchema.parse(member.serverId),
-          );
+        .flatMap((member) => {
+          if (member.serverId === null) return [];
+          const guild = guildById.get(member.serverId);
           if (guild === undefined) {
             throw new Error(
               "A roster player resolved outside the viewer's servers",
             );
           }
-          return { playerId: member.id, guild };
+          return [{ playerId: member.id, guild }];
         })
         .toSorted(
           (left, right) =>
@@ -210,36 +207,24 @@ export function buildRoster(input: {
         (right.latestGame?.gameCreationMs ?? 0) -
           (left.latestGame?.gameCreationMs ?? 0) ||
         left.alias.toLowerCase().localeCompare(right.alias.toLowerCase()) ||
-        left.playerId - right.playerId,
+        comparePersonIds(left.playerId, right.playerId),
     ),
   };
 }
 
 /**
  * Everyone the viewer can see across their servers, on one lake slot: rank,
- * latest game, live status and the last seven days of games. The viewer's
- * `guilds` come from `assertConsumerPlayerScope`; nothing outside them is read.
+ * latest game, live status and the last seven days of games. Nobody outside the
+ * viewer's scope is read.
  */
-export async function getConsumerRoster(input: {
-  guilds: { id: string; name: string }[];
-  viewerDiscordId: DiscordAccountId;
-}) {
-  const guilds = input.guilds.map((guild) => ({
-    id: DiscordGuildIdSchema.parse(guild.id),
+export async function getConsumerRoster(viewer: ViewerScope) {
+  const guilds = viewerGuilds(viewer).map((guild) => ({
+    id: guild.id,
     name: guild.name,
   }));
   const now = new Date();
   const [players, captures] = await Promise.all([
-    prisma.player.findMany({
-      where: { serverId: { in: guilds.map((guild) => guild.id) } },
-      select: {
-        id: true,
-        alias: true,
-        serverId: true,
-        discordId: true,
-        accounts: { select: { puuid: true } },
-      },
-    }),
+    loadPeopleInScope(viewer),
     listLivePrematchCaptures(now),
   ]);
   const puuids = [
@@ -267,7 +252,6 @@ export async function getConsumerRoster(input: {
   return buildRoster({
     players,
     guilds,
-    viewerDiscordId: input.viewerDiscordId,
     games: lake.games,
     ranks,
     live: live.filter((game) =>

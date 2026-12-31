@@ -1,7 +1,10 @@
 import { consumeDareConfirmationIntent } from "#src/dares/lifecycle/dare-intent-consume.ts";
 import { tryEnsureDareCallout } from "#src/dares/presentation/dare-callout.ts";
 import { prisma } from "#src/database/index.ts";
-import { isExploreConfigured } from "#src/explore/access.ts";
+import {
+  assertExploreCaller,
+  assertExploreViewer,
+} from "#src/explore/access.ts";
 import { sharedToolPayload } from "#src/explore/inspection/tool-payloads.ts";
 import { ExploreConversationBusyError } from "#src/explore/rate-limit.ts";
 import { exploreRunManager } from "#src/explore/runs/run-manager.ts";
@@ -9,7 +12,6 @@ import {
   classifyExploreStartError,
   type ExploreStartRefusal,
 } from "#src/explore/runs/start-refusal.ts";
-import { exploreStatusFor } from "#src/explore/spending/status.ts";
 import {
   listExploreConversations,
   loadExploreTranscript,
@@ -19,8 +21,10 @@ import {
   setExploreLeaf,
   shareExploreConversation,
 } from "#src/explore/store.ts";
+import { viewerGuildIds } from "#src/lib/viewer/scope.ts";
 import { scoutExploreSharesTotal } from "#src/metrics/explore.ts";
 import { resolvePlayerIdentities } from "#src/reports/identity.ts";
+import { exploreStatusProcedure } from "#src/trpc/router/explore/explore-status-procedure.ts";
 import { exploreAttachmentProcedures } from "#src/trpc/router/explore/explore-attachment-procedures.ts";
 import { exploreCreationProcedures } from "#src/trpc/router/explore/explore-creation-procedures.ts";
 import {
@@ -35,6 +39,8 @@ import {
   publicProcedure,
   router,
   discordMutationProcedure,
+  webMutationProcedure,
+  webProcedure,
 } from "#src/trpc/trpc.ts";
 import {
   ConfirmationIntentKindSchema,
@@ -51,7 +57,6 @@ import {
   exploreOriginForPreDesktopReader,
   withoutUnknownEffort,
 } from "@scout-for-lol/data";
-import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -70,7 +75,7 @@ const conversationInput = z
   .object({ conversationId: ExploreConversationIdSchema })
   .strict();
 
-const exploreProcedure = discordProcedure;
+const exploreProcedure = webProcedure;
 
 /** How `explore.start` answers each refusal; Scout Desktop maps the same set. */
 const START_REFUSAL_CODES = {
@@ -84,7 +89,7 @@ const START_REFUSAL_CODES = {
 /**
  * The status of one confirmation intent the caller owns.
  */
-const intentStatusProcedure = exploreProcedure
+const intentStatusProcedure = discordProcedure
   .input(z.strictObject({ intentId: z.uuid() }))
   .query(async ({ ctx, input }) => {
     const { discordId, guildIds } = await requireExploreUserAndGuilds(ctx.user);
@@ -129,7 +134,7 @@ export const exploreRouter = router({
       const shared = input.shareToken !== null;
       if (input.shareToken === null) {
         if (ctx.user === null) throw new TRPCError({ code: "UNAUTHORIZED" });
-        const userId = await requireExploreUser(requireDiscordUser(ctx.user));
+        const userId = await requireExploreUser(ctx.user);
         const owned = await prisma.exploreConversation.findFirst({
           where: { id: input.conversationId, userId },
         });
@@ -171,11 +176,11 @@ export const exploreRouter = router({
   /**
    * Players the composer's `@` picker may offer.
    *
-   * Scoped exactly like starting a turn — `requireExploreUserAndGuilds` —
-   * because it answers the same question a `player('…')` alias does, and a
-   * looser scope here would let someone enumerate aliases from servers they
-   * are not in. `consumerPlayer.search` is deliberately not reused: it scopes
-   * through `assertConsumerPlayerScope`, a different authorization rule.
+   * Scoped exactly like starting a turn, because it answers the same question
+   * a `player('…')` alias does, and a looser scope here would let someone
+   * enumerate aliases from servers they are not in. `consumerPlayer.search` is
+   * deliberately not reused: it needs player pages switched on, and Explore
+   * does not.
    *
    * This reads the DuckDB lake, not Postgres, so it is heavier than a typical
    * typeahead. The client debounces and this caps the result set; neither is
@@ -184,7 +189,7 @@ export const exploreRouter = router({
   searchPlayers: exploreProcedure
     .input(ExploreMentionSearchSchema)
     .query(async ({ ctx, input }) => {
-      const { guildIds } = await requireExploreUserAndGuilds(ctx.user);
+      const guildIds = viewerGuildIds(await assertExploreViewer(ctx.user));
       const identities = await resolvePlayerIdentities({
         query: input.query,
         guildIds,
@@ -206,26 +211,7 @@ export const exploreRouter = router({
       );
     }),
 
-  status: exploreProcedure.query(async ({ ctx }) => {
-    if (!isExploreConfigured()) {
-      return { enabled: false, quota: [] };
-    }
-    try {
-      const { userId } = await requireExploreUserAndGuilds(ctx.user);
-      const status = await exploreStatusFor(userId);
-      return {
-        enabled: true,
-        modelPickerEnabled: status.modelPickerEnabled,
-        spending: status.spending,
-        quota: status.quota,
-      };
-    } catch (error) {
-      if (error instanceof TRPCError && error.code === "FORBIDDEN") {
-        return { enabled: false, quota: [] };
-      }
-      throw error;
-    }
-  }),
+  status: exploreStatusProcedure,
 
   list: exploreProcedure.query(async ({ ctx }) => {
     const userId = await requireExploreUser(ctx.user);
@@ -282,12 +268,16 @@ export const exploreRouter = router({
       });
     }),
 
-  start: discordMutationProcedure
+  start: webMutationProcedure
     .input(ExploreTurnRequestSchema)
     .mutation(async ({ ctx, input }) => {
-      const { userId, guildIds } = await requireExploreUserAndGuilds(ctx.user);
+      const caller = await assertExploreCaller(ctx.user);
       try {
-        return await exploreRunManager.start({ userId }, input, guildIds);
+        return await exploreRunManager.start(
+          caller.identity,
+          input,
+          caller.guildIds,
+        );
       } catch (error) {
         const refusal = classifyExploreStartError(error);
         if (refusal === null) throw error;
@@ -298,7 +288,7 @@ export const exploreRouter = router({
       }
     }),
 
-  stop: discordMutationProcedure
+  stop: webMutationProcedure
     .input(z.object({ runId: ExploreRunIdSchema }).strict())
     .mutation(async ({ ctx, input }) => {
       const userId = await requireExploreUser(ctx.user);

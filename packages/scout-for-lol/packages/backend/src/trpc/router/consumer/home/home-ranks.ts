@@ -1,4 +1,10 @@
-import { wasPromoted, type LeaguePuuid, type Rank } from "@scout-for-lol/data";
+import {
+  comparePersonIds,
+  wasPromoted,
+  type LeaguePuuid,
+  type PersonId,
+  type Rank,
+} from "@scout-for-lol/data";
 import { loadLpChanges } from "#src/league/model/lp-changes.ts";
 import { parseSnapshot } from "#src/trpc/router/consumer/match-lp-delta.ts";
 import type { HomePerson } from "#src/trpc/router/consumer/home/home-people.ts";
@@ -45,7 +51,7 @@ export async function readRankMoves(input: {
 }
 
 export type HomeClimber = {
-  playerId: number;
+  playerId: PersonId;
   alias: string;
   isYou: boolean;
   /** Solo/Duo LP gained over the week; only positive totals are listed. */
@@ -66,7 +72,7 @@ export function buildClimbers(
   for (const person of people) {
     for (const puuid of person.puuids) owner.set(puuid, person);
   }
-  const totals = new Map<number, number>();
+  const totals = new Map<PersonId, number>();
   for (const move of moves) {
     const person = owner.get(move.puuid);
     if (
@@ -99,7 +105,7 @@ export function buildClimbers(
       (left, right) =>
         right.lpDelta - left.lpDelta ||
         left.alias.toLowerCase().localeCompare(right.alias.toLowerCase()) ||
-        left.playerId - right.playerId,
+        comparePersonIds(left.playerId, right.playerId),
     )
     .slice(0, HOME_CLIMBERS);
 }
