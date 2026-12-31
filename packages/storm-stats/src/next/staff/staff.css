@@ -35,9 +35,16 @@
   padding-inline-start: 24px;
 }
 
+/* A hyphen is a place to break a line, and an address must not break there. */
 .staffCode {
-  overflow-wrap: break-word;
+  white-space: nowrap;
   font-family: ui-monospace, monospace;
+}
+
+/* Wide enough that a date and time take two lines at most. */
+.staffSeen {
+  display: inline-block;
+  min-inline-size: 9em;
 }
 
 @media (max-width: 600px) {
