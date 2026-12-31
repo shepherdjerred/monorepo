@@ -12,10 +12,17 @@ import com.shepherdjerred.thestorm.stats.adapter.paper.WorldActivityCounts;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
+import com.shepherdjerred.thestorm.stats.app.details.DetailStream;
+import com.shepherdjerred.thestorm.stats.app.details.MiningAndShopDetails;
+import com.shepherdjerred.thestorm.stats.app.details.SeasonalDetails;
+import com.shepherdjerred.thestorm.stats.app.details.SkillDetails;
+import com.shepherdjerred.thestorm.stats.app.details.TownDetails;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /** Owns the journal exports, gameplay counts and action subscription for one module lifetime. */
 final class StatsExports implements AutoCloseable {
@@ -27,6 +34,7 @@ final class StatsExports implements AutoCloseable {
   private final Runnable unsubscribe;
   private final GameCounterExport counters;
   private final Runnable worldActivity;
+  private final DetailsExport details;
   private volatile boolean stopped;
   private volatile boolean insightsSupported;
 
@@ -48,6 +56,17 @@ final class StatsExports implements AutoCloseable {
     unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
     counters = new GameCounterExport(context, service, ids);
     worldActivity = WorldActivityCounts.start(context);
+    details = new DetailsExport(context, service, detailStreams());
+  }
+
+  private static List<DetailStream<?>> detailStreams() {
+    return Stream.of(
+            new TownDetails().streams(),
+            new SkillDetails().streams(),
+            new MiningAndShopDetails().streams(),
+            new SeasonalDetails().streams())
+        .<DetailStream<?>>flatMap(List::stream)
+        .toList();
   }
 
   // Confirm receiver support once so transient failures do not disable local queueing.
@@ -150,5 +169,6 @@ final class StatsExports implements AutoCloseable {
     staffTask.cancel();
     worldActivity.run();
     counters.close();
+    details.close();
   }
 }

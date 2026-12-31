@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-// Additive column migrations for databases created before a column existed. Each one is guarded,
+// Column migrations for databases created before a column existed or changed. Each one is guarded,
 // so running them on a current database is a no-op.
 
 function columnNamesFor(db: Database, table: string): Set<string> {
@@ -84,4 +84,24 @@ function migrateV3Columns(db: Database): void {
   if (!healthCols.has("animal_cap")) {
     db.run("ALTER TABLE server_health_samples ADD COLUMN animal_cap INTEGER;");
   }
+}
+
+/**
+ * The plugin leaves a plot's biome unset until the owner picks one, so
+ * `creative_plots.biome` must accept NULL. SQLite cannot relax NOT NULL in
+ * place; rebuild the table and keep its rows.
+ */
+export function setAsideCreativePlotsWithRequiredBiome(db: Database): boolean {
+  const biome = db
+    .query<{ name: string; notnull: number }, []>(
+      "PRAGMA table_info(creative_plots)",
+    )
+    .all()
+    .find((column) => column.name === "biome");
+  if (biome === undefined || biome.notnull === 0) {
+    return false;
+  }
+  db.run("DROP INDEX IF EXISTS idx_creative_plots_owner;");
+  db.run("ALTER TABLE creative_plots RENAME TO creative_plots_biome_notnull;");
+  return true;
 }

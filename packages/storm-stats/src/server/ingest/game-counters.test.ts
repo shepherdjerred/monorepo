@@ -146,7 +146,7 @@ test("refuses duplicate rows and a bucket that is not a whole hour", () => {
   }
 });
 
-test("announces the capability the game waits for", async () => {
+test("announces the capabilities the game waits for", async () => {
   const store = StormStatsStore.open(":memory:");
   const ingestToken = "storm-stats-test-game-counters";
   try {
@@ -159,7 +159,10 @@ test("announces the capability the game waits for", async () => {
     const response = await app.request("/api/v1/ingest/capabilities", {
       headers: { authorization: `Bearer ${ingestToken}` },
     });
-    expect(await response.json()).toMatchObject({ gameCounters: true });
+    expect(await response.json()).toMatchObject({
+      details: true,
+      gameCounters: true,
+    });
   } finally {
     store.close();
   }

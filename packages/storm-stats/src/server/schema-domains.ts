@@ -15,7 +15,7 @@ import {
   SeasonalUpcomingEventSnapshotSchema,
   type SeasonalActiveEventSnapshot,
   type SeasonalUpcomingEventSnapshot,
-} from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
+} from "@shepherdjerred/storm-stats/shared/ingest/seasonal-schemas.ts";
 
 const SignedIntRecordSchema = z.record(z.string(), z.number().int());
 const WorldHealthArraySchema = z.array(WorldHealthSnapshotSchema);

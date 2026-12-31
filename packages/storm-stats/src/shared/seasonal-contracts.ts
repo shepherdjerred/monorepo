@@ -5,7 +5,7 @@ import {
   SeasonalActivitySnapshotSchema,
   SeasonalStandingSnapshotSchema,
   SeasonalUpcomingEventSnapshotSchema,
-} from "./ingest-seasonal-schemas.ts";
+} from "./ingest/seasonal-schemas.ts";
 
 export const SeasonalStandingViewSchema = z.strictObject({
   ...SeasonalStandingSnapshotSchema.shape,

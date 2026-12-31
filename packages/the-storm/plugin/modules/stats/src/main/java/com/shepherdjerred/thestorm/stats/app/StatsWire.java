@@ -39,7 +39,7 @@ public final class StatsWire {
   }
 
   public sealed interface ExtensionEvent extends IngestEvent
-      permits InsightsWire.Event, ConnectionWire.Event, GameCounterWire.Event {}
+      permits InsightsWire.Event, ConnectionWire.Event, GameCounterWire.Event, DetailsWire.Event {}
 
   public record StaffEvidenceEvent(
       String type,

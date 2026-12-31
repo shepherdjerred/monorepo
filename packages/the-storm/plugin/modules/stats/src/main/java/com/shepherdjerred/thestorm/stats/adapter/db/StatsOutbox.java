@@ -5,6 +5,7 @@ import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STAT
 import static com.shepherdjerred.thestorm.stats.adapter.db.generated.Tables.STATS_PLAYER;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
+import com.shepherdjerred.thestorm.stats.app.DetailsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsStore.PendingEvent;
 import com.shepherdjerred.thestorm.stats.app.StatsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsWrite;
@@ -83,7 +84,9 @@ final class StatsOutbox {
                       // Retain those events until the receiving service acknowledges them.
                       .where(
                           DSL.condition(
-                              "json_extract({0}, '$.type') NOT IN ('insights_snapshot', 'game_counters', 'staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset', 'staff_standing', 'staff_standing_reset')",
+                              "json_extract({0}, '$.type') NOT IN ('insights_snapshot', 'game_counters', 'staff_evidence', 'staff_moderation', 'staff_safety_reset', 'staff_mining', 'staff_evidence_chunk', 'staff_moderation_chunk', 'staff_moderation_reset', 'staff_mining_reset', 'staff_standing', 'staff_standing_reset') AND json_extract({0}, '$.type') NOT IN ('"
+                                  + String.join("', '", DetailsWire.TYPES)
+                                  + "')",
                               STATS_OUTBOX.EVENT_JSON))
                       .orderBy(STATS_OUTBOX.SEQ.asc())
                       .limit(excess)))

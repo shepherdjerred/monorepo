@@ -1,5 +1,5 @@
 import type { StargateNetworkSnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
-import type { SeasonalSnapshot } from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
+import type { SeasonalSnapshot } from "@shepherdjerred/storm-stats/shared/ingest/seasonal-schemas.ts";
 
 export const DEMO_STARGATE_NETWORKS: readonly StargateNetworkSnapshot[] = [
   {
