@@ -11,7 +11,7 @@ export type RenovateDryRunMode = "extract" | "lookup";
 const USAGE =
   "Usage: bun run renovate-dry-run [extract|lookup] [--report-path <path>] [--isolated-checkout]";
 // renovate: datasource=npm depName=renovate
-const RENOVATE_CLI_VERSION = "45.6.3";
+const RENOVATE_CLI_VERSION = "45.6.4";
 
 const PLACEHOLDER_TOKENS = new Set([
   "unused",
