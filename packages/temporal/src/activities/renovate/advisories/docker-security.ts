@@ -16,7 +16,6 @@ const CATALOG_FILE_PATH = "packages/version-catalog/src/catalog.json";
 const DEFAULT_TRIVY_CACHE_DIR = "/woodpecker/trivy-db";
 const DEFAULT_TRIVY_DB_METADATA = `${DEFAULT_TRIVY_CACHE_DIR}/db/metadata.json`;
 const DEFAULT_CONCURRENCY = 2;
-const DEFAULT_MAX_IMAGES = 30;
 const DEFAULT_PER_IMAGE_TIMEOUT_MS = 90_000;
 const TRIVY_SCHEMA_VERSION = 2;
 const SHA256_PATTERN = /^sha256:[a-f0-9]{64}$/u;
@@ -312,7 +311,7 @@ export async function scanDockerImageAdvisories(
     readonly runTrivy?: TrivyCommandRunner;
     readonly signal?: AbortSignal;
     readonly concurrency?: number;
-    readonly maxImages?: number;
+    readonly deadlineMs?: number;
     readonly perImageTimeoutMs?: number;
   } = {},
 ): Promise<{
@@ -322,14 +321,8 @@ export async function scanDockerImageAdvisories(
   const pairs = collectCatalogDockerPairs(targets);
   if (pairs.length === 0) return { impacts: new Map(), warnings: [] };
 
-  const maxImages = options.maxImages ?? DEFAULT_MAX_IMAGES;
-  const boundedPairs = pairs.slice(0, maxImages);
-  const warnings: string[] =
-    pairs.length > maxImages
-      ? [
-          `Trivy Docker image CVE scan capped at ${String(maxImages)} of ${String(pairs.length)} catalog targets.`,
-        ]
-      : [];
+  const warnings: string[] = [];
+  let skipped = 0;
 
   const metadataPath = options.trivyDbMetadataPath ?? DEFAULT_TRIVY_DB_METADATA;
   const warmDb = await Bun.file(metadataPath).exists();
@@ -337,9 +330,7 @@ export async function scanDockerImageAdvisories(
     ? path.dirname(path.dirname(metadataPath))
     : path.join(options.tempDir ?? tmpdir(), "trivy-cache");
   const uniqueRefs = [
-    ...new Set(
-      boundedPairs.flatMap((pair) => [pair.currentRef, pair.targetRef]),
-    ),
+    ...new Set(pairs.flatMap((pair) => [pair.currentRef, pair.targetRef])),
   ];
 
   const scanState = { scannerUnavailable: false };
@@ -354,12 +345,20 @@ export async function scanDockerImageAdvisories(
     options.concurrency ?? DEFAULT_CONCURRENCY,
     async (imageRef) => {
       if (scanState.scannerUnavailable) return;
+      options.signal?.throwIfAborted();
+      const remaining = (options.deadlineMs ?? Infinity) - Date.now();
+      if (remaining <= 0) {
+        skipped += 1;
+        return;
+      }
       const outcome = await scanSingleImageRef({
         imageRef,
         cacheDir,
         skipDbUpdate: warmDb,
-        perImageTimeoutMs:
+        perImageTimeoutMs: Math.min(
+          remaining,
           options.perImageTimeoutMs ?? DEFAULT_PER_IMAGE_TIMEOUT_MS,
+        ),
         runTrivy: options.runTrivy ?? defaultRunTrivy,
         ...(options.signal === undefined ? {} : { signal: options.signal }),
       });
@@ -383,14 +382,19 @@ export async function scanDockerImageAdvisories(
     };
   }
 
+  if (skipped > 0) {
+    warnings.push(
+      `Trivy reached its ranking deadline before scanning ${String(skipped)} of ${String(uniqueRefs.length)} unique image references.`,
+    );
+  }
   const failed = failures.timeout + failures.command + failures.report;
   if (failed > 0) {
     warnings.push(
-      `Trivy image CVE scan failed for ${String(failed)} of ${String(uniqueRefs.length)} image references (${String(failures.timeout)} timed out, ${String(failures.command)} command failures, ${String(failures.report)} invalid reports).`,
+      `Trivy image CVE scan failed for ${String(failed)} of ${String(uniqueRefs.length - skipped)} image references (${String(failures.timeout)} timed out, ${String(failures.command)} command failures, ${String(failures.report)} invalid reports).`,
     );
   }
   return {
-    impacts: buildDockerAdvisoryImpacts(boundedPairs, scanned),
+    impacts: buildDockerAdvisoryImpacts(pairs, scanned),
     warnings,
   };
 }

@@ -334,6 +334,63 @@ function trivyReportJson(
   });
 }
 
+describe("Trivy catalog coverage", () => {
+  test("checks a fix in the last of 45 pairs and scans each reference once", async () => {
+    const targets = Array.from({ length: 45 }, (_, index) =>
+      makeDockerTarget({
+        depName: "library/nginx",
+        currentValue: "1.0.0",
+        newVersion: `1.1.${String(index)}`,
+      }),
+    );
+    const last = targets.at(-1);
+    if (last === undefined) throw new Error("Expected a last target");
+    const vulnerable = trivyReportJson([
+      {
+        VulnerabilityID: "CVE-2026-55555",
+        PkgName: "openssl",
+        InstalledVersion: "3.0.0",
+        Severity: "HIGH",
+      },
+    ]);
+    const fixed = dockerImageRef(last.target, "target");
+    let calls = 0;
+    const result = await scanDockerImageAdvisories(targets, {
+      runTrivy: async (args) => {
+        calls += 1;
+        return {
+          exitCode: 0,
+          stdout: args.at(-1) === fixed ? trivyReportJson([]) : vulnerable,
+        };
+      },
+    });
+    expect(calls).toBe(46);
+    expect(result.warnings).toEqual([]);
+    expect(result.impacts.get(last)?.fixed).toEqual(["CVE-2026-55555"]);
+  });
+
+  test("reports unscanned references after the ranking deadline", async () => {
+    const target = makeDockerTarget({
+      depName: "library/nginx",
+      currentValue: "1.0.0",
+      newVersion: "1.1.0",
+    });
+    let calls = 0;
+    const result = await scanDockerImageAdvisories([target, target], {
+      deadlineMs: Date.now() - 1,
+      runTrivy: async () => {
+        calls += 1;
+        return { exitCode: 0, stdout: trivyReportJson([]) };
+      },
+    });
+    expect(calls).toBe(0);
+    expect(result.impacts.size).toBe(0);
+    expect(result.warnings).toEqual([
+      "Trivy reached its ranking deadline before scanning 2 of 2 unique image references.",
+    ]);
+  });
+});
+
 describe("Trivy Docker image transitive CVE diffing", () => {
   test("raises urgency, attaches trivy securityAdvisory and fast-tracks when target image fixes a transitive CVE", async () => {
     const target = makeDockerTarget({

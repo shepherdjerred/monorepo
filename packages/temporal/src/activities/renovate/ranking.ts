@@ -288,6 +288,8 @@ async function collectRenovateRanking(input: {
     await Promise.all([
       collectRenovateAdvisories({
         targets: inventory.targets,
+        // Leave five minutes of the 55-minute Activity for ranking and storage.
+        imageScanDeadlineMs: scannedAt.getTime() + 50 * 60_000,
         githubToken: token,
         tempDir: temp,
         ...(signal === undefined ? {} : { signal }),
