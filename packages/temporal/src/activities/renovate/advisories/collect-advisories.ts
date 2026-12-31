@@ -65,6 +65,7 @@ export function mergeAdvisoryImpacts(
 
 export async function collectRenovateAdvisories(input: {
   readonly targets: readonly LookupTarget[];
+  readonly imageScanDeadlineMs: number;
   readonly githubToken?: string;
   readonly tempDir?: string;
   readonly signal?: AbortSignal;
@@ -80,6 +81,7 @@ export async function collectRenovateAdvisories(input: {
       ...signalOpt,
     }),
     scanDockerImageAdvisories(input.targets, {
+      deadlineMs: input.imageScanDeadlineMs,
       ...(input.tempDir === undefined ? {} : { tempDir: input.tempDir }),
       ...signalOpt,
     }),
