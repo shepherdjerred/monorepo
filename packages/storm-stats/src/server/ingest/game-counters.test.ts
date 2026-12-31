@@ -162,6 +162,7 @@ test("announces the capabilities the game waits for", async () => {
     expect(await response.json()).toMatchObject({
       arenaRunDetails: true,
       details: true,
+      townClaimLimits: true,
       gameCounters: true,
       sharedPlay: true,
       townVisits: true,

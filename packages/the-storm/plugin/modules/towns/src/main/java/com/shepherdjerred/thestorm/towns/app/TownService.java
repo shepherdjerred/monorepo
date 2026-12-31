@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 
 /**
  * Founding and deleting towns, and their land: claims, flags and claim trust. Each use case
@@ -431,6 +433,17 @@ public final class TownService {
   public int maxClaims(Town town) {
     if (town.historicalCustody()) return 0;
     return claiming.limits().maxClaims(withLiveLevel(town));
+  }
+
+  /** {@link #maxClaims} for every town, read on {@code mainThread}. */
+  public TownClaimLimits claimLimits(Executor mainThread) {
+    return () ->
+        CompletableFuture.supplyAsync(
+            () ->
+                state.towns().stream()
+                    .filter(town -> !town.historicalCustody())
+                    .collect(Collectors.toUnmodifiableMap(Town::id, this::maxClaims)),
+            mainThread);
   }
 
   private Result<ClaimAttempt, List<ClaimProblem>> attempt(UUID player, ChunkPos chunk) {

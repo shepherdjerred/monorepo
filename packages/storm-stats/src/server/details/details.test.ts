@@ -204,6 +204,66 @@ describe("towns", () => {
     }
   });
 
+  test("a town keeps its claim limit, and has none while the game sends none", () => {
+    send([sample("town_details")]);
+    const limits = "SELECT name, claim_limit FROM town_details ORDER BY name";
+    expect(rows(limits)).toEqual([
+      { name: "Bob's Camp", claim_limit: 9 },
+      { name: "Exampleton", claim_limit: 48 },
+    ]);
+
+    send([
+      sample("town_details", {
+        occurredAt: "2026-12-09T13:00:00.000Z",
+        towns: [
+          {
+            townId: TOWN,
+            name: "Exampleton",
+            kind: "town",
+            members: [],
+            land: [],
+          },
+        ],
+        nations: [],
+      }),
+    ]);
+    expect(rows(limits)).toEqual([{ name: "Exampleton", claim_limit: null }]);
+  });
+
+  test("a limit of zero is stored, so one town can't hold back the rest", () => {
+    send([
+      sample("town_details", {
+        towns: [
+          {
+            townId: TOWN,
+            name: "Exampleton",
+            kind: "town",
+            claimLimit: 0,
+            members: [],
+            land: [],
+          },
+        ],
+        nations: [],
+      }),
+    ]);
+    expect(rows("SELECT claim_limit FROM town_details")).toEqual([
+      { claim_limit: 0 },
+    ]);
+  });
+
+  test("a database from before claim limits gains the column", () => {
+    const old = new Database(":memory:");
+    old.run(
+      "CREATE TABLE town_details (town_id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL); INSERT INTO town_details VALUES ('a', 'Exampleton', 'town');",
+    );
+    initializeSchema(old);
+    initializeSchema(old);
+    expect(
+      old.query("SELECT name, claim_limit FROM town_details").all(),
+    ).toEqual([{ name: "Exampleton", claim_limit: null }]);
+    old.close();
+  });
+
   test("towns in historical custody are refused", () => {
     const heritage = {
       townId: TOWN,

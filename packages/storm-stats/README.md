@@ -227,7 +227,7 @@ Eleven event types carry details the snapshots don't: `town_details` (roster, ro
 
 `arena_run_completed` can also carry details of a Settlement or Rustworks run: how it ended, the districts opened, and per player the round reached, emeralds earned and spent, box pulls, upgrades and causes of death. `runId` is the run's own id, so a run sent again replaces itself. Columns are null for runs without them.
 
-The game sends detail events only after `GET /api/v1/ingest/capabilities` answers `details: true`. It must wait for `arenaRunDetails`, `townVisits` and `sharedPlay` before it sends run details, `town_visits` and `shared_play_optins`: a build without them refuses those events. A game server without them leaves the tables empty, so either side can deploy first.
+The game sends detail events only after `GET /api/v1/ingest/capabilities` answers `details: true`. It must wait for `arenaRunDetails`, `townVisits` and `sharedPlay` before it sends run details, `town_visits` and `shared_play_optins`: a build without them refuses those events. A game server without them leaves the tables empty, so either side can deploy first. A town's `claimLimit` (the most chunks the game lets it hold now, staff grants included) waits for `townClaimLimits: true` in the same way, and is null in `town_details` until then.
 
 ## Player Heads
 

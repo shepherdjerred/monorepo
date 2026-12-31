@@ -61,6 +61,11 @@ public final class MonitoredStatsTransport implements StatsTransport {
   }
 
   @Override
+  public CompletableFuture<Boolean> supportsTownClaimLimits() {
+    return delegate.supportsTownClaimLimits();
+  }
+
+  @Override
   public void close() {
     closed = true;
     delegate.close();

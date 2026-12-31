@@ -19,7 +19,8 @@ export function initializeDetailSchema(db: Database): void {
     CREATE TABLE IF NOT EXISTS town_details (
       town_id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
-      kind TEXT NOT NULL
+      kind TEXT NOT NULL,
+      claim_limit INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_town_details_name ON town_details(name);
     CREATE TABLE IF NOT EXISTS town_members (

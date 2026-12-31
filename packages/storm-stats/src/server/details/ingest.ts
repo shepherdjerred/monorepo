@@ -39,7 +39,7 @@ function applyTownDetails(db: Database, event: EventOf<"town_details">): void {
      DELETE FROM nations; DELETE FROM nation_towns;`,
   );
   const addTown = db.query(
-    "INSERT INTO town_details (town_id, name, kind) VALUES (?, ?, ?)",
+    "INSERT INTO town_details (town_id, name, kind, claim_limit) VALUES (?, ?, ?, ?)",
   );
   const addMember = db.query(
     "INSERT INTO town_members (player_uuid, player_name, town_id, role) VALUES (?, ?, ?, ?)",
@@ -48,7 +48,7 @@ function applyTownDetails(db: Database, event: EventOf<"town_details">): void {
     "INSERT INTO town_land (town_id, world, chunks_json) VALUES (?, ?, ?)",
   );
   for (const town of event.towns) {
-    addTown.run(town.townId, town.name, town.kind);
+    addTown.run(town.townId, town.name, town.kind, town.claimLimit ?? null);
     for (const member of town.members) {
       if (!wasReset(db, member.playerUuid, event.occurredAt)) {
         addMember.run(

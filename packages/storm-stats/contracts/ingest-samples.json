@@ -94,6 +94,7 @@
             "townId": "77777777-0000-4000-8000-000000000001",
             "name": "Exampleton",
             "kind": "town",
+            "claimLimit": 48,
             "members": [
               {
                 "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
@@ -121,6 +122,7 @@
             "townId": "77777777-0000-4000-8000-000000000002",
             "name": "Bob's Camp",
             "kind": "camp",
+            "claimLimit": 9,
             "members": [
               {
                 "playerUuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",

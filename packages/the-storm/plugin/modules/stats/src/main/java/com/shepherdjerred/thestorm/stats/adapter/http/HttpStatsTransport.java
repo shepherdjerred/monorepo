@@ -63,6 +63,11 @@ public final class HttpStatsTransport implements StatsTransport {
     return supports("details");
   }
 
+  @Override
+  public CompletableFuture<Boolean> supportsTownClaimLimits() {
+    return supports("townClaimLimits");
+  }
+
   /** An older or unreachable storm-stats does not name the capability, which means no. */
   private CompletableFuture<Boolean> supports(String capability) {
     var uri = endpoint.ingestUri().resolve(endpoint.ingestUri().getPath() + "/capabilities");

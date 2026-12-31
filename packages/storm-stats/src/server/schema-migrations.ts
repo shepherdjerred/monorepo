@@ -15,6 +15,9 @@ export function migrateLegacyColumns(db: Database): void {
   migratePlayerGameplayColumns(db);
   migrateV3Columns(db);
   migrateSurvivalRunColumns(db);
+  if (!columnNamesFor(db, "town_details").has("claim_limit")) {
+    db.run("ALTER TABLE town_details ADD COLUMN claim_limit INTEGER;");
+  }
 }
 
 function migrateSurvivalRunColumns(db: Database): void {
