@@ -179,11 +179,7 @@ function mayReconcileSkip(
   if (isNativeDotnet(item)) return authoritativeDotnet(item, declarations);
   if (manager === "mise")
     return dependency.depName === "java" && dependency.currentValue === "lts";
-  return (
-    manager === "custom.regex" &&
-    dependency.datasource === "docker" &&
-    (dependency.depName === "minio/mc" || dependency.depName === "minio/minio")
-  );
+  return false;
 }
 
 export function skipLookupDeclaration(

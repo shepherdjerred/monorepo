@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
+import { versionCatalog } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
  * Fleet conventions that synthesis cannot see because the rendered manifest
@@ -61,6 +62,26 @@ function importedSources(file: string, source: string): string[] {
     return imported === undefined ? [] : [imported];
   });
 }
+
+test("Docker Official Image pins have a consumer outside the generated version map", () => {
+  const consumed = new Set(
+    [...sources].flatMap(([file, source]) =>
+      file.endsWith(".generated.ts")
+        ? []
+        : matches(
+            source,
+            /\b(?:versions\[|imageTag\(|splitImagePin\()\s*"(library\/[^"]+)"/gu,
+          ),
+    ),
+  );
+  const unused = versionCatalog.entries
+    .filter(
+      (entry) => entry.artifactType === "image" && entry.management.managed,
+    )
+    .map((entry) => entry.name)
+    .filter((name) => name.startsWith("library/") && !consumed.has(name));
+  expect(unused).toEqual([]);
+});
 
 describe("1Password item paths", () => {
   test("are built by vaultItemPath, never spelled as a literal", () => {

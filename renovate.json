@@ -1126,14 +1126,6 @@
       "enabled": false
     },
     {
-      "description": "Historical MinIO Community Edition image pins. The upstream repositories are archived and Docker Hub no longer publishes these images.",
-      "matchManagers": ["custom.regex"],
-      "matchDatasources": ["docker"],
-      "matchDepNames": ["minio/mc", "minio/minio"],
-      "matchFileNames": ["packages/version-catalog/src/catalog.json"],
-      "enabled": false
-    },
-    {
       "description": "Every .mise.toml bump is a half upgrade: Mend-hosted Renovate cannot run mise, so scripts/checks/deps/check-mise-lock-sync.ts and scripts/checks/tool-pin-age fail until a human refreshes the lockfile and the recorded release date.",
       "matchFileNames": [".mise.toml"],
       "prBodyNotes": [
