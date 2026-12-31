@@ -1116,8 +1116,10 @@ test("TRAIN_IMAGE_SMOKE_INCLUDE covers every selector input and image-owning wor
   const missingWorkspaces: string[] = [];
   for (const [name, workspace] of liveWorkspaces) {
     const sample = `${workspace.dir}src/index.ts`;
+    // Only uncovered paths need a selector run to determine whether they should be covered.
+    if (matches(sample)) continue;
     const selected = await select([sample]);
-    if (selected.length > 0 && !matches(sample)) {
+    if (selected.length > 0) {
       missingWorkspaces.push(`${workspace.dir} (${name})`);
     }
   }
