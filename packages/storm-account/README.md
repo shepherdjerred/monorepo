@@ -78,10 +78,11 @@ lost.
 
 Schema changes are ordered steps in [`migrations.ts`](src/server/migrations.ts),
 applied in one transaction at startup and counted by `PRAGMA user_version`. An
-image refuses a database newer than it knows. The longest allowed sessions are
-fixed in the schema, so raising one in `auth.ts` needs a new step. The first account release leaves
-the old `sessions` table in place and empty: the image before it still runs after a
-rollback, but everyone must sign in again.
+image refuses a database newer than it knows, so **a release that adds a step
+cannot be rolled back to the image before it.** Ship each step in a release that
+does not use it yet. The release that does can then be rolled back to that one.
+The longest allowed sessions are fixed in the schema, so raising one in `auth.ts`
+needs a new step. The old `sessions` table stays in place and empty.
 
 ## Production image
 

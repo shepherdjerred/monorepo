@@ -5,8 +5,9 @@ import { z } from "zod";
  * One schema step. Missing steps commit together with `user_version`, so a failed
  * step changes nothing.
  *
- * A release can be rolled back to the previous image after its steps ran.
- * Keep every table that image reads and writes usable by it.
+ * An image refuses a version newer than it knows, so a release with a new step
+ * cannot be rolled back to the image before it. Ship a step by itself first, and
+ * keep every table that release reads and writes usable by later steps.
  */
 type Migration = (db: Database, now: number) => void;
 
@@ -173,8 +174,65 @@ function accounts(db: Database, now: number): void {
   db.run("DELETE FROM sessions");
 }
 
+/**
+ * Adds what connecting sign-in methods needs. Nothing here changes an existing
+ * row, and no route uses the new tables yet: this step ships by itself, so the
+ * image that first uses them can be rolled back to one that knows this version.
+ */
+function connections(db: Database): void {
+  db.run(`
+    -- The Discord username, so an owner can recognize a stranger's. It is as
+    -- private as the ID, and goes when the identity is unlinked.
+    ALTER TABLE identities ADD COLUMN username TEXT
+      CHECK (username IS NULL OR (kind = 'discord' AND length(username) BETWEEN 1 AND 32));
+
+    -- A link or unlink that still needs proofs or a confirmation. One for each
+    -- session, and it ends with the session.
+    CREATE TABLE connection_changes (
+      session_hash TEXT PRIMARY KEY NOT NULL
+        REFERENCES account_sessions(token_hash) ON DELETE CASCADE,
+      -- The hash of a second cookie. A stolen session token alone cannot join.
+      browser_hash TEXT NOT NULL UNIQUE,
+      action TEXT NOT NULL CHECK (action IN ('link', 'unlink')),
+      kind TEXT NOT NULL CHECK (kind IN ('minecraft', 'discord', 'forum')),
+      -- Unused proofs, as JSON.
+      own_proof TEXT CHECK (own_proof IS NULL OR json_valid(own_proof)),
+      added_proof TEXT CHECK (added_proof IS NULL OR json_valid(added_proof)),
+      started_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL,
+      CHECK (length(browser_hash) = 64 AND length(CAST(browser_hash AS BLOB)) = 64
+        AND browser_hash NOT GLOB '*[^0-9a-f]*'),
+      CHECK (action = 'link' OR added_proof IS NULL),
+      CHECK (expires_at > started_at AND expires_at - started_at <= 600)
+    ) STRICT;
+    CREATE INDEX connection_change_expiry ON connection_changes(expires_at);
+
+    -- Why a session ended early, so the page can tell whoever still holds it.
+    CREATE TABLE ended_sessions (
+      token_hash TEXT PRIMARY KEY NOT NULL,
+      reason TEXT NOT NULL CHECK (reason IN ('linked', 'unlinked', 'merged')),
+      -- When the session would have expired anyway.
+      expires_at INTEGER NOT NULL,
+      CHECK (length(token_hash) = 64 AND length(CAST(token_hash AS BLOB)) = 64
+        AND token_hash NOT GLOB '*[^0-9a-f]*')
+    ) STRICT;
+    CREATE INDEX ended_session_expiry ON ended_sessions(expires_at);
+
+    -- What the game must tell a player about their account. It names the kind of
+    -- sign-in method only, never which Discord or forum user.
+    CREATE TABLE player_notices (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      player_id TEXT NOT NULL CHECK (player_id GLOB '${PLAYER_ID}'),
+      action TEXT NOT NULL CHECK (action IN ('added', 'removed')),
+      kind TEXT NOT NULL CHECK (kind IN ('minecraft', 'discord', 'forum')),
+      at INTEGER NOT NULL
+    ) STRICT;
+  `);
+}
+
 /** Append only: a step's position is the version it migrates to. */
-const migrations: readonly Migration[] = [baseline, accounts];
+const migrations: readonly Migration[] = [baseline, accounts, connections];
 
 function schemaVersion(db: Database): number {
   return z

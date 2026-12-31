@@ -7,6 +7,8 @@ const ERASE_AFTER_SECONDS = 90 * 24 * 60 * 60;
 export function prune(db: Database, now: number): void {
   db.run("DELETE FROM login_nonces WHERE expires_at <= ?", [now]);
   db.run("DELETE FROM account_sessions WHERE expires_at <= ?", [now]);
+  db.run("DELETE FROM connection_changes WHERE expires_at <= ?", [now]);
+  db.run("DELETE FROM ended_sessions WHERE expires_at <= ?", [now]);
   // No proof lives longer than this, so every one it refused has expired. That
   // holds on any issuer's clock: a proof's expiry is on the clock of its cutoff.
   db.run("DELETE FROM identity_cutoffs WHERE issued_through <= ?", [
