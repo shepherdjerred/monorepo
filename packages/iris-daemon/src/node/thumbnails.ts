@@ -26,6 +26,7 @@ const SIPS_RASTER_TYPES = new Set([
   "image/webp",
   "image/gif",
   "image/heic",
+  "image/heif",
 ]);
 
 const SIPS_RASTER_EXTS = new Set([
@@ -35,6 +36,7 @@ const SIPS_RASTER_EXTS = new Set([
   ".webp",
   ".gif",
   ".heic",
+  ".heif",
 ]);
 
 const DIRECT_FALLBACK_TYPES = new Set([
@@ -82,7 +84,7 @@ function isPdfAttachment(baseType: string, ext: string): boolean {
   return baseType === "application/pdf" || ext === ".pdf";
 }
 
-function buildCacheKey(
+export function buildCacheKey(
   absPath: string,
   mtimeMs: number,
   sizeBytes: number,

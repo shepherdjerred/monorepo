@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
-import { getModel } from "@shepherdjerred/llm-models";
 import type {
   AssistantContent,
   ModelMessage,
@@ -11,11 +9,15 @@ import type {
   UserContent,
 } from "ai";
 import { z } from "zod";
+import {
+  ALLOWED_IMAGE_EXTS,
+  ALLOWED_MULTIMODAL_FILE_EXTS,
+  loadAttachmentPart,
+  type UserModelPart,
+} from "#src/brain/context-attachments.ts";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
-import { resolveSafeDiskFilePath } from "#src/server/attachments.ts";
+import { isHeicPath } from "#src/node/heic.ts";
 
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const MAX_MEDIA_FILE_BYTES = 18 * 1024 * 1024;
 const IMAGE_TOKENS_ESTIMATE = 1200;
 const MAX_TOOL_INPUT_SUMMARY_CHARS = 800;
 const MAX_TOOL_OUTPUT_SUMMARY_CHARS = 4000;
@@ -23,31 +25,6 @@ const BASE64_DATA_URI_RE = /data:[^;\s]+;base64,[A-Za-z0-9+/=]{128,}/gu;
 const RAW_BASE64_BLOB_RE = /^[A-Za-z0-9+/=]{256,}$/u;
 
 export const IN_FLIGHT_ENTRY_ID_PREFIX = "in-flight-";
-
-const ALLOWED_IMAGE_EXTS: Readonly<Record<string, string>> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-};
-
-const ALLOWED_MULTIMODAL_FILE_EXTS: Readonly<
-  Record<
-    string,
-    { readonly mediaType: string; readonly modality: "pdf" | "audio" | "video" }
-  >
-> = {
-  ".pdf": { mediaType: "application/pdf", modality: "pdf" },
-  ".mp3": { mediaType: "audio/mpeg", modality: "audio" },
-  ".wav": { mediaType: "audio/wav", modality: "audio" },
-  ".ogg": { mediaType: "audio/ogg", modality: "audio" },
-  ".m4a": { mediaType: "audio/mp4", modality: "audio" },
-  ".flac": { mediaType: "audio/flac", modality: "audio" },
-  ".mp4": { mediaType: "video/mp4", modality: "video" },
-  ".webm": { mediaType: "video/webm", modality: "video" },
-  ".mov": { mediaType: "video/quicktime", modality: "video" },
-};
 
 export const ContextImageRefSchema = z.object({
   path: z.string().min(1),
@@ -122,6 +99,7 @@ export function irisMessageToContextEntry(
     const ext = path.extname(absPath).toLowerCase();
     if (
       ALLOWED_IMAGE_EXTS[ext] !== undefined ||
+      isHeicPath(absPath) ||
       ALLOWED_MULTIMODAL_FILE_EXTS[ext] !== undefined
     )
       images.push({ path: absPath, mediaType: part.mediaType });
@@ -141,38 +119,6 @@ export function irisMessageToContextEntry(
   };
 }
 
-async function resolveAttachment(
-  cfg: IrisDaemonConfig,
-  dir: string,
-  rawPath: string,
-  modelId: string | undefined,
-): Promise<{ readonly absPath: string; readonly mediaType: string } | null> {
-  const ext = path.extname(rawPath).toLowerCase();
-  let max = MAX_IMAGE_BYTES;
-  let mediaType = ALLOWED_IMAGE_EXTS[ext];
-  if (mediaType === undefined) {
-    const multi = ALLOWED_MULTIMODAL_FILE_EXTS[ext];
-    if (multi === undefined) return null;
-    if (multi.modality !== "pdf") {
-      const mods =
-        modelId === undefined
-          ? []
-          : (getModel(modelId)?.capabilities.inputModalities ?? []);
-      if (!mods.includes(multi.modality)) return null;
-    }
-    max = MAX_MEDIA_FILE_BYTES;
-    mediaType = multi.mediaType;
-  }
-  const safe = await resolveSafeDiskFilePath(cfg, dir, rawPath, max);
-  return safe === null ? null : { absPath: safe.absPath, mediaType };
-}
-type UserModelPart =
-  | { readonly type: "text"; readonly text: string }
-  | {
-      readonly type: "file";
-      readonly data: Uint8Array;
-      readonly mediaType: string;
-    };
 export async function entriesToModelMessages(
   entries: readonly ContextEntry[],
   cfg: IrisDaemonConfig,
@@ -190,10 +136,8 @@ export async function entriesToModelMessages(
     const parts: UserModelPart[] =
       entry.text === "" ? [] : [{ type: "text", text: entry.text }];
     for (const img of imgs) {
-      const safe = await resolveAttachment(cfg, dir, img.path, modelId);
-      if (safe === null) continue;
-      const bytes = new Uint8Array(await readFile(safe.absPath));
-      parts.push({ type: "file", data: bytes, mediaType: safe.mediaType });
+      const part = await loadAttachmentPart(cfg, dir, img.path, modelId);
+      if (part !== null) parts.push(part);
     }
     if (parts.length > 0) result.push({ role: "user", content: parts });
   }

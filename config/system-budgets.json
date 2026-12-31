@@ -452,16 +452,16 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 29551,
-        "modules": 128,
-        "transitivePairs": 1808,
-        "edgesPerModule": 2.41,
-        "exports": 618,
+        "sourceLines": 29652,
+        "modules": 130,
+        "transitivePairs": 1898,
+        "edgesPerModule": 2.42,
+        "exports": 625,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 9
       },
-      "reason": "1. Requirement: local macOS personal assistant daemon and root-isolated WebAuthn passkey vault (iris-vault) on jobs supporting FreeHand turns, Seatbelt sandboxing, per-chat scratchpads, approval-gated tools (Obsidian, HA, TSMC MC, Discord, iMessage/email, Tracker), Photon bridge, Research Mode, Web Push, and chat history import. 2. Existing module: reuses @shepherdjerred/browser, config, llm-runtime, llm-models, llm-observability, llm-policy, unix-socket-daemon, s3-signed-request, and toolkit CLIs; cannot reuse Linux K8s packages/temporal workers because macOS TCC/Full-Disk-Access (AppleData.app), Aqua GUI apps, local Seatbelt sandboxing, root Passkey vault, and low-latency SSE turns require a local macOS daemon. 3. Deleted in exchange: deleted 13,712 lines (-85 modules, -33 versionedIds) in packages/temporal, 4,686 lines of Hermes host scripts in packages/dotfiles + dotfiles-windows, homelab agentDeployment/proxy/network policies, and 8 Temporal agent wiki docs."
+      "reason": "1. Requirement: iPhone (HEIC) photos must reach the model, so attachments are converted to JPEG before a turn. 2. Existing module: conversion reuses the thumbnail cache key and command runner in src/node/thumbnails.ts, which links the turn context to modules that only the preview route used; that link is most of the transitivePairs rise. 3. Deleted in exchange: nothing. HEIC was unsupported, so no code did this job before. sourceLines 29551 -> 29652, modules 128 -> 130, exports 618 -> 625, transitivePairs 1808 -> 1898."
     },
     "packages/iris-ui": {
       "mode": "growing",
