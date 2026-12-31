@@ -13,7 +13,7 @@ import {
   hasPermission,
   isGuildTextChannelType,
   isThreadChannelType,
-} from "#lib/discord/user-permissions.ts";
+} from "@shepherdjerred/discord-user-gateway/permissions";
 
 export async function userChannelInfo(
   client: ToolkitDiscordUserClient | null,

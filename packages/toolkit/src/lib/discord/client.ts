@@ -2,15 +2,16 @@ import type { z } from "zod";
 import {
   DEFAULT_TTL_SECONDS,
   ErrorResponseSchema,
-  SOCKET_PATH,
+  discordDaemonPaths,
 } from "#lib/discord/ipc.ts";
+import type { NamedIdentity } from "#lib/discord/identity.ts";
 import {
   cleanDeadDiscordDaemonFiles,
+  discordEnrollmentCommands,
   ensureDiscordDaemon,
   hasAutoStartDiscordTokens,
   probeDiscordDaemonStatus,
 } from "#lib/discord/spawn.ts";
-import { workstationSecretEnrollment } from "#lib/credential-cache.ts";
 
 export function formatDiscordStartHint(
   platform: NodeJS.Platform = process.platform,
@@ -28,31 +29,39 @@ export function formatDiscordStartHint(
     "  toolkit discord daemon start",
     "",
     enrollPrompt,
-    `  ${workstationSecretEnrollment("monorepo-workstation-discord-bot-token", "op://Personal/ytv272dyktkeipt347f2yf5kue/BOT_TOKEN", platform)}`,
-    `  ${workstationSecretEnrollment("monorepo-workstation-discord-user-token", "op://Personal/sskm6skq3mwnyqnhrmqwji6dne/TOKEN", platform)}`,
+    ...discordEnrollmentCommands(platform).map((command) => `  ${command}`),
   ].join("\n");
 }
 
-async function ensureReadyDiscordDaemon(): Promise<void> {
-  const existing = await probeDiscordDaemonStatus();
+function startHint(identity: NamedIdentity | undefined): string {
+  return identity === undefined
+    ? formatDiscordStartHint()
+    : `The Discord daemon for "${identity}" is not running; start it with 'toolkit discord daemon start --as ${identity}'.`;
+}
+
+async function ensureReadyDiscordDaemon(
+  identity: NamedIdentity | undefined,
+): Promise<void> {
+  const existing = await probeDiscordDaemonStatus(identity);
   if (existing !== null) {
     return;
   }
 
   if (
     Bun.env["TOOLKIT_DISCORD_NO_AUTOSTART"] === "1" ||
-    !hasAutoStartDiscordTokens()
+    (identity === undefined && !hasAutoStartDiscordTokens())
   ) {
-    await cleanDeadDiscordDaemonFiles();
-    throw new Error(formatDiscordStartHint());
+    await cleanDeadDiscordDaemonFiles(identity);
+    throw new Error(startHint(identity));
   }
 
   const { status, started } = await ensureDiscordDaemon({
     ttlSeconds: DEFAULT_TTL_SECONDS,
+    identity,
   });
   if (started) {
     console.error(
-      `Started the Discord daemon (pid ${String(status.pid)}); stop it with 'toolkit discord daemon stop'.`,
+      `Started the Discord daemon (pid ${String(status.pid)}); stop it with 'toolkit discord daemon stop${identity === undefined ? "" : ` --as ${identity}`}'.`,
     );
   }
 }
@@ -61,20 +70,21 @@ export async function daemonRequest<Schema extends z.ZodType>(
   schema: Schema,
   path: string,
   body?: unknown,
+  identity?: NamedIdentity,
 ): Promise<z.infer<Schema>> {
-  await ensureReadyDiscordDaemon();
+  await ensureReadyDiscordDaemon(identity);
 
   let response: Response;
   try {
     response = await fetch(`http://daemon${path}`, {
-      unix: SOCKET_PATH,
+      unix: discordDaemonPaths(identity).socket,
       method: body === undefined ? "GET" : "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `Could not reach the Discord daemon (${message}). The daemon may have exited after accepting the request, so a send or slash command may already have run. Check the target before retrying.\n\n${formatDiscordStartHint()}`,
+      `Could not reach the Discord daemon (${message}). The daemon may have exited after accepting the request, so a send or slash command may already have run. Check the target before retrying.\n\n${startHint(identity)}`,
       { cause: error },
     );
   }

@@ -4,6 +4,7 @@ import {
   DirectSlashResponseSchema,
   SlashResponseSchema,
 } from "#lib/discord/ipc.ts";
+import type { NamedIdentity } from "#lib/discord/identity.ts";
 import { renderMessage } from "#lib/discord/render.ts";
 
 export async function slashCommand(params: {
@@ -13,6 +14,7 @@ export async function slashCommand(params: {
   args: string[];
   json: boolean;
   direct: boolean;
+  identity?: NamedIdentity | undefined;
   waitForPublicResponse: boolean;
   publicResponseContains?: string | undefined;
   timeoutSeconds: number;
@@ -31,13 +33,18 @@ export async function slashCommand(params: {
     renderResult(result, params);
     return;
   }
-  const result = await daemonRequest(SlashResponseSchema, "/slash", {
-    channelId: params.channelId,
-    botId: params.botId,
-    command: params.command,
-    args: params.args,
-    timeoutSeconds: params.timeoutSeconds,
-  });
+  const result = await daemonRequest(
+    SlashResponseSchema,
+    "/slash",
+    {
+      channelId: params.channelId,
+      botId: params.botId,
+      command: params.command,
+      args: params.args,
+      timeoutSeconds: params.timeoutSeconds,
+    },
+    params.identity,
+  );
   renderResult(result, params);
 }
 

@@ -1,8 +1,10 @@
 import type { z } from "zod";
 import type {
   ChannelsResponseSchema,
+  DmsResponseSchema,
   GuildsResponseSchema,
   IpcMessage,
+  SavedResponseSchema,
   StatusResponse,
   VoiceStatesResponseSchema,
 } from "#lib/discord/ipc.ts";
@@ -40,8 +42,40 @@ export function renderMessages(messages: IpcMessage[]): string {
     : messages.map((message) => renderMessage(message)).join("\n");
 }
 
+export function renderDms(
+  dms: z.infer<typeof DmsResponseSchema>["dms"],
+): string {
+  if (dms.length === 0) return "No DMs.";
+  return dms
+    .map((dm) => {
+      const people = dm.recipients.map((user) => `${user.tag} (${user.id})`);
+      const name = dm.name === null ? "" : `${dm.name}: `;
+      return `- ${name}${people.join(", ")} — channel ${dm.id}, ${dm.type}`;
+    })
+    .join("\n");
+}
+
+export function renderSaved(
+  saved: z.infer<typeof SavedResponseSchema>["saved"],
+): string {
+  if (saved.length === 0) return "No saved messages.";
+  return saved
+    .map((entry) => {
+      const due = entry.dueAt === null ? "" : `, reminder due ${entry.dueAt}`;
+      const body =
+        entry.message === null
+          ? `- (message ${entry.messageId} is deleted or no longer readable)`
+          : renderMessage(entry.message);
+      return `${body}\n  saved ${entry.savedAt}${due}, channel ${entry.channelId}`;
+    })
+    .join("\n");
+}
+
 export function renderStatus(status: StatusResponse): string {
   const lines: string[] = ["## Discord daemon", ""];
+  if (status.identity !== undefined) {
+    lines.push(`- identity: ${status.identity}`);
+  }
   lines.push(`- pid: ${String(status.pid)}`);
   lines.push(`- started: ${status.startedAt}`);
   lines.push(

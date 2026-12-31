@@ -138,6 +138,8 @@ export function buildReadDenySubpaths(
     path.join(home, ".toolkit", "browser"),
     // The mc daemon behind this socket holds the live tsmc bridge token.
     path.join(home, ".toolkit", "mc"),
+    // These daemons are signed in as the Storm bot and as Jerred.
+    path.join(home, ".toolkit", "discord"),
     path.join(home, "Library", "Keychains"),
     path.join(home, "Library", "Messages"),
     path.join(home, "Library", "Mail"),
@@ -183,6 +185,7 @@ export async function buildSeatbeltProfile(
   const daemonSockDirs = [
     ...(await resolvePathAliases(path.join(home, ".toolkit", "browser"))),
     ...(await resolvePathAliases(path.join(home, ".toolkit", "mc"))),
+    ...(await resolvePathAliases(path.join(home, ".toolkit", "discord"))),
   ];
 
   return [

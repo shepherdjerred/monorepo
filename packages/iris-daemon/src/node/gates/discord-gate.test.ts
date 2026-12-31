@@ -30,6 +30,10 @@ describe("classifyDiscordCliArgs", () => {
       ["voice", "states", "999000", "--json"],
       ["daemon", "status", "--json"],
       ["daemon", "start", "--ttl", "4h"],
+      ["daemon", "start", "--as", "me"],
+      ["dms", "--as", "me", "--json"],
+      ["saved", "--as", "me"],
+      ["search", "crystals", "--guild", "999000", "--as", "storm"],
     ];
     for (const args of allowed) {
       expect(classifyDiscordCliArgs(args)).toEqual({ decision: "allow" });
@@ -66,7 +70,7 @@ describe("classifyDiscordCliArgs", () => {
       expect(sendRes.descriptor.scopeKey).toBe("discord:send:123456789");
       expect(sendRes.descriptor.risk).toBe("high");
       expect(sendRes.descriptor.summary).toBe(
-        "Send Discord message to channel 123456789",
+        `Send Discord message as toolkit's default bot identity to channel 123456789: ${"x".repeat(120)}`,
       );
       expect(sendRes.descriptor.details).toMatchObject({
         action: "send",
@@ -95,7 +99,7 @@ describe("classifyDiscordCliArgs", () => {
       expect(slashRes.descriptor.scopeKey).toBe("discord:slash:111:status");
       expect(slashRes.descriptor.risk).toBe("high");
       expect(slashRes.descriptor.summary).toBe(
-        "Run Discord slash command /status in channel 111",
+        "Run Discord slash command /status as toolkit's default Discord identity in channel 111",
       );
       expect(slashRes.descriptor.details).toMatchObject({
         action: "slash",
@@ -149,8 +153,146 @@ describe("classifyDiscordCliArgs", () => {
   });
 });
 
+function describeSend(args: readonly string[]) {
+  const outcome = classifyDiscordCliArgs(args);
+  if (outcome.decision !== "require_approval") {
+    throw new Error(`Expected an approval, got ${outcome.decision}`);
+  }
+  return outcome.descriptor;
+}
+
+describe("named Discord identities", () => {
+  it("scopes the chat grant to one identity and names it, the channel and the message", () => {
+    const storm = describeSend(["send", "555", "Event tonight", "--as=storm"]);
+    const me = describeSend(["send", "--as", "me", "555", "See you there"]);
+    expect(storm.scopeKey).toBe("discord:write:storm");
+    expect(me.scopeKey).toBe("discord:write:me");
+    expect(storm.summary).toBe(
+      "Send Discord message as The Storm's bot (storm) to channel 555: Event tonight",
+    );
+    expect(me.summary).toBe(
+      "Send Discord message as Jerred's own account (me) to channel 555: See you there",
+    );
+    expect(me.details).toMatchObject({
+      identity: "me",
+      channelId: "555",
+      messagePreview: "See you there",
+      preferredGrant: "approve_chat",
+      allowTimedGrant: true,
+    });
+  });
+
+  it("reads the identity toolkit will act on, not a decoy", () => {
+    expect(
+      describeSend(["send", "555", "hi", "--as", "storm", "--as", "me"])
+        .scopeKey,
+    ).toBe("discord:write:me");
+    // After `--` the flag is message text, so toolkit uses its default identity.
+    const escaped = describeSend(["send", "555", "--", "hi", "--as", "storm"]);
+    expect(escaped.details).toMatchObject({
+      identity: "default",
+      messagePreview: "hi --as storm",
+      allowTimedGrant: false,
+    });
+  });
+
+  it("asks before sending text that looks like a help flag", () => {
+    expect(
+      describeSend(["send", "--as", "me", "555", "--", "-h"]).details,
+    ).toMatchObject({ messagePreview: "-h" });
+  });
+
+  it.each([
+    [["send", "general", "hi", "--as", "me"]],
+    [["send", "555", "hi", "--as", "someone"]],
+    [["send", "555", "hi", "--unknown"]],
+  ])("denies a send toolkit would reject %#", (args) => {
+    expect(classifyDiscordCliArgs(args)).toMatchObject({ decision: "deny" });
+  });
+
+  it.each([
+    [["send", "555", "!ban example", "--as", "me"]],
+    [["slash", "555", "777", "ban", "example", "--as", "me"]],
+    [["delete", "555", "888", "--as", "storm"]],
+    [["voice", "leave"]],
+  ])("keeps moderation and other actions outside the grant %#", (args) => {
+    const descriptor = describeSend(args);
+    expect(descriptor.details["allowTimedGrant"]).toBe(false);
+    expect(descriptor.scopeKey).not.toContain("discord:write:");
+  });
+
+  it("asks once per chat and identity, and still blocks heartbeats", async () => {
+    let isAutonomous = false;
+    const { store, broker, executeHostCli } = await createGateBrokerHarness(
+      "iris-discord-gate-",
+      tempDirs,
+      { isAutonomousCall: () => isAutonomous },
+    );
+    let sequence = 0;
+    const send = (as: string, channel: string, sessionId = "topic-a") => {
+      sequence += 1;
+      return broker.handleBrokerRequest({
+        action: "host_cli",
+        sessionId,
+        idempotencyKey: `named-${String(sequence)}`,
+        tool: "discord",
+        args: ["send", channel, "Hello", "--as", as],
+      });
+    };
+
+    const first = send("storm", "555");
+    const [approval] = await waitForPendingApprovals(broker);
+    await broker.resolveApproval(approval?.id ?? "", "approve_chat");
+    await expect(first).resolves.toMatchObject({ ok: true });
+    expect(store.approvals.listPolicyRules()).toMatchObject([
+      {
+        scopeKey: "discord:write:storm",
+        sessionId: "topic-a",
+        label: "Allow Discord messages as storm in this chat",
+      },
+    ]);
+    await expect(send("storm", "556")).resolves.toMatchObject({
+      decision: "approve_chat",
+    });
+
+    for (const pendingSend of [
+      () => send("me", "555"),
+      () => send("storm", "555", "topic-b"),
+    ]) {
+      const response = pendingSend();
+      const [pending] = await waitForPendingApprovals(broker);
+      await broker.resolveApproval(pending?.id ?? "", "deny");
+      await expect(response).resolves.toMatchObject({ ok: false });
+    }
+
+    isAutonomous = true;
+    await expect(send("storm", "555")).resolves.toMatchObject({
+      ok: false,
+      error: expect.stringContaining("autonomous heartbeat"),
+    });
+    expect(executeHostCli).toHaveBeenCalledTimes(2);
+    store.close();
+  });
+
+  it("never turns a Discord approval into a grant for every chat", async () => {
+    const { store, broker } = await makeStoreAndBroker();
+    const response = broker.handleBrokerRequest({
+      action: "host_cli",
+      sessionId: "topic-a",
+      idempotencyKey: "named-always",
+      tool: "discord",
+      args: ["send", "555", "Hello", "--as", "me"],
+    });
+    const [approval] = await waitForPendingApprovals(broker);
+    await broker.resolveApproval(approval?.id ?? "", "always_allow");
+    await expect(response).resolves.toMatchObject({ ok: true });
+    expect(store.approvals.listPolicyRules()).toHaveLength(0);
+    store.close();
+  });
+});
+
 describe("ApprovalBroker Discord gating", () => {
-  it("requires per-action approval and never creates reusable timed/chat rules", async () => {
+  it("requires per-action approval for the default identity and never creates reusable rules", async () => {
     const { store, broker, executeHostCli } = await makeStoreAndBroker();
 
     const p1 = broker.handleBrokerRequest({

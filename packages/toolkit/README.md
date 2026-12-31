@@ -2119,6 +2119,19 @@ browser credentials.
   See [Errors](#errors).
 - `toolkit discord ...` operates the private local Discord session daemon.
   `TOOLKIT_DISCORD_DIR` selects an isolated daemon directory and socket.
+  `--as storm` (The Storm's bot) and `--as me` (Jerred's own user account)
+  select a named identity. Each has its own daemon, socket
+  (`<dir>/identities/<name>/`) and token, resolved only when that daemon starts,
+  so neither can act as the other; the `storm` daemon also refuses a token from
+  any other application. Without `--as`, or with `--as bot|user`, commands use
+  the default daemon and its test identities. The `me` daemon spaces requests at
+  least one second apart, waits out one `Retry-After` of up to a minute, and
+  also opens DMs, which the default user session does not.
+  `discord search <text> --guild <id>|--dm <channelId>` searches messages,
+  `discord dms --as me` lists DMs to open with `read`, and
+  `discord saved --as me` lists bookmarks and reminders. Discord documents guild
+  search only; DM search and saved messages follow the
+  [community reference](https://docs.discord.food/resources/user#list-saved-messages).
   `discord daemon start --password-login` uses parent-injected
   `DISCORD_USER_EMAIL` and `DISCORD_USER_PASSWORD` for a user-only session,
   ignores the default bot/user tokens, and never reads desktop 1Password.
@@ -2386,7 +2399,8 @@ header values and root paths containing the same text are preserved.
 | `woodpecker`, `pr health`, `pr land`, `cf`, `edge`, `argocd`, `grafana`, `prom`, `loki`, `tempo`, `temporal`                  | 1Password service account      |
 | `gsc` (`GSC_SERVICE_ACCOUNT_JSON`), `perf` (`GOOGLE_WEB_INSIGHTS_API_KEY`), `bing` (`BING_WEBMASTER_API_KEY`, `INDEXNOW_KEY`) | 1Password service account      |
 | `talosctl`, `kube credential`, `aws credential`, `run`                                                                        | 1Password service account      |
-| `discord`                                                                                                                     | macOS Keychain / Windows DPAPI |
+| `discord` (default identities, `--as me`)                                                                                     | macOS Keychain / Windows DPAPI |
+| `discord --as storm`                                                                                                          | 1Password service account      |
 | `scout ops` (`SCOUT_OPERATIONS_TOKEN_BETA`, `SCOUT_OPERATIONS_TOKEN_PROD`)                                                    | 1Password service account      |
 | `flags --machine` (`FLAGS_MACHINE_TOKEN`)                                                                                     | 1Password service account      |
 
@@ -3045,12 +3059,14 @@ Toolkit-owned workflows use these variables. The credential broker supplies
 registered token variables automatically; native authentication and AWS
 profiles remain owned by their respective clients.
 
-| Variable              | Purpose                                     |
-| --------------------- | ------------------------------------------- |
-| `ALERT_DASHBOARD_URL` | Hub URL; defaults to the `hub` tailnet host |
-| `ERRORS_URL`          | Errors console URL                          |
-| `DISCORD_BOT_TOKEN`   | Bot identity for `discord daemon start`     |
-| `DISCORD_USER_TOKEN`  | Userbot identity for `discord daemon start` |
+| Variable                  | Purpose                                     |
+| ------------------------- | ------------------------------------------- |
+| `ALERT_DASHBOARD_URL`     | Hub URL; defaults to the `hub` tailnet host |
+| `ERRORS_URL`              | Errors console URL                          |
+| `DISCORD_BOT_TOKEN`       | Bot identity for `discord daemon start`     |
+| `DISCORD_USER_TOKEN`      | Userbot identity for `discord daemon start` |
+| `DISCORD_STORM_BOT_TOKEN` | Bot token for `discord --as storm`          |
+| `DISCORD_ME_USER_TOKEN`   | User token for `discord --as me`            |
 
 ## Development
 

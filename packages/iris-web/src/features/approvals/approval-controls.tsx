@@ -1,7 +1,7 @@
 import type { ApprovalRisk } from "@shepherdjerred/iris-protocol/approvals";
 import { ExternalLink, KeyRound, Loader2 } from "lucide-react";
 import { useCallback } from "react";
-import type { GrantButton } from "#src/features/approvals/approval-meta.ts";
+import type { GrantButton } from "#src/features/approvals/grant-button.ts";
 import type { ApprovalActionDecision } from "#src/features/approvals/use-resolve-approval.ts";
 import {
   buildPopupApprovalUrl,

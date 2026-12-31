@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { discordAuthenticationTransport } from "#lib/discord/auth-transport.ts";
+import { NAMED_IDENTITIES, type NamedIdentity } from "#lib/discord/identity.ts";
 import {
   DiscordLoginError,
   discordLoginErrorFailure,
@@ -9,8 +10,16 @@ import {
 
 export function discordDaemonEnvironment(
   source: Readonly<Record<string, string | undefined>>,
-  mode: { passwordLogin: boolean; userOnly: boolean },
+  mode: {
+    passwordLogin: boolean;
+    userOnly: boolean;
+    identity?: NamedIdentity | undefined;
+  },
 ): Record<string, string> {
+  if (mode.identity !== undefined && (mode.passwordLogin || mode.userOnly))
+    throw new Error(
+      `--as ${mode.identity} has its own token; drop --password-login or --user-only`,
+    );
   if (mode.passwordLogin && mode.userOnly)
     throw new Error("Choose --password-login or --user-only, not both");
   const keys = [
@@ -42,7 +51,9 @@ export function discordDaemonEnvironment(
     "TOOLKIT_DISCORD_DIR",
     "TOOLKIT_DISCORD_TTL_SECONDS",
   ];
-  if (mode.passwordLogin)
+  if (mode.identity !== undefined)
+    keys.push(NAMED_IDENTITIES[mode.identity].credential);
+  else if (mode.passwordLogin)
     keys.push(
       "DISCORD_USER_EMAIL",
       "DISCORD_USER_PASSWORD",

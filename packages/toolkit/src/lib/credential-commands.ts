@@ -1,5 +1,7 @@
 /** Which registered credentials each toolkit command needs. */
 
+import { namedIdentityFromArgs } from "#lib/discord/identity.ts";
+
 export const TEMPORAL_IN_CLUSTER_ADDRESS =
   "temporal-temporal-server-service:7233";
 
@@ -86,6 +88,8 @@ function discordCredentialsFor(
       return [];
     }
   }
+  // A named identity resolves its own token, and only when its daemon starts.
+  if (namedIdentityFromArgs(args) !== undefined) return [];
   if (args.includes("--password-login")) return [];
   return args.includes("--user-only")
     ? ["DISCORD_USER_TOKEN"]

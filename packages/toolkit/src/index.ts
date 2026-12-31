@@ -10,6 +10,7 @@ import {
   requiredCredentialsFor,
 } from "#lib/credential-commands.ts";
 import { resolveCredentials } from "#lib/credentials.ts";
+import { missingDefaultTokensError } from "#lib/discord/identity.ts";
 import { runGitSpiceInvocation } from "#lib/git-spice/run.ts";
 import {
   buildPassthroughInvocation,
@@ -87,16 +88,16 @@ async function resolveCommandCredentials(
     Bun.env,
     args.slice(1),
   );
-  const failures: string[] = [];
+  const failures: unknown[] = [];
   for (const name of names) {
     try {
       await resolveCredentials([name]);
     } catch (error) {
-      failures.push(error instanceof Error ? error.message : String(error));
+      failures.push(error);
     }
   }
   if (names.length > 0 && failures.length === names.length) {
-    throw new Error(failures.join("\n"));
+    throw missingDefaultTokensError(failures);
   }
 }
 
@@ -265,6 +266,12 @@ try {
     main,
   );
 } catch (error: unknown) {
-  console.error("Fatal error:", error);
+  // Bun expands a logged Error into bundled source lines, which bury the
+  // message in a compiled binary. Toolkit's own errors already say what to do.
+  if (error instanceof Error && error.message.startsWith("toolkit: ")) {
+    console.error(error.message);
+  } else {
+    console.error("Fatal error:", error);
+  }
   process.exit(1);
 }

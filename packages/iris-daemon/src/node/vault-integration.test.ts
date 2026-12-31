@@ -33,6 +33,7 @@ describe("hardened Seatbelt profile and broker-executors containment", () => {
     const profile = await buildSeatbeltProfile(config, slugSessionDir);
     const mcDir = path.join(os.homedir(), ".toolkit", "mc");
     const browserDir = path.join(os.homedir(), ".toolkit", "browser");
+    const discordDir = path.join(os.homedir(), ".toolkit", "discord");
 
     expect(profile).toContain("(deny file-write*)");
     expect(profile).toContain(
@@ -62,8 +63,8 @@ describe("hardened Seatbelt profile and broker-executors containment", () => {
       `(allow file-write* (subpath "${slugSessionDir}"))`,
     );
     // Keeps the session daemons strictly read+write+socket denied: a direct
-    // connection to either would skip the broker's approval.
-    for (const daemonDir of [browserDir, mcDir]) {
+    // connection to any would skip the broker's approval.
+    for (const daemonDir of [browserDir, mcDir, discordDir]) {
       expect(profile).not.toContain(
         `(allow file-write* (subpath "${daemonDir}"))`,
       );
