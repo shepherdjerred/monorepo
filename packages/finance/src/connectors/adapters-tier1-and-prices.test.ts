@@ -51,7 +51,9 @@ describe("Tier-1 adapters & Yahoo EOD price provider", () => {
       accessUrl,
       fetch: async () =>
         Response.json({
-          errors: ["MFA required for Chase"],
+          errors: [
+            "Connection to Example Store Card may need attention. Auth required",
+          ],
           accounts: [
             {
               org: { name: "Ally Bank" },

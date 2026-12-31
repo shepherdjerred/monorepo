@@ -196,6 +196,38 @@ describe("what each step means", () => {
     expect(amounts(keptInside)["investments"]).toBe(5000n);
   });
 
+  test("shares that arrive and sell in one month are new money", () => {
+    const sale = 600_000n;
+    const month = (startCents: bigint, endCents: bigint) =>
+      buildBridge({
+        accounts: [
+          account("bank", "cash", 0n, sale),
+          account("broker", "investment", startCents, endCents),
+        ],
+        rows: [
+          row("broker", "equity_sale", sale, 10),
+          row("broker", "transfer", -sale, 11),
+          row("bank", "transfer", sale, 11),
+        ],
+      });
+    const fresh = month(0n, 0n);
+    expect(amounts(fresh)).toEqual({
+      pay: 0n,
+      uncounted_sale: sale,
+      spending: 0n,
+    });
+    expect(fresh.countedSaleCents).toBe(0n);
+
+    // Shares held since last month only changed their form.
+    const held = month(2_000_000n, 2_000_000n - sale + 5000n);
+    expect(amounts(held)).toEqual({
+      pay: 0n,
+      spending: 0n,
+      investments: 5000n,
+    });
+    expect(held.countedSaleCents).toBe(sale);
+  });
+
   test("money moved into investments is not a gain, whoever reports it", () => {
     const accounts = [
       account("bank", "cash", 100_000n, 0n),

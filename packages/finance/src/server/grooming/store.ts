@@ -39,6 +39,11 @@ import type { GroomingInput, GroomingStore } from "./types.ts";
 /** Names that sort nothing, so nothing should be filed under them. */
 const NOT_CATEGORIES = new Set([UNCATEGORIZED, "other"]);
 
+const INVESTMENT_ACCOUNTS = new Set<string | undefined>([
+  "investment",
+  "retirement",
+]);
+
 /** Receipts arrive around the purchase; statements within a month or two. */
 const EMAIL_WINDOW_DAYS = 200;
 
@@ -77,6 +82,7 @@ function toQueueRow(
     amountCents: row.amountCents,
     merchant: row.merchantName,
     accountName: row.account?.name ?? row.accountId,
+    holdsInvestments: INVESTMENT_ACCOUNTS.has(row.account?.type),
     originalStatement: row.originalStatement,
     notes: row.notes,
     isSplit: row.isSplitParent,

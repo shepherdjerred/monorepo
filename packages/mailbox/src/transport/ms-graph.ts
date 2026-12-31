@@ -137,6 +137,18 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     return match?.id;
   }
 
+  private async firstDeltaUrl(
+    account: AccountConnectionConfig,
+    folderPath: string,
+  ): Promise<string> {
+    const folderId = await this.resolveFolderId(account, folderPath);
+    // The poller skips an optional folder that does not exist yet.
+    if (folderId === undefined) {
+      throw new Error(`Mail folder not found: ${folderPath}`);
+    }
+    return `${this.baseUrl}/me/mailFolders/${encodeURIComponent(folderId)}/messages/delta?$select=id,receivedDateTime`;
+  }
+
   async listFolders(
     account: AccountConnectionConfig,
   ): Promise<readonly FolderInfo[]> {
@@ -223,10 +235,7 @@ export class MicrosoftGraphTransport implements MailboxTransport {
 
     const startUrl =
       existingDeltaLink ??
-      `${this.baseUrl}/me/mailFolders/${encodeURIComponent(
-        (await this.resolveFolderId(account, cursor.folderPath)) ??
-          encodeURIComponent(cursor.folderPath),
-      )}/messages/delta?$select=id,receivedDateTime`;
+      (await this.firstDeltaUrl(account, cursor.folderPath));
 
     const { items, deltaLink } = await this.collectDeltaItems(
       account,

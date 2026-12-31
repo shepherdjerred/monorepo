@@ -58,6 +58,8 @@ export type EnrichmentTransactionInput = {
   readonly amountCents: Cents; // negative = outflow, positive = inflow
   readonly merchant: string;
   readonly accountName: string;
+  /** Money leaving such an account buys something to own, or is a fee. */
+  readonly holdsInvestments?: boolean;
   readonly category?: string | null;
   readonly categoryId?: string | null;
   readonly categoryType?: CategoryType | null;
@@ -78,6 +80,19 @@ export type EnrichmentSplitProposal = {
 export type CategorizationTier = 1 | 2 | 3;
 
 export type EnrichmentDecisionStatus = "auto_approved" | "review";
+
+export type CategorizationDecision = {
+  readonly tier?: CategorizationTier;
+  readonly category?: string;
+  readonly categoryId?: string;
+  readonly merchant?: string;
+  readonly tags: readonly string[];
+  readonly confidence: number;
+  readonly status: EnrichmentDecisionStatus;
+  readonly reasoning?: string;
+  readonly suggestedCategory?: string;
+  readonly blockedByTransferGuard: readonly BlockedRuleRecord[];
+};
 
 export type EnrichmentProposal = {
   readonly transactionId: string;

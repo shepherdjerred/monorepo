@@ -29,11 +29,12 @@ import {
   resolveCurrentPurpose,
 } from "./categorizer-helpers.ts";
 import type { HistoricalMemoryIndex } from "./memory.ts";
+import { leaveToAPerson } from "./overrule.ts";
 import type {
   ActiveVendor,
+  CategorizationDecision,
   CategorizationTier,
   CategoryOption,
-  EnrichmentDecisionStatus,
   EnrichmentTransactionInput,
   LlmCategorizerInput,
   LlmCategorizerPort,
@@ -57,19 +58,6 @@ export type VendorCategorizationContext = {
   readonly vendorCategory?: string;
   readonly vendorNote?: string;
   readonly receiptItems?: readonly ReceiptLineItem[];
-};
-
-export type CategorizationDecision = {
-  readonly tier?: CategorizationTier;
-  readonly category?: string;
-  readonly categoryId?: string;
-  readonly merchant?: string;
-  readonly tags: readonly string[];
-  readonly confidence: number;
-  readonly status: EnrichmentDecisionStatus;
-  readonly reasoning?: string;
-  readonly suggestedCategory?: string;
-  readonly blockedByTransferGuard: readonly BlockedRuleRecord[];
 };
 
 type TierEvalEnv = {
@@ -373,10 +361,14 @@ export async function categorizeTransaction(
   if (settled !== null) return settled;
   // Mixed history settles nothing on its own, so the model gets a look first.
   const remembered = tryTier2Memory(env);
-  if (remembered?.status === "auto_approved") return remembered;
+  if (remembered?.status === "auto_approved") {
+    return leaveToAPerson(tx, remembered);
+  }
+  const receipt = tryVendorDefault(env);
+  if (receipt !== null) return receipt;
+  const answer = await tryTier3Llm(env);
   return (
-    tryVendorDefault(env) ??
-    (await tryTier3Llm(env)) ??
+    (answer === null ? null : leaveToAPerson(tx, answer)) ??
     remembered ?? {
       tags: tx.existingTags ?? [],
       confidence: 0,

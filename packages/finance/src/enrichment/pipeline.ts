@@ -11,7 +11,6 @@
 
 import {
   type CategorizationContext,
-  type CategorizationDecision,
   DEFAULT_AUTO_APPROVE_THRESHOLD,
   type VendorCategorizationContext,
   categorizeTransaction,
@@ -20,6 +19,7 @@ import { purposeOfName } from "@shepherdjerred/finance/engine/flows.ts";
 import { HistoricalMemoryIndex } from "./memory.ts";
 import type {
   ActiveVendor,
+  CategorizationDecision,
   CategorizationTier,
   EnrichmentDecisionStatus,
   EnrichmentEmailInput,

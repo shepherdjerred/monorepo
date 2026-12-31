@@ -126,6 +126,8 @@ describe("cash flow figures", () => {
     await row(bank, 50_000n, "Rent", "Refund");
     await row(bank, -100_000n, "Loan Repayment");
     await row(loan, 100_000n, "Loan Repayment");
+    // Some lenders report the same payment below zero.
+    await row(loan, -100_000n, "Student Loans", "Payment");
     await row(retirement, -90_000n, "Buy");
     await l.tx({
       accountId: bank,

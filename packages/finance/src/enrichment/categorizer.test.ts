@@ -329,3 +329,59 @@ describe("3-Tier categorizer Transfer Guard", () => {
     });
   });
 });
+
+describe("a category that is already there", () => {
+  const rent: EnrichmentTransactionInput = {
+    id: "tx-pet-rent",
+    date: "2030-04-02",
+    amountCents: -10_000n,
+    merchant: "Example Rent Portal",
+    accountName: "Checking",
+    category: "Groceries",
+    categoryId: "cat-groceries",
+    categoryType: "expense",
+    status: "review",
+  };
+  const memory = new HistoricalMemoryIndex(
+    Array.from({ length: 8 }, () => ({
+      merchant: "Example Rent Portal",
+      category: "Shopping",
+      approved: true,
+    })),
+  );
+
+  it.each([
+    ["history", { memory }],
+    ["the model", { llmCategorizer: answering("Shopping") }],
+  ])("is only questioned, not changed, by %s", async (_name, source) => {
+    const decision = await categorizeTransaction(rent, {
+      categories: CATEGORIES,
+      ...source,
+    });
+    expect(decision).toMatchObject({
+      status: "review",
+      suggestedCategory: "Shopping",
+    });
+    expect(decision.category).toBeUndefined();
+    expect(decision.reasoning).toContain("Already filed as Groceries.");
+  });
+
+  it("is approved when the model agrees", async () => {
+    expect(
+      await categorizeTransaction(rent, {
+        categories: CATEGORIES,
+        llmCategorizer: answering("groceries"),
+      }),
+    ).toMatchObject({ status: "auto_approved" });
+  });
+
+  it("does not file a purchase in a brokerage account as spending", async () => {
+    const { category: _c, categoryId: _i, categoryType: _t, ...row } = rent;
+    expect(
+      await categorizeTransaction(
+        { ...row, holdsInvestments: true },
+        { categories: CATEGORIES, memory },
+      ),
+    ).toMatchObject({ status: "review", suggestedCategory: "Shopping" });
+  });
+});
