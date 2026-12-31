@@ -20,6 +20,13 @@ const DOCKER_HUB_MIRRORS: readonly (readonly [RegExp, string])[] = [
   [/^ghcr\.io\/(linuxserver\/[\w.-]+)$/u, "$1"],
   [/^ghcr\.io\/tailscale\/tailscale$/u, "tailscale/tailscale"],
   [/^ghcr\.io\/koush\/scrypted$/u, "koush/scrypted"],
+  [/^ghcr\.io\/maintainerr\/maintainerr$/u, "maintainerr/maintainerr"],
+  [
+    /^ghcr\.io\/jkroepke\/kube-webhook-certgen$/u,
+    "jkroepke/kube-webhook-certgen",
+  ],
+  [/^ghcr\.io\/oliver006\/redis_exporter$/u, "oliver006/redis_exporter"],
+  [/^quay\.io\/kiwigrid\/k8s-sidecar$/u, "kiwigrid/k8s-sidecar"],
   [/^ghcr\.io\/recyclarr\/recyclarr$/u, "recyclarr/recyclarr"],
   [
     /^ghcr\.io\/home-assistant\/home-assistant$/u,
