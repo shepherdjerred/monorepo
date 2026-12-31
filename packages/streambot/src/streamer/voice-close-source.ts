@@ -2,10 +2,28 @@
 export type VoiceCloseInfo = {
   source?: "voice" | "go-live";
   code: number;
+  reason?: string;
+  wasClean?: boolean;
   /** True for Discord's 4014 "disconnected" — a deliberate removal (e.g. moderator disconnect). */
   deliberate: boolean;
   atMs: number;
 };
+
+/** Structured log/error fields describing the most recent Discord voice close event. */
+export function voiceCloseLogFields(
+  close: VoiceCloseInfo | null,
+  nowMs?: number,
+) {
+  return {
+    closeCode: close?.code,
+    closeReason: close?.reason,
+    closeWasClean: close?.wasClean,
+    closeSource: close?.source,
+    ...(nowMs === undefined || close === null
+      ? {}
+      : { closeAgeMs: nowMs - close.atMs }),
+  };
+}
 
 /** Incident-scoped view of close state. Release it when delayed recovery no longer needs it. */
 export type VoiceCloseSource = {

@@ -8,9 +8,10 @@ import {
   deleteState,
   stateFilePath,
 } from "@shepherdjerred/streambot/state/persistence.ts";
-import type {
-  VoiceCloseInfo,
-  VoiceCloseSource,
+import {
+  voiceCloseLogFields,
+  type VoiceCloseInfo,
+  type VoiceCloseSource,
 } from "@shepherdjerred/streambot/streamer/voice-close-source.ts";
 import type {
   ChannelId,
@@ -182,7 +183,8 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
     session.voiceRecoveryStarted = true;
     const closeSource = session.entry.userbot.captureVoiceCloseSource();
     const closeInfo = closeSource.lastVoiceCloseInfo();
-    const classification = classifyVoiceLoss(closeInfo, Date.now());
+    const nowMs = Date.now();
+    const classification = classifyVoiceLoss(closeInfo, nowMs);
     voiceDisconnectsTotal.inc({
       deliberate: String(classification.deliberate),
     });
@@ -193,6 +195,7 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
       channelId: session.voiceChannelId,
       deliberate: classification.deliberate,
       detail: classification.detail,
+      ...voiceCloseLogFields(closeInfo, nowMs),
       willReconnect,
       priorAttempts: session.reconnectAttempts,
     });
@@ -204,7 +207,7 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
           operation: "voice.session_lost",
           guildId: session.guildId,
           channelId: session.voiceChannelId,
-          closeCode: closeInfo?.code,
+          ...voiceCloseLogFields(closeInfo),
           willReconnect,
           priorAttempts: session.reconnectAttempts,
         },
@@ -349,8 +352,9 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
     }
     // Re-classify against the latest close info: the deliberate 4014 sometimes lands only after
     // the gateway detach that started this recovery. Widen freshness to cover the wait.
+    const lateClose = recovery.closeSource.lastVoiceCloseInfo();
     const late = classifyVoiceLoss(
-      recovery.closeSource.lastVoiceCloseInfo(),
+      lateClose,
       Date.now(),
       this.deps.reconnect.delaySeconds * 1000 + CLOSE_INFO_FRESHNESS_MS,
     );
@@ -360,6 +364,7 @@ export class VoiceRecoveryCoordinator<TSession extends RecoverableSession> {
         guildId: recovery.guildId,
         channelId: recovery.channelId,
         detail: late.detail,
+        ...voiceCloseLogFields(lateClose),
       });
       voiceReconnectsTotal.inc({ outcome: "skipped" });
       await (this.deps.discardState === undefined

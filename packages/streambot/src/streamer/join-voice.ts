@@ -62,6 +62,7 @@ export async function joinStreamerVoice(options: {
   input: JoinVoiceInput;
   receiveAudio: boolean;
   now: () => number;
+  user?: string | undefined;
   onClose: ((info: VoiceCloseInfo) => void) | null;
   onAudio: ((audio: ReceivedVoiceAudio) => void) | null;
   receiveObserver: VoiceReceiveObserver | null;
@@ -109,6 +110,8 @@ export async function joinStreamerVoice(options: {
       deliberate: info.deliberate,
       atMs: options.now(),
       ...(info.source === undefined ? {} : { source: info.source }),
+      ...(info.reason === undefined ? {} : { reason: info.reason }),
+      ...(info.wasClean === undefined ? {} : { wasClean: info.wasClean }),
     };
     // Once Discord has explicitly disconnected the streamer, a later transient close from the
     // other media transport must not erase that classification. A late deliberate close may,
@@ -117,7 +120,11 @@ export async function joinStreamerVoice(options: {
     log.warn("Discord media connection closed", {
       guildId: options.input.guildId,
       channelId: options.input.channelId,
+      ...(options.user === undefined ? {} : { user: options.user }),
+      ...(close.source === undefined ? {} : { source: close.source }),
       code: close.code,
+      ...(close.reason === undefined ? {} : { reason: close.reason }),
+      ...(close.wasClean === undefined ? {} : { wasClean: close.wasClean }),
       deliberate: close.deliberate,
     });
     options.onClose?.(close);
@@ -128,5 +135,10 @@ export async function joinStreamerVoice(options: {
   activeConnection.on("close", onConnectionClose);
   activeConnection.on("audio", onConnectionAudio);
   activeConnection.on("audio_error", onConnectionAudioError);
+  log.info("joined voice", {
+    ...(options.user === undefined ? {} : { user: options.user }),
+    guildId: options.input.guildId,
+    channelId: options.input.channelId,
+  });
   return tracker;
 }

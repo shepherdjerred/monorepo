@@ -93,10 +93,23 @@ export type GatewayDispatchPayload = {
   readonly s: number | null;
 };
 
+/** A Gateway close that prevents the client from resuming its session. */
+export class DiscordGatewayCloseError extends Error {
+  constructor(readonly code: number) {
+    super(`Discord gateway closed with non-resumable code ${String(code)}`);
+    this.name = "DiscordGatewayCloseError";
+  }
+}
+
 export type ShardDisconnectEvent = {
   readonly code: number;
   readonly reason: string;
   readonly wasClean: boolean;
+};
+
+export type ShardReconnectingEvent = {
+  readonly reason: string;
+  readonly resuming: boolean;
 };
 
 export type GatewayWsBroadcastPayload = {

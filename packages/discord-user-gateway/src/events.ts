@@ -1,6 +1,7 @@
 import type {
   GatewayDispatchPayload,
   ShardDisconnectEvent,
+  ShardReconnectingEvent,
 } from "./protocol.ts";
 
 export type GatewayEventListenerMap = {
@@ -8,6 +9,8 @@ export type GatewayEventListenerMap = {
   readonly heartbeatAck: () => void;
   readonly raw: (packet: GatewayDispatchPayload) => void;
   readonly shardDisconnect: (event: ShardDisconnectEvent) => void;
+  readonly shardReconnecting: (event: ShardReconnectingEvent) => void;
+  readonly shardResume: () => void;
   readonly invalidated: () => void;
   readonly error: (error: Error) => void;
 };
@@ -22,6 +25,8 @@ function createBuckets(): ListenerBuckets {
     heartbeatAck: new Set(),
     raw: new Set(),
     shardDisconnect: new Set(),
+    shardReconnecting: new Set(),
+    shardResume: new Set(),
     invalidated: new Set(),
     error: new Set(),
   };
@@ -78,6 +83,16 @@ export class GatewayEventHub {
   emitShardDisconnect(event: ShardDisconnectEvent): void {
     for (const listener of this.snapshot("shardDisconnect")) listener(event);
     for (const listener of this.drainOnce("shardDisconnect")) listener(event);
+  }
+
+  emitShardReconnecting(event: ShardReconnectingEvent): void {
+    for (const listener of this.snapshot("shardReconnecting")) listener(event);
+    for (const listener of this.drainOnce("shardReconnecting")) listener(event);
+  }
+
+  emitShardResume(): void {
+    for (const listener of this.snapshot("shardResume")) listener();
+    for (const listener of this.drainOnce("shardResume")) listener();
   }
 
   emitInvalidated(): void {

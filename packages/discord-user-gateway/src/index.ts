@@ -13,6 +13,7 @@ import {
   DEFAULT_GATEWAY_URL,
   DEFAULT_RECONNECT_DELAY_MS,
   DISCORD_API_BASE_URL,
+  DiscordGatewayCloseError,
   GATEWAY_OPCODES,
   HelloDataSchema,
   InvalidSessionDataSchema,
@@ -37,13 +38,7 @@ type PendingLogin = {
   readonly reject: (error: Error) => void;
 };
 
-/** A Gateway close that prevents the client from resuming its session. */
-export class DiscordGatewayCloseError extends Error {
-  constructor(readonly code: number) {
-    super(`Discord gateway closed with non-resumable code ${String(code)}`);
-    this.name = "DiscordGatewayCloseError";
-  }
-}
+export { DiscordGatewayCloseError } from "./protocol.ts";
 
 /**
  * Minimal Discord Gateway v9 client for user accounts (voice + Go-Live + REST).
@@ -331,6 +326,10 @@ export class DiscordUserGatewayClient {
       this.events.emitReady();
       this.resolvePendingLogin();
     } else {
+      if (eventName === "RESUMED") {
+        this.shouldResume = false;
+        this.events.emitShardResume();
+      }
       if (eventName === "GUILD_CREATE") this.state.applyGuildCreate(payload.d);
       if (eventName === "GUILD_DELETE") this.state.applyGuildDelete(payload.d);
     }
@@ -358,17 +357,18 @@ export class DiscordUserGatewayClient {
       return;
     }
     this.shouldResume = this.state.sessionId !== null;
-    this.scheduleReconnect();
+    this.scheduleReconnect(`socket closed (${String(event.code)})`);
   }
 
   private triggerResumeReconnect(reason: string): void {
     this.shouldResume = this.state.sessionId !== null;
     this.transport.stop(RESUMABLE_CLOSE_CODE, reason);
-    this.scheduleReconnect();
+    this.scheduleReconnect(reason);
   }
 
-  private scheduleReconnect(): void {
+  private scheduleReconnect(reason: string): void {
     if (this.destroyed || this.invalidated) return;
+    this.events.emitShardReconnecting({ reason, resuming: this.shouldResume });
     const targetUrl = this.shouldResume
       ? buildResumeUrl(this.state.resumeGatewayUrl, this.activeGatewayUrl)
       : this.activeGatewayUrl;

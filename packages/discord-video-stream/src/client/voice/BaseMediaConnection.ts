@@ -56,6 +56,8 @@ type ValueOf<T> = T extends (infer U)[]
 export type MediaConnectionCloseInfo = {
   source?: "voice" | "go-live";
   code: number;
+  reason?: string;
+  wasClean?: boolean;
   canResume: boolean;
   deliberate: boolean;
 };
@@ -367,12 +369,21 @@ export abstract class BaseMediaConnection
             this._deliberateCloseEmitted = true;
             this.emit("close", {
               code: e.code,
+              reason: e.reason,
+              wasClean: e.wasClean,
               canResume,
               deliberate: true,
             });
           }
           this._logger.info(
-            { code: e.code },
+            {
+              code: e.code,
+              reason: e.reason,
+              wasClean: e.wasClean,
+              server: this.server,
+              daveProtocolVersion: this._daveProtocolVersion,
+              daveReady: this.daveReady,
+            },
             "voice gateway websocket closed after local stop",
           );
           return;
@@ -380,7 +391,17 @@ export abstract class BaseMediaConnection
 
         const resuming = canResume && wasStarted;
         this._logger.info(
-          { code: e.code, canResume, wasStarted, resuming },
+          {
+            code: e.code,
+            reason: e.reason,
+            wasClean: e.wasClean,
+            server: this.server,
+            daveProtocolVersion: this._daveProtocolVersion,
+            daveReady: this.daveReady,
+            canResume,
+            wasStarted,
+            resuming,
+          },
           "voice gateway websocket closed",
         );
         if (resuming) {
@@ -392,6 +413,8 @@ export abstract class BaseMediaConnection
           this._deliberateCloseEmitted = e.code === 4_014;
           this.emit("close", {
             code: e.code,
+            reason: e.reason,
+            wasClean: e.wasClean,
             canResume,
             deliberate: e.code === 4_014,
           });

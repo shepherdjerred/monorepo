@@ -524,3 +524,51 @@ describe("DiscordUserGatewayClient resilience & lifecycle", () => {
     expect(client.listenerCount("raw")).toBe(0);
   });
 });
+
+describe("DiscordUserGatewayClient reconnect observability", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("emits shardReconnecting on zombie heartbeat and shardResume on RESUMED", async () => {
+    vi.useFakeTimers();
+    const { client, sockets } = createHarness(50);
+    const reconnecting: { reason: string; resuming: boolean }[] = [];
+    let resumedCount = 0;
+    client.on("shardReconnecting", (event) => {
+      reconnecting.push(event);
+    });
+    client.on("shardResume", () => {
+      resumedCount += 1;
+    });
+
+    const loginPromise = client.login("user-token-obs");
+    await flushMicrotasks();
+    completeHandshake(sockets[0]!, {
+      heartbeatInterval: 100,
+      sessionId: "sess-obs-1",
+      resumeUrl: "wss://resume-edge.discord.gg",
+    });
+    await loginPromise;
+
+    vi.advanceTimersByTime(50);
+    vi.advanceTimersByTime(100);
+    expect(reconnecting).toEqual([
+      { reason: "Heartbeat ACK timed out", resuming: true },
+    ]);
+
+    vi.advanceTimersByTime(50);
+    sockets[1]!.receiveJson({
+      op: GATEWAY_OPCODES.HELLO,
+      d: { heartbeat_interval: 100 },
+    });
+    sockets[1]!.receiveJson({
+      op: GATEWAY_OPCODES.DISPATCH,
+      t: "RESUMED",
+      s: 2,
+      d: {},
+    });
+    expect(resumedCount).toBe(1);
+    client.destroy();
+  });
+});
