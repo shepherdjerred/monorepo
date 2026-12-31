@@ -11,9 +11,11 @@ import {
   OVERVIEW_SPOTLIGHT_API_PATH,
   OVERVIEW_WEEK_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
+import { HIGHLIGHTS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 import * as sample from "./fixtures.ts";
 
 const ANSWERS = {
+  [HIGHLIGHTS_API_PATH]: { body: sample.highlights },
   [OVERVIEW_NOW_API_PATH]: { body: sample.now },
   [OVERVIEW_WEEK_API_PATH]: { body: sample.week },
   [OVERVIEW_EVENT_API_PATH]: { body: sample.event },
@@ -35,6 +37,7 @@ test.each([
   await page.viewport(width, width === 390 ? 3900 : 2100);
   await openSite("/", { mode, answers: ANSWERS });
   for (const name of [
+    "Highlights",
     "Sample Winter Festival",
     "Perks",
     "Towns",
@@ -88,4 +91,63 @@ test("finding a player opens the directory with the name", async () => {
   await expect
     .poll(() => router.state.location.href)
     .toBe("/players?search=Sample");
+});
+
+const overviewHeading = () =>
+  page.getByRole("heading", { level: 1, name: "Overview" });
+
+const height = () =>
+  document.querySelector(".overviewHighlights")?.getBoundingClientRect().height;
+
+/** How far the second slide is from resting in view. */
+function slideOffset(): number {
+  const track = document.querySelector(".stormCarouselTrack");
+  const slide = track?.children[1];
+  if (track === null || slide === undefined) return Infinity;
+  return Math.abs(
+    slide.getBoundingClientRect().left - track.getBoundingClientRect().left,
+  );
+}
+
+test("the carousel moves by its buttons without moving the page", async () => {
+  await page.viewport(1440, 900);
+  await openSite("/", { mode: "dark", answers: ANSWERS });
+  await expect.element(region("Highlights")).toBeVisible();
+  const before = height();
+  await page.getByRole("button", { name: "Next slide" }).click();
+  await expect
+    .element(page.getByRole("button", { name: /^2: Sample_Alex/u }))
+    .toHaveAttribute("aria-current", "true");
+  await expect
+    .element(page.getByRole("link", { name: "Storm Shards" }))
+    .toBeVisible();
+  expect(height()).toBe(before);
+  await expect.poll(slideOffset).toBeLessThan(1);
+  await page.screenshot({
+    path: "../../../test-results/overview-second-slide.png",
+  });
+  // The slides carry the title, so the heading is only for screen readers.
+  expect(
+    document.querySelector("h1")?.classList.contains("stormVisuallyHidden"),
+  ).toBe(true);
+});
+
+test("without highlights the page keeps its title and weekly numbers", async () => {
+  await openSite("/", {
+    answers: {
+      ...ANSWERS,
+      [HIGHLIGHTS_API_PATH]: { body: { highlights: [] } },
+    },
+  });
+  await expect.element(overviewHeading()).toBeVisible();
+  await expect.element(region("The last 7 days")).toBeVisible();
+  expect(region("Highlights").query()).toBeNull();
+  await expectAccessible();
+});
+
+test("with every read missing the page still has its heading", async () => {
+  await openSite("/");
+  await expect.element(overviewHeading()).toBeVisible();
+  await expect.element(region("Find a player")).toBeVisible();
+  await expectAccessible();
 });

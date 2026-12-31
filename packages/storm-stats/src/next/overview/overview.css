@@ -206,6 +206,38 @@
   font-size: 17px;
 }
 
+/* The highlights have no photos yet, so a slide is lower and its backdrop is
+   drawn from the theme. Every slide is as tall as the tallest, so nothing
+   moves between them. */
+.overviewHighlights {
+  overflow: hidden;
+  padding: 0;
+}
+
+.overviewHighlights .stormSlide {
+  min-height: 210px;
+  background:
+    radial-gradient(
+      120% 140% at 85% 0%,
+      color-mix(in srgb, var(--storm-accent) 30%, transparent),
+      transparent 60%
+    ),
+    #101a17;
+}
+
+.overviewHighlights .stormSlideContent {
+  padding-top: 48px;
+}
+
+.overviewHighlights .stormSlot .mc-head {
+  --head: 40px;
+}
+
+.overviewHighlights .stormSlot .mc-avatar {
+  inline-size: 40px;
+  block-size: 40px;
+}
+
 .overviewDate {
   flex: none;
   inline-size: 38px;
@@ -240,5 +272,12 @@
   .overviewColumn + .overviewColumn {
     border-inline-start: 0;
     border-top: 1px solid var(--storm-border-color-light);
+  }
+}
+
+/* On a phone a slide's button goes under its words, not beside them. */
+@media (max-width: 650px) {
+  .overviewHighlights .stormSlideText {
+    flex-basis: 100%;
   }
 }

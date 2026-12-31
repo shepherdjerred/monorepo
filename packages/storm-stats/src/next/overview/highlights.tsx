@@ -1,0 +1,56 @@
+import type { ReactNode } from "react";
+import { Carousel } from "@shepherdjerred/storm-theme/react";
+import type { HighlightsResponse } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
+import type { OverviewWeekResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
+import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
+import { Head } from "./parts.tsx";
+
+export function WeekNumbers({
+  data,
+}: {
+  readonly data: OverviewWeekResponse;
+}): ReactNode {
+  return (
+    <>
+      <span>
+        <b>{formatInt(data.players)}</b> players in 7 days
+      </span>
+      <span>
+        <b>{formatInt(data.newPlayers)}</b> new faces
+      </span>
+      <span>
+        <b>{formatInt(data.hours)}</b> hours played
+      </span>
+    </>
+  );
+}
+
+export function Highlights({
+  data,
+  week,
+}: {
+  readonly data: HighlightsResponse;
+  readonly week: OverviewWeekResponse | undefined;
+}): ReactNode {
+  return (
+    <div className="stormPanel overviewHighlights">
+      <Carousel
+        label="Highlights"
+        summary={
+          week === undefined || week.players === 0 ? undefined : (
+            <WeekNumbers data={week} />
+          )
+        }
+        slides={data.highlights.map(
+          ({ id, title, text, href, action, player }) => ({
+            id,
+            title,
+            text,
+            action: { label: action, href },
+            icon: player === null ? undefined : <Head player={player} />,
+          }),
+        )}
+      />
+    </div>
+  );
+}

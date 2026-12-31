@@ -7,6 +7,8 @@ import {
   OVERVIEW_SPOTLIGHT_API_PATH,
   OVERVIEW_WEEK_API_PATH,
 } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
+import { HIGHLIGHTS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
+import { loadHighlights } from "@shepherdjerred/storm-stats/server/queries/overview/highlights/highlights.ts";
 import { loadOverviewEvent } from "@shepherdjerred/storm-stats/server/queries/overview/event.ts";
 import { loadOverviewFirsts } from "@shepherdjerred/storm-stats/server/queries/overview/firsts.ts";
 import { loadOverviewLately } from "@shepherdjerred/storm-stats/server/queries/overview/lately.ts";
@@ -17,6 +19,10 @@ import { loadOverviewWeek } from "@shepherdjerred/storm-stats/server/queries/ove
 import type { NextRead } from "./read.ts";
 
 export const overviewReads: readonly NextRead[] = [
+  {
+    path: HIGHLIGHTS_API_PATH,
+    read: ({ db, now }) => ({ status: 200, body: loadHighlights(db, now) }),
+  },
   {
     path: OVERVIEW_NOW_API_PATH,
     live: true,

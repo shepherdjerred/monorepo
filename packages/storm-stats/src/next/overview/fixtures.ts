@@ -9,6 +9,7 @@ import type {
   OverviewSpotlightResponse,
   OverviewWeekResponse,
 } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
+import type { HighlightsResponse } from "@shepherdjerred/storm-stats/shared/next/overview-highlights.ts";
 
 const player = (n: number, name: string): OverviewPlayer => ({
   uuid: `57040000-0000-4000-8000-${String(n).padStart(12, "0")}`,
@@ -187,6 +188,35 @@ export const lately: OverviewLatelyResponse = {
       player: casey,
       kind: "advancement",
       title: "Sample Explorer",
+    },
+  ],
+};
+
+export const highlights: HighlightsResponse = {
+  highlights: [
+    {
+      id: "event",
+      title: "Sample Winter Festival is on until Jan 1",
+      text: "Join in: Light the Lamps, Lost Parcels, and Calendar Doors. Light the Lamps has reached its goal of 1,500.",
+      href: "/events",
+      action: "See the event",
+      player: null,
+    },
+    {
+      id: "forge",
+      title: "Sample_Alex forged a tier IV netherite sword",
+      text: "On Dec 26. Tier IV or better has been forged 2 times.",
+      href: "/adventure#shards",
+      action: "Storm Shards",
+      player: alex,
+    },
+    {
+      id: "town",
+      title: "Sampleton is the biggest town",
+      text: "It holds 93 chunks. Example Hollow is next with 86.",
+      href: "/towns/Sampleton",
+      action: "Visit the town page",
+      player: robin,
     },
   ],
 };
