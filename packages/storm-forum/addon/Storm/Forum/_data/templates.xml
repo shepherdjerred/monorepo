@@ -82,12 +82,12 @@
 <link rel="stylesheet" href="{{ base_url('styles/storm/effects.css') }}?v={$stormAssetsRevision}" />
 <script type="module" src="{{ base_url('styles/storm/browser.js') }}?v={$stormAssetsRevision}"></script>
   ]]></template>
-  <template type="public" title="storm_account_recovery" version_id="4010070" version_string="4.1.0"><![CDATA[
+  <template type="public" title="storm_account_recovery" version_id="4011770" version_string="4.1.17"><![CDATA[
 <xf:if is="$user.storm_archived">
   <div class="block"><div class="block-container"><div class="block-body block-row">
     <strong>Is this your old account?</strong>
     <p>This archived profile preserves your posts. Register and verify your email, then ask staff to combine it with your current account. Share ownership evidence privately; a matching name alone is not enough.</p>
-    <xf:if is="$xf.visitor.user_id"><a class="button button--primary" href="{{ link('forums', $stormRecoveryForum) }}">Request account recovery</a>
+    <xf:if is="$xf.visitor.user_id"><xf:if is="$stormRecoveryForum"><a class="button button--primary" href="{{ link('forums', $stormRecoveryForum) }}">Request account recovery</a></xf:if>
     <xf:else /><a class="button button--primary" href="{{ link('register') }}">Register to recover your account</a></xf:if>
   </div></div></div>
 </xf:if>
