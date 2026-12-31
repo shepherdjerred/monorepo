@@ -1,0 +1,205 @@
+/* Panel */
+.stormPanel + .stormPanel {
+  margin-top: 16px;
+}
+.stormPanelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.stormPanelHeader :is(h2, h3) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+.stormPanelNote,
+.stormPanelAction {
+  font: 12px/1.4 var(--part-sans);
+}
+.stormPanelAction {
+  margin-left: auto;
+}
+.stormPanel[data-variant="major"] > .stormPanelHeader {
+  padding: 9px 14px;
+  font-size: 15px;
+  color: var(--storm-major-heading-text-color);
+  /* One tint for both modes: the production build breaks light-dark(). */
+  background: linear-gradient(#0000, #0000001a), var(--storm-major-heading-bg);
+}
+.stormPanel[data-variant="major"] .stormPanelNote {
+  margin-left: auto;
+}
+.stormPanel[data-variant="major"] .stormPanelNote + .stormPanelAction {
+  margin-left: 0;
+}
+.stormPanel[data-variant="major"] > .stormPanelHeader :is(a, a:hover, button) {
+  color: inherit;
+}
+.stormPanel[data-variant="minor"] > .stormPanelHeader {
+  margin: 20px 20px 0;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--storm-border-color);
+  color: var(--storm-minor-heading-text-color);
+  font:
+    15px/1.4 Georgia,
+    serif;
+}
+.stormPanelBody {
+  padding: 20px;
+}
+.stormPanel[data-flush="true"] > .stormPanelBody {
+  padding: 0;
+}
+.stormPanel[data-variant="minor"] > .stormPanelHeader + .stormPanelBody {
+  padding-top: 12px;
+}
+
+/* StatTiles */
+.stormStatTiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stormStatTiles > li {
+  margin: 0;
+}
+.stormStatTile {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  color: var(--storm-text-color);
+  text-decoration: none;
+}
+.stormStatText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stormStatText > * {
+  display: block;
+  font-size: 12px;
+}
+.stormStatText > b {
+  color: var(--storm-text-color-emphasized);
+  font-size: 20px;
+  line-height: 1.2;
+}
+.stormStatText > .stormStatNote {
+  color: var(--storm-link-color);
+  font-weight: bold;
+}
+a.stormStatTile:hover .stormMuted {
+  color: var(--storm-link-hover-color);
+  text-decoration: underline;
+}
+
+/* BarList */
+.stormBarList {
+  display: grid;
+  grid-template-columns: fit-content(45%) minmax(40px, 1fr) auto;
+  gap: 0 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stormBarList[data-ranked="true"] {
+  grid-template-columns: auto fit-content(45%) minmax(40px, 1fr) auto;
+}
+.stormBarList > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  margin: 0;
+  padding: 4px 0;
+}
+.stormBarRank,
+.stormBarValue {
+  text-align: right;
+}
+.stormBarLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stormBar {
+  display: block;
+  height: 9px;
+  background: var(--storm-accent);
+  border-radius: 2px;
+}
+
+/* DataTable */
+.stormTable {
+  position: relative;
+}
+.stormTableScroll {
+  overflow-x: auto;
+}
+.stormTable table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.stormTable :is(th, td) {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+.stormTable :is(th, td):first-child {
+  padding-left: 0;
+}
+.stormTable :is(th, td):last-child {
+  padding-right: 0;
+}
+.stormTable [data-align="end"] {
+  text-align: right;
+  white-space: nowrap;
+}
+.stormTable thead th {
+  border-bottom: 1px solid var(--storm-border-color);
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+  vertical-align: baseline;
+}
+.stormTable tbody tr + tr > * {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+.stormTable thead button {
+  min-height: 24px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stormTable thead button:hover,
+.stormTable thead [aria-sort] {
+  color: var(--storm-link-color);
+}
+.stormTableArrow::before {
+  content: "↕";
+  display: inline-block;
+  width: 1em;
+  margin-left: 4px;
+  text-align: center;
+}
+.stormTable [aria-sort="ascending"] .stormTableArrow::before {
+  content: "↑";
+}
+.stormTable [aria-sort="descending"] .stormTableArrow::before {
+  content: "↓";
+}
+@media (forced-colors: active) {
+  .stormBar {
+    background: CanvasText !important;
+    forced-color-adjust: none;
+  }
+}

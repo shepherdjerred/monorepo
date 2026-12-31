@@ -851,7 +851,7 @@
   "max-lines": {
     "ci/scripts/images/bake-images.ts": 466,
     "ci/scripts/images/guards/workspace-import-graph.ts": 481,
-    "ci/scripts/images/update-ci-image-pin-core.ts": 454,
+    "ci/scripts/images/update-ci-image-pin-core.ts": 451,
     "ci/scripts/images/update-ci-image-pin.ts": 469,
     "ci/scripts/selectors/select-image-targets.ts": 452,
     "packages/agent-identity/src/client.ts": 485,

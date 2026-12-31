@@ -1,0 +1,227 @@
+/* Tabs */
+.stormTabs {
+  display: flex;
+  overflow-x: auto;
+  background: var(--storm-content-alt-bg);
+  border-block: 1px solid var(--storm-border-color);
+}
+.stormTab {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  color: var(--storm-text-color-muted);
+  background: none;
+  border: 0;
+  font: bold 13px/1.4 var(--part-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stormTabs .stormTab:hover {
+  color: var(--storm-link-hover-color);
+}
+.stormTabs .stormTab:is([aria-current="page"], [aria-selected="true"]) {
+  color: var(--storm-link-color);
+}
+/* A border, because forced colours remove backgrounds and shadows. */
+.stormTab:is([aria-current="page"], [aria-selected="true"])::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 3px solid var(--storm-accent);
+}
+.stormTabs .stormTab:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Select */
+.stormSelect {
+  display: inline-grid;
+  gap: 4px;
+  max-width: 100%;
+}
+.stormSelect label {
+  font-size: 12px;
+  font-weight: bold;
+}
+.stormSelect select {
+  min-width: min(150px, 100%);
+  max-width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  color: var(--storm-input-text-color);
+  background: var(--storm-input-bg-color);
+  border: 1px solid var(--storm-input-border-color);
+  border-radius: 4px;
+  font: 13px/1.4 var(--part-sans);
+  cursor: pointer;
+}
+.stormSelect select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@supports (appearance: base-select) {
+  .stormSelect select,
+  .stormSelect ::picker(select) {
+    appearance: base-select;
+  }
+  .stormSelect select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-block: 5px;
+  }
+  .stormSelect select:is(:hover:enabled, :open) {
+    border-color: var(--storm-accent);
+  }
+  .stormSelect select > button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 24px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    font: inherit;
+    text-align: left;
+  }
+  .stormSelect select > button > .stormSelectText {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .stormSelect select::picker-icon {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border: solid var(--storm-accent);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .stormSelect select:open::picker-icon {
+    transform: translateY(2px) rotate(225deg);
+  }
+  .stormSelect ::picker(select) {
+    min-width: anchor-size(width);
+    max-height: 340px;
+    margin-block: 4px;
+    padding: 0;
+    color: var(--storm-text-color);
+    background: var(--storm-content-bg);
+    border: 1px solid var(--storm-border-color);
+    border-top: 3px solid var(--storm-accent);
+    border-radius: 0 0 6px 6px;
+    /* One value for both modes: the production build breaks light-dark(). */
+    box-shadow: 0 5px 14px #0007;
+  }
+  .stormSelect option {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 0;
+    padding: 7px 12px 7px 9px;
+    color: var(--storm-text-color);
+    background: var(--storm-content-bg);
+    border-left: 3px solid transparent;
+    font: 13px/1.4 var(--part-sans);
+    cursor: pointer;
+  }
+  .stormSelect option + option {
+    border-top: 1px solid var(--storm-border-color-light);
+  }
+  .stormSelect option:is(:hover, :focus-visible) {
+    color: var(--storm-link-hover-color);
+    background: var(--storm-content-highlight-bg);
+  }
+  .stormSelect option:focus-visible {
+    outline-offset: -2px;
+  }
+  .stormSelect option:disabled {
+    color: var(--storm-text-color-muted);
+    background: none;
+    cursor: default;
+  }
+  .stormSelect option:checked {
+    color: var(--storm-selected-item-color);
+    background: var(--storm-selected-item-bg-color);
+    border-left-color: var(--storm-accent);
+    font-weight: bold;
+  }
+  .stormSelect option::checkmark {
+    content: "✓";
+    content: "✓" / "";
+    order: 9;
+    margin-left: auto;
+    color: var(--storm-accent);
+  }
+  .stormSelectDetail {
+    color: var(--storm-text-color-muted);
+    font-size: 12px;
+    font-weight: normal;
+  }
+  .stormSelect option:checked .stormSelectDetail {
+    color: inherit;
+  }
+  .stormSelect optgroup {
+    padding-top: 7px;
+    color: var(--storm-minor-heading-text-color);
+    background: var(--storm-content-alt-bg);
+    font:
+      italic 12px/1.6 Georgia,
+      serif;
+  }
+}
+
+/* Tooltip: dark in both modes, so it stands out from either panel. */
+.stormTooltipPositioner {
+  z-index: 60;
+}
+.stormTooltip {
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 7px 11px;
+  color: #f2f2f2;
+  background: #161616;
+  border: 1px solid #ffffff26;
+  border-radius: 5px;
+  box-shadow: 0 4px 14px #0008;
+  font: 13px/1.4 var(--part-sans);
+  overflow-wrap: anywhere;
+}
+.stormTooltipArrow {
+  width: 9px;
+  height: 9px;
+  background: inherit;
+  border: inherit;
+  border-width: 0 1px 1px 0;
+}
+.stormTooltipArrow[data-side="top"] {
+  bottom: -5.5px;
+  rotate: 45deg;
+}
+.stormTooltipArrow[data-side="bottom"] {
+  top: -5.5px;
+  rotate: 225deg;
+}
+.stormTooltipText {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: help;
+}
+@media (max-width: 650px) {
+  .stormTab {
+    padding-inline: 13px;
+  }
+}
