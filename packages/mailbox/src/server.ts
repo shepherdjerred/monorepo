@@ -8,21 +8,26 @@ import {
 } from "./auth/scopes.ts";
 import { buildEventsPage } from "./server/events-page.ts";
 import { mailboxRouter, serializeEvent } from "./server/router.ts";
+import { NOOP_RAW_EMAIL_OBJECT_STORE } from "./sync/s3-object-store.ts";
 import {
   InProcessEventHub,
   type EventHub,
   type MailboxEventRecord,
   type MailboxStore,
+  type MarkAsSpamExecutor,
   type MoveExecutor,
+  type RawEmailObjectStore,
 } from "./sync/store-types.ts";
 import { InMemoryMailboxStore } from "./sync/store.ts";
 
 export type MailboxServerDeps = {
   readonly isReady?: () => boolean;
   readonly store?: MailboxStore;
+  readonly objectStore?: RawEmailObjectStore;
   readonly eventHub?: EventHub;
   readonly tokenStore?: ConsumerTokenStore;
   readonly executeMove?: MoveExecutor;
+  readonly executeMarkAsSpam?: MarkAsSpamExecutor;
 };
 
 export type ServerHandle = {
@@ -33,6 +38,7 @@ export type ServerHandle = {
 
 type RouteContext = {
   readonly store: MailboxStore;
+  readonly objectStore: RawEmailObjectStore;
   readonly eventHub: EventHub;
   readonly tokenStore: ConsumerTokenStore;
   readonly requestsTotal: Counter<"path" | "status">;
@@ -218,6 +224,41 @@ function registerSseEventsRoute(app: Hono, ctx: RouteContext): void {
   });
 }
 
+function registerRawMessageRoute(app: Hono, ctx: RouteContext): void {
+  app.get("/v1/messages/:id/raw", async (c) => {
+    const consumer = await verifyBearerToken(
+      c.req.header("authorization"),
+      ctx.tokenStore,
+    );
+    if (consumer === null) {
+      ctx.requestsTotal.inc({ path: "/v1/messages/:id/raw", status: "401" });
+      return c.json({ error: "Valid consumer bearer token required" }, 401);
+    }
+
+    const messageId = c.req.param("id");
+    const message = await ctx.store.getMessage(messageId);
+    if (message === undefined) {
+      ctx.requestsTotal.inc({ path: "/v1/messages/:id/raw", status: "404" });
+      return c.json({ error: `Message ${messageId} not found` }, 404);
+    }
+
+    const rawBytes = await ctx.objectStore.getRawEmail(message.s3RawKey);
+    if (rawBytes === undefined) {
+      ctx.requestsTotal.inc({ path: "/v1/messages/:id/raw", status: "404" });
+      return c.json({ error: "Raw RFC 5322 message not stored" }, 404);
+    }
+
+    ctx.requestsTotal.inc({ path: "/v1/messages/:id/raw", status: "200" });
+    return new Response(rawBytes, {
+      status: 200,
+      headers: {
+        "content-type": "message/rfc822",
+        "cache-control": "private, max-age=300",
+      },
+    });
+  });
+}
+
 /**
  * Builds the Hono HTTP application for mailbox:
  * - `GET /healthz` / `GET /readyz` / `GET /metrics`
@@ -234,6 +275,7 @@ export function createHandler(
 
   const isReady = deps.isReady ?? (() => true);
   const store = deps.store ?? new InMemoryMailboxStore();
+  const objectStore = deps.objectStore ?? NOOP_RAW_EMAIL_OBJECT_STORE;
   const eventHub = deps.eventHub ?? new InProcessEventHub();
   const tokenStore = deps.tokenStore ?? new InMemoryConsumerTokenStore();
 
@@ -281,15 +323,23 @@ export function createHandler(
         store,
         eventHub,
         executeMove: deps.executeMove,
+        executeMarkAsSpam: deps.executeMarkAsSpam,
       }),
     });
     requestsTotal.inc({ path: "/trpc", status: String(response.status) });
     return response;
   });
 
-  const routeCtx: RouteContext = { store, eventHub, tokenStore, requestsTotal };
+  const routeCtx: RouteContext = {
+    store,
+    objectStore,
+    eventHub,
+    tokenStore,
+    requestsTotal,
+  };
   registerJsonEventsRoute(app, routeCtx);
   registerSseEventsRoute(app, routeCtx);
+  registerRawMessageRoute(app, routeCtx);
 
   app.notFound((c) => {
     requestsTotal.inc({ path: "other", status: "404" });

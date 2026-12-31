@@ -22,6 +22,20 @@ export const VERDICT_FILTER_VALUES = [
   "uncertain",
 ] as const;
 
+export const LABEL_VERDICT_VALUES = [
+  "ham",
+  "llm_cold_outreach",
+  "traditional_spam",
+  "phishing",
+  "human_recruiting",
+  "referral_request",
+  "unwanted_marketing",
+  "uncertain",
+] as const;
+
+export const LabelVerdictSchema = z.enum(LABEL_VERDICT_VALUES);
+export type LabelVerdictValue = z.infer<typeof LabelVerdictSchema>;
+
 export const VerdictFilterSchema = z.enum(VERDICT_FILTER_VALUES);
 export type VerdictFilterValue = z.infer<typeof VerdictFilterSchema>;
 
@@ -68,6 +82,14 @@ export const VERDICT_FILTER_OPTIONS: readonly PickerOption[] = [
   { value: "unwanted_marketing", label: "Unwanted marketing" },
   { value: "ham", label: "Ham" },
   { value: "uncertain", label: "Uncertain" },
+];
+
+export const LABEL_VERDICT_OPTIONS: readonly PickerOption[] =
+  VERDICT_FILTER_OPTIONS.filter((opt) => opt.value !== "all");
+
+export const SPAM_DESTINATION_OPTIONS: readonly PickerOption[] = [
+  { value: "native", label: "Native Spam" },
+  { value: "custom", label: "Suspected Spam" },
 ];
 
 export const ACTION_STATUS_FILTER_OPTIONS: readonly PickerOption[] = [
@@ -250,6 +272,26 @@ export function spamRatioSeverity(ratio: number): Severity {
   if (ratio >= 0.5) return "error";
   if (ratio >= 0.2) return "warning";
   return "ok";
+}
+
+const PROVIDER_LABELS: Readonly<Record<string, string>> = {
+  fastmail: "Fastmail",
+  gmail: "Gmail",
+  outlook_live: "Outlook / Live",
+  outlook_m365: "Microsoft 365",
+  imap: "IMAP",
+};
+
+export function formatProviderLabel(provider: string): string {
+  return PROVIDER_LABELS[provider] ?? provider;
+}
+
+export function isReportableVerdict(verdict: string): boolean {
+  return (
+    verdict === "traditional_spam" ||
+    verdict === "phishing" ||
+    verdict === "llm_cold_outreach"
+  );
 }
 
 export function canActOnVerdict(actionStatus: string): boolean {

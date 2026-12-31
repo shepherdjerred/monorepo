@@ -99,3 +99,22 @@ export function getProviderPresetByEmail(
     (preset) => preset.emailAddress.toLowerCase() === normalized,
   );
 }
+
+/**
+ * Returns the provider's native spam/junk folder path so moving a message there
+ * feeds the provider's built-in spam filter (Fastmail Bayes, Gmail Spam, Outlook Junk).
+ */
+export function getNativeSpamFolder(provider: MailboxProvider): string {
+  switch (provider) {
+    case "fastmail": {
+      return "Spam";
+    }
+    case "gmail": {
+      return "[Gmail]/Spam";
+    }
+    case "outlook_live":
+    case "outlook_m365": {
+      return "Junk Email";
+    }
+  }
+}

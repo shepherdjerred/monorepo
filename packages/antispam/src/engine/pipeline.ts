@@ -95,25 +95,40 @@ async function applyStage3Routing(input: Stage3RoutingInput): Promise<{
     };
   }
 
+  const useNativeSpam =
+    input.policy.useNativeSpamFolder &&
+    decision.targetFolder === input.policy.targetFolder;
+  const effectiveTargetLabel = useNativeSpam
+    ? "Native Spam"
+    : decision.targetFolder;
+
   if (input.flags.mode === "shadow" || input.policy.mode !== "active") {
     return {
       actionStatus: "shadow_would_move",
-      targetFolder: decision.targetFolder,
+      targetFolder: effectiveTargetLabel,
       mailboxActionId: null,
     };
   }
 
-  const moveResult = await input.actions.moveMessage({
-    idempotencyKey: `antispam:v1:${input.email.id}`,
-    accountId: input.email.accountId,
-    messageId: input.email.id,
-    targetFolder: decision.targetFolder,
-    reason: input.reason,
-  });
+  const moveResult =
+    useNativeSpam && input.actions.markAsSpam !== undefined
+      ? await input.actions.markAsSpam({
+          idempotencyKey: `antispam:v1:${input.email.id}`,
+          accountId: input.email.accountId,
+          messageId: input.email.id,
+          reason: input.reason,
+        })
+      : await input.actions.moveMessage({
+          idempotencyKey: `antispam:v1:${input.email.id}`,
+          accountId: input.email.accountId,
+          messageId: input.email.id,
+          targetFolder: decision.targetFolder,
+          reason: input.reason,
+        });
 
   return {
     actionStatus: "moved",
-    targetFolder: decision.targetFolder,
+    targetFolder: effectiveTargetLabel,
     mailboxActionId: moveResult.actionId,
   };
 }

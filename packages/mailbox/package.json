@@ -34,6 +34,7 @@
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/prisma-migrator": "workspace:*",
+    "@shepherdjerred/s3-signed-request": "workspace:*",
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "hono": "catalog:",

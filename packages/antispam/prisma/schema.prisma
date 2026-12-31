@@ -10,16 +10,17 @@ datasource db {
 }
 
 model AccountPolicy {
-  accountId        String   @id @map("account_id")
-  emailAddress     String   @unique @map("email_address")
-  provider         String
-  mode             String   @default("shadow")
-  targetFolder     String   @default("Suspected Spam") @map("target_folder")
-  recruitingPolicy String   @default("keep_inbox") @map("recruiting_policy")
-  referralPolicy   String   @default("keep_inbox") @map("referral_policy")
-  filterMarketing  Boolean  @default(false) @map("filter_marketing")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  accountId           String   @id @map("account_id")
+  emailAddress        String   @unique @map("email_address")
+  provider            String
+  mode                String   @default("shadow")
+  targetFolder        String   @default("Suspected Spam") @map("target_folder")
+  useNativeSpamFolder Boolean  @default(true) @map("use_native_spam_folder")
+  recruitingPolicy    String   @default("keep_inbox") @map("recruiting_policy")
+  referralPolicy      String   @default("keep_inbox") @map("referral_policy")
+  filterMarketing     Boolean  @default(false) @map("filter_marketing")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("account_policies")
 }
@@ -128,4 +129,44 @@ model ConsumerCursor {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("consumer_cursors")
+}
+
+model TrainingLabel {
+  id                  String   @id @default(uuid())
+  verdictId           String?  @map("verdict_id")
+  mailboxMessageId    String   @unique @map("mailbox_message_id")
+  accountId           String   @map("account_id")
+  trueVerdict         String   @map("true_verdict")
+  predictedVerdict    String?  @map("predicted_verdict")
+  predictedConfidence Float?   @map("predicted_confidence")
+  wasCorrection       Boolean  @default(false) @map("was_correction")
+  fromAddress         String   @map("from_address")
+  subject             String
+  deliveredTo         String?  @map("delivered_to")
+  excerptText         String?  @map("excerpt_text")
+  s3RawKey            String?  @map("s3_raw_key")
+  notes               String?
+  labeledBy           String   @default("operator") @map("labeled_by")
+  labeledAt           DateTime @default(now()) @map("labeled_at") @db.Timestamptz(6)
+
+  @@index([trueVerdict, labeledAt])
+  @@index([wasCorrection, labeledAt])
+  @@map("training_labels")
+}
+
+model AbuseReport {
+  id               String   @id @default(uuid())
+  verdictId        String   @map("verdict_id")
+  mailboxMessageId String   @map("mailbox_message_id")
+  accountId        String   @map("account_id")
+  channel          String
+  recipient        String
+  status           String
+  externalId       String?  @map("external_id")
+  error            String?
+  reportedAt       DateTime @default(now()) @map("reported_at") @db.Timestamptz(6)
+
+  @@unique([verdictId, channel])
+  @@index([accountId, reportedAt])
+  @@map("abuse_reports")
 }

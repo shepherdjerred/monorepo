@@ -1,9 +1,11 @@
 import { z } from "zod";
 import type {
+  AbuseReport as PrismaAbuseReport,
   AccountPolicy as PrismaAccountPolicy,
   AliasStats as PrismaAliasStats,
   FeedbackEvent as PrismaFeedbackEvent,
   Rule as PrismaRule,
+  TrainingLabel as PrismaTrainingLabel,
   Verdict as PrismaVerdict,
 } from "#generated/prisma/client.ts";
 import {
@@ -12,11 +14,13 @@ import {
 } from "@shepherdjerred/antispam/engine/types.ts";
 import {
   defaultAccountPolicy,
+  type AbuseReportRecord,
   type AccountPolicyRecord,
   type AliasStatsRecord,
   type FeedbackEventRecord,
   type RuleRecord,
   type SaveVerdictInput,
+  type TrainingLabelRecord,
   type UpsertAccountPolicyInput,
   type VerdictActionPatch,
   type VerdictRecord,
@@ -58,6 +62,8 @@ const RuleKindSchema = z.enum([
 ]);
 const RuleActionSchema = z.enum(["keep", "move_spam", "escalate"]);
 const FeedbackKindSchema = z.enum(["false_positive", "false_negative"]);
+const AbuseReportChannelSchema = z.enum(["spamcop", "esp_abuse", "abuseipdb"]);
+const AbuseReportStatusSchema = z.enum(["sent", "failed"]);
 const ObfuscationFlagSchema = z.enum([
   "variation_selectors",
   "unicode_tags",
@@ -85,6 +91,7 @@ export function mapAccountPolicy(
     provider: row.provider,
     mode: AccountModeSchema.parse(row.mode),
     targetFolder: row.targetFolder,
+    useNativeSpamFolder: row.useNativeSpamFolder,
     recruitingPolicy: SpecialCategoryPolicySchema.parse(row.recruitingPolicy),
     referralPolicy: SpecialCategoryPolicySchema.parse(row.referralPolicy),
     filterMarketing: row.filterMarketing,
@@ -174,6 +181,9 @@ function buildPolicyCoreUpdate(policy: UpsertAccountPolicyInput) {
     ...(policy.targetFolder === undefined
       ? {}
       : { targetFolder: policy.targetFolder }),
+    ...(policy.useNativeSpamFolder === undefined
+      ? {}
+      : { useNativeSpamFolder: policy.useNativeSpamFolder }),
   };
 }
 
@@ -248,5 +258,46 @@ export function buildVerdictActionPatch(patch: VerdictActionPatch) {
     ...(patch.mailboxActionId === undefined
       ? {}
       : { mailboxActionId: patch.mailboxActionId }),
+  };
+}
+
+export function mapTrainingLabel(
+  row: PrismaTrainingLabel,
+): TrainingLabelRecord {
+  return {
+    id: row.id,
+    verdictId: row.verdictId,
+    mailboxMessageId: row.mailboxMessageId,
+    accountId: row.accountId,
+    trueVerdict: VerdictKindSchema.parse(row.trueVerdict),
+    predictedVerdict:
+      row.predictedVerdict === null
+        ? null
+        : VerdictKindSchema.parse(row.predictedVerdict),
+    predictedConfidence: row.predictedConfidence,
+    wasCorrection: row.wasCorrection,
+    fromAddress: row.fromAddress,
+    subject: row.subject,
+    deliveredTo: row.deliveredTo,
+    excerptText: row.excerptText,
+    s3RawKey: row.s3RawKey,
+    notes: row.notes,
+    labeledBy: row.labeledBy,
+    labeledAt: row.labeledAt,
+  };
+}
+
+export function mapAbuseReport(row: PrismaAbuseReport): AbuseReportRecord {
+  return {
+    id: row.id,
+    verdictId: row.verdictId,
+    mailboxMessageId: row.mailboxMessageId,
+    accountId: row.accountId,
+    channel: AbuseReportChannelSchema.parse(row.channel),
+    recipient: row.recipient,
+    status: AbuseReportStatusSchema.parse(row.status),
+    externalId: row.externalId,
+    error: row.error,
+    reportedAt: row.reportedAt,
   };
 }

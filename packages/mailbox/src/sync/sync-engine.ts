@@ -1,4 +1,5 @@
 import { financeRawBody } from "@shepherdjerred/mailbox/finance/relevance.ts";
+import { getNativeSpamFolder } from "@shepherdjerred/mailbox/transport/presets.ts";
 import type {
   AccountConnectionConfig,
   FolderSyncCursor,
@@ -29,6 +30,14 @@ export type MoveMessageActionInput = {
   readonly account: AccountConnectionConfig;
   readonly messageId: string;
   readonly targetFolder: string;
+  readonly reason: string;
+  readonly actorConsumerId: string;
+};
+
+export type MarkAsSpamActionInput = {
+  readonly idempotencyKey: string;
+  readonly account: AccountConnectionConfig;
+  readonly messageId: string;
   readonly reason: string;
   readonly actorConsumerId: string;
 };
@@ -166,18 +175,29 @@ export class MailboxSyncEngine {
     };
   }
 
-  async moveMessageWithAudit(
-    transport: MailboxTransport,
-    input: MoveMessageActionInput,
+  private async executeAuditedMove(
+    input: {
+      readonly idempotencyKey: string;
+      readonly account: AccountConnectionConfig;
+      readonly messageId: string;
+      readonly reason: string;
+      readonly actorConsumerId: string;
+    },
+    performMove: (params: {
+      readonly previousFolder: string;
+      readonly currentUid: number;
+      readonly providerMessageId?: string;
+    }) => Promise<{
+      readonly targetFolder: string;
+      readonly newUid: number | null;
+      readonly providerMessageId?: string;
+    }>,
   ): Promise<MoveMessageActionResult> {
     const existingLog = await this.store.findActionLogByIdempotencyKey(
       input.idempotencyKey,
     );
     if (existingLog !== undefined) {
-      return {
-        deduplicated: true,
-        actionLog: existingLog,
-      };
+      return { deduplicated: true, actionLog: existingLog };
     }
 
     const message = await this.store.getMessage(input.messageId);
@@ -189,11 +209,8 @@ export class MailboxSyncEngine {
     }
 
     const previousFolder = message.folderPath;
-    await transport.ensureFolder(input.account, input.targetFolder);
-    const movedResult = await transport.moveMessage(input.account, {
-      accountId: input.account.accountId,
-      sourceFolder: previousFolder,
-      targetFolder: input.targetFolder,
+    const movedResult = await performMove({
+      previousFolder,
       currentUid: message.currentUid,
       ...(message.providerMessageId === null ||
       message.providerMessageId === undefined
@@ -203,7 +220,7 @@ export class MailboxSyncEngine {
 
     const targetFolderRecord = await this.store.getOrCreateFolder(
       input.account.accountId,
-      input.targetFolder,
+      movedResult.targetFolder,
     );
     const updated = await this.store.moveMessageWithEvent({
       messageId: message.id,
@@ -219,7 +236,7 @@ export class MailboxSyncEngine {
       accountId: input.account.accountId,
       messageId: message.id,
       previousFolder,
-      targetFolder: input.targetFolder,
+      targetFolder: movedResult.targetFolder,
       reason: input.reason,
       undoAction: {
         type: "move",
@@ -231,11 +248,47 @@ export class MailboxSyncEngine {
     });
 
     await this.eventHub.publish(updated.event);
+    return { deduplicated: false, actionLog, event: updated.event };
+  }
 
-    return {
-      deduplicated: false,
-      actionLog,
-      event: updated.event,
-    };
+  async moveMessageWithAudit(
+    transport: MailboxTransport,
+    input: MoveMessageActionInput,
+  ): Promise<MoveMessageActionResult> {
+    return this.executeAuditedMove(input, async (ctx) => {
+      await transport.ensureFolder(input.account, input.targetFolder);
+      return transport.moveMessage(input.account, {
+        accountId: input.account.accountId,
+        sourceFolder: ctx.previousFolder,
+        targetFolder: input.targetFolder,
+        currentUid: ctx.currentUid,
+        ...(ctx.providerMessageId === undefined
+          ? {}
+          : { providerMessageId: ctx.providerMessageId }),
+      });
+    });
+  }
+
+  async markAsSpamWithAudit(
+    transport: MailboxTransport,
+    input: MarkAsSpamActionInput,
+  ): Promise<MoveMessageActionResult> {
+    const targetFolder = getNativeSpamFolder(input.account.provider);
+    return this.executeAuditedMove(input, async (ctx) => {
+      const req = {
+        accountId: input.account.accountId,
+        sourceFolder: ctx.previousFolder,
+        targetFolder,
+        currentUid: ctx.currentUid,
+        ...(ctx.providerMessageId === undefined
+          ? {}
+          : { providerMessageId: ctx.providerMessageId }),
+      };
+      if (transport.markAsSpam === undefined) {
+        await transport.ensureFolder(input.account, targetFolder);
+        return transport.moveMessage(input.account, req);
+      }
+      return transport.markAsSpam(input.account, req);
+    });
   }
 }

@@ -169,8 +169,26 @@ test("an activated service renders its workload with strict security and network
   );
   expect(allowsMailboxEgress).toBe(true);
 
-  const hasArbitraryInternetEgress = (netpolSpec.egress ?? []).some((rule) =>
-    (rule.to ?? []).some((peer) => peer.ipBlock?.cidr === "0.0.0.0/0"),
+  const allowsMailApiEgress = (netpolSpec.egress ?? []).some(
+    (rule) =>
+      (rule.to ?? []).some(
+        (peer) =>
+          peer.namespaceSelector?.matchLabels?.[
+            "kubernetes.io/metadata.name"
+          ] === "mail",
+      ) &&
+      (rule.ports ?? []).some(
+        (port) => port.port === 7371 && port.protocol === "TCP",
+      ),
   );
-  expect(hasArbitraryInternetEgress).toBe(false);
+  expect(allowsMailApiEgress).toBe(true);
+
+  const hasNonHttpsInternetEgress = (netpolSpec.egress ?? []).some(
+    (rule) =>
+      (rule.to ?? []).some((peer) => peer.ipBlock?.cidr === "0.0.0.0/0") &&
+      !(rule.ports ?? []).every(
+        (port) => port.port === 443 && port.protocol === "TCP",
+      ),
+  );
+  expect(hasNonHttpsInternetEgress).toBe(false);
 });

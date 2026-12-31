@@ -1,3 +1,4 @@
+import { InMemoryCorpusAndAbuseStore } from "./corpus-store.ts";
 import {
   DEFAULT_CONSUMER_ID,
   defaultAccountPolicy,
@@ -8,12 +9,14 @@ import {
   type FeedbackEventInput,
   type FeedbackEventRecord,
   type OverviewStats,
+  type RecordAbuseReportInput,
   type RescuedMessageEntry,
   type RuleRecord,
   type SaveVerdictInput,
   type SprayHitInput,
   type UpsertAccountPolicyInput,
   type UpsertRuleInput,
+  type UpsertTrainingLabelInput,
   type VerdictActionPatch,
   type VerdictFilter,
   type VerdictRecord,
@@ -55,9 +58,11 @@ export class InMemoryAntispamRepository implements AntispamRepository {
   private readonly sprayHits: StoredSprayHit[] = [];
   private readonly cursors = new Map<string, bigint>();
   private readonly now: () => Date;
+  private readonly corpusStore: InMemoryCorpusAndAbuseStore;
 
   constructor(options?: { readonly now?: () => Date }) {
     this.now = options?.now ?? (() => new Date());
+    this.corpusStore = new InMemoryCorpusAndAbuseStore(this.now);
   }
 
   listAccountPolicies(): Promise<readonly AccountPolicyRecord[]> {
@@ -88,6 +93,8 @@ export class InMemoryAntispamRepository implements AntispamRepository {
       provider: policy.provider ?? base.provider,
       mode: policy.mode ?? base.mode,
       targetFolder: policy.targetFolder ?? base.targetFolder,
+      useNativeSpamFolder:
+        policy.useNativeSpamFolder ?? base.useNativeSpamFolder,
       recruitingPolicy: policy.recruitingPolicy ?? base.recruitingPolicy,
       referralPolicy: policy.referralPolicy ?? base.referralPolicy,
       filterMarketing: policy.filterMarketing ?? base.filterMarketing,
@@ -376,4 +383,14 @@ export class InMemoryAntispamRepository implements AntispamRepository {
     }
     return Promise.resolve(pruned);
   }
+
+  upsertTrainingLabel = (input: UpsertTrainingLabelInput) =>
+    Promise.resolve(this.corpusStore.upsertTrainingLabel(input));
+  listTrainingLabels = (limit = 1000) =>
+    Promise.resolve(this.corpusStore.listTrainingLabels(limit));
+  getCorpusStats = () => Promise.resolve(this.corpusStore.getCorpusStats());
+  recordAbuseReport = (input: RecordAbuseReportInput) =>
+    Promise.resolve(this.corpusStore.recordAbuseReport(input));
+  listAbuseReportsForVerdict = (verdictId: string) =>
+    Promise.resolve(this.corpusStore.listAbuseReportsForVerdict(verdictId));
 }

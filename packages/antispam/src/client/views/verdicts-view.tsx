@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCwIcon } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { DownloadIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import {
   Banner,
@@ -31,6 +31,7 @@ import {
   NoticeBanner,
   type Notice,
 } from "@shepherdjerred/antispam/client/views/notice-banner.tsx";
+import { useVerdictMutations } from "@shepherdjerred/antispam/client/views/use-verdict-mutations.ts";
 import { VerdictsTable } from "@shepherdjerred/antispam/client/views/verdicts-table.tsx";
 
 export type VerdictsViewProps = {
@@ -42,7 +43,10 @@ export type VerdictsViewProps = {
   }) => void;
 };
 
-function buildOverviewFigures(overview: OverviewOutput): readonly Figure[] {
+function buildOverviewFigures(
+  overview: OverviewOutput,
+  corpus?: { readonly totalLabeled: number; readonly correctionsCount: number },
+): readonly Figure[] {
   return [
     {
       label: "Mode",
@@ -50,10 +54,7 @@ function buildOverviewFigures(overview: OverviewOutput): readonly Figure[] {
       hint: `${overview.flags.tier1Model} → ${overview.flags.tier2Model}`,
       severity: modeSeverity(overview.flags.mode),
     },
-    {
-      label: "Total verdicts",
-      value: formatCount(overview.totalVerdicts),
-    },
+    { label: "Total verdicts", value: formatCount(overview.totalVerdicts) },
     {
       label: "Spam caught",
       value: formatCount(overview.spamCaught),
@@ -64,10 +65,7 @@ function buildOverviewFigures(overview: OverviewOutput): readonly Figure[] {
       value: formatCount(overview.shadowWouldMove),
       ...(overview.shadowWouldMove > 0 ? { severity: "warning" as const } : {}),
     },
-    {
-      label: "Moved",
-      value: formatCount(overview.movedCount),
-    },
+    { label: "Moved", value: formatCount(overview.movedCount) },
     {
       label: "Rescued",
       value: formatCount(overview.rescuedCount),
@@ -78,16 +76,29 @@ function buildOverviewFigures(overview: OverviewOutput): readonly Figure[] {
       value: formatPercent(overview.falsePositiveRate),
       severity: overview.falsePositiveRate >= 0.05 ? "warning" : "ok",
     },
+    ...(corpus === undefined
+      ? []
+      : [
+          {
+            label: "Corpus labeled",
+            value: formatCount(corpus.totalLabeled),
+            hint: `${formatCount(corpus.correctionsCount)} corrections`,
+          },
+        ]),
   ];
 }
 
 function OverviewStatusStrip({
   overview,
+  corpus,
   isPending,
   isError,
   error,
 }: {
   readonly overview: OverviewOutput | undefined;
+  readonly corpus:
+    | { readonly totalLabeled: number; readonly correctionsCount: number }
+    | undefined;
   readonly isPending: boolean;
   readonly isError: boolean;
   readonly error: unknown;
@@ -111,7 +122,7 @@ function OverviewStatusStrip({
       <FigureStrip
         label="Antispam overview"
         layout="wrap"
-        figures={buildOverviewFigures(overview)}
+        figures={buildOverviewFigures(overview, corpus)}
       />
     </>
   );
@@ -123,11 +134,11 @@ export function VerdictsView({
   onFiltersChange,
 }: VerdictsViewProps): React.JSX.Element {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pendingVerdictId, setPendingVerdictId] = useState<string | null>(null);
 
   const overviewQuery = useQuery(trpc.overview.queryOptions());
+  const corpusStatsQuery = useQuery(trpc.corpus.stats.queryOptions());
   const verdictsQuery = useQuery(
     trpc.verdicts.list.queryOptions({
       ...(verdict === "all" ? {} : { verdict }),
@@ -135,72 +146,14 @@ export function VerdictsView({
     }),
   );
 
-  const invalidateAll = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: trpc.overview.queryKey() }),
-      queryClient.invalidateQueries({
-        queryKey: trpc.verdicts.list.queryKey(),
-      }),
-    ]);
-  };
-
-  const reconcileMutation = useMutation(
-    trpc.reconcile.trigger.mutationOptions({
-      onSuccess: async (result) => {
-        setNotice({
-          severity: "ok",
-          text: `Reconciled ${formatCount(result.processed)} events (${formatCount(result.verdictsCreated)} verdicts created, ${formatCount(result.feedbackRecorded)} feedback recorded).`,
-        });
-        await invalidateAll();
-      },
-      onError: (error) => {
-        setNotice({
-          severity: "error",
-          text: `Reconcile failed: ${errorMessage(error)}`,
-        });
-      },
-    }),
-  );
-
-  const undoMutation = useMutation(
-    trpc.verdicts.undo.mutationOptions({
-      onSuccess: async (updated) => {
-        setPendingVerdictId(null);
-        setNotice({
-          severity: "ok",
-          text: `Undid action for ${updated.fromAddress}.`,
-        });
-        await invalidateAll();
-      },
-      onError: (error) => {
-        setPendingVerdictId(null);
-        setNotice({
-          severity: "error",
-          text: `Undo failed: ${errorMessage(error)}`,
-        });
-      },
-    }),
-  );
-
-  const rescueMutation = useMutation(
-    trpc.verdicts.rescueAndAllow.mutationOptions({
-      onSuccess: async (result) => {
-        setPendingVerdictId(null);
-        setNotice({
-          severity: "ok",
-          text: `Rescued and allowlisted ${result.verdict.fromAddress}.`,
-        });
-        await invalidateAll();
-      },
-      onError: (error) => {
-        setPendingVerdictId(null);
-        setNotice({
-          severity: "error",
-          text: `Rescue & allow failed: ${errorMessage(error)}`,
-        });
-      },
-    }),
-  );
+  const {
+    reconcileMutation,
+    undoMutation,
+    rescueMutation,
+    labelMutation,
+    markNativeSpamMutation,
+    isMutating,
+  } = useVerdictMutations({ setNotice, setPendingVerdictId });
 
   const rows = verdictsQuery.data ?? [];
   const hasActiveFilters = verdict !== "all" || actionStatus !== "all";
@@ -220,16 +173,26 @@ export function VerdictsView({
           )
         }
         actions={
-          <Button
-            variant="primary"
-            disabled={reconcileMutation.isPending}
-            onClick={() => {
-              reconcileMutation.mutate({});
-            }}
-          >
-            <RefreshCwIcon aria-hidden="true" />
-            {reconcileMutation.isPending ? "Reconciling…" : "Reconcile now"}
-          </Button>
+          <div className="antispam-inline-row">
+            <Button
+              onClick={() => {
+                globalThis.location.assign("/api/corpus/export.jsonl");
+              }}
+            >
+              <DownloadIcon aria-hidden="true" />
+              Export Corpus
+            </Button>
+            <Button
+              variant="primary"
+              disabled={reconcileMutation.isPending}
+              onClick={() => {
+                reconcileMutation.mutate({});
+              }}
+            >
+              <RefreshCwIcon aria-hidden="true" />
+              {reconcileMutation.isPending ? "Reconciling…" : "Reconcile now"}
+            </Button>
+          </div>
         }
       />
 
@@ -242,6 +205,7 @@ export function VerdictsView({
 
       <OverviewStatusStrip
         overview={overviewQuery.data}
+        corpus={corpusStatsQuery.data}
         isPending={overviewQuery.isPending}
         isError={overviewQuery.isError}
         error={overviewQuery.error}
@@ -293,7 +257,7 @@ export function VerdictsView({
           isError={verdictsQuery.isError}
           error={verdictsQuery.error}
           pendingVerdictId={pendingVerdictId}
-          isMutating={undoMutation.isPending || rescueMutation.isPending}
+          isMutating={isMutating}
           onUndo={(id) => {
             setPendingVerdictId(id);
             undoMutation.mutate({ id });
@@ -301,6 +265,25 @@ export function VerdictsView({
           onRescue={(id) => {
             setPendingVerdictId(id);
             rescueMutation.mutate({ id, allowScope: "sender" });
+          }}
+          onFlagSpam={(id) => {
+            setPendingVerdictId(id);
+            labelMutation.mutate({
+              id,
+              trueVerdict: "traditional_spam",
+              applyAction: "mark_native_spam",
+            });
+          }}
+          onMarkNativeSpam={(id) => {
+            setPendingVerdictId(id);
+            markNativeSpamMutation.mutate({ id });
+          }}
+          onLabel={(input) => {
+            setPendingVerdictId(input.id);
+            labelMutation.mutate(input);
+          }}
+          onNotice={(severity, text) => {
+            setNotice({ severity, text });
           }}
         />
       </Section>

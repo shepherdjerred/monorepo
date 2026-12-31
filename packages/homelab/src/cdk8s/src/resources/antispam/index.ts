@@ -6,6 +6,7 @@ import {
   defineEndpoint,
   ERRORS_INGEST_ENDPOINT,
   LLM_GATEWAY_ENDPOINT,
+  MAIL_API_ENDPOINT,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import {
   prismaMigrateInitContainer,
@@ -21,6 +22,7 @@ import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/fir
 import {
   blackboxProbeIngressRule,
   dnsEgressRule,
+  externalHttpsEgressRule,
   flagsEgress,
   llmGatewayEgress,
   nsPeer,
@@ -120,6 +122,7 @@ export function createAntispamDeployment(chart: Chart) {
               secret: mailboxCredentialsSecret,
               key: "MAILBOX_ANTISPAM_TOKEN",
             }),
+            MAIL_API_URL: EnvValue.fromValue(MAIL_API_ENDPOINT.url),
             ...errorsEnv({
               projectId: 51,
               publicKey: "419f5a52618ac2c094993ec589d6d101",
@@ -173,6 +176,11 @@ export function createAntispamDeployment(chart: Chart) {
             ports: [ERRORS_INGEST_ENDPOINT.tcp()],
           },
           llmGatewayEgress(),
+          externalHttpsEgressRule(),
+          {
+            to: [MAIL_API_ENDPOINT.peer()],
+            ports: [MAIL_API_ENDPOINT.tcp()],
+          },
           {
             to: [nsPeer("mailbox")],
             ports: [tcp(7496)],

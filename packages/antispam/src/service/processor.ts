@@ -11,11 +11,11 @@ import type {
   PipelineRuntimeFlags,
   PipelineVerdict,
 } from "@shepherdjerred/antispam/engine/types.ts";
+import type { MailboxClientPort } from "@shepherdjerred/antispam/mailbox/client.ts";
 import {
   toIncomingEmail,
-  type MailboxClientPort,
   type MailboxEvent,
-} from "@shepherdjerred/antispam/mailbox/client.ts";
+} from "@shepherdjerred/antispam/mailbox/schemas.ts";
 import {
   DEFAULT_CONSUMER_ID,
   isSpamVerdict,
@@ -27,6 +27,12 @@ import {
   handleMessageMovedEvent,
   undoVerdictAction,
 } from "./feedback-handler.ts";
+import {
+  labelVerdictAction,
+  markVerdictAsNativeSpamAction,
+  syncMailboxAccountsToPolicies,
+  type LabelVerdictInput,
+} from "./labeling.ts";
 import { MailboxSentIndex } from "./sent-index.ts";
 
 const DEFAULT_SPRAY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -75,18 +81,15 @@ export type ReconcileResult = {
   readonly verdictsCreated: number;
   readonly feedbackRecorded: number;
 };
-
 export type MaintenanceResult = {
   readonly prunedExcerpts: number;
   readonly cutoff: string;
 };
-
 export type BackfillResult = {
   readonly scanned: number;
   readonly classified: number;
   readonly skipped: number;
 };
-
 export type RescueAndAllowResult = {
   readonly verdict: VerdictRecord;
   readonly rule: RuleRecord;
@@ -235,21 +238,17 @@ export class AntispamProcessor {
     if (messageId === null || messageId === undefined || messageId === "") {
       return { handled: false, reason: "missing_message_id" };
     }
-
     const message = await this.mailbox.getMessage(messageId);
     if (message === null) {
       return { handled: false, reason: "message_not_found" };
     }
-
     if (message.folderPath.trim().toLowerCase() !== "inbox") {
       return { handled: false, reason: "message_not_in_inbox" };
     }
-
     const ctx = await this.buildContext(message.accountId);
     if (ctx.accountPolicy.mode === "disabled") {
       return { handled: false, reason: "account_disabled" };
     }
-
     const flags = await this.getFlags();
     const email = toIncomingEmail(message, event.eventSeq);
     const pipelineVerdict = await classifyAndRouteEmail(
@@ -263,11 +262,17 @@ export class AntispamProcessor {
       email,
       ctx.accountPolicy.emailAddress,
     );
-
     return { handled: true, kind: "verdict", verdict: saved };
   }
 
   async reconcile(limit?: number): Promise<ReconcileResult> {
+    try {
+      await this.syncAccounts();
+    } catch (error: unknown) {
+      console.warn(
+        `[antispam] account sync failed during reconcile: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     let lastEventSeq = await this.repository.getCursor(this.consumerId);
     const events = await this.mailbox.listEventsSince(lastEventSeq, limit);
 
@@ -311,13 +316,11 @@ export class AntispamProcessor {
       allowScope === "sender"
         ? extractEmailAddress(verdict.fromAddress)
         : extractDomain(verdict.fromAddress);
-
     if (matchValue === null) {
       throw new Error(
         `Could not extract ${allowScope} from address: ${verdict.fromAddress}`,
       );
     }
-
     const rule = await this.repository.upsertRule({
       kind: "allowlist",
       scopeAccountId: null,
@@ -326,7 +329,6 @@ export class AntispamProcessor {
       action: "keep",
       enabled: true,
     });
-
     return { verdict, rule };
   }
 
@@ -334,8 +336,10 @@ export class AntispamProcessor {
     const cutoff = new Date(
       this.now().getTime() - this.excerptRetentionDays * 86_400_000,
     );
-    const prunedExcerpts = await this.repository.pruneOldExcerpts(cutoff);
-    return { prunedExcerpts, cutoff: cutoff.toISOString() };
+    return {
+      prunedExcerpts: await this.repository.pruneOldExcerpts(cutoff),
+      cutoff: cutoff.toISOString(),
+    };
   }
 
   async runShadowBackfill(
@@ -347,41 +351,50 @@ export class AntispamProcessor {
       folderPath: "INBOX",
       limit,
     });
-
-    const liveFlags = await this.getFlags();
-    const shadowFlags: PipelineRuntimeFlags = { ...liveFlags, mode: "shadow" };
-
+    const shadowFlags: PipelineRuntimeFlags = {
+      ...(await this.getFlags()),
+      mode: "shadow",
+    };
     let classified = 0;
     let skipped = 0;
-
     for (const message of messages) {
-      const existing = await this.repository.getVerdictByMessageId(message.id);
-      if (existing !== null) {
+      if ((await this.repository.getVerdictByMessageId(message.id)) !== null) {
         skipped += 1;
         continue;
       }
-
       const ctx = await this.buildContext(message.accountId);
       if (ctx.accountPolicy.mode === "disabled") {
         skipped += 1;
         continue;
       }
-
       const email = toIncomingEmail(message);
-      const pipelineVerdict = await classifyAndRouteEmail(
+      const pv = await classifyAndRouteEmail(
         email,
         shadowFlags,
         ctx,
         this.mailbox,
       );
       await this.persistVerdictAndSignals(
-        pipelineVerdict,
+        pv,
         email,
         ctx.accountPolicy.emailAddress,
       );
       classified += 1;
     }
-
     return { scanned: messages.length, classified, skipped };
   }
+
+  syncAccounts = () =>
+    syncMailboxAccountsToPolicies(this.mailbox, this.repository);
+  markNativeSpam = (verdictId: string) =>
+    markVerdictAsNativeSpamAction(verdictId, {
+      repository: this.repository,
+      mailbox: this.mailbox,
+    });
+  labelVerdict = (input: LabelVerdictInput) =>
+    labelVerdictAction(input, {
+      repository: this.repository,
+      mailbox: this.mailbox,
+      undoVerdict: (id) => this.undoVerdict(id),
+    });
 }

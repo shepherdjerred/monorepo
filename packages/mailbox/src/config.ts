@@ -21,6 +21,14 @@ export const BootstrapSchema = z.object({
   ERRORS_DSN: blankToUndefined(z.url()),
   VERSION: blankToUndefined(z.string().min(1)),
   OTEL_EXPORTER_OTLP_ENDPOINT: blankToUndefined(z.url()),
+  S3_ENDPOINT: blankToUndefined(z.url()),
+  S3_BUCKET: blankToUndefined(z.string().min(1)),
+  S3_ACCESS_KEY_ID: blankToUndefined(z.string().min(1)),
+  S3_SECRET_ACCESS_KEY: blankToUndefined(z.string().min(1)),
+  AWS_ACCESS_KEY_ID: blankToUndefined(z.string().min(1)),
+  AWS_SECRET_ACCESS_KEY: blankToUndefined(z.string().min(1)),
+  S3_REGION: blankToUndefined(z.string().min(1)),
+  AWS_REGION: blankToUndefined(z.string().min(1)),
 });
 export type Bootstrap = z.infer<typeof BootstrapSchema>;
 

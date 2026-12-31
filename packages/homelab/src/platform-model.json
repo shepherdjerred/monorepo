@@ -723,6 +723,11 @@
       "env": "REPORT_RECEIPT_BUCKET"
     },
     {
+      "bucket": "mailbox-raw",
+      "namespace": "mailbox",
+      "env": "S3_BUCKET"
+    },
+    {
       "bucket": "private-sjer-red",
       "namespace": "s3-static-sites",
       "env": "S3_BUCKET"

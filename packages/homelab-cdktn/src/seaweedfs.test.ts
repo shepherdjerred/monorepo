@@ -78,6 +78,7 @@ const BUCKETS = {
   iris_backups: "iris-backups",
   landing_pages: "landing-pages",
   llm_archive: "llm-archive",
+  mailbox_raw: "mailbox-raw",
   monarch_exports: "monarch-exports",
   private_sjer_red: "private-sjer-red",
   public_sjer_red: "public-sjer-red",

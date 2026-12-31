@@ -7,6 +7,7 @@ import {
 import { createPreparedPrismaWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/prepared-prisma-web-service.ts";
 import {
   flagsEnv,
+  seaweedfsS3,
   telemetryEnv,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import {
@@ -15,6 +16,7 @@ import {
   nsPeer,
   otlpEgress,
   publicAddressPeer,
+  seaweedfsEgress,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
@@ -46,6 +48,16 @@ export function createMailboxDeployment(chart: Chart) {
     "mailbox-credentials-secret",
     credentialsItem.name,
   );
+  const s3Item = seaweedfsS3.item(
+    chart,
+    "mailbox-s3-1p",
+    "mailbox-s3-credentials",
+  );
+  const s3Secret = Secret.fromSecretName(
+    chart,
+    "mailbox-s3-secret",
+    s3Item.name,
+  );
 
   return createPreparedPrismaWebService(chart, {
     app: "mailbox",
@@ -55,6 +67,10 @@ export function createMailboxDeployment(chart: Chart) {
     extraEnv: {
       ...flagsEnv({ deployment: "mailbox/prod" }),
       ...telemetryEnv({ serviceName: "mailbox" }),
+      S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
+      S3_REGION: EnvValue.fromValue(seaweedfsS3.region),
+      ...seaweedfsS3.bucketEnv("S3_BUCKET", "mailbox"),
+      ...seaweedfsS3.credentialsEnv(s3Secret),
       MAILBOX_FINANCE_TOKEN: EnvValue.fromSecretValue({
         secret: credentialsSecret,
         key: "MAILBOX_FINANCE_TOKEN",
@@ -103,6 +119,7 @@ export function createMailboxDeployment(chart: Chart) {
     extraEgress: [
       flagsEgress(),
       otlpEgress(),
+      seaweedfsEgress(),
       externalHttpsEgressRule(),
       { to: [publicAddressPeer()], ports: [tcp(993)] },
     ],

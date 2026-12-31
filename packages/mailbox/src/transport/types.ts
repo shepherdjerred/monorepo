@@ -109,6 +109,14 @@ export type MoveMessageRequest = {
   readonly providerMessageId?: string;
 };
 
+export type MarkAsSpamRequest = {
+  readonly accountId: string;
+  readonly sourceFolder: string;
+  readonly targetFolder?: string;
+  readonly currentUid: number;
+  readonly providerMessageId?: string;
+};
+
 export type MoveMessageResult = {
   readonly previousFolder: string;
   readonly targetFolder: string;
@@ -153,5 +161,9 @@ export type MailboxTransport = {
   readonly moveMessage: (
     account: AccountConnectionConfig,
     request: MoveMessageRequest,
+  ) => Promise<MoveMessageResult>;
+  readonly markAsSpam?: (
+    account: AccountConnectionConfig,
+    request: MarkAsSpamRequest,
   ) => Promise<MoveMessageResult>;
 };

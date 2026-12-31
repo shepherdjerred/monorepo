@@ -404,7 +404,9 @@ export const ModelName = {
   RescuedMessage: 'RescuedMessage',
   AliasStats: 'AliasStats',
   SprayFingerprint: 'SprayFingerprint',
-  ConsumerCursor: 'ConsumerCursor'
+  ConsumerCursor: 'ConsumerCursor',
+  TrainingLabel: 'TrainingLabel',
+  AbuseReport: 'AbuseReport'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -420,7 +422,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "accountPolicy" | "verdict" | "rule" | "feedbackEvent" | "rescuedMessage" | "aliasStats" | "sprayFingerprint" | "consumerCursor"
+    modelProps: "accountPolicy" | "verdict" | "rule" | "feedbackEvent" | "rescuedMessage" | "aliasStats" | "sprayFingerprint" | "consumerCursor" | "trainingLabel" | "abuseReport"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1016,6 +1018,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    TrainingLabel: {
+      payload: Prisma.$TrainingLabelPayload<ExtArgs>
+      fields: Prisma.TrainingLabelFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TrainingLabelFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TrainingLabelFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>
+        }
+        findFirst: {
+          args: Prisma.TrainingLabelFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TrainingLabelFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>
+        }
+        findMany: {
+          args: Prisma.TrainingLabelFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>[]
+        }
+        create: {
+          args: Prisma.TrainingLabelCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>
+        }
+        createMany: {
+          args: Prisma.TrainingLabelCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TrainingLabelCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>[]
+        }
+        delete: {
+          args: Prisma.TrainingLabelDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>
+        }
+        update: {
+          args: Prisma.TrainingLabelUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>
+        }
+        deleteMany: {
+          args: Prisma.TrainingLabelDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TrainingLabelUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TrainingLabelUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>[]
+        }
+        upsert: {
+          args: Prisma.TrainingLabelUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TrainingLabelPayload>
+        }
+        aggregate: {
+          args: Prisma.TrainingLabelAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTrainingLabel>
+        }
+        groupBy: {
+          args: Prisma.TrainingLabelGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TrainingLabelGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TrainingLabelCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TrainingLabelCountAggregateOutputType> | number
+        }
+      }
+    }
+    AbuseReport: {
+      payload: Prisma.$AbuseReportPayload<ExtArgs>
+      fields: Prisma.AbuseReportFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AbuseReportFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AbuseReportFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>
+        }
+        findFirst: {
+          args: Prisma.AbuseReportFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AbuseReportFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>
+        }
+        findMany: {
+          args: Prisma.AbuseReportFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>[]
+        }
+        create: {
+          args: Prisma.AbuseReportCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>
+        }
+        createMany: {
+          args: Prisma.AbuseReportCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AbuseReportCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>[]
+        }
+        delete: {
+          args: Prisma.AbuseReportDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>
+        }
+        update: {
+          args: Prisma.AbuseReportUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>
+        }
+        deleteMany: {
+          args: Prisma.AbuseReportDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AbuseReportUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AbuseReportUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>[]
+        }
+        upsert: {
+          args: Prisma.AbuseReportUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AbuseReportPayload>
+        }
+        aggregate: {
+          args: Prisma.AbuseReportAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAbuseReport>
+        }
+        groupBy: {
+          args: Prisma.AbuseReportGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AbuseReportGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AbuseReportCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AbuseReportCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -1061,6 +1211,7 @@ export const AccountPolicyScalarFieldEnum = {
   provider: 'provider',
   mode: 'mode',
   targetFolder: 'targetFolder',
+  useNativeSpamFolder: 'useNativeSpamFolder',
   recruitingPolicy: 'recruitingPolicy',
   referralPolicy: 'referralPolicy',
   filterMarketing: 'filterMarketing',
@@ -1177,6 +1328,44 @@ export const ConsumerCursorScalarFieldEnum = {
 } as const
 
 export type ConsumerCursorScalarFieldEnum = (typeof ConsumerCursorScalarFieldEnum)[keyof typeof ConsumerCursorScalarFieldEnum]
+
+
+export const TrainingLabelScalarFieldEnum = {
+  id: 'id',
+  verdictId: 'verdictId',
+  mailboxMessageId: 'mailboxMessageId',
+  accountId: 'accountId',
+  trueVerdict: 'trueVerdict',
+  predictedVerdict: 'predictedVerdict',
+  predictedConfidence: 'predictedConfidence',
+  wasCorrection: 'wasCorrection',
+  fromAddress: 'fromAddress',
+  subject: 'subject',
+  deliveredTo: 'deliveredTo',
+  excerptText: 'excerptText',
+  s3RawKey: 's3RawKey',
+  notes: 'notes',
+  labeledBy: 'labeledBy',
+  labeledAt: 'labeledAt'
+} as const
+
+export type TrainingLabelScalarFieldEnum = (typeof TrainingLabelScalarFieldEnum)[keyof typeof TrainingLabelScalarFieldEnum]
+
+
+export const AbuseReportScalarFieldEnum = {
+  id: 'id',
+  verdictId: 'verdictId',
+  mailboxMessageId: 'mailboxMessageId',
+  accountId: 'accountId',
+  channel: 'channel',
+  recipient: 'recipient',
+  status: 'status',
+  externalId: 'externalId',
+  error: 'error',
+  reportedAt: 'reportedAt'
+} as const
+
+export type AbuseReportScalarFieldEnum = (typeof AbuseReportScalarFieldEnum)[keyof typeof AbuseReportScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1444,6 +1633,8 @@ export type GlobalOmitConfig = {
   aliasStats?: Prisma.AliasStatsOmit
   sprayFingerprint?: Prisma.SprayFingerprintOmit
   consumerCursor?: Prisma.ConsumerCursorOmit
+  trainingLabel?: Prisma.TrainingLabelOmit
+  abuseReport?: Prisma.AbuseReportOmit
 }
 
 /* Types for Logging */

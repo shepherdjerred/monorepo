@@ -8,132 +8,24 @@ import {
   DataTable,
   HeaderBar,
   Section,
-  Select,
   State,
   Switch,
   type DataTableColumn,
 } from "@shepherdjerred/console-ui";
 import {
-  ACCOUNT_MODE_OPTIONS,
-  AccountModeSchema,
-  SPECIAL_POLICY_OPTIONS,
-  SpecialPolicySchema,
   errorMessage,
   formatRuleActionLabel,
   formatRuleKindLabel,
   ruleKindSeverity,
-  type AccountModeValue,
-  type AccountPolicyItem,
   type RuleItem,
-  type SpecialPolicyValue,
 } from "@shepherdjerred/antispam/client/format.ts";
 import { useTRPC } from "@shepherdjerred/antispam/client/trpc.ts";
+import { buildAccountColumns } from "@shepherdjerred/antispam/client/views/account-policy-columns.tsx";
 import { AddRuleForm } from "@shepherdjerred/antispam/client/views/add-rule-form.tsx";
 import {
   NoticeBanner,
   type Notice,
 } from "@shepherdjerred/antispam/client/views/notice-banner.tsx";
-
-type AccountPolicyUpdate = {
-  readonly accountId: string;
-  readonly mode?: AccountModeValue;
-  readonly recruitingPolicy?: SpecialPolicyValue;
-  readonly referralPolicy?: SpecialPolicyValue;
-  readonly filterMarketing?: boolean;
-};
-
-function buildAccountColumns(options: {
-  readonly isPending: boolean;
-  readonly onUpdate: (update: AccountPolicyUpdate) => void;
-}): readonly DataTableColumn<AccountPolicyItem>[] {
-  return [
-    {
-      key: "emailAddress",
-      header: "Account",
-      sortValue: (row) => row.emailAddress,
-      render: (row) => (
-        <div className="antispam-cell-stack">
-          <span className="ui-strong ui-mono">{row.emailAddress}</span>
-          <div className="ui-chips">
-            <Chip>{row.provider}</Chip>
-            <span className="ui-muted ui-mono">{row.targetFolder}</span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "mode",
-      header: "Mode",
-      render: (row) => (
-        <Select
-          label={`Mode for ${row.emailAddress}`}
-          value={row.mode}
-          options={ACCOUNT_MODE_OPTIONS}
-          disabled={options.isPending}
-          onValueChange={(next) => {
-            options.onUpdate({
-              accountId: row.accountId,
-              mode: AccountModeSchema.parse(next),
-            });
-          }}
-        />
-      ),
-    },
-    {
-      key: "recruitingPolicy",
-      header: "Recruiting",
-      render: (row) => (
-        <Select
-          label={`Recruiting policy for ${row.emailAddress}`}
-          value={row.recruitingPolicy}
-          options={SPECIAL_POLICY_OPTIONS}
-          disabled={options.isPending}
-          onValueChange={(next) => {
-            options.onUpdate({
-              accountId: row.accountId,
-              recruitingPolicy: SpecialPolicySchema.parse(next),
-            });
-          }}
-        />
-      ),
-    },
-    {
-      key: "referralPolicy",
-      header: "Referral",
-      render: (row) => (
-        <Select
-          label={`Referral policy for ${row.emailAddress}`}
-          value={row.referralPolicy}
-          options={SPECIAL_POLICY_OPTIONS}
-          disabled={options.isPending}
-          onValueChange={(next) => {
-            options.onUpdate({
-              accountId: row.accountId,
-              referralPolicy: SpecialPolicySchema.parse(next),
-            });
-          }}
-        />
-      ),
-    },
-    {
-      key: "filterMarketing",
-      header: "Filter marketing",
-      render: (row) => (
-        <Switch
-          label={`Filter marketing for ${row.emailAddress}`}
-          checked={row.filterMarketing}
-          disabled={options.isPending}
-          onCheckedChange={(checked) => {
-            options.onUpdate({
-              accountId: row.accountId,
-              filterMarketing: checked,
-            });
-          }}
-        />
-      ),
-    },
-  ];
-}
 
 function buildRuleColumns(options: {
   readonly isUpdating: boolean;
