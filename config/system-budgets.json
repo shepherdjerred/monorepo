@@ -340,7 +340,7 @@
     "packages/finance": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 26567,
+        "sourceLines": 26572,
         "modules": 138,
         "transitivePairs": 1786,
         "edgesPerModule": 3.42,
@@ -536,7 +536,7 @@
     "packages/mailbox": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5914,
+        "sourceLines": 6030,
         "modules": 33,
         "transitivePairs": 120,
         "edgesPerModule": 2.27,
