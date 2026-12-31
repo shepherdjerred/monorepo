@@ -25,7 +25,9 @@ describe("economy history", () => {
       wealth: [],
     });
     const insert = db.query(
-      "INSERT INTO shop_trades VALUES (?, ?, ?, ?, ?, ?, ?)",
+      `INSERT INTO shop_trades
+       (trade_id, occurred_at, source, direction, material, quantity, price)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     insert.run(1, PREV, "chest", "buy", "BREAD", 4, 20);
     insert.run(2, PREV, "chest", "sell", "BREAD", 4, 12);

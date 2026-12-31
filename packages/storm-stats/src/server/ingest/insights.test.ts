@@ -172,6 +172,7 @@ describe("gameplay analytics ingest", () => {
         material: "DIAMOND",
         quantity: 4,
         price: 31,
+        shop_id: null,
       },
     ]);
   });
@@ -234,4 +235,34 @@ describe("gameplay analytics ingest", () => {
       { day: "2026-12-12", crystals: 42 },
     ]);
   });
+});
+
+test("a trade sent again gains its shop and is not counted twice", () => {
+  const db = new Database(":memory:");
+  db.run(
+    `CREATE TABLE shop_trades (trade_id INTEGER PRIMARY KEY, occurred_at TEXT NOT NULL,
+       source TEXT NOT NULL, direction TEXT NOT NULL, material TEXT NOT NULL,
+       quantity INTEGER NOT NULL, price INTEGER NOT NULL);
+     INSERT INTO shop_trades VALUES (9, '${FIRST}', 'admin', 'buy', 'BREAD', 4, 31)`,
+  );
+  initializeSchema(db);
+  initializeSchema(db);
+  const trade = ShopTradeSchema.parse({
+    tradeId: 9,
+    occurredAt: FIRST,
+    customerUuid: A,
+    ownerUuid: null,
+    source: "admin",
+    direction: "buy",
+    material: "BREAD",
+    quantity: 4,
+    price: 31,
+  });
+  // The last one is late, from before the game named shops.
+  for (const again of [trade, { ...trade, shopId: 7 }, trade]) {
+    ingestBatchInTransaction(db, batch({ ...snapshot(), trades: [again] }));
+  }
+  expect(
+    db.query("SELECT trade_id, price, shop_id FROM shop_trades").all(),
+  ).toEqual([{ trade_id: 9, price: 31, shop_id: 7 }]);
 });

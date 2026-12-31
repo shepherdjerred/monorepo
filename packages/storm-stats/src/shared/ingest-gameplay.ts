@@ -93,6 +93,11 @@ export const ShopTradeSchema = z.strictObject({
   material: z.string().regex(/^[\w:./-]{1,128}$/u),
   quantity: z.number().int().positive(),
   price: z.number().int().positive(),
+  /**
+   * Left out for a catalog trade, which has no shop, and while the capability
+   * endpoint does not answer `tradeShops: true`.
+   */
+  shopId: z.number().int().positive().optional(),
 });
 
 // Null means the source module is unavailable. Only an authoritative empty

@@ -23,6 +23,13 @@ export function migrateLegacyColumns(db: Database): void {
       "ALTER TABLE stargate_networks ADD COLUMN gate_owners_known INTEGER NOT NULL DEFAULT 0;",
     );
   }
+  if (!columnNamesFor(db, "shop_trades").has("shop_id")) {
+    db.run("ALTER TABLE shop_trades ADD COLUMN shop_id INTEGER;");
+  }
+  // After the column exists, which an older database gains just above.
+  db.run(
+    "CREATE INDEX IF NOT EXISTS idx_shop_trades_shop ON shop_trades(shop_id, occurred_at);",
+  );
 }
 
 function migrateSurvivalRunColumns(db: Database): void {

@@ -8,8 +8,10 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 final class InsightsExporterTest {
@@ -41,6 +43,61 @@ final class InsightsExporterTest {
           .singleElement()
           .satisfies(event -> assertThat(event.eventId()).isEqualTo(snapshot));
     }
+  }
+
+  @Test
+  void tradesSentBeforeStatsTookShopsAreSentAgainWithTheirShop(@TempDir Path dir) {
+    try (var db = StormDatabase.open(dir.resolve("shops.db"))) {
+      db.migrate("stats", JooqStatsStore.class.getClassLoader());
+      db.migrate("shops", JooqStatsStore.class.getClassLoader());
+      trade(db, "admin", 7L, null);
+      trade(db, "catalog", null, "food");
+      var exporter = new InsightsExporter(db, new InsightsExporter.Sources(false, false, true));
+
+      var before = nextTrades(db, exporter);
+      assertThat(before.valueStream().map(trade -> trade.required("tradeId").asLong()))
+          .containsExactly(1L, 2L);
+      assertThat(before.valueStream()).noneMatch(trade -> trade.has("shopId"));
+      assertThat(nextTrades(db, exporter)).isEmpty();
+
+      exporter.sendShopIds();
+      var again = nextTrades(db, exporter);
+      assertThat(again.valueStream().map(trade -> trade.required("tradeId").asLong()))
+          .containsExactly(1L, 2L);
+      assertThat(again.get(0).required("shopId").asLong()).isEqualTo(7L);
+      assertThat(again.get(1).has("shopId")).isFalse();
+      trade(db, "admin", 8L, null);
+      assertThat(
+              nextTrades(db, exporter)
+                  .valueStream()
+                  .map(trade -> trade.required("shopId").asLong()))
+          .containsExactly(8L);
+    }
+  }
+
+  private static JsonNode nextTrades(StormDatabase db, InsightsExporter exporter) {
+    var id = UUID.randomUUID();
+    exporter.copyPage(id, Instant.parse("2026-12-12T13:00:00Z"), false, player -> false).join();
+    var store = new JooqStatsStore(db);
+    var event = JSON.readTree(store.pendingEvents(1).join().getFirst().eventJson());
+    store.acknowledgeEvents(List.of(id)).join();
+    return event.required("trades");
+  }
+
+  private static void trade(
+      StormDatabase db, String source, @Nullable Long shop, @Nullable String catalog) {
+    db.write(dsl ->
+            dsl.execute(
+                """
+                INSERT INTO shops_trade(source, shop_id, catalog_id, customer_id, customer_name,
+                  direction, item_material, quantity, currency, price, at, owner_notified)
+                VALUES (?, ?, ?, ?, 'PrivateName', 'buy', 'BREAD', 4, 'crystals', 50, 5000, 0)
+                """,
+                source,
+                shop,
+                catalog,
+                A))
+        .join();
   }
 
   @Test

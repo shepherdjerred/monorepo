@@ -61,7 +61,8 @@ export function ensureInsightSchema(db: Database): void {
       direction TEXT NOT NULL,
       material TEXT NOT NULL,
       quantity INTEGER NOT NULL CHECK (quantity > 0),
-      price INTEGER NOT NULL CHECK (price > 0)
+      price INTEGER NOT NULL CHECK (price > 0),
+      shop_id INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_shop_trades_time ON shop_trades(occurred_at);
     CREATE INDEX IF NOT EXISTS idx_shop_trades_material ON shop_trades(material, occurred_at);
@@ -186,10 +187,13 @@ export function applyInsightsSnapshot(db: Database, event: Snapshot): void {
   }
   // Identity is used only to filter synthetic activity. The journal contains
   // settled crystal trades with their total price, never names or counterparties.
+  // The game sends trades again to add their shop, so a repeat only fills that in.
   const insertTrade = db.query(
     `INSERT INTO shop_trades
-     (trade_id, occurred_at, source, direction, material, quantity, price)
-     VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(trade_id) DO NOTHING`,
+     (trade_id, occurred_at, source, direction, material, quantity, price, shop_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(trade_id) DO UPDATE SET shop_id = excluded.shop_id
+     WHERE excluded.shop_id IS NOT NULL`,
   );
   for (const trade of event.trades) {
     if (excluded(trade.customerUuid) || excluded(trade.ownerUuid)) {
@@ -203,6 +207,7 @@ export function applyInsightsSnapshot(db: Database, event: Snapshot): void {
       trade.material,
       trade.quantity,
       trade.price,
+      trade.shopId ?? null,
     );
     observe(db, "trades", trade.occurredAt);
   }

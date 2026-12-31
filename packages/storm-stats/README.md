@@ -48,6 +48,8 @@ The Paper exporter checks the ingest capabilities before sending new insight eve
 Feature metrics cover allowlisted successful gameplay actions since collection began.
 Daily wealth uses the last observed Pacific snapshot for each player. The crystal price comparison weights materials present in both 28-day windows by their earlier quantities. Missing trade or balance history stays unmeasured.
 
+Each trade in `shop_trades` has the `shop_id` it was made at, which matches `shop_listings`. It is null for catalog trades, which have no shop, and for trades the game hasn't sent again yet: once the capabilities answer `tradeShops: true`, the game sends every trade from the first one, a page at a time, and a repeat only fills in the shop.
+
 A player with no known name is left out of public leaderboards before they are
 ranked and limited, so positions have no gaps, and out of the public player
 directory. Server totals still count them, and the staff directory lists them.

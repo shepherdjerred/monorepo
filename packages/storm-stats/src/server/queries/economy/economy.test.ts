@@ -202,14 +202,19 @@ test("the market totals 30 days and draws only items with enough days", async ()
         },
       ) => {
         id += 1;
-        db.run("INSERT INTO shop_trades VALUES (?, ?, ?, 'buy', ?, ?, ?)", [
-          id,
-          `${day}T20:00:00.000Z`,
-          source,
-          sold.material,
-          sold.quantity,
-          sold.price,
-        ]);
+        db.run(
+          `INSERT INTO shop_trades
+          (trade_id, occurred_at, source, direction, material, quantity, price)
+          VALUES (?, ?, ?, 'buy', ?, ?, ?)`,
+          [
+            id,
+            `${day}T20:00:00.000Z`,
+            source,
+            sold.material,
+            sold.quantity,
+            sold.price,
+          ],
+        );
       };
       for (const n of [20, 21, 22, 23, 24])
         trade(`2026-12-${String(n)}`, "catalog", {

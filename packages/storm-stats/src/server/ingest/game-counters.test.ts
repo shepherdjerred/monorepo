@@ -167,6 +167,7 @@ test("announces the capabilities the game waits for", async () => {
       gameCounters: true,
       sharedPlay: true,
       rwfKills: true,
+      tradeShops: true,
       townVisits: true,
     });
   } finally {

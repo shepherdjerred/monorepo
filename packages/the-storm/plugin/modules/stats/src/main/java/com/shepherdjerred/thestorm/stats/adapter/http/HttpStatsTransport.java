@@ -83,6 +83,11 @@ public final class HttpStatsTransport implements StatsTransport {
     return supports("rwfKills");
   }
 
+  @Override
+  public CompletableFuture<Boolean> supportsTradeShops() {
+    return supports("tradeShops");
+  }
+
   /** An older or unreachable storm-stats does not name the capability, which means no. */
   private CompletableFuture<Boolean> supports(String capability) {
     var uri = endpoint.ingestUri().resolve(endpoint.ingestUri().getPath() + "/capabilities");
