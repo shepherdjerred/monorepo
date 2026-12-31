@@ -77,7 +77,7 @@ final class SignInCodes {
   private Answer answer(Optional<AccountWire.Code> code, Throwable failure) {
     if (failure != null) {
       // Neither the service client nor its failures repeat a link or a code.
-      logger.warn("Storm Account did not give a code: {}", failure.getMessage());
+      logger.warn("Storm Account did not give a code: {}", failure.toString());
       return new Unavailable();
     }
     if (closed()) return new Unavailable();
@@ -110,7 +110,7 @@ final class SignInCodes {
     dropping = false;
     dropped = failure == null && !on;
     if (failure != null && !warned)
-      logger.warn("Storm Account did not cancel its codes yet: {}", failure.getMessage());
+      logger.warn("Storm Account did not cancel its codes yet: {}", failure.toString());
     warned = failure != null;
   }
 }
