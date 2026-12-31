@@ -7,14 +7,16 @@ import {
 import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import {
-  assertSnapshotUpdateSucceeded,
-  classicCatalogEntryFromCDragon,
   getCDragonCenteredSplashUrl,
   getCDragonAugmentNamesUrl,
-  mergeClassicChampionEntries,
   resolveCDragonAssetUrl,
+} from "./data-dragon/http.ts";
+import {
+  classicCatalogEntryFromCDragon,
+  mergeClassicChampionEntries,
   validateClassicMetadata,
-} from "./update-data-dragon.ts";
+} from "./data-dragon/classic.ts";
+import { assertSnapshotUpdateSucceeded } from "./data-dragon/post-refresh.ts";
 import { ChampionListSchema } from "./update-data-dragon-schemas.ts";
 import { parsePatchAnalysis } from "./patch-analysis.ts";
 import { refreshPatchChangeset } from "./patch-changeset-refresh.ts";

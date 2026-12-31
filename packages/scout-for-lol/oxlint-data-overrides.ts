@@ -163,13 +163,6 @@ const scoutDataOverridesByFile: Record<string, readonly string[]> = {
   "packages/data/scripts/update-data-dragon.test.ts": [
     "unicorn/numeric-separators-style",
   ],
-  // 5 diagnostics at intake: max-lines (1), unicorn-extra/prefer-simple-condition-first (1), unicorn/no-useless-undefined (1), unicorn/numeric-separators-style (2)
-  "packages/data/scripts/update-data-dragon.ts": [
-    "max-lines",
-    "unicorn-extra/prefer-simple-condition-first",
-    "unicorn/no-useless-undefined",
-    "unicorn/numeric-separators-style",
-  ],
 };
 
 export const scoutDataLintOverrides = Object.entries(
