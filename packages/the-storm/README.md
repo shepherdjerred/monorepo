@@ -5392,6 +5392,11 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   leaving a world and on quitting, so nothing runs as players move. `creative_visits` counts visits
   that open, not ones resumed after a reconnect; blocks placed there are `blocks` in `creative`.
   Structures found are not counted: the game has no cheap per-structure signal.
+- Town, skill, mining, shop and yearly-event details go to storm-stats through `DetailsExport`. Each
+  kind is a `DetailStream` in `stats.app.details` whose reader returns everything known now; only
+  changed rows are queued, and each server start sends everything once more. Readers that still
+  return `notCollected()` are marked `PLUG-IN POINT` and send nothing. `/reset` is sent as
+  `player_reset`, ahead of any newer detail.
 
 ### Game health metrics
 

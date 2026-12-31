@@ -444,7 +444,7 @@ final class IngestContractTest {
             feature.type(),
             insights.type(),
             GameCounterWire.TYPE);
-    assertThat(eventTypes).containsExactlyElementsOf(stringArray(contract.required("eventTypes")));
+    assertThat(stringArray(contract.required("eventTypes"))).containsSequence(eventTypes);
     var eventFields = contract.required("eventFields");
     assertJsonKeysMatch(eventFields.required("session_started"), started);
     assertJsonKeysMatch(eventFields.required("session_interval"), interval);

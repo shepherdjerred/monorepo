@@ -27,6 +27,21 @@ function maxIso(left: string, right: string): string {
   ).toISOString();
 }
 
+// The server's first-join time only ever moves first_seen_at earlier.
+export function lowerFirstSeen(
+  db: Database,
+  playerUuid: string,
+  firstPlayedAt: string | null | undefined,
+): void {
+  if (firstPlayedAt == null) {
+    return;
+  }
+  const candidate = normalizeIsoTimestamp(firstPlayedAt);
+  db.query(
+    "UPDATE players SET first_seen_at = ? WHERE uuid = ? AND first_seen_at > ?",
+  ).run(candidate, playerUuid, candidate);
+}
+
 export function ensurePlayerRow(db: Database, input: MinimalPlayerInput): void {
   const existing = db
     .query<{ first_seen_at: string; last_seen_at: string }, [string]>(

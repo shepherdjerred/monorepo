@@ -10,6 +10,19 @@ import {
 } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 
+/** Streams filled by `server/details`. */
+export type DetailStream =
+  | "towns"
+  | "town_claims"
+  | "town_joins"
+  | "skill_levels"
+  | "specializations"
+  | "track_promotions"
+  | "mining"
+  | "shop_listings"
+  | "seasonal_calendar"
+  | "seasonal_results";
+
 type Snapshot = Extract<IngestEvent, { type: "insights_snapshot" }>;
 
 export function ensureInsightSchema(db: Database): void {
@@ -59,13 +72,19 @@ export function ensureInsightSchema(db: Database): void {
   `);
 }
 
-function excluded(uuid: string | null): boolean {
+export function excluded(uuid: string | null): boolean {
   return isCitizensNpcUuid(uuid) || isAnalyticsExcludedUuid(uuid);
 }
 
 export function observe(
   db: Database,
-  stream: "features" | "friends" | "trades" | "balances" | `counter:${string}`,
+  stream:
+    | "features"
+    | "friends"
+    | "trades"
+    | "balances"
+    | DetailStream
+    | `counter:${string}`,
   since: string,
   through = since,
 ): void {

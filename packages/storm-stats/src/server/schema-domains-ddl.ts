@@ -1,5 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { initializeSeasonalSchema } from "./queries/seasonal.ts";
+import { initializeDetailSchema } from "./details/schema.ts";
+import { setAsideCreativePlotsWithRequiredBiome } from "./schema-migrations.ts";
 import { initializeTravelSchema } from "./schema-travel.ts";
 
 const DOMAIN_SCHEMA_DDL = `
@@ -382,26 +384,6 @@ CREATE TABLE IF NOT EXISTS server_health_samples (
 CREATE INDEX IF NOT EXISTS idx_health_captured ON server_health_samples(captured_at DESC);
 `;
 
-/**
- * The plugin leaves a plot's biome unset until the owner picks one, so
- * `creative_plots.biome` must accept NULL. SQLite cannot relax NOT NULL in
- * place; rebuild the table and keep its rows.
- */
-function setAsideCreativePlotsWithRequiredBiome(db: Database): boolean {
-  const biome = db
-    .query<{ name: string; notnull: number }, []>(
-      "PRAGMA table_info(creative_plots)",
-    )
-    .all()
-    .find((column) => column.name === "biome");
-  if (biome === undefined || biome.notnull === 0) {
-    return false;
-  }
-  db.run("DROP INDEX IF EXISTS idx_creative_plots_owner;");
-  db.run("ALTER TABLE creative_plots RENAME TO creative_plots_biome_notnull;");
-  return true;
-}
-
 export function initializeDomainSchema(db: Database): void {
   db.transaction(() => {
     const rebuilt = setAsideCreativePlotsWithRequiredBiome(db);
@@ -414,5 +396,6 @@ export function initializeDomainSchema(db: Database): void {
     }
     initializeSeasonalSchema(db);
     initializeTravelSchema(db);
+    initializeDetailSchema(db);
   })();
 }

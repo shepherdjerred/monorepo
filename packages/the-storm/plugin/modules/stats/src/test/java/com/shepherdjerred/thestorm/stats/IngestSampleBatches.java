@@ -14,16 +14,57 @@ import org.jspecify.annotations.Nullable;
  */
 final class IngestSampleBatches {
 
-  private static final String AT = "2026-12-09T12:00:00Z";
+  static final String AT = "2026-12-09T12:00:00Z";
   private static final String SKIN_TEXTURE_HASH =
       "1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b";
-  private static final String ALICE = "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01";
-  private static final String BOB = "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d";
+  static final String ALICE = "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01";
+  static final String BOB = "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d";
 
   private IngestSampleBatches() {}
 
   static Map<String, StatsWire.IngestBatch> all() {
     return Map.of("populated", populated(), "sparse", sparse());
+  }
+
+  private static List<Object> events() {
+    return List.of(
+        new StatsWire.ArenaRunCompletedEvent(
+            "arena_run_completed",
+            ALICE,
+            AT,
+            BOB,
+            "colosseum",
+            "classic",
+            AT,
+            AT,
+            15,
+            true,
+            0,
+            List.of()),
+        new StatsWire.WorldChangeEvent(
+            "world_change",
+            BOB,
+            AT,
+            ALICE,
+            "Alice",
+            "world_nether",
+            "world",
+            "nether_portal",
+            null,
+            "frontier",
+            true,
+            "nether_origin_mismatch"),
+        protectionDenials(),
+        gameCounters(),
+        DetailSamples.reset(),
+        DetailSamples.towns(),
+        DetailSamples.townDays(),
+        DetailSamples.specializations(),
+        DetailSamples.promotions(),
+        DetailSamples.mining(),
+        DetailSamples.shops(),
+        DetailSamples.calendar(),
+        DetailSamples.result());
   }
 
   private static StatsWire.IngestBatch populated() {
@@ -32,35 +73,7 @@ final class IngestSampleBatches {
         "11111111-2222-4333-8444-555555555555",
         "The Storm",
         AT,
-        List.of(
-            new StatsWire.ArenaRunCompletedEvent(
-                "arena_run_completed",
-                ALICE,
-                AT,
-                BOB,
-                "colosseum",
-                "classic",
-                AT,
-                AT,
-                15,
-                true,
-                0,
-                List.of()),
-            new StatsWire.WorldChangeEvent(
-                "world_change",
-                BOB,
-                AT,
-                ALICE,
-                "Alice",
-                "world_nether",
-                "world",
-                "nether_portal",
-                null,
-                "frontier",
-                true,
-                "nether_origin_mismatch"),
-            protectionDenials(),
-            gameCounters()),
+        events(),
         List.of(player(ALICE, "Alice", true)),
         new StatsWire.ServerSnapshot(
             AT,

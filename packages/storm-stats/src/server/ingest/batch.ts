@@ -3,10 +3,7 @@ import {
   pruneConnectionDiagnostics,
   storeConnectionDiagnostic,
 } from "@shepherdjerred/storm-stats/server/connection/reports.ts";
-import {
-  normalizeIsoTimestamp,
-  type IngestBatchAck,
-} from "@shepherdjerred/storm-stats/shared/contract.ts";
+import type { IngestBatchAck } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   IngestBatchSchema,
   type IngestBatch,
@@ -27,6 +24,8 @@ import {
   applyShardUpgrade,
   replaceTownsDirectory,
 } from "./domains.ts";
+import { recordSkillLevels } from "@shepherdjerred/storm-stats/server/details/daily.ts";
+import { applyDetailEvent } from "@shepherdjerred/storm-stats/server/details/ingest.ts";
 import { applyGameCounters } from "./game-counters.ts";
 import { applyServerHealthSample } from "./health-samples.ts";
 import {
@@ -43,6 +42,7 @@ import {
   applySessionInterval,
   applySessionStarted,
   ensurePlayerRow,
+  lowerFirstSeen,
 } from "./sessions.ts";
 import type { ServerStateRow } from "@shepherdjerred/storm-stats/server/schema.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
@@ -51,23 +51,9 @@ import { applyConnectionBounce } from "./connection-bounce.ts";
 import { applyStaffEvent } from "./staff.ts";
 import { applyProtectionDenials, applyWorldChange } from "./travel.ts";
 
-// The server's first-join time only ever moves first_seen_at earlier.
-function lowerFirstSeen(
-  db: Database,
-  playerUuid: string,
-  firstPlayedAt: string | null | undefined,
-): void {
-  if (firstPlayedAt == null) {
-    return;
-  }
-  const candidate = normalizeIsoTimestamp(firstPlayedAt);
-  db.query(
-    "UPDATE players SET first_seen_at = ? WHERE uuid = ? AND first_seen_at > ?",
-  ).run(candidate, playerUuid, candidate);
-}
-
 function applyPlayerSnapshot(db: Database, snap: PlayerGameplaySnapshot): void {
   applyCrystalBalance(db, snap);
+  recordSkillLevels(db, snap);
   const existing = db
     .query<
       {
@@ -270,6 +256,10 @@ function dispatchIngestEvent(
     applyFeatureAction(db, event);
     return;
   }
+  if (event.type === "player_reset" || !("playerUuid" in event)) {
+    applyDetailEvent(db, event);
+    return;
+  }
   if (isCitizensNpcUuid(event.playerUuid)) {
     return;
   }
@@ -283,7 +273,7 @@ function dispatchIngestEvent(
 function dispatchPlayerEvent(
   db: Database,
   event: Exclude<
-    IngestEvent,
+    Extract<IngestEvent, { playerUuid: string | null }>,
     {
       type:
         | "combat_event"
@@ -293,7 +283,8 @@ function dispatchPlayerEvent(
         | "game_counters"
         | "insights_snapshot"
         | "feature_action"
-        | "connection_diagnostic";
+        | "connection_diagnostic"
+        | "player_reset";
     }
   >,
   touchedPlayers: Set<string>,

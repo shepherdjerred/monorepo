@@ -78,6 +78,244 @@
             "since": "2026-12-08T20:15:00Z"
           }
         ]
+      },
+      {
+        "type": "player_reset",
+        "eventId": "6b95d3cb-1609-3ef2-9859-8ba4f6dde788",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "playerUuid": "7d2e3f4a-5b6c-4d7e-8f90-a1b2c3d4e5f6"
+      },
+      {
+        "type": "town_details",
+        "eventId": "c97d06f8-b5eb-3a70-b98c-cd0587e7fe4c",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "towns": [
+          {
+            "townId": "77777777-0000-4000-8000-000000000001",
+            "name": "Exampleton",
+            "kind": "town",
+            "members": [
+              {
+                "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+                "playerName": "Alice",
+                "role": "owner"
+              }
+            ],
+            "land": [
+              {
+                "world": "frontier",
+                "chunks": [
+                  {
+                    "x": 12,
+                    "z": -4
+                  },
+                  {
+                    "x": 12,
+                    "z": -3
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "townId": "77777777-0000-4000-8000-000000000002",
+            "name": "Bob's Camp",
+            "kind": "camp",
+            "members": [
+              {
+                "playerUuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+                "playerName": "Bob",
+                "role": "owner"
+              }
+            ],
+            "land": []
+          }
+        ],
+        "nations": [
+          {
+            "nationId": "77777777-0000-4000-8000-000000000003",
+            "name": "Example League",
+            "leadTownId": "77777777-0000-4000-8000-000000000001",
+            "townIds": ["77777777-0000-4000-8000-000000000001"]
+          }
+        ],
+        "joinsSince": "2026-12-08T20:15:00Z"
+      },
+      {
+        "type": "town_days",
+        "eventId": "a53fc592-0e6f-38a4-a6f9-b837c0019fe8",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "days": [
+          {
+            "townId": "77777777-0000-4000-8000-000000000001",
+            "day": "2026-12-07",
+            "claims": 4,
+            "joins": null
+          },
+          {
+            "townId": "77777777-0000-4000-8000-000000000001",
+            "day": "2026-12-09",
+            "claims": 2,
+            "joins": 1
+          }
+        ]
+      },
+      {
+        "type": "player_specializations",
+        "eventId": "e1097044-fcfe-3aab-a453-13589415f408",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "players": [
+          {
+            "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+            "skills": [
+              {
+                "skill": "mining",
+                "tier1": "prospector",
+                "tier2": null
+              },
+              {
+                "skill": "axes",
+                "tier1": null,
+                "tier2": null
+              }
+            ]
+          },
+          {
+            "playerUuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+            "skills": []
+          }
+        ]
+      },
+      {
+        "type": "track_promotions",
+        "eventId": "8821c26c-dc96-39bf-8343-ad9fcb44c02e",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "promotions": [
+          {
+            "ledgerId": 41,
+            "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+            "track": "mechanic",
+            "level": 1,
+            "price": 500,
+            "at": "2026-12-02T18:00:00Z"
+          },
+          {
+            "ledgerId": 57,
+            "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+            "track": "mechanic",
+            "level": 2,
+            "price": 1500,
+            "at": "2026-12-06T18:00:00Z"
+          }
+        ]
+      },
+      {
+        "type": "player_mining",
+        "eventId": "bc15e883-1246-36cf-b6c9-f8892a76a08b",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "players": [
+          {
+            "playerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+            "capturedAt": "2026-12-09T11:40:00Z",
+            "mined": {
+              "deepslate_diamond_ore": 24,
+              "stone": 18600
+            }
+          }
+        ]
+      },
+      {
+        "type": "shop_listings",
+        "eventId": "522b92ec-4095-3097-bd98-c4e9197a879c",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "listings": [
+          {
+            "shopId": 7,
+            "ownerKind": "player",
+            "ownerUuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+            "ownerName": "Alice",
+            "material": "diamond",
+            "special": false,
+            "quantity": 1,
+            "buyPrice": 55,
+            "sellPrice": 45,
+            "stock": 64
+          },
+          {
+            "shopId": 9,
+            "ownerKind": "admin",
+            "ownerUuid": null,
+            "ownerName": "Server",
+            "material": "iron_pickaxe",
+            "special": true,
+            "quantity": 1,
+            "buyPrice": null,
+            "sellPrice": 20,
+            "stock": null
+          }
+        ]
+      },
+      {
+        "type": "seasonal_calendar",
+        "eventId": "7cf99626-2c8d-3607-b350-2ff5b0681c95",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "events": [
+          {
+            "event": {
+              "id": "winter_vigil",
+              "title": "Winter Vigil",
+              "theme": "winter",
+              "currency": "Vigil Embers",
+              "firstDay": "2026-12-01",
+              "lastDay": "2026-12-31"
+            },
+            "activities": [
+              {
+                "id": "doors",
+                "name": "Vigil Doors",
+                "kind": "doors"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "seasonal_result",
+        "eventId": "1f8ef4fa-50fd-3a52-a28c-431523630d34",
+        "occurredAt": "2026-12-09T12:00:00Z",
+        "event": {
+          "id": "winter_vigil",
+          "title": "Winter Vigil",
+          "theme": "winter",
+          "currency": "Vigil Embers",
+          "firstDay": "2026-12-01",
+          "lastDay": "2026-12-31"
+        },
+        "year": 2026,
+        "complete": false,
+        "participants": 2,
+        "activities": [
+          {
+            "id": "doors",
+            "name": "Vigil Doors",
+            "kind": "doors",
+            "total": 14,
+            "target": 24,
+            "participants": 2,
+            "leaders": [
+              {
+                "uuid": "6f1c2a4e-1b2d-4c3e-8f4a-5b6c7d8e9f01",
+                "name": "Alice",
+                "value": 9
+              },
+              {
+                "uuid": "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
+                "name": "Bob",
+                "value": 5
+              }
+            ]
+          }
+        ]
       }
     ],
     "playerSnapshots": [
@@ -97,8 +335,8 @@
         "topSkill": "mining",
         "topSkillLevel": 12,
         "skills": {
-          "mining": 12,
-          "farming": 4
+          "farming": 4,
+          "mining": 12
         },
         "tracks": {
           "warrior": 3
@@ -123,8 +361,8 @@
           "questPoints": 45,
           "questCollections": 2,
           "questReputations": {
-            "guild": 10,
-            "outlaws": -5
+            "outlaws": -5,
+            "guild": 10
           },
           "dailyBountiesCompleted": 3,
           "weeklyBountiesCompleted": 1,
@@ -132,14 +370,14 @@
           "spellsUnlocked": 4,
           "spellFociCount": 2,
           "spellCastBreakdown": {
-            "heal": 5,
-            "fireball": 20
+            "fireball": 20,
+            "heal": 5
           },
           "advancementsStormCount": 6,
           "advancementsVanillaCount": 30,
           "advancementsByTab": {
-            "adventure": 2,
-            "story": 4
+            "story": 4,
+            "adventure": 2
           },
           "highestMobLevelSlain": 17
         },
@@ -215,10 +453,10 @@
           "timeSinceDeathTicks": 72000,
           "mobKillsVanilla": 220,
           "bossesSlain": {
-            "warden": 0,
             "elder_guardian": 2,
-            "ender_dragon": 1,
-            "wither": 0
+            "warden": 0,
+            "wither": 0,
+            "ender_dragon": 1
           },
           "raidsWon": 1,
           "fishCaught": 40,
@@ -529,8 +767,8 @@
         "topSkill": "mining",
         "topSkillLevel": 12,
         "skills": {
-          "mining": 12,
-          "farming": 4
+          "farming": 4,
+          "mining": 12
         },
         "tracks": {
           "warrior": 3
@@ -555,8 +793,8 @@
           "questPoints": 45,
           "questCollections": 2,
           "questReputations": {
-            "guild": 10,
-            "outlaws": -5
+            "outlaws": -5,
+            "guild": 10
           },
           "dailyBountiesCompleted": 3,
           "weeklyBountiesCompleted": 1,
@@ -564,14 +802,14 @@
           "spellsUnlocked": 4,
           "spellFociCount": 2,
           "spellCastBreakdown": {
-            "heal": 5,
-            "fireball": 20
+            "fireball": 20,
+            "heal": 5
           },
           "advancementsStormCount": 6,
           "advancementsVanillaCount": 30,
           "advancementsByTab": {
-            "adventure": 2,
-            "story": 4
+            "story": 4,
+            "adventure": 2
           },
           "highestMobLevelSlain": 17
         },
@@ -647,10 +885,10 @@
           "timeSinceDeathTicks": 72000,
           "mobKillsVanilla": 220,
           "bossesSlain": {
-            "warden": 0,
             "elder_guardian": 2,
-            "ender_dragon": 1,
-            "wither": 0
+            "warden": 0,
+            "wither": 0,
+            "ender_dragon": 1
           },
           "raidsWon": 1,
           "fishCaught": 40,

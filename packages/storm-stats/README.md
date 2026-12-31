@@ -212,6 +212,18 @@ Both are stored one row per event (`world_changes`) or per event row (`protectio
 
 The game sends these only after `GET /api/v1/ingest/capabilities` answers `gameCounters: true`. Until then it keeps the counts in its own database, so either side can deploy first.
 
+## Game Details
+
+Nine event types carry details the snapshots don't: `town_details` (roster, roles, land and nations), `town_days` (claims and joins per day), `player_specializations`, `track_promotions`, `player_mining` (blocks mined by type), `shop_listings`, `seasonal_calendar`, `seasonal_result` and `player_reset`. Their schemas are in `src/shared/ingest-details.ts`; tables and ingest are in `src/server/details/`. Contract and tables came first: the game sends only `player_reset` until each collector is added.
+
+- **Complete sets:** `town_details`, `shop_listings` and `seasonal_calendar` hold everything and replace what was stored. One older than the stored set is ignored. The other types hold only new or changed rows.
+- **Daily rows store changes:** `daily_skill_levels` and `daily_mining` have a row only on Pacific days when a value changed. A missing day means the same as the row before it, not zero. `daily_skill_levels` comes from the `skills` of player snapshots, so it needs no event.
+- **Tracked since:** each stream has a row in `stats_collection_coverage`. No row means it is not collected.
+- **Player reset:** `/reset` sends `player_reset`. It deletes the player from every table in `PLAYER_TABLES` (`src/server/details/player-reset.ts`), and rows observed at or before the reset are refused if they arrive later. Add each new per-player table there; a test reads the schema and fails if one is missing. Tables older than this section are not cleared by it.
+- **Not included:** positions of players, homes and deaths, who visited where, and towns in historical custody.
+
+The game sends these only after `GET /api/v1/ingest/capabilities` answers `details: true`. A game server without them leaves the tables empty, so either side can deploy first.
+
 ## Player Heads
 
 Player snapshots carry `skinTextureHash` (`playerSnapshotFields`): the Mojang texture id of the player's skin, lowercase hex, 16-64 characters. `null` means no custom skin is known, so the site draws its generated avatar; that is the intended display, not a fallback. Plugin builds that predate the field omit the key. Only a non-null hash updates `players.skin_texture_hash`, so an absent key or a `null` never erases a known skin, and an out-of-order snapshot never rewinds it.

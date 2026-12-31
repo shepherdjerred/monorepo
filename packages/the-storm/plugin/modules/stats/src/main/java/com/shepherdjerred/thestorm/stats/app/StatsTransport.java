@@ -27,6 +27,10 @@ public interface StatsTransport extends AutoCloseable {
     return CompletableFuture.completedFuture(false);
   }
 
+  default CompletableFuture<Boolean> supportsDetails() {
+    return CompletableFuture.completedFuture(false);
+  }
+
   @Override
   void close();
 }
