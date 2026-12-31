@@ -8,6 +8,7 @@ const ignoredWords = new Set([
   "does",
   "feature",
   "have",
+  "include",
   "member",
   "please",
   "scout",
@@ -25,8 +26,9 @@ const ignoredWords = new Set([
   "would",
 ]);
 
-type CodeMatch = { path: string; line: number };
-type CodeExcerpt = CodeMatch & { excerpt: string };
+type CodeLocation = { path: string; line: number };
+type CodeMatch = CodeLocation & { term: string };
+type CodeExcerpt = CodeLocation & { excerpt: string };
 type CodeEvidence = { revision: string; excerpts: CodeExcerpt[] };
 
 async function git(checkout: string, args: string[]) {
@@ -53,11 +55,50 @@ async function git(checkout: string, args: string[]) {
 }
 
 function searchTerms(question: string): string[] {
-  const terms = new Set(question.toLowerCase().match(/[a-z\d]{4,}/gu));
-  return [...terms]
+  const words = question.toLowerCase().match(/[a-z\d]{4,}/gu) ?? [];
+  const terms = words
     .filter((term) => !ignoredWords.has(term))
+    .map((term) => (term.length > 5 ? term.replace(/s$/u, "") : term));
+  return [...new Set(terms)]
     .sort((left, right) => right.length - left.length)
     .slice(0, 4);
+}
+
+function rankMatches(matches: CodeMatch[], terms: string[]): CodeMatch[] {
+  const files = Map.groupBy(matches, ({ path }) => path);
+  const byTerm = Map.groupBy(matches, ({ term }) => term);
+  const weights = new Map(
+    terms.map((term) => {
+      const paths = new Set(byTerm.get(term)?.map(({ path }) => path));
+      return [term, Math.log2(1 + files.size / Math.max(paths.size, 1))];
+    }),
+  );
+  return [...files.values()]
+    .map((fileMatches) => {
+      const path = fileMatches[0]?.path ?? "";
+      const relativePath = path.split("/").slice(2).join("/").toLowerCase();
+      const pathScore = terms
+        .filter((term) => relativePath.includes(term))
+        .reduce((score, term) => score + (weights.get(term) ?? 0), 0);
+      return fileMatches
+        .map((match) => {
+          const nearbyTerms = new Set(
+            fileMatches
+              .filter(({ line }) => Math.abs(line - match.line) <= 6)
+              .map(({ term }) => term),
+          );
+          const contentScore = [...nearbyTerms].reduce(
+            (score, term) => score + (weights.get(term) ?? 0),
+            0,
+          );
+          return { match, score: contentScore * 2 + pathScore * 3 };
+        })
+        .toSorted((left, right) => right.score - left.score)[0];
+    })
+    .filter((entry) => entry !== undefined)
+    .sort((left, right) => right.score - left.score)
+    .slice(0, 8)
+    .map(({ match }) => match);
 }
 
 async function grepCheckout(
@@ -73,23 +114,29 @@ async function grepCheckout(
     "-F",
     "-i",
     "-m",
-    "1",
-    "--all-match",
+    "8",
+    "--only-matching",
     ...terms.flatMap((term) => ["-e", term]),
     revision,
     "--",
     ...productSourceSpec(product),
   ]);
   if (code !== 0 && code !== 1) throw new Error("Code checkout search failed");
-  return stdout
-    .split("\n")
-    .flatMap((entry) => {
-      const match = /^[a-f0-9]+:([^:]+):(\d+):/u.exec(entry);
-      return match?.[1] === undefined || match[2] === undefined
-        ? []
-        : [{ path: match[1], line: Number(match[2]) }];
-    })
-    .slice(0, 8);
+  const matches = stdout.split("\n").flatMap((entry) => {
+    const match = /^[a-f0-9]+:([^:]+):(\d+):([a-z\d]+)$/iu.exec(entry);
+    return match?.[1] === undefined ||
+      match[2] === undefined ||
+      match[3] === undefined
+      ? []
+      : [
+          {
+            path: match[1],
+            line: Number(match[2]),
+            term: match[3].toLowerCase(),
+          },
+        ];
+  });
+  return rankMatches(matches, terms);
 }
 
 export async function readCodeEvidence(
@@ -103,15 +150,10 @@ export async function readCodeEvidence(
     throw new Error("Support code checkout has no readable revision");
   }
   const terms = searchTerms(question);
-  let matches: CodeMatch[] = [];
-  for (let count = terms.length; count > 0 && matches.length === 0; count--) {
-    matches = await grepCheckout(
-      checkout,
-      revision,
-      product,
-      terms.slice(0, count),
-    );
-  }
+  const matches =
+    terms.length === 0
+      ? []
+      : await grepCheckout(checkout, revision, product, terms);
   const excerpts = await Promise.all(
     matches.map(async ({ path, line }) => {
       const source = await git(checkout, ["show", `${revision}:${path}`]);
@@ -119,7 +161,7 @@ export async function readCodeEvidence(
         throw new Error("Support code source could not be read");
       const excerpt = source.stdout
         .split("\n")
-        .slice(Math.max(0, line - 8), line + 12)
+        .slice(Math.max(0, line - 8), line + 40)
         .join("\n");
       return { path, line, excerpt: excerpt.slice(0, 2400) };
     }),

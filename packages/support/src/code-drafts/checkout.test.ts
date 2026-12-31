@@ -8,6 +8,7 @@ test("reads matching committed source only within the selected product", async (
   const root = await mkdtemp(path.join(tmpdir(), "support-draft-checkout-"));
   const scoutPath = "packages/scout-for-lol/src/notifications.ts";
   const mediaPath = "packages/media/src/notifications.ts";
+  const languagesPath = "packages/media/src/request-sheet/languages.ts";
   const source = "export const automaticNotifications = true;\n";
   function git(...args: string[]) {
     const command = Bun.spawnSync(["git", ...args], {
@@ -26,6 +27,23 @@ test("reads matching committed source only within the selected product", async (
     }
     await writeFile(path.join(root, scoutPath), source);
     await writeFile(path.join(root, mediaPath), source);
+    await mkdir(path.join(root, "packages/media/src/request-sheet"));
+    await writeFile(
+      path.join(root, languagesPath),
+      [
+        "/** A subtitle language a request can name. */",
+        "export const MORE_LANGUAGES = [",
+        '  { code: "ar", label: "Arabic" },',
+        '  { code: "cs", label: "Czech" },',
+        "];",
+      ].join("\n"),
+    );
+    for (let index = 0; index < 9; index++) {
+      await writeFile(
+        path.join(root, `packages/media/src/adapter-${String(index)}.ts`),
+        'import { subtitleLanguages, request } from "./index.ts";',
+      );
+    }
     git("init");
     git("add", "packages");
     git(
@@ -54,6 +72,16 @@ test("reads matching committed source only within the selected product", async (
       { path: scoutPath, line: 1, excerpt: source },
     ]);
     expect(result.revision).toMatch(/^[a-f0-9]{40}$/u);
+    for (const question of [
+      "Which subtitle languages can a Media request include?",
+      "Does Media support Arabic and Czech subtitles?",
+    ]) {
+      const evidence = await readCodeEvidence(root, "media", question);
+      expect(evidence.excerpts[0]).toMatchObject({
+        path: languagesPath,
+        excerpt: expect.stringContaining('label: "Czech"'),
+      });
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }
