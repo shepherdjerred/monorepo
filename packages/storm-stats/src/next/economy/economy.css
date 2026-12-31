@@ -1,1 +1,178 @@
 /* The economy pages only. Shared styles are in next/styles/. */
+.economyFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.stormStatTiles + .economyFilters {
+  margin-top: 16px;
+}
+
+.economyFilters p {
+  margin: 0;
+}
+
+.economyFilters b {
+  color: var(--storm-text-color);
+}
+
+.economyNote {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.economyPrices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.economyPrices li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Who holds the crystals: one bar, darkest for the richest. */
+.economyShare {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+}
+
+.economyShare span {
+  flex-basis: 0;
+  min-width: 4px;
+  border-radius: 2px;
+}
+
+.economyShare [data-part="richest"],
+.economyShareKey [data-part="richest"] {
+  background: var(--storm-accent);
+}
+
+.economyShare [data-part="secondToTenth"],
+.economyShareKey [data-part="secondToTenth"] {
+  background: color-mix(
+    in srgb,
+    var(--storm-accent) 72%,
+    var(--storm-content-bg)
+  );
+}
+
+.economyShare [data-part="eleventhToThirtieth"],
+.economyShareKey [data-part="eleventhToThirtieth"] {
+  background: color-mix(
+    in srgb,
+    var(--storm-accent) 48%,
+    var(--storm-content-bg)
+  );
+}
+
+.economyShare [data-part="everyoneElse"],
+.economyShareKey [data-part="everyoneElse"] {
+  background: color-mix(
+    in srgb,
+    var(--storm-accent) 24%,
+    var(--storm-content-bg)
+  );
+}
+
+.economyShare [data-part="away"],
+.economyShareKey [data-part="away"] {
+  background: var(--storm-border-color);
+}
+
+.economyShareKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.economyShareKey li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.economyShareKey span {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.economyColumns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 20px;
+}
+
+.economyHeading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+  margin: 0 0 4px;
+  padding-bottom: 7px;
+  color: var(--storm-minor-heading-text-color);
+  font:
+    15px / 1.4 Georgia,
+    serif;
+  border-bottom: 1px solid var(--storm-border-color);
+}
+
+.economyColumns > div > * + .economyHeading {
+  margin-top: 18px;
+}
+
+.economyHeading a {
+  font:
+    12px "Trebuchet MS",
+    sans-serif;
+}
+
+.economyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.economyList li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.economyList li + li {
+  border-top: 1px solid var(--storm-border-color-light);
+}
+
+.economyList li > :nth-child(2),
+.economyList li > :nth-child(3):not(:last-child) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.economyList b {
+  margin-left: auto;
+}
+
+.economyShare span:focus-visible {
+  outline: 2px solid var(--storm-focus-color);
+  outline-offset: 2px;
+}
