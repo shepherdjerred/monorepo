@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AccountIdSchema } from "#src/identity/database-ids.ts";
 import { PlatformRouteSchema } from "#src/identity/routes.ts";
 
 /**
@@ -105,3 +106,21 @@ export const ScoutUserIdSchema = z
   .string()
   .regex(/^(?:\d{17,20}|u_[0-9a-f]{32})$/u)
   .brand<"ScoutUserId">();
+
+/**
+ * A Riot account someone linked themselves, where a server's `Account` row id
+ * would go. Derived from the PUUID so the same account keeps the same id, and
+ * only ever resolved among the asker's own linked accounts.
+ */
+export const OwnAccountRefSchema = z
+  .string()
+  .regex(/^own_[0-9a-f]{32}$/u)
+  .brand<"OwnAccountRef">();
+export type OwnAccountRef = z.infer<typeof OwnAccountRefSchema>;
+
+/** A Riot account a person may pick as theirs: a server's row, or their own. */
+export const SelectableAccountIdSchema = z.union([
+  AccountIdSchema,
+  OwnAccountRefSchema,
+]);
+export type SelectableAccountId = z.infer<typeof SelectableAccountIdSchema>;

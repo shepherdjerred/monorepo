@@ -160,8 +160,7 @@ export type FlagName =
   | "feature_tips_enabled"
   | "hall_of_fame_enabled"
   | "initial_match_history_import_enabled"
-  | "scout_client_ingestion"
-  | "scout_client_result_recovery"
+  | `scout_client_${"ingestion" | "result_recovery"}`
   | "scout_desktop_explore_enabled"
   | "scout_desktop_coach"
   | "scout_coach_live_answers"
@@ -172,6 +171,7 @@ export type FlagName =
   | "scout_support_central_intake_enabled"
   | "scout-consumer-player-profiles-enabled"
   | "riot_account_linking_enabled"
+  | "scout_solo_access_enabled"
   | "voice_assistant_enabled";
 
 /**
@@ -222,6 +222,11 @@ function applicableOverrides(config: FlagConfig): FlagOverride[] {
  */
 const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
   riot_account_linking_enabled: { default: true, overrides: [] },
+  /**
+   * Access for a signed-in person who shares no server with Scout. Read per
+   * person, by `consumer/viewer/` alone. Off means they are refused as before.
+   */
+  scout_solo_access_enabled: { default: false, overrides: [] },
   hall_of_fame_enabled: {
     default: false,
     overrides: [

@@ -170,6 +170,8 @@ export const flagValueSchemas = {
     }),
   ),
   "scout-explore-quota-limits": variantJson(ExploreQuotaLimitsSchema),
+  "scout-explore-solo-quota-limits": variantJson(ExploreQuotaLimitsSchema),
+  "scout-explore-solo-spend-policy": variantJson(ExploreSpendPolicySchema),
   "scout-explore-spend-policy": variantJson(ExploreSpendPolicySchema),
   "scout-feature-tip-cooldown-hours": variantNumber(PositiveIntSchema),
   "scout-client-end-of-game-deadline-seconds": variantNumber(

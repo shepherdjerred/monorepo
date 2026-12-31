@@ -76,7 +76,7 @@ export async function holdAudio(
       runId: globalThis.crypto.randomUUID(),
       model,
       audioMs,
-      policy: exploreSpendPolicy(),
+      policy: exploreSpendPolicy("server"),
     });
   } catch (error) {
     if (error instanceof ExploreBudgetError) return null;

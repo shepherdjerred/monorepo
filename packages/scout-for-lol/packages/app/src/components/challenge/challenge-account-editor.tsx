@@ -27,7 +27,7 @@ const AccountSelectionSchema = z.strictObject({
 export function ChallengeAccountEditor(props: {
   runId: string;
   runStatus: string;
-  selectedAccounts: readonly { accountId: number }[];
+  selectedAccounts: readonly { accountId: number | string }[];
 }) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
@@ -62,7 +62,10 @@ export function ChallengeAccountEditor(props: {
 
   useEffect(() => {
     form.reset({
-      accountIds: props.selectedAccounts.map((account) => account.accountId),
+      // Only a server's rows are listed here, and their ids are numbers.
+      accountIds: props.selectedAccounts
+        .map((account) => account.accountId)
+        .filter((id) => typeof id === "number"),
     });
   }, [form, props.selectedAccounts]);
 

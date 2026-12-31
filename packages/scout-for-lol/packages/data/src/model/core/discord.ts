@@ -12,8 +12,12 @@ export {
 export {
   type DiscordMessageId,
   DiscordMessageIdSchema,
+  type OwnAccountRef,
+  OwnAccountRefSchema,
   type ScoutUserId,
   ScoutUserIdSchema,
+  type SelectableAccountId,
+  SelectableAccountIdSchema,
 } from "@scout-for-lol/domain/identity/brands.ts";
 
 export const DiscordSchema = z.strictObject({
