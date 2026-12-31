@@ -265,9 +265,7 @@ function mapDeprecation(dep: ParsedDeprecation) {
 }
 
 function median(values: readonly number[]): number | null {
-  if (values.length === 0) {
-    return null;
-  }
+  if (values.length === 0) return null;
   const sorted = [...values].sort((left, right) => left - right);
   const middle = Math.floor(sorted.length / 2);
   const upper = sorted[middle] ?? 0;
@@ -279,7 +277,7 @@ function median(values: readonly number[]): number | null {
 export function buildRenovateFacet(input: {
   dashboard: IssueBody | null;
   openPullRequests: readonly OpenPullRequest[];
-  merged30d: readonly MergedPullRequest[];
+  merged30d: readonly MergedPullRequest[] | null;
   deltasByBranch?: Readonly<Record<string, RenovateVersionDelta>>;
   ranking?: RenovateRankedQueue | undefined;
   latestAttempt?: RenovateScanAttempt | undefined;
@@ -438,11 +436,11 @@ function countUnpublishedGroups(
 }
 
 function mergeHistory(
-  merged: readonly MergedPullRequest[],
+  merged: readonly MergedPullRequest[] | null,
   bundleUrls: ReadonlySet<string>,
   now: Date,
 ) {
-  const mergedRenovate30d = merged
+  const mergedRenovate30d = (merged ?? [])
     .filter(
       (pr) =>
         bundleUrls.has(pr.url) ||
@@ -464,6 +462,7 @@ function mergeHistory(
     .filter((hours) => Number.isFinite(hours) && hours >= 0);
 
   return {
+    mergeHistoryAvailable: merged !== null,
     merged7dCount,
     merged30dCount: mergedRenovate30d.length,
     medianMergeHours: median(mergeDurationsHours),

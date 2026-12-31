@@ -199,7 +199,9 @@ export async function collectRenovate(
   const now = options?.now ?? new Date();
   const [open, merged30d, ranking] = await Promise.all([
     github.openPullRequests(),
-    github.mergedPullRequests(daysBefore(now, 30)),
+    // Only historical statistics depend on this read. The GitHub collector
+    // still fails independently and retains the full upstream failure.
+    github.mergedPullRequests(daysBefore(now, 30)).catch(() => null),
     (options?.readRanking ?? readLatestRenovateQueue)(),
   ]);
   const [latestAttempt, enrichmentByCandidate] = await Promise.all([

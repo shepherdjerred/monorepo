@@ -72,7 +72,7 @@ export const RankedRenovateUpdateSchema = z.object({
 });
 export type RankedRenovateUpdate = z.infer<typeof RankedRenovateUpdateSchema>;
 
-const RenovateScanDeprecationSchema = z.object({
+export const RenovateScanDeprecationSchema = z.object({
   current: z.string(),
   replacement: z.string().nullable(),
   notes: z.string().optional(),

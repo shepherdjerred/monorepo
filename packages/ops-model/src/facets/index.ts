@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   RenovateRankedQueueSchema,
+  RenovateScanDeprecationSchema,
   RenovateScanAttemptSchema,
 } from "@shepherdjerred/ops-model/renovate-ranking.ts";
 import {
@@ -259,16 +260,13 @@ export const RenovateFacetSchema = z.object({
   issueUrl: z.string().optional(),
   truncated: z.boolean(),
   lookupWarnings: z.array(z.string()),
-  deprecations: z.array(
-    z.object({
-      current: z.string(),
-      replacement: z.string().nullable(),
-      notes: z.string().optional(),
-    }),
-  ),
+  deprecations: z.array(RenovateScanDeprecationSchema),
   counts: z.record(RenovateUpdateStateSchema, z.number()),
   openPrCount: z.number(),
   prConcurrentLimit: z.number().default(3),
+  // Older facets required a successful history read. When false, the
+  // legacy counts and recentMerged are placeholders, not observations.
+  mergeHistoryAvailable: z.boolean().optional(),
   merged7dCount: z.number(),
   merged30dCount: z.number(),
   medianMergeHours: z.number().nullable(),

@@ -215,6 +215,56 @@ describe("GitHubClient pull requests and history", () => {
     expect(requests).toHaveLength(1);
   });
 
+  test("reads past 2,000 merges with one token, including the window boundary", async () => {
+    const cutoff = "2026-09-17T00:00:00Z";
+    const older = "2026-09-16T23:59:59Z";
+    const fake = fakeFetch((_request, index) => {
+      const nodes =
+        index === 20
+          ? [merged(2, cutoff, cutoff), merged(1, older, older)]
+          : Array.from({ length: 100 }, (_, row) =>
+              merged(2002 - index * 100 - row, cutoff, cutoff),
+            );
+      const pullRequests = page(nodes, String(index + 1));
+      return Response.json({ data: { repository: { pullRequests } } });
+    });
+    let tokens = 0;
+    const client = new GitHubClient({
+      owner: "shepherdjerred",
+      name: "monorepo",
+      token: () => Promise.resolve(String(++tokens)),
+      fetch: fake.fetch,
+    });
+    const results = await client.mergedPullRequests(new Date(cutoff));
+    expect(results).toHaveLength(2001);
+    expect(results.at(-1)?.number).toBe(2);
+    expect(tokens).toBe(1);
+    expect(fake.requests).toHaveLength(21);
+    expect(fake.requests.at(-1)?.body).toMatchObject({
+      variables: { after: "20" },
+    });
+  });
+
+  test("rejects a stuck merge cursor instead of returning duplicate history", async () => {
+    const stuck = { data: { repository: { pullRequests: page([], "c1") } } };
+    const { client } = github(stuck, stuck);
+    await expect(client.mergedPullRequests(new Date(0))).rejects.toThrow(
+      "cursor did not advance",
+    );
+  });
+
+  test("fails incomplete history and keeps the smaller open PR limit", async () => {
+    const pages = Array.from({ length: 50 }, (_, index) => ({
+      data: { repository: { pullRequests: page([], String(index)) } },
+    }));
+    await expect(
+      github(...pages).client.mergedPullRequests(new Date(0)),
+    ).rejects.toThrow("GitHub merged pull requests exceeded 50 pages");
+    await expect(github(...pages).client.openPullRequests()).rejects.toThrow(
+      "GitHub open pull requests exceeded 20 pages",
+    );
+  });
+
   test("a GraphQL errors array fails even with partial data", async () => {
     const { client } = github({
       data: null,

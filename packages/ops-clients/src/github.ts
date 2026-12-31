@@ -7,6 +7,7 @@ import {
   type Fetch,
 } from "@shepherdjerred/ops-clients/http.ts";
 import { postGraphql } from "@shepherdjerred/ops-clients/graphql.ts";
+import { readMergeHistory } from "./github/merge-history.ts";
 import * as schemas from "@shepherdjerred/ops-clients/github-schemas.ts";
 
 export type GitHubReleaseNote = ReturnType<typeof schemas.toGitHubReleaseNote>;
@@ -102,13 +103,15 @@ export class GitHubClient {
     query: string,
     variables: Record<string, unknown>,
     schema: T,
+    pagination?: { token: string; signal: AbortSignal },
   ): Promise<z.infer<T>> {
     return await postGraphql(
       this.#fetch,
       {
         upstream: "github",
         url: GITHUB_GRAPHQL_URL,
-        headers: bearer(await this.#token()),
+        headers: bearer(pagination?.token ?? (await this.#token())),
+        ...(pagination === undefined ? {} : { signal: pagination.signal }),
         query,
         variables,
       },
@@ -212,32 +215,14 @@ export class GitHubClient {
    * `since` (a PR cannot be merged after its last update).
    */
   async mergedPullRequests(since: Date): Promise<MergedPullRequest[]> {
-    const sinceMs = since.getTime();
-    const results: MergedPullRequest[] = [];
-    let after: string | null = null;
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const data: z.infer<typeof schemas.MergedPullRequestsResponseSchema> =
-        await this.#query(
-          schemas.MERGED_PULL_REQUESTS,
-          { ...this.#repository(), after },
-          schemas.MergedPullRequestsResponseSchema,
-        );
-      const { nodes, pageInfo } = data.repository.pullRequests;
-      for (const pr of nodes) {
-        if (Date.parse(pr.updatedAt) < sinceMs) {
-          return results;
-        }
-        if (pr.mergedAt !== null && Date.parse(pr.mergedAt) >= sinceMs) {
-          results.push(schemas.toMergedPullRequest(pr, pr.mergedAt));
-        }
-      }
-      if (!pageInfo.hasNextPage) {
-        return results;
-      }
-      after = pageInfo.endCursor;
-    }
-    throw new Error(
-      `GitHub merged pull requests exceeded ${String(MAX_PAGES)} pages`,
+    const token = await this.#token();
+    return readMergeHistory(since, (after, signal) =>
+      this.#query(
+        schemas.MERGED_PULL_REQUESTS,
+        { ...this.#repository(), after },
+        schemas.MergedPullRequestsResponseSchema,
+        { token, signal },
+      ),
     );
   }
 
