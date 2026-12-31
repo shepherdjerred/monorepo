@@ -78,6 +78,11 @@ function summarize(
       name: stored.name,
       kind: stored.kind,
       world: stored.homeWorld,
+      // The game's "home" of a town is the middle of its claims.
+      landMiddle:
+        stored.claims === 0 || stored.homeX === null || stored.homeZ === null
+          ? null
+          : { x: stored.homeX, z: stored.homeZ },
       owner:
         owner === undefined
           ? null

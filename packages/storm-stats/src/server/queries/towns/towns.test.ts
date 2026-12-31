@@ -224,9 +224,28 @@ test("a town's page has its members, skills and rounded neighbours", async () =>
   expect(found).toMatchObject({ treasury: 75, stargates: 3, leases: 1 });
 });
 
-test("no answer holds a town's position", async () => {
-  for (const path of [TOWNS_API_PATH, townApiAddress("Nearby")])
-    expect(JSON.stringify(await answer(path))).not.toMatch(
-      /home|"[xz]":|2234/iu,
-    );
+/** Every key in an answer, except those under `landMiddle`. */
+function keys(value: unknown): string[] {
+  if (value === null || typeof value !== "object") return [];
+  return Object.entries(value).flatMap(([key, inner]) =>
+    key === "landMiddle" ? [] : [key, ...keys(inner)],
+  );
+}
+
+// Allowed: the middle of claimed land, which the LiveMap shows. Not allowed: a
+// position for a town without land, for a neighbour or for a player.
+test("the only position is the middle of a town's claimed land", async () => {
+  const { towns } = TownsResponseSchema.parse(await answer(TOWNS_API_PATH));
+  expect(
+    Object.fromEntries(towns.map(({ name, landMiddle }) => [name, landMiddle])),
+  ).toEqual({
+    "Sample <Town> & 50%/?#": { x: 1000, z: 1000 },
+    Farther: { x: 4000, z: 5000 },
+    Nearby: { x: 1000, z: 2234 },
+    Landless: null,
+  });
+  for (const path of [TOWNS_API_PATH, townApiAddress("Sample <Town> & 50%/?#")])
+    expect(
+      keys(await answer(path)).filter((key) => /^[xyz]$|home/iu.test(key)),
+    ).toEqual([]);
 });

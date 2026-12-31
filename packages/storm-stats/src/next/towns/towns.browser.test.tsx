@@ -23,6 +23,7 @@ const headers = () =>
     .map((element) => element.textContent);
 
 test("lists towns, keeps the filters in the address, and passes axe", async () => {
+  await page.viewport(1280, 900);
   const router = await openSite("/towns", { answers: LIST });
   await expect.element(region("Who holds the land")).toBeVisible();
   await expect.element(region("Started each week")).toBeVisible();
@@ -34,6 +35,13 @@ test("lists towns, keeps the filters in the address, and passes axe", async () =
   await expect
     .element(table().getByRole("link", { name: ODD_NAME }))
     .toHaveAttribute("href", `/towns/${encodeURIComponent(ODD_NAME)}`);
+  // The LiveMap link opens on the middle of the town's land.
+  await expect
+    .element(table().getByRole("link", { name: "LiveMap: Exampleton" }))
+    .toHaveAttribute(
+      "href",
+      "https://livemap.ts-mc.net/#frontier:100:64:-50:250:0:0:0:0:perspective",
+    );
   await expectAccessible();
 
   await page.getByRole("combobox", { name: "Show" }).selectOptions("camps");
@@ -62,6 +70,9 @@ test("on a phone the table keeps the name and what it is sorted by", async () =>
   await expect
     .element(table().getByRole("columnheader", { name: "Owner" }))
     .not.toBeInTheDocument();
+  await expect
+    .element(table().getByRole("link", { name: "Open in LiveMap: Exampleton" }))
+    .toBeVisible();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
   const scroller = document.querySelector(".stormTableScroll");
   expect(scroller?.scrollWidth).toBeLessThanOrEqual(scroller?.clientWidth ?? 0);
@@ -86,6 +97,9 @@ test("a town's page fits a phone and passes axe", async () => {
   await expect.element(region("Members")).toBeVisible();
   await expect.element(region("What this town is best at")).toBeVisible();
   await expect.element(region("Neighbours")).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open in LiveMap: Exampleton" }))
+    .toBeVisible();
   await expect
     .element(page.getByText("chunks claimed, 1st of 10 towns"))
     .toBeVisible();

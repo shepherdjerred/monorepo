@@ -26,6 +26,7 @@ import {
   type Filters,
   type Sort,
 } from "./data.ts";
+import { MapLink } from "./map-link.tsx";
 
 const FIRST_ROWS = 15;
 
@@ -74,6 +75,9 @@ const COLUMNS: readonly DataColumn<Settlement>[] = [
         {town.kind === "camp" ? (
           <span className="townsKind stormMuted">Camp</span>
         ) : null}
+        <MapLink town={town} className="townsNameMap">
+          Open in LiveMap
+        </MapLink>
       </>
     ),
   },
@@ -98,6 +102,12 @@ const COLUMNS: readonly DataColumn<Settlement>[] = [
       formatCalendarDayLabel(founded)
     ),
   ),
+  {
+    key: "map",
+    header: "Map",
+    align: "end",
+    cell: (town) => <MapLink town={town}>LiveMap</MapLink>,
+  },
 ];
 
 /** How the table's header describes the chosen order. */

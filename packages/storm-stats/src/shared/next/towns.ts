@@ -1,7 +1,9 @@
 /**
- * The redesigned Towns pages' two reads. No positions: a neighbour is a rounded
- * distance, and nothing says where anyone goes or who visits a town. Every
- * field is one the current site already shows, or a sum of such fields.
+ * The redesigned Towns pages' two reads. The one position is the middle of a
+ * town's claimed land, which the LiveMap already shows; a neighbour is a
+ * rounded distance, and nothing says where a player is, goes or lives, or who
+ * visits a town. Every field is one the current site already shows, or a sum
+ * of such fields.
  */
 import { z } from "zod";
 import { PlayerUuidSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -30,6 +32,8 @@ const SettlementSchema = z.strictObject({
   kind: SettlementKindSchema,
   /** The world its land is in, or null without land. */
   world: z.string().nullable(),
+  /** Where the LiveMap link points, in `world`; null without claimed land. */
+  landMiddle: z.strictObject({ x: z.int(), z: z.int() }).nullable(),
   /** Null when the owner can't be listed. */
   owner: PersonSchema.nullable(),
   /** Everyone, whether or not they can be listed. */

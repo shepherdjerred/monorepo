@@ -7,6 +7,7 @@ import {
   WORLD_BUCKETS,
   WORLD_LABELS,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { formatCount } from "@shepherdjerred/storm-stats/web/format.ts";
 
 /** A world's name for players; one the site doesn't know keeps its own. */
 export function worldName(world: string): string {
@@ -124,23 +125,24 @@ export function landShares(
   const all = ofKind("town");
   const others = all.slice(named);
   const camps = ofKind("camp");
+  // Prefixed, so no town's name can be the key of a group.
   const shares: LandShare[] = all.slice(0, named).map((town) => ({
-    key: town.name,
+    key: `town:${town.name}`,
     label: town.name,
     claims: town.claims,
     group: "town",
   }));
   if (others.length > 0)
     shares.push({
-      key: "other towns",
-      label: `${String(others.length)} other towns`,
+      key: "others",
+      label: formatCount(others.length, "other town"),
       claims: claimsOf(others),
       group: "others",
     });
   if (camps.length > 0)
     shares.push({
-      key: "all camps",
-      label: camps.length === 1 ? "1 camp" : `${String(camps.length)} camps`,
+      key: "camps",
+      label: formatCount(camps.length, "camp"),
       claims: claimsOf(camps),
       group: "camps",
     });

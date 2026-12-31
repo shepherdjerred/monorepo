@@ -24,6 +24,7 @@ function settlement(
     name,
     kind: "town",
     world: "frontier",
+    landMiddle: { x: 100 * n, z: -50 * n },
     owner: person(n, `Sample_${String(n)}`),
     members: 1,
     claims,

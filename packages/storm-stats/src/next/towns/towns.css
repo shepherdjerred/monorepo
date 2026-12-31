@@ -101,6 +101,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Heads and names level with the other cells. */
+.townsTable :is(th, td) {
+  vertical-align: middle;
+}
+
+.townsTable .statsEntity {
+  display: flex;
+}
+
+/* Only where the Map column is hidden. */
+.townsTable .townsNameMap {
+  display: none;
+}
+
 .townsKind {
   display: block;
   font-size: 12px;
@@ -116,6 +130,19 @@
 
   .townsTable :is(th, td) {
     padding-inline: 4px;
+  }
+
+  /* Two links in one cell, each big enough to tap. */
+  .townsTable th a {
+    display: flex;
+    align-items: center;
+    min-block-size: 24px;
+  }
+
+  .townsTable .townsNameMap {
+    display: flex;
+    font-size: 12px;
+    font-weight: normal;
   }
 
   .townsTable :is(th, td):nth-child(4),
@@ -188,6 +215,10 @@
 
 .townsNeighbours span {
   font-size: 12px;
+}
+
+.townsAboutMap {
+  margin-inline-start: auto;
 }
 
 .townsAbout {

@@ -51,6 +51,23 @@ test("land is split into the largest towns, the rest and the camps", () => {
   expect(shares.reduce((sum, { claims }) => sum + claims, 0)).toBe(290);
 });
 
+test("one leftover town, and towns named like the groups", () => {
+  const [first, second] = towns.towns;
+  const camp = towns.towns.at(-1);
+  if (first === undefined || second === undefined || camp === undefined)
+    throw new Error("the fixtures have towns and camps");
+  const shares = landShares(
+    [{ ...first, name: "others" }, { ...second, name: "camps" }, camp],
+    1,
+  );
+  expect(shares.map(({ label }) => label)).toEqual([
+    "others",
+    "1 other town",
+    "1 camp",
+  ]);
+  expect(new Set(shares.map(({ key }) => key)).size).toBe(shares.length);
+});
+
 test("groups by size and by the week of founding", () => {
   expect(memberGroups(towns.towns).map(({ value }) => value)).toEqual([
     25, 1, 1,

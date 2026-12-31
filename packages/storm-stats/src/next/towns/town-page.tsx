@@ -18,6 +18,7 @@ import {
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { formatCalendarDayLabel } from "@shepherdjerred/storm-stats/web/format.ts";
 import { worldName } from "./data.ts";
+import { MapLink } from "./map-link.tsx";
 import { townsNav } from "./side-nav.tsx";
 import { Neighbours, People, TownNumbers } from "./town-panels.tsx";
 import "./towns.css";
@@ -35,6 +36,9 @@ function About({ town }: { readonly town: TownDetail }): ReactNode {
           Owned by <PlayerLink {...owner} />
         </>
       )}
+      <MapLink town={town} className="townsAboutMap">
+        Open in LiveMap
+      </MapLink>
     </p>
   );
 }
