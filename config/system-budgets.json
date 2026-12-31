@@ -643,7 +643,7 @@
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "The shared Support contract now validates TSMC's server-scoped legacy records, import digest, and reconciliation receipt for the runtime adapter and operator CLI."
+      "reason": "TSMC requires one shared definition of its machine grant for requester routes, import and erasure. This reuses the existing Support environment schema and case contract. The generic adapter scope has no server or operation and Scout's scope ties one Discord requester to a stage and channel, so neither can authorize a Minecraft server's legacy data. No contract is removed because the generic and Scout scopes still authorize their current workloads."
     },
     "packages/orange": {
       "mode": "growing",
@@ -895,7 +895,7 @@
         "versionedIds": 1,
         "workspaceDeps": 14
       },
-      "reason": "Support now owns the transactional TSMC ticket import, private evidence erasure, and operator rehearsal. These share the case store and authorization boundary with requester history."
+      "reason": "TSMC requires transactional import of its legacy ticket identities, public and staff history, and agent records, plus server-scoped account erasure. This reuses the Support case and message store and transaction primitives. The Scout importer identifies Discord conversation messages and classifies their attachments. It has no SQLite ticket incarnation, staff triage or moderation decision ownership to reconcile or erase. No writer is removed in this change because SQLite must remain authoritative through import rehearsal and link reconciliation."
     },
     "packages/tasknotes-server": {
       "mode": "growing",
