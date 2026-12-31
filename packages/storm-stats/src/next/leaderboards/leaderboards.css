@@ -1,1 +1,165 @@
 /* The leaderboards pages only. Shared styles are in next/styles/. */
+
+.statsSideContent > * + * {
+  margin-block-start: 16px;
+}
+
+.leaderboardsTitle {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.leaderboardsAllTime {
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.leaderboardsBoard {
+  overflow: hidden;
+}
+
+.leaderboardsPodium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas: "second first third";
+  gap: 12px;
+  align-items: end;
+  margin: 0;
+  padding: 20px 20px 0;
+  list-style: none;
+}
+
+.leaderboardsPodium li {
+  display: flex;
+  flex-direction: column;
+  grid-area: second;
+  gap: 2px;
+  align-items: center;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 14px 8px;
+  text-align: center;
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  border-block-end: 0;
+  border-radius: 6px 6px 0 0;
+}
+
+.leaderboardsPodium li:first-child {
+  grid-area: first;
+  padding-block: 18px 22px;
+  background: var(--storm-content-highlight-bg);
+  border-block-start: 3px solid var(--storm-accent);
+}
+
+.leaderboardsPodium li:nth-child(3) {
+  grid-area: third;
+}
+
+.leaderboardsPodium a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  max-inline-size: 100%;
+  font-weight: bold;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.leaderboardsPodium .mc-head {
+  --head: 48px;
+}
+
+.leaderboardsPodium .mc-avatar {
+  inline-size: 48px;
+  block-size: 48px;
+}
+
+.leaderboardsPodium li:first-child .mc-head {
+  --head: 64px;
+}
+
+.leaderboardsPodium li:first-child .mc-avatar {
+  inline-size: 64px;
+  block-size: 64px;
+}
+
+.leaderboardsPodium b {
+  font-size: 20px;
+}
+
+.leaderboardsPodium li:first-child b {
+  color: var(--storm-text-color-emphasized);
+  font-size: 27px;
+}
+
+.leaderboardsPlace {
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
+.leaderboardsPodium + .stormTable {
+  padding: 0 20px 10px;
+  border-block-start: 1px solid var(--storm-border-color);
+}
+
+.leaderboardsBoard > .leaderboardsPodium:last-child {
+  padding-block-end: 0;
+}
+
+/* The name's cell is a header cell; it sits level with the numbers. */
+.leaderboardsBoard :is(th, td) {
+  vertical-align: middle;
+}
+
+/* An inline name leaves room under it, which lifts it above its row. */
+.leaderboardsBoard th .statsEntity {
+  display: flex;
+}
+
+/* The picker's label sits beside it, as in the title of the mockup. */
+.statsPageHeader .stormSelect {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.leaderboardsBoard td:first-child {
+  inline-size: 2.5em;
+  color: var(--storm-text-color-muted);
+}
+
+.leaderboardsFind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.leaderboardsFind input {
+  min-inline-size: 0;
+  padding: 6px 10px;
+  color: var(--storm-input-text-color);
+  font: inherit;
+  background: var(--storm-input-bg-color);
+  border: 1px solid var(--storm-input-border-color);
+  border-radius: 4px;
+}
+
+/* A phone shows the place, the player and what the board is ranked by. */
+@media (width <= 650px) {
+  .leaderboardsPodium {
+    gap: 6px;
+    padding: 12px 10px 0;
+  }
+
+  .leaderboardsBoard :is(th, td):nth-child(n + 3):not(:last-child) {
+    display: none;
+  }
+
+  .leaderboardsPodium + .stormTable {
+    padding-inline: 10px;
+  }
+}
