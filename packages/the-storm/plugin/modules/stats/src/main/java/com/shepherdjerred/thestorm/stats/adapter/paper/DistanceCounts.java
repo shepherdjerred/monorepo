@@ -48,6 +48,7 @@ public final class DistanceCounts implements Listener {
     PIG(Statistic.PIG_ONE_CM),
     STRIDER(Statistic.STRIDER_ONE_CM),
     HAPPY_GHAST(Statistic.HAPPY_GHAST_ONE_CM),
+    NAUTILUS(Statistic.NAUTILUS_ONE_CM),
     ELYTRA(Statistic.AVIATE_ONE_CM),
     FLY(Statistic.FLY_ONE_CM);
 
@@ -55,6 +56,10 @@ public final class DistanceCounts implements Listener {
 
     Way(Statistic... statistics) {
       this.statistics = ImmutableList.copyOf(statistics);
+    }
+
+    ImmutableList<Statistic> statistics() {
+      return statistics;
     }
 
     String subkey() {

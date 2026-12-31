@@ -6,7 +6,9 @@ import com.shepherdjerred.thestorm.core.counters.GameCounter;
 import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.players.PlayerVisibility;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Statistic;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
@@ -75,6 +77,23 @@ final class DistanceCountsTest {
     distance.onWorldChange(new PlayerChangedWorldEvent(player, from));
 
     assertThat(counters.drain().counts()).containsOnly(metres("boat", "world", 10));
+  }
+
+  /** A new mount adds a statistic; this fails until it is counted or left out here. */
+  @Test
+  void everyMovementStatisticIsCountedOnceOrLeftOutOnPurpose() {
+    var leftOut = Set.of(Statistic.FALL_ONE_CM);
+    var counted =
+        Arrays.stream(DistanceCounts.Way.values())
+            .flatMap(way -> way.statistics().stream())
+            .toList();
+    var movement =
+        Arrays.stream(Statistic.values())
+            .filter(statistic -> statistic.name().endsWith("_ONE_CM"))
+            .filter(statistic -> !leftOut.contains(statistic))
+            .toList();
+
+    assertThat(counted).containsExactlyInAnyOrderElementsOf(movement);
   }
 
   @Test
