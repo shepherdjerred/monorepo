@@ -16,6 +16,8 @@ const KNOWN_URLS = [
   "/login",
   "/",
   "/manage",
+  "/competitions",
+  "/reports",
   "/welcome",
   "/installed",
   // The pair pins react-router's optional-segment support (`:conversationId?`)

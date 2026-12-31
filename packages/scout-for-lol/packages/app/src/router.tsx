@@ -54,7 +54,6 @@ import {
   HallSettings,
   HomeLanding,
   InstallLanding,
-  ManageServers,
   OnboardingWizard,
   OperationsInbox,
   OperationsMatches,
@@ -68,6 +67,7 @@ import {
   ScoutClientHistory,
   ScoutClientPairing,
 } from "#src/routes/lazy-routes.ts";
+import { mineRoutes } from "#src/routes/mine-routes.tsx";
 import { RouteErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { GUILD_ACTION_ROUTE_PERMISSIONS } from "#src/lib/player/guild-route-permissions.ts";
 import {
@@ -415,7 +415,7 @@ export const routes: RouteObject[] = [
               },
             ],
           },
-          { path: "manage", element: <ManageServers /> },
+          ...mineRoutes,
           {
             path: "settings",
             element: <AccountSettings />,

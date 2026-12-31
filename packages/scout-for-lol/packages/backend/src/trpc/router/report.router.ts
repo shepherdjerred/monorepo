@@ -63,6 +63,7 @@ import {
 import { ACCOUNT_IDENTITY_COLUMN_IDS } from "#src/reports/query/data-explorer-columns.ts";
 import { notifyReportScheduleReconciler } from "#src/reports/schedule/temporal-schedules.ts";
 import { runManualReportWithTemporal } from "#src/reports/schedule/manual-temporal-run.ts";
+import { reportMine } from "#src/trpc/router/mine/report-mine.ts";
 
 const GuildInput = z.object({ guildId: DiscordGuildIdSchema });
 const ReportIdInput = GuildInput.extend({ reportId: ReportIdSchema });
@@ -95,6 +96,8 @@ async function loadReportOr404(
 }
 
 export const reportRouter = router({
+  mine: reportMine,
+
   list: guildProcedure("reports", "read")
     .input(GuildInput)
     .query(async ({ input }) => {

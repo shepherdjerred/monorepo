@@ -52,7 +52,10 @@ import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
 // Type-only import — erased at runtime, so it does NOT load the router before
 // the mocks are installed.
 import type { AppRouter } from "#src/trpc/router/index.ts";
-import type { PartialGuild } from "#src/lib/discord-rest.ts";
+import {
+  DiscordUpstreamError,
+  type PartialGuild,
+} from "#src/lib/discord-rest.ts";
 import * as databaseModule from "#src/database/index.ts";
 import * as discordUpstreamModule from "#src/trpc/discord-upstream.ts";
 import configuration from "#src/configuration.ts";
@@ -129,6 +132,8 @@ export type OfflineTrpcHarness = {
    * their confirm buttons) rather than through a web session.
    */
   setGuildOwner: (guildId: DiscordGuildId, ownerId: DiscordAccountId) => void;
+  /** Make "is Scout installed here?" fail for these guilds, as an outage does. */
+  setUnreachableGuilds: (guildIds: readonly DiscordGuildId[]) => void;
 };
 
 // An array whose `.find()` always yields an admin guild, so the actor is
@@ -164,7 +169,13 @@ export async function createOfflineTrpcHarness(
     membership: MembershipConfig;
     guildMembers: Map<string, Set<string>>;
     guildOwners: Map<string, string>;
-  } = { membership: "root", guildMembers: new Map(), guildOwners: new Map() };
+    unreachableGuilds: Set<string>;
+  } = {
+    membership: "root",
+    guildMembers: new Map(),
+    guildOwners: new Map(),
+    unreachableGuilds: new Set(),
+  };
   const toPartialGuilds = (): PartialGuild[] =>
     state.membership === "root"
       ? rootMembership()
@@ -210,9 +221,13 @@ export async function createOfflineTrpcHarness(
   // returns only explicitly-listed guilds, because root mode has no guild list.
   vi.doMock("#src/lib/discord/installed-guilds.ts", () => ({
     isScoutInstalledInGuild: (guildId: DiscordGuildId) =>
-      Promise.resolve(
-        state.membership === "root" || installedGuildIds().has(guildId),
-      ),
+      state.unreachableGuilds.has(guildId)
+        ? Promise.reject(
+            new DiscordUpstreamError("fetch_error", "offline harness"),
+          )
+        : Promise.resolve(
+            state.membership === "root" || installedGuildIds().has(guildId),
+          ),
     installedGuildIdsAmong: (guildIds: readonly DiscordGuildId[]) =>
       Promise.resolve(
         new Set(guildIds.filter((id) => installedGuildIds().has(id))),
@@ -333,6 +348,10 @@ export async function createOfflineTrpcHarness(
     state.guildOwners.set(guildId, ownerId);
   };
 
+  const setUnreachableGuilds = (guildIds: readonly DiscordGuildId[]) => {
+    state.unreachableGuilds = new Set(guildIds);
+  };
+
   return {
     prisma,
     dbPath,
@@ -342,6 +361,7 @@ export async function createOfflineTrpcHarness(
     setMembership,
     setGuildMembers,
     setGuildOwner,
+    setUnreachableGuilds,
   };
 }
 

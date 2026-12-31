@@ -1,4 +1,9 @@
-import { appRoutes, type AuditRoute, type AuditSurface } from "./app-routes.ts";
+import {
+  appRoutes,
+  YOUR_LIST_ROUTES,
+  type AuditRoute,
+  type AuditSurface,
+} from "./app-routes.ts";
 
 const publicRoutes: AuditRoute[] = [
   {
@@ -290,7 +295,7 @@ const docsRoutes: AuditRoute[] = [
 ];
 
 export function auditRoutes(): AuditRoute[] {
-  return [...publicRoutes, ...docsRoutes, ...appRoutes()];
+  return [...publicRoutes, ...docsRoutes, ...appRoutes(), ...YOUR_LIST_ROUTES];
 }
 
 export function routeBaseUrl(surface: AuditSurface): string {
