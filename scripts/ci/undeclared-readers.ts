@@ -21,6 +21,11 @@ export const UNDECLARED_READERS: readonly {
     readers: [EVERY_WORKSPACE],
   },
   {
+    // The managed image check reads chart sources to catch removed consumers.
+    input: "packages/homelab/src/cdk8s/src/**/*.ts",
+    readers: ["@shepherdjerred/root-scripts"],
+  },
+  {
     // The catalog compatibility test compares active lane references with
     // the images resolved by the deployed pipeline extension.
     input: "packages/woodpecker-config-extension/src/pipeline/**/*.ts",
