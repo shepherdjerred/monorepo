@@ -1,4 +1,3 @@
-import path from "node:path";
 import {
   flushServerErrors,
   initServerErrorReporting,
@@ -13,6 +12,7 @@ import {
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { z } from "zod";
+import { Bootstrap, databasePath } from "./bootstrap.ts";
 import { ChangeQueue } from "./change-queue.ts";
 import { Discord } from "./discord.ts";
 import { internalApp } from "./internal.ts";
@@ -20,35 +20,6 @@ import { createStormAccountMetrics, metricsApp } from "./metrics.ts";
 import { publicApp } from "./public.ts";
 import { SMOKE_ENVIRONMENT, probeListeners } from "./smoke.ts";
 import { AccountStore } from "./store.ts";
-
-const Port = z.coerce.number().int().min(1).max(65_535);
-const Bootstrap = z.object({
-  HOST: z.string().min(1).default("0.0.0.0"),
-  PORT: Port.default(7424),
-  STORM_ACCOUNT_INTERNAL_PORT: Port.default(7425),
-  STORM_ACCOUNT_METRICS_PORT: Port.default(9464),
-  STORM_ACCOUNT_PUBLIC_ORIGIN: z.url().refine((value) => {
-    const url = new URL(value);
-    return (
-      (url.protocol === "https:" || url.protocol === "http:") &&
-      url.origin === value
-    );
-  }),
-  STORM_ACCOUNT_DATABASE_PATH: z
-    .string()
-    .min(1)
-    .default("/var/lib/storm-account/account.sqlite"),
-  // A compiled executable has no directory of its own, so the image sets this.
-  STORM_ACCOUNT_CLIENT_ROOT: z
-    .string()
-    .min(1)
-    .default(path.resolve(import.meta.dir, "../client")),
-  STORM_ACCOUNT_LOGIN_HMAC_KEY: z.string().regex(/^[\w-]{43}$/u),
-  STORM_ACCOUNT_INTERNAL_TOKEN: z.string().regex(/^\S{32,}$/u),
-  // Absent until the deployment supplies it. The flag stays off until then.
-  STORM_ACCOUNT_DISCORD_CLIENT_SECRET: z.string().min(1).optional(),
-  FEATURE_FLAGS_MODE: z.enum(["disabled", "flags"]).default("disabled"),
-});
 
 /** Starts every listener and returns the function that stops them. */
 async function start(
@@ -186,9 +157,7 @@ if (process.argv.includes("--smoke")) {
   process.stdout.write("Storm Account smoke passed\n");
 } else if (process.argv.includes("--end-discord-sessions")) {
   // Runs beside the live server, on the same database. The README says when.
-  const file = Bootstrap.shape.STORM_ACCOUNT_DATABASE_PATH.parse(
-    Bun.env["STORM_ACCOUNT_DATABASE_PATH"],
-  );
+  const file = databasePath();
   // Opening it would create it, and then say that no sessions had to end.
   if (!(await Bun.file(file).exists()))
     throw new Error(`There is no Storm Account database at ${file}`);

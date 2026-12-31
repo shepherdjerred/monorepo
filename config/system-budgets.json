@@ -830,11 +830,11 @@
     "packages/storm-account": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 3100,
-        "modules": 24,
-        "transitivePairs": 184,
-        "edgesPerModule": 2.5,
-        "exports": 82,
+        "sourceLines": 3108,
+        "modules": 25,
+        "transitivePairs": 185,
+        "edgesPerModule": 2.44,
+        "exports": 84,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 9
