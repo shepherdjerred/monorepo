@@ -138,7 +138,7 @@ describe("Tempo Argo CD application", () => {
   it("uses grafana-community chart with SeaweedFS S3 backend, vParquet5 blob columns, and bounded compaction", () => {
     const { source } = tempoApplication().spec;
     expect(source.repoURL).toBe("ghcr.io/grafana-community/helm-charts");
-    expect(source.targetRevision).toBe("3.2.1");
+    expect(source.targetRevision).toBe("3.2.2");
 
     const { config, tempo } = source.helm.valuesObject;
     // The worker enforces both limits, so they must not live only in the

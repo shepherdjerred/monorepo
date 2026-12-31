@@ -208,7 +208,7 @@ FROM base AS runtime
 COPY --from=renovate-node /usr/local/bin/node /usr/local/bin/node
 COPY --from=aws-cli /usr/local/aws-cli /usr/local/aws-cli
 COPY --from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af /uv /uvx /usr/local/bin/
-COPY --from=aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb /usr/local/bin/trivy /usr/local/bin/trivy
+COPY --from=aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 /usr/local/bin/trivy /usr/local/bin/trivy
 RUN ln -s /usr/local/aws-cli/v2/current/bin/aws /usr/local/bin/aws && aws --version && uv --version && trivy version
 
 # Fail-fast shell for every RUN in this stage: the CLI installs pipe printf
