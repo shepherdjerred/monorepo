@@ -261,6 +261,24 @@ describe("cards", () => {
   });
 });
 
+describe("what needs attention", () => {
+  test("is counted in the header exactly as Accounts lists it", async () => {
+    await open("/accounts");
+    const alert = page.getByRole("banner").getByRole("link", {
+      name: /attention$/u,
+    });
+    const listed = page.getByRole("heading", {
+      level: 3,
+      name: /^(?:New account|Example Bank):/u,
+    });
+    await expect.element(alert).toHaveTextContent("2 need attention");
+    await expect.element(listed).toHaveLength(2);
+    await button("Count it").click();
+    await expect.element(alert).toHaveTextContent("1 needs attention");
+    await expect.element(listed).toHaveLength(1);
+  });
+});
+
 describe("an account that should not count", () => {
   test("can be closed with a reason, and counted again", async () => {
     const { api } = await open("/accounts?account=card");
@@ -380,7 +398,63 @@ describe("credit scores", () => {
   });
 });
 
+/** How wide one stretch of an element's text is drawn. */
+function widthOf(node: Node, start: number, end: number): number {
+  const range = document.createRange();
+  range.setStart(node, start);
+  range.setEnd(node, end);
+  return range.getBoundingClientRect().width;
+}
+
+/** Where a chart's drawing area starts, and how wide it is. */
+function plotOf(name: string): readonly (number | undefined)[] {
+  const box = page
+    .getByRole("img", { name })
+    .element()
+    .querySelector(".u-over")
+    ?.getBoundingClientRect();
+  return [box?.left, box?.width];
+}
+
 describe("trends", () => {
+  test("lines up digits in tables, without holes at the commas", async () => {
+    await open("/trends?range=All");
+    await expect
+      .element(page.getByRole("heading", { name: "By year" }))
+      .toBeVisible();
+    await document.fonts.ready;
+    const digits = [...document.querySelectorAll("table.years .digits")];
+    const widths = digits.flatMap(({ firstChild, textContent }) =>
+      firstChild === null
+        ? []
+        : Array.from(textContent, (_digit, at) =>
+            widthOf(firstChild, at, at + 1),
+          ),
+    );
+    const widest = Math.max(...widths);
+    expect(widest - Math.min(...widths)).toBeLessThan(0.1);
+    const comma = digits
+      .map((item) => item.nextSibling)
+      .find((node) => node?.textContent === ",");
+    if (comma === null || comma === undefined) throw new Error("No comma");
+    expect(widthOf(comma, 0, 1)).toBeLessThan(widest / 2);
+  });
+
+  for (const size of ["desktop", "mobile"] as const) {
+    test(`puts a month in the same place in both charts of a pair, on ${size}`, async () => {
+      await setViewport(VIEWPORTS[size]);
+      await open("/trends?range=All");
+      const share = "Share of income you kept in each month";
+      await expect
+        .element(page.getByRole("img", { name: share }))
+        .toBeVisible();
+      await expect.poll(() => plotOf(share)[1]).toBeGreaterThan(200);
+      expect(plotOf(share)).toEqual(
+        plotOf("Income and spending in each month"),
+      );
+    });
+  }
+
   test("says which months are incomplete instead of drawing zeros", async () => {
     await open("/trends?range=All");
     await expect

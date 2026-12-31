@@ -1,5 +1,4 @@
 import { useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
-import type { SourceHealth } from "@shepherdjerred/finance/server/types.ts";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useLocation, useSearch } from "@tanstack/react-router";
@@ -8,7 +7,7 @@ import type { ReactNode } from "react";
 import { useCode } from "./code.tsx";
 import { LoadFailed } from "./load-failed.tsx";
 import { Sheet } from "./sheet.tsx";
-import { needsAttention } from "./sources.ts";
+import { attentionOf } from "./sources.ts";
 import { ThemeButton } from "./theme-button.tsx";
 
 const PAGES = [
@@ -53,12 +52,16 @@ function Nav({
   );
 }
 
-function SourceAlert({
-  sources,
-}: {
-  readonly sources: readonly SourceHealth[];
-}) {
-  const count = sources.filter((source) => needsAttention(source)).length;
+function AttentionAlert() {
+  const trpc = useTRPC();
+  const sources = useQuery(trpc.sources.list.queryOptions());
+  const overview = useQuery(trpc.accounts.overview.queryOptions());
+  // Half of the count would be a wrong one.
+  if (sources.isPending || overview.isPending) return null;
+  const { count } = attentionOf(
+    sources.data ?? [],
+    overview.data?.uncounted ?? [],
+  );
   if (count === 0) return null;
   return (
     <Link to="/accounts" hash="fixes" className="alert">
@@ -123,7 +126,6 @@ function OpenSheet() {
 export function Shell() {
   const trpc = useTRPC();
   const { data: waiting = 0 } = useQuery(trpc.review.count.queryOptions());
-  const { data: sources = [] } = useQuery(trpc.sources.list.queryOptions());
   return (
     <>
       <a className="skip-link" href="#content">
@@ -139,7 +141,7 @@ export function Shell() {
             Finance
           </Link>
           <Nav className="top-nav" waiting={waiting} />
-          <SourceAlert sources={sources} />
+          <AttentionAlert />
           <div className="tools">
             <Link
               to="/transactions"

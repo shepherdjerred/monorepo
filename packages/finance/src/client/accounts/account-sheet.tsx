@@ -1,3 +1,4 @@
+import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import {
   cents,
   localToday,
@@ -94,7 +95,9 @@ function History({ account }: { readonly account: AccountDetail }) {
             {account.history.toReversed().map(({ month, balance }) => (
               <tr key={month}>
                 <th scope="row">{longMonth(month, today)}</th>
-                <td>{cents(balance)}</td>
+                <td>
+                  <Digits>{cents(balance)}</Digits>
+                </td>
               </tr>
             ))}
           </tbody>

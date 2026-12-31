@@ -1,3 +1,4 @@
+import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import { dollars, longMonth } from "@shepherdjerred/finance/client/format.ts";
 import { HistoryChart } from "@shepherdjerred/finance/client/shell/history-chart.tsx";
 import type { Trends } from "@shepherdjerred/finance/server/ledger/trends.ts";
@@ -58,9 +59,15 @@ export function NetWorthTrend({ trends }: { readonly trends: Trends }) {
             {known.toReversed().map((month) => (
               <tr key={month.month}>
                 <th scope="row">{longMonth(month.month, today)}</th>
-                <td>{amount(month.owned)}</td>
-                <td>{amount(month.owed)}</td>
-                <td>{amount(month.netWorth)}</td>
+                <td>
+                  <Digits>{amount(month.owned)}</Digits>
+                </td>
+                <td>
+                  <Digits>{amount(month.owed)}</Digits>
+                </td>
+                <td>
+                  <Digits>{amount(month.netWorth)}</Digits>
+                </td>
               </tr>
             ))}
           </tbody>

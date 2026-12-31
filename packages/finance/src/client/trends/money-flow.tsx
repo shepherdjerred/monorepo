@@ -1,3 +1,4 @@
+import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import {
   dollars,
   longMonth,
@@ -10,6 +11,8 @@ import type {
   Trends,
 } from "@shepherdjerred/finance/server/ledger/trends.ts";
 import { incompleteCount, incompleteNote, moneyOf } from "./figures.ts";
+
+const FLOW_NAMES = ["Income", "Spending"] as const;
 
 function Usual({
   trends,
@@ -83,12 +86,18 @@ function MonthTable({
                   <td colSpan={3}>Nothing recorded</td>
                 ) : (
                   <>
-                    <td>{dollars(money.income)}</td>
-                    <td>{dollars(money.spending)}</td>
                     <td>
-                      {month.coverage === "complete" && money.rateBps !== null
-                        ? percentOfBps(money.rateBps)
-                        : "Not known"}
+                      <Digits>{dollars(money.income)}</Digits>
+                    </td>
+                    <td>
+                      <Digits>{dollars(money.spending)}</Digits>
+                    </td>
+                    <td>
+                      <Digits>
+                        {month.coverage === "complete" && money.rateBps !== null
+                          ? percentOfBps(money.rateBps)
+                          : "Not known"}
+                      </Digits>
                     </td>
                   </>
                 )}
@@ -137,12 +146,12 @@ export function MoneyFlow({
         {...chart}
         lines={[
           {
-            name: "Income",
+            name: FLOW_NAMES[0],
             color: "--pay",
             values: valuesOf((money) => money.income),
           },
           {
-            name: "Spending",
+            name: FLOW_NAMES[1],
             color: "--spending",
             values: valuesOf((money) => money.spending),
           },
@@ -162,6 +171,7 @@ export function MoneyFlow({
           },
         ]}
         unit="bps"
+        roomFor={FLOW_NAMES}
         label="Share of income you kept in each month"
       />
       {note === null ? null : <p className="soft">{note}</p>}

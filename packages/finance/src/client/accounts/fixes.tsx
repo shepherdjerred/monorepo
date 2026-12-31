@@ -7,7 +7,7 @@ import {
   shortDay,
 } from "@shepherdjerred/finance/client/format.ts";
 import {
-  needsAttention,
+  attentionOf,
   STATUS_LABELS,
 } from "@shepherdjerred/finance/client/shell/sources.ts";
 import { problemOf, useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
@@ -134,9 +134,8 @@ export function Fixes({
   readonly sources: readonly SourceHealth[];
   readonly uncounted: readonly UncountedAccount[];
 }) {
-  const broken = sources.filter((source) => needsAttention(source));
-  const added = uncounted.filter((account) => account.isNew);
-  if (broken.length + added.length === 0) return null;
+  const { broken, added, count } = attentionOf(sources, uncounted);
+  if (count === 0) return null;
   return (
     <section id="fixes">
       <h2 className="group-head">Needs your attention</h2>

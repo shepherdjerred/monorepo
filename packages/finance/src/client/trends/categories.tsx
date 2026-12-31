@@ -1,3 +1,4 @@
+import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import {
   categoryLabel,
   dollars,
@@ -117,7 +118,11 @@ function CategoryTable({
             .map(({ month, spent }) => (
               <tr key={month}>
                 <th scope="row">{longMonth(month, trends.today)}</th>
-                <td>{spent === null ? "Nothing recorded" : dollars(spent)}</td>
+                <td>
+                  <Digits>
+                    {spent === null ? "Nothing recorded" : dollars(spent)}
+                  </Digits>
+                </td>
               </tr>
             ))}
         </tbody>

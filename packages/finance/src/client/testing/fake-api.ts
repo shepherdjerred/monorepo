@@ -184,6 +184,7 @@ export function createFakeApi(): FakeApi {
   const hidden = new Set<string>();
   const scores = createFakeScores(TODAY);
   let account = ACCOUNT;
+  let overview = OVERVIEW;
   let seenUntil: string | null = null;
   let failing: string | null = null;
 
@@ -248,13 +249,20 @@ export function createFakeApi(): FakeApi {
       return null;
     },
     "bills.get": () => BILLS,
-    "accounts.overview": () => OVERVIEW,
+    "accounts.overview": () => overview,
     "accounts.get": () => account,
     "accounts.setStatus": ({
+      id,
       status,
       reason,
     }: Inputs["accounts"]["setStatus"]) => {
-      account = { ...account, status, statusReason: reason };
+      if (id === account.id) {
+        account = { ...account, status, statusReason: reason };
+      }
+      overview = {
+        ...overview,
+        uncounted: overview.uncounted.filter((item) => item.id !== id),
+      };
       return null;
     },
     "accounts.setLimit": () => null,

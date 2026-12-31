@@ -1,3 +1,4 @@
+import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import {
   categoryLabel,
   dollars,
@@ -54,9 +55,17 @@ export function Years({ trends, withSales }: YearsProps) {
                   {year.year}
                   {note === null ? null : <small>{note}</small>}
                 </th>
-                <td>{dollars(income)}</td>
-                <td>{dollars(spending)}</td>
-                <td>{year.isPartial ? "Not known" : rate(rateBps)}</td>
+                <td>
+                  <Digits>{dollars(income)}</Digits>
+                </td>
+                <td>
+                  <Digits>{dollars(spending)}</Digits>
+                </td>
+                <td>
+                  <Digits>
+                    {year.isPartial ? "Not known" : rate(rateBps)}
+                  </Digits>
+                </td>
               </tr>
             );
           })}
@@ -78,9 +87,15 @@ function Pair({
   return (
     <tr>
       <th scope="row">{name}</th>
-      <td>{dollars(before)}</td>
-      <td>{dollars(now)}</td>
-      <td>{signedDollars(now - before)}</td>
+      <td>
+        <Digits>{dollars(before)}</Digits>
+      </td>
+      <td>
+        <Digits>{dollars(now)}</Digits>
+      </td>
+      <td>
+        <Digits>{signedDollars(now - before)}</Digits>
+      </td>
     </tr>
   );
 }
@@ -126,12 +141,18 @@ function ComparisonBody({
           <Pair name="Spending" now={now.spending} before={before.spending} />
           <tr>
             <th scope="row">Share kept</th>
-            <td>{rate(before.rateBps)}</td>
-            <td>{rate(now.rateBps)}</td>
             <td>
-              {now.rateBps === null || before.rateBps === null
-                ? "Not known"
-                : `${now.rateBps > before.rateBps ? "+" : ""}${percentOfBps(now.rateBps - before.rateBps)}`}
+              <Digits>{rate(before.rateBps)}</Digits>
+            </td>
+            <td>
+              <Digits>{rate(now.rateBps)}</Digits>
+            </td>
+            <td>
+              <Digits>
+                {now.rateBps === null || before.rateBps === null
+                  ? "Not known"
+                  : `${now.rateBps > before.rateBps ? "+" : ""}${percentOfBps(now.rateBps - before.rateBps)}`}
+              </Digits>
             </td>
           </tr>
         </tbody>

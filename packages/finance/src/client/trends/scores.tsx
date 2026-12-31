@@ -1,3 +1,4 @@
+import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import {
   BUREAU_NAMES,
   scoreLines,
@@ -65,7 +66,9 @@ export function ScoreTrend({
                     <td>
                       {BUREAU_NAMES[entry.bureau]}, {entry.model}
                     </td>
-                    <td>{entry.score}</td>
+                    <td>
+                      <Digits>{String(entry.score)}</Digits>
+                    </td>
                   </tr>
                 ))}
               </tbody>

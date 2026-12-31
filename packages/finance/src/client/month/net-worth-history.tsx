@@ -1,3 +1,4 @@
+import { Digits } from "@shepherdjerred/finance/client/shell/digits.tsx";
 import {
   dollars,
   longMonth,
@@ -80,7 +81,9 @@ export function NetWorthHistory({
             {shown.toReversed().map((row) => (
               <tr key={row.month}>
                 <th scope="row">{longMonth(row.month, today)}</th>
-                <td>{dollars(row.value)}</td>
+                <td>
+                  <Digits>{dollars(row.value)}</Digits>
+                </td>
                 <td>
                   {row.change === null
                     ? "Not known"

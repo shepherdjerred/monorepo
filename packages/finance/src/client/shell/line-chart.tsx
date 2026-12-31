@@ -28,6 +28,8 @@ export type ChartProps = {
   readonly unit?: "dollars" | "bps" | "points";
   /** The first months that are shaded as incomplete. */
   readonly shaded?: number;
+  /** Names to leave room for, to line up with a chart above or below. */
+  readonly roomFor?: readonly string[];
   /** Mark every reading, for lines with few of them. */
   readonly hasDots?: boolean;
 };
@@ -61,17 +63,18 @@ function endName(line: ChartLine): string {
 }
 
 /** Room on the right for the longest name. One line needs none. */
-function labelRoom(lines: readonly ChartLine[]): number {
-  if (lines.length < 2) return 20;
+function labelRoom({
+  lines,
+  roomFor = lines.length < 2 ? [] : lines.map((line) => endName(line)),
+}: ChartProps): number {
+  if (roomFor.length === 0) return 20;
   const context = document.createElement("canvas").getContext("2d");
   if (context === null) throw new Error("This browser cannot draw charts");
   context.font = FONT;
   return (
     LABEL_GAP +
     Math.ceil(
-      Math.max(
-        ...lines.map((line) => context.measureText(endName(line)).width),
-      ),
+      Math.max(...roomFor.map((name) => context.measureText(name).width)),
     )
   );
 }
@@ -177,7 +180,7 @@ function chartOptions(
     height: Math.max(root.clientHeight, 1),
     tzDate: (seconds) => uPlot.tzDate(new Date(seconds * 1e3), "Etc/UTC"),
     legend: { show: false },
-    padding: [8, labelRoom(lines), 0, 0],
+    padding: [8, labelRoom(current()), 0, 0],
     cursor: {
       y: false,
       drag: { x: false, y: false },
@@ -229,17 +232,18 @@ function chartOptions(
 
 function Tip({
   index,
-  months,
-  lines,
-  today,
-  unit = "dollars",
-}: ChartProps & { readonly index: number }) {
+  chart,
+}: {
+  readonly index: number;
+  readonly chart: ChartProps;
+}) {
+  const { months, lines, today, unit = "dollars" } = chart;
   const month = months[index];
   if (month === undefined) return null;
   const [only, ...others] = lines;
   const position = {
     "--x": index / Math.max(months.length - 1, 1),
-    "--room": `${String(labelRoom(lines))}px`,
+    "--room": `${String(labelRoom(chart))}px`,
   };
   const text = (value: number | null | undefined) =>
     typeof value === "number" ? valueText(value, unit) : "Not known";
@@ -305,7 +309,7 @@ function Plot(props: ChartProps) {
   return (
     <div className="chart" role="img" aria-label={label}>
       <div ref={mount} className="chart-plot" />
-      {active === null ? null : <Tip {...props} index={active} />}
+      {active === null ? null : <Tip chart={props} index={active} />}
     </div>
   );
 }
