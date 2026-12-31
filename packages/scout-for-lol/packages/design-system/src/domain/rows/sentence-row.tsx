@@ -8,12 +8,19 @@ export type SentenceRowProps = {
   sentence: ReactNode;
   /** A quieter second line. */
   detail?: ReactNode;
-  /** A value or an action on the right. Stays clickable over a linked row. */
+  /**
+   * A value or an action on the right. Stays clickable over a linked row; give
+   * it `data-focus-ring-container` there, because the row's ring is the link's.
+   */
   trailing?: ReactNode;
   /** Makes the whole row a link; the sentence is its name. */
   href?: string;
   /** For a link a router takes over. Needs `href`. */
   onClick?: MouseEventHandler<HTMLAnchorElement>;
+  /** Makes the whole row a button instead; the sentence is its name. */
+  onPress?: () => void;
+  /** For a row with `onPress`. */
+  disabled?: boolean;
   /** The viewer's own row. */
   you?: boolean;
   /** "s" for a dense feed. */
@@ -29,15 +36,19 @@ export function SentenceRow({
   trailing,
   href,
   onClick,
+  onPress,
+  disabled = false,
   you = false,
   size = "m",
   className,
 }: SentenceRowProps) {
+  const linked = href !== undefined || onPress !== undefined;
   return (
     <div
       className={cn("scout-sentence-row", className)}
       data-size={size}
-      data-linked={href === undefined ? undefined : "true"}
+      data-linked={linked ? "true" : undefined}
+      data-focus-ring-container={linked ? "" : undefined}
       data-you={you ? "true" : undefined}
     >
       {leading === undefined ? null : (
@@ -45,17 +56,14 @@ export function SentenceRow({
       )}
       <span className="scout-sentence-row__text">
         <span className="scout-sentence-row__sentence">
-          {href === undefined ? (
-            sentence
-          ) : (
-            <a
-              className="scout-sentence-row__link"
-              href={href}
-              onClick={onClick}
-            >
-              {sentence}
-            </a>
-          )}
+          <Target
+            href={href}
+            onClick={onClick}
+            onPress={onPress}
+            disabled={disabled}
+          >
+            {sentence}
+          </Target>
         </span>
         {detail === undefined ? null : (
           <span className="scout-sentence-row__detail">{detail}</span>
@@ -65,5 +73,39 @@ export function SentenceRow({
         <span className="scout-sentence-row__trailing">{trailing}</span>
       )}
     </div>
+  );
+}
+
+/** What a press on the row reaches: a link, a button, or nothing. */
+function Target({
+  href,
+  onClick,
+  onPress,
+  disabled,
+  children,
+}: {
+  href: string | undefined;
+  onClick: SentenceRowProps["onClick"] | undefined;
+  onPress: (() => void) | undefined;
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  if (href !== undefined) {
+    return (
+      <a className="scout-sentence-row__link" href={href} onClick={onClick}>
+        {children}
+      </a>
+    );
+  }
+  if (onPress === undefined) return children;
+  return (
+    <button
+      type="button"
+      className="scout-sentence-row__link"
+      disabled={disabled}
+      onClick={onPress}
+    >
+      {children}
+    </button>
   );
 }

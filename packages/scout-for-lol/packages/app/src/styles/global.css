@@ -60,6 +60,18 @@
 }
 
 /**
+ * Rules and frames in the text colour, for everything inside. The themes'
+ * border colour is gold in light mode, and gold means "you".
+ */
+@utility neutral-lines {
+  --scout-color-border: color-mix(
+    in srgb,
+    var(--scout-color-text) 14%,
+    transparent
+  );
+}
+
+/**
  * The fade behind the Explore composer.
  *
  * Written out rather than composed from `from-*`/`via-*`/`to-*` because of

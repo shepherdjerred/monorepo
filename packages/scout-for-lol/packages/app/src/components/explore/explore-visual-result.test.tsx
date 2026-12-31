@@ -4,11 +4,11 @@ import { ExploreMessageSchema, type ExploreMessage } from "@scout-for-lol/data";
 import { winRateByPatchChart } from "#src/lib/storybook/story-fixtures.ts";
 import {
   ExploreVisualResult,
-  describeSelectedPoint,
   initialChartKind,
   initialMetricKey,
   resolveActiveSnapshot,
 } from "#src/components/explore/explore-visual-result.tsx";
+import { describeSelectedPoint } from "#src/components/explore/explore-visual-controls.tsx";
 
 function createMessage(overrides: Record<string, unknown>): ExploreMessage {
   return ExploreMessageSchema.parse({

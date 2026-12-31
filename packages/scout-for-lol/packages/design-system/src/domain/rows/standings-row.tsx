@@ -44,6 +44,7 @@ export function StandingsRow({
       className={cn("scout-standings-row", className)}
       data-you={you ? "true" : undefined}
       data-linked={href === undefined ? undefined : "true"}
+      data-focus-ring-container={href === undefined ? undefined : ""}
     >
       {place === undefined ? null : (
         <span className="scout-standings-row__place">{place}</span>

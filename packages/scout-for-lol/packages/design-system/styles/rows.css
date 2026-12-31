@@ -96,6 +96,19 @@
   text-decoration: none;
 }
 
+button.scout-sentence-row__link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+button.scout-sentence-row__link:disabled {
+  cursor: not-allowed;
+}
+
 .scout-sentence-row__link::after,
 .scout-standings-row__link::after {
   position: absolute;
@@ -104,13 +117,16 @@
   content: "";
 }
 
+/* The row is the target, so the row carries the link's ring. An action beside the
+   link carries its own, and says so with `data-focus-ring-container`. */
 .scout-sentence-row__link:focus-visible,
 .scout-standings-row__link:focus-visible {
   outline: none;
 }
 
-.scout-sentence-row__link:focus-visible::after,
-.scout-standings-row__link:focus-visible::after {
+:is(.scout-sentence-row, .scout-standings-row):has(
+  :is(.scout-sentence-row__link, .scout-standings-row__link):focus-visible
+) {
   outline: 3px solid var(--scout-color-focus);
   outline-offset: -3px;
 }

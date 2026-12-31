@@ -12,7 +12,7 @@ import type {
   ReportResultColumn,
   VisualizationSnapshot,
 } from "@scout-for-lol/data";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Input } from "@scout-for-lol/design-system/components/forms/field";
 import {
   Table,
@@ -24,6 +24,7 @@ import {
 } from "@scout-for-lol/design-system/components/table";
 import { tableToCsv, downloadCsv } from "#src/lib/reports/table-export.ts";
 import {
+  FRAME,
   formatCell,
   hasThinRateRows,
   reportRowForFollowUp,
@@ -165,7 +166,7 @@ export function ReportResultTable(props: {
 
   if (props.rows.length === 0) {
     return (
-      <div className="rounded-md border border-border p-4 text-sm text-scout-subtle">
+      <div className={`${FRAME} p-4 text-sm text-scout-subtle`}>
         No rows matched this query.
       </div>
     );
@@ -180,7 +181,7 @@ export function ReportResultTable(props: {
       {isInteractive && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative max-w-xs flex-1">
-            <Search className="absolute left-2.5 top-2.5 size-3.5 text-scout-subtle" />
+            <Search className="absolute top-3 left-4 size-4 text-scout-subtle" />
             <Input
               name="tableSearch"
               type="search"
@@ -190,36 +191,30 @@ export function ReportResultTable(props: {
               onChange={(e) => {
                 setFilterText(e.target.value);
               }}
-              className="h-8 pl-8 text-xs"
+              className="scout-friendly !min-h-10 !py-1.5 !pl-10 !text-sm max-sm:!text-base"
             />
           </div>
           <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs text-scout-subtle hover:text-scout-ink"
-              onClick={() => {
-                void handleCopyCsv();
-              }}
+            <Chip
+              variant="ghost"
+              onClick={() => void handleCopyCsv()}
               title="Copy table data as CSV"
             >
               {copied ? (
-                <Check className="size-3.5 text-scout-success" />
+                <Check className="size-4 text-scout-success" />
               ) : (
-                <Copy className="size-3.5" />
+                <Copy className="size-4" />
               )}
               {copied ? "Copied" : "Copy CSV"}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 text-xs text-scout-subtle hover:text-scout-ink"
+            </Chip>
+            <Chip
+              variant="ghost"
               onClick={handleDownloadCsv}
               title="Download table data as CSV"
             >
-              <Download className="size-3.5" />
+              <Download className="size-4" />
               CSV
-            </Button>
+            </Chip>
           </div>
         </div>
       )}
@@ -231,7 +226,9 @@ export function ReportResultTable(props: {
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-md border border-border">
+      <div
+        className={`neutral-lines overflow-x-auto [&_tbody_tr:last-child_td]:!border-b-0 ${FRAME}`}
+      >
         <Table>
           <TableHeader>
             <TableRow>
@@ -380,7 +377,7 @@ function SnapshotSparklines(props: { snapshot: VisualizationSnapshot }) {
       {props.snapshot.series.map((series) => {
         const values = series.points.map((point) => point.value);
         return (
-          <div key={series.id} className="rounded-md border border-border p-2">
+          <div key={series.id} className={`${FRAME} p-3`}>
             <div className="mb-1 truncate text-xs text-scout-subtle">
               {series.label}
             </div>

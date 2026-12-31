@@ -142,7 +142,7 @@ function MarkdownAnswerView(props: {
   );
   return (
     <InlineEntitiesContext.Provider value={entities}>
-      <div className="text-sm leading-relaxed">
+      <div className="text-[1.0625rem] leading-[1.55] [overflow-wrap:anywhere]">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           skipHtml
