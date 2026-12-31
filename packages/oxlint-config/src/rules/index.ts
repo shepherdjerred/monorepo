@@ -26,6 +26,7 @@ import { requireWindowsHide } from "./require-windows-hide.js";
 import { requireFetchSignal } from "./require-fetch-signal/rule.js";
 import { noHardcodedInfraHosts } from "./no-hardcoded-infra-hosts/rule.js";
 import { noDirectEnvAccess } from "./no-direct-env-access/index.js";
+import { requireZodAtJsonBoundary } from "./require-zod-at-json-boundary/rule.js";
 
 /**
  * Custom Oxlint JS plugin containing all pure-AST custom rules.
@@ -65,5 +66,6 @@ export const customRulesPlugin = {
     "require-fetch-signal": requireFetchSignal,
     "no-hardcoded-infra-hosts": noHardcodedInfraHosts,
     "no-direct-env-access": noDirectEnvAccess,
+    "require-zod-at-json-boundary": requireZodAtJsonBoundary,
   },
 };

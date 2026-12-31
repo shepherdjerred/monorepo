@@ -16,12 +16,12 @@ const EXEMPT_PATH_RE =
   /(?:^|\/)(?:scripts|ci|config|test|tests|testing|integration|__tests__|fixtures|__fixtures__|test-fixtures|e2e)\/|(?:^|\/)(?:config|env|fixtures)\.[cm]?[jt]sx?$|\.(?:test|spec|test-fixtures|config)\.[cm]?[jt]sx?$/u;
 
 const INFRA_HOST_PATTERNS: readonly RegExp[] = [
-  /(?:^|[^a-z0-9-])(?:[a-z0-9-]+\.)*tailnet-1a49\.ts\.net(?=$|[^a-z0-9-])/iu,
-  /\.svc\.cluster\.local(?=$|[^a-z0-9-])/iu,
-  /(?:https?:\/\/|wss?:\/\/|\/\/)sjer\.red(?=$|[^a-z0-9.-])/iu,
-  /(?:^|[^\w@-])(?:[a-z0-9-]+\.)+sjer\.red(?=$|[^a-z0-9-])/iu,
-  /^\.sjer\.red(?=$|[^a-z0-9-])/iu,
-  /^sjer\.red$/iu,
+  /(?:^|[^a-z0-9-])((?:[a-z0-9-]+\.)*tailnet-1a49\.ts\.net)(?=$|[^a-z0-9-])/iu,
+  /([a-z0-9.-]*\.svc\.cluster\.local)(?=$|[^a-z0-9-])/iu,
+  /(?:https?:\/\/|wss?:\/\/|\/\/)(?:[^\s/@]+@)?((?:[a-z0-9-]+\.)*sjer\.red)(?=$|[^a-z0-9.-])/iu,
+  /(?:^|[^\w@-])((?:[a-z0-9-]+\.)+sjer\.red)(?=$|[^a-z0-9-])/iu,
+  /^(\.sjer\.red)(?=$|[^a-z0-9-])/iu,
+  /^(sjer\.red)$/iu,
 ];
 
 function isExemptPath(filename: string): boolean {
@@ -43,7 +43,7 @@ function findHardcodedInfraHost(text: string): string | null {
   for (const pattern of INFRA_HOST_PATTERNS) {
     const match = pattern.exec(text);
     if (match !== null) {
-      return match[0].replace(/^[^a-z0-9.]+/iu, "");
+      return (match[1] ?? match[0]).replace(/^[^a-z0-9.]+/iu, "");
     }
   }
   return null;
@@ -79,8 +79,10 @@ export const noHardcodedInfraHosts = createRule({
           });
         }
       },
-      TemplateElement(node: TSESTree.TemplateElement) {
-        const text = node.value.cooked ?? node.value.raw;
+      TemplateLiteral(node: TSESTree.TemplateLiteral) {
+        const text = node.quasis
+          .map((q) => q.value.cooked ?? q.value.raw)
+          .join("x");
         const host = findHardcodedInfraHost(text);
         if (host !== null) {
           context.report({
