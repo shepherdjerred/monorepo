@@ -4,7 +4,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
 import mark from "@shepherdjerred/storm-theme/brand.svg";
 import { SettingRow, statusText } from "./setting-row.tsx";
-import { useTRPC, type Session } from "./trpc.ts";
+import { useTRPC, type Session } from "#account/web/trpc.ts";
 
 function RequestError({ retry }: { retry: () => void }) {
   return (

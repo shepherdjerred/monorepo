@@ -1,0 +1,147 @@
+/* The page column, the sidebar and what every page uses. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:where(.stormSiteMain, .stormSiteSidebar) :is(h1, h2, h3, p, ul) {
+  margin: 0;
+}
+
+:where(.stormSiteMain) a {
+  color: var(--storm-link-color);
+}
+
+#root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* The grid spaces the panels, not their own margin. */
+#root > .stormPanel + .stormPanel {
+  margin-block-start: 0;
+}
+
+[data-storm-account]:empty {
+  display: none;
+}
+
+.accountPageTitle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.accountPageTitle h1 {
+  color: var(--storm-text-color-emphasized);
+  font-size: 24px;
+  font-weight: bold;
+  line-height: 1.3;
+}
+
+.accountPageTitle p {
+  color: var(--storm-text-color-muted);
+}
+
+.accountNotice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+.accountButton {
+  min-block-size: 36px;
+  padding: 7px 14px;
+  color: var(--storm-text-color);
+  font: inherit;
+  font-weight: bold;
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* Sidebar */
+@media (width > 900px) {
+  .stormSiteSidebar {
+    position: sticky;
+    inset-block-start: calc(var(--storm-nav-height, 0px) + 12px);
+  }
+}
+
+.accountPlayer {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.accountLinks {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-block-start: 8px;
+}
+
+.accountLinkButton {
+  padding: 0;
+  color: var(--storm-link-color);
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.accountLinkButton:hover {
+  color: var(--storm-link-hover-color);
+  text-decoration: underline;
+}
+
+.accountCategories {
+  padding: 0;
+  list-style: none;
+}
+
+.stormSiteSidebar .accountCategories li {
+  margin: 0;
+}
+
+.stormSiteSidebar .accountCategories a {
+  display: block;
+  padding: 7px 12px;
+  text-decoration: none;
+  border-inline-start: 3px solid transparent;
+  border-radius: 0;
+}
+
+.stormSiteSidebar .accountCategories a[aria-current] {
+  font-weight: bold;
+  background: var(--storm-selected-item-bg-color);
+  border-inline-start-color: var(--storm-accent);
+}
+
+.stormSiteSidebar .accountLinks a {
+  padding: 0;
+  text-decoration: none;
+}
+
+.stormSiteSidebar .accountLinks a:hover {
+  text-decoration: underline;
+}
+
+/* The phone menu's own links have this inset. */
+.stormSiteDrawer .stormSiteSidebar .stormSiteSidebarContent {
+  padding: 10px;
+}
+
+.stormSiteDrawer .stormSiteSidebar :is(p, .accountLinkButton) {
+  color: var(--storm-chrome-text-color);
+}
+
+.stormSiteDrawer .stormSiteSidebar .accountCategories a[aria-current] {
+  background: var(--storm-sub-nav-bg);
+  border-inline-start-color: currentcolor;
+}

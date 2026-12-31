@@ -1,4 +1,3 @@
-import path from "node:path";
 import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono, type Context } from "hono";
@@ -8,6 +7,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { SESSION_COOKIE, SESSION_OPTIONS, nowSeconds } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
+import { addClientFiles, clientPage } from "./site/client-files.ts";
 import { addCodeRoutes } from "./codes/routes.ts";
 import type { Codes } from "./codes/codes.ts";
 import { addLoginRoutes } from "./login.ts";
@@ -25,6 +25,8 @@ export type PublicOptions = {
   origin: string;
   clientRoot: string;
   enabled: () => Promise<boolean>;
+  /** Whether people get the redesigned site. */
+  redesigned: () => Promise<boolean>;
   connections: ConnectionOptions;
   /** Shared with the internal listener, where the game asks for them. */
   codes: Codes;
@@ -40,6 +42,7 @@ export function publicApp(options: PublicOptions) {
     origin,
     clientRoot,
     enabled,
+    redesigned,
     codes,
     now = nowSeconds,
     metrics,
@@ -97,16 +100,12 @@ export function publicApp(options: PublicOptions) {
     return c.text("Storm Account could not complete this request.", 500);
   });
 
-  const settingsPage = async () => {
-    const file = Bun.file(path.resolve(clientRoot, "index.html"));
-    return (await file.exists()) ? file.text() : null;
-  };
-
   const shared = {
     store: queue.store,
     origin,
     now,
-    settingsPage,
+    // Pages without a script take their styles from the current client.
+    settingsPage: async () => clientPage(clientRoot, "index.html"),
     sessionOf: async (c: Context) =>
       connections.sessionOf(c, await connections.enabled()),
   };
@@ -149,19 +148,14 @@ export function publicApp(options: PublicOptions) {
 
   app.get("/", (c) => c.redirect("/settings"));
   app.get("/settings", async (c) => {
-    const page = await settingsPage();
+    const page = await clientPage(
+      clientRoot,
+      (await redesigned()) ? "next.html" : "index.html",
+    );
     return page === null
       ? c.text("Settings build unavailable", 503)
       : c.html(page);
   });
-  app.get("/assets/:name", async (c) => {
-    const name = c.req.param("name");
-    if (name === "." || name === ".." || !/^[\w.-]+$/u.test(name))
-      return c.notFound();
-    const file = Bun.file(path.resolve(clientRoot, "assets", name));
-    if (!(await file.exists())) return c.notFound();
-    c.header("Cache-Control", "public, max-age=31536000, immutable");
-    return c.body(file);
-  });
+  addClientFiles(app, clientRoot);
   return app;
 }

@@ -4,7 +4,8 @@
   "type": "module",
   "private": true,
   "imports": {
-    "#account/*": "./src/*"
+    "#account/*": "./src/*",
+    "#page/*": "./*"
   },
   "scripts": {
     "generate": "bun scripts/generate-contract.ts",
@@ -12,9 +13,15 @@
     "build:client": "vite build --configLoader runner",
     "start": "bun dist/server/index.js",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bunx --no-install @typescript/native --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture"
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 next.html && stylelint --max-warnings 0 \"src/next/**/*.css\""
+  },
+  "stylelint": {
+    "extends": [
+      "stylelint-config-recommended"
+    ]
   },
   "dependencies": {
     "@sentry/bun": "^11.18.0",
@@ -44,9 +51,13 @@
     "@typescript/native": "npm:typescript@7.0.2",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-istanbul": "5.1.2",
+    "html-validate": "catalog:",
     "oxfmt": "catalog:",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "vitest-browser-react": "^2.3.0"
   }
 }

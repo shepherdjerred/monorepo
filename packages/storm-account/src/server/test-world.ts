@@ -45,6 +45,7 @@ export function signedLink(
 export class World {
   clock = TIME;
   flag = true;
+  redesigned = false;
   readonly store = new AccountStore(":memory:", TIME);
   readonly reported = vi.fn<(error: unknown) => void>();
   /** What Discord received. */
@@ -94,6 +95,7 @@ export class World {
       now: () => this.clock,
       codes: this.codes,
       enabled: () => Promise.resolve(this.site),
+      redesigned: () => Promise.resolve(this.redesigned),
       connections: {
         enabled: () => this.readFlag(),
         report: this.reported,

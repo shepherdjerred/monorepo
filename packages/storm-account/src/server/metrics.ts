@@ -21,6 +21,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/code/cancel",
   "/logout",
   "/settings",
+  "/site.webmanifest",
   "/internal/v1/changes",
   "/internal/v1/codes",
   "/internal/v1/notices",
@@ -43,6 +44,9 @@ export function classifyMetricRoute(pathname: string): string {
   }
   if (/^\/assets\/[^/]+$/u.test(pathname)) {
     return "/assets/:name";
+  }
+  if (pathname.startsWith("/storm/")) {
+    return "/storm/:file";
   }
   if (/^\/internal\/v1\/players\/[^/]+\/settings$/u.test(pathname)) {
     return "/internal/v1/players/:uuid/settings";

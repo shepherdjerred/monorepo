@@ -76,6 +76,7 @@ describe("Storm Account metrics", () => {
       origin: ORIGIN,
       clientRoot: "/missing-test-client",
       enabled: async () => true,
+      redesigned: async () => false,
       connections: { enabled: async () => false, discord: null },
       metrics,
     });

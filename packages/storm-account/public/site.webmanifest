@@ -1,0 +1,20 @@
+{
+  "name": "The Storm Player Settings",
+  "short_name": "Storm Settings",
+  "start_url": "/settings",
+  "display": "browser",
+  "background_color": "#0c1216",
+  "theme_color": "#132229",
+  "icons": [
+    {
+      "src": "/storm/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/storm/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

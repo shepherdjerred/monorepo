@@ -26,6 +26,8 @@ export type SelectProps<Value extends string = string> = {
   readonly onChange: (value: Value) => void;
   readonly name?: string;
   readonly disabled?: boolean;
+  /** The ID of text that explains the choice, for assistive technology. */
+  readonly describedBy?: string;
   /** Any CSS width. Defaults to the chosen option's, at least 150px. */
   readonly width?: string;
 };
@@ -66,6 +68,7 @@ export function Select<const Value extends string>({
   onChange,
   name,
   disabled = false,
+  describedBy,
   width,
 }: SelectProps<Value>): ReactNode {
   const id = useId();
@@ -88,6 +91,7 @@ export function Select<const Value extends string>({
         name={name}
         value={value}
         disabled={disabled}
+        aria-describedby={describedBy}
         style={{ width }}
         onChange={(event) => {
           const next = all.find(

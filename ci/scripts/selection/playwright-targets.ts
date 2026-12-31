@@ -99,6 +99,7 @@ export const PLAYWRIGHT_TARGETS: readonly PlaywrightTarget[] = [
   browserSuite("mail"),
   browserSuite("charts"),
   browserSuite("ci-cache"),
+  browserSuite("storm-account"),
   browserSuite("storm-livemap"),
   browserSuite("storm-stats"),
   browserSuite("storm-theme"),

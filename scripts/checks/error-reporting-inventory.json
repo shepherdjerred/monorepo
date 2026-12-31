@@ -489,7 +489,7 @@
       "browser": {
         "kind": "project",
         "project": "storm-account",
-        "source": "packages/storm-account/src/client/main.tsx"
+        "source": "packages/storm-account/src/web/browser-errors.ts"
       }
     }
   },

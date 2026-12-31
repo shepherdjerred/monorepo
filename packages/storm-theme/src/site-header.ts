@@ -237,3 +237,21 @@ function trapFocus(drawer: HTMLDialogElement, event: KeyboardEvent): void {
     first.focus();
   }
 }
+
+/** Closes the footer's appearance picker on Escape and on outside clicks. */
+export function startAppearancePicker(): void {
+  for (const picker of document.querySelectorAll<HTMLDetailsElement>(
+    ".stormThemeControl",
+  )) {
+    picker.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      picker.open = false;
+      picker.querySelector("summary")?.focus();
+    });
+    document.addEventListener("click", (event) => {
+      if (event.target instanceof Node && !picker.contains(event.target)) {
+        picker.open = false;
+      }
+    });
+  }
+}
