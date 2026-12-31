@@ -42,10 +42,6 @@ import {
   buildPlayerCombatSummary,
   toGameplayCard,
 } from "@shepherdjerred/storm-stats/server/queries/players.ts";
-import {
-  buildModeShares,
-  buildWorldShares,
-} from "@shepherdjerred/storm-stats/server/queries/shares.ts";
 import { visibleTo } from "./directory.ts";
 import { records } from "./records.ts";
 
@@ -91,14 +87,7 @@ function gameplayCard(db: Database, uuid: string) {
 }
 
 function presence(entry: OnlinePlayerSummary | undefined) {
-  if (entry === undefined)
-    return { online: false, afk: false, world: null, mode: null };
-  return {
-    online: true,
-    afk: entry.afk,
-    world: entry.world,
-    mode: entry.mode,
-  };
+  return { online: entry !== undefined, afk: entry?.afk ?? false };
 }
 
 function homeOf(
@@ -191,8 +180,6 @@ function playedDays(db: Database, uuid: string, now: Date) {
       }));
 }
 
-const played = (share: { activeHours: number }) => share.activeHours > 0;
-
 export function queryPageOverview(
   db: Database,
   player: PlayerRow,
@@ -219,20 +206,6 @@ export function queryPageOverview(
           ),
     days,
     records: records(db, player.uuid, days),
-    worlds: buildWorldShares(db, player.uuid)
-      .filter((share) => played(share))
-      .map(({ world, label, activeHours }) => ({
-        key: world,
-        label,
-        hours: activeHours,
-      })),
-    modes: buildModeShares(db, player.uuid)
-      .filter((share) => played(share))
-      .map(({ mode, label, activeHours }) => ({
-        key: mode,
-        label,
-        hours: activeHours,
-      })),
     sessions: player.sessions_count,
     meanSessionMs: meanSession(player),
     awayMs: Math.max(0, player.connected_ms - player.active_ms),
@@ -312,12 +285,7 @@ export function queryPageFighting(
   return {
     combat: {
       ...combat,
-      // Only a mob kill says where it happened; every other fight is a
-      // player's death, and where someone died is never theirs alone.
-      recentCombat: combat.recentCombat.map((row) => ({
-        ...row,
-        world: row.combatKind === "pve_kill" ? row.world : null,
-      })),
+      recentCombat: combat.recentCombat.map(({ world: _, ...row }) => row),
     },
   };
 }
@@ -327,12 +295,24 @@ export function queryPageTrade(
   player: PlayerRow,
 ): PlayerPageTrade {
   const gameplay = gameplayCard(db, player.uuid);
+  const economy = buildPlayerEconomyCard(db, player.uuid);
   return {
     wallet:
       gameplay === null
         ? null
         : { crystals: gameplay.crystals, rwfCredits: gameplay.rwfCredits },
-    economy: buildPlayerEconomyCard(db, player.uuid),
+    economy: {
+      ...economy,
+      creativePlots: economy.creativePlots.map(
+        ({
+          ownerUuid: _uuid,
+          ownerName: _name,
+          ownerSkinHash: _skin,
+          description: _description,
+          ...plot
+        }) => plot,
+      ),
+    },
   };
 }
 

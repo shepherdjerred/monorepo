@@ -281,13 +281,13 @@ export function buildDemoPlayerArenaDetail(
         arenaId: "frost_gauntlet",
         runs: Math.max(1, Math.round(runs * 0.6)),
         xp: Math.round((180 + rand() * 640) * ref.mult),
-        bestEvent: ref.mult >= 2.4 ? "Blizzard Overlord" : "Frost Wave",
+        bestEvent: `round_${String(Math.max(1, Math.round(6 * ref.mult)))}`,
       },
       {
         arenaId: "nether_crucible",
         runs: Math.max(0, Math.round(runs * 0.4)),
         xp: Math.round((120 + rand() * 520) * ref.mult),
-        bestEvent: ref.mult >= 4 ? "Magma Titan" : "Blaze Surge",
+        bestEvent: `round_${String(Math.max(1, Math.round(4 * ref.mult)))}`,
       },
     ],
   };

@@ -131,7 +131,7 @@ function fight({
   });
 }
 
-test("a fight where a player died never says where", () => {
+test("no fight says which world it was in", () => {
   const hero = play("Hero", RECENT);
   const rival = play("Rival", RECENT);
   fight({ combatKind: "pve_kill", killer: hero, world: "frontier" });
@@ -145,18 +145,10 @@ test("a fight where a player died never says where", () => {
   fight({ combatKind: "pve_death", victim: hero, world: "world_nether" });
   fight({ combatKind: "env_death", victim: hero, world: "world_nether" });
   const answer = store().read((db) => queryPageFighting(db, subject("Hero")));
-  expect(
-    answer.combat.recentCombat
-      .map((row) => `${row.combatKind} ${row.world ?? "-"}`)
-      .toSorted(),
-  ).toEqual([
-    "env_death -",
-    "pve_death -",
-    "pve_kill frontier",
-    "pvp -",
-    "pvp -",
-  ]);
-  expect(JSON.stringify(answer)).not.toMatch(/skylands|the_end|nether/u);
+  expect(answer.combat.recentCombat).toHaveLength(5);
+  expect(JSON.stringify(answer)).not.toMatch(
+    /world|frontier|skylands|the_end|nether/u,
+  );
 });
 
 test("records are the best day and visit, each with its date", () => {

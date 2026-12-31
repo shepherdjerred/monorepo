@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import type { SessionSummary } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import {
   PLAYER_DIRECTORY_SESSIONS_API_PATH,
   RecentSessionsResponseSchema,
+  type PlayerVisit,
 } from "@shepherdjerred/storm-stats/shared/next/players-directory.ts";
 import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
@@ -14,18 +14,17 @@ import {
   formatDurationMs,
   formatPlatform,
   formatRelativeTime,
-  formatWorldMode,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { PlayerAvatar } from "@shepherdjerred/storm-stats/web/player-head.tsx";
 
-function ending(session: SessionSummary): string {
+function ending(session: PlayerVisit): string {
   if (session.ongoing) return "In progress";
   return session.endedAt === null
     ? "Not recorded"
     : formatDateTime(session.endedAt);
 }
 
-function when(session: SessionSummary, nowIso: string): string {
+function when(session: PlayerVisit, nowIso: string): string {
   if (session.ongoing) return "Online";
   return session.endedAt === null
     ? "End not recorded"
@@ -37,7 +36,7 @@ function Session({
   nowIso,
   named,
 }: {
-  readonly session: SessionSummary;
+  readonly session: PlayerVisit;
   readonly nowIso: string;
   /** Whether to say whose visit it is: not on their own page. */
   readonly named: boolean;
@@ -50,7 +49,6 @@ function Session({
       "Time",
       `${formatDurationMs(session.activeMs)} playing, ${formatDurationMs(away)} away`,
     ],
-    ["World", formatWorldMode(session.primaryWorld, session.primaryMode)],
     ["Plays on", formatPlatform(session.platform)],
     [
       "Fighting",
@@ -101,7 +99,7 @@ export function SessionList({
   nowIso,
   named = true,
 }: {
-  readonly sessions: readonly SessionSummary[];
+  readonly sessions: readonly PlayerVisit[];
   readonly nowIso: string;
   readonly named?: boolean;
 }): ReactNode {

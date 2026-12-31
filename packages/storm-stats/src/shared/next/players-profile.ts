@@ -6,7 +6,6 @@ import { z } from "zod";
 import {
   ActivityGroupSchema,
   DayStringSchema,
-  GameModeSchema,
   IsoTimestampSchema,
   NonNegFloatSchema,
   NonNegIntSchema,
@@ -15,10 +14,17 @@ import {
   PlayerHomeKindSchema,
   PlayerUuidSchema,
   SkinHashFieldSchema,
-  WorldBucketSchema,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { CombatFeedRowSchema } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
-import { PlayerVanillaStatsSchema } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
+import {
+  HISTORY_PAGE_SIZE,
+  PlayerHistoryResponseSchema,
+} from "@shepherdjerred/storm-stats/shared/player-history.ts";
+import { PlayerVisitSchema } from "./players-directory.ts";
+import {
+  CreativePlotSnapshotSchema,
+  PlayerVanillaStatsSchema,
+} from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import {
   PlayerCombatSummarySchema,
   PlayerEconomyCardSchema,
@@ -56,8 +62,6 @@ export const PlayerPageHeaderSchema = z.strictObject({
   nickname: z.string().nullable(),
   online: z.boolean(),
   afk: z.boolean(),
-  world: WorldBucketSchema.nullable(),
-  mode: GameModeSchema.nullable(),
   firstSeenAt: IsoTimestampSchema,
   /** The end of their newest session; null when they have none. */
   lastSeenAt: IsoTimestampSchema.nullable(),
@@ -85,12 +89,6 @@ const RankedSchema = z.strictObject({
 });
 export type Ranked = z.infer<typeof RankedSchema>;
 
-const ShareSchema = z.strictObject({
-  key: z.string(),
-  label: z.string(),
-  hours: NonNegFloatSchema,
-});
-
 export const PlayerPageOverviewSchema = z.strictObject({
   activeMs: RankedSchema,
   /** From Minecraft's own files, so all time. */
@@ -100,8 +98,6 @@ export const PlayerPageOverviewSchema = z.strictObject({
   days: z.array(
     z.strictObject({ day: DayStringSchema, hours: NonNegFloatSchema }),
   ),
-  worlds: z.array(ShareSchema),
-  modes: z.array(ShareSchema),
   sessions: NonNegIntSchema,
   meanSessionMs: NonNegIntSchema,
   awayMs: NonNegIntSchema,
@@ -149,10 +145,8 @@ export type PlayerPageSurvival = z.infer<typeof PlayerPageSurvivalSchema>;
 
 export const PlayerPageFightingSchema = z.strictObject({
   combat: PlayerCombatSummarySchema.extend({
-    recentCombat: z.array(
-      // Null wherever a player died: that is never said of one person.
-      CombatFeedRowSchema.extend({ world: WorldBucketSchema.nullable() }),
-    ),
+    // No fight says which world it was in.
+    recentCombat: z.array(CombatFeedRowSchema.omit({ world: true })),
   }),
 });
 export type PlayerPageFighting = z.infer<typeof PlayerPageFightingSchema>;
@@ -162,7 +156,22 @@ export const PlayerPageTradeSchema = z.strictObject({
     crystals: true,
     rwfCredits: true,
   }).nullable(),
-  economy: PlayerEconomyCardSchema,
+  economy: PlayerEconomyCardSchema.extend({
+    // What the table and its LiveMap link use.
+    creativePlots: z.array(
+      CreativePlotSnapshotSchema.pick({
+        name: true,
+        plotX: true,
+        plotZ: true,
+        worldX: true,
+        worldZ: true,
+        biome: true,
+        avgRating: true,
+        ratingCount: true,
+        trustedCount: true,
+      }),
+    ),
+  }),
 });
 export type PlayerPageTrade = z.infer<typeof PlayerPageTradeSchema>;
 
@@ -199,3 +208,24 @@ export const PlayerPageCompareSchema = z.strictObject({
   rwfWins: NonNegIntSchema.nullable(),
 });
 export type PlayerPageCompare = z.infer<typeof PlayerPageCompareSchema>;
+
+/** The session filters an address can carry. Others are ignored. */
+export const VISIT_FILTERS = [
+  "from",
+  "to",
+  "platform",
+  "sort",
+  "page",
+] as const;
+
+export function playerVisitsPath(
+  idOrName: string,
+  search: string,
+): `/api/v1/${string}` {
+  return `${playerPagePath(idOrName)}/sessions?${search}`;
+}
+
+export const PlayerPageSessionsSchema = PlayerHistoryResponseSchema.extend({
+  sessions: z.array(PlayerVisitSchema).max(HISTORY_PAGE_SIZE),
+});
+export type PlayerPageSessions = z.infer<typeof PlayerPageSessionsSchema>;

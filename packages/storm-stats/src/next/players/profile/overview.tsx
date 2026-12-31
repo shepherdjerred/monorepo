@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BarList, Panel, StatTiles } from "@shepherdjerred/storm-theme/react";
+import { Panel, StatTiles } from "@shepherdjerred/storm-theme/react";
 import {
   PlayerPageOverviewSchema,
   type PlayerPageOverview,
@@ -61,28 +61,6 @@ function tiles(data: PlayerPageOverview) {
 
 const hours = (value: number) => `${formatDecimal(value)}h`;
 
-function Shares({
-  title,
-  shares,
-}: {
-  readonly title: string;
-  readonly shares: PlayerPageOverview["worlds"];
-}) {
-  if (shares.length === 0) return null;
-  return (
-    <Panel variant="minor" title={title}>
-      <BarList
-        rows={shares.map((share) => ({
-          key: share.key,
-          label: share.label,
-          value: share.hours,
-          display: hours(share.hours),
-        }))}
-      />
-    </Panel>
-  );
-}
-
 const RECORDS: Readonly<
   Record<PlayerPageOverview["records"][number]["kind"], string>
 > = {
@@ -138,10 +116,6 @@ function Overview({ data }: { readonly data: PlayerPageOverview }) {
           />
         </Panel>
       )}
-      <div className="profilePair">
-        <Shares title="Where they play" shares={data.worlds} />
-        <Shares title="What they play" shares={data.modes} />
-      </div>
       <FactsPanel
         title="Time on the server"
         items={[

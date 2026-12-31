@@ -21,9 +21,14 @@ import {
   queryPageSurvival,
   queryPageTrade,
 } from "@shepherdjerred/storm-stats/server/queries/players/profile.ts";
+import { queryPlayerHistory } from "@shepherdjerred/storm-stats/server/queries/player-history.ts";
+import { withoutPlace } from "@shepherdjerred/storm-stats/server/queries/players/visits.ts";
+import { PlayerHistoryFiltersSchema } from "@shepherdjerred/storm-stats/shared/player-history.ts";
 import {
   PLAYER_PAGE_SECTIONS,
+  VISIT_FILTERS,
   type PlayerPageSection,
+  type PlayerPageSessions,
 } from "@shepherdjerred/storm-stats/shared/next/players-profile.ts";
 import type { PlayerRow } from "@shepherdjerred/storm-stats/server/schema.ts";
 import type { NextRead, NextReadRequest } from "./read.ts";
@@ -61,7 +66,39 @@ const PROFILE_QUERIES: Readonly<Record<PlayerPageSection, ProfileQuery>> = {
   compare: queryPageCompare,
 };
 
+/**
+ * The current site's session history, without worlds or modes: an old link
+ * that filters by one gets every session.
+ */
+const sessionsRead: NextRead = {
+  path: "/api/v1/player-page/:id/sessions",
+  read: ({ db, params, query, viewer, now }) => {
+    const filters = PlayerHistoryFiltersSchema.safeParse(
+      Object.fromEntries(
+        VISIT_FILTERS.flatMap((name) => {
+          const value = query.get(name);
+          return value === null ? [] : [[name, value]];
+        }),
+      ),
+    );
+    if (!filters.success)
+      return { status: 400, error: "Invalid session filters or date range." };
+    const player = findSubject(db, params["id"] ?? "", viewer);
+    const history =
+      player === null
+        ? null
+        : queryPlayerHistory(db, player.uuid, filters.data, now.toISOString());
+    if (history === null) return { status: 404, error: "Player not found" };
+    const body: PlayerPageSessions = {
+      ...history,
+      sessions: history.sessions.map((session) => withoutPlace(session)),
+    };
+    return { status: 200, body };
+  },
+};
+
 export const playersReads: readonly NextRead[] = [
+  sessionsRead,
   profileRead("", queryPageHeader),
   ...PLAYER_PAGE_SECTIONS.map((section) =>
     profileRead(`/${section}`, PROFILE_QUERIES[section]),

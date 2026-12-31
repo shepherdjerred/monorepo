@@ -18,7 +18,7 @@ import { worldsReads } from "./worlds.ts";
 import { createAnswerCache } from "./rules/cache.ts";
 import type { NextRead } from "./read.ts";
 
-const NEXT_READS: readonly NextRead[] = [
+export const NEXT_READS: readonly NextRead[] = [
   ...coverageReads,
   ...overviewReads,
   ...eventsReads,
