@@ -25,6 +25,8 @@ const item = (name: string) =>
 const count = () => page.getByRole("status").filter({ hasText: /items?$/u });
 const search = () => page.getByRole("searchbox", { name: "Item" });
 
+const sideList = () =>
+  page.getByRole("navigation", { name: "Economy sections" });
 const rows = () => page.getByRole("table").getByRole("row").elements();
 
 async function expectNoSidewaysScroll() {
@@ -41,7 +43,7 @@ describe("the item prices pages", () => {
     const router = await openSite("/items", { mode, answers: answers() });
     await expect.element(heading("Item prices")).toBeVisible();
     await expect.element(panel("How prices work")).toBeVisible();
-    await expect.element(count()).toHaveTextContent("1,474 items");
+    await expect.element(count()).toHaveTextContent("1,476 items");
     await expect.element(item("Bread")).toBeVisible();
     await expectNoSidewaysScroll();
 
@@ -51,6 +53,9 @@ describe("the item prices pages", () => {
     await expect.element(panel("NPC shops")).toBeVisible();
     await expect.element(panel("Player trades")).toBeVisible();
     await expect.element(panel("Quests that want it")).toBeVisible();
+    await expect
+      .element(sideList().getByRole("link", { name: "Item prices" }))
+      .toHaveAttribute("aria-current", "true");
     await expectNoSidewaysScroll();
   });
 
@@ -92,6 +97,30 @@ describe("the item prices pages", () => {
     expect(rows()).toHaveLength(41);
     await more.click();
     expect(rows()).toHaveLength(121);
+  });
+
+  test.each([
+    [390, true],
+    [1440, false],
+  ] as const)(
+    "a price from one trade says so at %s when the count is hidden",
+    async (width, shown) => {
+      await page.viewport(width, 900);
+      const one = { item: "elytra", trades: 1, quantity: 1, crystals: 800 };
+      await openSite("/items?q=elytra", {
+        answers: { [ITEMS_TRADES_API]: { body: { items: [one] } } },
+      });
+      await expect.element(item("Elytra")).toBeVisible();
+      const note = page.getByText("1 trade", { exact: true }).element();
+      expect(note.checkVisibility()).toBe(shown);
+    },
+  );
+
+  test("an item without a picture is listed with its price", async () => {
+    await openSite("/items?q=ender chest", { answers: answers() });
+    await expect.element(item("Ender Chest")).toBeVisible();
+    await item("Ender Chest").click();
+    await expect.element(heading("Ender Chest")).toBeVisible();
   });
 
   test("an item nothing prices says so", async () => {

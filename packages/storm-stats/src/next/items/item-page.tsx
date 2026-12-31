@@ -1,8 +1,10 @@
 import { useLocation } from "@tanstack/react-router";
-import { itemSheet } from "@shepherdjerred/storm-theme/art";
 import { itemSources } from "@shepherdjerred/storm-stats/shared/next/items-catalog.ts";
-import type { ItemRow } from "@shepherdjerred/storm-stats/shared/next/items-list.ts";
-import { formatEach } from "@shepherdjerred/storm-stats/shared/next/items-list.ts";
+import {
+  ALL_ITEMS,
+  formatEach,
+  type ItemRow,
+} from "@shepherdjerred/storm-stats/shared/next/items-list.ts";
 import {
   NEXT_PAGES,
   matchPath,
@@ -41,7 +43,7 @@ function Worth({ price }: { readonly price: ItemRow["price"] }) {
 export function ItemPage() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const id = matchPath(NEXT_PAGES.item.path, pathname)?.["id"];
-  const item = itemSheet.items.find((entry) => entry.id === id);
+  const item = ALL_ITEMS.find((entry) => entry.id === id);
   const { query, rows } = useItemRows();
   const row = rows?.find((entry) => entry.id === item?.id);
 
@@ -64,7 +66,7 @@ export function ItemPage() {
           </PageHeader>
         )
       }
-      groups={economyGroups("/items")}
+      groups={economyGroups("/items", true)}
     >
       <div className="itemsColumn">
         {item === undefined ? (

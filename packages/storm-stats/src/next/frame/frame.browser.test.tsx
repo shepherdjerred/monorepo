@@ -25,7 +25,7 @@ const PAGES = [
   ["/towns/Example%20Town", "Example Town", "Towns"],
   ["/economy", "Economy", "Economy"],
   ["/items", "Item prices", "Economy"],
-  ["/items/oak_log", "Oak log", "Economy"],
+  ["/items/oak_log", "Oak Log", "Economy"],
   ["/players", "Players", "Players"],
   ["/player/Sample", "Sample", "Players"],
   ["/leaderboards", "Leaderboards", "Leaderboards"],

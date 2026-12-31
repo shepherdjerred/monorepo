@@ -30,6 +30,19 @@
   border-radius: 3px;
 }
 
+.itemsNoPicture {
+  background: var(--storm-content-alt-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+
+.itemsOneTrade {
+  display: none;
+  margin-inline-start: 6px;
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
 .itemsIcon {
   display: inline-block;
   flex: none;
@@ -60,17 +73,22 @@
   align-items: end;
 }
 
-.itemsFilters label {
-  display: block;
+/* Labelled like the dropdowns beside it. */
+.itemsSearch {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: bold;
 }
 
 .itemsSearch input {
-  display: block;
   inline-size: 180px;
   min-block-size: 36px;
   padding: 6px 10px;
   color: var(--storm-input-text-color);
   font: inherit;
+  font-size: 13px;
+  font-weight: normal;
   background: var(--storm-input-bg-color);
   border: 1px solid var(--storm-input-border-color);
   border-radius: 4px;
@@ -161,6 +179,10 @@
 @media (width <= 650px) {
   .itemsTable :is(th, td):nth-child(n + 3) {
     display: none;
+  }
+
+  .itemsOneTrade {
+    display: inline;
   }
 
   .itemsSources {

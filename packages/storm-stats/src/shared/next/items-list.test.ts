@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import content from "./items-content.json";
 import {
+  ALL_ITEMS,
   formatEach,
   itemKind,
   itemRows,
@@ -56,6 +58,14 @@ describe("the item list", () => {
     expect(names({ kind: "Food and farming" })).toEqual(["Sample Apple"]);
     expect(names({ show: "unpriced" })).toEqual(["Another", "Sample Thing"]);
     expect(names({ show: "traded", search: "thing" })).toEqual([]);
+  });
+
+  test("lists every item the shops and quests deal in, once", () => {
+    const listed = ALL_ITEMS.map(({ id }) => id);
+    expect(
+      Object.keys(content.items).filter((id) => !listed.includes(id)),
+    ).toEqual([]);
+    expect(new Set(listed).size).toBe(listed.length);
   });
 
   test("sorts ids into kinds", () => {
