@@ -92,7 +92,11 @@ Load `monorepo-delivery` before creating branches or PRs.
 - **Helm charts in `catalog.json`:** Check whether the entry uses `datasource: "helm"`
   (version only) or `datasource: "docker"` (OCI `version@sha256:...`), and
   regenerate `packages/homelab/src/cdk8s/generated/helm/*.types.ts` when chart
-  schemas change.
+  schemas change. Image tags can also change Delivery's Helm values. From
+  `packages/homelab/src/cdk8s`, run `bun run generate:catalog` and inspect
+  the generated revisions. Confirm every changed payload has a new ID and run
+  `bun --no-install --bun vitest --config ../../../../vitest.config.ts run src/catalog/catalog-inventory.test.ts`
+  in a fresh process to verify the committed files against their constructors.
 - **`tasknotes-windows` NuGet updates:** Refresh all `packages.lock.json` files
   and update `scripts/license-texts/provenance.json` (`packageSha512` matches
   `packages.lock.json` `contentHash`).
