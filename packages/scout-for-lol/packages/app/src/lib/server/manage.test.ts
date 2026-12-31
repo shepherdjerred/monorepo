@@ -36,10 +36,11 @@ function sub(
 }
 
 describe("managed server", () => {
-  test("counts each player once across channels", () => {
+  test("counts every player, and each channel once", () => {
     const subs = [sub(1, "Ada"), sub(1, "Ada", RANKED), sub(2, "Bo")];
-    expect(followingLine(subs)).toBe("Scout follows 2 players in 2 channels.");
-    expect(followingLine([])).toBe("Scout follows nobody here yet.");
+    expect(followingLine(8, subs)).toBe("8 players, 2 channels.");
+    expect(followingLine(1, [])).toBe("1 player.");
+    expect(followingLine(0, [])).toBe("Scout follows nobody here yet.");
   });
 
   test("groups by channel, named, with unknown channels kept", () => {

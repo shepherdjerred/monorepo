@@ -21,13 +21,14 @@ import { GuildOverview } from "./guild-overview.tsx";
  * A server with nothing in it, so no link depends on there being rows, seen by
  * someone who may open exactly one section.
  */
-function managePage(item: GuildNavigationItem): string {
+function managePage(item: GuildNavigationItem, changes = false): string {
   const client = createStoryQueryClient([
     manageWorld({
       names: [],
       isOwner: false,
       permissions: [item.permission, ...(item.additionalPermissions ?? [])],
       features: true,
+      changes,
     }),
   ]);
   return renderToStaticMarkup(
@@ -48,11 +49,19 @@ describe("Manage server leads to every section of the menu", () => {
   const elsewhere = GUILD_NAVIGATION_ITEMS.filter(
     (item) => item.to !== "subscriptions",
   );
+  const history = GUILD_NAVIGATION_ITEMS.find((item) => item.to === "audit");
+  if (history === undefined) throw new Error("No audit item");
 
   test.each(elsewhere)("$label", (item) => {
-    expect(managePage(item)).toContain(
+    // History is reached from the latest changes, once there are some.
+    expect(managePage(item, item === history)).toContain(
       `href="/g/${MANAGE_GUILD_ID}/${item.to}"`,
     );
+  });
+
+  test("offers no history before anything has changed", () => {
+    expect(managePage(history)).toContain("No changes yet.");
+    expect(managePage(history)).not.toContain(`/${history.to}"`);
   });
 
   test("Manage server, as the channels on the page itself", () => {

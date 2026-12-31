@@ -1,4 +1,5 @@
 import type { DiscordGuildId, PermissionSet } from "@scout-for-lol/data";
+import { useEveryPlayer } from "#src/components/manage-server/use-every-player.ts";
 import { StaleState } from "@scout-for-lol/design-system/domain/states";
 import { useState } from "react";
 import { FriendlyPage } from "#src/components/friendly-page.tsx";
@@ -95,6 +96,7 @@ export function ServerOverviewView(props: {
   const { guildId, server } = props;
   const { perms, access } = usePermissions(guildId);
   const viewerId = useViewerDiscordId();
+  const everyPlayer = useEveryPlayer(guildId, perms.can("players", "read"));
   const canReadSubs = perms.can("subscriptions", "read");
   const canCreate = perms.can("subscriptions", "create");
   const canUpdate = perms.can("subscriptions", "update");
@@ -136,8 +138,10 @@ export function ServerOverviewView(props: {
         guildId={guildId}
         name={server.name}
         line={
-          canReadSubs && data.query.data !== undefined
-            ? followingLine(subscriptions)
+          canReadSubs &&
+          data.query.data !== undefined &&
+          everyPlayer.data !== undefined
+            ? followingLine(everyPlayer.data.length, subscriptions)
             : undefined
         }
         onAddPlayer={

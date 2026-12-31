@@ -73,7 +73,7 @@ read is not shown. Every member holds the Player role, so **Players**,
 | **Audit**         | `audit`         | Who changed what, and when                                            |
 | **Access**        | `access`        | Who has Scout access, and what they hold                              |
 
-**Manage server** ends with a **Setup guide** link. Its channel pages are at
+**Manage server**'s channel pages are at
 `channels/<channel id>`.
 
 ## Players
@@ -94,8 +94,9 @@ read is not shown. Every member holds the Player role, so **Players**,
   channel.
 - **Every channel at once** holds **Exclude ARAM for all**, **Set games for a
   channel**, and **Move channel**.
-- **More** leads to what has no panel on the page: **Hall settings**,
-  **Customs**, **Duels**, and **Dares**, each only where it is on.
+- **More** holds **Setup guide** and leads to what has no panel on the page:
+  **Hall settings**, **Customs**, **Duels**, and **Dares**, each only where it
+  is on.
 
 A channel's page lists its **Players**. **Change** on a player offers **Edit
 filters**, **Move to another channel**, **Mute** or **Unmute**, **Add channel**,

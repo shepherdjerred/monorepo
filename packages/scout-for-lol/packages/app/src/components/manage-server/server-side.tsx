@@ -17,6 +17,7 @@ import {
   NothingYet,
   SectionPending,
 } from "#src/components/manage-server/manage-section.tsx";
+import { useEveryPlayer } from "#src/components/manage-server/use-every-player.ts";
 import { useDiscordNames } from "#src/hooks/use-discord-names.ts";
 import { relativeWhen } from "#src/lib/format/relative-time.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
@@ -29,13 +30,7 @@ export function PlayersSection(props: {
   guildId: DiscordGuildId;
   viewerId: string | undefined;
 }) {
-  const trpc = useTRPC();
-  const query = useQuery(
-    trpc.player.listPlayers.queryOptions(
-      { guildId: props.guildId, limit: 100 },
-      { staleTime: STALE_TIME_SLOW_LIST },
-    ),
-  );
+  const query = useEveryPlayer(props.guildId);
   if (query.data === undefined) {
     return query.isError ? (
       <SectionPending
@@ -47,7 +42,7 @@ export function PlayersSection(props: {
       <SectionPending state="loading" />
     );
   }
-  const { items, nextCursor } = query.data;
+  const items = query.data;
   return (
     <ManageSection title="Players" variant="open">
       {items.length === 0 ? (
@@ -81,7 +76,7 @@ export function PlayersSection(props: {
         >
           {items.length === 0
             ? "Open"
-            : nextCursor === null && items.length > SHOWN_PLAYERS
+            : items.length > SHOWN_PLAYERS
               ? `See all ${items.length.toString()}`
               : "See all"}
         </Link>
@@ -205,12 +200,14 @@ export function ChangesSection(props: { guildId: DiscordGuildId }) {
       title="Latest changes"
       variant="open"
       action={
-        <Link
-          to={`/g/${props.guildId}/audit`}
-          className={chipVariants({ variant: "ghost" })}
-        >
-          {rows.length === 0 ? "Open" : "See all"}
-        </Link>
+        rows.length === 0 ? undefined : (
+          <Link
+            to={`/g/${props.guildId}/audit`}
+            className={chipVariants({ variant: "ghost" })}
+          >
+            See all
+          </Link>
+        )
       }
     >
       {rows.length === 0 ? (

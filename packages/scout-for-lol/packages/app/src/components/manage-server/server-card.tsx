@@ -5,16 +5,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { Link } from "react-router";
 import { NOTE, SECTION_HEADING } from "#src/components/friendly-classes.ts";
+import { useEveryPlayer } from "#src/components/manage-server/use-every-player.ts";
 import { useViewerDiscordId } from "#src/hooks/use-viewer-discord-id.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC, type RouterOutputs } from "#src/lib/query/trpc.ts";
-import { followedPlayers, plural } from "#src/lib/server/manage.ts";
+import { plural } from "#src/lib/server/manage.ts";
 
 export type ManageableGuild = RouterOutputs["guild"]["listManageable"][number];
 
 /**
- * How much Scout follows in a server. Only shown when the whole list fits one
- * page, so the counts are never short.
+ * Every player Scout follows in a server, and the channels it posts in. Only
+ * shown once both are whole, so the counts are never short.
  */
 function ServerCounts(props: { guild: ManageableGuild }) {
   const trpc = useTRPC();
@@ -25,8 +26,21 @@ function ServerCounts(props: { guild: ManageableGuild }) {
       { staleTime: STALE_TIME_SLOW_LIST },
     ),
   );
-  if (query.data === undefined || query.data.nextCursor !== null) return null;
-  const players = followedPlayers(query.data.items);
+  const everyPlayer = useEveryPlayer(
+    props.guild.id,
+    props.guild.permissions.some(
+      (permission) =>
+        permission.resource === "players" && permission.action === "read",
+    ),
+  );
+  const players = everyPlayer.data;
+  if (
+    players === undefined ||
+    query.data === undefined ||
+    query.data.nextCursor !== null
+  ) {
+    return null;
+  }
   const channels = new Set(query.data.items.map((sub) => sub.channelId)).size;
   return (
     <>

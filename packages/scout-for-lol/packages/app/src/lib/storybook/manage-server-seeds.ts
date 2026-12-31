@@ -12,6 +12,7 @@ import {
   ScoutUserIdSchema,
 } from "@scout-for-lol/data";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
+import { everyPlayerOptions } from "#src/lib/query/every-player.ts";
 import { everySubscriptionOptions } from "#src/lib/query/every-subscription.ts";
 import {
   type StorySeed,
@@ -60,6 +61,8 @@ export type ManageWorld = {
   failing?: boolean;
   /** Whether custom games and the Hall of Fame are on. */
   features?: boolean;
+  /** Whether anything has been changed yet; follows the players by default. */
+  changes?: boolean;
 };
 
 function subscriptionItems(names: readonly string[]) {
@@ -105,27 +108,28 @@ function inDays(days: number): string {
 }
 
 function seedSide(
-  names: readonly string[],
+  { names, changes }: { names: readonly string[]; changes: boolean },
   trpc: Parameters<StorySeed>[0],
   client: Parameters<StorySeed>[1],
 ) {
   const guildId = MANAGE_GUILD_ID;
   const empty = names.length === 0;
   client.setQueryData(
-    trpc.player.listPlayers.queryOptions({ guildId, limit: 100 }).queryKey,
-    {
-      items: names.map((alias, index) => ({
-        id: index + 1,
-        alias,
-        discordId: index === 1 ? VIEWER : null,
-        discordUser: null,
-        updatedTime: "2026-01-05T12:00:00.000Z",
-        accountCount: 1,
-        subscriptionCount: 1,
-        channelIds: [MATCH_REPORTS],
-      })),
-      nextCursor: null,
-    },
+    everyPlayerOptions({
+      client: storyTrpcClient,
+      pathKey: trpc.player.listPlayers.pathKey(),
+      guildId,
+    }).queryKey,
+    names.map((alias, index) => ({
+      id: index + 1,
+      alias,
+      discordId: index === 1 ? VIEWER : null,
+      discordUser: null,
+      updatedTime: "2026-01-05T12:00:00.000Z",
+      accountCount: 1,
+      subscriptionCount: 1,
+      channelIds: [MATCH_REPORTS],
+    })),
   );
   const competitions = empty
     ? []
@@ -192,17 +196,17 @@ function seedSide(
   client.setQueryData(
     trpc.subscription.listAuditLog.queryOptions({ guildId, limit: 3 }).queryKey,
     {
-      items: empty
-        ? []
-        : [
+      items: changes
+        ? [
             change(1, "SUBSCRIPTION_ADD", "Sable"),
             change(2, "SUBSCRIPTION_REMOVE", "Oakheart"),
-          ],
+          ]
+        : [],
       nextCursor: null,
     },
   );
   client.setQueryData(
-    trpc.discord.resolveUsers.queryOptions({ ids: empty ? [] : [actor] })
+    trpc.discord.resolveUsers.queryOptions({ ids: changes ? [actor] : [] })
       .queryKey,
     {
       [actor]: {
@@ -279,7 +283,11 @@ export function manageWorld(world: ManageWorld = {}): StorySeed {
           ]
         : [],
     );
-    seedSide(names, trpc, client);
+    seedSide(
+      { names, changes: world.changes ?? names.length > 0 },
+      trpc,
+      client,
+    );
   };
 }
 

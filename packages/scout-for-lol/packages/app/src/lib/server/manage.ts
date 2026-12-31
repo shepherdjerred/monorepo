@@ -107,14 +107,19 @@ export function channelFacts(
     : `${count}. ${gamesLabel(filters)}.`;
 }
 
-/** "Scout follows 14 players in 3 channels." */
+/**
+ * "14 players, 3 channels." Scout follows every player of a server, posted
+ * anywhere or not, so the players are not counted from the subscriptions.
+ */
 export function followingLine(
+  players: number,
   subscriptions: readonly ManagedSubscription[],
 ): string {
-  const players = followedPlayers(subscriptions).length;
   if (players === 0) return "Scout follows nobody here yet.";
   const channels = new Set(subscriptions.map((sub) => sub.channelId)).size;
-  return `Scout follows ${plural(players, "player")} in ${plural(channels, "channel")}.`;
+  return channels === 0
+    ? `${plural(players, "player")}.`
+    : `${plural(players, "player")}, ${plural(channels, "channel")}.`;
 }
 
 type PresetCron = (typeof CronPresets)[number]["value"];
