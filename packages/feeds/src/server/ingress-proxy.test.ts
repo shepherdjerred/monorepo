@@ -1,10 +1,12 @@
+import {
+  TailscaleIngressIdentityError,
+  type KubernetesReader,
+} from "@shepherdjerred/console-server";
 import { describe, expect, test } from "vitest";
 import { authenticateConsole, authenticateMachine } from "./auth.ts";
 import {
   createFeedsTrustedProxyAddresses,
   FEEDS_TAILSCALE_INGRESS,
-  FeedsIngressIdentityError,
-  type FeedsKubernetesReader,
 } from "./ingress-proxy.ts";
 
 const READY_POD_CONDITIONS = [
@@ -142,7 +144,7 @@ function buildFeedsK8sWorld() {
   const podsApiPrefix = `/api/v1/namespaces/${FEEDS_TAILSCALE_INGRESS.proxyNamespace}/pods?`;
   const stsApiPath = `/apis/apps/v1/namespaces/${FEEDS_TAILSCALE_INGRESS.proxyNamespace}/statefulsets/${stsName}`;
 
-  const read: FeedsKubernetesReader = async (requestPath) => {
+  const read: KubernetesReader = async (requestPath) => {
     if (requestPath === ingressApiPath) {
       return structuredClone(ingress);
     }
@@ -268,7 +270,7 @@ describe("FEEDS_TAILSCALE_INGRESS verification", () => {
     corruptWorld(world);
     const resolveProxies = createFeedsTrustedProxyAddresses(world.read);
     await expect(resolveProxies()).rejects.toBeInstanceOf(
-      FeedsIngressIdentityError,
+      TailscaleIngressIdentityError,
     );
 
     const authResult = await authenticateConsole(
@@ -296,7 +298,7 @@ describe("FEEDS_TAILSCALE_INGRESS verification", () => {
       () => Promise.reject(failure),
       (message, error, context) => reports.push([message, error, context]),
     );
-    await expect(trusted()).rejects.toThrow(FeedsIngressIdentityError);
+    await expect(trusted()).rejects.toThrow(TailscaleIngressIdentityError);
     expect(reports).toEqual([
       [
         "ingress_identity_verification_failed",
@@ -320,7 +322,7 @@ describe("FEEDS_TAILSCALE_INGRESS verification", () => {
       return world.read(reqPath);
     });
     await expect(racingResolver()).rejects.toBeInstanceOf(
-      FeedsIngressIdentityError,
+      TailscaleIngressIdentityError,
     );
   });
 });

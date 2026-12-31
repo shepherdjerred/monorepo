@@ -1,3 +1,7 @@
+import type {
+  KubernetesReader,
+  TailscaleIngressIdentity,
+} from "@shepherdjerred/console-server";
 import { expect, test } from "vitest";
 import { createFlagsApp } from "./app.test-support.ts";
 import { authFromEnv } from "./auth.ts";
@@ -5,8 +9,6 @@ import {
   createFlagsTrustedProxyAddresses,
   createTrustedTailscaleProxyAddresses,
   FLAGS_TAILSCALE_INGRESS,
-  type FlagsKubernetesReader,
-  type TailscaleIngressIdentity,
 } from "./ingress-proxy.ts";
 import { FlagStore } from "./store.ts";
 
@@ -120,7 +122,7 @@ function clusterFixture(
     },
   };
   const pods = [proxyPod, unrelatedProxyPod];
-  const read: FlagsKubernetesReader = (path) => {
+  const read: KubernetesReader = (path) => {
     if (
       path ===
       `/apis/networking.k8s.io/v1/namespaces/${identity.namespace}/ingresses/${identity.name}`

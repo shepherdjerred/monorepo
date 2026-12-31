@@ -1,8 +1,8 @@
+import type { TailscaleIngressIdentity } from "@shepherdjerred/console-server";
 import { authenticate } from "@shepherdjerred/flags/auth.ts";
 import {
   createProjectedFlagsKubernetesReader,
   createTrustedTailscaleProxyAddresses,
-  type TailscaleIngressIdentity,
 } from "@shepherdjerred/flags/ingress-proxy.ts";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";

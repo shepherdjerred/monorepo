@@ -3,13 +3,13 @@ import { BlockList, isIP } from "node:net";
 import {
   IdentityRejectedError,
   constantTimeEqual,
+  TailscaleIngressIdentityError,
   type ConsoleIdentity,
   type IdentityScheme,
 } from "@shepherdjerred/console-server";
 import {
   createFlagsTrustedProxyAddresses,
   createProjectedFlagsKubernetesReader,
-  FlagsIngressIdentityError,
 } from "./ingress-proxy.ts";
 
 export type FlagsAuthConfig = {
@@ -113,7 +113,7 @@ async function resolveTrustedProxyBlockList(
     return {
       status: 503,
       error:
-        error instanceof FlagsIngressIdentityError
+        error instanceof TailscaleIngressIdentityError
           ? error.message
           : "private ingress identity verification unavailable",
     };

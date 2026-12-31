@@ -32,6 +32,21 @@ export {
   type TrustedProxies,
 } from "./identity.ts";
 export {
+  createProjectedKubernetesReader,
+  type KubernetesReader,
+  type ProjectedKubernetesFetch,
+  type ProjectedKubernetesReaderOptions,
+} from "./projected-kubernetes-reader.ts";
+export {
+  TailscaleIngressIdentityError,
+  type TailscaleIngressFailureReason,
+} from "./tailscale-ingress-error.ts";
+export {
+  createTrustedTailscaleProxyAddresses,
+  type TailscaleIngressIdentity,
+  type TrustedTailscaleProxyOptions,
+} from "./tailscale-ingress.ts";
+export {
   createConsoleRegistry,
   httpMetrics,
   metricPrefix,

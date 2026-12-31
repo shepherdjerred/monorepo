@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { BlockList } from "node:net";
-import { constantTimeEqual } from "@shepherdjerred/console-server";
+import {
+  constantTimeEqual,
+  TailscaleIngressIdentityError,
+} from "@shepherdjerred/console-server";
 import {
   createFeedsTrustedProxyAddresses,
   createProjectedFeedsKubernetesReader,
-  FeedsIngressIdentityError,
 } from "./ingress-proxy.ts";
 import { resolveNormalizedIp } from "./ssrf.ts";
 
@@ -129,7 +131,7 @@ async function loadTrustedProxies(
     return {
       status: 503,
       error:
-        error instanceof FeedsIngressIdentityError
+        error instanceof TailscaleIngressIdentityError
           ? error.message
           : "private ingress identity verification unavailable",
     };
