@@ -1,0 +1,26 @@
+{
+  "author": "Bob",
+  "coverage": {
+    "messages": 10,
+    "date_range": "2024-01 to 2025-12",
+    "truncated": false,
+    "notes": "Synthetic legacy fixture style card."
+  },
+  "voice": ["Casual and relaxed phrasing."],
+  "style_markers": ["Often replies with one-liners."],
+  "topics": ["Coffee", "Woodworking", "Trail maps"],
+  "relationships": ["Neighbors with Alice."],
+  "behaviors": ["Shares quick photo updates from projects."],
+  "personality": ["Easygoing and curious."],
+  "humor_or_tone": ["Playful puns."],
+  "quotes": ["Anyone up for coffee?", "Trail looks clear today."],
+  "summary": "Bob writes casual, relaxed messages in synthetic fixtures.",
+  "likes_dislikes": ["Likes espresso; dislikes traffic."],
+  "league": {
+    "playstyle": "Prefers tanky frontliners."
+  },
+  "other_games": ["Strategy games"],
+  "how_to_mimic": ["Keep it laid-back and brief."],
+  "sample_messages": ["heading out in five", "looks good to me"],
+  "concerns": ["Synthetic fixture only."]
+}

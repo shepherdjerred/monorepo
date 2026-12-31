@@ -128,11 +128,10 @@ export async function buildLlmModels(
 }
 
 /**
- * Build the browser/node-safe Glitter context workspace inside an
- * already-installed clone. Its exports point at gitignored dist files, so its
- * consumers must never run before this producer has been generated and
- * built. No Scout workspace consumes it, so `installScoutWorkspace` does not
- * build it.
+ * Build the Glitter context workspace inside an already-installed clone. Its
+ * exports point at gitignored dist files, so its consumers must never run
+ * before this producer has been built. No Scout workspace consumes it, so
+ * `installScoutWorkspace` does not build it.
  */
 export async function buildGlitterContext(
   repoDir: string,

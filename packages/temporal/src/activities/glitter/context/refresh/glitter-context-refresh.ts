@@ -1,15 +1,12 @@
-import { mkdir, rm } from "node:fs/promises";
 import { Context } from "@temporalio/activity";
-import { simpleGit } from "simple-git";
 import { z } from "zod/v4";
+import type { GlitterContextRawBundle } from "@shepherdjerred/glitter-context";
+import type { StyleCard } from "@shepherdjerred/glitter-context/schema";
 import {
-  GenerationStateDocumentSchema,
-  PeopleDocumentSchema,
-  RelationshipsDocumentSchema,
-  StyleCardSchema,
-  type StyleCard,
-} from "@shepherdjerred/glitter-context/schema";
-import { publishGlitterContextRefreshPr } from "./glitter-context-refresh-submit.ts";
+  diffGlitterContextBundles,
+  loadGlitterContextFromCorpusStore,
+  publishGlitterContextToCorpusStore,
+} from "#activities/glitter/context/glitter-context-s3-store.ts";
 import { providerBudgetFailure } from "#lib/agent-runner/provider-budget.ts";
 import { deferAiProviderBudget } from "#observability/metrics-ai-budget.ts";
 import {
@@ -18,11 +15,6 @@ import {
   glitterContextRefreshRunsTotal,
 } from "#observability/metrics-glitter.ts";
 import { log } from "#observability/log.ts";
-import { parsePorcelainPaths } from "#shared/porcelain.ts";
-import { rootInstallWithoutHooks } from "#activities/bot-clone.ts";
-import { validateRefreshClone } from "./glitter-context-refresh-validate.ts";
-import { runCommand } from "#activities/data-dragon/data-dragon-shell.ts";
-import { discardFormattingOnlyChanges } from "#activities/scout/scout-generated-preflight.ts";
 import {
   GlitterCorpusSnapshotPinSchema,
   loadVerifiedGlitterCorpus,
@@ -43,12 +35,6 @@ import {
 } from "./glitter-context-refresh-budget.ts";
 import { applyRelationshipProposals } from "./glitter-context-refresh-relationships.ts";
 import { prepareRelationshipEvaluation } from "./glitter-context-refresh-relationship-batching.ts";
-import {
-  GLITTER_GENERATION_STATE_PATH,
-  GLITTER_PEOPLE_PATH,
-  GLITTER_RELATIONSHIPS_PATH,
-  isAllowedGlitterContextRefreshPath,
-} from "./glitter-context-refresh-paths.ts";
 import { selectStyleRefreshCandidates } from "./glitter-context-refresh-selection.ts";
 import {
   shouldFailRefreshRun,
@@ -57,15 +43,7 @@ import {
 } from "./glitter-context-refresh-state.ts";
 import { createArchiveStore } from "#activities/discord-archive/discord-archive-store.ts";
 import { glitterGuildProfile } from "#shared/discord-archive/guild-profiles.ts";
-import {
-  glitterContextProposalChecksum,
-  glitterContextRunIdentity,
-} from "./glitter-context-refresh-identity.ts";
-
-const REPO_URL = "https://github.com/shepherdjerred/monorepo.git";
-const REPO_SLUG = "shepherdjerred/monorepo";
-const MAIN_BRANCH = "main";
-const PACKAGE_PATH = "packages/glitter-context";
+import { glitterContextRunIdentity } from "./glitter-context-refresh-identity.ts";
 
 export const GlitterContextRefreshInputSchema = z
   .object({
@@ -80,7 +58,7 @@ export type GlitterContextRefreshInput = z.input<
 >;
 
 export type GlitterContextRefreshResult = {
-  outcome: "pr-created" | "no-diff" | "dry-run";
+  outcome: "s3-published" | "no-diff" | "dry-run";
   snapshotId: string;
   snapshotSha256: string;
   proposalSha256: string;
@@ -88,82 +66,30 @@ export type GlitterContextRefreshResult = {
   refreshedPeople: string[];
   /**
    * Eligible people whose card could not be regenerated this run, with the
-   * reason. The run still refreshes everyone else and opens its PR.
+   * reason. The run still refreshes everyone else and publishes to private S3.
    */
   skippedPeople: { personId: string; reason: string }[];
   relationshipProposalCount: number;
   generation: GenerationBudgetSummary;
   changedFiles: string[];
-  branchName: string | undefined;
-  commitHash: string | undefined;
-  prUrl: string | undefined;
+  snapshotPrefix: string | undefined;
+  manifestSha256: string | undefined;
 };
 
-function jsonText(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
-}
-
-async function readJson(path: string): Promise<unknown> {
-  return await Bun.file(path).json();
-}
-
-function styleCardPath(repoDir: string, personId: string): string {
-  return `${repoDir}/${PACKAGE_PATH}/data/style-cards/${personId}_style.json`;
-}
-
-async function changedFiles(repoDir: string): Promise<string[]> {
-  const status = await runCommand(["git", "status", "--porcelain"], {
-    cwd: repoDir,
-    trimStdout: false,
-  });
-  const files = parsePorcelainPaths(status);
-  const outsideScope = files.filter(
-    (path) => !isAllowedGlitterContextRefreshPath(path),
-  );
-  if (outsideScope.length > 0) {
-    throw new Error(
-      `Glitter context refresh changed disallowed paths: ${outsideScope.join(", ")}`,
-    );
-  }
-  return files.toSorted();
-}
-
-async function changedFileProposalChecksum(
-  repoDir: string,
-  files: readonly string[],
-): Promise<string> {
-  return glitterContextProposalChecksum(
-    await Promise.all(
-      files.map(async (path) => {
-        const file = Bun.file(`${repoDir}/${path}`);
-        return {
-          path,
-          bytes: (await file.exists())
-            ? new Uint8Array(await file.arrayBuffer())
-            : null,
-        };
-      }),
-    ),
-  );
-}
-
 async function refreshCandidateStyleCard(input: {
-  repoDir: string;
   candidate: ReturnType<typeof selectStyleRefreshCandidates>[number];
   existingCard: StyleCard;
   sourceSnapshotSha256: string;
   artifactStore: ReturnType<typeof createCorpusGenerationArtifactStore>;
   budget: GenerationBudget;
-}): Promise<{ refreshed: boolean; skippedReason?: string }> {
+}): Promise<{ refreshed: boolean; card?: StyleCard; skippedReason?: string }> {
   Context.current().heartbeat({
     phase: "style-card",
     personId: input.candidate.person.id,
   });
-  const path = styleCardPath(input.repoDir, input.candidate.person.id);
-  // One person's evidence failing must not discard every other person's
-  // work. A refresh is hours long and costs real money, and a single
-  // chunk the model cannot summarize used to fail the whole activity —
-  // including cards already generated earlier in this same loop.
+  // One person's evidence failing must not discard every other person's work.
+  // Skip only on GlitterEvidenceError so transient S3/provider/budget errors
+  // still trigger Temporal's activity retry.
   try {
     const card = await generateStyleCard({
       candidate: input.candidate,
@@ -172,17 +98,8 @@ async function refreshCandidateStyleCard(input: {
       artifactStore: input.artifactStore,
       budget: input.budget,
     });
-    await Bun.write(path, jsonText(card));
-    return { refreshed: true };
+    return { refreshed: true, card };
   } catch (error: unknown) {
-    // Skip on `GlitterEvidenceError` and nothing else. That type means the
-    // model would not produce a usable card from this person's corpus,
-    // which a retry would only reproduce from the same cached artifacts.
-    // Everything else keeps escaping so Temporal's activity retry can
-    // recover it: a transient S3 read inside the artifact cache, a failed
-    // write, a cancellation, or an exhausted budget are all about the run,
-    // and swallowing one would turn a recoverable blip into a stale card
-    // behind a PR that looks complete.
     if (!(error instanceof GlitterEvidenceError)) throw error;
     log("warning", "Glitter style card skipped", {
       personId: input.candidate.person.id,
@@ -229,9 +146,9 @@ export const glitterContextRefreshActivities = {
         "Glitter context refresh requires a Temporal workflow execution",
       );
     }
-    const identity = glitterContextRunIdentity(workflowExecution.runId);
-    const { runId, tempDir } = identity;
-    const repoDir = `${tempDir}/monorepo`;
+    const { runId, snapshotVersion } = glitterContextRunIdentity(
+      workflowExecution.runId,
+    );
     const heartbeat = setInterval(() => {
       Context.current().heartbeat({
         phase: "glitter-context-refresh",
@@ -240,30 +157,18 @@ export const glitterContextRefreshActivities = {
     }, 10_000);
 
     try {
-      const corpus = await loadVerifiedGlitterCorpus(input.snapshot);
+      const archiveStore = createArchiveStore(glitterGuildProfile());
+      const [corpus, currentContext] = await Promise.all([
+        loadVerifiedGlitterCorpus(input.snapshot),
+        loadGlitterContextFromCorpusStore(archiveStore),
+      ]);
       const generationArtifactStore = createCorpusGenerationArtifactStore(
-        createArchiveStore(glitterGuildProfile()),
+        archiveStore,
         runId,
       );
-      await mkdir(tempDir, { recursive: true });
-      await simpleGit().clone(REPO_URL, repoDir, [
-        "--branch",
-        MAIN_BRANCH,
-        "--single-branch",
-        "--filter=blob:none",
-        "--depth=1",
-      ]);
-      await rootInstallWithoutHooks(repoDir);
 
-      const peopleDocument = PeopleDocumentSchema.parse(
-        await readJson(`${repoDir}/${GLITTER_PEOPLE_PATH}`),
-      );
-      const relationshipsDocument = RelationshipsDocumentSchema.parse(
-        await readJson(`${repoDir}/${GLITTER_RELATIONSHIPS_PATH}`),
-      );
-      const generationState = GenerationStateDocumentSchema.parse(
-        await readJson(`${repoDir}/${GLITTER_GENERATION_STATE_PATH}`),
-      );
+      const { peopleDocument, relationshipsDocument } = currentContext;
+      const generationState = currentContext.generationStateDocument;
       const candidates = selectStyleRefreshCandidates({
         people: peopleDocument.people,
         state: generationState.people,
@@ -273,13 +178,15 @@ export const glitterContextRefreshActivities = {
       glitterContextRefreshPeople.set({ state: "eligible" }, candidates.length);
       const existingCards = new Map<string, StyleCard>();
       for (const candidate of candidates) {
-        existingCards.set(
-          candidate.person.id,
-          StyleCardSchema.parse(
-            await readJson(styleCardPath(repoDir, candidate.person.id)),
-          ),
-        );
+        const card = currentContext.styleCards[candidate.person.id];
+        if (card === undefined) {
+          throw new Error(
+            `missing existing style card for ${candidate.person.id}`,
+          );
+        }
+        existingCards.set(candidate.person.id, card);
       }
+
       const relationshipEvaluation = prepareRelationshipEvaluation({
         state: generationState,
         people: peopleDocument,
@@ -287,10 +194,6 @@ export const glitterContextRefreshActivities = {
         messages: corpus.messages,
         snapshotSha256: corpus.reference.snapshotSha256,
       });
-      const relationshipsEvaluated = relationshipEvaluation.evaluated;
-      const relationshipEvidence = relationshipEvaluation.evidence;
-      const relationshipGenerationInput =
-        relationshipEvaluation.generationInput;
       const generationBudget = new GenerationBudget(input.maxEstimatedCostUsd);
       const stylePreflightCost = candidates.reduce(
         (total, candidate) =>
@@ -306,14 +209,18 @@ export const glitterContextRefreshActivities = {
       );
       generationBudget.setPreflightEstimatedCostUsd(
         stylePreflightCost +
-          estimateRelationshipGenerationCost(relationshipGenerationInput),
+          estimateRelationshipGenerationCost(
+            relationshipEvaluation.generationInput,
+          ),
       );
 
+      const updatedStyleCards: Record<string, StyleCard> = {
+        ...currentContext.styleCards,
+      };
       const refreshedPeople = new Set<string>();
       const skippedPeople: { personId: string; reason: string }[] = [];
       for (const candidate of candidates) {
         const outcome = await refreshCandidateStyleCard({
-          repoDir,
           candidate,
           existingCard: requireExistingStyleCard(
             existingCards,
@@ -323,8 +230,10 @@ export const glitterContextRefreshActivities = {
           artifactStore: generationArtifactStore,
           budget: generationBudget,
         });
-        if (outcome.refreshed) refreshedPeople.add(candidate.person.id);
-        else if (outcome.skippedReason !== undefined) {
+        if (outcome.refreshed && outcome.card !== undefined) {
+          refreshedPeople.add(candidate.person.id);
+          updatedStyleCards[candidate.person.id] = outcome.card;
+        } else if (outcome.skippedReason !== undefined) {
           skippedPeople.push({
             personId: candidate.person.id,
             reason: outcome.skippedReason,
@@ -348,9 +257,9 @@ export const glitterContextRefreshActivities = {
 
       let updatedRelationships = relationshipsDocument;
       let relationshipProposalCount = 0;
-      if (relationshipsEvaluated) {
+      if (relationshipEvaluation.evaluated) {
         const proposals = await proposeRelationships({
-          ...relationshipGenerationInput,
+          ...relationshipEvaluation.generationInput,
           artifactStore: generationArtifactStore,
           budget: generationBudget,
         });
@@ -358,23 +267,17 @@ export const glitterContextRefreshActivities = {
           document: relationshipsDocument,
           proposals,
           people: peopleDocument.people,
-          evidence: relationshipEvidence,
+          evidence: relationshipEvaluation.evidence,
           snapshotSha256: corpus.reference.snapshotSha256,
           recordedAt: refreshedAt,
         });
         updatedRelationships = applied.document;
         relationshipProposalCount = applied.appliedCount;
-        if (relationshipProposalCount > 0) {
-          await Bun.write(
-            `${repoDir}/${GLITTER_RELATIONSHIPS_PATH}`,
-            jsonText(updatedRelationships),
-          );
-        }
       }
 
       const persistRelationshipEvaluation = shouldPersistRelationshipEvaluation(
         {
-          evaluated: relationshipsEvaluated,
+          evaluated: relationshipEvaluation.evaluated,
           relationshipEvaluationProgressed: relationshipEvaluation.progressed,
           refreshedPeopleCount: refreshedPeople.size,
           relationshipProposalCount,
@@ -391,19 +294,26 @@ export const glitterContextRefreshActivities = {
         relationshipEvaluationProgressed: relationshipEvaluation.progressed,
         relationshipEvaluationCursor: relationshipEvaluation.cursor,
       });
-      await Bun.write(
-        `${repoDir}/${GLITTER_GENERATION_STATE_PATH}`,
-        jsonText(updatedState),
+
+      const beforeBundle: GlitterContextRawBundle = {
+        peopleDocument: currentContext.peopleDocument,
+        relationshipsDocument: currentContext.relationshipsDocument,
+        loreDocument: currentContext.loreDocument,
+        generationStateDocument: currentContext.generationStateDocument,
+        styleCards: currentContext.styleCards,
+      };
+      const nextBundle: GlitterContextRawBundle = {
+        peopleDocument: currentContext.peopleDocument,
+        relationshipsDocument: updatedRelationships,
+        loreDocument: currentContext.loreDocument,
+        generationStateDocument: updatedState,
+        styleCards: updatedStyleCards,
+      };
+      const { changedFiles, proposalSha256 } = diffGlitterContextBundles(
+        beforeBundle,
+        nextBundle,
       );
-      await validateRefreshClone(repoDir);
-      let files = await changedFiles(repoDir);
-      await discardFormattingOnlyChanges({
-        repoDir,
-        changedFiles: files,
-        component: "glitter-context-refresh",
-      });
-      files = await changedFiles(repoDir);
-      const proposalSha256 = await changedFileProposalChecksum(repoDir, files);
+
       glitterContextRefreshPeople.set(
         { state: "refreshed" },
         refreshedPeople.size,
@@ -419,16 +329,15 @@ export const glitterContextRefreshActivities = {
         skippedPeople,
         relationshipProposalCount,
         generation: generationBudget.summary(),
-        changedFiles: files,
+        changedFiles,
       };
-      if (files.length === 0) {
+      if (changedFiles.length === 0) {
         glitterContextRefreshRunsTotal.inc({ outcome: "no-diff" });
         return {
           ...baseResult,
           outcome: "no-diff",
-          branchName: undefined,
-          commitHash: undefined,
-          prUrl: undefined,
+          snapshotPrefix: undefined,
+          manifestSha256: undefined,
         };
       }
       if (input.dryRun) {
@@ -436,39 +345,29 @@ export const glitterContextRefreshActivities = {
         return {
           ...baseResult,
           outcome: "dry-run",
-          branchName: undefined,
-          commitHash: undefined,
-          prUrl: undefined,
+          snapshotPrefix: undefined,
+          manifestSha256: undefined,
         };
       }
 
-      const { branch } = identity;
-      const { commitHash, prUrl } = await publishGlitterContextRefreshPr({
-        repoDir,
-        tempDir,
-        branch,
-        repoSlug: REPO_SLUG,
-        mainBranch: MAIN_BRANCH,
-        snapshotSha256: corpus.reference.snapshotSha256,
-        refreshedPeopleCount: refreshedPeople.size,
-        skippedPeople,
-        relationshipProposalCount,
-        generation: baseResult.generation,
-        files,
+      const published = await publishGlitterContextToCorpusStore({
+        store: archiveStore,
+        bundle: nextBundle,
+        version: snapshotVersion,
+        uploadedAt: refreshedAt,
+        source: "temporal-glitter-context-refresh",
       });
-      glitterContextRefreshRunsTotal.inc({ outcome: "pr-created" });
+      glitterContextRefreshRunsTotal.inc({ outcome: "s3-published" });
       return {
         ...baseResult,
-        outcome: "pr-created",
-        branchName: branch,
-        commitHash,
-        prUrl,
+        outcome: "s3-published",
+        snapshotPrefix: published.snapshotPrefix,
+        manifestSha256: published.manifestSha256,
       };
     } catch (error: unknown) {
       throwGlitterContextRefreshError(error);
     } finally {
       clearInterval(heartbeat);
-      await rm(tempDir, { recursive: true, force: true });
     }
   },
 };

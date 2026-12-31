@@ -1,7 +1,13 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
+import { loadSyntheticGlitterContext } from "@shepherdjerred/glitter-context/fixtures";
 import { GlitterContextRefreshInputSchema } from "./glitter-context-refresh.ts";
-import { submitGlitterContextRefreshPr } from "./glitter-context-refresh-submit.ts";
-import { validateRefreshClone } from "./glitter-context-refresh-validate.ts";
+import {
+  diffGlitterContextBundles,
+  loadGlitterContextFromCorpusStore,
+  publishGlitterContextToCorpusStore,
+} from "#activities/glitter/context/glitter-context-s3-store.ts";
+import { memoryStore } from "#activities/discord-archive/testing/memory-store.ts";
+import { isAllowedGlitterContextRefreshPath } from "./glitter-context-refresh-paths.ts";
 import { shouldFailRefreshRun } from "./glitter-context-refresh-state.ts";
 import {
   glitterContextProposalChecksum,
@@ -39,7 +45,7 @@ describe("Glitter context proposal checksum", () => {
 });
 
 describe("Glitter context activity retry identity", () => {
-  test("derives a stable temp directory and branch from the workflow run ID", () => {
+  test("derives a stable snapshot version and prefix from the workflow run ID", () => {
     const runId = "00000000-0000-4000-8000-000000000123";
 
     expect(glitterContextRunIdentity(runId)).toEqual(
@@ -47,8 +53,8 @@ describe("Glitter context activity retry identity", () => {
     );
     expect(glitterContextRunIdentity(runId)).toEqual({
       runId,
-      tempDir: `/tmp/glitter-context-refresh-${runId}`,
-      branch: `chore/glitter-context-refresh-${runId}`,
+      snapshotVersion: runId,
+      snapshotPrefix: `context/snapshots/${runId}`,
     });
   });
 });
@@ -85,90 +91,92 @@ describe("Glitter context snapshot pin input", () => {
 
 describe("Glitter refresh run outcome", () => {
   test("ships a partial refresh but fails when nobody was refreshed", () => {
-    // One person skipped out of three is worth a PR — the other two are real
-    // work that used to be discarded when a single chunk failed.
     expect(shouldFailRefreshRun({ candidateCount: 3, refreshedCount: 2 })).toBe(
       false,
     );
-    // Everyone failing means the cause is systemic, not one person's corpus.
     expect(shouldFailRefreshRun({ candidateCount: 3, refreshedCount: 0 })).toBe(
       true,
     );
-    // Nobody was eligible this week: a legitimate no-op, not a failure.
     expect(shouldFailRefreshRun({ candidateCount: 0, refreshedCount: 0 })).toBe(
       false,
     );
   });
 });
 
-describe("Glitter refresh clone validation", () => {
-  test("runs package checks via turbo from the repo root so workspace deps build first", async () => {
-    const calls: { args: readonly string[]; cwd: string | undefined }[] = [];
-    await validateRefreshClone("/tmp/glitter-clone", (args, options) => {
-      calls.push({ args, cwd: options?.cwd });
-      return Promise.resolve("");
-    });
+describe("Glitter context S3 diff, allowlist, and store round-trip", () => {
+  test("allows only generation state, relationships, and style cards to change", async () => {
+    expect(isAllowedGlitterContextRefreshPath("generation-state.json")).toBe(
+      true,
+    );
+    expect(isAllowedGlitterContextRefreshPath("relationships.json")).toBe(true);
+    expect(
+      isAllowedGlitterContextRefreshPath("style-cards/alice_style.json"),
+    ).toBe(true);
+    expect(isAllowedGlitterContextRefreshPath("people.json")).toBe(false);
+    expect(isAllowedGlitterContextRefreshPath("lore.json")).toBe(false);
+    expect(
+      isAllowedGlitterContextRefreshPath("packages/temporal/package.json"),
+    ).toBe(false);
 
-    expect(calls).toEqual([
-      {
-        args: ["bun", "run", "scripts/generate.ts"],
-        cwd: "/tmp/glitter-clone/packages/glitter-context",
+    const fixture = await loadSyntheticGlitterContext();
+    const before = {
+      peopleDocument: fixture.peopleDocument,
+      relationshipsDocument: fixture.relationshipsDocument,
+      loreDocument: fixture.loreDocument,
+      generationStateDocument: fixture.generationStateDocument,
+      styleCards: fixture.styleCards,
+    };
+    const noDiff = diffGlitterContextBundles(before, before);
+    expect(noDiff.changedFiles).toEqual([]);
+
+    const withStateUpdate = {
+      ...before,
+      generationStateDocument: {
+        ...fixture.generationStateDocument,
+        relationshipRefreshedAt: "2026-12-30T00:00:00.000Z",
       },
-      {
-        args: [
-          "bunx",
-          "--no-install",
-          "oxfmt",
-          "--write",
-          "data",
-          "src/generated-data.ts",
-        ],
-        cwd: "/tmp/glitter-clone/packages/glitter-context",
+    };
+    const diff = diffGlitterContextBundles(before, withStateUpdate);
+    expect(diff.changedFiles).toEqual(["generation-state.json"]);
+    expect(diff.proposalSha256).not.toBe(noDiff.proposalSha256);
+
+    const withLoreMutation = {
+      ...before,
+      loreDocument: {
+        ...fixture.loreDocument,
+        historyMarkdown: "# Tampered lore\n",
       },
-      {
-        args: [
-          "bunx",
-          "--no-install",
-          "turbo",
-          "run",
-          "typecheck",
-          "test",
-          "lint",
-          "build",
-          "--concurrency=1",
-          "--filter=@shepherdjerred/glitter-context",
-        ],
-        cwd: "/tmp/glitter-clone",
-      },
-    ]);
+    };
+    expect(() => diffGlitterContextBundles(before, withLoreMutation)).toThrow(
+      "disallowed path: lore.json",
+    );
   });
-});
 
-describe("Glitter refresh Merge Queue submission", () => {
-  test("submits created PR as the glitter-context producer and preserves PR on transient failure", async () => {
-    const submit = vi.fn(async () => true);
-    const prUrl = "https://github.com/shepherdjerred/monorepo/pull/6800";
-    const commitHash = "a".repeat(40);
-    const githubToken = "ghs_glitter_test";
+  test("publishes validated refreshes to private S3 snapshots + current and reads them back", async () => {
+    const fixture = await loadSyntheticGlitterContext();
+    const backing = memoryStore("glitter");
+    const runId = "00000000-0000-4000-8000-000000000456";
 
-    await expect(
-      submitGlitterContextRefreshPr({ prUrl, commitHash, githubToken }, submit),
-    ).resolves.toBe(true);
-    expect(submit).toHaveBeenCalledWith({
-      producer: "glitter-context",
-      pr: prUrl,
-      githubToken,
-      headSha: commitHash,
+    const published = await publishGlitterContextToCorpusStore({
+      store: backing.store,
+      bundle: {
+        peopleDocument: fixture.peopleDocument,
+        relationshipsDocument: fixture.relationshipsDocument,
+        loreDocument: fixture.loreDocument,
+        generationStateDocument: fixture.generationStateDocument,
+        styleCards: fixture.styleCards,
+      },
+      version: runId,
+      uploadedAt: "2026-12-30T00:00:00.000Z",
+      source: "temporal-glitter-context-refresh",
     });
 
-    const failingSubmit = vi.fn(async () => {
-      throw new Error("Hub unavailable (503)");
-    });
-    await expect(
-      submitGlitterContextRefreshPr(
-        { prUrl, commitHash, githubToken },
-        failingSubmit,
-      ),
-    ).resolves.toBe(false);
+    expect(published.snapshotPrefix).toBe(`context/snapshots/${runId}`);
+    expect(published.currentPrefix).toBe("context/current");
+
+    const loaded = await loadGlitterContextFromCorpusStore(backing.store);
+    expect(loaded.manifest.version).toBe(runId);
+    expect(loaded.listStyleCardNames()).toEqual(["alice", "bob"]);
+    expect(loaded.people).toEqual(fixture.people);
   });
 });

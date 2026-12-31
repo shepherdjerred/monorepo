@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from datetime import date
 from pathlib import Path
@@ -24,7 +25,7 @@ from pydantic import (
 )
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
-DATA_ROOT = PACKAGE_ROOT / "data"
+DEFAULT_DATA_ROOT = PACKAGE_ROOT / "test" / "fixtures"
 IDENTIFIER_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 DISCORD_ID_PATTERN = r"^\d{17,20}$"
 CHECKSUM_PATTERN = r"^[a-f0-9]{64}$"
@@ -251,14 +252,29 @@ def load_json(path: Path) -> object:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Validate Glitter context JSON files in a directory.",
+    )
+    parser.add_argument(
+        "--dir",
+        type=Path,
+        default=DEFAULT_DATA_ROOT,
+        help="Directory containing people.json, relationships.json, lore.json, generation-state.json, and style-cards/",
+    )
+    return parser.parse_args()
+
+
 def main() -> None:
-    people = PeopleDocument.model_validate(load_json(DATA_ROOT / "people.json"))
-    relationships = RelationshipsDocument.model_validate(load_json(DATA_ROOT / "relationships.json"))
-    generation_state = GenerationStateDocument.model_validate(load_json(DATA_ROOT / "generation-state.json"))
-    LoreDocument.model_validate(load_json(DATA_ROOT / "lore.json"))
+    args = parse_args()
+    data_root: Path = args.dir
+    people = PeopleDocument.model_validate(load_json(data_root / "people.json"))
+    relationships = RelationshipsDocument.model_validate(load_json(data_root / "relationships.json"))
+    generation_state = GenerationStateDocument.model_validate(load_json(data_root / "generation-state.json"))
+    LoreDocument.model_validate(load_json(data_root / "lore.json"))
 
     style_adapter: TypeAdapter[StyleCard] = TypeAdapter(StyleCard)
-    style_files = sorted((DATA_ROOT / "style-cards").glob("*_style.json"))
+    style_files = sorted((data_root / "style-cards").glob("*_style.json"))
     for path in style_files:
         style_adapter.validate_python(load_json(path))
 

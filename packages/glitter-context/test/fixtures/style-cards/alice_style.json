@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 2,
+  "author": "Alice",
+  "coverage": {
+    "source_snapshot_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "corpus": {
+      "messages": 35,
+      "date_range": {
+        "start": "2024-01-01T00:00:00.000Z",
+        "end": "2026-01-01T00:00:00.000Z"
+      }
+    },
+    "evidence": {
+      "safe_messages": 30,
+      "summarized_messages": 30,
+      "chunks": 1,
+      "direct_recent_messages": 30,
+      "omitted_summarized_messages": 0,
+      "omitted_chunks": 0,
+      "omitted_direct_recent_messages": 0,
+      "date_range": {
+        "start": "2024-01-01T00:00:00.000Z",
+        "end": "2026-01-01T00:00:00.000Z"
+      },
+      "strategy": "all-safe-monthly-chunks-plus-latest-500"
+    },
+    "notes": "Synthetic V2 fixture style card."
+  },
+  "voice": ["Direct and concise sentences.", "Uses practical checklists."],
+  "style_markers": ["Starts messages with quick status updates."],
+  "topics": ["Board games", "Weekend hikes", "Workshop projects"],
+  "relationships": ["Coordinates weekend plans with Bob and Charlie."],
+  "behaviors": ["Confirms times before heading out."],
+  "personality": ["Organized and upbeat."],
+  "humor_or_tone": ["Light dry humor."],
+  "quotes": [
+    "synthetic quote 01",
+    "synthetic quote 02",
+    "synthetic quote 03",
+    "synthetic quote 04",
+    "synthetic quote 05",
+    "synthetic quote 06",
+    "synthetic quote 07",
+    "synthetic quote 08",
+    "synthetic quote 09",
+    "synthetic quote 10",
+    "synthetic quote 11",
+    "synthetic quote 12",
+    "synthetic quote 13",
+    "synthetic quote 14",
+    "synthetic quote 15",
+    "synthetic quote 16",
+    "synthetic quote 17",
+    "synthetic quote 18",
+    "synthetic quote 19",
+    "synthetic quote 20"
+  ],
+  "summary": ["Alice writes concise, organized messages for synthetic tests."],
+  "likes_dislikes": ["Likes hiking and board games; dislikes late starts."],
+  "league": {
+    "roles": ["support", "mid"],
+    "champions": {
+      "likes": ["Lux"],
+      "dislikes": ["Shaco"]
+    }
+  },
+  "other_games": ["Chess", "Co-op puzzle games"],
+  "how_to_mimic": ["Keep replies crisp and propose concrete next steps."],
+  "sample_messages": [
+    "synthetic sample 01",
+    "synthetic sample 02",
+    "synthetic sample 03",
+    "synthetic sample 04",
+    "synthetic sample 05",
+    "synthetic sample 06",
+    "synthetic sample 07",
+    "synthetic sample 08",
+    "synthetic sample 09",
+    "synthetic sample 10",
+    "synthetic sample 11",
+    "synthetic sample 12",
+    "synthetic sample 13",
+    "synthetic sample 14",
+    "synthetic sample 15",
+    "synthetic sample 16",
+    "synthetic sample 17",
+    "synthetic sample 18",
+    "synthetic sample 19",
+    "synthetic sample 20",
+    "synthetic sample 21",
+    "synthetic sample 22",
+    "synthetic sample 23",
+    "synthetic sample 24",
+    "synthetic sample 25",
+    "synthetic sample 26",
+    "synthetic sample 27",
+    "synthetic sample 28",
+    "synthetic sample 29",
+    "synthetic sample 30"
+  ],
+  "situational_examples": {
+    "provenance": "synthetic",
+    "happy_or_excited": [
+      "Great news!",
+      "Count me in.",
+      "That turned out great."
+    ],
+    "angry_or_frustrated": [
+      "That broke again.",
+      "Let us fix that right now.",
+      "Not ideal at all."
+    ],
+    "sad_or_disappointed": [
+      "Bummer, maybe next time.",
+      "Sorry that fell through.",
+      "Wish we could have made it."
+    ],
+    "supportive_or_caring": [
+      "Let me know if you need a hand.",
+      "Take your time.",
+      "Glad you are feeling better."
+    ],
+    "playful_or_teasing": [
+      "Classic move.",
+      "Bold strategy there.",
+      "You owe us coffee for that."
+    ],
+    "neutral_or_logistical": [
+      "Meet at 6pm.",
+      "Bringing snacks.",
+      "Sent the updated link."
+    ]
+  },
+  "concerns": ["Synthetic fixture only."]
+}

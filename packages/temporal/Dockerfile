@@ -55,7 +55,7 @@ COPY --parents \
   packages/homelab \
   scripts/lib \
   packages/ops-model \
-  packages/glitter-context \
+  packages/glitter-context packages/s3-signed-request \
   packages/home-assistant \
   packages/llm-models \
   ./

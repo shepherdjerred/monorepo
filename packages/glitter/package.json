@@ -7,7 +7,9 @@
     "#public/*": "./public/*"
   },
   "scripts": {
-    "build": "bun run scripts/build.ts",
+    "build": "bun run scripts/build.ts --skip-context-data",
+    "build:s3": "bun run scripts/build.ts --s3",
+    "build:fixture": "bun run scripts/build.ts --fixture",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "typecheck": "PATH=node_modules/@typescript/native/bin:$PATH tsc --noEmit",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
@@ -16,7 +18,8 @@
   },
   "dependencies": {
     "@shepherdjerred/bugsink-config": "workspace:*",
-    "@shepherdjerred/glitter-context": "workspace:*"
+    "@shepherdjerred/glitter-context": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",

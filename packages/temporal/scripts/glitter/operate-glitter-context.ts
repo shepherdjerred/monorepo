@@ -123,7 +123,7 @@ async function runContextRefresh(
   if (parsed.wait === "true") {
     const result = z
       .object({
-        outcome: z.enum(["pr-created", "no-diff", "dry-run"]),
+        outcome: z.enum(["s3-published", "no-diff", "dry-run"]),
         snapshotId: z.uuid(),
         snapshotSha256: z.string().regex(/^[0-9a-f]{64}$/),
         proposalSha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -151,9 +151,11 @@ async function runContextRefresh(
           })
           .strict(),
         changedFiles: z.array(z.string()),
-        branchName: z.string().optional(),
-        commitHash: z.string().optional(),
-        prUrl: z.url().optional(),
+        snapshotPrefix: z.string().optional(),
+        manifestSha256: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
       })
       .strict()
       .parse(await handle.result());

@@ -1,17 +1,12 @@
-import { mkdir, rm } from "node:fs/promises";
 import { Context } from "@temporalio/activity";
-import { simpleGit } from "simple-git";
 import { z } from "zod/v4";
-import {
-  GenerationStateDocumentSchema,
-  PeopleDocumentSchema,
-  RelationshipsDocumentSchema,
-  StyleCardSchema,
-  type GenerationStateDocument,
-  type PeopleDocument,
-  type RelationshipsDocument,
-  type StyleCard,
+import type {
+  GenerationStateDocument,
+  PeopleDocument,
+  RelationshipsDocument,
+  StyleCard,
 } from "@shepherdjerred/glitter-context/schema";
+import { loadGlitterContextFromCorpusStore } from "#activities/glitter/context/glitter-context-s3-store.ts";
 import {
   loadVerifiedGlitterCorpus,
   type VerifiedGlitterCorpus,
@@ -67,9 +62,6 @@ import {
   type GlitterContextAuditResult,
 } from "./glitter-context-audit-schema.ts";
 
-const REPO_URL = "https://github.com/shepherdjerred/monorepo.git";
-const MAIN_BRANCH = "main";
-const PACKAGE_PATH = "packages/glitter-context";
 type AuditState = {
   cacheHits: number;
   cacheMisses: number;
@@ -345,10 +337,6 @@ export async function auditGlitterContextGenerationCache(
   });
 }
 
-async function readJson(path: string): Promise<unknown> {
-  return await Bun.file(path).json();
-}
-
 export const glitterContextAuditActivities = {
   async auditGlitterContext(
     rawInput: GlitterContextAuditInput = {},
@@ -358,30 +346,17 @@ export const glitterContextAuditActivities = {
     if (execution === undefined) {
       throw new Error("Glitter context audit requires a Temporal execution");
     }
-    const tempDir = `/tmp/glitter-context-audit-${execution.runId}`;
-    const repoDir = `${tempDir}/monorepo`;
     const heartbeat = setInterval(() => {
       Context.current().heartbeat({ phase: "glitter-context-audit" });
     }, 10_000);
     try {
-      const corpus = await loadVerifiedGlitterCorpus(input.snapshot);
-      await mkdir(tempDir, { recursive: true });
-      await simpleGit().clone(REPO_URL, repoDir, [
-        "--branch",
-        MAIN_BRANCH,
-        "--single-branch",
-        "--filter=blob:none",
-        "--depth=1",
+      const archiveStore = createArchiveStore(glitterGuildProfile());
+      const [corpus, currentContext] = await Promise.all([
+        loadVerifiedGlitterCorpus(input.snapshot),
+        loadGlitterContextFromCorpusStore(archiveStore),
       ]);
-      const peopleDocument = PeopleDocumentSchema.parse(
-        await readJson(`${repoDir}/${PACKAGE_PATH}/data/people.json`),
-      );
-      const relationshipsDocument = RelationshipsDocumentSchema.parse(
-        await readJson(`${repoDir}/${PACKAGE_PATH}/data/relationships.json`),
-      );
-      const generationState = GenerationStateDocumentSchema.parse(
-        await readJson(`${repoDir}/${PACKAGE_PATH}/data/generation-state.json`),
-      );
+      const { peopleDocument, relationshipsDocument } = currentContext;
+      const generationState = currentContext.generationStateDocument;
       const existingCards = new Map<string, StyleCard>();
       const now = new Date(input.now ?? new Date().toISOString());
       const candidates = selectStyleRefreshCandidates({
@@ -391,14 +366,13 @@ export const glitterContextAuditActivities = {
         now,
       });
       for (const candidate of candidates) {
-        existingCards.set(
-          candidate.person.id,
-          StyleCardSchema.parse(
-            await readJson(
-              `${repoDir}/${PACKAGE_PATH}/data/style-cards/${candidate.person.id}_style.json`,
-            ),
-          ),
-        );
+        const card = currentContext.styleCards[candidate.person.id];
+        if (card === undefined) {
+          throw new Error(
+            `missing existing style card for ${candidate.person.id}`,
+          );
+        }
+        existingCards.set(candidate.person.id, card);
       }
       return await auditGlitterContextGenerationCache({
         corpus,
@@ -406,14 +380,11 @@ export const glitterContextAuditActivities = {
         relationshipsDocument,
         generationState,
         existingCards,
-        artifactReader: createCorpusGenerationArtifactReader(
-          createArchiveStore(glitterGuildProfile()),
-        ),
+        artifactReader: createCorpusGenerationArtifactReader(archiveStore),
         now,
       });
     } finally {
       clearInterval(heartbeat);
-      await rm(tempDir, { recursive: true, force: true });
     }
   },
 };

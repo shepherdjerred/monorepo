@@ -198,16 +198,21 @@ checksum and count and prints the counts.
 
 `glitter-context-refresh` is a separate Glitter-only scheduled workflow rather than
 one of the archive actions above. Its operator commands (`context-refresh`,
-`context-audit`) stay on `glitter:operate`. It distills the archive into
-per-person context and opens a PR that is always human-reviewed.
+`context-audit`) stay on `glitter:operate`. It reads the current friend-group
+context from private SeaweedFS S3 (`s3://glitter-discord-corpus/context/current/`),
+distills the verified Discord archive into updated style cards and relationship
+events, validates the full bundle against `@shepherdjerred/glitter-context`, and
+publishes the refreshed JSON plus an immutable snapshot (`context/snapshots/<runId>/`)
+and SHA-256 `manifest.json` back to private S3 without committing private dossiers
+to the public repository.
 
 One person's evidence failing no longer fails the run. A card the model cannot
-produce is listed as skipped in the result and in the PR body, and the other
-people are still refreshed; only a run where nobody was refreshed fails.
+produce is listed as skipped in the result, and the other people are still
+refreshed; only a run where nobody was refreshed fails.
 
 To reproduce a refresh locally — against the real corpus and the real generation
 cache, without a Temporal server or a worker deploy — run the diagnostic harness.
-It stops before opening a PR unless you ask for a real run:
+It stops before writing to private S3 unless you pass `--dry-run=false`:
 
 ```bash
 cd packages/temporal
@@ -220,20 +225,18 @@ bun run glitter:refresh-local \
 
 It needs the shared Discord Archive storage credentials, the Glitter bucket
 variable from the Glitter profile's `bucketEnv`, and `LLM_GATEWAY_URL` with
-`LLM_GATEWAY_API_KEY` (it ignores direct provider keys);
-`--dry-run=false` additionally needs the `GITHUB_APP_*` credentials because it
-opens the PR. Cached generation artifacts are keyed by
-request digest rather than by run, so a local run reuses everything a production
-run already paid for. Pin `--snapshot-id`/`--snapshot-sha256` to reuse the most
-cache; omit both to read the latest verified snapshot.
+`LLM_GATEWAY_API_KEY` (it ignores direct provider keys). Cached generation
+artifacts are keyed by request digest rather than by run, so a local run reuses
+everything a production run already paid for. Pin `--snapshot-id`/`--snapshot-sha256`
+to reuse the most cache; omit both to read the latest verified snapshot.
 
 The weekly schedule passes a $10 uncached-cost kill switch. Extraction and
 synthesis use Luna so bounded generation reservations can fit under that
 cap while retaining the existing semantic retries and completion-token
 headroom. Budget exhaustion is expected bounded progress: exact current v3
-request artifacts remain available to later weekly runs, but no PR is opened
-until one run completes. Older or legacy-key artifacts are not reused unless
-their current request hash is an exact match.
+request artifacts remain available to later weekly runs, and nothing is
+published to `context/current/` until a run completes. Older or legacy-key
+artifacts are not reused unless their current request hash is an exact match.
 
 Each synthesis request is also capped at 600,000 serialized UTF-8 bytes, whose
 full three-attempt Luna reservation remains below $1. If all monthly summaries
@@ -281,8 +284,9 @@ higher, split graph verification into per-channel activities; do not raise the
 Then run the pinned cache audit and confirm there are no new `gen_ai.*` spans or
 cost metrics and no artifact or spend-receipt writes. On the next weekly
 refresh, confirm actual uncached spend is at most $10. Budget exhaustion is an
-acceptable bounded-progress result; a completed run must produce a reviewable
-PR and valid generation summary.
+acceptable bounded-progress result; a completed run must publish a valid
+`context/current/manifest.json` and snapshot prefix in private S3 with a valid
+generation summary.
 
 ## Related
 

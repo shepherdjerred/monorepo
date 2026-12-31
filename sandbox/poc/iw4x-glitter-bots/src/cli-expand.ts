@@ -1,6 +1,10 @@
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { getStylePromptContext } from "../../../../packages/glitter-context/src/index.ts";
+import {
+  loadGlitterContextFromS3,
+  resolveGlitterContextS3ConfigFromEnv,
+} from "../../../../packages/glitter-context/src/index.ts";
+import type { StylePromptContext } from "../../../../packages/glitter-context/src/schema.ts";
 import {
   generateValidatedObject,
   requireCredentialsFor,
@@ -12,8 +16,6 @@ import {
 } from "./chat-bridge.ts";
 import { dedupePhrases } from "./sanitize.ts";
 import { SituationCategorySchema, type SituationCategory } from "./schema.ts";
-
-type StylePromptContext = NonNullable<ReturnType<typeof getStylePromptContext>>;
 
 const PhraseExpansionResponseSchema = z.object({
   phrases: z.array(z.string().min(1)).min(1),
@@ -78,7 +80,10 @@ async function main(): Promise<void> {
     throw new Error(`Invalid --count (must be 1..40): ${values.count}`);
   }
 
-  const styleContext = getStylePromptContext(personId);
+  const contextBundle = await loadGlitterContextFromS3(
+    resolveGlitterContextS3ConfigFromEnv(),
+  );
+  const styleContext = contextBundle.getStylePromptContext(personId);
   if (styleContext === undefined) {
     throw new Error(
       `No style card found in @shepherdjerred/glitter-context for "${personId}"`,

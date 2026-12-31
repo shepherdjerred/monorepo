@@ -22,10 +22,10 @@ function createSource() {
           discordUserIds: [],
         },
         {
-          id: "caitlyn",
-          displayName: "Caitlyn",
+          id: "clara",
+          displayName: "Clara",
           kind: "person",
-          aliases: ["Cait"],
+          aliases: ["Clar"],
           discordUserIds: ["10000000000000002"],
         },
         {
@@ -36,10 +36,10 @@ function createSource() {
           discordUserIds: [],
         },
         {
-          id: "ryan",
-          displayName: "NekoRyan",
+          id: "robin",
+          displayName: "SkyRobin",
           kind: "person",
-          aliases: ["Ryan"],
+          aliases: ["Robin"],
           discordUserIds: ["10000000000000003"],
         },
       ],
@@ -48,15 +48,15 @@ function createSource() {
       schemaVersion: 1,
       events: [
         relationship({
-          id: "ryan-caitlyn-friends",
-          sourceId: "ryan",
-          targetId: "caitlyn",
+          id: "robin-clara-friends",
+          sourceId: "robin",
+          targetId: "clara",
           kind: "friendship",
           label: "Friends",
         }),
         relationship({
-          id: "ryan-alex-coworkers",
-          sourceId: "ryan",
+          id: "robin-alex-coworkers",
+          sourceId: "robin",
           targetId: "alex",
           kind: "professional",
           label: "Coworkers",
@@ -69,8 +69,8 @@ function createSource() {
           label: "Friends",
         }),
         relationship({
-          id: "ryan-other-history",
-          sourceId: "ryan",
+          id: "robin-other-history",
+          sourceId: "robin",
           targetId: "other",
           kind: "social",
           label: "Former roommates",
@@ -88,11 +88,11 @@ This preface describes the entire corpus and must not be returned.
 
 ### 2023
 **Spring**
-- NekoRyan went skating with Caitlyn at the park.
+- SkyRobin went skating with Clara at the park.
 
 ### 2024
 **Spring**
-- NekoRyan went skating with Caitlyn at the downtown rink.
+- SkyRobin went skating with Clara at the downtown rink.
 
 ### 2025
 **January**
@@ -106,10 +106,10 @@ This preface describes the entire corpus and must not be returned.
 
 ### 2026
 **March**
-- Ryan played arcade games.
+- Robin played arcade games.
 
 **April**
-- Ryan played board games.`,
+- Robin played board games.`,
     },
   };
 }
@@ -147,27 +147,27 @@ const resolver = createFriendContextResolver(createSource());
 
 describe("person reference resolution", () => {
   test("resolves canonical names, aliases, prefixes, and Discord mentions", () => {
-    expect(resolver.resolvePersonReference("neKORyAn")).toMatchObject({
+    expect(resolver.resolvePersonReference("skYrObIn")).toMatchObject({
       status: "matched",
       matchKind: "alias",
-      person: { id: "ryan" },
+      person: { id: "robin" },
     });
     expect(resolver.resolvePersonReference("Lex")).toMatchObject({
       status: "matched",
       matchKind: "alias",
       person: { id: "alex" },
     });
-    expect(resolver.resolvePersonReference("Caitl")).toMatchObject({
+    expect(resolver.resolvePersonReference("Cla")).toMatchObject({
       status: "matched",
       matchKind: "prefix",
-      person: { id: "caitlyn" },
+      person: { id: "clara" },
     });
     expect(
       resolver.resolvePersonReference("<@!10000000000000003>"),
     ).toMatchObject({
       status: "matched",
       matchKind: "discord-user-id",
-      person: { id: "ryan" },
+      person: { id: "robin" },
     });
   });
 
@@ -190,17 +190,17 @@ describe("person reference resolution", () => {
 describe("just-in-time friend context", () => {
   test("finds aliases and Discord mentions in message text without duplicate people", () => {
     const context = resolver.getFriendContext({
-      message: "Lex met neKORyAn and <@10000000000000003>.",
+      message: "Lex met skYrObIn and <@10000000000000003>.",
       characterBudget: 5000,
     });
 
     expect(context.people.map(({ person }) => person.id)).toEqual([
       "alex",
-      "ryan",
+      "robin",
     ]);
     expect(context.people[1]?.matchedReferences).toEqual([
       "<@10000000000000003>",
-      "NekoRyan",
+      "SkyRobin",
     ]);
     expect(context.resolutions).toHaveLength(1);
   });
@@ -221,7 +221,7 @@ describe("just-in-time friend context", () => {
 
   test("ranks the strongest lexical and person match first", () => {
     const context = resolver.getFriendContext({
-      message: "What happened with NekoRyan at the downtown rink?",
+      message: "What happened with SkyRobin at the downtown rink?",
       characterBudget: 5000,
     });
 
@@ -234,7 +234,7 @@ describe("just-in-time friend context", () => {
 
   test("uses deterministic source ordering to break equal relevance scores", () => {
     const input = {
-      message: "Ryan played games",
+      message: "Robin played games",
       characterBudget: 5000,
     };
     const first = resolver.getFriendContext(input);
@@ -251,19 +251,19 @@ describe("just-in-time friend context", () => {
 
   test("includes current matching relationships with direct matches first", () => {
     const context = resolver.getFriendContext({
-      message: "NekoRyan and Caitlyn",
+      message: "SkyRobin and Clara",
       characterBudget: 5000,
     });
 
     expect(context.relationships.map(({ id }) => id)).toEqual([
-      "ryan-caitlyn-friends",
-      "ryan-alex-coworkers",
+      "robin-clara-friends",
+      "robin-alex-coworkers",
     ]);
     expect(context.contextText).toContain(
-      "Relationship: NekoRyan ↔ Caitlyn (Friends)",
+      "Relationship: SkyRobin ↔ Clara (Friends)",
     );
     expect(context.relationships).not.toContainEqual(
-      expect.objectContaining({ id: "ryan-other-history" }),
+      expect.objectContaining({ id: "robin-other-history" }),
     );
     expect(context.relationships).not.toContainEqual(
       expect.objectContaining({ id: "alex-other-friends" }),
@@ -272,7 +272,7 @@ describe("just-in-time friend context", () => {
 
   test("trims whole lower-ranked lore sections to the character budget", () => {
     const full = resolver.getFriendContext({
-      message: "NekoRyan skating",
+      message: "SkyRobin skating",
       characterBudget: 5000,
     });
     const firstLore = full.loreSections[0];
@@ -287,7 +287,7 @@ describe("just-in-time friend context", () => {
       .length;
 
     const trimmed = resolver.getFriendContext({
-      message: "NekoRyan skating",
+      message: "SkyRobin skating",
       characterBudget: budget,
     });
 
@@ -318,7 +318,7 @@ describe("just-in-time friend context", () => {
 
   test("returns only bounded relevant sections and never exposes the full corpus or styles", () => {
     const context = resolver.getFriendContext({
-      message: "NekoRyan downtown rink",
+      message: "SkyRobin downtown rink",
       characterBudget: 500,
       maxLoreSections: 1,
     });
@@ -334,17 +334,17 @@ describe("just-in-time friend context", () => {
   test("rejects malformed unknown inputs at the Zod boundary", () => {
     expect(() =>
       resolver.getFriendContext({
-        message: "NekoRyan",
+        message: "SkyRobin",
         characterBudget: "500",
       }),
     ).toThrow();
     expect(() =>
       resolver.getFriendContext({
-        message: "NekoRyan",
+        message: "SkyRobin",
         characterBudget: 500,
         mentionedDiscordUserIds: ["not-a-discord-id"],
       }),
     ).toThrow();
-    expect(() => resolver.resolvePersonReference({ name: "Ryan" })).toThrow();
+    expect(() => resolver.resolvePersonReference({ name: "Robin" })).toThrow();
   });
 });

@@ -64,7 +64,6 @@ export const CAP_IGNORE_PATTERNS: readonly string[] = [
   "**/*.generated.ts",
   "**/architecture-fixtures/**",
   "packages/discord-video-stream/**",
-  "packages/glitter-context/src/generated-data.ts",
   "packages/tasknotes-server/src/protocol/generated.ts",
   "**/*.test.ts",
   "**/*.test.tsx",

@@ -1530,6 +1530,7 @@
       "dependencies": {
         "@shepherdjerred/bugsink-config": "workspace:*",
         "@shepherdjerred/glitter-context": "workspace:*",
+        "zod": "catalog:",
       },
       "devDependencies": {
         "@shepherdjerred/architecture": "workspace:*",
@@ -1592,6 +1593,7 @@
       "name": "@shepherdjerred/glitter-context",
       "version": "1.0.0",
       "dependencies": {
+        "@shepherdjerred/s3-signed-request": "workspace:*",
         "zod": "^4.4.3",
       },
       "devDependencies": {

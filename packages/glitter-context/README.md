@@ -1,27 +1,31 @@
 # Glitter Context
 
-`@shepherdjerred/glitter-context` is the canonical, language-neutral source for
-Glitter people, style cards, relationship history, current relationships, lore,
-and derived-data generation state.
+`@shepherdjerred/glitter-context` defines the canonical, language-neutral
+schemas, validators, and loaders for Glitter people, style cards, relationship
+history, current relationships, lore, and derived-data generation state.
 
-The canonical data lives under `data/` as JSON and is described by JSON Schema.
-TypeScript consumers import the built package, whose generated source contains
-the validated JSON inline and performs no runtime filesystem reads. Python
-validation is provided by `python/validate_context.py`.
+Live friend-group JSON documents are **not** stored in this public repository.
+They live in private SeaweedFS S3 under `s3://glitter-discord-corpus/context/current/`
+(with immutable versioned copies under `context/snapshots/<version>/`), verified
+against a SHA-256 `manifest.json`. Synthetic fixtures live under `test/fixtures/`
+for CI validation and local tests only.
 
-Relationship facts are append-only events. Historical events remain queryable;
-the current graph is projected from events whose status is `current`.
+## Runtime loading
 
-## Just-in-time friend context
-
-Use `getFriendContext` to retrieve prompt-ready context for one message without
-injecting the complete history or any style-card corpus:
+Load live context from private S3 or a local directory:
 
 ```ts
-import { getFriendContext } from "@shepherdjerred/glitter-context";
+import {
+  loadGlitterContextFromS3,
+  resolveGlitterContextS3ConfigFromEnv,
+} from "@shepherdjerred/glitter-context";
 
-const context = getFriendContext({
-  message: "What happened with Gex and NekoRyan in Vancouver?",
+const bundle = await loadGlitterContextFromS3(
+  resolveGlitterContextS3ConfigFromEnv(),
+);
+
+const context = bundle.getFriendContext({
+  message: "What happened with Alice and Bob on Summit Trail?",
   mentionedDiscordUserIds: [],
   characterBudget: 8000,
   maxLoreSections: 6,
@@ -29,6 +33,21 @@ const context = getFriendContext({
 
 console.log(context.contextText);
 ```
+
+- `@shepherdjerred/glitter-context` — `parseGlitterContextBundle`,
+  `parseGlitterGraphBundle`, `loadGlitterContextFromDir`,
+  `loadGlitterContextFromS3`, `loadGlitterGraphFromS3`,
+  `publishGlitterContextToS3`, `createFriendContextResolver`, and
+  `styleCardToPromptContext`.
+- `@shepherdjerred/glitter-context/schema` — strict Zod schemas and types.
+- `@shepherdjerred/glitter-context/fixtures` — explicit synthetic test fixture
+  loader (`loadSyntheticGlitterContext`, `loadSyntheticGlitterGraph`), never
+  used as a silent production fallback.
+
+Python schema validation runs via `uv run --locked --script python/validate_context.py`
+(defaults to `test/fixtures/`, or pass `--dir <path>` to validate any directory).
+
+## Just-in-time friend context
 
 `contextText` is the only prompt-ready projection and never exceeds
 `characterBudget`. The result also exposes typed resolution, relationship, and
@@ -42,13 +61,8 @@ silently clipped.
 ## Weekly refresh
 
 Temporal's paused-by-default `glitter-context-refresh-weekly` schedule reads
-only a complete, checksum-verified snapshot mirrored in SeaweedFS and R2. It
-refreshes a card after 20 new messages or 90 days, validates GPT-5.6 Sol structured
-output, and opens one human-reviewed pull request. Raw samples must be
-attachment-free, mention-free, URL-free, short, and copied verbatim from the
-verified projection.
-
-Relationship proposals require explicit corpus evidence IDs. Superseded
-same-kind events become `historical`; they are never deleted. The workflow can
-change only `data/generation-state.json`, `data/relationships.json`,
-`data/style-cards/*_style.json`, and the generated bundled-data source.
+the current context corpus from `s3://glitter-discord-corpus/context/current/`
+and the verified Discord corpus snapshot from SeaweedFS. It refreshes eligible
+cards, validates structured output, and publishes validated updates back to
+private S3 (`context/snapshots/<version>/` + `context/current/` + `manifest.json`)
+without committing private dossiers to public Git.

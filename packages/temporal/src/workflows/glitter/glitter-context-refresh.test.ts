@@ -25,8 +25,8 @@ describe("runGlitterContextRefresh", () => {
       snapshotId: "00000000-0000-4000-8000-000000000001",
       snapshotSha256: "a".repeat(64),
       proposalSha256: "b".repeat(64),
-      eligiblePeople: ["virmel"],
-      refreshedPeople: ["virmel"],
+      eligiblePeople: ["alice"],
+      refreshedPeople: ["alice"],
       skippedPeople: [],
       relationshipProposalCount: 0,
       generation: {
@@ -40,12 +40,9 @@ describe("runGlitterContextRefresh", () => {
         cachedInputTokens: 100,
         artifactKeys: ["artifact-a"],
       },
-      changedFiles: [
-        "packages/glitter-context/data/style-cards/virmel_style.json",
-      ],
-      branchName: undefined,
-      commitHash: undefined,
-      prUrl: undefined,
+      changedFiles: ["style-cards/alice_style.json"],
+      snapshotPrefix: undefined,
+      manifestSha256: undefined,
     };
     const inputs: unknown[] = [];
     const worker = await Worker.create({
