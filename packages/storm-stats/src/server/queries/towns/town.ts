@@ -5,6 +5,7 @@ import type {
 } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
 import { loadSkinHashLookup } from "@shepherdjerred/storm-stats/server/queries/skin-hashes.ts";
 import { parseNumberRecordJson } from "@shepherdjerred/storm-stats/server/schema.ts";
+import { loadTownVisits } from "./visits.ts";
 import {
   loadSettlements,
   type MemberRow,
@@ -93,6 +94,7 @@ export function loadTown(db: Database, name: string): TownResponse {
       })),
       skills: skillTotals(residents),
       neighbours: neighbours(settlements, found),
+      visits: loadTownVisits(db, summary),
     },
   };
 }

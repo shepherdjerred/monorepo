@@ -9,7 +9,7 @@ import type { NextRead } from "./read.ts";
 export const townsReads: readonly NextRead[] = [
   {
     path: TOWNS_API_PATH,
-    read: ({ db }) => ({ status: 200, body: loadTowns(db) }),
+    read: ({ db, now }) => ({ status: 200, body: loadTowns(db, now) }),
   },
   {
     path: TOWN_API_PATH,

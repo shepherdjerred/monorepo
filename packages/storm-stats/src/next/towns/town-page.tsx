@@ -21,6 +21,7 @@ import { worldName } from "./data.ts";
 import { MapLink } from "./map-link.tsx";
 import { townsNav } from "./side-nav.tsx";
 import { Neighbours, People, TownNumbers } from "./town-panels.tsx";
+import { Visits } from "./visits.tsx";
 import "./towns.css";
 
 function About({ town }: { readonly town: TownDetail }): ReactNode {
@@ -75,6 +76,7 @@ export function TownPage() {
             <>
               <TownNumbers town={town} towns={data?.towns ?? []} />
               <People town={town} />
+              <Visits visits={town.visits} />
               <Neighbours town={town} />
             </>
           )
