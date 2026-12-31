@@ -1,3 +1,4 @@
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { Hono, type Context } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
@@ -24,10 +25,7 @@ import {
   handleIngestCheckInPost,
   handleSyntheticTestEvent,
 } from "#server/ingest-checkins.ts";
-import {
-  constantTimeStringEquals,
-  parsePositiveIntId,
-} from "#infrastructure/repository-helpers.ts";
+import { parsePositiveIntId } from "#infrastructure/repository-helpers.ts";
 import type {
   ErrorsRepository,
   ProjectAuth,
@@ -138,8 +136,7 @@ async function findProvenProject(
 ): Promise<ProjectAuth | null> {
   if (publicKey === null) return null;
   const project = await runtime.repo.getProjectAuth(projectId);
-  return project !== null &&
-    constantTimeStringEquals(project.publicKey, publicKey)
+  return project !== null && constantTimeEqual(project.publicKey, publicKey)
     ? project
     : null;
 }

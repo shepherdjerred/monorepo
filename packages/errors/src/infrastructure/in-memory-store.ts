@@ -1,3 +1,4 @@
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
 import {
   computeFingerprints,
@@ -19,7 +20,6 @@ import type {
 } from "#infrastructure/repository-types.ts";
 import {
   buildNewIssueAttributes,
-  constantTimeStringEquals,
   parsePositiveIntId,
   type ResolvedUrlConfig,
   type StoredEventRow,
@@ -272,7 +272,7 @@ export function ingestInMemoryEvent(
   const project = store.projects.get(input.projectId);
   if (
     project === undefined ||
-    !constantTimeStringEquals(project.publicKey, input.publicKey)
+    !constantTimeEqual(project.publicKey, input.publicKey)
   ) {
     return { status: "unauthorized" };
   }

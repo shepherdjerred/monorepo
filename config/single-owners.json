@@ -129,86 +129,8 @@
     },
     {
       "rule": "constant-time-compare",
-      "path": "packages/agents/src/server/priority-routes.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/alert-dashboard/src/server/bearer.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/analytics/src/domain/write-token.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/analytics/src/server/admin-app.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/browser/src/server/app.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/delivery/src/infrastructure/auth.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
       "path": "packages/discord-plays-core/src/auth/discord-oauth.ts",
       "count": 2,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/errors/src/infrastructure/repository-helpers.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/feeds/src/server/auth.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/feeds/src/server/greader-ids.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/feeds/src/server/greader.ts",
-      "count": 2,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/flags/src/auth.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/incidents/src/server/bearer.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/mail/src/server/auth.ts",
-      "count": 1,
       "reason": "Starting list: predates the check. Move it to one shared comparer."
     },
     {
@@ -221,12 +143,6 @@
       "rule": "constant-time-compare",
       "path": "packages/media/src/server/plex-events/routes.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/merge/src/hub-server.ts",
-      "count": 3,
       "reason": "Starting list: predates the check. Move it to one shared comparer."
     },
     {
@@ -245,42 +161,6 @@
       "rule": "constant-time-compare",
       "path": "packages/scout-for-lol/packages/backend/src/scout-client/secrets.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/storm-account/src/server/auth.ts",
-      "count": 2,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/storm-brain/src/app.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/storm-stats/src/server/config.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/streambot/src/sports/schedule-server.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/streambot/src/web/server/artwork.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/streambot/src/web/server/auth.ts",
-      "count": 2,
       "reason": "Starting list: predates the check. Move it to one shared comparer."
     },
     {
@@ -304,12 +184,6 @@
     {
       "rule": "constant-time-compare",
       "path": "packages/temporal/src/event-bridge/xcode-cloud-webhook.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to one shared comparer."
-    },
-    {
-      "rule": "constant-time-compare",
-      "path": "packages/test-engine/src/ingest.ts",
       "count": 1,
       "reason": "Starting list: predates the check. Move it to one shared comparer."
     },

@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import type { ScopeName } from "#contract/schemas.ts";
@@ -8,13 +8,6 @@ import type { ScopeResolver } from "./rest-shim-helpers.ts";
 import { browserRouter } from "./trpc.ts";
 
 export type TokenScopeMap = ReadonlyMap<string, ScopeName>;
-
-function constantTimeEquals(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
-}
 
 export function createBearerScopeResolver(
   tokens: TokenScopeMap,
@@ -27,7 +20,7 @@ export function createBearerScopeResolver(
     const candidate = header.slice("Bearer ".length).trim();
     if (candidate.length === 0) return null;
     for (const [expected, scope] of tokens) {
-      if (constantTimeEquals(candidate, expected)) {
+      if (constantTimeEqual(candidate, expected)) {
         return scope;
       }
     }

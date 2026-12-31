@@ -58,7 +58,7 @@ export const RULES: readonly SingleOwnerRule[] = [
     id: "constant-time-compare",
     description:
       "Secrets are compared in one place, so the comparison is reviewed once.",
-    fix: "Use machineToken from @shepherdjerred/console-server",
+    fix: "Use constantTimeEqual or machineToken from @shepherdjerred/console-server",
     inScope: () => true,
     ownedBy: ["packages/console-server/src/"],
     hint: /timingSafeEqual|\s\^\s/u,

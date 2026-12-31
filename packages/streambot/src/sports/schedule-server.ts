@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type { LolPlaybackSchedules } from "./playback-schedules.ts";
 import type { SportsService } from "./sports-service.ts";
 
@@ -40,12 +40,8 @@ export function scheduleHandler(
   sports: Pick<SportsService, "refreshAll">,
 ) {
   return async (request: Request) => {
-    const expected = Buffer.from(`Bearer ${token}`);
-    const provided = Buffer.from(request.headers.get("authorization") ?? "");
-    if (
-      expected.length !== provided.length ||
-      !timingSafeEqual(expected, provided)
-    )
+    const provided = request.headers.get("authorization") ?? "";
+    if (!constantTimeEqual(`Bearer ${token}`, provided))
       return new Response("Unauthorized", { status: 401 });
     const path = new URL(request.url).pathname;
     if (

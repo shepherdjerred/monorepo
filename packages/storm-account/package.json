@@ -20,6 +20,7 @@
     "@sentry/bun": "^11.18.0",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/storm-theme": "workspace:*",

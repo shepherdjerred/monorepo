@@ -1,7 +1,8 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { BlockList, isIP } from "node:net";
 import {
   IdentityRejectedError,
+  constantTimeEqual,
   type ConsoleIdentity,
   type IdentityScheme,
 } from "@shepherdjerred/console-server";
@@ -30,7 +31,6 @@ export type AuthFailure = {
 };
 
 const NON_NEGATIVE_INTEGER = /^(?:0|[1-9]\d*)$/u;
-const digest = (value: string) => createHash("sha256").update(value).digest();
 const cachedBlockLists = new WeakMap<readonly string[], BlockList>();
 
 function canonicalPeer(address: string): string {
@@ -144,7 +144,7 @@ async function identify(
     const expected = config.machineToken ?? randomBytes(32).toString("hex");
     return presented === undefined ||
       config.machineToken === undefined ||
-      !timingSafeEqual(digest(presented), digest(expected))
+      !constantTimeEqual(presented, expected)
       ? { status: 401, error: "invalid machine credential" }
       : { kind: "machine" };
   }

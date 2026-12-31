@@ -1,5 +1,6 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { BlockList } from "node:net";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import {
   createFeedsTrustedProxyAddresses,
   createProjectedFeedsKubernetesReader,
@@ -37,10 +38,6 @@ export type AuthFailure = {
 const DECIMAL_PREFIX_PATTERN = /^(?:0|[1-9]\d*)$/u;
 const IDEMPOTENT_HTTP_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const staticBlockListCache = new WeakMap<readonly string[], BlockList>();
-
-function sha256Bytes(input: string): Buffer {
-  return createHash("sha256").update(input).digest();
-}
 
 function normalizeOriginOrThrow(rawOrigin: string): string {
   try {
@@ -167,7 +164,7 @@ export function authenticateMachine(
   const matches =
     presentedToken !== undefined &&
     hasConfiguredToken &&
-    timingSafeEqual(sha256Bytes(presentedToken), sha256Bytes(comparisonTarget));
+    constantTimeEqual(presentedToken, comparisonTarget);
   return matches
     ? { kind: "machine" }
     : { status: 401, error: "invalid machine credential" };

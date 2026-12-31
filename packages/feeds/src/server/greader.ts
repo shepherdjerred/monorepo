@@ -1,4 +1,5 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { Hono, type Context } from "hono";
 import {
   buildOpmlXml,
@@ -17,7 +18,6 @@ import {
   parseStreamTarget,
   POSITIVE_INT_PATTERN,
   resolveFeedFromStream,
-  sha256Buffer,
   STATE_KEPT_UNREAD_PATTERN,
   STATE_READ_PATTERN,
   STATE_STARRED_PATTERN,
@@ -275,13 +275,13 @@ function buildInnerReaderApp(
 
   app.post("/accounts/ClientLogin", async (c) => {
     const params = await readParams(c);
-    const userOk = timingSafeEqual(
-      sha256Buffer(params.get("Email") ?? ""),
-      sha256Buffer(deps.readerUser),
+    const userOk = constantTimeEqual(
+      params.get("Email") ?? "",
+      deps.readerUser,
     );
-    const passOk = timingSafeEqual(
-      sha256Buffer(params.get("Passwd") ?? ""),
-      sha256Buffer(deps.readerPassword),
+    const passOk = constantTimeEqual(
+      params.get("Passwd") ?? "",
+      deps.readerPassword,
     );
     if (
       !userOk ||

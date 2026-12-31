@@ -1,3 +1,4 @@
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { z } from "zod";
 import {
   computeFingerprints,
@@ -8,10 +9,7 @@ import { evaluateIssueIngestion } from "#domain/lifecycle.ts";
 import { symbolicateEvent } from "#domain/source-map.ts";
 import { renderStacktraceMarkdown } from "#domain/stacktrace-markdown.ts";
 import type { Prisma, PrismaClient } from "#generated/prisma/client.ts";
-import {
-  buildNewIssueAttributes,
-  constantTimeStringEquals,
-} from "#infrastructure/repository-helpers.ts";
+import { buildNewIssueAttributes } from "#infrastructure/repository-helpers.ts";
 import type {
   IngestEventInput,
   IngestEventResult,
@@ -142,7 +140,7 @@ export async function executePrismaIngestEvent(
   });
   if (
     project === null ||
-    !constantTimeStringEquals(project.publicKey, input.publicKey)
+    !constantTimeEqual(project.publicKey, input.publicKey)
   ) {
     return { status: "unauthorized" };
   }

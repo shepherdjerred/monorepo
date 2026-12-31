@@ -1,7 +1,8 @@
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import {
   consoleErrorReportingFromEnv,
+  constantTimeEqual,
   createConsoleServer,
   LOOPBACK_PROXIES,
   tailscaleIdentity,
@@ -62,9 +63,7 @@ function verifyBearerToken(
     return { ok: false, response: c.json({ error: "unauthorized" }, 401) };
   }
   const provided = authHeader.slice("Bearer ".length).trim();
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expectedToken);
-  return a.byteLength === b.byteLength && timingSafeEqual(a, b)
+  return constantTimeEqual(provided, expectedToken)
     ? { ok: true }
     : { ok: false, response: c.json({ error: "unauthorized" }, 401) };
 }

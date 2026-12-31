@@ -1,12 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { describe, expect, test } from "vitest";
-import {
-  authenticateBearerClient,
-  isSenderDomainAllowed,
-  verifySecretConstantTime,
-} from "./auth.ts";
+import { authenticateBearerClient, isSenderDomainAllowed } from "./auth.ts";
 import { loadMailConfig } from "./config.ts";
 import { parseInboundMime, synthesizeMimeMessage } from "./mime.ts";
 import { MailStore } from "./store.ts";
@@ -56,9 +53,9 @@ describe("MIME synthesis and auth/domain helpers", () => {
     expect(parsedBack.htmlBody?.trim()).toBe("<p>HTML hello</p>");
     expect(parsedBack.rfcMessageId).toBe("<custom-123@sjer.red>");
 
-    expect(verifySecretConstantTime("secret-abc", "secret-abc")).toBe(true);
-    expect(verifySecretConstantTime("secret-abc", "secret-xyz")).toBe(false);
-    expect(verifySecretConstantTime("short", "much-longer-secret")).toBe(false);
+    expect(constantTimeEqual("secret-abc", "secret-abc")).toBe(true);
+    expect(constantTimeEqual("secret-abc", "secret-xyz")).toBe(false);
+    expect(constantTimeEqual("short", "much-longer-secret")).toBe(false);
 
     expect(
       isSenderDomainAllowed("Hub Alerts <alerts@SJER.RED>", {

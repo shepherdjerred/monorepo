@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { z } from "zod";
 import {
   MailboxAddressSchema,
@@ -24,21 +24,6 @@ export type AuthenticatedMailClient = {
   readonly config: MailClientConfig;
 };
 
-/**
- * Constant-time secret equality check over SHA-256 digests so neither timing
- * nor stored secret length leaks.
- */
-export function verifySecretConstantTime(
-  candidate: string,
-  expected: string,
-): boolean {
-  const candidateDigest = createHash("sha256")
-    .update(candidate, "utf8")
-    .digest();
-  const expectedDigest = createHash("sha256").update(expected, "utf8").digest();
-  return timingSafeEqual(candidateDigest, expectedDigest);
-}
-
 export function authenticateBearerClient(
   authorizationHeader: string | undefined,
   clients: MailClientsMap,
@@ -55,7 +40,7 @@ export function authenticateBearerClient(
   let matched: AuthenticatedMailClient | null = null;
   for (const [clientId, config] of Object.entries(clients)) {
     if (config.token !== undefined) {
-      const ok = verifySecretConstantTime(candidateToken, config.token);
+      const ok = constantTimeEqual(candidateToken, config.token);
       if (ok && matched === null) {
         matched = { clientId, config };
       }
@@ -79,8 +64,8 @@ export function authenticateSmtpClient(
       config.smtpUsername !== undefined &&
       config.smtpPassword !== undefined
     ) {
-      const userOk = verifySecretConstantTime(username, config.smtpUsername);
-      const passOk = verifySecretConstantTime(password, config.smtpPassword);
+      const userOk = constantTimeEqual(username, config.smtpUsername);
+      const passOk = constantTimeEqual(password, config.smtpPassword);
       if (userOk && passOk && matched === null) {
         matched = { clientId, config };
       }

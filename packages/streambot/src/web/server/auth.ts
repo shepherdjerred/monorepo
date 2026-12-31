@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { z } from "zod";
 import { webPage } from "./assets.ts";
 import { WebError } from "./errors.ts";
@@ -109,10 +110,7 @@ export class WebAuth {
       expires === null ||
       expires <= Date.now() ||
       this.usedStates.has(digest(state)) ||
-      !timingSafeEqual(
-        Buffer.from(digest(state), "hex"),
-        Buffer.from(digest(saved), "hex"),
-      )
+      !constantTimeEqual(state, saved)
     ) {
       throw new WebError(400, "oauth_state", "Sign-in expired. Start again.");
     }
@@ -220,12 +218,7 @@ export class WebAuth {
     )
       return null;
     const expected = this.signState(expiry + "." + random);
-    return timingSafeEqual(
-      Buffer.from(signature, "hex"),
-      Buffer.from(expected, "hex"),
-    )
-      ? Number(expiry)
-      : null;
+    return constantTimeEqual(signature, expected) ? Number(expiry) : null;
   }
   private cookie(
     name: string,

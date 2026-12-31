@@ -1,7 +1,7 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { defineConfig } from "@shepherdjerred/config";
 import type { ConfigSource } from "@shepherdjerred/config/source.ts";
 import { createEnvSource } from "@shepherdjerred/config/sources/env.ts";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import { FeatureFlagModeSchema } from "@shepherdjerred/feature-flags/config/schema.ts";
 import {
@@ -318,9 +318,5 @@ export function verifyBearerToken(
   if (provided === undefined) {
     return false;
   }
-  const providedDigest = createHash("sha256").update(provided, "utf8").digest();
-  const expectedDigest = createHash("sha256")
-    .update(expectedToken, "utf8")
-    .digest();
-  return timingSafeEqual(providedDigest, expectedDigest);
+  return constantTimeEqual(provided, expectedToken);
 }

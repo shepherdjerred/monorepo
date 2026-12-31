@@ -1,5 +1,7 @@
-import { createHash, timingSafeEqual } from "node:crypto";
-import type { ConsoleEnv } from "@shepherdjerred/console-server";
+import {
+  constantTimeEqual,
+  type ConsoleEnv,
+} from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
 import type { z } from "zod";
 import {
@@ -46,21 +48,17 @@ function api(body: object, status = 200): Response {
   );
 }
 
-function digest(token: string): Buffer {
-  return createHash("sha256").update(token).digest();
-}
-
 function buildScopeResolver(tokens: BearerTokensConfig) {
   const entries: readonly {
     readonly scope: PriorityScope;
-    readonly hash: Buffer;
+    readonly token: string;
   }[] = PRIORITY_SCOPES.flatMap((scope) => {
     const token = tokens[scope];
     if (token === undefined) return [];
     if (!/^\S{1,512}$/u.test(token)) {
       throw new Error(`Invalid bearer token configured for ${scope}`);
     }
-    return [{ scope, hash: digest(token) }];
+    return [{ scope, token }];
   });
 
   return (request: Request): PriorityScope | undefined => {
@@ -68,9 +66,8 @@ function buildScopeResolver(tokens: BearerTokensConfig) {
       request.headers.get("Authorization") ?? "",
     )?.[1];
     if (token === undefined) return undefined;
-    const candidate = digest(token);
     for (const entry of entries) {
-      if (timingSafeEqual(candidate, entry.hash)) return entry.scope;
+      if (constantTimeEqual(token, entry.token)) return entry.scope;
     }
     return undefined;
   };
