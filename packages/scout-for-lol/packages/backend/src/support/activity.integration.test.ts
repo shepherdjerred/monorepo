@@ -129,6 +129,22 @@ test.each([true, false])(
   },
 );
 
+test("hosted recovery leaves legacy Support jobs owned by the retired writer", async () => {
+  configureActivityWorker(false);
+  const id = crypto.randomUUID();
+  await db.supportJob.create({ data: { id, kind: "ACKNOWLEDGEMENT" } });
+  try {
+    const requests = serveSupportFixture(new Map());
+    await runSupportActivity();
+    expect(requests).toEqual([]);
+    expect(await db.supportJob.findUnique({ where: { id } })).toMatchObject({
+      status: "QUEUED",
+    });
+  } finally {
+    await db.supportJob.delete({ where: { id } });
+  }
+});
+
 test("the activity drains all central queues when intake is paused and the legacy fence stays frozen", async () => {
   configureActivityWorker(false);
   const approvalId = crypto.randomUUID();

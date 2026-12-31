@@ -18,10 +18,17 @@ import {
   lockSupportSender,
   scoutLegacySupportFrozen,
 } from "#src/support/sender-throttle.ts";
+import { resolveEnvironment } from "#src/configuration.ts";
 
 const ConversationIdSchema = z.object({ id: z.uuid() });
+async function legacyInboxAvailable(): Promise<boolean> {
+  return (
+    resolveEnvironment() === "dev" && !(await scoutLegacySupportFrozen(prisma))
+  );
+}
+
 const requireLegacyInbox = middleware(async ({ next }) => {
-  if (await scoutLegacySupportFrozen(prisma))
+  if (!(await legacyInboxAvailable()))
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "The Scout inbox is frozen. Open the first-party Support inbox.",
@@ -50,7 +57,7 @@ export const inboxRouter = router({
       }),
   ),
   availability: operatorProcedure.query(async () => {
-    if (await scoutLegacySupportFrozen(prisma))
+    if (!(await legacyInboxAvailable()))
       return { available: false, unreadCount: 0 };
     return {
       available: true,

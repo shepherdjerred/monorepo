@@ -6,7 +6,7 @@ import { sendDM } from "#src/discord/utils/dm.ts";
 import { getFeedbackUrl } from "#src/discord/utils/feedback.ts";
 import {
   queueCentralDmRejection,
-  scoutSupportIntakeMode,
+  requireScoutSupportIntake,
   submitScoutSupportMessage,
 } from "#src/support/intake.ts";
 import { DiscordScreenshotSchema } from "#src/support/screenshots.ts";
@@ -37,7 +37,7 @@ export async function handleSupportDirectMessage(
   if (message.content.trim().length === 0 && message.attachments.size === 0)
     return;
   const userId = DiscordAccountIdSchema.parse(message.author.id);
-  const mode = await scoutSupportIntakeMode();
+  const mode = await requireScoutSupportIntake();
   if (mode === "central") {
     await handleCentralDirectMessage(message, userId, db);
     return;

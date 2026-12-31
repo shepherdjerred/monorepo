@@ -19,6 +19,7 @@ import { scoutLegacySupportFrozen } from "#src/support/sender-throttle.ts";
 import { DiscordScreenshotSchema } from "#src/support/screenshots.ts";
 
 type IntakeMode = "legacy" | "central";
+type IntakeState = IntakeMode | "paused";
 
 const TokenSchema = z.string().min(32);
 const DiscordAttachmentIdSchema = z.string().regex(/^\d{17,20}$/u);
@@ -36,18 +37,34 @@ const refusalMessage = {
   TOO_MANY_REQUESTS: "Please wait a minute before sending more messages.",
 } as const;
 
-export async function scoutSupportIntakeMode(): Promise<IntakeMode> {
-  return (await isPolicyEnabled("scout_support_central_intake_enabled"))
-    ? "central"
-    : "legacy";
+export async function scoutSupportIntakeMode(): Promise<IntakeState> {
+  if (await isPolicyEnabled("scout_support_central_intake_enabled"))
+    return "central";
+  return resolveEnvironment() === "dev" ? "legacy" : "paused";
+}
+
+function intakePaused() {
+  return new TRPCError({
+    code: "SERVICE_UNAVAILABLE",
+    message: "Scout Support intake is paused. Please try again later.",
+  });
+}
+
+export async function requireScoutSupportIntake(): Promise<IntakeMode> {
+  const mode = await scoutSupportIntakeMode();
+  if (mode === "paused") throw intakePaused();
+  return mode;
 }
 
 export async function scoutSupportHistoryMode(
   db: Db = prisma,
 ): Promise<IntakeMode> {
-  if ((await scoutSupportIntakeMode()) === "central") return "central";
+  const mode = await scoutSupportIntakeMode();
   // A paused central writer must not expose a legacy copy after requester erasure.
-  return (await scoutLegacySupportFrozen(db)) ? "central" : "legacy";
+  if (mode === "central" || (await scoutLegacySupportFrozen(db)))
+    return "central";
+  if (mode === "legacy") return "legacy";
+  throw notReady();
 }
 
 function notReady() {
@@ -185,8 +202,9 @@ export async function submitScoutSupportMessage(
   input: SupportIntake,
   options: { mode?: IntakeMode; db?: ExtendedPrismaClient } = {},
 ) {
-  const mode = options.mode ?? (await scoutSupportIntakeMode());
+  const mode = options.mode ?? (await requireScoutSupportIntake());
   const db = options.db ?? prisma;
   if (mode === "central") return await ingestCentral(input, db);
+  if (resolveEnvironment() !== "dev") throw intakePaused();
   return { mode, ...(await acceptSupportMessage(input, db)) };
 }
