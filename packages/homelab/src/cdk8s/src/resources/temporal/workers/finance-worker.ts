@@ -13,14 +13,14 @@ import { temporalAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/
 import { temporalMetricsAddressEnv } from "@shepherdjerred/homelab/cdk8s/src/resources/temporal/telemetry.ts";
 import { createTemporalDomainWorker } from "./domain-worker.ts";
 
-export type CreateTemporalMonarchWorkerProps = {
+export type CreateTemporalFinanceWorkerProps = {
   serverServiceName: string;
   temporalSecret: ISecret;
 };
 
-export function createTemporalMonarchWorker(
+export function createTemporalFinanceWorker(
   chart: Chart,
-  props: CreateTemporalMonarchWorkerProps,
+  props: CreateTemporalFinanceWorkerProps,
 ) {
   const monarchSessionItem = onePasswordSecret(
     chart,
@@ -67,8 +67,8 @@ export function createTemporalMonarchWorker(
   );
 
   const deployment = createTemporalDomainWorker(chart, {
-    name: "temporal-monarch-worker",
-    component: "monarch-worker",
+    name: "temporal-finance-worker",
+    component: "finance-worker",
     featureFlagsEnabled: false,
     automountServiceAccountToken: false,
     cpuRequest: Cpu.millis(50),
@@ -79,10 +79,10 @@ export function createTemporalMonarchWorker(
       ...temporalAddressEnv(props.serverServiceName),
       TEMPORAL_NAMESPACE: EnvValue.fromValue("prod"),
       ...temporalMetricsAddressEnv(),
-      TEMPORAL_WORKER_ROLE: EnvValue.fromValue("monarch"),
+      TEMPORAL_WORKER_ROLE: EnvValue.fromValue("finance"),
       FEATURE_FLAGS_MODE: EnvValue.fromValue("disabled"),
       ENVIRONMENT: EnvValue.fromValue("production"),
-      ...telemetryEnv({ serviceName: "temporal-monarch-worker" }),
+      ...telemetryEnv({ serviceName: "temporal-finance-worker" }),
       S3_ENDPOINT: EnvValue.fromValue(seaweedfsS3.endpoint),
       S3_REGION: EnvValue.fromValue("us-east-1"),
       AWS_REGION: EnvValue.fromValue("us-east-1"),
@@ -125,13 +125,13 @@ export function createTemporalMonarchWorker(
     "true",
   );
 
-  // The monarch worker also serves the finance task queue, calling Finance
+  // The finance worker serves the finance and monarch task queues, calling Finance
   // internal sync/enrichment endpoints and Mailbox's read-only event stream.
   // Matching ingress rules live in `resources/finance` and `resources/mailbox`.
-  new KubeNetworkPolicy(chart, "temporal-monarch-finance-netpol", {
-    metadata: { name: "temporal-monarch-finance-netpol" },
+  new KubeNetworkPolicy(chart, "temporal-finance-services-netpol", {
+    metadata: { name: "temporal-finance-services-netpol" },
     spec: {
-      podSelector: { matchLabels: { component: "monarch-worker" } },
+      podSelector: { matchLabels: { component: "finance-worker" } },
       policyTypes: ["Egress"],
       egress: [
         {

@@ -146,8 +146,16 @@ export const TEMPORAL_DOMAIN_QUEUES: readonly TemporalDomainQueueDefinition[] =
     {
       queue: "monarch",
       metricsNamespace: "temporal",
-      deploymentPattern: "temporal-temporal-monarch-worker",
-      servicePattern: ".*temporal-monarch-worker.*metrics.*",
+      deploymentPattern: "temporal-temporal-finance-worker",
+      servicePattern: ".*temporal-finance-worker.*metrics.*",
+      activityPoller: true,
+      servedNamespaces: ["prod"],
+    },
+    {
+      queue: "finance",
+      metricsNamespace: "temporal",
+      deploymentPattern: "temporal-temporal-finance-worker",
+      servicePattern: ".*temporal-finance-worker.*metrics.*",
       activityPoller: true,
       servedNamespaces: ["prod"],
     },

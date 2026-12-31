@@ -171,7 +171,7 @@ export function buildMonarchExportFailureReport(
           "Run `bun run --cwd packages/monarch login:sync` on a workstation to capture a fresh browser session and update the `temporal-monarch-session` 1Password item (the worker auto-restarts).",
         ]
       : [
-          "Inspect temporal-monarch-worker logs, Monarch API reachability, and SeaweedFS monarch-exports bucket access.",
+          "Inspect temporal-finance-worker logs, Monarch API reachability, and SeaweedFS monarch-exports bucket access.",
         ],
     provenance: {
       source: "monarch-export-daily workflow",

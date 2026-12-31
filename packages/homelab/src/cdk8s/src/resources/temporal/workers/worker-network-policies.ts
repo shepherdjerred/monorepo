@@ -133,7 +133,7 @@ const SEAWEEDFS_CONSUMER_COMPONENTS = [
   "discord-archive-worker",
   "glitter-context-worker",
   "infra-worker",
-  "monarch-worker",
+  "finance-worker",
 ] as const;
 
 const LLM_GATEWAY_CONSUMER_COMPONENTS = [
@@ -156,7 +156,7 @@ const BASE_WORKER_COMPONENTS = [
   "discord-archive-worker",
   "glitter-context-worker",
   "billing-worker",
-  "monarch-worker",
+  "finance-worker",
 ] as const;
 
 function createSharedComponentEgressPolicies(chart: Chart): void {

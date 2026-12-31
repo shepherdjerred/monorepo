@@ -325,7 +325,8 @@ function roleOwnsDefinition(
       definition.role === "glitter-context"
     );
   }
-  if (role === "monarch") {
+  // `monarch` is the finance role's previous name, kept until its pod is gone.
+  if (role === "finance" || role === "monarch") {
     return definition.role === "monarch" || definition.role === "finance";
   }
   return role === definition.role;

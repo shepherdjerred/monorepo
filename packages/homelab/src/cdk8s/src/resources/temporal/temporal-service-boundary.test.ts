@@ -242,7 +242,7 @@ describe("Temporal internal service boundary", () => {
       "discord-archive-worker",
       "glitter-context-worker",
       "infra-worker",
-      "monarch-worker",
+      "finance-worker",
     ];
     // The infra worker mounts its service-account token, so it is read
     // directly rather than through the token-less worker helper.
