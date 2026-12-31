@@ -1,7 +1,4 @@
-import {
-  RegionSchema,
-  toReadableRegion,
-} from "@scout-for-lol/data/model/riot/league-account.ts";
+import { LIVE_REGIONS } from "#src/lib/live-regions.ts";
 import { Chip } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { Fold } from "@scout-for-lol/design-system/components/surfaces/fold";
 import { Panel } from "@scout-for-lol/design-system/components/surfaces/panel";
@@ -70,12 +67,7 @@ function Questions() {
           </p>
         </Fold>
         <Fold summary="Which regions work?">
-          <p>
-            {RegionSchema.options
-              .map((region) => toReadableRegion(region))
-              .join(", ")}
-            .
-          </p>
+          <p>{LIVE_REGIONS.map((region) => region.label).join(", ")}.</p>
         </Fold>
         <Fold summary="Who can change Scout in my server?">
           <p>
