@@ -1,18 +1,9 @@
 import type { ReactNode } from "react";
-import {
-  iconFile,
-  iconNames,
-  itemPictureFile,
-  itemPictureNames,
-} from "@shepherdjerred/storm-theme/art";
+import { iconFile, iconNames } from "@shepherdjerred/storm-theme/art";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
 import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 
 // Names that come from the server may have no drawing; the row then has none.
-
-/** An item's picture, if the theme draws it. */
-export function itemArt(name: string): string | undefined {
-  return itemPictureNames.includes(name) ? itemPictureFile(name) : undefined;
-}
 
 /** A skill's or track's drawing, if there is one. */
 export function iconArt(name: string): string | undefined {

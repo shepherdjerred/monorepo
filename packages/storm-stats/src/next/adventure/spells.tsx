@@ -12,7 +12,8 @@ import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
 import { iconFile } from "@shepherdjerred/storm-theme/art";
-import { art, itemArt } from "./pictures.tsx";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
+import { art } from "./pictures.tsx";
 
 /** The item the spell is held as, or a book for one the theme doesn't draw. */
 function spellArt(id: string): string | undefined {

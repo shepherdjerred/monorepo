@@ -8,8 +8,13 @@ import type {
   AdventurePlayer,
   First,
 } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
-import { byCount, people } from "./people.ts";
-import { TOP_TIER, shardAttempts } from "./shards.ts";
+import {
+  firstColosseumClear,
+  firstForges,
+} from "@shepherdjerred/storm-stats/server/queries/overview/events-log.ts";
+import { playerLookup } from "@shepherdjerred/storm-stats/server/queries/overview/people.ts";
+import { people } from "./people.ts";
+import { TOP_TIER } from "./shards.ts";
 
 /** The last level a skill has a mark for. */
 const MASTERY_LEVEL = 1000;
@@ -32,47 +37,35 @@ function held<Claim extends object>(
     : { ...extra, player, day: toPacificDay(row.at) };
 }
 
-function shardFirsts(db: Database, who: People): First[] {
-  const forged = shardAttempts(db).filter(
-    ({ outcome }) => outcome === "upgraded",
-  );
+function shardFirsts(db: Database): First[] {
+  const firsts = firstForges(db);
+  const playerOf = playerLookup(db);
   return Array.from({ length: TOP_TIER }, (_, index) => index + 1).flatMap(
     (tier): First[] => {
-      const first = forged.find((forge) => forge.tier === tier);
+      const first = firsts.get(tier);
       if (first === undefined) {
-        return forged.some((forge) => forge.tier > tier)
+        return [...firsts.keys()].some((forged) => forged > tier)
           ? []
           : [{ kind: "shard", tier, claim: null }];
       }
-      const claim = held(who, first, { item: first.item.toLowerCase() });
-      return claim === null ? [] : [{ kind: "shard", tier, claim }];
+      const player = playerOf(first.uuid);
+      if (player === null) return [];
+      const item = first.material.toLowerCase();
+      const day = toPacificDay(first.at);
+      return [{ kind: "shard", tier, claim: { item, player, day } }];
     },
   );
 }
 
-function colosseumFirst(db: Database, who: People): First[] {
-  // Survival runs share `arena_id` and are not clears.
-  const run = db
-    .query<{ id: string; at: string }, []>(
-      `SELECT run_id AS id, ended_at AS at FROM arena_runs
-       WHERE mode = 'classic' AND arena_id = 'colosseum' AND victory = 1
-         AND ${sinceStatsStart("ended_at")}
-       ORDER BY ended_at, run_id LIMIT 1`,
-    )
-    .get();
-  if (run === null) return [{ kind: "colosseum", claim: null }];
-  const team = countedPlayers(
-    db
-      .query<{ uuid: string; name: string; kills: number }, [string]>(
-        `SELECT player_uuid AS uuid, player_name AS name, kills
-         FROM arena_run_players WHERE run_id = ?`,
-      )
-      .all(run.id),
-  ).toSorted(byCount((member) => member.kills));
-  const [lead] = team;
-  if (lead === undefined) return [];
-  const claim = held(who, { ...lead, at: run.at }, { others: team.length - 1 });
-  return claim === null ? [] : [{ kind: "colosseum", claim }];
+/** The same clear the Overview lists. */
+function colosseumFirst(db: Database): First[] {
+  const clear = firstColosseumClear(db, playerLookup(db));
+  if (clear === undefined) return [{ kind: "colosseum", claim: null }];
+  if (clear === null) return [];
+  const { at, player, others } = clear;
+  return [
+    { kind: "colosseum", claim: { player, others, day: toPacificDay(at) } },
+  ];
 }
 
 /** The earliest counted advancement whose key matches. */
@@ -173,8 +166,8 @@ function elderFirst(db: Database, who: People): First[] {
 export function queryFirsts(db: Database): First[] {
   const who = people(db);
   const firsts = [
-    ...shardFirsts(db, who),
-    ...colosseumFirst(db, who),
+    ...shardFirsts(db),
+    ...colosseumFirst(db),
     ...skillFirst(db, who),
     ...elderFirst(db, who),
     ...trackFirst(db, who),

@@ -15,7 +15,8 @@ import {
   formatCount,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { iconFile } from "@shepherdjerred/storm-theme/art";
-import { iconArt, itemArt } from "./pictures.tsx";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
+import { iconArt } from "./pictures.tsx";
 import { roman } from "./words.ts";
 
 type Holder = { uuid: string; name: string; skinHash: string | null };

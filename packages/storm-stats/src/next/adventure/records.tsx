@@ -13,7 +13,7 @@ import {
   formatCount,
   formatInt,
 } from "@shepherdjerred/storm-stats/web/format.ts";
-import { itemArt } from "./pictures.tsx";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
 
 const RECORDS: Readonly<
   Record<

@@ -24,7 +24,8 @@ import {
   formatInt,
   formatPercent,
 } from "@shepherdjerred/storm-stats/web/format.ts";
-import { art, itemArt, mobArt } from "./pictures.tsx";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
+import { art, mobArt } from "./pictures.tsx";
 import { formatWhen } from "./words.ts";
 
 const GLANCE_ROWS = 6;

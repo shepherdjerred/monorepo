@@ -13,7 +13,8 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
-import { art, iconArt, itemArt } from "./pictures.tsx";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
+import { art, iconArt } from "./pictures.tsx";
 import { formatWhen } from "./words.ts";
 
 const GLANCE_ROWS = 7;

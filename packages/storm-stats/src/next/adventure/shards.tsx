@@ -22,7 +22,8 @@ import {
   formatInt,
 } from "@shepherdjerred/storm-stats/web/format.ts";
 import { iconFile } from "@shepherdjerred/storm-theme/art";
-import { art, itemArt } from "./pictures.tsx";
+import { itemArt } from "@shepherdjerred/storm-stats/next/ui/item-art.ts";
+import { art } from "./pictures.tsx";
 import { formatDate, roman } from "./words.ts";
 
 function upgradesLabel({ upgrades, unsuccessful }: ShardsResponse): string {
