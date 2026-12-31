@@ -11,6 +11,8 @@ export const MAX_AGENT_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 export const MAX_USER_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 const EXT_MEDIA_TYPES: Record<string, string> = {
+  ".heic": "image/heic",
+  ".heif": "image/heif",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -68,6 +70,8 @@ const SAFE_INLINE_BASE_TYPES = new Set([
 
 const ALLOWED_UPLOAD_BASE_TYPES = new Set([
   ...SAFE_INLINE_BASE_TYPES,
+  "image/heic",
+  "image/heif",
   "text/markdown",
   "text/csv",
   "text/tab-separated-values",

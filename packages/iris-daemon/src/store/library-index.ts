@@ -62,6 +62,7 @@ const RASTER_IMAGE_TYPES = new Set([
   "image/gif",
   "image/avif",
   "image/heic",
+  "image/heif",
 ]);
 
 const RASTER_IMAGE_EXTS = new Set([
@@ -72,6 +73,7 @@ const RASTER_IMAGE_EXTS = new Set([
   ".gif",
   ".avif",
   ".heic",
+  ".heif",
 ]);
 
 const THUMBNAIL_EXTS = new Set([
@@ -82,6 +84,7 @@ const THUMBNAIL_EXTS = new Set([
   ".webp",
   ".gif",
   ".heic",
+  ".heif",
   ".avif",
   ".mp4",
   ".mov",
