@@ -102,13 +102,21 @@ public final class GameCounters {
 
   /** Counts one {@code subkey} in {@code world}. The counter must have been declared. */
   public void add(GameCounter counter, String subkey, World world) {
+    add(counter, subkey, world, 1);
+  }
+
+  /** {@link #add(GameCounter, String, World)} for a measured amount, which must be positive. */
+  public void add(GameCounter counter, String subkey, World world, long amount) {
+    if (amount <= 0) {
+      throw new IllegalArgumentException("amount must be positive: " + amount);
+    }
     var allowed = declared.get(counter);
     if (allowed == null) {
       throw new IllegalStateException("counter " + counter.key() + " was never declared");
     }
     var kept = allowed.contains(subkey) ? subkey : OTHER;
     var hour = time.instant().truncatedTo(ChronoUnit.HOURS);
-    pending.merge(new Cell(counter, kept, world.getName(), hour), 1L, Long::sum);
+    pending.merge(new Cell(counter, kept, world.getName(), hour), amount, Long::sum);
   }
 
   /** Removes and returns everything counted since the last call. */

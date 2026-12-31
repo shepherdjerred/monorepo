@@ -2,6 +2,8 @@ package com.shepherdjerred.thestorm.creative.adapter.paper;
 
 import com.mojang.brigadier.Command;
 import com.shepherdjerred.thestorm.arena.app.ArenaPresence;
+import com.shepherdjerred.thestorm.core.counters.GameCounter;
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.players.Humans;
 import com.shepherdjerred.thestorm.core.snapshot.PlayerStates;
@@ -36,6 +38,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class CreativeSessions {
 
+  private static final String ENTERED = "entered";
   private static final String LABEL = CreativeCopy.label();
   static final String WELCOME = CreativeCopy.sessionEntered();
 
@@ -45,6 +48,7 @@ public final class CreativeSessions {
   private final SavedPlayerData saved;
   private final SealedWorlds sealed;
   private final CreativeMarker marker;
+  private final GameCounters counters;
   private final Set<UUID> opening = new HashSet<>();
   private final Set<UUID> closing = new HashSet<>();
   private final Set<UUID> crossing = new HashSet<>();
@@ -69,6 +73,8 @@ public final class CreativeSessions {
     this.saved = parts.saved();
     this.sealed = context.services().require(SealedWorlds.class);
     this.marker = new CreativeMarker(context.plugin());
+    this.counters = context.services().require(GameCounters.class);
+    counters.declare(GameCounter.CREATIVE_VISITS, List.of(ENTERED));
   }
 
   /** Recovers players who were already online when the module enabled. */
@@ -277,6 +283,9 @@ public final class CreativeSessions {
       return;
     }
     welcome(player);
+    if (GameCounters.countable(player)) {
+      counters.add(GameCounter.CREATIVE_VISITS, ENTERED, world);
+    }
   }
 
   /** Says how to get back out, and hands out the exit item if the player has none. */

@@ -8,6 +8,7 @@ import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.stats.adapter.db.InsightsExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffEvidenceExporter;
 import com.shepherdjerred.thestorm.stats.adapter.db.StaffStandingExporter;
+import com.shepherdjerred.thestorm.stats.adapter.paper.WorldActivityCounts;
 import com.shepherdjerred.thestorm.stats.app.InsightsWire;
 import com.shepherdjerred.thestorm.stats.app.StatsService;
 import com.shepherdjerred.thestorm.stats.app.StatsTransport;
@@ -16,7 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
-/** Owns the optional journal exports and action subscription for one module lifetime. */
+/** Owns the journal exports, gameplay counts and action subscription for one module lifetime. */
 final class StatsExports implements AutoCloseable {
   private final ModuleContext context;
   private final StatsService service;
@@ -25,6 +26,7 @@ final class StatsExports implements AutoCloseable {
   private final Cancellable staffTask;
   private final Runnable unsubscribe;
   private final GameCounterExport counters;
+  private final Runnable worldActivity;
   private volatile boolean stopped;
   private volatile boolean insightsSupported;
 
@@ -45,6 +47,7 @@ final class StatsExports implements AutoCloseable {
     staffTask = scheduleStaffExport();
     unsubscribe = context.analytics().observeInteractions(this::recordFeatureAction);
     counters = new GameCounterExport(context, service, ids);
+    worldActivity = WorldActivityCounts.start(context);
   }
 
   // Confirm receiver support once so transient failures do not disable local queueing.
@@ -145,6 +148,7 @@ final class StatsExports implements AutoCloseable {
     stopped = true;
     unsubscribe.run();
     staffTask.cancel();
+    worldActivity.run();
     counters.close();
   }
 }
