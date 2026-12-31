@@ -8,7 +8,7 @@ import {
   readCalendarMonth,
   shiftCalendarMonth,
   type SeasonalEvent,
-} from "./seasonal-calendar.ts";
+} from "#src/seasonal-calendar.ts";
 
 const winter: SeasonalEvent = {
   id: "winter_vigil",
