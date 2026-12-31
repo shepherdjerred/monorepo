@@ -12,7 +12,7 @@ import { HomeHero } from "#src/components/home/home-hero.tsx";
 import { HomeActivity } from "#src/components/home/home-activity.tsx";
 import { HomeProof } from "#src/components/home/home-proof.tsx";
 import { HomeChampions } from "#src/components/home/home-champions.tsx";
-import { HomeInstall } from "#src/components/home/home-install.tsx";
+import { InstallBand } from "#src/components/public/install-band.tsx";
 import { championMetaSnapshot } from "#src/components/champions/snapshot.ts";
 import { HOME_CHAMPION_SLUGS } from "#src/data/home-example.ts";
 import { getGeneratedScoutShowcaseAssetSrc } from "#src/data/scout-showcase.ts";
@@ -64,7 +64,7 @@ const champions = HOME_CHAMPION_SLUGS.flatMap((slug) =>
         {champions.length > 0 && (
           <HomeChampions champions={champions} total={index.champions.length} />
         )}
-        <HomeInstall />
+        <InstallBand location="home_final_cta" />
       </div>
     </main>
     <Footer />

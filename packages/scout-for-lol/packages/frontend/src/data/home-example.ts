@@ -81,3 +81,12 @@ export const HOME_CHAMPION_SLUGS = [
   "lux",
   "viego",
 ] as const;
+
+/** The choices pictured on the getting-started page. */
+export const EXAMPLE_SERVERS = ["Rift Study Group", "Book Club"] as const;
+export const EXAMPLE_FRIENDS = [
+  "RiverQuartz",
+  "TidalWren",
+  "Oakheart",
+] as const;
+export const EXAMPLE_CHANNELS = ["#match-reports", "#general"] as const;

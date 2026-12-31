@@ -1,0 +1,256 @@
+/* What's new, getting started and support. The frame is in public.css. */
+
+.page-hero__title {
+  max-width: 10.5ch;
+  font: 700 56px/1.08 var(--scout-font-display);
+  text-wrap: balance;
+}
+
+.news-date {
+  display: block;
+  color: var(--scout-color-text-muted);
+  font-size: 15px;
+}
+
+.news-feature__title {
+  margin-top: 6px;
+  font: 700 36px/1.2 var(--scout-font-display);
+  text-wrap: balance;
+}
+
+.news-pair,
+.support-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: inherit;
+  column-gap: 28px;
+}
+
+.news-section {
+  margin-top: 16px;
+}
+
+.news-section h3 {
+  font-weight: 700;
+}
+
+.news-section ul {
+  margin-top: 6px;
+  padding-left: 20px;
+  color: var(--scout-color-text-muted);
+  list-style: disc;
+}
+
+.news-section li + li {
+  margin-top: 4px;
+}
+
+.news-link {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--scout-color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.news-row summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.news-row summary::-webkit-details-marker {
+  display: none;
+}
+
+.news-row__words {
+  flex: 1;
+  min-width: 0;
+}
+
+.news-row__words b {
+  font-family: var(--scout-font-display);
+  font-size: 19px;
+}
+
+.news-row__chevron {
+  flex: none;
+  color: var(--scout-color-text-muted);
+}
+
+.news-row[open] .news-row__chevron {
+  transform: rotate(180deg);
+}
+
+.news-row__body {
+  padding-left: 62px;
+}
+
+.news-more > summary {
+  width: fit-content;
+  margin-top: 20px;
+  list-style: none;
+}
+
+.news-more[open] > summary {
+  display: none;
+}
+
+.start-title {
+  padding-top: 40px;
+}
+
+.start-title .scout-page-title__heading {
+  font-size: 64px;
+}
+
+.start-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.start-number {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--scout-color-primary);
+  color: var(--scout-color-primary-text);
+  font: 700 24px/1 var(--scout-font-display);
+}
+
+.start-choice {
+  cursor: default;
+}
+
+.start-friends {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.start-friend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 16px 4px 4px;
+  border-radius: var(--scout-radius-pill);
+  background: var(--scout-surface-inset);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.start-post {
+  display: flex;
+  gap: 14px;
+}
+
+.start-post__avatar {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--scout-color-primary);
+  color: var(--scout-color-primary-text);
+}
+
+.start-post__message {
+  flex: 1;
+  min-width: 0;
+}
+
+.start-post__who span {
+  margin-left: 8px;
+  color: var(--scout-color-text-muted);
+  font-size: 15px;
+}
+
+.start-post__embed {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+  padding: 16px 18px;
+  border-radius: var(--scout-radius-large);
+  background: var(--scout-surface-inset);
+}
+
+.support-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.support-questions .scout-fold {
+  margin-top: 8px;
+}
+
+.support-questions .scout-fold__body {
+  color: var(--scout-color-text-muted);
+}
+
+.support-questions .scout-fold__body a {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--scout-color-primary);
+  text-decoration: underline;
+}
+
+.support-docs.support-docs--foot {
+  display: none;
+}
+
+/* The art stage goes to one column at 44rem of its own width, which is this
+   viewport less the page padding. */
+@media (max-width: 46rem) {
+  .page-hero.scout-art-stage {
+    min-height: 0;
+  }
+
+  .support-docs.support-docs--head {
+    display: none;
+  }
+
+  .support-docs.support-docs--foot {
+    display: inline-flex;
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .news-pair,
+  .support-ways,
+  .start-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .page-hero__title {
+    font-size: 40px;
+  }
+
+  .news-feature__title {
+    font-size: 28px;
+  }
+
+  .start-title .scout-page-title__heading {
+    font-size: 40px;
+  }
+
+  .news-row__body {
+    padding-left: 0;
+  }
+}
