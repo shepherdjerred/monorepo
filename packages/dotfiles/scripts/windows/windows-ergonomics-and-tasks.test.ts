@@ -162,7 +162,7 @@ test("Windows package manifest and mise config provision native AGENTS.md CLI to
   expect(mise.tools["aqua:ast-grep/ast-grep"]).toBe("0.51.3");
   expect(mise.tools["aqua:temporalio/cli"]).toBe("1.10.1");
   expect(mise.tools["github:AlexanderGrooff/mermaid-ascii"]).toBe("1.6.2");
-  expect(mise.tools["pypi:jc"]).toBe("1.26.2");
+  expect(mise.tools["pypi:jc"]).toBe("1.26.3");
 });
 
 test("HerdrWorktreePool and ToolkitAgentReporter templates avoid conhost and enforce Limited Interactive", async () => {
