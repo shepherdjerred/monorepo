@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { normalizeSentryEventPayload } from "#domain/envelope-normalize.ts";
 import type { NormalizedSentryEvent } from "#domain/envelope-normalize.ts";
@@ -132,15 +132,6 @@ export function resolveUrlConfig(
     ).replace(/\/$/u, ""),
     now: options?.now ?? (() => new Date()),
   };
-}
-
-export function constantTimeStringEquals(left: string, right: string): boolean {
-  const leftBuf = Buffer.from(left, "utf8");
-  const rightBuf = Buffer.from(right, "utf8");
-  return (
-    leftBuf.byteLength === rightBuf.byteLength &&
-    timingSafeEqual(leftBuf, rightBuf)
-  );
 }
 
 export function generatePublicKey(): string {

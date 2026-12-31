@@ -1,4 +1,5 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import type {
@@ -131,10 +132,7 @@ export function verifyWriteToken(options: {
   const expectedHex = createHmac("sha256", secret)
     .update(`${username}:${expStr}`)
     .digest("hex");
-  return timingSafeEqual(
-    Buffer.from(macHex, "hex"),
-    Buffer.from(expectedHex, "hex"),
-  );
+  return constantTimeEqual(macHex, expectedHex);
 }
 
 export function parseItemIds(rawValues: readonly string[]): readonly number[] {
@@ -372,10 +370,6 @@ export async function importOpmlXml(
     }
   }
   return true;
-}
-
-export function sha256Buffer(value: string): Buffer {
-  return createHash("sha256").update(value).digest();
 }
 
 function deriveReaderCredentialKey(user: string, password: string): Buffer {

@@ -8,7 +8,7 @@
     "#contracts/*": "./contracts/*"
   },
   "scripts": {
-    "build": "bun --no-install build src/index.ts --outdir dist --target bun --external hono --external prom-client --external zod --external '@shepherdjerred/config' --external '@shepherdjerred/llm-runtime' --external '@shepherdjerred/llm-models' --external '@shepherdjerred/feature-flags'",
+    "build": "bun --no-install build src/index.ts --outdir dist --target bun --external hono --external prom-client --external zod --external '@shepherdjerred/config' --external '@shepherdjerred/console-server' --external '@shepherdjerred/llm-runtime' --external '@shepherdjerred/llm-models' --external '@shepherdjerred/feature-flags'",
     "docker:build": "docker buildx build --cache-from type=registry,ref=docker.io/shepherdjerred/storm-brain:buildcache ${DOCKER_BUILD_EXTRA_ARGS:-} --load -t storm-brain:dev -f Dockerfile ../..",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "start": "bun src/index.ts",
@@ -20,6 +20,7 @@
     "@sentry/bun": "^11.18.0",
     "@shepherdjerred/bugsink-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/llm-models": "workspace:*",
     "@shepherdjerred/llm-runtime": "workspace:*",

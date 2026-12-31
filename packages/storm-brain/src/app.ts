@@ -1,5 +1,5 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { Hono, type Context } from "hono";
 import { z, ZodError } from "zod";
 import type { BrainDependencies } from "./brain.ts";
@@ -74,9 +74,7 @@ function bearerMatches(
   expected: string,
 ): boolean {
   if (presented === undefined) return false;
-  const actualHash = createHash("sha256").update(presented).digest();
-  const expectedHash = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(actualHash, expectedHash);
+  return constantTimeEqual(presented, expected);
 }
 
 async function readBoundedBody(

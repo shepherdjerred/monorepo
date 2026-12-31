@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import {
   MergeBotRebaseCheckpointRequestSchema,
   MergeBotRetrySchema,
@@ -60,7 +60,6 @@ async function body<T>(context: Context, schema: z.ZodType<T>) {
   return parse(schema, input);
 }
 
-const digest = (value: string) => createHash("sha256").update(value).digest();
 function producerRoute(
   app: Hono,
   store: MergeStore,
@@ -77,12 +76,12 @@ function producerRoute(
       ).length !== 1
     )
       throw new Error("Merge producers require independent credentials");
-    return [{ producer, expected: digest("Bearer " + token) }];
+    return [{ producer, expected: `Bearer ${token}` }];
   });
   app.post("/internal/v1/submit", async (context) => {
-    const presented = digest(context.req.header("authorization") ?? "");
+    const presented = context.req.header("authorization") ?? "";
     const auth = credentials.find(({ expected }) =>
-      timingSafeEqual(expected, presented),
+      constantTimeEqual(expected, presented),
     );
     if (auth === undefined) {
       reportRefusedCaller("merge-producer-auth");
@@ -105,14 +104,16 @@ function internalReadRoute(
   options: MergeServerOptions,
 ) {
   const allowed = [
-    digest("Bearer " + z.string().min(32).parse(options.workerToken)),
+    "Bearer " + z.string().min(32).parse(options.workerToken),
     ...(options.opsIngestToken === undefined
       ? []
-      : [digest("Bearer " + z.string().min(32).parse(options.opsIngestToken))]),
+      : ["Bearer " + z.string().min(32).parse(options.opsIngestToken)]),
   ];
   app.get("/internal/v1/batches", async (context) => {
-    const presented = digest(context.req.header("authorization") ?? "");
-    const ok = allowed.some((expected) => timingSafeEqual(expected, presented));
+    const presented = context.req.header("authorization") ?? "";
+    const ok = allowed.some((expected) =>
+      constantTimeEqual(expected, presented),
+    );
     if (!ok) {
       reportRefusedCaller("merge-read-auth");
       return context.json({ error: "Merge internal credential required" }, 401);
@@ -154,13 +155,10 @@ function reportRefusedCaller(operation: string): void {
 }
 
 function authorizeWorker(app: Hono, workerToken: string) {
-  const expected = digest("Bearer " + z.string().min(32).parse(workerToken));
+  const expected = "Bearer " + z.string().min(32).parse(workerToken);
   app.use("/internal/*", async (context, next) => {
     if (
-      !timingSafeEqual(
-        expected,
-        digest(context.req.header("authorization") ?? ""),
-      )
+      !constantTimeEqual(expected, context.req.header("authorization") ?? "")
     ) {
       reportRefusedCaller("merge-worker-auth");
       return context.json({ error: "Merge worker credential required" }, 401);

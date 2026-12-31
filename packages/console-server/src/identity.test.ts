@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   IdentityRejectedError,
+  constantTimeEqual,
   machineToken,
   parseTrustedProxies,
   resolveIdentity,
@@ -190,5 +191,25 @@ describe("machineToken", () => {
         ],
       }),
     ).toThrow("reuses a token");
+  });
+});
+
+describe("constantTimeEqual", () => {
+  it("returns true for equal strings including empty and UTF-8 multi-byte", () => {
+    expect(constantTimeEqual("", "")).toBe(true);
+    expect(constantTimeEqual("secret-token-123", "secret-token-123")).toBe(
+      true,
+    );
+    expect(constantTimeEqual("tökén-🔑-αβγ", "tökén-🔑-αβγ")).toBe(true);
+  });
+
+  it("returns false for different lengths, empty vs non-empty, and single-byte diffs", () => {
+    expect(constantTimeEqual("", "a")).toBe(false);
+    expect(constantTimeEqual("a", "")).toBe(false);
+    expect(constantTimeEqual("short", "much-longer-secret")).toBe(false);
+    expect(constantTimeEqual("secret-token-123", "secret-token-124")).toBe(
+      false,
+    );
+    expect(constantTimeEqual("tökén-🔑-αβγ", "tökén-🔑-αβδ")).toBe(false);
   });
 });

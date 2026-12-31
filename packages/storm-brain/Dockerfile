@@ -39,6 +39,7 @@ COPY --parents \
   packages/agent-identity \
   packages/bugsink-config \
   packages/config \
+  packages/console-server \
   packages/s3-signed-request \
   packages/feature-flags \
   packages/storm-brain \

@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { z } from "zod";
@@ -37,9 +37,7 @@ function getTransientPrismaErrorCode(error: unknown): string | null {
 }
 
 function tokensMatch(expected: string, actual: string): boolean {
-  const left = Buffer.from(expected, "utf8");
-  const right = Buffer.from(actual, "utf8");
-  return left.length === right.length && timingSafeEqual(left, right);
+  return constantTimeEqual(expected, actual);
 }
 
 function extractBearerToken(headerValue: string | undefined): string | null {

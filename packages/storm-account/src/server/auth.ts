@@ -1,9 +1,5 @@
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { LoginClaims } from "#account/contract.ts";
 import type { z } from "zod";
 
@@ -31,7 +27,7 @@ export function bearerMatches(
 ): boolean {
   return (
     header?.startsWith("Bearer ") === true &&
-    timingSafeEqual(digest(header.slice("Bearer ".length)), digest(token))
+    constantTimeEqual(header.slice("Bearer ".length), token)
   );
 }
 
@@ -56,12 +52,7 @@ export function readLogin(
   const expected = createHmac("sha256", key)
     .update(payload, "ascii")
     .digest("base64url");
-  if (
-    !timingSafeEqual(
-      Buffer.from(signature, "ascii"),
-      Buffer.from(expected, "ascii"),
-    )
-  ) {
+  if (!constantTimeEqual(signature, expected)) {
     return null;
   }
   try {

@@ -1,10 +1,9 @@
-import { timingSafeEqual, createHash } from "node:crypto";
 import { isIP } from "node:net";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type { Principal } from "#shared/contract.ts";
 import { DeliveryError } from "#domain/error.ts";
 import type { RuntimeConfig } from "./config.ts";
 
-const digest = (value: string) => createHash("sha256").update(value).digest();
 const canonicalPeer = (address: string) =>
   address.startsWith("::ffff:") &&
   isIP(address) === 6 &&
@@ -20,9 +19,9 @@ export async function authenticate(
   if (authorization !== null) {
     if (!authorization.startsWith("Bearer "))
       throw new DeliveryError("UNAUTHORIZED", "Bearer authentication required");
-    const supplied = digest(authorization.slice(7));
+    const supplied = authorization.slice(7);
     const matches = config.machineCredentials.filter((entry) =>
-      timingSafeEqual(supplied, digest(entry.token)),
+      constantTimeEqual(supplied, entry.token),
     );
     if (matches.length !== 1)
       throw new DeliveryError("UNAUTHORIZED", "Invalid machine credential");

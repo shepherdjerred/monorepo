@@ -22,6 +22,7 @@
   "dependencies": {
     "@js-temporal/polyfill": "catalog:",
     "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/ops-model": "workspace:*",
     "@tanstack/react-query": "catalog:",

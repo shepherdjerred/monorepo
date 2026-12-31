@@ -1,7 +1,9 @@
-import type { ConsoleEnv } from "@shepherdjerred/console-server";
+import {
+  constantTimeEqual,
+  type ConsoleEnv,
+} from "@shepherdjerred/console-server";
 import type { Context, Hono } from "hono";
 import type { z } from "zod";
-import { constantTimeStringEquals } from "#infrastructure/repository-helpers.ts";
 import {
   AdminOperationError,
   linkTrackerIssue,
@@ -55,9 +57,7 @@ function isAuthorizedMutation(
   const authHeader = c.req.header("Authorization") ?? "";
   if (authHeader.startsWith("Bearer ")) {
     const provided = authHeader.slice("Bearer ".length).trim();
-    return (
-      provided.length > 0 && constantTimeStringEquals(provided, machineToken)
-    );
+    return provided.length > 0 && constantTimeEqual(provided, machineToken);
   }
   return false;
 }

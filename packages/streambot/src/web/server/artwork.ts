@@ -1,4 +1,5 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
+import { constantTimeEqual } from "@shepherdjerred/console-server";
 import type {
   PosterFetcher,
   PosterInfo,
@@ -158,17 +159,13 @@ export class WebArtwork {
     const artist = params.get("artist") ?? "";
     const title = params.get("title") ?? "";
     const fallback = params.get("fallback") ?? "";
-    const expected = Buffer.from(
-      this.songSignature(artist, title, fallback),
-      "hex",
-    );
-    const given = Buffer.from(params.get("sig") ?? "", "hex");
+    const expected = this.songSignature(artist, title, fallback);
+    const given = params.get("sig") ?? "";
     if (
       artist === "" ||
       title === "" ||
       this.songs === undefined ||
-      given.length !== expected.length ||
-      !timingSafeEqual(given, expected)
+      !constantTimeEqual(given, expected)
     )
       return artworkMissing();
     const thumbnail =
