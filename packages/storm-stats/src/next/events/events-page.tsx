@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback } from "react";
 import { formatSeasonalDates } from "@shepherdjerred/storm-theme/seasonal-calendar";
 import {
   daysBetween,
@@ -30,9 +30,13 @@ const LEADERS_SHOWN = 5;
 /** Scrolls to the address's section once the data it sits in has arrived. */
 function useScrollToSection() {
   const id = useCurrentSection(eventsSections)?.id;
-  useEffect(() => {
-    if (id !== undefined) document.querySelector(`#${id}`)?.scrollIntoView();
-  }, [id]);
+  return useCallback(
+    (content: HTMLDivElement | null) => {
+      if (id !== undefined)
+        content?.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView();
+    },
+    [id],
+  );
 }
 
 function NextUp({
@@ -90,7 +94,7 @@ function headliners({ events, live, today }: EventsResponse) {
 }
 
 function EventsContent({ data }: { readonly data: EventsResponse }) {
-  useScrollToSection();
+  const scrollToSection = useScrollToSection();
   const { events, today } = data;
   const now = headliners(data);
   const next = events.find(({ occurrence }) => occurrence.firstDate > today);
@@ -107,7 +111,7 @@ function EventsContent({ data }: { readonly data: EventsResponse }) {
           </p>
         </>
       ) : null}
-      <div className="eventLayout">
+      <div ref={scrollToSection} className="eventLayout">
         <div className="eventMain">
           {now.map(({ event, live }, index) => (
             <section
