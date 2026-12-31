@@ -138,6 +138,11 @@ const SEEDED_SOURCES: readonly [rule: string, file: string, source: string][] =
       "src/alias.ts",
       'import * as ns from "./local.ts";\nexport const X = ns.X;\n',
     ],
+    [
+      "custom-rules/require-fetch-signal",
+      "src/http.ts",
+      'export async function load(): Promise<Response> {\n  return await fetch("https://example.com");\n}\n',
+    ],
   ];
 
 function hook(body: string): string {
@@ -350,7 +355,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 3 rules, expected 9/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 4 rules, expected 10/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {

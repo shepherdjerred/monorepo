@@ -111,8 +111,9 @@ const STRICT_AND_STYLISTIC_TYPE_CHECKED_RULES = [
 async function runRecommendedOxlint(
   fileName: string,
   source: string,
+  extraRules?: Record<string, "error" | "off">,
 ): Promise<{ exitCode: number; output: string }> {
-  const config = recommended({ typeAware: false });
+  const config = recommended({ typeAware: false, rules: extraRules });
   const localRequire = createRequire(import.meta.url);
   const pkgDir = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -332,5 +333,22 @@ describe("Zero-baseline security lint gates", () => {
       "export const f = () => [new Date(), Date.now(), Math.random()];\n",
     );
     expect([okDomain.exitCode, okServer.exitCode]).toEqual([0, 0]);
+  });
+
+  it("rejects unbounded fetch() calls under custom-rules/require-fetch-signal and accepts explicit signal", async () => {
+    const rule = { "custom-rules/require-fetch-signal": "error" as const };
+    const bad = await runRecommendedOxlint(
+      "src/server/unbounded.ts",
+      'export async function load(): Promise<Response> {\n  return await fetch("https://example.com");\n}\n',
+      rule,
+    );
+    expect(bad.exitCode).not.toBe(0);
+    expect(bad.output).toContain("custom-rules(require-fetch-signal)");
+    const good = await runRecommendedOxlint(
+      "src/server/bounded.ts",
+      'export async function load(): Promise<Response> {\n  return await fetch("https://example.com", { signal: AbortSignal.timeout(5000) });\n}\n',
+      rule,
+    );
+    expect(good.exitCode).toBe(0);
   });
 });
