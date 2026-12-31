@@ -1,1 +1,241 @@
-/* The perks pages only. Shared styles are in next/styles/. */
+/* The Perks pages. */
+.statsPerksColors.statsChart {
+  gap: 16px;
+}
+
+.statsSideContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.statsSideContent .stormPanel + .stormPanel {
+  margin-block-start: 0;
+}
+
+.statsSideContent .statsRegion {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.statsSideContent .statsRegion:empty {
+  display: none;
+}
+
+.statsPerksPair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.statsTrackCards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsTrackCards > li {
+  margin: 0;
+  border-block-end: 1px solid var(--storm-border-color);
+  border-inline-end: 1px solid var(--storm-border-color);
+}
+
+.statsTrackCards a {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 20px;
+  color: var(--storm-text-color);
+  text-decoration: none;
+}
+
+.statsTrackCards a:hover {
+  background: var(--storm-content-alt-bg);
+}
+
+.statsTrackText {
+  display: grid;
+  gap: 2px;
+}
+
+.statsTrackCards b {
+  font-size: 15px;
+}
+
+.statsPips {
+  display: inline-flex;
+  vertical-align: middle;
+  gap: 3px;
+}
+
+.statsPips i {
+  inline-size: 11px;
+  block-size: 6px;
+  background: var(--storm-border-color);
+  border-radius: 1px;
+}
+
+.statsHolders th,
+.statsHolders td {
+  vertical-align: middle;
+}
+
+.statsHolders .statsEntity {
+  vertical-align: middle;
+}
+
+.statsHolders .statsHeld {
+  display: none;
+}
+
+.statsHolders :is(th, td):nth-child(2) {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  .statsTrackCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .statsHolders :is(th, td):nth-child(n + 3):not(:last-child) {
+    display: none;
+  }
+
+  .statsHolders :is(th, td):nth-child(2) {
+    display: table-cell;
+  }
+
+  .statsHolders .statsHeld {
+    display: inline;
+  }
+}
+
+.statsFacts {
+  margin: 0;
+}
+
+.statsFacts > div,
+.statsRows > li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 34px;
+  margin: 0;
+  border-block-end: 1px solid var(--storm-border-color);
+}
+
+.statsRowName {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  align-items: center;
+}
+
+.statsFacts > div:last-child,
+.statsRows > li:last-child {
+  border-block-end: 0;
+}
+
+.statsFacts dd {
+  margin: 0;
+  font-weight: bold;
+}
+
+.statsRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsSummary {
+  margin: 0;
+  padding: 12px 20px;
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 4px;
+}
+
+.statsLevels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsLevel {
+  display: grid;
+  grid-template-columns: 32px 130px minmax(0, 1fr) auto;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 0;
+  padding: 14px 20px;
+  border-block-end: 1px solid var(--storm-border-color);
+}
+
+.statsLevel:last-child {
+  border-block-end: 0;
+}
+
+.statsNumeral {
+  font:
+    bold 20px/1 Georgia,
+    "Times New Roman",
+    serif;
+  color: var(--storm-text-color-muted);
+}
+
+.statsLevelName {
+  display: grid;
+}
+
+.statsUnlocks {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsUnlock {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+}
+
+.statsLevel[data-held="false"] .statsUnlocks {
+  color: var(--storm-text-color-muted);
+}
+
+.statsHolderCount {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+
+.statsHeads {
+  display: flex;
+  gap: 4px;
+}
+
+.statsHeads .mc-avatar {
+  inline-size: 24px;
+  block-size: 24px;
+}
+
+@media (max-width: 700px) {
+  .statsLevel {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .statsUnlocks,
+  .statsHolderCount {
+    grid-column: 2;
+    justify-items: start;
+  }
+}

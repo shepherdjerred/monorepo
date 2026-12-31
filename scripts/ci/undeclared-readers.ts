@@ -79,6 +79,14 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
+    // Stats commits what the server says about tracks and tests the copy
+    // against these files. A workspace edge would put the game server in its
+    // image.
+    input:
+      "packages/the-storm/{server/owned/plugins/TheStorm/{tracks,stargates}.yml,plugin/modules/tracks/src/main/resources/copy/tracks.yml}",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     // Cargo path dependency. A workspace edge would make the services' browser
     // suites build Rust, which the Playwright image cannot.
     input: "packages/otel-rust/",

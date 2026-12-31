@@ -1,0 +1,174 @@
+{
+  "numerals": ["I", "II", "III", "IV", "V"],
+  "tracks": [
+    {
+      "id": "shopkeeper",
+      "name": "Shopkeeper",
+      "summary": "Run a business. Sell from chest shops, trade at the spawn market and bring customers to your door.",
+      "levels": [
+        {
+          "title": "Stallholder",
+          "price": 200,
+          "unlocks": ["Create chest shops to sell and buy items."]
+        },
+        {
+          "title": "Trader",
+          "price": 400,
+          "unlocks": [
+            "Rent a market plot in the spawn market.",
+            "A higher chest shop limit."
+          ]
+        },
+        {
+          "title": "Merchant",
+          "price": 1000,
+          "unlocks": [
+            "Post shop ads that other players see.",
+            "A higher chest shop limit."
+          ]
+        },
+        {
+          "title": "Proprietor",
+          "price": 2000,
+          "unlocks": [
+            "Set a shop warp so anyone can travel to your shop.",
+            "A higher chest shop limit."
+          ]
+        },
+        {
+          "title": "Magnate",
+          "price": 4000,
+          "unlocks": [
+            "The highest chest shop limit.",
+            "First pick of market plots when they open up."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mechanic",
+      "name": "Mechanic",
+      "summary": "Build The Storm's mechanisms, from switches and cooking pots to elevators, bridges and special pistons.",
+      "levels": [
+        {
+          "title": "Apprentice",
+          "price": 200,
+          "unlocks": [
+            "Build switches.",
+            "Cook with the cooking pot.",
+            "Glass and bookshelves drop themselves when you break them."
+          ]
+        },
+        {
+          "title": "Tinkerer",
+          "price": 400,
+          "unlocks": [
+            "Build elevators between floors.",
+            "Build retracting bridges.",
+            "Build moving doors and gates.",
+            "Build 1 Stargate and create networks.",
+            "Mechanisms only work where you are allowed to build."
+          ]
+        },
+        {
+          "title": "Mechanic",
+          "price": 1000,
+          "unlocks": [
+            "Copy sign text with a feather.",
+            "Cycle paintings of the same size.",
+            "Own up to 2 Stargates."
+          ]
+        },
+        {
+          "title": "Artificer",
+          "price": 2000,
+          "unlocks": [
+            "Build Crush and Bounce pistons.",
+            "Own up to 4 Stargates."
+          ]
+        },
+        {
+          "title": "Master Mechanic",
+          "price": 4000,
+          "unlocks": [
+            "Build SuperSticky and SuperPush pistons.",
+            "Own up to 6 Stargates."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spellcaster",
+      "name": "Spellcaster",
+      "summary": "Cast spells bound to items, with cooldowns you can see. Storm and weather magic, wards and a ghast-themed Carpet.",
+      "levels": [
+        {
+          "title": "Initiate",
+          "price": 200,
+          "unlocks": ["Cast tier I spells."]
+        },
+        {
+          "title": "Adept",
+          "price": 400,
+          "unlocks": ["Cast tier II spells, including wards."]
+        },
+        {
+          "title": "Conjurer",
+          "price": 1000,
+          "unlocks": ["Cast tier III spells, including the Carpet."]
+        },
+        {
+          "title": "Stormcaller",
+          "price": 2000,
+          "unlocks": ["Cast tier IV spells, including storm and weather magic."]
+        },
+        {
+          "title": "Archmage",
+          "price": 4000,
+          "unlocks": [
+            "Cast tier V spells, the strongest storm magic.",
+            "Headline ultimates include Time Stop, Exodus and Stormlord."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "governor",
+      "name": "Governor",
+      "summary": "Found and grow a town. Higher levels add more chunks to your town's claim limit.",
+      "levels": [
+        {
+          "title": "Founder",
+          "price": 200,
+          "unlocks": [
+            "Turn your camp into a town with /camp charter <name> (or /town create <name>).",
+            "Raises your town claim limit from 16 to 50 chunks."
+          ]
+        },
+        {
+          "title": "Mayor",
+          "price": 400,
+          "unlocks": [
+            "Raises your town claim limit to 100 chunks (turn a camp into a town with /camp charter <name>)."
+          ]
+        },
+        {
+          "title": "Governor",
+          "price": 1000,
+          "unlocks": ["Raises your town claim limit to 200 chunks."]
+        },
+        {
+          "title": "Chancellor",
+          "price": 2000,
+          "unlocks": ["Raises your town claim limit to 350 chunks."]
+        },
+        {
+          "title": "Sovereign",
+          "price": 4000,
+          "unlocks": ["Raises your town claim limit to 500 chunks."]
+        }
+      ]
+    }
+  ],
+  "stargateLimits": [0, 1, 2, 4, 6]
+}
