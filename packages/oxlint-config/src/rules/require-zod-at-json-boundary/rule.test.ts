@@ -119,5 +119,15 @@ ruleTester.run("require-zod-at-json-boundary", requireZodAtJsonBoundary, {
       code: "function parse(text: string) { let raw; try { raw = JSON.parse(text); } catch { return null; } return raw; }",
       errors: [{ messageId: "unvalidatedJson" }],
     },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "let payload: unknown; function decode(raw: string) { let payload; payload = JSON.parse(raw); return payload; }",
+      errors: [{ messageId: "unvalidatedJson" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "let payload: unknown; function decode(payload: Record<string, string>, raw: string) { payload = JSON.parse(raw); return payload; }",
+      errors: [{ messageId: "unvalidatedJson" }],
+    },
   ],
 });

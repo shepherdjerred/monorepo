@@ -102,40 +102,141 @@ function isUnknownTypedIdentifier(id: TSESTree.BindingName): boolean {
   );
 }
 
-function hasUnknownDeclarationInStatements(
-  statements: readonly TSESTree.Statement[],
+type BindingLookup = "unknown" | "other" | "none";
+
+function hasBindingInDestructuring(
+  node: TSESTree.ArrayPattern | TSESTree.ObjectPattern,
   name: string,
 ): boolean {
+  if (node.type === AST_NODE_TYPES.ArrayPattern) {
+    return node.elements.some(
+      (element) =>
+        element !== null && lookupBindingInPattern(element, name) !== "none",
+    );
+  }
+  return node.properties.some((prop) => {
+    const target =
+      prop.type === AST_NODE_TYPES.RestElement ? prop.argument : prop.value;
+    return lookupBindingInPattern(target, name) !== "none";
+  });
+}
+
+function lookupBindingInPattern(
+  node:
+    | TSESTree.Parameter
+    | TSESTree.BindingName
+    | TSESTree.DestructuringPattern,
+  name: string,
+): BindingLookup {
+  if (node.type === AST_NODE_TYPES.Identifier) {
+    if (node.name !== name) return "none";
+    return isUnknownTypedIdentifier(node) ? "unknown" : "other";
+  }
+  if (node.type === AST_NODE_TYPES.AssignmentPattern) {
+    return lookupBindingInPattern(node.left, name);
+  }
+  if (node.type === AST_NODE_TYPES.RestElement) {
+    return lookupBindingInPattern(node.argument, name);
+  }
+  if (node.type === AST_NODE_TYPES.TSParameterProperty) {
+    return lookupBindingInPattern(node.parameter, name);
+  }
+  if (
+    node.type === AST_NODE_TYPES.ArrayPattern ||
+    node.type === AST_NODE_TYPES.ObjectPattern
+  ) {
+    return hasBindingInDestructuring(node, name) ? "other" : "none";
+  }
+  return "none";
+}
+
+function lookupBindingInVariableDeclaration(
+  decl: TSESTree.VariableDeclaration,
+  name: string,
+): BindingLookup {
+  for (const declarator of decl.declarations) {
+    const found = lookupBindingInPattern(declarator.id, name);
+    if (found !== "none") return found;
+  }
+  return "none";
+}
+
+function lookupBindingInStatements(
+  statements: readonly TSESTree.Statement[],
+  name: string,
+): BindingLookup {
   for (const stmt of statements) {
-    if (stmt.type !== AST_NODE_TYPES.VariableDeclaration) continue;
-    for (const decl of stmt.declarations) {
-      if (
-        decl.id.type === AST_NODE_TYPES.Identifier &&
-        decl.id.name === name &&
-        isUnknownTypedIdentifier(decl.id)
-      ) {
-        return true;
-      }
+    if (stmt.type === AST_NODE_TYPES.VariableDeclaration) {
+      const found = lookupBindingInVariableDeclaration(stmt, name);
+      if (found !== "none") return found;
+    } else if (
+      (stmt.type === AST_NODE_TYPES.FunctionDeclaration ||
+        stmt.type === AST_NODE_TYPES.ClassDeclaration) &&
+      stmt.id.name === name
+    ) {
+      return "other";
     }
   }
-  return false;
+  return "none";
+}
+
+function lookupBindingInParams(
+  params: readonly TSESTree.Parameter[],
+  name: string,
+): BindingLookup {
+  for (const param of params) {
+    const found = lookupBindingInPattern(param, name);
+    if (found !== "none") return found;
+  }
+  return "none";
+}
+
+function lookupBindingInLoop(node: TSESTree.Node, name: string): BindingLookup {
+  if (
+    node.type === AST_NODE_TYPES.ForStatement &&
+    node.init?.type === AST_NODE_TYPES.VariableDeclaration
+  ) {
+    return lookupBindingInVariableDeclaration(node.init, name);
+  }
+  if (
+    (node.type === AST_NODE_TYPES.ForInStatement ||
+      node.type === AST_NODE_TYPES.ForOfStatement) &&
+    node.left.type === AST_NODE_TYPES.VariableDeclaration
+  ) {
+    return lookupBindingInVariableDeclaration(node.left, name);
+  }
+  return "none";
+}
+
+function lookupBindingInNode(node: TSESTree.Node, name: string): BindingLookup {
+  if (
+    node.type === AST_NODE_TYPES.BlockStatement ||
+    node.type === AST_NODE_TYPES.Program
+  ) {
+    return lookupBindingInStatements(node.body, name);
+  }
+  if (node.type === AST_NODE_TYPES.SwitchCase) {
+    return lookupBindingInStatements(node.consequent, name);
+  }
+  if (
+    node.type === AST_NODE_TYPES.FunctionDeclaration ||
+    node.type === AST_NODE_TYPES.FunctionExpression ||
+    node.type === AST_NODE_TYPES.ArrowFunctionExpression
+  ) {
+    return lookupBindingInParams(node.params, name);
+  }
+  if (node.type === AST_NODE_TYPES.CatchClause && node.param !== null) {
+    return lookupBindingInPattern(node.param, name);
+  }
+  return lookupBindingInLoop(node, name);
 }
 
 function isDeclaredUnknownInScope(name: string, start: TSESTree.Node): boolean {
   let current: TSESTree.Node | null | undefined = start.parent;
   while (current != null) {
-    if (
-      (current.type === AST_NODE_TYPES.BlockStatement ||
-        current.type === AST_NODE_TYPES.Program) &&
-      hasUnknownDeclarationInStatements(current.body, name)
-    ) {
-      return true;
-    }
-    if (
-      current.type === AST_NODE_TYPES.SwitchCase &&
-      hasUnknownDeclarationInStatements(current.consequent, name)
-    ) {
-      return true;
+    const found = lookupBindingInNode(current, name);
+    if (found !== "none") {
+      return found === "unknown";
     }
     current = current.parent;
   }

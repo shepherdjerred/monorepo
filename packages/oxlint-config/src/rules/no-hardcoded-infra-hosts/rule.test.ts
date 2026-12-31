@@ -148,5 +148,20 @@ ruleTester.run("no-hardcoded-infra-hosts", noHardcodedInfraHosts, {
       code: "const dsn = `https://${key}@logging.sjer.red/${id}`;",
       errors: [{ messageId: "hardcodedHost" }],
     },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "const url = `https://scout.sjer.red${path}`;",
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "const url = `https://hub.tailnet-1a49.ts.net${path}`;",
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "const dsn = `https://${key}@logging.sjer.red${path}`;",
+      errors: [{ messageId: "hardcodedHost" }],
+    },
   ],
 });

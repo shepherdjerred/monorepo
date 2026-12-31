@@ -49,6 +49,21 @@ function findHardcodedInfraHost(text: string): string | null {
   return null;
 }
 
+function joinTemplateQuasis(
+  quasis: readonly TSESTree.TemplateElement[],
+): string {
+  const parts = quasis.map((q) => q.value.cooked ?? q.value.raw);
+  let result = parts[0] ?? "";
+  for (let i = 1; i < parts.length; i++) {
+    const prev = parts[i - 1] ?? "";
+    const next = parts[i] ?? "";
+    const placeholder =
+      /^[.@a-z0-9-]/iu.test(next) || !/[a-z0-9]$/iu.test(prev) ? "x" : "~";
+    result += placeholder + next;
+  }
+  return result;
+}
+
 export const noHardcodedInfraHosts = createRule({
   name: "no-hardcoded-infra-hosts",
   meta: {
@@ -80,9 +95,7 @@ export const noHardcodedInfraHosts = createRule({
         }
       },
       TemplateLiteral(node: TSESTree.TemplateLiteral) {
-        const text = node.quasis
-          .map((q) => q.value.cooked ?? q.value.raw)
-          .join("x");
+        const text = joinTemplateQuasis(node.quasis);
         const host = findHardcodedInfraHost(text);
         if (host !== null) {
           context.report({
