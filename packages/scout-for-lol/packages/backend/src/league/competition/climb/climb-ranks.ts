@@ -127,6 +127,32 @@ export function stillOnOldLadder(input: {
 }
 
 /**
+ * Whether a player without a starting rank is known to have no rank yet. When
+ * Riot does not answer, or says they have one, they are not without a rank:
+ * their start is only still to be taken. Riot is not asked while their server
+ * is still to open or once a reset ended their climb, because any rank it gave
+ * would be on another ladder.
+ */
+export async function hasNoRankYet(input: {
+  climb: { startDate: Date };
+  player: ClimbPlayer;
+  queues: readonly RankedQueueType[];
+  now: Date;
+  lookUp: RankLookup;
+}): Promise<boolean> {
+  const { climb, player, queues, now, lookUp } = input;
+  if (startMustBeRetaken(climb, player, now) || climbIsOver(climb, player, now))
+    return true;
+  const { byAccount, complete } = await lookUp(player);
+  return (
+    complete &&
+    byAccount.every(({ ranks }) =>
+      queues.every((queue) => rankForQueue(ranks, queue) === undefined),
+    )
+  );
+}
+
+/**
  * The rank a reset stopped a climb at, or `undefined` when none did.
  *
  * Once a server has closed, Riot's answer may already be from after the reset,

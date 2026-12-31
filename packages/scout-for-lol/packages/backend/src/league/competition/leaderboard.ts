@@ -37,6 +37,7 @@ import {
 } from "#src/league/competition/processors/index.ts";
 import {
   climbEndRanks,
+  hasNoRankYet,
   startIsFromNextLadder,
   startMustBeRetaken,
 } from "#src/league/competition/climb/climb-ranks.ts";
@@ -128,6 +129,19 @@ async function climbSnapshots(
   }
   const startSnapshots: SnapshotData["startSnapshots"] = {};
   const endSnapshots: SnapshotData["endSnapshots"] = {};
+  const unanswered = new Set<PlayerId>();
+  const climb = { startDate };
+  const withoutStart = async (player: PlayerWithAccounts) => {
+    if (status === "ENDED") return;
+    const known = await hasNoRankYet({
+      climb,
+      player,
+      queues: criteria.queues,
+      now: new Date(),
+      lookUp,
+    });
+    if (!known) unanswered.add(player.id);
+  };
   await Promise.all(
     players.map(async (player) => {
       const snapshot = async (snapshotType: SnapshotType) =>
@@ -142,19 +156,20 @@ async function climbSnapshots(
       const started = await snapshot("START");
       if (
         started === null ||
-        startMustBeRetaken({ startDate }, player, started.takenAt)
+        startMustBeRetaken(climb, player, started.takenAt)
       ) {
+        await withoutStart(player);
         return;
       }
       const start = snapshotRanksAt(started);
-      if (
-        start === undefined ||
-        startIsFromNextLadder({ startDate }, player, start)
-      ) {
+      if (start === undefined || startIsFromNextLadder(climb, player, start)) {
+        await withoutStart(player);
         return;
       }
       startSnapshots[player.id] = start;
       if (status !== "ENDED") {
+        // Someone with a starting rank has one now too, whatever Riot answers.
+        unanswered.add(player.id);
         const end = await climbEndRanks({
           prisma,
           criteria,
@@ -178,15 +193,9 @@ async function climbSnapshots(
       if (end !== undefined) endSnapshots[player.id] = end;
     }),
   );
-  // Someone with a starting rank has one now too, whatever Riot answered.
-  const ranked = status === "ENDED" ? [] : players;
   return {
     snapshots: { startSnapshots, endSnapshots, currentRanks: {} },
-    unanswered: new Set(
-      ranked.flatMap(({ id }) =>
-        startSnapshots[id] === undefined ? [] : [id],
-      ),
-    ),
+    unanswered,
   };
 }
 

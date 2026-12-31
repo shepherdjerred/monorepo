@@ -7,7 +7,9 @@ import {
   type Region,
 } from "@scout-for-lol/data";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { getCompetitionById } from "#src/database/competition/queries.ts";
 import type { RankLookup } from "#src/league/competition/current-ranks.ts";
+import { calculateStandings } from "#src/league/competition/leaderboard.ts";
 import { saveMatchRankHistory } from "#src/league/model/rank-history.ts";
 import {
   climbsStoppedByReset,
@@ -366,6 +368,31 @@ describe("a climb between North American players alone", () => {
     expect(saved).toMatchObject([{ entries: [{ score: 40 }, { score: 0 }] }]);
     expect(await finalPosts()).toEqual([expect.stringContaining(EARLY_END)]);
   });
+});
+
+test("only someone Riot says is unplaced has no rank yet", async () => {
+  const { id, puuids } = await seedClimb(
+    { start: "2027-03-01T00:00Z", end: "2027-04-01T00:00Z" },
+    [
+      { alias: "North", region: "AMERICA_NORTH" },
+      { alias: "Oceania", region: "OCEANIA" },
+    ],
+  );
+  const [north, oceania] = puuids;
+  const waitingNow = async () => {
+    const competition = await getCompetitionById(db, id);
+    if (competition === undefined) throw new Error("no competition");
+    const standings = await calculateStandings(db, competition, lookUp);
+    return standings.unrecorded.map(({ playerName }) => playerName);
+  };
+  // Riot answers for neither, when it starts and now.
+  await check("2027-03-01T00:05Z");
+  expect(await waitingNow()).toEqual([]);
+
+  // One is ranked: only their starting rank is still to be taken.
+  riot.set(north, rank("gold", 4, 10));
+  riot.set(oceania, "unranked");
+  expect(await waitingNow()).toEqual(["Oceania"]);
 });
 
 describe("ranks Scout must not score a climb on", () => {
