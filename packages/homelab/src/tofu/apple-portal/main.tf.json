@@ -41,6 +41,17 @@
     "onepassword": [{}]
   },
   "resource": {
+    "apple_app": {
+      "iris_ios_portal_app": {
+        "bundle_id": "red.sjer.iris",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Iris",
+        "platform": "IOS",
+        "primary_locale": "en-US",
+        "sku": "red.sjer.iris",
+        "version": "1.0"
+      }
+    },
     "apple_app_group": {
       "tasksforobsidian": {
         "identifier": "group.com.tasksforobsidian",
@@ -75,12 +86,41 @@
         "depends_on": ["apple_app_group.tasksforobsidian"]
       }
     },
+    "apple_push_key": {
+      "push_key_iris": {
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Iris APNs"
+      }
+    },
     "apple_xcode_cloud_webhook": {
       "facet_ios_xc_webhook": {
         "enabled": true,
         "name": "PagerDuty",
         "product_id": "98D77B20-0714-4B60-BFC4-79B4948CAE89",
         "url": "https://xcode-cloud-webhook.sjer.red/hook/${var.xcode_cloud_webhook_token}"
+      }
+    },
+    "onepassword_item": {
+      "push_key_iris_op": {
+        "section": [
+          {
+            "field": [
+              {
+                "label": "key_id",
+                "type": "CONCEALED",
+                "value": "${apple_push_key.push_key_iris.id}"
+              },
+              {
+                "label": "private_key_pem",
+                "type": "CONCEALED",
+                "value": "${apple_push_key.push_key_iris.private_key_pem}"
+              }
+            ],
+            "label": "push_key"
+          }
+        ],
+        "title": "iris-apns",
+        "vault": "v64ocnykdqju4ui6j6pua56xw4"
       }
     }
   },

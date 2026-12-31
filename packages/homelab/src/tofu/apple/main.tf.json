@@ -186,6 +186,18 @@
         "name": "XC red sjer hkctl",
         "platform": "UNIVERSAL"
       },
+      "iris_ios": {
+        "identifier": "red.sjer.iris",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Iris",
+        "platform": "UNIVERSAL"
+      },
+      "iris_ios_share_extension": {
+        "identifier": "red.sjer.iris.ShareExtension",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Iris Share Extension",
+        "platform": "UNIVERSAL"
+      },
       "machine_vitals": {
         "identifier": "red.sjer.machine-vitals",
         "lifecycle": { "prevent_destroy": true },
@@ -229,6 +241,10 @@
       "hkctl_homekit": {
         "bundle_id": "${apple_bundle_id.hkctl.id}",
         "capability_type": "HOMEKIT"
+      },
+      "iris_ios_push_notifications": {
+        "bundle_id": "${apple_bundle_id.iris_ios.id}",
+        "capability_type": "PUSH_NOTIFICATIONS"
       }
     },
     "apple_device": {

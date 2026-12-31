@@ -132,6 +132,9 @@ async function readEntitlementsCapabilities(entitlementsPath: string): Promise<{
     ...(appGroups.length > 0 ? ["APP_GROUPS"] : []),
     ...(icloudContainers.length > 0 ? ["ICLOUD"] : []),
     ...(hasPlistTrueKey(xml, "com.apple.developer.homekit") ? ["HOMEKIT"] : []),
+    ...(extractPlistStringValue(xml, "aps-environment") === undefined
+      ? []
+      : ["PUSH_NOTIFICATIONS"]),
   ];
   return { appGroups, icloudContainers, capabilities };
 }
@@ -219,6 +222,7 @@ describe("Apple manifest cross-repo sync", () => {
       ["packages/tasks-for-obsidian", "ios/project.yml"],
       ["packages/tasknotes-macos", "project.yml"],
       ["packages/hkctl", "project.yml"],
+      ["packages/iris-ios", "project.yml"],
     ];
 
     for (const [pkg, spec] of xcodegenApps) {
@@ -278,6 +282,9 @@ describe("Apple manifest cross-repo sync", () => {
       ).toEqual(actual.icloudContainers);
 
       const declaredCaps = new Set(declared.capabilities.map((c) => c.type));
+      expect(declaredCaps.has("PUSH_NOTIFICATIONS"), actual.identifier).toBe(
+        actual.capabilities.includes("PUSH_NOTIFICATIONS"),
+      );
       for (const requiredCap of actual.capabilities) {
         expect(
           declaredCaps.has(requiredCap),
@@ -288,18 +295,6 @@ describe("Apple manifest cross-repo sync", () => {
   });
 
   test("every Xcode Cloud workflow containerFilePath and action scheme exists in the repository", async () => {
-    const projectSpec = XcodeGenProjectSchema.parse(
-      Bun.YAML.parse(
-        await Bun.file(
-          path.join(REPO_ROOT, "packages/tasks-for-obsidian/ios/project.yml"),
-        ).text(),
-      ),
-    );
-    const validSchemes = new Set([
-      ...Object.keys(projectSpec.targets),
-      ...Object.keys(projectSpec.schemes ?? {}),
-    ]);
-
     const workflows = APPLE_APPS.apps.flatMap(
       (app) => app.xcodeCloud?.workflows ?? [],
     );
@@ -311,15 +306,24 @@ describe("Apple manifest cross-repo sync", () => {
         parsed.containerFilePath,
         `workflow ${workflow.key} containerFilePath`,
       ).toBeDefined();
-      if (parsed.containerFilePath !== undefined) {
-        const containerStat = await stat(
-          path.join(REPO_ROOT, parsed.containerFilePath),
-        );
-        expect(
-          containerStat.isDirectory(),
-          `${parsed.containerFilePath} must exist as a workspace/project directory`,
-        ).toBe(true);
-      }
+      if (parsed.containerFilePath === undefined) continue;
+      const container = path.join(REPO_ROOT, parsed.containerFilePath);
+      const containerStat = await stat(container);
+      expect(
+        containerStat.isDirectory(),
+        `${parsed.containerFilePath} must exist as a workspace/project directory`,
+      ).toBe(true);
+      const projectSpec = XcodeGenProjectSchema.parse(
+        Bun.YAML.parse(
+          await Bun.file(
+            path.join(path.dirname(container), "project.yml"),
+          ).text(),
+        ),
+      );
+      const validSchemes = new Set([
+        ...Object.keys(projectSpec.targets),
+        ...Object.keys(projectSpec.schemes ?? {}),
+      ]);
 
       for (const action of parsed.actions ?? []) {
         if (action.scheme !== undefined) {

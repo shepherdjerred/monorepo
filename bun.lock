@@ -1885,6 +1885,10 @@
         "vitest": "catalog:",
       },
     },
+    "packages/iris-ios": {
+      "name": "@shepherdjerred/iris-ios",
+      "version": "1.0.0",
+    },
     "packages/iris-protocol": {
       "name": "@shepherdjerred/iris-protocol",
       "version": "0.1.0",
@@ -5808,6 +5812,8 @@
     "@shepherdjerred/incidents": ["@shepherdjerred/incidents@workspace:packages/incidents"],
 
     "@shepherdjerred/iris-daemon": ["@shepherdjerred/iris-daemon@workspace:packages/iris-daemon"],
+
+    "@shepherdjerred/iris-ios": ["@shepherdjerred/iris-ios@workspace:packages/iris-ios"],
 
     "@shepherdjerred/iris-protocol": ["@shepherdjerred/iris-protocol@workspace:packages/iris-protocol"],
 

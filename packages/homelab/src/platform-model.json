@@ -577,6 +577,14 @@
   ],
   "scopedCredentials": [
     {
+      "itemTitle": "iris-apns",
+      "writer": {
+        "stack": "apple-portal",
+        "resource": "onepassword_item.push_key_iris_op"
+      },
+      "consumer": "external"
+    },
+    {
       "itemTitle": "delivery-argocd-token",
       "writer": {
         "stack": "argocd",

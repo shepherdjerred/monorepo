@@ -222,7 +222,7 @@ const BetaGroupEntrySchema = z.strictObject({
   importId: OptionalString,
 });
 
-const BetaTesterEntrySchema = z.strictObject({
+export const BetaTesterEntrySchema = z.strictObject({
   key: TerraformKeySchema,
   email: NonEmptyString,
   firstName: OptionalString,
@@ -360,7 +360,7 @@ const WebhookEntrySchema = z.strictObject({
   importId: OptionalString,
 });
 
-const PortalAppEntrySchema = z.strictObject({
+export const PortalAppEntrySchema = z.strictObject({
   name: NonEmptyString,
   sku: NonEmptyString,
   primaryLocale: OptionalString,
@@ -401,7 +401,7 @@ const XcodeCloudEnvVarEntrySchema = z.strictObject({
   workflowIds: z.array(NonEmptyString).default([]),
 });
 
-const XcodeCloudWorkflowEntrySchema = z.strictObject({
+export const XcodeCloudWorkflowEntrySchema = z.strictObject({
   key: TerraformKeySchema,
   importId: OptionalString,
   payload: z.record(z.string(), z.unknown()),
@@ -426,7 +426,7 @@ const XcodeCloudSettingsEntrySchema = z.strictObject({
   importId: OptionalString,
 });
 
-const XcodeCloudEntrySchema = z.strictObject({
+export const XcodeCloudEntrySchema = z.strictObject({
   productId: NonEmptyString,
   webhookHostname: OptionalString,
   webhookName: OptionalString,

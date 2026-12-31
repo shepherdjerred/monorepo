@@ -59,6 +59,7 @@ export class AppleStack extends HomelabStack {
 
     const secretVars = new Map<string, TerraformVariable>();
     for (const app of APPLE_APPS.apps) {
+      if (app.appId === undefined) continue;
       addOfficialAppResources(this, app, secretVars);
     }
 

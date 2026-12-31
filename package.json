@@ -192,6 +192,7 @@
     "packages/home-assistant",
     "packages/iris-protocol",
     "packages/iris-daemon",
+    "packages/iris-ios",
     "packages/iris-ui",
     "packages/iris-web",
     "packages/homelab",

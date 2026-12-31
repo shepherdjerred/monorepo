@@ -105,6 +105,7 @@ export const FILE_TYPES = [
   "typescript",
   "vue",
   "xaml",
+  "xcconfig",
   "xml",
   "yaml",
 ] as const;
@@ -168,6 +169,7 @@ const EXTENSIONS: ReadonlyMap<string, FileType> = new Map([
   ["tsx", "typescript"],
   ["vue", "vue"],
   ["xaml", "xaml"],
+  ["xcconfig", "xcconfig"],
   ["xcprivacy", "xml"],
   ["xml", "xml"],
   ["xsl", "xml"],
@@ -212,6 +214,7 @@ const LANGUAGE_OF_TYPE: Readonly<Record<FileType, Language | undefined>> = {
   typescript: "typescript",
   vue: "typescript",
   xaml: "xaml",
+  xcconfig: undefined,
   xml: undefined,
   yaml: "yaml",
 };

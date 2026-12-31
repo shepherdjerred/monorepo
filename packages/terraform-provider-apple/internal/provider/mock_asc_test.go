@@ -1365,7 +1365,7 @@ func handleMockTestFlight(st *mockASCState, args []string) (int, bool) {
 	}
 	switch args[0] {
 	case "groups":
-		return handleMockBetaGroups(st, args[1:])
+		return handleMockAppBetaGroups(st, args[1:])
 	case "app-localizations":
 		return handleMockBetaLocalizations(st, args[1:])
 	case "testers":

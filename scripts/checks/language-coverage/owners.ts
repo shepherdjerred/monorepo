@@ -34,7 +34,11 @@ import {
   type SpotlessKotlin,
   spotlessKotlinCovers,
 } from "./gradle.ts";
-import { commandTargetsCover, targetCovers } from "./patterns.ts";
+import {
+  commandTargetsCover,
+  OXFMT_EXTENSIONS,
+  targetCovers,
+} from "./patterns.ts";
 
 export type Aspect = "format" | "lint";
 
@@ -71,12 +75,6 @@ export type Tool = {
     firstLine?: string,
   ) => boolean;
 };
-
-const OXFMT_EXTENSIONS = new Set(
-  "astro cjs css cts html js json jsonc jsx less md mdx mjs mts scss toml ts tsx yaml yml".split(
-    " ",
-  ),
-);
 
 /** A repository-wide root tool driven by one `VERIFY_TASKS` script. */
 function rootTool(
@@ -143,6 +141,8 @@ function gradleTool(
     },
   };
 }
+
+const appleCheck = /\bcheck-apple-project\.ts\b/u;
 
 export const TOOLS: readonly Tool[] = [
   workspaceTargetLinter(
@@ -261,6 +261,8 @@ export const TOOLS: readonly Tool[] = [
     isSwiftFormatCandidate(path),
   ),
   workspaceTool("SwiftLint", "lint", ["swift"], /\bswiftlint lint\b/u),
+  workspaceTool("Xcode", "lint", ["xml", "xcconfig", "yaml"], appleCheck),
+  workspaceTool("Xcode", "format", ["xml", "xcconfig"], appleCheck),
   workspaceTool("CSharpier", "format", ["csharp"], /\bcsharpier check\b/u),
   workspaceTool(
     "xaml-format",

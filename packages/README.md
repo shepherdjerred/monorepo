@@ -80,6 +80,7 @@ hold only scoped invariants that agents must keep in context.
 | Package                         | Description                                                                        |
 | ------------------------------- | ---------------------------------------------------------------------------------- |
 | [iris-daemon](iris-daemon/)     | Personal assistant daemon combining `iris-brain`, Seatbelt sandbox, and approvals  |
+| [iris-ios](iris-ios/)           | Iris for iPhone with a WebKit shell, Share extension, haptics and native push      |
 | [iris-protocol](iris-protocol/) | Shared Zod 4 wire contracts for Iris messages, stream events, UI nodes, and broker |
 | [iris-ui](iris-ui/)             | Streaming JSX compiler, Web Worker sandbox, and safe Markdown renderer for Iris    |
 | [iris-web](iris-web/)           | Iris web frontend served by `iris-daemon` with Home stream, topics, and approvals  |

@@ -328,7 +328,7 @@ func TestPassTypeIDResourceLifecycle(t *testing.T) {
 func TestBetaTesterResourceLifecycle(t *testing.T) {
 	t.Parallel()
 
-	mock := newMockASC(t, mockASCState{})
+	mock := newMockASC(t, mockBetaGroupsForApp("app-1", "bg-1", "bg-2", "bg-3", "bg-9"))
 	h := newProtoHarness(t)
 	h.configureAPIKey(t, mock.BinaryPath())
 

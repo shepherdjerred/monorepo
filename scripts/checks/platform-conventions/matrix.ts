@@ -314,6 +314,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
   { workspace: "packages/dotfiles-windows", workloadClass: "native-app" },
   { workspace: "packages/hkctl", workloadClass: "native-app" },
   { workspace: "packages/iris-daemon", workloadClass: "native-app" },
+  { workspace: "packages/iris-ios", workloadClass: "native-app" },
   { workspace: "packages/macos-machine-vitals", workloadClass: "native-app" },
   { workspace: "packages/pr-fleet-controller", workloadClass: "native-app" },
   {

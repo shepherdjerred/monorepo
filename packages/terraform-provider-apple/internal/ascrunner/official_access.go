@@ -101,8 +101,8 @@ func (c *Client) GetBetaTester(ctx context.Context, id string) (*BetaTester, err
 	return &t, nil
 }
 
-// ListBetaTesterGroups lists the TestFlight beta group IDs assigned to a tester.
-func (c *Client) ListBetaTesterGroups(ctx context.Context, testerID string) ([]string, error) {
+// ListBetaTesterGroups lists the tester's memberships for a single app.
+func (c *Client) ListBetaTesterGroups(ctx context.Context, appID, testerID string) ([]string, error) {
 	if err := c.RequireAuthMode(AuthModeAPIKey); err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (c *Client) ListBetaTesterGroups(ctx context.Context, testerID string) ([]s
 		}
 	}
 	slices.Sort(ids)
-	return ids, nil
+	return c.BetaGroupsForApp(ctx, appID, ids)
 }
 
 // AddBetaTesterGroups attaches a TestFlight tester to the given beta group IDs.

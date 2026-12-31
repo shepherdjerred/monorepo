@@ -111,6 +111,7 @@ export const WORKSPACE_TIERS: Readonly<Record<string, WorkspaceTier>> = {
   "packages/homelab/src/talos/seccomp": "service-or-console",
   "packages/incidents": "service-or-console",
   "packages/iris-daemon": "service-or-console",
+  "packages/iris-ios": "service-or-console",
   "packages/iris-protocol": "foundation-lib",
   "packages/iris-ui": "domain-lib",
   "packages/iris-web": "service-or-console",
@@ -254,11 +255,8 @@ function edgesForManifest(
     const record = manifest[field];
     if (record === undefined) continue;
     for (const depName of Object.keys(record).toSorted()) {
-      const spec = record[depName];
-      const target =
-        spec?.startsWith("workspace:") === true
-          ? nameToDir.get(depName)
-          : undefined;
+      if (record[depName]?.startsWith("workspace:") !== true) continue;
+      const target = nameToDir.get(depName);
       if (target !== undefined) {
         edges.push({ source, target, depName, field });
       }

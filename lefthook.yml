@@ -272,6 +272,19 @@ pre-commit:
                     cd packages/macos-machine-vitals
                     bun run test:macos
 
+                - name: swift-verify-iris-ios
+                  glob: "packages/iris-ios/**/*.swift"
+                  skip:
+                    - run: test -n "$CLAUDE_CODE_REMOTE"
+                    - run: test -n "$CODEX_CI"
+                    - run: test -n "$CODEX_CLOUD_TASKS_BASE_URL"
+                    - run: 'bun -e ''process.exit(process.platform !== "darwin" ? 0 : 1)'''
+                  run: |
+                    set -e
+                    cd packages/iris-ios
+                    bun run lint
+                    bun run ios:build
+
                 - name: swift-verify-ios
                   glob: "packages/tasks-for-obsidian/ios/**/*.swift"
                   skip:

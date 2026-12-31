@@ -15,6 +15,7 @@ import {
   ApiKeyEntrySchema,
   AppEntrySchema,
   AppGroupEntrySchema,
+  BetaTesterEntrySchema,
   BundleIDEntrySchema,
   CertificateEntrySchema,
   CloudKitKeyEntrySchema,
@@ -24,14 +25,18 @@ import {
   DeviceEntrySchema,
   ICloudContainerEntrySchema,
   IdentifierNameEntrySchema,
+  PortalAppEntrySchema,
   ProfileEntrySchema,
   PushKeyEntrySchema,
   SandboxTesterEntrySchema,
   ServiceIdEntrySchema,
   SignInKeyEntrySchema,
   TeamIDSchema,
+  TerraformKeySchema,
   UserEntrySchema,
   UserInvitationEntrySchema,
+  XcodeCloudEntrySchema,
+  XcodeCloudWorkflowEntrySchema,
 } from "./apple-apps-schemas.ts";
 
 function checkDeclared(
@@ -46,6 +51,49 @@ function checkDeclared(
     }
   }
 }
+
+// Registry entries can refer to existing team identities, and declare
+// distribution before Apple assigns the app, product and archive IDs.
+const SharedTesterSchema = BetaTesterEntrySchema.pick({
+  key: true,
+  groupKeys: true,
+}).extend({ reuseFromApp: TerraformKeySchema });
+
+const WorkflowSchema = XcodeCloudWorkflowEntrySchema.extend({
+  internalTesting: z
+    .strictObject({
+      groupKey: TerraformKeySchema,
+      postActionId: z.uuid(),
+      archiveActionId: z.uuid().optional(),
+    })
+    .optional(),
+});
+
+const ConnectedCloudSchema = XcodeCloudEntrySchema.extend({
+  workflows: z.array(WorkflowSchema).default([]),
+});
+
+const RegisteredAppSchema = AppEntrySchema.extend({
+  betaTesters: z
+    .array(z.union([BetaTesterEntrySchema, SharedTesterSchema]))
+    .default([]),
+  xcodeCloud: z
+    .union([
+      ConnectedCloudSchema,
+      ConnectedCloudSchema.extend({ productId: z.null() }),
+    ])
+    .optional(),
+});
+
+const RegistryAppSchema = z.union([
+  RegisteredAppSchema,
+  RegisteredAppSchema.extend({
+    appId: z.never().optional(),
+    portalApp: PortalAppEntrySchema,
+    privacy: z.never().optional(),
+    sandboxEntitlements: z.never().optional(),
+  }),
+]);
 
 const BaseAppleAppsRegistrySchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -70,7 +118,7 @@ const BaseAppleAppsRegistrySchema = z.strictObject({
   apiKeys: z.array(ApiKeyEntrySchema).default([]),
   sandboxTesters: z.array(SandboxTesterEntrySchema).default([]),
   bundleIds: z.array(BundleIDEntrySchema).min(1),
-  apps: z.array(AppEntrySchema),
+  apps: z.array(RegistryAppSchema),
 });
 
 type BaseRegistry = z.infer<typeof BaseAppleAppsRegistrySchema>;
@@ -130,8 +178,56 @@ function validateProfileReferences(
   }
 }
 
+/** Check both components of an app-scoped OpenTofu import address. */
+export function appleResourceId(
+  appId: string | undefined,
+  importId: string | undefined,
+): string | undefined {
+  if (appId === undefined || importId === undefined) return undefined;
+  const [owner, id, extra] = importId.split("/");
+  return owner === appId && extra === undefined && id !== "" ? id : undefined;
+}
+
+function validateInternalTesting(
+  app: BaseRegistry["apps"][number],
+  ctx: z.RefinementCtx,
+): void {
+  const cloud = app.xcodeCloud;
+  if (cloud === undefined) return;
+  for (const workflow of cloud.workflows) {
+    const testing = workflow.internalTesting;
+    if (testing === undefined) continue;
+    const group = app.betaGroups.find((g) => g.key === testing.groupKey);
+    if (group?.isInternalGroup !== true || group.publicLinkEnabled) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Workflow ${workflow.key} requires a private internal TestFlight group in ${app.key}`,
+      });
+    }
+    if (
+      cloud.productId !== null &&
+      (app.appId === undefined || workflow.importId === undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Connected workflow ${workflow.key} requires an app ID and an imported workflow ID`,
+      });
+    }
+    if (
+      testing.archiveActionId !== undefined &&
+      appleResourceId(app.appId, group?.importId) === undefined
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Workflow ${workflow.key} requires the TestFlight group's import ID to distribute archives`,
+      });
+    }
+  }
+}
+
 function validateAppReferences(
   app: BaseRegistry["apps"][number],
+  apps: BaseRegistry["apps"],
   bundleKeys: ReadonlySet<string>,
   ctx: z.RefinementCtx,
 ): void {
@@ -141,8 +237,24 @@ function validateAppReferences(
     (key) => `App ${app.key} references unknown bundleIdKey ${key}`,
     ctx,
   );
+  validateInternalTesting(app, ctx);
   const betaGroupKeys = new Set(app.betaGroups.map((g) => g.key));
   for (const tester of app.betaTesters) {
+    if ("reuseFromApp" in tester) {
+      const source = apps.find((other) => other.key === tester.reuseFromApp);
+      const shared = source?.betaTesters.find((t) => t.key === tester.key);
+      if (
+        shared === undefined ||
+        !("email" in shared) ||
+        shared.globalDelete === true ||
+        appleResourceId(source?.appId, shared.importId) === undefined
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: `App ${app.key} must reuse an imported tester ${tester.key} with globalDelete disabled in ${tester.reuseFromApp}`,
+        });
+      }
+    }
     checkDeclared(
       tester.groupKeys,
       betaGroupKeys,
@@ -192,7 +304,7 @@ export const AppleAppsRegistrySchema = BaseAppleAppsRegistrySchema.superRefine(
     validateCloudKitReferences(registry, containers, ctx);
     validateProfileReferences(registry, bundleKeys, deviceKeys, ctx);
     for (const app of registry.apps) {
-      validateAppReferences(app, bundleKeys, ctx);
+      validateAppReferences(app, registry.apps, bundleKeys, ctx);
     }
   },
 );
