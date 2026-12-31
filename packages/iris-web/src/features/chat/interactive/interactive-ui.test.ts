@@ -21,7 +21,7 @@ import { PlanApprovalEditor } from "#src/features/chat/interactive/plan-approval
 import { PlanReviewCard } from "#src/features/chat/interactive/plan-review-card.tsx";
 import { PlanStateStrip } from "#src/features/chat/interactive/plan-state-strip.tsx";
 import { QuestionCard } from "#src/features/chat/interactive/question-card.tsx";
-import { computeStatusLabel } from "#src/features/chat/use-session-stream.ts";
+import { computeStatusLabel } from "#src/features/chat/format/chat-status.ts";
 import { SessionStreamStore } from "#src/sync/stream-store.ts";
 
 const noop = () => {

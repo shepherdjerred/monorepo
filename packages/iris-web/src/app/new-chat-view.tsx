@@ -16,10 +16,12 @@ import { IrisMark } from "#src/features/shell/menu-hooks.tsx";
 import { announceStatus } from "#src/sync/announcer.ts";
 import { saveDraft } from "#src/sync/drafts-db.ts";
 import {
-  createOptimisticUserMessage,
   dispatchRestoreDraft,
-  getOrCreateSessionStreamStore,
   setComposerExternalBusy,
+} from "#src/sync/restore-draft.ts";
+import {
+  createOptimisticUserMessage,
+  getOrCreateSessionStreamStore,
 } from "#src/sync/stream-store.ts";
 import { useTRPC, useTRPCClient } from "#src/sync/trpc.ts";
 import {

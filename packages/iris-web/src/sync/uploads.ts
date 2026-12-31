@@ -136,3 +136,7 @@ export function attachmentDownloadUrl(
   }
   return `/api/attachments/${encodeURIComponent(sessionId)}/${encodeURIComponent(filename)}?${params.toString()}`;
 }
+
+export function revokePreview(a: ComposerAttachment): void {
+  if (a.localPreviewUrl !== undefined) URL.revokeObjectURL(a.localPreviewUrl);
+}

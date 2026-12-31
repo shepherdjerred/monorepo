@@ -5,10 +5,6 @@ import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
 import type { ResearchWorkerState } from "@shepherdjerred/iris-protocol/interactive";
 import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import {
-  applyStreamEvent,
-  createInitialSessionStreamState,
-} from "@shepherdjerred/iris-protocol/reducer";
-import {
   SessionMetaSchema,
   type SessionMeta,
 } from "@shepherdjerred/iris-protocol/sessions";
@@ -22,6 +18,7 @@ import { LibrarySqliteIndex } from "#src/store/library-index.ts";
 import { PhotonSqliteStore } from "#src/store/photon-store.ts";
 import { PushSqliteStore } from "#src/store/push-store.ts";
 import { SearchSqliteIndex } from "#src/store/search-index.ts";
+import { SessionStateCache } from "#src/store/session-state-cache.ts";
 import {
   discoverSessionDirs,
   ensureDefaultPromptDocs,
@@ -39,7 +36,6 @@ import {
   writeSessionOutputBlob,
 } from "#src/store/store-files.ts";
 
-type SessionStreamState = ReturnType<typeof createInitialSessionStreamState>;
 const META_DELTA_FLUSH_INTERVAL_MS = 2000;
 const parseMeta = (raw: string) => SessionMetaSchema.parse(JSON.parse(raw));
 
@@ -51,7 +47,7 @@ export class FileSqliteSessionStore {
   private readonly listeners = new Map<string, Set<StreamListener>>();
   private readonly seqCounters = new Map<string, number>();
   private readonly appendQueues = new Map<string, Promise<void>>();
-  private readonly stateCache = new Map<string, SessionStreamState>();
+  private readonly stateCache = new SessionStateCache();
   private readonly ensuredDirs = new Set<string>();
   private readonly lastMetaFlushAt = new Map<string, number>();
   readonly approvals: ApprovalSqliteStore;
@@ -262,10 +258,7 @@ export class FileSqliteSessionStore {
       `${JSON.stringify(event)}\n`,
       "utf8",
     );
-    const cached = this.stateCache.get(event.sessionId);
-    if (cached !== undefined) {
-      this.stateCache.set(event.sessionId, applyStreamEvent(cached, event));
-    }
+    this.stateCache.apply(event);
     const loadMessages = async () => {
       const state = await this.loadSessionState(event.sessionId);
       return state.messages;
@@ -315,7 +308,7 @@ export class FileSqliteSessionStore {
       pushStore: this.push,
       getSession: (id) => this.getSession(id),
       getLastAssistantSnippet: (id) =>
-        extractLastAssistantText(this.stateCache.get(id)?.messages ?? []),
+        extractLastAssistantText(this.stateCache.peek(id)?.messages ?? []),
       countPendingBadge: () =>
         this.approvals.listPendingApprovals().length +
         this.listSessions().reduce((acc, s) => acc + s.unreadCount, 0),
@@ -343,14 +336,9 @@ export class FileSqliteSessionStore {
     readonly highestSeq: number;
     readonly researchWorkers: readonly ResearchWorkerState[];
   }> {
-    let state = this.stateCache.get(sessionId);
-    if (state === undefined) {
-      state = createInitialSessionStreamState();
-      for (const event of await this.readEventsAfter(sessionId, 0)) {
-        state = applyStreamEvent(state, event);
-      }
-      this.stateCache.set(sessionId, state);
-    }
+    const state = await this.stateCache.load(sessionId, () =>
+      this.readEventsAfter(sessionId, 0),
+    );
     return {
       messages: state.messages,
       highestSeq: state.highestSeq,

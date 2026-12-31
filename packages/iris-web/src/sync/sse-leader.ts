@@ -2,6 +2,7 @@ import {
   StreamEventSchema,
   type StreamEvent,
 } from "@shepherdjerred/iris-protocol/events";
+import { isTransientEvent } from "@shepherdjerred/iris-protocol/reducer";
 import { createParser } from "eventsource-parser";
 
 export type SseConnectionState = "connecting" | "open" | "reconnecting";
@@ -107,9 +108,7 @@ export class SessionSseLeader {
       this.callbacks.onStateChange(envelope.state);
       return;
     }
-    if (envelope.event.type !== "tool_live_chunk") {
-      this.lastSeq = Math.max(this.lastSeq, envelope.event.seq);
-    }
+    this.advanceCursor(envelope.event);
     this.callbacks.onEvent(envelope.event);
   };
 
@@ -181,10 +180,18 @@ export class SessionSseLeader {
     this.channel?.postMessage({ kind: "state", state });
   }
 
-  private emitEvent(event: StreamEvent): void {
-    if (event.type !== "tool_live_chunk") {
+  /**
+   * Transient events carry the newest assigned number, which can be ahead of
+   * the text delivered so far. Reconnecting from it would skip that text.
+   */
+  private advanceCursor(event: StreamEvent): void {
+    if (!isTransientEvent(event)) {
       this.lastSeq = Math.max(this.lastSeq, event.seq);
     }
+  }
+
+  private emitEvent(event: StreamEvent): void {
+    this.advanceCursor(event);
     this.callbacks.onEvent(event);
     this.channel?.postMessage({ kind: "event", event });
   }
