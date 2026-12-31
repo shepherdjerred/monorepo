@@ -24,7 +24,7 @@ Scout tracks League of Legends games across ${LIVE_REGION_COUNT} Riot platform r
 * **League Classic (\`JADE\`)**: Pre-match cards with Classic champion art.
 * **Rotating Game Modes**: Scout recognizes URF, ARURF, Brawl, and Doom Bots as queues you can filter.
 
-Riot publishes no post-match results for League Classic, ARAM Mayhem, Clash, or ARAM Clash, so Scout posts no post-match card for them.
+Riot publishes no post-match results for League Classic, ARAM Mayhem, or ARAM Clash, so Scout posts no post-match card for them. Riot doesn't publish every Clash result, so some Clash games get none either.
 
 ## Discord Commands
 
