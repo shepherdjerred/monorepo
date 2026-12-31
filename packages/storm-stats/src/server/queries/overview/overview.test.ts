@@ -238,7 +238,7 @@ test("a first belongs to whoever was first, or to nobody", async () => {
       addForge(db, bob, 4, "2026-12-27T20:00:00.000Z");
       addArenaRun(db, {
         id: "r",
-        at: "2026-12-23T20:00:00.000Z",
+        at: "2026-12-28T20:00:00.000Z",
         waves: 72,
         victory: true,
         team: [alice, bob],
@@ -248,8 +248,8 @@ test("a first belongs to whoever was first, or to nobody", async () => {
   expect(
     body.firsts.map((first) => [first.kind, first.player.name, first.day]),
   ).toEqual([
+    ["arena", "Alice", "2026-12-28"],
     ["shard", "Alice", "2026-12-26"],
-    ["arena", "Alice", "2026-12-23"],
   ]);
   expect(body.openTier).toBe(5);
 });

@@ -9,15 +9,17 @@ const LOWEST_TIER_LISTED = 3;
 const TOP_TIER = 5;
 const TIERS_LISTED = 2;
 
+type First = OverviewFirstsResponse["firsts"][number];
+
 /**
- * Who did each thing first. When the one who did may not be named, the first
+ * Who did each thing first, newest first. When the one who did may not be named, the first
  * is left out rather than credited to whoever came second.
  */
 export function loadOverviewFirsts(db: Database): OverviewFirstsResponse {
   const playerOf = playerLookup(db);
   const forges = loadForges(db);
   const best = Math.max(0, ...forges.map(({ tier }) => tier));
-  const firsts: OverviewFirstsResponse["firsts"] = [];
+  const firsts: { readonly at: string; readonly first: First }[] = [];
   for (
     let tier = best;
     tier >= Math.max(LOWEST_TIER_LISTED, best - TIERS_LISTED + 1);
@@ -28,10 +30,8 @@ export function loadOverviewFirsts(db: Database): OverviewFirstsResponse {
     const player = playerOf(forge.uuid);
     if (player !== null)
       firsts.push({
-        kind: "shard",
-        tier,
-        day: toPacificDay(forge.at),
-        player,
+        at: forge.at,
+        first: { kind: "shard", tier, day: toPacificDay(forge.at), player },
       });
   }
   const wins = loadArenaRuns(db).filter(({ victory }) => victory === 1);
@@ -41,15 +41,20 @@ export function loadOverviewFirsts(db: Database): OverviewFirstsResponse {
     const team = runTeam(db, run.id, playerOf);
     if (team !== null)
       firsts.push({
-        kind: "arena",
-        arena,
-        day: toPacificDay(run.at),
-        others: team.size - 1,
-        player: team.player,
+        at: run.at,
+        first: {
+          kind: "arena",
+          arena,
+          day: toPacificDay(run.at),
+          others: team.size - 1,
+          player: team.player,
+        },
       });
   }
   return {
-    firsts,
+    firsts: firsts
+      .toSorted((a, b) => b.at.localeCompare(a.at))
+      .map(({ first }) => first),
     openTier: best > 0 && best < TOP_TIER ? best + 1 : null,
   };
 }
