@@ -31,7 +31,12 @@ export function createTurnQueue(options: {
       ...input,
     });
     options.activeRuns.set(input.session.id, run);
-    void options.executeRun(input.session, run, input.modelId);
+    Promise.resolve(
+      options.executeRun(input.session, run, input.modelId),
+    ).catch((error: unknown) => {
+      const kind = error instanceof Error ? error.name : "Unknown error";
+      console.error("[iris] Assistant turn could not be finalized", kind);
+    });
     return { streamId: run.streamId, messageId: run.messageId };
   };
 

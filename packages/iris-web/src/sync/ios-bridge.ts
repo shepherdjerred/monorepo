@@ -43,16 +43,16 @@ async function send(message: Message): Promise<unknown> {
   return bridge.postMessage({ version: 1, ...message });
 }
 
-async function notify(message: Message) {
-  try {
-    await send(message);
-  } catch {
+function notify(message: Message): void {
+  Promise.resolve(send(message)).catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === "AbortError") return;
     // A closing web view can drop one-way events. Never retry a haptic.
-  }
+    console.warn("Iris could not deliver a native event.", message.type);
+  });
 }
 
 export function appHaptic(kind: "light" | "medium"): void {
-  void notify({ type: "haptic", kind });
+  notify({ type: "haptic", kind });
 }
 
 export async function pushStatus() {
@@ -85,7 +85,7 @@ export function observeAppNavigation(
   ) {
     navigate(currentSession, true, true);
   }
-  void notify({ type: "ready" });
+  notify({ type: "ready" });
   return () => {
     globalThis.removeEventListener("iris:navigate", receive);
   };

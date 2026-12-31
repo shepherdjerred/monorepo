@@ -24,6 +24,7 @@
 		9CC8EDC88B8E3B4EF62DEF28 /* SharedItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = E357196A0A650B2F8FF09595 /* SharedItems.swift */; };
 		A26DADA5ECECEB0D80339E9B /* ShareDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240A5DA958B6BA8D7252C2D5 /* ShareDraft.swift */; };
 		A3B41290D9EB163C17D5DDAF /* IrisShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 79867D4F86A82B13B4E9EC1D /* IrisShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AB4F9D3450C1B76675719D79 /* IrisFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0678647A6982324A76D54815 /* IrisFixtures.swift */; };
 		B319CBC05D29C615E4229BD5 /* ShareComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A249D784239765F4C5A41D /* ShareComposer.swift */; };
 		C9856BC406D8E8F6D44E7935 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37FFEF4B294398FAA9EE4B2B /* ShareViewController.swift */; };
 		E05E91DC277BAC76655FC4CF /* IrisApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10AEF31E8BBC05B9466DF100 /* IrisApp.swift */; };
@@ -65,6 +66,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0678647A6982324A76D54815 /* IrisFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisFixtures.swift; sourceTree = "<group>"; };
 		10AEF31E8BBC05B9466DF100 /* IrisApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisApp.swift; sourceTree = "<group>"; };
 		240A5DA958B6BA8D7252C2D5 /* ShareDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareDraft.swift; sourceTree = "<group>"; };
 		3158F55EBFAFA77F2B5660EF /* IrisClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IrisClient.swift; sourceTree = "<group>"; };
@@ -108,6 +110,14 @@
 				58A946BC4E564320C866127C /* IrisUITests.swift */,
 			);
 			path = UITests;
+			sourceTree = "<group>";
+		};
+		AEE1A3AD377D321B11B6D22E /* fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				0678647A6982324A76D54815 /* IrisFixtures.swift */,
+			);
+			path = fixtures;
 			sourceTree = "<group>";
 		};
 		D2070894243A80683C258643 /* Products */ = {
@@ -160,6 +170,7 @@
 				10AEF31E8BBC05B9466DF100 /* IrisApp.swift */,
 				899E3E43B35E7A88986EFE1C /* Notifications.swift */,
 				CBAFA7FA894904EF134F27D1 /* PrivacyInfo.xcprivacy */,
+				AEE1A3AD377D321B11B6D22E /* fixtures */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -332,6 +343,7 @@
 				1C99E27314C0D936FE83991B /* Browser.swift in Sources */,
 				E05E91DC277BAC76655FC4CF /* IrisApp.swift in Sources */,
 				8B69A2F78AE10A8318B526B3 /* IrisClient.swift in Sources */,
+				AB4F9D3450C1B76675719D79 /* IrisFixtures.swift in Sources */,
 				3935B3A454D67A017AEB74AC /* IrisServer.swift in Sources */,
 				042113434195BB9175E3EB64 /* Notifications.swift in Sources */,
 				244D5F7CFD24484EA6C4838C /* ShareComposer.swift in Sources */,

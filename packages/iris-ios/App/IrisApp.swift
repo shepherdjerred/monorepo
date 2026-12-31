@@ -10,7 +10,7 @@ struct IrisApp: App {
         WindowGroup {
             #if DEBUG && targetEnvironment(simulator)
                 if ProcessInfo.processInfo.arguments.contains("--iris-fixture-share") {
-                    ShareComposer(editor: Self.example)
+                    ShareComposer(editor: IrisFixtures.shareEditor)
                 } else {
                     app
                 }
@@ -28,28 +28,6 @@ struct IrisApp: App {
                 }
             }
     }
-
-    #if DEBUG && targetEnvironment(simulator)
-        private static let example: ShareEditor = {
-            let editor = ShareEditor { _ in
-                ShareDraft()
-            } finish: {
-            }
-            editor.loading = false
-            editor.draft.destination = "topic-example"
-            editor.draft.text = "Can you compare this route to the one we picked yesterday?"
-            editor.draft.files = [
-                SharedFile(
-                    url: URL(filePath: "/guide.pdf"), name: "Trail guide.pdf",
-                    mediaType: "application/pdf", bytes: 527812)
-            ]
-            editor.sessions = [
-                Destination(id: "home", title: "Home", activeStreamId: nil),
-                Destination(id: "topic-example", title: "Weekend hike", activeStreamId: "stream"),
-            ]
-            return editor
-        }()
-    #endif
 }
 
 private struct Shell: View {

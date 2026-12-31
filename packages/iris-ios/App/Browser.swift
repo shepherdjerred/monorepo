@@ -50,7 +50,7 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {
                 return
             }
             if ProcessInfo.processInfo.arguments.contains("--iris-fixture") {
-                webView.loadHTMLString(Self.fixture, baseURL: server.root)
+                webView.loadHTMLString(IrisFixtures.browserHTML, baseURL: server.root)
                 return
             }
         #endif
@@ -188,23 +188,3 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {
         download.delegate = downloads
     }
 }
-
-#if DEBUG && targetEnvironment(simulator)
-    extension Browser {
-        private static let fixture = """
-            <meta name="viewport" content="width=device-width,initial-scale=1">
-            <style>body{font:17px system-ui;padding:80px 16px}button{font:inherit}</style>
-            <h1>Iris</h1><button>Connecting</button>
-            <script>
-              const iris = window.webkit.messageHandlers.iris;
-              iris.postMessage({version:1, type:'ready'}).then(() => {
-                document.querySelector('button').textContent = 'Send sample';
-              });
-              document.querySelector('button').onclick = async function () {
-                await iris.postMessage({version:1, type:'haptic', kind:'light'});
-                this.textContent = 'Sent';
-              };
-            </script>
-            """
-    }
-#endif

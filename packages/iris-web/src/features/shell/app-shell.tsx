@@ -40,15 +40,11 @@ type SidebarWidthStyle = CSSProperties & {
 };
 
 function closeFlag(setter: (value: boolean) => void): () => void {
-  return () => {
-    setter(false);
-  };
+  return setter.bind(undefined, false);
 }
 
 function clearValue(setter: (value: null) => void): () => void {
-  return () => {
-    setter(null);
-  };
+  return setter.bind(undefined, null);
 }
 
 function LiveStatusRegions(props: {
@@ -79,6 +75,7 @@ function LiveStatusRegions(props: {
 
 function ShellMainLayout(props: {
   readonly activeSessionId: string;
+  readonly nativeNavigationRef: ReturnType<typeof useIosNavigation>;
   readonly pageTitle: string;
   readonly queries: ReturnType<typeof useShellQueries>;
   readonly ui: ReturnType<typeof useShellModalState>;
@@ -140,6 +137,7 @@ function ShellMainLayout(props: {
 
   return (
     <div
+      ref={props.nativeNavigationRef}
       className="iris-shell"
       data-sidebar-collapsed={ui.sidebarCollapsed ? "true" : "false"}
       data-sidebar-resizing={ui.sidebarResizing ? "true" : "false"}
@@ -215,7 +213,11 @@ export function AppShell({
   readonly children: ReactNode;
 }) {
   const ui = useShellModalState();
-  useIosNavigation(activeSessionId, onNavigateSession, ui);
+  const nativeNavigationRef = useIosNavigation(
+    activeSessionId,
+    onNavigateSession,
+    ui,
+  );
   const draftIds = useDraftSessionIds();
   const announcements = useStatusAnnouncements();
   useVisualViewportCssVar();
@@ -322,6 +324,7 @@ export function AppShell({
 
       <ShellMainLayout
         activeSessionId={activeSessionId}
+        nativeNavigationRef={nativeNavigationRef}
         pageTitle={pageTitle}
         queries={queries}
         ui={ui}

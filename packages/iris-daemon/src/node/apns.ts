@@ -203,9 +203,12 @@ export class ApnsClient {
   }
 
   broadcast(alert: Alert): void {
-    void Promise.allSettled(
-      this.devices.devices().map((device) => this.send(device, alert)),
-    );
+    for (const device of this.devices.devices()) {
+      Promise.resolve(this.send(device, alert)).catch((error: unknown) => {
+        const kind = error instanceof Error ? error.name : "Unknown error";
+        console.warn("[iris] APNs alert could not be delivered", kind);
+      });
+    }
   }
 
   close(): void {

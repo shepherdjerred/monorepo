@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
-import { Hono } from "hono";
+import { Hono, type HonoRequest } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { createShareHandler, MAX_SHARE_BYTES } from "#src/server/ios-share.ts";
@@ -15,6 +15,33 @@ const Registration = Installation.extend({
     .toLowerCase(),
   environment: z.enum(["sandbox", "production"]),
 });
+
+async function readJson(request: HonoRequest): Promise<unknown> {
+  try {
+    const value: unknown = await request.json();
+    return value;
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+async function readShareForm(request: HonoRequest): Promise<FormData | null> {
+  const mediaType = request.header("Content-Type");
+  if (mediaType?.startsWith("multipart/form-data") !== true) return null;
+  try {
+    return await request.formData();
+  } catch (error) {
+    if (
+      error instanceof TypeError &&
+      "code" in error &&
+      error.code === "ERR_FORMDATA_PARSE_ERROR"
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
 
 export function createIosRoutes(ctx: IrisRouterContext) {
   const app = new Hono();
@@ -68,11 +95,8 @@ export function createIosRoutes(ctx: IrisRouterContext) {
       onError: (c) => c.json({ error: "Share is too large." }, 413),
     }),
     async (c) => {
-      const form = await c.req.formData().catch(() => null);
-      if (
-        form === null ||
-        c.req.header("Content-Type")?.startsWith("multipart/form-data") !== true
-      ) {
+      const form = await readShareForm(c.req);
+      if (form === null) {
         return c.json({ error: "Expected multipart form data." }, 400);
       }
       return c.json({ sessionId: await share(form) });
@@ -93,9 +117,7 @@ export function createIosRoutes(ctx: IrisRouterContext) {
     }),
   );
   app.post("/push/register", async (c) => {
-    const device = Registration.safeParse(
-      await c.req.json<unknown>().catch(() => null),
-    );
+    const device = Registration.safeParse(await readJson(c.req));
     if (!device.success)
       return c.json({ error: "Invalid APNs registration." }, 400);
     if (!(await store.apns.configured())) {
@@ -105,17 +127,13 @@ export function createIosRoutes(ctx: IrisRouterContext) {
     return c.json({ ok: true });
   });
   app.post("/push/unregister", async (c) => {
-    const input = Installation.safeParse(
-      await c.req.json<unknown>().catch(() => null),
-    );
+    const input = Installation.safeParse(await readJson(c.req));
     if (!input.success) return c.json({ error: "Invalid installation." }, 400);
     store.ios.unregister(input.data.installationId);
     return c.json({ ok: true });
   });
   app.post("/push/test", async (c) => {
-    const input = Installation.safeParse(
-      await c.req.json<unknown>().catch(() => null),
-    );
+    const input = Installation.safeParse(await readJson(c.req));
     if (!input.success) return c.json({ error: "Invalid installation." }, 400);
     const device = store.ios
       .devices()
@@ -125,9 +143,16 @@ export function createIosRoutes(ctx: IrisRouterContext) {
     if (!(await store.apns.configured())) {
       return c.json({ error: "Apple push is not configured." }, 503);
     }
-    const sent = await store.apns
-      .send(device, { kind: "test", sessionId: "home" })
-      .catch(() => false);
+    let sent: boolean;
+    try {
+      sent = await store.apns.send(device, { kind: "test", sessionId: "home" });
+    } catch (error) {
+      throw new TRPCError({
+        code: "BAD_GATEWAY",
+        message: "Apple did not accept the notification.",
+        cause: error,
+      });
+    }
     if (!sent)
       return c.json({ error: "Apple did not accept the notification." }, 502);
     return c.json({ ok: true });

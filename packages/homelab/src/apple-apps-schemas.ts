@@ -6,10 +6,8 @@ import { z } from "zod";
 
 export const TerraformKeySchema = z.string().regex(/^[a-z][a-z0-9_]*$/u);
 export const TeamIDSchema = z.string().regex(/^[A-Z0-9]{10}$/u);
-export const AppGroupIdentifierSchema = z
-  .string()
-  .regex(/^group\.[A-Za-z0-9.-]+$/u);
-export const ICloudContainerIdentifierSchema = z
+const AppGroupIdentifierSchema = z.string().regex(/^group\.[A-Za-z0-9.-]+$/u);
+const ICloudContainerIdentifierSchema = z
   .string()
   .regex(/^iCloud\.[A-Za-z0-9.-]+$/u);
 
@@ -18,13 +16,13 @@ const OptionalString = NonEmptyString.optional();
 const PlatformSchema = z.enum(["IOS", "MAC_OS", "UNIVERSAL"]);
 const CloudKitEnvironmentSchema = z.enum(["development", "production"]);
 
-export const OfficialCapabilitySchema = z.strictObject({
+const OfficialCapabilitySchema = z.strictObject({
   type: NonEmptyString,
   settingsJson: OptionalString,
   importId: OptionalString,
 });
 
-export const PortalCapabilitySchema = z.strictObject({
+const PortalCapabilitySchema = z.strictObject({
   capabilityId: NonEmptyString,
   associationsJson: OptionalString,
   settingsJson: OptionalString,
