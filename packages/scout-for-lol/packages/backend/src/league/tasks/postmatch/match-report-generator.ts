@@ -1,8 +1,8 @@
 import type { PostmatchRankChanges } from "#src/dares/lifecycle/dare-rank-capture.ts";
+import { matchReportRanks } from "#src/league/model/match-report-ranks.ts";
 import type { GuildTrackedRoster } from "#src/database/tenancy/scope.ts";
 import { toArenaMatch, toMatch } from "#src/league/model/match.ts";
 import { getPlayer } from "#src/league/model/player.ts";
-import { captureOrReuseMatchRankHistory } from "#src/league/model/rank-history.ts";
 import { createLogger } from "#src/logger.ts";
 import {
   classicAssetResolutionFailuresTotal,
@@ -19,10 +19,7 @@ import {
   type PlayerConfigEntry,
   type QueueType,
   queueTypeToDisplayString,
-  type Rank,
-  rankForQueue,
   classifyGame,
-  canonicalMatchCreatedAt,
   type CanonicalMatch,
   resolveQueueTypeFromGame,
   type GameClassification,
@@ -222,28 +219,15 @@ async function prepareStandardMatch(
       ? queueType
       : undefined;
 
-  // Build rank map for each player by looking up previous rank and using current as "after"
-  const playerRanksMap = new Map<
-    string,
-    { before: Rank | undefined; after: Rank | undefined }
-  >(prefetchedRankChanges);
-
-  if (queue && prefetchedRankChanges === undefined) {
-    await Promise.all(
-      players.map(async (player) => {
-        const puuid = player.config.league.leagueAccount.puuid;
-        const transition = await captureOrReuseMatchRankHistory({
-          matchId,
-          puuid,
-          queueType: queue,
-          currentRank: rankForQueue(player.ranks, queue),
-          matchGameCreationTimestamp: canonicalMatchCreatedAt(matchData),
-          matchGameEndTimestamp: matchData.info.gameEndTimestamp,
+  const playerRanksMap =
+    queue === undefined
+      ? new Map(prefetchedRankChanges)
+      : await matchReportRanks({
+          players,
+          matchData,
+          queue,
+          captured: prefetchedRankChanges,
         });
-        playerRanksMap.set(puuid, transition);
-      }),
-    );
-  }
 
   // Build CompletedMatch with per-player rank data
   const completedMatch = toMatch(players, matchData, playerRanksMap);

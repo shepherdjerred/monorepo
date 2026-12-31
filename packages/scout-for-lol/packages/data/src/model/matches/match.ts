@@ -30,6 +30,10 @@ export const CompletedMatchSchema = z.strictObject({
       team: TeamSchema,
       lane: LaneSchema.optional(),
       laneOpponent: ChampionSchema.optional(),
+      /**
+       * The rank this game's LP change runs from. Absent when the change is not
+       * known, such as after a ranked reset: the report then shows no change.
+       */
       rankBeforeMatch: RankSchema.optional(),
       rankAfterMatch: RankSchema.optional(),
     }),

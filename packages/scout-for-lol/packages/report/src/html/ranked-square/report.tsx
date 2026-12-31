@@ -1,7 +1,7 @@
 import {
   championNameToDisplayName,
   divisionToString,
-  leaguePointsDelta,
+  ladderPointsBetween,
   type CompletedMatch,
 } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
@@ -146,7 +146,7 @@ export function RankedSquareReport({ match }: { match: CompletedMatch }) {
 
   const lpDelta =
     rankAfter && hero.rankBeforeMatch
-      ? leaguePointsDelta(hero.rankBeforeMatch, rankAfter)
+      ? ladderPointsBetween(hero.rankBeforeMatch, rankAfter)
       : undefined;
 
   const heroBandHeight = Math.floor(SQUARE_HEIGHT * 0.45);

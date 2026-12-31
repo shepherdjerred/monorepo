@@ -6,7 +6,6 @@ import { z } from "zod";
 import {
   isArenaQueueOrMode,
   QueueTypeSchema,
-  leaguePointsDelta,
   type DiscordGuildId,
   type MatchLoadout,
   type PlayerId,
@@ -14,11 +13,11 @@ import {
   type QueueType,
 } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
+import { lpChangesOfRecords } from "#src/league/model/lp-changes.ts";
 import { matchLoadoutFromLakeRow } from "#src/report-lake/loadout.ts";
 import { arenaAugmentsFromLakeRow } from "#src/report-lake/arena.ts";
 import { PlayerLookupInput } from "#src/lib/player-admin/shared.ts";
 import {
-  parseRank,
   resolveConsumerPlayerPuuids,
   resolveGuildPuuids,
   type ProfileAccount,
@@ -95,7 +94,7 @@ export type MatchHistoryEntry = {
   /** Null when the team's totals are absent — never silently 0. */
   killParticipation: number | null;
   damageShare: number | null;
-  /** LP change for this game; null unless both before and after are known. */
+  /** LP change for this game; null when it is not known, never 0. */
   leaguePointsDelta: number | null;
   loadout: MatchLoadout;
   account: {
@@ -156,6 +155,8 @@ export async function decorateHistoryRows(
     }),
   ]);
 
+  const lpChanges = await lpChangesOfRecords(rankRows);
+
   const rostersByMatch = new Map<string, typeof rosterRows>();
   for (const roster of rosterRows) {
     const entries = rostersByMatch.get(roster.match_id) ?? [];
@@ -169,8 +170,8 @@ export async function decorateHistoryRows(
       total,
     ]),
   );
-  const rankByMatchAndPuuid = new Map(
-    rankRows.map((row) => [`${row.matchId}:${row.puuid}`, row]),
+  const rankIdByMatchAndPuuid = new Map(
+    rankRows.map((row) => [`${row.matchId}:${row.puuid}`, row.id]),
   );
   const accountByPuuid = new Map<string, (typeof accounts)[number]>(
     accounts.map((account) => [account.puuid, account]),
@@ -178,13 +179,11 @@ export async function decorateHistoryRows(
 
   return rows.map((row) => {
     const totals = totalsByKey.get(`${row.match_id}:${row.team_id.toString()}`);
-    const rankRow = rankByMatchAndPuuid.get(`${row.match_id}:${row.puuid}`);
+    const rankId = rankIdByMatchAndPuuid.get(`${row.match_id}:${row.puuid}`);
     const account = accountByPuuid.get(row.puuid);
     if (account === undefined) {
       throw new Error(`Match history returned an unrequested PUUID`);
     }
-    const before = parseRank(rankRow?.rankBefore ?? null);
-    const after = parseRank(rankRow?.rankAfter ?? null);
     const minutes = row.time_played / 60;
 
     return {
@@ -230,9 +229,7 @@ export async function decorateHistoryRows(
               totals.team_damage_to_champions,
             ),
       leaguePointsDelta:
-        before === undefined || after === undefined
-          ? null
-          : leaguePointsDelta(before, after),
+        rankId === undefined ? null : (lpChanges.get(rankId) ?? null),
       loadout: matchLoadoutFromLakeRow(row),
       account: {
         gameName: account.riotGameName,

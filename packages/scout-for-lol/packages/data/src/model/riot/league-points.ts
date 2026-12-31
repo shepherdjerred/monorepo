@@ -27,15 +27,6 @@ export const LeaguePointsSchema = z.number().brand("League Points");
 
 export const leaguePointsPerDivision = 100;
 
-export function leaguePointsDelta(
-  oldRank: RankLike | undefined,
-  newRank: RankLike,
-): LeaguePoints {
-  return LeaguePointsSchema.parse(
-    rankToLeaguePoints(newRank) - rankToLeaguePoints(oldRank),
-  );
-}
-
 export function rankToLeaguePoints(rank: RankLike | undefined): LeaguePoints {
   if (rank === undefined) {
     return LeaguePointsSchema.parse(0);
@@ -70,6 +61,11 @@ export function ladderPoints(rank: RankLike): LeaguePoints {
     : rankToLeaguePoints(rank);
 }
 
+/** LP between two ranks known to have no ranked reset between them. */
+export function ladderPointsBetween(from: RankLike, to: RankLike): number {
+  return ladderPoints(to) - ladderPoints(from);
+}
+
 /**
  * LP gained (or lost, when negative) from one rank to a later one in the same
  * queue. Promotions, demotions, rank decay and any games in between are all in
@@ -92,7 +88,7 @@ export function ladderPointsChange(
   if (rankResetBetween(previous.at, next.at, MASTER_PLUS.has(from.tier))) {
     return null;
   }
-  return ladderPoints(to) - ladderPoints(from);
+  return ladderPointsBetween(from, to);
 }
 
 export function tierToOrdinal(tier: Tier): number {

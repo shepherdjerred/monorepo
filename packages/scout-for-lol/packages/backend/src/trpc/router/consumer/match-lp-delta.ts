@@ -5,7 +5,7 @@ import {
 } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import { prisma } from "#src/database/index.ts";
-import { loadLpChanges } from "#src/league/model/lp-changes.ts";
+import { lpChangesOfRecords } from "#src/league/model/lp-changes.ts";
 
 /**
  * A tracked participant's rank change from one ranked game, as `MatchRankHistory`
@@ -56,33 +56,23 @@ export async function loadMatchLpDeltas(options: {
       puuid: { in: [...options.puuids] },
     },
     select: {
+      id: true,
       puuid: true,
+      queueType: true,
       rankBefore: true,
       rankAfter: true,
       matchGameEndAt: true,
       capturedAt: true,
     },
   });
-  const playedAt = records.map((record) =>
-    (record.matchGameEndAt ?? record.capturedAt).getTime(),
-  );
-  const changes = await loadLpChanges({
-    puuids: records.map((record) => record.puuid),
-    queues: [queueType],
-    from: new Date(Math.min(...playedAt)),
-    to: new Date(Math.max(...playedAt)),
-  });
+  const changes = await lpChangesOfRecords(records);
   for (const record of records) {
     const rankAfter = parseSnapshot(record.rankAfter);
     if (rankAfter === null) continue;
     const rankBefore = parseSnapshot(record.rankBefore);
     result.set(record.puuid, {
       queueType,
-      delta:
-        changes.find(
-          (change) =>
-            change.matchId === options.matchId && change.puuid === record.puuid,
-        )?.lpChange ?? null,
+      delta: changes.get(record.id) ?? null,
       rankBefore,
       rankAfter,
     });

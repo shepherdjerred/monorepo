@@ -107,6 +107,10 @@ afterAll(async () => {
   await testPrisma.$disconnect();
 });
 
+function goldTwo(lp: number, wins: number): string {
+  return JSON.stringify({ tier: "gold", division: 2, lp, wins, losses: 5 });
+}
+
 describe("player.profileSummary", () => {
   test("aggregates every account of one player into one profile", async () => {
     await seedPlayer({
@@ -523,27 +527,25 @@ describe("player.matchHistory", () => {
         }),
       ],
     });
-    await testPrisma.matchRankHistory.create({
-      data: {
-        matchId: RiotMatchIdSchema.parse("NA1_9100000040"),
-        puuid: MAIN,
-        queueType: "solo",
-        rankBefore: JSON.stringify({
-          tier: "gold",
-          division: 2,
-          lp: 40,
-          wins: 10,
-          losses: 5,
-        }),
-        rankAfter: JSON.stringify({
-          tier: "gold",
-          division: 2,
-          lp: 62,
-          wins: 11,
-          losses: 5,
-        }),
-        capturedAt: new Date(),
-      },
+    // Stored out of order, so the rank kept with the second game is stale.
+    await testPrisma.matchRankHistory.createMany({
+      data: [
+        {
+          matchId: RiotMatchIdSchema.parse("NA1_9100000039"),
+          puuid: MAIN,
+          queueType: "solo",
+          rankAfter: goldTwo(40, 10),
+          capturedAt: new Date("2026-09-10T19:00:00Z"),
+        },
+        {
+          matchId: RiotMatchIdSchema.parse("NA1_9100000040"),
+          puuid: MAIN,
+          queueType: "solo",
+          rankBefore: goldTwo(5, 8),
+          rankAfter: goldTwo(62, 11),
+          capturedAt: new Date("2026-09-10T20:00:00Z"),
+        },
+      ],
     });
 
     const history = await trpc

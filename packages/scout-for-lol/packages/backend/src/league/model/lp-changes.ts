@@ -1,7 +1,12 @@
-import type { LeaguePuuid, RankedQueueType } from "@scout-for-lol/data";
+import {
+  RankedQueueTypeSchema,
+  type LeaguePuuid,
+  type Rank,
+  type RankedQueueType,
+} from "@scout-for-lol/data";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import {
-  rankChangeRows,
+  rankChanges,
   type RankHistoryRecord,
 } from "#src/report-lake/rank-changes/rank-change-rows.ts";
 
@@ -10,8 +15,10 @@ export type RecordedLpChange = RankHistoryRecord & {
   rankBefore: string | null;
   /** When the game ended, or was captured for the oldest records. */
   playedAt: Date;
-  /** `null` when unknown, for the reasons `rankChangeRows` gives. */
+  /** `null` when unknown, for the reasons `rankChanges` gives. */
   lpChange: number | null;
+  /** The rank `lpChange` runs from; `null` when the change is unknown. */
+  previousRank: Rank | null;
 };
 
 /**
@@ -37,7 +44,9 @@ export async function loadLpChanges(
   const from = input.from.toISOString();
   const to = input.to?.toISOString() ?? "infinity";
   const records = await prismaClient.$queryRaw<
-    (Omit<RecordedLpChange, "lpChange"> & { inPeriod: boolean })[]
+    (Omit<RecordedLpChange, "lpChange" | "previousRank"> & {
+      inPeriod: boolean;
+    })[]
   >`
     WITH ladder AS (
       SELECT account.puuid, queue.name
@@ -78,12 +87,56 @@ export async function loadLpChanges(
   const byAccount = Map.groupBy(records, (record) => record.puuid);
   return [...byAccount.values()].flatMap((account) => {
     const changes = new Map(
-      rankChangeRows(account).map((row) => [row.match_id, row.lp_change]),
+      rankChanges(account).map((change) => [change.record.id, change]),
     );
-    return account.flatMap(({ inPeriod, ...record }) =>
-      inPeriod
-        ? [{ ...record, lpChange: changes.get(record.matchId) ?? null }]
-        : [],
-    );
+    return account.flatMap(({ inPeriod, ...record }) => {
+      if (!inPeriod) return [];
+      const change = changes.get(record.id);
+      return [
+        {
+          ...record,
+          lpChange: change?.lpChange ?? null,
+          previousRank: change?.previousRank ?? null,
+        },
+      ];
+    });
   });
+}
+
+/** The LP change of each of these records whose change is known, by its id. */
+export async function lpChangesOfRecords(
+  records: readonly {
+    id: number;
+    puuid: LeaguePuuid;
+    queueType: string;
+    matchGameEndAt: Date | null;
+    capturedAt: Date;
+  }[],
+  prismaClient: ExtendedPrismaClient = prisma,
+): Promise<Map<number, number>> {
+  if (records.length === 0) return new Map();
+  const playedAt = records.map((record) =>
+    (record.matchGameEndAt ?? record.capturedAt).getTime(),
+  );
+  const games = await loadLpChanges(
+    {
+      puuids: [...new Set(records.map((record) => record.puuid))],
+      queues: [
+        ...new Set(
+          records.map((record) =>
+            RankedQueueTypeSchema.parse(record.queueType),
+          ),
+        ),
+      ],
+      from: new Date(Math.min(...playedAt)),
+      to: new Date(Math.max(...playedAt)),
+    },
+    prismaClient,
+  );
+  const wanted = new Set(records.map((record) => record.id));
+  return new Map(
+    games.flatMap(({ id, lpChange }) =>
+      lpChange !== null && wanted.has(id) ? [[id, lpChange] as const] : [],
+    ),
+  );
 }

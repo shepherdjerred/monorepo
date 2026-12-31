@@ -42,6 +42,7 @@ import {
   createTestDatabase,
   testDatabaseModule,
 } from "#src/testing/test-database.ts";
+import { holdTestClock } from "#src/testing/riot/test-clock.ts";
 import { testChannelId } from "#src/testing/test-ids.ts";
 
 /**
@@ -359,6 +360,7 @@ async function seedIntent(
 }
 
 beforeEach(async () => {
+  vi.useRealTimers();
   await prisma.notificationPresentation.deleteMany();
   await prisma.matchNotificationIntent.deleteMany();
   await prisma.matchProcessingReceipt.deleteMany();
@@ -516,8 +518,12 @@ test("second guild reuses captured match rank history instead of clobbering it w
     matchGameCreationTimestamp: match.info.gameCreation - 3_600_000,
     matchGameEndTimestamp: match.info.gameEndTimestamp - 3_600_000,
     prismaClient: prisma,
+    capturedAt: new Date(match.info.gameEndTimestamp - 3_600_000),
   });
 
+  // The report states an LP change only when no ranked reset lies between the
+  // two captures, so this one is captured when the game ended, not today.
+  holdTestClock(match.info.gameEndTimestamp + 60_000);
   await seedTwoGuildRosters({ deftPuuid });
   await observe(matchId, [deftPuuid]);
   const intentA = await seedIntent(matchId, "postmatch", CHAN_A1);

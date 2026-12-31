@@ -1,4 +1,4 @@
-import { leaguePointsDelta, lpDiffToString } from "@scout-for-lol/data";
+import { ladderPointsBetween, lpDiffToString } from "@scout-for-lol/data";
 import type { CompletedMatch } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { RankedBadge } from "#src/html/ranked-badge/index.tsx";
@@ -87,7 +87,7 @@ export function Report({ match }: { match: CompletedMatch }) {
                 {mainPlayer?.rankBeforeMatch &&
                   mainPlayer.rankAfterMatch &&
                   lpDiffToString(
-                    leaguePointsDelta(
+                    ladderPointsBetween(
                       mainPlayer.rankBeforeMatch,
                       mainPlayer.rankAfterMatch,
                     ),

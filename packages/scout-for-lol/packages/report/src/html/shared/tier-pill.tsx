@@ -1,4 +1,4 @@
-import { divisionToString, leaguePointsDelta } from "@scout-for-lol/data";
+import { divisionToString, ladderPointsBetween } from "@scout-for-lol/data";
 import type { Rank } from "@scout-for-lol/data";
 import { palette } from "@scout-for-lol/design-system/satori/colors";
 import { font } from "@scout-for-lol/design-system/satori/fonts";
@@ -16,7 +16,7 @@ export function TierPill({
   newRank: Rank;
   fontSizeRem?: number;
 }) {
-  const delta = oldRank ? leaguePointsDelta(oldRank, newRank) : undefined;
+  const delta = oldRank ? ladderPointsBetween(oldRank, newRank) : undefined;
   const deltaText =
     delta === undefined
       ? undefined
