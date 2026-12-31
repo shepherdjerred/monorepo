@@ -1,19 +1,21 @@
 import type { DiscordGuildId, QueueType } from "@scout-for-lol/data";
 import { Loaded } from "@shepherdjerred/loaded";
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { analyticsMeta, track } from "#src/lib/analytics.ts";
+import { everySubscriptionOptions } from "#src/lib/query/every-subscription.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
-import { useTRPC } from "#src/lib/query/trpc.ts";
+import {
+  type RouterOutputs,
+  useTRPC,
+  useTRPCClient,
+} from "#src/lib/query/trpc.ts";
 import {
   muteResultOutcome,
   removeResultOutcome,
 } from "#src/lib/subscription-result-messages.ts";
+
+type Subscriptions = RouterOutputs["subscription"]["list"]["items"];
 
 const ARAM_EXCLUDED_QUEUES: readonly QueueType[] = [
   "aram",
@@ -56,26 +58,23 @@ export function useInvalidateSubscriptions() {
   };
 }
 
-/**
- * A server's channels, subscriptions and posting failures. The list is paged,
- * and grouping by channel needs all of it, so the pages are read to the end;
- * `complete` says when counts can be trusted.
- */
+/** The one query every reader of a server's subscription list shares. */
+function useEverySubscriptionOptions(guildId: DiscordGuildId) {
+  const trpc = useTRPC();
+  return everySubscriptionOptions({
+    client: useTRPCClient(),
+    pathKey: trpc.subscription.list.pathKey(),
+    guildId,
+  });
+}
+
+/** A server's channels, subscriptions and posting failures. */
 export function useGuildSubscriptions(guildId: DiscordGuildId, enabled = true) {
   const trpc = useTRPC();
-  const options = trpc.subscription.list.infiniteQueryOptions(
-    { guildId, limit: 100 },
-    { enabled, getNextPageParam: (lastPage) => lastPage.nextCursor },
-  );
-  const query = useInfiniteQuery(options);
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError } = query;
-  const { fetchNextPage } = query;
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) {
-      void fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
-
+  const query = useQuery({
+    ...useEverySubscriptionOptions(guildId),
+    enabled,
+  });
   const channelsQuery = useQuery(
     trpc.guild.listChannels.queryOptions(
       { guildId },
@@ -87,10 +86,7 @@ export function useGuildSubscriptions(guildId: DiscordGuildId, enabled = true) {
   );
   return {
     query,
-    subscriptions: Loaded.map(Loaded.fromQuery(query), (data) =>
-      data.pages.flatMap((page) => page.items),
-    ),
-    complete: query.data !== undefined && !hasNextPage,
+    subscriptions: Loaded.fromQuery(query),
     channelsQuery,
     channels: Loaded.getOrElse(Loaded.fromQuery(channelsQuery), []),
     permissionErrors: Loaded.getOrElse(Loaded.fromQuery(errorsQuery), []),
@@ -125,10 +121,7 @@ export function useSubscriptionActions(
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const invalidate = useInvalidateSubscriptions();
-  const listKey = trpc.subscription.list.infiniteQueryOptions(
-    { guildId, limit: 100 },
-    { getNextPageParam: (lastPage) => lastPage.nextCursor },
-  ).queryKey;
+  const listKey = useEverySubscriptionOptions(guildId).queryKey;
   const excludeAram = useMutation(
     trpc.subscription.excludeQueues.mutationOptions({
       meta: analyticsMeta("subscription_channel_filters_set"),
@@ -163,22 +156,14 @@ export function useSubscriptionActions(
       // Shown at once, and put back if the server says no.
       onMutate: async (variables) => {
         await queryClient.cancelQueries({ queryKey: listKey });
-        const previous = queryClient.getQueryData(listKey);
-        queryClient.setQueryData(listKey, (data) =>
-          data === undefined
-            ? data
-            : {
-                ...data,
-                pages: data.pages.map((page) => ({
-                  ...page,
-                  items: page.items.map((item) =>
-                    item.player.alias === variables.alias &&
-                    item.channelId === variables.channelId
-                      ? { ...item, isMuted: variables.isMuted }
-                      : item,
-                  ),
-                })),
-              },
+        const previous = queryClient.getQueryData<Subscriptions>(listKey);
+        queryClient.setQueryData<Subscriptions>(listKey, (items) =>
+          items?.map((item) =>
+            item.player.alias === variables.alias &&
+            item.channelId === variables.channelId
+              ? { ...item, isMuted: variables.isMuted }
+              : item,
+          ),
         );
         return { previous };
       },

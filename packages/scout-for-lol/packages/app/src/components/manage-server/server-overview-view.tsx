@@ -103,7 +103,7 @@ export function ServerOverviewView(props: {
   const actions = useSubscriptionActions(guildId, notice);
   const invalidate = useInvalidateSubscriptions();
   const [dialog, setDialog] = useState<OpenDialog>();
-  const subscriptions = data.query.data?.pages.flatMap((p) => p.items) ?? [];
+  const subscriptions = data.query.data ?? [];
   const channels = followedChannels(subscriptions, data.channels);
   const players = followedPlayers(subscriptions);
   const sourceChannelIds = channels.map((channel) => channel.id);
@@ -136,7 +136,7 @@ export function ServerOverviewView(props: {
         guildId={guildId}
         name={server.name}
         line={
-          canReadSubs && data.complete
+          canReadSubs && data.query.data !== undefined
             ? followingLine(subscriptions)
             : undefined
         }

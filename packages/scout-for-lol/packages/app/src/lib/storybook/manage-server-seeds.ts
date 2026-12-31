@@ -9,9 +9,14 @@ import {
   DiscordGuildIdSchema,
   type Permission,
   type SubscriptionFilterSpec,
+  ScoutUserIdSchema,
 } from "@scout-for-lol/data";
 import type { RouterOutputs } from "#src/lib/query/trpc.ts";
-import type { StorySeed } from "#src/lib/storybook/trpc-stub.ts";
+import { everySubscriptionOptions } from "#src/lib/query/every-subscription.ts";
+import {
+  type StorySeed,
+  storyTrpcClient,
+} from "#src/lib/storybook/trpc-stub.ts";
 
 /** A made-up server for the management stories. */
 export const MANAGE_GUILD_ID = DiscordGuildIdSchema.parse("469558207670419456");
@@ -216,6 +221,7 @@ export function manageWorld(world: ManageWorld = {}): StorySeed {
     const guildId = MANAGE_GUILD_ID;
     client.setQueryData(trpc.auth.sessionState.queryOptions().queryKey, {
       user: {
+        id: ScoutUserIdSchema.parse("u_0000000000000000000000000000004b"),
         discordId: VIEWER,
         username: names[1] ?? "Northstar",
         avatar: null,
@@ -244,11 +250,12 @@ export function manageWorld(world: ManageWorld = {}): StorySeed {
       ),
     );
     client.setQueryData(
-      trpc.subscription.list.infiniteQueryOptions(
-        { guildId, limit: 100 },
-        { getNextPageParam: (lastPage) => lastPage.nextCursor },
-      ).queryKey,
-      { pages: [{ items, nextCursor: null }], pageParams: [null] },
+      everySubscriptionOptions({
+        client: storyTrpcClient,
+        pathKey: trpc.subscription.list.pathKey(),
+        guildId,
+      }).queryKey,
+      items,
     );
     client.setQueryData(
       trpc.subscription.list.queryOptions({ guildId, limit: 100 }).queryKey,

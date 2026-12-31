@@ -235,15 +235,11 @@ export function ChannelView(props: {
       />
     );
   }
-  if (
-    data.query.data === undefined ||
-    !data.complete ||
-    data.channelsQuery.isPending
-  ) {
+  if (data.query.data === undefined || data.channelsQuery.isPending) {
     return <FriendlyPageLoading />;
   }
 
-  const all = data.query.data.pages.flatMap((page) => page.items);
+  const all = data.query.data;
   const here = all.filter((sub) => sub.channelId === channelId);
   const known =
     here.length > 0 ||

@@ -8,5 +8,5 @@ export function useViewerDiscordId(): string | undefined {
   const session = useQuery(
     trpc.auth.sessionState.queryOptions(undefined, SESSION_QUERY_OPTIONS),
   );
-  return session.data?.user?.discordId;
+  return session.data?.user?.discordId ?? undefined;
 }
