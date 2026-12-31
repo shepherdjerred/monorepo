@@ -1265,6 +1265,7 @@
     "packages/scout-for-lol/packages/backend/src/meta/meta-reader.ts": 1,
     "packages/scout-for-lol/packages/backend/src/operations/machine-http.ts": 1,
     "packages/scout-for-lol/packages/backend/src/report-lake/crawl/crawl-segment-erasure.ts": 1,
+    "packages/scout-for-lol/packages/backend/src/report-lake/rank-changes/rank-change-rows.ts": 1,
     "packages/scout-for-lol/packages/backend/src/report-lake/rebuild-sources.ts": 1,
     "packages/scout-for-lol/packages/backend/src/scout-client/http.ts": 1,
     "packages/scout-for-lol/packages/backend/src/scout-client/replay/container.ts": 1,
