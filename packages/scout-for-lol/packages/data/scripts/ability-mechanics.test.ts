@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { buildAbilityMechanics } from "./ability-mechanics.ts";
-import { cleanNumber } from "./ability-facts.ts";
+import { cleanNumber } from "./ability-facts/format.ts";
 import type { CDragonSpellRecord } from "./update-data-dragon-schemas.ts";
 
 const missile = (

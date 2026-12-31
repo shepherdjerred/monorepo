@@ -45,6 +45,63 @@ function reasonFor(tip: TipState): string {
   return `a quick check rated it likely wrong (probability ${(tip.decision?.pWrong ?? 0).toFixed(2)}) and gave no reason; verify it yourself`;
 }
 
+type RepairEntry = (typeof RepairDraftSchema._output)["repairs"][number];
+
+function applyTipRepair(input: {
+  ctx: Context;
+  unit: UnitState;
+  pass: string;
+  tip: TipState;
+  fix: RepairEntry | undefined;
+  seen: readonly string[];
+  urls: readonly string[];
+  outcome: RepairOutcome;
+}): void {
+  const { ctx, unit, pass, tip, fix, seen, urls, outcome } = input;
+  if (fix === undefined || fix.action === "drop") {
+    drop(
+      tip,
+      pass,
+      fix === undefined
+        ? "the repair gave no answer"
+        : "the repair found it cannot be made true",
+    );
+    ctx.ledger.bump(pass, "dropped by repair");
+    return;
+  }
+  if (fix.action === "keep") {
+    tip.history.push({ pass, action: "keep", urls });
+    outcome.confirmed.push(tip);
+    ctx.ledger.bump(pass, "confirmed as written");
+    return;
+  }
+  const copied = sharedWordRun(fix.text, [...unit.notes, ...seen]);
+  if (copied !== undefined) {
+    drop(tip, pass, `the rewrite copies a source: "${copied}"`);
+    ctx.ledger.bump(pass, "rewrites rejected as copies");
+    return;
+  }
+  const before = { text: tip.text, cites: tip.cites, basis: tip.basis };
+  tip.text = fix.text;
+  tip.cites = fix.cites;
+  tip.basis = fix.basis;
+  const checked = checkUnit(ctx, unit);
+  if (
+    checked.result === undefined &&
+    checked.issues.some((issue) => issue.tip === fix.text)
+  ) {
+    Object.assign(tip, before);
+    drop(tip, pass, "the rewrite failed the validators");
+    ctx.ledger.bump(pass, "rewrites rejected by the validators");
+    return;
+  }
+  tip.history.push({ pass, action: "rewrite", from: before.text, urls });
+  tip.decision = undefined;
+  tip.escalation = undefined;
+  outcome.rewritten.push(tip);
+  ctx.ledger.bump(pass, "rewritten");
+}
+
 export async function repair(
   ctx: Context,
   units: readonly UnitState[],
@@ -97,51 +154,19 @@ export async function repair(
     const repairs =
       result?.outcome.status === "ok" ? result.outcome.object.repairs : [];
     const seen = result?.searchTexts ?? [];
+    const urls = result?.searchUrls ?? [];
     for (const [position, { tip }] of entry.flagged.entries()) {
       const fix = repairs.find((candidate) => candidate.index === position);
-      const urls = result?.searchUrls ?? [];
-      if (fix === undefined || fix.action === "drop") {
-        drop(
-          tip,
-          pass,
-          fix === undefined
-            ? "the repair gave no answer"
-            : "the repair found it cannot be made true",
-        );
-        ctx.ledger.bump(pass, "dropped by repair");
-        continue;
-      }
-      if (fix.action === "keep") {
-        tip.history.push({ pass, action: "keep", urls });
-        outcome.confirmed.push(tip);
-        ctx.ledger.bump(pass, "confirmed as written");
-        continue;
-      }
-      const copied = sharedWordRun(fix.text, [...entry.unit.notes, ...seen]);
-      if (copied !== undefined) {
-        drop(tip, pass, `the rewrite copies a source: "${copied}"`);
-        ctx.ledger.bump(pass, "rewrites rejected as copies");
-        continue;
-      }
-      const before = { text: tip.text, cites: tip.cites, basis: tip.basis };
-      tip.text = fix.text;
-      tip.cites = fix.cites;
-      tip.basis = fix.basis;
-      const checked = checkUnit(ctx, entry.unit);
-      if (
-        checked.result === undefined &&
-        checked.issues.some((issue) => issue.tip === fix.text)
-      ) {
-        Object.assign(tip, before);
-        drop(tip, pass, "the rewrite failed the validators");
-        ctx.ledger.bump(pass, "rewrites rejected by the validators");
-        continue;
-      }
-      tip.history.push({ pass, action: "rewrite", from: before.text, urls });
-      tip.decision = undefined;
-      tip.escalation = undefined;
-      outcome.rewritten.push(tip);
-      ctx.ledger.bump(pass, "rewritten");
+      applyTipRepair({
+        ctx,
+        unit: entry.unit,
+        pass,
+        tip,
+        fix,
+        seen,
+        urls,
+        outcome,
+      });
     }
   }
   return outcome;

@@ -47,6 +47,33 @@ type Selection = {
   notes: string[];
 };
 
+function addSharedLaneMatchups(
+  mine: ReadonlyMap<ChampionId, Lane>,
+  units: PipelineUnit[],
+): void {
+  const owned = [...mine.entries()];
+  for (const [index, [left, lane]] of owned.entries()) {
+    for (const [right, otherLane] of owned.slice(index + 1)) {
+      if (lane === otherLane) {
+        units.push({ lane, championIds: [left, right] });
+      }
+    }
+  }
+}
+
+function deduplicateUnits(units: readonly PipelineUnit[]): PipelineUnit[] {
+  const seen = new Set<string>();
+  return units.flatMap((unit) => {
+    const ids = [...unit.championIds].toSorted((a, b) => a - b);
+    const key = `${unit.lane}:${ids.join("-")}`;
+    if (seen.has(key)) {
+      return [];
+    }
+    seen.add(key);
+    return [{ lane: unit.lane, championIds: ids }];
+  });
+}
+
 export function select(): Selection {
   const plan = planTips(lanePriorTipPlanSource(currentLanePriors));
   const notes: string[] = [];
@@ -71,7 +98,6 @@ export function select(): Selection {
     for (const lane of chosen) {
       units.push({ lane, championIds: [id] });
     }
-    // The primary lane is the first of his lanes the plan keeps.
     const primary = kept[0];
     const entry = plan.championLanes.find(
       (candidate) => candidate.championId === id && candidate.lane === primary,
@@ -86,28 +112,8 @@ export function select(): Selection {
     }
   }
 
-  // Champions that share a primary lane meet each other.
-  const owned = [...mine.entries()];
-  for (const [index, [left, lane]] of owned.entries()) {
-    for (const [right, otherLane] of owned.slice(index + 1)) {
-      if (lane === otherLane) {
-        units.push({ lane, championIds: [left, right] });
-      }
-    }
-  }
-
-  // One unit per lane and unordered pair; a pair's lead champion is its lower id.
-  const seen = new Set<string>();
-  const unique = units.flatMap((unit) => {
-    const ids = [...unit.championIds].toSorted((a, b) => a - b);
-    const key = `${unit.lane}:${ids.join("-")}`;
-    if (seen.has(key)) {
-      return [];
-    }
-    seen.add(key);
-    return [{ lane: unit.lane, championIds: ids }];
-  });
-  return { units: unique, notes };
+  addSharedLaneMatchups(mine, units);
+  return { units: deduplicateUnits(units), notes };
 }
 
 function unitId(shortModel: string, outcome: PipelineResult["outcomes"][0]) {

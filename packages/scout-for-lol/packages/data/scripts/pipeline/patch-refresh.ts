@@ -88,6 +88,197 @@ function mergeReplacement(
   };
 }
 
+type RefreshSummary = {
+  current: number;
+  generated: number;
+  dropped: number;
+  notStarted: number;
+  stoppedByBudget: boolean;
+  spentUsd: number;
+  modelCalls: number;
+};
+
+function wrapDecisionsBudget(
+  ctx: Awaited<ReturnType<typeof createContext>>,
+  budget: GenerationBudget,
+  reserveUsd: number,
+): void {
+  const decisions = ctx.decisions;
+  ctx.decisions = {
+    async judgeUnit(prompt, tips) {
+      budget.reserve(reserveUsd);
+      const result = await decisions.judgeUnit(prompt, tips);
+      budget.settle(reserveUsd, {
+        inputTokens: result.inputTokens,
+        cachedInputTokens: result.cachedInputTokens,
+        outputTokens: 0,
+        costUsd: result.costUsd,
+      });
+      if (result.costUsd > reserveUsd)
+        throw new Error("Decisions exceeded its reserved budget");
+      return result;
+    },
+  };
+}
+
+function buildValidatedUpdates(
+  builtFiles: ReadonlyMap<string, ChampionTipsFile>,
+  files: ReadonlyMap<string, ChampionTipsFile>,
+  refs: Awaited<ReturnType<typeof loadFactIndex>>,
+): Map<string, ChampionTipsFile> | undefined {
+  const updates = new Map<string, ChampionTipsFile>();
+  for (const [key, replacement] of builtFiles) {
+    const existing = files.get(key);
+    const merged = existing
+      ? mergeReplacement(existing, replacement)
+      : undefined;
+    if (merged === undefined || fileIssues(merged, refs).length > 0)
+      return undefined;
+    updates.set(key, merged);
+  }
+  return updates.size === builtFiles.size ? updates : undefined;
+}
+
+async function refreshCandidate(input: {
+  ctx: Awaited<ReturnType<typeof createContext>>;
+  entry: ReturnType<typeof planPublishedTipRefresh>["candidates"][number];
+  model: string;
+  budget: GenerationBudget;
+  reserveUsd: number;
+  refs: Awaited<ReturnType<typeof loadFactIndex>>;
+  files: Map<string, ChampionTipsFile>;
+  changed: Set<string>;
+  progress: Record<string, { patch: string; inputHash: string }>;
+}): Promise<"generated" | "dropped"> {
+  const {
+    ctx,
+    entry,
+    model,
+    budget,
+    reserveUsd,
+    refs,
+    files,
+    changed,
+    progress,
+  } = input;
+  const unit = await loadUnit({ ...entry, wiki: ctx.wiki, model, earlier: [] });
+  budget.reserve(reserveUsd);
+  try {
+    await generatePass(ctx, [unit]);
+  } finally {
+    budget.release(reserveUsd);
+  }
+  if (unit.origin === "failed") return "dropped";
+  await triage(ctx, [unit], "triage");
+  const stored = toStored(ctx, unit);
+  if (stored === undefined) return "dropped";
+  const built = buildChampionFiles(
+    [stored],
+    { model, patch: latestVersion, promptVersion: TIP_PROMPT_VERSION },
+    {
+      index: refs,
+      glossary: ctx.glossary,
+      championKeyOf: (id) => getChampionById(ChampionIdSchema.parse(id))?.key,
+    },
+  );
+  if (
+    built.failed.length > 0 ||
+    built.files.size !== entry.championIds.length
+  ) {
+    return "dropped";
+  }
+  const updates = buildValidatedUpdates(built.files, files, refs);
+  if (updates === undefined) return "dropped";
+  for (const [key, file] of updates) {
+    files.set(key, file);
+    changed.add(key);
+  }
+  progress[entry.key] = { patch: latestVersion, inputHash: stored.inputHash };
+  return "generated";
+}
+
+async function writeRefreshedFiles(input: {
+  changed: ReadonlySet<string>;
+  files: ReadonlyMap<string, ChampionTipsFile>;
+  bytes: Map<string, number>;
+  index: ReturnType<typeof ChampionTipsIndexSchema.parse>;
+  indexPath: string;
+  model: string;
+  summary: RefreshSummary;
+  progress: Record<string, { patch: string; inputHash: string }>;
+  hasProgress: boolean;
+}): Promise<void> {
+  const outputs = new Map<string, string>();
+  for (const key of input.changed) {
+    const file = ChampionTipsFileSchema.parse(input.files.get(key));
+    const path = `${GENERATED}/${championTipsPath(key)}`;
+    const text = await formatJson(path, file);
+    const size = Buffer.byteLength(text);
+    if (size > CHAMPION_FILE_MAX_BYTES)
+      throw new Error(`Tips exceed the size budget for ${key}`);
+    input.bytes.set(key, size);
+    outputs.set(path, text);
+  }
+  const totalBytes = [...input.bytes.values()].reduce((t, s) => t + s, 0);
+  if (totalBytes > CHAMPION_TIPS_TOTAL_MAX_BYTES)
+    throw new Error("Tips exceed the total size budget");
+  const complete =
+    input.summary.notStarted === 0 && input.summary.dropped === 0;
+  const patch = complete ? latestVersion : input.index.patch;
+  const nextIndex = buildIndex(input.files, input.bytes, {
+    patch,
+    model: input.model,
+    promptVersion: TIP_PROMPT_VERSION,
+  });
+  outputs.set(
+    input.indexPath,
+    await formatJson(input.indexPath, ChampionTipsIndexSchema.parse(nextIndex)),
+  );
+  if (!complete) {
+    const sorted = Object.fromEntries(
+      Object.entries(input.progress).toSorted(),
+    );
+    outputs.set(
+      PROGRESS,
+      await formatJson(PROGRESS, PatchRefreshProgressSchema.parse(sorted)),
+    );
+  }
+  for (const [path, text] of outputs) await Bun.write(path, text);
+  if (complete && input.hasProgress) await unlink(PROGRESS);
+}
+
+async function runCandidateLoop(input: {
+  candidates: ReturnType<typeof planPublishedTipRefresh>["candidates"];
+  model: string;
+  maxCostUsd: number;
+  budget: GenerationBudget;
+  reserveUsd: number;
+  files: Map<string, ChampionTipsFile>;
+  changed: Set<string>;
+  progress: Record<string, { patch: string; inputHash: string }>;
+  summary: RefreshSummary;
+}): Promise<void> {
+  const ctx = await createContext({
+    generator: input.model,
+    maxCostUsd: input.maxCostUsd,
+    maxSearches: 0,
+  });
+  ctx.budget = input.budget;
+  wrapDecisionsBudget(ctx, input.budget, input.reserveUsd);
+  const refs = await loadFactIndex(ctx.glossary.keys());
+  for (const entry of input.candidates) {
+    try {
+      const outcome = await refreshCandidate({ ...input, ctx, entry, refs });
+      if (outcome === "generated") input.summary.generated += 1;
+      else input.summary.dropped += 1;
+    } catch (error) {
+      if (!(error instanceof TipBudgetExceededError)) throw error;
+      input.summary.stoppedByBudget = true;
+      break;
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -138,7 +329,7 @@ async function main(): Promise<void> {
   );
   if (values.plan === true) return;
   const budget = new GenerationBudget(maxCostUsd);
-  const summary = {
+  const summary: RefreshSummary = {
     current: plan.current,
     generated: 0,
     dropped: 0,
@@ -152,102 +343,17 @@ async function main(): Promise<void> {
   if (plan.candidates.length > 0 && maxCostUsd < reserveUsd) {
     summary.stoppedByBudget = true;
   } else if (plan.candidates.length > 0) {
-    const ctx = await createContext({
-      generator: model,
+    await runCandidateLoop({
+      candidates: plan.candidates,
+      model,
       maxCostUsd,
-      maxSearches: 0,
+      budget,
+      reserveUsd,
+      files,
+      changed,
+      progress,
+      summary,
     });
-    ctx.budget = budget;
-    const decisions = ctx.decisions;
-    ctx.decisions = {
-      async judgeUnit(prompt, tips) {
-        budget.reserve(reserveUsd);
-        const result = await decisions.judgeUnit(prompt, tips);
-        budget.settle(reserveUsd, {
-          inputTokens: result.inputTokens,
-          cachedInputTokens: result.cachedInputTokens,
-          outputTokens: 0,
-          costUsd: result.costUsd,
-        });
-        if (result.costUsd > reserveUsd)
-          throw new Error("Decisions exceeded its reserved budget");
-        return result;
-      },
-    };
-    const refs = await loadFactIndex(ctx.glossary.keys());
-    for (const entry of plan.candidates) {
-      try {
-        const unit = await loadUnit({
-          ...entry,
-          wiki: ctx.wiki,
-          model,
-          earlier: [],
-        });
-        // Keep the judge's allowance reserved while buying the candidate.
-        // Sequential generation lets triage immediately reserve it again.
-        budget.reserve(reserveUsd);
-        try {
-          await generatePass(ctx, [unit]);
-        } finally {
-          budget.release(reserveUsd);
-        }
-        if (unit.origin === "failed") {
-          summary.dropped += 1;
-          continue;
-        }
-        await triage(ctx, [unit], "triage");
-        const stored = toStored(ctx, unit);
-        if (stored === undefined) {
-          summary.dropped += 1;
-          continue;
-        }
-        const built = buildChampionFiles(
-          [stored],
-          { model, patch: latestVersion, promptVersion: TIP_PROMPT_VERSION },
-          {
-            index: refs,
-            glossary: ctx.glossary,
-            championKeyOf: (id) =>
-              getChampionById(ChampionIdSchema.parse(id))?.key,
-          },
-        );
-        if (
-          built.failed.length > 0 ||
-          built.files.size !== entry.championIds.length
-        ) {
-          summary.dropped += 1;
-          continue;
-        }
-        const updates = new Map<string, ChampionTipsFile>();
-        for (const [key, replacement] of built.files) {
-          const existing = files.get(key);
-          const merged =
-            existing === undefined
-              ? undefined
-              : mergeReplacement(existing, replacement);
-          if (merged === undefined || fileIssues(merged, refs).length > 0)
-            break;
-          updates.set(key, merged);
-        }
-        if (updates.size !== built.files.size) {
-          summary.dropped += 1;
-          continue;
-        }
-        for (const [key, file] of updates) {
-          files.set(key, file);
-          changed.add(key);
-        }
-        progress[entry.key] = {
-          patch: latestVersion,
-          inputHash: stored.inputHash,
-        };
-        summary.generated += 1;
-      } catch (error) {
-        if (!(error instanceof TipBudgetExceededError)) throw error;
-        summary.stoppedByBudget = true;
-        break;
-      }
-    }
   }
   summary.notStarted -= summary.generated + summary.dropped;
   summary.spentUsd = budget.spentUsd;
@@ -256,43 +362,17 @@ async function main(): Promise<void> {
     throw new Error("Tip refresh exceeded its budget");
 
   if (changed.size > 0) {
-    const outputs = new Map<string, string>();
-    for (const key of changed) {
-      const file = ChampionTipsFileSchema.parse(files.get(key));
-      const path = `${GENERATED}/${championTipsPath(key)}`;
-      const text = await formatJson(path, file);
-      const size = Buffer.byteLength(text);
-      if (size > CHAMPION_FILE_MAX_BYTES)
-        throw new Error(`Tips exceed the size budget for ${key}`);
-      bytes.set(key, size);
-      outputs.set(path, text);
-    }
-    const totalBytes = [...bytes.values()].reduce(
-      (total, size) => total + size,
-      0,
-    );
-    if (totalBytes > CHAMPION_TIPS_TOTAL_MAX_BYTES)
-      throw new Error("Tips exceed the total size budget");
-    const complete = summary.notStarted === 0 && summary.dropped === 0;
-    const patch = complete ? latestVersion : index.patch;
-    const nextIndex = buildIndex(files, bytes, {
-      patch,
-      model,
-      promptVersion: TIP_PROMPT_VERSION,
-    });
-    outputs.set(
+    await writeRefreshedFiles({
+      changed,
+      files,
+      bytes,
+      index,
       indexPath,
-      await formatJson(indexPath, ChampionTipsIndexSchema.parse(nextIndex)),
-    );
-    if (!complete) {
-      const sorted = Object.fromEntries(Object.entries(progress).toSorted());
-      outputs.set(
-        PROGRESS,
-        await formatJson(PROGRESS, PatchRefreshProgressSchema.parse(sorted)),
-      );
-    }
-    for (const [path, text] of outputs) await Bun.write(path, text);
-    if (complete && hasProgress) await unlink(PROGRESS);
+      model,
+      summary,
+      progress,
+      hasProgress,
+    });
   }
 
   if (values["summary-path"] !== undefined) {

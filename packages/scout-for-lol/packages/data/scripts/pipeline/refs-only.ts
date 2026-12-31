@@ -47,6 +47,165 @@ const RefsAnswerSchema = z.object({
 });
 
 type SideRefs = { subjectKey: string; comboRefs: StoredComboRef[] };
+type PreparedSide = {
+  set: StoredUnit["sets"][number];
+  subject: Awaited<ReturnType<typeof loadChampionGrounding>>;
+  opponent: Awaited<ReturnType<typeof loadChampionGrounding>>;
+  combos: StoredUnit["sets"][number]["combos"];
+};
+type PreparedUnit = { unit: StoredUnit; sets: PreparedSide[] };
+
+function describeSide(side: PreparedSide, label: string): string {
+  if (side.combos.length === 0) {
+    return `${label}: ${side.subject.name} has no listed combos; return an empty list.`;
+  }
+  return [
+    `${label}: ${side.subject.name} against ${side.opponent.name}.`,
+    `${side.subject.name}'s combos (use these ids):`,
+    ...side.combos.map(
+      (entry) =>
+        `- ${entry.combo.id}: ${describeCombo(entry.combo, side.subject)}`,
+    ),
+    `${side.opponent.name}'s abilities:`,
+    ...Object.values(side.opponent.facts.abilities).map(
+      (ability) =>
+        `- ${ability.name}: ${ability.resolvedDescription.slice(0, 160)}`,
+    ),
+  ].join("\n");
+}
+
+function buildRefJob(
+  generator: string,
+  { unit, sets }: PreparedUnit,
+): BatchJob<z.infer<typeof RefsAnswerSchema>> {
+  const first = sets[0];
+  const second = sets[1];
+  if (first === undefined || second === undefined) {
+    throw new Error("no sets");
+  }
+  return {
+    id: `refs:${unit.id}`,
+    model: generator,
+    system: SYSTEM,
+    prefix: `${unit.lane} lane.`,
+    rest: [
+      describeSide(first, '"forward"'),
+      "",
+      describeSide(second, '"reverse"'),
+    ].join("\n"),
+    schema: RefsAnswerSchema,
+    effort: "low",
+    maxTokens: 500,
+  };
+}
+
+function selectSideRefs(
+  ctx: Awaited<ReturnType<typeof createContext>>,
+  side: PreparedSide,
+  picks: readonly { comboId: string; note: string }[],
+): SideRefs {
+  const chosen: StoredComboRef[] = [];
+  const context = {
+    champions: [side.subject, side.opponent],
+    abilityIndex: ctx.abilityIndex,
+    glossary: ctx.glossary,
+  };
+  for (const pick of picks) {
+    const combo = side.combos.find((entry) => entry.combo.id === pick.comboId);
+    if (
+      combo === undefined ||
+      chosen.some((ref) => ref.comboId === pick.comboId) ||
+      chosen.length >= MAX_REFS
+    ) {
+      continue;
+    }
+    const [fixed] = addMissingAbilityCites(
+      [{ text: pick.note, cites: comboCites(combo.combo, side.subject) }],
+      context,
+    );
+    if (
+      fixed !== undefined &&
+      validateTip(fixed, context).length === 0 &&
+      validateComboRefs(
+        [{ comboId: pick.comboId, note: pick.note }],
+        [combo.combo],
+        side.subject,
+        context,
+      ).length === 0
+    ) {
+      chosen.push({
+        comboId: pick.comboId,
+        note: pick.note,
+        cites: fixed.cites,
+      });
+    }
+  }
+  return { subjectKey: side.set.subjectKey, comboRefs: chosen };
+}
+
+async function prepareSlice(
+  slice: readonly StoredUnit[],
+  combosOf: ReadonlyMap<string, StoredUnit["sets"][number]["combos"]>,
+): Promise<PreparedUnit[]> {
+  return Promise.all(
+    slice.map(async (unit) => {
+      const sets = await Promise.all(
+        unit.sets.map(async (set) => {
+          const subject = getChampionByKey(set.subjectKey);
+          const opponent = getChampionByKey(set.opponentKey ?? "");
+          if (subject === undefined || opponent === undefined) {
+            throw new Error(`unknown champion in ${unit.id}`);
+          }
+          return {
+            set,
+            subject: await loadChampionGrounding(subject.id),
+            opponent: await loadChampionGrounding(opponent.id),
+            combos: combosOf.get(`${set.subjectKey}|${unit.lane}`) ?? [],
+          };
+        }),
+      );
+      return { unit, sets };
+    }),
+  );
+}
+
+async function loadExistingRefsProgress(): Promise<{
+  done: Set<string>;
+  spent: number;
+  count: number;
+}> {
+  await mkdir(REFS_CHECKPOINTS, { recursive: true });
+  const done = new Set<string>();
+  const existing = (await readdir(REFS_CHECKPOINTS).catch(() => [])).toSorted();
+  let spent = 0;
+  for (const name of existing) {
+    const checkpoint = z
+      .object({
+        spentUsd: z.number(),
+        units: z.array(z.object({ unitId: z.string() }).loose()),
+      })
+      .parse(await Bun.file(`${REFS_CHECKPOINTS}/${name}`).json());
+    spent += checkpoint.spentUsd;
+    for (const entry of checkpoint.units) {
+      done.add(entry.unitId);
+    }
+  }
+  return { done, spent, count: existing.length };
+}
+
+function collectCombosByLane(
+  stored: readonly StoredUnit[],
+): Map<string, StoredUnit["sets"][number]["combos"]> {
+  const combosOf = new Map<string, StoredUnit["sets"][number]["combos"]>();
+  for (const unit of stored) {
+    for (const set of unit.sets) {
+      if (set.opponentKey === undefined && set.combos.length > 0) {
+        combosOf.set(`${set.subjectKey}|${unit.lane}`, set.combos);
+      }
+    }
+  }
+  return combosOf;
+}
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -64,15 +223,7 @@ async function main(): Promise<void> {
     (chunk) => chunk.stored,
   );
 
-  // Each champion's combos by lane, from the general sets.
-  const combosOf = new Map<string, StoredUnit["sets"][number]["combos"]>();
-  for (const unit of stored) {
-    for (const set of unit.sets) {
-      if (set.opponentKey === undefined && set.combos.length > 0) {
-        combosOf.set(`${set.subjectKey}|${unit.lane}`, set.combos);
-      }
-    }
-  }
+  const combosOf = collectCombosByLane(stored);
   const eligible = (unit: StoredUnit, subjectKey: string): boolean =>
     combosOf.has(`${subjectKey}|${unit.lane}`);
   const pairs = stored.filter(
@@ -91,22 +242,10 @@ async function main(): Promise<void> {
     `${planned.length.toString()} pair jobs, ${sidesPlanned.toString()} matchup sides with combos`,
   );
 
-  await mkdir(REFS_CHECKPOINTS, { recursive: true });
-  const done = new Set<string>();
-  const existing = (await readdir(REFS_CHECKPOINTS).catch(() => [])).toSorted();
-  let spent = 0;
-  for (const name of existing) {
-    const checkpoint = z
-      .object({
-        spentUsd: z.number(),
-        units: z.array(z.object({ unitId: z.string() }).loose()),
-      })
-      .parse(await Bun.file(`${REFS_CHECKPOINTS}/${name}`).json());
-    spent += checkpoint.spentUsd;
-    for (const entry of checkpoint.units) {
-      done.add(entry.unitId);
-    }
-  }
+  const existing = await loadExistingRefsProgress();
+  const { done } = existing;
+  let { spent } = existing;
+  let chunkNumber = existing.count;
 
   const ctx = await createContext({
     maxCostUsd: Math.max(0.5, cap - spent),
@@ -114,132 +253,32 @@ async function main(): Promise<void> {
     maxFillPasses: 0,
   });
   let stopReason: string | undefined;
-  let chunkNumber = existing.length;
   const todo = planned.filter((unit) => !done.has(unit.id));
   for (
     let from = 0;
     from < todo.length && stopReason === undefined;
     from += chunkSize
   ) {
-    const slice = todo.slice(from, from + chunkSize);
     ctx.budget = new GenerationBudget(Math.max(0.2, cap - spent));
-    const prepared = await Promise.all(
-      slice.map(async (unit) => {
-        const sets = await Promise.all(
-          unit.sets.map(async (set) => {
-            const subject = getChampionByKey(set.subjectKey);
-            const opponent = getChampionByKey(set.opponentKey ?? "");
-            if (subject === undefined || opponent === undefined) {
-              throw new Error(`unknown champion in ${unit.id}`);
-            }
-            return {
-              set,
-              subject: await loadChampionGrounding(subject.id),
-              opponent: await loadChampionGrounding(opponent.id),
-              combos: combosOf.get(`${set.subjectKey}|${unit.lane}`) ?? [],
-            };
-          }),
-        );
-        return { unit, sets };
-      }),
+    const prepared = await prepareSlice(
+      todo.slice(from, from + chunkSize),
+      combosOf,
     );
-    const jobs = prepared.map(
-      ({ unit, sets }): BatchJob<z.infer<typeof RefsAnswerSchema>> => {
-        const describe = (side: (typeof sets)[number], label: string): string =>
-          side.combos.length === 0
-            ? `${label}: ${side.subject.name} has no listed combos; return an empty list.`
-            : [
-                `${label}: ${side.subject.name} against ${side.opponent.name}.`,
-                `${side.subject.name}'s combos (use these ids):`,
-                ...side.combos.map(
-                  (entry) =>
-                    `- ${entry.combo.id}: ${describeCombo(entry.combo, side.subject)}`,
-                ),
-                `${side.opponent.name}'s abilities:`,
-                ...Object.values(side.opponent.facts.abilities).map(
-                  (ability) =>
-                    `- ${ability.name}: ${ability.resolvedDescription.slice(0, 160)}`,
-                ),
-              ].join("\n");
-        return {
-          id: `refs:${unit.id}`,
-          model: ctx.generator,
-          system: SYSTEM,
-          prefix: `${unit.lane} lane.`,
-          rest: [
-            describe(
-              sets[0] ??
-                (() => {
-                  throw new Error("no sets");
-                })(),
-              '"forward"',
-            ),
-            "",
-            describe(
-              sets[1] ??
-                (() => {
-                  throw new Error("no sets");
-                })(),
-              '"reverse"',
-            ),
-          ].join("\n"),
-          schema: RefsAnswerSchema,
-          effort: "low",
-          maxTokens: 500,
-        };
-      },
-    );
+    const jobs = prepared.map((entry) => buildRefJob(ctx.generator, entry));
     const results = await runJobs(ctx, "refs", jobs);
-    const sidesOut: { unitId: string; sets: SideRefs[] }[] = [];
-    for (const [index, { unit, sets }] of prepared.entries()) {
+    const sidesOut = prepared.map(({ unit, sets }, index) => {
       const answer = results[index]?.outcome;
       const picks =
         answer?.status === "ok"
           ? [answer.object.forward, answer.object.reverse]
           : [[], []];
-      const kept: SideRefs[] = sets.map((side, position) => {
-        const chosen: StoredComboRef[] = [];
-        const context = {
-          champions: [side.subject, side.opponent],
-          abilityIndex: ctx.abilityIndex,
-          glossary: ctx.glossary,
-        };
-        for (const pick of picks[position] ?? []) {
-          const combo = side.combos.find(
-            (entry) => entry.combo.id === pick.comboId,
-          );
-          if (
-            combo === undefined ||
-            chosen.some((ref) => ref.comboId === pick.comboId) ||
-            chosen.length >= MAX_REFS
-          ) {
-            continue;
-          }
-          const [fixed] = addMissingAbilityCites(
-            [{ text: pick.note, cites: comboCites(combo.combo, side.subject) }],
-            context,
-          );
-          if (
-            fixed !== undefined &&
-            validateTip(fixed, context).length === 0 &&
-            validateComboRefs(
-              [{ comboId: pick.comboId, note: pick.note }],
-              [combo.combo],
-              side.subject,
-              context,
-            ).length === 0
-          ) {
-            chosen.push({
-              comboId: pick.comboId,
-              note: pick.note,
-              cites: fixed.cites,
-            });
-          }
-        }
-        return { subjectKey: side.set.subjectKey, comboRefs: chosen };
-      });
-      sidesOut.push({ unitId: unit.id, sets: kept });
-    }
+      return {
+        unitId: unit.id,
+        sets: sets.map((side, position) =>
+          selectSideRefs(ctx, side, picks[position] ?? []),
+        ),
+      };
+    });
     const chunkSpend = ctx.ledger.spend.get("refs")?.usd ?? 0;
     spent += chunkSpend;
     await Bun.write(

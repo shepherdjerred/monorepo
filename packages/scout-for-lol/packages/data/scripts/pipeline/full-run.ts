@@ -22,7 +22,6 @@ import { currentLanePriors } from "#src/lane-priors/current.ts";
 import { latestVersion } from "#src/data-dragon/version.ts";
 import { ChampionIdSchema } from "#src/model/core/identifiers.ts";
 import { getChampionById } from "#src/model/riot/champion-registry.ts";
-import type { Lane } from "#src/model/riot/lane.ts";
 import {
   type FailedUnit,
   type StoredUnit,
@@ -53,13 +52,17 @@ import {
 import { ALL_TIPS, selectWork } from "#src/tips/select.ts";
 import { createTipStore } from "#src/tips/store.ts";
 import { EVAL_RAW_DIRECTORY } from "#src/tips/eval/raw-directory.ts";
-import { escalateCombos, generateCombos } from "./combos.ts";
 import { createContext } from "./context.ts";
 import { checkUnit } from "./draft.ts";
-import { generatePass } from "./generate.ts";
+import {
+  type PlannedUnit,
+  buildFullRunReport,
+  executeChunk,
+  loadChunkUnits,
+  mergeLedgerTotals,
+} from "./full-run-chunk.ts";
 import { type Context, Ledger, type UnitState, liveTips } from "./state.ts";
-import { asksAboutInteraction, triage } from "./triage.ts";
-import { loadUnit } from "./units.ts";
+import { asksAboutInteraction } from "./triage.ts";
 
 let GENERATED = `${import.meta.dir}/../../src/tips/generated`;
 let CHECKPOINTS = `${import.meta.dir}/../../.tips-cache/full-run`;
@@ -164,8 +167,6 @@ const ChunkSchema = z.object({
   stats: z.record(z.string(), z.record(z.string(), z.number())),
 });
 type Chunk = z.infer<typeof ChunkSchema>;
-
-type PlannedUnit = { lane: Lane; championIds: number[]; games: number };
 
 function plannedUnits(): PlannedUnit[] {
   const source = lanePriorTipPlanSource(currentLanePriors);
@@ -322,9 +323,70 @@ export async function writeOutputs(
   };
 }
 
-const mean = (sets: readonly { tips: readonly unknown[] }[]): number =>
-  sets.reduce((sum, set) => sum + set.tips.length, 0) /
-  Math.max(1, sets.length);
+function restorePriorState(prior: readonly Chunk[]): {
+  done: Set<string>;
+  stored: StoredUnit[];
+  failedGeneration: Chunk["failed"];
+  spend: Map<string, number>;
+} {
+  const spend = new Map<string, number>();
+  for (const chunk of prior) {
+    for (const [pass, entry] of Object.entries(chunk.spend)) {
+      spend.set(pass, (spend.get(pass) ?? 0) + entry.usd);
+    }
+  }
+  return {
+    done: new Set(prior.flatMap((chunk) => chunk.unitIds)),
+    stored: prior.flatMap((chunk) => chunk.stored),
+    failedGeneration: prior.flatMap((chunk) => chunk.failed),
+    spend,
+  };
+}
+
+function seedGlossary(
+  initial: ReadonlyMap<GlossaryId, GlossaryEntry>,
+  prior: readonly Chunk[],
+): Map<GlossaryId, GlossaryEntry> {
+  const known = new Map(initial);
+  for (const chunk of prior) {
+    for (const entry of chunk.glossary) {
+      if (!known.has(entry.id)) {
+        known.set(entry.id, entry);
+      }
+    }
+  }
+  return known;
+}
+
+function mergeGlossaryAdditions(
+  known: Map<GlossaryId, GlossaryEntry>,
+  additions: readonly GlossaryEntry[],
+  ctx: Context,
+): void {
+  for (const entry of additions) {
+    if (!known.has(entry.id)) {
+      known.set(entry.id, entry);
+    }
+  }
+  ctx.glossary = new Map(known);
+  ctx.env.glossary = ctx.glossary;
+}
+
+function projectionStopReason(
+  doneCount: number,
+  plannedCount: number,
+  spentUsd: number,
+  capUsd: number,
+): string | undefined {
+  const projected = (spentUsd / Math.max(1, doneCount)) * plannedCount;
+  console.log(
+    `${doneCount.toString()} of ${plannedCount.toString()} units, $${spentUsd.toFixed(2)} spent, projected $${projected.toFixed(2)}`,
+  );
+  if (doneCount >= plannedCount * 0.1 && projected > capUsd) {
+    return `projected spend $${projected.toFixed(2)} will not fit under $${capUsd.toString()} after ${doneCount.toString()} units`;
+  }
+  return undefined;
+}
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -338,7 +400,6 @@ async function main(): Promise<void> {
     strict: true,
   });
   if (values.out !== undefined) {
-    // A trial run: its output, checkpoints and report stay under one directory.
     GENERATED = values.out;
     CHECKPOINTS = `${values.out}/.checkpoints`;
     REPORT_PATH = `${values.out}/run-report.json`;
@@ -353,17 +414,9 @@ async function main(): Promise<void> {
   );
 
   const prior = await readChunks();
-  const done = new Set(prior.flatMap((chunk) => chunk.unitIds));
-  const stored: StoredUnit[] = prior.flatMap((chunk) => chunk.stored);
+  const { done, stored, failedGeneration, spend } = restorePriorState(prior);
   await applyRefs(stored);
-  const failedGeneration = prior.flatMap((chunk) => chunk.failed);
-  const spend = new Map<string, number>();
   const stats = new Map<string, Record<string, number>>();
-  for (const chunk of prior) {
-    for (const [pass, entry] of Object.entries(chunk.spend)) {
-      spend.set(pass, (spend.get(pass) ?? 0) + entry.usd);
-    }
-  }
   const total = (): number =>
     [...spend.values()].reduce((sum, value) => sum + value, 0);
 
@@ -371,14 +424,7 @@ async function main(): Promise<void> {
     directory: GENERATED,
     format: formatJson,
   });
-  const known = new Map(await glossaryStore.glossary());
-  for (const chunk of prior) {
-    for (const entry of chunk.glossary) {
-      if (!known.has(entry.id)) {
-        known.set(entry.id, entry);
-      }
-    }
-  }
+  const known = seedGlossary(await glossaryStore.glossary(), prior);
   const ctx = await createContext({
     maxCostUsd: Math.max(0.5, cap - total()),
     maxSearches: 0,
@@ -391,7 +437,7 @@ async function main(): Promise<void> {
     model: ctx.generator,
     promptVersion: TIP_PROMPT_VERSION,
   };
-  const started = Date.now();
+  const startedAt = Date.now();
   let chunkIndex = prior.length;
   let stopReason: string | undefined;
 
@@ -400,30 +446,11 @@ async function main(): Promise<void> {
     from < planned.length && stopReason === undefined;
     from += chunkSize
   ) {
-    const slice = planned.slice(from, from + chunkSize);
-    const units: UnitState[] = [];
-    const failed: Chunk["failed"] = [];
-    const ids: string[] = [];
-    for (const unit of slice) {
-      try {
-        const loaded = await loadUnit({
-          wiki: ctx.wiki,
-          lane: unit.lane,
-          championIds: unit.championIds.map((id) => ChampionIdSchema.parse(id)),
-          model: ctx.generator,
-          earlier: [],
-        });
-        ids.push(loaded.id);
-        if (!done.has(loaded.id)) {
-          units.push(loaded);
-        }
-      } catch (error: unknown) {
-        failed.push({
-          unitId: `${unit.lane}:${unit.championIds.join("-")}`,
-          reason: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
+    const { units, failed, ids } = await loadChunkUnits(
+      ctx,
+      planned.slice(from, from + chunkSize),
+      done,
+    );
     if (units.length === 0) {
       continue;
     }
@@ -435,76 +462,24 @@ async function main(): Promise<void> {
       `chunk ${(chunkIndex + 1).toString()}: ${units.length.toString()} units, $${total().toFixed(2)} spent`,
     );
     try {
-      await generatePass(ctx, units);
-      const working = units.filter((unit) => unit.origin !== "failed");
-      for (const unit of units.filter((entry) => entry.origin === "failed")) {
-        failed.push({
-          unitId: unit.id,
-          reason: "generation failed after the retry",
-        });
-      }
-      const generals = working.filter((unit) => unit.groundings.length === 1);
-      await generateCombos(ctx, generals);
-      await escalateCombos(ctx, generals);
-      await triage(ctx, working, "triage");
-      const results = working.flatMap((unit) => {
-        const result = toStored(ctx, unit);
-        return result === undefined ? [] : [result];
-      });
-      // Several units may propose the same keyword; the first one wins, and
-      // an id the glossary already has is not added again.
-      const proposed = new Map<GlossaryId, GlossaryEntry>();
-      for (const unit of working) {
-        for (const entry of checkUnit(ctx, unit).result?.glossaryAdditions ??
-          []) {
-          if (!known.has(entry.id) && !proposed.has(entry.id)) {
-            proposed.set(entry.id, entry);
-          }
-        }
-      }
-      const additions = [...proposed.values()];
-      const chunk: Chunk = {
-        index: chunkIndex,
-        unitIds: ids,
-        stored: results,
+      const { results, additions } = await executeChunk({
+        ctx,
+        chunkIndex,
+        checkpointsDir: CHECKPOINTS,
+        ids,
+        units,
         failed,
-        glossary: additions,
-        spend: Object.fromEntries(
-          [...ctx.ledger.spend].map(([pass, entry]) => [
-            pass,
-            { usd: entry.usd },
-          ]),
-        ),
-        stats: Object.fromEntries(ctx.ledger.stats),
-      };
-      await mkdir(CHECKPOINTS, { recursive: true });
-      await Bun.write(
-        `${CHECKPOINTS}/chunk-${chunkIndex.toString().padStart(3, "0")}.json`,
-        JSON.stringify(chunk),
-      );
+        known,
+        toStoredUnit: toStored,
+      });
       chunkIndex += 1;
       for (const id of ids) {
         done.add(id);
       }
       stored.push(...results);
       failedGeneration.push(...failed);
-      for (const [pass, entry] of ctx.ledger.spend) {
-        spend.set(pass, (spend.get(pass) ?? 0) + entry.usd);
-      }
-      for (const [pass, entry] of ctx.ledger.stats) {
-        const merged = stats.get(pass) ?? {};
-        for (const [key, value] of Object.entries(entry)) {
-          merged[key] = (merged[key] ?? 0) + value;
-        }
-        stats.set(pass, merged);
-      }
-      for (const entry of additions) {
-        if (!known.has(entry.id)) {
-          known.set(entry.id, entry);
-        }
-      }
-      ctx.glossary = new Map(known);
-      ctx.env.glossary = ctx.glossary;
+      mergeLedgerTotals(ctx, spend, stats);
+      mergeGlossaryAdditions(known, additions, ctx);
       await glossaryStore.addGlossaryEntries(additions);
       await glossaryStore.flush();
       await writeOutputs(stored, known, meta);
@@ -515,50 +490,25 @@ async function main(): Promise<void> {
       }
       throw error;
     }
-    const unitsDone = done.size;
-    const projected = (total() / Math.max(1, unitsDone)) * planned.length;
-    console.log(
-      `${unitsDone.toString()} of ${planned.length.toString()} units, $${total().toFixed(2)} spent, projected $${projected.toFixed(2)}`,
-    );
-    if (unitsDone >= planned.length * 0.1 && projected > cap) {
-      stopReason = `projected spend $${projected.toFixed(2)} will not fit under $${cap.toString()} after ${unitsDone.toString()} units`;
-    }
+    stopReason = projectionStopReason(done.size, planned.length, total(), cap);
   }
 
   const output = await writeOutputs(stored, known, meta);
-  const tips = stored.flatMap((unit) => unit.sets.flatMap((set) => set.tips));
-  const sets = stored.flatMap((unit) => unit.sets);
-  const report = {
-    generatedAt: new Date().toISOString(),
+  const report = buildFullRunReport({
     model: ctx.generator,
-    promptVersion: TIP_PROMPT_VERSION,
     capUsd: cap,
-    stopReason: stopReason ?? null,
-    unitsPlanned: planned.length,
-    unitsDone: done.size,
-    unitsStored: stored.length,
-    unitsFailedGeneration: failedGeneration.length,
-    unitsFailedReferences: output.failed.length,
-    failedReferenceExamples: output.failed.slice(0, 10),
+    stopReason,
+    plannedCount: planned.length,
+    doneCount: done.size,
+    stored,
+    failedGenerationCount: failedGeneration.length,
+    output,
     spentUsd: total(),
-    spendByStage: Object.fromEntries(spend),
-    seconds: Math.round((Date.now() - started) / 1000),
-    sets: sets.length,
-    tips: tips.length,
-    tipsPerSet: tips.length / Math.max(1, sets.length),
-    tipsPerGeneralSet: mean(
-      sets.filter((set) => set.opponentKey === undefined),
-    ),
-    tipsPerMatchupSide: mean(
-      sets.filter((set) => set.opponentKey !== undefined),
-    ),
-    hiddenTips: tips.filter((tip) => tip.hidden).length,
-    combos: sets.reduce((sum, set) => sum + set.combos.length, 0),
-    glossaryEntries: known.size,
-    championFiles: output.champions,
-    outputBytes: output.bytes,
-    stats: Object.fromEntries(stats),
-  };
+    spend,
+    startedAt,
+    glossaryCount: known.size,
+    stats,
+  });
   await Bun.write(REPORT_PATH, await formatJson(REPORT_PATH, report));
   console.log(JSON.stringify(report, null, 2));
   if (stopReason !== undefined) {

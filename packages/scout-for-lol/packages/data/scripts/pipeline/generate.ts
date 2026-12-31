@@ -50,13 +50,14 @@ export function draftSchemaFor(unit: UnitState): z.ZodType<Draft> {
   return unit.groundings.length === 2 ? MatchupDraftSchema : GeneralDraftSchema;
 }
 
-export function writeJob(
-  ctx: Context,
-  unit: UnitState,
-  id: string,
-  rest: string,
-  prompt: TipPrompt,
-): BatchJob<Draft> {
+export function writeJob(input: {
+  ctx: Context;
+  unit: UnitState;
+  id: string;
+  rest: string;
+  prompt: TipPrompt;
+}): BatchJob<Draft> {
+  const { ctx, unit, id, rest, prompt } = input;
   return {
     id,
     model: ctx.generator,
@@ -105,7 +106,13 @@ export async function generatePass(
     if (prompt === undefined) {
       throw new Error("a prompt is missing");
     }
-    return writeJob(ctx, unit, `gen:${unit.id}`, prompt.rest, prompt);
+    return writeJob({
+      ctx,
+      unit,
+      id: `gen:${unit.id}`,
+      rest: prompt.rest,
+      prompt,
+    });
   });
   const results = await runJobs(ctx, "generate", jobs);
   const retry: { unit: UnitState; answer: unknown; issues: TipIssue[] }[] = [];
@@ -132,13 +139,13 @@ export async function generatePass(
     if (prompt === undefined) {
       throw new Error("a prompt is missing");
     }
-    return writeJob(
+    return writeJob({
       ctx,
       unit,
-      `retry:${unit.id}`,
-      buildRetryPrompt({ prompt: prompt.rest, rejected: answer, issues }),
+      id: `retry:${unit.id}`,
+      rest: buildRetryPrompt({ prompt: prompt.rest, rejected: answer, issues }),
       prompt,
-    );
+    });
   });
   const retried = await runJobs(ctx, "generate-retry", retryJobs);
   for (const [index, { unit }] of retry.entries()) {

@@ -43,6 +43,48 @@ export type EscalationOptions = {
 
 export type Escalated = { tip: TipState; verdict: Verdict; reason: string };
 
+type JudgeVerdict = (typeof JudgeDraftSchema._output)["verdicts"][number];
+
+function recordEscalatedTip(input: {
+  ctx: Context;
+  label: string;
+  tip: TipState;
+  verdict: JudgeVerdict | undefined;
+  result: Awaited<ReturnType<typeof runJobs>>[number] | undefined;
+}): Escalated {
+  const { ctx, label, tip, verdict, result } = input;
+  const decided: Escalated = {
+    tip,
+    verdict: verdict?.correctness ?? "not-checkable",
+    reason: verdict?.reason ?? "the judge gave no verdict for this tip",
+  };
+  const previous = tip.escalation?.verdict;
+  tip.escalation = { verdict: decided.verdict, reason: decided.reason };
+  const sources = verdict?.sources ?? [];
+  tip.history.push({
+    pass: label,
+    judge: "sonnet-medium",
+    verdict: decided.verdict,
+    reason: decided.reason,
+    sources,
+    lookups: result?.toolCalls ?? 0,
+    searches: result?.searches ?? 0,
+    urls: result?.searchUrls ?? [],
+  });
+  ctx.ledger.bump(label, "tips escalated");
+  ctx.ledger.bump(label, `verdict ${decided.verdict}`);
+  if (sources.includes("wiki-lookup")) {
+    ctx.ledger.bump(label, "tips citing a wiki lookup");
+  }
+  if (sources.includes("web-search")) {
+    ctx.ledger.bump(label, "tips citing web search");
+  }
+  if (previous !== undefined) {
+    ctx.ledger.bump(label, `verdict ${previous} to ${decided.verdict}`);
+  }
+  return decided;
+}
+
 /** Judge the selected live tips with lookup (and search); records the verdict on each tip. */
 export async function escalate(
   ctx: Context,
@@ -50,6 +92,11 @@ export async function escalate(
   options: EscalationOptions,
 ): Promise<Escalated[]> {
   const work = selectedWork(units, options.select);
+  const searchSuffix = options.search
+    ? options.forceSearch === true
+      ? FORCE_SEARCH
+      : ""
+    : SEARCH_ONLY_WHEN_LEFT;
   const jobs = work.map(
     ({ unit, sets }): BatchJob<typeof JudgeDraftSchema._output> => {
       const prompt = judgePromptFor(unit, sets);
@@ -57,7 +104,7 @@ export async function escalate(
       return {
         id: `${options.label}:${unit.id}`,
         model: ctx.judge,
-        system: `${prompt.system}\n${ESCALATION_RULES}${options.search ? (options.forceSearch === true ? FORCE_SEARCH : "") : SEARCH_ONLY_WHEN_LEFT}`,
+        system: `${prompt.system}\n${ESCALATION_RULES}${searchSuffix}`,
         prefix: prompt.prefix,
         rest: prompt.rest,
         schema: JudgeDraftSchema,
@@ -88,39 +135,15 @@ export async function escalate(
           (candidate) => candidate.index === position,
         );
         position += 1;
-        const decided: Escalated = {
-          tip,
-          verdict: verdict?.correctness ?? "not-checkable",
-          reason: verdict?.reason ?? "the judge gave no verdict for this tip",
-        };
-        const previous = tip.escalation?.verdict;
-        tip.escalation = { verdict: decided.verdict, reason: decided.reason };
-        const sources = verdict?.sources ?? [];
-        tip.history.push({
-          pass: options.label,
-          judge: "sonnet-medium",
-          verdict: decided.verdict,
-          reason: decided.reason,
-          sources,
-          lookups: result?.toolCalls ?? 0,
-          searches: result?.searches ?? 0,
-          urls: result?.searchUrls ?? [],
-        });
-        ctx.ledger.bump(options.label, "tips escalated");
-        ctx.ledger.bump(options.label, `verdict ${decided.verdict}`);
-        if (sources.includes("wiki-lookup")) {
-          ctx.ledger.bump(options.label, "tips citing a wiki lookup");
-        }
-        if (sources.includes("web-search")) {
-          ctx.ledger.bump(options.label, "tips citing web search");
-        }
-        if (previous !== undefined) {
-          ctx.ledger.bump(
-            options.label,
-            `verdict ${previous} to ${decided.verdict}`,
-          );
-        }
-        out.push(decided);
+        out.push(
+          recordEscalatedTip({
+            ctx,
+            label: options.label,
+            tip,
+            verdict,
+            result,
+          }),
+        );
       }
     }
   }
