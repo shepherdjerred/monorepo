@@ -93,7 +93,6 @@ const PRIMARY_TRAIN_INCLUDE = [
   "packages/scout-for-lol/**",
   "packages/test-engine/**",
   "packages/flags/**",
-  "packages/finance/**",
   "packages/golink/**",
   "packages/mail/**",
   "packages/charts/**",

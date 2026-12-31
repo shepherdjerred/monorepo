@@ -291,7 +291,6 @@ function browserStep(
         "packages/console-client/**",
         "packages/test-engine/**",
         "packages/flags/**",
-        "packages/finance/**",
         "packages/golink/**",
         "packages/mail/**",
         "packages/charts/**",

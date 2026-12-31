@@ -164,7 +164,6 @@ export const lanePaths: Readonly<Record<string, readonly string[]>> = {
     "ci/scripts/selection/playwright-comparison.ts",
     "ci/scripts/selection/playwright-gate-inputs.ts",
     "ci/scripts/selection/playwright-lock-inputs.ts",
-    "ci/scripts/selection/playwright-target-inputs.ts",
     "ci/scripts/selection/playwright-targets.ts",
     "ci/scripts/selection/run-playwright.ts",
     "scripts/ci/verify/page-dates.ts",

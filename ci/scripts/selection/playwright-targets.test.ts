@@ -91,10 +91,6 @@ const workspaces = new Map<string, WorkspacePackage>([
     { dir: "packages/flags/", workspaceDependencies: [] },
   ],
   [
-    "@shepherdjerred/finance",
-    { dir: "packages/finance/", workspaceDependencies: [] },
-  ],
-  [
     "@shepherdjerred/golink",
     { dir: "packages/golink/", workspaceDependencies: [] },
   ],
@@ -353,7 +349,6 @@ describe("Playwright target selection", () => {
       "ci/scripts/selection/playwright-comparison.ts",
       "ci/scripts/selection/playwright-gate-inputs.ts",
       "ci/scripts/selection/playwright-lock-inputs.ts",
-      "ci/scripts/selection/playwright-target-inputs.ts",
       "ci/scripts/selection/playwright-partition.ts",
       "ci/scripts/selection/playwright-baseline.ts",
       "ci/scripts/selection/playwright-install.ts",

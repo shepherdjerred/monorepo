@@ -130,6 +130,51 @@ const RECEIPT = {
     "04/10/2030\n123456 EXAMPLE APPLES $20.00\n654321 EXAMPLE TOWELS $80.00\nTotal: $100.00",
 };
 
+describe("rules", () => {
+  it("file into the kept spelling of a category that exists twice", async () => {
+    const { store, add, read, fake, ids } = await setup();
+    const group = await fake.prisma.categoryGroup.upsert({
+      where: { name: "All" },
+      update: {},
+      create: { name: "All", type: "expense" },
+    });
+    const twin = await fake.prisma.category.upsert({
+      where: { name: "shopping" },
+      update: {},
+      create: { name: "shopping", groupId: group.id, type: "expense" },
+    });
+    for (const [id, pattern] of [
+      [twin.id, "Example Lower"],
+      [ids.get("Shopping"), "Example Upper"],
+    ] as const) {
+      fake.seedRule({
+        id: `rule-${pattern}`,
+        name: pattern,
+        priority: 10,
+        isEnabled: true,
+        matchField: "merchant",
+        matchOperator: "contains",
+        matchPattern: pattern,
+        minAmountCents: null,
+        maxAmountCents: null,
+        targetCategoryId: id ?? null,
+        targetMerchantName: null,
+        addTags: [],
+        setNeedsReview: false,
+        source: "user",
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+    }
+    const rows = [await add("Example Lower"), await add("Example Upper")];
+    await runGroomingBatch(store.grooming, undefined);
+    const [lower, upper] = rows.map((id) => read(id));
+    expect(lower?.needsReview).toBe(false);
+    expect(lower?.categoryId).not.toBeNull();
+    expect(lower?.categoryId).toBe(upper?.categoryId);
+  });
+});
+
 describe("what grooming may change", () => {
   it("counts a guess for nothing until a person files it", async () => {
     const { store, add, read, fake } = await setup();

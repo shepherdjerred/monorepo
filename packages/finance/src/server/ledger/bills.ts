@@ -29,6 +29,8 @@ const LATE_DAYS = 10;
 /** A price change older than this is no longer news. */
 const PRICE_NEWS_DAYS = 100;
 const HISTORY_MONTHS = 13;
+/** A yearly bill needs the two charges before the one that is due. */
+const YEARLY_HISTORY_MONTHS = 25;
 
 export type BillStatus = "due" | "late" | "paid";
 
@@ -163,7 +165,7 @@ export function createBillReports(
       const month = formatMonthKey(today());
       const flows = await loadLedgerFlows(prisma, {
         start: new Date(
-          `${shiftYearMonth(month, -HISTORY_MONTHS)}-01T00:00:00.000Z`,
+          `${shiftYearMonth(month, -YEARLY_HISTORY_MONTHS)}-01T00:00:00.000Z`,
         ),
         end: today(),
       });
@@ -178,7 +180,18 @@ export function createBillReports(
         }
         return row;
       };
-      const bills = detectRecurringSeries(payments)
+      // Only yearly bills look back further: an old price of a monthly one
+      // says nothing about the next.
+      const recentStart = `${shiftYearMonth(month, -HISTORY_MONTHS)}-01`;
+      const recent = payments.filter((row) => row.date >= recentStart);
+      const bills = [
+        ...detectRecurringSeries(recent).filter(
+          (series) => series.cadence !== "annual",
+        ),
+        ...detectRecurringSeries(payments).filter(
+          (series) => series.cadence === "annual",
+        ),
+      ]
         .filter((series) => isBill(series))
         .flatMap((series) => toBills(series, rowOf, now))
         .toSorted((a, b) => a.date.localeCompare(b.date));

@@ -271,6 +271,19 @@ const monthly = async (
 };
 
 describe("bills", () => {
+  it("expects a yearly bill from the two before it", async () => {
+    const l = createTestLedger();
+    const card = await l.account("Card", "credit_card", 0n);
+    await monthly(l, card, "Example Domain", {
+      "2028-04-28": -2000n,
+      "2029-04-28": -2000n,
+    });
+    const bills = await l.store.bills.get();
+    expect(bills.due.map((bill) => [bill.merchant, bill.date])).toEqual([
+      ["Example Domain", "2030-04-28"],
+    ]);
+  });
+
   it("sorts bills into paid, still to come and late, and marks a price rise", async () => {
     const l = createTestLedger();
     const card = await l.account("Card", "credit_card", 0n);

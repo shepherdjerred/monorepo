@@ -131,6 +131,17 @@ function uniqueCategories(categories: readonly CategoryOption[]) {
   return [...byKey.values()].toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
+/** A rule for the spelling that was dropped files into the one that was kept. */
+function keptCategoryId(
+  id: string | null,
+  all: readonly CategoryOption[],
+  kept: readonly CategoryOption[],
+): string | null {
+  const name = all.find((category) => category.id === id)?.name.toLowerCase();
+  const match = kept.find((category) => category.name.toLowerCase() === name);
+  return match?.id ?? id;
+}
+
 function toRule(row: PrismaRuleWithCategory): CategorizationRuleDef {
   return {
     id: row.id,
@@ -216,6 +227,10 @@ async function readInput(
       !row.isSplitParent &&
       !isForAPerson(row.externalRefs),
   );
+  const allOptions = categories
+    .filter((category) => !NOT_CATEGORIES.has(category.name))
+    .map(({ id, name }) => ({ id, name, type: categoryTypeForName(name) }));
+  const options = uniqueCategories(allOptions);
   const answered = new Map<string, string>();
   for (const row of open) {
     const asked = readGroomingRecord(row.externalRefs)?.fingerprint;
@@ -251,12 +266,15 @@ async function readInput(
       [...failedAt].filter(([, at]) => at > restingSince).map(([id]) => id),
     ),
     history: toHistory(reviewed),
-    categories: uniqueCategories(
-      categories
-        .filter((category) => !NOT_CATEGORIES.has(category.name))
-        .map(({ id, name }) => ({ id, name, type: categoryTypeForName(name) })),
-    ),
-    rules: rules.map((row) => toRule(row)),
+    categories: options,
+    rules: rules.map((row) => ({
+      ...toRule(row),
+      targetCategoryId: keptCategoryId(
+        row.targetCategoryId,
+        allOptions,
+        options,
+      ),
+    })),
     hintsText,
     emails,
     documents,
