@@ -417,12 +417,6 @@
         "packages/webring": 2
       }
     },
-    "json|format": {
-      "closes": "oxfmt ignores the hand-written docker-bake.json; it selects every image lane, so formatting it is its own PR (finding, no slice yet)",
-      "files": {
-        ".": 1
-      }
-    },
     "lua|format": {
       "closes": "B6: StyLua",
       "files": {

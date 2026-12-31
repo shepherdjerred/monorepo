@@ -1158,7 +1158,6 @@
       "ignore build/": "build or tool output, never hand-edited",
       "ignore coverage/": "build or tool output, never hand-edited",
       "ignore dist/": "build or tool output, never hand-edited",
-      "ignore docker-bake.json": "hand-written, but it selects every image lane, so formatting it (a 379-line diff) is its own PR (language-coverage gap json|format)",
       "ignore node_modules/": "dependencies",
       "ignore packages/discord-video-stream/": "vendored fork of @dank074/discord-video-stream; upstream (biome) formatting preserved",
       "ignore packages/dotfiles/dot_agents/skills/**": "vendored agent skills; source formatting preserved",
