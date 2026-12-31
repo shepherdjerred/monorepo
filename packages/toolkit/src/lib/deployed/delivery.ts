@@ -1,5 +1,28 @@
 import type { Overview } from "@shepherdjerred/delivery/contract";
+import { SERVICE_CATALOG } from "@shepherdjerred/ops-model/catalog.ts";
+import { catalogEnvironmentOf } from "@shepherdjerred/ops-model/delivery-catalog/migration.ts";
 import type { DeliveryEvidence, RunningPod, Verdict } from "./types.ts";
+
+export function expectedDeliveryEnvironments(
+  argoApp: string,
+  argoEnvironmentId: string | undefined,
+): string[] {
+  const delegated = SERVICE_CATALOG.deliveryDelegations?.[argoApp];
+  return [
+    delegated === undefined ? undefined : catalogEnvironmentOf(delegated),
+    argoEnvironmentId,
+  ].filter((environment) => environment !== undefined);
+}
+
+export function deliveryOwnershipDetail(
+  argo: { syncStatus: string; healthStatus: string } | null,
+): string[] {
+  return [
+    "Release selection comes from PostgreSQL. Git catalog evidence is retained separately.",
+    `ArgoCD: ${argo === null ? "unavailable" : `${argo.syncStatus} / ${argo.healthStatus}`}.`,
+    "Runtime digest matching and release acceptance are separate evidence.",
+  ];
+}
 
 export async function deliveryEvidence(
   overview: Overview,

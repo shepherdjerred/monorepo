@@ -592,7 +592,6 @@
     "packages/toolkit/src/commands/audit/format.ts#formatLighthouseLines": 17,
     "packages/toolkit/src/commands/audit/index.ts#executeAuditChecks": 19,
     "packages/toolkit/src/commands/deployed/deployed.ts#clusterDetail": 18,
-    "packages/toolkit/src/commands/deployed/deployed.ts#evaluateTarget": 16,
     "packages/toolkit/src/commands/forum-actions.ts#secondaryForumCommand": 17,
     "packages/toolkit/src/commands/forum.ts#listInput": 20,
     "packages/toolkit/src/commands/incident/wait.ts#streamChanges": 16,

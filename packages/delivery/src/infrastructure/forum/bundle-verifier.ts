@@ -4,9 +4,11 @@ import { DeliveryError } from "#domain/error.ts";
 import type { VerifyForumBundle } from "./bundles.ts";
 import { MAX_FORUM_BUNDLE_BYTES } from "./zip-directory.ts";
 import { verifyForumBundleZip } from "./zip.ts";
-import { requireBundlePolicy } from "./source-policy.ts";
+import {
+  createForumPolicyReader,
+  requireBundlePolicy,
+} from "./source-policy.ts";
 import type { ForumPolicyReader } from "./policy-reader.ts";
-import { createOriginalForumPolicyReader } from "./legacy-policy.ts";
 
 export type ForumBundleReader = (key: string) => Promise<Uint8Array>;
 export function createForumBundleReader(credentials: {
@@ -63,10 +65,7 @@ export function createForumBundleReader(credentials: {
 /** At most one compressed archive can be read/decompressed by this API process. No queued request retains bytes. */
 export function createForumBundleVerifier(
   read: ForumBundleReader,
-  readPolicy: ForumPolicyReader = async (revision) => {
-    const original = await createOriginalForumPolicyReader()(revision);
-    return original.policy;
-  },
+  readPolicy: ForumPolicyReader = createForumPolicyReader(),
 ): VerifyForumBundle {
   let active = false;
   return async (artifact) => {

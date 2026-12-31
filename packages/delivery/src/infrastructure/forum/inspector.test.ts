@@ -345,39 +345,7 @@ test("rejects changed native source between observations and never falls back to
   ).rejects.toThrow(/not provisioned/u);
 });
 
-test("legacy adoption reads the exact original Pod twice without requiring the future HTTP observer", async () => {
-  const input = await context(),
-    transport = nativeTransport(input),
-    calls: unknown[] = [];
-  const proof = await createForumBaselineInspector({
-    readApplication: transport.readApplication,
-    readKubernetes: transport.readKubernetes,
-    observationToken: undefined,
-    fetch: transport.fetch,
-    originalPolicyReader: () =>
-      Promise.resolve({ policy: forumBundlePolicy, legacy: true }),
-    nativeReader: async (request) => {
-      calls.push(request);
-      return baselineProof(input).runtime;
-    },
-  })(input);
-  expect(calls).toEqual(
-    Array.from({ length: 2 }, () => ({
-      namespace: "storm-forum",
-      pod: "storm-forum-web-abc",
-      uid: "pod-uid",
-    })),
-  );
-  expect(transport.requests.some((url) => url.includes(":8082"))).toBe(false);
-  expect(proof.storage.map((claim) => claim.uid)).toEqual([
-    "storm-forum-files-uid",
-    "storm-forum-database-uid",
-  ]);
-  expect(proof.imageArtifactId).toBe(input.image.id);
-  expect(proof.bundleArtifactId).toBe(input.bundle.id);
-});
-
-test("rejects a rebound original PVC during legacy native inspection", async () => {
+test("rejects a rebound original PVC during inspection", async () => {
   const input = await context();
   let observed = false;
   const transport = nativeTransport(input, (kind, body) => {
@@ -388,29 +356,25 @@ test("rejects a rebound original PVC during legacy native inspection", async () 
     createForumBaselineInspector({
       readApplication: transport.readApplication,
       readKubernetes: transport.readKubernetes,
-      observationToken: undefined,
-      fetch: transport.fetch,
-      originalPolicyReader: () =>
-        Promise.resolve({ policy: forumBundlePolicy, legacy: true }),
-      nativeReader: async () => {
+      observationToken: "observer-test-capability",
+      policyReader: () => Promise.resolve(forumBundlePolicy),
+      fetch: async (url, init) => {
         observed = true;
-        return baselineProof(input).runtime;
+        return transport.fetch(url, init);
       },
     })(input),
   ).rejects.toThrow(/PVC identity changed/u);
 });
 
-test("legacy adoption establishes only a baseline and repeats the same native proof before first candidate selection", async () => {
+test("baseline adoption establishes only a baseline and repeats the same proof before first candidate selection", async () => {
   const input = await context(),
     transport = nativeTransport(input);
   const inspect = createForumBaselineInspector({
     readApplication: transport.readApplication,
     readKubernetes: transport.readKubernetes,
-    observationToken: undefined,
+    observationToken: "observer-test-capability",
+    policyReader: () => Promise.resolve(forumBundlePolicy),
     fetch: transport.fetch,
-    originalPolicyReader: () =>
-      Promise.resolve({ policy: forumBundlePolicy, legacy: true }),
-    nativeReader: () => Promise.resolve(baselineProof(input).runtime),
   });
   const intent = await fixture.delivery.completeForumBaseline(
     input.intent.id,

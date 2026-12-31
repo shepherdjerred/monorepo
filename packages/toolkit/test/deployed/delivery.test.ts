@@ -271,4 +271,74 @@ describe("deployed command without cluster evidence", () => {
     expect(result?.artifacts).toHaveLength(1);
     expect(result?.artifacts[0]?.digest).toBe("sha256:accepted");
   });
+
+  test.each([
+    {
+      selector: "static-sites",
+      argoApp: "s3-static-sites",
+      environmentId: "static-site-proxy/prod",
+      component: "image:caddy-s3proxy",
+    },
+    {
+      selector: "self-hosted-apps/redlib",
+      argoApp: "redlib",
+      environmentId: "redlib/prod",
+      component: "image:redlib",
+    },
+  ])(
+    "normalizes v1 deliveryDelegations for $selector to $environmentId",
+    async ({ selector, argoApp, environmentId, component }) => {
+      boundary.argo.mockResolvedValue({
+        ok: true,
+        status: {
+          deliveryEnvironmentId: environmentId,
+          app: argoApp,
+          syncStatus: "Synced",
+          healthStatus: "Healthy",
+          revision: "2.0.0-1",
+          revisionBuild: 1,
+        },
+      });
+      boundary.overview.mockResolvedValue({
+        environments: [
+          {
+            id: environmentId,
+            application: argoApp,
+            desiredVersionSetRevisionId: "version:2",
+            observedVersionSetRevisionId: "version:2",
+            acceptedVersionSetRevisionId: "version:2",
+            observedAt: null,
+            activeDeploymentId: null,
+          },
+        ],
+        versionSets: [
+          {
+            id: "version:2",
+            components: {
+              [component]: {
+                kind: "image",
+                digest: "sha256:expected",
+                runtimeDigests: [],
+                sourceRevision: "a".repeat(40),
+              },
+            },
+          },
+        ],
+      });
+      await expect(
+        deployedCommand({
+          selector,
+          commit: "HEAD",
+          noGithub: true,
+          json: true,
+        }),
+      ).rejects.toThrow("exit:1");
+      const output = String(vi.mocked(console.log).mock.calls[0]?.[0]);
+      expect(output).toContain('"verdict": "SELECTED"');
+      expect(output).toContain(`"environmentId": "${environmentId}"`);
+      expect(output).not.toContain(
+        "Delivery release ownership or selection could not be verified.",
+      );
+    },
+  );
 });
