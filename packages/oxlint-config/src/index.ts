@@ -106,9 +106,9 @@ export function baseJsPlugins(): ExternalPluginEntry[] {
 }
 
 /**
- * `custom-rules/no-use-effect`, `custom-rules/no-render-phase-updates`,
- * `custom-rules/require-fetch-signal`, and
- * `custom-rules/no-hardcoded-infra-hosts` are deliberately absent: their
+ * `custom-rules/no-direct-env-access`, `custom-rules/no-use-effect`,
+ * `custom-rules/no-render-phase-updates`, `custom-rules/require-fetch-signal`,
+ * and `custom-rules/no-hardcoded-infra-hosts` are deliberately absent: their
  * findings are counted per file by the root lint ratchet
  * (`bun run lint-ratchet`), not banned or warned about here.
  */
