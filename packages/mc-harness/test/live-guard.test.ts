@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Box, Player } from "#protocol/bridge.ts";
+import { classifyCommand } from "@shepherdjerred/mc-build/core/console-command.ts";
 import {
   LIVE_HEADERS,
   type LiveJournalEntry,
@@ -13,7 +14,6 @@ import {
 import {
   assessLiveWrite,
   authorizeLiveWrite,
-  classifyCommand,
   type LiveGuardConfig,
 } from "#src/live/guard.ts";
 import { LiveGuardRefusal } from "#src/live/guard-errors.ts";
@@ -91,6 +91,24 @@ describe("classifyCommand", () => {
     ["time query daytime", "read"],
     ["co lookup u:Steve t:1h", "read"],
     ["lp user Steve info", "read"],
+    ["lp user Steve parent info", "read"],
+    ["lp user Steve parent add info", "dangerous"],
+    ["execute if score run list = a b run op Steve", "dangerous"],
+    ["execute store result score a b if block 0 64 0 stone", "write"],
+    ["execute store result score a b run data get entity Steve Pos", "write"],
+    ["execute summon minecraft:wither run list", "write"],
+    ["execute if function ns:fn", "write"],
+    ["execute unless function ns:fn run list", "write"],
+    ["execute as @a run execute at @s run list", "read"],
+    [
+      "execute as @a run /minecraft:execute at @s run /minecraft:stop",
+      "dangerous",
+    ],
+    ["execute as @a run execute summon pig", "write"],
+    ["execute as @a run //set stone", "block"],
+    ["execute as @a run lp user Steve parent info", "read"],
+    ["execute as @a run lp user Steve parent add info", "dangerous"],
+    ["execute", "read"],
     ["time set day", "write"],
     ["give Steve minecraft:diamond 1", "write"],
     ["tp Steve 0 70 0", "write"],
@@ -109,6 +127,13 @@ describe("classifyCommand", () => {
     ["//set stone", "block"],
   ] as const)("%s → %s", (command, expected) => {
     expect(classifyCommand(command)).toBe(expected);
+  });
+
+  it("classifies a deeply nested execute without repeating work", () => {
+    // Classifying every suffix again would double the work at each level.
+    const nested = "execute as @a run ".repeat(5000);
+    expect(classifyCommand(`${nested}list`)).toBe("read");
+    expect(classifyCommand(`${nested}stop`)).toBe("dangerous");
   });
 });
 

@@ -1,7 +1,9 @@
 /**
  * Entry point of the mc-harness daemon. `toolkit mc daemon start` runs it
- * detached with `bun run <repo>/packages/mc-harness/src/daemon/main.ts`; it
- * must run from source because sandboxes stage the repo-built MCBridge.jar.
+ * detached with `bun run <root>/packages/mc-harness/src/daemon/main.ts`.
+ * Sandboxes need `<root>` to be the monorepo checkout, because they stage the
+ * repo-built MCBridge.jar. Live tsmc also works from a bundle deployed at that
+ * path (`TOOLKIT_MC_RUNTIME_ROOT`).
  */
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -20,7 +22,7 @@ import { SandboxProviders } from "#sandbox/backend.ts";
 import { SandboxStore } from "#sandbox/record.ts";
 import { LiveService } from "#src/live/service.ts";
 import { liveKubeTarget } from "#src/live/status.ts";
-import { liveGuardConfig, loadMcDaemonConfig } from "./config.ts";
+import { kubeAccess, liveGuardConfig, loadMcDaemonConfig } from "./config.ts";
 import { logLine, startDaemon } from "./serve.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..", "..", "..");
@@ -40,9 +42,15 @@ try {
     async () => {
       const config = await loadMcDaemonConfig();
       const store = new SandboxStore();
-      const context = await config.value("mcKubeContext");
+      const { context, kubeconfig } = await kubeAccess(config);
+      const sandboxKube = {
+        context,
+        namespace: MC_SANDBOX_NAMESPACE,
+        as: MC_HARNESS_SERVICE_ACCOUNT,
+        kubeconfig,
+      };
       const live = new LiveService({
-        kubectl: new Kubectl(liveKubeTarget(context)),
+        kubectl: new Kubectl(liveKubeTarget(context, kubeconfig)),
         // Supplied once at daemon start (`op read` through the service-account
         // wrapper); never logged or returned.
         token: () => Bun.env[LIVE_TOKEN_ENV],
@@ -65,11 +73,7 @@ try {
             kubernetes: new KubernetesSandboxProvider({
               repoRoot,
               store,
-              target: {
-                context,
-                namespace: MC_SANDBOX_NAMESPACE,
-                as: MC_HARNESS_SERVICE_ACCOUNT,
-              },
+              target: sandboxKube,
               log: logLine,
             }),
           },
@@ -77,6 +81,7 @@ try {
         ),
         ttlSeconds,
         repoRoot,
+        directTarget: kubeconfig === undefined ? undefined : sandboxKube,
       });
     },
   );

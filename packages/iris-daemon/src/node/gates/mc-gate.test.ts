@@ -72,6 +72,55 @@ describe("classifyMcCliArgs", () => {
     }
   });
 
+  it("never asks for a live read", () => {
+    const reads: readonly (readonly string[])[] = [
+      ["cmd", "--target", "live", "list"],
+      ["cmd", "--target", "live", "/data get entity Steve Pos"],
+      ["cmd", "--target", "live", "execute if block 0 64 0 stone"],
+      ["registry", "--target", "live", "--out", "blocks.json"],
+      ["snapshot", "get", "snap-1", "--target", "live", "--out", "a.schem"],
+      ["files", "ls", "logs", "--target", "live"],
+      ["files", "get", "logs/latest.log", "--target", "live"],
+      ["files", "rwf", "ls", "--target", "live"],
+      ["evidence", "search", "--player", "Steve", "--target", "live"],
+      ["actor", "ls", "--target", "live"],
+      ["actor", "observe", "Guide", "--target", "live"],
+      ["client", "ls"],
+    ];
+    for (const args of reads) {
+      expect(classifyMcCliArgs(args), args.join(" ")).toEqual({
+        decision: "allow",
+      });
+    }
+  });
+
+  it("always asks for a live change, however it is spelled", () => {
+    const changes: readonly (readonly string[])[] = [
+      // toolkit reads help only before `--`, so this runs the command.
+      ["cmd", "--target", "live", "--reason", "x", "--", "op", "Steve", "-h"],
+      ["cmd", "--target", "live", "--", "say", "--help"],
+      ["cmd", "--target", "live"],
+      ["cmd", "--target", "live", "lp user Steve parent add info"],
+      ["cmd", "--target", "live", "execute as @a run op Steve"],
+      ["cmd", "--target", "live", "execute if score run list = a b run stop"],
+      ["cmd", "--target", "live", "execute summon minecraft:wither run list"],
+      ["cmd", "--target", "live", "execute if function ns:fn"],
+      ["snapshot", "create", "--target", "live", "0,0,0", "1,1,1"],
+      ["actor", "act", "Guide", "chat", "hi", "--target", "live"],
+      ["client", "move", "forward", "--reason", "x"],
+      ["capture", "recover", "run-1"],
+      ["build", "undo", "apply-1", "--reason", "x"],
+      // Reads that write over a file on the host, outside Seatbelt.
+      ["files", "get", "logs/latest.log", "--target", "live", "--force"],
+      ["cmd", "--target", "live", "--record", "./b", "list"],
+    ];
+    for (const args of changes) {
+      expect(classifyMcCliArgs(args).decision, args.join(" ")).toBe(
+        "require_approval",
+      );
+    }
+  });
+
   it("denies --bridge-token and --rcon-password overrides from sandbox", () => {
     const blocked: readonly (readonly string[])[] = [
       ["info", "--bridge-token", "secret"],

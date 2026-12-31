@@ -14,6 +14,7 @@ import {
   signStandaloneBinary,
   writeBunEntitlements,
 } from "./sign-macos.ts";
+import { syncMcRuntime } from "./sync-mc-runtime.ts";
 import { spawnAndCapture } from "#src/node/spawn-capture.ts";
 
 const REMOTE_HOST = Bun.env["IRIS_DEPLOY_HOST"] ?? "jobs";
@@ -77,9 +78,7 @@ async function resolveRemoteHome(): Promise<string> {
 }
 
 async function syncBrowserAndToolkit(remoteHome: string): Promise<void> {
-  process.stderr.write(
-    "2/5 Building @shepherdjerred/browser + @shepherdjerred/toolkit...\n",
-  );
+  process.stderr.write("2/5 Building browser, toolkit + mc daemon...\n");
   await runOrThrow(["bun", "run", "build"], { cwd: BROWSER_DIR });
   await runOrThrow(["bun", "run", "build"], { cwd: TOOLKIT_DIR });
 
@@ -248,6 +247,7 @@ async function main(): Promise<void> {
   process.stderr.write("1/5 Building iris-daemon, iris-vault + CLIs...\n");
   await runOrThrow(["bun", "run", "build"], { cwd: DAEMON_DIR });
   await syncBrowserAndToolkit(remoteHome);
+  await syncMcRuntime(REPO_ROOT, REMOTE_HOST, runOrThrow);
   const { daemonAppDir, appleDataAppDir } = await signAllArtifacts();
 
   const hasWeb = await Bun.file(path.join(WEB_DIR, "package.json")).exists();

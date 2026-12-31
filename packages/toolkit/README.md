@@ -2212,8 +2212,10 @@ See the [mc-harness client reference](../mc-harness/README.md#real-client).
 
 `toolkit mc` is a thin client for the `@shepherdjerred/mc-harness` daemon. The
 daemon runs from the monorepo checkout (`bun run
-packages/mc-harness/src/daemon/main.ts`), needs Docker, and stages the
-repo-built MCBridge plugin, so build it first:
+packages/mc-harness/src/daemon/main.ts`). Local sandboxes need Docker and stage
+the repo-built MCBridge plugin, so build it first. On a host without a checkout,
+`TOOLKIT_MC_RUNTIME_ROOT` points at a deployed daemon bundle that serves
+`--target live` only:
 
 ```bash
 mise exec -- gradle -p packages/the-storm/plugin :bridge:assemble

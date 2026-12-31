@@ -25,7 +25,9 @@ type Rule = {
  * kubeconfig (`admin@torvalds`, a Talos `system:masters` certificate, which
  * may impersonate any identity without an RBAC grant). It always passes
  * `--as=system:serviceaccount:mc-sandbox:mc-harness`, so the apiserver
- * enforces these rules and its audit log records the impersonation.
+ * enforces these rules and its audit log records the impersonation. `jobs`
+ * holds no admin credential: its kubeconfig carries an expiring token for this
+ * account (packages/iris-daemon/scripts/issue-mc-kubeconfig.ts).
  *
  * - `mc-sandbox`: run disposable Paper pods, stage files into them (exec, for
  *   `kubectl cp`), stream logs, and port-forward to them.

@@ -1,12 +1,16 @@
 import type { Chart } from "cdk8s";
 import { Namespace } from "cdk8s-plus-31";
-import { KubeServiceAccount } from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
+import {
+  KubeSecret,
+  KubeServiceAccount,
+} from "@shepherdjerred/homelab/cdk8s/generated/imports/k8s.ts";
 import { dockerHubPullSecretName } from "@shepherdjerred/homelab/cdk8s/src/dockerhub-pull-secrets.ts";
 import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
 import { KUEUE_MANAGED_NAMESPACE_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/woodpecker/ci-namespace.ts";
 import { transitionRendering } from "@shepherdjerred/homelab/cdk8s/src/release-configuration.ts";
 import {
   MC_HARNESS_SERVICE_ACCOUNT,
+  MC_HARNESS_TOKEN_ANCHOR,
   MC_SANDBOX_NAMESPACE,
 } from "@shepherdjerred/homelab/cdk8s/src/resources/mc-sandbox/constants.ts";
 
@@ -32,13 +36,25 @@ export function createMcSandboxNamespace(
 
   // The identity the operator's daemon impersonates
   // (`kubectl --as=system:serviceaccount:mc-sandbox:mc-harness`). Nothing runs
-  // as it in-cluster, so it never gets a token.
+  // as it in-cluster, so no pod gets its token.
   new KubeServiceAccount(chart, "mc-harness-sa", {
     metadata: {
       name: MC_HARNESS_SERVICE_ACCOUNT,
       namespace: MC_SANDBOX_NAMESPACE,
     },
     automountServiceAccountToken: false,
+  });
+
+  // A host without admin credentials (jobs) authenticates as the account with
+  // an expiring TokenRequest token instead. The token is bound to this Secret's
+  // UID, so deleting the Secret revokes it before it expires. The Secret holds
+  // nothing: no long-lived token is ever stored in the cluster.
+  new KubeSecret(chart, "mc-harness-token-anchor", {
+    metadata: {
+      name: MC_HARNESS_TOKEN_ANCHOR,
+      namespace: MC_SANDBOX_NAMESPACE,
+    },
+    type: "Opaque",
   });
 
   // Sandbox pods name no service account; they never need the API either.

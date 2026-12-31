@@ -104,6 +104,12 @@ RBAC bounds what the harness can do; `mcKubeContext` (env `MC_KUBE_CONTEXT` or
 `~/.toolkit/config.toml`) defaults to `admin@torvalds` and is never inferred
 from kubectl's current context.
 
+A host that must not hold admin credentials sets `mcKubeIdentity = "direct"`
+and `mcKubeConfig` to an absolute kubeconfig path (env `MC_KUBE_IDENTITY`,
+`MC_KUBE_CONFIG`). Calls then use that file instead of `--as`. The first call
+runs `kubectl auth whoami` and refuses any identity other than
+`mc-sandbox:mc-harness`, so an admin kubeconfig never works in this mode.
+
 The pod (`src/providers/kubernetes/pod-manifest.ts`) is built to pass the
 namespace's admission policy: harness labels and an expiry annotation,
 `activeDeadlineSeconds` at the TTL plus ten minutes (at most 8 h, so the
@@ -977,8 +983,9 @@ the sole owner of sandboxes and bridge tokens.
 
 `--target live` (never inferred) makes the daemon's `LiveService`
 (`src/live/`) the target. It reads cluster state as the
-`mc-sandbox:mc-harness` ServiceAccount (`kubectl --as`): the StatefulSet, pod
-`minecraft-tsmc-0`. An offline server is a 409 refusal. The harness never
+`mc-sandbox:mc-harness` ServiceAccount (`kubectl --as`, or its own kubeconfig in
+direct mode): the StatefulSet, pod `minecraft-tsmc-0`. An offline server is a
+409 refusal. The harness never
 scales, patches or annotates anything. When usable, it supervises a `kubectl port-forward` to the
 pod's MCBridge port 25580. The bridge token comes only from the daemon's
 `MC_BRIDGE_TOKEN` environment (from the `storm-brain` 1Password item). Logs come
@@ -1012,6 +1019,12 @@ Each attempt that passes the guard is appended to
 `~/.toolkit/mc/journal/live/<date>.jsonl` with its reason, tier, box, humans
 online and snapshot id, whether or not it succeeds. `live undo` is
 last-in-first-out over overlapping boxes.
+
+Live needs neither Docker nor a checkout. The daemon preflights Docker only when
+a sandbox is requested. `TOOLKIT_MC_RUNTIME_ROOT` names a deployed runtime, which
+is the `bun run build` bundle of the daemon stored at its repository path. With it set,
+toolkit never looks for a checkout and refuses sandbox, client, playtest, build
+and capture commands. Iris's `deploy:jobs` installs one on `jobs`.
 
 Operator steps: the wiki how-to "Operate The Storm with the agent harness".
 

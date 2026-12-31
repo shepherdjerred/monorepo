@@ -93,8 +93,9 @@ Install it with `DOTFILES_PROFILE=assistant-host bash install_macos.sh`. The
 profile installs only the taps, formulae, and casks in
 `.chezmoidata/assistant-host.yaml` (including `ffmpeg`, `uv`, 1Password,
 Google Chrome, Obsidian, Ghostty, and the shell and remote-administration
-tools). It carries no coding agents, language runtimes, homelab CLIs, or
-homelab credentials, and keeps Atuin local-only.
+tools). It carries no coding agents, language runtimes, or homelab credentials,
+and keeps Atuin local-only. `kubectl` is its only homelab CLI: Iris uses it to
+reach the live Minecraft server with a scoped credential of its own.
 
 Iris itself — including its signed `IrisDaemon.app`, `AppleData.app`,
 personal-data CLIs (`msgs`, `mail`, `cal`, `contacts`, `facet`), skills, and

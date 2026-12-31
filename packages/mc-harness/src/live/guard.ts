@@ -10,6 +10,7 @@
  * `--confirm-dangerous`. Scheduled Velero backups are the only backup.
  */
 import type { BlockPos, Box, Player } from "#protocol/bridge.ts";
+import { classifyCommand } from "@shepherdjerred/mc-build/core/console-command.ts";
 import type { LiveTier, LiveWriteFlags } from "#protocol/live.ts";
 import { boxOf, boxVolume, describeBox } from "#src/box.ts";
 
@@ -37,125 +38,6 @@ export type LiveGuardConfig = {
    */
   protectedRegions: readonly ProtectedRegion[];
 };
-
-export type CommandClass = "read" | "write" | "dangerous" | "block";
-
-/** Commands that only read state. Anything not listed is a write. */
-const READ_COMMANDS = new Set([
-  "list",
-  "help",
-  "?",
-  "plugins",
-  "pl",
-  "version",
-  "ver",
-  "about",
-  "tps",
-  "mspt",
-  "seed",
-  "locate",
-  "whitelist list",
-  "banlist",
-  "datapack list",
-  "scoreboard players list",
-  "scoreboard players get",
-  "scoreboard objectives list",
-  "worldborder get",
-  "time query",
-  "tick query",
-  "data get",
-  "co lookup",
-  "co l",
-  "co inspect",
-  "co i",
-  "co status",
-  "co help",
-  "lp info",
-  "lp user",
-  "mv list",
-  "mv info",
-]);
-
-/** Commands that can take the server down, wipe entities or revert history. */
-const DANGEROUS_COMMANDS = new Set([
-  "stop",
-  "restart",
-  "reload",
-  "kill",
-  "op",
-  "deop",
-  "ban",
-  "ban-ip",
-  "whitelist off",
-  "whitelist remove",
-  "save-off",
-  "co rollback",
-  "co rb",
-  "co restore",
-  "co rs",
-  "co purge",
-  "mv delete",
-  "mv remove",
-  "mv regen",
-  "lp user",
-  "lp group",
-  "worldborder set",
-  "gamerule",
-]);
-
-/** Console commands that change blocks; live block edits go through we/paste. */
-const BLOCK_COMMANDS = new Set([
-  "fill",
-  "setblock",
-  "clone",
-  "place",
-  "fillbiome",
-]);
-
-function words(command: string): string[] {
-  return command
-    .trim()
-    .replace(/^\/+/u, "")
-    .split(/\s+/u)
-    .filter((word) => word.length > 0)
-    .map((word) => word.toLowerCase().replace(/^minecraft:/u, ""));
-}
-
-function matches(set: ReadonlySet<string>, parts: readonly string[]): boolean {
-  for (let length = Math.min(parts.length, 3); length > 0; length -= 1) {
-    if (set.has(parts.slice(0, length).join(" "))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** Classifies a console (or actor) command. `execute … run X` classifies X. */
-export function classifyCommand(command: string): CommandClass {
-  const trimmed = command.trim();
-  if (trimmed.startsWith("//") || trimmed.startsWith("/ /")) {
-    return "block";
-  }
-  const parts = words(trimmed);
-  if (parts[0] === "execute") {
-    const run = parts.indexOf("run");
-    // `execute if/unless …` with no run is a test: read.
-    return run === -1
-      ? "read"
-      : classifyCommand(parts.slice(run + 1).join(" "));
-  }
-  // LuckPerms reads (`lp user <name> info`) sit under the dangerous `lp user`.
-  if (parts[0] === "lp" && parts.at(-1) === "info") {
-    return "read";
-  }
-  if (matches(DANGEROUS_COMMANDS, parts)) {
-    return "dangerous";
-  }
-  if (matches(BLOCK_COMMANDS, parts)) {
-    return "block";
-  }
-  return matches(READ_COMMANDS, parts) ? "read" : "write";
-}
 
 /** WorldEdit commands that wipe or regenerate rather than edit. */
 const DANGEROUS_WE = new Set(["regen", "butcher", "snapshot", "restore"]);

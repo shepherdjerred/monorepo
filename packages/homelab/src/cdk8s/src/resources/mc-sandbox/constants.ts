@@ -10,6 +10,12 @@ import { MC_SANDBOX_STORM_IMAGE_PARAMETERS } from "@shepherdjerred/homelab/cdk8s
  */
 export const MC_SANDBOX_NAMESPACE = "mc-sandbox";
 export const MC_HARNESS_SERVICE_ACCOUNT = "mc-harness";
+/**
+ * Empty Secret that kubeconfig tokens for remote hosts are bound to
+ * (packages/iris-daemon/scripts/issue-mc-kubeconfig.ts). Deleting it revokes
+ * every token bound to it.
+ */
+export const MC_HARNESS_TOKEN_ANCHOR = "mc-harness-remote-token-anchor";
 export const MC_HARNESS_MANAGED_BY = "mc-harness";
 export const MC_HARNESS_EXPIRES_AT_ANNOTATION =
   "mc-harness.sjer.red/expires-at";

@@ -4,6 +4,7 @@ import type {
   BrokerRequest,
   BrokerResponse,
 } from "@shepherdjerred/iris-protocol/approvals";
+import { classifyCommand } from "@shepherdjerred/mc-build/core/console-command.ts";
 import type { ApprovalDescriptor } from "#src/node/broker-actions.ts";
 import type { HostCliExecutor } from "#src/node/broker-executors.ts";
 import {
@@ -15,10 +16,13 @@ import {
 
 const BLOCKED_SANDBOX_FLAGS = new Set(["--bridge-token", "--rcon-password"]);
 
+const HOST_WRITE_FLAGS = new Set(["--record", "--force"]);
+
 const READ_ONLY_SUBCOMMANDS = new Set([
   "info",
   "worlds",
   "players",
+  "registry",
   "blocks",
   "entities",
   "logs",
@@ -37,8 +41,12 @@ const READ_ONLY_BUILD_ACTIONS = new Set([
 ]);
 
 const READ_ONLY_SANDBOX_ACTIONS = new Set(["ls", "list", "status"]);
-const READ_ONLY_SNAPSHOT_ACTIONS = new Set(["ls", "list"]);
+const READ_ONLY_SNAPSHOT_ACTIONS = new Set(["ls", "list", "get"]);
 const READ_ONLY_LIVE_ACTIONS = new Set(["status", "journal"]);
+const READ_ONLY_FILES_ACTIONS = new Set(["ls", "get", "rwf"]);
+const READ_ONLY_EVIDENCE_ACTIONS = new Set(["search", "show", "export"]);
+const READ_ONLY_ACTOR_ACTIONS = new Set(["ls", "observe"]);
+const READ_ONLY_CLIENT_ACTIONS = new Set(["ls", "status"]);
 
 const CONSOLE_SUBCOMMANDS = new Set(["cmd", "console", "rcon"]);
 
@@ -104,6 +112,15 @@ const FLAGS_WITH_VALUE = new Set([
   "--actor",
   "--timeout",
   "--dir",
+  "--out-dir",
+  "--output",
+  "--kind",
+  "--player",
+  "--text",
+  "--surface",
+  "--until",
+  "--name",
+  "--account",
 ]);
 
 function hasFlag(args: readonly string[], names: ReadonlySet<string>): boolean {
@@ -114,6 +131,13 @@ function hasFlag(args: readonly string[], names: ReadonlySet<string>): boolean {
     if (names.has(flagName)) return true;
   }
   return false;
+}
+
+/** toolkit prints help only for a flag before `--`; after it, it is command text. */
+function wantsHelp(args: readonly string[]): boolean {
+  const end = args.indexOf("--");
+  const head = end === -1 ? args : args.slice(0, end);
+  return head.includes("--help") || head.includes("-h");
 }
 
 function hasLiveTargetFlag(args: readonly string[]): boolean {
@@ -130,6 +154,28 @@ function hasLiveTargetFlag(args: readonly string[]): boolean {
   return false;
 }
 
+/**
+ * Commands that can change live tsmc without naming it: a client or capture
+ * run already joined to live, and the undo of a build promoted there.
+ */
+function reachesLiveImplicitly(subcommand: string, action: string): boolean {
+  if (subcommand === "client") return !READ_ONLY_CLIENT_ACTIONS.has(action);
+  if (subcommand === "capture") return true;
+  return subcommand === "build" && action === "undo";
+}
+
+/** A console command the daemon's own guard runs as a read. */
+function isConsoleRead(
+  subcommand: string,
+  positionals: readonly string[],
+): boolean {
+  return (
+    subcommand === "cmd" &&
+    positionals.length > 1 &&
+    classifyCommand(positionals.slice(1).join(" ")) === "read"
+  );
+}
+
 function isReadOnlyCommand(subcommand: string, action: string): boolean {
   if (subcommand === "" || READ_ONLY_SUBCOMMANDS.has(subcommand)) return true;
   if (subcommand === "daemon") return action === "status";
@@ -138,6 +184,10 @@ function isReadOnlyCommand(subcommand: string, action: string): boolean {
   if (subcommand === "build") return READ_ONLY_BUILD_ACTIONS.has(action);
   if (subcommand === "region") return action === "read";
   if (subcommand === "live") return READ_ONLY_LIVE_ACTIONS.has(action);
+  if (subcommand === "files") return READ_ONLY_FILES_ACTIONS.has(action);
+  if (subcommand === "evidence") return READ_ONLY_EVIDENCE_ACTIONS.has(action);
+  if (subcommand === "actor") return READ_ONLY_ACTOR_ACTIONS.has(action);
+  if (subcommand === "client") return READ_ONLY_CLIENT_ACTIONS.has(action);
   return false;
 }
 
@@ -203,7 +253,7 @@ export function classifyMcCliArgs(args: readonly string[]): CliGateOutcome {
         "Blocked: --bridge-token and --rcon-password overrides are not permitted from sandboxed Iris (Minecraft credentials are managed by the host broker).",
     };
   }
-  if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
+  if (args.length === 0 || wantsHelp(args)) {
     return { decision: "allow" };
   }
 
@@ -212,9 +262,17 @@ export function classifyMcCliArgs(args: readonly string[]): CliGateOutcome {
   });
   const subcommand = (positionals[0] ?? "").toLowerCase();
   const action = (positionals[1] ?? "").toLowerCase();
-  const isLive = hasLiveTargetFlag(args) || subcommand === "live";
+  const isLive =
+    hasLiveTargetFlag(args) ||
+    subcommand === "live" ||
+    reachesLiveImplicitly(subcommand, action);
 
-  if (!isLive || isReadOnlyCommand(subcommand, action)) {
+  // These two write files on the host, outside Seatbelt, over existing ones.
+  const overwritesHostFile = hasFlag(args, HOST_WRITE_FLAGS);
+  const isRead =
+    isReadOnlyCommand(subcommand, action) ||
+    isConsoleRead(subcommand, positionals);
+  if (!isLive || (isRead && !overwritesHostFile)) {
     return { decision: "allow" };
   }
 

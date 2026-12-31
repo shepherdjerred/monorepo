@@ -9,7 +9,11 @@ import {
   SOCKET_PATH,
 } from "@shepherdjerred/mc-harness/protocol/paths.ts";
 import { needsBridgeToken } from "@shepherdjerred/mc-harness/protocol/live.ts";
-import { repoRoot } from "#lib/deployed/git.ts";
+import {
+  assertRuntimeServes,
+  type McRuntime,
+  resolveMcRuntime,
+} from "#lib/mc/runtime.ts";
 import {
   assertProtocol,
   cleanDeadMcDaemonFiles,
@@ -38,15 +42,12 @@ export function daemonCheckoutMismatch(
     : `The mc daemon at ${SOCKET_PATH} is serving ${daemon}, but this checkout is ${here}. Stop that daemon from its own checkout; this command will not stop a daemon that may own a live sandbox.`;
 }
 
-async function assertStatusMatchesCheckout(
+function assertStatusMatchesRuntime(
   status: StatusResponse,
-): Promise<void> {
+  runtime: McRuntime,
+): void {
   assertProtocol(status);
-  const checkout = await repoRoot();
-  if (checkout === null) {
-    throw new Error("toolkit mc must run inside the monorepo checkout");
-  }
-  const mismatch = daemonCheckoutMismatch(status.repoRoot, checkout);
+  const mismatch = daemonCheckoutMismatch(status.repoRoot, runtime.root);
   if (mismatch !== null) {
     throw new Error(mismatch);
   }
@@ -62,9 +63,11 @@ export function setLiveTokenResolver(
 }
 
 async function ensureReadyCheckoutDaemon(resourcePath: string): Promise<void> {
+  const runtime = await resolveMcRuntime();
+  assertRuntimeServes(runtime, resourcePath);
   const existing = await probeMcDaemonStatus();
   if (existing !== null) {
-    await assertStatusMatchesCheckout(existing);
+    assertStatusMatchesRuntime(existing, runtime);
     return;
   }
 
@@ -82,7 +85,7 @@ async function ensureReadyCheckoutDaemon(resourcePath: string): Promise<void> {
       `Started the mc daemon (pid ${String(status.pid)}); stop it with 'toolkit mc daemon stop'.`,
     );
   }
-  await assertStatusMatchesCheckout(status);
+  assertStatusMatchesRuntime(status, runtime);
 }
 
 /** One request to the mc-harness daemon over its unix socket. */

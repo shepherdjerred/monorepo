@@ -7,6 +7,7 @@ import { publishedStorm } from "#test/fixtures/published-storm.ts";
 import type { SandboxCreateRequest } from "#protocol/ipc.ts";
 import { BRIDGE_JAR } from "#protocol/paths.ts";
 import {
+  Kubectl,
   kubectlArgs,
   MC_HARNESS_SERVICE_ACCOUNT,
   type KubectlRunner,
@@ -37,6 +38,7 @@ import {
   type ClusterPod,
 } from "#providers/kubernetes/pod-state.ts";
 import { KubernetesSandboxProvider } from "#providers/kubernetes/provider.ts";
+import { sandboxDataFiles } from "#src/files/data-files.ts";
 import { SandboxProviders } from "#sandbox/backend.ts";
 import { providerFor, resolveProfile } from "#sandbox/profiles.ts";
 import type { SandboxProvider } from "#sandbox/provider.ts";
@@ -114,6 +116,54 @@ describe("kubectl argv", () => {
       "get",
       "pods",
     ]);
+  });
+});
+
+/** Answers `auth whoami` as `username`; every other call succeeds. */
+function runnerAs(username: string) {
+  const calls: string[][] = [];
+  const runner: KubectlRunner = (args) => {
+    calls.push([...args]);
+    return Promise.resolve({
+      stdout: args.includes("whoami")
+        ? JSON.stringify({ status: { userInfo: { username } } })
+        : "ok",
+      stderr: "",
+    });
+  };
+  return { runner, calls };
+}
+
+describe("direct kubectl identity", () => {
+  const direct = { ...target, kubeconfig: "/secrets/mc.kubeconfig" };
+
+  it("uses only the given kubeconfig and proves the identity once", async () => {
+    const { runner, calls } = runnerAs(MC_HARNESS_SERVICE_ACCOUNT);
+    const kubectl = new Kubectl(direct, runner);
+    await kubectl.run(["get", "pods"]);
+    await kubectl.run(["get", "pods"]);
+    const prefix = [
+      "--context",
+      "admin@torvalds",
+      "--kubeconfig=/secrets/mc.kubeconfig",
+      "-n",
+      "mc-sandbox",
+    ];
+    expect(calls).toEqual([
+      [...prefix, "auth", "whoami", "-o", "json"],
+      [...prefix, "get", "pods"],
+      [...prefix, "get", "pods"],
+    ]);
+  });
+
+  it("refuses an admin kubeconfig before running anything", async () => {
+    const { runner, calls } = runnerAs("admin");
+    const kubectl = new Kubectl(direct, runner);
+    await expect(kubectl.run(["get", "pods"])).rejects.toThrow(
+      "authenticates as admin, not system:serviceaccount:mc-sandbox:mc-harness",
+    );
+    await expect(kubectl.run(["get", "pods"])).rejects.toThrow("refuses");
+    expect(calls.every((call) => call.includes("whoami"))).toBe(true);
   });
 });
 
@@ -699,7 +749,6 @@ describe("SandboxProviders routing", () => {
       { docker: docker.provider, kubernetes: kubernetes.provider },
       new SandboxStore(root),
     );
-    await backend.preflight();
     const base = { world: "flat" as const, ttlSeconds: 600, keep: false };
     await backend.create({ ...base, profile: "paper" }, quiet);
     await backend.create({ ...base, profile: "storm-prod" }, quiet);
@@ -713,5 +762,106 @@ describe("SandboxProviders routing", () => {
     await backend.destroy("sbx-ffffff");
     expect(docker.calls.at(-1)).toBe("destroy:sbx-ffffff");
     await rm(root, { recursive: true, force: true });
+  });
+
+  it("serves a host without Docker until a sandbox needs it", async () => {
+    const calls: string[] = [];
+    const missing = () => {
+      calls.push("docker");
+      return Promise.reject(new Error("Docker is not available"));
+    };
+    const root = await mkdtemp(path.join(os.tmpdir(), "mc-no-docker-"));
+    const store = new SandboxStore(root);
+    const backend = new SandboxProviders(
+      {
+        docker: {
+          ...fakeProvider("docker").provider,
+          preflight: missing,
+          list: missing,
+          reap: missing,
+        },
+      },
+      store,
+    );
+    expect(await backend.reap(new Date())).toEqual([]);
+    expect(await backend.list()).toEqual([]);
+    await expect(
+      backend.create(
+        { profile: "paper", world: "flat", ttlSeconds: 600, keep: false },
+        quiet,
+      ),
+    ).rejects.toThrow("Docker is not available");
+    // A recorded sandbox makes Docker failures loud again.
+    await store.write(SAMPLE_RECORD);
+    await expect(backend.list()).rejects.toThrow("Docker is not available");
+    await expect(backend.reap(new Date())).rejects.toThrow(
+      "Docker is not available",
+    );
+    await rm(root, { recursive: true, force: true });
+  });
+
+  it("still reaps recordless Docker containers when Docker answers", async () => {
+    const docker = fakeProvider("docker");
+    const root = await mkdtemp(path.join(os.tmpdir(), "mc-orphans-"));
+    const backend = new SandboxProviders(
+      {
+        docker: {
+          ...docker.provider,
+          reap: () => Promise.resolve(["sbx-aaaaaa"]),
+        },
+      },
+      new SandboxStore(root),
+    );
+    expect(await backend.reap(new Date())).toEqual(["sbx-aaaaaa"]);
+    await backend.reap(new Date());
+    expect(docker.calls).toEqual(["preflight"]);
+    await rm(root, { recursive: true, force: true });
+  });
+});
+
+describe("sandboxDataFiles", () => {
+  const record: SandboxRecord = {
+    ...SAMPLE_RECORD,
+    provider: "kubernetes",
+    providerRef: {
+      kind: "kubernetes",
+      context: "old-context",
+      namespace: "old-namespace",
+      pod: "sbx-000000",
+    },
+  };
+
+  async function prefix(direct?: typeof target & { kubeconfig: string }) {
+    const calls: string[][] = [];
+    const files = sandboxDataFiles(record, direct, (argv) => {
+      calls.push(argv);
+      return {
+        stdout: new Blob([]).stream(),
+        stderr: new Blob([]).stream(),
+        exited: Promise.resolve(0),
+      };
+    });
+    await files.list("/data/logs", false);
+    return calls[0]?.slice(1, 6);
+  }
+
+  it("reads through the checked target in direct mode, not the record's", async () => {
+    expect(await prefix({ ...target, kubeconfig: "/tmp/scoped" })).toEqual([
+      "--context",
+      target.context,
+      "--kubeconfig=/tmp/scoped",
+      "-n",
+      target.namespace,
+    ]);
+  });
+
+  it("impersonates in the record's context otherwise", async () => {
+    expect(await prefix()).toEqual([
+      "--context",
+      "old-context",
+      `--as=${MC_HARNESS_SERVICE_ACCOUNT}`,
+      "-n",
+      "old-namespace",
+    ]);
   });
 });

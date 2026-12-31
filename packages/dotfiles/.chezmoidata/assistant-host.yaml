@@ -40,6 +40,9 @@ assistantHost:
     # Media and Python package tooling used by Iris skills and tools.
     - ffmpeg
     - uv
+    # `toolkit mc --target live` from Iris: port-forwards to the TSMC pod as the
+    # scoped mc-harness ServiceAccount. ~/.kube stays out of this profile.
+    - kubernetes-cli
     # Theme sync LaunchAgent and the macOS defaults applied on every profile.
     - cormacrelf/tap/dark-notify
     - dsully/tap/macos-defaults

@@ -89,6 +89,25 @@ export const MC_DAEMON_CONFIG_DEFINITION = {
     sources: ["env", "file", "default"],
     default: DEFAULT_KUBE_CONTEXT,
   },
+  /**
+   * How the harness becomes the scoped mc-harness ServiceAccount:
+   * `impersonate` adds `--as` to an operator kubeconfig; `direct` uses
+   * `mcKubeConfig`, whose credential already is that ServiceAccount.
+   */
+  mcKubeIdentity: {
+    schema: z.enum(["impersonate", "direct"]),
+    sources: ["env", "file", "default"],
+    default: "impersonate",
+  },
+  /** Absolute kubeconfig path for `direct`; unused (and refused) otherwise. */
+  mcKubeConfig: {
+    schema: z
+      .string()
+      .refine((value) => path.isAbsolute(value), "must be an absolute path")
+      .optional(),
+    sources: ["env", "file", "default"],
+    default: undefined,
+  },
   /** Kill switch for every write to live minecraft-tsmc. */
   mcLiveWrites: {
     schema: BooleanSettingSchema,
@@ -146,6 +165,22 @@ export async function loadMcDaemonConfig() {
 }
 
 type McDaemonConfig = Awaited<ReturnType<typeof loadMcDaemonConfig>>;
+
+/** The kubeconfig context and, in direct mode, the ServiceAccount's own kubeconfig. */
+export async function kubeAccess(
+  config: McDaemonConfig,
+): Promise<{ context: string; kubeconfig: string | undefined }> {
+  const context = await config.value("mcKubeContext");
+  const identity = await config.value("mcKubeIdentity");
+  const kubeconfig = await config.value("mcKubeConfig");
+  if (identity === "direct" && kubeconfig === undefined) {
+    throw new Error('mcKubeIdentity = "direct" needs mcKubeConfig');
+  }
+  if (identity === "impersonate" && kubeconfig !== undefined) {
+    throw new Error('mcKubeConfig is only used with mcKubeIdentity = "direct"');
+  }
+  return { context, kubeconfig };
+}
 
 /** The live write guard settings, read per write so config edits apply without a restart. */
 export async function liveGuardConfig(

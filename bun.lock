@@ -1863,6 +1863,7 @@
         "@shepherdjerred/iris-ui": "workspace:*",
         "@shepherdjerred/llm-models": "workspace:*",
         "@shepherdjerred/llm-runtime": "workspace:*",
+        "@shepherdjerred/mc-build": "workspace:*",
         "@simplewebauthn/server": "14.1.0",
         "@spectrum-ts/core": "12.16.0",
         "@spectrum-ts/imessage": "12.16.0",

@@ -109,7 +109,70 @@ Set `mcLiveWrites = false` in `~/.toolkit/config.toml` to refuse every live
 write. `mcLiveWorlds`, `mcLiveMaxRegionVolume`, `mcLiveNearPlayerRadius` and
 `mcLiveProtectedRegions` tune the other limits.
 
+## Give the Iris host its own access
+
+Iris runs `mc --target live` on `jobs`, which has no checkout, Docker or admin
+kubeconfig. [`deploy:jobs`](https://github.com/shepherdjerred/monorepo/blob/main/packages/iris-daemon/scripts/deploy-jobs.ts)
+installs a bundled daemon that serves live tsmc only.
+The host authenticates as `mc-sandbox:mc-harness` with an expiring token instead
+of impersonating it.
+
+You need the `admin@torvalds` context, SSH to `jobs`, and the homelab release
+that contains the `mc-harness-remote-token-anchor` Secret.
+
+1. Install `kubectl` on `jobs`. The assistant-host Brewfile lists it, so apply
+   the dotfiles there and install what they list:
+
+   ```bash
+   chezmoi apply
+   brew bundle --file="$HOME/.Brewfile"
+   ```
+
+2. Deploy Iris:
+
+   ```bash
+   bun run --cwd packages/iris-daemon deploy:jobs
+   ```
+
+3. Issue the kubeconfig. The script writes it to
+   `~/.iris/secrets/mc-harness.kubeconfig`, checks the identity from `jobs`, and
+   prints only the account and expiry:
+
+   ```bash
+   bun run --cwd packages/iris-daemon issue:mc-kubeconfig
+   ```
+
+   The token lasts 30 days. Use `--days` for up to 90, and run the command again
+   to renew it.
+
+4. Copy the bridge token from 1Password into Iris's secrets without showing it.
+   If the token cannot be read, the existing file is left as it was:
+
+   ```bash
+   toolkit run --env MC_BRIDGE_TOKEN -- sh -c 'printf "MC_BRIDGE_TOKEN=%s\n" "$MC_BRIDGE_TOKEN"' |
+     ssh jobs "sh -c 'umask 077; f=\$HOME/.iris/secrets/env; line=\$(cat); case \$line in MC_BRIDGE_TOKEN=?*) { grep -v ^MC_BRIDGE_TOKEN= \$f; printf \"%s\\n\" \"\$line\"; } > \$f.new && mv \$f.new \$f;; *) echo no token received >&2; exit 1;; esac'"
+   ```
+
+5. Ask Iris to run `mc live status`. It must report `usable` without asking for
+   approval.
+
+To revoke access before the token expires, delete the Secret it is bound to:
+
+```bash
+kubectl --context admin@torvalds -n mc-sandbox delete secret mc-harness-remote-token-anchor
+```
+
+Sync the `mc-sandbox` ArgoCD application to recreate the Secret before you issue
+another token.
+
+The token can exec into the tsmc pod, so treat the file as access to the live
+server. Seatbelt hides it, the bridge token and the daemon's socket from Iris's
+own shell. Iris reaches tsmc only through its approval broker.
+
 ## If a live call fails
+
+- **`Unauthorized` on the Iris host:** the kubeconfig token expired or was
+  revoked. Issue it again.
 
 - **412 with a start hint, or "the daemon has no bridge token":** the daemon
   was started for sandbox work. Run `toolkit mc daemon stop`, then retry the
