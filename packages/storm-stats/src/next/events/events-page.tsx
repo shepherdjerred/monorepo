@@ -140,8 +140,8 @@ function EventsContent({ data }: { readonly data: EventsResponse }) {
             </h2>
             <div className="stormSiteSidebarContent">
               <p>
-                Days change at midnight Pacific. Event currency expires when
-                that event’s shop closes.
+                Days change at midnight Pacific. Unspent event currency expires
+                once the event is over and its shop, if it has one, has closed.
               </p>
             </div>
           </section>

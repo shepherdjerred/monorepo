@@ -28,6 +28,8 @@ export const EventActivitySchema = z.strictObject({
   kind: z.enum(ACTIVITY_KINDS),
   /** How it works, from the event's settings. */
   rules: z.array(z.string()),
+  /** What counts towards a server goal; null for the other kinds. */
+  howTo: z.string().nullable(),
   /** What a player's score is out of, where every score has the same limit. */
   outOf: NonNegIntSchema.nullable(),
 });

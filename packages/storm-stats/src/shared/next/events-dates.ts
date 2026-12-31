@@ -69,3 +69,27 @@ const SHORT_DATE = new Intl.DateTimeFormat("en-US", {
 export function shortDate(day: string): string {
   return SHORT_DATE.format(time(day));
 }
+
+const MONTH_NAME = new Intl.DateTimeFormat("en-US", {
+  month: "long",
+  timeZone: "UTC",
+});
+
+function longDate(day: string) {
+  const month = MONTH_NAME.format(time(day));
+  const date = String(Number(day.slice(8)));
+  return { month, date, year: day.slice(0, 4) };
+}
+
+/** One run's dates: "December 24, 2026 to January 1, 2027". */
+export function runDates(firstDate: string, lastDate: string): string {
+  const first = longDate(firstDate);
+  const last = longDate(lastDate);
+  if (first.year !== last.year)
+    return `${first.month} ${first.date}, ${first.year} to ${last.month} ${last.date}, ${last.year}`;
+  if (firstDate === lastDate)
+    return `${first.month} ${first.date}, ${first.year}`;
+  const end =
+    first.month === last.month ? last.date : `${last.month} ${last.date}`;
+  return `${first.month} ${first.date} to ${end}, ${first.year}`;
+}

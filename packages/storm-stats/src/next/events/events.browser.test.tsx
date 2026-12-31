@@ -27,6 +27,7 @@ const vigil: DatedEvent = {
       name: "Lost Presents",
       kind: "hunt",
       rules: ["15 to find."],
+      howTo: null,
       outOf: 15,
     },
     {
@@ -34,6 +35,15 @@ const vigil: DatedEvent = {
       name: "Sample Market",
       kind: "shop",
       rules: ["Open it with /shop sample."],
+      howTo: null,
+      outOf: null,
+    },
+    {
+      id: "lamps",
+      name: "Sample Lamps",
+      kind: "goal",
+      rules: ["Place sample lamps."],
+      howTo: "Place sample lamps.",
       outOf: null,
     },
   ],
@@ -76,6 +86,7 @@ const live: LiveEvent = {
       participants: 1,
       leaders: [{ uuid: PLAYER, name: "SampleOne", skinHash: null, value: 11 }],
     },
+    { id: "lamps", total: 1180, target: 1500, participants: 2, leaders: [] },
   ],
 };
 
@@ -105,6 +116,8 @@ describe("the events page", () => {
       await expect.element(page.getByText("1 day left")).toBeVisible();
       await expect.element(page.getByText("11 of 15")).toBeVisible();
       await expect.element(page.getByText("1 player")).toBeVisible();
+      await expect.element(page.getByText("1,180 of 1,500")).toBeVisible();
+      await expect.element(page.getByText("Place sample lamps.")).toBeVisible();
       await expect.element(page.getByText("Open until Jan 3")).toBeVisible();
       await expect
         .element(page.getByText("Deep Freeze starts in 15 days."))
@@ -166,6 +179,10 @@ describe("an event's page", () => {
     await expect.element(page.getByText("11 of 15")).toBeVisible();
     await expect
       .element(page.getByText("A made-up announcement."))
+      .toBeVisible();
+    await expect.element(heading("The announcement", 2)).toBeVisible();
+    await expect
+      .element(page.getByText("December 24, 2026 to January 1, 2027"))
       .toBeVisible();
     expect(fitsTheWindow()).toBe(true);
     await expectAccessible();

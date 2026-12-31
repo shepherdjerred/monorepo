@@ -1,5 +1,6 @@
 import path from "node:path";
 import { expect, test } from "vitest";
+import { EVENT_TITLES } from "@shepherdjerred/storm-stats/shared/next/events-titles.ts";
 import { EVENT_CONTENT } from "./content.ts";
 import { forumBlocks, projectEvents } from "./project.ts";
 
@@ -14,6 +15,9 @@ test("the committed event content matches seasonal.yml", async () => {
   const events = projectEvents(Bun.YAML.parse(await Bun.file(SOURCE).text()));
   expect(events).toHaveLength(12);
   expect(EVENT_CONTENT).toEqual(events);
+  expect(EVENT_TITLES).toEqual(
+    new Map(events.map(({ slug, title }) => [slug, title])),
+  );
 });
 
 test("forum copy becomes paragraphs and lists", () => {
