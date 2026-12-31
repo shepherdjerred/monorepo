@@ -34,7 +34,7 @@ const scrubCases = ScrubCasesSchema.parse(
   await Bun.file(
     path.resolve(
       import.meta.dirname,
-      "../../../bugsink-config/contracts/scrub-cases.json",
+      "../../../errors-config/contracts/scrub-cases.json",
     ),
   ).json(),
 );

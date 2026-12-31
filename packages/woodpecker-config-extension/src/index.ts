@@ -1,11 +1,11 @@
 import type { KeyObject } from "node:crypto";
 import * as Sentry from "@sentry/bun";
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
 import {
   reportingOptionsFromEnv,
   reportRepeatingFailure,
   reportServerError,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { createApp } from "#src/app.ts";
 import { fetchPublicKey } from "#src/signature.ts";
 import { createMainCompare } from "#src/github-compare.ts";

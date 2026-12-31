@@ -11,7 +11,7 @@ import {
   resolveErrorsDsn,
   resolveTemporalErrorsDsn,
   runWithServerErrors,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 
 const NEW = "http://new@errors.invalid/1";
 const OLD = "http://old@errors.invalid/2";

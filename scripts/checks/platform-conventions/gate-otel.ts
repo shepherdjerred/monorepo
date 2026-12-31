@@ -24,7 +24,7 @@ import {
 
 /** Packages that define how tracing starts; what they contain is no use of it. */
 const TRACING_KITS = [
-  "packages/bugsink-config/",
+  "packages/errors-config/",
   "packages/console-server/",
   "packages/discord-plays-core/",
 ] as const;

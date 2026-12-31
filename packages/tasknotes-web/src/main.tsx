@@ -1,6 +1,6 @@
 import "./report-errors.ts";
-import { reportCaughtBrowserError } from "@shepherdjerred/bugsink-config/browser";
-import { failedRequestHandlers } from "@shepherdjerred/bugsink-config/browser-failures";
+import { reportCaughtBrowserError } from "@shepherdjerred/errors-config/browser";
+import { failedRequestHandlers } from "@shepherdjerred/errors-config/browser-failures";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {

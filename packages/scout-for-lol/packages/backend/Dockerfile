@@ -68,7 +68,7 @@ FROM build AS workflow-bundles
 COPY --parents \
   packages/scout-for-lol/packages/temporal \
   packages/temporal-observability \
-  packages/bugsink-config \
+  packages/errors-config \
   ./
 RUN cd packages/scout-for-lol/packages/backend && bun run build:workflow-bundles \
     && case "$(dpkg --print-architecture)" in amd64) keep=x86_64-unknown-linux-gnu ;; arm64) keep=aarch64-unknown-linux-gnu ;; *) echo "Unsupported arch" >&2; exit 1 ;; esac \
@@ -165,7 +165,7 @@ COPY --parents \
   packages/analytics-client \
   packages/config \
   packages/console-server \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/text \
   packages/feature-flags \
   packages/llm-models \

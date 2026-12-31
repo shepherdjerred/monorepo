@@ -13,7 +13,7 @@ import {
 } from "#shared/contract.ts";
 import { MentionsInputSchema } from "#shared/mentions-contract.ts";
 import { AlertmanagerWebhookSchema } from "#shared/alertmanager.ts";
-import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
+import { reportRejectedMachine } from "@shepherdjerred/errors-config/server";
 import { IncidentError } from "#domain/errors.ts";
 import { hasBearer } from "#server/bearer.ts";
 import type { IncidentEventBus } from "#server/event-bus.ts";

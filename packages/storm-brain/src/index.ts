@@ -1,6 +1,6 @@
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import * as Sentry from "@sentry/bun";
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
 import { flagValueKind } from "@shepherdjerred/feature-flags/flag-value-schemas.ts";
 import {
   providerCredentialsFromEnv,

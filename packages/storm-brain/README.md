@@ -113,7 +113,7 @@ effect after the service restarts.
   `cached`, `reasoning`, `cache_write`).
 - JSON request logs. Prompt bodies and credentials never appear; validation
   failures log issue codes and paths only.
-- OpenTelemetry trace export via `@shepherdjerred/bugsink-config/otel` when
+- OpenTelemetry trace export via `@shepherdjerred/errors-config/otel` when
   `OTEL_EXPORTER_OTLP_ENDPOINT` is set, and error reporting to first-party
   Errors when `ERRORS_DSN` is set.
 

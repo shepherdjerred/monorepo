@@ -1,6 +1,6 @@
 /** Imported first, so a failure while the other modules load is reported. */
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
-import { recoverFromStalePage } from "@shepherdjerred/bugsink-config/browser-failures";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
+import { recoverFromStalePage } from "@shepherdjerred/errors-config/browser-failures";
 
 export const PR_FLEET_WEB_CANONICAL_DSN =
   "https://2a8abe289fff4fe183bb9c642f9f12fd@logging.sjer.red/40";

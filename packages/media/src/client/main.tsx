@@ -7,7 +7,7 @@ import "./styles/index.css";
 import "./startup/report-errors.ts";
 // Next, before any module that builds a schema.
 import "./startup/zod.ts";
-import { reportCaughtBrowserError } from "@shepherdjerred/bugsink-config/browser";
+import { reportCaughtBrowserError } from "@shepherdjerred/errors-config/browser";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter } from "react-router";

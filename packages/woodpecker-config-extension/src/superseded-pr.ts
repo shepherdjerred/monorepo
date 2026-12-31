@@ -1,4 +1,4 @@
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import { z } from "zod";
 import { isPrVerificationEvent } from "#src/pr-event.ts";
 import type { Pipeline } from "#src/schemas.ts";

@@ -2,8 +2,8 @@ import {
   flushServerErrors,
   initServerErrorReporting,
   reportServerError,
-} from "@shepherdjerred/bugsink-config/server";
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+} from "@shepherdjerred/errors-config/server";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
 import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
 import { initTestEngineBehavior } from "./config.ts";
 import { startServer } from "./server.ts";

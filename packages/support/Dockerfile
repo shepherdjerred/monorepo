@@ -28,7 +28,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/support'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/support packages/agent-identity packages/loaded packages/oxlint-config packages/config packages/feature-flags packages/flags packages/bugsink-config packages/console-ui packages/console-client packages/console-server packages/ops-model ./
+COPY --parents tsconfig.base.json packages/support packages/agent-identity packages/loaded packages/oxlint-config packages/config packages/feature-flags packages/flags packages/errors-config packages/console-ui packages/console-client packages/console-server packages/ops-model ./
 RUN cd packages/support && bun run generate && bun run build
 
 FROM base AS prod-deps
@@ -44,7 +44,7 @@ RUN --mount=type=bind,source=ci/scripts/apt-snapshot.sh,target=/tmp/apt-snapshot
  && rm -rf /var/lib/apt/lists/*
 COPY --from=prod-deps --exclude=package.json --exclude=bun.lock --exclude=bunfig.toml --exclude=patches /app/ /app/
 COPY --from=build --exclude=node_modules /app/packages/support /app/packages/support
-COPY --parents tsconfig.base.json packages/agent-identity packages/config packages/feature-flags packages/flags packages/bugsink-config packages/console-server packages/ops-model ./
+COPY --parents tsconfig.base.json packages/agent-identity packages/config packages/feature-flags packages/flags packages/errors-config packages/console-server packages/ops-model ./
 COPY --parents packages/llm-runtime packages/llm-policy packages/llm-observability packages/llm-models ./
 COPY --parents packages/s3-signed-request ./
 # Prisma's CLI records per-run state under $HOME; keep it out of the layer.

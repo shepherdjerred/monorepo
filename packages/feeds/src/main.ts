@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/bun";
-import { reportServerError } from "@shepherdjerred/bugsink-config/server";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
 import { startServer } from "./server.ts";
 
 const server = await startServer(

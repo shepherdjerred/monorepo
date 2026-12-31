@@ -12,7 +12,7 @@ import { inferenceConfiguredFor } from "#src/configuration/inference.ts";
 import "dotenv/config";
 import env from "env-var";
 import { z } from "zod";
-import { resolveErrorsDsn } from "@shepherdjerred/bugsink-config/server";
+import { resolveErrorsDsn } from "@shepherdjerred/errors-config/server";
 
 const logger = createLogger("config");
 

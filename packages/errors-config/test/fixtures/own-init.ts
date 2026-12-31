@@ -3,7 +3,7 @@ import {
   flushServerErrors,
   reportingOptionsFromEnv,
   reportRepeatingFailure,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 
 // How Hub, Feeds and Storm Brain start the SDK.
 Sentry.init(reportingOptionsFromEnv());

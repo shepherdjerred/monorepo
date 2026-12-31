@@ -770,7 +770,7 @@
       // check-architecture loads this config by filename from the package root.
       "entry": ["architecture.config.ts"]
     },
-    "packages/bugsink-config": {
+    "packages/errors-config": {
       // check-architecture loads this config by filename from the package root.
       // The server test starts crash.ts and own-init.ts as their own processes.
       "entry": [

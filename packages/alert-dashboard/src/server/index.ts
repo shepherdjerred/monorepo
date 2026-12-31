@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/bun";
 import {
   reportingOptionsFromEnv,
   reportRepeatingFailure,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { migrateMerge } from "@shepherdjerred/merge/migrate";
 import { runCliPrismaMigrations } from "@shepherdjerred/prisma-migrator";
 import { z } from "zod";

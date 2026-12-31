@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/react";
-import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
+import { bugsinkBrowserOptions } from "@shepherdjerred/errors-config";
 import { lastApiReference } from "@shepherdjerred/streambot/web/client/api.ts";
 import { scrubBreadcrumb, scrubErrorEvent } from "./scrub.ts";
 

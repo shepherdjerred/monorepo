@@ -2,7 +2,7 @@ import { isIP } from "node:net";
 import {
   reportRepeatingFailure,
   type ReportRepeatingFailure,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { z } from "zod";
 import {
   createProjectedKubernetesReader,

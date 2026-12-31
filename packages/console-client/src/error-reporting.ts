@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/browser";
-import { bugsinkBrowserOptions } from "@shepherdjerred/bugsink-config";
-import { prepareBrowserError } from "@shepherdjerred/bugsink-config/browser";
-import { recoverFromStalePage } from "@shepherdjerred/bugsink-config/browser-failures";
+import { bugsinkBrowserOptions } from "@shepherdjerred/errors-config";
+import { prepareBrowserError } from "@shepherdjerred/errors-config/browser";
+import { recoverFromStalePage } from "@shepherdjerred/errors-config/browser-failures";
 import {
   CONSOLE_ERROR_PROJECTS,
   type OperatorConsoleId,

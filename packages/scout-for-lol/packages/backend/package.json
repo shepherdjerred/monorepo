@@ -72,7 +72,7 @@
     "@scout-for-lol/temporal": "workspace:*",
     "@sentry/bun": "^11.18.0",
     "@shepherdjerred/analytics-client": "workspace:*",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/llm-models": "workspace:*",

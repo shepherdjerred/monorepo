@@ -1,4 +1,4 @@
-import { reportRejectedMachine } from "@shepherdjerred/bugsink-config/server";
+import { reportRejectedMachine } from "@shepherdjerred/errors-config/server";
 import { constantTimeEqual } from "@shepherdjerred/console-server";
 import { Hono, type Context } from "hono";
 import { z, ZodError } from "zod";

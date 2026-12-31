@@ -20,7 +20,7 @@ private struct ScrubCases: Decodable {
         let packages = URL(filePath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let file = packages.appending(path: "bugsink-config/contracts/scrub-cases.json")
+        let file = packages.appending(path: "errors-config/contracts/scrub-cases.json")
         return try JSONDecoder().decode(ScrubCases.self, from: Data(contentsOf: file))
     }
 }

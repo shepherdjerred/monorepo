@@ -1,4 +1,4 @@
-import { resolveErrorsDsn } from "@shepherdjerred/bugsink-config/server";
+import { resolveErrorsDsn } from "@shepherdjerred/errors-config/server";
 import dotenv from "dotenv";
 import env from "env-var";
 

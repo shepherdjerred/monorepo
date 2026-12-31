@@ -7,7 +7,7 @@ import {
   reportingServerOptions,
   resolveErrorsDsn,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { logger } from "@shepherdjerred/streambot/util/logger.ts";
 
 const log = logger.child("observability:bugsink");

@@ -2,7 +2,7 @@
 // before Scout's NodeSDK starts, and Scout must still export a real OTLP span.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import * as Sentry from "@sentry/bun";
-import { bugsinkDataCollection } from "@shepherdjerred/bugsink-config";
+import { bugsinkDataCollection } from "@shepherdjerred/errors-config";
 import { resetOtelGlobals } from "@shepherdjerred/llm-observability/otel-globals";
 import { diag, DiagLogLevel, metrics } from "@opentelemetry/api";
 import { getTracer, initializeTracing, shutdownTracing } from "./tracing.ts";

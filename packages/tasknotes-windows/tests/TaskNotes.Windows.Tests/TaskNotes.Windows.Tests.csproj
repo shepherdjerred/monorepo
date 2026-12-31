@@ -25,7 +25,7 @@
       LogicalName="StandaloneAcceptanceSchema.json"
     />
     <EmbeddedResource
-      Include="../../../bugsink-config/contracts/scrub-cases.json"
+      Include="../../../errors-config/contracts/scrub-cases.json"
       LogicalName="ScrubCases.json"
     />
     <Compile

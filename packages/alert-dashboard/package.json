@@ -57,7 +57,7 @@
     "@sentry/bun": "^11.18.0",
     "@shepherdjerred/agent-identity": "workspace:*",
     "@shepherdjerred/agents": "workspace:*",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/console-client": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",

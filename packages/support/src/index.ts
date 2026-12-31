@@ -1,5 +1,5 @@
 import path from "node:path";
-import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";
+import { runWithServerErrors } from "@shepherdjerred/errors-config/server";
 import {
   initFeatureFlags,
   shutdownFeatureFlags,

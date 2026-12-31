@@ -90,7 +90,7 @@ const LANES: readonly MacosLane[] = [
     timeoutMinutes: 15,
     commands: ["bun --no-install run --cwd packages/errors-swift mac:verify"],
     changed: [
-      "packages/bugsink-config/contracts/scrub-cases.json",
+      "packages/errors-config/contracts/scrub-cases.json",
       "packages/errors-swift/**",
       "packages/swift-config/**",
     ],

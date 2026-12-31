@@ -4,8 +4,8 @@ import { afterEach, expect, test } from "vitest";
 import {
   bugsinkBrowserOptions,
   bugsinkDataCollection,
-} from "@shepherdjerred/bugsink-config";
-import { bugsinkServerOptions } from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config";
+import { bugsinkServerOptions } from "@shepherdjerred/errors-config/server";
 
 afterEach(async () => {
   await Sentry.close();

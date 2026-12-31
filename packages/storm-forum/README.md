@@ -80,7 +80,7 @@ add-on failures that external XenForo or vendor code wraps before logging. An
 event has the exception type, message, and stack; a boundary record also has the
 cause chain and the entrypoint. `ErrorScrubber.php` removes credentials from
 messages before they reach the spool, by the policy that
-[`bugsink-config`](../bugsink-config/README.md) describes. Neither path ever
+[`errors-config`](../errors-config/README.md) describes. Neither path ever
 reads call arguments, request state, or the user and IP fields. The importer
 deduplicates matching `xf_error_log` and boundary records. The initial run
 records the current high-water IDs without backfilling old entries; each later

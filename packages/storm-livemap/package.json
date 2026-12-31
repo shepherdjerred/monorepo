@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@base-ui/react": "catalog:",
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/storm-theme": "workspace:*",
     "@tanstack/react-query": "catalog:",

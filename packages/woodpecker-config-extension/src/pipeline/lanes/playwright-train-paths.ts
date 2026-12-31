@@ -18,7 +18,7 @@ const SHARED_FRONTEND_PATHS = [
   "packages/console-server/**",
   "packages/loaded/**",
   "packages/ops-model/**",
-  "packages/bugsink-config/**",
+  "packages/errors-config/**",
   "packages/feature-flags/**",
   "packages/agent-identity/**",
   "packages/analytics-client/**",

@@ -3,7 +3,7 @@ import {
   initServerErrorReporting,
   reportServerError,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { mediaRequestFailure } from "./validation.ts";
 
 /** Start first-party Errors reporting from `ERRORS_DSN` (or `BUGSINK_DSN`). */

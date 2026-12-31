@@ -7,7 +7,7 @@ vi.mock("@sentry/browser", () => sentry);
 import {
   initStaticBrowserErrors,
   prepareBrowserError,
-} from "@shepherdjerred/bugsink-config/browser";
+} from "@shepherdjerred/errors-config/browser";
 
 beforeEach(() => vi.clearAllMocks());
 

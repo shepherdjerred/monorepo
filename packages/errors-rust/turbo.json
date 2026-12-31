@@ -30,7 +30,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "!target/**",
-        "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json"
+        "$TURBO_ROOT$/packages/errors-config/contracts/scrub-cases.json"
       ],
       "passThroughEnv": [
         "MISE_DATA_DIR",
@@ -42,7 +42,7 @@
       "inputs": [
         "$TURBO_EXTENDS$",
         "!target/**",
-        "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json"
+        "$TURBO_ROOT$/packages/errors-config/contracts/scrub-cases.json"
       ],
       "passThroughEnv": [
         "$TURBO_EXTENDS$",

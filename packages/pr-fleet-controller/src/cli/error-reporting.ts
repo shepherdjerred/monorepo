@@ -1,7 +1,7 @@
 import {
   reportCliError,
   runCliWithErrorReporting,
-} from "@shepherdjerred/bugsink-config/cli";
+} from "@shepherdjerred/errors-config/cli";
 import { describeFailure } from "#cli/describe-failure.ts";
 
 export function reportFleetFatal(error: unknown, operation: string): void {

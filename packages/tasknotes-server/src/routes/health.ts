@@ -1,4 +1,4 @@
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import { Hono } from "hono";
 import { config } from "../config.ts";
 import { registry } from "../metrics.ts";

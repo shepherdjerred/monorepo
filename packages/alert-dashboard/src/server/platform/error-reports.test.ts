@@ -1,4 +1,4 @@
-import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import { listenForServerErrors } from "@shepherdjerred/errors-config/testing";
 import { initTRPC, TRPCError } from "@trpc/server";
 import { Hono } from "hono";
 import { expect, onTestFinished, test, vi } from "vitest";

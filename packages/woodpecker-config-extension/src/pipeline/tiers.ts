@@ -134,7 +134,7 @@ export const NON_LEAF_VERIFY_PACKAGES: ReadonlySet<string> = new Set([
   "architecture",
   "artifacts",
   "astro-opengraph-images",
-  "bugsink-config",
+  "errors-config",
   "code-review",
   "config",
   "console-client",

@@ -1,6 +1,6 @@
 import type { ErrorEvent, EventHint } from "@sentry/bun";
 import { isGrpcServiceError, ServiceError } from "@temporalio/client";
-import { prepareServerError } from "@shepherdjerred/bugsink-config/server";
+import { prepareServerError } from "@shepherdjerred/errors-config/server";
 import { currentActivityTags } from "./activity-errors.ts";
 
 /** Temporal's client hides the gRPC status in the cause, as a number. */

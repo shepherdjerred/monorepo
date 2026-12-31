@@ -1,4 +1,4 @@
-import { resolveErrorsDsn } from "@shepherdjerred/bugsink-config/server";
+import { resolveErrorsDsn } from "@shepherdjerred/errors-config/server";
 
 /**
  * The environment's Errors DSN, else the one baked into the game. Setting

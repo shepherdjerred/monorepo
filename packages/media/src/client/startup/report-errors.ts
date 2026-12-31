@@ -1,6 +1,6 @@
 /** Imported first, so failures while the other modules load are reported. */
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
-import { recoverFromStalePage } from "@shepherdjerred/bugsink-config/browser-failures";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
+import { recoverFromStalePage } from "@shepherdjerred/errors-config/browser-failures";
 
 const CANONICAL_MEDIA_DSN =
   "https://145790dfbb54ec5fb0e4ec8ff4cc65ad@logging.sjer.red/54";

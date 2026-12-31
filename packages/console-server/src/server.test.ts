@@ -12,7 +12,7 @@ import {
   tailscaleIdentity,
   type TrustedProxies,
 } from "./identity.ts";
-import type { ErrorContext } from "@shepherdjerred/bugsink-config/server";
+import type { ErrorContext } from "@shepherdjerred/errors-config/server";
 import { buildServerThemeCookie, tailnetReadOnlyCors } from "./cors.ts";
 import { createConsoleServer, type RequestLogLine } from "./server.ts";
 import { createConsoleTRPC, type ConsoleTRPCContext } from "./trpc.ts";

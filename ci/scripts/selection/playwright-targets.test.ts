@@ -554,7 +554,7 @@ describe("Vitest browser-mode targets", () => {
       "packages/console-ui/src/button.tsx",
       "packages/console-client/src/index.ts",
       "packages/ops-model/src/index.ts",
-      "packages/bugsink-config/src/index.ts",
+      "packages/errors-config/src/index.ts",
       "packages/feature-flags/src/index.ts",
       "packages/agent-identity/src/index.ts",
       "packages/analytics-client/src/index.ts",

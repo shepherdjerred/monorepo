@@ -30,7 +30,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/orange' --filter '@s
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/orange packages/agent-identity packages/analytics-client packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/loaded packages/prisma-migrator packages/s3-signed-request ./
+COPY --parents tsconfig.base.json packages/orange packages/agent-identity packages/analytics-client packages/config packages/oxlint-config packages/feature-flags packages/errors-config packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/loaded packages/prisma-migrator packages/s3-signed-request ./
 RUN (cd packages/llm-models && bun run build) && (cd packages/orange && CHECKPOINT_DISABLE=1 bun run generate && bun run build)
 RUN bun build --compile --aot --outfile=/out/orange packages/orange/src/index.ts
 

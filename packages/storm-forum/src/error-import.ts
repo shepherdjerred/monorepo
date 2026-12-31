@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { rename } from "node:fs/promises";
-import { removeCredentials } from "@shepherdjerred/bugsink-config/scrub";
+import { removeCredentials } from "@shepherdjerred/errors-config/scrub";
 import { z } from "zod";
 import type { Stage } from "./config.ts";
 import { runPhp } from "./process.ts";

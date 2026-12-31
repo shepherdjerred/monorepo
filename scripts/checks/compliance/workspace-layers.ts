@@ -59,7 +59,7 @@ export const WORKSPACE_TIERS: Readonly<Record<string, WorkspaceTier>> = {
   "packages/better-skill-capped": "service-or-console",
   "packages/better-skill-capped-manifest": "domain-lib",
   "packages/browser": "domain-lib",
-  "packages/bugsink-config": "foundation-lib",
+  "packages/errors-config": "foundation-lib",
   "packages/charts": "service-or-console",
   "packages/ci-cache": "service-or-console",
   "packages/code-review": "foundation-lib",

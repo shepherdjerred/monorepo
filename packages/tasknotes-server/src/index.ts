@@ -1,8 +1,8 @@
 import "./bugsink.ts";
 
 import path from "node:path";
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import {
   assertMigrationsPresent,
   resolveMigrationsDir,

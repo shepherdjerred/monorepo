@@ -50,7 +50,7 @@ COPY --parents \
   packages/unix-socket-daemon \
   packages/config \
   packages/console-server \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/feature-flags \
   ./
 WORKDIR /app/packages/browser

@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 const reportServerError = vi.hoisted(() => vi.fn());
 vi.mock(
-  import("@shepherdjerred/bugsink-config/server"),
+  import("@shepherdjerred/errors-config/server"),
   async (importOriginal) => ({
     ...(await importOriginal()),
     reportServerError,

@@ -1,7 +1,7 @@
 import {
   isSecretKey,
   removeCredentials,
-} from "@shepherdjerred/bugsink-config/scrub";
+} from "@shepherdjerred/errors-config/scrub";
 
 /** Names that are secret here in addition to the shared `isSecretKey` list. */
 const LINK_KEY_PATTERN = /^(?:webhook[_-]?url|invite[_-]?code)$/i;

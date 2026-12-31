@@ -1,5 +1,5 @@
 import type { Preview } from "@storybook/react-vite";
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
 import { scoutThemeGlobalTypes } from "@scout-for-lol/design-system/storybook/preview";
 import {
   withAppProviders,

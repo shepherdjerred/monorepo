@@ -219,7 +219,7 @@ describe("application image runtime inputs", () => {
       "runtime",
     );
     const runtime = stages.find((stage) => stage.name === "runtime");
-    const fixture = "packages/bugsink-config/contracts/scrub-cases.json";
+    const fixture = "packages/errors-config/contracts/scrub-cases.json";
     const contracts = nodePath.posix.dirname(fixture);
     const copies = runtime?.lines.filter(
       (line) =>

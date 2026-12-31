@@ -41,7 +41,7 @@ export function browserErrorsInitBlock(
         );
   return {
     importLine:
-      'import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";\n',
+      'import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";\n',
     initBlock: `initStaticBrowserErrors({
   dsn: ${dsnExpr},
   service: ${JSON.stringify(options.name)},

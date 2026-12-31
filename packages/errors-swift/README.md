@@ -12,7 +12,7 @@ can hold a response body. Never pass request bodies, headers or user details as
 tags.
 
 The tests read the cases in
-`packages/bugsink-config/contracts/scrub-cases.json`, which every language's
+`packages/errors-config/contracts/scrub-cases.json`, which every language's
 client must pass:
 
 ```bash

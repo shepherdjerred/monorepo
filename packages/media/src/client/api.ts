@@ -2,7 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
 import {
   createFailedRequestReporter,
   failedRequestHandlers,
-} from "@shepherdjerred/bugsink-config/browser-failures";
+} from "@shepherdjerred/errors-config/browser-failures";
 import { z } from "zod";
 import { UserSchema } from "#shared/contract.ts";
 import { SessionBoundary } from "./session.ts";

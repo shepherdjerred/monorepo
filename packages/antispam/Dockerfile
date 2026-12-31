@@ -30,7 +30,7 @@ RUN bun install --frozen-lockfile --filter '@shepherdjerred/antispam'
 FROM deps AS build
 ARG VERSION=dev
 ENV VITE_RELEASE=${VERSION}
-COPY --parents tsconfig.base.json packages/antispam packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/console-ui packages/console-client packages/console-server packages/ops-model packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/s3-signed-request packages/agent-identity packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/antispam packages/config packages/oxlint-config packages/feature-flags packages/errors-config packages/console-ui packages/console-client packages/console-server packages/ops-model packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/s3-signed-request packages/agent-identity packages/prisma-migrator ./
 RUN cd packages/antispam && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/antispam packages/antispam/src/index.ts
 

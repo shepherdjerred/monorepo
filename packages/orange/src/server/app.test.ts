@@ -1,7 +1,7 @@
 import os from "node:os";
 import path from "node:path";
-import { reportServerError } from "@shepherdjerred/bugsink-config/server";
-import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import { reportServerError } from "@shepherdjerred/errors-config/server";
+import { listenForServerErrors } from "@shepherdjerred/errors-config/testing";
 import {
   afterAll,
   beforeAll,

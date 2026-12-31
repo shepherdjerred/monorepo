@@ -46,7 +46,7 @@ COPY --parents \
   packages/browser \
   packages/console-client \
   packages/console-server \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/console-ui \
   packages/incidents \
   packages/mail/src/sender \

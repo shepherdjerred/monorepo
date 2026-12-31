@@ -47,7 +47,7 @@ COPY --parents \
   packages/support/src/router.ts \
   packages/support/src/code-drafts/generate.ts \
   packages/support/src/store/index.ts \
-  packages/bugsink-config \
+  packages/errors-config \
   packages/mail/src/sender \
   packages/mail/src/shared \
   packages/llm-policy \

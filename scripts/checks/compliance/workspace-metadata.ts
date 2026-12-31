@@ -19,6 +19,32 @@ const IGNORED_SOURCE_SEGMENTS = new Set([
   "generated",
 ]);
 
+const IGNORED_PACKAGE_ARTIFACT_DIRS = new Set([
+  ...IGNORED_SOURCE_SEGMENTS,
+  ".turbo",
+  "coverage",
+  ".cache",
+  ".DS_Store",
+]);
+
+/**
+ * True when `dirPath` contains at least one non-artifact entry. Ghost
+ * directories left behind by `git reset`/`git checkout` after renaming or
+ * deleting a package (containing only ignored `node_modules` or build output)
+ * are treated as absent.
+ */
+export async function hasPackageContent(dirPath: string): Promise<boolean> {
+  let entries;
+  try {
+    entries = await readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  return entries.some(
+    (entry) => !IGNORED_PACKAGE_ARTIFACT_DIRS.has(entry.name),
+  );
+}
+
 type MetadataPackageEntry = {
   readonly type?: string | undefined;
 };
@@ -70,10 +96,19 @@ async function collectPackagesInventoryErrors(root: string): Promise<string[]> {
   const errors: string[] = [];
 
   const entries = await readdir(packagesDir, { withFileTypes: true });
-  const topLevelDirs = entries
+  const candidateDirs = entries
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => entry.name)
     .sort((left, right) => left.localeCompare(right));
+
+  const checkedDirs = await Promise.all(
+    candidateDirs.map(async (dir) =>
+      (await hasPackageContent(path.join(packagesDir, dir))) ? dir : undefined,
+    ),
+  );
+  const topLevelDirs = checkedDirs.flatMap((dir) =>
+    dir === undefined ? [] : [dir],
+  );
 
   for (const dir of topLevelDirs) {
     const isListed =

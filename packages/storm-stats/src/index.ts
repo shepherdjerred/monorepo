@@ -2,7 +2,7 @@ import { createStormStatsErrorOptions } from "./server/error-reporting.ts";
 import { startStormStatsServer } from "./server/index.ts";
 import { SMOKE_ENVIRONMENT, probeListeners } from "./smoke.ts";
 import * as Sentry from "@sentry/bun";
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
 
 const tracing = initServerTracing({ serviceName: "storm-stats" });
 Sentry.init(

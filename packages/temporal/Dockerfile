@@ -85,7 +85,7 @@ COPY --parents \
   packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml packages/the-storm/server/owned/plugins/TheStorm/updates.json \
   packages/delivery/src/shared packages/delivery/src/domain/error.ts \
   packages/delivery/src/infrastructure/artifact-stores/oci-registry.ts \
-  packages/config packages/bugsink-config packages/text packages/feature-flags packages/code-review \
+  packages/config packages/errors-config packages/text packages/feature-flags packages/code-review \
   packages/llm-observability packages/agent-identity packages/s3-signed-request \
   packages/llm-policy packages/llm-runtime packages/ops-clients \
   packages/scout-for-lol/packages/domain packages/scout-for-lol/packages/temporal \
@@ -119,7 +119,7 @@ FROM deps AS toolkit-build
 COPY --parents \
   tsconfig.base.json \
   packages/toolkit \
-  packages/agent-identity packages/bugsink-config \
+  packages/agent-identity packages/errors-config \
   packages/code-review \
   packages/config packages/discord-user-gateway \
   packages/feature-flags packages/home-assistant \
@@ -535,7 +535,7 @@ COPY --parents \
   packages/homelab/src/apple-apps.ts packages/homelab/src/apple-apps-schemas.ts packages/homelab/src/apple-apps.json \
   packages/homelab/src/domain-registry.ts packages/homelab/src/domain-registry.json packages/homelab/src/node-addresses.ts \
   packages/temporal-observability packages/better-skill-capped-manifest \
-  packages/config packages/bugsink-config packages/text packages/feature-flags packages/code-review \
+  packages/config packages/errors-config packages/text packages/feature-flags packages/code-review \
   packages/glitter-context packages/home-assistant packages/llm-models packages/llm-observability \
   packages/agent-identity packages/s3-signed-request packages/llm-policy packages/llm-runtime \
   packages/scout-for-lol/packages/domain packages/scout-for-lol/packages/temporal \

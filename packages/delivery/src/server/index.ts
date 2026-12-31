@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import * as Sentry from "@sentry/bun";
-import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/errors-config/server";
 import { initConsoleTracing } from "@shepherdjerred/console-server";
 import {
   initFeatureFlags,

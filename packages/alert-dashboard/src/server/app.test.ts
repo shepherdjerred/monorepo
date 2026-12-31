@@ -1,4 +1,4 @@
-import { listenForServerErrors } from "@shepherdjerred/bugsink-config/testing";
+import { listenForServerErrors } from "@shepherdjerred/errors-config/testing";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { Temporal } from "@js-temporal/polyfill";
 import { initTRPC } from "@trpc/server";

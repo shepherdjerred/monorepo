@@ -336,7 +336,7 @@ export const CAPABILITY_MATRIX: readonly CapabilityMatrixEntry[] = [
     workspace: "packages/better-skill-capped-manifest",
     workloadClass: "library",
   },
-  { workspace: "packages/bugsink-config", workloadClass: "library" },
+  { workspace: "packages/errors-config", workloadClass: "library" },
   { workspace: "packages/code-review", workloadClass: "library" },
   { workspace: "packages/config", workloadClass: "library" },
   { workspace: "packages/console-audit", workloadClass: "library" },

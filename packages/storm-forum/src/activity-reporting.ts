@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/bun";
 import type { BunOptions } from "@sentry/bun";
-import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/errors-config/server";
 import { ApplicationFailure } from "@temporalio/activity";
 
 export type ForumActivityName =

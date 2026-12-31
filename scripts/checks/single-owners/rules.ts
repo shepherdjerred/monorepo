@@ -68,10 +68,10 @@ export const RULES: readonly SingleOwnerRule[] = [
     id: "legacy-errors-dsn",
     description:
       "A service that reads only the old DSN name stops reporting errors, without failing, once its chart emits only ERRORS_DSN.",
-    fix: "Use resolveErrorsDsn or resolveTemporalErrorsDsn from @shepherdjerred/bugsink-config/server, or consoleErrorReportingFromEnv in a console",
+    fix: "Use resolveErrorsDsn or resolveTemporalErrorsDsn from @shepherdjerred/errors-config/server, or consoleErrorReportingFromEnv in a console",
     // Homelab charts emit the variable; they do not read it.
     inScope: (path) => !path.startsWith("packages/homelab/"),
-    ownedBy: ["packages/bugsink-config/src/"],
+    ownedBy: ["packages/errors-config/src/"],
     hint: /BUGSINK_DSN/u,
     detect: legacyErrorsDsnReads,
   },

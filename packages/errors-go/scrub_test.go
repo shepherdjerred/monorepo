@@ -21,7 +21,7 @@ type scrubCases struct {
 
 func readScrubCases(t *testing.T) scrubCases {
 	t.Helper()
-	data, err := os.ReadFile("../bugsink-config/contracts/scrub-cases.json")
+	data, err := os.ReadFile("../errors-config/contracts/scrub-cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@ import {
   reportingOptionsFromEnv,
   resolveErrorsDsn,
   type ErrorContext,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import {
   createActivityErrorInterceptor,
   currentActivityTags,

@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/bun";
 import { ApplicationFailure } from "@temporalio/activity";
 import { ServiceError } from "@temporalio/client";
 import { MockActivityEnvironment } from "@temporalio/testing";
-import { reportingServerOptions } from "@shepherdjerred/bugsink-config/server";
+import { reportingServerOptions } from "@shepherdjerred/errors-config/server";
 import { z } from "zod";
 import { reportWorkflowTaskFailureToErrors } from "#activities/maintenance/workflow-failure/workflow-task-failures.ts";
 import { withSafeCause } from "#activities/media/failure-cause.ts";

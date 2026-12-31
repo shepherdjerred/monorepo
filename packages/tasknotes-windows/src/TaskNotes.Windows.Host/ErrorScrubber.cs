@@ -5,8 +5,8 @@ namespace TaskNotes.Windows.Host;
 
 /// <summary>
 /// Removes credentials from error reports and keeps everything else. The policy is
-/// that of <c>packages/bugsink-config/src/scrub.ts</c>, and
-/// <c>packages/bugsink-config/contracts/scrub-cases.json</c> holds the cases that
+/// that of <c>packages/errors-config/src/scrub.ts</c>, and
+/// <c>packages/errors-config/contracts/scrub-cases.json</c> holds the cases that
 /// every language's copy must pass.
 /// </summary>
 public static partial class ErrorScrubber

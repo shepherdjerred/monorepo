@@ -48,7 +48,7 @@
         "$TURBO_ROOT$/Directory.Build.props",
         "$TURBO_ROOT$/.globalconfig",
         "$TURBO_ROOT$/CodeMetricsConfig.txt",
-        "$TURBO_ROOT$/packages/bugsink-config/contracts/scrub-cases.json",
+        "$TURBO_ROOT$/packages/errors-config/contracts/scrub-cases.json",
         "$TURBO_ROOT$/packages/facet-protocol/generated/FacetProtocol.cs",
         "$TURBO_ROOT$/packages/facet-protocol/presentation/**",
         "src/**",

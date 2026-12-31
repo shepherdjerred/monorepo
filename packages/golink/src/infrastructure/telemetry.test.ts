@@ -1,4 +1,4 @@
-import { initServerErrorReporting } from "@shepherdjerred/bugsink-config/server";
+import { initServerErrorReporting } from "@shepherdjerred/errors-config/server";
 import { expect, test } from "vitest";
 import { BootstrapSchema } from "./config.ts";
 import { initializeTelemetry } from "./telemetry.ts";

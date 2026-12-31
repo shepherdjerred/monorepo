@@ -1,4 +1,4 @@
-import { resolveTemporalErrorsDsn } from "@shepherdjerred/bugsink-config/server";
+import { resolveTemporalErrorsDsn } from "@shepherdjerred/errors-config/server";
 import { MailboxAddressSchema } from "@shepherdjerred/ops-model/email/mailbox.ts";
 import {
   MergeProducerSchema,

@@ -57,8 +57,8 @@ COPY --from=bun /app/node_modules /app/node_modules
 COPY --from=bun /app/packages /app/packages
 COPY packages/config/src /app/packages/config/src
 COPY packages/feature-flags/src /app/packages/feature-flags/src
-COPY packages/bugsink-config/src /app/packages/bugsink-config/src
-COPY packages/bugsink-config/contracts/scrub-cases.json /app/packages/bugsink-config/contracts/scrub-cases.json
+COPY packages/errors-config/src /app/packages/errors-config/src
+COPY packages/errors-config/contracts/scrub-cases.json /app/packages/errors-config/contracts/scrub-cases.json
 COPY packages/ops-model/src /app/packages/ops-model/src
 # The PHP formatter and PHPStan are development tools; their files, and the
 # XenForo declarations PHPStan reads, stay out of the image.

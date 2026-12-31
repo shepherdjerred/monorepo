@@ -1,7 +1,7 @@
 //! Removes credentials from error reports and keeps everything else.
 //!
-//! The policy is that of `packages/bugsink-config/src/scrub.ts`, and
-//! `packages/bugsink-config/contracts/scrub-cases.json` holds the cases that
+//! The policy is that of `packages/errors-config/src/scrub.ts`, and
+//! `packages/errors-config/contracts/scrub-cases.json` holds the cases that
 //! every language's copy must pass.
 
 use regex::Regex;
@@ -258,7 +258,7 @@ mod tests {
     fn shared_cases() -> Result<Value, Box<dyn Error>> {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../bugsink-config/contracts/scrub-cases.json"
+            "/../errors-config/contracts/scrub-cases.json"
         );
         Ok(serde_json::from_str(&std::fs::read_to_string(path)?)?)
     }

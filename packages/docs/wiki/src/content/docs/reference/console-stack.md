@@ -15,28 +15,28 @@ gives the reasoning.
 
 ## The standard
 
-| Layer                 | Standard                                                                                                                                                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Router                | TanStack Router with code-based routes; every URL parameter is validated with Zod                                                                             |
-| Browser data          | tRPC with TanStack Query through `@trpc/tanstack-react-query`                                                                                                 |
-| First-party callers   | Typed tRPC clients for the toolkit, Temporal, CI lanes and other services                                                                                     |
-| Server                | Hono on Bun, started through the shared server kit                                                                                                            |
-| Error reporting       | `@shepherdjerred/bugsink-config` (credential-only scrubbing, full messages/cause chains, active OTel trace linkage) via `console-server` and `console-client` |
-| Database              | Prisma on PostgreSQL                                                                                                                                          |
-| Headless UI           | Base UI (`@base-ui/react`), through console-ui                                                                                                                |
-| Tables                | TanStack Table, inside console-ui's `DataTable`                                                                                                               |
-| Forms                 | TanStack Form with Zod                                                                                                                                        |
-| Long lists            | TanStack Virtual                                                                                                                                              |
-| Charts                | uPlot                                                                                                                                                         |
-| Drag and drop         | dnd-kit                                                                                                                                                       |
-| Markdown              | react-markdown with remark-gfm                                                                                                                                |
-| Code editor           | Monaco                                                                                                                                                        |
-| Dates                 | Temporal (`@js-temporal/polyfill`) for date math, `Intl` for display                                                                                          |
-| Icons                 | lucide-react                                                                                                                                                  |
-| Class names           | clsx, in console-ui only                                                                                                                                      |
-| Validation            | Zod 4                                                                                                                                                         |
-| Browser tests         | Vitest Browser Mode with axe for all browser and component tests (`jsdom` and `happy-dom` are retired); Playwright with axe stays for full-app flows          |
-| Framework and tooling | React 19.3.1, Vite 8, TypeScript 6, Vitest 5                                                                                                                  |
+| Layer                 | Standard                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Router                | TanStack Router with code-based routes; every URL parameter is validated with Zod                                                                            |
+| Browser data          | tRPC with TanStack Query through `@trpc/tanstack-react-query`                                                                                                |
+| First-party callers   | Typed tRPC clients for the toolkit, Temporal, CI lanes and other services                                                                                    |
+| Server                | Hono on Bun, started through the shared server kit                                                                                                           |
+| Error reporting       | `@shepherdjerred/errors-config` (credential-only scrubbing, full messages/cause chains, active OTel trace linkage) via `console-server` and `console-client` |
+| Database              | Prisma on PostgreSQL                                                                                                                                         |
+| Headless UI           | Base UI (`@base-ui/react`), through console-ui                                                                                                               |
+| Tables                | TanStack Table, inside console-ui's `DataTable`                                                                                                              |
+| Forms                 | TanStack Form with Zod                                                                                                                                       |
+| Long lists            | TanStack Virtual                                                                                                                                             |
+| Charts                | uPlot                                                                                                                                                        |
+| Drag and drop         | dnd-kit                                                                                                                                                      |
+| Markdown              | react-markdown with remark-gfm                                                                                                                               |
+| Code editor           | Monaco                                                                                                                                                       |
+| Dates                 | Temporal (`@js-temporal/polyfill`) for date math, `Intl` for display                                                                                         |
+| Icons                 | lucide-react                                                                                                                                                 |
+| Class names           | clsx, in console-ui only                                                                                                                                     |
+| Validation            | Zod 4                                                                                                                                                        |
+| Browser tests         | Vitest Browser Mode with axe for all browser and component tests (`jsdom` and `happy-dom` are retired); Playwright with axe stays for full-app flows         |
+| Framework and tooling | React 19.3.1, Vite 8, TypeScript 6, Vitest 5                                                                                                                 |
 
 ## Exceptions
 
@@ -130,7 +130,7 @@ allowlist only shrinks:
 - An entry names a package in the console list and carries a non-empty reason.
 
 The service scaffolder writes the standard stack—including Errors reporting
-(`@shepherdjerred/bugsink-config`, `console-server` `errorReporting`, and
+(`@shepherdjerred/errors-config`, `console-server` `errorReporting`, and
 browser startup initialization) and OpenTelemetry tracing—for a new console:
 `toolkit service new --kind console ...` (or
 `bun scripts/misc/new-service.ts --kind web --console`), which
@@ -145,13 +145,13 @@ implements. Repo-wide platform conventions (Errors, OTel, Flags, Analytics,
 Every first-party hosted service, static site, native app, CLI, and standalone
 package reports failures to Errors or carries a written exclusion:
 
-- **Shared payload policy:** `@shepherdjerred/bugsink-config` keeps full error
+- **Shared payload policy:** `@shepherdjerred/errors-config` keeps full error
   messages, cause chains, source lines, tags, and structured diagnostics
   (PostgreSQL, Prisma, SQLite, HTTP, and exit codes), attaches the active
   OpenTelemetry `trace_id`/`span_id`, and redacts only credentials (passwords,
   tokens, keys, cookies, authorization headers, and secrets in URLs) against the
   cross-language contract in
-  [`contracts/scrub-cases.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/bugsink-config/contracts/scrub-cases.json).
+  [`contracts/scrub-cases.json`](https://github.com/shepherdjerred/monorepo/blob/main/packages/errors-config/contracts/scrub-cases.json).
   Request bodies, raw headers, and local variables are never sent.
 - **Console wiring:** Bun consoles pass
   `errorReporting: consoleErrorReportingFromEnv()` to `createConsoleServer(...)`

@@ -1,4 +1,4 @@
-import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
+import { reportRepeatingFailure } from "@shepherdjerred/errors-config/server";
 import { OperatorConsoleIdSchema } from "@shepherdjerred/ops-model/surfaces/platform-surfaces-schema.ts";
 import { z } from "zod";
 

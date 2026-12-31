@@ -9,7 +9,7 @@ vi.mock("@sentry/browser", () => sentry);
 import {
   createFailedRequestReporter,
   recoverFromStalePage,
-} from "@shepherdjerred/bugsink-config/browser-failures";
+} from "@shepherdjerred/errors-config/browser-failures";
 
 let page: EventTarget;
 let stored: Map<string, string>;

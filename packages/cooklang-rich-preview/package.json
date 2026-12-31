@@ -16,7 +16,7 @@
     "deploy": "bun ../../scripts/release/deploy-site.ts cook"
   },
   "dependencies": {
-    "@shepherdjerred/bugsink-config": "workspace:*",
+    "@shepherdjerred/errors-config": "workspace:*",
     "@astrojs/sitemap": "^3.7.3",
     "@iconify-json/heroicons": "^1.2.3",
     "@tailwindcss/vite": "^4.2.4",

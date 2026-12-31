@@ -1,5 +1,5 @@
 import type { ErrorEvent, EventHint } from "@sentry/bun";
-import { prepareServerError } from "@shepherdjerred/bugsink-config/server";
+import { prepareServerError } from "@shepherdjerred/errors-config/server";
 import { currentActivityTags } from "@shepherdjerred/temporal-observability/activity-errors";
 import { ZodError } from "zod";
 import {

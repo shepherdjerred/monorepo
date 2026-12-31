@@ -3,7 +3,7 @@
 import {
   initStaticBrowserErrors as initReporter,
   reportUncaughtBrowserError as reportError,
-} from "@shepherdjerred/bugsink-config/browser";
+} from "@shepherdjerred/errors-config/browser";
 
 export function initStaticBrowserErrors(
   options: Parameters<typeof initReporter>[0],

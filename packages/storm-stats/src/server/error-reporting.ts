@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/bun";
 import type { BunOptions } from "@sentry/bun";
-import { reportingOptionsFromEnv } from "@shepherdjerred/bugsink-config/server";
+import { reportingOptionsFromEnv } from "@shepherdjerred/errors-config/server";
 
 const SAFE_SQLITE_CODE_PATTERN = /^SQLITE_[A-Z0-9_]{1,64}$/u;
 

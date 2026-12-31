@@ -1,4 +1,4 @@
-import * as bugsink from "@shepherdjerred/bugsink-config/server";
+import * as bugsink from "@shepherdjerred/errors-config/server";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace";
 import { NodeSDK } from "@opentelemetry/sdk-node";

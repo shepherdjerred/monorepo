@@ -4,7 +4,7 @@ import {
   flushServerErrors,
   initServerErrorReporting,
   reportServerError,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { resourceFromAttributes } from "@opentelemetry/resources";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";

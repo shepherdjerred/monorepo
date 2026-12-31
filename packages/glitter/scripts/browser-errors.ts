@@ -1,4 +1,4 @@
-import { initStaticBrowserErrors } from "@shepherdjerred/bugsink-config/browser";
+import { initStaticBrowserErrors } from "@shepherdjerred/errors-config/browser";
 
 // Replaced at bundle time by the `define` option in build.ts.
 declare const TURBO_HASH: string;

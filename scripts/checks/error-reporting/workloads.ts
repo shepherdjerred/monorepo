@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { hasPackageContent } from "../compliance/workspace-metadata.ts";
 
 type WorkloadMatrixEntry = {
   readonly workspace: string;
@@ -232,7 +233,7 @@ export async function discoverNonWorkspacePackageDirs(
     return [];
   }
   const inMatrix = new Set(matrix.map((entry) => entry.workspace));
-  return entries
+  const candidates = entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => `packages/${entry.name}`)
     .filter(
@@ -241,6 +242,12 @@ export async function discoverNonWorkspacePackageDirs(
         !matrix.some((entry) => entry.workspace.startsWith(`${dir}/`)),
     )
     .toSorted();
+  const discovered = await Promise.all(
+    candidates.map(async (dir) =>
+      (await hasPackageContent(path.join(root, dir))) ? dir : undefined,
+    ),
+  );
+  return discovered.flatMap((dir) => (dir === undefined ? [] : [dir]));
 }
 
 function checkWorkloadDeclaration(

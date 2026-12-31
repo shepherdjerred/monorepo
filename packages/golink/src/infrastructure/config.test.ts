@@ -1,4 +1,4 @@
-import { resolveErrorsDsn } from "@shepherdjerred/bugsink-config/server";
+import { resolveErrorsDsn } from "@shepherdjerred/errors-config/server";
 import { describe, expect, test } from "vitest";
 import { BootstrapSchema } from "./config.ts";
 

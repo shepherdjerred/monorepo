@@ -14,5 +14,5 @@ Service events keep the message, cause chain, stack, tags, contexts and
 breadcrumbs, and gain a `service` tag. `scrub` removes credentials. Request
 bodies and headers, frame locals and every user field except the ID are never
 sent. Text is cut to 8 KiB. The tests read the cases in
-`packages/bugsink-config/contracts/scrub-cases.json`, which every language's
+`packages/errors-config/contracts/scrub-cases.json`, which every language's
 client must pass.

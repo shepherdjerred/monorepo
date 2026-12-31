@@ -20,7 +20,7 @@ export function observabilityDependencies({
     ...(errors
       ? {
           "@sentry/bun": "^11.18.0",
-          "@shepherdjerred/bugsink-config": "workspace:*",
+          "@shepherdjerred/errors-config": "workspace:*",
         }
       : {}),
     ...(otel
@@ -113,7 +113,7 @@ export function observabilitySource(
   const imports: string[] = ['import type { Bootstrap } from "./config.ts";'];
   if (errors) {
     imports.push(
-      'import {\n  flushServerErrors,\n  initServerErrorReporting,\n  reportServerError,\n  resolveErrorsDsn,\n} from "@shepherdjerred/bugsink-config/server";',
+      'import {\n  flushServerErrors,\n  initServerErrorReporting,\n  reportServerError,\n  resolveErrorsDsn,\n} from "@shepherdjerred/errors-config/server";',
     );
   }
   if (otel) {
@@ -276,7 +276,7 @@ import { initializeObservability, shutdownObservability } from "./observability.
 import { startServer } from "./server.ts";
 ${workerImport}`;
   return errors
-    ? `import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";\n${imports}\nawait runWithServerErrors(() => {\n${body}\n});\n`
+    ? `import { runWithServerErrors } from "@shepherdjerred/errors-config/server";\n${imports}\nawait runWithServerErrors(() => {\n${body}\n});\n`
     : `${imports}\n${body}\nvoid shutdownObservability;\n`;
 }
 
@@ -310,7 +310,7 @@ function bunWorkspaceCopyDirs(options: ResolvedServiceScaffoldSpec): {
   const shared = [
     "packages/config",
     ...(options.flags ? ["packages/feature-flags"] : []),
-    ...(options.errors ? ["packages/bugsink-config"] : []),
+    ...(options.errors ? ["packages/errors-config"] : []),
   ];
   const consoleBuild =
     options.kind === "console"

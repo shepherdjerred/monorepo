@@ -1,21 +1,21 @@
 # First-party Errors and OpenTelemetry configuration
 
-`@shepherdjerred/bugsink-config` owns the shared first-party Errors data
+`@shepherdjerred/errors-config` owns the shared first-party Errors data
 collection policy (Sentry envelope SDK), the credential-only scrubber and its
 cross-language contract cases, error-cause diagnostics, and the shared Bun
 OpenTelemetry tracing bootstrap. Its root export is pure and browser-safe.
 
 ## Exports
 
-| Subpath                                           | Runtime    | Purpose                                                                                                                                                                                                                                             |
-| ------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@shepherdjerred/bugsink-config`                  | Universal  | `errorsBrowserOptions`, `errorsDataCollection` (plus legacy `bugsink*` aliases)                                                                                                                                                                     |
-| `@shepherdjerred/bugsink-config/server`           | Bun server | `initServerErrorReporting`, `reportingServerOptions`, `reportingOptionsFromEnv`, `prepareServerError`, `reportServerError`, `flushServerErrors`, `runWithServerErrors`, `resolveErrorsDsn`, `resolveTemporalErrorsDsn`, `assertNoSentryEnvironment` |
-| `@shepherdjerred/bugsink-config/browser`          | Browser    | `initStaticBrowserErrors`, `prepareBrowserError`, `isThirdPartyBrowserError`, `sanitizeBrowserStackFrames`, `reportCaughtBrowserError`                                                                                                              |
-| `@shepherdjerred/bugsink-config/diagnostics`      | Universal  | `errorDiagnostics` — extracts PostgreSQL, Prisma, SQLite, HTTP, and exit codes across cause chains and `AggregateError` trees                                                                                                                       |
-| `@shepherdjerred/bugsink-config/scrub`            | Universal  | `scrubErrorEvent`, `scrubText`, `scrubValue`, `removeCredentials`, `isSecretKey`                                                                                                                                                                    |
-| `@shepherdjerred/bugsink-config/scrub-cases.json` | Contract   | Language-neutral scrubbing test cases run in TypeScript, Rust, Go, Swift, Java, C#, and PHP                                                                                                                                                         |
-| `@shepherdjerred/bugsink-config/otel`             | Bun server | `initServerTracing`, `resolveOtlpEndpoint`, `TRACE_EXPORT_TIMEOUT_MS`                                                                                                                                                                               |
+| Subpath                                          | Runtime    | Purpose                                                                                                                                                                                                                                             |
+| ------------------------------------------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@shepherdjerred/errors-config`                  | Universal  | `errorsBrowserOptions`, `errorsDataCollection` (plus legacy `bugsink*` aliases)                                                                                                                                                                     |
+| `@shepherdjerred/errors-config/server`           | Bun server | `initServerErrorReporting`, `reportingServerOptions`, `reportingOptionsFromEnv`, `prepareServerError`, `reportServerError`, `flushServerErrors`, `runWithServerErrors`, `resolveErrorsDsn`, `resolveTemporalErrorsDsn`, `assertNoSentryEnvironment` |
+| `@shepherdjerred/errors-config/browser`          | Browser    | `initStaticBrowserErrors`, `prepareBrowserError`, `isThirdPartyBrowserError`, `sanitizeBrowserStackFrames`, `reportCaughtBrowserError`                                                                                                              |
+| `@shepherdjerred/errors-config/diagnostics`      | Universal  | `errorDiagnostics` — extracts PostgreSQL, Prisma, SQLite, HTTP, and exit codes across cause chains and `AggregateError` trees                                                                                                                       |
+| `@shepherdjerred/errors-config/scrub`            | Universal  | `scrubErrorEvent`, `scrubText`, `scrubValue`, `removeCredentials`, `isSecretKey`                                                                                                                                                                    |
+| `@shepherdjerred/errors-config/scrub-cases.json` | Contract   | Language-neutral scrubbing test cases run in TypeScript, Rust, Go, Swift, Java, C#, and PHP                                                                                                                                                         |
+| `@shepherdjerred/errors-config/otel`             | Bun server | `initServerTracing`, `resolveOtlpEndpoint`, `TRACE_EXPORT_TIMEOUT_MS`                                                                                                                                                                               |
 
 ## Credential-only scrubbing (`./scrub` and `scrub-cases.json`)
 
@@ -30,7 +30,7 @@ removed:
 
 `scrubErrorEvent` runs in `beforeSend` for both server (`prepareServerError`)
 and browser (`prepareBrowserError`) helpers. `contracts/scrub-cases.json`
-(exported as `@shepherdjerred/bugsink-config/scrub-cases.json`) is the single
+(exported as `@shepherdjerred/errors-config/scrub-cases.json`) is the single
 source of truth for scrubbing behavior; add a test case there whenever you add
 or change a redaction rule so every language implementation stays in lockstep.
 
@@ -109,7 +109,7 @@ import {
   initServerErrorReporting,
   reportServerError,
   resolveErrorsDsn,
-} from "@shepherdjerred/bugsink-config/server";
+} from "@shepherdjerred/errors-config/server";
 
 initServerErrorReporting({
   ERRORS_DSN: resolveErrorsDsn(Bun.env),
@@ -140,7 +140,7 @@ Wrap short-lived commands and scheduled scripts with `runWithServerErrors` so
 startup or top-level failures are reported and flushed before exit:
 
 ```ts
-import { runWithServerErrors } from "@shepherdjerred/bugsink-config/server";
+import { runWithServerErrors } from "@shepherdjerred/errors-config/server";
 
 await runWithServerErrors(async () => {
   await runCommand();
@@ -162,7 +162,7 @@ explicitly declared production hosts:
 import {
   initStaticBrowserErrors,
   reportCaughtBrowserError,
-} from "@shepherdjerred/bugsink-config/browser";
+} from "@shepherdjerred/errors-config/browser";
 
 initStaticBrowserErrors({
   dsn: "https://<publicKey>@logging.sjer.red/<projectId>",
@@ -185,12 +185,12 @@ boundaries.
 
 ## OpenTelemetry server tracing (`./otel`)
 
-`@shepherdjerred/bugsink-config/otel` provides `initServerTracing` and
+`@shepherdjerred/errors-config/otel` provides `initServerTracing` and
 `resolveOtlpEndpoint` targeting the in-cluster `alloy-gateway` collector
 (`http://alloy-gateway.alloy-gateway.svc.cluster.local:4318`):
 
 ```ts
-import { initServerTracing } from "@shepherdjerred/bugsink-config/otel";
+import { initServerTracing } from "@shepherdjerred/errors-config/otel";
 
 const tracing = initServerTracing({ serviceName: "my-service" });
 // On shutdown:
