@@ -2155,6 +2155,14 @@
         "count": 1
       }
     ],
+    "storm-map-pictures-enabled": [
+      {
+        "package": "@shepherdjerred/temporal",
+        "file": "packages/temporal/src/config/storm-map-pictures.ts",
+        "kind": "constant",
+        "count": 1
+      }
+    ],
     "storm-stats-ingest-enabled": [
       {
         "package": "@shepherdjerred/storm-stats",

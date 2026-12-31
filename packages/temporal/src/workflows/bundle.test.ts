@@ -26,6 +26,7 @@ describe("workflow bundle", () => {
       "runContainerFaultWatch",
       "runHubRetentionPurge",
       "runStormStaffRetention",
+      "runStormMapPictures",
       "runBrowserFreshnessCheck",
       "runMergeTick",
       "runTestEngineBackfill",

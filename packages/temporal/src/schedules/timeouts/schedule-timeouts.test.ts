@@ -28,6 +28,8 @@ const WORKFLOW_MAX_SLEEP_MS: Record<string, number> = {
   // or the Workflow's 5h deadline (one poll may start just before it).
   runCiExtendedVerifyWorkflow: 6 * ONE_HOUR + 3 * ONE_MINUTE,
   scanStormWeeklyNews: 48 * ONE_HOUR,
+  // Two waits of 20m while the Minecraft server is away.
+  runStormMapPictures: 40 * ONE_MINUTE,
 };
 
 // Escape hatch for a long-sleeping workflow that deliberately runs without a

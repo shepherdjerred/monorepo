@@ -322,6 +322,7 @@ export const TEMPORAL_BOOLEAN_FLAG_KEYS = [
   "woodpecker-log-retention-enabled",
   "the-storm-promotion-enabled",
   "the-storm-reddit-outreach-enabled",
+  "storm-map-pictures-enabled",
   "the-storm-rwf-recording-archive-enabled",
   "temporal-renovate-llm-delta-enabled",
   "temporal-code-review-enabled",

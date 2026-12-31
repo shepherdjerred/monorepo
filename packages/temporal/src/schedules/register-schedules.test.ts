@@ -347,6 +347,7 @@ test.each([
   "container-fault-watch",
   "hub-retention-purge",
   "storm-staff-retention",
+  "storm-map-pictures",
   "starlight-karma-recap",
   "delivery-artifact-retention",
   "storm-forum-prod-housekeeping",

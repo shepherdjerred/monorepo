@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 import { z } from "zod";
 import { runCommand as defaultRunCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 import { captureBinaryCommand } from "#activities/command-runner.ts";
-import { parsePngPixels, type ParsedPng } from "./scout-png-decode.ts";
+import { parsePngPixels, type ParsedPng } from "#lib/png-decode.ts";
 
 export const DEFAULT_TARGET_ASSET_KINDS = [
   "discord-screenshot",
