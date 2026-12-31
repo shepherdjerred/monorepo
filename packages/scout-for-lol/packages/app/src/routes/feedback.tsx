@@ -57,7 +57,8 @@ export function Feedback() {
   );
   const pages = history.data?.pages ?? [];
   const conversation = pages[0]?.conversation;
-  const messages = [...pages].reverse().flatMap((page) => page.messages);
+  const muted = pages[0]?.muted === true;
+  const messages = [...pages].reverse().flatMap((page) => [...page.messages]);
   const last = messages.at(-1);
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-6 py-10">
@@ -72,7 +73,9 @@ export function Feedback() {
         conversation with Scout&apos;s human support team, not an AI chat.
         Replies are always available here, even if Discord DMs are blocked.
       </p>
-      {conversation !== undefined && conversation !== null && (
+      {conversation == null ? (
+        muted && <p className="text-sm">This conversation is muted.</p>
+      ) : (
         <p className="text-sm">
           Status: {SUPPORT_STATUS_TEXT[conversation.status]}
           {conversation.muted ? " · Muted" : ""}
@@ -125,7 +128,7 @@ export function Feedback() {
           appear above.
         </p>
       )}
-      {conversation?.muted !== true && (
+      {!muted && (
         <FeedbackForm
           page="/app/feedback"
           onSubmitted={() => {

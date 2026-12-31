@@ -105,6 +105,16 @@ automatic resends. Storage work uses deterministic keys and bounded retries.
 Operations shows delivery failures and detached file-deletion failures, with
 retry controls only for repeatable storage work. DM audit content is redacted.
 
+After Scout's case cutover, the Activity worker can claim approved private
+replies from first-party Support using a stage-specific
+`SCOUT_SUPPORT_DELIVERY_TOKEN`. Each claim verifies the requester and
+conversation resolve to the same Discord account. The existing Scout bot
+posts the reply through the redacted DM audit path, and Support records the
+Discord message link or an unknown outcome. The worker retries a lost
+settlement without sending the DM again. Enable the stage credential only
+after the Support history, restriction and deletion paths are serving that
+stage and the legacy reply queue has been reconciled.
+
 Screenshots accept PNG/JPEG/WebP up to 10 MiB, five per message. Web uploads
 reserve a private object key before I/O; bot attachments archive only allowlisted
 Discord CDN URLs, with no redirects and bounded byte counts. Successful copies
@@ -131,10 +141,34 @@ legacy report-action delivered/opened/submitted counts; delivery is not an
 impression. Analytics never carry support text, attachment URLs, or screenshot
 bytes.
 
+`scout_support_central_intake_enabled` selects the first-party Support writer
+for signed-in web submissions, private modals, and bot DMs. It defaults to the
+legacy inbox. Central intake requires the legacy database fence to be frozen,
+the workload's stage-scoped `SCOUT_SUPPORT_INTAKE_TOKEN`, and an available
+Support intake status. Scout sends the client's stable submission ID and the
+verified Discord requester to Support. Support owns replay, mute and sender
+limits. It also owns screenshot drafts and authorizes private image reads.
+Scout keeps the bytes in its existing stage-specific bucket. Its activity worker
+uses its stage delivery token's attachment grant to archive Discord files and
+delete erased objects. The activity drain continues when new central intake is
+paused so it can complete already queued storage work.
+
+The Discord gateway reports a typed rejection to Support when it knows a DM was
+rejected. Support also queues a receipt when intake accepts a DM. Scout's activity
+worker sends both through the existing bot identity with mentions suppressed and
+records delivery without replaying an uncertain send.
+
 Feedback links derive from the application origin. `/help`, website support,
 the permanent form, and existing occasional outreach route to this conversation;
 GitHub issues and personal developer DMs are not support entrypoints. The
 community Discord is optional and is not mirrored into private support.
+
+During the transfer to first-party Support, the database write fence keeps the
+legacy inbox closed. The existing feedback page reads private history and
+screenshots through Support while the fence is held, including when intake is
+paused. The legacy operations inbox is unavailable during that period. Restore
+legacy access only after reconciling any central history and requester erasure
+checkpoints and then reopening the database fence.
 
 ### Freeze legacy support writes for an export
 

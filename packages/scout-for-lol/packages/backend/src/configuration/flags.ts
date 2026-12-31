@@ -21,6 +21,7 @@ import {
 } from "@scout-for-lol/data";
 import { isEnabled } from "@shepherdjerred/feature-flags";
 import { isAbsent } from "@shepherdjerred/feature-flags/flag-result.ts";
+import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import type { ScoutBooleanFlagKey } from "@shepherdjerred/feature-flags/managed-flag-keys.generated.ts";
 
 // ============================================================================
@@ -169,6 +170,7 @@ export type FlagName =
   | "scout_coach_proactive"
   | "scout_operations_console_enabled"
   | "scout_support_conversations_enabled"
+  | "scout_support_central_intake_enabled"
   | "scout-consumer-player-profiles-enabled"
   | "riot_account_linking_enabled"
   | "voice_assistant_enabled";
@@ -308,6 +310,10 @@ const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
    */
   scout_operations_console_enabled: { default: true, overrides: [] },
   scout_support_conversations_enabled: { default: false, overrides: [] },
+  scout_support_central_intake_enabled: {
+    default: managedBooleanDefault("scout_support_central_intake_enabled"),
+    overrides: [],
+  },
   initial_match_history_import_enabled: { default: true, overrides: [] },
   "scout-consumer-player-profiles-enabled": {
     default: false,
@@ -507,9 +513,7 @@ export function getLimit(
   attributes: FlagAttributes = {},
 ): number | "unlimited" {
   const config = LIMIT_REGISTRY[name];
-  const override = findBestMatch(config.overrides, attributes);
-  const value = override ?? config.default;
-  return value;
+  return findBestMatch(config.overrides, attributes) ?? config.default;
 }
 
 /**

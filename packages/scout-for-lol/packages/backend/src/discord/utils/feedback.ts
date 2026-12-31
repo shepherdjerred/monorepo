@@ -26,3 +26,9 @@ If this was a mistake, you can re-invite Scout any time and set things back up w
 
 *This is an automated message. If you can still message Scout, replies also go to the Scout team's private support inbox.*`;
 }
+export function supportReplyText(body: string): string {
+  const history = getFeedbackUrl();
+  return body.length <= 1600
+    ? `Scout team replied:\n\n${body}\n\nView your conversation: ${history}`
+    : `Scout team replied. Read the full reply in your private conversation: ${history}`;
+}

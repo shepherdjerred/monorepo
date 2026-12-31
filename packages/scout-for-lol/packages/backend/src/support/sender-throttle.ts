@@ -36,14 +36,31 @@ const EMPTY_THROTTLE: SupportSenderThrottleState = {
   lastFailureNoticeAt: null,
 };
 
-export async function lockSupportSender(
+/** Serializes external side effects for the same Scout requester. */
+export async function lockScoutSupportSender(
   tx: Db,
   discordId: DiscordAccountId,
 ): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`support:${discordId}`}))`;
+}
+
+export async function lockSupportSender(
+  tx: Db,
+  discordId: DiscordAccountId,
+): Promise<void> {
+  await lockScoutSupportSender(tx, discordId);
   // Keep the gate locked across Discord sends and screenshot puts, including
   // work that already had a claim before the operator requested the freeze.
   await tx.$executeRaw`SELECT scout_require_legacy_support_writes_open()`;
+}
+
+/** A transaction keeps the legacy writer fenced until its central operation finishes. */
+export async function scoutLegacySupportFrozen(db: Db) {
+  const [gate] = await db.$queryRaw<{ frozen: boolean }[]>`
+    SELECT "frozen" FROM "ScoutLegacySupportWriteGate" WHERE "id" = 1 FOR SHARE`;
+  if (gate === undefined)
+    throw new Error("Scout legacy Support fence is missing");
+  return gate.frozen;
 }
 
 export async function readSupportSenderThrottle(

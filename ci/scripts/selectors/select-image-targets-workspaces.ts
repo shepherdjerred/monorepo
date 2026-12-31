@@ -76,7 +76,16 @@ export const PARTIAL_WORKSPACE_SOURCE_INPUTS: Readonly<
     ...MAIL_SENDER_SOURCES,
     "packages/console-ui": ["packages/console-ui/package.json"],
   },
-  "scout-for-lol": OPS_MODEL_MANIFEST_ONLY,
+  "scout-for-lol": {
+    "packages/ops-clients": [
+      "packages/ops-clients/package.json",
+      "packages/ops-clients/src/support/",
+    ],
+    "packages/ops-model": [
+      "packages/ops-model/package.json",
+      "packages/ops-model/src/support/",
+    ],
+  },
   "storm-brain": OPS_MODEL_MANIFEST_ONLY,
   streambot: OPS_MODEL_MANIFEST_ONLY,
   "storm-account": {

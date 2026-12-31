@@ -16,6 +16,7 @@ import {
   CaseRefSchema,
   ClaimSchema,
   CreateSchema,
+  DeliveryCheckSchema,
   DeliveryClaimSchema,
   DeliveryUpdateSchema,
   DiscardDraftSchema,
@@ -216,6 +217,13 @@ const adapters = router({
       const workerId =
         ctx.identity.kind === "machine" ? ctx.identity.id : input.workerId;
       return perform(() => ctx.store.claimDelivery({ ...input, workerId }));
+    }),
+  checkDelivery: publicProcedure
+    .input(DeliveryCheckSchema)
+    .query(async ({ ctx, input }) => {
+      requireDeliveryAdapter(ctx.identity, input);
+      await requireRepliesEnabled(ctx);
+      return perform(() => ctx.store.checkDelivery(input));
     }),
   updateDelivery: publicProcedure
     .input(DeliveryUpdateSchema)

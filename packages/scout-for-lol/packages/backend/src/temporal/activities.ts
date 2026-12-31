@@ -21,6 +21,21 @@ async function drainScoutSupportJobs(): Promise<void> {
   // Abandoned Explore uploads queue DELETE_OBJECT jobs the drain then runs.
   await collectUnsentExploreAttachments(prisma);
   await drainSupportJobs();
+
+  const { scoutLegacySupportFrozen } =
+    await import("#src/support/sender-throttle.ts");
+  if (!(await scoutLegacySupportFrozen(prisma))) return;
+  const { drainConfiguredScoutReply } =
+    await import("#src/support/approved-reply.ts");
+  const { drainConfiguredScoutAttachments } =
+    await import("#src/support/central-attachment-worker.ts");
+  const { drainConfiguredScoutNotifications } =
+    await import("#src/support/central-notification-worker.ts");
+  const { cancellationSignal } = Context.current();
+  // The fence keeps existing work in Support even when new intake is paused.
+  await drainConfiguredScoutAttachments(cancellationSignal);
+  await drainConfiguredScoutReply(cancellationSignal);
+  await drainConfiguredScoutNotifications(cancellationSignal);
 }
 
 function createInteractiveActivities(): ScoutTemporalActivityGroups["interactive"] {

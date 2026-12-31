@@ -153,6 +153,14 @@ export const DeliveryClaimSchema = adapterScope
     requestId: RequestIdSchema,
   })
   .refine(scopeIsValid, scopeError);
+export const DeliveryCheckSchema = adapterScope
+  .extend({
+    product: z.literal("scout"),
+    channel: z.literal("scout-discord"),
+    id: z.uuid(),
+    attemptId: z.uuid(),
+  })
+  .strict();
 export const DeliveryUpdateSchema = adapterScope
   .extend({
     id: z.uuid(),

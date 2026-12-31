@@ -14,7 +14,7 @@ import type {
 import { isScoutOperator } from "#src/operations/operator-allowlist.ts";
 import configuration from "#src/configuration.ts";
 import {
-  lockSupportSender as lockSupportSenderForTx,
+  lockSupportSender,
   readSupportSenderThrottle,
   reserveSupportUploads,
   writeSupportSenderThrottle,
@@ -26,12 +26,6 @@ const StoredSupportContextSchema = SupportContextSchema.extend({
   revision: z.string().optional(),
 });
 
-export async function lockSupportSender(
-  tx: Db,
-  discordId: DiscordAccountId,
-): Promise<void> {
-  await lockSupportSenderForTx(tx, discordId);
-}
 export const SupportMessageSchema = z
   .object({
     body: z.string().trim().max(4000),
@@ -68,7 +62,7 @@ export async function ensureConversation(
   return conversation;
 }
 
-type SupportIntake = {
+export type SupportIntake = {
   discordId: DiscordAccountId;
   username?: string;
   body: string;
@@ -81,6 +75,7 @@ type SupportIntake = {
   rating?: number;
   createdAt?: Date;
   discordAttachments?: {
+    id?: string;
     name: string;
     url: string;
     size: number;
@@ -332,7 +327,7 @@ export async function acceptSupportMessage(
   db: ExtendedPrismaClient = prisma,
 ) {
   return await db.$transaction(async (tx) => {
-    await lockSupportSenderForTx(tx, input.discordId);
+    await lockSupportSender(tx, input.discordId);
     const conversation = await ensureConversation(
       tx,
       input.discordId,
@@ -357,7 +352,7 @@ export const ConversationCursorSchema = z.object({
   createdAt: z.coerce.date(),
   id: z.number().int().positive(),
 });
-const SupportMessageViewSchema = z.object({
+export const SupportMessageViewSchema = z.object({
   id: z.number().int(),
   body: z.string(),
   source: z.enum(["WEB", "DISCORD_DM", "DISCORD_MODAL"]),
@@ -448,7 +443,7 @@ export async function deleteSupportConversation(
       where: { id },
     });
     if (candidate === null) return;
-    await lockSupportSenderForTx(tx, candidate.discordId);
+    await lockSupportSender(tx, candidate.discordId);
     const conversation = await tx.supportConversation.findUnique({
       where: { id },
     });

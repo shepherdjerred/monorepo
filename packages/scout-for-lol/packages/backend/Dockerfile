@@ -164,6 +164,7 @@ COPY --parents \
   packages/scout-for-lol/packages/temporal \
   packages/analytics-client \
   packages/config \
+  packages/console-server \
   packages/bugsink-config \
   packages/text \
   packages/feature-flags \
@@ -173,6 +174,8 @@ COPY --parents \
   packages/s3-signed-request \
   packages/llm-policy \
   packages/llm-runtime \
+  packages/ops-clients/package.json packages/ops-clients/src/support \
+  packages/ops-model/package.json packages/ops-model/src/support \
   packages/temporal-observability \
   packages/voice-assistant \
   ./

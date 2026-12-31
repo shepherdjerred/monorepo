@@ -17,7 +17,7 @@ import type { z } from "zod";
 import { createLogger } from "#src/logger.ts";
 import { TRPCError } from "@trpc/server";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
-import { acceptSupportMessage } from "#src/support/conversations.ts";
+import { submitScoutSupportMessage } from "#src/support/intake.ts";
 import { SupportContextSchema } from "#src/support/context.ts";
 import { wakeSupportJobs } from "#src/support/jobs.ts";
 import { getFeedbackUrl } from "#src/discord/utils/feedback.ts";
@@ -85,7 +85,7 @@ async function submitSupportModal(
         code: "BAD_REQUEST",
         message: "Write a message of up to 4,000 characters.",
       });
-    await acceptSupportMessage({
+    const saved = await submitScoutSupportMessage({
       discordId: DiscordAccountIdSchema.parse(interaction.user.id),
       username: interaction.user.username,
       body,
@@ -93,6 +93,7 @@ async function submitSupportModal(
       discordMessageId: interaction.id,
       context,
     });
+    if (saved.mode === "legacy") await wakeSupportJobs();
   } catch (error) {
     await interaction.editReply(
       error instanceof TRPCError
@@ -102,7 +103,6 @@ async function submitSupportModal(
     if (!(error instanceof TRPCError)) throw error;
     return;
   }
-  await wakeSupportJobs();
   // A failed Discord acknowledgement must never falsely say the committed message was lost.
   await interaction.editReply(
     `Saved in Scout's private support inbox. This is an automatic receipt; a person may reply. Read replies or add screenshots at ${getFeedbackUrl()}, or DM Scout.`,
