@@ -120,10 +120,10 @@
       }
     },
     "shfmt": {
-      "version": "3.14.1",
-      "released": "2026-09-06T15:02:21.000Z",
-      "adopted": "2026-12-25T14:05:19.641Z",
-      "source": "https://github.com/mvdan/sh/releases/tag/v3.14.1"
+      "version": "3.15.0",
+      "released": "2026-12-01T14:26:00.000Z",
+      "adopted": "2026-12-31T16:53:03.952Z",
+      "source": "https://github.com/mvdan/sh/releases/tag/v3.15.0"
     },
     "fish": {
       "version": "4.9.3",

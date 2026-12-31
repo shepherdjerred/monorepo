@@ -54,8 +54,8 @@ printf '%s\n' 'Acquire::Check-Valid-Until "false";' 'Acquire::Retries "5";' \
 # snapshot.ubuntu.com redirects to HTTPS, which bare Ubuntu images cannot verify
 # yet. Fetch only ca-certificates without TLS verification: apt still checks the
 # archive's signature, so its contents stay authenticated.
-if [[ -z "$apt_snapshot_root" && "$apt_snapshot_distro" == ubuntu &&
-  ! -s /etc/ssl/certs/ca-certificates.crt ]]; then
+if [[ -z "$apt_snapshot_root" && "$apt_snapshot_distro" == ubuntu
+  && ! -s /etc/ssl/certs/ca-certificates.crt ]]; then
   apt_snapshot_bootstrap=(-o "Acquire::https::snapshot.ubuntu.com::Verify-Peer=false")
   apt-get "${apt_snapshot_bootstrap[@]}" update -qq
   apt-get "${apt_snapshot_bootstrap[@]}" install -y -qq --no-install-recommends ca-certificates

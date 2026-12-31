@@ -156,8 +156,8 @@ if [[ "$WOODPECKER_AGENT_VERSION" != "$WOODPECKER_AGENT_PINNED_VERSION" ]]; then
   exit 1
 fi
 
-if [[ ! -x "$WOODPECKER_AGENT_BIN" ||
-  "$("$WOODPECKER_AGENT_BIN" --version)" != "woodpecker-agent version $WOODPECKER_AGENT_VERSION" ]]; then
+if [[ ! -x "$WOODPECKER_AGENT_BIN"
+  || "$("$WOODPECKER_AGENT_BIN" --version)" != "woodpecker-agent version $WOODPECKER_AGENT_VERSION" ]]; then
   echo "==> Installing woodpecker-agent $WOODPECKER_AGENT_VERSION"
   mkdir -p "$(dirname "$WOODPECKER_AGENT_BIN")"
   archive_dir="$(mktemp -d)"

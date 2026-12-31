@@ -3,7 +3,7 @@ module github.com/shepherdjerred/monorepo/packages/homelab/scripts/velero/stage-
 go 1.27.5
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	github.com/aws/aws-sdk-go-v2 v1.51.3
 	github.com/aws/aws-sdk-go-v2/config v1.33.4
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.4
