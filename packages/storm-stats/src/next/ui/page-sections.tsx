@@ -80,7 +80,15 @@ function revealCurrent(nav: HTMLElement) {
     if (link.left >= row.left && link.right <= row.right) return;
     nav.scrollLeft += link.left - row.left - (row.width - link.width) / 2;
   };
-  reveal();
+  // The row may get its narrow layout, or a new width, after the first look.
+  let width: number | null = null;
+  const resized = new ResizeObserver(() => {
+    const next = nav.getBoundingClientRect().width;
+    if (next !== width) shown = null;
+    width = next;
+    reveal();
+  });
+  resized.observe(nav);
   const observer = new MutationObserver(reveal);
   observer.observe(nav, {
     subtree: true,
@@ -88,6 +96,7 @@ function revealCurrent(nav: HTMLElement) {
     attributeFilter: ["aria-current"],
   });
   return () => {
+    resized.disconnect();
     observer.disconnect();
   };
 }

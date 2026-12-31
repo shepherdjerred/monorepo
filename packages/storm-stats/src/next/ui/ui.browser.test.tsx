@@ -181,31 +181,36 @@ test("a section's picture is in the side list, but not in the phone's row", asyn
   ]);
 });
 
-test("a phone's row is scrolled to the current section", async () => {
-  await page.viewport(390, 844);
-  const sections = Array.from({ length: 20 }, (_, index) => ({
-    id: `part-${String(index)}`,
-    label: `Sample part ${String(index)}`,
-  }));
-  const router = await openSite("/adventure#part-15", {
+const ROW_SECTIONS = Array.from({ length: 20 }, (_, index) => ({
+  id: `part-${String(index)}`,
+  label: `Sample part ${String(index)}`,
+}));
+
+const openLongList = () =>
+  openSite("/adventure#part-15", {
     part: (
       <SideNavLayout
         title="Sample"
-        groups={[sectionGroup("/adventure", sections)]}
+        groups={[sectionGroup("/adventure", ROW_SECTIONS)]}
       >
         <Panel title="Sample">Sample</Panel>
       </SideNavLayout>
     ),
   });
-  /** Whether a link sits wholly inside the row that scrolls. */
-  const inRow = (name: string) => {
-    const row = document.querySelector(".statsSideNav");
-    const shown = link(name).query();
-    if (row === null || shown === null) return false;
-    const outer = row.getBoundingClientRect();
-    const inner = shown.getBoundingClientRect();
-    return inner.left >= outer.left && inner.right <= outer.right;
-  };
+
+/** Whether a link sits wholly inside the row that scrolls. */
+function inRow(name: string) {
+  const row = document.querySelector(".statsSideNav");
+  const shown = link(name).query();
+  if (row === null || shown === null) return false;
+  const outer = row.getBoundingClientRect();
+  const inner = shown.getBoundingClientRect();
+  return inner.left >= outer.left && inner.right <= outer.right;
+}
+
+test("a phone's row is scrolled to the current section", async () => {
+  await page.viewport(390, 844);
+  const router = await openLongList();
   await expect.element(link("Sample part 15")).toBeVisible();
   await expect.poll(() => inRow("Sample part 15")).toBe(true);
   expect(inRow("Everything")).toBe(false);
@@ -216,6 +221,16 @@ test("a phone's row is scrolled to the current section", async () => {
   await expect.poll(() => inRow("Sample part 1")).toBe(true);
   expect(window.scrollY).toBe(0);
   await expectAccessible();
+});
+
+test("a list that only later becomes a row still shows the current one", async () => {
+  // As when the page is measured before it has its narrow layout.
+  await page.viewport(1200, 844);
+  await openLongList();
+  await expect.element(link("Sample part 15")).toBeVisible();
+  await page.viewport(390, 844);
+  await expect.poll(() => inRow("Sample part 15")).toBe(true);
+  expect(inRow("Everything")).toBe(false);
 });
 
 test("a part that isn't built says so", async () => {
