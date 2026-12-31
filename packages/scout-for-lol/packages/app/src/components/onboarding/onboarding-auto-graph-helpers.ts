@@ -281,14 +281,3 @@ export function removeFromSet(
   for (const id of toRemove) next.delete(id);
   return next;
 }
-
-export function toggled(
-  prev: ReadonlySet<string>,
-  id: string,
-  on: boolean,
-): Set<string> {
-  const next = new Set(prev);
-  if (on) next.add(id);
-  else next.delete(id);
-  return next;
-}

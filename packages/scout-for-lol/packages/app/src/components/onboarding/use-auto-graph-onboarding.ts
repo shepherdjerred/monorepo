@@ -15,7 +15,6 @@ import {
   resolveSeedFromAddResult,
   appendUniqueSeeds,
   removeFromSet,
-  toggled,
   type ExistingSubSummary,
   type GraphSuggestion,
   type SeedAccount,
@@ -182,7 +181,6 @@ export function useAutoGraphOnboarding(params: {
   const [trackedSeeds, setTrackedSeeds] = useState<SeedAccount[]>([]);
   const [seenMatchIds, setSeenMatchIds] = useState<string[]>([]);
   const [suggestions, setSuggestions] = useState<GraphSuggestion[]>([]);
-  const [selectedPuuids, setSelectedPuuids] = useState<Set<string>>(new Set());
   const [addingPuuids, setAddingPuuids] = useState<Set<string>>(new Set());
   const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
@@ -330,7 +328,6 @@ export function useAutoGraphOnboarding(params: {
       setSuggestions((prev) =>
         prev.filter((item) => !addedSet.has(item.puuid)),
       );
-      setSelectedPuuids((prev) => removeFromSet(prev, addedSet));
     }
     if (newlyTracked.length > 0) {
       const nextSeeds = appendUniqueSeeds(trackedSeeds, newlyTracked);
@@ -343,10 +340,6 @@ export function useAutoGraphOnboarding(params: {
         `Finding more teammates through ${names}…`,
       );
     }
-  }
-
-  function toggleSelected(puuid: string, checked: boolean): void {
-    setSelectedPuuids((prev) => toggled(prev, puuid, checked));
   }
 
   return {
@@ -363,7 +356,6 @@ export function useAutoGraphOnboarding(params: {
     formError,
     trackedSeeds,
     suggestions,
-    selectedPuuids,
     addingPuuids,
     scanStatus,
     scanNotice,
@@ -372,6 +364,5 @@ export function useAutoGraphOnboarding(params: {
     isTrackingInitial: addMutation.isPending && trackedSeeds.length === 0,
     handleSeedSubmit,
     addSuggestions,
-    toggleSelected,
   };
 }

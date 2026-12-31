@@ -82,6 +82,7 @@ export function OnboardingDoneStep(props: {
             <PeopleRings
               people={rings(props.players, props.discordId)}
               outOf={1}
+              places={5}
             />
           </ArtFigure>
         }

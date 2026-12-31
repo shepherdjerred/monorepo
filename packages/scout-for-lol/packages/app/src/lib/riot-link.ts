@@ -37,6 +37,21 @@ export function riotLinkMessage(result: string | null): string | null {
     : null;
 }
 
+/**
+ * What finishing a link came to. The server may be newer than this page, so a
+ * kind it doesn't know counts as a failure and still says something.
+ */
+export function linkCompletion(kind: string): {
+  result: RiotLinkResult;
+  error: string | null;
+} {
+  const parsed = RiotLinkResultSchema.safeParse(kind);
+  if (!parsed.success) {
+    return { result: "failed", error: RIOT_LINK_MESSAGES.expired };
+  }
+  return { result: parsed.data, error: riotLinkMessage(parsed.data) };
+}
+
 export class RiotLinkRejection extends Error {}
 
 export async function startRiotLink(): Promise<void> {

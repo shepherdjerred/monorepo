@@ -37,26 +37,30 @@ export const riotAccountRouter = router({
         configuration.riotRsoClientSecret !== undefined,
     };
   }),
-  completeLink: webMutationProcedure.mutation(async ({ ctx }) => {
-    const secret = configuration.jwtSigningSecret;
-    if (secret === undefined)
-      throw new Error("Riot linking requires the session signing secret");
-    const flow = await decryptRiotLinkFlow(
-      ctx.webSession.riotLinkCookie,
-      secret,
-    );
-    if (flow === null || ctx.webSession.sessionId === undefined)
-      return { kind: "expired" };
-    const kind = await completeRiotLink(
-      {
-        state: flow.state,
-        userId: ctx.user.id,
-        sessionId: ctx.webSession.sessionId,
-      },
-      prisma,
-    );
-    return { kind };
-  }),
+  completeLink: webMutationProcedure.mutation(
+    async ({
+      ctx,
+    }): Promise<{ kind: Awaited<ReturnType<typeof completeRiotLink>> }> => {
+      const secret = configuration.jwtSigningSecret;
+      if (secret === undefined)
+        throw new Error("Riot linking requires the session signing secret");
+      const flow = await decryptRiotLinkFlow(
+        ctx.webSession.riotLinkCookie,
+        secret,
+      );
+      if (flow === null || ctx.webSession.sessionId === undefined)
+        return { kind: "expired" };
+      const kind = await completeRiotLink(
+        {
+          state: flow.state,
+          userId: ctx.user.id,
+          sessionId: ctx.webSession.sessionId,
+        },
+        prisma,
+      );
+      return { kind };
+    },
+  ),
   setMatchNotifications: webMutationProcedure
     .input(z.object({ puuid: LeaguePuuidSchema, enabled: z.boolean() }))
     .mutation(async ({ ctx, input }) => {

@@ -7,9 +7,9 @@ import { ErrorState } from "@scout-for-lol/design-system/domain/states";
 import { RiotAccountsSettings } from "#src/components/settings/riot-accounts.tsx";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import {
+  linkCompletion,
   riotLinkMessage,
   riotLinkStartMessage,
-  RiotLinkResultSchema,
   startRiotLink,
   type RiotLinkResult,
 } from "#src/lib/riot-link.ts";
@@ -45,11 +45,14 @@ export function AccountSettings() {
     trpc.riotAccount.completeLink.mutationOptions({
       retry: false,
       onSuccess: async ({ kind }) => {
-        if (kind === "linked") {
+        // Compiles only while every kind the server returns is one we know.
+        const known: RiotLinkResult = kind;
+        const { result, error: problem } = linkCompletion(known);
+        if (problem === null) {
           setNotice("Account linked.");
           await refresh();
-        } else setError(riotLinkMessage(kind));
-        returnToSetup(RiotLinkResultSchema.parse(kind));
+        } else setError(problem);
+        returnToSetup(result);
       },
       onError: async () => {
         setError("Couldn’t link your account. Try linking it again.");

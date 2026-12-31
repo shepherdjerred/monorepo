@@ -126,10 +126,8 @@ export function OnboardingAutoGraphStep(props: {
       {firstChannel === undefined ? null : (
         <AutoGraphSuggestionsCard
           suggestions={state.suggestions}
-          selectedPuuids={state.selectedPuuids}
           addingPuuids={state.addingPuuids}
           isBusy={state.isBusy}
-          onToggleSelected={state.toggleSelected}
           onAddSuggestions={(targets) => {
             void state.addSuggestions(
               state.selectedChannelId ?? firstChannel.id,
@@ -143,7 +141,10 @@ export function OnboardingAutoGraphStep(props: {
         <div className="flex justify-end">
           <button
             type="button"
-            className={chipVariants({ variant: "go" })}
+            // Adding people comes first while there is anyone left to add.
+            className={chipVariants({
+              variant: state.suggestions.length === 0 ? "go" : "default",
+            })}
             disabled={state.isBusy}
             onClick={props.onContinue}
           >

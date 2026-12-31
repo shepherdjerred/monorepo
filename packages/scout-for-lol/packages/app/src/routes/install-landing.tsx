@@ -96,6 +96,7 @@ export function InstallLanding() {
       : null);
   const copy = installLandingCopy(displayResult);
   const continueTo = installContinueTarget(displayResult);
+  const server = displayResult?.guildId ?? null;
 
   return (
     <OnboardingShell wide>
@@ -123,8 +124,11 @@ export function InstallLanding() {
             <Link className={chipVariants({ variant: "go" })} to={continueTo}>
               Continue setup
             </Link>
-            <Link className={chipVariants({ variant: "default" })} to="/">
-              Go to dashboard
+            <Link
+              className={chipVariants({ variant: "default" })}
+              to={server === null ? "/" : `/g/${server}/subscriptions`}
+            >
+              {server === null ? "Go to Home" : "Go to your server"}
             </Link>
           </div>
         </div>

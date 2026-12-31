@@ -218,6 +218,8 @@ export type PeopleRingsProps = ArtProps & {
   people: readonly ArtPerson[];
   /** What a whole turn is worth. The biggest value reaches 7/8 without it. */
   outOf?: number;
+  /** The fewest rings to lay out. Places nobody holds are drawn faint. */
+  places?: number;
   size?: ArtSize;
 };
 
@@ -228,23 +230,32 @@ export type PeopleRingsProps = ArtProps & {
 export function PeopleRings({
   people,
   outOf,
+  places = 0,
   size = "hero",
   ...props
 }: PeopleRingsProps) {
   const shown = keepWithYou(people, MOST_RINGS);
   const most = Math.max(0, ...shown.map((person) => person.value));
   const whole = outOf ?? most / 0.875;
-  const step = Math.min(20, 80 / Math.max(1, shown.length - 1));
+  const rings = Math.max(shown.length, places);
+  const step = Math.min(20, 80 / Math.max(1, rings - 1));
   // A few people sit further out, so the figure still fills its space.
-  const outer = Math.min(116, 60 + shown.length * 14);
-  const first = outer - Math.max(0, shown.length - 1) * step;
+  const outer = Math.min(116, 60 + rings * 14);
+  const first = outer - Math.max(0, rings - 1) * step;
   const width = Math.min(6, step * 0.52);
   const centre = { x: 130, y: 130 };
   const orbits = shown.map((_, index) => ({
     ...centre,
     r: first + index * step,
   }));
-  const guides = shown.length === 0 ? [36, 56, 76, 96, 116] : [];
+  // Nobody at all still shows a figure waiting to be filled.
+  const guides =
+    rings === 0
+      ? [36, 56, 76, 96, 116]
+      : Array.from(
+          { length: rings - shown.length },
+          (_, index) => first + (shown.length + index) * step,
+        );
   return (
     <ArtSvg {...props} box={[260, 260]} size={size}>
       {guides.map((r) => (

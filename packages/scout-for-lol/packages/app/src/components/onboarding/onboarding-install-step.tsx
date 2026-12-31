@@ -27,7 +27,7 @@ export function OnboardingInstallStep(props: {
     ? `Scout is in ${props.guildCount.toString()} ${props.guildCount === 1 ? "server" : "servers"} you manage.`
     : props.isLoading
       ? "Checking your servers…"
-      : "You need Manage Server.";
+      : "You need the Manage Server permission.";
   const add = (
     <a
       className={chipVariants({ variant: hasGuilds ? "default" : "go" })}
