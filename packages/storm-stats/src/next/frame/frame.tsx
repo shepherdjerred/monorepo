@@ -1,5 +1,5 @@
 import { Outlet, useLocation } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { StormLinkProvider } from "@shepherdjerred/storm-theme/react";
 import { LoadingBlockDefaults } from "@shepherdjerred/loaded/react.tsx";
@@ -8,6 +8,10 @@ import {
   type ViewerInfo,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import { matchNextPage } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
+import {
+  formatDocumentTitle,
+  staticPageTitle,
+} from "@shepherdjerred/storm-stats/shared/routes.ts";
 import {
   useApiQuery,
   ViewerRoleContext,
@@ -58,6 +62,14 @@ export function NotFoundPage() {
       </EmptyState>
     </>
   );
+}
+
+/** A staff page on the public listener, which must not be named. */
+function HiddenPage() {
+  useEffect(() => {
+    document.title = formatDocumentTitle(staticPageTitle("not-found"));
+  }, []);
+  return <NotFoundPage />;
 }
 
 function PausedPage() {
@@ -122,7 +134,11 @@ export function Frame() {
           sections={onEvents ? EVENTS_SECTIONS : STATS_SECTIONS}
           staff={staff}
           current={
-            onEvents ? (currentEvent?.id ?? null) : (section?.id ?? null)
+            onEvents
+              ? (currentEvent?.id ?? null)
+              : (section?.id ??
+                staff.find(({ href }) => href === pathname)?.id ??
+                null)
           }
         />,
         bar,
@@ -142,6 +158,8 @@ export function Frame() {
               <PausedPage />
             ) : page === null ? (
               <NotFoundPage />
+            ) : page.staff && info.role !== "staff" ? (
+              <HiddenPage />
             ) : (
               <Outlet />
             )}

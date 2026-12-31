@@ -117,14 +117,25 @@ describe.each(["public", "staff"] as const)(
       });
     });
 
-    test("keeps the current client for staff and moderation pages", async () => {
+    test.each([
+      ["/staff/network", "Network"],
+      ["/staff/bounces", "Joins and bounces"],
+      ["/staff/query?town=Sample", "Player query"],
+    ])("has %s for staff only", async (address, name) => {
+      expect(await open(app(), address)).toMatchObject(
+        listener === "staff"
+          ? { status: 200, client: "redesign", title: `${name} | The Storm` }
+          : {
+              status: 404,
+              client: "redesign",
+              title: "Page Not Found | The Storm",
+            },
+      );
+    });
+
+    test("keeps the current client for the moderation page", async () => {
       expect(await open(app(), "/moderation")).toMatchObject({
         status: 200,
-        client: "current",
-        standsIn: true,
-      });
-      expect(await open(app(), "/staff/network")).toMatchObject({
-        status: listener === "staff" ? 200 : 404,
         client: "current",
         standsIn: true,
       });

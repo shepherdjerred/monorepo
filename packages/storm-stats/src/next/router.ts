@@ -11,6 +11,11 @@ import { perkRoute, perksRoute } from "./routes/perks.ts";
 import { playerRoute, playersRoute } from "./routes/players.ts";
 import { rootRoute } from "./routes/root.ts";
 import { serverRoute } from "./routes/server.ts";
+import {
+  staffBouncesRoute,
+  staffNetworkRoute,
+  staffQueryRoute,
+} from "./routes/staff.ts";
 import { townRoute, townsRoute } from "./routes/towns.ts";
 import { worldRoute, worldsRoute } from "./routes/worlds.ts";
 
@@ -33,6 +38,9 @@ const routeTree = rootRoute.addChildren([
   worldRoute,
   gamesRoute,
   serverRoute,
+  staffNetworkRoute,
+  staffBouncesRoute,
+  staffQueryRoute,
 ]);
 
 export function createStatsRouter(history?: RouterHistory) {

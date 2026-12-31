@@ -31,9 +31,17 @@ test.each([
   expect(nextPageTitle(pathname)).toBe("Page Not Found");
 });
 
-test("staff pages and the moderation page keep the current client", () => {
-  expect(keepsCurrentClient("/staff/network")).toBe(true);
+test.each([
+  ["/staff/network", true],
+  ["/staff/bounces", true],
+  ["/staff/query", true],
+  ["/server", false],
+])("%s is for staff only: %s", (pathname, staff) => {
+  expect(matchNextPage(pathname)?.staff).toBe(staff);
+  expect(keepsCurrentClient(pathname)).toBe(false);
+});
+
+test("the moderation page keeps the current client", () => {
   expect(keepsCurrentClient("/moderation")).toBe(true);
-  expect(keepsCurrentClient("/staffroom")).toBe(false);
-  expect(keepsCurrentClient("/player/staff")).toBe(false);
+  expect(keepsCurrentClient("/player/moderation")).toBe(false);
 });

@@ -69,7 +69,7 @@ export const EVENTS_SECTIONS: readonly SiteSection[] = [
   { id: "events-how", title: "How events work", href: "/events#how" },
 ];
 
-/** Pages the current client still serves, on the staff listener. */
+/** Pages of the staff listener. */
 export const STAFF_LINKS: readonly SiteSection[] = [
   { id: "staff-network", title: "Network", href: "/staff/network" },
   { id: "staff-bounces", title: "Joins and bounces", href: "/staff/bounces" },
