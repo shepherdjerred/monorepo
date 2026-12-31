@@ -15,14 +15,20 @@ export async function readScopedMiseDeclarations(
   // When mise cannot infer a datasource, the lookup report omits currentValue.
   // Recover the declarations required by the exact rules from the scanned files.
   const lookups: RenovateSourceLookup[] = [];
-  const dotnet = /^dotnet\s*=\s*"(\d+\.\d+\.\d+)"\s*$/mu.exec(mise)?.[1];
-  if (dotnet !== undefined) {
+  const pins = {
+    dotnet: /^dotnet\s*=\s*"(\d+\.\d+\.\d+)"\s*$/mu.exec(mise)?.[1],
+    fish: /^fish\s*=\s*\{\s*version\s*=\s*"(\d+\.\d+\.\d+)"\s*,/mu.exec(
+      mise,
+    )?.[1],
+  };
+  for (const [depName, currentValue] of Object.entries(pins)) {
+    if (currentValue === undefined) continue;
     lookups.push({
       manager: "mise",
       filePath: MISE_FILE,
       dependency: {
-        depName: "dotnet",
-        currentValue: dotnet,
+        depName,
+        currentValue,
         skipReason: "unsupported-datasource",
       },
     });

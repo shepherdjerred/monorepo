@@ -369,11 +369,12 @@
     },
     {
       "customType": "regex",
-      "description": "Pins in .mise.toml that Renovate's native mise manager cannot resolve. Amazon Corretto: the native mise/java datasource cannot resolve the corretto-X.Y.Z.B.R build string, so track corretto/corretto-25 GitHub release tags (e.g. 25.0.4.7.1) directly. .NET SDK: native mise reports dotnet as an unsupported datasource, so track the dotnet-version datasource that global.json already uses. Every other tool in the file is tracked natively and carries no hint.",
+      "description": "Track Corretto's build number and Fish on GitHub Releases and the .NET SDK through the same datasource as global.json. The native mise manager cannot resolve these pins.",
       "managerFilePatterns": [".mise.toml"],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s*\\njava = \"corretto-(?<currentValue>[0-9.]+)\"",
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s*\\ndotnet = \"(?<currentValue>[0-9][0-9.]*)\""
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s*\\ndotnet = \"(?<currentValue>[0-9][0-9.]*)\"",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s*\\nfish = \\{ version = \"(?<currentValue>[0-9][0-9.]*)\""
       ]
     },
     {
@@ -1021,6 +1022,52 @@
       "matchManagers": ["gradle"],
       "matchDepNames": ["jacoco", "pmd"],
       "matchFileNames": ["packages/the-storm/plugin/gradle.properties"],
+      "enabled": false
+    },
+    {
+      "description": "Resolve the Storm client pins against Fabric's Maven repository. The Minecraft line constraint still applies.",
+      "matchManagers": ["gradle"],
+      "matchFileNames": ["packages/the-storm/plugin/gradle/libs.versions.toml"],
+      "matchPackageNames": [
+        "net.fabricmc:fabric-loader",
+        "net.fabricmc.fabric-api:fabric-api"
+      ],
+      "registryUrls": ["https://maven.fabricmc.net"]
+    },
+    {
+      "description": "Look up git in the runtime image's Debian Trixie packages. Check availability in the dated apt archive before updating.",
+      "matchManagers": ["dockerfile"],
+      "matchDatasources": ["deb"],
+      "matchFileNames": ["packages/support/Dockerfile"],
+      "matchPackageNames": ["git"],
+      "registryUrls": [
+        "https://deb.debian.org/debian/?suite=trixie&components=main&binaryArch=amd64",
+        "https://deb.debian.org/debian-security/?suite=trixie-security&components=main&binaryArch=amd64"
+      ],
+      "prBodyNotes": [
+        "Check the exact version against ci/scripts/apt-snapshot.sh for every image architecture before changing the pin."
+      ]
+    },
+    {
+      "description": "Look up iptables in the runtime image's Ubuntu Noble packages. Check availability in the dated apt archive before updating.",
+      "matchManagers": ["dockerfile"],
+      "matchDatasources": ["deb"],
+      "matchFileNames": ["packages/browser/Dockerfile"],
+      "matchPackageNames": ["iptables"],
+      "registryUrls": [
+        "https://mirrors.edge.kernel.org/ubuntu/?suite=noble&components=main&binaryArch=amd64",
+        "https://mirrors.edge.kernel.org/ubuntu/?suite=noble-updates&components=main&binaryArch=amd64",
+        "https://mirrors.edge.kernel.org/ubuntu/?suite=noble-security&components=main&binaryArch=amd64"
+      ],
+      "prBodyNotes": [
+        "Check the exact version against ci/scripts/apt-snapshot.sh for every image architecture before changing the pin."
+      ]
+    },
+    {
+      "description": "Use the release lookup for Fish. The native mise manager lacks a datasource for this tool.",
+      "matchManagers": ["mise"],
+      "matchFileNames": [".mise.toml"],
+      "matchDepNames": ["fish"],
       "enabled": false
     },
     {
