@@ -139,7 +139,11 @@ export function AddToChannelsDialog(props: AddToChannelsProps) {
         pending={pending}
         pendingStatus="Adding to channels…"
         error={error}
-        submitLabel="Add"
+        submitLabel={
+          results.some((result) => result.outcome === "failed")
+            ? "Try again"
+            : "Add"
+        }
         pendingLabel="Adding…"
         onSubmit={submit}
         onCancel={props.onClose}

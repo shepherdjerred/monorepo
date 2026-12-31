@@ -18,6 +18,16 @@
   min-width: 0;
 }
 
+/* In a panel, what a row shows lines up with the heading; only its highlight
+   reaches into the panel's padding. */
+.scout-soft-panel--panel .scout-row-list--stack {
+  margin-inline: -0.875rem;
+}
+
+.scout-soft-panel--open .scout-row-list--stack {
+  margin-inline: -0.75rem;
+}
+
 /* ---------- sentence row ---------- */
 
 .scout-sentence-row,
