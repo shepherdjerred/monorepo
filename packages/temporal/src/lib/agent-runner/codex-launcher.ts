@@ -1,5 +1,5 @@
 import type { CodexOptions } from "@openai/codex-sdk";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,14 +25,19 @@ function bunExecutable(): string {
     : process.execPath;
 }
 
-export function codexLauncherPath(): string {
-  const sdkEntry = Bun.resolveSync(
-    "@openai/codex-sdk",
-    IS_BUNFS
-      ? "/app/packages/temporal"
-      : path.dirname(fileURLToPath(import.meta.url)),
-  );
-  const sdkPackageDirectory = path.dirname(path.dirname(sdkEntry));
+export async function codexLauncherPath(): Promise<string> {
+  // The compiled worker cannot resolve the installed SDK through Bun's
+  // module resolver. The image has the isolated install's workspace link.
+  const sdkPackageDirectory = IS_BUNFS
+    ? await realpath("/app/packages/temporal/node_modules/@openai/codex-sdk")
+    : path.dirname(
+        path.dirname(
+          Bun.resolveSync(
+            "@openai/codex-sdk",
+            path.dirname(fileURLToPath(import.meta.url)),
+          ),
+        ),
+      );
   return path.join(
     path.dirname(sdkPackageDirectory),
     "codex",
@@ -56,7 +61,7 @@ async function materializeProviderWrapper(
     await chmod(directory, 0o755);
     if (bundledBubblewrap) {
       await materializeCodexBubblewrap({
-        codexLauncherPath: codexLauncherPath(),
+        codexLauncherPath: await codexLauncherPath(),
         wrapperDirectory: directory,
       });
     }
@@ -147,7 +152,7 @@ export async function providerPathOverride(
     };
   const command =
     input.codexPathOverride === undefined
-      ? [bunExecutable(), codexLauncherPath()]
+      ? [bunExecutable(), await codexLauncherPath()]
       : [input.codexPathOverride];
   const wrapper = await materializeProviderWrapper(
     command,

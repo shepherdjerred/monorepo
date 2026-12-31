@@ -44,7 +44,7 @@ try {
   const child = Bun.spawn(
     [
       process.execPath,
-      codexLauncherPath(),
+      await codexLauncherPath(),
       "sandbox",
       ...overrides,
       "--permission-profile",

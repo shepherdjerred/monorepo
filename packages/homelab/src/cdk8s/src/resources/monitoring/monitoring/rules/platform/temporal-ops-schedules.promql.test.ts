@@ -62,6 +62,7 @@ describe("Temporal DDNS, Git-Backup, and Storm promotion alert rules", () => {
     expect(alertNames).toContain("MonarchExportAuthExpired");
     expect(alertNames).toContain("MonarchExportStale");
     expect(alertNames).toContain("StormRedditOutreachAccountHold");
+    expect(alertNames).toContain("StormRedditOutreachPublisherStartupFailed");
 
     const localGroups = getTemporalOpsScheduleRuleGroups();
     expect(localGroups.map((group) => group.name)).toEqual([
@@ -286,5 +287,40 @@ describe("StormRedditOutreachAccountHold lifecycle", () => {
         },
       ],
     });
+  });
+});
+
+test("alerts on the first Reddit publisher startup failure, including across a restart", async () => {
+  const alertname = "StormRedditOutreachPublisherStartupFailed";
+  await expectPromtoolCheckAndTestPass({
+    prefix: "storm-outreach-publisher-",
+    templatedRules: renderStormPromotionGroup(true),
+    testRules: renderStormPromotionGroup(false),
+    tests: [
+      {
+        interval: "1m",
+        input_series: [
+          {
+            series:
+              'storm_reddit_outreach_publisher_last_startup_failure_timestamp_seconds{pod="promotion-old"}',
+            values: "0x31 1920 stale",
+          },
+          {
+            series:
+              'storm_reddit_outreach_publisher_last_startup_failure_timestamp_seconds{pod="promotion-new"}',
+            values: "_x32 0x30",
+          },
+        ],
+        alert_rule_test: [
+          { alertname, eval_time: "31m", exp_alerts: [] },
+          ...["32m", "61m"].map((evalTime) => ({
+            alertname,
+            eval_time: evalTime,
+            exp_alerts: [{ exp_labels: { alertname, severity: "warning" } }],
+          })),
+          { alertname, eval_time: "62m", exp_alerts: [] },
+        ],
+      },
+    ],
   });
 });

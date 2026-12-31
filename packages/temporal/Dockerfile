@@ -599,7 +599,7 @@ RUN bun -e 'const pin = Bun.TOML.parse(await Bun.file("/tmp/temporal-smoke.mise.
     && [ "$(psql -h /tmp -p 5489 -U smoke -d temporal_smoke -v ON_ERROR_STOP=1 -At -c "CREATE TABLE smoke (value integer); INSERT INTO smoke VALUES (42); SELECT value FROM smoke;" | tail -1)" = "42" ]
 RUN cd /app/packages/media && bun scripts/smoke-poster.ts \
     && /usr/local/bin/temporal-workflow-worker --smoke \
-    && /usr/local/bin/temporal-worker --smoke
+    && /usr/local/bin/temporal-worker --smoke --check-codex-launcher
 RUN bun /app/ci/scripts/images/smoke-app-in-image.ts
 
 FROM runtime AS image
