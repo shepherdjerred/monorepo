@@ -14,11 +14,11 @@ import {
   useApiQuery,
 } from "@shepherdjerred/storm-stats/web/api.ts";
 import {
-  formatDateTime,
   formatDurationMs,
   formatInt,
   formatPing,
 } from "@shepherdjerred/storm-stats/web/format.ts";
+import { formatShortDay } from "@shepherdjerred/storm-stats/next/players/format.ts";
 import { ProfileRead } from "./parts.tsx";
 
 const orDash = (value: number | null) =>
@@ -26,12 +26,15 @@ const orDash = (value: number | null) =>
 
 const ROWS: readonly (readonly [
   string,
-  (player: PlayerPageCompare) => string,
+  (player: PlayerPageCompare, nowIso: string) => string,
 ])[] = [
-  ["First seen", (p) => formatDateTime(p.firstSeenAt)],
+  ["First seen", (p, now) => formatShortDay(p.firstSeenAt, now)],
   [
     "Last seen",
-    (p) => (p.online ? "Online now" : formatDateTime(p.lastSeenAt)),
+    (p, now) => {
+      if (p.online) return "Online now";
+      return p.lastSeenAt === null ? "—" : formatShortDay(p.lastSeenAt, now);
+    },
   ],
   ["Time playing", (p) => formatDurationMs(p.activeMs)],
   ["Sessions", (p) => formatInt(p.sessions)],
@@ -50,7 +53,9 @@ const ROWS: readonly (readonly [
 function SideBySide({
   first,
   second,
+  nowIso,
 }: {
+  readonly nowIso: string;
   readonly first: PlayerPageCompare;
   readonly second: PlayerPageCompare;
 }) {
@@ -60,7 +65,7 @@ function SideBySide({
     key,
     header: displayPlayerName(player.name, player.uuid),
     align: "end" as const,
-    cell: ([, value]: (typeof ROWS)[number]) => value(player),
+    cell: ([, value]: (typeof ROWS)[number]) => value(player, nowIso),
   });
   return (
     <>
@@ -91,7 +96,9 @@ function SideBySide({
 function Against({
   first,
   other,
+  nowIso,
 }: {
+  readonly nowIso: string;
   readonly first: PlayerPageCompare;
   readonly other: string;
 }) {
@@ -111,7 +118,7 @@ function Against({
     );
   return (
     <QueryRegion query={query} label="Loading comparison">
-      {(second) => <SideBySide first={first} second={second} />}
+      {(second) => <SideBySide first={first} second={second} nowIso={nowIso} />}
     </QueryRegion>
   );
 }
@@ -125,7 +132,9 @@ export function CompareSection({
   path,
   other,
   me,
+  nowIso,
 }: {
+  readonly nowIso: string;
   readonly uuid: string;
   /** This player's page address. */
   readonly path: string;
@@ -174,7 +183,7 @@ export function CompareSection({
           schema={PlayerPageCompareSchema}
           label="Loading comparison"
         >
-          {(first) => <Against first={first} other={other} />}
+          {(first) => <Against first={first} other={other} nowIso={nowIso} />}
         </ProfileRead>
       ) : null}
     </Panel>

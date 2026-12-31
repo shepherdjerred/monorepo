@@ -5,6 +5,7 @@ import {
   type PlayerPageOverview,
   type Ranked,
 } from "@shepherdjerred/storm-stats/shared/next/players-profile.ts";
+import { formatFullDay } from "@shepherdjerred/storm-stats/next/ui/charts/time-series.ts";
 import { ColumnChart } from "@shepherdjerred/storm-stats/next/ui/charts/column-chart.tsx";
 import {
   formatDecimal,
@@ -82,12 +83,44 @@ function Shares({
   );
 }
 
+const RECORDS: Readonly<
+  Record<PlayerPageOverview["records"][number]["kind"], string>
+> = {
+  longestDay: "Longest day",
+  longestSession: "Longest session",
+  mostMobsDay: "Most mobs in a day",
+};
+
+function Records({
+  records,
+}: {
+  readonly records: PlayerPageOverview["records"];
+}) {
+  // One record on its own isn't worth a panel.
+  if (records.length < 2) return null;
+  return (
+    <FactsPanel
+      title="Personal records"
+      items={records.map((record) => [
+        RECORDS[record.kind],
+        <span key={record.kind}>
+          {record.kind === "mostMobsDay"
+            ? formatInt(record.value)
+            : formatDurationMs(record.value)}{" "}
+          <span className="stormMuted">{formatFullDay(record.day)}</span>
+        </span>,
+      ])}
+    />
+  );
+}
+
 function Overview({ data }: { readonly data: PlayerPageOverview }) {
   return (
     <>
       <Panel>
         <StatTiles items={tiles(data)} />
       </Panel>
+      <Records records={data.records} />
       {data.days.length === 0 ? null : (
         <Panel variant="minor" title="Hours played each day since they joined">
           <ColumnChart
@@ -113,7 +146,6 @@ function Overview({ data }: { readonly data: PlayerPageOverview }) {
         title="Time on the server"
         items={[
           ["Sessions", formatInt(data.sessions)],
-          ["Longest session", formatDurationMs(data.longestSessionMs)],
           ["Average session", formatDurationMs(data.meanSessionMs)],
           ["Time away", formatDurationMs(data.awayMs)],
           ["Average ping", formatPing(data.pingAvgMs)],

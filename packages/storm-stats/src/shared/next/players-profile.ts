@@ -3,7 +3,6 @@
  * one leaves the rest of the page.
  */
 import { z } from "zod";
-import { CombatFeedRowSchema } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import {
   ActivityGroupSchema,
   DayStringSchema,
@@ -18,6 +17,7 @@ import {
   SkinHashFieldSchema,
   WorldBucketSchema,
 } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { CombatFeedRowSchema } from "@shepherdjerred/storm-stats/shared/gameplay-contract.ts";
 import { PlayerVanillaStatsSchema } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
 import {
   PlayerCombatSummarySchema,
@@ -103,10 +103,18 @@ export const PlayerPageOverviewSchema = z.strictObject({
   worlds: z.array(ShareSchema),
   modes: z.array(ShareSchema),
   sessions: NonNegIntSchema,
-  longestSessionMs: NonNegIntSchema,
   meanSessionMs: NonNegIntSchema,
   awayMs: NonNegIntSchema,
   pingAvgMs: NullablePingSchema,
+  /** Best days and visits since records began; empty when there are none. */
+  records: z.array(
+    z.strictObject({
+      kind: z.enum(["longestDay", "longestSession", "mostMobsDay"]),
+      day: DayStringSchema,
+      /** Milliseconds, or mobs for `mostMobsDay`. */
+      value: NonNegIntSchema,
+    }),
+  ),
 });
 export type PlayerPageOverview = z.infer<typeof PlayerPageOverviewSchema>;
 

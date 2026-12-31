@@ -54,10 +54,13 @@ const overview: PlayerPageOverview = {
   worlds: [{ key: "frontier", label: "Frontier", hours: 9 }],
   modes: [{ key: "survival", label: "Survival", hours: 10 }],
   sessions: 12,
-  longestSessionMs: 7_200_000,
   meanSessionMs: 3_000_000,
   awayMs: 600_000,
   pingAvgMs: 80,
+  records: [
+    { kind: "longestDay", day: "2026-12-20", value: 21_600_000 },
+    { kind: "longestSession", day: "2026-12-18", value: 7_200_000 },
+  ],
 };
 
 const perks: PlayerPagePerks = {
@@ -159,9 +162,36 @@ test.each(["light", "dark"] as const)(
     await expect.element(heading()).toHaveTextContent("Aspen_Sample");
     await expect.element(page.getByText("1st on the server")).toBeVisible();
     await expect.element(page.getByText("Where they play")).toBeVisible();
+    await expect.element(page.getByText("Personal records")).toBeVisible();
     await expectAccessible();
   },
 );
+
+test("an address by id is titled with the name once loaded", async () => {
+  await openSite(`/player/${ID}`, { answers });
+  await expect
+    .poll(() => document.title)
+    .toBe("Aspen_Sample · Player Stats | The Storm");
+  await expect.element(heading()).toHaveTextContent("Aspen_Sample");
+});
+
+test("an id still loading is a player, and a missing one isn't found", async () => {
+  const router = await openSite(`/player/${OTHER}`, {
+    answers: {
+      [playerPagePath("Nobody")]: {
+        status: 404,
+        body: { error: "Player not found" },
+      },
+      [playerPagePath(OTHER)]: {
+        status: 500,
+        body: { error: "Internal server error" },
+      },
+    },
+  });
+  await expect.element(heading()).toHaveTextContent("Player");
+  await router.navigate({ href: "/player/Nobody" });
+  await expect.poll(() => document.title).toBe("Page Not Found | The Storm");
+});
 
 test("tabs open their own sections and keep the address", async () => {
   const router = await openSite(`/player/${ID}`, { answers });

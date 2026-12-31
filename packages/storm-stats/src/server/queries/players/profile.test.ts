@@ -23,6 +23,7 @@ import {
   queryPageOverview,
   SUBJECT_SQL,
 } from "./profile.ts";
+import { LONGEST_SESSION_SQL, MOB_HOURS_SQL } from "./records.ts";
 import { testDatabase } from "./test-visits.ts";
 
 const NOW = new Date("2026-12-20T20:00:00.000Z");
@@ -156,6 +157,28 @@ test("a fight where a player died never says where", () => {
     "pvp -",
   ]);
   expect(JSON.stringify(answer)).not.toMatch(/skylands|the_end|nether/u);
+});
+
+test("records are the best day and visit, each with its date", () => {
+  const hero = play("Hero", EARLIER, 5);
+  visit(hero.uuid, "Hero", RECENT, 2);
+  visit(hero.uuid, "Hero", "2026-12-18T23:00:00.000Z", 4);
+  // 05:00 and 09:00 UTC are either side of a Pacific midnight.
+  for (const at of ["05:00", "05:30", "09:00"])
+    fight({
+      combatKind: "pve_kill",
+      killer: hero,
+      world: "frontier",
+      occurredAt: `2026-12-10T${at}:00.000Z`,
+    });
+  expect(overview("Hero").records).toEqual([
+    { kind: "longestDay", day: "2026-12-18", value: 21_600_000 },
+    { kind: "longestSession", day: "2026-12-01", value: 18_000_000 },
+    { kind: "mostMobsDay", day: "2026-12-09", value: 2 },
+  ]);
+  const hours = plan(MOB_HOURS_SQL, hero.uuid);
+  expect(hours).toContain("idx_combat_killer");
+  expect(plan(LONGEST_SESSION_SQL, hero.uuid)).toContain("idx_sessions_player");
 });
 
 test("a player is looked up by index", () => {
