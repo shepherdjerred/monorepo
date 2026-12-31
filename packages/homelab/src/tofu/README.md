@@ -286,6 +286,10 @@ test. After changing the model or the domain registry, run
 `bun run --cwd packages/homelab-cdktn synth` and commit the regenerated
 `cloudflare/main.tf.json`; the stack reads neither file at plan time.
 
+`scout-sign-in.ts` and `bsk-feedback.ts` each limit how often one address may
+call a path. Our zones are on Cloudflare Free, which allows one such rule per
+zone, matched by path alone and counted over ten seconds.
+
 `ts-mc-net.ts` owns the DNS-only game aliases `mc.ts-mc.net` and
 `minecraft.ts-mc.net`. Both target `ipv4.ddns.sjer.red` because the router
 forwards game traffic over IPv4. Temporal maintains the address records.

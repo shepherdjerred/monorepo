@@ -3294,6 +3294,27 @@
         ],
         "zone_id": "${cloudflare_zone.scout_for_lol_com.id}"
       },
+      "scout_for_lol_sign_in_rate_limit": {
+        "kind": "zone",
+        "name": "Scout Riot sign-in",
+        "phase": "http_ratelimit",
+        "rules": [
+          {
+            "action": "block",
+            "description": "Limit how often one address can start Riot sign-in",
+            "enabled": true,
+            "expression": "http.request.uri.path eq \"/api/auth/riot/sign-in/start\"",
+            "ratelimit": {
+              "characteristics": ["cf.colo.id", "ip.src"],
+              "mitigation_timeout": 10,
+              "period": 10,
+              "requests_per_period": 20
+            },
+            "ref": "scout_riot_sign_in_per_ip"
+          }
+        ],
+        "zone_id": "${cloudflare_zone.scout_for_lol_com.id}"
+      },
       "sjer_red_redirects": {
         "kind": "zone",
         "name": "sjer.red dynamic redirects",
