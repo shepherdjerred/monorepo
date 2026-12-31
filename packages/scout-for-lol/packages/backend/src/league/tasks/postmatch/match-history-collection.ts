@@ -17,6 +17,15 @@ import { scoutMatchHistoryUnavailableTotal } from "#src/metrics/match-history.ts
 
 const logger = createLogger("postmatch-match-history-collection");
 
+/**
+ * How long one pass may spend asking for match lists. The pass runs inside a
+ * 90-second activity and still has to fetch the new games. A pass cut off by
+ * that deadline loses the games it found after marking their players checked,
+ * and a quiet player's next check can be 15 minutes away. Stopping early keeps
+ * them, and the players not reached stay first in line for the next pass.
+ */
+const LIST_READ_BUDGET_MS = 45_000;
+
 export type PlayerWithMatchIds = {
   account: PollableRiotAccount;
   matchIds: RiotMatchId[];
@@ -127,6 +136,13 @@ async function checkPlayer(
   return { answered: false };
 }
 
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted !== true) return;
+  throw signal.reason instanceof Error
+    ? signal.reason
+    : new Error("Post-match match discovery aborted");
+}
+
 export async function collectNewMatches(input: {
   playersToCheck: PollableRiotAccount[];
   currentTime: Date;
@@ -137,14 +153,20 @@ export async function collectNewMatches(input: {
   playersWithMatches: PlayerWithMatchIds[];
 }> {
   const playersWithMatches: PlayerWithMatchIds[] = [];
+  const startedAt = Date.now();
 
-  for (const account of input.playersToCheck) {
-    if (input.signal?.aborted === true) {
-      throw input.signal.reason instanceof Error
-        ? input.signal.reason
-        : new Error("Post-match match discovery aborted");
-    }
+  for (const [index, account] of input.playersToCheck.entries()) {
+    throwIfAborted(input.signal);
     const requiredForActiveDare = input.requiredDarePuuids.has(account.puuid);
+    if (
+      !requiredForActiveDare &&
+      Date.now() - startedAt > LIST_READ_BUDGET_MS
+    ) {
+      logger.warn(
+        `⏭️  Match list reads ran out of time; leaving ${(input.playersToCheck.length - index).toString()} account(s) for the next poll`,
+      );
+      break;
+    }
     const check = await checkPlayer(
       account,
       input.currentTime,

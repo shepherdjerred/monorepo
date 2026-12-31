@@ -37,7 +37,7 @@ import {
 } from "#src/league/tasks/recovery/app-state.ts";
 import { createLogger } from "#src/logger.ts";
 import { matchHistoryPollingSkipsTotal } from "#src/metrics/index.ts";
-import { MAX_PLAYERS_PER_RUN } from "@scout-for-lol/data/polling-config.ts";
+import { finishedGamesChecksPerMinute } from "#src/config/dynamic.ts";
 
 const logger = createLogger("postmatch-match-history-polling");
 
@@ -118,7 +118,7 @@ async function collectMatchDiscovery(
     accounts: accountsWithState,
     requiredPuuids: requiredDarePuuids,
     currentTime,
-    ordinaryLimit: MAX_PLAYERS_PER_RUN,
+    ordinaryLimit: finishedGamesChecksPerMinute(),
   });
   logger.info(
     `📊 Checking ${playersToCheck.length.toString()} unique account(s) this run`,

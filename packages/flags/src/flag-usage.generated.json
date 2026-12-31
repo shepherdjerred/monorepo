@@ -1729,16 +1729,30 @@
         "count": 1
       }
     ],
-    "scout-participant-crawl-daily-match-budget": [
+    "scout-finished-games-checks-per-minute": [
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/riot-reads-definition.ts",
         "kind": "call-argument",
         "count": 2
       },
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/riot-reads-definition.ts",
+        "kind": "config-flag-name",
+        "count": 1
+      }
+    ],
+    "scout-participant-crawl-daily-match-budget": [
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/riot-reads-definition.ts",
+        "kind": "call-argument",
+        "count": 2
+      },
+      {
+        "package": "@scout-for-lol/backend",
+        "file": "packages/scout-for-lol/packages/backend/src/config/riot-reads-definition.ts",
         "kind": "config-flag-name",
         "count": 1
       }
@@ -1754,13 +1768,13 @@
     "scout-participant-crawl-utilisation-target": [
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/riot-reads-definition.ts",
         "kind": "call-argument",
         "count": 2
       },
       {
         "package": "@scout-for-lol/backend",
-        "file": "packages/scout-for-lol/packages/backend/src/config/dynamic.ts",
+        "file": "packages/scout-for-lol/packages/backend/src/config/riot-reads-definition.ts",
         "kind": "config-flag-name",
         "count": 1
       }

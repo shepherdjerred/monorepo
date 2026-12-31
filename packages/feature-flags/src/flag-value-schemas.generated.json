@@ -707,6 +707,15 @@
       "maximum": 100
     }
   },
+  "scout-finished-games-checks-per-minute": {
+    "encoding": "number",
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 200
+    }
+  },
   "scout-participant-crawl-daily-match-budget": {
     "encoding": "number",
     "schema": {

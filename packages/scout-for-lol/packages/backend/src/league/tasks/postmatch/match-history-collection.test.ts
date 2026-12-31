@@ -152,3 +152,50 @@ describe("collectNewMatches unavailable history", () => {
     expect(captureException).not.toHaveBeenCalled();
   });
 });
+
+describe("collectNewMatches time budget", () => {
+  test("never skips a Dare-required player", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+    matchHistoryApi.getRecentMatchIds.mockImplementationOnce(() => {
+      clock.mockReturnValue(46_000);
+      return Promise.resolve([]);
+    });
+    const dareTarget = LeaguePuuidSchema.parse(PUUID_B);
+
+    const result = await collectNewMatches({
+      playersToCheck: [
+        accountFor(LeaguePuuidSchema.parse(PUUID_A)),
+        accountFor(dareTarget),
+      ],
+      currentTime,
+      requiredDarePuuids: new Set([dareTarget]),
+    });
+    clock.mockRestore();
+
+    // The Dare read answers nothing here, which is what ends the collection.
+    expect(result.complete).toBe(false);
+    expect(matchHistoryApi.getRecentMatchIds).toHaveBeenCalledTimes(2);
+  });
+
+  test("ends the pass as complete and leaves the rest for the next poll", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+    matchHistoryApi.getRecentMatchIds.mockImplementationOnce(() => {
+      clock.mockReturnValue(46_000);
+      return Promise.resolve([]);
+    });
+
+    const result = await collectNewMatches({
+      playersToCheck: [
+        accountFor(LeaguePuuidSchema.parse(PUUID_A)),
+        accountFor(LeaguePuuidSchema.parse(PUUID_B)),
+      ],
+      currentTime,
+      requiredDarePuuids: new Set(),
+    });
+    clock.mockRestore();
+
+    expect(result.complete).toBe(true);
+    expect(matchHistoryApi.getRecentMatchIds).toHaveBeenCalledOnce();
+    expect(database.updateLastCheckedAt).toHaveBeenCalledOnce();
+  });
+});

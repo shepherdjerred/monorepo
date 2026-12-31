@@ -774,6 +774,18 @@ a reconciliation restart is, resumes an observation that already passed it.
 The account cursor is the last Activity, after the stage receipts, and outside
 the progression lock; `match.ts` records the three facts behind that ruling.
 
+### How many accounts a finished-games pass checks
+
+Each minute `selectMatchPollAccounts` takes the accounts due by
+`Account.lastCheckedAt`, longest unchecked first. The live setting
+`scout-finished-games-checks-per-minute` (default 50, 10 to 200) says how many,
+and is read at the start of every pass, so a change needs no release. An active
+Dare's accounts are always included and count against it. The reads run one
+after another at about 0.2 seconds each inside a 90-second activity, which is
+what sets the upper bound; after 45 seconds of them the pass goes on with what
+it has and the rest stay first in line. Live-game checks have their own limit
+and their own time.
+
 ### The post-match poll is owned for a whole run
 
 `BotState.pollStatus` says whether a post-match poll is in flight. A poll spans

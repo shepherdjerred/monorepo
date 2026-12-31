@@ -4,9 +4,10 @@
  */
 
 /**
- * Maximum number of players to check per polling run.
+ * How many accounts one live-game scan asks Riot about. The finished-games
+ * pass has its own live setting, `scout-finished-games-checks-per-minute`.
  */
-export const MAX_PLAYERS_PER_RUN = 50;
+export const LIVE_GAME_CHECKS_PER_SCAN = 50;
 
 /**
  * Polling interval values in minutes, keyed by activity tier.

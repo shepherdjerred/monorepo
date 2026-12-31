@@ -22,6 +22,14 @@ import {
   shutdownFeatureFlags,
   type InitFeatureFlagsOptions,
 } from "@shepherdjerred/feature-flags";
+import {
+  DEFAULT_FINISHED_GAMES_CHECKS_PER_MINUTE,
+  DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET,
+  DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET,
+  RIOT_READS_DEFINITION,
+  RIOT_READS_FLAG_KINDS,
+  RIOT_READS_SEED,
+} from "#src/config/riot-reads-definition.ts";
 import { createFlagConfigSource } from "@shepherdjerred/feature-flags/config-source.ts";
 import {
   flagValueKind,
@@ -47,16 +55,6 @@ type RiotBudgetMode = "observe" | "enforce";
  * live p95 with half again as margin; 81 games had no bundle at all.
  */
 export const DEFAULT_SCOUT_CLIENT_END_OF_GAME_DEADLINE_SECONDS = 360;
-
-/** The first step of the plan's budget ladder: 1k matches a day, on beta. */
-export const DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET = 1000;
-
-/**
- * The crawl's share of every Riot window before the ramp: a quarter, the
- * ceiling it had as a fixed constant. The ramp is 0.25, 0.5, 0.85; the ledger
- * clamps anything above 0.85.
- */
-export const DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET = 0.25;
 
 /**
  * The oldest Scout Client build check-in and observation batch accept.
@@ -91,6 +89,7 @@ export const DEFAULT_SCOUT_CLIENT_MINIMUM_VERSION = "0.1.0";
  */
 const DEFINITION = {
   ...EXPLORE_POLICY_DEFINITION,
+  ...RIOT_READS_DEFINITION,
   exploreAnalysisEnabled: {
     schema: z.boolean(),
     sources: ["flag", "default"],
@@ -227,24 +226,6 @@ const DEFINITION = {
     default: false,
     names: { flag: "scout-rank-refresh-enabled" },
   },
-  /** Matches the participant crawl may store per UTC day. */
-  participantCrawlDailyMatchBudget: {
-    schema: flagValueSchema("scout-participant-crawl-daily-match-budget"),
-    sources: ["flag", "default"],
-    default: DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET,
-    names: { flag: "scout-participant-crawl-daily-match-budget" },
-  },
-  /**
-   * The Riot utilisation the crawl fills each window up to, tracked traffic
-   * included: the crawl takes what tracked traffic leaves of it. Read on every
-   * Riot admission in every pod.
-   */
-  participantCrawlUtilisationTarget: {
-    schema: flagValueSchema("scout-participant-crawl-utilisation-target"),
-    sources: ["flag", "default"],
-    default: DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET,
-    names: { flag: "scout-participant-crawl-utilisation-target" },
-  },
   /** See {@link DEFAULT_SCOUT_CLIENT_END_OF_GAME_DEADLINE_SECONDS}. */
   scoutClientEndOfGameDeadlineSeconds: {
     schema: flagValueSchema("scout-client-end-of-game-deadline-seconds"),
@@ -322,6 +303,7 @@ function buildSnapshot(
               kinds: {
                 exploreGuildAllowlist: flagValueKind("explore-guild-allowlist"),
                 ...EXPLORE_POLICY_FLAG_KINDS,
+                ...RIOT_READS_FLAG_KINDS,
                 llmHourlyTokenBudget: flagValueKind("llm-hourly-token-budget"),
                 llmDailyTokenBudget: flagValueKind("llm-daily-token-budget"),
                 reportAiModel: flagValueKind("scout-report-ai-model"),
@@ -337,12 +319,6 @@ function buildSnapshot(
                 riotBudgetMode: flagValueKind("scout-riot-budget-mode"),
                 participantCrawlEnabled: "boolean",
                 scoutRankRefreshEnabled: "boolean",
-                participantCrawlDailyMatchBudget: flagValueKind(
-                  "scout-participant-crawl-daily-match-budget",
-                ),
-                participantCrawlUtilisationTarget: flagValueKind(
-                  "scout-participant-crawl-utilisation-target",
-                ),
                 scoutClientEndOfGameDeadlineSeconds: flagValueKind(
                   "scout-client-end-of-game-deadline-seconds",
                 ),
@@ -366,16 +342,13 @@ function buildSnapshot(
     resolver,
     seed: {
       ...EXPLORE_POLICY_SEED,
+      ...RIOT_READS_SEED,
       exploreAnalysisEnabled: true,
       exploreModelPickerEnabled: false,
       evidenceRecoveryEnabled: evidenceRecoveryDefault(environment),
       riotBudgetMode: "observe",
       participantCrawlEnabled: false,
       scoutRankRefreshEnabled: rankRefreshDefault,
-      participantCrawlDailyMatchBudget:
-        DEFAULT_PARTICIPANT_CRAWL_DAILY_MATCH_BUDGET,
-      participantCrawlUtilisationTarget:
-        DEFAULT_PARTICIPANT_CRAWL_UTILISATION_TARGET,
       scoutClientEndOfGameDeadlineSeconds:
         DEFAULT_SCOUT_CLIENT_END_OF_GAME_DEADLINE_SECONDS,
       scoutClientMinimumVersion: DEFAULT_SCOUT_CLIENT_MINIMUM_VERSION,
@@ -594,6 +567,14 @@ export function participantCrawlEnabled(): boolean {
  */
 export function scoutRankRefreshEnabled(): boolean {
   return snapshot?.get("scoutRankRefreshEnabled") ?? false;
+}
+
+/** Per-pass read by the finished-games check. Live-game checks do not use it. */
+export function finishedGamesChecksPerMinute(): number {
+  return (
+    snapshot?.get("finishedGamesChecksPerMinute") ??
+    DEFAULT_FINISHED_GAMES_CHECKS_PER_MINUTE
+  );
 }
 
 /** Per-tick read by the participant crawl: matches it may store per UTC day. */
