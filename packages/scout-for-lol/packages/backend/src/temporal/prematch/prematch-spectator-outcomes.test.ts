@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   getAccountsWithState: vi.fn(),
   getPollableRiotAccounts: vi.fn(),
   captureException: vi.fn(),
+  updateAccounts: vi.fn(),
 }));
 
 vi.mock("@sentry/bun", async (original) => ({
@@ -34,7 +35,11 @@ vi.mock("#src/evidence/prematch.ts", () => ({
   resolvePrematch: mocks.getActiveGame,
 }));
 vi.mock("#src/database/index.ts", () => ({
-  prisma: {},
+  prisma: {
+    account: { updateMany: mocks.updateAccounts },
+    // No client has reported a game's bots.
+    scoutClientObservation: { findFirst: async () => null },
+  },
 }));
 vi.mock("#src/database/player-accounts.ts", () => ({
   getAccountsWithState: mocks.getAccountsWithState,
@@ -52,13 +57,14 @@ const GAME_REF = ScoutPrematchGameRefSchema.parse({
   gameId: "9101",
 });
 
-function pollableAccount() {
+function pollableAccount(puuid = PUUID) {
   return {
-    puuid: PUUID,
+    puuid,
     region: "AMERICA_NORTH" as const,
     serverIds: [DiscordGuildIdSchema.parse("123456789012345678")],
     lastMatchTime: new Date(),
     lastCheckedAt: undefined,
+    lastLiveCheckedAt: undefined,
   };
 }
 
@@ -191,5 +197,90 @@ describe("the V2 capture's spectator read", () => {
     });
     expect(mocks.captureException).not.toHaveBeenCalled();
     recordFailureSpy.mockRestore();
+  });
+});
+
+function pollable(...labels: string[]) {
+  const accounts = labels.map((label) =>
+    pollableAccount(LeaguePuuidSchema.parse(label.padEnd(78, "x"))),
+  );
+  mocks.getPollableRiotAccounts.mockResolvedValue(accounts);
+  return accounts.map(({ puuid }) => puuid);
+}
+
+describe("which accounts a scan marks as checked", () => {
+  test("marks every answered or unreadable account, in one write", async () => {
+    const puuids = pollable("a-idle", "b-playing", "c-unreadable");
+    mocks.getActiveGame
+      .mockResolvedValueOnce({ kind: "not-in-game" })
+      .mockResolvedValueOnce({ kind: "in-game", game: fullRoster() })
+      .mockResolvedValueOnce({
+        kind: "unavailable",
+        upstream: false,
+        reason: "http-429",
+      });
+
+    const scan = await discoverPrematchGames();
+
+    expect(scan.games).toEqual([
+      { puuid: puuids[1], platform: "NA1", gameId: "9101" },
+    ]);
+    expect(mocks.updateAccounts).toHaveBeenCalledOnce();
+    expect(mocks.updateAccounts).toHaveBeenCalledWith({
+      where: { puuid: { in: puuids } },
+      data: { lastLiveCheckedAt: expect.any(Date) },
+    });
+  });
+
+  test.each([
+    { name: "loading", gameLength: -40, marks: 0 },
+    { name: "just started", gameLength: 60, marks: 0 },
+    { name: "long under way", gameLength: 600, marks: 1 },
+  ])(
+    "a short roster in a game $name is marked $marks time(s)",
+    async ({ gameLength, marks }) => {
+      pollable("a-short-roster");
+      const game = fullRoster();
+      mocks.getActiveGame.mockResolvedValue({
+        kind: "in-game",
+        game: {
+          ...game,
+          gameLength,
+          participants: game.participants.slice(0, 7),
+        },
+      });
+
+      await expect(discoverPrematchGames()).resolves.toEqual({
+        games: [],
+        complete: true,
+      });
+      expect(mocks.updateAccounts).toHaveBeenCalledTimes(marks);
+    },
+  );
+
+  test("leaves accounts the open breaker skipped due", async () => {
+    pollable("a", "b");
+    const shouldSkip = vi
+      .spyOn(CircuitBreaker.prototype, "shouldSkip")
+      .mockReturnValue(true);
+
+    await expect(discoverPrematchGames()).resolves.toEqual({
+      games: [],
+      complete: false,
+    });
+    expect(mocks.getActiveGame).not.toHaveBeenCalled();
+    expect(mocks.updateAccounts).not.toHaveBeenCalled();
+    shouldSkip.mockRestore();
+  });
+
+  test("fails the scan when the marks cannot be stored", async () => {
+    pollable("a-playing");
+    mocks.getActiveGame.mockResolvedValue({
+      kind: "in-game",
+      game: fullRoster(),
+    });
+    mocks.updateAccounts.mockRejectedValueOnce(new Error("database down"));
+
+    await expect(discoverPrematchGames()).rejects.toThrow("database down");
   });
 });

@@ -68,6 +68,9 @@ model Account {
   lastProcessedMatchId String? // Track last match we've processed to avoid duplicates
   lastMatchTime        DateTime? // Timestamp of the last match this player was in (for dynamic polling)
   lastCheckedAt        DateTime? // Timestamp of when we last checked for new matches (for polling intervals)
+  // When the live-game scan last looked at this account. Separate from
+  // lastCheckedAt, so finished-game checks never postpone a live-game check.
+  lastLiveCheckedAt    DateTime? @db.Timestamptz(6)
 
   // metadata
   serverId         String

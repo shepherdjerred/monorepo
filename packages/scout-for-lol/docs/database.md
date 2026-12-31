@@ -39,6 +39,7 @@ erDiagram
         string lastProcessedMatchId
         datetime lastMatchTime
         datetime lastCheckedAt
+        datetime lastLiveCheckedAt
         string serverId
     }
 
@@ -139,17 +140,18 @@ Represents a Discord user who has been registered with the bot.
 
 A League of Legends account linked to a player.
 
-| Field                  | Type      | Description                     |
-| ---------------------- | --------- | ------------------------------- |
-| `id`                   | Int       | Auto-increment primary key      |
-| `alias`                | String    | Display name for the account    |
-| `puuid`                | String    | Riot PUUID (unique identifier)  |
-| `region`               | String    | Riot region (NA1, EUW1, etc.)   |
-| `playerId`             | Int       | Foreign key to Player           |
-| `lastProcessedMatchId` | String?   | Last match ID we've processed   |
-| `lastMatchTime`        | DateTime? | Timestamp of last match         |
-| `lastCheckedAt`        | DateTime? | When we last polled for matches |
-| `serverId`             | String    | Discord server ID               |
+| Field                  | Type      | Description                         |
+| ---------------------- | --------- | ----------------------------------- |
+| `id`                   | Int       | Auto-increment primary key          |
+| `alias`                | String    | Display name for the account        |
+| `puuid`                | String    | Riot PUUID (unique identifier)      |
+| `region`               | String    | Riot region (NA1, EUW1, etc.)       |
+| `playerId`             | Int       | Foreign key to Player               |
+| `lastProcessedMatchId` | String?   | Last match ID we've processed       |
+| `lastMatchTime`        | DateTime? | Timestamp of last match             |
+| `lastCheckedAt`        | DateTime? | When we last polled for matches     |
+| `lastLiveCheckedAt`    | DateTime? | When we last looked for a live game |
+| `serverId`             | String    | Discord server ID                   |
 
 **Unique constraint**: `[serverId, puuid]`
 
@@ -160,7 +162,10 @@ A League of Legends account linked to a player.
   `lastProcessedMatchId` is set, it is that match's creation time and only the
   cursor writers move it, because the V2 cursor's monotonic guard orders on it.
   The stale-account refresh seeds it only for accounts without a cursor.
-- `lastCheckedAt`: Tracks polling intervals
+- `lastCheckedAt`: When finished games were last checked. Tracks that check's
+  polling interval only.
+- `lastLiveCheckedAt`: When the live-game scan last asked Riot about the
+  account. Kept apart so finished-game checks never postpone a live-game check.
 
 ### Subscription
 

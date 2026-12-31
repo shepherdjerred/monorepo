@@ -129,3 +129,19 @@ export async function updateLastCheckedAt(
     throw error;
   }
 }
+
+/**
+ * Record that the live-game scan looked at these accounts. Moves only the live
+ * check's own time: finished-game checks keep `lastCheckedAt`.
+ */
+export async function markLiveChecked(
+  puuids: readonly LeaguePuuid[],
+  checkedAt: Date,
+  prismaClient: UnscopedPrismaClient = unscopedPrisma,
+): Promise<void> {
+  if (puuids.length === 0) return;
+  await prismaClient.account.updateMany({
+    where: { puuid: { in: [...puuids] } },
+    data: { lastLiveCheckedAt: checkedAt },
+  });
+}

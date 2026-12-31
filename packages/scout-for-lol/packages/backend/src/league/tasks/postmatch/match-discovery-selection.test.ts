@@ -24,6 +24,7 @@ function account(
     serverIds: [DiscordGuildIdSchema.parse("123456789012345678")],
     lastMatchTime: new Date("2026-08-01T12:00:00.000Z"),
     lastCheckedAt,
+    lastLiveCheckedAt: undefined,
   };
 }
 
@@ -74,6 +75,7 @@ describe("post-match discovery selection", () => {
       serverIds: [guildB],
       lastMatchTime: new Date("2026-08-01T12:00:00.000Z"),
       lastCheckedAt: undefined,
+      lastLiveCheckedAt: undefined,
     };
 
     expect(

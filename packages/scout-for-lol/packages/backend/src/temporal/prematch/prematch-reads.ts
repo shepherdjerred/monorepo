@@ -21,6 +21,7 @@ import {
   type ScoutPrematchGameRef,
 } from "@scout-for-lol/temporal/pipeline-contracts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
+import { markLiveChecked } from "#src/database/account-cursors.ts";
 import type { PollableRiotAccount } from "#src/database/tenancy/scope.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { getPollableRiotAccounts } from "#src/database/player-accounts.ts";
@@ -29,6 +30,7 @@ import type { MatchNotificationIntentRecord } from "#src/database/durable/intent
 import { getActiveServerIds } from "#src/discord/utils/guild-membership.ts";
 import { prematchDeliveryKeyPrefix } from "#src/durable/match/delivery-intents.ts";
 import { resolvePrematch as getActiveGame } from "#src/evidence/prematch.ts";
+import { selectLiveCheckAccounts } from "#src/temporal/prematch/live-check-selection.ts";
 import { LIVE_GAME_TTL_MS } from "#src/temporal/prematch/prematch-intents.ts";
 import { createLogger } from "#src/logger.ts";
 import { prematchDetectionsTotal } from "#src/metrics/index.ts";
@@ -38,7 +40,6 @@ import {
 } from "#src/report-lake/durable-receipts.ts";
 import { readArchivedPrematchSnapshot } from "#src/report-lake/receipted-archive.ts";
 import { CircuitBreaker } from "#src/utils/circuit-breaker.ts";
-import { shouldCheckPlayer } from "#src/utils/polling-intervals.ts";
 import { DRIVABLE_INTENT_STATES } from "#src/temporal/match/match-reads.ts";
 import { isPrematchRosterReady } from "#src/evidence/prematch-roster.ts";
 
@@ -67,21 +68,28 @@ const logger = createLogger("scout-v2-prematch-reads");
  */
 const spectatorCircuit = new CircuitBreaker("spectator-api-v2");
 
+/** How far into a game its spectator roster may still gain players. */
+const ROSTER_FILL_SECONDS = 180;
+
 /**
  * What one account's spectator read found.
  *
- * `idle` covers both "not in a game" and "in a game whose roster has not
- * filled yet" — a game against bots counts as filled once a tracked player's
- * client has reported the bots Riot leaves out — and folding the two is
- * deliberate: a pre-game countdown is a game
- * that has not started rather than one this scan failed to see. Surfacing it
- * would be worse than waiting — the per-game Workflow ID would be claimed by a
- * run holding a half-filled roster, and every later poll would deduplicate
- * against it.
+ * `idle` covers both "not in a game" and "in a game whose roster never
+ * filled": a game against bots counts as filled only once a tracked player's
+ * client has reported the bots Riot leaves out.
+ *
+ * `filling` is a game that is just starting and whose roster may still fill.
+ * It is not surfaced: the per-game Workflow ID would be claimed by a run
+ * holding a half-filled roster, and every later poll would deduplicate against
+ * it. The account stays due, so the next scan looks again rather than waiting
+ * out a quiet player's interval while their game starts. The wait is bounded by
+ * {@link ROSTER_FILL_SECONDS}, so a roster that stays short cannot hold a place
+ * in every scan for a whole game.
  */
 type PrematchProbe =
   | { kind: "game"; ref: ScoutPrematchGameRef }
   | { kind: "idle" }
+  | { kind: "filling" }
   | { kind: "unreadable" };
 
 async function probeAccount(
@@ -107,13 +115,14 @@ async function probeAccount(
     }
     // A 404 is an answer, so the API is reachable.
     spectatorCircuit.recordSuccess();
-    if (
-      spectator.kind === "not-in-game" ||
-      !(await isPrematchRosterReady(spectator.game, puuid))
-    ) {
-      return { kind: "idle" };
-    }
+    if (spectator.kind === "not-in-game") return { kind: "idle" };
     const game = spectator.game;
+    if (!(await isPrematchRosterReady(game, puuid))) {
+      // Negative during the loading screen, then counts up from zero.
+      return {
+        kind: game.gameLength < ROSTER_FILL_SECONDS ? "filling" : "idle",
+      };
+    }
     return {
       kind: "game",
       ref: ScoutPrematchGameRefSchema.parse({
@@ -134,23 +143,17 @@ async function probeAccount(
   }
 }
 
-function compareByLastCheckedAt(
-  left: { lastCheckedAt: Date | undefined },
-  right: { lastCheckedAt: Date | undefined },
-): number {
-  return (
-    (left.lastCheckedAt?.getTime() ?? Number.NEGATIVE_INFINITY) -
-    (right.lastCheckedAt?.getTime() ?? Number.NEGATIVE_INFINITY)
-  );
-}
-
 /**
  * Discover the live games tracked accounts are in, as a bounded page of game
  * REFERENCES.
  *
- * The account selection: `shouldCheckPlayer` applies the
- * per-account polling interval, the least recently checked go first, and
- * `MAX_PLAYERS_PER_RUN` caps a single run's Riot spend.
+ * `selectLiveCheckAccounts` picks the accounts and `MAX_PLAYERS_PER_RUN` caps a
+ * single run's Riot spend. Every account Riot was asked about is then marked,
+ * in one write after the reads. An unreadable one is marked too, so a region
+ * that is down cannot hold every place. One the time budget or the open breaker
+ * kept from being asked stays due, as does one whose roster may still fill.
+ * If the write fails the scan fails with it, and the retry reads the same
+ * accounts again.
  *
  * The per-game Workflow ID is the dedup: it survives a process restart, it
  * collapses the same game surfaced through several tracked accounts, and it
@@ -169,16 +172,16 @@ export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> 
     getActiveServerIds(),
   );
   const now = new Date();
-  const eligible = accounts
-    .filter(({ lastMatchTime, lastCheckedAt }) =>
-      shouldCheckPlayer(lastMatchTime, lastCheckedAt, now),
-    )
-    .toSorted(compareByLastCheckedAt);
-  const polled = eligible.slice(0, MAX_PLAYERS_PER_RUN);
+  const { due, selected: polled } = selectLiveCheckAccounts({
+    accounts,
+    currentTime: now,
+    limit: MAX_PLAYERS_PER_RUN,
+  });
 
   const startTime = Date.now();
   const TIME_BUDGET_MS = 60_000;
   const games = new Map<string, ScoutPrematchGameRef>();
+  const checked: LeaguePuuid[] = [];
   let sawEveryPolledAccount = true;
   for (const account of polled) {
     if (Date.now() - startTime > TIME_BUDGET_MS) {
@@ -191,6 +194,8 @@ export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> 
     }
     const probe = await probeAccount(account);
     prematchDetectionsTotal.inc({ status: probe.kind });
+    if (probe.kind === "filling") continue;
+    checked.push(account.puuid);
     if (probe.kind === "unreadable") {
       sawEveryPolledAccount = false;
       continue;
@@ -203,15 +208,17 @@ export async function discoverPrematchGames(): Promise<ScoutPrematchScanResult> 
     if (!games.has(identity)) games.set(identity, probe.ref);
   }
 
+  await markLiveChecked(checked, now);
+
   const discovered = [...games.values()];
   logger.info(
-    `🔍 Prematch discovery polled ${polled.length.toString()}/${eligible.length.toString()} eligible account(s) and found ${discovered.length.toString()} live game(s)`,
+    `🔍 Prematch discovery polled ${polled.length.toString()}/${due.toString()} due account(s) and found ${discovered.length.toString()} live game(s)`,
   );
   return ScoutPrematchScanResultSchema.parse({
     games: discovered.slice(0, SCOUT_PAGE_MAX),
     complete:
       sawEveryPolledAccount &&
-      eligible.length <= MAX_PLAYERS_PER_RUN &&
+      due <= MAX_PLAYERS_PER_RUN &&
       discovered.length <= SCOUT_PAGE_MAX,
   });
 }

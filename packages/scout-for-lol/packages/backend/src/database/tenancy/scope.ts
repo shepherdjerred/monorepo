@@ -48,7 +48,10 @@ export type PollableRiotAccount = {
   readonly region: Region;
   readonly serverIds: readonly DiscordGuildId[];
   readonly lastMatchTime: Date | undefined;
+  /** When its finished games were last checked. */
   readonly lastCheckedAt: Date | undefined;
+  /** When it was last checked for a live game. */
+  readonly lastLiveCheckedAt: Date | undefined;
 };
 
 /** Construct a branded guild roster (restricted to `database/` and tests). */

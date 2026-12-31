@@ -56,6 +56,7 @@ function accountFor(puuid: LeaguePuuid): PollableRiotAccount {
     serverIds: [DiscordGuildIdSchema.parse("123456789012345678")],
     lastMatchTime: undefined,
     lastCheckedAt: undefined,
+    lastLiveCheckedAt: undefined,
   };
 }
 
