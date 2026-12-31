@@ -1,0 +1,326 @@
+import type { Database } from "bun:sqlite";
+import { z } from "zod";
+import { Identity, type IdentityKind, type Proof } from "./identity.ts";
+import { prune } from "./retention.ts";
+import type { FreshSession, Session, Sessions } from "./sessions.ts";
+
+const Owner = z.object({ account_id: z.uuid() });
+
+/** The results that changed something, and so use up the caller's own proof. */
+const CHANGED: ReadonlySet<string> = new Set(["linked", "unlinked", "merged"]);
+
+function parsed(proof: Proof): Proof {
+  return { ...proof, identity: Identity.parse(proof.identity) };
+}
+
+/** Nothing changed, because the caller did not show it may act. */
+type Unconfirmed = {
+  status:
+    | "signed-out"
+    /** The proof of the caller's own account was refused. */
+    | "confirmation-refused";
+};
+
+export type LinkResult =
+  | { status: "linked"; session: FreshSession }
+  | Unconfirmed
+  | {
+      status:
+        | "proof-refused"
+        | "already-linked"
+        /** Another account holds this identity. The same proofs can merge them. */
+        | "identity-taken"
+        /** This account already holds a different identity of this kind. */
+        | "kind-taken";
+    };
+
+export type UnlinkResult =
+  | Unconfirmed
+  | { status: "unlinked" | "not-linked" | "last-sign-in" };
+
+export type MergeResult =
+  | { status: "merged"; session: FreshSession }
+  | { status: "kind-conflict"; kinds: IdentityKind[] }
+  | Unconfirmed
+  | { status: "proof-refused" | "same-account" | "unknown-identity" };
+
+/**
+ * Accounts and the identities linked to them.
+ *
+ * Each method is one write transaction. `link`, `unlink` and `merge` take the
+ * session token and `own`, a proof of an identity already on that session's
+ * account. A stolen session is then not enough to change who the account
+ * belongs to. A refusal changes nothing and leaves every proof unused, so the
+ * next step can use them. See `Proof` for what the caller must check.
+ *
+ * `now` is always this server's clock.
+ */
+export class Accounts {
+  readonly #db: Database;
+
+  readonly #sessions: Sessions;
+
+  constructor(db: Database, sessions: Sessions) {
+    this.#db = db;
+    this.#sessions = sessions;
+  }
+
+  /** Lists an account's identities. Discord IDs are private. */
+  identities(accountId: string): Identity[] {
+    return z
+      .array(Identity)
+      .parse(
+        this.#db
+          .query(
+            "SELECT kind, subject FROM identities WHERE account_id = ? ORDER BY kind",
+          )
+          .all(accountId),
+      );
+  }
+
+  findOrCreate(input: Identity, now: number): string {
+    const identity = Identity.parse(input);
+    return this.#db
+      .transaction(() => {
+        const existing = this.#owner(identity);
+        if (existing !== null) return existing;
+        const id = crypto.randomUUID();
+        this.#db.run("INSERT INTO accounts (id, created_at) VALUES (?, ?)", [
+          id,
+          now,
+        ]);
+        this.#insert(id, identity, now);
+        return id;
+      })
+      .immediate();
+  }
+
+  /**
+   * Links the identity `added` proves to the session's account. Every session
+   * on the account ends, because each would otherwise gain what it adds.
+   */
+  link(
+    token: string,
+    { own, added }: { own: Proof; added: Proof },
+    now: number,
+  ): LinkResult {
+    const proof = parsed(added);
+    const { identity } = proof;
+    return this.#confirmed(token, own, now, (session): LinkResult => {
+      const { accountId } = session;
+      if (!this.#sessions.acceptsProof(proof, now))
+        return { status: "proof-refused" };
+      const owner = this.#owner(identity);
+      if (owner === accountId) return { status: "already-linked" };
+      if (owner !== null) return { status: "identity-taken" };
+      if (this.identities(accountId).some(({ kind }) => kind === identity.kind))
+        return { status: "kind-taken" };
+      this.#sessions.spend(proof);
+      this.#insert(accountId, identity, now);
+      return { status: "linked", session: this.#renew(session, now) };
+    });
+  }
+
+  /**
+   * Removes an identity from the session's account and ends the sessions it
+   * started, which can include this one.
+   *
+   * `signInKinds` names the kinds people can sign in with right now. A linked
+   * identity whose sign-in is switched off would not let its owner back in, so
+   * it does not count as another way to sign in.
+   */
+  unlink(
+    token: string,
+    own: Proof,
+    {
+      kind,
+      signInKinds,
+    }: { kind: IdentityKind; signInKinds: ReadonlySet<IdentityKind> },
+    now: number,
+  ): UnlinkResult {
+    return this.#confirmed(token, own, now, ({ accountId }): UnlinkResult => {
+      const linked = this.identities(accountId);
+      const identity = linked.find((entry) => entry.kind === kind);
+      if (identity === undefined) return { status: "not-linked" };
+      if (
+        !linked.some(
+          (entry) => entry !== identity && signInKinds.has(entry.kind),
+        )
+      )
+        return { status: "last-sign-in" };
+      // The foreign key deletes this identity's sessions.
+      this.#db.run("DELETE FROM identities WHERE kind = ? AND subject = ?", [
+        identity.kind,
+        identity.subject,
+      ]);
+      this.#record({ action: "unlink", accountId }, identity, now);
+      return { status: "unlinked" };
+    });
+  }
+
+  /**
+   * Moves every identity from the account `other` proves to the session's
+   * account, and deletes the emptied one.
+   *
+   * - It refuses when both accounts hold the same kind. Choosing one would
+   *   silently unlink the other; the owner can unlink one first.
+   * - It ends every session on both accounts. They were started to reach less
+   *   than the merged account holds.
+   */
+  merge(
+    token: string,
+    { own, other }: { own: Proof; other: Proof },
+    now: number,
+  ): MergeResult {
+    const proof = parsed(other);
+    return this.#confirmed(token, own, now, (session): MergeResult => {
+      const { accountId } = session;
+      if (!this.#sessions.acceptsProof(proof, now))
+        return { status: "proof-refused" };
+      const absorbedId = this.#owner(proof.identity);
+      if (absorbedId === null) return { status: "unknown-identity" };
+      if (absorbedId === accountId) return { status: "same-account" };
+      const held = new Set(this.identities(accountId).map(({ kind }) => kind));
+      const moving = this.identities(absorbedId);
+      const kinds = moving
+        .map(({ kind }) => kind)
+        .filter((kind) => held.has(kind));
+      if (kinds.length > 0) return { status: "kind-conflict", kinds };
+
+      this.#sessions.spend(proof);
+      this.#sessions.endAll(absorbedId);
+      this.#db.run(
+        "UPDATE identities SET account_id = ? WHERE account_id = ?",
+        [accountId, absorbedId],
+      );
+      this.#db.run("DELETE FROM accounts WHERE id = ?", [absorbedId]);
+      for (const moved of moving)
+        this.#record(
+          { action: "merge", accountId, fromAccountId: absorbedId },
+          moved,
+          now,
+        );
+      return { status: "merged", session: this.#renew(session, now) };
+    });
+  }
+
+  /**
+   * Ends every session this identity started, and refuses its proofs issued up
+   * to `issuedThrough`, so one handed out before a ban cannot start another.
+   * Returns how many sessions ended.
+   *
+   * `issuedThrough` must come from the clock of whoever issues the proofs, such
+   * as the time the forum recorded for the ban. `now` is this server's clock.
+   * The two can differ, and using `now` for both would let a proof from a fast
+   * issuer through.
+   */
+  endSessionsFrom(
+    input: Identity,
+    { issuedThrough, now }: { issuedThrough: number; now: number },
+  ): number {
+    const identity = Identity.parse(input);
+    return this.#db
+      .transaction(() => {
+        prune(this.#db, now);
+        this.#sessions.cutOff(identity, issuedThrough);
+        return this.#sessions.endFrom(identity);
+      })
+      .immediate();
+  }
+
+  /**
+   * Erases an unlinked identity's ID from the record now, instead of after
+   * 90 days. The events stay.
+   */
+  eraseUnlinked(input: Identity): "erased" | "still-linked" {
+    const identity = Identity.parse(input);
+    return this.#db
+      .transaction(() => {
+        if (this.#owner(identity) !== null) return "still-linked";
+        this.#db.run(
+          "UPDATE identity_events SET subject = NULL WHERE kind = ? AND subject = ?",
+          [identity.kind, identity.subject],
+        );
+        return "erased";
+      })
+      .immediate();
+  }
+
+  /**
+   * Runs `act` in one transaction, once the session is live and `own` proves an
+   * identity on its account. Uses `own` up only if `act` succeeds.
+   */
+  #confirmed<Result extends { status: string }>(
+    token: string,
+    own: Proof,
+    now: number,
+    act: (session: Session) => Result,
+  ): Result | Unconfirmed {
+    const proof = parsed(own);
+    return this.#db
+      .transaction((): Result | Unconfirmed => {
+        prune(this.#db, now);
+        const session = this.#sessions.live(token, now);
+        if (session === null) return { status: "signed-out" };
+        if (
+          this.#owner(proof.identity) !== session.accountId ||
+          !this.#sessions.acceptsProof(proof, now)
+        )
+          return { status: "confirmation-refused" };
+        const result = act(session);
+        if (CHANGED.has(result.status)) this.#sessions.spend(proof);
+        return result;
+      })
+      .immediate();
+  }
+
+  /**
+   * Replaces the account's sessions after it gained an identity, and refuses
+   * proofs issued before that. Each would otherwise open the larger account.
+   *
+   * The cutoff uses this server's clock, because nobody told us the issuer's.
+   * A proof from an issuer whose clock is ahead can outlive it by that much.
+   */
+  #renew(session: Session, now: number): FreshSession {
+    for (const identity of this.identities(session.accountId))
+      this.#sessions.cutOff(identity, now);
+    return this.#sessions.replaceAll(session);
+  }
+
+  #owner(identity: Identity): string | null {
+    const row = this.#db
+      .query("SELECT account_id FROM identities WHERE kind = ? AND subject = ?")
+      .get(identity.kind, identity.subject);
+    return row === null ? null : Owner.parse(row).account_id;
+  }
+
+  #insert(accountId: string, identity: Identity, now: number): void {
+    this.#db.run(
+      "INSERT INTO identities (kind, subject, account_id, linked_at) VALUES (?, ?, ?, ?)",
+      [identity.kind, identity.subject, accountId, now],
+    );
+    this.#record({ action: "link", accountId }, identity, now);
+  }
+
+  #record(
+    event: {
+      action: "link" | "unlink" | "merge";
+      accountId: string;
+      fromAccountId?: string;
+    },
+    identity: Identity,
+    now: number,
+  ): void {
+    this.#db.run(
+      "INSERT INTO identity_events (at, action, account_id, from_account_id, kind, subject) VALUES (?, ?, ?, ?, ?, ?)",
+      [
+        now,
+        event.action,
+        event.accountId,
+        event.fromAccountId ?? null,
+        identity.kind,
+        identity.subject,
+      ],
+    );
+  }
+}

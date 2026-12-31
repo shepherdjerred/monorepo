@@ -89,7 +89,15 @@ export function publicApp(options: PublicOptions) {
     if (
       claims === null ||
       !queue.store.consume(
-        { ...claims, playerId: claims.playerId.toLowerCase() },
+        {
+          nonce: claims.nonce,
+          issuedAt: claims.issuedAt,
+          expiresAt: claims.expiresAt,
+          identity: {
+            kind: "minecraft",
+            subject: claims.playerId.toLowerCase(),
+          },
+        },
         session,
         currentTime,
       )
@@ -98,7 +106,7 @@ export function publicApp(options: PublicOptions) {
     }
     setCookie(c, SESSION_COOKIE, session, {
       ...SESSION_OPTIONS,
-      maxAge: SESSION_TTL_SECONDS,
+      maxAge: SESSION_TTL_SECONDS.minecraft,
     });
     return c.redirect("/settings", 303);
   });
