@@ -5365,6 +5365,10 @@ Destroy. Citizens NPCs are excluded from every session, combat, and snapshot sur
   saves counts by hour every 10 seconds and on shutdown; an abrupt stop can lose the last 10
   seconds. Every 5 minutes it queues them for storm-stats, if the capability endpoint accepts
   `gameCounters`. Otherwise they stay in `stats_counter_pending` and go out later.
+- Stargate trips on public networks are counted as `from>to`. Trips on private and town networks
+  are all counted as `private`, so no one's gate movements are kept. A gate is `g` plus a short hash of its ID
+  (`mechanics.app.StargateCounterKeys`), and a World Gate trip is `from>world:<world>`. A pair is
+  declared when first travelled. Pairs past the first 512 are counted as `other`.
 
 ### Game health metrics
 

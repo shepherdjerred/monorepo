@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.mechanics.adapter.paper;
 
+import com.shepherdjerred.thestorm.core.counters.GameCounters;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.result.Result;
 import com.shepherdjerred.thestorm.core.world.ChunkTickets;
@@ -7,10 +8,12 @@ import com.shepherdjerred.thestorm.essentials.app.TeleportGuards;
 import com.shepherdjerred.thestorm.essentials.app.TeleportTravel;
 import com.shepherdjerred.thestorm.mechanics.app.StargateAccess;
 import com.shepherdjerred.thestorm.mechanics.app.StargateBook;
+import com.shepherdjerred.thestorm.mechanics.app.StargateCounterKeys;
 import com.shepherdjerred.thestorm.mechanics.app.StargateMilestones;
 import com.shepherdjerred.thestorm.mechanics.domain.MechanicsCopy;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Direction;
 import com.shepherdjerred.thestorm.mechanics.domain.grid.Pos;
+import com.shepherdjerred.thestorm.mechanics.domain.stargate.NetworkAccess;
 import com.shepherdjerred.thestorm.mechanics.domain.stargate.Stargate;
 import java.util.LinkedHashSet;
 import java.util.Optional;
@@ -36,6 +39,7 @@ final class StargateTravel {
   private final ChunkTickets tickets;
   private final Predicate<Stargate> open;
   private final PendingGateTrips<Trip> trips = new PendingGateTrips<>();
+  private final GateTrips counted;
 
   StargateTravel(
       ModuleContext context, StargateBook book, StargateAccess access, Predicate<Stargate> open) {
@@ -45,6 +49,7 @@ final class StargateTravel {
     this.open = open;
     this.travel = context.services().require(TeleportTravel.class);
     this.tickets = context.services().require(ChunkTickets.class);
+    this.counted = new GateTrips(context.services().require(GameCounters.class));
     context.services().require(TeleportGuards.class).add(this::refusal);
   }
 
@@ -107,7 +112,10 @@ final class StargateTravel {
                     new TeleportTravel.Landing(
                         location,
                         release,
-                        () -> context.services().require(StargateMilestones.class).travelled(id),
+                        () -> {
+                          counted.arrived(tripKey(source, target), world);
+                          context.services().require(StargateMilestones.class).travelled(id);
+                        },
                         StargateMount.transport(
                             mount,
                             context
@@ -126,6 +134,16 @@ final class StargateTravel {
               if (failure != null) trips.finish(id, trip);
             },
             context.scheduler().mainThread());
+  }
+
+  /** Only a network known to be public records which gates were travelled between. */
+  private String tripKey(Stargate source, Stargate target) {
+    var open =
+        book.committed()
+            .flatMap(registry -> registry.network(target.networkId()))
+            .filter(network -> network.access() instanceof NetworkAccess.Public)
+            .isPresent();
+    return open ? StargateCounterKeys.trip(source.id(), target.id()) : StargateCounterKeys.PRIVATE;
   }
 
   private java.util.List<Chunk> hold(World world, Set<Chunk> chunks) {
