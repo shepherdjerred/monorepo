@@ -19,7 +19,8 @@
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/resources/copy/skills.yml",
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/domain/{Skill,SkillTier,PerkKind,AbilityRules,*Perks}.java",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/spells.yml",
-        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/collections.yml"
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/collections.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml"
       ]
     },
     "test:ci": {
@@ -37,7 +38,8 @@
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/resources/copy/skills.yml",
         "$TURBO_ROOT$/packages/the-storm/plugin/modules/skills/src/main/java/com/shepherdjerred/thestorm/skills/domain/{Skill,SkillTier,PerkKind,AbilityRules,*Perks}.java",
         "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/spells.yml",
-        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/collections.yml"
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/collections.yml",
+        "$TURBO_ROOT$/packages/the-storm/server/owned/plugins/TheStorm/seasonal.yml"
       ]
     }
   }
