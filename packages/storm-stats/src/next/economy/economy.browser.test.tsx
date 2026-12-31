@@ -93,7 +93,7 @@ test("shops show prices and stock, and no buyer", async () => {
   await expect
     .element(region("Busiest shops, last 30 days"))
     .toMatchTextContent(/Bread.*Sampleton.*9 trades.*90 crystals/u);
-  const listed = region("Player shops");
+  const listed = region("Shops open now");
   await expect
     .element(listed)
     .toMatchTextContent(/Buy 16 for 12Sell 16 for 4none in stock/u);

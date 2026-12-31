@@ -92,7 +92,7 @@ function Content({ data }: { readonly data: EconomyShopsResponse }): ReactNode {
           ))}
         </ol>
       </DataPanel>
-      <DataPanel title="Player shops" hasData={listings.length > 0}>
+      <DataPanel title="Shops open now" hasData={listings.length > 0}>
         <ul className="economyShops">
           {(all ? listings : listings.slice(0, FIRST_LISTINGS)).map(
             (listing) => (
