@@ -22,6 +22,7 @@ import { MAX_INGEST_BODY_BYTES, verifyBearerToken } from "./config.ts";
 import { logStormStatsRequestError } from "./error-reporting.ts";
 import { readBoundedBodyText } from "./http-body.ts";
 import { refuseBatch } from "./invalid-events.ts";
+import { registerMapPictureIngest } from "./map-pictures/routes.ts";
 import type { SkinTextureService } from "./skin-textures.ts";
 import type { LiveMapPresenceCache } from "./livemap-presence.ts";
 import {
@@ -353,6 +354,7 @@ export function createIngestApp(deps: IngestAppDependencies): Hono {
     now: nowFn,
   });
 
+  registerMapPictureIngest(app, deps.store.mapPictures, deps.ingestToken);
   registerIngestCapabilities(app, deps.ingestToken);
 
   app.post("/api/v1/ingest", async (c) => {

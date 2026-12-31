@@ -1,3 +1,4 @@
+import { registerMapPictureReads } from "@shepherdjerred/storm-stats/server/map-pictures/routes.ts";
 import type { Hono } from "hono";
 import { MinigamesQuerySchema } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import { IsoTimestampSchema } from "@shepherdjerred/storm-stats/shared/contract.ts";
@@ -9,6 +10,7 @@ export function registerDomainReads(
   store: StormStatsStore,
   nowFn: () => Date,
 ) {
+  registerMapPictureReads(app, store.mapPictures);
   app.get("/api/v1/minigames", (c) => {
     const parsed = MinigamesQuerySchema.safeParse(c.req.query());
     if (!parsed.success)
