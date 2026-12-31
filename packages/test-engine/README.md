@@ -165,6 +165,42 @@ see uploads that never reach it.
 It fails and lists the days if any still differ. To count those days again, start
 it with `{"recountDifferingDays": true}`. Uploads wait while a day is recounted.
 
+## Retention
+
+`POST /api/maintenance/retention` prunes old `test_runs` rows (and cascades to
+child `test_executions`, `coverage_runs`, `workspace_coverages`, and
+`run_workspace_stats`) in bounded batches. Shared `test_cases` definitions and
+compact `test_day_stats` daily aggregates are preserved.
+
+The endpoint requires the same `Authorization: Bearer <TEST_ENGINE_INGEST_TOKEN>`
+header as `/api/ingest/*` and defaults to a read-only dry-run:
+
+| Parameter        | Default | Bounds    | Notes                                                      |
+| ---------------- | ------- | --------- | ---------------------------------------------------------- |
+| `retentionDays`  | `30`    | `1..3650` | Deletes runs with `started_at < now - retentionDays` (UTC) |
+| `batchLimit`     | `500`   | `1..5000` | Maximum runs deleted per call (`hasMore` signals more)     |
+| `dryRun`         | `true`  | boolean   | `true` runs read-only SELECTs without row locks            |
+| `excludedRunIds` | `[]`    | max `500` | Run IDs explicitly protected from deletion                 |
+
+When `dryRun` is `false`, PostgreSQL executes inside a transaction using
+`SELECT ... FOR UPDATE SKIP LOCKED` on candidate `test_runs` rows and
+re-verifies the cutoff and exclusion predicates on `DELETE ... RETURNING "id"`
+so concurrent ingests and maintenance runs never race.
+
+```bash
+# Preview (dry-run default: 30 days, batchLimit 500):
+curl -sS -X POST https://tests.tailnet-1a49.ts.net/api/maintenance/retention \
+  -H "Authorization: Bearer $TEST_ENGINE_INGEST_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+
+# Execute one bounded batch:
+curl -sS -X POST https://tests.tailnet-1a49.ts.net/api/maintenance/retention \
+  -H "Authorization: Bearer $TEST_ENGINE_INGEST_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"dryRun": false, "retentionDays": 30, "batchLimit": 500}'
+```
+
 ## Bootstrap environment variables
 
 | Variable                   | Purpose                                                                                                     |
