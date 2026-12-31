@@ -288,7 +288,8 @@ Each page owns these files, so pages can be built at the same time:
 
 A page uses the parts in `src/next/ui` and
 `@shepherdjerred/storm-theme/react`. Load data with `useApiQuery` and show it in
-a `QueryRegion`, which handles loading, errors and stale data. A section is a
+a `QueryRegion`, which handles loading, errors and stale data. A `DataPanel`
+hides itself without data and can say when counting began. A section is a
 fragment (`/adventure#shards`), listed in the page's `sections.ts`; keep the ids
 that redirects use. Replace each `NotBuiltYet` with real data, never with sample
 numbers.

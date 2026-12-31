@@ -157,3 +157,16 @@
     border-block-end-color: var(--storm-accent);
   }
 }
+
+/* A player or an item: its picture and its name on one line. */
+.statsEntity {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* The generated head is as big as a real one. */
+.statsEntity .mc-avatar {
+  inline-size: 24px;
+  block-size: 24px;
+}

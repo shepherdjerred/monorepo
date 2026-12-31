@@ -1,4 +1,9 @@
-import { createMemoryHistory } from "@tanstack/react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  RouterContextProvider,
+  createMemoryHistory,
+} from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { afterEach, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import "@shepherdjerred/storm-theme/styles.css";
@@ -60,6 +65,8 @@ export async function openSite(
   options: {
     readonly mode?: "light" | "dark";
     readonly answers?: SiteAnswers;
+    /** Shown instead of the site's page and frame, to test one part. */
+    readonly part?: ReactNode;
   } = {},
 ) {
   const { mode = "light", answers = {} } = options;
@@ -98,9 +105,18 @@ export async function openSite(
     createMemoryHistory({ initialEntries: [address] }),
   );
   connectStaticChrome(router);
-  await render(<StatsSite router={router} />, {
-    container: requireElement("#root"),
-  });
+  await render(
+    options.part === undefined ? (
+      <StatsSite router={router} />
+    ) : (
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterContextProvider router={router}>
+          {options.part}
+        </RouterContextProvider>
+      </QueryClientProvider>
+    ),
+    { container: requireElement("#root") },
+  );
   return router;
 }
 

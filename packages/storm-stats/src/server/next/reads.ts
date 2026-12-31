@@ -3,6 +3,7 @@ import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts"
 import { matchPath } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import type { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
 import { adventureReads } from "./adventure.ts";
+import { coverageReads } from "./coverage.ts";
 import { economyReads } from "./economy.ts";
 import { eventsReads } from "./events.ts";
 import { gamesReads } from "./games.ts";
@@ -17,6 +18,7 @@ import { worldsReads } from "./worlds.ts";
 import type { NextRead } from "./read.ts";
 
 const NEXT_READS: readonly NextRead[] = [
+  ...coverageReads,
   ...overviewReads,
   ...eventsReads,
   ...perksReads,

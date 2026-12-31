@@ -1,0 +1,134 @@
+import { useState } from "react";
+import { expect, test } from "vitest";
+import { page } from "vitest/browser";
+import { Loaded } from "@shepherdjerred/loaded";
+import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
+import { Panel } from "@shepherdjerred/storm-theme/react";
+import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
+import { DataPanel } from "./data-panel.tsx";
+import { ItemLink, PlayerLink, TownLink } from "./entity-links.tsx";
+import { Picture } from "./picture.tsx";
+import { QueryRegion } from "./query-region.tsx";
+import { EmptyState } from "./states.tsx";
+
+const ID = "57040000-0000-4000-8000-000000000002";
+const link = (name: string) => page.getByRole("link", { name, exact: true });
+
+const COVERAGE = {
+  "/api/v1/coverage": {
+    body: { countedSince: { trades: "2026-11-03T20:00:00Z" } },
+  },
+};
+
+test("a data panel says when counting began and hides without data", async () => {
+  await openSite("/", {
+    answers: COVERAGE,
+    part: (
+      <>
+        <DataPanel title="Trades" hasData countedSince="trades">
+          Sample
+        </DataPanel>
+        <DataPanel title="Votes" hasData countedSince="votes">
+          Sample
+        </DataPanel>
+        <DataPanel title="Hidden" hasData={false} countedSince="trades">
+          Sample
+        </DataPanel>
+      </>
+    ),
+  });
+  await expect
+    .element(page.getByRole("region", { name: "Trades" }))
+    .toHaveTextContent("TradesCounted since Nov 3, 2026Sample");
+  await expect
+    .element(page.getByRole("region", { name: "Votes" }))
+    .toHaveTextContent("VotesSample");
+  expect(page.getByText("Hidden").query()).toBeNull();
+  await expectAccessible();
+});
+
+test("links name and open a player, a town and an item", async () => {
+  const router = await openSite("/", {
+    part: (
+      <Panel title="Links">
+        <PlayerLink uuid={ID} name="Sample" />
+        <PlayerLink uuid={ID} name={null} />
+        <TownLink name="Example Town" />
+        <ItemLink id="oak_log" />
+        <ItemLink id="tnt" name="TNT" picture="brand/favicon-48.png" />
+        <Picture file="brand/favicon-48.png" size={32} slot />
+      </Panel>
+    ),
+  });
+  await expect.element(link("Sample")).toHaveAttribute("href", `/player/${ID}`);
+  // A player without a known name never shows their id.
+  await expect.element(link("Unknown player")).toBeVisible();
+  await expect
+    .element(link("Example Town"))
+    .toHaveAttribute("href", "/towns/Example%20Town");
+  await expect
+    .element(link("Oak log"))
+    .toHaveAttribute("href", "/items/oak_log");
+  await expectAccessible();
+  // Pictures load, and add nothing to a link's name.
+  for (const picture of document.querySelectorAll<HTMLImageElement>("main img"))
+    await expect.poll(() => picture.naturalWidth).toBe(48);
+  await link("TNT").click();
+  await expect.poll(() => router.state.location.href).toBe("/items/tnt");
+});
+
+function Region({ start }: { readonly start: Loaded<string> }) {
+  const [state, setState] = useState(start);
+  return (
+    <Panel title="Towns">
+      <QueryRegion
+        label="Loading towns"
+        query={{
+          state,
+          refetch: () => {
+            setState(Loaded.done("Fresh towns"));
+          },
+        }}
+      >
+        {(text) => (text === "" ? <EmptyState>No towns.</EmptyState> : text)}
+      </QueryRegion>
+    </Panel>
+  );
+}
+
+test.each([
+  ["loading", Loaded.loading(), "Loading towns…"],
+  ["empty", Loaded.done(""), "No towns."],
+  ["shown", Loaded.done("Sample towns"), "Sample towns"],
+])("a region that is %s", async (_name, start, text) => {
+  await openSite("/", { part: <Region start={start} /> });
+  await expect.element(page.getByText(text)).toBeVisible();
+  await expectAccessible();
+});
+
+test("a region that failed can be tried again", async () => {
+  await openSite("/", {
+    part: <Region start={Loaded.failed(new Error("Sample failure"))} />,
+  });
+  await expect.element(page.getByRole("alert")).toBeVisible();
+  await expectAccessible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(page.getByText("Fresh towns")).toBeVisible();
+});
+
+test("a region keeps old data after a failed refresh, and says so", async () => {
+  await openSite("/", {
+    part: (
+      <Region
+        start={Loaded.degraded("Older towns", [
+          { path: [], error: new Error("Sample failure") },
+        ])}
+      />
+    ),
+  });
+  await expect.element(page.getByText("Older towns")).toBeVisible();
+  await expect
+    .element(page.getByText("These numbers may be out of date."))
+    .toBeVisible();
+  await expectAccessible();
+});

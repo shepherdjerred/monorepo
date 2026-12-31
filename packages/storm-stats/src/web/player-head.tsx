@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import "./player-head.css";
 
 const AVATAR_PALETTES: readonly (readonly [string, string, string])[] = [
   ["#0d5c50", "#2dd4bf", "#d9fbee"],

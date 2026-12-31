@@ -858,11 +858,11 @@
     "packages/storm-stats": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 46966,
-        "modules": 293,
-        "transitivePairs": 5874,
-        "edgesPerModule": 4.15,
-        "exports": 1258,
+        "sourceLines": 47152,
+        "modules": 298,
+        "transitivePairs": 5903,
+        "edgesPerModule": 4.12,
+        "exports": 1269,
         "entryPoints": 1,
         "versionedIds": 2,
         "workspaceDeps": 8
