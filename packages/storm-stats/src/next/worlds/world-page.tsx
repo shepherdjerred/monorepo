@@ -1,5 +1,6 @@
 import { MIN_PEOPLE_FOR_PLACES } from "@shepherdjerred/storm-stats/shared/next/shown-places.ts";
 import { useParams } from "@tanstack/react-router";
+import { z } from "zod";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { WORLD_FACTS } from "@shepherdjerred/storm-stats/shared/next/worlds-content.ts";
@@ -43,8 +44,13 @@ function WorldFigures({ id }: { readonly id: WorldId }) {
   );
 }
 
+const ParamsSchema = z.object({ id: z.string().optional() });
+
 export function WorldPage() {
-  const { id: address } = useParams({ strict: false });
+  const { id: address } = useParams({
+    strict: false,
+    select: (params) => ParamsSchema.parse(params),
+  });
   const id = WORLD_IDS.find((world) => world === address);
   // The frame shows "not found" for any other address before this renders.
   if (id === undefined) return null;
