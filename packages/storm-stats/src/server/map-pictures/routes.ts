@@ -35,11 +35,11 @@ export function registerMapPictureReads(
   });
 }
 
-function parseJson(text: string): unknown {
+function parsePicture(text: string) {
   try {
-    return JSON.parse(text);
+    return PutMapPictureSchema.safeParse(JSON.parse(text));
   } catch {
-    return undefined;
+    return PutMapPictureSchema.safeParse(undefined);
   }
 }
 
@@ -81,7 +81,7 @@ export function registerMapPictureIngest(
     const body = await readBoundedBodyText(c.req.raw, MAX_BODY_BYTES);
     if (body.kind === "too_large")
       return c.json({ error: "Payload exceeds maximum size limit" }, 413);
-    const parsed = PutMapPictureSchema.safeParse(parseJson(body.text));
+    const parsed = parsePicture(body.text);
     if (!parsed.success || parsed.data.id !== c.req.param("id"))
       return c.json({ error: "Invalid map picture" }, 400);
     const { webp: encoded, ...picture } = parsed.data;
