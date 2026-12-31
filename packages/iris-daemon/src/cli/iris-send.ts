@@ -49,7 +49,6 @@ async function runImessage(argv: readonly string[]): Promise<void> {
   await invokeBrokerCli((ctx) => ({
     action: "send_imessage",
     sessionId: ctx.sessionId,
-    ...(ctx.toolCallId === undefined ? {} : { toolCallId: ctx.toolCallId }),
     idempotencyKey: ctx.idempotencyKey,
     to,
     body,
@@ -114,7 +113,6 @@ async function runEmail(argv: readonly string[]): Promise<void> {
   await invokeBrokerCli((ctx) => ({
     action: "send_email",
     sessionId: ctx.sessionId,
-    ...(ctx.toolCallId === undefined ? {} : { toolCallId: ctx.toolCallId }),
     idempotencyKey: ctx.idempotencyKey,
     to,
     cc,

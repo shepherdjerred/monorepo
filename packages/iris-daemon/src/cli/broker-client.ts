@@ -1,3 +1,4 @@
+import { EXEC_TOKEN_HEADER } from "#src/node/sandbox/exec-tokens.ts";
 import {
   BrokerResponseSchema,
   type BrokerRequest,
@@ -16,7 +17,10 @@ export async function sendBrokerRequest(
   const res = await fetch("http://localhost/broker", {
     unix: socketPath,
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      [EXEC_TOKEN_HEADER]: Bun.env["IRIS_EXEC_TOKEN"] ?? "",
+    },
     body: JSON.stringify(requestBody),
   });
 
@@ -26,13 +30,11 @@ export async function sendBrokerRequest(
 export async function invokeBrokerCli(
   buildRequest: (ctx: {
     readonly sessionId: string;
-    readonly toolCallId: string | undefined;
     readonly idempotencyKey: string;
   }) => BrokerRequest,
 ): Promise<void> {
   const requestBody = buildRequest({
     sessionId: Bun.env["IRIS_SESSION_ID"] ?? "home",
-    toolCallId: Bun.env["IRIS_TOOL_CALL_ID"],
     idempotencyKey: crypto.randomUUID(),
   });
 

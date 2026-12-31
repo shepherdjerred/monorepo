@@ -91,7 +91,7 @@ describe("mc host environment", () => {
           request("mc", ["files", "get", "logs/latest.log", ...out]),
           workspace,
         ),
-      ).toContain("must stay inside Iris workspace");
+      ).toContain("must stay inside the Iris workspace");
     }
     expect(
       await validateHostCliRequest(

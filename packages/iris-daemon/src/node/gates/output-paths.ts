@@ -60,20 +60,22 @@ function extractOutputPaths(args: readonly string[]): string[] {
 }
 
 /**
- * The first output path of a host CLI that leaves the workspace and /tmp, or
+ * The first output path of a host CLI that leaves the allowed folders, or
  * null. Host CLIs run outside Seatbelt, so nothing else confines their writes.
  */
 export async function findOutputOutsideRoots(
   args: readonly string[],
   workspaceDir: string,
+  extraRoots: readonly string[],
 ): Promise<string | null> {
   const outPaths = extractOutputPaths(args);
   if (outPaths.length === 0) return null;
-  const allowedRoots = [
-    await resolveSafeTargetPath(workspaceDir, "/"),
-    await resolveSafeTargetPath("/tmp", "/"),
-    await resolveSafeTargetPath("/private/tmp", "/"),
-  ].filter((root) => root !== null);
+  const resolvedRoots = await Promise.all(
+    [workspaceDir, ...extraRoots].map((root) =>
+      resolveSafeTargetPath(root, "/"),
+    ),
+  );
+  const allowedRoots = resolvedRoots.filter((root) => root !== null);
   for (const outPath of outPaths) {
     const resolved = await resolveSafeTargetPath(outPath, workspaceDir);
     if (

@@ -58,7 +58,6 @@ if (parsedArgs === null) {
 await invokeBrokerCli((ctx) => ({
   action: "credential_exec",
   sessionId: ctx.sessionId,
-  ...(ctx.toolCallId === undefined ? {} : { toolCallId: ctx.toolCallId }),
   idempotencyKey: ctx.idempotencyKey,
   itemRef: parsedArgs.itemRef,
   envVar: parsedArgs.envVar,

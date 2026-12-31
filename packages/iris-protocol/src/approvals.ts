@@ -100,6 +100,7 @@ export const HostCliToolSchema = z.enum([
   "storm-forum",
   "facet",
   "monarch",
+  "finance",
   "media",
   "feeds",
   "msgs",

@@ -14,6 +14,80 @@ const ProbeSchema = z.object({
   ua: z.string(),
 });
 
+async function listen(handler: http.RequestListener) {
+  const server = http.createServer(handler);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port =
+    typeof address === "object" && address !== null ? address.port : 0;
+  return { server, port };
+}
+
+describe("blocked hosts in real Chromium", () => {
+  it("fails redirects and page requests to a blocked site, and nothing else", async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), "browser-block-"));
+    let privateHits = 0;
+    const own = await listen((_req, res) => {
+      privateHits += 1;
+      res.setHeader("access-control-allow-origin", "*");
+      res.end("private");
+    });
+    const site = await listen((req, res) => {
+      if (req.url === "/away") {
+        res.writeHead(302, {
+          location: `http://127.0.0.1:${String(own.port)}/`,
+        });
+      }
+      res.end("<title>open</title>");
+    });
+    const manager = new BrowserManager({
+      profilesDir: path.join(tmpDir, "profiles"),
+      extensionsDir: path.join(tmpDir, "extensions"),
+      browsersDir: path.join(tmpDir, "browsers"),
+      recordingsDir: path.join(tmpDir, "recordings"),
+      reportsDir: path.join(tmpDir, "reports"),
+      navigationPolicy: {
+        allowedDomains: ["*"],
+        allowFileScheme: false,
+        blockedLoopbackPorts: [own.port],
+      },
+    });
+    await manager.init();
+    try {
+      const base = `http://127.0.0.1:${String(site.port)}`;
+      const session = await manager.createSession("local", {
+        engine: "chromium",
+        extensions: false,
+        headed: false,
+        humanize: false,
+        recordVideo: false,
+      });
+      const tab = await manager.openTab("local", {
+        sessionId: session.id,
+        url: `${base}/`,
+        waitUntil: "domcontentloaded",
+        timeoutMs: 15_000,
+      });
+      const outcome = await manager.evaluate("local", {
+        tabId: tab.id,
+        expression: `Promise.all(["${base}/", "http://127.0.0.1:${String(own.port)}/", "http://localhost:${String(own.port)}/", "${base}/away"].map((url) => fetch(url).then(() => "ok", () => "blocked")))`,
+        timeoutMs: 10_000,
+      });
+      expect(JSON.stringify(outcome.result)).toContain(
+        '["ok","blocked","blocked","blocked"]',
+      );
+      expect(privateHits).toBe(0);
+    } finally {
+      await manager.shutdown();
+      own.server.close();
+      site.server.close();
+      await rm(tmpDir, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
 describe("BrowserManager real Chromium integration", () => {
   let tmpDir: string;
   let server: http.Server;

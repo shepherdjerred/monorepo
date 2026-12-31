@@ -85,6 +85,16 @@ const ALLOWED_BROWSER_SUBCOMMANDS = new Set([
   "-h",
 ]);
 
+const FINANCE_READ_SUBCOMMANDS = new Set([
+  "summary",
+  "accounts",
+  "transactions",
+  "cashflow",
+  "help",
+  "--help",
+  "-h",
+]);
+
 export function redactSecret(text: string, secret: string): string {
   if (secret === "") return text;
   return text.replaceAll(secret, "[REDACTED]");
@@ -93,6 +103,7 @@ export function redactSecret(text: string, secret: string): string {
 export async function validateHostCliRequest(
   req: Extract<BrokerRequest, { action: "host_cli" }>,
   workspaceDir: string,
+  extraRoots: readonly string[] = [],
 ): Promise<string | null> {
   if (req.tool === "msgs" && req.args.includes("send")) {
     return "Blocked: sending iMessages requires operator approval via `iris-send`.";
@@ -103,9 +114,19 @@ export async function validateHostCliRequest(
       return `Blocked: browser subcommand "${sub || "(empty)"}" is not permitted from sandboxed Iris.`;
     }
   }
-  const outside = await findOutputOutsideRoots(req.args, workspaceDir);
+  if (
+    req.tool === "finance" &&
+    !FINANCE_READ_SUBCOMMANDS.has(req.args[0]?.toLowerCase() ?? "")
+  ) {
+    return "Blocked: Iris can only read Finance (summary, accounts, transactions, cashflow).";
+  }
+  const outside = await findOutputOutsideRoots(
+    req.args,
+    workspaceDir,
+    extraRoots,
+  );
   if (outside !== null) {
-    return `Blocked: output path "${outside}" must stay inside Iris workspace or /tmp.`;
+    return `Blocked: output path "${outside}" must stay inside the Iris workspace, this chat, or $TMPDIR.`;
   }
   return null;
 }
@@ -129,6 +150,7 @@ const TOOLKIT_SECRET_KEYS: ReadonlyMap<string, readonly string[]> = new Map<
 >([
   ["browser", []],
   ["tracker", []],
+  ["finance", []],
   ["mc", MC_SECRET_KEYS],
   ["discord", ["DISCORD_STORM_BOT_TOKEN"]],
   ["ha", ["HA_URL", "HA_TOKEN"]],
@@ -240,9 +262,15 @@ export async function defaultHostCliExecutor(
     readonly irisHome?: string;
     readonly secretsDir?: string;
     readonly fetchFn?: FeedsFetchFn;
+    /** Folders besides the workspace that the tool may write to. */
+    readonly outputRoots?: readonly string[];
   } = {},
 ): Promise<BrokerResponse> {
-  const blockedReason = await validateHostCliRequest(req, workspaceDir);
+  const blockedReason = await validateHostCliRequest(
+    req,
+    workspaceDir,
+    options.outputRoots ?? [],
+  );
   if (blockedReason !== null) {
     return {
       ok: false,

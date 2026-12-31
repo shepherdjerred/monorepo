@@ -3,6 +3,7 @@ import { startBackupServer } from "#src/backup/backup-server.ts";
 import { PhotonBridge } from "#src/channels/photon/photon-bridge.ts";
 import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
+import { guardSandbox } from "#src/node/sandbox/escape-check.ts";
 import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { createIrisApp } from "#src/server/app.ts";
 import { startKvmProxyServer } from "#src/server/kvm-proxy.ts";
@@ -23,6 +24,7 @@ async function main(): Promise<void> {
   const broker = new ApprovalBroker({
     config,
     store,
+    execTokens: target.execTokens,
     getActiveMessageId: (sessionId) =>
       runner.getActiveRunInfo(sessionId)?.messageId,
     executeDelegate: async (req) => {
@@ -45,6 +47,7 @@ async function main(): Promise<void> {
     },
   });
   await broker.start();
+  const sandboxGuard = guardSandbox({ config, store, target });
 
   const photonBridge = new PhotonBridge({ config, store, runner, broker });
   photonBridge.start();
@@ -55,6 +58,7 @@ async function main(): Promise<void> {
     runner,
     broker,
     getPhotonStatus: () => photonBridge.getStatus(),
+    getSandboxState: () => target.sandboxState,
   });
 
   const server = Bun.serve({
@@ -88,6 +92,8 @@ async function main(): Promise<void> {
   process.on("SIGTERM", () => {
     void shutdown();
   });
+
+  await sandboxGuard;
 }
 
 await main();

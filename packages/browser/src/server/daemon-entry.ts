@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import {
   flushCliErrors,
@@ -77,6 +78,24 @@ async function pushHeartbeatIfConfigured(
   }
 }
 
+/** This machine's names and addresses, except loopback. */
+export function ownHosts(
+  hostname: string = os.hostname(),
+  interfaces: ReturnType<typeof os.networkInterfaces> = os.networkInterfaces(),
+): readonly string[] {
+  const name = (hostname.split(".")[0] ?? "").toLowerCase();
+  const addresses = Object.values(interfaces)
+    .flatMap((entries) => entries ?? [])
+    .filter((entry) => !entry.internal)
+    .map((entry) => entry.address.split("%")[0] ?? "");
+  return [
+    name,
+    `${name}.local`,
+    `${name}.*.ts.net`,
+    ...new Set(addresses),
+  ].filter((host) => host !== "");
+}
+
 export async function runLocalDaemon(): Promise<void> {
   const paths = resolveBrowserPaths();
   await mkdir(paths.logsDir, { recursive: true, mode: 0o700 });
@@ -102,7 +121,10 @@ export async function runLocalDaemon(): Promise<void> {
       ? DEFAULT_NAVIGATION_POLICY
       : {
           ...DEFAULT_NAVIGATION_POLICY,
-          blockedLoopbackPorts: [8443, 8444, 8445],
+          // Iris approves its own actions on these sites, so the browser it
+          // drives must not reach them under any name.
+          blockedLoopbackPorts: [8443, 8444, 8445, 8446],
+          blockedHosts: ownHosts(),
         };
 
   let lastActivity = Date.now();

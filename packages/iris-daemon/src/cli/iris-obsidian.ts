@@ -111,7 +111,6 @@ const content = await resolveContent(parsed);
 await invokeBrokerCli((ctx) => ({
   action: "obsidian_write",
   sessionId: ctx.sessionId,
-  ...(ctx.toolCallId === undefined ? {} : { toolCallId: ctx.toolCallId }),
   idempotencyKey: ctx.idempotencyKey,
   vault: parsed.vault,
   relativePath: parsed.relativePath,
