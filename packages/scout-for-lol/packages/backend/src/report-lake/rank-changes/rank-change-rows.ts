@@ -51,9 +51,14 @@ const StoredRankSchema = z
 
 type RankedGame = { record: RankHistoryRecord; rank: Rank; playedAt: Date };
 
-/** A rank nobody can read is a broken writer, so it stops the build. */
+/** A stored rank nobody can read: a broken writer, so nothing works around it. */
+export class UnreadableRankError extends Error {
+  override readonly name = "UnreadableRankError";
+}
+
+/** A rank nobody can read stops the build. */
 function rankedGame(record: RankHistoryRecord): RankedGame[] {
-  const { id, rankAfter, matchGameEndAt, capturedAt } = record;
+  const { id, matchId, rankAfter, matchGameEndAt, capturedAt } = record;
   if (rankAfter === null || rankAfter.length === 0) return [];
   try {
     return [
@@ -65,12 +70,19 @@ function rankedGame(record: RankHistoryRecord): RankedGame[] {
       },
     ];
   } catch (error) {
-    throw new Error(
-      `MatchRankHistory record ${id.toString()} has an unreadable rankAfter`,
+    throw new UnreadableRankError(
+      `MatchRankHistory record ${id.toString()} (match ${matchId}) has an unreadable rankAfter. To repair it, correct that value or set it to NULL, which counts its LP with the player's next game.`,
       { cause: error },
     );
   }
 }
+
+/** A game's LP change and the rank it is measured from. */
+export type RankChange = {
+  record: RankHistoryRecord;
+  previousRank: Rank;
+  lpChange: number;
+};
 
 /**
  * One account's changes, from all of its records.
@@ -90,9 +102,9 @@ function rankedGame(record: RankHistoryRecord): RankedGame[] {
  * rank was captured: a game that ended before a reset can hold a rank from
  * after it.
  */
-export function rankChangeRows(
+export function rankChanges(
   records: readonly RankHistoryRecord[],
-): RankChangeLakeRow[] {
+): RankChange[] {
   const inOrder = records
     .flatMap((record) => rankedGame(record))
     .toSorted(
@@ -100,7 +112,7 @@ export function rankChangeRows(
         left.playedAt.getTime() - right.playedAt.getTime() ||
         left.record.id - right.record.id,
     );
-  const rows: RankChangeLakeRow[] = [];
+  const changes: RankChange[] = [];
   for (const ladder of Map.groupBy(
     inOrder,
     (game) => game.record.queueType,
@@ -111,18 +123,26 @@ export function rankChangeRows(
     });
     for (const [index, { record, rank }] of ownRank.entries()) {
       const previous = ownRank[index - 1];
-      const change = ladderPointsChange(
-        previous && { rank: previous.rank, at: previous.record.capturedAt },
+      if (previous === undefined) continue;
+      const lpChange = ladderPointsChange(
+        { rank: previous.rank, at: previous.record.capturedAt },
         { rank, at: record.capturedAt },
       );
-      if (change === null) continue;
-      rows.push({
-        match_id: record.matchId,
-        puuid: record.puuid,
-        queue: record.queueType,
-        lp_change: change,
-      });
+      if (lpChange === null) continue;
+      changes.push({ record, previousRank: previous.rank, lpChange });
     }
   }
-  return rows;
+  return changes;
+}
+
+/** {@link rankChanges} as the lake stores them. */
+export function rankChangeRows(
+  records: readonly RankHistoryRecord[],
+): RankChangeLakeRow[] {
+  return rankChanges(records).map(({ record, lpChange }) => ({
+    match_id: record.matchId,
+    puuid: record.puuid,
+    queue: record.queueType,
+    lp_change: lpChange,
+  }));
 }

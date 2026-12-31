@@ -2,7 +2,7 @@ import {
   LeaguePuuidSchema,
   PlayerIdSchema,
   rankToLeaguePoints,
-  leaguePointsDelta,
+  ladderPointsBetween,
 } from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import { describe, expect, test } from "vitest";
@@ -47,7 +47,7 @@ describe("climbSteps", () => {
         expect(step.before).toEqual(previous.after);
       }
       const win = results[index] ?? false;
-      expect(leaguePointsDelta(step.before, step.after)).toBe(
+      expect(ladderPointsBetween(step.before, step.after)).toBe(
         lpChange(win, index),
       );
     }
