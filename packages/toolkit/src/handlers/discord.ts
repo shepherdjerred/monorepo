@@ -43,7 +43,7 @@ Commands (talk to the running daemon):
   toolkit discord voice join <channelId>                 Userbot joins VC; presence persists
   toolkit discord voice leave
   toolkit discord voice states <guildId> [--json]        Who's in VC, streaming flags
-  toolkit discord mint-tokens [--streambot 2] [--arcade 1] [--probe-only] [--profile chrome] [--soak 15] [--token-file <path>] [--dry-run] [--json]
+  toolkit discord mint-tokens [--streambot 2] [--arcade 1] [--probe-only] [--profile chrome] [--token-file <path>] [--dry-run] [--json]
 `;
 
 function parseJsonFlag(args: string[]) {
@@ -287,7 +287,6 @@ async function handleMintTokens(args: string[]): Promise<void> {
       streambot: { type: "string" },
       arcade: { type: "string" },
       profile: { type: "string" },
-      soak: { type: "string" },
       "token-file": { type: "string" },
       "probe-only": { type: "boolean", default: false },
       "dry-run": { type: "boolean", default: false },
@@ -298,24 +297,16 @@ async function handleMintTokens(args: string[]): Promise<void> {
   const probeOnly = values["probe-only"];
   const streambotCount = Number.parseInt(values.streambot ?? "2", 10);
   const arcadeCount = Number.parseInt(values.arcade ?? "1", 10);
-  const soakSeconds = Number.parseInt(
-    values.soak ?? (probeOnly ? "65" : "15"),
-    10,
-  );
   if (!Number.isInteger(streambotCount) || streambotCount < 0) {
     throw new Error("--streambot must be a non-negative integer");
   }
   if (!Number.isInteger(arcadeCount) || arcadeCount < 0) {
     throw new Error("--arcade must be a non-negative integer");
   }
-  if (!Number.isInteger(soakSeconds) || soakSeconds < 0 || soakSeconds > 600) {
-    throw new Error("--soak must be a whole number from 0 through 600");
-  }
   await mintTokensCommand({
     streambotCount,
     arcadeCount,
     profile: parseProfileName(values.profile),
-    soakSeconds,
     tokenFile: values["token-file"],
     probeOnly,
     dryRun: values["dry-run"],

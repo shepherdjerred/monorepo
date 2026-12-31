@@ -19,7 +19,6 @@ export type MintTokensCommandOptions = {
   readonly streambotCount: number;
   readonly arcadeCount: number;
   readonly profile: DiscordClientProfileName;
-  readonly soakSeconds: number;
   readonly tokenFile?: string | undefined;
   readonly probeOnly: boolean;
   readonly dryRun: boolean;
@@ -44,16 +43,52 @@ function summarizeAccount(result: MintedAccountResult): MintedAccountSummary {
     userId: result.userId,
     tag: result.tag,
     guildCount: result.guildCount,
+    heartbeatAcked: result.heartbeatAcked,
     restStatus: result.restStatus,
-    soakSeconds: result.soakSeconds,
+    sessionsStatus: result.sessionsStatus,
     sourceSessions: result.sourceSessions,
   };
+}
+
+export function validatePersistOptions(
+  options: Pick<
+    MintTokensCommandOptions,
+    "probeOnly" | "profile" | "streambotCount" | "arcadeCount"
+  >,
+): void {
+  if (options.probeOnly) return;
+  if (options.profile !== "chrome") {
+    throw new Error(
+      `Persisting tokens to 1Password requires --profile chrome (Streambot and Arcade identify as Chrome). Got "${options.profile}". Use --probe-only to test other profiles.`,
+    );
+  }
+  if (options.streambotCount < 1 || options.arcadeCount < 1) {
+    throw new Error(
+      "Full pool rotation requires both --streambot >= 1 and --arcade >= 1 so disjoint accounts are verified across both pools.",
+    );
+  }
+}
+
+export function assertProbeCleanupHealthy(params: {
+  readonly sacrificialLogoutOk: boolean;
+  readonly sourceStillAliveOk: boolean;
+  readonly sourceStillAliveStatus: number;
+}): void {
+  if (!params.sacrificialLogoutOk) {
+    throw new Error(
+      "Probe FAILED: sacrificial handoff token logout (/auth/logout) failed",
+    );
+  }
+  if (!params.sourceStillAliveOk) {
+    throw new Error(
+      `Probe FAILED: source session check returned HTTP ${String(params.sourceStillAliveStatus)} after probe`,
+    );
+  }
 }
 
 async function runProbeOnly(params: {
   readonly tokens: readonly string[];
   readonly profile: DiscordClientProfileName;
-  readonly soakSeconds: number;
   readonly buildNumber: number;
   readonly json: boolean;
 }): Promise<void> {
@@ -66,7 +101,6 @@ async function runProbeOnly(params: {
   const result = await mintAndVerifyFromSource({
     sourceToken,
     targetProfile: params.profile,
-    soakSeconds: params.soakSeconds,
     buildNumber: params.buildNumber,
   });
   const loggedOut = await logoutUserToken({ token: result.token });
@@ -84,11 +118,17 @@ async function runProbeOnly(params: {
   };
   if (params.json) {
     console.log(JSON.stringify(report, null, 2));
-    return;
   }
-  console.log(
-    `Probe PASSED for ${report.account.tag} (${report.account.userId}, guilds=${String(report.account.guildCount)}, soak=${String(report.account.soakSeconds)}s, /users/@me=${String(report.account.restStatus)}, sacrificialLogout=${String(loggedOut)}, sourceHttp=${String(postSource.status)})`,
-  );
+  assertProbeCleanupHealthy({
+    sacrificialLogoutOk: loggedOut,
+    sourceStillAliveOk: postSource.ok,
+    sourceStillAliveStatus: postSource.status,
+  });
+  if (!params.json) {
+    console.log(
+      `Probe PASSED for ${report.account.tag} (${report.account.userId}, guilds=${String(report.account.guildCount)}, heartbeatAck=${String(report.account.heartbeatAcked)}, /users/@me=${String(report.account.restStatus)}, /auth/sessions=${String(report.account.sessionsStatus)}, sacrificialLogout=${String(loggedOut)}, sourceHttp=${String(postSource.status)})`,
+    );
+  }
 }
 
 function printMintOutput(params: {
@@ -122,12 +162,12 @@ function printMintOutput(params: {
   );
   for (const s of params.streambot) {
     console.log(
-      `  streambot: ${s.tag} (${s.userId}, guilds=${String(s.guildCount)}, /users/@me=${String(s.restStatus)})`,
+      `  streambot: ${s.tag} (${s.userId}, guilds=${String(s.guildCount)}, heartbeatAck=${String(s.heartbeatAcked)}, /users/@me=${String(s.restStatus)})`,
     );
   }
   for (const a of params.arcade) {
     console.log(
-      `  arcade:    ${a.tag} (${a.userId}, guilds=${String(a.guildCount)}, /users/@me=${String(a.restStatus)})`,
+      `  arcade:    ${a.tag} (${a.userId}, guilds=${String(a.guildCount)}, heartbeatAck=${String(a.heartbeatAcked)}, /users/@me=${String(a.restStatus)})`,
     );
   }
 }
@@ -135,6 +175,7 @@ function printMintOutput(params: {
 export async function mintTokensCommand(
   options: MintTokensCommandOptions,
 ): Promise<void> {
+  validatePersistOptions(options);
   const tokens = await readTokensFromInput(options.tokenFile);
   const buildNumber = await resolveLiveClientBuildNumber();
 
@@ -142,7 +183,6 @@ export async function mintTokensCommand(
     await runProbeOnly({
       tokens,
       profile: options.profile,
-      soakSeconds: options.soakSeconds,
       buildNumber,
       json: options.json,
     });
@@ -150,9 +190,6 @@ export async function mintTokensCommand(
   }
 
   const required = options.streambotCount + options.arcadeCount;
-  if (required <= 0) {
-    throw new Error("Specify at least one token via --streambot or --arcade");
-  }
   if (tokens.length !== required) {
     throw new Error(
       `Expected ${String(required)} newline-separated source token(s) (${String(options.streambotCount)} streambot + ${String(options.arcadeCount)} arcade), received ${String(tokens.length)}`,
@@ -166,7 +203,6 @@ export async function mintTokensCommand(
     const minted = await mintAndVerifyFromSource({
       sourceToken,
       targetProfile: options.profile,
-      soakSeconds: options.soakSeconds,
       buildNumber,
     });
     if (idx < options.streambotCount) {

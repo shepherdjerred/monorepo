@@ -2113,11 +2113,12 @@ browser credentials.
   `toolkit discord mint-tokens` reads source user tokens from stdin or
   `--token-file` (never argv or logs), exchanges them via Discord's same-IP
   `/auth/handoff` flow into independent `chrome`-bound sessions (leaving source
-  browser sessions untouched), verifies each minted token with a gateway soak,
-  enforces disjoint user IDs across pools, and writes `USER_TOKENS` to
+  browser sessions untouched), verifies each minted token with live gateway
+  `READY` + `HEARTBEAT_ACK` + authenticated REST checks, enforces disjoint user
+  IDs across full Streambot and Arcade rotations, and writes `USER_TOKENS` to
   `streambot-config` and `DISCORD_STREAMING_TOKENS` to `Arcade credentials` in
-  1Password Homelab (`--probe-only` runs a sacrificial soak and logs out cleanly
-  without mutating 1Password).
+  1Password Homelab (`--probe-only` runs a sacrificial verification and fails
+  if sacrificial logout or post-probe source validation fails).
 - `toolkit mc ...` drives disposable Minecraft sandboxes through the
   mc-harness daemon. See [Minecraft sandboxes](#minecraft-sandboxes).
 - `toolkit promotion <status|preview|run|pause|resume|reconcile> [TARGET] [--json] [--dry-run]`

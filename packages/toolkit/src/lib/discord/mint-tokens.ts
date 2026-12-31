@@ -12,21 +12,24 @@ import {
   mintHandoffToken,
   type AuthSessionSummary,
 } from "@shepherdjerred/discord-user-gateway/handoff";
-import type {
-  GatewayClientOptions,
-  GatewayFetchLike,
+import {
+  GATEWAY_OPCODES,
+  type GatewayClientOptions,
+  type GatewayFetchLike,
 } from "@shepherdjerred/discord-user-gateway/protocol";
 
 export const HOMELAB_OP_VAULT = "Homelab";
 export const STREAMBOT_OP_ITEM = "streambot-config";
 export const ARCADE_OP_ITEM = "Arcade credentials";
+const DEFAULT_HEARTBEAT_ACK_TIMEOUT_MS = 15_000;
 
 export type MintedAccountSummary = {
   readonly userId: string;
   readonly tag: string;
   readonly guildCount: number;
+  readonly heartbeatAcked: boolean;
   readonly restStatus: number;
-  readonly soakSeconds: number;
+  readonly sessionsStatus: number;
   readonly sourceSessions: readonly AuthSessionSummary[];
 };
 
@@ -34,11 +37,13 @@ export type MintedAccountResult = MintedAccountSummary & {
   readonly token: string;
 };
 
-export type SoakVerificationResult = {
+export type LiveVerificationResult = {
   readonly userId: string;
   readonly tag: string;
   readonly guildCount: number;
+  readonly heartbeatAcked: boolean;
   readonly restStatus: number;
+  readonly sessionsStatus: number;
   readonly disconnects: readonly {
     readonly code: number;
     readonly reason: string;
@@ -84,27 +89,55 @@ export function assertDisjointPools(params: {
   }
 }
 
-export function buildSoakCheckpoints(soakSeconds: number): readonly number[] {
-  if (soakSeconds <= 0) return [0];
-  if (soakSeconds <= 15) return [0, soakSeconds];
-  if (soakSeconds <= 30) return [0, 15, soakSeconds];
-  return [0, 15, 30, soakSeconds];
+function awaitHeartbeatAck(
+  client: DiscordUserGatewayClient,
+  timeoutMs: number,
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const finish = (acked: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      client.off("heartbeatAck", onAck);
+      client.off("shardDisconnect", onStop);
+      client.off("invalidated", onStop);
+      resolve(acked);
+    };
+    const onAck = () => {
+      finish(true);
+    };
+    const onStop = () => {
+      finish(false);
+    };
+    const timer = setTimeout(() => {
+      finish(false);
+    }, timeoutMs);
+    client.once("heartbeatAck", onAck);
+    client.once("shardDisconnect", onStop);
+    client.once("invalidated", onStop);
+    client.sendOpcode(GATEWAY_OPCODES.HEARTBEAT, null);
+  });
 }
 
-export async function verifyMintedTokenSoak(params: {
+/**
+ * Verifies a newly minted token using live protocol evidence (no fixed soak
+ * timer): gateway `READY`, a live `HEARTBEAT` -> `HEARTBEAT_ACK` round-trip,
+ * and authenticated `GET /users/@me` + `GET /auth/sessions` returning HTTP 200
+ * with matching `X-Super-Properties`.
+ */
+export async function verifyMintedTokenLive(params: {
   readonly token: string;
   readonly properties: DiscordClientProperties;
   readonly profile: DiscordClientProfileName;
   readonly buildNumber: number;
-  readonly soakSeconds: number;
+  readonly heartbeatTimeoutMs?: number;
   readonly apiBaseUrl?: string;
   readonly fetchImpl?: GatewayFetchLike;
-  readonly sleep?: (ms: number) => Promise<void>;
   readonly createClient?: (
     options: GatewayClientOptions,
   ) => DiscordUserGatewayClient;
-}): Promise<SoakVerificationResult> {
-  const sleepFn = params.sleep ?? ((ms: number) => Bun.sleep(ms));
+}): Promise<LiveVerificationResult> {
   const fetchFn: GatewayFetchLike =
     params.fetchImpl ?? ((input, init) => fetch(input, init));
   const baseUrl = (params.apiBaseUrl ?? "https://discord.com/api/v9").replace(
@@ -141,34 +174,31 @@ export async function verifyMintedTokenSoak(params: {
       throw new Error("Discord gateway reached READY without a user object");
     }
 
+    const heartbeatAcked = await awaitHeartbeatAck(
+      client,
+      params.heartbeatTimeoutMs ?? DEFAULT_HEARTBEAT_ACK_TIMEOUT_MS,
+    );
+
     const restHeaders = buildDiscordRestHeaders({
       properties: params.properties,
       profile: params.profile,
       token: params.token,
     });
-    const checkpoints = buildSoakCheckpoints(params.soakSeconds);
-    let elapsed = 0;
-    let lastStatus = 0;
-    for (const sec of checkpoints) {
-      if (sec > elapsed) {
-        await sleepFn((sec - elapsed) * 1000);
-        elapsed = sec;
-      }
-      const res = await fetchFn(`${baseUrl}/users/@me`, {
+    const [meRes, sessionsRes] = await Promise.all([
+      fetchFn(`${baseUrl}/users/@me`, { method: "GET", headers: restHeaders }),
+      fetchFn(`${baseUrl}/auth/sessions`, {
         method: "GET",
         headers: restHeaders,
-      });
-      lastStatus = res.status;
-      if (state.invalidated || res.status !== 200 || disconnects.length > 0) {
-        break;
-      }
-    }
+      }),
+    ]);
 
     return {
       userId: user.id,
       tag: user.tag,
       guildCount: client.guilds.cache.size,
-      restStatus: lastStatus,
+      heartbeatAcked,
+      restStatus: meRes.status,
+      sessionsStatus: sessionsRes.status,
       disconnects,
       invalidated: state.invalidated,
     };
@@ -192,43 +222,42 @@ function buildTransportOptions(params: {
   };
 }
 
-async function assertSoakHealthy(params: {
-  readonly soak: SoakVerificationResult;
+async function assertVerificationHealthy(params: {
+  readonly check: LiveVerificationResult;
   readonly mintedToken: string;
-  readonly soakSeconds: number;
   readonly transport: {
     readonly apiBaseUrl?: string;
     readonly fetchImpl?: GatewayFetchLike;
   };
 }): Promise<void> {
-  const { soak } = params;
-  if (
-    soak.restStatus === 200 &&
-    !soak.invalidated &&
-    soak.disconnects.length === 0
-  ) {
-    return;
-  }
+  const { check } = params;
+  const healthy =
+    check.heartbeatAcked &&
+    check.restStatus === 200 &&
+    check.sessionsStatus === 200 &&
+    !check.invalidated &&
+    check.disconnects.length === 0;
+  if (healthy) return;
+
   await logoutUserToken({
     token: params.mintedToken,
     ...params.transport,
   }).catch(() => false);
-  const disconnectDetail = soak.disconnects
+  const disconnectDetail = check.disconnects
     .map((d) => `${String(d.code)}:${d.reason}`)
     .join(",");
   throw new Error(
-    `Minted token failed ${String(params.soakSeconds)}s soak for ${soak.tag}: restStatus=${String(soak.restStatus)} invalidated=${String(soak.invalidated)} disconnects=[${disconnectDetail}]`,
+    `Minted token failed live verification for ${check.tag}: heartbeatAcked=${String(check.heartbeatAcked)} restStatus=${String(check.restStatus)} sessionsStatus=${String(check.sessionsStatus)} invalidated=${String(check.invalidated)} disconnects=[${disconnectDetail}]`,
   );
 }
 
 export async function mintAndVerifyFromSource(params: {
   readonly sourceToken: string;
   readonly targetProfile: DiscordClientProfileName;
-  readonly soakSeconds: number;
   readonly buildNumber?: number;
+  readonly heartbeatTimeoutMs?: number;
   readonly apiBaseUrl?: string;
   readonly fetchImpl?: GatewayFetchLike;
-  readonly sleep?: (ms: number) => Promise<void>;
   readonly createClient?: (
     options: GatewayClientOptions,
   ) => DiscordUserGatewayClient;
@@ -259,33 +288,34 @@ export async function mintAndVerifyFromSource(params: {
     ...transport,
   });
 
-  const soak = await verifyMintedTokenSoak({
+  const check = await verifyMintedTokenLive({
     token: minted.token,
     properties: minted.properties,
     profile: params.targetProfile,
     buildNumber,
-    soakSeconds: params.soakSeconds,
     ...transport,
-    ...(params.sleep === undefined ? {} : { sleep: params.sleep }),
+    ...(params.heartbeatTimeoutMs === undefined
+      ? {}
+      : { heartbeatTimeoutMs: params.heartbeatTimeoutMs }),
     ...(params.createClient === undefined
       ? {}
       : { createClient: params.createClient }),
   });
 
-  await assertSoakHealthy({
-    soak,
+  await assertVerificationHealthy({
+    check,
     mintedToken: minted.token,
-    soakSeconds: params.soakSeconds,
     transport,
   });
 
   return {
     token: minted.token,
-    userId: soak.userId,
-    tag: soak.tag,
-    guildCount: soak.guildCount,
-    restStatus: soak.restStatus,
-    soakSeconds: params.soakSeconds,
+    userId: check.userId,
+    tag: check.tag,
+    guildCount: check.guildCount,
+    heartbeatAcked: check.heartbeatAcked,
+    restStatus: check.restStatus,
+    sessionsStatus: check.sessionsStatus,
     sourceSessions: sourceCheck.sessions,
   };
 }

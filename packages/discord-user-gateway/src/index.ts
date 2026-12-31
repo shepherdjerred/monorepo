@@ -275,6 +275,7 @@ export class DiscordUserGatewayClient {
         break;
       case GATEWAY_OPCODES.HEARTBEAT_ACK:
         this.transport.heartbeat.acknowledge();
+        this.events.emitHeartbeatAck();
         break;
       case GATEWAY_OPCODES.DISPATCH:
         this.handleDispatch(payload);

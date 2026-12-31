@@ -5,6 +5,7 @@ import type {
 
 export type GatewayEventListenerMap = {
   readonly ready: () => void;
+  readonly heartbeatAck: () => void;
   readonly raw: (packet: GatewayDispatchPayload) => void;
   readonly shardDisconnect: (event: ShardDisconnectEvent) => void;
   readonly invalidated: () => void;
@@ -18,6 +19,7 @@ type ListenerBuckets = {
 function createBuckets(): ListenerBuckets {
   return {
     ready: new Set(),
+    heartbeatAck: new Set(),
     raw: new Set(),
     shardDisconnect: new Set(),
     invalidated: new Set(),
@@ -63,6 +65,11 @@ export class GatewayEventHub {
     for (const listener of this.drainOnce("ready")) listener();
   }
 
+  emitHeartbeatAck(): void {
+    for (const listener of this.snapshot("heartbeatAck")) listener();
+    for (const listener of this.drainOnce("heartbeatAck")) listener();
+  }
+
   emitRaw(packet: GatewayDispatchPayload): void {
     for (const listener of this.snapshot("raw")) listener(packet);
     for (const listener of this.drainOnce("raw")) listener(packet);
@@ -84,16 +91,8 @@ export class GatewayEventHub {
   }
 
   clear(): void {
-    this.listeners.ready.clear();
-    this.listeners.raw.clear();
-    this.listeners.shardDisconnect.clear();
-    this.listeners.invalidated.clear();
-    this.listeners.error.clear();
-    this.onceListeners.ready.clear();
-    this.onceListeners.raw.clear();
-    this.onceListeners.shardDisconnect.clear();
-    this.onceListeners.invalidated.clear();
-    this.onceListeners.error.clear();
+    for (const set of Object.values(this.listeners)) set.clear();
+    for (const set of Object.values(this.onceListeners)) set.clear();
   }
 
   private snapshot<K extends keyof GatewayEventListenerMap>(
