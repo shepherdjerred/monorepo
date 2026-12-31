@@ -18,6 +18,26 @@ import {
   type ExecutionInfo,
 } from "./workflow-failure-watch-test-fixtures.ts";
 
+async function pollSingleAlert(
+  client: Parameters<typeof pollWorkflowFailuresOnce>[0],
+) {
+  const { poster, calls } = capturingPoster();
+  const result = await pollWorkflowFailuresOnce(client, poster, {
+    now: NOW,
+    lookbackMs: LOOKBACK_MS,
+    ttlMs: TTL_MS,
+  });
+  expect(result).toEqual({
+    scanned: 1,
+    alerted: 1,
+    errored: 0,
+    overflowed: false,
+  });
+  const alerts = calls.flatMap((call) => call.alerts);
+  expect(alerts).toHaveLength(1);
+  return alerts[0];
+}
+
 describe("recurring schedule failure deduplication", () => {
   it("collapses 5 recurring schedule failures in 1h into 1 alert carrying newest run metadata and consuming 1 detail slot", async () => {
     const fiveRuns: ExecutionInfo[] = [
@@ -61,6 +81,7 @@ describe("recurring schedule failure deduplication", () => {
     const alert = alerts[0];
     expect(alert?.labels).toEqual({
       alertname: "TemporalWorkflowFailed",
+      namespace: "temporal",
       severity: "warning",
       workflowType: "scoutPollWorkflow",
       taskQueue: "scout",
@@ -141,10 +162,18 @@ describe("recurring schedule failure deduplication", () => {
   });
 });
 
-describe("Delivery state-machine exclusion and ad-hoc preservation", () => {
-  it("retains workflowId and runId in labels alongside exported_namespace for ad-hoc workflows", async () => {
+describe("Delivery state-machine exclusion and ad-hoc deduplication", () => {
+  it("groups ad-hoc workflow failures by (temporalNamespace, workflowType, taskQueue) with namespace='temporal' and latest runId in annotations", async () => {
     const client = fakeClient(
       [
+        {
+          workflowId: "ad-hoc-backfill-8",
+          runId: "run-adhoc-8",
+          type: "syncGolinks",
+          taskQueue: "default",
+          closeTime: dayTime("17:55"),
+          status: { name: "FAILED" },
+        },
         {
           workflowId: "ad-hoc-backfill-7",
           runId: "run-adhoc-7",
@@ -155,31 +184,26 @@ describe("Delivery state-machine exclusion and ad-hoc preservation", () => {
         },
       ],
       {
-        "ad-hoc-backfill-7/run-adhoc-7":
-          rejectWithApplicationFailure("backfill failed"),
+        "ad-hoc-backfill-8/run-adhoc-8": rejectWithApplicationFailure(
+          "latest backfill failed",
+        ),
+        "ad-hoc-backfill-7/run-adhoc-7": rejectWithApplicationFailure(
+          "older backfill failed",
+        ),
       },
     );
-    const { poster, calls } = capturingPoster();
-
-    await pollWorkflowFailuresOnce(client, poster, {
-      now: NOW,
-      lookbackMs: LOOKBACK_MS,
-      ttlMs: TTL_MS,
-    });
-
-    const alert = calls[0]?.alerts[0];
+    const alert = await pollSingleAlert(client);
     expect(alert?.labels).toEqual({
       alertname: "TemporalWorkflowFailed",
+      namespace: "temporal",
       severity: "warning",
       workflowType: "syncGolinks",
       taskQueue: "default",
       temporalNamespace: "prod",
       exported_namespace: "prod",
-      workflowId: "ad-hoc-backfill-7",
-      runId: "run-adhoc-7",
     });
-    expect(alert?.annotations["workflowId"]).toBeUndefined();
-    expect(alert?.annotations["runId"]).toBeUndefined();
+    expect(alert?.annotations["workflowId"]).toBe("ad-hoc-backfill-8");
+    expect(alert?.annotations["runId"]).toBe("run-adhoc-8");
   });
 
   it("excludes deliveryDeploymentWorkflow and deliveryWorkerRecoveryWorkflow from detail and overflow while collapsing deliveryDispatchWorkflow", async () => {
@@ -212,24 +236,10 @@ describe("Delivery state-machine exclusion and ad-hoc preservation", () => {
       [...dispatchRuns, ...excludedDeploymentRuns],
       () => rejectWithApplicationFailure("blocked target"),
     );
-    const { poster, calls } = capturingPoster();
-
-    const result = await pollWorkflowFailuresOnce(client, poster, {
-      now: NOW,
-      lookbackMs: LOOKBACK_MS,
-      ttlMs: TTL_MS,
-    });
-
-    expect(result).toEqual({
-      scanned: 1,
-      alerted: 1,
-      errored: 0,
-      overflowed: false,
-    });
-    const alerts = calls.flatMap((call) => call.alerts);
-    expect(alerts).toHaveLength(1);
-    expect(alerts[0]?.labels).toEqual({
+    const alert = await pollSingleAlert(client);
+    expect(alert?.labels).toEqual({
       alertname: "TemporalWorkflowFailed",
+      namespace: "temporal",
       severity: "warning",
       workflowType: "deliveryDispatchWorkflow",
       taskQueue: "delivery-workflows",
@@ -237,7 +247,7 @@ describe("Delivery state-machine exclusion and ad-hoc preservation", () => {
       exported_namespace: "prod",
       schedule_id: "delivery-dispatch",
     });
-    expect(alerts[0]?.annotations["runId"]).toBe("run-dispatch-0");
+    expect(alert?.annotations["runId"]).toBe("run-dispatch-0");
   });
 
   it("skips older runs of an already-checkpointed recurring schedule on retry without overwriting or throwing", async () => {

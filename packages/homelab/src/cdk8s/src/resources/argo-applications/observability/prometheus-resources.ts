@@ -41,6 +41,69 @@ function createAlertmanagerMailSmtpSecret(chart: Chart): OnePasswordItem {
  */
 export const PROMETHEUS_VAULT_ITEM_ID = "42fn7x3zaemfenz35en27thw5u";
 
+const INHIBITED_TEMPORAL_ACTIVITY_ALERTS = [
+  "TemporalWorkflowActivityFailing",
+  "TemporalActivityRetriesExhausted",
+].join("|");
+
+export const ALERTMANAGER_INHIBIT_RULES = [
+  {
+    source_matchers: ["severity = critical"],
+    target_matchers: ["severity =~ warning|info"],
+    equal: ["namespace", "alertname"],
+  },
+  {
+    source_matchers: ["severity = warning"],
+    target_matchers: ["severity = info"],
+    equal: ["namespace", "alertname"],
+  },
+  {
+    source_matchers: ["alertname = InfoInhibitor"],
+    target_matchers: ["severity = info"],
+    equal: ["namespace"],
+  },
+  {
+    target_matchers: ["alertname = InfoInhibitor"],
+  },
+  {
+    source_matchers: ["alertname = TemporalWorkflowFailed"],
+    target_matchers: ["alertname = TemporalScheduledCurrentFailure"],
+    equal: ["exported_namespace", "schedule_id"],
+  },
+  {
+    source_matchers: ["alertname = TemporalWorkflowFailed"],
+    target_matchers: [`alertname =~ ${INHIBITED_TEMPORAL_ACTIVITY_ALERTS}`],
+    equal: ["exported_namespace", "workflowType"],
+  },
+  {
+    source_matchers: [
+      "alertname = TemporalWorkflowFailed",
+      "workflowType = runZfsMaintenanceWorkflow",
+    ],
+    target_matchers: ["alertname = ZfsMaintenanceFailed"],
+  },
+  {
+    source_matchers: ["alertname = PVCProjectedFullWithin14Days"],
+    target_matchers: ["alertname = PVCProjectedFullWithin60Days"],
+    equal: ["namespace", "persistentvolumeclaim"],
+  },
+  {
+    source_matchers: ["alertname = ZfsPVCStorageCritical"],
+    target_matchers: ["alertname =~ ZfsPVCStorageHigh|PVCStorageHigh"],
+    equal: ["namespace", "persistentvolumeclaim"],
+  },
+  {
+    source_matchers: ["alertname = ZfsPVCStorageHigh"],
+    target_matchers: ["alertname = PVCStorageHigh"],
+    equal: ["namespace", "persistentvolumeclaim"],
+  },
+  {
+    source_matchers: ["alertname = ZfsPoolCapacityCritical"],
+    target_matchers: ["alertname = ZfsPoolCapacityHigh"],
+    equal: ["node", "zpool_name"],
+  },
+];
+
 /** Objects the root renders beside the Application; the `prometheus-companion` companion chart renders the same objects under transition rendering. */
 export function createPrometheusResources(chart: Chart): {
   alertDashboardSecrets: OnePasswordItem;

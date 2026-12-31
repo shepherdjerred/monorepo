@@ -14,9 +14,11 @@ import { severeFigure } from "#client/ops/figures.tsx";
 import { PageHeading } from "#client/ops/ops-ui.tsx";
 import { reportsSearch } from "#client/routes/search.ts";
 import { StaleNotice } from "#client/stale-notice.tsx";
-import type {
-  ReportsFeedQueryInput,
-  ReportsKpis,
+import {
+  DEFAULT_REPORTS_FEED_TAB,
+  type ReportsFeedQueryInput,
+  type ReportsFeedTab,
+  type ReportsKpis,
 } from "#shared/reports-schema";
 import "#styles/engineering.css";
 import "#styles/reports.css";
@@ -127,7 +129,12 @@ export function ReportsPage(): React.JSX.Element {
       update(
         {
           ...("tab" in patch
-            ? { tab: patch.tab === "all" ? undefined : patch.tab }
+            ? {
+                tab:
+                  patch.tab === DEFAULT_REPORTS_FEED_TAB
+                    ? undefined
+                    : patch.tab,
+              }
             : {}),
           ...("scheduleId" in patch
             ? { scheduleId: orUnset(patch.scheduleId) }
@@ -194,14 +201,47 @@ export function ReportsPage(): React.JSX.Element {
                 selectedMailbox={feedQuery.mailbox}
                 selectedScheduleId={feedQuery.scheduleId}
                 onSelectMailbox={(mailbox) => {
-                  updateQuery({ mailbox });
+                  const tabForMailbox: ReportsFeedTab | undefined =
+                    mailbox === "digests@sjer.red"
+                      ? "digests"
+                      : mailbox === undefined
+                        ? undefined
+                        : feedQuery.tab === "digests" ||
+                            feedQuery.tab === "incidents"
+                          ? DEFAULT_REPORTS_FEED_TAB
+                          : undefined;
+                  updateQuery({
+                    mailbox,
+                    ...(tabForMailbox === undefined
+                      ? {}
+                      : { tab: tabForMailbox }),
+                  });
                 }}
                 onToggleSchedule={(scheduleId) => {
+                  const nextScheduleId =
+                    feedQuery.scheduleId === scheduleId
+                      ? undefined
+                      : scheduleId;
+                  const isDigestSchedule =
+                    nextScheduleId === "ops-digest-daily" ||
+                    nextScheduleId === "ops-digest-weekly";
+                  const tabForSchedule: ReportsFeedTab | undefined =
+                    nextScheduleId === undefined
+                      ? undefined
+                      : isDigestSchedule
+                        ? feedQuery.tab === "all"
+                          ? undefined
+                          : "digests"
+                        : feedQuery.tab === "digests" ||
+                            feedQuery.tab === "incidents" ||
+                            feedQuery.tab === "agent-tasks"
+                          ? DEFAULT_REPORTS_FEED_TAB
+                          : undefined;
                   updateQuery({
-                    scheduleId:
-                      feedQuery.scheduleId === scheduleId
-                        ? undefined
-                        : scheduleId,
+                    scheduleId: nextScheduleId,
+                    ...(tabForSchedule === undefined
+                      ? {}
+                      : { tab: tabForSchedule }),
                   });
                 }}
               />

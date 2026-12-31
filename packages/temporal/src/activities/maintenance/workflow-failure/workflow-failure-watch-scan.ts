@@ -163,33 +163,50 @@ async function processExecution(
   }
 }
 
-function isDuplicateScheduledFailure(
+function alertGroupKey(
   execution: Pick<
     FailedWorkflowExecution,
-    "temporalNamespace" | "workflowId" | "scheduleId"
+    | "temporalNamespace"
+    | "workflowId"
+    | "scheduleId"
+    | "workflowType"
+    | "taskQueue"
   >,
-  seenSchedules: Set<string>,
-): boolean {
+): string {
   const scheduleId =
     execution.scheduleId ?? scheduleIdFromWorkflowId(execution.workflowId);
-  if (scheduleId === undefined) {
-    return false;
+  if (scheduleId !== undefined) {
+    return `schedule\0${scheduleNamespaceKey(execution.temporalNamespace, scheduleId)}`;
   }
-  const key = scheduleNamespaceKey(execution.temporalNamespace, scheduleId);
-  if (seenSchedules.has(key)) {
+  return `adhoc\0${execution.temporalNamespace}\0${execution.workflowType}\0${execution.taskQueue}`;
+}
+
+function isDuplicateAlertGroup(
+  execution: Pick<
+    FailedWorkflowExecution,
+    | "temporalNamespace"
+    | "workflowId"
+    | "scheduleId"
+    | "workflowType"
+    | "taskQueue"
+  >,
+  seenAlertGroups: Set<string>,
+): boolean {
+  const key = alertGroupKey(execution);
+  if (seenAlertGroups.has(key)) {
     return true;
   }
-  seenSchedules.add(key);
+  seenAlertGroups.add(key);
   return false;
 }
 
 function shouldProcessScannedExecution(
   execution: FailedWorkflowExecution,
   options: ScanWorkflowFailureVisibilityOptions,
-  seenSchedules: Set<string>,
+  seenAlertGroups: Set<string>,
 ): boolean {
   return (
-    !isDuplicateScheduledFailure(execution, seenSchedules) &&
+    !isDuplicateAlertGroup(execution, seenAlertGroups) &&
     (options.checkpoint === undefined ||
       isAfterVisibilityCursor(execution, options.checkpoint))
   );
@@ -199,7 +216,7 @@ export async function scanWorkflowFailureVisibility(
   client: WorkflowVisibilityClient,
   options: ScanWorkflowFailureVisibilityOptions,
 ): Promise<WorkflowFailureVisibilityScan> {
-  const seenSchedules = new Set<string>();
+  const seenAlertGroups = new Set<string>();
   const state: ScanState = {
     pendingDetails: [],
     overflowBatch: [],
@@ -238,7 +255,7 @@ export async function scanWorkflowFailureVisibility(
         continue;
       }
       options.onObservedFailure?.(execution);
-      if (shouldProcessScannedExecution(execution, options, seenSchedules)) {
+      if (shouldProcessScannedExecution(execution, options, seenAlertGroups)) {
         await processExecution(execution, options, state);
       }
     }

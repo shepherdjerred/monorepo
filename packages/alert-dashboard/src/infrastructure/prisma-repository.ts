@@ -16,11 +16,7 @@ import type {
   RetentionInput,
   RetentionResult,
 } from "#application/ports";
-import {
-  openingEmail,
-  truncationEmail,
-  type AlertOccurrenceRecord,
-} from "#domain/alert";
+import { openingEmail, type AlertOccurrenceRecord } from "#domain/alert";
 import { PrismaReadRepository } from "#infrastructure/prisma-read-repository";
 import { createPrismaClient } from "#infrastructure/prisma-client";
 import { reconcileSnapshotRows } from "#infrastructure/prisma-reconcile";
@@ -81,6 +77,22 @@ export function createPrismaRepository(
   return new PrismaAlertLedgerRepository(createPrismaClient(databaseUrl));
 }
 
+export function isLedgerOnlyReceiver(receiver: string): boolean {
+  return receiver === "alerts-ledger-only";
+}
+
+export function shouldQueueWebhookEmail(input: {
+  readonly emailEnabled: boolean;
+  readonly receiver: string;
+  readonly newlyNotifiedCount: number;
+}): boolean {
+  return (
+    !isLedgerOnlyReceiver(input.receiver) &&
+    input.emailEnabled &&
+    input.newlyNotifiedCount > 0
+  );
+}
+
 export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
   readonly #prisma: PrismaClient;
   readonly #read: PrismaReadRepository;
@@ -98,11 +110,13 @@ export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
       let resolved = 0;
       const newlyNotified: AlertOccurrenceRecord[] = [];
       const observedOccurrenceIds = new Set<string>();
+      const ledgerOnlyReceiver = isLedgerOnlyReceiver(input.payload.receiver);
       for (const alert of input.payload.alerts) {
         const result = await ingestWebhookAlert(
           transaction,
           alert,
           input.receivedAtNs,
+          { suppressEmail: ledgerOnlyReceiver },
         );
         opened += result.opened;
         resolved += result.resolved;
@@ -135,18 +149,23 @@ export class PrismaAlertLedgerRepository implements AlertLedgerRepository {
         },
       });
 
+      // Standalone truncation emails are suppressed: 15s Alertmanager snapshot
+      // reconciliation already syncs every active alert into the ledger, and
+      // `alerts-ledger-only` deliveries never open incident emails.
       let emailQueued = false;
-      const truncationOnly =
-        newlyNotified.length === 0 && input.payload.truncatedAlerts > 0;
-      if (input.emailEnabled && (truncationOnly || newlyNotified.length > 0)) {
+      if (
+        shouldQueueWebhookEmail({
+          emailEnabled: input.emailEnabled,
+          receiver: input.payload.receiver,
+          newlyNotifiedCount: newlyNotified.length,
+        })
+      ) {
         const outboxId = OutboxIdSchema.parse(crypto.randomUUID());
-        const message = truncationOnly
-          ? truncationEmail(input.payload.truncatedAlerts, outboxId)
-          : openingEmail(
-              newlyNotified,
-              input.payload.truncatedAlerts,
-              outboxId,
-            );
+        const message = openingEmail(
+          newlyNotified,
+          input.payload.truncatedAlerts,
+          outboxId,
+        );
         await transaction.emailOutbox.create({
           data: {
             id: outboxId,

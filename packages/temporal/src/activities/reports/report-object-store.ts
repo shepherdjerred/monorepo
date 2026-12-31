@@ -21,14 +21,55 @@ function requiredEnv(name: string): string {
   return value;
 }
 
+type SecretSource =
+  | { readonly kind: "env"; readonly value: string }
+  | { readonly kind: "file"; readonly env: string; readonly path: string };
+
+function resolveSecretSource(name: string): SecretSource {
+  const direct = Bun.env[name];
+  if (direct !== undefined && direct !== "") {
+    return { kind: "env", value: direct };
+  }
+  const fileEnv = `${name}_FILE`;
+  const filePath = Bun.env[fileEnv];
+  if (filePath !== undefined && filePath !== "") {
+    return { kind: "file", env: fileEnv, path: filePath };
+  }
+  throw new Error(
+    `${name} (or ${fileEnv}) is required for report receipt storage`,
+  );
+}
+
+async function readSecretSource(source: SecretSource): Promise<string> {
+  if (source.kind === "env") {
+    return source.value;
+  }
+  const raw = await Bun.file(source.path).text();
+  const value = raw.trim();
+  if (value === "") {
+    throw new Error(`${source.env} points to an empty secret file`);
+  }
+  return value;
+}
+
 export function reportReceiptStore(): ReportReceiptStore {
-  const accessKeyId = requiredEnv("AWS_ACCESS_KEY_ID");
-  const secretAccessKey = requiredEnv("AWS_SECRET_ACCESS_KEY");
+  const accessKeySource = resolveSecretSource("AWS_ACCESS_KEY_ID");
+  const secretKeySource = resolveSecretSource("AWS_SECRET_ACCESS_KEY");
   const sessionToken = Bun.env["AWS_SESSION_TOKEN"];
+  const session =
+    sessionToken === undefined || sessionToken === "" ? {} : { sessionToken };
   const credentials =
-    sessionToken === undefined || sessionToken === ""
-      ? { accessKeyId, secretAccessKey }
-      : { accessKeyId, secretAccessKey, sessionToken };
+    accessKeySource.kind === "env" && secretKeySource.kind === "env"
+      ? {
+          accessKeyId: accessKeySource.value,
+          secretAccessKey: secretKeySource.value,
+          ...session,
+        }
+      : async () => ({
+          accessKeyId: await readSecretSource(accessKeySource),
+          secretAccessKey: await readSecretSource(secretKeySource),
+          ...session,
+        });
   return {
     client: new S3Client({
       endpoint: requiredEnv("S3_ENDPOINT"),

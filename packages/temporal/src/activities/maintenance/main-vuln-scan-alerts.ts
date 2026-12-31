@@ -1,3 +1,7 @@
+import {
+  readSpilledClusterImageVulnerabilities,
+  type MainVulnScanSpillStore,
+} from "./vuln/spill.ts";
 import { createAlertmanagerPoster } from "#lib/alertmanager.ts";
 import {
   createHubSecurityClient,
@@ -215,11 +219,13 @@ async function markVanishedFindingsFixed(params: {
 export type SyncMainVulnFindingsDependencies = {
   readonly client?: HubSecurityClient;
   readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly spillStore?: MainVulnScanSpillStore;
 };
 
 async function logScanEnsuringProject(
   client: HubSecurityClient,
   input: SyncMainVulnFindingsInput,
+  totalVulnerabilities: number,
 ) {
   const { result } = input;
   const scope =
@@ -235,7 +241,7 @@ async function logScanEnsuringProject(
     scope,
     summary: result.excerpt,
     stats: {
-      totalVulnerabilities: result.vulnerabilities.length,
+      totalVulnerabilities,
       scannedImageCount: result.scannedImageCount ?? 0,
       warningCount: result.warnings?.length ?? 0,
     },
@@ -291,8 +297,23 @@ export async function syncMainVulnFindingsToHubSecurity(
     });
   }
 
-  const scan = await logScanEnsuringProject(client, input);
-  const byFingerprint = deduplicateByFingerprint(result.vulnerabilities);
+  const vulnerabilities =
+    result.imageVulnerabilitiesRef === undefined
+      ? result.vulnerabilities
+      : [
+          ...result.vulnerabilities.filter((v) => v.source !== "image"),
+          ...(await readSpilledClusterImageVulnerabilities(
+            result.imageVulnerabilitiesRef,
+            deps.spillStore,
+          )),
+        ];
+
+  const scan = await logScanEnsuringProject(
+    client,
+    input,
+    vulnerabilities.length,
+  );
+  const byFingerprint = deduplicateByFingerprint(vulnerabilities);
   const counts = await upsertActiveFindings({
     client,
     scanId: scan.id,

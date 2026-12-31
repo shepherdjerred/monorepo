@@ -167,7 +167,7 @@ export function getResourceMonitoringRuleGroups(): PrometheusRuleSpecGroups[] {
             ),
           },
           expr: PrometheusRuleSpecGroupsRulesExpr.fromString(
-            "(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) > 0.9",
+            '((kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) > 0.9) unless on (namespace, persistentvolumeclaim) kubelet_volume_stats_used_bytes{namespace="buildkitd",persistentvolumeclaim="buildkitd-cache-liskov"}',
           ),
           for: "10m",
           labels: { severity: "warning" },

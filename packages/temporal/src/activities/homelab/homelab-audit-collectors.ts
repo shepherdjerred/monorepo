@@ -26,6 +26,7 @@ import {
   deduplicateAuditFindings,
   interpretAlertOccurrences,
   interpretPrometheusAlerts,
+  trimAuditFindings,
 } from "./audit/alerts.ts";
 import type { HomelabAuditCollection } from "#shared/reports/homelab-audit-report.ts";
 
@@ -345,8 +346,8 @@ export async function collectHomelabAuditEvidence(): Promise<HomelabAuditCollect
     completedAt: new Date().toISOString(),
     checks: results.map((result) => result.check),
     evidence: results.map((result) => result.evidence),
-    findings: deduplicateAuditFindings(
-      results.flatMap((result) => result.findings),
+    findings: trimAuditFindings(
+      deduplicateAuditFindings(results.flatMap((result) => result.findings)),
     ),
     limitations: results.flatMap((result) =>
       result.limitation === undefined ? [] : [result.limitation],

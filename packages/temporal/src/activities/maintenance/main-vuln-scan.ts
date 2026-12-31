@@ -9,6 +9,7 @@ import {
   mainRepositoryScanCommand,
   withMainRepositoryScan,
 } from "./main-repository-scan.ts";
+import { buildMainVulnScanActivityResult } from "./vuln/spill.ts";
 import type {
   ClusterImageRef,
   MainVulnScanResult,
@@ -23,7 +24,6 @@ import type {
  */
 const TRIVY_CACHE_DIR = "/woodpecker/trivy-db";
 const TRIVY_DB_METADATA_PATH = `${TRIVY_CACHE_DIR}/db/metadata.json`;
-const EXCERPT_LIMIT = 2000;
 const IMAGE_SCAN_CACHE_MAX_ENTRIES = 500;
 
 /**
@@ -107,25 +107,6 @@ export function parseTrivyReport(
         : { imageRepo: metadata.imageRepo }),
     })),
   );
-}
-
-/** Pure: bounded plain-text evidence excerpt for the report receipt. */
-export function buildScanExcerpt(
-  vulnerabilities: readonly MainVulnScanVulnerability[],
-): string {
-  if (vulnerabilities.length === 0) {
-    return "0 HIGH/CRITICAL vulnerabilities";
-  }
-  const lines = vulnerabilities.map((vulnerability) => {
-    const location =
-      vulnerability.source === "image" && vulnerability.imageRepo !== undefined
-        ? `${vulnerability.imageRepo}:${vulnerability.target}`
-        : vulnerability.target;
-    return `${vulnerability.severity} ${vulnerability.vulnerabilityId} ${vulnerability.pkgName}@${vulnerability.installedVersion} (${location})`;
-  });
-  return [`${String(vulnerabilities.length)} HIGH/CRITICAL:`, ...lines]
-    .join("\n")
-    .slice(0, EXCERPT_LIMIT);
 }
 
 const TRIVY_SCAN_COMMAND = [
@@ -344,7 +325,8 @@ export type ScanMainForVulnerabilitiesInput = {
  * Shallow-clones current `main` (the repo is public — no credentials) and runs
  * a Trivy filesystem scan for HIGH/CRITICAL vulnerabilities against the warm
  * Woodpecker Trivy database. When `clusterImages` are supplied, also scans each
- * unique running cluster image with `trivy image --image-src remote`.
+ * unique running cluster image with `trivy image --image-src remote` and spills
+ * the full cluster-image CVE list to SeaweedFS S3.
  *
  * Runs on the maintenance queue: that worker mounts the warm DB PVC, and its
  * single activity slot cannot race the six-hourly DB refresh writer.
@@ -370,24 +352,16 @@ async function scanMainForVulnerabilities(
         input?.clusterImages ?? [],
         hooks,
       );
-      const vulnerabilities = [
-        ...fsVulnerabilities,
-        ...imageScan.vulnerabilities,
-      ];
-      return {
+      return buildMainVulnScanActivityResult({
         observedAt: new Date().toISOString(),
         repoSha,
         command: TRIVY_SCAN_COMMAND.join(" "),
         exitCode: scan.exitCode,
-        vulnerabilities,
-        excerpt: buildScanExcerpt(vulnerabilities),
-        ...(imageScan.scannedImageCount === 0
-          ? {}
-          : { scannedImageCount: imageScan.scannedImageCount }),
-        ...(imageScan.warnings.length === 0
-          ? {}
-          : { warnings: imageScan.warnings }),
-      };
+        fsVulnerabilities,
+        imageVulnerabilities: imageScan.vulnerabilities,
+        scannedImageCount: imageScan.scannedImageCount,
+        warnings: imageScan.warnings,
+      });
     },
   );
 }

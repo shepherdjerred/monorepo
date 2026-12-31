@@ -49,16 +49,15 @@ describe("buildWorkflowFailureAlert", () => {
 
     expect(alert.labels).toEqual({
       alertname: "TemporalWorkflowFailed",
+      namespace: "temporal",
       severity: "warning",
       workflowType: "syncGolinks",
       taskQueue: "default",
       temporalNamespace: "prod",
       exported_namespace: "prod",
-      workflowId: "golink-sync-2026-07-30",
-      runId: "run-abc-123",
     });
-    expect(alert.annotations["workflowId"]).toBeUndefined();
-    expect(alert.annotations["runId"]).toBeUndefined();
+    expect(alert.annotations["workflowId"]).toBe("golink-sync-2026-07-30");
+    expect(alert.annotations["runId"]).toBe("run-abc-123");
     expect(alert.annotations["summary"]).toBe(
       "Temporal workflow syncGolinks failed: ApplicationFailure: golink server returned 500",
     );
@@ -203,6 +202,7 @@ describe("buildWorkflowFailureAlert", () => {
 
     expect(byExplicitSchedule.labels).toEqual({
       alertname: "TemporalWorkflowFailed",
+      namespace: "temporal",
       severity: "warning",
       workflowType: "scoutPollWorkflow",
       taskQueue: "scout",
@@ -220,6 +220,7 @@ describe("buildWorkflowFailureAlert", () => {
 
     expect(byInferredSchedule.labels).toEqual({
       alertname: "TemporalWorkflowFailed",
+      namespace: "temporal",
       severity: "warning",
       workflowType: "syncGolinks",
       taskQueue: "default",
@@ -231,6 +232,30 @@ describe("buildWorkflowFailureAlert", () => {
       "golink-sync-workflow-2026-07-30T17:45:00.000Z",
     );
     expect(byInferredSchedule.annotations["runId"]).toBe("run-inferred-7");
+  });
+
+  it("groups distinct ad-hoc runs with the same namespace, workflowType, and taskQueue onto identical labels", () => {
+    const first = buildWorkflowFailureAlert(
+      makeExecution({ workflowId: "ad-hoc-run-1", runId: "run-1" }),
+      makeFailure(),
+      NOW,
+      TTL_MS,
+    );
+    const second = buildWorkflowFailureAlert(
+      makeExecution({ workflowId: "ad-hoc-run-2", runId: "run-2" }),
+      makeFailure(),
+      NOW,
+      TTL_MS,
+    );
+
+    expect(first.labels).toEqual(second.labels);
+    expect(first.labels["workflowId"]).toBeUndefined();
+    expect(first.labels["runId"]).toBeUndefined();
+    expect(first.labels["namespace"]).toBe("temporal");
+    expect(first.annotations["workflowId"]).toBe("ad-hoc-run-1");
+    expect(first.annotations["runId"]).toBe("run-1");
+    expect(second.annotations["workflowId"]).toBe("ad-hoc-run-2");
+    expect(second.annotations["runId"]).toBe("run-2");
   });
 });
 

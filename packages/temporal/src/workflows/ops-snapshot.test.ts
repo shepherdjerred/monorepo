@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
+import { Worker } from "@temporalio/worker";
 import { SOURCE_IDS } from "@shepherdjerred/ops-model/snapshot.ts";
 import type {
   OpsCollectorOutcome,
@@ -7,8 +8,9 @@ import type {
 } from "#activities/ops/ops-publish.ts";
 import { buildRenovateFacet } from "#activities/ops/facets/renovate-facet.ts";
 import {
+  packCollectorOutcome,
   packRenovateOutcome,
-  unpackRenovateOutcome,
+  unpackCollectorOutcome,
   type OpsSnapshotTransportOutcome,
 } from "#activities/ops/facets/renovate-snapshot-transport.ts";
 import type { OpsSourceResult } from "#activities/ops/ops-types.ts";
@@ -26,6 +28,7 @@ import {
   runWorkflowWithActivityWorker,
   setupWorkflowTestEnvironment,
 } from "./test-support.ts";
+import { workflowBundleFor } from "./testing/test-bundle.ts";
 
 // Keep the worker entrypoints as URL literals so Knip can follow them.
 const workflowPath = fileURLToPath(new URL("index.ts", import.meta.url));
@@ -40,33 +43,54 @@ const summary: OpsPublishSummary = {
   changes: 0,
 };
 
-function collectorActivities(attempts: Map<string, number>) {
-  return Object.fromEntries(
-    OPS_COLLECTORS.map(([source, name]) => {
-      const collect = (): OpsSourceResult => {
-        attempts.set(source, (attempts.get(source) ?? 0) + 1);
-        if (source === "tracker") {
-          throw new Error("tracker: HTTP 401");
-        }
-        return {
-          status: {
-            source,
-            ok: true,
-            observedAt: "2026-09-24T12:00:00.000Z",
-            durationMs: 1,
-          },
-          signals: [],
-          metrics: [],
-          changes: [],
-        };
+function collectorActivities(
+  attempts: Map<string, number>,
+  options: { readonly includeLargeNonRenovatePayloads?: boolean } = {},
+) {
+  const entries: [string, () => unknown][] = [];
+  for (const [source, name, packedName] of OPS_COLLECTORS) {
+    const collect = (): OpsSourceResult => {
+      attempts.set(source, (attempts.get(source) ?? 0) + 1);
+      if (source === "tracker") {
+        throw new Error("tracker: HTTP 401");
+      }
+      const signals =
+        options.includeLargeNonRenovatePayloads === true
+          ? Array.from({ length: 40 }, (_, index) => ({
+              id: `${source}:signal:${String(index)}`,
+              source,
+              section: "platform" as const,
+              kind: "state" as const,
+              severity: "ok" as const,
+              needsMe: false,
+              title: `${source} signal ${String(index)}`,
+              detail: `Structured telemetry summary ${"detail-payload ".repeat(120)}`,
+              since: "2026-09-24T12:00:00.000Z",
+            }))
+          : [];
+      return {
+        status: {
+          source,
+          ok: true,
+          observedAt: "2026-09-24T12:00:00.000Z",
+          durationMs: 1,
+        },
+        signals,
+        metrics: [],
+        changes: [],
+        ...(source === "renovate" ? { facets: { renovate } } : {}),
       };
-      if (source !== "renovate") return [name, collect];
-      return [
+    };
+    entries.push([name, collect]);
+    entries.push([packedName, () => packCollectorOutcome(source, collect())]);
+    if (source === "renovate") {
+      entries.push([
         "collectOpsRenovatePacked",
-        () => packRenovateOutcome({ ...collect(), facets: { renovate } }),
-      ];
-    }),
-  );
+        () => packRenovateOutcome(collect()),
+      ]);
+    }
+  }
+  return Object.fromEntries(entries);
 }
 
 const renovate = {
@@ -89,22 +113,29 @@ describe("ops snapshot workflow", () => {
       [...SOURCE_IDS].toSorted(),
     );
   });
-  test("isolates a failing source and publishes the rest", async () => {
+  test("isolates a failing source and compresses all 17 collector outcomes well under Temporal's 512 KB warning threshold", async () => {
     const environment = getEnvironment();
     const attempts = new Map<string, number>();
     const published: OpsCollectorOutcome[][] = [];
+    let packedInputBytes = 0;
     const result = await runWorkflowWithActivityWorker(environment, {
       activityTaskQueue: TASK_QUEUES.OPS,
       workflowPath,
       activities: {
-        ...collectorActivities(attempts),
+        ...collectorActivities(attempts, {
+          includeLargeNonRenovatePayloads: true,
+        }),
         assembleAndPublishPackedOpsSnapshot: (input: {
           outcomes: OpsSnapshotTransportOutcome[];
         }) => {
-          expect(Buffer.byteLength(JSON.stringify(input))).toBeLessThan(
-            2_097_152,
-          );
-          published.push(input.outcomes.map(unpackRenovateOutcome));
+          packedInputBytes = Buffer.byteLength(JSON.stringify(input));
+          expect(packedInputBytes).toBeLessThan(200_000);
+          expect(
+            input.outcomes
+              .filter((outcome) => outcome.ok)
+              .every((outcome) => "resultGzip" in outcome),
+          ).toBe(true);
+          published.push(input.outcomes.map(unpackCollectorOutcome));
           return Promise.resolve(summary);
         },
       },
@@ -118,9 +149,9 @@ describe("ops snapshot workflow", () => {
     expect(result).toEqual(summary);
     const outcomes = published[0] ?? [];
     expect(outcomes).toHaveLength(SOURCE_IDS.length);
-    expect(Buffer.byteLength(JSON.stringify({ outcomes }))).toBeGreaterThan(
-      2_097_152,
-    );
+    const unpackedBytes = Buffer.byteLength(JSON.stringify({ outcomes }));
+    expect(unpackedBytes).toBeGreaterThan(2_097_152);
+    expect(packedInputBytes).toBeLessThan(unpackedBytes / 10);
     const renovateOutcome = outcomes.find(
       (outcome) => outcome.source === "renovate",
     );
@@ -135,6 +166,48 @@ describe("ops snapshot workflow", () => {
     // New runs take the patched branch and collect traces.
     expect(attempts.get("traces")).toBe(1);
     expect(attempts.get("temporal")).toBe(1);
+  }, 60_000);
+
+  test("unpacks legacy Renovate-only packed outcomes and replays histories safely", async () => {
+    const legacyOutcome = packRenovateOutcome({
+      status: {
+        source: "renovate",
+        ok: true,
+        observedAt: summary.generatedAt,
+        durationMs: 1,
+      },
+      signals: [],
+      metrics: [],
+      changes: [],
+      facets: { renovate },
+    });
+    const unpacked = unpackCollectorOutcome(legacyOutcome);
+    expect(unpacked.ok && unpacked.result.facets?.renovate).toEqual(renovate);
+
+    const environment = getEnvironment();
+    const history = await runWorkflowWithActivityWorker(environment, {
+      activityTaskQueue: TASK_QUEUES.OPS,
+      workflowPath,
+      activities: {
+        ...collectorActivities(new Map()),
+        assembleAndPublishPackedOpsSnapshot: () => Promise.resolve(summary),
+      },
+      execute: async () => {
+        const handle = await environment.client.workflow.start(runOpsSnapshot, {
+          args: [],
+          taskQueue: TASK_QUEUES.WORKFLOWS,
+          workflowId: `test-ops-snapshot-replay-${crypto.randomUUID()}`,
+        });
+        await handle.result();
+        return await handle.fetchHistory();
+      },
+    });
+    await expect(
+      Worker.runReplayHistory(
+        { workflowBundle: await workflowBundleFor(workflowPath) },
+        history,
+      ),
+    ).resolves.toBeUndefined();
   }, 60_000);
 
   test("a publish failure fails the run after bounded retries", async () => {

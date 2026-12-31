@@ -3,13 +3,14 @@ import type { ReportVerdict } from "@shepherdjerred/ops-model/reports/report-env
 import type { AutomationMode } from "@shepherdjerred/ops-model/reports/schedule-catalog.ts";
 import type { Severity } from "@shepherdjerred/ops-model/severity.ts";
 import { reportsSearch } from "#client/routes/search.ts";
-import type {
-  DigestRunDetailStatus,
-  IncidentMailStatus,
-  ReportFeedDeliveryStatus,
-  ReportsFeedQueryInput,
-  ScheduleDayCell,
-  ScheduleFreshness,
+import {
+  DEFAULT_REPORTS_FEED_TAB,
+  type DigestRunDetailStatus,
+  type IncidentMailStatus,
+  type ReportFeedDeliveryStatus,
+  type ReportsFeedQueryInput,
+  type ScheduleDayCell,
+  type ScheduleFreshness,
 } from "#shared/reports-schema";
 
 export const PACIFIC_TZ = "America/Los_Angeles";
@@ -36,7 +37,7 @@ export function parseReportsFeedParams(
   search: Record<string, unknown>,
 ): ReportsFeedQueryInput {
   const {
-    tab = "all",
+    tab = DEFAULT_REPORTS_FEED_TAB,
     scheduleId,
     mailbox,
     verdict,

@@ -1326,7 +1326,7 @@
     },
     "packages/temporal/src/activities/maintenance/workflow-failure/workflow-failure-watch-deamplification.test.ts|packages/temporal/src/activities/maintenance/workflow-failure/workflow-failure-watch.test.ts": {
       "clones": 1,
-      "tokens": 67
+      "tokens": 65
     },
     "packages/temporal/src/activities/maintenance/workflow-failure/workflow-failure-watch.test.ts|packages/temporal/src/activities/maintenance/workflow-failure/workflow-failure-watch.test.ts": {
       "clones": 1,

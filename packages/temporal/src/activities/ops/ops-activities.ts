@@ -68,11 +68,7 @@ import {
 import { collectTemporalSchedules } from "./temporal-schedules-collector.ts";
 import { collectCiMaintenanceBlockedSignals } from "./ci-maintenance/ci-maintenance-ops.ts";
 import { collectExperimentsWithNudges } from "./experiments/collector.ts";
-import {
-  packRenovateOutcome,
-  unpackRenovateOutcome,
-  type OpsSnapshotTransportOutcome,
-} from "./facets/renovate-snapshot-transport.ts";
+import { createPackedOpsCollectors } from "./facets/renovate-snapshot-transport.ts";
 
 function requiredEnvironment(name: string): string {
   const value = Bun.env[name];
@@ -287,7 +283,7 @@ async function assembleAndPublishOpsSnapshot(input: {
   });
 }
 
-export const opsActivities = {
+const baseOpsCollectors = {
   async collectOpsAlerts(): Promise<OpsSourceResult> {
     return await timed("alerts", (context) =>
       collectAlerts(
@@ -338,9 +334,6 @@ export const opsActivities = {
     );
   },
   collectOpsRenovate,
-  async collectOpsRenovatePacked() {
-    return packRenovateOutcome(await collectOpsRenovate());
-  },
   async collectOpsTracker(): Promise<OpsSourceResult> {
     return await timed("tracker", (context) =>
       collectTracker(
@@ -446,15 +439,16 @@ export const opsActivities = {
   async collectOpsAi(): Promise<OpsSourceResult> {
     return await timed("ai", (context) => collectAi(prometheus(), context));
   },
+};
+
+export const opsActivities = {
+  ...baseOpsCollectors,
+  ...createPackedOpsCollectors(
+    baseOpsCollectors,
+    assembleAndPublishOpsSnapshot,
+  ),
 
   assembleAndPublishOpsSnapshot,
-  async assembleAndPublishPackedOpsSnapshot(input: {
-    outcomes: OpsSnapshotTransportOutcome[];
-  }): Promise<OpsPublishSummary> {
-    return await assembleAndPublishOpsSnapshot({
-      outcomes: input.outcomes.map(unpackRenovateOutcome),
-    });
-  },
 
   async triggerOpsDigest(kind: OpsDigestKind) {
     return await triggerDigest({

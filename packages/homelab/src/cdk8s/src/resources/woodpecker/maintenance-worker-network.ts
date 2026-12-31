@@ -8,6 +8,7 @@ import {
   nsPeer,
   prometheusIngressRule,
   publicWebEgressRule,
+  seaweedfsEgress,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
 import { createServiceMonitor } from "@shepherdjerred/homelab/cdk8s/src/misc/probes/service-monitor.ts";
@@ -88,6 +89,8 @@ export function createMaintenanceWorkerMetricsAndNetworkPolicy(
         { to: [nsPeer("ci-cache")], ports: [tcp(7380)] },
         // Kometa's Plex API (KOMETA_CONFIG).
         { to: [nsPeer("media")], ports: [tcp(32_400)] },
+        // SeaweedFS S3 for spilling large Trivy cluster-image scan payloads to ci-handoff.
+        seaweedfsEgress(),
         publicWebEgressRule(),
       ],
     },

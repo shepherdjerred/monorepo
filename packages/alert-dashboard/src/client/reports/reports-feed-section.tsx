@@ -24,6 +24,7 @@ import { RouterLink } from "@shepherdjerred/console-client";
 import { StaleNotice } from "#client/stale-notice.tsx";
 import { age } from "#client/time.ts";
 import {
+  DEFAULT_REPORTS_FEED_TAB,
   ReportFeedDeliveryStatusSchema,
   type ReportFeedItem,
   type ReportsFeedQueryInput,
@@ -44,11 +45,11 @@ const FEED_TABS: readonly {
   readonly id: ReportsFeedTab;
   readonly label: string;
 }[] = [
-  { id: "all", label: "All activity" },
   { id: "reports", label: "Scheduled reports" },
   { id: "digests", label: "Digests" },
   { id: "agent-tasks", label: "Agent tasks" },
   { id: "incidents", label: "Incident mail" },
+  { id: "all", label: "All activity" },
 ];
 
 const FEED_COLUMNS: readonly DataTableColumn<ReportFeedItem>[] = [
@@ -270,7 +271,7 @@ export function ReportsFeedSection(p: {
   const navigate = useNavigate();
   const searchRef = useRef<HTMLInputElement | null>(null);
   useSearchShortcut(searchRef);
-  const activeTab: ReportsFeedTab = query.tab ?? "all";
+  const activeTab: ReportsFeedTab = query.tab ?? DEFAULT_REPORTS_FEED_TAB;
   const activeFilterCount = useMemo(
     () =>
       [
