@@ -57,6 +57,7 @@ const searchAndDestroy = {
   lengths: [0, 1, 4, 2, 1, 0],
   playerCounts: [6, 2, 0, 0],
   endings: { winner: 7, draw: 0, stopped: 1 },
+  firstKill: { matches: 24, won: 15 },
   weeks: [{ week: "2026-03-02", matches: 8 }],
 };
 
@@ -245,4 +246,11 @@ test("a panel without data is not there", async () => {
   await openSite("/games#bots", { answers });
   await expect.element(heading("Best bots")).toBeVisible();
   expect(heading("Bots people play with most").query()).toBeNull();
+});
+
+test("the first kill's record says how many matches it rests on", async () => {
+  await openSite("/games#search-and-destroy", { answers });
+  await expect
+    .element(page.getByRole("region", { name: "First kill wins the match" }))
+    .toMatchTextContent(/63%.*over 24 matches/u);
 });

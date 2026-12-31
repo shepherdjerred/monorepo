@@ -8,6 +8,7 @@ import {
 } from "@shepherdjerred/storm-stats/server/time.ts";
 import { DEMO_TOWNS_V3 } from "./domains-catalog.ts";
 import { buildDemoShopEvents } from "./shops.ts";
+import { buildDemoSurvivalRuns } from "./survival.ts";
 import { deterministicUuid } from "./profiles.ts";
 import { buildDemoTravelEvents } from "./travel.ts";
 
@@ -65,5 +66,6 @@ export function buildDemoLaterEvents(
     ...buildDemoTravelEvents(input),
     ...buildDetailEvents(input.nowMs, input.nextEventId),
     ...buildDemoShopEvents(input.nowMs, input.nextEventId),
+    ...buildDemoSurvivalRuns(input.nowMs, input.nextEventId),
   ];
 }

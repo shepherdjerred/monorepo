@@ -35,6 +35,7 @@ import {
   runnerColumns,
   useBoardSort,
 } from "./run-parts.tsx";
+import { Runs } from "./survival-runs.tsx";
 
 const END_ROUNDS = [
   "Rounds 1 to 3",
@@ -271,6 +272,7 @@ function Loaded({
           />
         </DataPanel>
       </div>
+      <Runs data={data} arena={arena} />
       <ClassProgress id={id} progress={data.progress} query={query} />
       <Classes picks={data.classes} />
       <Fighting
