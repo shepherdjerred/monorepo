@@ -18,6 +18,11 @@ import {
 } from "./ingest.ts";
 import { PrismaTestEngineRepository } from "./repository-prisma.ts";
 import type { TestEngineRepository } from "./repository.ts";
+import { pruneRetentionInPrisma } from "./retention/prisma.ts";
+import {
+  addRetentionMaintenanceRoute,
+  type RetentionPruner,
+} from "./retention/routes.ts";
 import { appRouter } from "./router.ts";
 import { addSummaryMaintenanceRoutes } from "./summaries/routes.ts";
 import { createUploadWatch } from "./summaries/upload-watch.ts";
@@ -40,8 +45,10 @@ export type AppOptions = {
   readonly ingestEnabled?: () => Promise<boolean>;
   /** Maximum concurrent `POST /api/ingest/run` operations; defaults to 4. */
   readonly maxConcurrentIngests?: number | undefined;
-  /** Adds the token-guarded summary backfill routes over this database. */
+  /** Adds the token-guarded summary backfill and retention routes over this database. */
   readonly maintenanceDatabase?: PrismaClient;
+  /** Optional retention handler override (defaults to `pruneRetentionInPrisma` when `maintenanceDatabase` is set). */
+  readonly pruneRetention?: RetentionPruner;
   /** Port used when creating a full `ConsoleServer`; defaults to `0`. */
   readonly port?: number;
   /** Hostname used when creating a full `ConsoleServer`; defaults to `"0.0.0.0"`. */
@@ -51,7 +58,8 @@ export type AppOptions = {
 /**
  * Builds the `ConsoleServer` for Test Engine with Tailscale identity,
  * `/healthz`, `/readyz`, `/metrics`, `secureHeaders()`, `POST /api/theme`,
- * `POST /api/ingest/run`, `POST /api/ingest/eval`, `/trpc`, and static client assets.
+ * `POST /api/ingest/run`, `POST /api/ingest/eval`, `POST /api/maintenance/retention`,
+ * `/trpc`, and static client assets.
  */
 export function createTestEngineServer({
   clientRoot,
@@ -61,6 +69,7 @@ export function createTestEngineServer({
   ingestEnabled,
   maxConcurrentIngests,
   maintenanceDatabase,
+  pruneRetention,
   port = 0,
   hostname = "0.0.0.0",
 }: AppOptions): ConsoleServer {
@@ -103,8 +112,18 @@ export function createTestEngineServer({
         }),
       );
       app.post("/api/ingest/eval", createIngestEvalHandler({ repository }));
-      if (maintenanceDatabase !== undefined) {
+      const resolvedPruner: RetentionPruner | undefined =
+        pruneRetention ??
+        (maintenanceDatabase === undefined
+          ? undefined
+          : (input) => pruneRetentionInPrisma(maintenanceDatabase, input));
+      if (maintenanceDatabase !== undefined || resolvedPruner !== undefined) {
         app.use("/api/maintenance/*", ...createIngestGuards(ingestToken));
+      }
+      if (resolvedPruner !== undefined) {
+        addRetentionMaintenanceRoute(app, resolvedPruner);
+      }
+      if (maintenanceDatabase !== undefined) {
         addSummaryMaintenanceRoutes(app, maintenanceDatabase, uploads);
       }
     },
