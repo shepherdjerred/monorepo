@@ -95,31 +95,32 @@ export function designAuditStoryGame(viewer: {
 async function seedDesignAuditStoryRank(input: {
   prisma: PrismaClient;
   puuid: LeaguePuuid;
-  now: Date;
 }) {
-  await input.prisma.matchRankHistory.create({
-    data: {
-      matchId: DESIGN_AUDIT_STORY_MATCH_ID,
-      puuid: input.puuid,
-      queueType: "solo",
-      rankBefore: JSON.stringify({
-        tier: "emerald",
-        division: 2,
-        lp: 43,
-        wins: 40,
-        losses: 35,
-      }),
-      rankAfter: JSON.stringify({
-        tier: "emerald",
-        division: 2,
-        lp: 64,
-        wins: 41,
-        losses: 35,
-      }),
-      matchGameCreationAt: CREATED_AT,
-      matchGameEndAt: new Date(CREATED_AT.getTime() + 28 * 60_000),
-      capturedAt: input.now,
-    },
+  const endedAt = new Date(CREATED_AT.getTime() + 28 * 60_000);
+  const before = { tier: "emerald", division: 2, lp: 43, wins: 40, losses: 35 };
+  const after = { ...before, lp: 64, wins: 41 };
+  await input.prisma.matchRankHistory.createMany({
+    data: [
+      // The change runs from the game before the story's.
+      {
+        matchId: auditMatchId("story", 2),
+        puuid: input.puuid,
+        queueType: "solo",
+        rankAfter: JSON.stringify(before),
+        matchGameEndAt: CREATED_AT,
+        capturedAt: CREATED_AT,
+      },
+      {
+        matchId: DESIGN_AUDIT_STORY_MATCH_ID,
+        puuid: input.puuid,
+        queueType: "solo",
+        rankBefore: JSON.stringify(before),
+        rankAfter: JSON.stringify(after),
+        matchGameCreationAt: CREATED_AT,
+        matchGameEndAt: endedAt,
+        capturedAt: endedAt,
+      },
+    ],
   });
 }
 

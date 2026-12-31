@@ -153,6 +153,17 @@ async function recordRank(options: {
       capturedAt: created,
     },
   });
+  if (options.before === null) return;
+  // The change runs from the game before this one.
+  await trpc.prisma.matchRankHistory.create({
+    data: {
+      matchId: RiotMatchIdSchema.parse("NA1_7000000001"),
+      puuid: options.puuid,
+      queueType: options.queueType ?? "solo",
+      rankAfter: options.before,
+      capturedAt: new Date(created.getTime() - 86_400_000),
+    },
+  });
 }
 
 describe("consumerMatch.story", () => {
@@ -405,7 +416,7 @@ describe("consumerMatch.detail lpDelta", () => {
     ).toBe(30);
   });
 
-  test("is null when nothing was captured, for a first ranked game's difference, across the Master line, and for a flex record on a solo game", async () => {
+  test("is null when nothing was captured, for a first ranked game's difference, across a season reset, and for a flex record on a solo game", async () => {
     const { viewer } = await seedStoryMatch();
     const caller = trpc.authedCaller(actor);
     const lpOf = async () => {
@@ -437,27 +448,36 @@ describe("consumerMatch.detail lpDelta", () => {
     await trpc.prisma.matchRankHistory.deleteMany({
       where: { puuid: VIEWER_PUUID, queueType: "solo" },
     });
-    await recordRank({
-      puuid: VIEWER_PUUID,
-      before: JSON.stringify({
-        tier: "diamond",
-        division: 1,
-        lp: 80,
-        wins: 1,
-        losses: 1,
-      }),
-      after: JSON.stringify({
-        tier: "master",
-        division: 1,
-        lp: 12,
-        wins: 2,
-        losses: 1,
-      }),
-    });
+    const recordMasterPromotion = async (gamesBefore: number) => {
+      await recordRank({
+        puuid: VIEWER_PUUID,
+        before: JSON.stringify({
+          tier: "diamond",
+          division: 1,
+          lp: 80,
+          wins: gamesBefore,
+          losses: 1,
+        }),
+        after: JSON.stringify({
+          tier: "master",
+          division: 1,
+          lp: 12,
+          wins: 2,
+          losses: 1,
+        }),
+      });
+    };
+    await recordMasterPromotion(90);
     expect(await lpOf()).toMatchObject({
       delta: null,
       rankAfter: { tier: "master" },
     });
+
+    await trpc.prisma.matchRankHistory.deleteMany({
+      where: { puuid: VIEWER_PUUID, queueType: "solo" },
+    });
+    await recordMasterPromotion(1);
+    expect(await lpOf()).toMatchObject({ delta: 32 });
   });
 
   test("states no rank change for a remake or an unranked queue even when one was recorded", async () => {
@@ -481,6 +501,9 @@ describe("consumerMatch.detail lpDelta", () => {
 
     const normal = RiotMatchIdSchema.parse("NA1_9400000002");
     await seedNormalQueueMatch(normal, viewer.id);
+    await trpc.prisma.matchRankHistory.deleteMany({
+      where: { puuid: VIEWER_PUUID },
+    });
     await recordRank({
       puuid: VIEWER_PUUID,
       before: SOLO_BEFORE,

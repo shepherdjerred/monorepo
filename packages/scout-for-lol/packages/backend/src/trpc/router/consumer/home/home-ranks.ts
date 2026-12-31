@@ -1,9 +1,6 @@
 import { wasPromoted, type LeaguePuuid, type Rank } from "@scout-for-lol/data";
-import { prisma } from "#src/database/index.ts";
-import {
-  lpDeltaBetween,
-  parseSnapshot,
-} from "#src/trpc/router/consumer/match-lp-delta.ts";
+import { loadLpChanges } from "#src/league/model/lp-changes.ts";
+import { parseSnapshot } from "#src/trpc/router/consumer/match-lp-delta.ts";
 import type { HomePerson } from "#src/trpc/router/consumer/home/home-people.ts";
 
 /** One ranked game's change on a ladder, as `MatchRankHistory` captured it. */
@@ -11,7 +8,7 @@ export type RankMove = {
   puuid: LeaguePuuid;
   at: number;
   queue: "solo" | "flex";
-  /** `null` where the snapshots state no difference (placements, apex). */
+  /** `null` where the snapshots state no difference (placements, a new season). */
   lpDelta: number | null;
   promotedTo: Rank | null;
 };
@@ -24,38 +21,22 @@ export async function readRankMoves(input: {
   puuids: readonly LeaguePuuid[];
   sinceMs: number;
 }): Promise<RankMove[]> {
-  if (input.puuids.length === 0) return [];
-  const since = new Date(input.sinceMs);
-  const rows = await prisma.matchRankHistory.findMany({
-    where: {
-      puuid: { in: [...input.puuids] },
-      queueType: { in: ["solo", "flex"] },
-      rankAfter: { not: null },
-      OR: [
-        { matchGameEndAt: { gte: since } },
-        { matchGameEndAt: null, capturedAt: { gte: since } },
-      ],
-    },
-    select: {
-      puuid: true,
-      queueType: true,
-      rankBefore: true,
-      rankAfter: true,
-      matchGameEndAt: true,
-      capturedAt: true,
-    },
+  const games = await loadLpChanges({
+    puuids: input.puuids,
+    queues: ["solo", "flex"],
+    from: new Date(input.sinceMs),
   });
-  return rows.flatMap((row) => {
-    const after = parseSnapshot(row.rankAfter);
+  return games.flatMap((game) => {
+    const after = parseSnapshot(game.rankAfter);
     if (after === null) return [];
-    if (row.queueType !== "solo" && row.queueType !== "flex") return [];
-    const before = parseSnapshot(row.rankBefore);
+    if (game.queueType !== "solo" && game.queueType !== "flex") return [];
+    const before = parseSnapshot(game.rankBefore);
     return [
       {
-        puuid: row.puuid,
-        at: (row.matchGameEndAt ?? row.capturedAt).getTime(),
-        queue: row.queueType,
-        lpDelta: lpDeltaBetween(before, after),
+        puuid: game.puuid,
+        at: game.playedAt.getTime(),
+        queue: game.queueType,
+        lpDelta: game.lpChange,
         promotedTo:
           before !== null && wasPromoted(before, after) ? after : null,
       },

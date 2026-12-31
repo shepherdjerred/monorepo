@@ -30,7 +30,8 @@ export const VIEWER_OTHER_GUILD = testPuuid("champion-viewer-other-guild");
 export const RIVER = testPuuid("champion-river");
 export const TIDAL = testPuuid("champion-tidal");
 export const HOURS = 3_600_000;
-export const NOW = Date.now();
+/** When these suites run, by their own clock: far from any ranked reset. */
+export const NOW = Date.UTC(2026, 8, 16, 12);
 
 export const AHRI = { id: 103, name: "Ahri" };
 export const SYNDRA = { id: 134, name: "Syndra" };

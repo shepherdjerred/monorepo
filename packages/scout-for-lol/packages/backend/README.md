@@ -510,6 +510,8 @@ Every fold and rebuild derives the table whole into one file, as it does
 `accounts`. An unreadable stored rank stops the build and names its record. The
 table is outside the lake fingerprint: its version is in the file name
 (`v1.parquet`), so changing it needs no lake migration. Nothing reads it yet.
+Home, server and match pages state the same changes, read from PostgreSQL by
+`league/model/lp-changes.ts` so a game that just ended is in them.
 
 Four app reads state lane figures from the table, each on its page's one lake
 slot: `consumerPlayer.profileSummary.lane`, `consumerPlayer.compare.lane`

@@ -42,6 +42,44 @@ async function writeDerivedLobbies(lobbies = groupGames()) {
   await deriveTestLaneResults(lakeDir);
 }
 
+/** The viewer gains 18 LP with match 1. */
+async function recordFirstGameRank() {
+  const { prisma } = trpc;
+  const before = JSON.stringify({
+    tier: "gold",
+    division: 2,
+    lp: 46,
+    wins: 41,
+    losses: 34,
+  });
+  await prisma.matchRankHistory.create({
+    data: {
+      matchId: matchId(1),
+      puuid: VIEWER_MAIN,
+      queueType: "solo",
+      rankBefore: before,
+      rankAfter: JSON.stringify({
+        tier: "gold",
+        division: 2,
+        lp: 64,
+        wins: 42,
+        losses: 34,
+      }),
+      capturedAt: new Date(NOW),
+    },
+  });
+  // The change runs from the game before this one.
+  await prisma.matchRankHistory.create({
+    data: {
+      matchId: matchId(900),
+      puuid: VIEWER_MAIN,
+      queueType: "solo",
+      rankAfter: before,
+      capturedAt: new Date(NOW - 86_400_000),
+    },
+  });
+}
+
 describe("consumerChampion.matchup", () => {
   test("states the viewer's record and ahead at 15 over the games with a checkpoint", async () => {
     profileFeature.enable(guildId);
@@ -63,30 +101,8 @@ describe("consumerChampion.matchup", () => {
 
   test("lists the viewer's newest games with their scoreline, standing at 15 and LP", async () => {
     profileFeature.enable(guildId);
-    const { prisma } = trpc;
     const { viewer } = await seedGroup();
-    await prisma.matchRankHistory.create({
-      data: {
-        matchId: matchId(1),
-        puuid: VIEWER_MAIN,
-        queueType: "solo",
-        rankBefore: JSON.stringify({
-          tier: "gold",
-          division: 2,
-          lp: 46,
-          wins: 41,
-          losses: 34,
-        }),
-        rankAfter: JSON.stringify({
-          tier: "gold",
-          division: 2,
-          lp: 64,
-          wins: 42,
-          losses: 34,
-        }),
-        capturedAt: new Date(NOW),
-      },
-    });
+    await recordFirstGameRank();
     await writeDerivedLobbies();
 
     const result = await caller().consumerChampion.matchup(ahriIntoSyndra);
