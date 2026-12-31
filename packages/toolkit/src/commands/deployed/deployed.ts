@@ -38,8 +38,12 @@ import { formatReport } from "#lib/deployed/format.ts";
 import type { Overview } from "@shepherdjerred/delivery/contract";
 import { deliveryClient } from "#lib/delivery/client.ts";
 import { loadToolkitConfig } from "#lib/toolkit-config.ts";
-import { deliveryEvidence, deliveryVerdict } from "#lib/deployed/delivery.ts";
-import { SERVICE_CATALOG } from "@shepherdjerred/ops-model/catalog.ts";
+import {
+  deliveryEvidence,
+  deliveryOwnershipDetail,
+  deliveryVerdict,
+  expectedDeliveryEnvironments,
+} from "#lib/deployed/delivery.ts";
 
 export type DeployedOptions = {
   selector?: string | undefined;
@@ -326,10 +330,10 @@ async function evaluateTarget(
     ...gitDetail(git, variant, verdict, ctx.openBumps),
     ...clusterDetail({ git, verdict, argo, pods, digestMatch }),
   ];
-  const expectedEnvironments = [
-    SERVICE_CATALOG.deliveryDelegations?.[variant.argoApp],
+  const expectedEnvironments = expectedDeliveryEnvironments(
+    variant.argoApp,
     argo?.deliveryEnvironmentId,
-  ].filter((environment) => environment !== undefined);
+  );
   const deliveryRequested =
     ctx.opts.delivery === true || expectedEnvironments.length > 0;
   const deliveryOverview = deliveryRequested
@@ -352,11 +356,7 @@ async function evaluateTarget(
     detail = ["Delivery release ownership or selection could not be verified."];
   } else if (releaseEvidence !== null) {
     verdict = deliveryVerdict(releaseEvidence, ctx.merged, pods);
-    detail = [
-      "Release selection comes from PostgreSQL. Git catalog evidence is retained separately.",
-      `ArgoCD: ${argo === null ? "unavailable" : `${argo.syncStatus} / ${argo.healthStatus}`}.`,
-      "Runtime digest matching and release acceptance are separate evidence.",
-    ];
+    detail = deliveryOwnershipDetail(argo);
   }
 
   return {

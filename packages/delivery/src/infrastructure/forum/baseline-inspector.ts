@@ -19,12 +19,11 @@ import {
 } from "#shared/forum-contract.ts";
 import type { InspectForumBaseline } from "./baseline-settlement.ts";
 import { Application, Metadata, nativeJob, nativePod } from "./native.ts";
-import { requireBundlePolicy } from "./source-policy.ts";
+import {
+  createForumPolicyReader,
+  requireBundlePolicy,
+} from "./source-policy.ts";
 import type { ForumPolicyReader } from "./policy-reader.ts";
-import { createOriginalForumPolicyReader } from "./legacy-policy.ts";
-import type { OriginalForumPolicy } from "./legacy-policy.ts";
-import { createNativeForumReader } from "./native-reader.ts";
-import type { NativeForumReader } from "./native-reader.ts";
 import { observeForumStorage, requireOriginalDatabase } from "./storage.ts";
 
 type Transport = (
@@ -40,8 +39,6 @@ type Options = {
   /** The installed-runtime status endpoint on the actual Pod address. */
   fetch?: Transport;
   policyReader?: ForumPolicyReader;
-  nativeReader?: NativeForumReader;
-  originalPolicyReader?: (revision: string) => Promise<OriginalForumPolicy>;
 };
 function privatePodOrigin(ip: string) {
   if (!/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/u.test(ip))
@@ -70,13 +67,7 @@ async function json(url: URL, token: string, transport: Transport) {
     );
   return JSON.parse(bytes) as unknown;
 }
-async function installedStatus(
-  request: { namespace: string; pod: string; uid: string },
-  address: string,
-  options: Options & { legacy: boolean },
-) {
-  if (options.legacy)
-    return (options.nativeReader ?? createNativeForumReader())(request);
+async function installedStatus(address: string, options: Options) {
   if (options.observationToken === undefined)
     throw new DeliveryError(
       "PAUSED",
@@ -136,10 +127,7 @@ function forumObjects(read: KubernetesRead, namespace: string) {
   };
 }
 
-async function observe(
-  context: ForumBaselineContext,
-  options: Options & { legacy: boolean },
-) {
+async function observe(context: ForumBaselineContext, options: Options) {
   const definition = stepApplicationOf(
     context.pipeline.definition,
     "forum-bundle",
@@ -234,11 +222,7 @@ async function observe(
         "CONFLICT",
         "Forum runtime Pod owner changed during inspection",
       );
-    const status = await installedStatus(
-      { namespace, pod: pod.metadata.name, uid: pod.metadata.uid },
-      pod.status.podIP,
-      options,
-    );
+    const status = await installedStatus(pod.status.podIP, options);
     if (
       installed !== undefined &&
       fingerprint(installed) !== fingerprint(status)
@@ -288,24 +272,17 @@ export function createForumBaselineInspector(
   options: Options,
 ): InspectForumBaseline {
   return async (context) => {
-    const original =
-      options.policyReader === undefined
-        ? await (
-            options.originalPolicyReader ?? createOriginalForumPolicyReader()
-          )(context.image.sourceRevision)
-        : {
-            policy: await options.policyReader(context.image.sourceRevision),
-            legacy: false,
-          };
-    requireBundlePolicy(context.bundle, original.policy);
-    if (!original.legacy && options.observationToken === undefined)
+    const policy = await (options.policyReader ?? createForumPolicyReader())(
+      context.image.sourceRevision,
+    );
+    requireBundlePolicy(context.bundle, policy);
+    if (options.observationToken === undefined)
       throw new DeliveryError(
         "PAUSED",
         "Authenticated forum runtime observation is not provisioned",
       );
-    const complete = { ...options, legacy: original.legacy },
-      before = await observe(context, complete),
-      after = await observe(context, complete);
+    const before = await observe(context, options),
+      after = await observe(context, options);
     const { observedAt: _beforeTime, ...first } = before,
       { observedAt: _afterTime, ...second } = after;
     if (fingerprint(first) !== fingerprint(second))

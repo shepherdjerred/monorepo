@@ -1256,23 +1256,18 @@ A new kind of artifact reference must be added to
 `src/infrastructure/artifact-retention/references.ts` in the same change.
 
 Forum adoption preserves the original runtime's genuine CI/source identity and
-the original licensed archive's digest and producer revision. When that immutable
-revision predates the neutral dependency file, acquisition and original-baseline
-inspection project only the licensed dependency fields from that revision's
-`packages/storm-forum/config/forum.json`. A missing or invalid original manifest
-blocks adoption. New release candidates always require the neutral policy at
-their own original runtime revision.
+the original licensed archive's digest and producer revision. Acquisition,
+original-baseline inspection, and new release candidates all require the
+reviewed neutral dependency policy (`packages/ops-model/src/forum-bundle-policy.json`)
+at their own original runtime/producer revision.
 
-An old runtime can be inspected without upgrading XenForo or installing the new
-observer endpoint. The API's dedicated projected Kubernetes identity permits only
-the fixed read-only PHP recipe in the canonical web container; CONNECT admission
-rejects other commands, stdin and TTY. The inspector fences the real Application,
-completed release Job, ready Pod owners/images, and both original bound PVCs before
-and after observation. It repeats the same native proof immediately before the
-first candidate selection. This establishes only a baseline pointer, never an
-accepted application version. New observer-capable runtimes use the authenticated
-HTTP reader. The API's observer token is not mounted into migration or Tailscale
-containers, and its identity cannot read Secrets or create Pods.
+The inspector fences the real Application, completed release Job, ready Pod
+owners/images, and both original bound PVCs before and after observation through
+the authenticated HTTP observer endpoint (`/_delivery/status`). It repeats the
+same proof immediately before the first candidate selection. This establishes
+only a baseline pointer, never an accepted application version. The API's
+observer token is not mounted into migration or Tailscale containers, and its
+identity cannot read Secrets or create Pods.
 
 Independent upstream acquisition is restricted to version-catalog entries that
 declare `component: true` (`packages/version-catalog/src/catalog.json`), under
