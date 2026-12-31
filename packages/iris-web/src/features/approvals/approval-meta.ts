@@ -8,6 +8,13 @@ import type {
   ApprovalRequest,
   ApprovalRisk,
 } from "@shepherdjerred/iris-protocol/approvals";
+import {
+  formatCredentialScope,
+  formatForumScope,
+  formatHaScope,
+  formatTrackerScope,
+  stripPrefix,
+} from "#src/features/approvals/approval-scopes.ts";
 
 export type ApprovalMetaSummary = {
   readonly title: string;
@@ -19,6 +26,7 @@ export type ApprovalMetaSummary = {
 export const APPROVAL_KIND_TITLES: Readonly<Record<ApprovalKind, string>> = {
   mc_command: "Live TSMC Command",
   discord_write: "Send Discord Message",
+  forum_write: "Post to The Storm Forum",
   send_imessage: "Send iMessage",
   send_email: "Send Email",
   obsidian_write: "Write Obsidian Note",
@@ -35,6 +43,7 @@ const DEFAULT_RISK_BY_KIND: Readonly<Record<ApprovalKind, ApprovalRisk>> = {
   send_imessage: "high",
   send_email: "high",
   discord_write: "high",
+  forum_write: "high",
   credential_exec: "high",
   credential_browser_fill: "high",
   vault_login: "high",
@@ -68,6 +77,7 @@ const RICH_SUMMARY_COVERED_KEYS: Partial<
     "channel",
     "args",
   ],
+  forum_write: ["message"],
   send_imessage: ["to", "bodyPreview", "body"],
   send_email: ["to", "subject", "bodyPreview", "body"],
   obsidian_write: ["relativePath", "contentPreview", "diffLines"],
@@ -133,6 +143,11 @@ const ALLOW_MC_CHAT_BUTTON: GrantButton = {
   featured: true,
 };
 
+const ALLOW_FORUM_CHAT_BUTTON: GrantButton = {
+  ...ALLOW_MC_CHAT_BUTTON,
+  label: "Allow forum posts in chat",
+};
+
 const ALWAYS_ALLOW_BUTTON: GrantButton = {
   decision: "always_allow",
   label: "Always allow",
@@ -179,10 +194,6 @@ export function resolveApprovalRisk(item: {
 
 export function getRiskLabel(risk: ApprovalRisk): string {
   return RISK_LABELS[risk];
-}
-
-function stripPrefix(value: string, prefix: string): string {
-  return value.startsWith(prefix) ? value.slice(prefix.length) : value;
 }
 
 function capitalizeWord(word: string): string {
@@ -238,36 +249,6 @@ function formatObsidianScope(
   return `${vaultName} · ${folder}`;
 }
 
-function formatHaScope(scopeKey: string): string {
-  const rest = stripPrefix(scopeKey, "ha:").trim();
-  if (rest === "") return "Home Assistant";
-  if (rest.startsWith("event:"))
-    return `Home Assistant · event ${rest.slice(6)}`;
-  return `Home Assistant · ${rest.replaceAll(":", " · ")}`;
-}
-
-function formatTrackerScope(scopeKey: string): string {
-  const rest = stripPrefix(scopeKey, "tracker:").trim();
-  const [team, mode] = rest.split(":");
-  if (team === undefined || team === "") return "Tracker";
-  if (mode === "delete") return `Tracker · ${team} (delete)`;
-  if (mode !== undefined && mode !== "") return `Tracker · ${team} · ${mode}`;
-  return `Tracker · ${team}`;
-}
-
-function formatCredentialScope(scopeKey: string): string {
-  const trimmed = scopeKey.trim();
-  const schemeIdx = trimmed.indexOf("://");
-  const minSplitIdx = schemeIdx === -1 ? 0 : schemeIdx + 2;
-  const lastColon = trimmed.lastIndexOf(":");
-  if (lastColon > minSplitIdx) {
-    const itemRef = trimmed.slice(0, lastColon);
-    const cmdHead = trimmed.slice(lastColon + 1);
-    return `1Password · ${itemRef} · ${cmdHead}`;
-  }
-  return trimmed.length > 0 ? `1Password · ${trimmed}` : "1Password";
-}
-
 function formatVaultScope(kind: ApprovalKind, scopeKey: string): string {
   const rest = scopeKey.trim().replace(/^(?:login|card|identity|vault):/u, "");
   const title = getApprovalTitle(kind);
@@ -279,6 +260,7 @@ const SCOPE_FORMATTERS: Readonly<
 > = {
   mc_command: formatMcScope,
   discord_write: formatDiscordScope,
+  forum_write: formatForumScope,
   obsidian_write: formatObsidianScope,
   ha_call: formatHaScope,
   tracker_write: formatTrackerScope,
@@ -361,6 +343,11 @@ export function getGrantButtons(
     return chatButton === null
       ? [APPROVE_ONCE_PRIMARY]
       : [APPROVE_ONCE_SECONDARY, chatButton];
+  }
+  if (item.kind === "forum_write") {
+    return allowChat
+      ? [ALLOW_10M_BUTTON, APPROVE_ONCE_SECONDARY, ALLOW_FORUM_CHAT_BUTTON]
+      : [ALLOW_10M_BUTTON, APPROVE_ONCE_PRIMARY];
   }
   if (item.kind === "tracker_write") {
     return allowChat

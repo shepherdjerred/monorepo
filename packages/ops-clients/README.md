@@ -18,6 +18,7 @@ without leaking payloads.
 | `github.ts`         | GraphQL + REST: open PRs (exact-head review), merged PRs, rate limits, PR bodies, upstream releases, and commit compares.                                                         |
 | `renovate.ts`       | Pure parser for Dependency Dashboard markers, Ignored/Blocked items, deprecations, lookup warnings, and truncation.                                                               |
 | `renovate/cli.ts`   | `toolkit renovate` CLI (`status`, `list`, `show`) reading Hub's `/api/v1/ops/facets/renovate` facet.                                                                              |
+| `storm-forum/*`     | `toolkit storm-forum` CLI and XenForo client. Toolkit injects the API key; XenForo's error text is shown, so it does not use `fetchJson`.                                         |
 | `tracker.ts`        | Credentialless tRPC: open issues, active forum notices/questions, per-project counts, and 7d completed throughput.                                                                |
 | `support/client.ts` | Typed Support case reads and revision-checked writes with bearer authentication, optional agent attribution for reads, and bounded error messages.                                |
 | `analytics.ts`      | Credentialless tRPC: single-call first-party product analytics ops facet (`opsFacet`) returning `AnalyticsFacet`.                                                                 |

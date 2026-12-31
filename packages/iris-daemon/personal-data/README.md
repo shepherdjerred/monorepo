@@ -12,6 +12,8 @@ Small Python 3.9 stdlib scripts (`/usr/bin/python3`) deployed to `~/.iris/app/pe
 
 Finance exports (`monarch`) route through `~/.iris/app/toolkit monarch` with `MONARCH_EXPORT_S3_*` credentials injected from `~/.iris/secrets/env`.
 
+The Storm's forum (`storm-forum`) routes through `~/.iris/app/toolkit storm-forum` with `STORM_FORUM_API_KEY` injected from `~/.iris/secrets/env`. No other tool receives that key. [Toolkit's README](../../toolkit/README.md#the-storm-forum) says how to create it.
+
 Each Python CLI has `--help`; pass `--json` before the subcommand (`cal --json list`). For `monarch` (`toolkit monarch`), pass `--json` after the subcommand (`monarch status --json`).
 
 ## Data sources

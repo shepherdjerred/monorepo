@@ -39,6 +39,7 @@ import {
   type ObsidianVaultRoots,
 } from "#src/node/obsidian-writer.ts";
 import { runGatedDiscordHostCli } from "#src/node/gates/discord-gate.ts";
+import { runGatedForumHostCli } from "#src/node/gates/forum-gate.ts";
 import { runGatedMcHostCli } from "#src/node/gates/mc-gate.ts";
 import { runGatedHaHostCli } from "#src/node/ha-gate.ts";
 import { runGatedTrackerHostCli } from "#src/node/tracker-gate.ts";
@@ -329,6 +330,7 @@ export class ApprovalBroker {
     if (req.tool === "ha") return runGatedHaHostCli(shared);
     if (req.tool === "mc") return runGatedMcHostCli(shared);
     if (req.tool === "discord") return runGatedDiscordHostCli(shared);
+    if (req.tool === "storm-forum") return runGatedForumHostCli(shared);
     if (req.tool !== "tracker") return this.executeHostCli(req);
     const extraAllowedRoots =
       this.store.getSession(req.sessionId) === null

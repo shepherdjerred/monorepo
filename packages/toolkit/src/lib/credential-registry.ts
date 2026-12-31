@@ -259,6 +259,10 @@ export const CREDENTIAL_REGISTRY: Record<string, CredentialSpec> = {
     "IndexNow site verification key",
     `${HOMELAB_VAULT_REF}/toolkit-bing-webmaster/credentials/INDEXNOW_KEY`,
   ),
+  STORM_FORUM_API_KEY: opCred(
+    "XenForo user API key for The Storm's forum (node:read, thread:read, thread:write)",
+    `${HOMELAB_VAULT_REF}/storm-forum-api/STORM_FORUM_API_KEY`,
+  ),
   TURBO_TOKEN: opCred(
     "Homelab ci-cache Turborepo remote cache bearer token",
     `${HOMELAB_VAULT_REF}/${CI_TURBO_CACHE_ITEM}/TURBO_TOKEN`,

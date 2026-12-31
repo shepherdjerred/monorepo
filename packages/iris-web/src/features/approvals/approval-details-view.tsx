@@ -22,6 +22,7 @@ import {
   McCommandCard,
   VaultRequestCard,
 } from "#src/features/approvals/approval-kind-cards.tsx";
+import { ForumWriteCard } from "#src/features/approvals/forum-write-card.tsx";
 import { buildVaultDeepLink } from "#src/features/approvals/vault-links.ts";
 import { closeAnimatedDialog } from "#src/features/shell/menu-hooks.tsx";
 import { useWorkbench } from "#src/features/workbench/workbench-context.tsx";
@@ -255,6 +256,8 @@ export function ApprovalDetailsView({
       return <McCommandCard item={item} />;
     case "discord_write":
       return <DiscordWriteCard item={item} compact={compact} />;
+    case "forum_write":
+      return <ForumWriteCard details={item.details} compact={compact} />;
     case "send_imessage":
       return <IMessageCard item={item} compact={compact} />;
     case "send_email":
