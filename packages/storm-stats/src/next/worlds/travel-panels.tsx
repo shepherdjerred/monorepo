@@ -9,7 +9,7 @@ import { DataPanel } from "@shepherdjerred/storm-stats/next/ui/data-panel.tsx";
 import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import type { WorldsResponse } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import { actionName, count, daysNote, wayName, worldName } from "./names.ts";
-import { LEFT_OUT } from "./share-panels.tsx";
+import { FEW_ROUTES } from "./share-panels.tsx";
 
 type Travel = NonNullable<WorldsResponse["travel"]>;
 
@@ -19,9 +19,11 @@ function tiles({ trips, travellers, stargate }: Travel): StatTile[] {
     { key: "travellers", label: "travellers", value: travellers },
     { key: "stargate", label: "by Stargate", value: stargate },
   ];
-  return items.flatMap(({ key, label, value }) =>
-    value === null ? [] : [{ key, label, value: count(value) }],
-  );
+  return items.map(({ key, label, value }) => ({
+    key,
+    label,
+    value: count(value),
+  }));
 }
 
 function Trips({
@@ -35,9 +37,7 @@ function Trips({
     <>
       <DataPanel title="Travel" note={note} hasData id="travel">
         <StatTiles items={tiles(travel)} />
-        <p className="statsWorldsNote">
-          Trips between the worlds listed here. {LEFT_OUT}
-        </p>
+        <p className="statsWorldsNote">{FEW_ROUTES}</p>
       </DataPanel>
       <DataPanel title="Busiest routes" note={note} hasData>
         <BarList

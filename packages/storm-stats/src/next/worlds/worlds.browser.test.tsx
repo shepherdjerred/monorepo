@@ -19,9 +19,9 @@ const heading = (name: string) =>
 test("the Worlds page leaves a world with too few players out of every figure", async () => {
   await openSite("/worlds", { answers });
   await expect.element(panel("Where people play")).toBeVisible();
-  // 620 of the 1,367 hours in the six worlds shown.
+  // 620 of the 1,336 hours in the five worlds whose hours are shown.
   await expect
-    .element(panel("Where people play").getByText("620h · 45%").first())
+    .element(panel("Where people play").getByText("620h · 46%").first())
     .toBeVisible();
   expect(panel("Where people play").element().textContent).not.toContain(
     "Creative",

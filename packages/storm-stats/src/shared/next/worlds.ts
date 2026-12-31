@@ -21,11 +21,14 @@ export function worldApiPath(id: WorldId): `/api/v1/${string}` {
   return `${WORLDS_API_PATH}/${id}`;
 }
 
-/**
- * A world's figures for a window of time are sent only when at least this many
- * different players were in it then. No total includes a world left out.
+/*
+ * A world's figures for a window of time are sent only when at least
+ * `MIN_PEOPLE_FOR_PLACES` different players were in it then, and a route only
+ * when that many took it. No total includes a world or a route left out.
  */
-export const MIN_WORLD_PLAYERS = 5;
+
+/** The game sends this many plots, the best rated. */
+export const PLOTS_SENT = 200;
 
 const Count = z.int().nonnegative();
 const Day = z.iso.date();
@@ -43,15 +46,16 @@ export const WorldsResponseSchema = z.strictObject({
     z.strictObject({
       id: WorldIdSchema,
       activeMs: Count.nullable(),
+      /** Also null when no route into the world has enough players. */
       tripsIn: Count.nullable(),
       deaths: Count.nullable(),
     }),
   ),
-  /** The week's trips between worlds that are both shown. */
+  /** The week's trips on routes that enough players took. */
   travel: z
     .strictObject({
       trips: Count,
-      travellers: Count.nullable(),
+      travellers: Count,
       stargate: Count,
       routes: z.array(
         z.strictObject({
@@ -71,8 +75,9 @@ export const WorldsResponseSchema = z.strictObject({
 export type WorldsResponse = z.infer<typeof WorldsResponseSchema>;
 
 const WeekSchema = z.strictObject({
-  tripsIn: Count,
-  tripsOut: Count,
+  /** Null when no route that way has enough players. */
+  tripsIn: Count.nullable(),
+  tripsOut: Count.nullable(),
   arrivals: z.array(WorldTripsSchema),
   departures: z.array(WorldTripsSchema),
   deaths: Count,
@@ -112,6 +117,8 @@ export const WorldResponseSchema = z.strictObject({
     newCamps: z.array(z.strictObject({ day: Day, camps: Count })),
     /** The label the live map shows: a plot's name, else its builder's. */
     plots: z.array(z.strictObject({ label: z.string().nullable() })),
+    /** Whether the game has sent as many plots as it ever sends. */
+    plotsCapped: z.boolean(),
   }),
 });
 export type WorldResponse = z.infer<typeof WorldResponseSchema>;

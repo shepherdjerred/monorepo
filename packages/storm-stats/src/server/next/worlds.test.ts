@@ -135,6 +135,8 @@ const FOUR = [1, 2, 3, 4];
 
 test("a world with four players has no figures, and one with five does", () => {
   play("frontier", FIVE);
+  // Its hours go with Creative's, or Server's total would give Creative's.
+  play("world", FIVE);
   play("creative", FOUR);
   death(1, "creative", "ZOMBIE");
   death(1, "frontier", "ZOMBIE");
@@ -144,7 +146,7 @@ test("a world with four players has no figures, and one with five does", () => {
   expect(figures.get("frontier")).toEqual({
     id: "frontier",
     activeMs: 5 * 3_600_000,
-    tripsIn: 0,
+    tripsIn: null,
     deaths: 1,
   });
   expect(figures.get("creative")).toEqual({
@@ -163,31 +165,56 @@ test("a world with four players has no figures, and one with five does", () => {
   expect(world("creative").week).toMatchObject({ deaths: 1, visits: 9 });
 });
 
-test("no trip total includes a world left out", () => {
+test("no trip figure includes a world or a route left out", () => {
   play("frontier", FIVE);
   play("world", FIVE);
   play("creative", FOUR);
-  trip(1, "frontier", "world", "spawn");
-  trip(1, "world", "creative", "warp");
-  trip(2, "creative", "frontier", "home");
+  for (const id of FIVE) trip(id, "frontier", "world", "spawn");
+  // Four people, however often, are too few for a route.
+  for (const id of [...FOUR, 1]) trip(id, "world", "frontier", "home");
+  // And five are too few when one of the worlds is left out.
+  for (const id of FIVE) trip(id, "world", "creative", "warp");
 
   expect(summary().travel).toEqual({
-    trips: 1,
-    travellers: null,
+    trips: 5,
+    travellers: 5,
     stargate: 0,
-    routes: [{ from: "frontier", to: "world", trips: 1 }],
-    ways: [{ way: "spawn", trips: 1 }],
+    routes: [{ from: "frontier", to: "world", trips: 5 }],
+    ways: [{ way: "spawn", trips: 5 }],
     daily: [
-      { day: "2026-12-07", trips: 1 },
+      { day: "2026-12-07", trips: 5 },
       { day: "2026-12-08", trips: 0 },
     ],
   });
   expect(world("world").week).toMatchObject({
-    tripsIn: 1,
-    tripsOut: 0,
-    arrivals: [{ world: "frontier", trips: 1 }],
+    tripsIn: 5,
+    tripsOut: null,
+    arrivals: [{ world: "frontier", trips: 5 }],
     departures: [],
   });
+  expect(world("frontier").week).toMatchObject({
+    tripsIn: null,
+    tripsOut: 5,
+    arrivals: [],
+  });
+  const rows = summary().worlds;
+  expect(rows.find(({ id }) => id === "frontier")?.tripsIn).toBeNull();
+});
+
+test("hours are hidden by the rule Server's hours by world follows", () => {
+  play("frontier", [1, 2, 3, 4, 5, 6]);
+  play("world", FIVE);
+  play("creative", FOUR);
+  // Creative's hours could be had from Server's total, so Hearthland's go too.
+  const hoursOf = new Map(
+    summary().worlds.map((row) => [row.id, row.activeMs]),
+  );
+  expect(hoursOf.get("frontier")).toBe(6 * 3_600_000);
+  expect(hoursOf.get("world")).toBeNull();
+  expect(hoursOf.get("creative")).toBeNull();
+  expect(world("world").month).toBeNull();
+  // Its week is about it alone, so it stays.
+  expect(world("world").week).not.toBeNull();
 });
 
 test("counts appear once the game has sent them, and only where they happened", () => {
@@ -262,7 +289,17 @@ test("plots carry the live map's label, and none beyond the border", () => {
     { label: "Sample1" },
     { label: null },
   ]);
+  expect(world("creative").places.plotsCapped).toBe(false);
   expect(world("frontier").places.plots).toEqual([]);
+  for (let column = 4; column < 200; column += 1) {
+    run(
+      `INSERT INTO creative_plots (plot_x, plot_z, owner_uuid, owner_name,
+         world_x, world_z) VALUES (?, 1, ?, 'Sample1', 46, 138)`,
+      column,
+      uuid(1),
+    );
+  }
+  expect(world("creative").places.plotsCapped).toBe(true);
 });
 
 test("a game's own world has no page", () => {

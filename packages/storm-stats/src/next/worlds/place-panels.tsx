@@ -7,7 +7,10 @@ import {
   WORLD_FACTS,
   mobLevels,
 } from "@shepherdjerred/storm-stats/shared/next/worlds-content.ts";
-import type { WorldResponse } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
+import {
+  PLOTS_SENT,
+  type WorldResponse,
+} from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
 import { count, daysNote } from "./names.ts";
 
 const blocks = (value: number) => `${count(value)} blocks`;
@@ -56,9 +59,7 @@ export function AboutPanel({ id }: { readonly id: WorldResponse["id"] }) {
       )}
       {id === "creative" ? null : (
         <p className="statsWorldsNote">
-          <SiteLink href="/adventure#mobs">
-            Boss kills are on Mobs and bosses
-          </SiteLink>
+          <SiteLink href="/adventure#mobs">See boss kills</SiteLink>
         </p>
       )}
     </DataPanel>
@@ -79,7 +80,7 @@ export function PlacePanels({
   readonly places: WorldResponse["places"];
   readonly month: WorldResponse["days"]["month"];
 }) {
-  const { towns, camps, distances, newCamps, plots } = places;
+  const { towns, camps, distances, newCamps, plots, plotsCapped } = places;
   return (
     <>
       <DataPanel
@@ -128,7 +129,11 @@ export function PlacePanels({
           }))}
         />
       </DataPanel>
-      <DataPanel title="Plots" hasData={plots.length > 0}>
+      <DataPanel
+        title="Plots"
+        note={plotsCapped ? `Top ${String(PLOTS_SENT)} by rating` : undefined}
+        hasData={plots.length > 0}
+      >
         <ul className="statsWorldPlots">
           {plots.map(({ label }, index) => (
             // Two plots may share a label.

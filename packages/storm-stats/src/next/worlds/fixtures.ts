@@ -24,7 +24,10 @@ const shown = (
   deaths: number,
 ) => ({ id, activeMs: played * HOUR, tripsIn, deaths });
 
-/** Creative had too few players, so it has no figures at all. */
+/**
+ * Creative had too few players, so it has no figures at all, and The End's hours
+ * go with its own.
+ */
 export const WORLDS: WorldsResponse = {
   month,
   week,
@@ -34,7 +37,7 @@ export const WORLDS: WorldsResponse = {
     shown("map2", 150, 48, 22),
     shown("skylands", 64, 37, 9),
     shown("world_nether", 92, 66, 35),
-    shown("world_the_end", 31, 18, 7),
+    { id: "world_the_end", activeMs: null, tripsIn: 18, deaths: 7 },
     { id: "creative", activeMs: null, tripsIn: null, deaths: null },
   ],
   travel: {
@@ -71,7 +74,10 @@ export const FRONTIER: WorldResponse = {
       { world: "world", trips: 132 },
       { world: "world_nether", trips: 52 },
     ],
-    departures: [{ world: "world", trips: 118 }],
+    departures: [
+      { world: "world", trips: 118 },
+      { world: "world_nether", trips: 58 },
+    ],
     deaths: 41,
     causes: [
       { kind: "mob", id: "ZOMBIE", deaths: 19 },
@@ -103,6 +109,7 @@ export const FRONTIER: WorldResponse = {
     ],
     newCamps: [{ day: "2026-12-04", camps: 2 }],
     plots: [],
+    plotsCapped: false,
   },
 };
 
@@ -121,6 +128,7 @@ export const CREATIVE: WorldResponse = {
       { label: "SampleBuilder" },
       { label: null },
     ],
+    plotsCapped: true,
   },
 };
 

@@ -1,11 +1,14 @@
 /** Which days a figure covers, and which worlds had enough players in them. */
 import type { Database } from "bun:sqlite";
 import {
-  MIN_WORLD_PLAYERS,
   WORLD_IDS,
   type Days,
   type WorldId,
 } from "@shepherdjerred/storm-stats/shared/next/worlds.ts";
+import {
+  MIN_PEOPLE_FOR_PLACES,
+  shownPlaces,
+} from "@shepherdjerred/storm-stats/shared/next/shown-places.ts";
 import { RECORDS_BEGAN_DAY } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
 import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import {
@@ -30,34 +33,53 @@ export type Population = {
   readonly players: number;
 };
 
+type Played = { uuid: string; world: string; active: number };
+
+/** Each counted player's active time in each world over the days. */
+function played(db: Database, days: Exclude<Days, null>): Played[] {
+  const rows = db
+    .query<Played, [string, string]>(
+      `SELECT player_uuid AS uuid, world, SUM(active_ms) AS active
+       FROM session_intervals WHERE pacific_day BETWEEN ?1 AND ?2
+       GROUP BY player_uuid, world HAVING active > 0`,
+    )
+    .all(days.from, days.to);
+  return countedPlayers(rows);
+}
+
 /**
- * Each world's active time and players over the days, for worlds with enough
- * players. A world not in the map must not appear in any figure for those days.
+ * The worlds with enough players over the days. A world not in the set must not
+ * appear in any figure on trips, deaths or counts for those days.
  */
-export function shownWorlds(
+export function shownWorlds(db: Database, days: Days): ReadonlySet<WorldId> {
+  if (days === null) return new Set();
+  const players = tally(played(db, days), ({ world }) => world);
+  return new Set(
+    players.flatMap(({ key, total }) => {
+      const id = worldId(key);
+      return id === null || total < MIN_PEOPLE_FOR_PLACES ? [] : [id];
+    }),
+  );
+}
+
+/**
+ * The worlds whose hours are shown, by the rule Server's hours by world also
+ * follows. The games' worlds are counted in the rule, then not listed.
+ */
+export function shownHours(
   db: Database,
   days: Days,
 ): ReadonlyMap<WorldId, Population> {
   if (days === null) return new Map();
-  const rows = db
-    .query<{ uuid: string; world: string; ms: number }, [string, string]>(
-      `SELECT player_uuid AS uuid, world, SUM(active_ms) AS ms
-       FROM session_intervals WHERE pacific_day BETWEEN ?1 AND ?2
-       GROUP BY player_uuid, world HAVING ms > 0`,
-    )
-    .all(days.from, days.to);
-  const worlds = new Map<WorldId, { activeMs: number; players: number }>();
-  for (const { world, ms } of countedPlayers(rows)) {
-    const id = worldId(world);
-    if (id === null) continue;
-    const total = worlds.get(id) ?? { activeMs: 0, players: 0 };
-    worlds.set(id, {
-      activeMs: total.activeMs + ms,
-      players: total.players + 1,
-    });
-  }
   return new Map(
-    [...worlds].filter(([, { players }]) => players >= MIN_WORLD_PLAYERS),
+    shownPlaces(played(db, days), ({ world }) => world).flatMap(
+      ({ key, active, players }) => {
+        const id = worldId(key);
+        return id === null
+          ? []
+          : [[id, { activeMs: active, players }] as const];
+      },
+    ),
   );
 }
 

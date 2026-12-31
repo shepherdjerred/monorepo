@@ -23,6 +23,7 @@ import { TowerMap } from "./tower-map.tsx";
 
 export function WorldTiles({ data }: { readonly data: WorldResponse }) {
   const { month, week } = data;
+  const tripsIn = week?.tripsIn ?? null;
   const items: StatTile[] = [
     ...(month === null
       ? []
@@ -38,19 +39,13 @@ export function WorldTiles({ data }: { readonly data: WorldResponse }) {
             value: count(month.players),
           },
         ]),
+    ...(tripsIn === null
+      ? []
+      : [{ key: "in", label: "trips in, 7 days", value: count(tripsIn) }]),
     ...(week === null
       ? []
       : [
-          {
-            key: "in",
-            label: "trips in, 7 days",
-            value: count(week.tripsIn),
-          },
-          {
-            key: "deaths",
-            label: "deaths, 7 days",
-            value: count(week.deaths),
-          },
+          { key: "deaths", label: "deaths, 7 days", value: count(week.deaths) },
         ]),
   ];
   return items.length === 0 ? null : (
@@ -110,30 +105,38 @@ export function WeekPanels({
   const { blocks, dragons, visits } = week;
   return (
     <>
-      <Bars title="Arrivals" note={note} rows={trips(week.arrivals, "From")} />
-      <Bars
-        title="Departures"
-        note={note}
-        rows={trips(week.departures, "To")}
-      />
-      <Bars
-        title="How players died here"
-        note={note}
-        rows={week.causes.map((cause) => ({
-          key: `${cause.kind} ${cause.id}`,
-          label: causeName(cause),
-          value: cause.deaths,
-        }))}
-      />
-      <Bars
-        title="Mobs slain here"
-        note={note}
-        rows={week.mobs.map(({ mob, kills }) => ({
-          key: mob,
-          label: thingName(mob),
-          value: kills,
-        }))}
-      />
+      <div className="statsWorldPair">
+        <Bars
+          title="Arrivals"
+          note={note}
+          rows={trips(week.arrivals, "From")}
+        />
+        <Bars
+          title="Departures"
+          note={note}
+          rows={trips(week.departures, "To")}
+        />
+      </div>
+      <div className="statsWorldPair">
+        <Bars
+          title="How players died here"
+          note={note}
+          rows={week.causes.map((cause) => ({
+            key: `${cause.kind} ${cause.id}`,
+            label: causeName(cause),
+            value: cause.deaths,
+          }))}
+        />
+        <Bars
+          title="Mobs slain here"
+          note={note}
+          rows={week.mobs.map(({ mob, kills }) => ({
+            key: mob,
+            label: thingName(mob),
+            value: kills,
+          }))}
+        />
+      </div>
       <Bars
         title="Busiest launch towers"
         note={note}
@@ -144,16 +147,31 @@ export function WeekPanels({
           value: flights,
         }))}
       />
-      <Bars
-        title="Where random teleports landed"
-        note={note}
-        countedSince={counter("random_teleports")}
-        rows={week.teleports.map(({ biome, count: landed }) => ({
-          key: biome,
-          label: inWords(biome),
-          value: landed,
-        }))}
-      />
+      <div className="statsWorldPair">
+        <Bars
+          title="Where random teleports landed"
+          note={note}
+          countedSince={counter("random_teleports")}
+          rows={week.teleports.map(({ biome, count: landed }) => ({
+            key: biome,
+            label: inWords(biome),
+            value: landed,
+          }))}
+        />
+        <Bars
+          title="Blocks"
+          note={note}
+          countedSince={counter("blocks")}
+          rows={
+            blocks === null
+              ? []
+              : [
+                  { key: "placed", label: "Placed", value: blocks.placed },
+                  { key: "broken", label: "Broken", value: blocks.broken },
+                ]
+          }
+        />
+      </div>
       <Bars
         title="Quest givers visited"
         note={note}
@@ -163,19 +181,6 @@ export function WeekPanels({
           label: inWords(id),
           value: visited,
         }))}
-      />
-      <Bars
-        title="Blocks"
-        note={note}
-        countedSince={counter("blocks")}
-        rows={
-          blocks === null
-            ? []
-            : [
-                { key: "placed", label: "Placed", value: blocks.placed },
-                { key: "broken", label: "Broken", value: blocks.broken },
-              ]
-        }
       />
       <Bars
         title="Dragon fights"
