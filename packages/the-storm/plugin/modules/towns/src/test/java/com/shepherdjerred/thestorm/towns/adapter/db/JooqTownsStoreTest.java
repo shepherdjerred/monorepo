@@ -54,7 +54,7 @@ final class JooqTownsStoreTest {
   void open() {
     database = StormDatabase.open(directory.resolve("t.db"));
     database.migrate("towns", JooqTownsStoreTest.class.getClassLoader());
-    store = new JooqTownsStore(database);
+    store = new JooqTownsStore(database, java.time.InstantSource.system());
   }
 
   @AfterEach

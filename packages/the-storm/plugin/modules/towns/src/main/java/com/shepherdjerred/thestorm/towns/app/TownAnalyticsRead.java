@@ -39,6 +39,48 @@ public interface TownAnalyticsRead {
     }
   }
 
+  /**
+   * Every stored settlement with its members and claims, and the nations between them, read
+   * together. {@code joinsSince} is when join times began to be recorded.
+   */
+  record Roster(List<Settlement> settlements, List<NationEntry> nations, Instant joinsSince) {
+    public Roster {
+      settlements = List.copyOf(settlements);
+      nations = List.copyOf(nations);
+    }
+  }
+
+  /** {@code kind} is town, camp or heritage, as in {@link TownDirectoryEntry}. */
+  record SettlementHeader(UUID townId, String name, String kind) {}
+
+  record Settlement(SettlementHeader header, List<Resident> members, List<ClaimedChunk> claims) {
+    public Settlement {
+      members = List.copyOf(members);
+      claims = List.copyOf(claims);
+    }
+  }
+
+  /**
+   * {@code role} is owner, assistant or member. {@code joinedAt} is null for a member who joined
+   * before join times were recorded.
+   */
+  record Resident(UUID player, String role, @Nullable Instant joinedAt) {}
+
+  record ClaimedChunk(String world, int x, int z, Instant claimedAt) {}
+
+  /** A nation with the towns that joined it, not those only invited. */
+  record NationEntry(UUID nationId, String name, UUID leadTownId, List<UUID> townIds) {
+    public NationEntry {
+      townIds = List.copyOf(townIds);
+    }
+  }
+
+  /**
+   * Settlements by ID, their members by player ID and claims by world and position, and nations by
+   * ID with their towns by ID.
+   */
+  CompletableFuture<Roster> roster();
+
   /** All stored towns, camps, and heritage settlements with member, claim and lease counts. */
   CompletableFuture<List<TownDirectoryEntry>> directory();
 

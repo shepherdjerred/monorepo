@@ -87,7 +87,7 @@ public final class TownsModule implements StormModule {
     var parcelsConfig = context.loadConfig("parcels.yml", ParcelsConfig.class);
     TownsPaper.requireWorlds(context.plugin().getServer(), config, parcelsConfig);
     context.database().migrate(id(), TownsModule.class.getClassLoader());
-    var store = new JooqTownsStore(context.database());
+    var store = new JooqTownsStore(context.database(), context.time());
     var lockStore = new JooqLocksStore(context.database());
     var pvpStore = new JooqPvpStore(context.database());
     var state = new TownsState(new RegionIndex(config.regions()));

@@ -14,6 +14,7 @@ import com.shepherdjerred.thestorm.towns.domain.town.GuestPass;
 import com.shepherdjerred.thestorm.towns.domain.town.TownAlliance;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -37,7 +38,7 @@ final class JooqGuestRecordsTest {
   void open() {
     database = StormDatabase.open(directory.resolve("t.db"));
     database.migrate("towns", JooqGuestRecordsTest.class.getClassLoader());
-    store = new JooqTownsStore(database);
+    store = new JooqTownsStore(database, InstantSource.system());
   }
 
   @AfterEach

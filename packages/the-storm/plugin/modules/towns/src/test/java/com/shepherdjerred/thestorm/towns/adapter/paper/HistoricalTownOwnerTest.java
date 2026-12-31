@@ -7,6 +7,7 @@ import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownsStore;
 import com.shepherdjerred.thestorm.towns.domain.heritage.HeritageSite;
 import com.shepherdjerred.thestorm.towns.domain.region.RegionProfile;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -34,7 +35,7 @@ final class HistoricalTownOwnerTest extends AegisServer {
               Set.of(),
               List.of(new HeritageSite.Editor(OWNER, "Carol")),
               "Survey");
-      new JooqTownsStore(database)
+      new JooqTownsStore(database, InstantSource.system())
           .importHeritage(List.of(site), Instant.EPOCH)
           .get(10, TimeUnit.SECONDS);
     } catch (Exception failure) {

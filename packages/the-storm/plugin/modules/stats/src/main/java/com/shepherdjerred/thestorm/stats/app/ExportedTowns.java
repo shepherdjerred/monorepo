@@ -16,8 +16,11 @@ public final class ExportedTowns {
    */
   public static List<TownAnalyticsRead.TownDirectoryEntry> current(
       List<TownAnalyticsRead.TownDirectoryEntry> directory) {
-    return directory.stream()
-        .filter(town -> TownKind.normalize(town.kind()) != TownKind.HERITAGE)
-        .toList();
+    return directory.stream().filter(town -> isCurrent(town.kind())).toList();
+  }
+
+  /** Whether a town of this stored kind is listed: every kind but historical custody. */
+  public static boolean isCurrent(String kind) {
+    return TownKind.normalize(kind) != TownKind.HERITAGE;
   }
 }

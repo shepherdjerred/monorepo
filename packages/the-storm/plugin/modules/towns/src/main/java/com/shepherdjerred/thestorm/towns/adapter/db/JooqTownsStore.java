@@ -25,6 +25,7 @@ import com.shepherdjerred.thestorm.towns.domain.town.Town;
 import com.shepherdjerred.thestorm.towns.domain.town.TownKind;
 import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -49,8 +50,11 @@ public final class JooqTownsStore extends JooqLand implements TownRoles {
   private final StormDatabase database;
   private final CopyOnWriteArrayList<Runnable> roleListeners = new CopyOnWriteArrayList<>();
 
-  public JooqTownsStore(StormDatabase database) {
+  private final InstantSource time;
+
+  public JooqTownsStore(StormDatabase database, InstantSource time) {
     this.database = database;
+    this.time = time;
   }
 
   /**
@@ -206,6 +210,7 @@ public final class JooqTownsStore extends JooqLand implements TownRoles {
               .set(TownColumns.of(town))
               .execute();
           insertMembers(dsl, town);
+          JooqMemberJoins.stampNewcomers(dsl, id, Set.of(), time.instant());
         }));
   }
 
@@ -215,7 +220,13 @@ public final class JooqTownsStore extends JooqLand implements TownRoles {
    */
   @Override
   public CompletableFuture<Void> saveTown(Town town) {
-    return reportRoles(write(dsl -> saveTown(dsl, town)));
+    return reportRoles(
+        write(dsl -> {
+          var id = town.id().toString();
+          var before = JooqMemberJoins.read(dsl, id).keySet();
+          saveTown(dsl, town);
+          JooqMemberJoins.stampNewcomers(dsl, id, before, time.instant());
+        }));
   }
 
   /** Leaving releases land permissions. Ownership and explicit lock grants stay with the player. */
@@ -262,8 +273,10 @@ public final class JooqTownsStore extends JooqLand implements TownRoles {
     if (updated != 1) {
       throw new IllegalStateException("town " + town.id() + " is not stored");
     }
+    var joined = JooqMemberJoins.read(dsl, id);
     dsl.deleteFrom(TOWNS_MEMBER).where(TOWNS_MEMBER.TOWN_ID.eq(id)).execute();
     insertMembers(dsl, town);
+    JooqMemberJoins.restore(dsl, joined);
     if (!town.isCamp()) JooqLand.anchor(dsl, id);
   }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.shepherdjerred.thestorm.towns.adapter.db.JooqTownsStore;
 import com.shepherdjerred.thestorm.towns.domain.town.Town;
+import java.time.InstantSource;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
@@ -82,7 +83,7 @@ final class StaffGrantCommandsTest extends AegisServer {
 
   /** The town or camp as a restarted server would read it. */
   private Town stored(String name) throws Exception {
-    return new JooqTownsStore(plugin.database())
+    return new JooqTownsStore(plugin.database(), InstantSource.system())
         .loadAll().get(10, TimeUnit.SECONDS).towns().stream()
             .filter(town -> town.name().equals(name))
             .findFirst()

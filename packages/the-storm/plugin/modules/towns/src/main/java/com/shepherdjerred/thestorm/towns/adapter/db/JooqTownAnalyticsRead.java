@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.towns.adapter.db;
 
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_CLAIM;
+import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_JOIN_RECORDING;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_LEASES;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_MEMBER;
 import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWNS_PVP;
@@ -9,11 +10,15 @@ import static com.shepherdjerred.thestorm.towns.adapter.db.generated.Tables.TOWN
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.towns.app.TownAnalyticsRead;
 import com.shepherdjerred.thestorm.towns.domain.pvp.PvpRules;
+import com.shepherdjerred.thestorm.towns.domain.town.Nation;
+import com.shepherdjerred.thestorm.towns.domain.town.TownRole;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -41,6 +46,12 @@ public final class JooqTownAnalyticsRead implements TownAnalyticsRead {
   public CompletableFuture<List<TownDirectoryEntry>> directory() {
     var nowMillis = time.millis();
     return database.read(dsl -> readDirectory(dsl, nowMillis));
+  }
+
+  /** Reads on the writer thread, in one transaction, so no nation names a town already gone. */
+  @Override
+  public CompletableFuture<Roster> roster() {
+    return database.write(JooqTownAnalyticsRead::readRoster);
   }
 
   @Override
@@ -90,6 +101,59 @@ public final class JooqTownAnalyticsRead implements TownAnalyticsRead {
               leasesByTown.getOrDefault(townId, 0)));
     }
     return List.copyOf(entries);
+  }
+
+  private static Roster readRoster(DSLContext dsl) {
+    var members = new HashMap<String, List<Resident>>();
+    for (var row : dsl.selectFrom(TOWNS_MEMBER).orderBy(TOWNS_MEMBER.PLAYER_ID).fetch()) {
+      var joinedAt = row.getJoinedAt();
+      members
+          .computeIfAbsent(row.getTownId(), ignored -> new ArrayList<>())
+          .add(
+              new Resident(
+                  UUID.fromString(row.getPlayerId()),
+                  TownRole.valueOf(row.getRole()).name().toLowerCase(Locale.ROOT),
+                  joinedAt == null ? null : Instant.ofEpochMilli(joinedAt)));
+    }
+    var claims = new HashMap<String, List<ClaimedChunk>>();
+    for (var row :
+        dsl.selectFrom(TOWNS_CLAIM)
+            .orderBy(TOWNS_CLAIM.WORLD, TOWNS_CLAIM.CHUNK_X, TOWNS_CLAIM.CHUNK_Z)
+            .fetch()) {
+      claims
+          .computeIfAbsent(row.getTownId(), ignored -> new ArrayList<>())
+          .add(
+              new ClaimedChunk(
+                  row.getWorld(),
+                  row.getChunkX(),
+                  row.getChunkZ(),
+                  Instant.ofEpochMilli(row.getClaimedAt())));
+    }
+    var settlements =
+        dsl.selectFrom(TOWNS_TOWN)
+            .orderBy(TOWNS_TOWN.ID)
+            .fetch(row ->
+                new Settlement(
+                    new SettlementHeader(
+                        UUID.fromString(row.getId()),
+                        row.getName(),
+                        townKind(row.getKind(), row.getHistoricalCustody())),
+                    members.getOrDefault(row.getId(), List.of()),
+                    claims.getOrDefault(row.getId(), List.of())));
+    var since = dsl.fetchSingle(TOWNS_JOIN_RECORDING).getSince();
+    return new Roster(settlements, readNations(dsl), Instant.ofEpochMilli(since));
+  }
+
+  private static List<NationEntry> readNations(DSLContext dsl) {
+    return JooqNations.load(dsl).stream()
+        .sorted(Comparator.comparing(Nation::id))
+        .map(nation ->
+            new NationEntry(
+                nation.id(),
+                nation.name(),
+                nation.lead(),
+                nation.towns().stream().sorted().toList()))
+        .toList();
   }
 
   private static MemberIndex readMembers(DSLContext dsl) {
