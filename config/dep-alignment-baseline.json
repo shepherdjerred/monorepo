@@ -802,10 +802,6 @@
       ],
       "^1.31.0": ["packages/better-skill-capped/package.json#dependencies"]
     },
-    "mermaid": {
-      "^12.0.0": ["packages/docs/wiki/package.json#dependencies"],
-      "12.3.0": ["packages/artifacts/package.json#dependencies"]
-    },
     "pdfjs-dist": {
       "^6.4.299": ["packages/artifacts/package.json#dependencies"],
       "^6.5.438": ["packages/monarch/package.json#dependencies"]
@@ -829,28 +825,6 @@
       "^2.33.7": [
         "packages/sjer.red/package.json#dependencies",
         "packages/webring/package.json#dependencies"
-      ]
-    },
-    "sharp": {
-      "^0.35.0": [
-        "packages/glitter-boys/package.json#dependencies",
-        "packages/landing-pages/package.json#dependencies",
-        "packages/ts-mc-docs/package.json#dependencies"
-      ],
-      "^0.35.5": [
-        "packages/discord-plays-mario-kart/packages/backend/package.json#dependencies",
-        "packages/discord-video-stream/package.json#dependencies",
-        "packages/docs/wiki/package.json#dependencies",
-        "packages/media/package.json#dependencies",
-        "packages/scout-for-lol/packages/data/package.json#devDependencies",
-        "packages/scout-for-lol/packages/docs-site/package.json#dependencies",
-        "packages/scout-for-lol/packages/frontend/package.json#devDependencies",
-        "packages/sjer.red/package.json#dependencies"
-      ],
-      "0.35.5": [
-        "packages/browser/package.json#dependencies",
-        "packages/mc-build/package.json#dependencies",
-        "packages/mc-harness/package.json#dependencies"
       ]
     },
     "smol-toml": {

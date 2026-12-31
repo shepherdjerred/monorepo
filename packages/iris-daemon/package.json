@@ -25,7 +25,7 @@
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts"
   },
   "dependencies": {
-    "@hono/trpc-server": "0.4.0",
+    "@hono/trpc-server": "0.4.2",
     "@shepherdjerred/browser": "workspace:*",
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",
@@ -37,9 +37,9 @@
     "@spectrum-ts/core": "12.16.0",
     "@spectrum-ts/imessage": "12.16.0",
     "@trpc/server": "catalog:",
-    "ai": "7.0.183",
+    "ai": "7.0.186",
     "hono": "catalog:",
-    "tldts": "7.5.5",
+    "tldts": "7.6.4",
     "webauthn-polyfills": "0.1.7",
     "zod": "catalog:"
   },
