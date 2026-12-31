@@ -5,14 +5,16 @@ import {
 import { formatTier } from "@shepherdjerred/storm-stats/web/format-names.ts";
 import { inWords } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import { daysAgo } from "@shepherdjerred/storm-stats/server/queries/overview/days.ts";
-import { loadForges } from "@shepherdjerred/storm-stats/server/queries/overview/events-log.ts";
+import {
+  TOP_TIER,
+  loadForges,
+} from "@shepherdjerred/storm-stats/server/queries/overview/events-log.ts";
 import { playerLookup } from "@shepherdjerred/storm-stats/server/queries/overview/people.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import type { HighlightSource } from "./candidate.ts";
 
 const DAYS = 30;
 const LOWEST_TIER_TOLD = 3;
-const TOP_TIER = 5;
 
 /** The highest Storm Shard tier forged lately, newest first. */
 export const forgeHighlight: HighlightSource = (db, now) => {
