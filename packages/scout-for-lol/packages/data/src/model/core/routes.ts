@@ -39,6 +39,15 @@ export function regionToPlatformRoute(region: Region): PlatformRoute {
     .exhaustive();
 }
 
+/** The region a platform serves; `undefined` for one Scout has no region for. */
+export function platformRouteToRegion(
+  platform: PlatformRoute,
+): Region | undefined {
+  return RegionSchema.options.find(
+    (region) => regionToPlatformRoute(region) === platform,
+  );
+}
+
 /**
  * Map a platform routing value (or domain Region) to its MatchV5 regional routing group.
  */

@@ -11,9 +11,21 @@ import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard
 import { z } from "zod";
 import * as Sentry from "@sentry/bun";
 import { createLogger } from "#src/logger.ts";
+import type { RankLookup } from "#src/league/competition/current-ranks.ts";
+import { saveCachedLeaderboard } from "#src/storage/s3-leaderboard.ts";
+import {
+  climbsStoppedByReset,
+  type ClimbStoppedByReset,
+  settleClimbStarts,
+} from "#src/league/tasks/competition/climb-resets.ts";
 import { queueCompetitionLifecycle } from "#src/league/tasks/competition/durable-announcements.ts";
 
 const logger = createLogger("competition-lifecycle");
+
+type LifecycleDependencies = {
+  lookUp?: RankLookup;
+  saveStandings?: typeof saveCachedLeaderboard;
+};
 
 // ============================================================================
 // Discord Notifications
@@ -90,7 +102,8 @@ function formatLeaderboardEntry(entry: RankedLeaderboardEntry): string {
       ? `${entry.playerName} (left)`
       : entry.playerName;
 
-  return `${rankEmoji} **${playerName}** - ${scoreDisplay}`;
+  const resetNote = z.string().safeParse(entry.metadata?.["resetNote"]);
+  return `${rankEmoji} **${playerName}** - ${scoreDisplay}${resetNote.success ? ` · ${resetNote.data}` : ""}`;
 }
 
 /**
@@ -99,6 +112,7 @@ function formatLeaderboardEntry(entry: RankedLeaderboardEntry): string {
 function finalLeaderboardMessage(
   competition: CompetitionWithCriteria,
   leaderboard: RankedLeaderboardEntry[],
+  resetDay: string | undefined,
 ): string {
   // Take top 10 entries
   const topEntries = leaderboard.slice(0, 10);
@@ -106,7 +120,13 @@ function finalLeaderboardMessage(
   let message = `🏆 **Competition Ended!**
 
 **${competition.title}**
-
+${
+  resetDay === undefined
+    ? ""
+    : `
+Riot reset ranks on ${resetDay}, so this climb ended early. These are the standings from just before the reset.
+`
+}
 **Final Leaderboard:**
 `;
 
@@ -139,6 +159,7 @@ function finalLeaderboardMessage(
 export async function handleCompetitionStarts(
   prismaClient: UnscopedPrismaClient,
   now: Date,
+  dependencies: LifecycleDependencies = {},
 ): Promise<void> {
   logger.info("[CompetitionLifecycle] Checking for competitions to start...");
 
@@ -175,9 +196,12 @@ export async function handleCompetitionStarts(
       // Create START snapshots for all participants
       await createSnapshotsForAllParticipants(
         prismaClient,
-        competition.id,
-        "START",
-        competition.criteria,
+        {
+          competitionId: competition.id,
+          snapshotType: "START",
+          criteria: competition.criteria,
+        },
+        dependencies.lookUp,
       );
 
       await queueCompetitionLifecycle(prismaClient, {
@@ -206,15 +230,22 @@ export async function handleCompetitionStarts(
   }
 }
 
+type EndingCompetition = {
+  competition: CompetitionWithCriteria;
+  reset?: ClimbStoppedByReset["reset"];
+};
+
 /**
  * Handle competitions that need to end
- * Finds ACTIVE competitions where endDate <= now and creates END snapshots.
+ * Finds ACTIVE competitions where endDate <= now, and climbs a yearly rank reset
+ * has ended before that, and creates END snapshots.
  *
  * Filters at the DB level, joining to the `Season` row for season-based comps.
  */
 export async function handleCompetitionEnds(
   prismaClient: UnscopedPrismaClient,
   now: Date,
+  dependencies: LifecycleDependencies = {},
 ): Promise<void> {
   logger.info("[CompetitionLifecycle] Checking for competitions to end...");
 
@@ -231,7 +262,10 @@ export async function handleCompetitionEnds(
     include: competitionWithSeasonInclude,
   });
 
-  const competitionsToEnd = rows.map((item) => parseCompetition(item));
+  const competitionsToEnd: EndingCompetition[] = [
+    ...rows.map((item) => ({ competition: parseCompetition(item) })),
+    ...(await climbsStoppedByReset(prismaClient, now)),
+  ];
 
   if (competitionsToEnd.length === 0) {
     logger.info("[CompetitionLifecycle] No competitions to end");
@@ -243,7 +277,7 @@ export async function handleCompetitionEnds(
   );
 
   // Process each competition (already parsed with dates populated)
-  for (const competition of competitionsToEnd) {
+  for (const { competition, reset } of competitionsToEnd) {
     try {
       logger.info(
         `[CompetitionLifecycle] Ending competition ${competition.id.toString()}: ${competition.title}`,
@@ -252,18 +286,40 @@ export async function handleCompetitionEnds(
       // Create END snapshots for all participants
       await createSnapshotsForAllParticipants(
         prismaClient,
-        competition.id,
-        "END",
-        competition.criteria,
+        {
+          competitionId: competition.id,
+          snapshotType: "END",
+          criteria: competition.criteria,
+        },
+        dependencies.lookUp,
       );
 
-      // Calculate and queue final leaderboard
-      const leaderboard = await calculateLeaderboard(prismaClient, competition);
+      // Calculate and queue final leaderboard. A climb a reset stopped is over
+      // as of its last server's close, whatever end was planned.
+      const leaderboard = await calculateLeaderboard(
+        prismaClient,
+        reset === undefined
+          ? competition
+          : { ...competition, endDate: reset.closesBy },
+        dependencies.lookUp,
+      );
+      // What anything asking about the finished competition reads from now on.
+      await (dependencies.saveStandings ?? saveCachedLeaderboard)({
+        version: "v1",
+        competitionId: competition.id,
+        calculatedAt: now.toISOString(),
+        entries: leaderboard,
+      });
       await queueCompetitionLifecycle(prismaClient, {
         competition,
         phase: "end",
-        message: finalLeaderboardMessage(competition, leaderboard),
+        message: finalLeaderboardMessage(
+          competition,
+          leaderboard,
+          reset?.resetDay,
+        ),
         now,
+        endedEarlyAt: reset?.closesBy,
       });
 
       logger.info(
@@ -301,6 +357,9 @@ export async function runLifecycleCheck(): Promise<void> {
   try {
     // Handle competitions that need to start
     await handleCompetitionStarts(unscopedPrisma, now);
+
+    // Climbs whose starting ranks a rank reset left open
+    await settleClimbStarts(unscopedPrisma, now);
 
     // Handle competitions that need to end
     await handleCompetitionEnds(unscopedPrisma, now);

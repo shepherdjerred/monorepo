@@ -7,6 +7,7 @@ import {
   rankToLeaguePoints,
 } from "#src/model/riot/league-points.ts";
 import { RankSchema, type Rank } from "#src/model/riot/rank.ts";
+import type { Region } from "#src/model/riot/league-account.ts";
 import { getAllSeasons } from "#src/seasons.ts";
 
 describe("rank ladder axis", () => {
@@ -202,6 +203,41 @@ describe("ladderPointsChange", () => {
     const after = ranked("iron", 1, 0, 6);
     expect(lpChange(before, after, last, first)).toBeNull();
   });
+
+  test.each<[string, Region, string, number | null]>([
+    ["North America at noon UTC", "AMERICA_NORTH", "2027-01-06T12:00Z", 200],
+    ["North America that morning", "AMERICA_NORTH", "2027-01-06T18:00Z", 200],
+    ["Oceania at noon UTC", "OCEANIA", "2027-01-06T12:00Z", 200],
+    ["Oceania, once it has closed", "OCEANIA", "2027-01-06T18:00Z", null],
+  ])("on January 6 2027, %s", (_name, region, at, change) => {
+    const gained = ladderPointsChange(
+      { rank: ranked("gold", 4, 10, 50), at: new Date("2026-12-20T00:00Z") },
+      { rank: ranked("gold", 2, 10, 60), at: new Date(at) },
+      region,
+    );
+    expect(gained).toBe(change);
+  });
+
+  test.each<[Region, number | null]>([
+    ["KOREA", 20],
+    ["AMERICA_NORTH", null],
+  ])(
+    "the April 2026 reset, which Riot did not make everywhere, in %s",
+    (region, change) => {
+      const gained = ladderPointsChange(
+        {
+          rank: ranked("grandmaster", 1, 640),
+          at: new Date("2026-04-28T00:00Z"),
+        },
+        {
+          rank: ranked("grandmaster", 1, 660, 51),
+          at: new Date("2026-04-30T00:00Z"),
+        },
+        region,
+      );
+      expect(gained).toBe(change);
+    },
+  );
 
   test("acts and mid-year seasons carry rank on", () => {
     const before = ranked("gold", 4, 10, 50);

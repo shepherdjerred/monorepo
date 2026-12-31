@@ -33,6 +33,20 @@ export function rankForQueue(
   return queue === "flex" ? ranks.flex : ranks.ranked5s;
 }
 
+export function setRankForQueue(
+  ranks: Ranks,
+  queue: RankedQueueType,
+  rank: Rank,
+): void {
+  if (queue === "solo") {
+    ranks.solo = rank;
+  } else if (queue === "flex") {
+    ranks.flex = rank;
+  } else {
+    ranks.ranked5s = rank;
+  }
+}
+
 export function rankToString(rank: Rank): string {
   return `${startCase(rank.tier)} ${divisionToString(rank.division)}, ${rank.lp.toString()}LP`;
 }

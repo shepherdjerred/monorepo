@@ -3,7 +3,9 @@ import {
   AccountIdSchema,
   PlayerIdSchema,
   rankToLeaguePoints,
+  type MostRankClimbCriteria,
   type Rank,
+  type Ranks,
 } from "@scout-for-lol/data";
 import { processHighestRank } from "#src/league/competition/processors/highest-rank.ts";
 import { processMostRankClimb } from "#src/league/competition/processors/most-rank-climb.ts";
@@ -78,17 +80,31 @@ describe("multi-ladder highest rank", () => {
   });
 });
 
+/** One player's climb between two readings, a month apart unless told. */
+function climbOver(
+  criteria: MostRankClimbCriteria,
+  start: Ranks,
+  end: Ranks,
+  [startAt, endAt] = ["2026-05-01T00:00:00Z", "2026-05-31T00:00:00Z"],
+) {
+  return processMostRankClimb(
+    [player],
+    criteria,
+    { [player.id]: { ranks: start, at: new Date(startAt) } },
+    { [player.id]: { ranks: end, at: new Date(endAt) } },
+  );
+}
+
 describe("multi-ladder rank climb", () => {
   test("uses the largest complete climb for MAX when every climb is negative", () => {
-    const result = processMostRankClimb(
-      [player],
+    const result = climbOver(
       {
         type: "MOST_RANK_CLIMB",
         aggregation: "MAX",
         queues: ["solo", "flex", "ranked 5s"],
       },
-      { [player.id]: { solo: diamondII, ranked5s: platinumI } },
-      { [player.id]: { solo: diamondIII, ranked5s: platinumII } },
+      { solo: diamondII, ranked5s: platinumI },
+      { solo: diamondIII, ranked5s: platinumII },
     );
     const soloChange =
       rankToLeaguePoints(diamondIII) - rankToLeaguePoints(diamondII);
@@ -102,21 +118,18 @@ describe("multi-ladder rank climb", () => {
   });
 
   test("sums complete selected-ladder changes and ignores incomplete ladders", () => {
-    const result = processMostRankClimb(
-      [player],
+    const result = climbOver(
       {
         type: "MOST_RANK_CLIMB",
         aggregation: "SUM",
         queues: ["solo", "flex", "ranked 5s"],
       },
       {
-        [player.id]: {
-          solo: goldIV,
-          flex: platinumII,
-          ranked5s: platinumII,
-        },
+        solo: goldIV,
+        flex: platinumII,
+        ranked5s: platinumII,
       },
-      { [player.id]: { solo: diamondIV, ranked5s: platinumI } },
+      { solo: diamondIV, ranked5s: platinumI },
     );
 
     expect(result[0]?.score).toBe(
@@ -125,5 +138,50 @@ describe("multi-ladder rank climb", () => {
         rankToLeaguePoints(platinumI) -
         rankToLeaguePoints(platinumII),
     );
+  });
+
+  const solo: MostRankClimbCriteria = {
+    type: "MOST_RANK_CLIMB",
+    aggregation: "MAX",
+    queues: ["solo"],
+  };
+
+  const climb = (from: Rank, to: Rank) =>
+    climbOver(solo, { solo: from }, { solo: to })[0];
+
+  test("counts a climb across Master, Grandmaster and Challenger as its LP", () => {
+    const promoted = climb(rank("diamond", 1, 99), rank("master", 1, 20));
+    expect(promoted?.score).toBe(21);
+    expect(promoted?.metadata).toMatchObject({ startLP: 2799, endLP: 2820 });
+    expect(
+      climb(rank("master", 1, 400), rank("grandmaster", 1, 420))?.score,
+    ).toBe(20);
+    expect(
+      climb(rank("challenger", 1, 900), rank("grandmaster", 1, 880))?.score,
+    ).toBe(-20);
+  });
+
+  test("leaves out a climb over the yearly reset, even with as many games", () => {
+    const reset = ["2026-12-20T00:00:00Z", "2027-01-20T00:00:00Z"] as const;
+    expect(
+      climbOver(solo, { solo: diamondII }, { solo: goldIV }, [...reset]),
+    ).toEqual([]);
+    expect(
+      climbOver(solo, { solo: goldIV }, { solo: rank("gold", 4, 31) })[0]
+        ?.score,
+    ).toBe(21);
+  });
+
+  test("leaves out a ladder whose season began again since the start", () => {
+    const newSeason = { ...rank("gold", 1, 50), wins: 3, losses: 2 };
+    expect(climbOver(solo, { solo: goldIV }, { solo: newSeason })).toEqual([]);
+
+    const [entry] = climbOver(
+      { ...solo, aggregation: "SUM", queues: ["solo", "flex"] },
+      { solo: diamondII, flex: platinumII },
+      { solo: newSeason, flex: platinumI },
+    );
+    expect(entry?.score).toBe(165);
+    expect(entry?.metadata?.["winningQueue"]).toBe("flex");
   });
 });

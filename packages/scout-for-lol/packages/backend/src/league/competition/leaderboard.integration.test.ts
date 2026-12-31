@@ -396,7 +396,7 @@ describe("calculateLeaderboard - MOST_RANK_CLIMB Criteria", () => {
         snapshotData: JSON.stringify({
           solo: { tier: "silver", division: 1, lp: 50, wins: 50, losses: 50 },
         }),
-        snapshotTime: new Date(),
+        snapshotTime: new Date("2025-01-01T00:00:00Z"),
       },
     });
 
@@ -408,7 +408,7 @@ describe("calculateLeaderboard - MOST_RANK_CLIMB Criteria", () => {
         snapshotData: JSON.stringify({
           solo: { tier: "gold", division: 2, lp: 50, wins: 100, losses: 80 },
         }),
-        snapshotTime: new Date(),
+        snapshotTime: new Date("2025-01-31T23:59:59Z"),
       },
     });
 
@@ -421,7 +421,7 @@ describe("calculateLeaderboard - MOST_RANK_CLIMB Criteria", () => {
         snapshotData: JSON.stringify({
           solo: { tier: "silver", division: 2, lp: 0, wins: 40, losses: 40 },
         }),
-        snapshotTime: new Date(),
+        snapshotTime: new Date("2025-01-01T00:00:00Z"),
       },
     });
 
@@ -433,7 +433,7 @@ describe("calculateLeaderboard - MOST_RANK_CLIMB Criteria", () => {
         snapshotData: JSON.stringify({
           solo: { tier: "silver", division: 1, lp: 0, wins: 80, losses: 70 },
         }),
-        snapshotTime: new Date(),
+        snapshotTime: new Date("2025-01-31T23:59:59Z"),
       },
     });
 

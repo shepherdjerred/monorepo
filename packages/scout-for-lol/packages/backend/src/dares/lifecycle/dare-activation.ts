@@ -1,3 +1,4 @@
+import { rankedClosedUntil } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
 import type { Prisma } from "#generated/prisma/client/index.js";
 import { parseDareTargets } from "#src/dares/dare-common.ts";
 import { buildDareContract } from "#src/dares/evaluation/dare-contract-build.ts";
@@ -20,6 +21,7 @@ import {
   type DareSqlCompilation,
   type DareTargetBinding,
   type Rank,
+  type Region,
 } from "@scout-for-lol/data";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 
@@ -91,6 +93,19 @@ type SnapshotInput = {
   now: Date;
 };
 
+/** A rank taken while Riot changes a server over could be from either ladder. */
+function requireRankedOpen(
+  targetKey: string,
+  accounts: readonly { region: Region }[],
+  now: Date,
+): void {
+  if (accounts.some(({ region }) => rankedClosedUntil(region, now) !== null)) {
+    throw new TransientActivationError(
+      `Riot is resetting ranks on the server ${targetKey} plays on.`,
+    );
+  }
+}
+
 async function rankSnapshot(
   input: SnapshotInput,
 ): Promise<DareActivationSnapshot> {
@@ -121,6 +136,7 @@ async function rankSnapshot(
     if (targetAccounts.length === 0) {
       throw new Error(`Target ${target.key} has no persisted Riot account.`);
     }
+    requireRankedOpen(target.key, targetAccounts, now);
     const ranked: { rank: Rank; puuid: LeaguePuuid }[] = [];
     for (const account of targetAccounts) {
       const result = await dependencies.getRank(account.puuid, account.region);

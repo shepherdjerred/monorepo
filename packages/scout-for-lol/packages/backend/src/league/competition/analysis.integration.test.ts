@@ -16,6 +16,8 @@ import {
   cachedCompetitionAnalysis,
 } from "#src/league/competition/analysis.ts";
 import { competitionCriterionQuery } from "#src/league/competition/analysis-queries.ts";
+import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
+import { refreshAndCacheLeaderboard } from "#src/league/competition/refresh.ts";
 import { resolveLakeDir } from "#src/report-lake/paths.ts";
 import {
   createTestDatabase,
@@ -291,6 +293,60 @@ function expectMayClampedSingleGame(
     endDate: "2026-05-31",
   });
 }
+
+describe("a finished rank climb", () => {
+  test("keeps the standings it was recorded with", async () => {
+    const { alpha, beta, competition } = await setupCompetition({
+      type: "MOST_RANK_CLIMB",
+      aggregation: "MAX",
+      queues: ["solo"],
+    });
+    // Alpha went from Diamond I, 99 LP to Master, 20 LP: 21 LP now, but
+    // recorded as 321 when Master began 300 LP higher. Beta gained 80.
+    const ranks = [
+      [alpha.id, "START", "diamond", 1, 99],
+      [alpha.id, "END", "master", 1, 20],
+      [beta.id, "START", "gold", 4, 10],
+      [beta.id, "END", "gold", 4, 90],
+    ] as const;
+    await prisma.competitionSnapshot.createMany({
+      data: ranks.map(([playerId, snapshotType, tier, division, lp]) => ({
+        competitionId: competition.id,
+        playerId,
+        snapshotType,
+        snapshotData: JSON.stringify({
+          solo: { tier, division, lp, wins: 20, losses: 18 },
+        }),
+        snapshotTime: now,
+      })),
+    });
+    const recorded = leaderboard(competition.id, "2026-05-31T00:00:00.000Z", [
+      [alpha.id, "Alpha", 321, 1],
+      [beta.id, "Beta", 80, 2],
+    ]);
+    const recomputed = await calculateLeaderboard(prisma, competition);
+    expect(recomputed.map((entry) => [entry.playerName, entry.score])).toEqual([
+      ["Beta", 80],
+      ["Alpha", 21],
+    ]);
+
+    const shown = await analyzeCompetition({
+      prisma,
+      competition,
+      mode: "official",
+      preset: "criterion_score",
+      startDate: "2026-05-01",
+      endDate: "2026-05-31",
+      history: [recorded],
+      official: recorded,
+      now,
+    });
+    expect(shown.standings).toEqual(recorded.entries);
+    await expect(refreshAndCacheLeaderboard(competition)).rejects.toThrow(
+      "only ACTIVE competitions recompute",
+    );
+  });
+});
 
 describe("competition analysis behavior", () => {
   test("ignores selected dates in official mode", async () => {

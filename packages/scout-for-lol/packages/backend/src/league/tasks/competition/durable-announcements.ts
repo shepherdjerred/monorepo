@@ -95,11 +95,15 @@ export async function queueCompetitionLifecycle(
     phase: "start" | "end";
     message: string;
     now: Date;
+    /** Set when a rank reset ended it early: when, to keep as its end. */
+    endedEarlyAt?: Date | undefined;
   },
 ): Promise<void> {
-  const { competition, phase, now } = input;
+  const { competition, phase, now, endedEarlyAt } = input;
   const occurredAt =
-    phase === "start" ? competition.startDate : competition.endDate;
+    phase === "start"
+      ? competition.startDate
+      : (endedEarlyAt ?? competition.endDate);
   if (occurredAt === null)
     throw new Error(
       `Competition ${competition.id.toString()} has no resolved ${phase} date`,
@@ -128,7 +132,10 @@ export async function queueCompetitionLifecycle(
                   )
                 : null,
             }
-          : { endProcessedAt: now },
+          : {
+              endProcessedAt: now,
+              ...(endedEarlyAt === undefined ? {} : { endDate: endedEarlyAt }),
+            },
     });
     if (advanced.count === 0) return;
     // Preserve legacy confirmed sends; this is not a historical backfill.

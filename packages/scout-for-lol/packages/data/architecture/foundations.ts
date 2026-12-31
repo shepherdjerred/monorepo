@@ -16,9 +16,17 @@ export const foundations = {
       name: "seasons-is-a-leaf",
       comment:
         "The season calendar is read by Riot and competition schemas alike, so it must not depend " +
-        "on either.",
+        "on either. A season says when its rank reset falls, in the terms of `rank-resets/`.",
       from: "seasons",
-      to: everythingExcept("seasons"),
+      to: everythingExcept("seasons", "rank-resets"),
+    },
+    {
+      name: "rank-resets-only-know-seasons",
+      comment:
+        "The Riot vocabulary asks the season calendar whether a rank was reset, so the resets " +
+        "must not depend on that vocabulary either.",
+      from: "rank-resets",
+      to: everythingExcept("rank-resets", "seasons"),
     },
     {
       name: "build-identity-is-a-leaf",

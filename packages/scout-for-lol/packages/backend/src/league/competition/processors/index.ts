@@ -9,14 +9,15 @@ import { processMostRankClimb } from "#src/league/competition/processors/most-ra
 import type {
   LeaderboardEntry,
   PlayerWithAccounts,
+  RanksAt,
 } from "#src/league/competition/processors/types.ts";
 
 /**
  * Snapshot data that may be needed for rank-based criteria
  */
 export type SnapshotData = {
-  startSnapshots: Record<number, Ranks>;
-  endSnapshots: Record<number, Ranks>;
+  startSnapshots: Record<number, RanksAt>;
+  endSnapshots: Record<number, RanksAt>;
   currentRanks: Record<number, Ranks>;
 };
 

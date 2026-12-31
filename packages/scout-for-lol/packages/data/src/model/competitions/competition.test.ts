@@ -16,13 +16,13 @@ import {
   ParticipantIdSchema,
   ParticipantStatusSchema,
   PermissionTypeSchema,
-  RankSnapshotDataSchema,
   SnapshotTypeSchema,
   WinsSnapshotDataSchema,
   getCompetitionStatus,
   getSnapshotSchemaForCriteria,
   type Competition,
 } from "#src/model/competitions/competition.ts";
+import { RankSnapshotDataSchema } from "#src/model/competitions/rank-snapshot.ts";
 import {
   competitionQueueTypeToString,
   participantStatusToString,

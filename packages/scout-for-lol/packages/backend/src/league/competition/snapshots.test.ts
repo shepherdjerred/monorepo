@@ -1,3 +1,7 @@
+import {
+  type RankSnapshotData,
+  RankSnapshotDataSchema,
+} from "@scout-for-lol/data/model/competitions/rank-snapshot.ts";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -8,8 +12,6 @@ import {
   type HighestRankCriteria,
   type MostGamesPlayedCriteria,
   type MostWinsPlayerCriteria,
-  type RankSnapshotData,
-  RankSnapshotDataSchema,
   type WinsSnapshotData,
   WinsSnapshotDataSchema,
 } from "@scout-for-lol/data";

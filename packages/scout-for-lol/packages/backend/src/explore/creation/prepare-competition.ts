@@ -1,3 +1,4 @@
+import { climbResetNotice } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
 import {
   P,
   WebCompetitionDatesSchema,
@@ -142,10 +143,14 @@ export async function prepareCompetitionCreation(
       : write.initialPlayerIds.length > 0
         ? `, enrolling ${write.initialPlayerIds.length.toString()} selected player(s)`
         : ", starting with an empty roster";
+  const resetNotice =
+    write.criteria.type === "MOST_RANK_CLIMB" && dates.type === "FIXED_DATES"
+      ? climbResetNotice(dates)
+      : null;
   return await mintCreationIntent(context, {
     payload,
     guildId: parsed.guildId,
-    summary: `${write.visibility === "SERVER_WIDE" ? "Server-wide" : "Invite-only"} competition "${write.title}" in ${lookup.guild.name}, scored by ${describeCriteria(write.criteria.type)}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)}, ${describeWindow(dates)}${rosterNote}.`,
+    summary: `${write.visibility === "SERVER_WIDE" ? "Server-wide" : "Invite-only"} competition "${write.title}" in ${lookup.guild.name}, scored by ${describeCriteria(write.criteria.type)}, posting to #${await postableChannelName(context, parsed.guildId, parsed.channelId)}, ${describeWindow(dates)}${rosterNote}.${resetNotice === null ? "" : ` ${resetNotice}`}`,
   });
 }
 

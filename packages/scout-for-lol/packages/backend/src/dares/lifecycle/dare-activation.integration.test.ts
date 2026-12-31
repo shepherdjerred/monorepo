@@ -284,4 +284,32 @@ describe("Dare activation worker", () => {
       await db.dare.findUniqueOrThrow({ where: { id: timedOut.id } }),
     ).toMatchObject({ dareState: "voided", voidReason: "activation_timeout" });
   });
+
+  test("waits for ranked to open again on the target's server", async () => {
+    const closed = new Date("2027-01-07T12:00:00.000Z");
+    const dare = await seedActivatingDare(
+      {
+        kind: "rank",
+        queue: "solo",
+        goal: { kind: "gain", normalizedLp: 10 },
+      },
+      closed,
+    );
+    await expect(
+      activatePendingDares(
+        {
+          prismaClient: db,
+          getRank: async () => {
+            throw new Error("Riot must not be asked while ranked is closed");
+          },
+          executeSql: async () => NO_SQL_EVIDENCE,
+          clock: () => closed,
+        },
+        closed,
+      ),
+    ).resolves.toEqual({ activated: 0, voided: 0, retrying: 1 });
+    expect(
+      await db.dare.findUniqueOrThrow({ where: { id: dare.id } }),
+    ).toMatchObject({ dareState: "activating" });
+  });
 });

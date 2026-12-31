@@ -1,14 +1,33 @@
+import { rankedClosedUntil } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
+import type { RankSnapshotData } from "@scout-for-lol/data/model/competitions/rank-snapshot.ts";
 import {
   type CompetitionCriteria,
   type CompetitionId,
   type DiscordGuildId,
   getSnapshotSchemaForCriteria,
+  type MostRankClimbCriteria,
+  parseCompetition,
   type PlayerId,
   type SnapshotType,
   rankForQueue,
 } from "@scout-for-lol/data/index.ts";
-import { fetchSnapshotData } from "#src/league/competition/leaderboard.ts";
+import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import {
+  climbEndRanks,
+  climbIsOver,
+  climbRegions,
+  type ClimbPlayer,
+} from "#src/league/competition/climb/climb-ranks.ts";
+import {
+  lookUpCurrentRanks,
+  type RankLookup,
+} from "#src/league/competition/current-ranks.ts";
+import {
+  climbSnapshotData,
+  getStoredSnapshot,
+  snapshotRanksAt,
+} from "#src/league/competition/snapshot-store.ts";
 import { createLogger } from "#src/logger.ts";
 
 const logger = createLogger("competition-snapshots");
@@ -16,6 +35,96 @@ const logger = createLogger("competition-snapshots");
 // ============================================================================
 // Snapshot Creation
 // ============================================================================
+
+/**
+ * A climb's starting ranks. While Riot is changing the player's server over the
+ * answer is kept even when it is empty: it is taken again once ranked opens
+ * (`climb-resets.ts`), and the empty one says that is still to do.
+ */
+async function climbStartData(
+  criteria: MostRankClimbCriteria,
+  player: ClimbPlayer,
+  lookUp: RankLookup,
+): Promise<RankSnapshotData | "unranked" | "unanswered"> {
+  const current = await lookUp(player);
+  const account = current.byAccount[0];
+  if (
+    account !== undefined &&
+    criteria.queues.some(
+      (queue) => rankForQueue(account.ranks, queue) !== undefined,
+    )
+  ) {
+    return { ...account.ranks, puuid: account.puuid };
+  }
+  const now = new Date();
+  if (
+    player.accounts.some(
+      ({ region }) => rankedClosedUntil(region, now) !== null,
+    )
+  ) {
+    return {};
+  }
+  return current.complete ? "unranked" : "unanswered";
+}
+
+/** A climb's dates, and every server it has someone on. */
+async function climbOf(
+  prisma: ExtendedPrismaClient,
+  id: CompetitionId,
+  serverId: DiscordGuildId,
+) {
+  const { participants, ...row } = await prisma.competition.findUniqueOrThrow({
+    where: { id, serverId },
+    include: {
+      ...competitionWithSeasonInclude,
+      participants: {
+        where: { joinedAt: { not: null } },
+        include: { player: { include: { accounts: true } } },
+      },
+    },
+  });
+  const { startDate, endDate } = parseCompetition(row);
+  if (startDate === null || endDate === null) {
+    throw new Error(`Competition ${id.toString()} has no resolved dates`);
+  }
+  return {
+    startDate,
+    endDate,
+    regions: climbRegions(participants.map(({ player }) => player)),
+  };
+}
+
+/** A climb's closing ranks, or nothing for a player who never had a start. */
+async function climbEndData(
+  prisma: ExtendedPrismaClient,
+  input: {
+    competitionId: CompetitionId;
+    criteria: MostRankClimbCriteria;
+    player: ClimbPlayer;
+    endDate: Date;
+    lookUp: RankLookup;
+  },
+): Promise<RankSnapshotData> {
+  const { competitionId, criteria, player, endDate, lookUp } = input;
+  const stored = await getStoredSnapshot(prisma, {
+    competitionId,
+    playerId: player.id,
+    snapshotType: "START",
+    criteria,
+  });
+  const start = stored === null ? undefined : snapshotRanksAt(stored);
+  if (start === undefined) return {};
+  const end = await climbEndRanks({
+    prisma,
+    criteria,
+    player,
+    start,
+    endDate,
+    now: new Date(),
+    lookUp,
+  });
+  return end === undefined ? {} : climbSnapshotData(end);
+}
 
 /**
  * Create a snapshot for a player in a competition
@@ -39,6 +148,7 @@ export async function createSnapshot(
     snapshotType: SnapshotType;
     criteria: CompetitionCriteria;
   },
+  lookUp: RankLookup = lookUpCurrentRanks,
 ): Promise<void> {
   const { competitionId, playerId, serverId, snapshotType, criteria } = params;
   logger.info(
@@ -59,53 +169,47 @@ export async function createSnapshot(
     throw new Error(`Player ${playerId.toString()} has no accounts`);
   }
 
-  // Fetch snapshot data based on criteria - pass playerData directly
-  // Prisma include returns branded types compatible with PlayerWithAccounts
-  // Use 'create_snapshot' purpose to fetch current rank without validation
-  const snapshotDataContainer = await fetchSnapshotData({
-    prisma,
-    competitionId,
-    criteria,
-    participants: [playerData],
-    competitionStatus: "ACTIVE",
-    purpose: "create_snapshot",
-  });
-
-  // Check if snapshots are needed for this criteria type
   // Some criteria (MOST_GAMES_PLAYED, MOST_WINS_*, etc.) don't use snapshots
-  if (snapshotDataContainer === null) {
+  if (criteria.type !== "HIGHEST_RANK" && criteria.type !== "MOST_RANK_CLIMB") {
     logger.info(
       `[Snapshots] No snapshot needed for ${criteria.type} criteria - skipping`,
     );
     return;
   }
 
-  // Extract this player's rank data from the container
-  // fetchSnapshotData returns {startSnapshots, endSnapshots, currentRanks}
-  // For creating snapshots, the current rank data is in currentRanks
-  const rankData = snapshotDataContainer.currentRanks[playerId];
-
-  // Special handling for MOST_RANK_CLIMB competitions:
-  // If creating a START snapshot and player is unranked, skip creating the snapshot.
-  // We'll create their START snapshot later when they first become ranked.
-  if (snapshotType === "START" && criteria.type === "MOST_RANK_CLIMB") {
-    const hasRank =
-      rankData !== undefined &&
-      criteria.queues.some(
-        (queue) => rankForQueue(rankData, queue) !== undefined,
-      );
-
-    if (!hasRank) {
+  // An unranked player is stored as an empty object
+  let snapshotToStore: RankSnapshotData;
+  if (criteria.type === "HIGHEST_RANK") {
+    const { byAccount } = await lookUp(playerData);
+    snapshotToStore = byAccount[0]?.ranks ?? {};
+  } else if (snapshotType === "END") {
+    const { endDate } = await climbOf(prisma, competitionId, serverId);
+    snapshotToStore = await climbEndData(prisma, {
+      competitionId,
+      criteria,
+      player: playerData,
+      endDate,
+      lookUp,
+    });
+  } else {
+    const climb = await climbOf(prisma, competitionId, serverId);
+    if (climbIsOver(climb, playerData, new Date())) return;
+    const start = await climbStartData(criteria, playerData, lookUp);
+    if (start === "unranked" || start === "unanswered") {
+      // They get a starting rank once they are placed. Keep one that is there
+      // unless Riot has said it no longer stands.
       logger.info(
-        `[Snapshots] Skipping START snapshot for unranked player ${playerId.toString()} in MOST_RANK_CLIMB competition. ` +
-          `Will create START snapshot when player completes placement matches.`,
+        `[Snapshots] No START snapshot for ${start} player ${playerId.toString()} in MOST_RANK_CLIMB competition`,
       );
+      if (start === "unranked") {
+        await prisma.competitionSnapshot.deleteMany({
+          where: { competitionId, playerId, snapshotType },
+        });
+      }
       return;
     }
+    snapshotToStore = start;
   }
-
-  // If no rank data was fetched, use empty object (player is unranked)
-  const snapshotToStore = rankData ?? {};
 
   logger.info(
     `[Snapshots] Extracted rank data for player ${playerId.toString()}:`,
@@ -157,19 +261,22 @@ export async function createSnapshot(
  * Create snapshots for every player who has ever joined a competition
  *
  * @param prisma Prisma client instance
- * @param competitionId Competition ID
- * @param snapshotType Type of snapshot (START or END)
- * @param criteria Competition criteria (determines what data to capture)
+ * @param input Which competition, which snapshot, and the criteria that
+ *   determine what data to capture
  *
  * This function processes participants in parallel for efficiency.
  * Individual failures are logged but don't stop the entire process.
  */
 export async function createSnapshotsForAllParticipants(
   prisma: ExtendedPrismaClient,
-  competitionId: CompetitionId,
-  snapshotType: SnapshotType,
-  criteria: CompetitionCriteria,
+  input: {
+    competitionId: CompetitionId;
+    snapshotType: SnapshotType;
+    criteria: CompetitionCriteria;
+  },
+  lookUp: RankLookup = lookUpCurrentRanks,
 ): Promise<void> {
+  const { competitionId, snapshotType, criteria } = input;
   logger.info(
     `[Snapshots] Creating ${snapshotType} snapshots for competition ${competitionId.toString()}`,
   );
@@ -190,13 +297,17 @@ export async function createSnapshotsForAllParticipants(
   // Create snapshots in parallel
   const results = await Promise.allSettled(
     participants.map((participant) =>
-      createSnapshot(prisma, {
-        competitionId,
-        playerId: participant.playerId,
-        serverId: participant.player.serverId,
-        snapshotType,
-        criteria,
-      }),
+      createSnapshot(
+        prisma,
+        {
+          competitionId,
+          playerId: participant.playerId,
+          serverId: participant.player.serverId,
+          snapshotType,
+          criteria,
+        },
+        lookUp,
+      ),
     ),
   );
 

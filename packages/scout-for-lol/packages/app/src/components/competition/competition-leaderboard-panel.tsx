@@ -10,6 +10,10 @@ import {
   QueueTypeSchema,
   queueTypeToDisplayString,
 } from "@scout-for-lol/data";
+import {
+  type StandingsEntry,
+  StandingsPlayer,
+} from "#src/components/competition/standings-player.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
@@ -204,14 +208,6 @@ export function CompetitionLeaderboardPanel(props: {
     </Section>
   );
 }
-
-type StandingsEntry = {
-  playerId: number;
-  playerName: string;
-  rank: number;
-  score: unknown;
-  metadata?: Record<string, unknown>;
-};
 
 function AnalysisControls(props: {
   mode: "official" | "selected_period";
@@ -420,7 +416,7 @@ function StandingsTable(props: {
         {props.entries.map((entry) => (
           <TableRow key={entry.playerId}>
             <TableCell>{entry.rank}</TableCell>
-            <TableCell className="font-medium">{entry.playerName}</TableCell>
+            <StandingsPlayer entry={entry} />
             <TableCell>
               {props.scoreFormatter?.(entry) ?? formatScore(entry.score)}
             </TableCell>

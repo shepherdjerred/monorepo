@@ -236,3 +236,25 @@ export const Review: Story = {
     />
   ),
 };
+
+export const ReviewClimbEndingAtReset: Story = {
+  args: BASICS_ARGS,
+  render: () => (
+    <CompetitionBuilderReview
+      state={{
+        ...FILLED_STATE,
+        dates: {
+          ...FILLED_STATE.dates,
+          startDate: "2026-12-20",
+          endDate: "2027-01-31",
+        },
+        criteria: {
+          ...FILLED_STATE.criteria,
+          criteriaType: "MOST_RANK_CLIMB",
+          queues: ["solo"],
+        },
+      }}
+      channelName={CHANNELS[0]?.name}
+    />
+  ),
+};

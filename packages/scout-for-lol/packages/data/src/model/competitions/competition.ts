@@ -6,6 +6,7 @@ import type {
   DiscordChannelId,
   DiscordGuildId,
 } from "#src/model/core/discord.ts";
+import { RankSnapshotDataSchema } from "#src/model/competitions/rank-snapshot.ts";
 import { RankSchema, RankedQueueTypeSchema } from "#src/model/riot/rank.ts";
 import type { SeasonId } from "#src/seasons.ts";
 import { ReportScheduleTimezoneSchema } from "#src/model/competitions/competition-cron.ts";
@@ -500,26 +501,6 @@ export function parseCompetition(
 // ============================================================================
 // Snapshot Data Schemas
 // ============================================================================
-
-/**
- * Rank data for snapshot - captures tier, division, and LP for solo/flex
- *
- * Uses existing RankSchema for consistency and to leverage existing utilities:
- * - tier: lowercase enum ("iron", "bronze", "gold", etc.)
- * - division: numeric 1-4 (4=IV, 3=III, 2=II, 1=I)
- * - lp: league points (0-100 for most ranks, unlimited for Master+)
- * - wins/losses: included for additional statistics
- *
- * Note: When fetching from Riot API, convert:
- * - API tier "GOLD" → "gold"
- * - API rank "II" → division 2
- */
-export type RankSnapshotData = z.infer<typeof RankSnapshotDataSchema>;
-export const RankSnapshotDataSchema = z.object({
-  solo: RankSchema.optional(),
-  flex: RankSchema.optional(),
-  ranked5s: RankSchema.optional(),
-});
 
 /**
  * Games played data for snapshot - captures game counts per queue

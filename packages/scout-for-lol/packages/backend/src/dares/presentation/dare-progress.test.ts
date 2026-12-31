@@ -107,6 +107,7 @@ const GOLD_II = {
 function rankProgress(
   goal: Extract<DareSqlCompilation["activation"], { kind: "rank" }>["goal"],
   matchId: RiotMatchId,
+  normalizedDelta: number | null = 0,
 ) {
   return deriveDareProgress({
     compilation: compilation("solo_games", {
@@ -126,7 +127,7 @@ function rankProgress(
               targetKey: "T1",
               baseline: GOLD_II,
               current: GOLD_II,
-              normalizedDelta: 0,
+              normalizedDelta,
               goalMet: false,
             },
           ],
@@ -289,6 +290,22 @@ describe("Dare progress", () => {
         }),
       ]),
     );
+  });
+
+  test("says a new season left no LP gain to compare", () => {
+    const progress = rankProgress(
+      { kind: "gain", normalizedLp: 50 },
+      RiotMatchIdSchema.parse("NA1_9100000040"),
+      null,
+    );
+    expect(progress.summary).toBe(
+      "T1: Gold II, 12LP (new ranked season, no LP gain to compare)",
+    );
+    const condition = progress.conditions.find(
+      ({ kind }) => kind === "rank_progress",
+    );
+    expect(condition).toMatchObject({ remaining: null });
+    expect(progress.latestMaterialChange).toMatchObject({ kind: "evidence" });
   });
 
   test("keeps explicit LP on a reach rank goal", () => {

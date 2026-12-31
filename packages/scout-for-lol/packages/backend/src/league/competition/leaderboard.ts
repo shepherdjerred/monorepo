@@ -1,20 +1,18 @@
 import type {
-  CompetitionCriteria,
-  CompetitionId,
   CompetitionWithCriteria,
-  LeaguePuuid,
+  HighestRankCriteria,
+  MostRankClimbCriteria,
   Rank,
   RankedQueueType,
   Ranks,
+  SnapshotType,
 } from "@scout-for-lol/data/index.ts";
 import {
   getCompetitionStatus,
   rankToLeaguePoints,
   RankSchema,
-  RanksSchema,
-  LeaguePuuidSchema,
-  RawSummonerLeagueSchema,
   rankForQueue,
+  setRankForQueue,
 } from "@scout-for-lol/data/index.ts";
 import { assignRanks } from "#src/league/competition/leaderboard-ranking.ts";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
@@ -31,311 +29,174 @@ import {
   processRankCriteria,
   type SnapshotData,
 } from "#src/league/competition/processors/index.ts";
-import { riotClient } from "#src/league/api/api.ts";
-import { regionToPlatformRoute } from "@scout-for-lol/data";
-import { getSnapshot } from "#src/league/competition/snapshot-store.ts";
-import { getRank } from "#src/league/model/rank.ts";
+import {
+  climbEndRanks,
+  climbRegions,
+  startMustBeRetaken,
+} from "#src/league/competition/climb/climb-ranks.ts";
+import {
+  lookUpCurrentRanks,
+  type CurrentRanks,
+  type RankLookup,
+} from "#src/league/competition/current-ranks.ts";
+import {
+  getSnapshot,
+  getStoredSnapshot,
+  hasAnyRank,
+  snapshotRanks,
+  snapshotRanksAt,
+} from "#src/league/competition/snapshot-store.ts";
 import {
   getHigherRank,
   getHighestRankForPuuidsInWindow,
 } from "#src/league/model/rank-history.ts";
 import { createLogger } from "#src/logger.ts";
-import { withTimeout } from "#src/utils/timeout.ts";
 
 const logger = createLogger("competition-leaderboard");
 
-// ============================================================================
-// Types
-// ============================================================================
-
-/**
- * Leaderboard entry with rank assigned
- */
-
-function setRankForQueue(
-  ranks: Ranks,
-  queue: RankedQueueType,
-  rank: Rank,
-): void {
-  if (queue === "solo") {
-    ranks.solo = rank;
-  } else if (queue === "flex") {
-    ranks.flex = rank;
-  } else {
-    ranks.ranked5s = rank;
-  }
-}
-
-function hasAnyRank(ranks: Ranks | undefined): boolean {
-  return (
-    ranks !== undefined &&
-    (ranks.solo !== undefined ||
-      ranks.flex !== undefined ||
-      ranks.ranked5s !== undefined)
-  );
-}
-
 function highestRankFromCurrentRanks(
-  rankData: Record<LeaguePuuid, Ranks>,
+  current: CurrentRanks,
   queue: RankedQueueType,
 ): Rank | undefined {
   let highestRank: Rank | undefined;
-  for (const ranks of Object.values(rankData)) {
+  for (const { ranks } of current.byAccount) {
     highestRank = getHigherRank(highestRank, rankForQueue(ranks, queue));
   }
   return highestRank;
-}
-
-function snapshotRanks(snapshot: unknown): Ranks | undefined {
-  const parsed = RanksSchema.safeParse(snapshot);
-  return parsed.success && hasAnyRank(parsed.data) ? parsed.data : undefined;
 }
 
 // ============================================================================
 // Snapshot Data Fetching
 // ============================================================================
 
-/**
- * Fetch snapshot data for rank-based criteria
- * Returns null if criteria doesn't need snapshots
- *
- * IMPORTANT: Snapshot behavior differs for ACTIVE vs ENDED competitions:
- * - ENDED competitions: Use stored START/END snapshots (captured when events happened)
- * - ACTIVE competitions: Use stored START snapshot + fetch CURRENT rank from Riot API
- *
- * We NEVER reuse old snapshots to display current state. START/END snapshots are
- * only for historical comparison (e.g., MOST_RANK_CLIMB comparing start vs end).
- *
- * @param options.purpose - Why we're fetching snapshot data:
- *   - 'calculate_leaderboard': Validates that required snapshots exist (throws if missing)
- *   - 'create_snapshot': Just fetches current rank data without validation (used when creating new snapshots)
- */
-export async function fetchSnapshotData(options: {
+type RankStandingsInput = {
   prisma: ExtendedPrismaClient;
-  competitionId: CompetitionId;
-  criteria: CompetitionCriteria;
-  participants: PlayerWithAccounts[];
-  competitionStatus: ReturnType<typeof getCompetitionStatus>;
-  purpose: "calculate_leaderboard" | "create_snapshot";
-  competitionStartDate?: Date | null;
-  competitionEndDate?: Date | null;
-}): Promise<SnapshotData | null> {
-  const {
-    prisma,
-    competitionId,
-    criteria,
-    participants,
-    competitionStatus,
-    purpose,
-    competitionStartDate,
-    competitionEndDate,
-  } = options;
-  // Only fetch snapshots for criteria that need them
-  const needsSnapshots = match(criteria)
-    .with({ type: "HIGHEST_RANK" }, () => true)
-    .with({ type: "MOST_RANK_CLIMB" }, () => true)
-    .otherwise(() => false);
+  competition: CompetitionWithCriteria;
+  players: PlayerWithAccounts[];
+  status: ReturnType<typeof getCompetitionStatus>;
+  lookUp: RankLookup;
+};
 
-  if (!needsSnapshots) {
-    return null;
+/**
+ * Each player's starting and closing ranks for a climb. A finished climb reads
+ * both from its snapshots; until then the closing rank is Riot's answer now,
+ * unless a rank reset has already stopped that player.
+ */
+async function climbSnapshots(
+  input: RankStandingsInput & { criteria: MostRankClimbCriteria },
+): Promise<SnapshotData> {
+  const { prisma, competition, criteria, players, status, lookUp } = input;
+  const { startDate, endDate } = competition;
+  if (startDate === null || endDate === null) {
+    throw new Error(
+      `Competition ${competition.id.toString()} has no resolved dates`,
+    );
   }
-
-  logger.info(
-    `[Leaderboard] Fetching snapshot data for ${participants.length.toString()} participants`,
-  );
-
-  const startSnapshots: Record<string, Ranks> = {};
-  const endSnapshots: Record<string, Ranks> = {};
-  const currentRanks: Record<string, Ranks> = {};
-
-  // Fetch snapshots in parallel
+  const regions = climbRegions(players);
+  const startSnapshots: SnapshotData["startSnapshots"] = {};
+  const endSnapshots: SnapshotData["endSnapshots"] = {};
   await Promise.all(
-    participants.map(async (participant) => {
-      const playerId = participant.id;
-
-      // Helper function to fetch current ranks from Riot API
-      const fetchCurrentRanks = async (): Promise<
-        Record<LeaguePuuid, Ranks>
-      > => {
-        // Try each account until we get rank data
-        const allRanks: Record<LeaguePuuid, Ranks> = {};
-        for (const account of participant.accounts) {
-          try {
-            const platform = regionToPlatformRoute(account.region);
-            const parsedPuuid = LeaguePuuidSchema.parse(account.puuid);
-            const rawEntries = await withTimeout(
-              // Tracked players' competition standings: realtime, as
-              // before this was tagged.
-              riotClient.league.byPuuid(parsedPuuid, platform, {
-                priority: "realtime",
-              }),
-            );
-
-            // Validate response with Zod schema to ensure proper types
-            const validatedResponse = z
-              .array(RawSummonerLeagueSchema)
-              .parse(rawEntries);
-
-            const solo = getRank(validatedResponse, "RANKED_SOLO_5x5");
-            const flex = getRank(validatedResponse, "RANKED_FLEX_SR");
-            const ranked5s = getRank(validatedResponse, "RANKED_TEAM_5x5");
-
-            allRanks[LeaguePuuidSchema.parse(account.puuid)] = {
-              solo: solo,
-              flex: flex,
-              ranked5s,
-            };
-          } catch (error) {
-            logger.warn(
-              `[Leaderboard] Failed to fetch rank data for player ${playerId.toString()} account ${account.puuid}: ${String(error)}`,
-            );
-          }
-        }
-        return allRanks;
-      };
-
-      const recordCurrentRankSnapshot = async () => {
-        // Just fetch current rank from Riot API - this will be saved as the snapshot
-        const currentRankData = await fetchCurrentRanks();
-        const firstAccountRanks = Object.values(currentRankData)[0];
-        if (firstAccountRanks && hasAnyRank(firstAccountRanks)) {
-          currentRanks[playerId.toString()] = firstAccountRanks;
-        }
-      };
-
-      // For MOST_RANK_CLIMB, we need START (stored) and current/end (stored if ended, live if active)
-      if (criteria.type === "MOST_RANK_CLIMB") {
-        await match(purpose)
-          .with("create_snapshot", recordCurrentRankSnapshot)
-          .with("calculate_leaderboard", async () => {
-            // When calculating leaderboard, we need the START snapshot to compare against
-            // Always get START snapshot (captured when competition began)
-            const startSnapshot = await getSnapshot(prisma, {
-              competitionId,
-              playerId,
-              snapshotType: "START",
-              criteria,
-            });
-
-            // Validate START snapshot exists - cannot calculate rank climb without baseline
-            if (!startSnapshot) {
-              throw new Error(
-                `Missing START snapshot for player ${playerId.toString()} in competition ${competitionId.toString()}. ` +
-                  `Cannot calculate rank climb without baseline data. Use debug command to create snapshots.`,
-              );
-            }
-
-            const startRanks = snapshotRanks(startSnapshot);
-            if (startRanks !== undefined) {
-              startSnapshots[playerId.toString()] = startRanks;
-            }
-
-            await match(competitionStatus)
-              .with("ENDED", async () => {
-                // For ended competitions, use the stored END snapshot
-                const endSnapshot = await getSnapshot(prisma, {
-                  competitionId,
-                  playerId,
-                  snapshotType: "END",
-                  criteria,
-                });
-
-                // Validate END snapshot exists for ended competitions
-                if (!endSnapshot) {
-                  throw new Error(
-                    `Missing END snapshot for player ${playerId.toString()} in competition ${competitionId.toString()}. ` +
-                      `Cannot calculate final rank climb without end data. Use debug command to create snapshots.`,
-                  );
-                }
-
-                const endRanks = snapshotRanks(endSnapshot);
-                if (endRanks !== undefined) {
-                  endSnapshots[playerId.toString()] = endRanks;
-                }
-              })
-              .with("ACTIVE", "DRAFT", "CANCELLED", async () => {
-                // For active/draft/cancelled competitions, fetch CURRENT rank from Riot API
-                const currentRankData = await fetchCurrentRanks();
-                // Use the first account's ranks (or merge multiple accounts if needed)
-                const firstAccountRanks = Object.values(currentRankData)[0];
-                if (firstAccountRanks && hasAnyRank(firstAccountRanks)) {
-                  endSnapshots[playerId.toString()] = firstAccountRanks;
-                }
-              })
-              .exhaustive();
-          })
-          .exhaustive();
+    players.map(async (player) => {
+      const snapshot = async (snapshotType: SnapshotType) =>
+        await getStoredSnapshot(prisma, {
+          competitionId: competition.id,
+          playerId: player.id,
+          snapshotType,
+          criteria,
+        });
+      // Unranked players have no starting rank until they are placed, so they
+      // are left out until then.
+      const started = await snapshot("START");
+      if (
+        started === null ||
+        startMustBeRetaken({ startDate, regions }, player, started.takenAt)
+      ) {
+        return;
       }
-
-      // For HIGHEST_RANK, we just need current rank
-      if (criteria.type === "HIGHEST_RANK") {
-        await match(purpose)
-          .with("create_snapshot", recordCurrentRankSnapshot)
-          .with("calculate_leaderboard", async () => {
-            const rankHistoryEndDate =
-              competitionStatus === "ACTIVE" ? new Date() : competitionEndDate;
-            const currentRankData =
-              competitionStatus === "ACTIVE"
-                ? await fetchCurrentRanks()
-                : undefined;
-            const endSnapshot =
-              competitionStatus === "ENDED"
-                ? await getSnapshot(prisma, {
-                    competitionId,
-                    playerId,
-                    snapshotType: "END",
-                    criteria,
-                  })
-                : undefined;
-            const selectedRanks: Ranks = {};
-            for (const queueType of criteria.queues) {
-              let highestRank =
-                competitionStartDate === undefined ||
-                competitionStartDate === null ||
-                rankHistoryEndDate === undefined ||
-                rankHistoryEndDate === null
-                  ? undefined
-                  : await getHighestRankForPuuidsInWindow({
-                      prismaClient: prisma,
-                      puuids: participant.accounts.map(
-                        (account) => account.puuid,
-                      ),
-                      queueType,
-                      startDate: competitionStartDate,
-                      endDate: rankHistoryEndDate,
-                    });
-              if (currentRankData !== undefined) {
-                highestRank = getHigherRank(
-                  highestRank,
-                  highestRankFromCurrentRanks(currentRankData, queueType),
-                );
-              }
-              const endRanks = snapshotRanks(endSnapshot);
-              if (highestRank === undefined && endRanks !== undefined) {
-                highestRank = rankForQueue(endRanks, queueType);
-              }
-              if (highestRank !== undefined) {
-                setRankForQueue(selectedRanks, queueType, highestRank);
-              }
-            }
-            if (hasAnyRank(selectedRanks)) {
-              currentRanks[playerId.toString()] = selectedRanks;
-            }
-          })
-          .exhaustive();
+      const start = snapshotRanksAt(started);
+      if (start === undefined) return;
+      startSnapshots[player.id] = start;
+      if (status !== "ENDED") {
+        const end = await climbEndRanks({
+          prisma,
+          criteria,
+          player,
+          start,
+          endDate,
+          now: new Date(),
+          lookUp,
+        });
+        if (end !== undefined) endSnapshots[player.id] = end;
+        return;
       }
+      const ended = await snapshot("END");
+      if (ended === null) {
+        throw new Error(
+          `Missing END snapshot for player ${player.id.toString()} in competition ${competition.id.toString()}. ` +
+            `Cannot calculate final rank climb without end data. Use debug command to create snapshots.`,
+        );
+      }
+      const end = snapshotRanksAt(ended);
+      if (end !== undefined) endSnapshots[player.id] = end;
     }),
   );
+  return { startSnapshots, endSnapshots, currentRanks: {} };
+}
 
-  logger.info(
-    `[Leaderboard] Fetched snapshots: ${Object.keys(startSnapshots).length.toString()} start, ${Object.keys(endSnapshots).length.toString()} end, ${Object.keys(currentRanks).length.toString()} current`,
+/**
+ * Each player's highest rank while the competition ran: from their recorded
+ * games, and from Riot's answer now while it is still running. A finished one
+ * falls back to the rank stored at its end for a player with no games.
+ */
+async function highestRankSnapshots(
+  input: RankStandingsInput & { criteria: HighestRankCriteria },
+): Promise<SnapshotData> {
+  const { prisma, competition, criteria, players, status, lookUp } = input;
+  const currentRanks: SnapshotData["currentRanks"] = {};
+  await Promise.all(
+    players.map(async (player) => {
+      const { startDate } = competition;
+      const endDate = status === "ACTIVE" ? new Date() : competition.endDate;
+      const current = status === "ACTIVE" ? await lookUp(player) : undefined;
+      const endSnapshot =
+        status === "ENDED"
+          ? await getSnapshot(prisma, {
+              competitionId: competition.id,
+              playerId: player.id,
+              snapshotType: "END",
+              criteria,
+            })
+          : undefined;
+      const selected: Ranks = {};
+      for (const queueType of criteria.queues) {
+        let highest =
+          startDate === null || endDate === null
+            ? undefined
+            : await getHighestRankForPuuidsInWindow({
+                prismaClient: prisma,
+                puuids: player.accounts.map((account) => account.puuid),
+                queueType,
+                startDate,
+                endDate,
+              });
+        if (current !== undefined) {
+          highest = getHigherRank(
+            highest,
+            highestRankFromCurrentRanks(current, queueType),
+          );
+        }
+        const endRanks = snapshotRanks(endSnapshot);
+        if (highest === undefined && endRanks !== undefined) {
+          highest = rankForQueue(endRanks, queueType);
+        }
+        if (highest !== undefined) {
+          setRankForQueue(selected, queueType, highest);
+        }
+      }
+      if (hasAnyRank(selected)) currentRanks[player.id] = selected;
+    }),
   );
-
-  return {
-    startSnapshots,
-    endSnapshots,
-    currentRanks,
-  };
+  return { startSnapshots: {}, endSnapshots: {}, currentRanks };
 }
 
 // ============================================================================
@@ -354,12 +215,14 @@ export async function fetchSnapshotData(options: {
  *
  * @param prisma Prisma client instance
  * @param competition Competition with parsed criteria
+ * @param lookUp How to ask Riot where a player stands now
  * @returns Sorted and ranked leaderboard entries
  * @throws Error if competition is in DRAFT status
  */
 export async function calculateLeaderboard(
   prisma: ExtendedPrismaClient,
   competition: CompetitionWithCriteria,
+  lookUp: RankLookup = lookUpCurrentRanks,
 ): Promise<RankedLeaderboardEntry[]> {
   const status = getCompetitionStatus(competition);
 
@@ -411,28 +274,21 @@ export async function calculateLeaderboard(
 
   logger.info(`[Leaderboard] Found ${players.length.toString()} participants`);
 
+  const standings = { prisma, competition, players, status, lookUp };
   const entries = await match(competition.criteria)
-    .with(
-      { type: "HIGHEST_RANK" },
-      { type: "MOST_RANK_CLIMB" },
-      async (rankCriteria) => {
-        const snapshotData = await fetchSnapshotData({
-          prisma,
-          competitionId: competition.id,
-          criteria: rankCriteria,
-          participants: players,
-          competitionStatus: status,
-          purpose: "calculate_leaderboard",
-          competitionStartDate: competition.startDate,
-          competitionEndDate: competition.endDate,
-        });
-        if (snapshotData === null) {
-          throw new Error(
-            `Snapshot data required for ${rankCriteria.type} criteria`,
-          );
-        }
-        return processRankCriteria(rankCriteria, players, snapshotData);
-      },
+    .with({ type: "HIGHEST_RANK" }, async (criteria) =>
+      processRankCriteria(
+        criteria,
+        players,
+        await highestRankSnapshots({ ...standings, criteria }),
+      ),
+    )
+    .with({ type: "MOST_RANK_CLIMB" }, async (criteria) =>
+      processRankCriteria(
+        criteria,
+        players,
+        await climbSnapshots({ ...standings, criteria }),
+      ),
     )
     .with(
       { type: "MOST_GAMES_PLAYED" },

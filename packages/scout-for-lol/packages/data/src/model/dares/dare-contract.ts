@@ -292,7 +292,8 @@ export const DareSqlEvidenceSchema = z.strictObject({
           targetKey: z.string().regex(/^T[1-5]$/u),
           baseline: RankSchema,
           current: RankSchema,
-          normalizedDelta: z.number(),
+          /** `null` when a new ranked season began after the baseline. */
+          normalizedDelta: z.number().nullable(),
           goalMet: z.boolean(),
         }),
       ),

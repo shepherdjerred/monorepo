@@ -221,7 +221,6 @@ async function calculateLeaderboardSafely(
   } catch (error) {
     const errorMessage = String(error);
     const isMissingSnapshot =
-      errorMessage.includes("Missing START snapshot") ||
       errorMessage.includes("Missing start rank data") ||
       errorMessage.includes("Missing end rank data") ||
       errorMessage.includes("Missing END snapshot");

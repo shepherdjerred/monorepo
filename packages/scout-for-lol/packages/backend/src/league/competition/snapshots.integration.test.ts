@@ -398,12 +398,11 @@ describe("createSnapshotsForAllParticipants", () => {
     }
 
     // Create snapshots for all
-    await createSnapshotsForAllParticipants(
-      prisma,
-      CompetitionIdSchema.parse(competitionId),
-      "START",
+    await createSnapshotsForAllParticipants(prisma, {
+      competitionId: CompetitionIdSchema.parse(competitionId),
+      snapshotType: "START",
       criteria,
-    );
+    });
 
     // Count snapshots (some may fail if API unavailable, but should try all)
     const snapshotCount = await prisma.competitionSnapshot.count({
@@ -452,12 +451,11 @@ describe("createSnapshotsForAllParticipants", () => {
       invitedBy: testAccountId("1230000000"),
     });
 
-    await createSnapshotsForAllParticipants(
-      prisma,
-      CompetitionIdSchema.parse(competitionId),
-      "START",
+    await createSnapshotsForAllParticipants(prisma, {
+      competitionId: CompetitionIdSchema.parse(competitionId),
+      snapshotType: "START",
       criteria,
-    );
+    });
 
     // Only joined player should have snapshot attempted
     const snapshots = await prisma.competitionSnapshot.findMany({

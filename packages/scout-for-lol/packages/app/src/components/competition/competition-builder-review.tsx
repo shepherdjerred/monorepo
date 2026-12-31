@@ -1,9 +1,11 @@
+import { climbResetNotice } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
 import {
   competitionGameVariantToString,
   competitionQueuesToString,
   visibilityToString,
 } from "@scout-for-lol/data";
 import type { CompetitionBuilderState } from "#src/lib/competitions/competition-builder-state.ts";
+import { buildDates } from "#src/lib/competitions/competition-form-state.ts";
 
 const CRITERION_LABELS: Record<
   CompetitionBuilderState["criteria"]["criteriaType"],
@@ -39,11 +41,26 @@ function windowLabel(state: CompetitionBuilderState): string {
     : `${state.dates.startDate || "not set"} through ${state.dates.endDate || "not set"} (${state.analysisTimezone})`;
 }
 
+/** A climb that a yearly rank reset will end before its last day. */
+export function competitionResetNotice(
+  state: Pick<
+    CompetitionBuilderState,
+    "criteria" | "dates" | "analysisTimezone"
+  >,
+): string | null {
+  if (state.criteria.criteriaType !== "MOST_RANK_CLIMB") return null;
+  const dates = buildDates(state.dates, state.analysisTimezone);
+  return dates.ok && dates.value.type === "FIXED_DATES"
+    ? climbResetNotice(dates.value)
+    : null;
+}
+
 export function CompetitionBuilderReview(props: {
   state: CompetitionBuilderState;
   channelName: string | undefined;
 }) {
   const summary = competitionReviewSummary(props.state, props.channelName);
+  const resetNotice = competitionResetNotice(props.state);
   return (
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
       <div>
@@ -57,6 +74,9 @@ export function CompetitionBuilderReview(props: {
       <div>
         <dt className="text-scout-subtle">Window</dt>
         <dd className="font-medium text-scout-ink">{summary.window}</dd>
+        {resetNotice !== null && (
+          <dd className="text-scout-ink">{resetNotice}</dd>
+        )}
       </div>
       <div>
         <dt className="text-scout-subtle">Entrants</dt>

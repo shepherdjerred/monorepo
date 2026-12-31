@@ -117,18 +117,22 @@ export function formatScore(
     .with({ type: "MOST_RANK_CLIMB" }, (criterion) => {
       const numScore = z.number().parse(score);
       const parsedMetadata = z
-        .object({ winningQueue: z.string().optional() })
+        .object({
+          winningQueue: z.string().optional(),
+          resetNote: z.string().optional(),
+        })
         .safeParse(metadata);
-      const winningQueue = parsedMetadata.success
-        ? parsedMetadata.data.winningQueue
-        : undefined;
-      const scoreText =
-        criterion.aggregation === "SUM"
-          ? `${numScore.toString()} combined LP`
-          : `${numScore.toString()} LP gained`;
-      return winningQueue === undefined || criterion.aggregation === "SUM"
-        ? scoreText
-        : `${scoreText} · ${queueTypeToDisplayString(QueueTypeSchema.parse(winningQueue))}`;
+      const { winningQueue, resetNote } = parsedMetadata.success
+        ? parsedMetadata.data
+        : {};
+      const sum = criterion.aggregation === "SUM";
+      return [
+        `${numScore.toString()} ${sum ? "combined LP" : "LP gained"}`,
+        ...(winningQueue === undefined || sum
+          ? []
+          : [queueTypeToDisplayString(QueueTypeSchema.parse(winningQueue))]),
+        ...(resetNote === undefined ? [] : [resetNote]),
+      ].join(" · ");
     })
     .with({ type: "MOST_WINS_PLAYER" }, () => {
       const numScore = z.number().parse(score);

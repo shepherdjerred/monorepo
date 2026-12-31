@@ -1,0 +1,155 @@
+import {
+  climbCountsFrom,
+  serverRankResets,
+} from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
+import {
+  isMasterOrAbove,
+  rankForQueue,
+  setRankForQueue,
+  type LeaguePuuid,
+  type MostRankClimbCriteria,
+  type Rank,
+  type RankedQueueType,
+  type Ranks,
+  type Region,
+} from "@scout-for-lol/data";
+import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import { climbAccount } from "#src/league/competition/processors/most-rank-climb.ts";
+import type { RankLookup } from "#src/league/competition/current-ranks.ts";
+import type {
+  HeldRank,
+  PlayerWithAccounts,
+  RanksAt,
+} from "#src/league/competition/processors/types.ts";
+import { lastRankCapturedBetween } from "#src/league/model/rank-history.ts";
+
+export type ClimbPlayer = Pick<PlayerWithAccounts, "id" | "accounts">;
+
+/** Every server a climb has someone on. */
+export function climbRegions(players: readonly ClimbPlayer[]): Region[] {
+  return [
+    ...new Set(
+      players.flatMap(({ accounts }) => accounts.map(({ region }) => region)),
+    ),
+  ];
+}
+
+/**
+ * Whether starting ranks taken at `takenAt` still have to be taken again. A
+ * climb that starts while Riot is changing servers over belongs to the new
+ * ladder, so a player's climb counts from when their own server opens.
+ */
+export function startMustBeRetaken(
+  climb: { startDate: Date; regions: readonly Region[] },
+  player: ClimbPlayer,
+  takenAt: Date,
+): boolean {
+  return player.accounts.some(({ region }) => {
+    const opens = climbCountsFrom(climb.startDate, climb.regions, region);
+    return opens !== null && takenAt < opens;
+  });
+}
+
+/**
+ * Whether a reset has already ended the climb for a player on every server they
+ * play on. The rank they hold now is on the next ladder, so it is no start.
+ */
+export function climbIsOver(
+  climb: { startDate: Date; regions: readonly Region[] },
+  player: ClimbPlayer,
+  now: Date,
+): boolean {
+  return player.accounts.every(
+    ({ region }) =>
+      climbCountsFrom(climb.startDate, climb.regions, region) === null &&
+      serverRankResets(region, climb.startDate, now).some(
+        ({ whose }) => whose === "everyone",
+      ),
+  );
+}
+
+/**
+ * The rank a reset stopped a climb at, or `undefined` when none did.
+ *
+ * Once a server has closed, Riot's answer may already be from after the reset,
+ * so this is the last rank Scout recorded before the close, or the starting rank
+ * when no ranked game was played since. A reset of only Master and above stops
+ * the players who were there, and nobody else.
+ */
+async function rankAtReset(input: {
+  prisma: ExtendedPrismaClient;
+  account: { puuid: LeaguePuuid; region: Region };
+  queue: RankedQueueType;
+  startRank: Rank;
+  startedAt: Date;
+  endDate: Date;
+  now: Date;
+}): Promise<{ rank: Rank; held: HeldRank } | undefined> {
+  const { prisma, account, queue, startRank, startedAt, endDate, now } = input;
+  for (const reset of serverRankResets(account.region, startedAt, now)) {
+    const stoppedEarly = reset.from < endDate;
+    const until = stoppedEarly ? reset.from : endDate;
+    const recorded = await lastRankCapturedBetween(
+      { puuid: account.puuid, queueType: queue, after: startedAt, until },
+      prisma,
+    );
+    const rank = recorded ?? startRank;
+    if (reset.whose === "everyone") return { rank, held: { at: until } };
+    if (isMasterOrAbove(rank.tier)) {
+      return {
+        rank,
+        held: {
+          at: until,
+          ...(stoppedEarly ? { resetDay: reset.resetDay } : {}),
+        },
+      };
+    }
+  }
+  return undefined;
+}
+
+/** Where a climb stands now, or where a reset or its end left it. */
+export async function climbEndRanks(input: {
+  prisma: ExtendedPrismaClient;
+  criteria: MostRankClimbCriteria;
+  player: ClimbPlayer;
+  start: RanksAt;
+  endDate: Date;
+  now: Date;
+  lookUp: RankLookup;
+}): Promise<RanksAt | undefined> {
+  const { prisma, criteria, player, start, endDate, now, lookUp } = input;
+  const account = climbAccount(player, start);
+  if (account === undefined) return undefined;
+  const ranks: Ranks = {};
+  const held: NonNullable<RanksAt["held"]> = {};
+  const live: RankedQueueType[] = [];
+  for (const queue of criteria.queues) {
+    const startRank = rankForQueue(start.ranks, queue);
+    if (startRank === undefined) continue;
+    const stopped = await rankAtReset({
+      prisma,
+      account,
+      queue,
+      startRank,
+      startedAt: start.at,
+      endDate,
+      now,
+    });
+    if (stopped === undefined) {
+      live.push(queue);
+      continue;
+    }
+    setRankForQueue(ranks, queue, stopped.rank);
+    held[queue] = stopped.held;
+  }
+  if (live.length > 0) {
+    const current = await lookUp({ id: player.id, accounts: [account] });
+    const answer = current.byAccount[0]?.ranks;
+    for (const queue of live) {
+      const rank = answer && rankForQueue(answer, queue);
+      if (rank !== undefined) setRankForQueue(ranks, queue, rank);
+    }
+  }
+  return { ranks, at: now, puuid: account.puuid, held };
+}

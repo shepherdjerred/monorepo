@@ -102,8 +102,8 @@ const platinumII: Rank = {
   tier: "platinum",
   division: 2,
   lp: 60,
-  wins: 85,
-  losses: 75,
+  wins: 75,
+  losses: 70,
 };
 
 const silverIV: Rank = {
@@ -138,6 +138,15 @@ type RankScenario = {
   endSnapshots?: Record<number, Ranks>;
 };
 
+function takenAt(snapshots: Record<number, Ranks>, at: string) {
+  return Object.fromEntries(
+    Object.entries(snapshots).map(([id, ranks]) => [
+      id,
+      { ranks, at: new Date(at) },
+    ]),
+  );
+}
+
 function processRankScenario({
   criteria,
   participants,
@@ -147,8 +156,8 @@ function processRankScenario({
 }: RankScenario) {
   return processRankCriteria(criteria, participants, {
     currentRanks,
-    startSnapshots,
-    endSnapshots,
+    startSnapshots: takenAt(startSnapshots, "2026-05-01T00:00:00.000Z"),
+    endSnapshots: takenAt(endSnapshots, "2026-05-31T00:00:00.000Z"),
   });
 }
 

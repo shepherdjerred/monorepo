@@ -12,7 +12,10 @@ import {
 } from "#src/lib/competitions/competition-builder-state.ts";
 import { buildCompetitionScenarios } from "#src/lib/competitions/competition-scenarios.ts";
 import { buildCompetitionExamples } from "#src/lib/onboarding/onboarding-examples.ts";
-import { competitionReviewSummary } from "#src/components/competition/competition-builder-review.tsx";
+import {
+  competitionResetNotice,
+  competitionReviewSummary,
+} from "#src/components/competition/competition-builder-review.tsx";
 
 const NOW = new Date("2026-08-23T18:00:00.000Z");
 const TIMEZONE = "America/Los_Angeles";
@@ -273,4 +276,37 @@ describe("competition builder reducer and submission", () => {
         "#competition-updates · Leaderboard updates 0 9 * * * in America/Los_Angeles",
     });
   });
+});
+
+test("the review says when a rank reset will end a climb early", () => {
+  const state = initialCompetitionBuilderState({
+    channelId: DiscordChannelIdSchema.parse("200000000000000005"),
+    timezone: TIMEZONE,
+    now: NOW,
+    scenarioId: "solo-rank-climb",
+  });
+  const climb = {
+    ...state,
+    dates: {
+      ...state.dates,
+      mode: "FIXED_DATES" as const,
+      startDate: "2026-12-20",
+      endDate: "2027-01-31",
+    },
+  };
+  expect(competitionResetNotice(climb)).toBe(
+    "Ranks reset around January 6. This climb ends then.",
+  );
+  expect(
+    competitionResetNotice({
+      ...climb,
+      dates: { ...climb.dates, endDate: "2027-01-03" },
+    }),
+  ).toBeNull();
+  expect(
+    competitionResetNotice({
+      ...climb,
+      criteria: { ...climb.criteria, criteriaType: "HIGHEST_RANK" },
+    }),
+  ).toBeNull();
 });
