@@ -1442,6 +1442,7 @@ export type SeaweedfsHelmValuesFiler = {
    */
   storage?: string;
   storageClass?: unknown;
+  volumeAttributesClassName?: unknown;
   /**
    * You can also use emptyDir storage:
    *
@@ -1467,6 +1468,14 @@ export type SeaweedfsHelmValuesFiler = {
    * @default ""
    */
   extraVolumeMounts?: string;
+  /**
+   * Share one process namespace between the containers of the filer pod, so a
+   * sidecar can see and signal the filer process, for example to reload its
+   * configuration with SIGHUP. The filer is then no longer PID 1.
+   *
+   * @default false
+   */
+  shareProcessNamespace?: boolean;
   /**
    * Labels to be added to the filer pods
    *
@@ -1623,7 +1632,7 @@ export type SeaweedfsHelmValuesFiler = {
    */
   secretExtraEnvironmentVars?: SeaweedfsHelmValuesFilerSecretExtraEnvironmentVars;
   /**
-   * @default {...} (9 keys)
+   * @default {...} (12 keys)
    */
   s3?: SeaweedfsHelmValuesFilerS3;
 };
@@ -2023,6 +2032,16 @@ export type SeaweedfsHelmValuesFilerS3 = {
    */
   httpsPort?: number;
   /**
+   * Message queue broker beside the gateway, see s3.mqBroker
+   *
+   * @default "auto"
+   */
+  mqBroker?: string;
+  /**
+   * @default 17777
+   */
+  mqBrokerPort?: number;
+  /**
    * Suffix of the host name, {bucket}.{domainName}
    *
    * @default ""
@@ -2044,6 +2063,15 @@ export type SeaweedfsHelmValuesFilerS3 = {
   enableAuth?: boolean;
   existingConfigSecret?: unknown;
   /**
+   * Reload the identities file without restarting the filer: a sidecar sends
+   * SIGHUP to SeaweedFS when kubelet updates the mounted config Secret, and the
+   * pod no longer restarts when the content of existingConfigSecret changes.
+   * Needs enableAuth, and turns on shareProcessNamespace. See the README.
+   *
+   * @default {"enabled":false,"resources":{}}
+   */
+  configReloader?: SeaweedfsHelmValuesFilerS3ConfigReloader;
+  /**
    * To provide explicit credentials for the S3 gateway, set them under
    * the top-level s3.credentials key (not filer.s3.credentials).
    * The s3-secret.yaml template only reads from .Values.s3.credentials.
@@ -2055,6 +2083,20 @@ export type SeaweedfsHelmValuesFilerS3 = {
    * @default {...} (4 keys)
    */
   createBucketsHook?: SeaweedfsHelmValuesFilerS3CreateBucketsHook;
+};
+
+export type SeaweedfsHelmValuesFilerS3ConfigReloader = {
+  /**
+   * @default false
+   */
+  enabled?: boolean;
+  /**
+   * Kubernetes container resources (standard ResourceRequirements: arbitrary resource names, string or numeric quantities)
+   */
+  resources?: {
+    requests?: Record<string, string | number>;
+    limits?: Record<string, string | number>;
+  };
 };
 
 export type SeaweedfsHelmValuesFilerS3AuditLogConfig = object;
@@ -2146,11 +2188,26 @@ export type SeaweedfsHelmValuesS3 = {
   icebergPort?: unknown;
   /**
    * Lance Namespace port; weed serves 9101 by default, 0 disables it
-   * (and, unless worker.namespaceUrl points elsewhere, the worker's Lance container)
+   * (and the worker's Lance container)
    *
    * @default 9101
    */
   lancePort?: number;
+  /**
+   * Message queue broker beside the gateway: auto runs it only with
+   * global.seaweedfs.enableSecurity, which gives it mTLS; true runs it either
+   * way, without TLS when security is off; false never does.
+   *
+   * @default "auto"
+   */
+  mqBroker?: string;
+  /**
+   * Its gRPC port, 0 turns it off. Clients and other brokers find the broker
+   * through the master and dial the pod IP, so no Service carries this port.
+   *
+   * @default 17777
+   */
+  mqBrokerPort?: number;
   loggingOverrideLevel?: unknown;
   /**
    * enable user & permission to s3 (need to inject to all services)
@@ -2159,6 +2216,15 @@ export type SeaweedfsHelmValuesS3 = {
    */
   enableAuth?: boolean;
   existingConfigSecret?: unknown;
+  /**
+   * Reload the identities file without restarting the gateway: a sidecar sends
+   * SIGHUP to SeaweedFS when kubelet updates the mounted config Secret, and the
+   * pod no longer restarts when the content of existingConfigSecret changes.
+   * Needs enableAuth, and turns on shareProcessNamespace. See the README.
+   *
+   * @default {"enabled":false,"resources":{}}
+   */
+  configReloader?: SeaweedfsHelmValuesS3ConfigReloader;
   /**
    * Optionally provide explicit credentials for the S3 gateway.
    * When set, these are used in the generated s3 secret instead of
@@ -2198,6 +2264,14 @@ export type SeaweedfsHelmValuesS3 = {
    * @default ""
    */
   extraVolumeMounts?: string;
+  /**
+   * Share one process namespace between the containers of the s3 pod, so a
+   * sidecar can see and signal the gateway process, for example to reload its
+   * configuration with SIGHUP. The gateway is then no longer PID 1.
+   *
+   * @default false
+   */
+  shareProcessNamespace?: boolean;
   /**
    * Labels to be added to the s3 pods
    *
@@ -2355,6 +2429,20 @@ export type SeaweedfsHelmValuesS3 = {
 };
 
 export type SeaweedfsHelmValuesS3UpdateStrategy = object;
+
+export type SeaweedfsHelmValuesS3ConfigReloader = {
+  /**
+   * @default false
+   */
+  enabled?: boolean;
+  /**
+   * Kubernetes container resources (standard ResourceRequirements: arbitrary resource names, string or numeric quantities)
+   */
+  resources?: {
+    requests?: Record<string, string | number>;
+    limits?: Record<string, string | number>;
+  };
+};
 
 export type SeaweedfsHelmValuesS3AuditLogConfig = object;
 
@@ -3133,12 +3221,13 @@ export type SeaweedfsHelmValuesAdmin = {
   extraArgs?: unknown[];
   /**
    * Storage configuration
+   * volumeAttributesClassName (optional) needs Kubernetes 1.34+, or 1.31+ with the VolumeAttributesClass feature gate.
    *
-   * @default {...} (6 keys)
+   * @default {...} (7 keys)
    */
   data?: SeaweedfsHelmValuesAdminData;
   /**
-   * @default {...} (6 keys)
+   * @default {...} (7 keys)
    */
   logs?: SeaweedfsHelmValuesAdminLogs;
   sidecars?: unknown[];
@@ -3334,6 +3423,10 @@ export type SeaweedfsHelmValuesAdminData = {
    */
   storageClass?: string;
   /**
+   * @default ""
+   */
+  volumeAttributesClassName?: string;
+  /**
    * @default "/storage"
    */
   hostPathPrefix?: string;
@@ -3370,6 +3463,10 @@ export type SeaweedfsHelmValuesAdminLogs = {
    * @default ""
    */
   storageClass?: string;
+  /**
+   * @default ""
+   */
+  volumeAttributesClassName?: string;
   /**
    * @default "/storage"
    */
@@ -3656,11 +3753,6 @@ export type SeaweedfsHelmValuesVector = {
    * @default ""
    */
   masters?: string;
-  /**
-   * @default 512
-   */
-  readCacheMB?: number;
-  nprobes?: unknown;
   extraArgs?: unknown[];
   /**
    * @default {}
@@ -3876,7 +3968,7 @@ export type SeaweedfsHelmValuesWorker = {
   /**
    * The lance_* jobs run in their own container, /usr/bin/weed-worker.
    * amd64/arm64 only; pin mixed clusters with worker.affinity/nodeSelector.
-   * It keeps tables through the filers the masters list and reads
+   * Admin tells it the filers and the S3 gateways' Lance namespaces; it reads
    * security.toml. The Lance namespace knows it by a token derived from
    * jwt.filer_signing.key, which the chart renders only with
    * global.seaweedfs.securityConfig.jwtSigning.filerWrite: true. When S3 has
@@ -3884,12 +3976,6 @@ export type SeaweedfsHelmValuesWorker = {
    * lance_* jobs find nothing to do. It also makes the filer accept only signed
    * HTTP writes, so clients writing to the filer's HTTP API directly need a JWT
    * signed with that key.
-   * Lance namespace URL override; empty derives it from s3.lancePort.
-   *
-   * @default ""
-   */
-  namespaceUrl?: string;
-  /**
    * Metrics port for the Lance worker container; the Go worker keeps metricsPort
    *
    * @default 9328
@@ -4289,7 +4375,7 @@ export type SeaweedfsHelmValuesAllInOne = {
    * Note: Most parameters below default to null, which means they inherit from
    * the global s3.* settings. Set explicit values here to override for allInOne only.
    *
-   * @default {...} (10 keys)
+   * @default {...} (12 keys)
    */
   s3?: SeaweedfsHelmValuesAllInOneS3;
   /**
@@ -4311,7 +4397,7 @@ export type SeaweedfsHelmValuesAllInOne = {
    * seaweedfs-s3 or seaweedfs-filer).
    * Storage configuration
    *
-   * @default {...} (7 keys)
+   * @default {...} (8 keys)
    */
   data?: SeaweedfsHelmValuesAllInOneData;
   /**
@@ -4491,6 +4577,8 @@ export type SeaweedfsHelmValuesAllInOneS3 = {
   enabled?: boolean;
   port?: unknown;
   httpsPort?: unknown;
+  mqBroker?: unknown;
+  mqBrokerPort?: unknown;
   domainName?: unknown;
   /**
    * Enable user & permission to S3
@@ -4645,6 +4733,7 @@ export type SeaweedfsHelmValuesAllInOneData = {
   claimName?: string;
   size?: unknown;
   storageClass?: unknown;
+  volumeAttributesClassName?: unknown;
   accessModes?: unknown[];
   /**
    * Annotations for the PVC
@@ -4780,7 +4869,7 @@ export type SeaweedfsHelmValuesCosi = {
    */
   enabled?: boolean;
   /**
-   * @default "ghcr.io/seaweedfs/seaweedfs-cosi-driver:v0.1.2"
+   * @default "ghcr.io/seaweedfs/seaweedfs-cosi-driver:v0.5.1"
    */
   image?: string;
   /**
@@ -4979,11 +5068,12 @@ export type SeaweedfsHelmValuesNetworkPolicy = {
    */
   egress?: SeaweedfsHelmValuesNetworkPolicyEgress;
   /**
-   * Per-component additions, keyed by the component's app.kubernetes.io/component
-   * label value, for rules that should not apply to the whole release. The keys
-   * are master, filer, s3, sftp, admin, worker, bucket-hook,
-   * volume-resize-hook, objectstorage-provisioner, seaweedfs-all-in-one, and
-   * volume (plus volume-<name> for every entry under `volumes`):
+   * Rules only ever add access. To restrict a component to the sources you
+   * list, set allowReleasePods: false on it: its policy then drops the rule
+   * admitting every pod of the release and keeps only the global and its own
+   * extraIngress (none at all denies all ingress). Re-admit any peers it still
+   * needs - workers, for example, dial admin's gRPC port (and legacyPort +
+   * 10000 while legacyPort is set):
    *
    * @default {}
    */
@@ -5119,11 +5209,11 @@ export type SeaweedfsHelmValues = {
    */
   volumes?: SeaweedfsHelmValuesVolumes;
   /**
-   * @default {...} (52 keys)
+   * @default {...} (54 keys)
    */
   filer?: SeaweedfsHelmValuesFiler;
   /**
-   * @default {...} (46 keys)
+   * @default {...} (50 keys)
    */
   s3?: SeaweedfsHelmValuesS3;
   /**
@@ -5135,11 +5225,11 @@ export type SeaweedfsHelmValues = {
    */
   admin?: SeaweedfsHelmValuesAdmin;
   /**
-   * @default {...} (22 keys)
+   * @default {...} (20 keys)
    */
   vector?: SeaweedfsHelmValuesVector;
   /**
-   * @default {...} (39 keys)
+   * @default {...} (38 keys)
    */
   worker?: SeaweedfsHelmValuesWorker;
   /**
@@ -5400,6 +5490,7 @@ export type SeaweedfsHelmParameters = {
   "filer.enablePVC"?: string;
   "filer.storage"?: string;
   "filer.storageClass"?: string;
+  "filer.volumeAttributesClassName"?: string;
   "filer.data.type"?: string;
   "filer.data.size"?: string;
   "filer.data.storageClass"?: string;
@@ -5412,6 +5503,7 @@ export type SeaweedfsHelmParameters = {
   "filer.initContainers"?: string;
   "filer.extraVolumes"?: string;
   "filer.extraVolumeMounts"?: string;
+  "filer.shareProcessNamespace"?: string;
   "filer.podManagementPolicy"?: string;
   "filer.affinity"?: string;
   "filer.topologySpreadConstraints"?: string;
@@ -5469,10 +5561,14 @@ export type SeaweedfsHelmParameters = {
   "filer.s3.enabled"?: string;
   "filer.s3.port"?: string;
   "filer.s3.httpsPort"?: string;
+  "filer.s3.mqBroker"?: string;
+  "filer.s3.mqBrokerPort"?: string;
   "filer.s3.domainName"?: string;
   "filer.s3.preStopSeconds"?: string;
   "filer.s3.enableAuth"?: string;
   "filer.s3.existingConfigSecret"?: string;
+  "filer.s3.configReloader.enabled"?: string;
+  "filer.s3.configReloader.resources"?: string;
   "filer.s3.createBucketsHook.resources"?: string;
   "filer.s3.createBucketsHook.nodeSelector"?: string;
   "filer.s3.createBucketsHook.tolerations"?: string;
@@ -5490,14 +5586,19 @@ export type SeaweedfsHelmParameters = {
   "s3.metricsPort"?: string;
   "s3.icebergPort"?: string;
   "s3.lancePort"?: string;
+  "s3.mqBroker"?: string;
+  "s3.mqBrokerPort"?: string;
   "s3.loggingOverrideLevel"?: string;
   "s3.enableAuth"?: string;
   "s3.existingConfigSecret"?: string;
+  "s3.configReloader.enabled"?: string;
+  "s3.configReloader.resources"?: string;
   "s3.domainName"?: string;
   "s3.sidecars"?: string;
   "s3.initContainers"?: string;
   "s3.extraVolumes"?: string;
   "s3.extraVolumeMounts"?: string;
+  "s3.shareProcessNamespace"?: string;
   "s3.resources"?: string;
   "s3.tolerations"?: string;
   "s3.nodeSelector"?: string;
@@ -5637,11 +5738,13 @@ export type SeaweedfsHelmParameters = {
   "admin.data.type"?: string;
   "admin.data.size"?: string;
   "admin.data.storageClass"?: string;
+  "admin.data.volumeAttributesClassName"?: string;
   "admin.data.hostPathPrefix"?: string;
   "admin.data.claimName"?: string;
   "admin.logs.type"?: string;
   "admin.logs.size"?: string;
   "admin.logs.storageClass"?: string;
+  "admin.logs.volumeAttributesClassName"?: string;
   "admin.logs.hostPathPrefix"?: string;
   "admin.logs.claimName"?: string;
   "admin.sidecars"?: string;
@@ -5695,8 +5798,6 @@ export type SeaweedfsHelmParameters = {
   "vector.port"?: string;
   "vector.metricsPort"?: string;
   "vector.masters"?: string;
-  "vector.readCacheMB"?: string;
-  "vector.nprobes"?: string;
   "vector.extraArgs"?: string;
   "vector.nodeSelector"?: string;
   "vector.tolerations"?: string;
@@ -5726,7 +5827,6 @@ export type SeaweedfsHelmParameters = {
   "worker.loggingOverrideLevel"?: string;
   "worker.metricsPort"?: string;
   "worker.metricsIp"?: string;
-  "worker.namespaceUrl"?: string;
   "worker.lanceMetricsPort"?: string;
   "worker.adminServer"?: string;
   "worker.jobType"?: string;
@@ -5785,6 +5885,8 @@ export type SeaweedfsHelmParameters = {
   "allInOne.s3.enabled"?: string;
   "allInOne.s3.port"?: string;
   "allInOne.s3.httpsPort"?: string;
+  "allInOne.s3.mqBroker"?: string;
+  "allInOne.s3.mqBrokerPort"?: string;
   "allInOne.s3.domainName"?: string;
   "allInOne.s3.enableAuth"?: string;
   "allInOne.s3.existingConfigSecret"?: string;
@@ -5830,6 +5932,7 @@ export type SeaweedfsHelmParameters = {
   "allInOne.data.claimName"?: string;
   "allInOne.data.size"?: string;
   "allInOne.data.storageClass"?: string;
+  "allInOne.data.volumeAttributesClassName"?: string;
   "allInOne.data.accessModes"?: string;
   "allInOne.readinessProbe.enabled"?: string;
   "allInOne.readinessProbe.httpGet.path"?: string;
