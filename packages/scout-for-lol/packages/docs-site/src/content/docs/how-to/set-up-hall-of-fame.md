@@ -11,7 +11,7 @@ ranked Summoner's Rift score.
 
 ## Open Hall settings
 
-Open your server workspace, then choose **Hall of Fame**. You need the existing
+Open the server from the menu, choose **Manage server**, then **Hall settings**. You need the existing
 server configuration permission to change these settings.
 
 Choose a Discord channel for future record-break announcements. The public Hall

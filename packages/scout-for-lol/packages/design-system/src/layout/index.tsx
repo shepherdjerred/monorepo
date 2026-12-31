@@ -253,9 +253,6 @@ function MobileNavigation(props: {
               setOpen(false);
             }
           }}
-          onChange={(event) => {
-            if (event.target instanceof HTMLSelectElement) setOpen(false);
-          }}
         >
           <SheetTitle>{props.title ?? <ScoutMark />}</SheetTitle>
           {props.children}

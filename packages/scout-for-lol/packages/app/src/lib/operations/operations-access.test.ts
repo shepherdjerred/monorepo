@@ -4,7 +4,10 @@ import {
   operationsNavVisible,
   resolveOperationsAccess,
 } from "#src/lib/operations/operations-access.ts";
-import { consumerNavigationItems } from "#src/lib/routes/app-navigation.ts";
+import {
+  accountMenuItems,
+  navigationGroups,
+} from "#src/lib/routes/app-navigation.ts";
 
 /**
  * The console's two gates are not the same gate, and these keep them apart:
@@ -17,13 +20,10 @@ function trpcError(code: string, message = "nope"): unknown {
   return { message, data: { code } };
 }
 
-const CONSUMER_NAV = {
-  exploreAvailable: false,
-  profilesAvailable: false,
-  challengesAvailable: false,
-  daresAvailable: false,
-};
-const HELP_LINK = { label: "Help and feedback", to: "/feedback" };
+const EVERYONE = [
+  { label: "Settings", to: "/settings" },
+  { label: "Help", to: "/feedback" },
+];
 
 describe("reading the probe", () => {
   test("an answer opens the console", () => {
@@ -86,36 +86,35 @@ describe("reading the probe", () => {
   });
 });
 
-describe("the sidebar", () => {
+describe("the account menu", () => {
   test("support inbox is offered independently of pipeline availability", () => {
     expect(
-      consumerNavigationItems({
-        ...CONSUMER_NAV,
-        operationsAvailable: false,
-        inboxAvailable: true,
-      }),
-    ).toEqual([{ label: "Support inbox", to: "/operations/inbox" }, HELP_LINK]);
-    expect(
-      consumerNavigationItems({ ...CONSUMER_NAV, inboxAvailable: false }),
-    ).toEqual([HELP_LINK]);
+      accountMenuItems({ operationsAvailable: false, inboxAvailable: true }),
+    ).toEqual([
+      ...EVERYONE,
+      { label: "Support inbox", to: "/operations/inbox" },
+    ]);
+    expect(accountMenuItems({ inboxAvailable: false })).toEqual(EVERYONE);
   });
+
   test("offers Operations only when the server would serve it", () => {
     expect(
-      consumerNavigationItems({
-        ...CONSUMER_NAV,
+      accountMenuItems({
         operationsAvailable: operationsNavVisible({ kind: "open" }),
       }),
-    ).toEqual([{ label: "Operations", to: "/operations/matches" }, HELP_LINK]);
+    ).toEqual([
+      ...EVERYONE,
+      { label: "Operations", to: "/operations/matches" },
+    ]);
   });
 
   test("hides the link when the flag is off", () => {
     expect(operationsNavVisible({ kind: "hidden" })).toBe(false);
     expect(
-      consumerNavigationItems({
-        ...CONSUMER_NAV,
+      accountMenuItems({
         operationsAvailable: operationsNavVisible({ kind: "hidden" }),
       }),
-    ).toEqual([HELP_LINK]);
+    ).toEqual(EVERYONE);
   });
 
   test("hides the link for every other answer too", () => {
@@ -130,9 +129,18 @@ describe("the sidebar", () => {
   });
 
   test("an app with no operations answer still offers permanent help", () => {
-    expect(
-      consumerNavigationItems({ ...CONSUMER_NAV, exploreAvailable: true }),
-    ).toEqual([{ label: "Explore", to: "/explore" }, HELP_LINK]);
+    expect(accountMenuItems({})).toEqual(EVERYONE);
+  });
+
+  test("the app menu itself never links to operations", () => {
+    const links = navigationGroups({
+      exploreAvailable: true,
+      profilesAvailable: true,
+      challengesAvailable: true,
+      clashAvailable: true,
+      servers: [],
+    }).flatMap((group) => group.items.map((item) => item.to));
+    expect(links.filter((to) => to.startsWith("/operations"))).toEqual([]);
   });
 });
 

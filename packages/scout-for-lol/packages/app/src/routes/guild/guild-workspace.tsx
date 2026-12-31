@@ -11,6 +11,7 @@ import {
   ForbiddenPanel,
   permissionLabel,
 } from "#src/components/chrome/forbidden-panel.tsx";
+import { GuildSectionNav } from "#src/components/chrome/guild-section-nav.tsx";
 import { ErrorPanel } from "#src/components/chrome/route-error-panel.tsx";
 import { useGuildAnalyticsContext } from "#src/hooks/use-guild-analytics-context.ts";
 import { permissionsForGuildActionRoute } from "#src/lib/player/guild-route-permissions.ts";
@@ -18,6 +19,7 @@ import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import {
   GUILD_NAVIGATION_ITEMS,
   resolveGuildWorkspaceLanding,
+  visibleGuildNavigationItems,
 } from "#src/lib/routes/app-navigation.ts";
 import { analyticsContextRoute } from "#src/lib/analytics.ts";
 
@@ -33,7 +35,7 @@ export function GuildWorkspace() {
     }),
   );
   const guild = guilds?.find((g) => g.id === guildId);
-  const { access, hasAccess, retry } = usePermissions(guildId);
+  const { perms, access, hasAccess, retry } = usePermissions(guildId);
 
   // This is the only component mounted for every `/g/:guildId/*` route, so it
   // owns the guild super property: every subsequent event — autocapture and
@@ -97,6 +99,16 @@ export function GuildWorkspace() {
           Setup guide
         </Link>
       </div>
+      {hasAccess ? (
+        <GuildSectionNav
+          guildId={guildId}
+          items={visibleGuildNavigationItems(
+            (permission) => perms.can(permission.resource, permission.action),
+            guild?.customsHistoryAvailable ?? false,
+            guild?.hallOfFameEnabled ?? false,
+          )}
+        />
+      ) : null}
       <LoadingBlock
         values={{ access }}
         renderError={(errors) => (

@@ -2,6 +2,8 @@ import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/c
 import { EmptyState } from "@scout-for-lol/design-system/layout";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { ServerLinks } from "#src/components/server/server-links.tsx";
+import type { ServerLink } from "#src/lib/server/my-servers.ts";
 import { DelayedLoadingState } from "#src/components/chrome/section-skeleton.tsx";
 
 /** The column the Server page sits in. */
@@ -22,7 +24,10 @@ export function ServerLoading() {
 }
 
 /** The page could not be read: say so, and offer the retry. */
-export function ServerUnavailable(props: { onRetry: () => void }) {
+export function ServerUnavailable(props: {
+  onRetry: () => void;
+  links: readonly ServerLink[];
+}) {
   return (
     <ServerShell>
       <EmptyState>
@@ -36,6 +41,7 @@ export function ServerUnavailable(props: { onRetry: () => void }) {
         >
           Retry
         </button>
+        <ServerLinks links={props.links} />
       </EmptyState>
     </ServerShell>
   );
@@ -51,7 +57,7 @@ export function ServerGone() {
         </h1>
         <div className="flex flex-wrap justify-center gap-2">
           <Link to="/players" className={chipVariants({ variant: "default" })}>
-            Players
+            Friends
           </Link>
         </div>
       </EmptyState>

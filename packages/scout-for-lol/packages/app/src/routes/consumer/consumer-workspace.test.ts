@@ -1,14 +1,15 @@
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
 import { describe, expect, test } from "vitest";
 import {
-  consumerNavigationItems,
+  currentNavigationTarget,
   GUILD_NAVIGATION_ITEMS,
   guildWorkspacePath,
-  resolveManageScoutTarget,
+  navigationGroups,
   resolveGuildWorkspaceLanding,
-  resolveHallTo,
   visibleGuildNavigationItems,
 } from "#src/lib/routes/app-navigation.ts";
+
+const RIFT = DiscordGuildIdSchema.parse("1337623164146155593");
 
 function canReadCustoms(permission: {
   resource: string;
@@ -33,137 +34,137 @@ function canReadCustomsAndSubscriptions(permission: {
   );
 }
 
-describe("consumer navigation", () => {
+const NOTHING = {
+  exploreAvailable: false,
+  profilesAvailable: false,
+  challengesAvailable: false,
+  clashAvailable: false,
+  servers: [],
+};
+const EVERYTHING = {
+  exploreAvailable: true,
+  profilesAvailable: true,
+  challengesAvailable: true,
+  clashAvailable: true,
+  servers: [],
+};
+
+function labels(input: Parameters<typeof navigationGroups>[0]) {
+  return navigationGroups(input).map((group) => [
+    group.label,
+    group.items.map((item) => item.label),
+  ]);
+}
+
+describe("app menu", () => {
+  test("groups every page in the approved order", () => {
+    expect(labels(EVERYTHING)).toEqual([
+      [
+        "You",
+        ["Home", "Explore", "Friends", "Competitions", "Reports", "Challenges"],
+      ],
+      ["League", ["Champions", "Clash"]],
+      ["Servers", ["Add a server"]],
+    ]);
+  });
+
   test.each([
     {
-      exploreAvailable: true,
-      profilesAvailable: true,
-      challengesAvailable: true,
-      clashAvailable: true,
-      daresAvailable: true,
-      expected: [
-        "Home",
-        "Explore",
-        "Players",
-        "Champions",
-        "Challenges",
-        "Clash",
-        "Dares",
-      ],
+      name: "Challenges and Clash off, as in production",
+      input: {
+        ...EVERYTHING,
+        challengesAvailable: false,
+        clashAvailable: false,
+      },
+      you: ["Home", "Explore", "Friends", "Competitions", "Reports"],
+      league: ["Champions"],
     },
     {
-      exploreAvailable: true,
-      profilesAvailable: true,
-      challengesAvailable: true,
-      daresAvailable: true,
-      expected: [
-        "Home",
-        "Explore",
-        "Players",
-        "Champions",
-        "Challenges",
-        "Dares",
-      ],
+      name: "only Explore",
+      input: { ...NOTHING, exploreAvailable: true },
+      you: ["Home", "Explore", "Competitions", "Reports"],
+      league: undefined,
     },
     {
-      exploreAvailable: true,
-      profilesAvailable: false,
-      challengesAvailable: false,
-      daresAvailable: false,
-      expected: ["Explore"],
+      name: "only player profiles",
+      input: { ...NOTHING, profilesAvailable: true },
+      you: ["Home", "Friends", "Competitions", "Reports"],
+      league: ["Champions"],
     },
     {
-      exploreAvailable: false,
-      profilesAvailable: true,
-      challengesAvailable: false,
-      daresAvailable: false,
-      expected: ["Home", "Players", "Champions"],
+      name: "only Challenges",
+      input: { ...NOTHING, challengesAvailable: true },
+      you: ["Home", "Competitions", "Reports", "Challenges"],
+      league: undefined,
     },
     {
-      exploreAvailable: false,
-      profilesAvailable: false,
-      challengesAvailable: true,
-      daresAvailable: true,
-      expected: ["Challenges", "Dares"],
+      name: "only Clash",
+      input: { ...NOTHING, clashAvailable: true },
+      you: ["Home", "Competitions", "Reports"],
+      league: ["Clash"],
     },
     {
-      exploreAvailable: false,
-      profilesAvailable: false,
-      challengesAvailable: false,
-      daresAvailable: false,
-      hallAvailable: true,
-      expected: ["Hall of Fame"],
+      name: "nothing available",
+      input: NOTHING,
+      you: ["Home", "Competitions", "Reports"],
+      league: undefined,
     },
-    {
-      exploreAvailable: true,
-      profilesAvailable: true,
-      challengesAvailable: true,
-      daresAvailable: true,
-      hallAvailable: true,
-      expected: [
-        "Home",
-        "Explore",
-        "Players",
-        "Champions",
-        "Hall of Fame",
-        "Challenges",
-        "Dares",
-      ],
-    },
-    {
-      exploreAvailable: false,
-      profilesAvailable: false,
-      challengesAvailable: false,
-      daresAvailable: false,
-      expected: [],
-    },
-  ])("shows only enabled member features", (input) => {
-    expect(consumerNavigationItems(input).map((item) => item.label)).toEqual([
-      ...input.expected,
-      "Help and feedback",
+  ])("shows only enabled member features: $name", ({ input, you, league }) => {
+    expect(labels(input)).toEqual([
+      ["You", you],
+      ...(league === undefined ? [] : [["League", league]]),
+      ["Servers", ["Add a server"]],
     ]);
   });
 
-  test("links Hall of Fame to custom path or /halls", () => {
-    expect(
-      consumerNavigationItems({
-        exploreAvailable: false,
-        profilesAvailable: false,
-        challengesAvailable: false,
-        daresAvailable: false,
-        hallAvailable: true,
-      }),
-    ).toEqual([
-      { label: "Hall of Fame", to: "/halls" },
-      { label: "Help and feedback", to: "/feedback" },
-    ]);
-
-    expect(
-      consumerNavigationItems({
-        exploreAvailable: false,
-        profilesAvailable: false,
-        challengesAvailable: false,
-        daresAvailable: false,
-        hallAvailable: true,
-        hallTo: "/halls/123",
-      }),
-    ).toEqual([
-      { label: "Hall of Fame", to: "/halls/123" },
-      { label: "Help and feedback", to: "/feedback" },
+  test("Friends opens the people list and servers open their own page", () => {
+    const groups = navigationGroups({
+      ...EVERYTHING,
+      servers: [{ id: RIFT, name: "Rift Study Group" }],
+    });
+    expect(groups[0]?.items).toContainEqual({
+      label: "Friends",
+      to: "/players",
+    });
+    expect(groups[2]?.items).toEqual([
+      { label: "Rift Study Group", to: `/servers/${RIFT}` },
+      { label: "Add a server", to: "/manage" },
     ]);
   });
+});
 
-  test("resolves Hall of Fame path based on active guild and guild count", () => {
+describe("the current menu entry", () => {
+  test.each([
+    ["/", "/"],
+    ["/explore", "/explore"],
+    ["/explore/abc-123", "/explore"],
+    ["/players/42/matches/NA1_1", "/players"],
+    ["/competitions", "/competitions"],
+    ["/reports", "/reports"],
+    ["/challenge-runs/abc", "/challenges"],
+    ["/champions/103", "/champions"],
+    ["/clash", "/clash"],
+    ["/manage", "/manage"],
+    [`/servers/${RIFT}`, `/servers/${RIFT}`],
+    [`/g/${RIFT}/competitions/5`, `/servers/${RIFT}`],
+    [`/halls/${RIFT}`, `/servers/${RIFT}`],
+    [`/duels/${RIFT}/head-to-head`, `/servers/${RIFT}`],
+    ["/settings", undefined],
+    ["/playersx", undefined],
+  ])("%s belongs to %s", (pathname, expected) => {
+    expect(currentNavigationTarget({ pathname, search: "" })).toBe(expected);
+  });
+
+  test("Dares opened from a server belongs to that server", () => {
     expect(
-      resolveHallTo({ id: "guild-active" }, [{ id: "g1" }, { id: "g2" }]),
-    ).toBe("/halls/guild-active");
-    expect(resolveHallTo(undefined, [{ id: "solo-guild" }])).toBe(
-      "/halls/solo-guild",
-    );
-    expect(resolveHallTo(undefined, [{ id: "g1" }, { id: "g2" }])).toBe(
-      "/halls",
-    );
-    expect(resolveHallTo(undefined, [])).toBe("/halls");
+      currentNavigationTarget({
+        pathname: "/dares",
+        search: `?server=${RIFT}`,
+      }),
+    ).toBe(`/servers/${RIFT}`);
+    expect(
+      currentNavigationTarget({ pathname: "/dares", search: "" }),
+    ).toBeUndefined();
   });
 });
 
@@ -221,16 +222,6 @@ describe("guild navigation", () => {
     expect(
       guildWorkspacePath(DiscordGuildIdSchema.parse("810014215985566547")),
     ).toBe("/g/810014215985566547");
-  });
-
-  test("uses a direct Manage Scout target for zero or one server", () => {
-    expect(resolveManageScoutTarget([])).toBe("/manage");
-    expect(resolveManageScoutTarget([{ id: "810014215985566547" }])).toBe(
-      "/g/810014215985566547",
-    );
-    expect(
-      resolveManageScoutTarget([{ id: "one" }, { id: "two" }]),
-    ).toBeUndefined();
   });
 
   test("lands on the first enabled server section", () => {

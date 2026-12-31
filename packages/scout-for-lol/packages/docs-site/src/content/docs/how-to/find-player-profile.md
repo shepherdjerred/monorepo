@@ -10,7 +10,7 @@ Server administrator permission is not required.
 
 ## Find a player
 
-1. Open [Players](/app/players).
+1. Choose **Friends** in the menu, or open [the people list](/app/players).
 2. Choose a profile under **Your profiles** or **Recently active**, or search
    by player name or Riot ID.
 3. Check the server name when a player has profiles in more than one server.

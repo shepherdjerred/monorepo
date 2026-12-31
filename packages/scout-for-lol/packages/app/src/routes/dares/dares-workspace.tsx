@@ -123,7 +123,10 @@ export function DaresWorkspace() {
   const statusQuery = useQuery(
     trpc.dares.status.queryOptions(undefined, { retry: 2 }),
   );
-  const [selectedGuildId, setSelectedGuildId] = useState<string | null>(null);
+  // A server's page links here with itself already chosen.
+  const [selectedGuildId, setSelectedGuildId] = useState<string | null>(() =>
+    new URLSearchParams(location.search).get("server"),
+  );
 
   // Computed independently of the narrowed render-path `guild` below so this
   // can feed the analytics effect ahead of any early return (hooks must run

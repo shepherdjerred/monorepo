@@ -1,0 +1,21 @@
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
+import { Link } from "react-router";
+import type { ServerLink } from "#src/lib/server/my-servers.ts";
+
+/** Managing a server, and the features switched on for it. */
+export function ServerLinks(props: { links: readonly ServerLink[] }) {
+  if (props.links.length === 0) return null;
+  return (
+    <div className="mt-5 flex flex-wrap gap-2">
+      {props.links.map((link) => (
+        <Link
+          key={link.to}
+          to={link.to}
+          className={chipVariants({ variant: "default" })}
+        >
+          {link.label}
+        </Link>
+      ))}
+    </div>
+  );
+}

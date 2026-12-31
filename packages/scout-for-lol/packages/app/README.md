@@ -19,9 +19,16 @@ install unrelated toolchains. Resolving it through mise keeps Vite's HTTP server
 on Node when Playwright runs under Bun; the Bun server can abort concurrent
 browser requests with `ERR_STREAM_WRITE_AFTER_END`.
 
+## Menu
+
+`src/lib/routes/app-navigation.ts` owns the menu's groups (You, League,
+Servers) and the account menu's entries. Features of one server (managing it,
+Hall of Fame, Duels, Dares) are linked from that server's page, never from the
+menu; `src/lib/server/my-servers.ts` decides which links a server gets.
+
 ## Privacy settings
 
-The account menu's **Privacy settings** entry opens `/app/settings`. A Discord
+The account menu's **Settings** entry opens `/app/settings`. A Discord
 login can verify multiple League accounts with Riot and choose each account's
 game-start and game-end notifications globally. No server membership or manager
 permission is needed.

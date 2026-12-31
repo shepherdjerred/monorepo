@@ -13,18 +13,34 @@ the log does and does not cover.
 A beta deployment of the same dashboard runs at
 `https://beta.scout-for-lol.com/app/` against separate data.
 
+## Menu
+
+| Group       | Entries                                                   |
+| ----------- | --------------------------------------------------------- |
+| **You**     | Home, Explore, Friends, Competitions, Reports, Challenges |
+| **League**  | Champions, Clash                                          |
+| **Servers** | Each server you share with Scout, and **Add a server**    |
+
+A page that is not available to you is not listed. A server's page links to
+**Manage server** if you can manage it, and to its Hall of Fame, Duels, and
+Dares where those are on. Settings and Help are in the account menu, top right.
+
 ## Top level
 
-| Route                    | Contents                                                |
-| ------------------------ | ------------------------------------------------------- |
-| `/app/`                  | Server picker — the servers you can manage              |
-| `/app/welcome`           | Guided onboarding wizard                                |
-| `/app/installed`         | Landing page after adding Scout to a server             |
-| `/app/explore`           | Persistent Explore conversations and contract authoring |
-| `/app/challenges`        | Global community challenge catalog                      |
-| `/app/clash`             | Clash schedule and tracked-player roster                |
-| `/app/halls/<server id>` | Member-facing Hall of Fame                              |
-| `/app/g/<server id>/…`   | The management workspace for one server                 |
+| Route                      | Contents                                                |
+| -------------------------- | ------------------------------------------------------- |
+| `/app/`                    | Home, or the server picker if you share no server       |
+| `/app/welcome`             | Guided onboarding wizard                                |
+| `/app/installed`           | Landing page after adding Scout to a server             |
+| `/app/explore`             | Persistent Explore conversations and contract authoring |
+| `/app/players`             | People in the servers you share with Scout              |
+| `/app/competitions`        | Competitions across your servers                        |
+| `/app/reports`             | Reports across your servers                             |
+| `/app/challenges`          | Global community challenge catalog                      |
+| `/app/clash`               | Clash schedule and tracked-player roster                |
+| `/app/servers/<server id>` | One server's page                                       |
+| `/app/halls/<server id>`   | Member-facing Hall of Fame                              |
+| `/app/g/<server id>/…`     | The management workspace for one server                 |
 
 ## Explore
 
