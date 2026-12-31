@@ -1,5 +1,5 @@
 import { riotClient } from "#src/league/api/api.ts";
-import type { RiotPriority } from "#src/league/api/client/rate-budget.ts";
+import type { RiotPriority } from "#src/league/api/client/rate-budget-scope.ts";
 import {
   type LeaguePuuid,
   type PlayerConfigEntry,

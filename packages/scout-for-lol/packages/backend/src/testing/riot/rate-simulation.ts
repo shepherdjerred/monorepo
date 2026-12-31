@@ -7,9 +7,10 @@
  */
 import {
   RiotBudgetLedger,
+  type RiotBudgetLedgerOptions,
   type RiotCrawlBudget,
-  type RiotPriority,
 } from "#src/league/api/client/rate-budget.ts";
+import type { RiotPriority } from "#src/league/api/client/rate-budget-scope.ts";
 
 export const ROUTE = "americas";
 export const LATENCY_MS = 50;
@@ -268,12 +269,9 @@ export class Pod {
     private readonly sim: Simulation,
     private readonly riot: FakeRiot,
     private readonly name: string,
-    crawl?: RiotCrawlBudget,
+    budgets: Pick<RiotBudgetLedgerOptions, "crawl" | "personal"> = {},
   ) {
-    this.ledger = new RiotBudgetLedger({
-      clock: () => sim.now,
-      ...(crawl === undefined ? {} : { crawl }),
-    });
+    this.ledger = new RiotBudgetLedger({ clock: () => sim.now, ...budgets });
   }
 
   /** Tries to send now; returns the wait in ms when the ledger refuses. */
@@ -439,13 +437,13 @@ export function simulateCrawlTarget(
   const riot = new FakeRiot(
     new Map([["timeline", { seconds: 10, limit: 100 }]]),
   );
-  const crawl = (attributed: boolean): RiotCrawlBudget => ({
+  const budget = (attributed: boolean): RiotCrawlBudget => ({
     target: () => scenario.target,
     enabled: () => scenario.crawlOff !== true,
     attributed,
   });
-  const worker = new Pod(sim, riot, "worker", crawl(true));
-  const app = new Pod(sim, riot, "app", crawl(false));
+  const worker = new Pod(sim, riot, "worker", { crawl: budget(true) });
+  const app = new Pod(sim, riot, "app", { crawl: budget(false) });
   const endMs = scenario.minutes * 60_000;
   const waits: number[] = [];
   const arrivals: number[] = [];
@@ -478,6 +476,7 @@ export function simulateCrawlTarget(
       realtime: 0,
       interactive: 0,
       backfill: 0,
+      personal: 0,
       crawl: 0,
       total: 0,
     };

@@ -66,7 +66,10 @@ describe("answers that overtake each other", () => {
     await second(151);
     at(400);
     await first(150);
-    expect(window()).toMatchObject({ count: 151, crawlCount: 3 });
+    expect(window()).toMatchObject({
+      count: 151,
+      yieldingCounts: { crawl: 3 },
+    });
   });
 
   test("a new window's first answer opens it, even one sent before the last count", async () => {
@@ -82,7 +85,7 @@ describe("answers that overtake each other", () => {
     )(401);
     at(9400);
     await slow(1);
-    expect(window()).toMatchObject({ count: 1, crawlCount: 1 });
+    expect(window()).toMatchObject({ count: 1, yieldingCounts: { crawl: 1 } });
   });
 
   test("a request sent after the last count opens a new window at any lower count", async () => {
@@ -94,7 +97,7 @@ describe("answers that overtake each other", () => {
     const answer = await send();
     at(9200);
     await answer(99);
-    expect(window()).toMatchObject({ count: 99, crawlCount: 1 });
+    expect(window()).toMatchObject({ count: 99, yieldingCounts: { crawl: 1 } });
   });
 
   test("the old window's last answer does not fill the new window", async () => {
@@ -110,7 +113,7 @@ describe("answers that overtake each other", () => {
     )(3);
     at(9300);
     await straggler(401);
-    expect(window()).toMatchObject({ count: 3, crawlCount: 1 });
+    expect(window()).toMatchObject({ count: 3, yieldingCounts: { crawl: 1 } });
   });
 });
 
@@ -141,4 +144,33 @@ describe("a day's traffic with answers out of order", () => {
       }
     },
   );
+});
+
+describe("personal always wanting more, with answers out of order", () => {
+  // At one and two times the ordinary server load. Personal's 15% is room the
+  // servers no longer have, so near a full window they do wait for it.
+  test.each([
+    { serverLoad: 1, crawlTarget: 0.25 },
+    { serverLoad: 1, crawlTarget: 0.85 },
+    { serverLoad: 2, crawlTarget: 0 },
+    { serverLoad: 2, crawlTarget: 0.85 },
+  ])("stays at 15% and holds servers no more: %o", (scenario) => {
+    for (const seed of [1, 2]) {
+      const load = { minutes: 20, overtaking: true, seed, ...scenario };
+      const without = simulateMixedLoad(load);
+      const beside = simulateMixedLoad({ ...load, personal: true });
+      expect(beside.personalPeakShare).toBeGreaterThan(0.14);
+      expect(beside.personalPeakShare).toBeLessThan(0.16);
+      expect(beside.rejected).toBe(0);
+      for (const priority of ["realtime", "interactive", "backfill"] as const) {
+        const calls = without.sent[priority];
+        expect(beside.sent[priority]).toBe(calls);
+        // Fewer than 1 in 100 more; most waits are for a server's own probe.
+        expect(beside.held[priority]).toBeLessThan(
+          without.held[priority] + calls / 100,
+        );
+        expect(beside.longestWaitMs[priority]).toBeLessThan(1000);
+      }
+    }
+  });
 });

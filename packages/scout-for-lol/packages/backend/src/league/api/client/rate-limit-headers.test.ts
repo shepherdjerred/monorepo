@@ -141,6 +141,9 @@ describe("methodKeyOfUrl", () => {
       methodKeyOfUrl(`${base}/riot/account/v1/accounts/by-riot-id/Foo/NA1`),
     ).toBe("/riot/account/v1/accounts/by-riot-id/{gameName}/{tagLine}");
     expect(
+      methodKeyOfUrl(`${base}/riot/account/v1/region/by-game/lol/by-puuid/p1`),
+    ).toBe("/riot/account/v1/region/by-game/lol/by-puuid/{puuid}");
+    expect(
       methodKeyOfUrl(
         "https://na1.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/abc/top?count=3",
       ),

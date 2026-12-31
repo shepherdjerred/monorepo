@@ -1,14 +1,9 @@
 import { createLogger } from "#src/logger.ts";
 import {
   riotApi429Total,
-  riotApiAppRateLimitCount,
-  riotApiAppRateLimitLimit,
-  riotApiAppWindowCrawlShareRatio,
-  riotApiAppWindowUtilisationRatio,
   riotApiLimiterDecisionsTotal,
   riotApiLimiterWaitSeconds,
-  riotApiMethodRateLimitCount,
-  riotApiMethodRateLimitLimit,
+  riotApiRequestDurationSeconds,
 } from "#src/metrics/riot-rate-limit.ts";
 import {
   isExpectedUpstreamError,
@@ -18,18 +13,16 @@ import {
 } from "./errors.ts";
 import {
   methodKeyOfUrl,
-  parseAppRateLimitWindows,
-  parseMethodRateLimitWindows,
   parseRateLimitType,
   routeOfUrl,
 } from "./rate-limit-headers.ts";
 import {
-  RIOT_PRIORITIES,
   RiotBudgetLedger,
   type AdmitReason,
   type RiotBudgetMode,
-  type RiotPriority,
 } from "./rate-budget.ts";
+import { RIOT_PRIORITIES, type RiotPriority } from "./rate-budget-scope.ts";
+import { publishRateLimitUsage } from "./rate-limit-usage.ts";
 
 const logger = createLogger("rate-limiter");
 
@@ -164,7 +157,13 @@ function cooldownKey(route: string, method?: string): string {
 }
 
 function newQueues(): Record<RiotPriority, (() => void)[]> {
-  return { realtime: [], interactive: [], backfill: [], crawl: [] };
+  return {
+    realtime: [],
+    interactive: [],
+    backfill: [],
+    personal: [],
+    crawl: [],
+  };
 }
 
 /**
@@ -391,43 +390,6 @@ export class RateLimiter {
     throw new RiotBudgetRefusedError(request.url, decision);
   }
 
-  /** Publishes the key-wide usage of every window this response taught. */
-  private recordUsage(route: string, method: string, headers: Headers): void {
-    for (const window of parseAppRateLimitWindows(headers)) {
-      const labels = {
-        route,
-        window_seconds: window.windowSeconds.toString(),
-      };
-      riotApiAppRateLimitCount.set(labels, window.count);
-      riotApiAppRateLimitLimit.set(labels, window.limit);
-    }
-    for (const window of parseMethodRateLimitWindows(headers)) {
-      const labels = {
-        route,
-        method,
-        window_seconds: window.windowSeconds.toString(),
-      };
-      riotApiMethodRateLimitCount.set(labels, window.count);
-      riotApiMethodRateLimitLimit.set(labels, window.limit);
-    }
-    for (const window of this.ledger.windowUsage(route)) {
-      if (window.limit <= 0) continue;
-      const labels = {
-        route,
-        window_seconds: window.windowSeconds.toString(),
-      };
-      riotApiAppWindowUtilisationRatio.set(labels, window.count / window.limit);
-      // Only a ledger the crawl runs through knows its share; elsewhere the
-      // series is absent rather than a misleading zero.
-      if (this.ledger.crawlAttributed) {
-        riotApiAppWindowCrawlShareRatio.set(
-          labels,
-          window.crawlCount / window.limit,
-        );
-      }
-    }
-  }
-
   private async executeAttempt(
     url: string,
     executeRequest: RequestExecutor,
@@ -457,11 +419,16 @@ export class RateLimiter {
       } catch (error) {
         this.ledger.abandon(route, method, priority);
         throw new RiotTransportError(url, error);
+      } finally {
+        riotApiRequestDurationSeconds.observe(
+          { priority, method },
+          (this.runtime.now() - sent.sentAt) / 1000,
+        );
       }
 
       const { headers } = response;
       this.ledger.observe(route, method, headers, sent);
-      this.recordUsage(route, method, headers);
+      publishRateLimitUsage(this.ledger, { route, method }, headers);
 
       if (response.status === 429) {
         const limitType = parseRateLimitType(headers);

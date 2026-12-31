@@ -2807,8 +2807,10 @@ what that answer does for tracked classes: `observe` (the default everywhere)
 records it in `riot_api_limiter_decisions_total` as `admitted` or
 `would_defer` and sends regardless; `enforce` holds refused requests
 (`deferred`). Switch to `enforce` only once realtime has shown zero
-`would_defer` across 50k realtime requests. The crawl is always enforced (see
-below). `riot_api_limiter_wait_seconds{priority}` shows time spent queued.
+`would_defer` across 50k realtime requests. The crawl and `personal` are always
+enforced (see below). `riot_api_limiter_wait_seconds{priority}` shows time spent
+queued, and `riot_api_request_duration_seconds{priority,method}` how long Riot
+took to answer; its `_count` is calls per class and endpoint.
 
 Each process has one ledger (`league/api/riot-budget-ledger.ts`), shared by the
 tracked client and the crawl's client. A tracked class has two limits per
@@ -2821,13 +2823,27 @@ non-realtime total cap (0.90) < realtime total cap (0.95) is the invariant
 saturated, interactive and backfill always have 5% of every window and
 realtime a further 5% no other class can take.
 
+`personal` is the class for players' own saved games, below every server class
+and above the crawl. `league/personal/personal-riot-client.ts` is its client;
+nothing uses it yet. It may fill 15% of each window, and only while the total is
+under 0.85, so with the crawl it still can't reach the servers' caps. A 429 on
+`personal` or the crawl cools that class alone, and tracked traffic never waits
+for their probes. What they use does take room: with its 15% used, `personal`
+leaves all tracked classes together 80% of a window, so near a full window
+servers do wait for it. A 429 on tracked traffic cools every class. The client never
+retries, a refused call is not sent, and every failure is a
+`PersonalRiotError` with a short code (`riot_404`, `riot_budget`), because the
+shared client's errors hold the URL and so the player's PUUID.
+
 Riot's count header is key-wide, so tracked usage is the total minus the
 crawl's share. In the `activity-worker` pod, where the crawl runs, the shared
 ledger counts the crawl's responses, so the share is exact. The `application`
 and `gateway` pods cannot see it, so while `scout-participant-crawl-enabled` is
 on they assume the crawl's upper bound (target x limit). That bound overshoots
 while the crawl is idle: an application-pod backfill burst can then pass its
-0.6 share, up to the 0.90 total cap, never into realtime's band.
+0.6 share, up to the 0.90 total cap, never into realtime's band. `personal`
+runs in the same pod as the crawl and is treated the same way, with 15% as its
+bound; `riot_api_app_window_personal_share_ratio` is its exact share.
 
 With several requests in flight, Riot's answers overtake each other, so a lower
 count is not always a new window. An answer sent before the last count was

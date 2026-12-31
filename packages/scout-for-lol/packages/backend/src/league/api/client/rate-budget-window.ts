@@ -1,11 +1,18 @@
+/**
+ * The classes that step aside for tracked traffic. Each one's cooldowns,
+ * probes, requests in flight and share of a window are counted apart, so the
+ * ledger can leave them out of every tracked decision.
+ */
+export type YieldingRiotPriority = "personal" | "crawl";
+
 /** One of Riot's fixed windows as the ledger knows it. */
 export type WindowState = {
   limit: number;
   count: number;
   /** When `count` was learned. */
   countedAt: number;
-  /** Responses to this ledger's crawl requests counted in this window. */
-  crawlCount: number;
+  /** Responses to this ledger's own yielding requests counted in this window. */
+  yieldingCounts: Record<YieldingRiotPriority, number>;
   /**
    * Latest instant the window can still be running. Riot windows start at an
    * unseen first request, so this is estimated from the first observation of
@@ -27,7 +34,8 @@ export type WindowAnswer = {
 type AnsweredRequest = {
   now: number;
   sentAt: number;
-  byCrawl: boolean;
+  /** The request's class, when it is a yielding one. */
+  yielding: YieldingRiotPriority | undefined;
 };
 
 /**
@@ -51,7 +59,6 @@ export function takeAnswer(
 ): WindowState {
   const { now, sentAt } = request;
   const { limit, count } = answer;
-  const own = request.byCrawl ? 1 : 0;
   if (previous === undefined || now >= previous.resetAt) {
     return newWindow(answer, request, previous?.count ?? 0);
   }
@@ -61,19 +68,30 @@ export function takeAnswer(
     previous.previousCount > 0 &&
     count >= previous.previousCount / 2;
   if (fromWindowBefore) return previous;
+  const yieldingCounts = counted(previous.yieldingCounts, request);
   if (count >= previous.count) {
     return {
       ...previous,
       limit,
       count,
       countedAt: now,
-      crawlCount: previous.crawlCount + own,
+      yieldingCounts,
     };
   }
   const late = sentAt < previous.countedAt && count >= previous.count / 2;
   return late
-    ? { ...previous, crawlCount: previous.crawlCount + own }
+    ? { ...previous, yieldingCounts }
     : newWindow(answer, request, previous.count);
+}
+
+/** These counts with the answered request added to its class. */
+function counted(
+  counts: WindowState["yieldingCounts"],
+  { yielding }: AnsweredRequest,
+): WindowState["yieldingCounts"] {
+  return yielding === undefined
+    ? counts
+    : { ...counts, [yielding]: counts[yielding] + 1 };
 }
 
 function newWindow(
@@ -85,7 +103,7 @@ function newWindow(
     limit: answer.limit,
     count: answer.count,
     countedAt: request.now,
-    crawlCount: request.byCrawl ? 1 : 0,
+    yieldingCounts: counted({ personal: 0, crawl: 0 }, request),
     resetAt: request.now + answer.windowSeconds * 1000,
     openedAt: request.now,
     previousCount,
