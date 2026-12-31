@@ -87,6 +87,9 @@ describe("map pictures", () => {
     const [picture] = await listed();
     expect(picture).toEqual({ ...described, url: expect.any(String) });
 
+    const list = await publicApp.request(MAP_PICTURES_API_PATH);
+    expect(list.headers.get("Cache-Control")).toBe("no-cache");
+
     const served = await publicApp.request(picture?.url ?? "");
     expect(served.status).toBe(200);
     expect(served.headers.get("Content-Type")).toBe("image/webp");

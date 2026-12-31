@@ -16,9 +16,11 @@ export function registerMapPictureReads(
   app: Hono,
   mapPictures: MapPictureRecords,
 ): void {
+  // A replaced picture's address stops answering, so a list is never reused
+  // without asking again.
   app.get(MAP_PICTURES_API_PATH, (c) =>
     c.json({ pictures: mapPictures.listPublic() }, 200, {
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "no-cache",
     }),
   );
   app.get(`${MAP_PICTURES_API_PATH}/:file`, (c) => {

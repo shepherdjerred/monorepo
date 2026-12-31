@@ -226,7 +226,7 @@ The daily Temporal schedule `storm-map-pictures` draws an overhead picture of ea
 
 `GET /api/v1/map-pictures` answers `{ "pictures": [...] }`. A world has the id `world-<map>`. For a town, match `kind: "town"` and `name`, since the other endpoints identify towns by name; its id `town-<UUID>` survives a rename. Each entry has a `url`, `width`, `height`, `capturedAt`, and `bounds` in blocks. A pin at `x`, `z` goes `(x - minX) / (maxX - minX)` across and `(z - minZ) / (maxZ - minZ)` down. A town that holds no land has no entry.
 
-Town pictures have one pixel per block, so scale them up with `image-rendering: pixelated`. The `url` contains the picture's hash and is cached for a year. A replaced picture's old `url` answers `404`, so take it from a fresh list.
+Town pictures have one pixel per block, so scale them up with `image-rendering: pixelated`. The `url` contains the picture's hash and is cached for a year. A replaced picture's old `url` answers `404`, so take it from a fresh list; the list is sent with `Cache-Control: no-cache`.
 
 The job reads and writes through the ingest listener with `STORM_STATS_INGEST_TOKEN`: `GET /api/v1/map-pictures` adds the source digest and coverage it compares, `PUT /api/v1/map-pictures/:id` replaces one picture in a single statement, and `DELETE` removes a town that no longer exists. `PUT` refuses anything but a WebP of the stated size.
 
