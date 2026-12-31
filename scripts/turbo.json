@@ -82,6 +82,8 @@
     },
     "test": {
       "inputs": [
+        "$TURBO_ROOT$/packages/woodpecker-config-extension/src/images.ts",
+        "$TURBO_ROOT$/packages/woodpecker-config-extension/src/pipeline/**/*.ts",
         "$TURBO_ROOT$/mise.lock",
         "$TURBO_ROOT$/packages/**/turbo.json",
         "$TURBO_ROOT$/vitest.config.ts",
@@ -144,6 +146,8 @@
       "passThroughEnv": ["MISE_DATA_DIR"],
       "dependsOn": ["^build", "^generate", "generate"],
       "inputs": [
+        "$TURBO_ROOT$/packages/woodpecker-config-extension/src/images.ts",
+        "$TURBO_ROOT$/packages/woodpecker-config-extension/src/pipeline/**/*.ts",
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/scripts/ci/ci-reporting.ts",
         "$TURBO_ROOT$/scripts/ci/test-manifest-schema.ts",

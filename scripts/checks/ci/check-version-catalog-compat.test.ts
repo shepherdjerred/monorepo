@@ -211,7 +211,24 @@ describe("checkVersionCatalogCompat", () => {
       path.join(REPOSITORY_ROOT, IMAGES_SOURCE_PATH),
     ).text();
     const headNames = extractCatalogImageNames(headImages);
-    expect(headNames.length).toBeGreaterThanOrEqual(7);
+    const pipelineRoot = path.join(
+      REPOSITORY_ROOT,
+      path.dirname(IMAGES_SOURCE_PATH),
+      "pipeline",
+    );
+    const consumed = new Set<string>();
+    for await (const file of new Bun.Glob("**/*.ts").scan({
+      cwd: pipelineRoot,
+    })) {
+      if (file.endsWith(".test.ts")) continue;
+      const source = await Bun.file(path.join(pipelineRoot, file)).text();
+      for (const match of source.matchAll(
+        /\bimages\.catalog\[\s*"([^"]+)"\s*\]/gu,
+      )) {
+        if (match[1] !== undefined) consumed.add(match[1]);
+      }
+    }
+    expect(headNames).toEqual([...consumed].toSorted());
 
     const outcome = await checkVersionCatalogCompat({ root: REPOSITORY_ROOT });
     expect(outcome.ok).toBe(true);
