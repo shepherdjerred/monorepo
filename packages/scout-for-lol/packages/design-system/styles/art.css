@@ -1,0 +1,287 @@
+/* The star chart: rings, trails, contour lines and the compass star.
+
+   Shapes come from src/art; this file only colours and places them. Everything
+   uses three colours: the text colour for lines, the primary colour for you and
+   for Scout's star, and the ground the art sits on. */
+
+:root {
+  /* How much of a panel's width its words take, and how tall art is above them
+     in a narrow panel. A panel laid out differently sets its own. */
+  --scout-art-words: 46%;
+  --scout-art-band: 13.75rem;
+}
+
+.scout-art,
+.scout-art-stage {
+  --scout-art-ink: var(--scout-color-text);
+  --scout-art-you: var(--scout-color-primary);
+  --scout-art-ground: var(--scout-color-surface);
+}
+
+.scout-art {
+  display: block;
+  flex: none;
+}
+
+.scout-art[data-size="avatar"] {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.scout-art[data-size="row"] {
+  width: 2.875rem;
+  height: 2.875rem;
+}
+
+.scout-art[data-size="card"] {
+  width: 8.25rem;
+  height: 8.25rem;
+}
+
+.scout-art[data-size="feature"] {
+  width: 11.875rem;
+  height: 11.875rem;
+}
+
+.scout-art[data-size="hero"] {
+  width: 16.25rem;
+  height: 16.25rem;
+}
+
+@media (max-width: 720px) {
+  .scout-art[data-size="card"] {
+    width: 6.5rem;
+    height: 6.5rem;
+  }
+
+  .scout-art[data-size="feature"] {
+    width: 9.375rem;
+    height: 9.375rem;
+  }
+}
+
+.scout-art-line {
+  fill: none;
+  stroke: var(--scout-art-ink);
+}
+
+.scout-art-line--you {
+  stroke: var(--scout-art-you);
+}
+
+.scout-art-dot {
+  fill: var(--scout-art-ink);
+}
+
+.scout-art-dot--you {
+  fill: var(--scout-art-you);
+}
+
+.scout-art-star {
+  --scout-art-star: var(--scout-art-you);
+}
+
+.scout-art-star--quiet {
+  --scout-art-star: var(--scout-art-ink);
+}
+
+.scout-art-star__lit {
+  fill: var(--scout-art-star);
+}
+
+.scout-art-star__shade {
+  fill: color-mix(in srgb, var(--scout-art-star) 62%, var(--scout-art-ground));
+}
+
+.scout-art-land {
+  fill: color-mix(in srgb, var(--scout-art-you) 7%, var(--scout-art-ground));
+}
+
+/* The whole drawing turns, so it stays one layer and is never repainted. */
+@media (prefers-reduced-motion: no-preference) {
+  .scout-art--working {
+    animation: scout-art-turn 8s linear infinite;
+  }
+}
+
+@keyframes scout-art-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- skies: drawn around a hub that is placed here ---------- */
+
+.scout-art-hub {
+  --scout-art-hub-x: 77%;
+  --scout-art-hub-y: 50%;
+  --scout-art-hub-scale: 1;
+  transform: translate(var(--scout-art-hub-x), var(--scout-art-hub-y))
+    scale(var(--scout-art-hub-scale));
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.scout-art-hub[data-layout="centre"] {
+  --scout-art-hub-x: 50%;
+}
+
+.scout-art-hub[data-layout="sky"] {
+  --scout-art-hub-y: 38%;
+}
+
+.scout-art-hub[data-layout="land"] {
+  --scout-art-hub-y: 100%;
+}
+
+/* ---------- art behind words ---------- */
+
+.scout-art-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.scout-art-backdrop__view {
+  position: absolute;
+  inset: 0;
+}
+
+.scout-art-backdrop[data-clear="start"] > .scout-art-backdrop__view {
+  mask-image: linear-gradient(
+    to right,
+    transparent calc(var(--scout-art-words) - 6%),
+    var(--scout-color-text) calc(var(--scout-art-words) + 14%)
+  );
+}
+
+.scout-art-backdrop[data-clear="end"] > .scout-art-backdrop__view {
+  mask-image: linear-gradient(
+    to left,
+    transparent calc(var(--scout-art-words) - 6%),
+    var(--scout-color-text) calc(var(--scout-art-words) + 14%)
+  );
+}
+
+/* A map keeps its subject on the right, so words there need it turned over. */
+.scout-art-backdrop[data-clear="end"]
+  > .scout-art-backdrop__view
+  > .scout-art[viewBox] {
+  transform: scaleX(-1);
+}
+
+.scout-art-backdrop[data-clear="end"]
+  .scout-art-hub:not([data-layout="centre"]) {
+  --scout-art-hub-x: 23%;
+}
+
+.scout-art-figure {
+  position: absolute;
+  inset: 1.5rem 4.75% 1.5rem 57%;
+  display: grid;
+  place-items: center;
+}
+
+.scout-art-backdrop[data-clear="end"] .scout-art-figure {
+  inset-inline: 4.75% 57%;
+}
+
+.scout-art-figure > .scout-art {
+  width: 100%;
+  height: 100%;
+  max-width: 17rem;
+  max-height: 17rem;
+}
+
+.scout-art-stage {
+  min-height: 21.25rem;
+  container-type: inline-size;
+}
+
+.scout-art-stage__words {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  width: var(--scout-art-words);
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 2.75rem 0 2.75rem 2.75rem;
+}
+
+.scout-art-stage[data-align="end"] > .scout-art-stage__words {
+  margin-left: auto;
+  padding: 2.75rem 2.75rem 2.75rem 0;
+}
+
+.scout-art-stage[data-align="centre"] > .scout-art-stage__words {
+  --scout-art-margin: 2.75rem;
+  width: auto;
+  max-width: calc(100% - 3rem);
+  margin: auto;
+  align-items: center;
+  padding: var(--scout-art-margin) 0;
+  text-align: center;
+}
+
+/* Clears the art from behind centred words, whatever size they are. */
+.scout-art-stage[data-align="centre"] > .scout-art-stage__words::before {
+  position: absolute;
+  inset: var(--scout-art-margin) 0;
+  z-index: -1;
+  border-radius: 3rem;
+  background: var(--scout-art-ground);
+  box-shadow: 0 0 2rem 1.75rem var(--scout-art-ground);
+  content: "";
+}
+
+@container (max-width: 44rem) {
+  .scout-art-backdrop:not([data-clear="none"]) > .scout-art-backdrop__view {
+    bottom: auto;
+    height: var(--scout-art-band);
+    mask-image: linear-gradient(
+      to bottom,
+      var(--scout-color-text) 82%,
+      transparent
+    );
+  }
+
+  .scout-art-backdrop .scout-art-hub:not([data-layout="centre"]) {
+    --scout-art-hub-x: 58%;
+    --scout-art-hub-scale: 0.64;
+  }
+
+  .scout-art-backdrop .scout-art-hub[data-layout="side"] {
+    --scout-art-hub-y: 44%;
+  }
+
+  .scout-art-figure,
+  .scout-art-backdrop[data-clear="end"] .scout-art-figure {
+    inset: 1rem 1rem 1.75rem;
+  }
+
+  /* Narrow words fill the width, so the art shows above and below them. */
+  .scout-art-stage[data-align="centre"] > .scout-art-stage__words {
+    --scout-art-margin: 5.25rem;
+  }
+
+  .scout-art-stage:not([data-align="centre"]) > .scout-art-stage__words {
+    width: 100%;
+    margin: 0;
+    justify-content: flex-end;
+    padding: calc(var(--scout-art-band) - 0.75rem) 1.625rem 1.625rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .scout-art,
+  .scout-art-stage {
+    --scout-art-ink: CanvasText;
+    --scout-art-you: Highlight;
+    --scout-art-ground: Canvas;
+  }
+}
