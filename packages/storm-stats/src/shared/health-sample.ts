@@ -63,7 +63,8 @@ export const ServerHealthSampleSchema = z.strictObject({
   onlinePlayers: NonNegIntSchema,
   sessions: NonNegIntSchema,
   measuredSessions: NonNegIntSchema,
-  highLatencySessions: NonNegIntSchema,
+  /** Null when the ping figures are one player's own. */
+  highLatencySessions: NonNegIntSchema.nullable(),
   pingP50: NonNegIntSchema.nullable(),
   pingP95: NonNegIntSchema.nullable(),
   pingP99: NonNegIntSchema.nullable(),

@@ -61,7 +61,9 @@ export function SampleImpact({
                   value:
                     data.measuredSessions === 0
                       ? "No ping data"
-                      : `${formatInt(data.highLatencySessions)} of ${formatInt(data.measuredSessions)}`,
+                      : data.highLatencySessions === null
+                        ? "—"
+                        : `${formatInt(data.highLatencySessions)} of ${formatInt(data.measuredSessions)}`,
                   label: `visits averaged ${String(HIGH_LATENCY_MS)} ms ping or more`,
                 },
               ]}
