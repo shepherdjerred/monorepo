@@ -16,3 +16,8 @@ tasks.register<JavaExec>("reconcileSupportLinks") {
   classpath = sourceSets.main.get().runtimeClasspath
   mainClass.set("com.shepherdjerred.thestorm.tickets.adapter.db.SupportTicketReconcile")
 }
+
+tasks.register<JavaExec>("fenceSupportExport") {
+  classpath = sourceSets.main.get().runtimeClasspath
+  mainClass.set("com.shepherdjerred.thestorm.tickets.adapter.db.SupportTicketFence")
+}

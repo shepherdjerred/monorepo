@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.jooq.TableField;
 import org.jooq.impl.DSL;
 
 /**
@@ -25,10 +26,24 @@ public final class JooqDecisionLog implements DecisionLog {
 
   private final StormDatabase database;
   private final String server;
+  private final Optional<SupportDecisionWrites> support;
 
   public JooqDecisionLog(StormDatabase database, String server) {
+    this(database, server, Optional.empty());
+  }
+
+  private JooqDecisionLog(
+      StormDatabase database, String server, Optional<SupportDecisionWrites> support) {
     this.database = database;
     this.server = server;
+    this.support = support;
+  }
+
+  /** Uses the receipt-backed authority for ticket-linked writes after cutover. */
+  public static JooqDecisionLog forSupport(
+      StormDatabase database, String server, String environment) {
+    return new JooqDecisionLog(
+        database, server, Optional.of(new SupportDecisionWrites(environment, server)));
   }
 
   @Override
@@ -42,12 +57,19 @@ public final class JooqDecisionLog implements DecisionLog {
         throw new IllegalStateException("coalesced max id came back null");
       }
       var id = max + 1;
+      var ticket = draft.ticketId().map(Math::toIntExact);
+      var authorized =
+          ticket.flatMap(number ->
+              support.map(scope -> {
+                scope.record(dsl, number);
+                return scope;
+              }));
       dsl.insertInto(AGENT_DECISION)
           .set(AGENT_DECISION.ID, id)
           .set(AGENT_DECISION.AT_MS, at.toEpochMilli())
           .set(AGENT_DECISION.PLAYER, draft.player().toString())
           .set(AGENT_DECISION.OFFENSE, draft.offense().id())
-          .set(AGENT_DECISION.TICKET_ID, draft.ticketId().map(Math::toIntExact).orElse(null))
+          .set(AGENT_DECISION.TICKET_ID, ticket.orElse(null))
           .set(AGENT_DECISION.CLASSIFICATION, draft.classification())
           .set(AGENT_DECISION.CONFIDENCE, draft.confidence())
           .set(AGENT_DECISION.MODEL, draft.model())
@@ -59,6 +81,7 @@ public final class JooqDecisionLog implements DecisionLog {
           .set(AGENT_DECISION.NOTE, draft.note())
           .set(AGENT_DECISION.SERVER, server)
           .execute();
+      authorized.ifPresent(scope -> scope.finish(dsl));
       return new AgentDecision(
           id,
           at,
@@ -114,26 +137,40 @@ public final class JooqDecisionLog implements DecisionLog {
 
   @Override
   public CompletableFuture<Boolean> overturn(long id, UUID staff, Instant at) {
-    return database.write(dsl ->
-        dsl.update(AGENT_DECISION)
-                .set(AGENT_DECISION.OVERTURNED_BY, staff.toString())
-                .set(AGENT_DECISION.OVERTURNED_MS, at.toEpochMilli())
-                .where(AGENT_DECISION.ID.eq(Math.toIntExact(id)))
-                .and(AGENT_DECISION.SERVER.eq(server))
-                .execute()
-            == 1);
+    return review(id, staff, at, Review.OVERTURN);
   }
 
   @Override
   public CompletableFuture<Boolean> endorse(long id, UUID staff, Instant at) {
-    return database.write(dsl ->
-        dsl.update(AGENT_DECISION)
-                .set(AGENT_DECISION.ENDORSED_BY, staff.toString())
-                .set(AGENT_DECISION.ENDORSED_MS, at.toEpochMilli())
-                .where(AGENT_DECISION.ID.eq(Math.toIntExact(id)))
-                .and(AGENT_DECISION.SERVER.eq(server))
-                .execute()
-            == 1);
+    return review(id, staff, at, Review.ENDORSE);
+  }
+
+  private CompletableFuture<Boolean> review(long id, UUID staff, Instant at, Review review) {
+    var number = Math.toIntExact(id);
+    var where = AGENT_DECISION.ID.eq(number).and(AGENT_DECISION.SERVER.eq(server));
+    return database.write(dsl -> {
+      var authorized =
+          support.filter(_ ->
+              dsl.fetchExists(AGENT_DECISION, where.and(AGENT_DECISION.TICKET_ID.isNotNull())));
+      authorized.ifPresent(scope -> scope.review(dsl, number));
+      var updated =
+          dsl.update(AGENT_DECISION)
+              .set(review.actor, staff.toString())
+              .set(review.timestamp, at.toEpochMilli())
+              .where(where)
+              .execute();
+      authorized.ifPresent(scope -> scope.finish(dsl));
+      return updated == 1;
+    });
+  }
+
+  private record Review(
+      TableField<AgentDecisionRecord, String> actor,
+      TableField<AgentDecisionRecord, Long> timestamp) {
+    private static final Review OVERTURN =
+        new Review(AGENT_DECISION.OVERTURNED_BY, AGENT_DECISION.OVERTURNED_MS);
+    private static final Review ENDORSE =
+        new Review(AGENT_DECISION.ENDORSED_BY, AGENT_DECISION.ENDORSED_MS);
   }
 
   @Override

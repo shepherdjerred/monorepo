@@ -40,7 +40,10 @@ final class TicketNamesTest {
             Optional.of(STAFF),
             Optional.empty(),
             "test");
-    var comments = List.of(new TicketComment(1, TicketService.SYSTEM_REPORTER, true, "triage", AT));
+    var comments =
+        List.of(
+            new TicketComment(
+                1, TicketService.SYSTEM_REPORTER, true, "triage", AT, Optional.empty()));
 
     var shown =
         PlainTextComponentSerializer.plainText()

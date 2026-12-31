@@ -1,5 +1,6 @@
 package com.shepherdjerred.thestorm.tickets.adapter.http;
 
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.LegacyTicket;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets;
 import com.shepherdjerred.thestorm.tickets.app.TicketConfig;
 import com.shepherdjerred.thestorm.tickets.domain.CommentDraft;
@@ -15,6 +16,7 @@ import tools.jackson.databind.node.ObjectNode;
 /** HTTP adapter for the scoped Support requester API. All network calls are asynchronous. */
 public final class SupportTicketClient implements SupportTickets, AutoCloseable {
   private static final String INTAKE = "adapters.ingest";
+  static final String NATIVE_INTAKE = "adapters.tsmcNativeIntake";
   private static final String HISTORY = "adapters.history";
   private static final String DETAIL = "adapters.get";
   private final SupportTicketTransport transport;
@@ -31,7 +33,7 @@ public final class SupportTicketClient implements SupportTickets, AutoCloseable 
       this.id = id;
     }
 
-    String id() {
+    public String id() {
       return id;
     }
   }
@@ -70,6 +72,21 @@ public final class SupportTicketClient implements SupportTickets, AutoCloseable 
                 "location",
                 location.world() + " " + location.x() + " " + location.y() + " " + location.z()));
     return submit(scope);
+  }
+
+  CompletableFuture<Optional<Receipt>> fileReserved(
+      LegacyTicket reservation, String requester, TicketDraft draft) {
+    if (!reservation.server().equals(serverId())) {
+      throw new IllegalArgumentException("Ticket reservation has a different Minecraft server");
+    }
+    return transport.mutate(
+        NATIVE_INTAKE,
+        SupportTicketJson.nativeFile(environment, reservation, requester, draft),
+        SupportTicketJson::receipt);
+  }
+
+  String serverId() {
+    return settings.serverId();
   }
 
   @Override

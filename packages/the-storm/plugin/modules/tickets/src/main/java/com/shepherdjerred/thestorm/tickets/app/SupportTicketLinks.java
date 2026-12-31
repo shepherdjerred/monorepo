@@ -5,6 +5,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseThread;
 import com.shepherdjerred.thestorm.tickets.domain.Ticket;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -56,6 +57,12 @@ public interface SupportTicketLinks {
 
   /** Finds an exact incarnation of a number. Callers must authorize requester access separately. */
   CompletableFuture<Optional<CaseThread>> find(LegacyTicket ticket);
+
+  /** Reserves a Minecraft number for one persistent source submission. */
+  CompletableFuture<LegacyTicket> reserve(String server, UUID submission, Instant createdAt);
+
+  /** Records the Support receipt for a new native reservation. */
+  CompletableFuture<CaseThread> linkReserved(LegacyTicket ticket, CaseId remote);
 
   /** Records a reconciled import receipt. Repeating the same link is safe. */
   CompletableFuture<CaseThread> link(LegacyTicket ticket, CaseId remote);

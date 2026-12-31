@@ -2,14 +2,18 @@ package com.shepherdjerred.thestorm.tickets.adapter.db;
 
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET;
 import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_SUPPORT_LINK;
+import static com.shepherdjerred.thestorm.tickets.adapter.db.generated.Tables.TICKET_SUPPORT_SUBMISSION;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseThread;
+import com.shepherdjerred.thestorm.tickets.app.TicketConfig;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
@@ -33,6 +37,32 @@ public final class JooqSupportTicketLinks implements SupportTicketLinks {
   }
 
   @Override
+  public CompletableFuture<LegacyTicket> reserve(
+      String server, UUID submission, Instant createdAt) {
+    TicketConfig.validateServerId(server);
+    return database.write(dsl -> {
+      var existing =
+          dsl.selectFrom(TICKET_SUPPORT_SUBMISSION)
+              .where(TICKET_SUPPORT_SUBMISSION.SERVER.eq(server))
+              .and(TICKET_SUPPORT_SUBMISSION.SUBMISSION_ID.eq(submission.toString()))
+              .fetchOptional();
+      if (existing.isPresent()) {
+        var row = existing.orElseThrow();
+        return new LegacyTicket(server, row.getLegacyId(), row.getLegacyCreatedMs());
+      }
+      var id = JooqTicketStore.nextId(dsl, "ticket");
+      var createdMillis = createdAt.toEpochMilli();
+      dsl.insertInto(TICKET_SUPPORT_SUBMISSION)
+          .set(TICKET_SUPPORT_SUBMISSION.SERVER, server)
+          .set(TICKET_SUPPORT_SUBMISSION.SUBMISSION_ID, submission.toString())
+          .set(TICKET_SUPPORT_SUBMISSION.LEGACY_ID, id)
+          .set(TICKET_SUPPORT_SUBMISSION.LEGACY_CREATED_MS, createdMillis)
+          .execute();
+      return new LegacyTicket(server, id, createdMillis);
+    });
+  }
+
+  @Override
   public CompletableFuture<CaseThread> link(LegacyTicket ticket, CaseId remote) {
     return database.write(dsl -> {
       var original =
@@ -45,6 +75,22 @@ public final class JooqSupportTicketLinks implements SupportTicketLinks {
                   .and(TICKET.CREATED_MS.eq(ticket.createdMillis())));
       if (!original) {
         throw new IllegalStateException("Legacy ticket changed before the Support link was saved");
+      }
+      return store(dsl, ticket, remote);
+    });
+  }
+
+  @Override
+  public CompletableFuture<CaseThread> linkReserved(LegacyTicket ticket, CaseId remote) {
+    return database.write(dsl -> {
+      if (!dsl.fetchExists(
+          TICKET_SUPPORT_SUBMISSION,
+          TICKET_SUPPORT_SUBMISSION
+              .SERVER
+              .eq(ticket.server())
+              .and(TICKET_SUPPORT_SUBMISSION.LEGACY_ID.eq(ticket.number()))
+              .and(TICKET_SUPPORT_SUBMISSION.LEGACY_CREATED_MS.eq(ticket.createdMillis())))) {
+        throw new IllegalStateException("Support case receipt has no matching ticket reservation");
       }
       return store(dsl, ticket, remote);
     });
@@ -86,6 +132,18 @@ public final class JooqSupportTicketLinks implements SupportTicketLinks {
       if (dsl.fetchExists(
           TICKET_SUPPORT_LINK, alias.and(remote.not()).or(remote.and(alias.not())))) {
         throw new IllegalStateException("A staged Support link conflicts with an existing link");
+      }
+    }
+  }
+
+  static void requireReconciled(DSLContext dsl, Reconciliation reviewed) {
+    checkReconciliation(dsl, reviewed);
+    for (var link : reviewed.links()) {
+      if (!dsl.fetchExists(
+          TICKET_SUPPORT_LINK,
+          matches(link.ticket()).and(TICKET_SUPPORT_LINK.CASE_ID.eq(link.caseId().value())))) {
+        throw new IllegalStateException(
+            "Apply the reviewed Support links before declaring authority");
       }
     }
   }

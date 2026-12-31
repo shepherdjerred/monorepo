@@ -19,7 +19,7 @@ public record TicketConfig(int pageSize, String serverId) {
     validateServerId(serverId);
   }
 
-  static void validateServerId(String serverId) {
+  public static void validateServerId(String serverId) {
     if (serverId == null || !SERVER_ID.matcher(serverId).matches()) {
       throw new IllegalArgumentException(
           "serverId must be 1-32 lowercase letters, digits, or dashes");

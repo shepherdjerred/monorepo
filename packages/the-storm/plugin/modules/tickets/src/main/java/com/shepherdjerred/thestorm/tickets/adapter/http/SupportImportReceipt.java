@@ -18,6 +18,15 @@ public final class SupportImportReceipt {
 
   private SupportImportReceipt() {}
 
+  /** The export tool records this only when the source backup carries the matching fence. */
+  public static void requireFenceRun(String response, UUID run) {
+    var envelope = SupportTicketJson.JSON.readTree(response);
+    if (!run.toString().equals(text(envelope, "exportFenceRun"))) {
+      throw new IllegalArgumentException(
+          "Support import receipt belongs to a different export fence");
+    }
+  }
+
   public static Reconciliation read(
       String response, Environment environment, TicketConfig config, String reviewedDigest) {
     var document = SupportTicketJson.JSON.readTree(response);

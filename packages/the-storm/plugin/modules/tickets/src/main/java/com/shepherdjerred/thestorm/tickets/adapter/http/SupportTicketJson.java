@@ -1,5 +1,7 @@
 package com.shepherdjerred.thestorm.tickets.adapter.http;
 
+import com.shepherdjerred.thestorm.tickets.adapter.http.SupportTicketClient.Environment;
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketLinks.LegacyTicket;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.Case;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseId;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.CaseProgress;
@@ -8,11 +10,13 @@ import com.shepherdjerred.thestorm.tickets.app.SupportTickets.MessageKind;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.MessageText;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.Receipt;
 import com.shepherdjerred.thestorm.tickets.app.SupportTickets.State;
+import com.shepherdjerred.thestorm.tickets.domain.TicketDraft;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Decodes the requester projection of the shared Support contract. */
 final class SupportTicketJson {
@@ -82,6 +86,30 @@ final class SupportTicketJson {
   private static JsonNode array(JsonNode value) {
     if (!value.isArray()) throw invalid();
     return value;
+  }
+
+  static ObjectNode nativeFile(
+      Environment environment, LegacyTicket reservation, String requester, TicketDraft draft) {
+    var input =
+        JSON.createObjectNode()
+            .put("environment", environment.id())
+            .put("server", reservation.server())
+            .put("ticketNumber", reservation.number())
+            .put("createdMillis", reservation.createdMillis())
+            .put("reporter", draft.reporter().toString())
+            .put("requester", requester)
+            .put("category", draft.category().id())
+            .put("summary", draft.summary());
+    draft
+        .location()
+        .ifPresent(location ->
+            input
+                .putObject("location")
+                .put("world", location.world())
+                .put("x", location.x())
+                .put("y", location.y())
+                .put("z", location.z()));
+    return input;
   }
 
   static IllegalStateException invalid() {

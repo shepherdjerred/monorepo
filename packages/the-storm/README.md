@@ -2130,6 +2130,30 @@ creation time. The creation time distinguishes historical tickets assigned
 the same number. The Support requester adapter qualifies the player UUID by
 server before querying Support.
 
+Before exporting a reviewed server's ticket history, use
+`:tickets:fenceSupportExport` with `status <server> <sqlite-file>` to read its
+current state, then `freeze <server> <sqlite-file> <run-uuid>` for the approved
+run. SQLite blocks ticket, comment, triage and ticket-linked decision writes
+for that server while the fence exists. Take a SQLite backup through a
+read-only connection while the fence is active. Set the private backup to
+`journal_mode=DELETE` before inspecting it with the Support history tool. This
+lets the reader open a standalone file without SQLite WAL sidecars.
+
+Pass the same run UUID to the Support history tool on inspect and import.
+Use `:tickets:reconcileSupportLinks` to preview and apply that reviewed receipt.
+After confirming the exact receiver and Paper rollout, run
+`authorize <beta|prod> <server> <digest> <receipt-file> <sqlite-file> <run-uuid>`.
+After that receipt authorizes the writer, Paper uses the scoped Support intake,
+staff and erase credentials on its next start. Both the ticket service and
+the Agent journal use the same authority. The Agent journal stays local for
+review and moderation. Account reset erases Support data first and then
+deletes the subject's retained SQLite tickets and Agent evidence in one
+transaction.
+
+`thaw <server> <sqlite-file> <run-uuid>` restores the legacy writer before
+the authority switch. After the switch, returning authority to SQLite
+requires reconciling subsequent Support writes.
+
 The economy keeps one balance per account and currency. `CurrencyId` names
 them: `crystals`, the survival currency every shop, town, quest, track,
 arena and teleport uses, and `snd_credits`, Search and Destroy credits. Amounts are

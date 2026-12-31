@@ -197,7 +197,9 @@ public final class TicketCommands {
           var ids = new HashSet<UUID>();
           ids.add(ticket.reporter());
           ticket.claimer().ifPresent(ids::add);
-          comments.forEach(comment -> ids.add(comment.author()));
+          comments.stream()
+              .filter(comment -> comment.displayAuthor().isEmpty())
+              .forEach(comment -> ids.add(comment.author()));
           runtime.onMain(
               names(ids),
               "naming ticket " + ticket.id() + " players",

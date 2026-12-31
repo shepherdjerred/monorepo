@@ -123,7 +123,8 @@ public final class JooqTicketStore implements TicketStore {
           .set(TICKET_COMMENT.BODY, draft.body())
           .set(TICKET_COMMENT.AT_MS, at.toEpochMilli())
           .execute();
-      return new TicketComment(id, draft.author(), draft.staffOnly(), draft.body(), at);
+      return new TicketComment(
+          id, draft.author(), draft.staffOnly(), draft.body(), at, Optional.empty());
     });
   }
 
@@ -175,7 +176,7 @@ public final class JooqTicketStore implements TicketStore {
     return id;
   }
 
-  private static int nextId(DSLContext dsl, String kind) {
+  static int nextId(DSLContext dsl, String kind) {
     var id =
         dsl.update(TICKET_ID_COUNTER)
             .set(TICKET_ID_COUNTER.LAST_ID, TICKET_ID_COUNTER.LAST_ID.plus(1))
@@ -240,6 +241,7 @@ public final class JooqTicketStore implements TicketStore {
         UUID.fromString(row.getAuthor()),
         row.getStaffOnly() != 0,
         row.getBody(),
-        Instant.ofEpochMilli(row.getAtMs()));
+        Instant.ofEpochMilli(row.getAtMs()),
+        Optional.empty());
   }
 }

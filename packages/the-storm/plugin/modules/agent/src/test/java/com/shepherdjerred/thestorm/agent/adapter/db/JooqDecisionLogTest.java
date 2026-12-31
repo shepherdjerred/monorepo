@@ -1,6 +1,7 @@
 package com.shepherdjerred.thestorm.agent.adapter.db;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.shepherdjerred.thestorm.agent.domain.AgentDecision;
 import com.shepherdjerred.thestorm.agent.domain.DecisionAction;
@@ -8,12 +9,15 @@ import com.shepherdjerred.thestorm.agent.domain.DecisionDraft;
 import com.shepherdjerred.thestorm.agent.domain.Offense;
 import com.shepherdjerred.thestorm.core.db.StormDatabase;
 import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
+import com.shepherdjerred.thestorm.tickets.adapter.db.SupportTicketFence;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +38,7 @@ final class JooqDecisionLogTest {
   @BeforeEach
   void open() {
     database = StormDatabase.open(directory.resolve("a.db"));
+    database.migrate("tickets", JooqDecisionLogTest.class.getClassLoader());
     database.migrate("agent", JooqDecisionLogTest.class.getClassLoader());
     log = new JooqDecisionLog(database, "test");
   }
@@ -236,6 +241,32 @@ final class JooqDecisionLogTest {
 
     assertThat(log.decisionsForTicket(7).get(5, TimeUnit.SECONDS)).containsExactly(retained);
     assertThat(other.decisionsForTicket(7).get(5, TimeUnit.SECONDS)).containsExactly(otherServer);
+  }
+
+  @Test
+  void exportFenceBlocksLinkedAgentWritesButLeavesStandaloneModerationAvailable() throws Exception {
+    var linked = ticketDraft(7, ALICE, DecisionAction.WARN);
+    var decision = log.record(linked, NOW).get(5, TimeUnit.SECONDS);
+    var file = directory.resolve("a.db").toString();
+    var run = "845db3af-5b10-4295-a2e7-01dbf5ccffd8";
+    SupportTicketFence.main(new String[] {"freeze", "test", file, run});
+    assertFrozen(log.record(linked, NOW));
+    assertFrozen(log.overturn(decision.id(), BOB, NOW));
+    assertFrozen(log.endorse(decision.id(), BOB, NOW));
+    assertFrozen(new JooqPlayerReset(database).reset(ALICE));
+    assertThat(log.decisionsForTicket(7).get(5, TimeUnit.SECONDS)).containsExactly(decision);
+    assertThat(log.record(draft(BOB, DecisionAction.WARN), NOW).get(5, TimeUnit.SECONDS).ticketId())
+        .isEmpty();
+    var other = new JooqDecisionLog(database, "other");
+    assertThat(other.record(linked, NOW).get(5, TimeUnit.SECONDS).server()).isEqualTo("other");
+    SupportTicketFence.main(new String[] {"thaw", "test", file, run});
+    assertThat(log.endorse(decision.id(), BOB, NOW).get(5, TimeUnit.SECONDS)).isTrue();
+  }
+
+  private static void assertFrozen(CompletableFuture<?> write) {
+    assertThatThrownBy(() -> write.get(5, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .hasStackTraceContaining("Ticket history is frozen for Support export");
   }
 
   @Test

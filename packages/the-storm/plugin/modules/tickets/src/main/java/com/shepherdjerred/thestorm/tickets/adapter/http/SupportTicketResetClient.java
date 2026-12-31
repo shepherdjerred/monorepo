@@ -34,6 +34,14 @@ public final class SupportTicketResetClient implements AutoCloseable {
         .thenAccept(SupportTicketResetClient::validateReceipt);
   }
 
+  public Environment environment() {
+    return environment;
+  }
+
+  public String serverId() {
+    return settings.serverId();
+  }
+
   private static void validateReceipt(JsonNode response) {
     count(response, "erasedCases");
     count(response, "clearedClaims");
