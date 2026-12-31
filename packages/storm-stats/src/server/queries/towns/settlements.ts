@@ -1,7 +1,10 @@
 import type { Database } from "bun:sqlite";
 import type { PlayerHomeKind } from "@shepherdjerred/storm-stats/shared/contract.ts";
 import type { TownSummarySnapshot } from "@shepherdjerred/storm-stats/shared/ingest-domain-schemas.ts";
-import type { Settlement } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
+import {
+  TownLandSchema,
+  type Settlement,
+} from "@shepherdjerred/storm-stats/shared/next/towns.ts";
 import {
   countedPlayers,
   topPlayers,
@@ -62,12 +65,42 @@ function loadResidents(db: Database): Map<string, MemberRow[]> {
   );
 }
 
+type LandRow = { name: string; world: string; chunks: string };
+
+const ChunksSchema = TownLandSchema.shape.chunks;
+
+/** Each town's claimed chunks, by its name. */
+function loadTownLand(db: Database): Map<string, Settlement["land"]> {
+  const rows = db
+    .query<LandRow, []>(
+      `SELECT town_details.name, town_land.world, town_land.chunks_json AS chunks
+       FROM town_land
+       JOIN town_details USING (town_id)
+       WHERE town_details.kind = 'town'
+       ORDER BY town_land.world`,
+    )
+    .all();
+  return new Map(
+    [...Map.groupBy(rows, ({ name }) => name)].map(([name, lands]) => [
+      name,
+      lands.map(({ world, chunks }) => {
+        const stored: unknown = JSON.parse(chunks);
+        return { world, chunks: ChunksSchema.parse(stored) };
+      }),
+    ]),
+  );
+}
+
 function summarize(
   db: Database,
   stored: TownSummarySnapshot & { readonly kind: "town" | "camp" },
   residents: readonly MemberRow[],
-  skinHashOf: SkinHashLookup,
+  lookups: {
+    readonly skinHashOf: SkinHashLookup;
+    readonly land: ReadonlyMap<string, Settlement["land"]>;
+  },
 ): ShownSettlement {
+  const { skinHashOf, land } = lookups;
   const roster = topPlayers(db, residents, residents.length);
   const owner = roster.find(({ name }) => name === stored.ownerName);
   return {
@@ -93,6 +126,7 @@ function summarize(
             },
       members: stored.members,
       claims: stored.claims,
+      land: stored.kind === "town" ? (land.get(stored.name) ?? []) : [],
       founded:
         stored.createdAt === null || stored.createdAt < STATS_START_AT
           ? null
@@ -113,6 +147,7 @@ function summarize(
 export function loadSettlements(db: Database): ShownSettlement[] {
   const residents = loadResidents(db);
   const skinHashOf = loadSkinHashLookup(db);
+  const land = loadTownLand(db);
   return loadTownsDirectory(db)
     .flatMap((stored) => {
       const { kind } = stored;
@@ -121,7 +156,7 @@ export function loadSettlements(db: Database): ShownSettlement[] {
       const current =
         stored.claims > 0 || stored.homeWorld !== null || living.length > 0;
       return current
-        ? [summarize(db, { ...stored, kind }, living, skinHashOf)]
+        ? [summarize(db, { ...stored, kind }, living, { skinHashOf, land })]
         : [];
     })
     .toSorted(

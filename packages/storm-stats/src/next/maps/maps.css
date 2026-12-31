@@ -1,0 +1,79 @@
+/* Overhead pictures and what is drawn over them. */
+
+.mapsView {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.mapsView img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  image-rendering: pixelated;
+}
+
+.mapsView svg {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.mapsLandFill {
+  fill: #92d0ad;
+  opacity: 0.35;
+}
+
+.mapsLandEdge {
+  fill: none;
+  stroke: #d8ffe9;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.mapsMarked {
+  position: relative;
+}
+
+/* White on near black reads over any ground, in both modes. */
+.mapsNumber {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  background: #101a17;
+  border: 1px solid #d8ffe9;
+  border-radius: 9px;
+  translate: -50% -50%;
+}
+
+.mapsKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.mapsKey li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.mapsKey b {
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
+.mapsKey a {
+  display: inline-block;
+  min-block-size: 24px;
+  align-content: center;
+}

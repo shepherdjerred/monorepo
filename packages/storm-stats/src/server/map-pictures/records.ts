@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { loadSettlements } from "@shepherdjerred/storm-stats/server/queries/towns/settlements.ts";
 import {
   MAP_PICTURES_API_PATH,
   type MapPicture,
@@ -66,8 +67,17 @@ export class MapPictureRecords {
       .all();
   }
 
+  /** Town pictures only for towns the site lists; the job draws every town. */
   listPublic(): MapPicture[] {
-    return this.#rows().map((row) => ({
+    const listed = new Set(
+      loadSettlements(this.#db).flatMap(({ summary }) =>
+        summary.kind === "town" ? [summary.name] : [],
+      ),
+    );
+    const rows = this.#rows().filter(
+      (row) => row.kind === "world" || listed.has(row.name),
+    );
+    return rows.map((row) => ({
       ...describe(row),
       url: `${MAP_PICTURES_API_PATH}/${row.content_hash}.webp`,
     }));

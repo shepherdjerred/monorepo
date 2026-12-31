@@ -15,6 +15,8 @@ export type CarouselSlide = {
   readonly image?: string;
   /** CSS `object-position` for the picture. */
   readonly imagePosition?: string;
+  /** The picture's size in pixels, when known. */
+  readonly imageSize?: { readonly width: number; readonly height: number };
   /** Decorative; drawn in an inventory slot. */
   readonly icon?: ReactNode;
   readonly action?: { readonly label: string; readonly href: string };
@@ -67,11 +69,14 @@ function Arrow({ path }: { readonly path: string }): ReactNode {
 function Slide({
   slide,
   position,
+  first,
 }: {
   readonly slide: CarouselSlide;
   readonly position: string;
+  /** The first slide's picture is what the page opens on. */
+  readonly first: boolean;
 }): ReactNode {
-  const { title, text, image, imagePosition, icon, action } = slide;
+  const { title, text, image, imagePosition, imageSize, icon, action } = slide;
   return (
     <div
       className="stormSlide"
@@ -80,7 +85,15 @@ function Slide({
       aria-label={position}
     >
       {image === undefined ? null : (
-        <img src={image} alt="" style={{ objectPosition: imagePosition }} />
+        <img
+          loading={first ? "eager" : "lazy"}
+          fetchPriority={first ? "high" : "auto"}
+          width={imageSize?.width}
+          height={imageSize?.height}
+          src={image}
+          alt=""
+          style={{ objectPosition: imagePosition }}
+        />
       )}
       <div className="stormSlideContent">
         {icon === undefined ? null : (
@@ -258,6 +271,7 @@ export function Carousel({ label, slides, summary }: CarouselProps): ReactNode {
             key={slide.id}
             slide={slide}
             position={`${String(index + 1)} of ${String(count)}`}
+            first={index === 0}
           />
         ))}
       </div>

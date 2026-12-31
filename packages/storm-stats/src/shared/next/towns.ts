@@ -1,6 +1,7 @@
 /**
- * The redesigned Towns pages' two reads. The one position is the middle of a
- * town's claimed land, which the LiveMap already shows; a neighbour is a
+ * The redesigned Towns pages' two reads. The only positions are a town's
+ * claimed chunks and their middle, which the LiveMap already shows; a camp's
+ * chunks are not sent. A neighbour is a
  * rounded distance, and nothing says where a player is, goes or lives, or who
  * visits a town: visits are a weekly head count the game sends without names.
  */
@@ -26,6 +27,13 @@ const PersonSchema = z.strictObject({
   skinHash: z.string().nullable(),
 });
 
+/** A town's claimed chunks in one world, which the LiveMap already outlines. */
+export const TownLandSchema = z.strictObject({
+  world: z.string(),
+  chunks: z.array(z.strictObject({ x: z.int(), z: z.int() })),
+});
+export type TownLand = z.infer<typeof TownLandSchema>;
+
 const SettlementSchema = z.strictObject({
   name: z.string(),
   kind: SettlementKindSchema,
@@ -38,6 +46,8 @@ const SettlementSchema = z.strictObject({
   /** Everyone, whether or not they can be listed. */
   members: CountSchema,
   claims: CountSchema,
+  /** Empty for a camp: that is where its owner lives. */
+  land: z.array(TownLandSchema),
   /** The Pacific day it was founded, if in 2026 or later. */
   founded: z.iso.date().nullable(),
   /** How many members can be listed: the two sums below are theirs. */
