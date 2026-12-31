@@ -17,11 +17,18 @@ const competition = (
 
 const page = serverFixture();
 
+const links = [
+  {
+    to: "/g/1337623164146155593/subscriptions",
+    label: "Manage server",
+  },
+];
+
 const meta = {
   title: "Server/Page",
   component: ServerView,
   parameters: { layout: "fullscreen" },
-  args: { page, competition },
+  args: { page, competition, links },
 } satisfies Meta<typeof ServerView>;
 
 export default meta;

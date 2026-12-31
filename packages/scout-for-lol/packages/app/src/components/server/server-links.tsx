@@ -11,15 +11,17 @@ export function ServerLinks(props: {
   links: readonly ServerLink[];
   /** Join the row the links are placed in, instead of starting their own. */
   inline?: boolean;
+  children?: ReactNode;
 }) {
-  if (props.links.length === 0) return null;
+  if (props.links.length === 0 && (props.children ?? null) === null)
+    return null;
   return (
     <div
       className={
         props.inline === true ? "contents" : "mt-5 flex flex-wrap gap-2"
       }
     >
-      {own}
+      {props.children}
       {props.links.map((link) => (
         <Link
           key={link.to}

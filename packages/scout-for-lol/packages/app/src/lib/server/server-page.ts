@@ -1,9 +1,10 @@
 import {
+  championNameToDisplayName,
   ladderPoints,
+  rankToLeaguePoints,
   tierToOrdinal,
   type PersonId,
   type Rank,
-  championNameToDisplayName,
 } from "@scout-for-lol/data";
 import type { FriendRowRank } from "@scout-for-lol/design-system/domain/rows/friend-row";
 import {
