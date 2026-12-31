@@ -1,5 +1,6 @@
 import type {
   Account as PrismaAccount,
+  AccountStatus as PrismaAccountStatus,
   AccountType as PrismaAccountType,
   AuditEvent as PrismaAuditEvent,
   BalanceSnapshot as PrismaBalanceSnapshot,
@@ -10,6 +11,7 @@ import type {
   CategoryType as PrismaCategoryType,
   ConnectorDriftEvent as PrismaConnectorDriftEvent,
   FlexBucket as PrismaFlexBucket,
+  FlowType as PrismaFlowType,
   Prisma,
   RecurringSeries as PrismaRecurringSeries,
   SyncConnection as PrismaSyncConnection,
@@ -61,7 +63,8 @@ export type PrismaSyncConnectionWithRelations = PrismaSyncConnection & {
 };
 
 type PrismaAccountMutableFields = {
-  readonly isArchived?: boolean;
+  readonly status?: PrismaAccountStatus;
+  readonly statusReason?: string | null;
   readonly balanceCents?: bigint;
   readonly externalId?: string | null;
   readonly institutionName?: string | null;
@@ -89,7 +92,10 @@ export type PrismaTransactionWhereInput = {
   readonly originalStatement?: string | PrismaStringFilter | null;
   readonly notes?: string | PrismaStringFilter | null;
   readonly category?: { readonly name?: string | PrismaStringFilter };
-  readonly account?: { readonly name?: PrismaStringFilter };
+  readonly account?: {
+    readonly name?: PrismaStringFilter;
+    readonly status?: { readonly not: PrismaAccountStatus };
+  };
   readonly enrichments?: { readonly some?: Record<string, never> };
   readonly externalRefs?: {
     readonly path: string[];
@@ -103,7 +109,7 @@ export type PrismaTransactionWhereInput = {
 export type FinancePrismaTx = {
   readonly account: {
     readonly findMany: (args?: {
-      readonly where?: { readonly isArchived?: boolean };
+      readonly where?: { readonly status?: PrismaAccountStatus };
       readonly include?: { readonly connection?: boolean };
       readonly orderBy?: { readonly name?: "asc" | "desc" };
     }) => Promise<PrismaAccountWithConnection[]>;
@@ -236,6 +242,7 @@ export type FinancePrismaTx = {
         readonly owner?: string | null;
         readonly pending?: boolean;
         readonly isTransfer?: boolean;
+        readonly flowOverride?: PrismaFlowType | null;
         readonly isSplitParent?: boolean;
         readonly needsReview?: boolean;
         readonly reviewedAt?: Date | null;

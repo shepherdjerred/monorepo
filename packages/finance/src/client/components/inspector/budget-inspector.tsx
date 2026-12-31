@@ -9,11 +9,13 @@ export function BudgetInspectorContent({
   readonly category: BudgetCategory;
 }): ReactNode {
   const navigate = useNavigate();
-  const avail = category.budget + category.rollover;
+  const target = category.budget ?? 0;
+  const isSet = category.budget !== null;
+  const avail = target + category.rollover;
   const left = avail - category.spent;
   const pct = Math.min(
     100,
-    Math.round((category.spent / Math.max(1, category.budget)) * 100),
+    Math.round((category.spent / Math.max(1, target)) * 100),
   );
 
   return (
@@ -21,19 +23,22 @@ export function BudgetInspectorContent({
       <div className="insp-header">
         <div className="insp-top-row">
           <span className="eyebrow">Budget Category · {category.bucket}</span>
-          <span className={`st-pill ${left >= 0 ? "auto" : "hike"}`}>
-            {left >= 0
-              ? `${fmtUSD(left)} left`
-              : `${fmtUSD(Math.abs(left))} over`}
+          <span className={`st-pill ${!isSet || left >= 0 ? "auto" : "hike"}`}>
+            {isSet
+              ? left >= 0
+                ? `${fmtUSD(left)} left`
+                : `${fmtUSD(Math.abs(left))} over`
+              : "No budget set"}
           </span>
         </div>
         <h2 className="insp-title">{category.name}</h2>
         <div className="insp-sub-row">
           <span className="muted" style={{ fontSize: 11.5 }}>
-            December 2026 · Day 26 of 31
+            Month to date
           </span>
           <span className="insp-amount">
-            {fmtUSD(category.spent)} / {fmtUSD(category.budget)}
+            {fmtUSD(category.spent)}
+            {isSet ? ` / ${fmtUSD(target)}` : ""}
           </span>
         </div>
       </div>
@@ -42,23 +47,26 @@ export function BudgetInspectorContent({
         <div className="prov-banner slate">
           <div className="prov-head">
             <span>{category.bucket} Bucket Policy</span>
-            <span>{pct}% used</span>
+            <span>{isSet ? `${String(pct)}% used` : ""}</span>
           </div>
           <div className="prov-desc">{category.note}</div>
         </div>
 
         <div className="pace-track" style={{ height: 10 }}>
           <div
-            className={`pace-fill ${category.spent > category.budget ? "over" : ""}`}
+            className={`pace-fill ${isSet && category.spent > target ? "over" : ""}`}
             style={{ width: `${String(pct)}%` }}
           />
-          <div className="pace-marker" style={{ left: "84%" }} />
         </div>
 
         <div className="kv-list">
           <div className="kv-row">
             <span>Monthly Target</span>
-            <span className="mono">{fmtUSD(category.budget)}</span>
+            <span className="mono">
+              {isSet
+                ? fmtUSD(target)
+                : `No budget set (6-month average ${fmtUSD(category.suggested)})`}
+            </span>
           </div>
           <div className="kv-row">
             <span>Rollover Balance</span>
@@ -73,7 +81,7 @@ export function BudgetInspectorContent({
           <div className="kv-row is-total">
             <span>Remaining Available</span>
             <span className={`mono ${left >= 0 ? "pos" : "neg"}`}>
-              {fmtUSD(left, true)}
+              {isSet ? fmtUSD(left, true) : "—"}
             </span>
           </div>
         </div>

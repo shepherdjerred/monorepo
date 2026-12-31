@@ -91,10 +91,7 @@ export function RibbonBars({
         const baseInH = barH(m.inc);
         const totInH = barH(m.inc + m.rsu);
         const rsuH = Math.max(0, totInH - baseInH);
-        const baseExp = m.pin === "Tax Filing" ? m.exp - 4500 : m.exp;
-        const baseOutH = barH(baseExp);
-        const totOutH = barH(m.exp);
-        const taxH = Math.max(0, totOutH - baseOutH);
+        const outH = barH(m.exp);
 
         return (
           <g key={m.id}>
@@ -118,22 +115,12 @@ export function RibbonBars({
             )}
             <rect
               x={outX}
-              y={RIBBON_BAR_BOTTOM - baseOutH}
+              y={RIBBON_BAR_BOTTOM - outH}
               width={bW}
-              height={baseOutH}
+              height={outH}
               rx={1.5}
               fill="#9E4735"
             />
-            {taxH > 0.5 && (
-              <rect
-                x={outX}
-                y={RIBBON_BAR_BOTTOM - totOutH}
-                width={bW}
-                height={taxH}
-                rx={1.5}
-                fill="#B45309"
-              />
-            )}
             {m.pin !== null && <EventPin x={x} pin={m.pin} />}
           </g>
         );

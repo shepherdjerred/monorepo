@@ -157,35 +157,6 @@ function AccountFilterBanner({
   );
 }
 
-type SidebarCounts = {
-  readonly syncedAccounts: number;
-  readonly totalAccounts: number;
-  readonly pendingReviewCount: number;
-  readonly rescuedCount: number;
-  readonly totalNetWorth: number;
-};
-
-function resolveSidebarCounts(
-  overview:
-    | {
-        readonly syncedAccounts: number;
-        readonly totalAccounts: number;
-        readonly pendingReviewCount: number;
-      }
-    | undefined,
-  accountsData:
-    | { readonly rescuedCount: number; readonly totalNetWorth: number }
-    | undefined,
-): SidebarCounts {
-  return {
-    syncedAccounts: overview?.syncedAccounts ?? 29,
-    totalAccounts: overview?.totalAccounts ?? 29,
-    pendingReviewCount: overview?.pendingReviewCount ?? 4,
-    rescuedCount: accountsData?.rescuedCount ?? 9,
-    totalNetWorth: accountsData?.totalNetWorth ?? 486_420,
-  };
-}
-
 export function WorkbenchShell({
   children,
 }: {
@@ -219,10 +190,6 @@ export function WorkbenchShell({
   const allAccounts = allAccountsQuery.data?.accounts ?? [];
   const allTx = txQuery.data?.transactions ?? [];
   const filteredAccount = allAccounts.find((a) => a.id === accountFilter);
-  const sidebarCounts = resolveSidebarCounts(
-    overviewQuery.data,
-    allAccountsQuery.data,
-  );
 
   const shellRef = useWorkbenchShortcutsRef({
     transactions: allTx,
@@ -244,7 +211,13 @@ export function WorkbenchShell({
         ref={shellRef}
         className={`app-shell ${inspectorOpen ? "" : "inspector-collapsed"}`}
       >
-        <Sidebar {...sidebarCounts} />
+        <Sidebar
+          syncedAccounts={overviewQuery.data?.syncedAccounts}
+          totalAccounts={overviewQuery.data?.totalAccounts}
+          pendingReviewCount={overviewQuery.data?.pendingReviewCount}
+          rescuedCount={allAccountsQuery.data?.rescuedCount}
+          totalNetWorth={allAccountsQuery.data?.totalNetWorth}
+        />
 
         <main className="workspace">
           <LoadingBlock values={{ overview: Loaded.fromQuery(overviewQuery) }}>

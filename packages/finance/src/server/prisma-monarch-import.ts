@@ -1,7 +1,7 @@
 import type { CategoryType as PrismaCategoryType } from "#generated/prisma/client.ts";
+import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import type { ParsedMonarchTransaction } from "@shepherdjerred/finance/import/monarch-csv-types.ts";
 import { buildMonarchImportPlan } from "@shepherdjerred/finance/import/monarch-csv.ts";
-import { inferCategoryType } from "./prisma-store-mappers.ts";
 import type {
   FinancePrismaTx,
   MonarchImportSummary,
@@ -25,7 +25,7 @@ async function upsertAccounts(
           name: acc.name,
           type: acc.type,
           isAsset: acc.isAsset,
-          isArchived: acc.isArchived,
+          status: acc.isArchived ? "closed" : "active",
           balanceCents: acc.latestBalanceCents,
           lastActivityAt,
         },
@@ -37,7 +37,6 @@ async function upsertAccounts(
         data: {
           type: acc.type,
           isAsset: acc.isAsset,
-          isArchived: acc.isArchived,
           ...(acc.balanceSnapshotCount > 0
             ? { balanceCents: acc.latestBalanceCents }
             : {}),
@@ -116,11 +115,7 @@ async function upsertTransactions(
         ? null
         : await ensureCategory(
             parsed.categoryName,
-            inferCategoryType(
-              parsed.categoryName,
-              parsed.amountCents,
-              parsed.isTransfer,
-            ),
+            categoryTypeForName(parsed.categoryName),
           );
 
     await tx.transaction.create({

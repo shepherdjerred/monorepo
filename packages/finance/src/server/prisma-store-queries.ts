@@ -1,11 +1,20 @@
-import type { RecurringCadence as PrismaRecurringCadence } from "#generated/prisma/client.ts";
-import { absCents, type Cents } from "@shepherdjerred/finance/engine/money.ts";
+import { totalFlows } from "@shepherdjerred/finance/engine/flows.ts";
+import {
+  computeMonthlyBudget,
+  daysInMonth,
+} from "@shepherdjerred/finance/engine/budget.ts";
+import {
+  computeCategoryTrailingAverages,
+  shiftYearMonth,
+} from "@shepherdjerred/finance/engine/cashflow.ts";
+import { maxCents } from "@shepherdjerred/finance/engine/money.ts";
+import { loadLedgerFlows, spendingRows } from "./ledger/flows.ts";
 import {
   asJsonRecord,
   centsToDollars,
+  formatFullDate,
   formatMonthKey,
   formatRelativeSync,
-  formatShortDate,
   mapAccount,
   mapConnectorClass,
   mapFlexBucket,
@@ -14,7 +23,6 @@ import {
 import {
   TX_INCLUDE,
   type FinancePrismaClient,
-  type PrismaRecurringWithRelations,
   type PrismaTransactionWhereInput,
   type PrismaTransactionWithRelations,
 } from "./prisma-store-types.ts";
@@ -23,111 +31,9 @@ import type {
   ConnectorRow,
   ConnectorTier,
   ImapProvider,
-  RecurringSubscription,
-  RecurringUpcoming,
   Transaction,
   TransactionListFilter,
 } from "./types.ts";
-
-function cadenceToMonthlyCents(
-  amountCents: Cents,
-  cadence: PrismaRecurringCadence,
-): Cents {
-  const abs = absCents(amountCents);
-  switch (cadence) {
-    case "weekly":
-      return (abs * 52n) / 12n;
-    case "biweekly":
-      return (abs * 26n) / 12n;
-    case "monthly":
-      return abs;
-    case "quarterly":
-      return abs / 3n;
-    case "annual":
-      return abs / 12n;
-  }
-}
-
-function computeHikeLabel(
-  expectedCents: Cents,
-  lastCents: Cents | null,
-): string | null {
-  if (lastCents === null) return null;
-  const expectedAbs = absCents(expectedCents);
-  const lastAbs = absCents(lastCents);
-  if (expectedAbs <= lastAbs) return null;
-  return `$${centsToDollars(lastAbs).toFixed(2)} → $${centsToDollars(expectedAbs).toFixed(2)}`;
-}
-
-function isDueWithin14Days(dueDate: Date | null, now: Date): boolean {
-  if (dueDate === null) return false;
-  const days = Math.ceil((dueDate.getTime() - now.getTime()) / 86_400_000);
-  return days >= 0 && days <= 14;
-}
-
-function buildUpcomingItem(
-  row: PrismaRecurringWithRelations,
-  accountName: string,
-  next14: boolean,
-  hikeLabel: string | null,
-): RecurringUpcoming {
-  return {
-    id: row.id,
-    due: row.nextDueDate === null ? "TBD" : formatShortDate(row.nextDueDate),
-    merchant: row.merchant?.name ?? row.name,
-    account: accountName,
-    cadence: row.cadence,
-    amount: centsToDollars(row.expectedAmountCents),
-    kind: row.category?.name ?? "Recurring",
-    next14,
-    ...(hikeLabel === null ? {} : { hike: hikeLabel }),
-    note: row.isAutoDetected ? "Auto-detected series" : "User-defined series",
-  };
-}
-
-function mapRecurringRow(row: PrismaRecurringWithRelations, now: Date) {
-  const monthlyCents = cadenceToMonthlyCents(
-    row.expectedAmountCents,
-    row.cadence,
-  );
-  const next14 = isDueWithin14Days(row.nextDueDate, now);
-  const hikeLabel = computeHikeLabel(
-    row.expectedAmountCents,
-    row.lastAmountCents,
-  );
-  const accountName = row.account?.name ?? "Unlinked";
-  const upcoming = buildUpcomingItem(row, accountName, next14, hikeLabel);
-
-  if (row.expectedAmountCents >= 0n) {
-    return {
-      upcoming,
-      subscription: null,
-      monthlyCents: 0n,
-      upcoming14dCents: 0n,
-    };
-  }
-
-  const prevCents =
-    row.lastAmountCents === null
-      ? monthlyCents
-      : cadenceToMonthlyCents(row.lastAmountCents, row.cadence);
-  const subscription: RecurringSubscription = {
-    id: row.id,
-    name: row.name,
-    account: accountName,
-    monthly: centsToDollars(monthlyCents),
-    prev: centsToDollars(prevCents),
-    hike: hikeLabel,
-    cadence: row.cadence,
-    note: row.category?.name ?? "Subscription",
-  };
-  return {
-    upcoming,
-    subscription,
-    monthlyCents,
-    upcoming14dCents: next14 ? absCents(row.expectedAmountCents) : 0n,
-  };
-}
 
 export async function queryBudgets(
   prisma: FinancePrismaClient,
@@ -140,104 +46,65 @@ export async function queryBudgets(
   readonly daysInMonth: number;
 }> {
   const month = formatMonthKey(now);
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth();
-  const monthStart = new Date(Date.UTC(y, m, 1));
-  const monthEnd = new Date(Date.UTC(y, m + 1, 0, 23, 59, 59, 999));
-
-  const [categories, monthTxs] = await Promise.all([
+  const [categories, flows] = await Promise.all([
     prisma.category.findMany({
       where: { type: "expense", isHidden: false },
       include: { budgetAllocations: { where: { month } } },
       orderBy: { sortOrder: "asc" },
     }),
-    prisma.transaction.findMany({
-      where: {
-        isHidden: false,
-        isTransfer: false,
-        parentTransactionId: null,
-        date: { gte: monthStart, lte: monthEnd },
-      },
+    loadLedgerFlows(prisma, {
+      start: new Date(`${shiftYearMonth(month, -12)}-01T00:00:00.000Z`),
+      end: now,
     }),
   ]);
+  const spending = spendingRows(flows);
+  const averages = new Map(
+    computeCategoryTrailingAverages(spending, month).map((line) => [
+      line.categoryId,
+      line.avg6mCents,
+    ]),
+  );
+  const result = computeMonthlyBudget({
+    month,
+    categories,
+    allocations: categories.flatMap((cat) => cat.budgetAllocations ?? []),
+    transactions: spending,
+    asOfDate: formatFullDate(now),
+  });
 
-  const spentByCategory = new Map<string, Cents>();
-  for (const tx of monthTxs) {
-    if (tx.categoryId === null || tx.amountCents >= 0n) continue;
-    spentByCategory.set(
-      tx.categoryId,
-      (spentByCategory.get(tx.categoryId) ?? 0n) + absCents(tx.amountCents),
-    );
-  }
-
-  let totalSpentCents = 0n;
-  let totalBudgetCents = 0n;
-  const budgetCategories: BudgetCategory[] = categories.map((cat) => {
-    const alloc = cat.budgetAllocations?.[0];
-    const spentCents = spentByCategory.get(cat.id) ?? 0n;
-    const plannedCents = alloc?.plannedCents ?? 0n;
-    totalSpentCents += spentCents;
-    totalBudgetCents += plannedCents;
+  const budgetCategories = categories.map((cat, index): BudgetCategory => {
+    const line = result.categories[index];
+    if (line?.categoryId !== cat.id) {
+      throw new Error(`Budget line missing for category ${cat.id}`);
+    }
+    const allocation = cat.budgetAllocations?.[0];
     return {
       id: cat.id,
       name: cat.name,
       bucket: mapFlexBucket(cat.flexBucket),
-      spent: centsToDollars(spentCents),
-      budget: centsToDollars(plannedCents),
-      rollover: centsToDollars(alloc?.rolloverAdjustmentCents ?? 0n),
-      note: alloc?.notes ?? "",
+      spent: centsToDollars(line.actualCents),
+      budget:
+        allocation === undefined
+          ? null
+          : centsToDollars(allocation.plannedCents),
+      suggested: Math.round(
+        centsToDollars(maxCents(averages.get(cat.id) ?? 0n, 0n)),
+      ),
+      rollover: centsToDollars(line.rolloverAdjustmentCents),
+      note: allocation?.notes ?? "",
     };
   });
 
-  const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return {
     categories: budgetCategories,
-    totalSpent: centsToDollars(totalSpentCents),
-    totalBudget: centsToDollars(totalBudgetCents),
+    // Includes spending with no category, so it matches cash flow.
+    totalSpent: centsToDollars(
+      totalFlows(flows.filter((flow) => flow.date.startsWith(month)))
+        .spendingCents,
+    ),
+    totalBudget: centsToDollars(result.expensePlannedCents),
     dayOfMonth: now.getUTCDate(),
-    daysInMonth,
-  };
-}
-
-export async function queryRecurring(
-  prisma: FinancePrismaClient,
-  now: Date,
-): Promise<{
-  readonly upcoming: readonly RecurringUpcoming[];
-  readonly subscriptions: readonly RecurringSubscription[];
-  readonly monthlyFixedTotal: number;
-  readonly activeSubsMonthly: number;
-  readonly upcomingNext14d: number;
-  readonly priceHikeAlerts: number;
-}> {
-  const rows = await prisma.recurringSeries.findMany({
-    where: { isActive: true },
-    include: { account: true, category: true, merchant: true },
-    orderBy: { nextDueDate: "asc" },
-  });
-
-  const upcoming: RecurringUpcoming[] = [];
-  const subscriptions: RecurringSubscription[] = [];
-  let monthlyFixedCents = 0n;
-  let upcoming14dCents = 0n;
-
-  for (const row of rows) {
-    const mapped = mapRecurringRow(row, now);
-    upcoming.push(mapped.upcoming);
-    if (mapped.subscription !== null) {
-      subscriptions.push(mapped.subscription);
-      monthlyFixedCents += mapped.monthlyCents;
-      upcoming14dCents += mapped.upcoming14dCents;
-    }
-  }
-
-  return {
-    upcoming,
-    subscriptions,
-    monthlyFixedTotal: centsToDollars(monthlyFixedCents),
-    activeSubsMonthly: centsToDollars(monthlyFixedCents),
-    upcomingNext14d: centsToDollars(upcoming14dCents),
-    priceHikeAlerts: subscriptions.filter((s) => s.hike !== null).length,
+    daysInMonth: daysInMonth(month),
   };
 }
 
@@ -253,7 +120,7 @@ export async function querySyncStatus(prisma: FinancePrismaClient): Promise<{
       include: { accounts: true, driftEvents: true },
       orderBy: { provider: "asc" },
     }),
-    prisma.account.findMany({ where: { isArchived: false } }),
+    prisma.account.findMany({ where: { status: "active" } }),
   ]);
 
   const rows: ConnectorRow[] = connections.map((conn) => {

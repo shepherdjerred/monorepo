@@ -3,6 +3,7 @@ import type { ConnectorSyncResult } from "@shepherdjerred/finance/connectors/por
 import { createDatabaseAdapter } from "@shepherdjerred/finance/db.ts";
 import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
 import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
+import { ledgerDay } from "./ledger/date.ts";
 import { importMonarchDataTx } from "./prisma-monarch-import.ts";
 import {
   asJsonRecord,
@@ -24,13 +25,13 @@ import {
   queryAccountsList,
   queryCashFlow,
   queryOverviewSnapshot,
-} from "./prisma-store-cashflow.ts";
+} from "./ledger/cashflow.ts";
 import {
   queryBudgets,
-  queryRecurring,
   querySyncStatus,
   queryTransactionsList,
 } from "./prisma-store-queries.ts";
+import { queryRecurring } from "./ledger/recurring.ts";
 import {
   applyEnrichmentProposalsOp,
   getMailboxCursorOp,
@@ -89,6 +90,11 @@ export class PrismaFinanceStore implements FinanceStore {
     this.clock = options?.clock ?? (() => new Date());
   }
 
+  /** Months, budgets and due dates follow the ledger's calendar day. */
+  private today(): Date {
+    return ledgerDay(this.clock());
+  }
+
   async disconnect(): Promise<void> {
     await this.prisma.$disconnect();
   }
@@ -103,7 +109,7 @@ export class PrismaFinanceStore implements FinanceStore {
   }
 
   async getOverview(): Promise<OverviewSnapshot> {
-    const now = this.clock();
+    const now = this.today();
     const [accountsResult, budgetsResult, cashFlow] = await Promise.all([
       this.listAccounts(),
       this.getBudgets(),
@@ -187,7 +193,7 @@ export class PrismaFinanceStore implements FinanceStore {
   }
 
   async getCashFlow(period: CashFlowPeriodId): Promise<CashFlowPeriodData> {
-    return queryCashFlow(this.prisma, period, this.clock());
+    return queryCashFlow(this.prisma, period, this.today());
   }
 
   async getBudgets(): Promise<{
@@ -197,7 +203,7 @@ export class PrismaFinanceStore implements FinanceStore {
     readonly dayOfMonth: number;
     readonly daysInMonth: number;
   }> {
-    return queryBudgets(this.prisma, this.clock());
+    return queryBudgets(this.prisma, this.today());
   }
 
   async updateBudgetTarget(
@@ -211,7 +217,7 @@ export class PrismaFinanceStore implements FinanceStore {
     const existing = await this.prisma.category.findUnique({ where: { id } });
     if (existing === null) throw new Error(`Budget category not found: ${id}`);
 
-    const month = formatMonthKey(this.clock());
+    const month = formatMonthKey(this.today());
     const plannedCents = dollarsToCents(Math.max(0, Math.round(budget)));
     await this.prisma.budgetAllocation.upsert({
       where: { categoryId_month: { categoryId: id, month } },
@@ -239,7 +245,7 @@ export class PrismaFinanceStore implements FinanceStore {
     readonly upcomingNext14d: number;
     readonly priceHikeAlerts: number;
   }> {
-    return queryRecurring(this.prisma, this.clock());
+    return queryRecurring(this.prisma, this.today());
   }
 
   async listRules(): Promise<{
@@ -317,7 +323,7 @@ export class PrismaFinanceStore implements FinanceStore {
       data: { lastSyncedAt: now },
     });
     const accounts = await this.prisma.account.findMany({
-      where: { isArchived: false },
+      where: { status: "active" },
     });
     return { verifiedAt: now.toISOString(), syncedCount: accounts.length };
   }

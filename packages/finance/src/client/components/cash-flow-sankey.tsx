@@ -285,10 +285,11 @@ export function CashFlowSankey({
     minH: 18,
     gap: 7,
   });
+  const inflowTotal = data.sources.reduce((sum, node) => sum + node.val, 0);
   const allLinks = buildSankeyLinks(
     srcNodes,
     tgtNodes,
-    Math.max(1, data.incomeTotal),
+    Math.max(1, inflowTotal),
   );
   const hoveredLink =
     hoveredKey === null
@@ -316,7 +317,7 @@ export function CashFlowSankey({
           role="img"
           aria-label="Interactive cash flow Sankey diagram from income sources to spending categories and net savings"
         >
-          <SankeyHeaders incomeTotal={data.incomeTotal} />
+          <SankeyHeaders incomeTotal={inflowTotal} />
           {allLinks.map((lk) => {
             const opacity =
               hoveredKey === null ? 0.28 : hoveredKey === lk.key ? 0.62 : 0.1;

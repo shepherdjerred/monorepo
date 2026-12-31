@@ -34,9 +34,9 @@ export function CashFlowView({
           <div className="seg-group" role="group" aria-label="Cash flow period">
             {(
               [
-                ["dec", "Dec 2026"],
-                ["q4", "Q4 2026"],
-                ["fy", "Full Year 2026"],
+                ["dec", "This month"],
+                ["q4", "Last 3 months"],
+                ["fy", "Year to date"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -65,7 +65,9 @@ export function CashFlowView({
                   {fmtUSD(data.incomeTotal)}
                 </div>
                 <div className="mono subtle" style={{ fontSize: 10.5 }}>
-                  0% WA state income tax
+                  {data.rsuTotal > 0
+                    ? `Plus ${fmtUSD(data.rsuTotal)} from RSU sales`
+                    : "Excl. RSU sales"}
                 </div>
               </div>
               <div className="mini-kpi">
@@ -74,21 +76,25 @@ export function CashFlowView({
                   -{fmtUSD(data.expenseTotal)}
                 </div>
                 <div className="mono subtle" style={{ fontSize: 10.5 }}>
-                  Excl. transfers &amp; principal
+                  Excl. transfers &amp; debt principal
                 </div>
               </div>
               <div className="mini-kpi">
                 <div className="eyebrow">Net Savings</div>
-                <div className="mini-kpi-val pos">+{fmtUSD(data.netSaved)}</div>
+                <div
+                  className={`mini-kpi-val ${data.netSaved < 0 ? "neg" : "pos"}`}
+                >
+                  {fmtUSD(data.netSaved, true)}
+                </div>
                 <div className="mono muted" style={{ fontSize: 10.5 }}>
-                  Cash + Brokerage + Debt paydown
+                  Income minus expenses, before RSU sales
                 </div>
               </div>
               <div className="mini-kpi">
                 <div className="eyebrow">Savings Rate</div>
                 <div className="mini-kpi-val">{data.rate}</div>
-                <div className="mono pos" style={{ fontSize: 10.5 }}>
-                  Top decile real retention
+                <div className="mono subtle" style={{ fontSize: 10.5 }}>
+                  {data.rateWithRsu} with RSU sales
                 </div>
               </div>
             </div>

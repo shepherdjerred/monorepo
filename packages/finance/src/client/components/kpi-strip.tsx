@@ -15,6 +15,7 @@ export function KpiStrip({
   const navigate = useNavigate();
 
   const rem = overview.totalBudgetTarget - overview.totalBudgetSpent;
+  const hasBudget = overview.totalBudgetTarget > 0;
   const pct = Math.round(
     (overview.totalBudgetSpent / Math.max(1, overview.totalBudgetTarget)) * 100,
   );
@@ -33,7 +34,7 @@ export function KpiStrip({
             <span className="kpi-nw-val">{fmtUSD(overview.netWorth)}</span>
             <span className="kpi-nw-delta">
               {fmtUSD(overview.netWorthDelta30d, true)} ·{" "}
-              {overview.netWorthDeltaPct} 30d
+              {overview.netWorthDeltaPct} this month
             </span>
           </div>
         </div>
@@ -41,13 +42,15 @@ export function KpiStrip({
         <button
           type="button"
           className="kpi-btn"
-          title="Open Cash Flow Sankey"
+          title="Cash flow this month"
           onClick={() => {
             void navigate({ to: "/cashflow", search: { period: "dec" } });
           }}
         >
-          <span className="kpi-label">Dec Cash Flow</span>
-          <span className="kpi-val pos">
+          <span className="kpi-label">Cash flow</span>
+          <span
+            className={`kpi-val ${overview.decCashFlowNet < 0 ? "neg" : "pos"}`}
+          >
             {fmtUSD(overview.decCashFlowNet, true)} net
           </span>
           <span className="kpi-sub">
@@ -58,20 +61,22 @@ export function KpiStrip({
         <button
           type="button"
           className="kpi-btn"
-          title="Open Flex & Category Budgets"
+          title="Spending this month"
           onClick={() => {
             void navigate({ to: "/budgets", search: { mode: "flex" } });
           }}
         >
-          <span className="kpi-label">Dec Budget Pace</span>
+          <span className="kpi-label">Spending</span>
           <span className="kpi-val">
-            {fmtUSD(overview.totalBudgetSpent)} /{" "}
-            {fmtUSD(overview.totalBudgetTarget)}
+            {fmtUSD(overview.totalBudgetSpent)}
+            {hasBudget ? ` / ${fmtUSD(overview.totalBudgetTarget)}` : ""}
           </span>
           <span className="kpi-sub">
-            {rem >= 0
-              ? `${fmtUSD(rem)} left · ${String(pct)}% (Day ${String(overview.dayOfMonth)})`
-              : `${fmtUSD(Math.abs(rem))} over · ${String(pct)}%`}
+            {hasBudget
+              ? rem >= 0
+                ? `${fmtUSD(rem)} left · ${String(pct)}% (Day ${String(overview.dayOfMonth)})`
+                : `${fmtUSD(Math.abs(rem))} over · ${String(pct)}%`
+              : "No budget set"}
           </span>
         </button>
 

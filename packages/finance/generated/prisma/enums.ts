@@ -43,6 +43,27 @@ export const AccountType = {
 export type AccountType = (typeof AccountType)[keyof typeof AccountType]
 
 
+export const AccountStatus = {
+  active: 'active',
+  closed: 'closed',
+  excluded: 'excluded'
+} as const
+
+export type AccountStatus = (typeof AccountStatus)[keyof typeof AccountStatus]
+
+
+export const FlowType = {
+  income: 'income',
+  equity_sale: 'equity_sale',
+  spending: 'spending',
+  debt_payment: 'debt_payment',
+  investment: 'investment',
+  transfer: 'transfer'
+} as const
+
+export type FlowType = (typeof FlowType)[keyof typeof FlowType]
+
+
 export const SyncConnectionStatus = {
   active: 'active',
   degraded: 'degraded',

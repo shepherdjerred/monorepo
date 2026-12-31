@@ -3,6 +3,7 @@ import type {
   NormalizedAccount,
   NormalizedTransaction,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
+import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import { absCents } from "@shepherdjerred/finance/engine/money.ts";
 import type { EnrichmentProposal } from "@shepherdjerred/finance/enrichment/types.ts";
 import type { ConnectorIngestSummary } from "./demo-store-sync-ops.ts";
@@ -11,7 +12,7 @@ import {
   mapNormalizedAccountType,
   reconcileSplitCents,
 } from "./enrichment-apply-helpers.ts";
-import { asJsonRecord, inferCategoryType } from "./prisma-store-mappers.ts";
+import { asJsonRecord } from "./prisma-store-mappers.ts";
 import {
   TX_INCLUDE,
   type FinancePrismaClient,
@@ -77,13 +78,18 @@ async function upsertPrismaAccount(
   return saved.id;
 }
 
+const GROUP_NAMES = {
+  income: "Income",
+  expense: "Expenses",
+  transfer: "Transfers",
+} as const;
+
 async function resolveCategoryId(
   tx: FinancePrismaTx,
   categoryName: string,
-  amountCents: bigint,
 ): Promise<string> {
-  const catType = inferCategoryType(categoryName, amountCents, false);
-  const groupName = catType === "income" ? "Income" : "Expenses";
+  const catType = categoryTypeForName(categoryName);
+  const groupName = GROUP_NAMES[catType];
   const group = await tx.categoryGroup.upsert({
     where: { name: groupName },
     update: {},
@@ -137,7 +143,7 @@ async function insertSyncedTransaction(params: {
   const categoryId =
     item.category === undefined
       ? null
-      : await resolveCategoryId(tx, item.category, amountCents);
+      : await resolveCategoryId(tx, item.category);
 
   await tx.transaction.create({
     data: {
@@ -255,11 +261,7 @@ async function replaceEnrichmentSplitsTx(params: {
     if (split === undefined || cents === undefined) continue;
     const splitCatName =
       split.category ?? proposal.proposedCategory ?? "Uncategorized";
-    const splitCatId = await resolveCategoryId(
-      tx,
-      splitCatName,
-      cents * signMultiplier,
-    );
+    const splitCatId = await resolveCategoryId(tx, splitCatName);
     await tx.transaction.create({
       data: {
         accountId: existing.accountId,
@@ -289,11 +291,7 @@ async function applySingleEnrichmentTx(
   const categoryId =
     proposal.proposedCategory === undefined
       ? existing.categoryId
-      : await resolveCategoryId(
-          tx,
-          proposal.proposedCategory,
-          existing.amountCents,
-        );
+      : await resolveCategoryId(tx, proposal.proposedCategory);
 
   const reconciled = reconcileSplitCents(
     absCents(existing.amountCents),

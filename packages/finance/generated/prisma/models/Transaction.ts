@@ -49,6 +49,7 @@ export type TransactionMinAggregateOutputType = {
   owner: string | null
   pending: boolean | null
   isTransfer: boolean | null
+  flowOverride: $Enums.FlowType | null
   isHidden: boolean | null
   isSplitParent: boolean | null
   needsReview: boolean | null
@@ -74,6 +75,7 @@ export type TransactionMaxAggregateOutputType = {
   owner: string | null
   pending: boolean | null
   isTransfer: boolean | null
+  flowOverride: $Enums.FlowType | null
   isHidden: boolean | null
   isSplitParent: boolean | null
   needsReview: boolean | null
@@ -99,6 +101,7 @@ export type TransactionCountAggregateOutputType = {
   owner: number
   pending: number
   isTransfer: number
+  flowOverride: number
   isHidden: number
   isSplitParent: number
   needsReview: number
@@ -135,6 +138,7 @@ export type TransactionMinAggregateInputType = {
   owner?: true
   pending?: true
   isTransfer?: true
+  flowOverride?: true
   isHidden?: true
   isSplitParent?: true
   needsReview?: true
@@ -160,6 +164,7 @@ export type TransactionMaxAggregateInputType = {
   owner?: true
   pending?: true
   isTransfer?: true
+  flowOverride?: true
   isHidden?: true
   isSplitParent?: true
   needsReview?: true
@@ -185,6 +190,7 @@ export type TransactionCountAggregateInputType = {
   owner?: true
   pending?: true
   isTransfer?: true
+  flowOverride?: true
   isHidden?: true
   isSplitParent?: true
   needsReview?: true
@@ -298,6 +304,7 @@ export type TransactionGroupByOutputType = {
   owner: string | null
   pending: boolean
   isTransfer: boolean
+  flowOverride: $Enums.FlowType | null
   isHidden: boolean
   isSplitParent: boolean
   needsReview: boolean
@@ -347,6 +354,7 @@ export type TransactionWhereInput = {
   owner?: Prisma.StringNullableFilter<"Transaction"> | string | null
   pending?: Prisma.BoolFilter<"Transaction"> | boolean
   isTransfer?: Prisma.BoolFilter<"Transaction"> | boolean
+  flowOverride?: Prisma.EnumFlowTypeNullableFilter<"Transaction"> | $Enums.FlowType | null
   isHidden?: Prisma.BoolFilter<"Transaction"> | boolean
   isSplitParent?: Prisma.BoolFilter<"Transaction"> | boolean
   needsReview?: Prisma.BoolFilter<"Transaction"> | boolean
@@ -383,6 +391,7 @@ export type TransactionOrderByWithRelationInput = {
   owner?: Prisma.SortOrderInput | Prisma.SortOrder
   pending?: Prisma.SortOrder
   isTransfer?: Prisma.SortOrder
+  flowOverride?: Prisma.SortOrderInput | Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isSplitParent?: Prisma.SortOrder
   needsReview?: Prisma.SortOrder
@@ -423,6 +432,7 @@ export type TransactionWhereUniqueInput = Prisma.AtLeast<{
   owner?: Prisma.StringNullableFilter<"Transaction"> | string | null
   pending?: Prisma.BoolFilter<"Transaction"> | boolean
   isTransfer?: Prisma.BoolFilter<"Transaction"> | boolean
+  flowOverride?: Prisma.EnumFlowTypeNullableFilter<"Transaction"> | $Enums.FlowType | null
   isHidden?: Prisma.BoolFilter<"Transaction"> | boolean
   isSplitParent?: Prisma.BoolFilter<"Transaction"> | boolean
   needsReview?: Prisma.BoolFilter<"Transaction"> | boolean
@@ -458,6 +468,7 @@ export type TransactionOrderByWithAggregationInput = {
   owner?: Prisma.SortOrderInput | Prisma.SortOrder
   pending?: Prisma.SortOrder
   isTransfer?: Prisma.SortOrder
+  flowOverride?: Prisma.SortOrderInput | Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isSplitParent?: Prisma.SortOrder
   needsReview?: Prisma.SortOrder
@@ -492,6 +503,7 @@ export type TransactionScalarWhereWithAggregatesInput = {
   owner?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
   pending?: Prisma.BoolWithAggregatesFilter<"Transaction"> | boolean
   isTransfer?: Prisma.BoolWithAggregatesFilter<"Transaction"> | boolean
+  flowOverride?: Prisma.EnumFlowTypeNullableWithAggregatesFilter<"Transaction"> | $Enums.FlowType | null
   isHidden?: Prisma.BoolWithAggregatesFilter<"Transaction"> | boolean
   isSplitParent?: Prisma.BoolWithAggregatesFilter<"Transaction"> | boolean
   needsReview?: Prisma.BoolWithAggregatesFilter<"Transaction"> | boolean
@@ -513,6 +525,7 @@ export type TransactionCreateInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -549,6 +562,7 @@ export type TransactionUncheckedCreateInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -575,6 +589,7 @@ export type TransactionUpdateInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -611,6 +626,7 @@ export type TransactionUncheckedUpdateInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -642,6 +658,7 @@ export type TransactionCreateManyInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -663,6 +680,7 @@ export type TransactionUpdateManyMutationInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -689,6 +707,7 @@ export type TransactionUncheckedUpdateManyInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -730,6 +749,7 @@ export type TransactionCountOrderByAggregateInput = {
   owner?: Prisma.SortOrder
   pending?: Prisma.SortOrder
   isTransfer?: Prisma.SortOrder
+  flowOverride?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isSplitParent?: Prisma.SortOrder
   needsReview?: Prisma.SortOrder
@@ -760,6 +780,7 @@ export type TransactionMaxOrderByAggregateInput = {
   owner?: Prisma.SortOrder
   pending?: Prisma.SortOrder
   isTransfer?: Prisma.SortOrder
+  flowOverride?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isSplitParent?: Prisma.SortOrder
   needsReview?: Prisma.SortOrder
@@ -785,6 +806,7 @@ export type TransactionMinOrderByAggregateInput = {
   owner?: Prisma.SortOrder
   pending?: Prisma.SortOrder
   isTransfer?: Prisma.SortOrder
+  flowOverride?: Prisma.SortOrder
   isHidden?: Prisma.SortOrder
   isSplitParent?: Prisma.SortOrder
   needsReview?: Prisma.SortOrder
@@ -950,6 +972,10 @@ export type TransactionUncheckedCreateNestedManyWithoutParentTransactionInput = 
   connect?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
 }
 
+export type NullableEnumFlowTypeFieldUpdateOperationsInput = {
+  set?: $Enums.FlowType | null
+}
+
 export type TransactionUpdateOneWithoutSplitChildrenNestedInput = {
   create?: Prisma.XOR<Prisma.TransactionCreateWithoutSplitChildrenInput, Prisma.TransactionUncheckedCreateWithoutSplitChildrenInput>
   connectOrCreate?: Prisma.TransactionCreateOrConnectWithoutSplitChildrenInput
@@ -1100,6 +1126,7 @@ export type TransactionCreateWithoutAccountInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1134,6 +1161,7 @@ export type TransactionUncheckedCreateWithoutAccountInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1194,6 +1222,7 @@ export type TransactionScalarWhereInput = {
   owner?: Prisma.StringNullableFilter<"Transaction"> | string | null
   pending?: Prisma.BoolFilter<"Transaction"> | boolean
   isTransfer?: Prisma.BoolFilter<"Transaction"> | boolean
+  flowOverride?: Prisma.EnumFlowTypeNullableFilter<"Transaction"> | $Enums.FlowType | null
   isHidden?: Prisma.BoolFilter<"Transaction"> | boolean
   isSplitParent?: Prisma.BoolFilter<"Transaction"> | boolean
   needsReview?: Prisma.BoolFilter<"Transaction"> | boolean
@@ -1215,6 +1244,7 @@ export type TransactionCreateWithoutCategoryInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1249,6 +1279,7 @@ export type TransactionUncheckedCreateWithoutCategoryInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1301,6 +1332,7 @@ export type TransactionCreateWithoutMerchantInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1335,6 +1367,7 @@ export type TransactionUncheckedCreateWithoutMerchantInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1387,6 +1420,7 @@ export type TransactionCreateWithoutSplitChildrenInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1422,6 +1456,7 @@ export type TransactionUncheckedCreateWithoutSplitChildrenInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1452,6 +1487,7 @@ export type TransactionCreateWithoutParentTransactionInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1486,6 +1522,7 @@ export type TransactionUncheckedCreateWithoutParentTransactionInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1533,6 +1570,7 @@ export type TransactionUpdateWithoutSplitChildrenInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1568,6 +1606,7 @@ export type TransactionUncheckedUpdateWithoutSplitChildrenInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1609,6 +1648,7 @@ export type TransactionCreateWithoutTagsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1644,6 +1684,7 @@ export type TransactionUncheckedCreateWithoutTagsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1685,6 +1726,7 @@ export type TransactionUpdateWithoutTagsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1720,6 +1762,7 @@ export type TransactionUncheckedUpdateWithoutTagsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1745,6 +1788,7 @@ export type TransactionCreateWithoutEnrichmentsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1780,6 +1824,7 @@ export type TransactionUncheckedCreateWithoutEnrichmentsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1821,6 +1866,7 @@ export type TransactionUpdateWithoutEnrichmentsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1856,6 +1902,7 @@ export type TransactionUncheckedUpdateWithoutEnrichmentsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1881,6 +1928,7 @@ export type TransactionCreateWithoutRecurringSeriesInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1915,6 +1963,7 @@ export type TransactionUncheckedCreateWithoutRecurringSeriesInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -1967,6 +2016,7 @@ export type TransactionCreateWithoutDocumentsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2002,6 +2052,7 @@ export type TransactionUncheckedCreateWithoutDocumentsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2043,6 +2094,7 @@ export type TransactionUpdateWithoutDocumentsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2078,6 +2130,7 @@ export type TransactionUncheckedUpdateWithoutDocumentsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2103,6 +2156,7 @@ export type TransactionCreateWithoutEmailRefsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2138,6 +2192,7 @@ export type TransactionUncheckedCreateWithoutEmailRefsInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2179,6 +2234,7 @@ export type TransactionUpdateWithoutEmailRefsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2214,6 +2270,7 @@ export type TransactionUncheckedUpdateWithoutEmailRefsInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2243,6 +2300,7 @@ export type TransactionCreateManyAccountInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2264,6 +2322,7 @@ export type TransactionUpdateWithoutAccountInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2298,6 +2357,7 @@ export type TransactionUncheckedUpdateWithoutAccountInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2328,6 +2388,7 @@ export type TransactionUncheckedUpdateManyWithoutAccountInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2353,6 +2414,7 @@ export type TransactionCreateManyCategoryInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2374,6 +2436,7 @@ export type TransactionUpdateWithoutCategoryInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2408,6 +2471,7 @@ export type TransactionUncheckedUpdateWithoutCategoryInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2438,6 +2502,7 @@ export type TransactionUncheckedUpdateManyWithoutCategoryInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2463,6 +2528,7 @@ export type TransactionCreateManyMerchantInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2484,6 +2550,7 @@ export type TransactionUpdateWithoutMerchantInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2518,6 +2585,7 @@ export type TransactionUncheckedUpdateWithoutMerchantInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2548,6 +2616,7 @@ export type TransactionUncheckedUpdateManyWithoutMerchantInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2573,6 +2642,7 @@ export type TransactionCreateManyParentTransactionInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2594,6 +2664,7 @@ export type TransactionUpdateWithoutParentTransactionInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2628,6 +2699,7 @@ export type TransactionUncheckedUpdateWithoutParentTransactionInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2658,6 +2730,7 @@ export type TransactionUncheckedUpdateManyWithoutParentTransactionInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2683,6 +2756,7 @@ export type TransactionCreateManyRecurringSeriesInput = {
   owner?: string | null
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: $Enums.FlowType | null
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2704,6 +2778,7 @@ export type TransactionUpdateWithoutRecurringSeriesInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2738,6 +2813,7 @@ export type TransactionUncheckedUpdateWithoutRecurringSeriesInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2768,6 +2844,7 @@ export type TransactionUncheckedUpdateManyWithoutRecurringSeriesInput = {
   owner?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pending?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isTransfer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  flowOverride?: Prisma.NullableEnumFlowTypeFieldUpdateOperationsInput | $Enums.FlowType | null
   isHidden?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isSplitParent?: Prisma.BoolFieldUpdateOperationsInput | boolean
   needsReview?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2861,6 +2938,7 @@ export type TransactionSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   owner?: boolean
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: boolean
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2898,6 +2976,7 @@ export type TransactionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   owner?: boolean
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: boolean
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2929,6 +3008,7 @@ export type TransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   owner?: boolean
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: boolean
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2960,6 +3040,7 @@ export type TransactionSelectScalar = {
   owner?: boolean
   pending?: boolean
   isTransfer?: boolean
+  flowOverride?: boolean
   isHidden?: boolean
   isSplitParent?: boolean
   needsReview?: boolean
@@ -2971,7 +3052,7 @@ export type TransactionSelectScalar = {
   updatedAt?: boolean
 }
 
-export type TransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "categoryId" | "merchantId" | "parentTransactionId" | "recurringSeriesId" | "date" | "amountCents" | "merchantName" | "originalStatement" | "notes" | "owner" | "pending" | "isTransfer" | "isHidden" | "isSplitParent" | "needsReview" | "reviewedAt" | "reviewedBy" | "dedupHash" | "externalRefs" | "createdAt" | "updatedAt", ExtArgs["result"]["transaction"]>
+export type TransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "categoryId" | "merchantId" | "parentTransactionId" | "recurringSeriesId" | "date" | "amountCents" | "merchantName" | "originalStatement" | "notes" | "owner" | "pending" | "isTransfer" | "flowOverride" | "isHidden" | "isSplitParent" | "needsReview" | "reviewedAt" | "reviewedBy" | "dedupHash" | "externalRefs" | "createdAt" | "updatedAt", ExtArgs["result"]["transaction"]>
 export type TransactionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.AccountDefaultArgs<ExtArgs>
   category?: boolean | Prisma.Transaction$categoryArgs<ExtArgs>
@@ -3029,6 +3110,10 @@ export type $TransactionPayload<ExtArgs extends runtime.Types.Extensions.Interna
     owner: string | null
     pending: boolean
     isTransfer: boolean
+    /**
+     * Set by a person or a document import; wins over the category.
+     */
+    flowOverride: $Enums.FlowType | null
     isHidden: boolean
     isSplitParent: boolean
     needsReview: boolean
@@ -3485,6 +3570,7 @@ export interface TransactionFieldRefs {
   readonly owner: Prisma.FieldRef<"Transaction", 'String'>
   readonly pending: Prisma.FieldRef<"Transaction", 'Boolean'>
   readonly isTransfer: Prisma.FieldRef<"Transaction", 'Boolean'>
+  readonly flowOverride: Prisma.FieldRef<"Transaction", 'FlowType'>
   readonly isHidden: Prisma.FieldRef<"Transaction", 'Boolean'>
   readonly isSplitParent: Prisma.FieldRef<"Transaction", 'Boolean'>
   readonly needsReview: Prisma.FieldRef<"Transaction", 'Boolean'>
