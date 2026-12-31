@@ -34,7 +34,7 @@ export function KpiStrip({
             <span className="kpi-nw-val">{fmtUSD(overview.netWorth)}</span>
             <span className="kpi-nw-delta">
               {fmtUSD(overview.netWorthDelta30d, true)} ·{" "}
-              {overview.netWorthDeltaPct} since last month
+              {overview.netWorthDeltaPct} this month
             </span>
           </div>
         </div>
@@ -42,12 +42,12 @@ export function KpiStrip({
         <button
           type="button"
           className="kpi-btn"
-          title="Open Cash Flow Sankey"
+          title="Cash flow this month"
           onClick={() => {
             void navigate({ to: "/cashflow", search: { period: "dec" } });
           }}
         >
-          <span className="kpi-label">Cash flow this month</span>
+          <span className="kpi-label">Cash flow</span>
           <span
             className={`kpi-val ${overview.decCashFlowNet < 0 ? "neg" : "pos"}`}
           >
@@ -61,12 +61,12 @@ export function KpiStrip({
         <button
           type="button"
           className="kpi-btn"
-          title="Open Flex & Category Budgets"
+          title="Spending this month"
           onClick={() => {
             void navigate({ to: "/budgets", search: { mode: "flex" } });
           }}
         >
-          <span className="kpi-label">Spending this month</span>
+          <span className="kpi-label">Spending</span>
           <span className="kpi-val">
             {fmtUSD(overview.totalBudgetSpent)}
             {hasBudget ? ` / ${fmtUSD(overview.totalBudgetTarget)}` : ""}
