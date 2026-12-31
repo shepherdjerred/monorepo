@@ -21,6 +21,7 @@ import {
   extractEmailBody,
   parseMonthNameDate,
   tryParseDollarsToCents,
+  isFromDomain,
 } from "./utils.ts";
 
 export type VenmoDirection = "sent" | "received";
@@ -35,7 +36,6 @@ export type VenmoPaymentEmail = {
   readonly emailId: string;
 };
 
-const VENMO_FROM_PATTERN = /venmo\.com/i;
 const VENMO_MERCHANT_PATTERN = /\bvenmo\b/i;
 
 // Linear-time patterns for standard Venmo P2P subjects:
@@ -61,7 +61,7 @@ const MAX_DAYS_DIFF = 2;
 const AMOUNT_TOLERANCE_CENTS = 2n;
 
 export function isVenmoEmail(email: EnrichmentEmailInput): boolean {
-  return VENMO_FROM_PATTERN.test(email.fromAddress);
+  return isFromDomain(email.fromAddress, "venmo.com");
 }
 
 export function isVenmoTransaction(tx: EnrichmentTransactionInput): boolean {

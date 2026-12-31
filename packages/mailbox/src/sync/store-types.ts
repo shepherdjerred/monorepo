@@ -45,6 +45,11 @@ export type MailboxMessageRecord = EmailEnvelopeFields & {
   readonly eventSeq: bigint;
 };
 
+/** A message with its full text, which is null unless it is finance mail. */
+export type MailboxMessageDetail = MailboxMessageRecord & {
+  readonly rawBody: string | null;
+};
+
 export type MailboxEventKind = "message.arrived" | "message.moved";
 
 export type MailboxEventRecord = {
@@ -132,7 +137,7 @@ export type MailboxStore = {
   ) => Promise<MailboxMessageRecord | undefined>;
   readonly getMessage: (
     messageId: string,
-  ) => Promise<MailboxMessageRecord | undefined>;
+  ) => Promise<MailboxMessageDetail | undefined>;
   readonly listMessages: (params: {
     readonly accountId?: string | undefined;
     readonly folderPath?: string | undefined;
@@ -145,6 +150,7 @@ export type MailboxStore = {
     readonly currentUid: number;
     readonly providerMessageId?: string | null | undefined;
     readonly s3RawKey: string;
+    readonly rawBody: string | null;
     readonly parsed: NormalizedEmailMessage;
   }) => Promise<{
     readonly message: MailboxMessageRecord;

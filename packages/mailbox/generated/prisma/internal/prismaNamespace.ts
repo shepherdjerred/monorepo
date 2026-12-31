@@ -951,6 +951,7 @@ export const MailboxMessageScalarFieldEnum = {
   toAddresses: 'toAddresses',
   receivedAt: 'receivedAt',
   excerptText: 'excerptText',
+  rawBody: 'rawBody',
   replyTo: 'replyTo',
   returnPath: 'returnPath',
   deliveredTo: 'deliveredTo',

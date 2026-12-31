@@ -6,7 +6,7 @@ import {
   verifyBearerToken,
   type ConsumerTokenStore,
 } from "./auth/scopes.ts";
-import { isFinanceRelevantEmail } from "./server/finance-relevance.ts";
+import { buildEventsPage } from "./server/events-page.ts";
 import { mailboxRouter, serializeEvent } from "./server/router.ts";
 import {
   InProcessEventHub,
@@ -109,46 +109,9 @@ function registerJsonEventsRoute(app: Hono, ctx: RouteContext): void {
       );
     }
 
-    const rawEvents = await ctx.store.listEventsSince(
-      BigInt(sinceSeq),
-      limit + 1,
-    );
-    const hasMore = rawEvents.length > limit;
-    const pageEvents = hasMore ? rawEvents.slice(0, limit) : rawEvents;
-
-    const events = await Promise.all(
-      pageEvents.map(async (event) => {
-        const message = await ctx.store.getMessage(event.messageId);
-        const subject = message?.subject ?? "";
-        const sender = message?.fromAddress ?? "";
-        const receivedAt = (
-          message?.receivedAt ?? event.createdAt
-        ).toISOString();
-        return {
-          eventSeq: Number(event.eventSeq),
-          messageId: event.messageId,
-          subject,
-          sender,
-          receivedAt,
-          excerptText: message?.excerptText ?? "",
-          financeRelevant: isFinanceRelevantEmail({
-            sender,
-            subject,
-            folderPath: message?.folderPath ?? event.toFolderPath,
-          }),
-        };
-      }),
-    );
-
-    const lastEvent = pageEvents.at(-1);
-    const nextCursor =
-      lastEvent === undefined ? sinceSeq : Number(lastEvent.eventSeq);
-
+    const page = await buildEventsPage(ctx.store, sinceSeq, limit);
     ctx.requestsTotal.inc({ path: "/api/v1/events", status: "200" });
-    return c.json(
-      { previousCursor: sinceSeq, nextCursor, hasMore, events },
-      200,
-    );
+    return c.json(page, 200);
   });
 }
 

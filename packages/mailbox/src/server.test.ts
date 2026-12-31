@@ -245,6 +245,7 @@ describe("scoped tRPC API and SSE /v1/events", () => {
           folderPath: "INBOX",
           currentUid: backlogCount + 1,
           s3RawKey: "mailbox/acct-1/live-551.eml",
+          rawBody: null,
           parsed: {
             stableKey: "rfc:<live-551@example.com>",
             rfcMessageId: "<live-551@example.com>",
@@ -264,6 +265,7 @@ describe("scoped tRPC API and SSE /v1/events", () => {
             listId: null,
             xSpamHeaders: {},
             contentSha256: "live-551-sha256",
+            bodyText: "Live event after backlog",
           },
         });
         await eventHub.publish(event);

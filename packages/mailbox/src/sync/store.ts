@@ -9,6 +9,7 @@ import {
   type MailboxActionLogRecord,
   type MailboxEventRecord,
   type MailboxFolderRecord,
+  type MailboxMessageDetail,
   type MailboxMessageRecord,
   type MailboxStore,
 } from "./store-types.ts";
@@ -16,7 +17,7 @@ import {
 export class InMemoryMailboxStore implements MailboxStore {
   private readonly accounts = new Map<string, MailboxAccountRecord>();
   private readonly folders = new Map<string, MailboxFolderRecord>();
-  private readonly messages = new Map<string, MailboxMessageRecord>();
+  private readonly messages = new Map<string, MailboxMessageDetail>();
   private readonly events: MailboxEventRecord[] = [];
   private readonly actionLogs = new Map<string, MailboxActionLogRecord>();
   private nextEventSeq = 1n;
@@ -99,7 +100,7 @@ export class InMemoryMailboxStore implements MailboxStore {
     return Promise.resolve(undefined);
   }
 
-  getMessage(messageId: string): Promise<MailboxMessageRecord | undefined> {
+  getMessage(messageId: string): Promise<MailboxMessageDetail | undefined> {
     return Promise.resolve(this.messages.get(messageId));
   }
 
@@ -129,6 +130,7 @@ export class InMemoryMailboxStore implements MailboxStore {
     readonly currentUid: number;
     readonly providerMessageId?: string | null | undefined;
     readonly s3RawKey: string;
+    readonly rawBody: string | null;
     readonly parsed: NormalizedEmailMessage;
   }): Promise<{
     readonly message: MailboxMessageRecord;
@@ -137,7 +139,7 @@ export class InMemoryMailboxStore implements MailboxStore {
     const eventSeq = this.nextEventSeq;
     this.nextEventSeq += 1n;
 
-    const message: MailboxMessageRecord = {
+    const message: MailboxMessageDetail = {
       id: crypto.randomUUID(),
       accountId: params.accountId,
       stableKey: params.parsed.stableKey,
@@ -149,6 +151,7 @@ export class InMemoryMailboxStore implements MailboxStore {
       toAddresses: [...params.parsed.toAddresses],
       xSpamHeadersJson: params.parsed.xSpamHeaders,
       ...extractEnvelopeFields(params.parsed),
+      rawBody: params.rawBody,
       eventSeq,
     };
 
@@ -185,7 +188,7 @@ export class InMemoryMailboxStore implements MailboxStore {
     const eventSeq = this.nextEventSeq;
     this.nextEventSeq += 1n;
 
-    const updated: MailboxMessageRecord = {
+    const updated: MailboxMessageDetail = {
       ...existing,
       folderId: params.targetFolderId,
       folderPath: params.targetFolderPath,

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   computeStableMessageKey,
+  MAX_BODY_TEXT_BYTES,
   MAX_EXCERPT_BYTES,
   parseRawEmail,
   truncateUtf8Excerpt,
@@ -114,6 +115,46 @@ describe("parseRawEmail", () => {
     expect(byteLength).toBeGreaterThan(2048);
     expect(byteLength).toBeLessThanOrEqual(MAX_EXCERPT_BYTES);
     expect(parsed.excerptText).not.toContain("\u{FFFD}");
+  });
+
+  test("keeps an HTML receipt's table rows on one line each", () => {
+    const html = [
+      "<html><head><style>td { color: red }</style></head><body>",
+      "<!-- <p>hidden</p> --><table><tr><td><table>",
+      "<tr><td><p>Example Widget</p></td><td><p>&#36;12.99</p></td></tr>",
+      "<tr><td>Order&nbsp;Total:</td><td><b>$14.29</b></td></tr>",
+      "</table></td></tr></table><p>Thanks &amp;lt; you</p></body></html>",
+    ].join("");
+    const raw = [
+      "From: shop@example.com",
+      "Subject: =?utf-8?Q?Ordered:_=E2=80=9CWidget=E2=80=9D?=",
+      'Content-Type: multipart/alternative; boundary="b"',
+      "",
+      "--b",
+      "Content-Type: text/plain",
+      "",
+      "View this message in a browser.",
+      "--b",
+      "Content-Type: text/html; charset=utf-8",
+      "Content-Transfer-Encoding: base64",
+      "",
+      Buffer.from(html).toString("base64"),
+      "--b--",
+    ].join("\r\n");
+
+    const parsed = parseRawEmail(new TextEncoder().encode(raw));
+    expect(parsed.subject).toBe("Ordered: “Widget”");
+    expect(parsed.excerptText).toBe("View this message in a browser.");
+    expect(parsed.bodyText).toBe(
+      "Example Widget $12.99\nOrder Total: $14.29\nThanks &lt; you",
+    );
+  });
+
+  test("caps the full body and drops characters PostgreSQL rejects", () => {
+    const raw = `Subject: Big\r\n\r\nTotal:\u{0}\u{A0}$1.00 ${"x".repeat(400_000)}`;
+    const { bodyText } = parseRawEmail(new TextEncoder().encode(raw));
+    expect(bodyText.startsWith("Total: $1.00")).toBe(true);
+    expect(bodyText).toHaveLength(MAX_BODY_TEXT_BYTES);
   });
 
   test("truncateUtf8Excerpt respects custom byte limits cleanly", () => {

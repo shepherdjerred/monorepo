@@ -85,6 +85,7 @@ function createMessageDelegate(
         toAddresses: toJsonValue(data.toAddresses),
         receivedAt: data.receivedAt,
         excerptText: data.excerptText,
+        rawBody: data.rawBody,
         replyTo: data.replyTo,
         returnPath: data.returnPath,
         deliveredTo: data.deliveredTo,
@@ -317,6 +318,7 @@ function sampleParsedEmail(stableKey: string): NormalizedEmailMessage {
       "x-spam-flag": ["NO"],
     },
     contentSha256: "abc123def456",
+    bodyText: "Your order has shipped. Total: $12.00",
   };
 }
 
@@ -377,6 +379,7 @@ describe("PrismaMailboxStore", () => {
       folderPath: inbox.folderPath,
       currentUid: 55,
       s3RawKey: "mailbox/acct-1/abc123def456.eml",
+      rawBody: parsed.bodyText,
       parsed,
     });
     expect(arrived.outcome).toBe("arrived");
@@ -398,6 +401,7 @@ describe("PrismaMailboxStore", () => {
       folderPath: inbox.folderPath,
       currentUid: 55,
       s3RawKey: "mailbox/acct-1/abc123def456.eml",
+      rawBody: parsed.bodyText,
       parsed,
     });
     expect(unchanged.outcome).toBe("unchanged");
@@ -409,6 +413,7 @@ describe("PrismaMailboxStore", () => {
       folderPath: receipts.folderPath,
       currentUid: 12,
       s3RawKey: "mailbox/acct-1/abc123def456.eml",
+      rawBody: parsed.bodyText,
       parsed,
     });
     expect(moved.outcome).toBe("moved");
@@ -420,6 +425,8 @@ describe("PrismaMailboxStore", () => {
     expect(moved.message.folderPath).toBe("Receipts");
     expect(moved.message.currentUid).toBe(12);
     expect(moved.message.eventSeq).toBe(2n);
+    const detail = await store.getMessage(moved.message.id);
+    expect(detail?.rawBody).toBe(parsed.bodyText);
 
     const events = await store.listEventsSince(0n);
     expect(events.map((e) => [e.eventSeq, e.kind])).toEqual([

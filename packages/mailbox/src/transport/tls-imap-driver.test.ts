@@ -105,6 +105,26 @@ describe("TlsImapSession parsers", () => {
       { path: "Finance/Receipts", delimiter: "/" },
     ]);
 
+    expect(
+      parseListResponse([
+        {
+          text: String.raw`* LIST (\HasChildren \Noselect) "/" "[Gmail]"`,
+          literals: [],
+        },
+        {
+          text: String.raw`* LIST (\All \HasNoChildren) "/" "[Gmail]/All Mail"`,
+          literals: [],
+        },
+      ]),
+    ).toEqual([
+      { path: "[Gmail]", delimiter: "/", selectable: false },
+      {
+        path: "[Gmail]/All Mail",
+        delimiter: "/",
+        specialUse: String.raw`\all`,
+      },
+    ]);
+
     const selected = parseSelectResponse(
       [
         { text: "* 12 EXISTS", literals: [] },

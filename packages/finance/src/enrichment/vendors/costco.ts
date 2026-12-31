@@ -25,6 +25,7 @@ import {
   parseMonthNameDate,
   parseUsDate,
   tryParseDollarsToCents,
+  isFromDomain,
 } from "./utils.ts";
 
 export type CostcoReceiptItem = {
@@ -46,7 +47,6 @@ export type CostcoReceipt = {
   readonly emailId?: string;
 };
 
-const COSTCO_FROM_PATTERN = /costco\.com/i;
 const COSTCO_SUBJECT_PATTERN =
   /costco|warehouse\s+receipt|your\s+costco\.com\s+order/i;
 const COSTCO_MERCHANT_PATTERN = /\bcostco\b/i;
@@ -95,7 +95,7 @@ type MutableCostcoItem = {
 
 export function isCostcoEmail(email: EnrichmentEmailInput): boolean {
   return (
-    COSTCO_FROM_PATTERN.test(email.fromAddress) ||
+    isFromDomain(email.fromAddress, "costco.com") ||
     COSTCO_SUBJECT_PATTERN.test(email.subject)
   );
 }

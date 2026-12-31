@@ -34,6 +34,7 @@ export async function createMessageWithArrivedEvent(
       toAddresses: [...params.parsed.toAddresses],
       xSpamHeadersJson: serializeSpamHeaders(params.parsed.xSpamHeaders),
       ...extractEnvelopeFields(params.parsed),
+      rawBody: params.rawBody,
       eventSeq: 0n,
     },
     include: FOLDER_INCLUDE,

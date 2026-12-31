@@ -43,6 +43,7 @@ import {
   daysBetween,
   extractEmailBody,
   tryParseDollarsToCents,
+  isFromDomain,
 } from "./utils.ts";
 
 export type LoanServicer = "audi-financial" | "edfinancial";
@@ -58,20 +59,23 @@ export type LoanPaymentStatement = {
   readonly emailId?: string;
 };
 
-const AUDI_EMAIL_PATTERN = /audi\s*financial|vwcredit/i;
-const EDFINANCIAL_EMAIL_PATTERN = /edfinancial/i;
+const AUDI_DOMAINS = ["audifinancialservices.com", "vwcredit.com"];
+const EDFINANCIAL_DOMAINS = ["edfinancial.com", "edfinancial.studentaid.gov"];
 const AUDI_MERCHANT_PATTERN = /\baudi\s*financial\b/i;
 const EDFINANCIAL_MERCHANT_PATTERN = /\bedfinancial\b/i;
 
 const MAX_DAYS_DIFF = 5;
 const AMOUNT_TOLERANCE_CENTS = 2n;
 
+function isFromAny(
+  email: EnrichmentEmailInput,
+  domains: readonly string[],
+): boolean {
+  return domains.some((domain) => isFromDomain(email.fromAddress, domain));
+}
+
 export function isLoanStatementEmail(email: EnrichmentEmailInput): boolean {
-  const haystack = `${email.fromAddress} ${email.subject}`;
-  return (
-    AUDI_EMAIL_PATTERN.test(haystack) ||
-    EDFINANCIAL_EMAIL_PATTERN.test(haystack)
-  );
+  return isFromAny(email, [...AUDI_DOMAINS, ...EDFINANCIAL_DOMAINS]);
 }
 
 export function parseAudiFinancialStatementText(
@@ -204,12 +208,11 @@ export function parseEdfinancialCsv(text: string): LoanPaymentStatement[] {
 export function parseLoanStatementEmail(
   email: EnrichmentEmailInput,
 ): LoanPaymentStatement | null {
-  const haystack = `${email.fromAddress} ${email.subject}`;
   const body = extractEmailBody(email);
-  if (AUDI_EMAIL_PATTERN.test(haystack)) {
+  if (isFromAny(email, AUDI_DOMAINS)) {
     return parseAudiFinancialStatementText(body, { emailId: email.id });
   }
-  if (EDFINANCIAL_EMAIL_PATTERN.test(haystack)) {
+  if (isFromAny(email, EDFINANCIAL_DOMAINS)) {
     return parseEdfinancialStatementText(body, { emailId: email.id });
   }
   return null;

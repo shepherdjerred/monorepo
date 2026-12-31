@@ -92,6 +92,22 @@ export function parseCapabilities(frames: readonly ImapFrame[]): Set<string> {
   return caps;
 }
 
+const SPECIAL_USE_FLAG = /^\\(?:all|archive|drafts|flagged|junk|sent|trash)$/iu;
+
+function parseListFlags(raw: string): Partial<FolderInfo> {
+  const flags = raw.split(/\s+/u);
+  const specialUse = flags.find((flag) => SPECIAL_USE_FLAG.test(flag));
+  const unselectable = flags.some((flag) =>
+    /^\\(?:noselect|nonexistent)$/iu.test(flag),
+  );
+  return {
+    ...(specialUse === undefined
+      ? {}
+      : { specialUse: specialUse.toLowerCase() }),
+    ...(unselectable ? { selectable: false } : {}),
+  };
+}
+
 export function parseListResponse(
   frames: readonly ImapFrame[],
 ): readonly FolderInfo[] {
@@ -113,6 +129,7 @@ export function parseListResponse(
     folders.push({
       path,
       delimiter: match[2] ?? "/",
+      ...parseListFlags(match[1] ?? ""),
     });
   }
   return folders;
@@ -148,6 +165,15 @@ export function parseSelectResponse(
     supportsCondstore: capabilities.has("CONDSTORE"),
     supportsMove: capabilities.has("MOVE"),
   };
+}
+
+/** `UIDNEXT` from EXAMINE: every message now in the folder is below it. */
+export function parseUidNext(frames: readonly ImapFrame[]): number | null {
+  for (const frame of frames) {
+    const match = /\[UIDNEXT\s+(\d+)\]/iu.exec(frame.text);
+    if (match?.[1] !== undefined) return Number.parseInt(match[1], 10);
+  }
+  return null;
 }
 
 export function parseSearchUids(

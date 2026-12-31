@@ -65,6 +65,7 @@ export const MAILBOX_ACCOUNT_PRESETS: readonly MailboxAccountPreset[] = [
     defaultQuarantineFolder: "Suspected Spam",
     watchedFolders: [
       // Gmail strictly watches INBOX (never [Gmail]/All Mail) so archived/sent mail never fires spurious arrivals.
+      // Finance mail in All Mail is read by the separate archive pass (sync/archive-sync.ts), which never moves a stored message.
       { folderPath: "INBOX", watchMode: "idle" },
       { folderPath: "[Gmail]/Spam", watchMode: "rescue_poll" },
       { folderPath: "Suspected Spam", watchMode: "headers_only" },

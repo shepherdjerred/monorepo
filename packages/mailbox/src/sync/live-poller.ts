@@ -11,6 +11,7 @@ import type {
   AccountConnectionConfig,
   MailboxTransport,
 } from "@shepherdjerred/mailbox/transport/types.ts";
+import { ArchiveSync, type ArchiveConnector } from "./archive-sync.ts";
 import {
   MS_GRAPH_POLL_SCOPES,
   resolveLiveTargetsFromEnv,
@@ -76,6 +77,7 @@ export type StartMailboxLivePollerOptions = {
   readonly fetchImpl?: typeof fetch;
   readonly tokenUrl?: string;
   readonly now?: () => number;
+  readonly archiveConnect?: ArchiveConnector;
   readonly initialDelayMs?: number;
   readonly intervalMs?: number;
   readonly checkSyncEnabled?: () => Promise<boolean>;
@@ -98,6 +100,8 @@ type SyncLiveTargetDeps = {
   readonly syncEngine: MailboxSyncEngine;
   readonly imapTransport: MailboxTransport;
   readonly msGraphTransport: MailboxTransport;
+  readonly archiveSync: ArchiveSync;
+  readonly isStopped: () => boolean;
 };
 
 async function resolveAccountWithCredentials(
@@ -172,6 +176,12 @@ async function syncLiveTarget(
       throw error;
     }
   }
+
+  // The archive search speaks IMAP, so Microsoft accounts skip it. It runs after
+  // INBOX, so new mail is recorded there and not in the archive.
+  if (resolvedAccount.transportKey !== "ms_graph" && !deps.isStopped()) {
+    await deps.archiveSync.runIfDue(resolvedAccount);
+  }
 }
 
 export function startMailboxLivePoller(
@@ -198,10 +208,16 @@ export function startMailboxLivePoller(
     new MicrosoftGraphTransport(
       options.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl },
     );
+  const eventHub = options.eventHub ?? new InProcessEventHub();
   const syncEngine = new MailboxSyncEngine({
     store: options.store,
     objectStore: NOOP_OBJECT_STORE,
-    eventHub: options.eventHub ?? new InProcessEventHub(),
+    eventHub,
+  });
+  const archiveSync = new ArchiveSync({
+    store: options.store,
+    eventHub,
+    connect: options.archiveConnect ?? connectTlsImapSession,
   });
   const targetsByEmail = new Map(
     targets.map((target) => [
@@ -274,6 +290,8 @@ export function startMailboxLivePoller(
             syncEngine,
             imapTransport,
             msGraphTransport,
+            archiveSync,
+            isStopped,
           });
         } catch (error) {
           const detail = error instanceof Error ? error.message : String(error);

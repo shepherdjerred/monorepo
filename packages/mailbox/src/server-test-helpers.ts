@@ -1,4 +1,5 @@
 import { InMemoryConsumerTokenStore } from "./auth/scopes.ts";
+import { financeRawBody } from "./finance/relevance.ts";
 import { createHandler } from "./server.ts";
 import { parseRawEmail } from "./sync/parse-email.ts";
 import { InProcessEventHub } from "./sync/store-types.ts";
@@ -49,6 +50,7 @@ export async function createMailboxTestFixture(
       folderPath: "INBOX",
       currentUid: item.uid,
       s3RawKey: `mailbox/acct-1/${parsed.contentSha256}.eml`,
+      rawBody: financeRawBody(parsed, "INBOX"),
       parsed,
     });
     insertedMessages.push(message);

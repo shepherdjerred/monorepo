@@ -25,6 +25,7 @@ import type {
   MailboxActionLogRecord,
   MailboxEventRecord,
   MailboxFolderRecord,
+  MailboxMessageDetail,
   MailboxMessageRecord,
   MailboxStore,
 } from "./store-types.ts";
@@ -126,12 +127,14 @@ export class PrismaMailboxStore implements MailboxStore {
 
   async getMessage(
     messageId: string,
-  ): Promise<MailboxMessageRecord | undefined> {
+  ): Promise<MailboxMessageDetail | undefined> {
     const row = await this.prisma.mailboxMessage.findUnique({
       where: { id: messageId },
       include: FOLDER_INCLUDE,
     });
-    return row === null ? undefined : mapMessage(row);
+    return row === null
+      ? undefined
+      : { ...mapMessage(row), rawBody: row.rawBody ?? null };
   }
 
   async listMessages(params: {
@@ -149,6 +152,7 @@ export class PrismaMailboxStore implements MailboxStore {
           : { folder: { folderPath: params.folderPath } }),
       },
       include: FOLDER_INCLUDE,
+      omit: { rawBody: true },
       orderBy: { eventSeq: "desc" },
       ...(params.limit === undefined ? {} : { take: params.limit }),
     });

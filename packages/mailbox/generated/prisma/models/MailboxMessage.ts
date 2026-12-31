@@ -48,6 +48,7 @@ export type MailboxMessageMinAggregateOutputType = {
   fromAddress: string | null
   receivedAt: Date | null
   excerptText: string | null
+  rawBody: string | null
   replyTo: string | null
   returnPath: string | null
   deliveredTo: string | null
@@ -74,6 +75,7 @@ export type MailboxMessageMaxAggregateOutputType = {
   fromAddress: string | null
   receivedAt: Date | null
   excerptText: string | null
+  rawBody: string | null
   replyTo: string | null
   returnPath: string | null
   deliveredTo: string | null
@@ -101,6 +103,7 @@ export type MailboxMessageCountAggregateOutputType = {
   toAddresses: number
   receivedAt: number
   excerptText: number
+  rawBody: number
   replyTo: number
   returnPath: number
   deliveredTo: number
@@ -140,6 +143,7 @@ export type MailboxMessageMinAggregateInputType = {
   fromAddress?: true
   receivedAt?: true
   excerptText?: true
+  rawBody?: true
   replyTo?: true
   returnPath?: true
   deliveredTo?: true
@@ -166,6 +170,7 @@ export type MailboxMessageMaxAggregateInputType = {
   fromAddress?: true
   receivedAt?: true
   excerptText?: true
+  rawBody?: true
   replyTo?: true
   returnPath?: true
   deliveredTo?: true
@@ -193,6 +198,7 @@ export type MailboxMessageCountAggregateInputType = {
   toAddresses?: true
   receivedAt?: true
   excerptText?: true
+  rawBody?: true
   replyTo?: true
   returnPath?: true
   deliveredTo?: true
@@ -308,6 +314,7 @@ export type MailboxMessageGroupByOutputType = {
   toAddresses: runtime.JsonValue
   receivedAt: Date
   excerptText: string
+  rawBody: string | null
   replyTo: string | null
   returnPath: string | null
   deliveredTo: string | null
@@ -359,6 +366,7 @@ export type MailboxMessageWhereInput = {
   toAddresses?: Prisma.JsonFilter<"MailboxMessage">
   receivedAt?: Prisma.DateTimeFilter<"MailboxMessage"> | Date | string
   excerptText?: Prisma.StringFilter<"MailboxMessage"> | string
+  rawBody?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   replyTo?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   returnPath?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   deliveredTo?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
@@ -391,6 +399,7 @@ export type MailboxMessageOrderByWithRelationInput = {
   toAddresses?: Prisma.SortOrder
   receivedAt?: Prisma.SortOrder
   excerptText?: Prisma.SortOrder
+  rawBody?: Prisma.SortOrderInput | Prisma.SortOrder
   replyTo?: Prisma.SortOrderInput | Prisma.SortOrder
   returnPath?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveredTo?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -427,6 +436,7 @@ export type MailboxMessageWhereUniqueInput = Prisma.AtLeast<{
   toAddresses?: Prisma.JsonFilter<"MailboxMessage">
   receivedAt?: Prisma.DateTimeFilter<"MailboxMessage"> | Date | string
   excerptText?: Prisma.StringFilter<"MailboxMessage"> | string
+  rawBody?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   replyTo?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   returnPath?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   deliveredTo?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
@@ -459,6 +469,7 @@ export type MailboxMessageOrderByWithAggregationInput = {
   toAddresses?: Prisma.SortOrder
   receivedAt?: Prisma.SortOrder
   excerptText?: Prisma.SortOrder
+  rawBody?: Prisma.SortOrderInput | Prisma.SortOrder
   replyTo?: Prisma.SortOrderInput | Prisma.SortOrder
   returnPath?: Prisma.SortOrderInput | Prisma.SortOrder
   deliveredTo?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -495,6 +506,7 @@ export type MailboxMessageScalarWhereWithAggregatesInput = {
   toAddresses?: Prisma.JsonWithAggregatesFilter<"MailboxMessage">
   receivedAt?: Prisma.DateTimeWithAggregatesFilter<"MailboxMessage"> | Date | string
   excerptText?: Prisma.StringWithAggregatesFilter<"MailboxMessage"> | string
+  rawBody?: Prisma.StringNullableWithAggregatesFilter<"MailboxMessage"> | string | null
   replyTo?: Prisma.StringNullableWithAggregatesFilter<"MailboxMessage"> | string | null
   returnPath?: Prisma.StringNullableWithAggregatesFilter<"MailboxMessage"> | string | null
   deliveredTo?: Prisma.StringNullableWithAggregatesFilter<"MailboxMessage"> | string | null
@@ -521,6 +533,7 @@ export type MailboxMessageCreateInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -553,6 +566,7 @@ export type MailboxMessageUncheckedCreateInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -581,6 +595,7 @@ export type MailboxMessageUpdateInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -613,6 +628,7 @@ export type MailboxMessageUncheckedUpdateInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -643,6 +659,7 @@ export type MailboxMessageCreateManyInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -669,6 +686,7 @@ export type MailboxMessageUpdateManyMutationInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -697,6 +715,7 @@ export type MailboxMessageUncheckedUpdateManyInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -740,6 +759,7 @@ export type MailboxMessageCountOrderByAggregateInput = {
   toAddresses?: Prisma.SortOrder
   receivedAt?: Prisma.SortOrder
   excerptText?: Prisma.SortOrder
+  rawBody?: Prisma.SortOrder
   replyTo?: Prisma.SortOrder
   returnPath?: Prisma.SortOrder
   deliveredTo?: Prisma.SortOrder
@@ -772,6 +792,7 @@ export type MailboxMessageMaxOrderByAggregateInput = {
   fromAddress?: Prisma.SortOrder
   receivedAt?: Prisma.SortOrder
   excerptText?: Prisma.SortOrder
+  rawBody?: Prisma.SortOrder
   replyTo?: Prisma.SortOrder
   returnPath?: Prisma.SortOrder
   deliveredTo?: Prisma.SortOrder
@@ -798,6 +819,7 @@ export type MailboxMessageMinOrderByAggregateInput = {
   fromAddress?: Prisma.SortOrder
   receivedAt?: Prisma.SortOrder
   excerptText?: Prisma.SortOrder
+  rawBody?: Prisma.SortOrder
   replyTo?: Prisma.SortOrder
   returnPath?: Prisma.SortOrder
   deliveredTo?: Prisma.SortOrder
@@ -953,6 +975,7 @@ export type MailboxMessageCreateWithoutAccountInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -983,6 +1006,7 @@ export type MailboxMessageUncheckedCreateWithoutAccountInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1042,6 +1066,7 @@ export type MailboxMessageScalarWhereInput = {
   toAddresses?: Prisma.JsonFilter<"MailboxMessage">
   receivedAt?: Prisma.DateTimeFilter<"MailboxMessage"> | Date | string
   excerptText?: Prisma.StringFilter<"MailboxMessage"> | string
+  rawBody?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   replyTo?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   returnPath?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
   deliveredTo?: Prisma.StringNullableFilter<"MailboxMessage"> | string | null
@@ -1068,6 +1093,7 @@ export type MailboxMessageCreateWithoutFolderInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1098,6 +1124,7 @@ export type MailboxMessageUncheckedCreateWithoutFolderInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1152,6 +1179,7 @@ export type MailboxMessageCreateWithoutEventsInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1183,6 +1211,7 @@ export type MailboxMessageUncheckedCreateWithoutEventsInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1226,6 +1255,7 @@ export type MailboxMessageUpdateWithoutEventsInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1257,6 +1287,7 @@ export type MailboxMessageUncheckedUpdateWithoutEventsInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1284,6 +1315,7 @@ export type MailboxMessageCreateWithoutActionLogsInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1315,6 +1347,7 @@ export type MailboxMessageUncheckedCreateWithoutActionLogsInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1358,6 +1391,7 @@ export type MailboxMessageUpdateWithoutActionLogsInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1389,6 +1423,7 @@ export type MailboxMessageUncheckedUpdateWithoutActionLogsInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1417,6 +1452,7 @@ export type MailboxMessageCreateManyAccountInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1443,6 +1479,7 @@ export type MailboxMessageUpdateWithoutAccountInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1473,6 +1510,7 @@ export type MailboxMessageUncheckedUpdateWithoutAccountInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1502,6 +1540,7 @@ export type MailboxMessageUncheckedUpdateManyWithoutAccountInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1529,6 +1568,7 @@ export type MailboxMessageCreateManyFolderInput = {
   toAddresses: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt: Date | string
   excerptText: string
+  rawBody?: string | null
   replyTo?: string | null
   returnPath?: string | null
   deliveredTo?: string | null
@@ -1555,6 +1595,7 @@ export type MailboxMessageUpdateWithoutFolderInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1585,6 +1626,7 @@ export type MailboxMessageUncheckedUpdateWithoutFolderInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1614,6 +1656,7 @@ export type MailboxMessageUncheckedUpdateManyWithoutFolderInput = {
   toAddresses?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   receivedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   excerptText?: Prisma.StringFieldUpdateOperationsInput | string
+  rawBody?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   replyTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   returnPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deliveredTo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1682,6 +1725,7 @@ export type MailboxMessageSelect<ExtArgs extends runtime.Types.Extensions.Intern
   toAddresses?: boolean
   receivedAt?: boolean
   excerptText?: boolean
+  rawBody?: boolean
   replyTo?: boolean
   returnPath?: boolean
   deliveredTo?: boolean
@@ -1715,6 +1759,7 @@ export type MailboxMessageSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   toAddresses?: boolean
   receivedAt?: boolean
   excerptText?: boolean
+  rawBody?: boolean
   replyTo?: boolean
   returnPath?: boolean
   deliveredTo?: boolean
@@ -1745,6 +1790,7 @@ export type MailboxMessageSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   toAddresses?: boolean
   receivedAt?: boolean
   excerptText?: boolean
+  rawBody?: boolean
   replyTo?: boolean
   returnPath?: boolean
   deliveredTo?: boolean
@@ -1775,6 +1821,7 @@ export type MailboxMessageSelectScalar = {
   toAddresses?: boolean
   receivedAt?: boolean
   excerptText?: boolean
+  rawBody?: boolean
   replyTo?: boolean
   returnPath?: boolean
   deliveredTo?: boolean
@@ -1790,7 +1837,7 @@ export type MailboxMessageSelectScalar = {
   updatedAt?: boolean
 }
 
-export type MailboxMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "stableKey" | "folderId" | "currentUid" | "providerMessageId" | "s3RawKey" | "subject" | "fromAddress" | "toAddresses" | "receivedAt" | "excerptText" | "replyTo" | "returnPath" | "deliveredTo" | "inReplyTo" | "referencesHeader" | "authenticationResults" | "listUnsubscribe" | "listId" | "xSpamHeadersJson" | "contentSha256" | "eventSeq" | "createdAt" | "updatedAt", ExtArgs["result"]["mailboxMessage"]>
+export type MailboxMessageOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "stableKey" | "folderId" | "currentUid" | "providerMessageId" | "s3RawKey" | "subject" | "fromAddress" | "toAddresses" | "receivedAt" | "excerptText" | "rawBody" | "replyTo" | "returnPath" | "deliveredTo" | "inReplyTo" | "referencesHeader" | "authenticationResults" | "listUnsubscribe" | "listId" | "xSpamHeadersJson" | "contentSha256" | "eventSeq" | "createdAt" | "updatedAt", ExtArgs["result"]["mailboxMessage"]>
 export type MailboxMessageInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.MailboxAccountDefaultArgs<ExtArgs>
   folder?: boolean | Prisma.MailboxFolderDefaultArgs<ExtArgs>
@@ -1828,6 +1875,10 @@ export type $MailboxMessagePayload<ExtArgs extends runtime.Types.Extensions.Inte
     toAddresses: runtime.JsonValue
     receivedAt: Date
     excerptText: string
+    /**
+     * Full body text, capped at 256 KB. Null unless the message is finance mail.
+     */
+    rawBody: string | null
     replyTo: string | null
     returnPath: string | null
     deliveredTo: string | null
@@ -2280,6 +2331,7 @@ export interface MailboxMessageFieldRefs {
   readonly toAddresses: Prisma.FieldRef<"MailboxMessage", 'Json'>
   readonly receivedAt: Prisma.FieldRef<"MailboxMessage", 'DateTime'>
   readonly excerptText: Prisma.FieldRef<"MailboxMessage", 'String'>
+  readonly rawBody: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly replyTo: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly returnPath: Prisma.FieldRef<"MailboxMessage", 'String'>
   readonly deliveredTo: Prisma.FieldRef<"MailboxMessage", 'String'>

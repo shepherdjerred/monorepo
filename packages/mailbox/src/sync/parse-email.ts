@@ -1,6 +1,16 @@
 import type { NormalizedEmailMessage } from "@shepherdjerred/mailbox/transport/types.ts";
+import {
+  decodeBodyByTransferEncoding,
+  decodeEncodedWords,
+  htmlToText,
+} from "./mime-text.ts";
 
 export const MAX_EXCERPT_BYTES = 4096;
+/** Cap on the full body text kept for finance mail. */
+export const MAX_BODY_TEXT_BYTES = 256 * 1024;
+
+/** Controls PostgreSQL or JSON handle badly, and invisible preheader padding. */
+const INVISIBLE_CHARACTERS = /[\u{34F}\p{Cc}\u{AD}\u{200B}\u{200C}\u{FEFF}]/gu;
 
 export type StableKeyInput = {
   readonly gmailMessageId?: string | null;
@@ -43,7 +53,8 @@ export function truncateUtf8Excerpt(
 ): string {
   const normalized = text
     .replaceAll(/\r\n?/gu, "\n")
-    .replaceAll(/[ \t]+/gu, " ")
+    .replaceAll(/[ \t\u{A0}]+/gu, " ")
+    .replaceAll(INVISIBLE_CHARACTERS, (char) => (char === "\n" ? char : ""))
     .replaceAll(/\n{3,}/gu, "\n\n")
     .trim();
 
@@ -130,53 +141,6 @@ function parseAddressList(raw: string | null): string[] {
     .filter((part) => part.length > 0);
 }
 
-function decodeQuotedPrintable(input: string): string {
-  const unwrapped = input.replaceAll(/=\r?\n/gu, "");
-  const bytes: number[] = [];
-  for (let i = 0; i < unwrapped.length; i += 1) {
-    if (
-      unwrapped[i] === "=" &&
-      i + 2 < unwrapped.length &&
-      /^[0-9a-f]{2}$/iu.test(unwrapped.slice(i + 1, i + 3))
-    ) {
-      bytes.push(Number.parseInt(unwrapped.slice(i + 1, i + 3), 16));
-      i += 2;
-    } else {
-      bytes.push((unwrapped.codePointAt(i) ?? 0) & 0xff);
-    }
-  }
-  return new TextDecoder("utf-8", { fatal: false }).decode(
-    new Uint8Array(bytes),
-  );
-}
-
-function decodeBodyByTransferEncoding(
-  body: string,
-  transferEncoding: string | null,
-): string {
-  const encoding = transferEncoding?.trim().toLowerCase() ?? "";
-  if (encoding === "base64") {
-    const cleaned = body.replaceAll(/\s+/gu, "");
-    return Buffer.from(cleaned, "base64").toString("utf8");
-  }
-  if (encoding === "quoted-printable") {
-    return decodeQuotedPrintable(body);
-  }
-  return body;
-}
-
-function stripHtmlTags(html: string): string {
-  return html
-    .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/giu, " ")
-    .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/giu, " ")
-    .replaceAll(/<[^>]+>/gu, " ")
-    .replaceAll(/&nbsp;/giu, " ")
-    .replaceAll(/&amp;/giu, "&")
-    .replaceAll(/&lt;/giu, "<")
-    .replaceAll(/&gt;/giu, ">")
-    .replaceAll(/&quot;/giu, '"');
-}
-
 function extractBoundary(contentType: string): string | null {
   const match = /boundary\s*=\s*(?:"([^"]+)"|([^;\s]+))/iu.exec(contentType);
   return match?.[1] ?? match?.[2] ?? null;
@@ -203,71 +167,77 @@ function splitHeaderAndBody(raw: string): {
   return { headerBlock: raw, body: "" };
 }
 
-function extractPlainTextFromMultipart(
-  body: string,
-  boundary: string,
-): string | null {
-  const delimiter = `--${boundary}`;
-  const rawParts = body.split(delimiter).slice(1);
-  let htmlFallback: string | null = null;
+type TextParts = {
+  readonly plain: string | null;
+  readonly html: string | null;
+};
 
-  for (const rawPart of rawParts) {
+function nonBlank(text: string | null): string | null {
+  return text === null || text.trim().length === 0 ? null : text;
+}
+
+function collectMultipartText(body: string, boundary: string): TextParts {
+  let plain: string | null = null;
+  let html: string | null = null;
+  for (const rawPart of body.split(`--${boundary}`).slice(1)) {
     if (rawPart.startsWith("--")) {
       break;
     }
-    const partSplit = splitHeaderAndBody(rawPart.replace(/^\r?\n/u, ""));
-    const partHeaders = parseHeaders(partSplit.headerBlock);
-    const partType = (
-      getFirstHeader(partHeaders, "content-type") ?? "text/plain"
-    ).toLowerCase();
-
-    if (partType.startsWith("multipart/")) {
-      const nested = extractPlainTextFromEntity(partHeaders, partSplit.body);
-      if (nested.length > 0) {
-        return nested;
-      }
-      continue;
-    }
-    if (partType.startsWith("text/plain")) {
-      return decodeBodyByTransferEncoding(
-        partSplit.body,
-        getFirstHeader(partHeaders, "content-transfer-encoding"),
-      );
-    }
-    if (htmlFallback === null && partType.startsWith("text/html")) {
-      const decodedHtml = decodeBodyByTransferEncoding(
-        partSplit.body,
-        getFirstHeader(partHeaders, "content-transfer-encoding"),
-      );
-      htmlFallback = stripHtmlTags(decodedHtml);
-    }
+    const part = splitHeaderAndBody(rawPart.replace(/^\r?\n/u, ""));
+    const found = collectTextParts(parseHeaders(part.headerBlock), part.body);
+    plain ??= nonBlank(found.plain);
+    html ??= nonBlank(found.html);
   }
-
-  return htmlFallback;
+  return { plain, html };
 }
 
-function extractPlainTextFromEntity(
-  headers: ParsedHeaders,
-  body: string,
-): string {
+/** First plain-text and first HTML part of an entity, both as text. */
+function collectTextParts(headers: ParsedHeaders, body: string): TextParts {
   const contentType = getFirstHeader(headers, "content-type") ?? "text/plain";
   const lowerType = contentType.toLowerCase();
-
   if (lowerType.startsWith("multipart/")) {
     const boundary = extractBoundary(contentType);
-    if (boundary !== null) {
-      const extracted = extractPlainTextFromMultipart(body, boundary);
-      if (extracted !== null) {
-        return extracted;
-      }
-    }
+    return boundary === null
+      ? { plain: null, html: null }
+      : collectMultipartText(body, boundary);
   }
-
+  const isHtml = lowerType.startsWith("text/html");
+  if (!isHtml && !lowerType.startsWith("text/plain")) {
+    return { plain: null, html: null };
+  }
   const decoded = decodeBodyByTransferEncoding(
     body,
     getFirstHeader(headers, "content-transfer-encoding"),
+    contentType,
   );
-  return lowerType.startsWith("text/html") ? stripHtmlTags(decoded) : decoded;
+  return isHtml
+    ? { plain: null, html: htmlToText(decoded) }
+    : { plain: decoded, html: null };
+}
+
+const MONEY_AMOUNT = /\d\.\d{2}\b/u;
+
+/**
+ * Text for the excerpt and for the full body. Both prefer the plain-text part;
+ * the full body takes the HTML part when only that one holds amounts, because
+ * some senders put "view this in a browser" in the plain part.
+ */
+function selectTexts(
+  headers: ParsedHeaders,
+  body: string,
+): { readonly excerpt: string; readonly full: string } {
+  const { plain, html } = collectTextParts(headers, body);
+  const excerpt =
+    plain ??
+    html ??
+    decodeBodyByTransferEncoding(
+      body,
+      getFirstHeader(headers, "content-transfer-encoding"),
+      "",
+    );
+  const htmlHoldsAmounts =
+    html !== null && MONEY_AMOUNT.test(html) && !MONEY_AMOUNT.test(excerpt);
+  return { excerpt, full: htmlHoldsAmounts ? html : excerpt };
 }
 
 export type ParseRawEmailOptions = {
@@ -278,7 +248,8 @@ export type ParseRawEmailOptions = {
 
 /**
  * Parses raw RFC 5322 `.eml` bytes into a `NormalizedEmailMessage`,
- * preserving spam-signal headers and bounding the plain-text excerpt to <= 4 KB.
+ * preserving spam-signal headers and bounding the excerpt to <= 4 KB and the
+ * full body text to <= 256 KB.
  */
 export function parseRawEmail(
   rawBytes: Uint8Array,
@@ -312,9 +283,9 @@ export function parseRawEmail(
     }
   }
 
-  const plainText = extractPlainTextFromEntity(headers, body);
+  const texts = selectTexts(headers, body);
   const excerptText = truncateUtf8Excerpt(
-    plainText,
+    texts.excerpt,
     options.maxExcerptBytes ?? MAX_EXCERPT_BYTES,
   );
 
@@ -322,7 +293,9 @@ export function parseRawEmail(
     stableKey,
     rfcMessageId,
     gmailMessageId,
-    subject: getFirstHeader(headers, "subject") ?? "(no subject)",
+    subject: decodeEncodedWords(
+      getFirstHeader(headers, "subject") ?? "(no subject)",
+    ).replaceAll(/\p{Cc}+/gu, " "),
     fromAddress: getFirstHeader(headers, "from") ?? "",
     toAddresses: parseAddressList(getFirstHeader(headers, "to")),
     receivedAt,
@@ -337,5 +310,6 @@ export function parseRawEmail(
     listId: getFirstHeader(headers, "list-id"),
     xSpamHeaders,
     contentSha256,
+    bodyText: truncateUtf8Excerpt(texts.full, MAX_BODY_TEXT_BYTES),
   };
 }

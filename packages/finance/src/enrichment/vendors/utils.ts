@@ -225,3 +225,15 @@ export function parseCsvRows(text: string): string[][] {
     .filter((line) => line.trim().length > 0)
     .map((line) => parseCsvLine(line));
 }
+
+const ANGLE_ADDRESS = /<([^<>]*)>\s*$/u;
+
+/**
+ * Whether a From header's address is at this domain or below it. The display
+ * name is free text, so it never counts.
+ */
+export function isFromDomain(fromAddress: string, domain: string): boolean {
+  const address = ANGLE_ADDRESS.exec(fromAddress)?.[1] ?? fromAddress;
+  const host = address.trim().toLowerCase().split("@").at(-1) ?? "";
+  return host === domain || host.endsWith(`.${domain}`);
+}

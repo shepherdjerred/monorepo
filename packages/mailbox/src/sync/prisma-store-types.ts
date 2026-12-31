@@ -35,7 +35,9 @@ const UniqueErrorCodeSchema = z.object({
   code: z.literal("P2002"),
 });
 
-export type MailboxMessageWithFolder = PrismaMailboxMessage & {
+export type MailboxMessageWithFolder = Omit<PrismaMailboxMessage, "rawBody"> & {
+  /** Absent when the query leaves it out. */
+  readonly rawBody?: string | null;
   readonly folder: { readonly folderPath: string };
 };
 
@@ -99,6 +101,7 @@ export type MailboxPrismaTx = {
       readonly include: {
         readonly folder: { readonly select: { readonly folderPath: true } };
       };
+      readonly omit: { readonly rawBody: true };
       readonly orderBy: { readonly eventSeq: "desc" | "asc" };
       readonly take?: number;
     }) => Promise<MailboxMessageWithFolder[]>;
@@ -110,6 +113,7 @@ export type MailboxPrismaTx = {
         readonly currentUid: number;
         readonly providerMessageId?: string | null;
         readonly s3RawKey: string;
+        readonly rawBody: string | null;
         readonly toAddresses: Prisma.InputJsonValue;
         readonly xSpamHeadersJson: Prisma.InputJsonValue;
         readonly eventSeq: bigint;
@@ -185,6 +189,7 @@ export type UpsertMailboxMessageParams = {
   readonly currentUid: number;
   readonly providerMessageId?: string | null | undefined;
   readonly s3RawKey: string;
+  readonly rawBody: string | null;
   readonly parsed: NormalizedEmailMessage;
 };
 
