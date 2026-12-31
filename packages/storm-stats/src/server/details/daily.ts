@@ -20,7 +20,8 @@ export type DailyValues = {
 
 /**
  * Keeps the last values of each Pacific day, but only when they differ from the
- * row before. Late and repeated observations are harmless.
+ * row before. An unchanged value still advances its own day's time, so a late
+ * observation can't replace it.
  */
 export function recordDaily(
   db: Database,
@@ -38,12 +39,18 @@ export function recordDaily(
     ),
   );
   const latest = db
-    .query<{ values_json: string }, [string, string]>(
-      `SELECT values_json FROM ${table}
+    .query<{ day: string; values_json: string }, [string, string]>(
+      `SELECT day, values_json FROM ${table}
        WHERE player_uuid = ? AND day <= ? ORDER BY day DESC LIMIT 1`,
     )
     .get(playerUuid, day);
   if (latest?.values_json === json) {
+    if (latest.day === day) {
+      db.query(
+        `UPDATE ${table} SET captured_at = ?
+         WHERE player_uuid = ? AND day = ? AND captured_at < ?`,
+      ).run(capturedAt, playerUuid, day, capturedAt);
+    }
     return;
   }
   db.query(

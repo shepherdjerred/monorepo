@@ -65,6 +65,15 @@ function reset(playerUuid: string, occurredAt: string): IngestEvent {
   };
 }
 
+function chose(occurredAt: string, tier1: string): IngestEvent {
+  return sample("player_specializations", {
+    occurredAt,
+    players: [
+      { playerUuid: ALICE, skills: [{ skill: "mining", tier1, tier2: null }] },
+    ],
+  });
+}
+
 function rows(sql: string): unknown[] {
   return db.query(sql).all();
 }
@@ -208,6 +217,17 @@ describe("daily values", () => {
     ]);
   });
 
+  test("a value seen again outlasts a late observation from that day", () => {
+    send([
+      minedAt("2026-12-11T17:00:00.000Z", 5), // 09:00 Pacific
+      minedAt("2026-12-12T04:00:00.000Z", 5), // 20:00
+      minedAt("2026-12-11T23:00:00.000Z", 4), // 15:00, delivered late
+    ]);
+    expect(rows("SELECT day, values_json FROM daily_mining")).toEqual([
+      { day: "2026-12-11", values_json: '{"stone":5}' },
+    ]);
+  });
+
   test("mining is dated by when the counts were true, not when they arrived", () => {
     send([
       minedAt("2026-12-10T12:00:00.000Z", 5),
@@ -218,6 +238,14 @@ describe("daily values", () => {
       { day: "2026-12-12", values_json: '{"stone":9}' },
     ]);
   });
+});
+
+test("a replayed older event leaves newer specializations", () => {
+  send([chose("2026-12-10T12:00:00.000Z", "newer")]);
+  send([chose("2026-12-09T12:00:00.000Z", "older")]);
+  expect(rows("SELECT tier1 FROM player_specializations")).toEqual([
+    { tier1: "newer" },
+  ]);
 });
 
 test("a later result replaces the event's standings", () => {

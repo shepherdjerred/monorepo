@@ -96,6 +96,9 @@ function applySpecializations(
   event: EventOf<"player_specializations">,
 ): void {
   observe(db, "specializations", event.occurredAt);
+  const newer = db.query(
+    "SELECT 1 FROM player_specializations WHERE player_uuid = ? AND captured_at > ?",
+  );
   const clear = db.query(
     "DELETE FROM player_specializations WHERE player_uuid = ?",
   );
@@ -106,7 +109,8 @@ function applySpecializations(
   for (const player of event.players) {
     if (
       excluded(player.playerUuid) ||
-      wasReset(db, player.playerUuid, event.occurredAt)
+      wasReset(db, player.playerUuid, event.occurredAt) ||
+      newer.get(player.playerUuid, event.occurredAt) !== null
     ) {
       continue;
     }
