@@ -11,20 +11,6 @@ const scoutDataOverridesByFile: Record<string, readonly string[]> = {
     "unicorn/no-useless-undefined",
     "unicorn/numeric-separators-style",
   ],
-  // 20 diagnostics at intake: array-callback-return (1), complexity (2), max-lines (1), regexp/no-super-linear-backtracking (3), regexp/prefer-w (3), sonarjs/cognitive-complexity (5), typescript/prefer-optional-chain (1), unicorn-extra/prefer-simple-condition-first (1), unicorn/no-array-callback-reference (3)
-  "packages/data/scripts/ability-facts.ts": [
-    "array-callback-return",
-    "complexity",
-    "max-lines",
-    "regexp/no-super-linear-backtracking",
-    "regexp/prefer-w",
-    "sonarjs/cognitive-complexity",
-    "typescript/prefer-optional-chain",
-    "unicorn-extra/prefer-simple-condition-first",
-    "unicorn/no-array-callback-reference",
-  ],
-  // 1 diagnostic at intake: sonarjs/cognitive-complexity (1)
-  "packages/data/scripts/augment-names.ts": ["sonarjs/cognitive-complexity"],
   // 1 diagnostic at intake: typescript/strict-void-return (1)
   "packages/data/scripts/backfill-patch-notes.ts": [
     "typescript/strict-void-return",
@@ -47,10 +33,8 @@ const scoutDataOverridesByFile: Record<string, readonly string[]> = {
     "typescript/no-misused-spread",
     "unicorn/prefer-string-replace-all",
   ],
-  // 3 diagnostics at intake: max-depth (1), sonarjs/cognitive-complexity (1), typescript/restrict-template-expressions (1)
+  // 1 diagnostic remaining: typescript/restrict-template-expressions (1)
   "packages/data/scripts/pipeline/calibrate.ts": [
-    "max-depth",
-    "sonarjs/cognitive-complexity",
     "typescript/restrict-template-expressions",
   ],
   // 10 diagnostics remaining: custom-rules/no-type-guards (2), typescript/no-deprecated (3), typescript/no-import-type-side-effects (1), typescript/no-redundant-type-constituents (1), unicorn-extra/prefer-simple-condition-first (2), unicorn/consistent-function-scoping (1)
@@ -67,68 +51,35 @@ const scoutDataOverridesByFile: Record<string, readonly string[]> = {
     "custom-rules/no-re-exports",
     "unicorn/prefer-export-from",
   ],
-  // 3 diagnostics remaining: complexity (1), sonarjs/cognitive-complexity (1), typescript/no-deprecated (1)
-  "packages/data/scripts/pipeline/escalate.ts": [
-    "complexity",
-    "sonarjs/cognitive-complexity",
-    "typescript/no-deprecated",
-  ],
-  // 5 diagnostics remaining: max-depth (1), max-params (1), sonarjs/cognitive-complexity (2), typescript/no-meaningless-void-operator (1)
-  "packages/data/scripts/pipeline/fill.ts": [
-    "max-depth",
-    "max-params",
-    "sonarjs/cognitive-complexity",
-    "typescript/no-meaningless-void-operator",
-  ],
-  // 10 diagnostics remaining: complexity (1), custom-rules/naming-convention (3), max-depth (1), max-lines (1), sonarjs/cognitive-complexity (1), typescript/require-array-sort-compare (1), unicorn-extra/prefer-simple-condition-first (1), unicorn/no-await-expression-member (1)
+  // 1 diagnostic remaining: typescript/no-deprecated (1)
+  "packages/data/scripts/pipeline/escalate.ts": ["typescript/no-deprecated"],
+  // 6 diagnostics remaining: custom-rules/naming-convention (3), typescript/require-array-sort-compare (1), unicorn-extra/prefer-simple-condition-first (1), unicorn/no-await-expression-member (1)
   "packages/data/scripts/pipeline/full-run.ts": [
-    "complexity",
     "custom-rules/naming-convention",
-    "max-depth",
-    "max-lines",
-    "sonarjs/cognitive-complexity",
     "typescript/require-array-sort-compare",
     "unicorn-extra/prefer-simple-condition-first",
     "unicorn/no-await-expression-member",
   ],
-  // 1 diagnostic remaining: max-params (1)
-  "packages/data/scripts/pipeline/generate.ts": ["max-params"],
-  // 3 diagnostics at intake: max-depth (1), sonarjs/cognitive-complexity (1), typescript/no-unnecessary-type-conversion (1)
+  // 1 diagnostic remaining: typescript/no-unnecessary-type-conversion (1)
   "packages/data/scripts/pipeline/marks.ts": [
-    "max-depth",
-    "sonarjs/cognitive-complexity",
     "typescript/no-unnecessary-type-conversion",
   ],
-  // 1 diagnostic at intake: sonarjs/cognitive-complexity (1)
-  "packages/data/scripts/pipeline/passes.ts": ["sonarjs/cognitive-complexity"],
-  // 1 diagnostic at intake: sonarjs/cognitive-complexity (1)
-  "packages/data/scripts/pipeline/patch-refresh-plan.ts": [
-    "sonarjs/cognitive-complexity",
-  ],
-  // 12 diagnostics remaining: complexity (1), max-depth (1), sonarjs/cognitive-complexity (1), typescript/no-unsafe-assignment (4), typescript/no-unsafe-call (2), typescript/no-unsafe-member-access (1), typescript/no-unsafe-return (1), typescript/require-array-sort-compare (1)
+  // 9 diagnostics remaining: typescript/no-unsafe-assignment (4), typescript/no-unsafe-call (2), typescript/no-unsafe-member-access (1), typescript/no-unsafe-return (1), typescript/require-array-sort-compare (1)
   "packages/data/scripts/pipeline/patch-refresh.ts": [
-    "complexity",
-    "max-depth",
-    "sonarjs/cognitive-complexity",
     "typescript/no-unsafe-assignment",
     "typescript/no-unsafe-call",
     "typescript/no-unsafe-member-access",
     "typescript/no-unsafe-return",
     "typescript/require-array-sort-compare",
   ],
-  // 6 diagnostics remaining: complexity (1), sonarjs/cognitive-complexity (1), typescript/require-array-sort-compare (1), unicorn-extra/prefer-simple-condition-first (1), unicorn/no-await-expression-member (2)
+  // 4 diagnostics remaining: typescript/require-array-sort-compare (1), unicorn-extra/prefer-simple-condition-first (1), unicorn/no-await-expression-member (2)
   "packages/data/scripts/pipeline/refs-only.ts": [
-    "complexity",
-    "sonarjs/cognitive-complexity",
     "typescript/require-array-sort-compare",
     "unicorn-extra/prefer-simple-condition-first",
     "unicorn/no-await-expression-member",
   ],
-  // 2 diagnostics remaining: sonarjs/cognitive-complexity (1), typescript/no-deprecated (1)
-  "packages/data/scripts/pipeline/repair.ts": [
-    "sonarjs/cognitive-complexity",
-    "typescript/no-deprecated",
-  ],
+  // 1 diagnostic remaining: typescript/no-deprecated (1)
+  "packages/data/scripts/pipeline/repair.ts": ["typescript/no-deprecated"],
   // 1 diagnostic remaining: unicorn/consistent-function-scoping (1)
   "packages/data/scripts/pipeline/run.ts": [
     "unicorn/consistent-function-scoping",
@@ -146,21 +97,14 @@ const scoutDataOverridesByFile: Record<string, readonly string[]> = {
     "unicorn/consistent-function-scoping",
     "unicorn/no-useless-undefined",
   ],
-  // 2 diagnostics at intake: sonarjs/cognitive-complexity (1), unicorn/prefer-spread (1)
-  "packages/data/scripts/sample/review-set.ts": [
-    "sonarjs/cognitive-complexity",
-    "unicorn/prefer-spread",
-  ],
+  // 1 diagnostic remaining: unicorn/prefer-spread (1)
+  "packages/data/scripts/sample/review-set.ts": ["unicorn/prefer-spread"],
   // 1 diagnostic at intake: unicorn/consistent-function-scoping (1)
   "packages/data/scripts/tips-batch.test.ts": [
     "unicorn/consistent-function-scoping",
   ],
-  // 12 diagnostics at intake: complexity (1), max-depth (4), max-lines (1), sonarjs/cognitive-complexity (2), typescript/prefer-optional-chain (1), unicorn-extra/prefer-simple-condition-first (2), unicorn/no-useless-undefined (1)
+  // 4 diagnostics remaining: typescript/prefer-optional-chain (1), unicorn-extra/prefer-simple-condition-first (2), unicorn/no-useless-undefined (1)
   "packages/data/scripts/tips-batch.ts": [
-    "complexity",
-    "max-depth",
-    "max-lines",
-    "sonarjs/cognitive-complexity",
     "typescript/prefer-optional-chain",
     "unicorn-extra/prefer-simple-condition-first",
     "unicorn/no-useless-undefined",
@@ -175,9 +119,8 @@ const scoutDataOverridesByFile: Record<string, readonly string[]> = {
     "typescript/no-unsafe-call",
     "typescript/no-unsafe-member-access",
   ],
-  // 5 diagnostics remaining: sonarjs/cognitive-complexity (1), typescript/prefer-optional-chain (1), unicorn/no-await-expression-member (2), unicorn/prefer-native-coercion-functions (1)
+  // 4 diagnostics remaining: typescript/prefer-optional-chain (1), unicorn/no-await-expression-member (2), unicorn/prefer-native-coercion-functions (1)
   "packages/data/scripts/tips-eval/rejudge-tips.ts": [
-    "sonarjs/cognitive-complexity",
     "typescript/prefer-optional-chain",
     "unicorn/no-await-expression-member",
     "unicorn/prefer-native-coercion-functions",

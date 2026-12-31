@@ -25,6 +25,35 @@ export type Labelled = {
   bothCorrect: boolean;
 };
 
+type Report = Awaited<ReturnType<typeof readReports>>[number];
+type ScoredCase = ReturnType<typeof DecisionsFileSchema.parse>["cases"][number];
+
+function collectCaseRows(
+  entry: Report["cases"][number],
+  scored: ScoredCase,
+  firstModel: string,
+  secondModel: string,
+): Labelled[] {
+  const rows: Labelled[] = [];
+  for (const [setIndex, set] of entry.sets.entries()) {
+    for (const [tipIndex, tip] of set.tips.entries()) {
+      const a = tip.verdicts.find((v) => v.judge === firstModel);
+      const b = tip.verdicts.find((v) => v.judge === secondModel);
+      const score = scored.sets[setIndex]?.[tipIndex];
+      if (a === undefined || b === undefined || score === undefined) {
+        continue;
+      }
+      rows.push({
+        pWrong: score.pWrong,
+        text: tip.text,
+        bothWrong: a.correctness === "wrong" && b.correctness === "wrong",
+        bothCorrect: a.correctness === "correct" && b.correctness === "correct",
+      });
+    }
+  }
+  return rows;
+}
+
 export async function labels(): Promise<Labelled[]> {
   const reports = await readReports(EVAL_MODELS, [1, 2]);
   const decisions = DecisionsFileSchema.parse(
@@ -41,25 +70,8 @@ export async function labels(): Promise<Labelled[]> {
     }
     for (const [caseIndex, entry] of report.cases.entries()) {
       const scored = byCase.get(`${reportKey(report)}|${caseIndex.toString()}`);
-      if (scored === undefined) {
-        continue;
-      }
-      for (const [setIndex, set] of entry.sets.entries()) {
-        for (const [tipIndex, tip] of set.tips.entries()) {
-          const a = tip.verdicts.find((v) => v.judge === first.model);
-          const b = tip.verdicts.find((v) => v.judge === second.model);
-          const score = scored.sets[setIndex]?.[tipIndex];
-          if (a === undefined || b === undefined || score === undefined) {
-            continue;
-          }
-          rows.push({
-            pWrong: score.pWrong,
-            text: tip.text,
-            bothWrong: a.correctness === "wrong" && b.correctness === "wrong",
-            bothCorrect:
-              a.correctness === "correct" && b.correctness === "correct",
-          });
-        }
+      if (scored !== undefined) {
+        rows.push(...collectCaseRows(entry, scored, first.model, second.model));
       }
     }
   }

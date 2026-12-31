@@ -4,13 +4,11 @@ import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
   buildChampionAbilityFacts,
-  cleanNumber,
-  formatRankValues,
   generateAbilityFactsAssets,
-  renderCalculation,
-  resolveTooltip,
-  stripTooltipMarkup,
 } from "./ability-facts.ts";
+import { renderCalculation } from "./ability-facts/calc.ts";
+import { cleanNumber, formatRankValues } from "./ability-facts/format.ts";
+import { resolveTooltip, stripTooltipMarkup } from "./ability-facts/tooltip.ts";
 import { ChampionAbilityFactsSchema } from "#src/data-dragon/ability-facts.ts";
 
 const FIXTURE_BIN_PATH = `${import.meta.dirname}/fixtures/chogath.bin.json`;

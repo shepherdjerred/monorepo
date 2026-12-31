@@ -59,6 +59,56 @@ type PatchRefreshPlanInput = {
   progress: PatchRefreshProgress;
 };
 
+type ConsiderUnit = (
+  unit: PatchTipUnit,
+  ...sets: { inputHash: string; tips: readonly OutputTip[] }[]
+) => void;
+
+function collectChampionRefreshUnits(
+  key: string,
+  file: ChampionTipsFile,
+  files: ReadonlyMap<string, ChampionTipsFile>,
+  state: { seen: Set<string>; consider: ConsiderUnit },
+): void {
+  const champion = getChampionByKey(key)?.id;
+  if (champion === undefined)
+    throw new Error(`No champion for published tips ${key}`);
+  for (const set of file.general) {
+    state.consider(
+      {
+        key: [set.lane, champion].join(":"),
+        lane: set.lane,
+        championIds: [champion],
+      },
+      set,
+    );
+  }
+  for (const set of file.matchups) {
+    const opponent = getChampionByKey(set.opponent)?.id;
+    if (opponent === undefined)
+      throw new Error(`No matchup opponent ${set.opponent}`);
+    const pair =
+      champion < opponent
+        ? ([champion, opponent] as const)
+        : ([opponent, champion] as const);
+    const pairKey = `${set.lane}:${pair.join(":")}`;
+    if (state.seen.has(pairKey)) continue;
+    state.seen.add(pairKey);
+
+    const reverse = files
+      .get(set.opponent)
+      ?.matchups.find(
+        (other) => other.lane === set.lane && other.opponent === key,
+      );
+    if (reverse === undefined) continue;
+    state.consider(
+      { key: pairKey, lane: set.lane, championIds: [...pair] },
+      set,
+      reverse,
+    );
+  }
+}
+
 export function planPublishedTipRefresh({
   files,
   notes,
@@ -72,10 +122,7 @@ export function planPublishedTipRefresh({
   let current = 0;
   const seen = new Set<string>();
 
-  function consider(
-    unit: PatchTipUnit,
-    ...sets: { inputHash: string; tips: readonly OutputTip[] }[]
-  ): void {
+  const consider: ConsiderUnit = (unit, ...sets) => {
     const completed = progress[unit.key];
     const fromPatch =
       completed !== undefined &&
@@ -101,46 +148,10 @@ export function planPublishedTipRefresh({
     } else {
       current += 1;
     }
-  }
+  };
 
   for (const [key, file] of files) {
-    const champion = getChampionByKey(key)?.id;
-    if (champion === undefined)
-      throw new Error(`No champion for published tips ${key}`);
-    for (const set of file.general) {
-      consider(
-        {
-          key: [set.lane, champion].join(":"),
-          lane: set.lane,
-          championIds: [champion],
-        },
-        set,
-      );
-    }
-    for (const set of file.matchups) {
-      const opponent = getChampionByKey(set.opponent)?.id;
-      if (opponent === undefined)
-        throw new Error(`No matchup opponent ${set.opponent}`);
-      const pair =
-        champion < opponent
-          ? ([champion, opponent] as const)
-          : ([opponent, champion] as const);
-      const pairKey = `${set.lane}:${pair.join(":")}`;
-      if (seen.has(pairKey)) continue;
-      seen.add(pairKey);
-
-      const reverse = files
-        .get(set.opponent)
-        ?.matchups.find(
-          (other) => other.lane === set.lane && other.opponent === key,
-        );
-      if (reverse === undefined) continue;
-      consider(
-        { key: pairKey, lane: set.lane, championIds: [...pair] },
-        set,
-        reverse,
-      );
-    }
+    collectChampionRefreshUnits(key, file, files, { seen, consider });
   }
   return {
     candidates: queued

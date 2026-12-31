@@ -50,6 +50,44 @@ const ClientAugmentNamesSchema = z
   )
   .min(1);
 
+function mergeAugmentSnapshot(
+  snapshot: { version: string; data: unknown },
+  augments: AugmentNameCatalog["augments"],
+): void {
+  const parsed = ClientAugmentNamesSchema.safeParse(snapshot.data);
+  if (!parsed.success) {
+    throw new Error(
+      "Invalid CommunityDragon augment names for " +
+        snapshot.version +
+        ": " +
+        z.prettifyError(parsed.error),
+      { cause: parsed.error },
+    );
+  }
+  const seenIds = new Set<number>();
+  for (const augment of parsed.data) {
+    if (seenIds.has(augment.id)) {
+      throw new Error("Duplicate augment ID: " + augment.id.toString());
+    }
+    seenIds.add(augment.id);
+    const previous = augments[augment.id];
+    if (
+      previous !== undefined &&
+      previous.apiName !== augment.augmentNameId &&
+      !isKnownIdentityRename(augment.id, previous, augment)
+    ) {
+      throw new Error("Conflicting augment identity: " + augment.id.toString());
+    }
+    if (!HAS_VISIBLE_TEXT.test(augment.nameTRA)) {
+      continue;
+    }
+    augments[augment.id] = {
+      apiName: augment.augmentNameId,
+      name: augment.nameTRA,
+    };
+  }
+}
+
 /**
  * Oldest retained snapshot first, current snapshot last. A localized name may
  * change, but reusing an ID for a different augment is an explicit conflict.
@@ -66,40 +104,7 @@ export function buildAugmentNameCatalog(
       );
     }
     sourceVersions.push(snapshot.version);
-    const parsed = ClientAugmentNamesSchema.safeParse(snapshot.data);
-    if (!parsed.success) {
-      throw new Error(
-        "Invalid CommunityDragon augment names for " +
-          snapshot.version +
-          ": " +
-          z.prettifyError(parsed.error),
-        { cause: parsed.error },
-      );
-    }
-    const seenIds = new Set<number>();
-    for (const augment of parsed.data) {
-      if (seenIds.has(augment.id)) {
-        throw new Error("Duplicate augment ID: " + augment.id.toString());
-      }
-      seenIds.add(augment.id);
-      const previous = augments[augment.id];
-      if (
-        previous !== undefined &&
-        previous.apiName !== augment.augmentNameId &&
-        !isKnownIdentityRename(augment.id, previous, augment)
-      ) {
-        throw new Error(
-          "Conflicting augment identity: " + augment.id.toString(),
-        );
-      }
-      if (!HAS_VISIBLE_TEXT.test(augment.nameTRA)) {
-        continue;
-      }
-      augments[augment.id] = {
-        apiName: augment.augmentNameId,
-        name: augment.nameTRA,
-      };
-    }
+    mergeAugmentSnapshot(snapshot, augments);
   }
   return AugmentNameCatalogSchema.parse({ sourceVersions, augments });
 }
