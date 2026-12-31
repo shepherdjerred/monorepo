@@ -452,16 +452,16 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 29652,
-        "modules": 130,
-        "transitivePairs": 1898,
-        "edgesPerModule": 2.42,
-        "exports": 625,
+        "sourceLines": 29948,
+        "modules": 133,
+        "transitivePairs": 1905,
+        "edgesPerModule": 2.4,
+        "exports": 633,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 9
       },
-      "reason": "1. Requirement: iPhone (HEIC) photos must reach the model, so attachments are converted to JPEG before a turn. 2. Existing module: conversion reuses the thumbnail cache key and command runner in src/node/thumbnails.ts, which links the turn context to modules that only the preview route used; that link is most of the transitivePairs rise. 3. Deleted in exchange: nothing. HEIC was unsupported, so no code did this job before. sourceLines 29551 -> 29652, modules 128 -> 130, exports 618 -> 625, transitivePairs 1808 -> 1898."
+      "reason": "1. Requirement: the Iris home exists on one disk only, so src/backup serves an encrypted archive on a port of its own. 2. Existing module: the token check reuses constantTimeEqual from @shepherdjerred/console-server. The encrypted backup in packages/temporal cannot be reused because it reads etcd inside the cluster, and these files are on a Mac the cluster cannot read. 3. Deleted in exchange: nothing. There was no backup before. sourceLines 29652 -> 29948, modules 130 -> 133, exports 625 -> 633, transitivePairs 1898 -> 1905."
     },
     "packages/iris-ui": {
       "mode": "growing",

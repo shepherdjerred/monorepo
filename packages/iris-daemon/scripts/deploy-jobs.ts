@@ -19,6 +19,7 @@ import { spawnAndCapture } from "#src/node/spawn-capture.ts";
 const REMOTE_HOST = Bun.env["IRIS_DEPLOY_HOST"] ?? "jobs";
 const REMOTE_PORT = Bun.env["IRIS_DEPLOY_PORT"] ?? "8443";
 const REMOTE_KVM_PORT = Bun.env["IRIS_KVM_PROXY_PORT"] ?? "8444";
+const REMOTE_BACKUP_PORT = Bun.env["IRIS_BACKUP_PORT"] ?? "8446";
 const REMOTE_VAULT_PORT = Bun.env["IRIS_VAULT_PORT"] ?? "8445";
 const REMOTE_KVM_TARGET =
   Bun.env["IRIS_KVM_TARGET_URL"] ?? "https://kvm-jobs.tailnet-1a49.ts.net";
@@ -364,6 +365,7 @@ async function main(): Promise<void> {
     `tailscale serve --bg --https=443 http://127.0.0.1:${REMOTE_PORT}`,
     `tailscale serve --bg --https=${REMOTE_PORT} http://127.0.0.1:${REMOTE_PORT}`,
     `tailscale serve --bg --https=${REMOTE_KVM_PORT} http://127.0.0.1:${REMOTE_KVM_PORT}`,
+    `tailscale serve --bg --https=${REMOTE_BACKUP_PORT} http://127.0.0.1:${REMOTE_BACKUP_PORT}`,
   ].join("\n");
 
   process.stderr.write(
