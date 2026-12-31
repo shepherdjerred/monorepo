@@ -75,7 +75,8 @@ final class Modules {
         new CreativeModule(),
         new DiscordModule(),
         new EssentialsModule(),
-        new TicketsModule(),
+        new TicketsModule(
+            com.shepherdjerred.thestorm.agent.adapter.db.JooqPlayerReset::eraseRetained),
         new AgentModule(),
         new ShopsModule(),
         new ShardsModule(),

@@ -85,7 +85,8 @@ final class TicketServiceTest {
     public CompletableFuture<TicketComment> addComment(
         long ticketId, CommentDraft draft, Instant at) {
       var comment =
-          new TicketComment(nextComment++, draft.author(), draft.staffOnly(), draft.body(), at);
+          new TicketComment(
+              nextComment++, draft.author(), draft.staffOnly(), draft.body(), at, Optional.empty());
       comments.computeIfAbsent(ticketId, id -> new ArrayList<>()).add(comment);
       return CompletableFuture.completedFuture(comment);
     }

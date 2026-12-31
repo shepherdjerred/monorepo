@@ -82,7 +82,7 @@ final class TicketViews {
       if (comment.staffOnly() && !staff) {
         continue;
       }
-      var author = names.apply(comment.author());
+      var author = comment.displayAuthor().orElseGet(() -> names.apply(comment.author()));
       var body = TicketSnapshots.from(comment).body();
       lines.add(
           Component.text(

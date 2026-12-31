@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -115,6 +116,76 @@ final class JooqTicketStoreTest {
         .hasRootCauseMessage("Ticket does not belong to this server");
     assertThat(other.comments(ticket.id()).get(5, TimeUnit.SECONDS)).containsExactly(comment);
     assertThat(other.find(ticket.id()).get(5, TimeUnit.SECONDS).orElseThrow().triage()).isEmpty();
+  }
+
+  @Test
+  void freezesOnlyTheReviewedServerUntilTheSameRunThawsIt() throws Exception {
+    var draft = new TicketDraft(ALICE, TicketCategory.GRIEF, "grief", Optional.empty());
+    var ticket = store.insert(draft, NOW).get(5, TimeUnit.SECONDS);
+    var staff = new CommentDraft(BOB, true, "staff note");
+    var note = store.addComment(ticket.id(), staff, NOW).get(5, TimeUnit.SECONDS);
+    var triage = new Triage(TicketPriority.NORMAL, List.of(), "staff evidence", "draft", NOW);
+    store.saveTriage(ticket.id(), triage).get(5, TimeUnit.SECONDS);
+    var file = directory.resolve("t.db").toString();
+    var run = "845db3af-5b10-4295-a2e7-01dbf5ccffd8";
+    var wrong = "7e5f16c5-d29e-4d03-b742-cdfcdac00bc0";
+    assertThat(SupportTicketFence.run(new String[] {"status", "test", file}))
+        .isEqualTo("open test");
+    var freeze = new String[] {"freeze", "test", file, run};
+    var frozen = "frozen test " + run;
+    assertThat(SupportTicketFence.run(freeze)).isEqualTo(frozen);
+    assertThat(SupportTicketFence.run(freeze)).isEqualTo(frozen);
+    assertThat(SupportTicketFence.run(new String[] {"status", "test", file})).isEqualTo(frozen);
+    assertThatThrownBy(() -> SupportTicketFence.run(new String[] {"thaw", "test", file, wrong}))
+        .hasRootCauseMessage("Ticket export belongs to another run");
+
+    assertFrozen(store.insert(draft, NOW));
+    assertFrozen(store.save(ticket));
+    assertFrozen(store.addComment(ticket.id(), staff, NOW));
+    assertFrozen(store.saveTriage(ticket.id(), triage));
+    assertFrozen(new JooqPlayerReset(database).reset(ALICE));
+    assertThat(store.comments(ticket.id()).get(5, TimeUnit.SECONDS)).containsExactly(note);
+    assertThat(store.find(ticket.id()).get(5, TimeUnit.SECONDS).orElseThrow().triage())
+        .contains(triage);
+    var alias = LegacyTicket.from(ticket);
+    var receipt = new StagedLink(alias, alias.submissionId(), new CaseId("SUP-96"));
+    var links = new JooqSupportTicketLinks(database);
+    assertThat(
+            links.reconcile(new Reconciliation("test", List.of(receipt))).get(5, TimeUnit.SECONDS))
+        .hasSize(1);
+    var other = new JooqTicketStore(database, "other");
+    assertThat(other.insert(draft, NOW).get(5, TimeUnit.SECONDS).server()).isEqualTo("other");
+    assertThat(SupportTicketFence.run(new String[] {"thaw", "test", file, run}))
+        .isEqualTo("open test");
+    assertThat(store.insert(draft, NOW).get(5, TimeUnit.SECONDS).server()).isEqualTo("test");
+  }
+
+  private static void assertFrozen(CompletableFuture<?> write) {
+    assertThatThrownBy(() -> write.get(5, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .hasStackTraceContaining("Ticket history is frozen for Support export");
+  }
+
+  @Test
+  void reservesTheSameMinecraftNumberOnRetryWhileHistoryIsFrozen() throws Exception {
+    var draft = new TicketDraft(ALICE, TicketCategory.GRIEF, "grief", Optional.empty());
+    var first = store.insert(draft, NOW).get(5, TimeUnit.SECONDS);
+    var links = new JooqSupportTicketLinks(database);
+    var file = directory.resolve("t.db").toString();
+    var run = "845db3af-5b10-4295-a2e7-01dbf5ccffd8";
+    var request = UUID.fromString("89a36489-44b9-4b7d-aecb-3b13f728bd42");
+    SupportTicketFence.run(new String[] {"freeze", "test", file, run});
+
+    var reserved = links.reserve("test", request, NOW.plusSeconds(1)).get(5, TimeUnit.SECONDS);
+    assertThat(reserved.number()).isEqualTo(first.id() + 1);
+    assertThat(links.reserve("test", request, NOW.plusSeconds(2)).get(5, TimeUnit.SECONDS))
+        .isEqualTo(reserved);
+    assertThat(store.list(TicketFilter.all()).get(5, TimeUnit.SECONDS)).containsExactly(first);
+    var anotherServer = links.reserve("other", request, NOW).get(5, TimeUnit.SECONDS);
+    assertThat(anotherServer.number()).isEqualTo(reserved.number() + 1);
+    SupportTicketFence.run(new String[] {"thaw", "test", file, run});
+    assertThat(store.insert(draft, NOW).get(5, TimeUnit.SECONDS).id())
+        .isEqualTo(anotherServer.number() + 1);
   }
 
   @Test

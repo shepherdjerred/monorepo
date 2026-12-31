@@ -65,8 +65,8 @@ final class TicketViewsTest {
   void reportersSeeEverythingButStaffNotes() {
     var comments =
         List.of(
-            new TicketComment(1, ALICE, false, "more detail", AT),
-            new TicketComment(2, BOB, true, "staff note", AT));
+            new TicketComment(1, ALICE, false, "more detail", AT, Optional.empty()),
+            new TicketComment(2, BOB, true, "staff note", AT, Optional.of("Support operator")));
 
     var shown = text(TicketViews.detail(ticket(), comments, names(), false));
 
@@ -78,11 +78,12 @@ final class TicketViewsTest {
 
   @Test
   void staffSeeStaffNotes() {
-    var comments = List.of(new TicketComment(2, BOB, true, "staff note", AT));
+    var comments =
+        List.of(new TicketComment(2, BOB, true, "staff note", AT, Optional.of("Support operator")));
 
     var shown = text(TicketViews.detail(ticket(), comments, names(), true));
 
-    assertThat(shown).contains("staff note");
+    assertThat(shown).contains("Support operator").contains("staff note");
   }
 
   @Test
@@ -95,8 +96,9 @@ final class TicketViewsTest {
                 AT);
     var comments =
         List.of(
-            new TicketComment(1, ALICE, false, "A player typed " + BOB, AT),
-            new TicketComment(2, TicketService.SYSTEM_REPORTER, false, "Checked " + ALICE, AT));
+            new TicketComment(1, ALICE, false, "A player typed " + BOB, AT, Optional.empty()),
+            new TicketComment(
+                2, TicketService.SYSTEM_REPORTER, false, "Checked " + ALICE, AT, Optional.empty()));
 
     var shown = text(TicketViews.detail(worked, comments, names(), true));
 

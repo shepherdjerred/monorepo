@@ -23,8 +23,10 @@ import com.shepherdjerred.thestorm.chat.app.GlobalChat;
 import com.shepherdjerred.thestorm.chat.app.Subscription;
 import com.shepherdjerred.thestorm.core.module.ModuleContext;
 import com.shepherdjerred.thestorm.core.module.StormModule;
+import com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry;
 import com.shepherdjerred.thestorm.core.schedule.Cancellable;
 import com.shepherdjerred.thestorm.essentials.app.ModerationService;
+import com.shepherdjerred.thestorm.tickets.app.SupportTicketWriter;
 import com.shepherdjerred.thestorm.tickets.app.TicketEvent;
 import com.shepherdjerred.thestorm.tickets.app.TicketService;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
@@ -65,13 +67,7 @@ public final class AgentModule implements StormModule {
   public void enable(ModuleContext context) {
     var config = context.loadConfig("agent.yml", AgentConfig.class);
     context.database().migrate(id(), getClass().getClassLoader());
-    var reset =
-        new com.shepherdjerred.thestorm.agent.adapter.db.JooqPlayerReset(context.database());
-    context
-        .services()
-        .require(com.shepherdjerred.thestorm.core.reset.PlayerResetRegistry.class)
-        .register(id(), reset::reset);
-    var log = new JooqDecisionLog(context.database(), config.serverId());
+    var log = selectLog(context, config);
     context.services().provide(DecisionLog.class, log);
     context.services().provide(AgentConfig.class, config);
 
@@ -178,6 +174,25 @@ public final class AgentModule implements StormModule {
         .registerEventHandler(
             LifecycleEvents.COMMANDS,
             event -> commands.register(context.commands(event.registrar())));
+  }
+
+  private JooqDecisionLog selectLog(ModuleContext context, AgentConfig config) {
+    var writer = context.services().find(SupportTicketWriter.class);
+    var resets = context.services().require(PlayerResetRegistry.class);
+    if (writer.isEmpty()) {
+      var reset =
+          new com.shepherdjerred.thestorm.agent.adapter.db.JooqPlayerReset(context.database());
+      resets.register(id(), reset::reset);
+      return new JooqDecisionLog(context.database(), config.serverId());
+    }
+    var scope = writer.orElseThrow();
+    if (!scope.server().equals(config.serverId())) {
+      throw new IllegalStateException(
+          "Agent and Support ticket writer are configured for different servers");
+    }
+    // Tickets owns the atomic retained reset once both modules share this authority.
+    resets.stateless(id());
+    return JooqDecisionLog.forSupport(context.database(), scope.server(), scope.environment());
   }
 
   @Override
