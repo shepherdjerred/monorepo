@@ -24,13 +24,13 @@ import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { routePath } from "hono/route";
 import { z } from "zod";
-import { MergeError } from "./scheduler.ts";
-import { renderMergeMetrics } from "./metrics.ts";
-import { repairHints } from "./train/repair-hints.ts";
-import { registerInternalTrainAndCoverageRoutes } from "./train/internal-routes.ts";
-import { MergeStore } from "./store.ts";
-import { readTiming } from "./timing.ts";
-import { readActivity } from "./activity/activity.ts";
+import { MergeError } from "./domain/scheduler.ts";
+import { renderMergeMetrics } from "./infrastructure/metrics.ts";
+import { repairHints } from "./domain/repair-hints.ts";
+import { registerInternalTrainAndCoverageRoutes } from "./server/internal-routes.ts";
+import { MergeStore } from "./infrastructure/store.ts";
+import { readTiming } from "./infrastructure/timing.ts";
+import { readActivity } from "./infrastructure/activity.ts";
 
 export type MergeServerOptions = {
   databaseUrl: string;

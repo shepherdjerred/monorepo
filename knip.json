@@ -175,8 +175,8 @@
       ]
     },
     "packages/merge": {
-      // check-architecture loads the workspace config by filename.
-      "entry": ["architecture.config.ts"]
+      // check-architecture loads the workspace config by filename; fixtures prove every boundary.
+      "entry": ["architecture.config.ts", "architecture-fixtures/**/*.ts"]
     },
     "packages/media": {
       "entry": [

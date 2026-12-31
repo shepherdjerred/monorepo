@@ -5,7 +5,10 @@ import {
   type MergeTrainConfig,
 } from "@shepherdjerred/ops-model/merge-train.ts";
 import { describe, expect, test } from "vitest";
-import { selectBatchesForTrain, shouldHoldCoalesce } from "./train-coalesce.ts";
+import {
+  selectBatchesForTrain,
+  shouldHoldCoalesce,
+} from "./infrastructure/train-coalesce.ts";
 
 const baseSha = "a".repeat(40);
 const treeSha = "b".repeat(40);

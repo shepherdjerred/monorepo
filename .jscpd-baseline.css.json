@@ -144,11 +144,11 @@
       "clones": 1,
       "tokens": 94
     },
-    "packages/merge/src/train-detail.css|packages/merge/src/train-detail.css": {
+    "packages/merge/src/client/train-detail.css|packages/merge/src/client/train-detail.css": {
       "clones": 1,
       "tokens": 72
     },
-    "packages/merge/src/train-detail.css|packages/merge/src/trains.css": {
+    "packages/merge/src/client/train-detail.css|packages/merge/src/client/trains.css": {
       "clones": 1,
       "tokens": 76
     },

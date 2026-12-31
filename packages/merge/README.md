@@ -216,7 +216,7 @@ It keeps the branch while main is red or CI is still running. Once the failed
 run is terminal and main is clear, it can use the same infrastructure retry
 budget. A memory failure inside a build or test follows normal failure handling.
 
-The transitions are in [`train-scheduler.ts`](src/train-scheduler.ts), and the
+The transitions are in [`train-scheduler.ts`](src/domain/train-scheduler.ts), and the
 worker's decisions are in toolkit's `src/lib/merge`. The wiki explains
 [why verification runs on the train](../docs/wiki/src/content/docs/explanation/ci-pipeline-shape.md)
 and [how to operate it](../docs/wiki/src/content/docs/how-to/operate-merge-train-first.md).
