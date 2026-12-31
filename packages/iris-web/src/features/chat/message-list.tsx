@@ -11,7 +11,7 @@ import {
   MessageRow,
   type MessageRowSharedProps,
 } from "#src/features/chat/message-row.tsx";
-import type { ChatStatusIndicator } from "#src/features/chat/use-session-stream.ts";
+import type { ChatStatusIndicator } from "#src/features/chat/format/chat-status.ts";
 import { IrisMark } from "#src/features/shell/menu-hooks.tsx";
 import {
   prefersReducedMotion,

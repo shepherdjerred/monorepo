@@ -16,6 +16,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { handleInteractiveSseEvent } from "#src/features/chat/interactive/interactive-helpers.ts";
+import { startSessionRepair } from "#src/sync/repair/session-repair.ts";
 import { useSessionMutations } from "#src/features/chat/use-session-mutations.ts";
 import { announceStatus } from "#src/sync/announcer.ts";
 import { maybeNotifyBackgroundEvent } from "#src/sync/notifications.ts";
@@ -29,52 +30,6 @@ import {
 import { useTRPC, useTRPCClient } from "#src/sync/trpc.ts";
 import type { UploadedAttachment } from "#src/sync/uploads.ts";
 
-export type ChatStatusIndicator = {
-  readonly kind: "banner" | "thinking";
-  readonly label: string;
-};
-
-export function computeStatusLabel(
-  snapshot: SessionStreamSnapshot,
-  quietElapsed: boolean,
-): ChatStatusIndicator | null {
-  if (snapshot.connectionState === "reconnecting") {
-    return { kind: "banner", label: "Reconnecting to Iris daemon…" };
-  }
-  if (snapshot.stream.pendingQuestion !== null) {
-    return { kind: "banner", label: "Waiting for your answer…" };
-  }
-  if (snapshot.stream.plan?.status === "awaiting_approval") {
-    return { kind: "banner", label: "Waiting for plan approval…" };
-  }
-  if (snapshot.stream.activeStreamId === null) return null;
-  if (snapshot.pendingApprovalCount > 0) {
-    return { kind: "banner", label: "Waiting for your approval in Approvals…" };
-  }
-  const activeAssistant =
-    (snapshot.stream.activeMessageId === null
-      ? undefined
-      : snapshot.stream.messages.find(
-          (m) => m.id === snapshot.stream.activeMessageId,
-        )) ??
-    [...snapshot.stream.messages]
-      .reverse()
-      .find((m) => m.role === "assistant" && m.status === "streaming");
-  if (activeAssistant?.role === "assistant") {
-    const hasVisibleOrActivity = activeAssistant.parts.some(
-      (p) =>
-        (p.type === "text" && p.text.trim() !== "") ||
-        p.type === "ui_widget" ||
-        p.type === "file" ||
-        p.type === "tool" ||
-        (p.type === "reasoning" &&
-          (p.text.trim() !== "" || p.state === "streaming")),
-    );
-    if (hasVisibleOrActivity) return null;
-  }
-  return quietElapsed ? { kind: "thinking", label: "Iris is thinking…" } : null;
-}
-
 export function useSessionSseBinding(options: {
   readonly sessionId: string;
   readonly afterSeq: number;
@@ -84,9 +39,17 @@ export function useSessionSseBinding(options: {
   const initialAfterSeqRef = useRef(afterSeq);
   const runStartedAtRef = useRef<number | null>(null);
   const trpc = useTRPC();
+  const client = useTRPCClient();
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    const repair = startSessionRepair({
+      sessionId,
+      store,
+      trpc,
+      client,
+      queryClient,
+    });
     const startSeq = Math.max(
       initialAfterSeqRef.current,
       store.getSnapshot().stream.highestSeq,
@@ -120,6 +83,7 @@ export function useSessionSseBinding(options: {
           }
           if (evt.type === "run_completed") {
             announceStatus("Iris finished responding.");
+            if (evt.followUpPending !== true) repair.replyFinished();
             const startedAt = runStartedAtRef.current;
             runStartedAtRef.current = null;
             if (startedAt !== null && Date.now() - startedAt >= 10_000) {
@@ -175,9 +139,10 @@ export function useSessionSseBinding(options: {
     leader.start();
     return () => {
       runStartedAtRef.current = null;
+      repair.stop();
       leader.stop();
     };
-  }, [sessionId, store, queryClient, trpc]);
+  }, [sessionId, store, queryClient, trpc, client]);
 }
 
 export function extractLastUserText(

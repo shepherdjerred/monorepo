@@ -3,77 +3,28 @@ import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import {
   applyStreamEvent,
   createInitialSessionStreamState,
+  isTransientEvent,
   reconcileMessage,
 } from "@shepherdjerred/iris-protocol/reducer";
-import { z } from "zod";
 import type { SseConnectionState } from "#src/sync/sse-leader.ts";
-import {
-  UploadedAttachmentSchema,
-  type ComposerAttachment,
-  type UploadedAttachment,
-} from "#src/sync/uploads.ts";
+import type { UploadedAttachment } from "#src/sync/uploads.ts";
 
 export const MAX_CACHED_SESSIONS = 24;
-export const RESTORE_DRAFT_EVENT = "iris:restore-draft";
-export type RestoreDraftDetail = {
-  readonly sessionId: string;
-  readonly text: string;
-  readonly attachments: readonly ComposerAttachment[];
-};
-const DraftEventSchema = z.object({
-  sessionId: z.string(),
-  text: z.string(),
-  attachments: z.array(UploadedAttachmentSchema).default([]),
-});
-const restorePayloads = new WeakMap<Event, RestoreDraftDetail>();
-export const pendingRestoredText = new Map<string, string>();
-export const pendingRestoredFiles = new Map<
-  string,
-  readonly ComposerAttachment[]
->();
-export const composerBusyListeners = new Set<
-  (sid: string, busy: boolean) => void
->();
-
-export function setComposerExternalBusy(sid: string, busy: boolean): void {
-  for (const fn of composerBusyListeners) fn(sid, busy);
-}
-export function dispatchRestoreDraft(detail: RestoreDraftDetail): void {
-  if (detail.text !== "")
-    pendingRestoredText.set(detail.sessionId, detail.text);
-  if (detail.attachments.length > 0)
-    pendingRestoredFiles.set(detail.sessionId, detail.attachments);
-  if (typeof globalThis.dispatchEvent !== "function") return;
-  const ev = new CustomEvent(RESTORE_DRAFT_EVENT, { detail });
-  restorePayloads.set(ev, detail);
-  globalThis.dispatchEvent(ev);
-}
-export function readRestoreDraft(ev: Event): RestoreDraftDetail | null {
-  const known = restorePayloads.get(ev);
-  if (known !== undefined) return known;
-  const p =
-    ev instanceof CustomEvent ? DraftEventSchema.safeParse(ev.detail) : null;
-  return p?.success === true ? p.data : null;
-}
-export function listenRestoreDraft(
-  sid: string,
-  onRestore: (detail: RestoreDraftDetail) => void,
-): () => void {
-  const handler = (ev: Event) => {
-    const d = readRestoreDraft(ev);
-    if (d?.sessionId === sid) onRestore(d);
-  };
-  globalThis.addEventListener(RESTORE_DRAFT_EVENT, handler);
-  return () => {
-    globalThis.removeEventListener(RESTORE_DRAFT_EVENT, handler);
-  };
-}
 
 export type QueuedPrompt = {
   readonly id: string;
   readonly text: string;
   readonly attachments?: readonly UploadedAttachment[];
   readonly createdAt: string;
+};
+export type HydrateInput = {
+  readonly messages: readonly IrisMessage[];
+  readonly highestSeq: number;
+  readonly activeStreamId: string | null;
+  readonly queuedSteers?: readonly QueuedSteerItem[];
+  readonly pendingQuestion?: ReducerState["pendingQuestion"];
+  readonly plan?: ReducerState["plan"];
+  readonly researchWorkers?: ReducerState["researchWorkers"];
 };
 type ReducerState = ReturnType<typeof createInitialSessionStreamState>;
 export type QueuedSteerItem = ReducerState["queuedSteers"][number];
@@ -143,6 +94,9 @@ export class SessionStreamStore {
   private readonly listeners = new Set<() => void>();
   private rafScheduled = false;
   private pendingEvents: StreamEvent[] = [];
+  /** Events that arrived after a missing one. Applying them would lose text. */
+  private heldEvents: StreamEvent[] = [];
+  private gapListener: (() => void) | null = null;
 
   constructor(sessionId: string) {
     this.snapshot = {
@@ -180,15 +134,31 @@ export class SessionStreamStore {
   ): void {
     this.patch({ ...extra, stream: { ...this.snapshot.stream, ...next } });
   }
-  hydrate(input: {
-    readonly messages: readonly IrisMessage[];
-    readonly highestSeq: number;
-    readonly activeStreamId: string | null;
-    readonly queuedSteers?: readonly QueuedSteerItem[];
-    readonly pendingQuestion?: ReducerState["pendingQuestion"];
-    readonly plan?: ReducerState["plan"];
-    readonly researchWorkers?: ReducerState["researchWorkers"];
-  }): void {
+  /** Called once each time events go missing, until `resync` fills the gap. */
+  onGap(listener: () => void): () => void {
+    this.gapListener = listener;
+    if (this.heldEvents.length > 0) listener();
+    return () => {
+      if (this.gapListener === listener) this.gapListener = null;
+    };
+  }
+  hasGap(): boolean {
+    return this.heldEvents.length > 0;
+  }
+  /** Fill a gap from a server copy fetched after the gap was seen. */
+  resync(input: HydrateInput): void {
+    this.hydrate(input);
+    const held = this.heldEvents;
+    this.heldEvents = [];
+    if (held.length === 0) return;
+    // The copy covers every number the server had saved. A number still missing
+    // was never saved, so waiting longer cannot help.
+    let next = this.snapshot;
+    for (const evt of held) next = reduceEventIntoSnapshot(next, evt);
+    this.snapshot = next;
+    this.notify();
+  }
+  hydrate(input: HydrateInput): void {
     touchCachedSession(this.snapshot.sessionId, this);
     this.flushPendingNow();
     const cur = this.snapshot.stream;
@@ -325,11 +295,20 @@ export class SessionStreamStore {
     const batch = this.pendingEvents;
     this.pendingEvents = [];
     let next = this.snapshot;
-    for (const evt of batch) next = reduceEventIntoSnapshot(next, evt);
+    const hadGap = this.heldEvents.length > 0;
+    for (const evt of batch) {
+      if (this.mustHold(evt, next.stream.highestSeq)) this.heldEvents.push(evt);
+      else next = reduceEventIntoSnapshot(next, evt);
+    }
     this.snapshot = next;
     this.notify();
+    if (!hadGap && this.heldEvents.length > 0) this.gapListener?.();
     if (prevActive !== null && next.stream.activeStreamId === null)
       evictIdleSessionsIfNeeded();
+  }
+  private mustHold(evt: StreamEvent, highestSeq: number): boolean {
+    if (isTransientEvent(evt) || evt.seq <= highestSeq) return false;
+    return this.heldEvents.length > 0 || evt.seq > highestSeq + 1;
   }
   private notify(): void {
     for (const listener of this.listeners) listener();

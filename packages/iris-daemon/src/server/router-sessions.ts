@@ -1,6 +1,7 @@
 import {
   AnswerQuestionInputSchema,
   RespondPlanInputSchema,
+  StreamRepairReportSchema,
 } from "@shepherdjerred/iris-protocol/interactive";
 import {
   CreateTopicInputSchema,
@@ -59,6 +60,19 @@ export function createSessionMetaWriteRouter() {
           });
         }
         return session;
+      }),
+
+    reportStreamRepair: t.procedure
+      .input(
+        StreamRepairReportSchema.extend({
+          tabs: z.number().int().nonnegative().nullable(),
+          userAgent: z.string().max(400),
+        }),
+      )
+      .mutation(({ input }) => {
+        process.stderr.write(
+          `${JSON.stringify({ event: "stream_repair", at: new Date().toISOString(), ...input })}\n`,
+        );
       }),
 
     setModel: t.procedure

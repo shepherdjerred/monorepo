@@ -360,7 +360,7 @@ function dispatchStreamEvent(
   return state;
 }
 
-function isTransientEvent(event: StreamEvent): boolean {
+export function isTransientEvent(event: StreamEvent): boolean {
   return (
     event.type === "tool_live_chunk" ||
     event.type === "steer_queued" ||

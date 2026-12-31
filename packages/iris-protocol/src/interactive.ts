@@ -111,3 +111,14 @@ export const ResearchWorkerStateSchema = z.object({
   error: z.string().max(500).optional(),
 });
 export type ResearchWorkerState = z.infer<typeof ResearchWorkerStateSchema>;
+
+/** A repair of lost live text. It never includes message text. */
+export const StreamRepairReportSchema = z.object({
+  sessionId: z.string().min(1),
+  reason: z.enum(["gap", "mismatch"]),
+  localSeq: z.number().int().nonnegative(),
+  serverSeq: z.number().int().nonnegative(),
+  changedMessages: z.number().int().nonnegative(),
+});
+
+export type StreamRepairReport = z.infer<typeof StreamRepairReportSchema>;

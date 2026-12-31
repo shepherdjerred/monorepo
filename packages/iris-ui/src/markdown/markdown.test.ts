@@ -701,6 +701,19 @@ describe("SafeMarkdown preserveLineBreaks / remarkSoftBreaks", () => {
     expect(listEls.filter((el) => el.type === "br")).toHaveLength(0);
   });
 
+  it.each([
+    [
+      "Meet <Entity>Example Cafe</Entity> today",
+      "Meet <Entity>Example Cafe</Entity> today",
+    ],
+    ["<Card>\nBlock words stay\n</Card>", "Block words stay"],
+    ["H<sub>2</sub>O and <b>bold</b>", "H2O and bold"],
+    ["<div>\nInside a div\n</div>", "Inside a div"],
+  ])("keeps the words in HTML: %s", (markdown, expected) => {
+    const text = serializeReactTree(renderWithSoftBreaks(markdown));
+    expect(text).toContain(expected);
+  });
+
   it("autolinks bare URLs and strips raw HTML safely", () => {
     const rendered = renderWithSoftBreaks(
       "Check https://example.com/docs and <script>alert(1)</script> <b>tag</b>",

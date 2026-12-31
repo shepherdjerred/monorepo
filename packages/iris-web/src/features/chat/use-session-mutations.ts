@@ -9,15 +9,18 @@ import { announceStatus } from "#src/sync/announcer.ts";
 import { loadDraft, saveDraft } from "#src/sync/drafts-db.ts";
 import {
   composerBusyListeners,
-  createOptimisticUserMessage,
   dispatchRestoreDraft,
   listenRestoreDraft,
   pendingRestoredFiles,
   pendingRestoredText,
+} from "#src/sync/restore-draft.ts";
+import {
+  createOptimisticUserMessage,
   type SessionStreamStore,
 } from "#src/sync/stream-store.ts";
 import { useTRPC, useTRPCClient } from "#src/sync/trpc.ts";
 import {
+  revokePreview,
   stageDraftFiles,
   uploadSessionFile,
   type ComposerAttachment,
@@ -53,9 +56,6 @@ type MutOpts = {
   readonly store: SessionStreamStore;
   readonly onNavigateSession: (sessionId: string) => void;
 };
-function revokePreview(a: Att): void {
-  if (a.localPreviewUrl !== undefined) URL.revokeObjectURL(a.localPreviewUrl);
-}
 function addOptimisticEntry(
   c: SendCtx,
   i: SendInput,

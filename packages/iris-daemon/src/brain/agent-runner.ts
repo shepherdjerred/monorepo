@@ -194,6 +194,7 @@ export class FreeHandGatewayRunner {
         sessionId: session.id,
         run,
         error,
+        modelId,
       });
     } finally {
       await this.finalizeRun(session.id, run, modelId);

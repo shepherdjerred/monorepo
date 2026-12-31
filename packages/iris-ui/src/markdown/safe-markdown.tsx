@@ -28,6 +28,7 @@ import { parseFirstPartyLink } from "#src/markdown/first-party-links.ts";
 import { healStreamingMarkdownTail } from "#src/markdown/heal-tail.ts";
 import { preprocessMathDelimiters } from "#src/markdown/math-preprocess.ts";
 import { remarkSoftBreaks } from "#src/markdown/remark-soft-breaks.ts";
+import { remarkVisibleHtml } from "#src/markdown/remark-visible-html.ts";
 import {
   highlightCodeLines,
   plainCodeLines,
@@ -249,6 +250,7 @@ export const MARKDOWN_REMARK_PLUGINS: NonNullable<
 > = [
   [remarkGfm, { singleTilde: false }],
   [remarkMath, { singleDollarTextMath: false }],
+  remarkVisibleHtml,
 ];
 
 export const MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: NonNullable<

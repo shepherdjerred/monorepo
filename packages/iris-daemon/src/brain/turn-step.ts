@@ -10,6 +10,7 @@ import {
   checkMidTurnContextEdit,
   syncMidTurnContextToDisk,
 } from "#src/brain/context-manager.ts";
+import { describeRunFailure } from "#src/brain/run-failure.ts";
 import type { RunHandle } from "#src/brain/runner-helpers.ts";
 import { splitTurnForSteers } from "#src/brain/runner-steer.ts";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
@@ -57,6 +58,7 @@ export async function emitRunFailedEvent(input: {
   readonly sessionId: string;
   readonly run: RunHandle;
   readonly error: unknown;
+  readonly modelId: string;
 }): Promise<void> {
   const base = {
     seq: input.store.nextSeq(input.sessionId),
@@ -72,10 +74,7 @@ export async function emitRunFailedEvent(input: {
       : {
           ...base,
           type: "run_error",
-          errorText:
-            input.error instanceof Error
-              ? input.error.message
-              : "Assistant turn failed",
+          errorText: describeRunFailure(input.error, input.modelId),
         },
   );
 }

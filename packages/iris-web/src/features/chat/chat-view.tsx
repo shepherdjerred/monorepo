@@ -24,13 +24,13 @@ import {
   useViewportFileDrop,
 } from "#src/features/chat/selection-quote-popover.tsx";
 import type { useSessionMutations } from "#src/features/chat/use-session-mutations.ts";
+import { computeStatusLabel } from "#src/features/chat/format/chat-status.ts";
 import {
-  computeStatusLabel,
+  useStopStreamListener,
   extractLastUserText,
   useChatSurfaceState,
   useHostWidgetAction,
   useQuietElapsed,
-  useStopStreamListener,
 } from "#src/features/chat/use-session-stream.ts";
 import { announceStatus } from "#src/sync/announcer.ts";
 import { useIsCoarsePointer } from "#src/features/mobile/mobile-hooks.ts";
