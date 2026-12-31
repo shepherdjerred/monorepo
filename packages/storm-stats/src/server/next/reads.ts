@@ -15,6 +15,7 @@ import { playersReads } from "./players.ts";
 import { serverReads } from "./server.ts";
 import { townsReads } from "./towns.ts";
 import { worldsReads } from "./worlds.ts";
+import { createAnswerCache } from "./rules/cache.ts";
 import type { NextRead } from "./read.ts";
 
 const NEXT_READS: readonly NextRead[] = [
@@ -36,6 +37,7 @@ const NEXT_READS: readonly NextRead[] = [
 /**
  * Mounts the redesigned site's reads. On the public listener they don't exist
  * until the redesign is on: a request gets the same 404 as an unknown address.
+ * Successful answers are reused for a short time unless a read is `live`.
  */
 export function registerNextReads(
   app: Hono,
@@ -47,21 +49,33 @@ export function registerNextReads(
   },
   reads: readonly NextRead[] = NEXT_READS,
 ): void {
-  for (const { path, read } of reads) {
+  const answers = createAnswerCache();
+  const json = { "Content-Type": "application/json" };
+  for (const { path, read, live } of reads) {
     app.get(path, async (c) => {
+      // Ahead of the cache, so turning the redesign off takes effect at once.
       if (!(await deps.enabled())) return c.json({ error: "Not found" }, 404);
+      const url = new URL(c.req.url);
+      // The path holds the parameters. The role keeps staff answers apart.
+      const key = `${deps.viewer} ${url.pathname}${url.search}`;
+      const now = deps.now();
+      const cached = live === true ? null : answers.get(key, now);
+      if (cached !== null) return c.body(cached, 200, json);
       const result = deps.store.read((db) =>
         read({
           db,
-          now: deps.now(),
+          now,
           params: c.req.param(),
-          query: new URL(c.req.url).searchParams,
+          query: url.searchParams,
           viewer: deps.viewer,
         }),
       );
-      return result.status === 200
-        ? c.json(result.body, 200)
-        : c.json({ error: result.error }, result.status);
+      if (result.status !== 200) {
+        return c.json({ error: result.error }, result.status);
+      }
+      const body = JSON.stringify(result.body);
+      if (live !== true) answers.set(key, body, now);
+      return c.body(body, 200, json);
     });
   }
 }

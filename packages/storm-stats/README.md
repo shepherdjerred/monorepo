@@ -294,6 +294,24 @@ fragment (`/adventure#shards`), listed in the page's `sections.ts`; keep the ids
 that redirects use. Replace each `NotBuiltYet` with real data, never with sample
 numbers.
 
+#### Data rules for a read
+
+The rules are in `src/server/next/rules/`.
+
+- **2026 onwards**, by Pacific date. Add `WHERE ${sinceStatsStart("occurred_at")}`
+  to every query over dated rows; it takes `*_at`, `since`, `day` and
+  `pacific_day` columns.
+- **No unknown players.** `topPlayers(rows, 10)` ranks named people: pass every
+  row, best first, with `uuid` and `name`, and no SQL `LIMIT`. Use
+  `countedPlayers(rows)` for a server-wide total, which includes the unnamed.
+- **Cache.** A successful answer is reused for 30 seconds per listener and
+  address, with nothing to do. Put `live: true` on a `NextRead` that must not be.
+
+Some values can't be split by year, so label them all-time: `player_vanilla_stats`,
+`player_resources` and the vanilla advancement counts in `player_progression`
+come from world files that reach back to 2014, and so can
+`players.first_seen_at`.
+
 Changes to the frame, `src/next/ui`, `src/next/styles`, `router.ts` and
 `src/shared/next/pages.ts` affect every page, so make them in a PR of their own.
 
