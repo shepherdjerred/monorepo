@@ -106,3 +106,58 @@
     margin-block-start: 8px;
   }
 }
+
+.accountStatus:empty {
+  display: none;
+}
+
+.accountSetting[data-state="unsaved"] {
+  background: var(--storm-content-highlight-bg);
+  box-shadow: inset 3px 0 var(--storm-accent);
+}
+
+.accountSetting:is([data-state="saved"], [data-state="unsaved"])
+  .accountStatus {
+  color: var(--storm-link-color);
+}
+
+.accountSetting[data-state="refused"] .accountStatus {
+  color: var(--storm-text-color-emphasized);
+}
+
+.accountSettings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.accountSettings > .stormPanel + .stormPanel {
+  margin-block-start: 0;
+}
+
+/* Stays in view, above the seasonal effects. */
+.accountSaveBar {
+  position: sticky;
+  inset-block-end: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 20px;
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-block-start: 3px solid var(--storm-accent);
+  border-radius: 0 0 var(--storm-border-radius) var(--storm-border-radius);
+  box-shadow: 0 -4px 14px #0004;
+}
+
+.accountSaveBar p {
+  margin-inline-end: auto;
+  font-weight: bold;
+}
+
+/* The bar must not cover a control that gets the focus. */
+html:has(.accountSaveBar) {
+  scroll-padding-block-end: 84px;
+}

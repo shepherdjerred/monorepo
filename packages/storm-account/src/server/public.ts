@@ -17,7 +17,7 @@ import {
   holderOf,
   type ConnectionOptions,
 } from "./connections.ts";
-import { accountRouter, connectedAccountRouter } from "./rpc.ts";
+import { accountRouter, connectedAccountRouter, isUnexpected } from "./rpc.ts";
 
 export type PublicOptions = {
   queue: ChangeQueue;
@@ -130,6 +130,11 @@ export function publicApp(options: PublicOptions) {
       endpoint: "/api/trpc",
       req: c.req.raw,
       router: connected ? connectedAccountRouter : accountRouter,
+      onError: ({ error }) => {
+        if (!isUnexpected(error)) return;
+        report(error.cause);
+        console.error("Storm Account request failed");
+      },
       createContext: ({ resHeaders }) => {
         // Hono drops the header set above from a response it did not build.
         resHeaders.set("Cache-Control", "no-store");

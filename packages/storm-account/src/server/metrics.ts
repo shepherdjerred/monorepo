@@ -28,6 +28,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/trpc/session",
   "/api/trpc/settings",
   "/api/trpc/change",
+  "/api/trpc/saveSettings",
   "/api/trpc/startDiscordSignIn",
   "/api/trpc/connections.list",
   "/api/trpc/connections.startLink",
