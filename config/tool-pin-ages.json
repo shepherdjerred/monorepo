@@ -328,6 +328,57 @@
         "kind": "targeted"
       }
     },
+    "gradle-linter:errorprone": {
+      "version": "2.53.0",
+      "released": "2026-11-18T11:16:18.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/com/google/errorprone/error_prone_core/2.53.0/error_prone_core-2.53.0.pom"
+    },
+    "gradle-linter:nullaway": {
+      "version": "0.14.4",
+      "released": "2026-11-16T23:15:08.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/com/uber/nullaway/nullaway/0.14.4/nullaway-0.14.4.pom"
+    },
+    "gradle-linter:errorprone-support": {
+      "version": "0.31.0",
+      "released": "2026-12-04T20:42:37.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/tech/picnic/error-prone-support/error-prone-contrib/0.31.0/error-prone-contrib-0.31.0.pom",
+      "exception": {
+        "kind": "targeted"
+      }
+    },
+    "gradle-linter:google-java-format": {
+      "version": "2.0.0",
+      "released": "2026-10-30T13:16:17.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/com/google/googlejavaformat/google-java-format/2.0.0/google-java-format-2.0.0.pom"
+    },
+    "gradle-linter:ktfmt": {
+      "version": "0.65",
+      "released": "2026-10-07T10:16:28.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/ktfmt/0.65/ktfmt-0.65.pom"
+    },
+    "gradle-linter:pmd": {
+      "version": "7.30.0",
+      "released": "2026-11-27T08:49:58.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://repo1.maven.org/maven2/net/sourceforge/pmd/pmd-java/7.30.0/pmd-java-7.30.0.pom"
+    },
+    "gradle-linter:plugin-errorprone": {
+      "version": "5.2.0",
+      "released": "2026-10-30T14:20:13.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://plugins.gradle.org/m2/net/ltgt/errorprone/net.ltgt.errorprone.gradle.plugin/5.2.0/net.ltgt.errorprone.gradle.plugin-5.2.0.pom"
+    },
+    "gradle-linter:plugin-spotless": {
+      "version": "8.12.0",
+      "released": "2026-11-21T00:03:56.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://plugins.gradle.org/m2/com/diffplug/spotless/spotless-plugin-gradle/8.12.0/spotless-plugin-gradle-8.12.0.pom"
+    },
     "npm:@astrojs/compiler-rs": {
       "version": "0.5.3",
       "released": "2026-11-09T13:46:00.981Z",
@@ -415,57 +466,6 @@
       "adopted": "2026-12-28T20:25:34.059Z",
       "source": "https://api.nuget.org/v3/registration5-gz-semver2/xamlstyler.console/3.2501.8.json"
     },
-    "gradle-linter:errorprone": {
-      "version": "2.53.0",
-      "released": "2026-11-18T11:16:18.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://repo1.maven.org/maven2/com/google/errorprone/error_prone_core/2.53.0/error_prone_core-2.53.0.pom"
-    },
-    "gradle-linter:nullaway": {
-      "version": "0.14.4",
-      "released": "2026-11-16T23:15:08.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://repo1.maven.org/maven2/com/uber/nullaway/nullaway/0.14.4/nullaway-0.14.4.pom"
-    },
-    "gradle-linter:errorprone-support": {
-      "version": "0.31.0",
-      "released": "2026-12-04T20:42:37.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://repo1.maven.org/maven2/tech/picnic/error-prone-support/error-prone-contrib/0.31.0/error-prone-contrib-0.31.0.pom",
-      "exception": {
-        "kind": "targeted"
-      }
-    },
-    "gradle-linter:google-java-format": {
-      "version": "2.0.0",
-      "released": "2026-10-30T13:16:17.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://repo1.maven.org/maven2/com/google/googlejavaformat/google-java-format/2.0.0/google-java-format-2.0.0.pom"
-    },
-    "gradle-linter:ktfmt": {
-      "version": "0.65",
-      "released": "2026-10-07T10:16:28.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://repo1.maven.org/maven2/org/jetbrains/kotlinx/ktfmt/0.65/ktfmt-0.65.pom"
-    },
-    "gradle-linter:pmd": {
-      "version": "7.30.0",
-      "released": "2026-11-27T08:49:58.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://repo1.maven.org/maven2/net/sourceforge/pmd/pmd-java/7.30.0/pmd-java-7.30.0.pom"
-    },
-    "gradle-linter:plugin-errorprone": {
-      "version": "5.2.0",
-      "released": "2026-10-30T14:20:13.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://plugins.gradle.org/m2/net/ltgt/errorprone/net.ltgt.errorprone.gradle.plugin/5.2.0/net.ltgt.errorprone.gradle.plugin-5.2.0.pom"
-    },
-    "gradle-linter:plugin-spotless": {
-      "version": "8.12.0",
-      "released": "2026-11-21T00:03:56.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://plugins.gradle.org/m2/com/diffplug/spotless/spotless-plugin-gradle/8.12.0/spotless-plugin-gradle-8.12.0.pom"
-    },
     "docker:storm-forum/php": {
       "version": "8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd",
       "released": "2026-12-19T10:12:18.162Z",
@@ -475,11 +475,17 @@
         "kind": "targeted"
       }
     },
-    "catalog:woodpecker-ci/plugin-git": {
-      "version": "2.12.1@sha256:ffb9544f1890a193db1d492af3c439dc25b73a028b472555964e4437f03ac947",
-      "released": "2026-11-07T16:24:44.000Z",
-      "adopted": "2026-12-28T20:25:34.059Z",
-      "source": "https://github.com/woodpecker-ci/plugin-git/releases/tag/2.12.1"
+    "ci-image:pwsh": {
+      "version": "7.7.0",
+      "released": "2026-11-10T20:18:47.000Z",
+      "adopted": "2026-12-31T01:24:05.079Z",
+      "source": "https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0"
+    },
+    "ci-image:psscriptanalyzer": {
+      "version": "1.25.0",
+      "released": "2026-03-20T19:39:32.000Z",
+      "adopted": "2026-12-31T01:24:05.079Z",
+      "source": "https://github.com/PowerShell/PSScriptAnalyzer/releases/tag/1.25.0"
     },
     "catalog:bluemap/archive-cli": {
       "version": "5.28",
@@ -498,6 +504,12 @@
       "released": "2026-09-12T14:09:25.973Z",
       "adopted": "2026-12-28T20:25:34.059Z",
       "source": "https://hub.docker.com/v2/repositories/itzg/minecraft-server/tags/2026.9.1-java17"
+    },
+    "catalog:woodpecker-ci/plugin-git": {
+      "version": "2.12.1@sha256:ffb9544f1890a193db1d492af3c439dc25b73a028b472555964e4437f03ac947",
+      "released": "2026-11-07T16:24:44.000Z",
+      "adopted": "2026-12-28T20:25:34.059Z",
+      "source": "https://github.com/woodpecker-ci/plugin-git/releases/tag/2.12.1"
     },
     "catalog:herdr/herdr-core-linux-x86_64": {
       "version": "0.1.22@sha256:3054ec3992ce80c5715d721caa9dcefa6056721d15dc113f4750afce763ba5df",

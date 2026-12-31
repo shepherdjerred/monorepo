@@ -25,8 +25,26 @@ const MINIMUM_AGE_DAYS = 30;
 const DAY_MS = 86_400_000;
 const FLOATING_MISE_REFS = new Set(["latest", "lts", "nightly"]);
 const REBUILT_TAG_RE = /\/releases\/download\/(\d{8})\//u;
-const SHA256_DIGEST_RE = /@sha256:[a-f0-9]{64}$/u;
-const STORM_FORUM_PHP_RE = /^FROM\s+php:(\S+)\s+AS\s+runtime\b/mu;
+const DOCKERFILE_PIN_SPECS = [
+  [
+    "docker:storm-forum/php",
+    "stormForumDockerfile",
+    /^FROM\s+php:(\S+)\s+AS\s+runtime\b/mu,
+    "`FROM php:<tag>@<digest> AS runtime` in storm-forum/Dockerfile",
+  ],
+  [
+    "ci-image:pwsh",
+    "ciImageDockerfile",
+    /^ARG\s+PWSH_VERSION=(\S+)\s*$/mu,
+    "pwsh version ARG in ci/ci-image/Dockerfile",
+  ],
+  [
+    "ci-image:psscriptanalyzer",
+    "ciImageDockerfile",
+    /^ARG\s+PSSCRIPTANALYZER_VERSION=(\S+)\s*$/mu,
+    "PSScriptAnalyzer version ARG in ci/ci-image/Dockerfile",
+  ],
+] as const;
 
 const GRADLE_LINTER_VERSION_KEYS = [
   "errorprone",
@@ -200,30 +218,14 @@ const MiseLockSchema = z.object({
     z.union([MiseLockEntrySchema, z.array(MiseLockEntrySchema)]),
   ),
 });
-const VersionCatalogSchema = z.object({
+const UnmanagedCatalogSchema = z.object({
   entries: z.array(
     z.object({
       name: z.string().min(1),
-      artifactType: z.string(),
       management: z.looseObject({ managed: z.boolean() }),
       value: z.string().min(1),
     }),
   ),
-});
-const RenovateManagerSchema = z.looseObject({
-  managerFilePatterns: z.array(z.string()).optional(),
-  matchStrings: z.array(z.string()).optional(),
-});
-const RenovateRuleSchema = z.looseObject({
-  description: z.string().optional(),
-  minimumReleaseAge: z.unknown().optional(),
-  minimumReleaseAgeBehaviour: z.unknown().optional(),
-});
-const RenovateConfigSchema = z.looseObject({
-  minimumReleaseAge: z.string().optional(),
-  minimumReleaseAgeBehaviour: z.string().optional(),
-  customManagers: z.array(RenovateManagerSchema).default([]),
-  packageRules: z.array(RenovateRuleSchema).default([]),
 });
 
 function parsePinnedMiseTools(miseToml: unknown, prefix: string): Pins {
@@ -290,11 +292,24 @@ function parseGradleLinterPins(gradleCatalog: unknown): Pins {
   return result;
 }
 
+function parseDockerfilePins(sources: {
+  stormForumDockerfile: string;
+  ciImageDockerfile: string;
+}): Pins {
+  const result: Record<string, string> = {};
+  for (const [key, field, pattern, label] of DOCKERFILE_PIN_SPECS) {
+    const match = pattern.exec(sources[field]);
+    if (match?.[1] === undefined) throw new Error(`missing ${label}`);
+    result[key] = match[1];
+  }
+  return result;
+}
+
 /**
  * Extracts pins outside root `.mise.toml` judged from `config/tool-pin-ages.json`:
  * root `package.json` `devDependencies`, dotfiles mise configs, `dotnet-tools.json`,
- * Storm Gradle Java linters, Storm Forum PHP image, dated `mise.lock` rebuilds,
- * and unmanaged `packages/version-catalog/src/catalog.json` entries.
+ * Storm Gradle Java linters, Storm Forum PHP image, CI image PowerShell tools,
+ * dated `mise.lock` rebuilds, and unmanaged `packages/version-catalog/src/catalog.json` entries.
  */
 export function parseExtraPins(sources: {
   packageJson: string;
@@ -303,6 +318,7 @@ export function parseExtraPins(sources: {
   dotnetToolsJson: string;
   gradleCatalog: unknown;
   stormForumDockerfile: string;
+  ciImageDockerfile: string;
   miseLock: unknown;
   versionCatalogJson: string;
 }): Pins {
@@ -314,6 +330,7 @@ export function parseExtraPins(sources: {
     ),
     ...parseMiseLockRebuilds(sources.miseLock),
     ...parseGradleLinterPins(sources.gradleCatalog),
+    ...parseDockerfilePins(sources),
   };
 
   for (const [name, spec] of Object.entries(
@@ -326,110 +343,11 @@ export function parseExtraPins(sources: {
   )) {
     result[`dotnet-tool:${name}`] = version;
   }
-  const phpMatch = STORM_FORUM_PHP_RE.exec(sources.stormForumDockerfile);
-  if (phpMatch?.[1] === undefined) {
-    throw new Error(
-      "missing `FROM php:<tag>@<digest> AS runtime` in storm-forum/Dockerfile",
-    );
-  }
-  result["docker:storm-forum/php"] = phpMatch[1];
-  for (const entry of VersionCatalogSchema.parse(
+  for (const entry of UnmanagedCatalogSchema.parse(
     JSON.parse(sources.versionCatalogJson),
   ).entries) {
     if (!entry.management.managed)
       result[`catalog:${entry.name}`] = entry.value;
   }
   return result;
-}
-
-function addCatalogMatches(
-  matched: Set<string>,
-  catalogJson: string,
-  pattern: string,
-): void {
-  for (const match of catalogJson.matchAll(new RegExp(pattern, "gu"))) {
-    const depName = match.groups?.["depName"];
-    if (depName !== undefined) matched.add(depName);
-  }
-}
-
-function renovateCatalogMatchedNames(
-  catalogJson: string,
-  customManagers: z.infer<typeof RenovateConfigSchema>["customManagers"],
-): Set<string> {
-  const matched = new Set<string>();
-  for (const manager of customManagers) {
-    const targetsCatalog =
-      manager.managerFilePatterns?.includes(
-        "packages/version-catalog/src/catalog.json",
-      ) ?? false;
-    if (!targetsCatalog) continue;
-    for (const pattern of manager.matchStrings ?? []) {
-      addCatalogMatches(matched, catalogJson, pattern);
-    }
-  }
-  return matched;
-}
-
-function renovateAgePolicyViolations(
-  renovate: z.infer<typeof RenovateConfigSchema>,
-): string[] {
-  const violations: string[] = [];
-  if (renovate.minimumReleaseAge !== "30 days") {
-    violations.push(
-      `renovate.json: minimumReleaseAge must be "30 days" (got ${JSON.stringify(renovate.minimumReleaseAge)})`,
-    );
-  }
-  if (renovate.minimumReleaseAgeBehaviour !== "timestamp-required") {
-    violations.push(
-      `renovate.json: minimumReleaseAgeBehaviour must be "timestamp-required" (got ${JSON.stringify(renovate.minimumReleaseAgeBehaviour)})`,
-    );
-  }
-  for (const rule of renovate.packageRules) {
-    if (
-      rule.minimumReleaseAge !== undefined ||
-      rule.minimumReleaseAgeBehaviour !== undefined
-    ) {
-      const label = rule.description ?? "unnamed packageRule";
-      violations.push(
-        `renovate.json: packageRule (${label}) must not override minimumReleaseAge or minimumReleaseAgeBehaviour`,
-      );
-    }
-  }
-  return violations;
-}
-
-/**
- * Offline 30-day policy check for managed entries in
- * `packages/version-catalog/src/catalog.json`. Renovate PRs for managed catalog
- * entries need no manual step, so rather than requiring a hand-recorded date on
- * every Renovate PR, we enforce that Renovate's fail-closed 30-day rule covers
- * every managed catalog entry and every image entry is digest-pinned.
- */
-export function catalogRenovateViolations(
-  catalogJson: string,
-  renovateJson: string,
-): string[] {
-  const catalog = VersionCatalogSchema.parse(JSON.parse(catalogJson));
-  const renovate = RenovateConfigSchema.parse(JSON.parse(renovateJson));
-  const violations = renovateAgePolicyViolations(renovate);
-  const matchedNames = renovateCatalogMatchedNames(
-    catalogJson,
-    renovate.customManagers,
-  );
-
-  for (const entry of catalog.entries) {
-    if (entry.artifactType === "image" && !SHA256_DIGEST_RE.test(entry.value)) {
-      violations.push(
-        `catalog:${entry.name}: image entry must be pinned with an @sha256 digest`,
-      );
-    }
-    if (entry.management.managed && !matchedNames.has(entry.name)) {
-      violations.push(
-        `catalog:${entry.name}: managed catalog entry is not matched by renovate.json's catalog customManager, so Renovate's 30-day rule cannot gate it`,
-      );
-    }
-  }
-
-  return violations;
 }

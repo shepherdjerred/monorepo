@@ -20,7 +20,6 @@ import { run } from "../../lib/run.ts";
 import { resolveChangeBase, textAt } from "../../tools/change-scope.ts";
 import {
   ageViolations,
-  catalogRenovateViolations,
   parseExtraPins,
   parsePins,
   parseRecords,
@@ -28,6 +27,7 @@ import {
   RECORDS_FILE,
   startingListGrowth,
 } from "./judge.ts";
+import { catalogRenovateViolations } from "./renovate-policy.ts";
 import {
   lookupPinRelease,
   releaseFrom,
@@ -71,6 +71,7 @@ const [
   dotnetToolsJson,
   gradleCatalogText,
   stormForumDockerfile,
+  ciImageDockerfile,
   versionCatalogJson,
   renovateJson,
 ] = await Promise.all([
@@ -82,6 +83,7 @@ const [
   read("packages/tasknotes-windows/.config/dotnet-tools.json"),
   read("packages/the-storm/plugin/gradle/libs.versions.toml"),
   read("packages/storm-forum/Dockerfile"),
+  read("ci/ci-image/Dockerfile"),
   read("packages/version-catalog/src/catalog.json"),
   read("renovate.json"),
 ]);
@@ -95,6 +97,7 @@ const pins = {
     dotnetToolsJson,
     gradleCatalog: Bun.TOML.parse(gradleCatalogText),
     stormForumDockerfile,
+    ciImageDockerfile,
     miseLock: Bun.TOML.parse(miseLockText),
     versionCatalogJson,
   }),

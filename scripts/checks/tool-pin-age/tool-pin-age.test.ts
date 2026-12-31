@@ -2,13 +2,13 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
   ageViolations,
-  catalogRenovateViolations,
   parseExtraPins,
   parsePins,
   parseRecords,
   startingListGrowth,
   type PinRecord,
 } from "./judge.ts";
+import { catalogRenovateViolations } from "./renovate-policy.ts";
 import { lookupPinRelease, releaseFrom, updateRecords } from "./update.ts";
 
 const NOW = new Date("2026-12-24T12:00:00.000Z");
@@ -281,6 +281,8 @@ const EXTRA_SOURCES = {
   },
   stormForumDockerfile:
     "FROM php:8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd AS runtime\n",
+  ciImageDockerfile:
+    "ARG PWSH_VERSION=7.7.0\nARG PSSCRIPTANALYZER_VERSION=1.25.0\n",
   miseLock: {
     tools: {
       python: [
@@ -337,6 +339,8 @@ describe("parseExtraPins", () => {
       "gradle-linter:plugin-spotless": "8.12.0",
       "docker:storm-forum/php":
         "8.6.1-fpm-bookworm@sha256:fe7829b20fac2aa8cf4465eb1f8405f786ed6d597fba7e53040c0c74de3225fd",
+      "ci-image:pwsh": "7.7.0",
+      "ci-image:psscriptanalyzer": "1.25.0",
       "catalog:bluemap/archive-cli": "5.28",
     });
   });
@@ -492,5 +496,43 @@ describe("lookupPinRelease", () => {
       source:
         "https://github.com/astral-sh/python-build-standalone/releases/tag/20261201",
     });
+  });
+
+  test("queries GitHub Releases for ci-image:pwsh and ci-image:psscriptanalyzer", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        Response.json({
+          published_at: "2026-11-10T20:18:47Z",
+          html_url:
+            "https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0",
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          published_at: "2026-03-20T19:39:32Z",
+          html_url:
+            "https://github.com/PowerShell/PSScriptAnalyzer/releases/tag/1.25.0",
+        }),
+      );
+    expect(await lookupPinRelease("ci-image:pwsh", "7.7.0", noLookup)).toEqual({
+      released: "2026-11-10T20:18:47.000Z",
+      source: "https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0",
+    });
+    expect(
+      await lookupPinRelease("ci-image:psscriptanalyzer", "1.25.0", noLookup),
+    ).toEqual({
+      released: "2026-03-20T19:39:32.000Z",
+      source:
+        "https://github.com/PowerShell/PSScriptAnalyzer/releases/tag/1.25.0",
+    });
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      1,
+      "https://api.github.com/repos/PowerShell/PowerShell/releases/tags/v7.7.0",
+    );
+    expect(fetchSpy).toHaveBeenNthCalledWith(
+      2,
+      "https://api.github.com/repos/PowerShell/PSScriptAnalyzer/releases/tags/1.25.0",
+    );
   });
 });
