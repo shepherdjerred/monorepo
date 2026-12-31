@@ -6,7 +6,6 @@ import type {
 import {
   HEALTH_IMPACT_MINUTES,
   HEALTH_WINDOW_SETTINGS,
-  HIGH_LATENCY_MS,
   type ConnectionHistory,
   type ServerHealthSample,
   type ServerHealthDetail,
@@ -22,7 +21,11 @@ import {
   parseWorldHealthArrayJson,
   type ServerHealthSampleRow,
 } from "@shepherdjerred/storm-stats/server/schema-domains.ts";
-import { visibleDetail } from "./server/health-visibility.ts";
+import {
+  samplePings,
+  visibleConnections,
+  visibleDetail,
+} from "./server/health-visibility.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
 import { ANALYTICS_EXCLUDED_UUIDS_SQL_LIST } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 
@@ -100,19 +103,16 @@ export function queryServerHealthSample(
     Date.parse(at) - HEALTH_IMPACT_MINUTES * 60_000,
   ).toISOString();
   const sessions = db
-    .query<{ ping: number | null; peak: number | null }, [string, string]>(
-      `SELECT AVG(ping_ms) AS ping, MAX(ping_ms) AS peak FROM session_intervals
+    .query<
+      { player: string; ping: number | null; peak: number | null },
+      [string, string]
+    >(
+      `SELECT player_uuid AS player, AVG(ping_ms) AS ping, MAX(ping_ms) AS peak
+     FROM session_intervals
      WHERE started_at >= ? AND ended_at <= ? AND player_uuid NOT IN (${ANALYTICS_EXCLUDED_UUIDS_SQL_LIST})
      GROUP BY session_id ORDER BY ping`,
     )
     .all(since, at);
-  const ping = sessions.flatMap((session) =>
-    session.ping === null ? [] : [session.ping],
-  );
-  function percentile(p: number) {
-    const nearestRank = ping[Math.ceil(p * ping.length) - 1];
-    return nearestRank === undefined ? null : Math.round(nearestRank);
-  }
   const totals = db
     .query<
       ServerHealthSample["endings"] & { timedOutPlayers: number },
@@ -133,15 +133,7 @@ export function queryServerHealthSample(
     sample: visibleDetail(rowToHealthDetail(row), row.online_players, viewer),
     onlinePlayers: row.online_players,
     sessions: sessions.length,
-    measuredSessions: ping.length,
-    highLatencySessions: ping.filter((ms) => ms >= HIGH_LATENCY_MS).length,
-    pingP50: percentile(0.5),
-    pingP95: percentile(0.95),
-    pingP99: percentile(0.99),
-    pingMax: sessions.reduce<number | null>(
-      (max, { peak }) => (peak === null ? max : Math.max(max ?? 0, peak)),
-      null,
-    ),
+    ...samplePings(sessions, viewer),
     timedOutPlayers,
     endings,
   };
@@ -385,11 +377,9 @@ export function queryServerHealth(
     generatedAt: nowIso,
     window,
     latest,
-    connections: connectionHistory(
-      db,
-      window,
-      { since: sinceIso, now: nowIso },
-      rows,
+    connections: visibleConnections(
+      connectionHistory(db, window, { since: sinceIso, now: nowIso }, rows),
+      viewer,
     ),
     series: rows.map((row) => rowToSamplePoint(row)),
   };

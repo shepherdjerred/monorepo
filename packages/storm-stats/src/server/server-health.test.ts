@@ -311,3 +311,36 @@ test.each([
     store.close();
   },
 );
+
+test("the public gets no ping figure measured from one player", () => {
+  const db = new Database(":memory:");
+  try {
+    initializeSchema(db);
+    const player = crypto.randomUUID();
+    addSession(db, [250], "disconnect", player);
+    addSession(db, [350], "disconnect", player);
+    applyServerHealthSample(
+      db,
+      time,
+      1,
+      buildDemoHealthSnapshot(Date.parse(time), 1, () => 0.5, true),
+    );
+    const none = { pingP50: null, pingP95: null, pingMax: null };
+    expect(queryServerHealthSample(db, time)).toMatchObject({
+      ...none,
+      pingP99: null,
+      highLatencySessions: null,
+      measuredSessions: 2,
+    });
+    const [hidden] = queryServerHealth(db, "24h", time).connections.buckets;
+    expect(hidden).toMatchObject({ ...none, measuredPlayers: 1 });
+    const staff = queryServerHealth(db, "24h", time, "staff").connections;
+    expect(staff.buckets[0]).toMatchObject({ pingP50: 300, pingMax: 350 });
+    expect(queryServerHealthSample(db, time, "staff")).toMatchObject({
+      highLatencySessions: 2,
+      pingMax: 350,
+    });
+  } finally {
+    db.close();
+  }
+});

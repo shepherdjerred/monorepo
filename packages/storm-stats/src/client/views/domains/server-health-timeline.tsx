@@ -97,7 +97,9 @@ function SessionImpact({
               <strong className="kv-item-value">
                 {data.measuredSessions === 0
                   ? "No ping data"
-                  : `${formatInt(data.highLatencySessions)} of ${formatCount(data.measuredSessions, "session")}`}
+                  : data.highLatencySessions === null
+                    ? "—"
+                    : `${formatInt(data.highLatencySessions)} of ${formatCount(data.measuredSessions, "session")}`}
               </strong>
             </div>
             <div className="kv-item">
