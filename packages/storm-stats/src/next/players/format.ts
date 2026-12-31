@@ -9,7 +9,10 @@ const HOUR_MS = 3_600_000;
 /** Whole hours, with a decimal below ten so short visits don't read as none. */
 export function formatPlayedHours(ms: number): string {
   const hours = ms / HOUR_MS;
-  return hours >= 10 ? formatInt(hours) : formatDecimal(hours);
+  const tenths = Math.round(hours * 10) / 10;
+  return tenths >= 10 || Number.isInteger(tenths)
+    ? formatInt(tenths)
+    : formatDecimal(tenths);
 }
 
 /** "Dec 30", with the year only when it isn't the year of `nowIso`. */

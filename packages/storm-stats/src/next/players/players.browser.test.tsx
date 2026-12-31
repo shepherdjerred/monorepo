@@ -74,7 +74,31 @@ function directory(items: DirectoryEntry[], total = items.length, at = 1) {
 }
 
 const everyone = [entry(1, "Aspen_Sample"), entry(2, "Birch_Sample")];
+const sessions = {
+  generatedAt: NOW,
+  sessions: [
+    {
+      sessionId: "5e5e5e5e-0000-4000-8000-000000000001",
+      playerUuid: id(2),
+      playerName: "Birch_Sample",
+      skinHash: null,
+      startedAt: "2026-12-20T17:00:00.000Z",
+      endedAt: "2026-12-20T18:00:00.000Z",
+      ongoing: false,
+      connectedMs: 3_600_000,
+      activeMs: 3_000_000,
+      primaryWorld: "frontier",
+      primaryMode: "survival",
+      platform: "java",
+      pvpKills: 0,
+      mobKills: 4,
+      deaths: 1,
+    },
+  ],
+};
+
 const answers: SiteAnswers = {
+  "/api/v1/player-directory/sessions": { body: sessions },
   "/api/v1/player-directory/summary": { body: summary },
   "/api/v1/player-directory": directory(everyone, 60),
   "/api/v1/player-directory?page=2": directory(everyone, 60, 2),
@@ -116,6 +140,28 @@ test("sorting, paging and searching are kept in the address", async () => {
   await userEvent.fill(page.getByLabelText("Name"), "zed");
   await expect.poll(() => router.state.location.href).toBe("/players?q=zed");
   await expect.element(page.getByText("No players match.")).toBeVisible();
+});
+
+test("a recent session opens to its details", async () => {
+  await openSite("/players", { answers });
+  const session = page.getByRole("group").filter({ hasText: "2h ago" });
+  await userEvent.click(session.getByText("2h ago"));
+  await expect.element(page.getByText(/4 mob kills/u)).toBeVisible();
+  await expectAccessible();
+});
+
+test("the list still shows when the sessions don't load", async () => {
+  await openSite("/players", {
+    answers: {
+      ...answers,
+      "/api/v1/player-directory/sessions": {
+        status: 500,
+        body: { error: "Internal server error" },
+      },
+    },
+  });
+  await expect.element(table()).toBeVisible();
+  await expect.element(page.getByRole("alert")).toBeVisible();
 });
 
 test("the header's search link lands in the search box", async () => {

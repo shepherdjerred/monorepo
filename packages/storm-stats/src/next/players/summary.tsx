@@ -70,6 +70,7 @@ export function SummaryPanels({
     <>
       {data.online.length === 0 ? null : (
         <Panel
+          flush
           variant="minor"
           title={`Online now · ${formatInt(data.online.length)} of ${formatInt(data.maxPlayers)}`}
         >
@@ -95,7 +96,7 @@ export function SummaryPanels({
         </Panel>
       )}
       {data.newest.length === 0 ? null : (
-        <Panel variant="minor" title="Newest of these">
+        <Panel flush variant="minor" title="Newest of these">
           <ul className="playersList">
             {data.newest.map((player) => (
               <li key={player.uuid}>

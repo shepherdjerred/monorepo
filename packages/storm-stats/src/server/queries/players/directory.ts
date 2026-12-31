@@ -8,20 +8,28 @@ import type {
   DirectoryQuery,
   PlayerDirectoryResponse,
   PlayerDirectorySummary,
+  RecentSessionsResponse,
 } from "@shepherdjerred/storm-stats/shared/next/players-directory.ts";
 import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { isCitizensNpcUuid } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import { playedSinceRecordsBegan } from "@shepherdjerred/storm-stats/server/next/rules/records-began.ts";
 import { namedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
-import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
+import {
+  sinceStatsStart,
+  STATS_START_AT,
+} from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import {
   loadAllPlayerActivityScores,
   loadServerState,
   parsePlayerHomeKind,
 } from "@shepherdjerred/storm-stats/server/player-activity.ts";
 import { DAY_MS } from "@shepherdjerred/storm-stats/server/time.ts";
+import { recentSessionSummaries } from "./session-summaries.ts";
 
 const NEWEST_COUNT = 5;
+const SESSION_COUNT = 20;
+/** More than shown, so dropping unnamed players still leaves a full list. */
+const SESSIONS_READ = 100;
 
 type Row = {
   readonly uuid: string;
@@ -271,5 +279,32 @@ export function queryPlayerDirectorySummary(
         skinHash: row.skin_texture_hash,
         firstSeenAt: row.first_seen_at,
       })),
+  };
+}
+
+/** The same visits and fields as the current Overview, without the unnamed. */
+export function queryRecentSessions(
+  db: Database,
+  now: Date,
+): RecentSessionsResponse {
+  const nowIso = now.toISOString();
+  const { onlineByUuid } = loadServerState(db, nowIso);
+  const rows = recentSessionSummaries(
+    db,
+    onlineByUuid,
+    undefined,
+    SESSIONS_READ,
+  )
+    .filter((session) => session.startedAt >= STATS_START_AT)
+    .map((session) => ({
+      session,
+      uuid: session.playerUuid,
+      name: session.playerName,
+    }));
+  return {
+    generatedAt: nowIso,
+    sessions: namedPlayers(rows)
+      .slice(0, SESSION_COUNT)
+      .map(({ session }) => session),
   };
 }

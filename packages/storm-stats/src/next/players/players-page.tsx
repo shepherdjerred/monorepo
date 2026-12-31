@@ -2,6 +2,7 @@ import { Loaded } from "@shepherdjerred/loaded";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { Directory } from "./directory.tsx";
+import { RecentSessions } from "./recent-sessions.tsx";
 import {
   SummaryPanels,
   SummaryTiles,
@@ -24,10 +25,11 @@ export function PlayersPage() {
       </div>
       <div className="playersMain">
         <Directory />
+        <RecentSessions />
       </div>
       <aside className="playersSide">
-        <YourPage />
         {data === undefined ? null : <SummaryPanels data={data} />}
+        <YourPage />
       </aside>
     </div>
   );

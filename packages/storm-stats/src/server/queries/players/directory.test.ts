@@ -5,6 +5,7 @@ import {
   parseDirectoryQuery,
   PlayerDirectoryResponseSchema,
   PlayerDirectorySummarySchema,
+  RecentSessionsResponseSchema,
 } from "@shepherdjerred/storm-stats/shared/next/players-directory.ts";
 import {
   openSeededTestApps,
@@ -17,6 +18,7 @@ import {
   PLAYED_SINCE_SQL,
   queryPlayerDirectory,
   queryPlayerDirectorySummary,
+  queryRecentSessions,
 } from "./directory.ts";
 
 const NOW = new Date("2026-12-20T20:00:00.000Z");
@@ -117,6 +119,19 @@ test("last seen is the last session, not the last snapshot", () => {
   expect(summary().playedLastDay).toBe(1);
 });
 
+test("recent sessions are the newest visits of named players", () => {
+  play("Earlier", EARLIER);
+  play("Unknown player", NOW.toISOString());
+  play("Later", RECENT);
+  const { sessions } = RecentSessionsResponseSchema.parse(
+    store.read((db) => queryRecentSessions(db, NOW)),
+  );
+  expect(sessions.map(({ playerName }) => playerName)).toEqual([
+    "Later",
+    "Earlier",
+  ]);
+});
+
 test("search, order and pages come from the address", () => {
   play("Cedar", RECENT, 3);
   play("Aspen", RECENT, 1);
@@ -187,7 +202,11 @@ test("only the staff listener sends connection details", async () => {
     expect(addresses.length).toBeGreaterThan(0);
     expect(staff.items.every((entry) => entry.staff !== undefined)).toBe(true);
 
-    for (const read of [path, "/api/v1/player-directory/summary"]) {
+    for (const read of [
+      path,
+      "/api/v1/player-directory/summary",
+      "/api/v1/player-directory/sessions",
+    ]) {
       const response = await seeded.publicApp.request(read);
       expect(response.status).toBe(200);
       const body = await response.text();

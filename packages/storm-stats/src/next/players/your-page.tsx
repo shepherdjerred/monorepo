@@ -19,7 +19,7 @@ export function YourPage(): ReactNode {
   if (player !== null) {
     const path = `/player/${player.uuid}`;
     return (
-      <Panel variant="minor" title="Your page">
+      <Panel flush variant="minor" title="Your page">
         <ul className="playersList">
           <li>
             <SiteLink href={path}>
@@ -37,8 +37,8 @@ export function YourPage(): ReactNode {
     );
   }
   return (
-    <Panel variant="minor" title="Your page">
-      <details>
+    <Panel flush variant="minor" title="Your page">
+      <details className="playersFind">
         <summary>Find me</summary>
         {viewer.isError ? (
           <p>

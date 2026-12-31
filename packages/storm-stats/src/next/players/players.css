@@ -101,6 +101,19 @@
   border-color: var(--storm-accent);
 }
 
+/* The layout's gap sets the space between panels. */
+.playersLayout .stormPanel + .stormPanel {
+  margin-block-start: 0;
+}
+
+/* A panel of rows: its title is ruled from edge to edge, as the rows are. */
+:is(.playersSide, .playersMain)
+  .stormPanel[data-flush="true"]
+  > .stormPanelHeader {
+  padding: 9px 12px 7px;
+  margin: 0;
+}
+
 .playersList {
   margin: 0;
   padding: 0;
@@ -112,16 +125,23 @@
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  padding-block: 6px;
+  padding: 7px 12px;
+  margin: 0;
   font-size: 12px;
 }
 
 .playersList li + li {
-  border-block-start: 1px solid var(--storm-border-color);
+  border-block-start: 1px solid var(--storm-border-color-light);
 }
 
+.playersFind {
+  padding: 7px 12px;
+  font-size: 12px;
+}
+
+/* A block, so no space for text descenders is left under the head. */
 .playersName {
-  display: inline-flex;
+  display: flex;
   gap: 6px;
   align-items: center;
 }
@@ -133,4 +153,42 @@
 
 .playersNetwork {
   white-space: nowrap;
+}
+
+.playersSessions summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  min-block-size: 24px;
+  cursor: pointer;
+}
+
+.playersSessions summary span:last-child {
+  margin-inline-start: auto;
+}
+
+.playersSessions dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px 16px;
+  margin-block: 8px 0;
+}
+
+.playersSessions dt {
+  color: var(--storm-text-color-muted);
+}
+
+.playersSessions dd {
+  margin: 0;
+}
+
+.playersSessions details {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.playersSessions .mc-avatar {
+  inline-size: 24px;
+  block-size: 24px;
 }

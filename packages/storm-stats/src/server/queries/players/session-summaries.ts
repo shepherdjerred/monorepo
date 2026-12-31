@@ -15,6 +15,8 @@ export function recentSessionSummaries(
   db: Database,
   roster: OnlineRoster,
   playerUuid?: string,
+  /** The current site shows 20 sessions, or 25 of one player's. */
+  limit = playerUuid === undefined ? 20 : 25,
 ): SessionSummary[] {
   const scope =
     playerUuid === undefined
@@ -34,7 +36,7 @@ export function recentSessionSummaries(
     .all(
       ...(playerUuid === undefined ? [] : [playerUuid]),
       JSON.stringify(live),
-      playerUuid === undefined ? 20 : 25,
+      limit,
     );
   return toSessionSummaries(db, rows, roster);
 }

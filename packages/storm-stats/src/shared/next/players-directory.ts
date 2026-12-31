@@ -7,6 +7,7 @@ import {
   PlayerHomeKindSchema,
   PlayerSortFieldSchema,
   PlayerUuidSchema,
+  SessionSummarySchema,
   SkinHashFieldSchema,
   StaffPlayerRowSummarySchema,
   WorldBucketSchema,
@@ -18,6 +19,8 @@ import {
 export const PLAYER_DIRECTORY_API_PATH = "/api/v1/player-directory";
 export const PLAYER_DIRECTORY_SUMMARY_API_PATH =
   "/api/v1/player-directory/summary";
+export const PLAYER_DIRECTORY_SESSIONS_API_PATH =
+  "/api/v1/player-directory/sessions";
 
 export const DIRECTORY_PAGE_SIZES = [25, 50, 100] as const;
 const DEFAULT_PAGE_SIZE = DIRECTORY_PAGE_SIZES[0];
@@ -187,4 +190,13 @@ export const PlayerDirectorySummarySchema = z.strictObject({
 });
 export type PlayerDirectorySummary = z.infer<
   typeof PlayerDirectorySummarySchema
+>;
+
+/** The newest visits, with what the current site shows the public of each. */
+export const RecentSessionsResponseSchema = z.strictObject({
+  generatedAt: IsoTimestampSchema,
+  sessions: z.array(SessionSummarySchema),
+});
+export type RecentSessionsResponse = z.infer<
+  typeof RecentSessionsResponseSchema
 >;
