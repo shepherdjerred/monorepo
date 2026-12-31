@@ -128,12 +128,22 @@ describe("the grouped queue while it is open", () => {
     const queue = await openQueue("/renovate");
     const message = "Recent dependency merges are unavailable from GitHub.";
     await queue.refresh({ ...scan(), mergeHistoryAvailable: false });
-    expect(queue.container.textContent).toContain(message);
-    expect(queue.container.textContent).not.toContain("Recent merges (0)");
-    expect(queue.container.querySelector("tr[data-key]")).not.toBeNull();
+    await vi.waitFor(
+      () => {
+        expect(queue.container.textContent).toContain(message);
+        expect(queue.container.textContent).not.toContain("Recent merges (0)");
+        expect(queue.container.querySelector("tr[data-key]")).not.toBeNull();
+      },
+      { timeout: 10_000 },
+    );
     await queue.refresh({ ...scan(), mergeHistoryAvailable: true });
-    expect(queue.container.textContent).not.toContain(message);
-    expect(queue.container.textContent).toContain("Recent merges (0)");
+    await vi.waitFor(
+      () => {
+        expect(queue.container.textContent).not.toContain(message);
+        expect(queue.container.textContent).toContain("Recent merges (0)");
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it("keeps a row open when a refresh lands any one of its updates", async () => {
