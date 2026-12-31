@@ -24,12 +24,11 @@ in. For anything else, use the dashboard.
 
 ## Add a player from the dashboard
 
-1. Open **Players** and choose **+ Track player**.
-2. Pick the **Channel** the player's matches should post to.
-3. Pick the **Region**, enter the **Riot ID** (`name#TAG`), and set a **Player
-   name**.
-4. Optionally link a **Discord user**, and optionally restrict **Notify for** to
-   specific queues.
+1. Open **Manage server** and choose **Add a player**.
+2. Pick the **Region**, enter the **Riot ID** (`name#TAG`), and set the **Name in
+   Scout**.
+3. Under **Post in**, pick one or more channels.
+4. Optionally restrict **Games** to specific queues, and link a **Discord user**.
 
 ![The Add subscription dialog with channel, region, Riot ID, player name, optional Discord user, and queue filter fields.](../../../assets/dashboard-add-subscription.png)
 
@@ -50,7 +49,7 @@ A player who has a main and a smurf should be **one** player with two accounts,
 not two players. That way their games aggregate into one leaderboard row.
 
 1. Open **Players** and choose the player.
-2. In the accounts section, choose **Add account**.
+2. Under **Riot accounts**, choose **Add an account**.
 3. Enter the second Riot ID and its region.
 
 ![The Players table listing aliases with their linked Discord user, account count, subscribed channels, and last update.](../../../assets/dashboard-players.png)
@@ -66,7 +65,7 @@ within 24 hours reuses its existing import instead of refetching Riot data.
 If an account ended up on the wrong alias:
 
 1. Open the player that currently holds it.
-2. Find the account and choose **Transfer**.
+2. Open **Move an account to someone else** and choose its Riot ID.
 3. Pick the player it should belong to.
 
 The account's match history moves with it — you do not lose past games.
@@ -81,10 +80,10 @@ competition entries, and report history keep pointing at the same player.
 
 ## Remove a player or an account
 
-- To stop following one League account but keep the player, open the player and
-  choose **Delete** on that account.
-- To remove the player entirely, choose **Delete** on the player itself. This
-  removes their subscriptions too.
+- To stop following one League account but keep the player, open the player,
+  choose **Edit** on that account, then **Delete account**.
+- To remove the player entirely, open **Remove** with their name at the foot of
+  their page and choose **Remove player, accounts and channels**.
 
 Removing a player does not remove past notifications from your channels — those
 are ordinary Discord messages.
