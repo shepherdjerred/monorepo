@@ -13,7 +13,10 @@ import type {
   FinancePrismaClient,
   FinancePrismaTx,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { mergedIntoId } from "./account-links.ts";
 import { ledgerDay } from "./date.ts";
+import { ESTIMATED_SOURCE, refreshEstimatedBalance } from "./estimates.ts";
+import { mergeRefs } from "./source-refs.ts";
 
 export type AccountRecord = {
   readonly id: string;
@@ -82,7 +85,18 @@ export function createAccountAdmin(
         const before = await requireAccount(tx, id);
         const after = await tx.account.update({
           where: { id },
-          data: { status, statusReason: reason },
+          data: {
+            status,
+            statusReason: reason,
+            // Counting a merged account again undoes the merge.
+            ...(status !== "excluded" && mergedIntoId(before) !== null
+              ? {
+                  externalRefs: mergeRefs(before.externalRefs, {
+                    mergedInto: null,
+                  }),
+                }
+              : {}),
+          },
         });
         await tx.auditEvent.create({
           data: {
@@ -108,10 +122,10 @@ export function createAccountAdmin(
           where: { accountId: id },
           orderBy: { asOfDate: "desc" },
         });
-        const latest = snapshots[0];
+        const latest = snapshots.find((row) => row.source !== ESTIMATED_SOURCE);
         await tx.balanceSnapshot.upsert({
           where: { accountId_asOfDate: { accountId: id, asOfDate } },
-          update: { balanceCents, source: "manual" },
+          update: { balanceCents, source: "manual", createdAt: clock() },
           create: { accountId: id, asOfDate, balanceCents, source: "manual" },
         });
         // An older value fills in history without changing today's.
@@ -121,6 +135,7 @@ export function createAccountAdmin(
         const after = isNewest
           ? await tx.account.update({ where: { id }, data: { balanceCents } })
           : before;
+        await refreshEstimatedBalance(tx, id, clock());
         await tx.auditEvent.create({
           data: {
             actor: "operator",
@@ -158,8 +173,16 @@ export function createAccountAdmin(
           data: {
             status: "excluded",
             statusReason: `Merged into ${into.name}`,
+            externalRefs: mergeRefs(from.externalRefs, { mergedInto: intoId }),
           },
         });
+        if (into.connectionId === null && from.connectionId !== null) {
+          await tx.account.update({
+            where: { id: intoId },
+            data: { connectionId: from.connectionId },
+          });
+        }
+        await refreshEstimatedBalance(tx, intoId, clock());
         await tx.auditEvent.create({
           data: {
             actor: "operator",

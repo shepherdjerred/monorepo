@@ -14,6 +14,11 @@ const optionalNonEmpty = () =>
 export const BootstrapSchema = z.object({
   DATABASE_URL: optionalUrl(),
   ERRORS_DSN: optionalUrl(),
+  SIMPLEFIN_ACCESS_URL: optionalUrl(),
+  /** A SnapTrade Personal key needs no user ID or user secret. */
+  SNAPTRADE_CLIENT_ID: optionalNonEmpty(),
+  SNAPTRADE_CONSUMER_KEY: optionalNonEmpty(),
+  WALLETFEED_HMAC_SECRET: optionalNonEmpty(),
   OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl(),
   VERSION: optionalNonEmpty(),
   FEATURE_FLAGS_MODE: z.preprocess(

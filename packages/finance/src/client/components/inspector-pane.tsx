@@ -7,9 +7,7 @@ import { useTRPC } from "@shepherdjerred/finance/client/trpc.ts";
 import type {
   Account,
   BudgetCategory,
-  ConnectorTier,
   HistoricalMonth,
-  ImapProvider,
   RecurringSubscription,
   RecurringUpcoming,
   Transaction,
@@ -17,18 +15,14 @@ import type {
 } from "@shepherdjerred/finance/server/types.ts";
 import { Loaded } from "@shepherdjerred/loaded";
 import { LoadingBlock } from "@shepherdjerred/loaded/react.tsx";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { BudgetInspectorContent } from "./inspector/budget-inspector.tsx";
 import {
   AccountInspectorContent,
   MonthInspectorContent,
 } from "./inspector/entity-inspectors.tsx";
-import {
-  ConnectorInspectorContent,
-  ImapInspectorContent,
-  RecurringInspectorContent,
-} from "./inspector/ops-inspectors.tsx";
+import { RecurringInspectorContent } from "./inspector/ops-inspectors.tsx";
 import { TransactionInspectorContent } from "./inspector/transaction-inspector.tsx";
 
 type InspectorViewData = {
@@ -40,8 +34,6 @@ type InspectorViewData = {
   readonly budgets: readonly BudgetCategory[];
   readonly upcoming: readonly RecurringUpcoming[];
   readonly subscriptions: readonly RecurringSubscription[];
-  readonly tiers: readonly ConnectorTier[];
-  readonly imapProviders: readonly ImapProvider[];
   readonly isSavingSplits: boolean;
   readonly onApprove: (id: string) => void;
   readonly onUndo: () => void;
@@ -50,7 +42,6 @@ type InspectorViewData = {
     id: string,
     splits: readonly TransactionSplit[],
   ) => void;
-  readonly onVerify: () => void;
 };
 
 function findByIdOrFirst<T extends { readonly id: string }>(
@@ -78,26 +69,6 @@ function renderTxTarget(d: InspectorViewData, id: string): ReactNode {
   );
 }
 
-function renderOpsTarget(d: InspectorViewData): ReactNode {
-  const { target } = d;
-  if (target.type === "recurring") {
-    return (
-      <RecurringInspectorContent
-        upcoming={d.upcoming.find((r) => r.id === target.id)}
-        subscription={d.subscriptions.find((s) => s.id === target.id)}
-      />
-    );
-  }
-  if (target.type === "connector") {
-    const conn = d.tiers.flatMap((t) => t.rows).find((r) => r.id === target.id);
-    return conn === undefined ? null : (
-      <ConnectorInspectorContent connector={conn} onVerify={d.onVerify} />
-    );
-  }
-  const imap = findByIdOrFirst(d.imapProviders, target.id);
-  return imap === undefined ? null : <ImapInspectorContent imap={imap} />;
-}
-
 function renderInspectorTarget(d: InspectorViewData): ReactNode {
   const { target } = d;
   if (target.type === "tx") return renderTxTarget(d, target.id);
@@ -115,20 +86,23 @@ function renderInspectorTarget(d: InspectorViewData): ReactNode {
     const cat = findByIdOrFirst(d.budgets, target.id);
     return cat === undefined ? null : <BudgetInspectorContent category={cat} />;
   }
-  return renderOpsTarget(d);
+  return (
+    <RecurringInspectorContent
+      upcoming={d.upcoming.find((r) => r.id === target.id)}
+      subscription={d.subscriptions.find((s) => s.id === target.id)}
+    />
+  );
 }
 
 export function InspectorPane(): ReactNode {
   const { inspector, inspectorOpen, showToast } = useWorkbench();
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
 
   const overviewQuery = useQuery(trpc.overview.get.queryOptions());
   const accountsQuery = useQuery(trpc.accounts.list.queryOptions({}));
   const txQuery = useQuery(trpc.transactions.list.queryOptions({}));
   const budgetsQuery = useQuery(trpc.budgets.get.queryOptions());
   const recurringQuery = useQuery(trpc.recurring.list.queryOptions());
-  const syncQuery = useQuery(trpc.sync.status.queryOptions());
 
   const { invalidateLedger, approveMutation, undoMutation } =
     useLedgerMutations({ toastEmptyUndo: true });
@@ -151,17 +125,6 @@ export function InspectorPane(): ReactNode {
     }),
   );
 
-  const verifySyncMutation = useMutation(
-    trpc.sync.verifyAll.mutationOptions({
-      onSuccess: () => {
-        void queryClient.invalidateQueries({
-          queryKey: trpc.sync.status.queryKey(),
-        });
-        showToast("Sync probe verified (0 errors)", false);
-      },
-    }),
-  );
-
   if (!inspectorOpen) return null;
 
   return (
@@ -173,10 +136,9 @@ export function InspectorPane(): ReactNode {
           txData: Loaded.fromQuery(txQuery),
           budgets: Loaded.fromQuery(budgetsQuery),
           recurring: Loaded.fromQuery(recurringQuery),
-          sync: Loaded.fromQuery(syncQuery),
         }}
       >
-        {({ overview, accounts, txData, budgets, recurring, sync }) =>
+        {({ overview, accounts, txData, budgets, recurring }) =>
           renderInspectorTarget({
             target: inspector,
             months: overview.months,
@@ -186,8 +148,6 @@ export function InspectorPane(): ReactNode {
             budgets: budgets.categories,
             upcoming: recurring.upcoming,
             subscriptions: recurring.subscriptions,
-            tiers: sync.tiers,
-            imapProviders: sync.imapProviders,
             isSavingSplits: saveSplitsMutation.isPending,
             onApprove: (id) => {
               approveMutation.mutate({ id });
@@ -200,9 +160,6 @@ export function InspectorPane(): ReactNode {
             },
             onSaveSplits: (id, splits) => {
               saveSplitsMutation.mutate({ id, splits: [...splits] });
-            },
-            onVerify: () => {
-              verifySyncMutation.mutate();
             },
           })
         }

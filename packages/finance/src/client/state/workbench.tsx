@@ -13,9 +13,7 @@ export type InspectorTarget =
   | { readonly type: "month"; readonly id: string }
   | { readonly type: "account"; readonly id: string }
   | { readonly type: "budget"; readonly id: string }
-  | { readonly type: "recurring"; readonly id: string }
-  | { readonly type: "connector"; readonly id: string }
-  | { readonly type: "imap"; readonly id: string };
+  | { readonly type: "recurring"; readonly id: string };
 
 export type ToastState = {
   readonly message: string;

@@ -7,7 +7,9 @@ import {
   type AccountAdmin,
   createAccountAdmin,
 } from "./ledger/accounts-admin.ts";
+import { recordFailure, type SourceFailure } from "./ledger/connections.ts";
 import { ledgerDay } from "./ledger/date.ts";
+import { SOURCE_IDS, type SourceId } from "./ledger/source-health.ts";
 import { importMonarchDataTx } from "./prisma-monarch-import.ts";
 import {
   asJsonRecord,
@@ -20,10 +22,8 @@ import {
   approveHighConfidenceOp,
   approveTransactionOp,
   flagTransactionForReviewOp,
-  ingestWalletFeedTx,
   saveTransactionSplitsOp,
   undoLastActionOp,
-  updateWalletFeedTx,
 } from "./prisma-store-mutations.ts";
 import {
   queryAccountsList,
@@ -32,9 +32,10 @@ import {
 } from "./ledger/cashflow.ts";
 import {
   queryBudgets,
-  querySyncStatus,
+  querySources,
   queryTransactionsList,
 } from "./prisma-store-queries.ts";
+import { ingestWalletFeedTx, updateWalletFeedTx } from "./ledger/walletfeed.ts";
 import { queryRecurring } from "./ledger/recurring.ts";
 import {
   applyEnrichmentProposalsOp,
@@ -55,12 +56,11 @@ import type {
   BudgetCategory,
   CashFlowPeriodData,
   CashFlowPeriodId,
-  ConnectorTier,
-  ImapProvider,
   OverviewSnapshot,
   RecurringSubscription,
   RecurringUpcoming,
   RuleItem,
+  SourceHealth,
   Transaction,
   TransactionListFilter,
   TransactionSplit,
@@ -86,14 +86,20 @@ export class PrismaFinanceStore implements FinanceStore {
   private readonly prisma: FinancePrismaClient;
   private readonly undoStack: UndoEntry[] = [];
   private readonly clock: () => Date;
+  private readonly sources: readonly SourceId[];
   readonly accountAdmin: AccountAdmin;
 
   constructor(
     prisma: FinancePrismaClient,
-    options?: { readonly clock?: () => Date },
+    options?: {
+      readonly clock?: () => Date;
+      /** Sources with credentials. The rest report as not configured. */
+      readonly sources?: readonly SourceId[];
+    },
   ) {
     this.prisma = prisma;
     this.clock = options?.clock ?? (() => new Date());
+    this.sources = options?.sources ?? SOURCE_IDS;
     this.accountAdmin = createAccountAdmin(prisma, this.clock);
   }
 
@@ -311,29 +317,12 @@ export class PrismaFinanceStore implements FinanceStore {
     return { hintsText, savedAt };
   }
 
-  async getSyncStatus(): Promise<{
-    readonly tiers: readonly ConnectorTier[];
-    readonly imapProviders: readonly ImapProvider[];
-    readonly syncedCount: number;
-    readonly totalAccounts: number;
-    readonly rescuedCount: number;
-  }> {
-    return querySyncStatus(this.prisma);
+  listSources(): Promise<readonly SourceHealth[]> {
+    return querySources(this.prisma, this.sources, this.clock());
   }
 
-  async verifyAllAdapters(): Promise<{
-    readonly verifiedAt: string;
-    readonly syncedCount: number;
-  }> {
-    const now = this.clock();
-    await this.prisma.syncConnection.updateMany({
-      where: { status: { not: "archived" } },
-      data: { lastSyncedAt: now },
-    });
-    const accounts = await this.prisma.account.findMany({
-      where: { status: "active" },
-    });
-    return { verifiedAt: now.toISOString(), syncedCount: accounts.length };
+  recordSourceFailure(source: SourceId, failure: SourceFailure): Promise<void> {
+    return recordFailure(this.prisma, source, failure);
   }
 
   async ingestWalletFeed(
@@ -360,12 +349,12 @@ export class PrismaFinanceStore implements FinanceStore {
   }
 
   async ingestConnectorSyncResult(
-    connector: string,
+    source: SourceId,
     result: ConnectorSyncResult,
   ): Promise<ConnectorIngestSummary> {
     return ingestConnectorSyncResultOp(
       this.prisma,
-      connector,
+      source,
       result,
       this.clock(),
     );
@@ -389,7 +378,8 @@ export class PrismaFinanceStore implements FinanceStore {
 /** Instantiates a `PrismaFinanceStore` connected to PostgreSQL via `DATABASE_URL`. */
 export function createPrismaFinanceStore(
   connectionString: string,
+  sources: readonly SourceId[],
 ): PrismaFinanceStore {
   const prisma = createFinancePrismaClient(connectionString);
-  return new PrismaFinanceStore(prisma);
+  return new PrismaFinanceStore(prisma, { sources });
 }

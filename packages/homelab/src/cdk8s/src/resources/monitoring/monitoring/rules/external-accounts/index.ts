@@ -1,6 +1,7 @@
 import type { PrometheusRuleSpecGroups } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { PrometheusRuleSpecGroupsRulesExpr } from "@shepherdjerred/homelab/cdk8s/generated/imports/monitoring.coreos.com";
 import { escapePrometheusTemplate } from "@shepherdjerred/homelab/cdk8s/src/resources/monitoring/monitoring/rules/shared.ts";
+import { getFinanceRuleGroups } from "./finance.ts";
 
 const BILLING_WORKER =
   'namespace="temporal",container="temporal-billing-worker"';
@@ -354,5 +355,10 @@ function airVpnRules(): PrometheusRuleSpecGroups {
 }
 
 export function getExternalAccountRuleGroups(): PrometheusRuleSpecGroups[] {
-  return [recordingRules(), antiCaptchaRules(), airVpnRules()];
+  return [
+    recordingRules(),
+    antiCaptchaRules(),
+    airVpnRules(),
+    ...getFinanceRuleGroups(),
+  ];
 }

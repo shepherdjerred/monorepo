@@ -58,8 +58,15 @@ const EQUITY_SALE_CATEGORIES = new Set(["rsu sale", "stock sale"]);
 /** Brokerages name a share sale after the security, e.g. "Example Inc Class A". */
 const SHARE_CLASS_PATTERN = /\b(?:class|cl) [a-c]\b/iu;
 
+const PAYMENT_PATTERN = /\b(?:payment|autopay|pymt|thank you)\b/iu;
+
 const UNCATEGORIZED = "uncategorized";
 const INCOME_NAME_PATTERN = /\b(?:salary|paychecks?|income)$/iu;
+
+/** Whether a bank's wording describes paying a bill rather than a refund. */
+export function readsAsPayment(text: string): boolean {
+  return PAYMENT_PATTERN.test(text);
+}
 
 /** A category's type by name; the sign of its first transaction says nothing. */
 export function categoryTypeForName(name: string): CategoryType {
@@ -83,11 +90,19 @@ function isInternalMove(tx: FlowTransaction, category: string): boolean {
     case "retirement":
       return true;
     case "loan":
-      return tx.amountCents > 0n;
+      // Lenders report a payment with either sign.
+      return tx.amountCents > 0n || category === UNCATEGORIZED;
     case "card":
-      return tx.amountCents > 0n && DEBT_CATEGORIES.has(category);
+      return (
+        tx.amountCents > 0n &&
+        (DEBT_CATEGORIES.has(category) ||
+          (category === UNCATEGORIZED && readsAsPayment(tx.merchantName)))
+      );
     case "investment":
-      return INVESTMENT_CATEGORIES.has(category);
+      return (
+        INVESTMENT_CATEGORIES.has(category) ||
+        (category === UNCATEGORIZED && !isEquitySale(tx, category))
+      );
     case "bank":
     case "other":
       return false;
@@ -114,7 +129,10 @@ export function classifyFlow(tx: FlowTransaction): FlowType {
   if (DEBT_CATEGORIES.has(category)) return "debt_payment";
   // "Uncategorized" says nothing, whatever type its category row has.
   if (category === UNCATEGORIZED || tx.categoryType === null) {
-    return tx.amountCents > 0n ? "income" : "spending";
+    // Money back on a card is a refund, not income.
+    return tx.amountCents > 0n && tx.accountKind !== "card"
+      ? "income"
+      : "spending";
   }
   return tx.categoryType === "income" ? "income" : "spending";
 }

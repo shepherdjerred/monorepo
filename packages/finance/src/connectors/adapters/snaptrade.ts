@@ -1,7 +1,5 @@
 import { z } from "zod";
-import { computeDedupHash } from "@shepherdjerred/finance/connectors/ports/dedup.ts";
 import type {
-  FetchLike,
   HoldingsProvider,
   HoldingsRequest,
   HoldingsSyncResult,
@@ -10,352 +8,333 @@ import type {
 } from "@shepherdjerred/finance/connectors/ports/interfaces.ts";
 import {
   normalizeToIsoDate,
-  parseDecimalDollarsToCents,
-  type AssetClass,
+  type ConnectorDriftSignal,
   type ConnectorSyncResult,
   type NormalizedAccount,
   type NormalizedBalance,
   type NormalizedHolding,
   type NormalizedTransaction,
 } from "@shepherdjerred/finance/connectors/ports/types.ts";
-import { fetchAndParseJson } from "./http.ts";
+import { SnapTradeClient } from "./snaptrade-client.ts";
+import {
+  ADAPTER_KEY,
+  drift,
+  mapAccountType,
+  resolveAsOf,
+  textOr,
+  toCents,
+  toHolding,
+  toTransactions,
+  type AsOf,
+} from "./snaptrade-normalize.ts";
+import {
+  AccountSchema,
+  ActivitiesPageSchema,
+  BalancesSchema,
+  ConnectionSchema,
+  PositionsSchema,
+  type Activity,
+  type Connection,
+  type RawAccount,
+} from "./snaptrade-schemas.ts";
 
-const ADAPTER_KEY = "snaptrade";
-const DEFAULT_BASE_URL = "https://api.snaptrade.com/api/v1";
+const ACCOUNT_CONCURRENCY = 3;
+const ACTIVITIES_PAGE_SIZE = 1000;
 
-const SnapTradeCurrencySchema = z.object({
-  code: z.string().min(3),
-});
-
-const SnapTradeAccountSchema = z.object({
-  id: z.string().min(1),
-  institution_name: z.string().min(1),
-  name: z.string().min(1),
-  number: z.string().min(1).optional(),
-  balance: z.object({
-    total: z.object({
-      amount: z.number(),
-      currency: z.string().min(3),
-    }),
-  }),
-});
-
-const SnapTradePositionSchema = z.object({
-  symbol: z.object({
-    symbol: z.object({
-      symbol: z.string().min(1),
-      description: z.string().min(1),
-      type: z
-        .object({
-          code: z.string().min(1),
-        })
-        .optional(),
-      currency: SnapTradeCurrencySchema,
-    }),
-  }),
-  units: z.number(),
-  price: z.number(),
-  average_purchase_price: z.number().nullable().optional(),
-  currency: SnapTradeCurrencySchema.optional(),
-});
-
-const SnapTradeActivitySchema = z.object({
-  id: z.string().min(1),
-  trade_date: z.string().min(8),
-  settlement_date: z.string().min(8).optional(),
-  amount: z.number(),
-  currency: SnapTradeCurrencySchema,
-  description: z.string().min(1),
-  type: z.string().min(1),
-});
-
-function mapSnapTradeAssetClass(code: string | undefined): AssetClass {
-  const normalized = (code ?? "").toLowerCase();
-  if (normalized === "cs" || normalized === "equity") return "equity";
-  if (normalized === "et" || normalized === "etf") return "etf";
-  if (normalized === "mf" || normalized === "mutual_fund") return "mutual_fund";
-  if (normalized === "crypto") return "crypto";
-  if (normalized === "bond" || normalized === "fi") return "bond";
-  if (normalized === "cash") return "cash";
-  return "other";
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  const pending = items.entries();
+  let failed = false;
+  const worker = async (): Promise<void> => {
+    for (const [index, item] of pending) {
+      if (failed) return;
+      try {
+        results[index] = await mapper(item);
+      } catch (error: unknown) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: concurrency }, worker));
+  return results;
 }
 
-export type SnapTradeAdapterConfig = {
-  readonly clientId: string;
-  readonly consumerKey: string;
-  readonly userId: string;
-  readonly userSecret: string;
-  readonly baseUrl?: string | undefined;
-  readonly fetch?: FetchLike | undefined;
+type AccountContext = {
+  readonly raw: RawAccount;
+  readonly connection: Connection;
+  readonly label: string;
 };
+
+type AccountSync = {
+  readonly account?: NormalizedAccount;
+  readonly holdings: NormalizedHolding[];
+  readonly transactions: NormalizedTransaction[];
+  readonly warnings: string[];
+};
+
+export type SnapTradeAdapterConfig = ConstructorParameters<
+  typeof SnapTradeClient
+>[0];
 
 export class SnapTradeAdapter implements SyncProvider, HoldingsProvider {
   readonly adapterKey = ADAPTER_KEY;
   readonly tier = 1 as const;
   readonly credentialClass = "api_key" as const;
 
-  private readonly clientId: string;
-  private readonly consumerKey: string;
-  private readonly userId: string;
-  private readonly userSecret: string;
-  private readonly baseUrl: string;
-  private readonly fetchImpl: FetchLike;
+  private readonly client: SnapTradeClient;
 
   constructor(config: SnapTradeAdapterConfig) {
-    this.clientId = config.clientId;
-    this.consumerKey = config.consumerKey;
-    this.userId = config.userId;
-    this.userSecret = config.userSecret;
-    this.baseUrl = (config.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/u, "");
-    this.fetchImpl = config.fetch ?? globalThis.fetch.bind(globalThis);
+    this.client = new SnapTradeClient(config);
   }
 
-  private buildSignedUrl(
-    path: string,
-    extraParams?: Record<string, string>,
-  ): { readonly url: string; readonly headers: Record<string, string> } {
-    const timestamp = String(Math.floor(Date.now() / 1000));
-    const url = new URL(`${this.baseUrl}${path}`);
-    url.searchParams.set("clientId", this.clientId);
-    url.searchParams.set("timestamp", timestamp);
-    url.searchParams.set("userId", this.userId);
-    url.searchParams.set("userSecret", this.userSecret);
-    if (extraParams !== undefined) {
-      for (const [key, value] of Object.entries(extraParams)) {
-        url.searchParams.set(key, value);
-      }
+  private async fetchBalance(
+    { raw, connection }: AccountContext,
+    accountPath: string,
+  ): Promise<(AsOf & { readonly balance: NormalizedBalance }) | undefined> {
+    const endpoint = `${accountPath}/balances/v2`;
+    const snapshot = await this.client.get(endpoint, BalancesSchema);
+    // Without a snapshot value, use the cached one with its own refresh time.
+    const money = snapshot.net_value ?? raw.net_value;
+    const resolved =
+      snapshot.net_value === null
+        ? resolveAsOf(connection, raw.sync_status.balances, "sync_status")
+        : resolveAsOf(connection, snapshot.data_freshness.as_of, "balances");
+    if (
+      resolved === undefined ||
+      money?.amount == null ||
+      money.currency === null
+    ) {
+      return undefined;
     }
-    const sigPayload = JSON.stringify({
-      content: null,
-      path,
-      query: url.searchParams.toString(),
-    });
-    const signature = new Bun.CryptoHasher("sha256", this.consumerKey)
-      .update(sigPayload)
-      .digest("base64");
     return {
-      url: url.toString(),
-      headers: {
-        Accept: "application/json",
-        Signature: signature,
+      ...resolved,
+      balance: {
+        accountExternalId: raw.id,
+        currentCents: toCents(money.amount, "net_value.amount", endpoint),
+        currency: money.currency.toUpperCase(),
+        asOf: resolved.asOf,
       },
     };
   }
 
-  private async fetchRawAccounts(): Promise<
-    z.infer<typeof SnapTradeAccountSchema>[]
-  > {
-    const accountsReq = this.buildSignedUrl("/accounts");
-    return fetchAndParseJson({
-      fetchImpl: this.fetchImpl,
-      url: accountsReq.url,
-      init: { method: "GET", headers: accountsReq.headers },
-      schema: z.array(SnapTradeAccountSchema),
-      adapterKey: this.adapterKey,
-      endpoint: "/accounts",
-    });
-  }
-
-  private toNormalizedBalance(
-    rawAccount: z.infer<typeof SnapTradeAccountSchema>,
-    syncedAt: string,
-  ): NormalizedBalance {
+  private async fetchHoldings(
+    { raw, connection, label }: AccountContext,
+    accountPath: string,
+    accountCurrency: string,
+  ): Promise<{ holdings: NormalizedHolding[]; warnings: string[] }> {
+    const endpoint = `${accountPath}/positions/all`;
+    const payload = await this.client.get(endpoint, PositionsSchema);
+    const refreshedAt = payload.data_freshness.as_of;
+    const asOf =
+      resolveAsOf(connection, refreshedAt, "positions")?.asOf ?? refreshedAt;
+    const holdings: NormalizedHolding[] = [];
+    const skipped = new Set<string>();
+    for (const position of payload.results) {
+      const holding = toHolding(position, {
+        accountId: raw.id,
+        accountCurrency,
+        asOf,
+        endpoint,
+      });
+      if (holding === undefined) skipped.add(position.instrument.kind);
+      else holdings.push(holding);
+    }
     return {
-      accountExternalId: rawAccount.id,
-      currentCents: parseDecimalDollarsToCents(
-        rawAccount.balance.total.amount,
-        {
-          adapterKey: this.adapterKey,
-          field: `accounts[${rawAccount.id}].balance.total.amount`,
-          endpoint: "/accounts",
-        },
-      ),
-      currency: rawAccount.balance.total.currency.toUpperCase(),
-      asOf: syncedAt,
+      holdings,
+      warnings:
+        skipped.size === 0
+          ? []
+          : [
+              `${label}: skipped positions with no owned market value (${[...skipped].join(", ")})`,
+            ],
     };
   }
 
-  async syncHoldings(request?: HoldingsRequest): Promise<HoldingsSyncResult> {
-    const syncedAt = new Date().toISOString();
-    const rawAccounts = await this.fetchRawAccounts();
-
-    const filteredAccounts =
-      request?.accountId === undefined
-        ? rawAccounts
-        : rawAccounts.filter((acc) => acc.id === request.accountId);
-
-    const balances: NormalizedBalance[] = [];
-    const holdings: NormalizedHolding[] = [];
-
-    for (const rawAccount of filteredAccounts) {
-      balances.push(this.toNormalizedBalance(rawAccount, syncedAt));
-
-      const positionsPath = `/accounts/${encodeURIComponent(rawAccount.id)}/positions`;
-      const posReq = this.buildSignedUrl(positionsPath);
-      const rawPositions = await fetchAndParseJson({
-        fetchImpl: this.fetchImpl,
-        url: posReq.url,
-        init: { method: "GET", headers: posReq.headers },
-        schema: z.array(SnapTradePositionSchema),
-        adapterKey: this.adapterKey,
-        endpoint: positionsPath,
-      });
-
-      for (const pos of rawPositions) {
-        const innerSymbol = pos.symbol.symbol;
-        const currency = (
-          pos.currency?.code ?? innerSymbol.currency.code
-        ).toUpperCase();
-        const marketPriceCents = parseDecimalDollarsToCents(pos.price, {
+  private async fetchActivities(
+    accountPath: string,
+    request: SyncRequest | undefined,
+  ): Promise<{ endpoint: string; activities: Activity[] }> {
+    // The newer /transactions endpoint has no settlement date, which is the
+    // posted date other providers deduplicate against.
+    const endpoint = `${accountPath}/activities`;
+    const params: Record<string, string> = {};
+    for (const key of ["startDate", "endDate"] as const) {
+      const value = request?.[key];
+      if (value !== undefined) {
+        params[key] = normalizeToIsoDate(value, {
           adapterKey: this.adapterKey,
-          field: `positions[${innerSymbol.symbol}].price`,
-          endpoint: positionsPath,
-        });
-        const marketValueCents = parseDecimalDollarsToCents(
-          pos.units * pos.price,
-          {
-            adapterKey: this.adapterKey,
-            field: `positions[${innerSymbol.symbol}].marketValue`,
-            endpoint: positionsPath,
-          },
-        );
-        const costBasisCents =
-          pos.average_purchase_price === undefined ||
-          pos.average_purchase_price === null
-            ? undefined
-            : parseDecimalDollarsToCents(
-                pos.units * pos.average_purchase_price,
-                {
-                  adapterKey: this.adapterKey,
-                  field: `positions[${innerSymbol.symbol}].costBasis`,
-                  endpoint: positionsPath,
-                },
-              );
-
-        holdings.push({
-          accountExternalId: rawAccount.id,
-          security: {
-            symbol: innerSymbol.symbol.toUpperCase(),
-            name: innerSymbol.description,
-            assetClass: mapSnapTradeAssetClass(innerSymbol.type?.code),
-            currency,
-          },
-          quantity: pos.units,
-          ...(costBasisCents === undefined ? {} : { costBasisCents }),
-          marketPriceCents,
-          marketValueCents,
-          asOf: syncedAt,
-          adapterKey: this.adapterKey,
+          field: key,
+          endpoint,
         });
       }
     }
-
-    return {
-      adapterKey: this.adapterKey,
-      tier: this.tier,
-      syncedAt,
-      holdings,
-      balances,
-      driftSignals: [],
-    };
+    const activities: Activity[] = [];
+    let total: number;
+    do {
+      const page = await this.client.get(endpoint, ActivitiesPageSchema, {
+        ...params,
+        offset: String(activities.length),
+        limit: String(ACTIVITIES_PAGE_SIZE),
+      });
+      total = page.pagination.total;
+      if (
+        page.pagination.offset !== activities.length ||
+        (page.data.length === 0 && activities.length < total)
+      ) {
+        throw drift(
+          endpoint,
+          "Pagination did not advance to the reported total",
+        );
+      }
+      activities.push(...page.data);
+    } while (activities.length < total);
+    return { endpoint, activities };
   }
 
-  async syncAccountsAndTransactions(
-    request?: SyncRequest,
-  ): Promise<ConnectorSyncResult> {
-    const syncedAt = new Date().toISOString();
-    const rawAccounts = await this.fetchRawAccounts();
+  private async syncAccount(
+    context: AccountContext,
+    request: SyncRequest | undefined,
+    includeActivities: boolean,
+  ): Promise<AccountSync> {
+    const { raw, connection, label } = context;
+    const accountPath = `/accounts/${encodeURIComponent(raw.id)}`;
+    const resolved = await this.fetchBalance(context, accountPath);
+    if (resolved === undefined) {
+      return {
+        holdings: [],
+        transactions: [],
+        warnings: [
+          `${label}: skipped because SnapTrade reports no balance or no refresh time for it`,
+        ],
+      };
+    }
+    const { balance, source } = resolved;
+    const { holdings, warnings } =
+      raw.kind === "investment"
+        ? await this.fetchHoldings(context, accountPath, balance.currency)
+        : { holdings: [], warnings: [] };
 
-    const accounts: NormalizedAccount[] = [];
-    const balances: NormalizedBalance[] = [];
-    const transactions: NormalizedTransaction[] = [];
+    let transactions: NormalizedTransaction[] = [];
+    if (includeActivities) {
+      const { endpoint, activities } = await this.fetchActivities(
+        accountPath,
+        request,
+      );
+      transactions = toTransactions(raw, activities, endpoint);
+      const skipped = activities.length - transactions.length;
+      if (skipped > 0) {
+        warnings.push(
+          `${label}: skipped ${String(skipped)} activities with no cash amount`,
+        );
+      }
+    }
 
-    const holdingsResult = await this.syncHoldings(
-      request?.accountId === undefined
-        ? undefined
-        : { accountId: request.accountId },
-    );
-
-    for (const rawAccount of rawAccounts) {
-      const balance = this.toNormalizedBalance(rawAccount, syncedAt);
-      balances.push(balance);
-      accounts.push({
-        externalId: rawAccount.id,
-        institutionName: rawAccount.institution_name,
-        name: rawAccount.name,
-        ...(rawAccount.number === undefined
-          ? {}
-          : { mask: rawAccount.number.slice(-4) }),
-        type: "brokerage",
+    const mask = raw.masked_account_number
+      .replaceAll(/[^a-z0-9]/giu, "")
+      .slice(-4);
+    return {
+      account: {
+        externalId: raw.id,
+        institutionName: connection.brokerage.name,
+        name: textOr(raw.display_name, label),
+        ...(mask === "" ? {} : { mask }),
+        type: mapAccountType(raw),
         currency: balance.currency,
         balance,
         adapterKey: this.adapterKey,
-      });
+        metadata: {
+          connectionStatus: connection.disabled ? "disabled" : "active",
+          balanceAsOfSource: source,
+        },
+      },
+      holdings,
+      transactions,
+      warnings,
+    };
+  }
 
-      const activitiesPath = `/accounts/${encodeURIComponent(rawAccount.id)}/activities`;
-      const extraParams: Record<string, string> = {};
-      if (request?.startDate !== undefined) {
-        extraParams["startDate"] = request.startDate;
-      }
-      if (request?.endDate !== undefined) {
-        extraParams["endDate"] = request.endDate;
-      }
-      const actReq = this.buildSignedUrl(activitiesPath, extraParams);
-      const rawActivities = await fetchAndParseJson({
-        fetchImpl: this.fetchImpl,
-        url: actReq.url,
-        init: { method: "GET", headers: actReq.headers },
-        schema: z.array(SnapTradeActivitySchema),
-        adapterKey: this.adapterKey,
-        endpoint: activitiesPath,
-      });
+  private async collect(
+    request: SyncRequest | undefined,
+    includeActivities: boolean,
+  ): Promise<ConnectorSyncResult & { holdings: NormalizedHolding[] }> {
+    const syncedAt = new Date().toISOString();
+    const [connections, { results }] = await Promise.all([
+      this.client.get("/authorizations", z.array(ConnectionSchema)),
+      this.client.get(
+        "/accounts/all",
+        z.object({ results: z.array(AccountSchema) }),
+      ),
+    ]);
+    const connectionById = new Map(connections.map((item) => [item.id, item]));
 
-      const canonicalAccountId = request?.accountId ?? rawAccount.id;
-      for (const act of rawActivities) {
-        const postedDate = normalizeToIsoDate(
-          act.settlement_date ?? act.trade_date,
-          {
-            adapterKey: this.adapterKey,
-            field: `activities[${act.id}].date`,
-            endpoint: activitiesPath,
-          },
+    const warnings: string[] = [];
+    const contexts: AccountContext[] = [];
+    for (const raw of results) {
+      if (request?.accountId !== undefined && raw.id !== request.accountId) {
+        continue;
+      }
+      const connection = connectionById.get(raw.connection_id);
+      if (connection === undefined) {
+        throw drift(
+          "/accounts/all",
+          "Account references an unknown connection",
         );
-        const amountCents = parseDecimalDollarsToCents(act.amount, {
-          adapterKey: this.adapterKey,
-          field: `activities[${act.id}].amount`,
-          endpoint: activitiesPath,
-        });
-        transactions.push({
-          externalId: act.id,
-          accountExternalId: rawAccount.id,
-          dedupHash: computeDedupHash({
-            accountId: canonicalAccountId,
-            postedDate,
-            amountCents,
-            merchantOrStatement: act.description,
-          }),
-          postedDate,
-          amountCents,
-          currency: act.currency.code.toUpperCase(),
-          merchantName: act.description.trim(),
-          statementDescription: act.description.trim(),
-          pending: false,
-          category: act.type.toLowerCase(),
-          adapterKey: this.adapterKey,
-        });
+      }
+      const label = `${connection.brokerage.name} ${textOr(raw.raw_type, raw.kind)}`;
+      if (raw.is_paper === true) {
+        warnings.push(`${label}: skipped paper trading account`);
+      } else {
+        contexts.push({ raw, connection, label });
       }
     }
+
+    const synced = await mapWithConcurrency(
+      contexts,
+      ACCOUNT_CONCURRENCY,
+      (context) => this.syncAccount(context, request, includeActivities),
+    );
+    const accounts = synced.flatMap(({ account }) =>
+      account === undefined ? [] : [account],
+    );
 
     return {
       adapterKey: this.adapterKey,
       tier: this.tier,
       syncedAt,
       accounts,
-      transactions,
-      balances,
-      holdings: [...holdingsResult.holdings],
-      warnings: [],
-      driftSignals: [...holdingsResult.driftSignals],
+      transactions: synced.flatMap((item) => item.transactions),
+      balances: accounts.map(({ balance }) => balance),
+      holdings: synced.flatMap((item) => item.holdings),
+      warnings: [...warnings, ...synced.flatMap((item) => item.warnings)],
+      driftSignals: connections
+        .filter(({ disabled }) => disabled)
+        .map(
+          ({ brokerage, disabled_date: disabledAt }): ConnectorDriftSignal => ({
+            kind: "needs_auth",
+            adapterKey: this.adapterKey,
+            institutionName: brokerage.name,
+            endpoint: "/authorizations",
+            message: `${brokerage.name} is disconnected in SnapTrade${disabledAt == null ? "" : ` since ${disabledAt}`}; reconnect it there. Its accounts show the last data read before that.`,
+            detectedAt: syncedAt,
+          }),
+        ),
     };
+  }
+
+  async syncHoldings(request?: HoldingsRequest): Promise<HoldingsSyncResult> {
+    const { adapterKey, tier, syncedAt, holdings, balances, driftSignals } =
+      await this.collect(request, false);
+    return { adapterKey, tier, syncedAt, holdings, balances, driftSignals };
+  }
+
+  async syncAccountsAndTransactions(
+    request?: SyncRequest,
+  ): Promise<ConnectorSyncResult> {
+    return this.collect(request, true);
   }
 }

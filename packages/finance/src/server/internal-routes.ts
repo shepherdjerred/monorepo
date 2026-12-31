@@ -1,29 +1,25 @@
 import type { ConnectorRegistry } from "@shepherdjerred/finance/connectors/ports/registry.ts";
-import {
-  ConnectorAuthError,
-  ConnectorDriftError,
-} from "@shepherdjerred/finance/connectors/ports/types.ts";
+import { ConnectorAuthError } from "@shepherdjerred/finance/connectors/ports/types.ts";
 import { runEnrichmentPipeline } from "@shepherdjerred/finance/enrichment/pipeline.ts";
 import type {
   CategoryOption,
   EnrichmentEmailInput,
 } from "@shepherdjerred/finance/enrichment/types.ts";
+import { reportError } from "@shepherdjerred/finance/observability.ts";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { Counter } from "prom-client";
 import {
-  classifyRowHealth,
-  CONNECTOR_TIER_MAP,
   ConnectorSyncRequestSchema,
   DailyEnrichmentRequestSchema,
-  FINANCE_CONNECTOR_IDS,
-  findMatchingConnectorRow,
   MailboxIngestRequestSchema,
   parseOptionalJsonBody,
   toEnrichmentTransaction,
   verifyInternalBearerToken,
-  type FinanceConnectorId,
+  PULL_SOURCES,
+  type PullSource,
 } from "./internal-routes-helpers.ts";
+import type { SourceFailure } from "./ledger/connections.ts";
 import { registerMonarchImportRoute } from "./monarch-import-route.ts";
 import type { FinanceStore } from "./store.ts";
 
@@ -32,13 +28,11 @@ type InternalRouteState = {
   readonly connectorRegistry: ConnectorRegistry | undefined;
   readonly requestsTotal: Counter<"path" | "status">;
   readonly ingestedEmailsById: Map<string, EnrichmentEmailInput>;
-  lastVerifiedAt: string | null;
 };
 
-type ConnectorSyncItemResult = {
-  readonly connector: FinanceConnectorId;
-  readonly tier: 1 | 2 | 3 | 4;
-  readonly status: "synced" | "skipped" | "auth_error" | "drift_error";
+type SourceSyncResult = {
+  readonly connector: PullSource;
+  readonly status: "synced" | "not_configured" | SourceFailure["kind"];
   readonly transactionsIngested: number;
   readonly balancesUpdated: number;
   readonly detail?: string;
@@ -54,69 +48,41 @@ function syncStartDate(now: Date, full: boolean): string {
   return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
 }
 
-async function runSingleConnectorSync(
-  connector: FinanceConnectorId,
+async function syncSource(
+  connector: PullSource,
   forceFullSync: boolean,
   state: InternalRouteState,
-): Promise<ConnectorSyncItemResult> {
-  const tier = CONNECTOR_TIER_MAP[connector];
+): Promise<SourceSyncResult> {
+  const nothing = { connector, transactionsIngested: 0, balancesUpdated: 0 };
   const adapter = state.connectorRegistry?.findSyncProvider(connector);
-  if (adapter === undefined) {
-    return {
-      connector,
-      tier,
-      status: "skipped",
-      transactionsIngested: 0,
-      balancesUpdated: 0,
-      detail: "Connector adapter not configured",
-    };
-  }
+  if (adapter === undefined) return { ...nothing, status: "not_configured" };
 
   try {
-    const syncResult = await adapter.syncAccountsAndTransactions({
+    const result = await adapter.syncAccountsAndTransactions({
       startDate: syncStartDate(new Date(), forceFullSync),
     });
     const ingested = await state.store.ingestConnectorSyncResult(
       connector,
-      syncResult,
+      result,
     );
-    state.lastVerifiedAt = ingested.syncedAt;
+    const notes = [
+      ...result.driftSignals.map((signal) => signal.message),
+      ...result.warnings,
+    ];
     return {
       connector,
-      tier,
       status: "synced",
       transactionsIngested: ingested.transactionsIngested,
       balancesUpdated: ingested.balancesUpdated,
+      ...(notes.length === 0 ? {} : { detail: notes.join("; ") }),
     };
   } catch (error) {
-    if (error instanceof ConnectorAuthError) {
-      return {
-        connector,
-        tier,
-        status: "auth_error",
-        transactionsIngested: 0,
-        balancesUpdated: 0,
-        detail: error.message,
-      };
-    }
-    if (error instanceof ConnectorDriftError) {
-      return {
-        connector,
-        tier,
-        status: "drift_error",
-        transactionsIngested: 0,
-        balancesUpdated: 0,
-        detail: error.message,
-      };
-    }
-    return {
-      connector,
-      tier,
-      status: "skipped",
-      transactionsIngested: 0,
-      balancesUpdated: 0,
-      detail: error instanceof Error ? error.message : String(error),
-    };
+    const kind =
+      error instanceof ConnectorAuthError ? "needs_login" : "failing";
+    const message = error instanceof Error ? error.message : String(error);
+    reportError(error);
+    await state.store.recordSourceFailure(connector, { kind, message });
+    return { ...nothing, status: kind, detail: message };
   }
 }
 
@@ -141,36 +107,23 @@ async function handleConnectorSync(c: Context, state: InternalRouteState) {
     );
   }
 
-  const requestedConnectors = parsedBody.data.connectors ?? [
-    ...FINANCE_CONNECTOR_IDS,
-  ];
-  const forceFullSync = parsedBody.data.forceFullSync === true;
-
-  const authFailures: FinanceConnectorId[] = [];
-  const driftFailures: FinanceConnectorId[] = [];
-  let totalTransactionsIngested = 0;
-  let totalBalancesUpdated = 0;
-  const results: ConnectorSyncItemResult[] = [];
-
-  for (const connector of requestedConnectors) {
-    const item = await runSingleConnectorSync(connector, forceFullSync, state);
-    if (item.status === "auth_error") authFailures.push(connector);
-    if (item.status === "drift_error") driftFailures.push(connector);
-    totalTransactionsIngested += item.transactionsIngested;
-    totalBalancesUpdated += item.balancesUpdated;
-    results.push(item);
+  const results: SourceSyncResult[] = [];
+  for (const connector of parsedBody.data.connectors ?? PULL_SOURCES) {
+    results.push(
+      await syncSource(
+        connector,
+        parsedBody.data.forceFullSync === true,
+        state,
+      ),
+    );
   }
 
   state.requestsTotal.inc({ path: "/internal/connectors/sync", status: "200" });
   return c.json(
     {
       runId: parsedBody.data.runId ?? `sync-${crypto.randomUUID()}`,
-      syncedAt: state.lastVerifiedAt ?? new Date().toISOString(),
+      syncedAt: new Date().toISOString(),
       results,
-      totalTransactionsIngested,
-      totalBalancesUpdated,
-      authFailures,
-      driftFailures,
     },
     200,
   );
@@ -298,33 +251,12 @@ async function handleDailyEnrichment(c: Context, state: InternalRouteState) {
 }
 
 async function handleConnectorHealth(c: Context, state: InternalRouteState) {
-  const syncStatus = await state.store.getSyncStatus();
-  const rows = syncStatus.tiers.flatMap((tier) => tier.rows);
-  const checkedAt = new Date().toISOString();
-
-  const adapters = FINANCE_CONNECTOR_IDS.map((connector) => {
-    const row = findMatchingConnectorRow(connector, rows);
-    const { healthy, status } = classifyRowHealth(row);
-    const lastSuccessAt =
-      row !== undefined && healthy ? (state.lastVerifiedAt ?? checkedAt) : null;
-    const detail =
-      row?.logs[0] ?? (row === undefined ? "Not configured" : undefined);
-
-    return {
-      connector,
-      tier: CONNECTOR_TIER_MAP[connector],
-      healthy,
-      status,
-      lastSuccessAt,
-      ...(detail === undefined ? {} : { detail }),
-    };
-  });
-
+  const sources = await state.store.listSources();
   state.requestsTotal.inc({
     path: "/internal/connectors/health",
     status: "200",
   });
-  return c.json({ checkedAt, adapters }, 200);
+  return c.json({ checkedAt: new Date().toISOString(), sources }, 200);
 }
 
 export type RegisterInternalRoutesDeps = {
@@ -343,7 +275,6 @@ export function registerInternalRoutes(
     connectorRegistry: deps.connectorRegistry,
     requestsTotal: deps.requestsTotal,
     ingestedEmailsById: new Map<string, EnrichmentEmailInput>(),
-    lastVerifiedAt: null,
   };
 
   app.use("/internal/*", async (c, next) => {

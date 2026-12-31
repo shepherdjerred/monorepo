@@ -24,7 +24,7 @@ const AIRVPN_LABELS =
   'namespace="temporal",container="temporal-billing-worker",provider="airvpn"';
 const DAY = 86_400;
 
-test("exports every Anti-Captcha and AirVPN alert rule", () => {
+test("exports every external account alert rule", () => {
   const rules = getExternalAccountRuleGroups().flatMap(
     (group) => group.rules ?? [],
   );
@@ -40,6 +40,9 @@ test("exports every Anti-Captcha and AirVPN alert rule", () => {
     "AirVpnAccountCheckStale",
     "AirVpnTunnelUnhealthy",
     "AirVpnTunnelRestarting",
+    "FinanceSourceNeedsLogin",
+    "FinanceSourceOutOfDate",
+    "FinanceSourceStatusMissing",
   ]);
   expect(rules.flatMap((rule) => rule.record ?? [])).toEqual([
     "external_account:anticaptcha_balance_usd",

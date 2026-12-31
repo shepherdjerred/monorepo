@@ -17,6 +17,8 @@ export type PaymentPair = { readonly bankId: string; readonly cardId: string };
 
 const PAYMENT_WINDOW_DAYS = 5;
 const DUPLICATE_WINDOW_DAYS = 3;
+/** Shops that put the order number on the statement, e.g. "SHOP*7QX41ZP09". */
+const ORDER_REFERENCE_PATTERN = /\*(?=[a-z]*\d)[a-z\d]{8,}$/iu;
 
 function dayGap(a: string, b: string): number {
   return Math.abs(diffDays(a, b));
@@ -66,6 +68,8 @@ export type LedgerRow = {
   readonly date: string; // YYYY-MM-DD
   readonly amountCents: Cents;
   readonly pending: boolean;
+  /** The bank's own wording, which the parts of a split charge share. */
+  readonly statement: string | null;
   /** The id each source gave this row, keyed by source. */
   readonly sourceIds: Readonly<Record<string, string>>;
 };
@@ -75,25 +79,81 @@ export type IncomingRow = {
   readonly sourceId: string;
   readonly accountId: string;
   readonly date: string;
+  /** When the purchase was made, if the source knows. It can post days later. */
+  readonly purchaseDate?: string | undefined;
   readonly amountCents: Cents;
   readonly pending: boolean;
+  readonly statement: string | null;
 };
 
+function isSameOrder(incoming: IncomingRow, row: LedgerRow): boolean {
+  return (
+    incoming.statement !== null &&
+    incoming.statement === row.statement &&
+    ORDER_REFERENCE_PATTERN.test(incoming.statement)
+  );
+}
+
+function incomingGap(incoming: IncomingRow, date: string): number {
+  const { purchaseDate } = incoming;
+  const posted = dayGap(date, incoming.date);
+  return purchaseDate === undefined
+    ? posted
+    : Math.min(posted, dayGap(date, purchaseDate));
+}
+
+function sumOf(rows: readonly LedgerRow[]): Cents {
+  return rows.reduce((total, row) => total + row.amountCents, 0n);
+}
+
 /**
- * The existing row an incoming one describes, or null when it is new.
+ * Imported history can hold one charge as several rows, one per item, while the
+ * bank reports the total. Another charge may share the shop and day, so the
+ * parts may also be all rows but one.
+ */
+function findSplitCharge(
+  incoming: IncomingRow,
+  rows: readonly LedgerRow[],
+): readonly LedgerRow[] {
+  const groups = Map.groupBy(
+    rows.filter(
+      (row) =>
+        row.accountId === incoming.accountId &&
+        row.statement !== null &&
+        row.sourceIds[incoming.source] === undefined &&
+        incomingGap(incoming, row.date) <= DUPLICATE_WINDOW_DAYS,
+    ),
+    (row) => `${row.date} ${row.statement ?? ""}`,
+  );
+  for (const group of groups.values()) {
+    const options = [
+      group,
+      ...group.map((other) => group.filter((row) => row !== other)),
+    ];
+    const parts = options.find(
+      (option) => option.length > 1 && sumOf(option) === incoming.amountCents,
+    );
+    if (parts !== undefined) return parts;
+  }
+  return [];
+}
+
+/**
+ * The existing rows an incoming one describes: none when it is new, several
+ * when the ledger holds the charge item by item.
  *
  * A row this source already claimed under another id is never a match, so two
  * identical purchases reported by one source stay two purchases. The exception
  * is a pending row, which some sources give a new id once it posts.
  */
-export function findExistingRow(
+export function findExistingRows(
   incoming: IncomingRow,
   rows: readonly LedgerRow[],
-): LedgerRow | null {
-  const known = rows.find(
+): readonly LedgerRow[] {
+  const known = rows.filter(
     (r) => r.sourceIds[incoming.source] === incoming.sourceId,
   );
-  if (known !== undefined) return known;
+  if (known.length > 0) return known;
 
   let best: LedgerRow | null = null;
   let bestGap = Number.POSITIVE_INFINITY;
@@ -106,11 +166,12 @@ export function findExistingRow(
     ) {
       continue;
     }
-    const gap = dayGap(row.date, incoming.date);
-    if (gap <= DUPLICATE_WINDOW_DAYS && gap < bestGap) {
+    const gap = incomingGap(incoming, row.date);
+    const isNear = gap <= DUPLICATE_WINDOW_DAYS || isSameOrder(incoming, row);
+    if (isNear && gap < bestGap) {
       best = row;
       bestGap = gap;
     }
   }
-  return best;
+  return best === null ? findSplitCharge(incoming, rows) : [best];
 }

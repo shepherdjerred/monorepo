@@ -132,6 +132,18 @@ describe("flows", () => {
       "transfer",
     ],
     [{ categoryName: "Uncategorized", amountCents: 1n }, "income"],
+    [{ categoryName: null, accountKind: "loan" }, "transfer"],
+    [{ categoryName: null, accountKind: "investment" }, "transfer"],
+    [{ categoryName: null, accountKind: "card", amountCents: 1n }, "spending"],
+    [
+      {
+        categoryName: null,
+        accountKind: "card",
+        amountCents: 1n,
+        merchantName: "Payment",
+      },
+      "transfer",
+    ],
     [{ isTransfer: true }, "transfer"],
     [
       {

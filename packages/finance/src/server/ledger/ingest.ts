@@ -3,7 +3,7 @@
 import type { Prisma } from "#generated/prisma/client.ts";
 import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import {
-  findExistingRow,
+  findExistingRows,
   type LedgerRow,
 } from "@shepherdjerred/finance/engine/matching.ts";
 import { formatFullDate } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
@@ -20,6 +20,7 @@ export type IncomingTransaction = {
   readonly sourceId: string;
   readonly accountId: string;
   readonly date: string; // YYYY-MM-DD
+  readonly purchaseDate?: string | undefined;
   readonly amountCents: bigint;
   readonly merchantName: string;
   readonly originalStatement: string | null;
@@ -62,6 +63,7 @@ async function rowsAround(
     date: formatFullDate(row.date),
     amountCents: row.amountCents,
     pending: row.pending,
+    statement: row.originalStatement,
     sourceIds: sourceIdsOf(row.externalRefs),
     externalRefs: row.externalRefs,
   }));
@@ -90,10 +92,13 @@ export async function ingestTransaction(
 ): Promise<IngestOutcome> {
   const source = { key: incoming.source, id: incoming.sourceId };
   const rows = await rowsAround(tx, incoming);
-  const match = findExistingRow(incoming, rows);
-  if (match !== null) {
+  const [first, ...rest] = findExistingRows(
+    { ...incoming, statement: incoming.originalStatement },
+    rows,
+  );
+  for (const match of first === undefined ? [] : [first, ...rest]) {
     const stored = rows.find((row) => row.id === match.id);
-    const settles = match.pending && !incoming.pending;
+    const settles = rest.length === 0 && match.pending && !incoming.pending;
     await tx.transaction.update({
       where: { id: match.id },
       data: {
@@ -107,8 +112,8 @@ export async function ingestTransaction(
           : {}),
       },
     });
-    return { id: match.id, created: false };
   }
+  if (first !== undefined) return { id: first.id, created: false };
 
   const created = await tx.transaction.create({
     data: {

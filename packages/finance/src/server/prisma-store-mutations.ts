@@ -1,24 +1,15 @@
 import { absCents, sumCents } from "@shepherdjerred/finance/engine/money.ts";
-import { resolveCategoryId } from "./ledger/categories.ts";
-import { ledgerDay } from "./ledger/date.ts";
-import { ingestTransaction } from "./ledger/ingest.ts";
 import {
   centsToDollars,
   dollarsToCents,
-  formatFullDate,
   mapTransaction,
 } from "./prisma-store-mappers.ts";
 import {
   TX_INCLUDE,
   type FinancePrismaClient,
-  type FinancePrismaTx,
   type UndoEntry,
 } from "./prisma-store-types.ts";
-import type {
-  Transaction,
-  TransactionSplit,
-  WalletFeedEvent,
-} from "./types.ts";
+import type { Transaction, TransactionSplit } from "./types.ts";
 
 export async function approveTransactionOp(
   prisma: FinancePrismaClient,
@@ -254,140 +245,4 @@ export async function approveHighConfidenceOp(
   });
 
   return { approvedIds: targetIds, count: targetIds.length };
-}
-
-async function resolveWalletFeedAccount(
-  tx: FinancePrismaTx,
-  accountRef: string | undefined,
-) {
-  const normalized = accountRef?.replaceAll(/\s+/gu, " ").trim();
-  const ref =
-    normalized === undefined || normalized === "" ? undefined : normalized;
-  if (ref === undefined) {
-    const defaultCard = await tx.account.findFirst({
-      where: { name: "Apple Card" },
-    });
-    if (defaultCard !== null) return defaultCard;
-  } else {
-    const existing =
-      (await tx.account.findFirst({ where: { id: ref } })) ??
-      (await tx.account.findFirst({ where: { name: ref } }));
-    if (existing !== null) return existing;
-  }
-
-  const accountName = ref ?? "Apple Card";
-  const lower = accountName.toLowerCase();
-  const isCashOrSavings = lower.includes("cash") || lower.includes("saving");
-  const accountType = lower.includes("saving")
-    ? "savings"
-    : lower.includes("cash")
-      ? "checking"
-      : "credit_card";
-  return tx.account.create({
-    data: {
-      name: accountName,
-      type: accountType,
-      isAsset: isCashOrSavings,
-      externalRefs: {
-        connector: "WalletFeed HMAC",
-        tier: "Tier 1",
-        cred: "Class 0",
-        rescued: true,
-        tag: "WF",
-      },
-    },
-  });
-}
-
-/** The event's calendar day; a bare date is already one. */
-function walletFeedDate(occurredAt: string, now: Date): string {
-  if (/^\d{4}-\d{2}-\d{2}$/u.test(occurredAt)) return occurredAt;
-  const parsed = new Date(occurredAt);
-  return formatFullDate(
-    ledgerDay(Number.isNaN(parsed.getTime()) ? now : parsed),
-  );
-}
-
-export async function updateWalletFeedTx(
-  tx: FinancePrismaTx,
-  existingId: string,
-  event: WalletFeedEvent,
-  now: Date,
-): Promise<string> {
-  const categoryId =
-    event.category === undefined
-      ? undefined
-      : await resolveCategoryId(tx, event.category);
-  const txDate = new Date(
-    `${walletFeedDate(event.occurredAt, now)}T00:00:00.000Z`,
-  );
-  const amountCents = dollarsToCents(event.amount);
-
-  await tx.transaction.update({
-    where: { id: existingId },
-    data: {
-      merchantName: event.merchant,
-      amountCents,
-      date: txDate,
-      ...(categoryId === undefined ? {} : { categoryId }),
-    },
-  });
-  await tx.auditEvent.create({
-    data: {
-      actor: "walletfeed",
-      action: "transaction.update_walletfeed",
-      entityType: "transaction",
-      entityId: existingId,
-      after: {
-        merchant: event.merchant,
-        amountCents: amountCents.toString(),
-      },
-    },
-  });
-  return existingId;
-}
-
-export async function ingestWalletFeedTx(
-  tx: FinancePrismaTx,
-  event: WalletFeedEvent,
-  dedupHash: string,
-  now: Date,
-): Promise<string> {
-  const targetAccount = await resolveWalletFeedAccount(tx, event.accountId);
-  const amountCents = dollarsToCents(event.amount);
-  const row = await ingestTransaction(tx, {
-    source: "walletfeed",
-    sourceId: event.id,
-    accountId: targetAccount.id,
-    date: walletFeedDate(event.occurredAt, now),
-    amountCents,
-    merchantName: event.merchant,
-    originalStatement: null,
-    category: event.category,
-    pending: false,
-    dedupHash,
-    notes: "Ingested live via signed WalletFeed HMAC webhook.",
-    refs: {
-      source: "WalletFeed",
-      walletFeedId: event.id,
-      sourceTruth: true,
-      confidence: 0.96,
-    },
-  });
-  if (!row.created && event.isUpdate === true) {
-    return updateWalletFeedTx(tx, row.id, event, now);
-  }
-  await tx.auditEvent.create({
-    data: {
-      actor: "walletfeed",
-      action: "transaction.ingest_walletfeed",
-      entityType: "transaction",
-      entityId: row.id,
-      after: {
-        merchant: event.merchant,
-        amountCents: amountCents.toString(),
-      },
-    },
-  });
-  return row.id;
 }

@@ -139,10 +139,12 @@ test("tRPC cashflow, budgets, recurring, rules, and sync procedures work end-to-
   });
   expect(hints.hintsText).toBe("# updated policy\n");
 
-  const sync = await client.sync.status.query();
-  expect(sync.tiers).toHaveLength(4);
-  expect(sync.imapProviders).toHaveLength(5);
-  expect(sync.syncedCount).toBe(29);
+  const sources = await client.sources.list.query();
+  expect(sources.map((source) => source.status)).toEqual([
+    "connected",
+    "connected",
+    "connected",
+  ]);
 });
 
 const WalletFeedResponseSchema = z.object({
