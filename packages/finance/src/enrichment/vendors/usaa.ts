@@ -23,6 +23,7 @@ import {
   monthAbbrevToNumber,
   parseUsDate,
   tryParseDollarsToCents,
+  isFromDomain,
 } from "./utils.ts";
 
 export type UsaaStatement = {
@@ -34,7 +35,6 @@ export type UsaaStatement = {
   readonly emailId?: string;
 };
 
-const USAA_FROM_PATTERN = /usaa\.com/i;
 const USAA_SUBJECT_PATTERN = /usaa|auto\s+and\s+property\s+insurance/i;
 const USAA_MERCHANT_PATTERN = /\busaa\b/i;
 
@@ -51,7 +51,7 @@ const AMOUNT_TOLERANCE_CENTS = 2n;
 
 export function isUsaaEmail(email: EnrichmentEmailInput): boolean {
   return (
-    USAA_FROM_PATTERN.test(email.fromAddress) ||
+    isFromDomain(email.fromAddress, "usaa.com") ||
     USAA_SUBJECT_PATTERN.test(email.subject)
   );
 }

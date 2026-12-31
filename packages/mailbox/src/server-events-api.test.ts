@@ -1,5 +1,20 @@
 import { describe, expect, test } from "vitest";
+import { z } from "zod";
 import { createMailboxTestFixture } from "./server-test-helpers.ts";
+import { MAX_EVENTS_PAGE_BYTES } from "./server/events-page.ts";
+
+const EventsPageSchema = z.object({
+  nextCursor: z.number(),
+  hasMore: z.boolean(),
+  events: z.array(
+    z.object({
+      eventSeq: z.number(),
+      excerptText: z.string(),
+      financeRelevant: z.boolean(),
+      rawBody: z.string().optional(),
+    }),
+  ),
+});
 
 async function setupEventsFixture() {
   const fixture = await createMailboxTestFixture([
@@ -47,6 +62,16 @@ async function setupEventsFixture() {
     insertedIds: fixture.insertedMessages.map((m) => m.id),
   };
 }
+
+const receiptWithDmarc = (result: string) =>
+  [
+    `Authentication-Results: mx.example.com; spf=pass; dmarc=${result} header.from=usaa.com`,
+    "From: statements@usaa.com",
+    `Message-ID: <${result}@usaa.com>`,
+    "Subject: Your statement",
+    "",
+    "Total: $100.00",
+  ].join("\r\n");
 
 describe("GET /api/v1/events JSON cursor polling seam", () => {
   test("rejects missing, invalid, or revoked bearer tokens with 401", async () => {
@@ -140,6 +165,85 @@ describe("GET /api/v1/events JSON cursor polling seam", () => {
       hasMore: false,
       events: [],
     });
+  });
+
+  test("returns the full text of finance mail only", async () => {
+    const lines = Array.from(
+      { length: 400 },
+      (_, index) => `${String(index)} Example item $${String(index)}.99`,
+    );
+    const email = (from: string, subject: string) =>
+      [
+        `From: ${from}`,
+        `Message-ID: <${subject}@example.com>`,
+        `Subject: ${subject}`,
+        "",
+        ...lines,
+      ].join("\r\n");
+    const { handle } = await createMailboxTestFixture([
+      { uid: 1, raw: email("auto-confirm@amazon.com", "Ordered") },
+      { uid: 2, raw: email("friend@example.com", "Hello") },
+    ]);
+
+    const response = await handle(
+      new Request("http://localhost/api/v1/events?sinceSeq=0", {
+        headers: { authorization: "Bearer finance-ro-token" },
+      }),
+    );
+    const page = EventsPageSchema.parse(await response.json());
+    expect(page.events[0]?.excerptText).not.toContain("399 Example item");
+    expect(page.events[0]?.rawBody).toBe(lines.join("\n"));
+    expect(page.events[1]).not.toHaveProperty("rawBody");
+  });
+
+  test("does not call mail finance mail when its sender failed DMARC", async () => {
+    const { handle } = await createMailboxTestFixture(
+      ["pass", "none", "fail"].map((result, uid) => ({
+        uid: uid + 1,
+        raw: receiptWithDmarc(result),
+      })),
+    );
+    const response = await handle(
+      new Request("http://localhost/api/v1/events?sinceSeq=0", {
+        headers: { authorization: "Bearer finance-ro-token" },
+      }),
+    );
+    const page = EventsPageSchema.parse(await response.json());
+    expect(page.events.map((event) => event.financeRelevant)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  test("ends a page before it outgrows Finance's request limit", async () => {
+    // Quotes double in JSON: the largest body the cap allows.
+    const body = '"'.repeat(300 * 1024);
+    const { handle } = await createMailboxTestFixture(
+      [1, 2, 3].map((uid) => ({
+        uid,
+        raw: `From: a@chase.com\r\nMessage-ID: <${String(uid)}@chase.com>\r\nSubject: Statement\r\n\r\n${body}`,
+      })),
+    );
+    let sinceSeq = 0;
+    let hasMore = true;
+    const seen: number[] = [];
+    while (hasMore) {
+      const response = await handle(
+        new Request(
+          `http://localhost/api/v1/events?sinceSeq=${String(sinceSeq)}`,
+          { headers: { authorization: "Bearer finance-ro-token" } },
+        ),
+      );
+      const text = await response.text();
+      expect(text.length).toBeLessThan(MAX_EVENTS_PAGE_BYTES + 1024);
+      const page = EventsPageSchema.parse(JSON.parse(text));
+      expect(page.nextCursor).toBeGreaterThan(sinceSeq);
+      seen.push(...page.events.map((event) => event.eventSeq));
+      sinceSeq = page.nextCursor;
+      hasMore = page.hasMore;
+    }
+    expect(seen).toEqual([1, 2, 3]);
   });
 
   test("rejects malformed sinceSeq or limit=0 with 400", async () => {

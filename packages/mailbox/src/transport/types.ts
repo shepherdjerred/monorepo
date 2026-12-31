@@ -44,6 +44,8 @@ export type FolderInfo = {
   readonly path: string;
   readonly delimiter: string;
   readonly specialUse?: string | undefined;
+  /** False for a name that only holds other folders. */
+  readonly selectable?: boolean | undefined;
   readonly uidValidity?: bigint | undefined;
   readonly highestModSeq?: bigint | undefined;
   readonly totalMessages?: number | undefined;
@@ -89,6 +91,8 @@ export type NormalizedEmailMessage = EmailEnvelopeFields & {
   readonly gmailMessageId: string | null;
   readonly toAddresses: readonly string[];
   readonly xSpamHeaders: Readonly<Record<string, readonly string[]>>;
+  /** Whole body as text, capped; stored only for finance mail. */
+  readonly bodyText: string;
 };
 
 export type FetchDeltaResult = {

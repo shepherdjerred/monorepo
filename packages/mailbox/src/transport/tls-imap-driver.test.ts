@@ -104,6 +104,31 @@ describe("TlsImapSession parsers", () => {
       { path: "INBOX", delimiter: "/" },
       { path: "Finance/Receipts", delimiter: "/" },
     ]);
+    const name = 'Receipts "2026"';
+    const wire = `* LIST () "/" {${String(name.length)}}\r\n${name}\r\n`;
+    expect(
+      parseListResponse(new ImapFrameParser().push(Buffer.from(wire))),
+    ).toEqual([{ path: name, delimiter: "/" }]);
+
+    expect(
+      parseListResponse([
+        {
+          text: String.raw`* LIST (\HasChildren \Noselect) "/" "[Gmail]"`,
+          literals: [],
+        },
+        {
+          text: String.raw`* LIST (\All \HasNoChildren) "/" "[Gmail]/All Mail"`,
+          literals: [],
+        },
+      ]),
+    ).toEqual([
+      { path: "[Gmail]", delimiter: "/", selectable: false },
+      {
+        path: "[Gmail]/All Mail",
+        delimiter: "/",
+        specialUse: String.raw`\all`,
+      },
+    ]);
 
     const selected = parseSelectResponse(
       [

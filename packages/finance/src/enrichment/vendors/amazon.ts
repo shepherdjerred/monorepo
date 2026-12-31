@@ -31,9 +31,9 @@ import {
   extractEmailBody,
   parseMonthNameDate,
   tryParseDollarsToCents,
+  isFromDomain,
 } from "./utils.ts";
 
-const AMAZON_FROM_PATTERN = /amazon\.com/i;
 const AMAZON_SUBJECT_PATTERN =
   /your amazon\.com order|has shipped|ordered:|order confirmation|shipment/i;
 const AMAZON_MERCHANT_PATTERN = /\b(?:amazon|amzn)\b/i;
@@ -67,7 +67,7 @@ const MAX_TAX_RATIO_THOUSANDTHS = 1115n;
 
 export function isAmazonEmail(email: EnrichmentEmailInput): boolean {
   return (
-    AMAZON_FROM_PATTERN.test(email.fromAddress) ||
+    isFromDomain(email.fromAddress, "amazon.com") ||
     AMAZON_SUBJECT_PATTERN.test(email.subject)
   );
 }

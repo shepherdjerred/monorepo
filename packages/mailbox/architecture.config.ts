@@ -23,6 +23,12 @@ export default defineArchitecture({
       to: ["server"],
     },
     {
+      name: "finance-rules-are-standalone",
+      comment: "Both the sync and server layers use the finance mail rules.",
+      from: "finance",
+      to: ["server", "sync"],
+    },
+    {
       name: "config-does-not-depend-on-server",
       comment: "Bootstrap config stays independent of HTTP/tRPC handlers.",
       from: "config",

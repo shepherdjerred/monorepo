@@ -95,6 +95,8 @@ model MailboxMessage {
   toAddresses           Json     @map("to_addresses")
   receivedAt            DateTime @map("received_at") @db.Timestamptz(6)
   excerptText           String   @map("excerpt_text")
+  /// Full body text, capped at 256 KB. Null unless the message is finance mail.
+  rawBody               String?  @map("raw_body")
   replyTo               String?  @map("reply_to")
   returnPath            String?  @map("return_path")
   deliveredTo           String?  @map("delivered_to")

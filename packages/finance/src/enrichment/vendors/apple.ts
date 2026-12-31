@@ -22,6 +22,7 @@ import {
   parseMonthNameDate,
   signedDaysBetween,
   tryParseDollarsToCents,
+  isFromDomain,
 } from "./utils.ts";
 
 export type AppleReceiptItem = {
@@ -38,7 +39,6 @@ export type AppleReceipt = {
   readonly emailId?: string;
 };
 
-const APPLE_FROM_PATTERN = /apple\.com/i;
 const APPLE_SUBJECT_PATTERN = /your receipt from apple|apple\.com\/bill/i;
 const APPLE_MERCHANT_PATTERN =
   /\bapple(?:\.com\/bill|\s+services|\s+store|\s+one|\s+icloud)?\b/i;
@@ -51,6 +51,9 @@ const SUBTOTAL_PATTERN = /\bSubtotal:?\s*\$?([\d,]+\.\d{2})/i;
 const TAX_PATTERN = /\bTax:?\s*\$?([\d,]+\.\d{2})/i;
 
 const ITEM_REGION_END = /\bSubtotal\b|\bBilling and Payment\b|\bTOTAL\b/i;
+/** The label alone on its line, so an item titled "Subtotal ..." stays. */
+const LINE_ITEMS_END =
+  /^[ \t]*(?:Subtotal|Billing and Payment):?(?:[ \t]*\$?[\d,]+\.\d{2})?[ \t]*\r?$/im;
 const ITEM_REGION_START = /DOCUMENT\s+NO\.?:?\s*\d+|APPLE\s+ACCOUNT:?\s*\S+/gi;
 const PRICE_GLOBAL = /\$(\d+(?:,\d{3})*\.\d{2})/g;
 const FIRST_PRICE = /\$\d+(?:,\d{3})*\.\d{2}/;
@@ -69,7 +72,7 @@ const AMOUNT_TOLERANCE_CENTS = 1n;
 
 export function isAppleEmail(email: EnrichmentEmailInput): boolean {
   return (
-    APPLE_FROM_PATTERN.test(email.fromAddress) &&
+    isFromDomain(email.fromAddress, "apple.com") &&
     APPLE_SUBJECT_PATTERN.test(email.subject)
   );
 }
@@ -120,7 +123,9 @@ function isValidItemTitle(title: string): boolean {
 
 function parseLineItems(body: string): AppleReceiptItem[] {
   const items: AppleReceiptItem[] = [];
-  const lines = body.split(/\r?\n/);
+  // Payment details follow the items and look just like them.
+  const end = LINE_ITEMS_END.exec(body);
+  const lines = body.slice(0, end?.index ?? body.length).split(/\r?\n/);
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = (lines[i] ?? "").trim();

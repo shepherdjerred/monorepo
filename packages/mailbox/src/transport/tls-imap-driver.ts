@@ -1,6 +1,12 @@
 import tls from "node:tls";
 import type { Duplex } from "node:stream";
 import {
+  buildSenderSearchCommands,
+  type ArchiveImapSession,
+  type ArchiveSearch,
+  type ExaminedMailbox,
+} from "./imap-archive.ts";
+import {
   buildXoauth2SaslPayload,
   ImapIdleDroppedError,
   type ImapFetchParams,
@@ -14,6 +20,7 @@ import {
   parseListResponse,
   parseSearchUids,
   parseSelectResponse,
+  parseUidNext,
   quoteImapString,
   type ImapFrame,
 } from "./imap-wire-parser.ts";
@@ -43,7 +50,7 @@ export type TlsImapDriverOptions = {
  * Native `node:tls` IMAP session implementing `ImapSessionDriver`.
  * Uses `BODY.PEEK[]` so fetched messages are never marked `\Seen`.
  */
-export class TlsImapSession implements ImapSessionDriver {
+export class TlsImapSession implements ImapSessionDriver, ArchiveImapSession {
   private readonly socket: Duplex;
   private readonly parser = new ImapFrameParser();
   private readonly commandTimeoutMs: number;
@@ -167,7 +174,13 @@ export class TlsImapSession implements ImapSessionDriver {
   }
 
   async listMailboxes(): Promise<readonly FolderInfo[]> {
-    const frames = await this.sendCommand('LIST "" "*"');
+    // Some servers send special-use flags only when asked (RFC 6154).
+    const wantsReturn =
+      this.capabilities.has("SPECIAL-USE") &&
+      this.capabilities.has("LIST-EXTENDED");
+    const frames = await this.sendCommand(
+      wantsReturn ? 'LIST "" "*" RETURN (SPECIAL-USE)' : 'LIST "" "*"',
+    );
     return parseListResponse(frames);
   }
 
@@ -198,6 +211,49 @@ export class TlsImapSession implements ImapSessionDriver {
       `UID FETCH ${uidSet} (UID INTERNALDATE BODY.PEEK[])`,
     );
     return parseFetchFrames(fetchFrames, params.folderPath);
+  }
+
+  /** Opens a folder read-only: the server refuses changes in this state. */
+  async examineMailbox(folderPath: string): Promise<ExaminedMailbox> {
+    const frames = await this.sendCommand(
+      `EXAMINE ${quoteImapString(folderPath)}`,
+    );
+    const { uidValidity, exists } = parseSelectResponse(
+      frames,
+      this.capabilities,
+    );
+    const uidNext = parseUidNext(frames);
+    if (uidNext !== null) return { uidValidity, uidNext };
+    // A server may leave UIDNEXT out, so ask for the newest message instead.
+    const newest =
+      exists === 0 ? [] : await this.sendCommand("UID SEARCH UID *");
+    return {
+      uidValidity,
+      uidNext: (parseSearchUids(newest, 0).at(-1) ?? 0) + 1,
+    };
+  }
+
+  async searchSenders(search: ArchiveSearch): Promise<readonly number[]> {
+    const uids = new Set<number>();
+    for (const command of buildSenderSearchCommands(search)) {
+      const frames = await this.sendCommand(command);
+      for (const uid of parseSearchUids(frames, search.afterUid)) {
+        uids.add(uid);
+      }
+    }
+    return [...uids].toSorted((a, b) => a - b);
+  }
+
+  async peekMessages(
+    folderPath: string,
+    uids: readonly number[],
+    maxBytesPerMessage: number,
+  ): Promise<readonly RawTransportMessage[]> {
+    if (uids.length === 0) return [];
+    const frames = await this.sendCommand(
+      `UID FETCH ${uids.join(",")} (UID INTERNALDATE BODY.PEEK[]<0.${String(maxBytesPerMessage)}>)`,
+    );
+    return parseFetchFrames(frames, folderPath);
   }
 
   idle(): Promise<void> {
@@ -243,7 +299,7 @@ export class TlsImapSession implements ImapSessionDriver {
 export async function connectTlsImapSession(
   account: AccountConnectionConfig,
   options: TlsImapDriverOptions = {},
-): Promise<ImapSessionDriver> {
+): Promise<TlsImapSession> {
   const socket = tls.connect({
     host: account.imapHost,
     port: account.imapPort,

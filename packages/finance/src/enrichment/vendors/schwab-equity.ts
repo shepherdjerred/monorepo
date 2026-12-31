@@ -21,6 +21,7 @@ import {
   parseMonthNameDate,
   parseUsDate,
   tryParseDollarsToCents,
+  isFromDomain,
 } from "./utils.ts";
 
 export type SchwabRsuVest = {
@@ -36,7 +37,6 @@ export type SchwabRsuVest = {
   readonly emailId?: string;
 };
 
-const SCHWAB_FROM_PATTERN = /schwab\.com/i;
 const SCHWAB_SUBJECT_PATTERN =
   /rsu|restricted\s+stock|equity\s+award|vest|release\s+confirmation/i;
 const SCHWAB_MERCHANT_PATTERN =
@@ -62,7 +62,7 @@ const MAX_DAYS_DIFF = 5;
 
 export function isSchwabEquityEmail(email: EnrichmentEmailInput): boolean {
   return (
-    SCHWAB_FROM_PATTERN.test(email.fromAddress) &&
+    isFromDomain(email.fromAddress, "schwab.com") &&
     SCHWAB_SUBJECT_PATTERN.test(email.subject)
   );
 }

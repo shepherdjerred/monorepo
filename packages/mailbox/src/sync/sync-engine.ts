@@ -1,3 +1,4 @@
+import { financeRawBody } from "@shepherdjerred/mailbox/finance/relevance.ts";
 import type {
   AccountConnectionConfig,
   FolderSyncCursor,
@@ -144,6 +145,7 @@ export class MailboxSyncEngine {
         currentUid: rawMessage.uid,
         providerMessageId: rawMessage.providerMessageId ?? null,
         s3RawKey,
+        rawBody: financeRawBody(parsed, folder.folderPath),
         parsed,
       });
       arrivedCount += 1;
