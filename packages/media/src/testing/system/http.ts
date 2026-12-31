@@ -17,7 +17,6 @@ import { PrismaNumberingAdministration } from "#infrastructure/numbering-admin.t
 import { PrismaPlexAdministration } from "#infrastructure/plex-admin.ts";
 import { PrismaPlexEventIngress } from "#infrastructure/plex-events/ingress.ts";
 import { replaceMediaSubtitle } from "#infrastructure/subtitle-replace.ts";
-import { createMediaIssuesService } from "#infrastructure/issues/service.ts";
 import type { FetchTransport } from "#integrations/http.ts";
 import type { TmdbClient } from "#integrations/tmdb.ts";
 import { createMediaApp } from "#server/app.ts";
@@ -100,7 +99,6 @@ export function createSystemHttpServer(input: {
           ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
         }),
     },
-    issues: createMediaIssuesService(db),
     publicOrigin: origin,
     requestsEnabled: () => Promise.resolve(true),
     downloadsEnabled: () => Promise.resolve(true),

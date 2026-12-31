@@ -69,7 +69,6 @@ export type PlaybackCollectorStatus = z.infer<
 export const SystemOverviewSchema = z.strictObject({
   capacity: CapacityViewSchema,
   activeDownloadCount: z.int().nonnegative(),
-  openIssueCount: z.int().nonnegative(),
   playbackCollector: PlaybackCollectorStatusSchema,
   retentionPolicy: StaleLibraryRulesViewSchema,
 });

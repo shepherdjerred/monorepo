@@ -13,7 +13,6 @@ import {
   mediaBehaviorConfig,
 } from "#infrastructure/config.ts";
 import { createInteractiveSearchService } from "#infrastructure/interactive-search/service.ts";
-import { createMediaIssuesService } from "#infrastructure/issues/service.ts";
 import { createMediaSupportAdapter } from "#infrastructure/issues/support-adapter.ts";
 import { createMediaSupportReporter } from "#infrastructure/issues/support-reporter.ts";
 import { PrismaCalendarApplication } from "#infrastructure/library/views/calendar.ts";
@@ -305,7 +304,6 @@ export async function startMediaServer(): Promise<void> {
       providers: providerRegistry,
       decisionClient: createMediaVariantDecisionClient(),
     }),
-    issues: createMediaIssuesService(database),
     ...mediaSupportDependencies(database, bootstrap),
     publicOrigin: bootstrap.PUBLIC_ORIGIN,
     ...requestGates,

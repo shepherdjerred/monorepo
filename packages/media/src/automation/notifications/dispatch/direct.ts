@@ -13,29 +13,6 @@ export type RecipientUser = Prisma.MediaUserGetPayload<{
   include: { notificationPreference: true };
 }>;
 
-export function clipText(value: string, maxLength = 180): string {
-  const normalized = value.trim().replaceAll(/\s+/gu, " ");
-  return normalized.length <= maxLength
-    ? normalized
-    : `${normalized.slice(0, maxLength - 1)}…`;
-}
-
-export function formatIssueTarget(input: {
-  mediaTitle: string;
-  seasonNumber: number | null;
-  episodeNumber: number | null;
-}): string {
-  if (input.seasonNumber !== null && input.episodeNumber !== null) {
-    const s = String(input.seasonNumber).padStart(2, "0");
-    const e = String(input.episodeNumber).padStart(2, "0");
-    return `${input.mediaTitle} S${s}E${e}`;
-  }
-  if (input.seasonNumber !== null) {
-    return `${input.mediaTitle} Season ${String(input.seasonNumber)}`;
-  }
-  return input.mediaTitle;
-}
-
 export async function dispatchToRecipients(
   tx: Prisma.TransactionClient,
   input: {

@@ -578,16 +578,16 @@
     "packages/media": {
       "mode": "frozen",
       "baseline": {
-        "sourceLines": 155957,
-        "modules": 1125,
-        "transitivePairs": 66481,
-        "edgesPerModule": 5.02,
-        "exports": 3652,
+        "sourceLines": 153669,
+        "modules": 1119,
+        "transitivePairs": 66199,
+        "edgesPerModule": 4.99,
+        "exports": 3588,
         "entryPoints": 18,
         "versionedIds": 310,
         "workspaceDeps": 13
       },
-      "reason": "AI-2638 routes authenticated Media reports to the shared Support queue with requester history and owner-only report-time diagnostics. The existing Media issue writer stores local records and cannot create scoped Support cases or fetch their replies. The integration reuses Media's snapshot collector and stable request IDs, plus the shared Support contract and client. It deletes the unused ReportIssueForm onSubmitted callback and replaces the direct legacy-only confirmation and query invalidation. The older records stay readable after cutover, and the legacy writer and controls remain available in deployments without Support configured."
+      "reason": "Media reports now use the shared Support queue, requester history, and owner-only report-time diagnostics. Retiring the empty legacy issue workflow removes its server routes, state machine, notification producers, and views. The budget is reduced to the remaining Media source and dependency graph."
     },
     "packages/merge": {
       "mode": "growing",

@@ -4,13 +4,12 @@ import {
   ISSUE_CATEGORIES,
   ISSUE_CATEGORY_INFO,
   type IssueCategory,
-} from "#domain/issues/state-machine.ts";
-import type { MediaKind, MediaUser } from "#shared/contract.ts";
+} from "#domain/issues/categories.ts";
+import type { MediaKind } from "#shared/contract.ts";
 import { Button } from "#client/ui/button.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Callout } from "#client/ui/feedback.tsx";
 import { SheetActions, SheetBody } from "#client/ui/sheet.tsx";
-import type { ReportConfirmation } from "./issue-api.ts";
 import styles from "./issues.module.css";
 
 const cx = classNames(styles);
@@ -145,38 +144,21 @@ export function CategoryFieldset({
 }
 
 export function SubmittedConfirmation({
-  user,
-  created,
+  caseId,
   onDone,
 }: {
-  user: MediaUser;
-  created: ReportConfirmation;
+  caseId: string;
   onDone?: () => void;
 }) {
-  const ownerQueue = created.kind === "media" && user.role === "owner";
-  const destination = ownerQueue ? "/manage/issues" : "/issues";
   return (
     <>
       <SheetBody>
         <Callout tone="ok" title="Issue reported">
-          {created.kind === "support" ? (
-            <p>
-              Support case <strong>{created.id}</strong> was created.
-            </p>
-          ) : (
-            <p>
-              Thanks — your{" "}
-              {ISSUE_CATEGORY_INFO[created.issue.category].label.toLowerCase()}{" "}
-              report for <strong>{created.issue.mediaTitle}</strong> was saved
-              with a diagnostic snapshot for investigation.
-            </p>
-          )}
           <p>
-            <Link to={destination}>
-              {ownerQueue
-                ? "Open owner issues queue"
-                : "View my reported issues"}
-            </Link>
+            Support case <strong>{caseId}</strong> was created.
+          </p>
+          <p>
+            <Link to="/issues">View my reported issues</Link>
           </p>
         </Callout>
       </SheetBody>

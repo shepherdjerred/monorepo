@@ -26,7 +26,6 @@ const ACTIVE_DOWNLOAD_STATES = [
   "importing",
   "seeding",
 ];
-const OPEN_ISSUE_STATES = ["open", "triaged", "in_progress"];
 
 function collectorStatus(
   collector: PlaybackCollector | null,
@@ -115,29 +114,20 @@ export function createSystemAdministration(deps: {
   return {
     overview: async (actor) => {
       requireOwner(actor);
-      const [
-        capacity,
-        activeDownloadCount,
-        openIssueCount,
-        collector,
-        retentionPolicy,
-      ] = await Promise.all([
-        deps.capacityAdmin.capacity(actor),
-        deps.db.acquisitionAttempt.count({
-          where: { state: { in: ACTIVE_DOWNLOAD_STATES } },
-        }),
-        deps.db.mediaIssue.count({
-          where: { state: { in: OPEN_ISSUE_STATES } },
-        }),
-        deps.db.playbackCollector.findUnique({
-          where: { serverMachineId: deps.serverMachineId },
-        }),
-        readStaleLibraryRules(deps.db),
-      ]);
+      const [capacity, activeDownloadCount, collector, retentionPolicy] =
+        await Promise.all([
+          deps.capacityAdmin.capacity(actor),
+          deps.db.acquisitionAttempt.count({
+            where: { state: { in: ACTIVE_DOWNLOAD_STATES } },
+          }),
+          deps.db.playbackCollector.findUnique({
+            where: { serverMachineId: deps.serverMachineId },
+          }),
+          readStaleLibraryRules(deps.db),
+        ]);
       return SystemOverviewSchema.parse({
         capacity,
         activeDownloadCount,
-        openIssueCount,
         playbackCollector: collectorStatus(collector),
         retentionPolicy,
       });

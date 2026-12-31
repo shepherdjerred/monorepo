@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   InboundSchema,
   type Inbound,
@@ -6,15 +6,8 @@ import {
 import { MediaReceiptLookupSchema } from "@shepherdjerred/ops-model/support/media.ts";
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
-import { MediaError } from "#application/errors.ts";
 import type { Database } from "#infrastructure/database.ts";
 import { startMediaTestPostgres } from "#testing/postgres.ts";
-import {
-  createMediaIssue,
-  getMediaIssue,
-  listMediaIssues,
-  updateMediaIssue,
-} from "./service.ts";
 import { createMediaSupportAdapter } from "./support-adapter.ts";
 import { createMediaSupportReporter } from "./support-reporter.ts";
 
@@ -23,11 +16,9 @@ let db: Database;
 
 let owner: MediaActor;
 let memberA: MediaActor;
-let memberB: MediaActor;
 let movieId: string;
 
 test("captures private Support diagnostics and replays an unchanged payload after an ambiguous response", async () => {
-  const legacyCount = await db.mediaIssue.count();
   const sent: Inbound[] = [];
   const lookups: z.output<typeof MediaReceiptLookupSchema>[] = [];
   let receiptAvailable = false;
@@ -177,21 +168,40 @@ test("captures private Support diagnostics and replays an unchanged payload afte
   expect(
     await db.mediaSupportReport.count({ where: { requesterId: memberA.id } }),
   ).toBe(1);
-  await expect(reporter.diagnostics(owner, record.id)).resolves.toMatchObject({
-    target: { mediaId: movieId, title: "Dune: Part Two" },
+  const snapshot = await reporter.diagnostics(owner, record.id);
+  expect(snapshot.target).toMatchObject({
+    mediaId: movieId,
+    title: "Dune: Part Two",
   });
+  expect(snapshot.intent).toMatchObject({
+    variant: "IMAX",
+    upgradeLocked: true,
+    profileName: "HD-2160p Remux",
+  });
+  expect(snapshot.assets).toHaveLength(1);
+  expect(snapshot.assets[0]?.sizeBytes).toBe(64_424_509_440);
+  expect(snapshot.subtitles).toHaveLength(1);
+  expect(snapshot.attempts).toHaveLength(1);
+  expect(snapshot.plexBindings).toHaveLength(1);
+  expect(snapshot.recentOperations).toHaveLength(1);
+
+  const serialized = JSON.stringify(snapshot);
+  expect(serialized).not.toContain("never-leak-this");
+  expect(serialized).not.toContain("should-be-redacted");
+  expect(serialized).not.toContain("top-secret");
+  expect(serialized).not.toContain("SUPER-SECRET-CIPHERTEXT");
+  expect(serialized).toContain("[redacted]");
   caseDeleted = true;
   await expect(reporter.diagnostics(owner, record.id)).rejects.toMatchObject({
     status: 404,
   });
-  expect(await db.mediaIssue.count()).toBe(legacyCount);
 });
 
 beforeAll(async () => {
   pg = await startMediaTestPostgres();
   db = pg.database;
 
-  const [ownerRow, memberARow, memberBRow] = await Promise.all([
+  const [ownerRow, memberARow] = await Promise.all([
     db.mediaUser.create({
       data: {
         plexAccountId: "plex-owner-issues",
@@ -203,13 +213,6 @@ beforeAll(async () => {
       data: {
         plexAccountId: "plex-member-a-issues",
         displayName: "Mei Member",
-        role: "member",
-      },
-    }),
-    db.mediaUser.create({
-      data: {
-        plexAccountId: "plex-member-b-issues",
-        displayName: "Sam Member",
         role: "member",
       },
     }),
@@ -231,15 +234,6 @@ beforeAll(async () => {
     restricted: false,
     version: memberARow.version,
   };
-  memberB = {
-    id: memberBRow.id,
-    plexAccountId: memberBRow.plexAccountId,
-    displayName: memberBRow.displayName,
-    role: "member",
-    restricted: false,
-    version: memberBRow.version,
-  };
-
   const profile = await db.qualityProfile.create({
     data: { name: "HD-2160p Remux", rules: { cutoff: "Remux-2160p" } },
   });
@@ -376,194 +370,4 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pg.close();
-});
-
-describe("infrastructure/issues PostgreSQL integration", () => {
-  test("creates issue atomically with sanitized transactional snapshot, initial audit event, and ApplicationEvent", async () => {
-    const created = await createMediaIssue(db, {
-      actor: memberA,
-      mediaId: movieId,
-      request: {
-        category: "subtitles",
-        description: "English subtitles drift out of sync in the second half.",
-      },
-    });
-
-    expect(created.state).toBe("open");
-    expect(created.category).toBe("subtitles");
-    expect(created.eventCount).toBe(1);
-    expect(created.reporter).toEqual({
-      id: memberA.id,
-      displayName: memberA.displayName,
-    });
-
-    // Owner sees full diagnostic snapshot; secrets are redacted and no raw bytes/ciphertext leak.
-    const ownerDetail = await getMediaIssue(db, {
-      actor: owner,
-      issueId: created.id,
-    });
-    expect(ownerDetail.events).toHaveLength(1);
-    expect(ownerDetail.events[0]?.kind).toBe("created");
-    expect(ownerDetail.snapshot).not.toBeNull();
-    const snapshot = ownerDetail.snapshot;
-    expect(snapshot?.target.title).toBe("Dune: Part Two");
-    expect(snapshot?.intent?.variant).toBe("IMAX");
-    expect(snapshot?.intent?.upgradeLocked).toBe(true);
-    expect(snapshot?.intent?.profileName).toBe("HD-2160p Remux");
-    expect(snapshot?.assets).toHaveLength(1);
-    expect(snapshot?.assets[0]?.sizeBytes).toBe(64_424_509_440);
-    expect(snapshot?.subtitles).toHaveLength(1);
-    expect(snapshot?.attempts).toHaveLength(1);
-    expect(snapshot?.plexBindings).toHaveLength(1);
-    expect(snapshot?.recentOperations).toHaveLength(1);
-
-    const serialized = JSON.stringify(snapshot);
-    expect(serialized).not.toContain("never-leak-this");
-    expect(serialized).not.toContain("should-be-redacted");
-    expect(serialized).not.toContain("top-secret");
-    expect(serialized).not.toContain("SUPER-SECRET-CIPHERTEXT");
-    expect(serialized).toContain("[redacted]");
-
-    // Reporter sees issue + timeline events, but snapshot is null.
-    const reporterDetail = await getMediaIssue(db, {
-      actor: memberA,
-      issueId: created.id,
-    });
-    expect(reporterDetail.snapshot).toBeNull();
-    expect(reporterDetail.events).toHaveLength(1);
-
-    // Other member is denied with 403.
-    await expect(
-      getMediaIssue(db, { actor: memberB, issueId: created.id }),
-    ).rejects.toMatchObject({ status: 403, code: "forbidden" });
-
-    // ApplicationEvent was emitted atomically.
-    const appEvents = await db.applicationEvent.findMany({
-      where: { mediaId: movieId, kind: "issue_reported" },
-    });
-    expect(appEvents.length).toBeGreaterThanOrEqual(1);
-  });
-
-  test("enforces formal state machine transitions, append-only audit trail, and member vs owner authorization", async () => {
-    const issue = await createMediaIssue(db, {
-      actor: memberA,
-      mediaId: movieId,
-      request: {
-        category: "audio_video_desync",
-        description: "Audio drops out during the battle scene around 01:12:00.",
-      },
-    });
-
-    // Member cannot list scope=all
-    await expect(
-      listMediaIssues(db, { actor: memberA, query: { scope: "all" } }),
-    ).rejects.toMatchObject({ status: 403, code: "forbidden" });
-
-    // Member B sees none of Member A's issues
-    const memberBList = await listMediaIssues(db, {
-      actor: memberB,
-      query: {},
-    });
-    expect(memberBList.items.map((item) => item.id)).not.toContain(issue.id);
-
-    // Member A cannot resolve their own issue
-    await expect(
-      updateMediaIssue(db, {
-        actor: memberA,
-        issueId: issue.id,
-        request: { state: "resolved" },
-      }),
-    ).rejects.toMatchObject({ status: 403, code: "forbidden" });
-
-    // Owner transitions: open -> acknowledged -> triaging -> resolved
-    const ack = await updateMediaIssue(db, {
-      actor: owner,
-      issueId: issue.id,
-      request: { state: "acknowledged", note: "Looking into it now." },
-    });
-    expect(ack.state).toBe("acknowledged");
-    expect(ack.ownerNote).toBe("Looking into it now.");
-    expect(ack.resolvedAt).toBeNull();
-
-    // Self-transition is rejected with 409
-    await expect(
-      updateMediaIssue(db, {
-        actor: owner,
-        issueId: issue.id,
-        request: { state: "acknowledged" },
-      }),
-    ).rejects.toBeInstanceOf(MediaError);
-    await expect(
-      updateMediaIssue(db, {
-        actor: owner,
-        issueId: issue.id,
-        request: { state: "acknowledged" },
-      }),
-    ).rejects.toMatchObject({ status: 409, code: "invalid_issue_transition" });
-
-    const triaging = await updateMediaIssue(db, {
-      actor: owner,
-      issueId: issue.id,
-      request: { state: "triaging" },
-    });
-    expect(triaging.state).toBe("triaging");
-
-    const resolved = await updateMediaIssue(db, {
-      actor: owner,
-      issueId: issue.id,
-      request: {
-        state: "resolved",
-        resolutionSummary: "Replaced with clean FraMeSToR TrueHD Remux.",
-      },
-    });
-    expect(resolved.state).toBe("resolved");
-    expect(resolved.resolvedAt).not.toBeNull();
-    expect(resolved.resolutionSummary).toBe(
-      "Replaced with clean FraMeSToR TrueHD Remux.",
-    );
-
-    // Resolved cannot transition directly to triaging (must reopen to open first)
-    await expect(
-      updateMediaIssue(db, {
-        actor: owner,
-        issueId: issue.id,
-        request: { state: "triaging" },
-      }),
-    ).rejects.toMatchObject({ status: 409, code: "invalid_issue_transition" });
-
-    // Reporter can reopen their own resolved issue with a follow-up note
-    const reopened = await updateMediaIssue(db, {
-      actor: memberA,
-      issueId: issue.id,
-      request: {
-        state: "open",
-        note: "Still seeing a slight glitch at 01:14:00.",
-      },
-    });
-    expect(reopened.state).toBe("open");
-    expect(reopened.resolvedAt).toBeNull();
-    expect(reopened.events.map((event) => event.kind)).toEqual([
-      "created",
-      "state_changed",
-      "state_changed",
-      "state_changed",
-      "state_changed",
-    ]);
-    expect(reopened.events.map((event) => event.toState)).toEqual([
-      "open",
-      "acknowledged",
-      "triaging",
-      "resolved",
-      "open",
-    ]);
-
-    const lifecycleEvents = await db.applicationEvent.findMany({
-      where: {
-        mediaId: movieId,
-        kind: { in: ["issue_updated", "issue_resolved"] },
-      },
-    });
-    expect(lifecycleEvents.some((e) => e.kind === "issue_resolved")).toBe(true);
-    expect(lifecycleEvents.some((e) => e.kind === "issue_updated")).toBe(true);
-  });
 });

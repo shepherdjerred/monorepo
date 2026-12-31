@@ -1,18 +1,14 @@
 import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { FlagIcon } from "lucide-react";
-import type { IssueCategory } from "#domain/issues/state-machine.ts";
+import type { IssueCategory } from "#domain/issues/categories.ts";
 import type { MediaUser } from "#shared/contract.ts";
 import { queryClient } from "#client/api.ts";
 import { Button } from "#client/ui/button.tsx";
 import { classNames } from "#client/ui/class-names.ts";
 import { Callout } from "#client/ui/feedback.tsx";
 import { Sheet, SheetActions, SheetBody } from "#client/ui/sheet.tsx";
-import {
-  reportIssue,
-  supportHistoryKey,
-  type ReportConfirmation,
-} from "./issue-api.ts";
+import { reportIssue, supportHistoryKey } from "./issue-api.ts";
 import {
   CategoryFieldset,
   SeriesScopeFields,
@@ -81,7 +77,7 @@ export function ReportIssueForm({
   const [episodeText, setEpisodeText] = useState(
     target.episodeNumber == null ? "" : String(target.episodeNumber),
   );
-  const [created, setCreated] = useState<ReportConfirmation | null>(null);
+  const [caseId, setCaseId] = useState<string | null>(null);
   const descriptionError = touched ? validateDescription(description) : null;
 
   const mutation = useMutation({
@@ -91,36 +87,29 @@ export function ReportIssueForm({
         seasonText,
         episodeText,
       );
-      return reportIssue(
-        {
-          actorId: user.id,
-          mediaId: target.mediaId,
-          body: {
-            category,
-            description: description.trim(),
-            ...(seasonNumber === undefined ? {} : { seasonNumber }),
-            ...(episodeNumber === undefined ? {} : { episodeNumber }),
-          },
+      return reportIssue({
+        actorId: user.id,
+        mediaId: target.mediaId,
+        body: {
+          category,
+          description: description.trim(),
+          ...(seasonNumber === undefined ? {} : { seasonNumber }),
+          ...(episodeNumber === undefined ? {} : { episodeNumber }),
         },
-        user.issueWriter,
-      );
+      });
     },
-    onSuccess: async (confirmation) => {
-      setCreated(confirmation);
+    onSuccess: async ({ id }) => {
+      setCaseId(id);
       await queryClient.invalidateQueries({
-        queryKey:
-          confirmation.kind === "support"
-            ? supportHistoryKey(user.id)
-            : ["issues"],
+        queryKey: supportHistoryKey(user.id),
       });
     },
   });
 
-  if (created !== null) {
+  if (caseId !== null) {
     return (
       <SubmittedConfirmation
-        user={user}
-        created={created}
+        caseId={caseId}
         {...(onCancel === undefined ? {} : { onDone: onCancel })}
       />
     );
@@ -161,10 +150,7 @@ export function ReportIssueForm({
             </label>
             <p className={cx("hint")} id={descriptionHelpId}>
               Include timestamps, subtitle language, or playback symptoms if you
-              have them.{" "}
-              {user.issueWriter === "support"
-                ? "The title and episode context are included."
-                : "Current file and transfer diagnostics are attached automatically."}
+              have them. The title and episode context are included.
             </p>
             <textarea
               ref={descriptionRef}
@@ -240,7 +226,7 @@ export function ReportIssueButton({
     <>
       <Button
         variant="quiet"
-        disabled={disabled}
+        disabled={disabled || user.issueWriter === undefined}
         onClick={() => {
           setOpen(true);
         }}

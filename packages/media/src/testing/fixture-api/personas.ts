@@ -10,6 +10,7 @@ export const OWNER: MediaUser = {
   plexAccountId: "48211973",
   displayName: "Robin",
   role: "owner",
+  issueWriter: "support",
   restricted: false,
   version: 3,
 };
@@ -18,6 +19,7 @@ export const MEMBER: MediaUser = {
   plexAccountId: "51907324",
   displayName: "Mei",
   role: "member",
+  issueWriter: "support",
   restricted: false,
   version: 2,
 };

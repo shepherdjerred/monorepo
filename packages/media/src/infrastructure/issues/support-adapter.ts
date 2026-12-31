@@ -22,7 +22,7 @@ import {
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
-import { ISSUE_CATEGORY_INFO } from "#domain/issues/state-machine.ts";
+import { ISSUE_CATEGORY_INFO } from "#domain/issues/categories.ts";
 import type {
   CreateMediaIssueRequest,
   IssueSnapshot,

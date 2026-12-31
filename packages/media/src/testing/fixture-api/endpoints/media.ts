@@ -4,7 +4,7 @@ import {
   InteractiveGrabResponseSchema,
   InteractiveSearchResponseSchema,
 } from "#shared/interactive-search/contract.ts";
-import { MediaIssueSummarySchema } from "#shared/issues/contract.ts";
+import { MediaSupportReportReceiptSchema } from "#shared/issues/contract.ts";
 import {
   DEFAULT_TARGET_BATCH_LIMIT,
   DefaultTargetBatchIdsSchema,
@@ -26,7 +26,6 @@ import {
   interactiveGrabFixture,
   interactiveSearchFixture,
 } from "#testing/fixture-api/fixtures/interactive-search.ts";
-import { createIssueFixture } from "#testing/fixture-api/fixtures/issues.ts";
 import { releaseList } from "#testing/fixture-api/fixtures/releases.ts";
 import {
   AIRING_EPISODES,
@@ -140,17 +139,15 @@ export const MEDIA_ENDPOINTS: readonly FixtureEndpoint[] = [
   }),
   endpoint({
     method: "POST",
-    path: "/media/:id/issues",
-    schema: MediaIssueSummarySchema,
+    path: "/support/media/:id/reports",
+    schema: MediaSupportReportReceiptSchema,
     respond: (request) => {
       const resolved = resolveMedia(request.param("id"));
-      return resolved === null
-        ? null
-        : createIssueFixture(resolved, request.persona);
+      return resolved === null ? null : { id: "SUP-24", revision: 1 };
     },
     samples: [
-      `/media/${FEATURED.movie.id}/issues`,
-      `/media/${episodeId(FEATURED.series, 1, 3)}/issues`,
+      `/support/media/${FEATURED.movie.id}/reports`,
+      `/support/media/${episodeId(FEATURED.series, 1, 3)}/reports`,
     ],
   }),
   endpoint({

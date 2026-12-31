@@ -10,18 +10,6 @@ import {
 type PersonalTarget = { channel: "email" | "discord"; recipient: string };
 type ComposedMessage = PersonalTarget & { subject: string; text: string };
 
-const IssueReportedPayloadSchema = z.object({
-  issueId: z.string(),
-  category: z.string(),
-});
-
-const IssueUpdatedPayloadSchema = z.object({
-  issueId: z.string(),
-  toState: z.string(),
-  ownerNote: z.string().optional(),
-  resolutionSummary: z.string().optional(),
-});
-
 const NewRequestPayloadSchema = z.object({
   requesterName: z.string(),
   mediaTitle: z.string(),
@@ -36,68 +24,13 @@ const RequestStalledPayloadSchema = z.object({
 });
 
 export const SENSIBLE_EVENT_KINDS = new Set([
+  // Retired deliveries still take the eligibility path instead of generic send.
   "issue_reported",
   "issue_updated",
   "issue_resolved",
   "new_request",
   "request_stalled",
 ]);
-
-async function composeIssueReported(
-  tx: Prisma.TransactionClient,
-  publicOrigin: string,
-  delivery: Delivery,
-  target: PersonalTarget,
-): Promise<ComposedMessage | null> {
-  if (delivery.user.role !== "owner") return null;
-  const parsed = IssueReportedPayloadSchema.safeParse(delivery.event.payload);
-  if (!parsed.success) return null;
-  const issue = await tx.mediaIssue.findUnique({
-    where: { id: parsed.data.issueId },
-    include: {
-      media: { select: { title: true } },
-      reporter: { select: { displayName: true } },
-    },
-  });
-  const title = issue?.media.title ?? "Media item";
-  const reporter = issue?.reporter.displayName ?? "A library member";
-  const detail = issue?.description ?? parsed.data.category;
-  return {
-    ...target,
-    subject: `Media: Issue reported for ${title.slice(0, 140)}`,
-    text: `${reporter} reported an issue on ${title} (${parsed.data.category}).\n${detail.slice(0, 300)}\n${new URL("/manage/issues", publicOrigin).toString()}`,
-  };
-}
-
-async function composeIssueUpdated(
-  tx: Prisma.TransactionClient,
-  publicOrigin: string,
-  delivery: Delivery,
-  target: PersonalTarget,
-): Promise<ComposedMessage | null> {
-  const parsed = IssueUpdatedPayloadSchema.safeParse(delivery.event.payload);
-  if (!parsed.success) return null;
-  const issue = await tx.mediaIssue.findUnique({
-    where: { id: parsed.data.issueId },
-    include: { media: { select: { title: true } } },
-  });
-  const title = issue?.media.title ?? "Media item";
-  const note =
-    parsed.data.resolutionSummary ??
-    parsed.data.ownerNote ??
-    issue?.resolutionSummary ??
-    issue?.ownerNote ??
-    null;
-  const resolved = delivery.event.kind === "issue_resolved";
-  const headline = resolved
-    ? `Your issue for ${title} was resolved.`
-    : `Your issue for ${title} was updated to ${parsed.data.toState}.`;
-  return {
-    ...target,
-    subject: `Media: Issue ${resolved ? "resolved" : "updated"} — ${title.slice(0, 130)}`,
-    text: `${headline}${note === null ? "" : `\n${note.slice(0, 300)}`}\n${new URL("/issues", publicOrigin).toString()}`,
-  };
-}
 
 function composeNewRequest(
   publicOrigin: string,
@@ -155,13 +88,6 @@ export async function composeSensibleMessage(
   target: PersonalTarget,
 ): Promise<ComposedMessage | null> {
   switch (delivery.event.kind) {
-    case "issue_reported": {
-      return composeIssueReported(tx, publicOrigin, delivery, target);
-    }
-    case "issue_updated":
-    case "issue_resolved": {
-      return composeIssueUpdated(tx, publicOrigin, delivery, target);
-    }
     case "new_request": {
       return composeNewRequest(publicOrigin, delivery, target);
     }

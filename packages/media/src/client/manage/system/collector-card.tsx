@@ -49,11 +49,9 @@ function WaitingRemovals({
 export function CollectorCard({
   collector,
   activeDownloadCount,
-  openIssueCount,
 }: {
   collector: PlaybackCollectorStatus;
   activeDownloadCount: number;
-  openIssueCount: number;
 }) {
   const user = useUser();
   const activate = useMutation({
@@ -120,10 +118,7 @@ export function CollectorCard({
           </Badge>
         </Link>
         <Link className={cx("quickLink")} to="/manage/issues">
-          Open issues
-          <Badge tone={openIssueCount > 0 ? "warn" : "neutral"}>
-            {String(openIssueCount)}
-          </Badge>
+          Support queue
         </Link>
       </div>
     </Panel>

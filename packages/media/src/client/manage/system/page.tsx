@@ -62,7 +62,6 @@ export function SystemPage() {
             <CollectorCard
               collector={system.data.playbackCollector}
               activeDownloadCount={system.data.activeDownloadCount}
-              openIssueCount={system.data.openIssueCount}
             />
           </div>
           <RetentionRulesCard

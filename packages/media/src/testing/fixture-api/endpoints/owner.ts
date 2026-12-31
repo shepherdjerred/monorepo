@@ -162,7 +162,6 @@ const administration: readonly FixtureEndpoint[] = [
     respond: () => ({
       capacity: capacityView(),
       activeDownloadCount: activeDownloadsFixture().items.length,
-      openIssueCount: 2,
       playbackCollector: {
         active: true,
         collectionStartedAt: "2026-09-01T00:00:00.000Z",

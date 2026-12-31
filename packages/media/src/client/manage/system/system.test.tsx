@@ -67,7 +67,6 @@ describe("/manage/system control panel cards", () => {
       ],
     },
     activeDownloadCount: 3,
-    openIssueCount: 2,
     playbackCollector: {
       active: false,
       collectionStartedAt: null,
@@ -132,7 +131,6 @@ describe("/manage/system control panel cards", () => {
       <CollectorCard
         collector={overview.playbackCollector}
         activeDownloadCount={overview.activeDownloadCount}
-        openIssueCount={overview.openIssueCount}
       />,
     );
     expect(html).toContain("Watch history collector");
@@ -175,7 +173,6 @@ describe("/manage/system control panel cards", () => {
             version: 3,
           }}
           activeDownloadCount={0}
-          openIssueCount={0}
         />,
       );
       expect(html).toContain(reason);

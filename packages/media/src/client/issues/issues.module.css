@@ -5,47 +5,10 @@
     gap: var(--space-4);
   }
 
-  .filterBar {
+  .historyActions {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
+    justify-content: flex-end;
     margin-block-end: var(--space-3);
-  }
-
-  .filterPills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  .filterPill {
-    min-height: 40px;
-    padding: 0 var(--space-3);
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text);
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 500;
-    cursor: pointer;
-  }
-
-  .filterPill:hover {
-    background: var(--surface-selected);
-  }
-
-  .filterPill:focus-visible {
-    outline: 2px solid var(--accent-strong);
-    outline-offset: 2px;
-  }
-
-  .filterPill[aria-pressed="true"] {
-    border-color: var(--accent-strong);
-    background: var(--surface-selected);
-    font-weight: 600;
   }
 
   .list {
@@ -95,13 +58,6 @@
     text-decoration: underline;
   }
 
-  .badgeRow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
   .categoryPill {
     display: inline-flex;
     align-items: center;
@@ -145,12 +101,6 @@
     letter-spacing: 0.04em;
   }
 
-  .noteBody {
-    margin: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
   .disclosure {
     border-top: 1px solid var(--border);
     padding-block-start: var(--space-3);
@@ -190,33 +140,6 @@
     margin-block-start: var(--space-3);
     display: grid;
     gap: var(--space-3);
-  }
-
-  .timeline {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  .timelineItem {
-    padding: var(--space-2) var(--space-3);
-    border-inline-start: 2px solid var(--border-strong);
-    background: var(--surface-sunken);
-    border-radius: 0 var(--radius-control) var(--radius-control) 0;
-    display: grid;
-    gap: 2px;
-    font-size: var(--text-sm);
-  }
-
-  .timelineMeta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    align-items: center;
-    color: var(--text-muted);
-    font-size: var(--text-xs, 0.75rem);
   }
 
   .form {
@@ -341,40 +264,5 @@
 
   .textarea[aria-invalid="true"] {
     border-color: var(--danger);
-  }
-
-  .triageActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    align-items: center;
-  }
-
-  .linkRow {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    font-size: var(--text-sm);
-  }
-
-  .snapshotHeader {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-
-  .snapshotJson {
-    margin: 0;
-    padding: var(--space-3);
-    border-radius: var(--radius-control);
-    border: 1px solid var(--border);
-    background: var(--surface-sunken);
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 0.78rem;
-    line-height: 1.45;
-    overflow: auto;
-    max-block-size: 360px;
   }
 }
