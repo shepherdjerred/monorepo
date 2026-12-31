@@ -12,8 +12,8 @@ handler. The shared cookie uses the apex domain in production. Reduced motion
 disables effects; seasonal themes have no falling particles.
 
 `#storm-theme-root` names its surface with `data-storm-surface`: `forum`
-(the default) keeps XenForo's native chrome, while `docs`, `stats`, and
-`livemap` are standalone sites. A standalone root may sync locally or with the
+(the default) keeps XenForo's native chrome, while `docs`, `stats`, `account`
+and `livemap` are standalone sites. A standalone root may sync locally or with the
 forum, shows the forum account when it syncs with the forum (dispatching a
 `storm:viewer-loaded` `CustomEvent` with `{ viewer, links }` on `document` on
 each load), and receives `data-theme`, `color-scheme`, scenery variables,
@@ -21,7 +21,7 @@ logos, `theme-color`, and `--storm-*` palette tokens from the adapter. Setting
 `data-storm-effects="off"` on `#storm-theme-root` suppresses falling festival
 particles while still syncing palettes, logos, and preferences.
 
-`docs` and `stats` load `styles.css` then `site.css`, which owns the shared
+`docs`, `stats` and `account` load `styles.css` then `site.css`, which owns the shared
 `.stormSite*` page frame, fixed scenery backdrop (`body::before`), masthead,
 navigation, sidebar blocks, footer, compact drawer, and the `.stormSkipLink`
 skip link. Its values and breakpoints are measured from the forum's rendered
@@ -51,10 +51,19 @@ a path on the surface): the drawer then lists them under the surface's row,
 expanded, as the forum's off-canvas menu lists the current tab's section
 links, each marked `data-storm-section="<id>"` for the surface's client.
 Its `tabs` follow its own tab, for a page only that surface lists.
-Without `sections` and `tabs` the output is unchanged. The forum's configuration creates its Storm tabs from
+Without `sections` and `tabs` the output is unchanged. `account` has no tab, so
+it takes neither and no tab is current. The forum's configuration creates its Storm tabs from
 the same file, and its integration test checks every tab and menu entry,
 including XenForo's native ones, against it. Change the list there, not in a
 consumer.
+
+`renderSiteChrome` from `./chrome` fills a page's whole static frame at build
+time: the head, header, drawer and footer that Stats and the account site share,
+with the site's own account links, search link and footer line. Its HTML is in
+`src/chrome/` and imported as `?raw`, so only Vite and Vitest can load it.
+`initialPaletteCss` gives the season's first-paint palette. The site must serve
+this package's `assets` at `/storm/`. A site with `sync: "local"` keeps its own
+appearance cookie, and starts from the forum's until someone chooses there.
 
 Footer appearance triggers show the saved choice in the forum's style-chooser
 format ("The Storm · System · Follow calendar") through a

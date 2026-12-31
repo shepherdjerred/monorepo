@@ -28,6 +28,19 @@ async function request(url: URL, options?: RequestInit): Promise<unknown> {
   return response.json();
 }
 
+/**
+ * A site that syncs locally starts from the forum's choice, when it can see that
+ * cookie, until someone chooses there.
+ */
+function savedPreferences(cookieName: string): StormPreferences {
+  return (
+    readPreferences(document.cookie, cookieName) ??
+    readPreferences(document.cookie, preferenceCookie) ?? {
+      ...defaultPreferences,
+    }
+  );
+}
+
 export async function startStormTheme(root: HTMLElement): Promise<void> {
   const existing = startedRoots.get(root);
   if (existing !== undefined) {
@@ -95,9 +108,7 @@ export async function startStormTheme(root: HTMLElement): Promise<void> {
       reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const cookieName =
       sync === "local" ? localPreferenceCookie : preferenceCookie;
-    let preferences = readPreferences(document.cookie, cookieName) ?? {
-      ...defaultPreferences,
-    };
+    let preferences = savedPreferences(cookieName);
     let publicTheme = resolveTheme("auto", true, new Date()),
       csrf = "";
     const layer = document.createElement("div");

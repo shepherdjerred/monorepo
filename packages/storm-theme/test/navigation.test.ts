@@ -108,6 +108,25 @@ describe("shared Storm navigation", () => {
     }
   });
 
+  test("shows every tab as another site's to the account surface", () => {
+    const account = {
+      surface: "account",
+      forum: "https://ts-mc.net",
+      forumMenus: true,
+    } as const;
+    const { tabs, drawer } = renderSiteNavigation(account);
+    for (const html of [tabs, drawer]) {
+      expect(html).not.toContain("aria-current");
+      expect(hrefs(html)).toContain("https://stats.ts-mc.net");
+    }
+    expect(() =>
+      renderSiteNavigation({
+        ...account,
+        sections: [{ id: "chat", title: "Chat", href: "/settings" }],
+      }),
+    ).toThrow("no tab");
+  });
+
   test("needs a bare forum origin", () => {
     expect(() =>
       renderSiteNavigation({

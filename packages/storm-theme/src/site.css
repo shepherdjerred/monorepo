@@ -1,9 +1,9 @@
-/* Site chrome for standalone Storm surfaces (docs, stats). The native Flexile
+/* Site chrome for standalone Storm surfaces (docs, stats, account). The native Flexile
    frame and these surfaces share storm-theme/layout.json; the forum keeps its
    own XenForo chrome. Load after styles.css. Values in this file are measured
    from the forum's rendered chrome; breakpoints follow the forum's 900px and
    650px steps. */
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) {
+html[data-storm-surface] {
   background: var(--storm-chrome-bg);
   /* XenForo's darkened chrome shades and off-canvas overlays. The forum
      derives them with LESS darken(); relative colours reproduce that, and
@@ -35,7 +35,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) {
   --storm-overlay-bg: light-dark(#14141426, #141414d9);
   --storm-overlay-border-color: light-dark(#14141440, #141414f2);
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) body {
+html[data-storm-surface] body {
   font-family: "Trebuchet MS", Helvetica, Arial, sans-serif;
   font-size: var(--storm-body-font-size);
   line-height: 1.4;
@@ -46,8 +46,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) body {
 }
 /* Keep the scenery on one viewport-sized layer instead of repainting the
    document's fixed background as long galleries scroll. */
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  body::before {
+html[data-storm-surface] body::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -58,30 +57,28 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
     linear-gradient(#00000059, #00000059),
     var(--storm-scenery) center top / cover;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) a:hover {
+html[data-storm-surface] a:hover {
   color: var(--storm-link-hover-color);
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"]) {
+html[data-storm-surface] {
   /* startSiteHeader publishes the sticky navigation height. */
   scroll-padding-top: calc(var(--storm-nav-height, 0px) + 12px);
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  :focus-visible {
+html[data-storm-surface] :focus-visible {
   outline: 2px solid var(--storm-focus-color);
   outline-offset: 3px;
 }
 /* The chrome's backgrounds differ from the content panel's, so its rings take
    the control's own text colour, which is legible on that control. */
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   :is(.stormSiteHeader, .stormSiteSubNav, .stormSiteDrawer, .stormSiteFooter)
   :focus-visible,
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSkipLink:focus-visible {
+html[data-storm-surface] .stormSkipLink:focus-visible {
   outline-color: currentColor;
 }
 /* Menu panels sit on the content background, so their rings use the focus
    colour again. */
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   .stormSiteHeader
   :is(.stormNavMenu, .stormAccountMenu)
   :focus-visible {
@@ -90,7 +87,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 /* Draw tab, action, sub-nav, menu and drawer rings inside the control, over
    its own background, so a neighbouring bar or the drawer's scroller never
    hides them. */
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   :is(
     .stormSiteNav a,
     .stormSiteNav button,
@@ -115,8 +112,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   box-shadow: 0 4px 18px #0005;
   text-decoration: none;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSkipLink:hover {
+html[data-storm-surface] .stormSkipLink:hover {
   color: var(--storm-button-primary-color);
 }
 .stormSkipLink:not(:focus),
@@ -133,16 +129,11 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   position: fixed;
 }
 /* Dialogs mounted in the header (the docs search) keep their own colours. */
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteHeader
-  a:not(dialog *),
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteHeader
-  a:not(dialog *):hover {
+html[data-storm-surface] .stormSiteHeader a:not(dialog *),
+html[data-storm-surface] .stormSiteHeader a:not(dialog *):hover {
   color: var(--storm-chrome-text-color);
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteHeader {
+html[data-storm-surface] .stormSiteHeader {
   color: var(--storm-chrome-text-color);
   background: var(--storm-chrome-bg);
 }
@@ -288,10 +279,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
 .stormSiteNavMoreToggle:is(:hover, [aria-expanded="true"]) svg {
   opacity: 1;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteHeader
-  .stormSiteNav
-  [aria-current="page"] {
+html[data-storm-surface] .stormSiteHeader .stormSiteNav [aria-current="page"] {
   color: var(--storm-sub-nav-text-color);
   background: var(--storm-sub-nav-bg);
   border-radius: 4px 4px 0 0;
@@ -402,7 +390,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   right: 0;
   border-radius: 6px 0 6px 6px;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   .stormSiteHeader
   :is(.stormNavMenu, .stormAccountMenu)
   a {
@@ -417,13 +405,13 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   text-decoration: none;
   text-shadow: none;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   .stormSiteHeader
   :is(.stormNavMenu, .stormAccountMenu)
   a:last-child {
   border-radius: 0 0 3px 3px;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   .stormSiteHeader
   :is(.stormNavMenu, .stormAccountMenu)
   a:hover {
@@ -431,10 +419,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   background: var(--storm-content-highlight-bg);
   border-left-color: color-mix(in srgb, var(--storm-accent) 50%, transparent);
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteHeader
-  .stormNavMenu
-  .stormNavMenuHeading {
+html[data-storm-surface] .stormSiteHeader .stormNavMenu .stormNavMenuHeading {
   font-weight: bold;
 }
 .stormSiteSubNav {
@@ -506,9 +491,7 @@ html[data-storm-theme="normal"] .stormSiteGarland {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13.875 10.8'%3E%3Cpath d='m5.3 2.3 3.1 3.1-3.1 3.1' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteBreadcrumbs
-  a {
+html[data-storm-surface] .stormSiteBreadcrumbs a {
   display: inline-block;
   max-width: 300px;
   padding: 2.4px 4.8px;
@@ -520,9 +503,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   border-radius: 5px;
   text-decoration: none;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteBreadcrumbs
-  a:hover {
+html[data-storm-surface] .stormSiteBreadcrumbs a:hover {
   color: var(--storm-link-hover-color);
   background: #1414140d;
 }
@@ -533,9 +514,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   .stormSiteBreadcrumbs {
     padding: 8px 10px;
   }
-  html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-    .stormSiteBreadcrumbs
-    a {
+  html[data-storm-surface] .stormSiteBreadcrumbs a {
     max-width: 200px;
   }
 }
@@ -566,9 +545,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12.72 9.9'%3E%3Cpath d='m7.9 1-3.9 3.95 3.9 3.95' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E")
       center / contain no-repeat;
   }
-  html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-    .stormSiteBreadcrumbs
-    a {
+  html[data-storm-surface] .stormSiteBreadcrumbs a {
     max-width: 90vw;
   }
 }
@@ -596,8 +573,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   flex: 1;
   min-height: 55vh;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteMain {
+html[data-storm-surface] .stormSiteMain {
   min-width: 0;
   background: var(--storm-content-bg);
   border: 1px solid var(--storm-border-color);
@@ -668,21 +644,16 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   line-height: 1.4;
   padding-block: 15px 10px;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteFooter
-  :is(a, .stormThemeControl summary) {
+html[data-storm-surface] .stormSiteFooter :is(a, .stormThemeControl summary) {
   padding: 2px 4px;
   color: #d5d5d5;
   border-radius: 2px;
   text-decoration: none;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormSiteFooter
-  .stormThemeControl
-  summary {
+html[data-storm-surface] .stormSiteFooter .stormThemeControl summary {
   padding-right: 7px;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   .stormSiteFooter
   :is(a, .stormThemeControl summary):hover {
   color: #fff;
@@ -751,8 +722,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   position: relative;
   z-index: 25;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormAppearanceToggle {
+html[data-storm-surface] .stormAppearanceToggle {
   display: block;
   width: 24px;
   height: 24px;
@@ -764,7 +734,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   border-radius: 2px;
   cursor: pointer;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
+html[data-storm-surface]
   .stormAppearanceToggle:is(:hover, [aria-expanded="true"]) {
   color: #fff;
   background: #ffffff1a;
@@ -798,9 +768,7 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
     right: 0;
   }
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormAppearanceMenu
-  button {
+html[data-storm-surface] .stormAppearanceMenu button {
   display: flex;
   align-items: center;
   width: 100%;
@@ -814,28 +782,20 @@ html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
   border-radius: 0;
   cursor: pointer;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormAppearanceMenu
-  button:last-child {
+html[data-storm-surface] .stormAppearanceMenu button:last-child {
   border-radius: 0 0 0 6px;
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormAppearanceMenu
-  button[aria-pressed="true"] {
+html[data-storm-surface] .stormAppearanceMenu button[aria-pressed="true"] {
   color: var(--storm-link-color);
   background: var(--storm-content-highlight-bg);
   border-left-color: var(--storm-accent);
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormAppearanceMenu
-  button:hover {
+html[data-storm-surface] .stormAppearanceMenu button:hover {
   color: var(--storm-link-hover-color);
   background: var(--storm-content-highlight-bg);
   border-left-color: color-mix(in srgb, var(--storm-accent) 50%, transparent);
 }
-html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-  .stormAppearanceMenu
-  button:focus-visible {
+html[data-storm-surface] .stormAppearanceMenu button:focus-visible {
   outline-color: var(--storm-focus-color);
   outline-offset: -2px;
 }
@@ -1095,8 +1055,7 @@ html[data-storm-menu-open] {
   }
 }
 @media (max-width: 650px) {
-  html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-    body::before {
+  html[data-storm-surface] body::before {
     background-image:
       linear-gradient(#00000059, #00000059), var(--storm-scenery-mobile);
   }
@@ -1118,8 +1077,7 @@ html[data-storm-menu-open] {
     background: var(--storm-content-alt-bg);
     cursor: pointer;
   }
-  html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-    .stormSiteMain {
+  html[data-storm-surface] .stormSiteMain {
     padding: 12px;
   }
   .stormSiteSubNav {
@@ -1228,8 +1186,7 @@ html[data-storm-menu-open] {
   .stormEffectsLedges {
     display: none;
   }
-  html:is([data-storm-surface="docs"], [data-storm-surface="stats"])
-    body::before {
+  html[data-storm-surface] body::before {
     content: none;
   }
   .stormSiteBody {

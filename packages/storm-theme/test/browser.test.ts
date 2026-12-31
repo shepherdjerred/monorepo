@@ -231,11 +231,12 @@ afterEach(() => {
 });
 
 describe("livemap surface", () => {
-  it("accepts livemap in SurfaceSchema alongside forum, docs, and stats", () => {
+  it("accepts livemap in SurfaceSchema alongside forum, docs, stats and account", () => {
     expect(SurfaceSchema.parse("forum")).toBe("forum");
     expect(SurfaceSchema.parse("docs")).toBe("docs");
     expect(SurfaceSchema.parse("stats")).toBe("stats");
     expect(SurfaceSchema.parse("livemap")).toBe("livemap");
+    expect(SurfaceSchema.parse("account")).toBe("account");
     expect(SurfaceSchema.safeParse("unknown").success).toBe(false);
   });
 
@@ -273,7 +274,7 @@ describe("livemap surface", () => {
     );
   });
 
-  it("keeps livemap out of site.css body::before scenery rules", async () => {
+  it("has no livemap rules in site.css, which livemap does not load", async () => {
     const css = await Bun.file(
       new URL("../src/site.css", import.meta.url),
     ).text();
@@ -572,6 +573,35 @@ describe("footer quick appearance menu", () => {
     expect(
       options.map((option) => option.getAttribute("aria-pressed")),
     ).toEqual(["false", "true", "false"]);
+  });
+});
+
+function savedAppearance(cookie: string, appearance: string): string {
+  const value = { version: 1, appearance, theme: "christmas", effects: false };
+  return `${cookie}=${encodeURIComponent(JSON.stringify(value))}`;
+}
+
+async function startLocalSite(): Promise<void> {
+  const root = document.createElement("header");
+  root.dataset["stormSurface"] = "account";
+  root.dataset["stormSync"] = "local";
+  root.dataset["stormBase"] = "https://account.example/storm/";
+  document.body.append(root);
+  vi.resetModules();
+  const { startStormTheme } = await import("#src/browser.ts");
+  await startStormTheme(root);
+}
+
+describe("a site that syncs locally", () => {
+  it("starts from the forum's choice until someone chooses there", async () => {
+    const { doc } = installDom();
+    doc.cookie = savedAppearance("storm_preferences", "dark");
+    await startLocalSite();
+    expect(doc.documentElement.dataset["stormMode"]).toBe("dark");
+
+    doc.cookie += `; ${savedAppearance("storm_local_preferences", "light")}`;
+    await startLocalSite();
+    expect(doc.documentElement.dataset["stormMode"]).toBe("light");
   });
 });
 
