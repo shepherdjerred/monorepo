@@ -367,8 +367,7 @@ glyph and word say which.
 The client shares the ops console look (`@shepherdjerred/console-ui`): a `ConsoleShell`
 (`DeliveryShell`): a sticky sidebar with `AppSwitcher` over `CONSOLE_LINKS`,
 grouped `Main` navigation, live feed status, viewer identity, and `ThemeRow`
-(preference under the shared `ops-theme` key; a choice stored under the old
-`delivery-theme` key moves over once) beside an inset content panel whose
+(preference under the shared `ops-theme` key) beside an inset content panel whose
 document scrolls. Below `900px` the sidebar gives way to a sticky top bar,
 with the waiting-approvals link, and a modal navigation drawer. Every page
 opens with `PageHeader`, a thin adapter over console-ui's `HeaderBar`: the

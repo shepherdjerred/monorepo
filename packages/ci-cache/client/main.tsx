@@ -5,10 +5,7 @@ import {
   attachConsoleRouterAnalytics,
   initConsoleAnalytics,
 } from "@shepherdjerred/console-client/telemetry";
-import {
-  createThemeStore,
-  migrateLegacyThemeInBrowser,
-} from "@shepherdjerred/console-ui";
+import { createThemeStore } from "@shepherdjerred/console-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
@@ -22,7 +19,6 @@ if (root === null) {
   throw new Error("Missing #root mount element");
 }
 
-migrateLegacyThemeInBrowser("ci-cache-theme");
 initConsoleAnalytics({
   service: "ci-cache",
   production: import.meta.env.PROD,

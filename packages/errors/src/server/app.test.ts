@@ -358,15 +358,10 @@ describe("ingest ignored-item telemetry and resilient /metrics", () => {
     );
     expect(unauthRes.status).toBe(401);
 
-    // 5. Legacy 301 redirect uses getProjectAuth rather than getProject
-    const redirectRes = await adminApp.request("http://errors.local/issues/1/");
-    expect(redirectRes.status).toBe(301);
-    expect(redirectRes.headers.get("Location")).toBe("/projects/scout-for-lol");
-
     expect(getProjectCalls).toBe(0);
-    expect(getProjectAuthCalls).toBe(5);
+    expect(getProjectAuthCalls).toBe(4);
 
-    // 6. Unhandled ingest error increments errors_ingest_events_total{status="error"}
+    // 5. Unhandled ingest error increments errors_ingest_events_total{status="error"}
     failIngest = true;
     const errorRes = await ingestApp.request(
       "http://ingest.local/api/1/envelope/",
@@ -653,23 +648,6 @@ describe("admin-app auth, mutations, and static serving", () => {
     expect(relCreate.status).toBe(201);
     expect(ReleaseItemSchema.parse(await relCreate.json()).version).toBe(
       "1.5.0",
-    );
-
-    // Legacy Bugsink 301 redirects
-    const legacyIssueRedirect = await adminApp.request(
-      `http://errors.local/issues/issue/${issue.id}/event/last/`,
-    );
-    expect(legacyIssueRedirect.status).toBe(301);
-    expect(legacyIssueRedirect.headers.get("Location")).toBe(
-      `/issues/${issue.id}`,
-    );
-
-    const legacyProjectRedirect = await adminApp.request(
-      "http://errors.local/issues/1/",
-    );
-    expect(legacyProjectRedirect.status).toBe(301);
-    expect(legacyProjectRedirect.headers.get("Location")).toBe(
-      "/projects/scout-for-lol",
     );
 
     // Static assets & SPA fallback

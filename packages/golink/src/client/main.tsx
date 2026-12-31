@@ -4,10 +4,7 @@ import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import "@shepherdjerred/console-ui/styles/index.css";
-import {
-  createThemeStore,
-  migrateLegacyThemeInBrowser,
-} from "@shepherdjerred/console-ui";
+import { createThemeStore } from "@shepherdjerred/console-ui";
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
 import {
@@ -36,8 +33,6 @@ if (rewritten !== null) {
   globalThis.history.replaceState(null, "", rewritten);
 }
 
-// Go link kept the preference under its own key before the shared one.
-migrateLegacyThemeInBrowser("golink-theme");
 initConsoleAnalytics({
   service: "golink",
   production: import.meta.env.PROD,

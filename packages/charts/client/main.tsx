@@ -5,10 +5,7 @@ import {
 } from "@shepherdjerred/console-client/telemetry";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
-import {
-  createThemeStore,
-  migrateLegacyThemeInBrowser,
-} from "@shepherdjerred/console-ui";
+import { createThemeStore } from "@shepherdjerred/console-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
@@ -17,7 +14,6 @@ import { createChartsRouter } from "./router.tsx";
 import "@shepherdjerred/console-ui/styles/index.css";
 import "./styles.css";
 
-migrateLegacyThemeInBrowser("charts-theme");
 initConsoleAnalytics({
   service: "charts",
   production: import.meta.env.PROD,

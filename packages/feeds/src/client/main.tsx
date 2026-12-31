@@ -4,10 +4,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createConsoleQueryClient } from "@shepherdjerred/console-client";
-import {
-  createThemeStore,
-  migrateLegacyThemeInBrowser,
-} from "@shepherdjerred/console-ui";
+import { createThemeStore } from "@shepherdjerred/console-ui";
 import { reportCaughtConsoleError } from "@shepherdjerred/console-client/error-reporting";
 import {
   attachConsoleRouterAnalytics,
@@ -26,8 +23,6 @@ const queryClient = createConsoleQueryClient({
   },
 });
 
-// Feeds kept the preference under its own key before the shared one.
-migrateLegacyThemeInBrowser("feeds-theme");
 initConsoleAnalytics({
   service: "feeds",
   production: import.meta.env.PROD,

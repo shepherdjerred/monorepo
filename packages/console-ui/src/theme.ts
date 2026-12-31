@@ -19,8 +19,6 @@ export const THEME_COOKIE_MAX_AGE_SECONDS = 31_536_000;
 
 const TAILNET_DOMAIN_PATTERN = /\.([^.]+\.ts\.net)$/i;
 
-type ThemeStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
 /**
  * Extracts the shared Tailscale tailnet suffix (e.g. `tailnet-1a49.ts.net`)
  * from a console hostname so the theme cookie applies across all tailnet
@@ -75,32 +73,6 @@ export function buildThemeCookieHeader(
  * leaves `data-theme` unset when following `prefers-color-scheme`.
  */
 export const THEME_BOOTSTRAP_INLINE_SCRIPT = `(function(){try{var k="${THEME_STORAGE_KEY}",m=document.cookie.match(/(?:^|;\\s*)ops-theme=(light|dark)(?:;|$)/),t=m?m[1]:localStorage.getItem(k);if(t==="light"||t==="dark"){document.documentElement.dataset.theme=t;var c=document.querySelector('meta[name="color-scheme"]');if(c)c.content=t;}}catch(_){}})();`;
-
-/**
- * Moves a preference an app stored under its own old key onto the shared
- * key, once: the shared key wins when both exist, and the old key is always
- * removed.
- */
-export function migrateLegacyTheme(
-  legacyKey: string,
-  storage: ThemeStorage,
-): void {
-  const legacy = storage.getItem(legacyKey);
-  if (legacy === null) return;
-  if (storage.getItem(THEME_STORAGE_KEY) === null) {
-    storage.setItem(THEME_STORAGE_KEY, legacy);
-  }
-  storage.removeItem(legacyKey);
-}
-
-/** `migrateLegacyTheme` on the page's localStorage; a no-op without one. */
-export function migrateLegacyThemeInBrowser(legacyKey: string): void {
-  try {
-    migrateLegacyTheme(legacyKey, globalThis.localStorage);
-  } catch {
-    // No storage (headless, private mode): nothing to carry over.
-  }
-}
 
 /** Anything other than an explicit light or dark choice follows the OS. */
 export function parseThemePreference(value: string | null): ThemePreference {

@@ -11,7 +11,7 @@ The package enforces strict five-layer module boundaries via `@shepherdjerred/ar
 - `src/infrastructure/` — Prisma PostgreSQL 18 and in-memory repositories, canonical project seeds, `@shepherdjerred/mail` transactional email outbox, Tracker `AI` tRPC issue client, feature-flag configuration, and Prometheus/OpenTelemetry telemetry.
 - `src/server/` — Dual-listener Hono HTTP apps:
   - `ingest-app.ts` (`ERRORS_INGEST_PORT`, e.g. `7371`): exposes **only** `GET /healthz` and `OPTIONS`/`POST /api/:projectId/envelope(/)` for public Cloudflare Tunnel and in-cluster SDK traffic; returns `404` JSON on all other paths.
-  - `admin-app.ts` (`PORT`, default `7370`): the console listener on the shared server kit (`@shepherdjerred/console-server`): health, `/metrics`, request logs, tracing, identity, the tRPC router (`trpc-router.ts`) at `/trpc`, the client build, the `/api/v1/*` REST routes (`admin-routes.ts`), and legacy Bugsink `301` URL redirects. Both API surfaces share `admin-operations.ts`.
+  - `admin-app.ts` (`PORT`, default `7370`): the console listener on the shared server kit (`@shepherdjerred/console-server`): health, `/metrics`, request logs, tracing, identity, the tRPC router (`trpc-router.ts`) at `/trpc`, the client build, and the `/api/v1/*` REST routes (`admin-routes.ts`). Both API surfaces share `admin-operations.ts`.
 - `src/client/` — React 19 SPA on `@shepherdjerred/console-ui`, routed by TanStack Router (code-based routes; every search parameter validated with Zod) and reading through tRPC with TanStack Query (`@shepherdjerred/console-client`).
 
 ## What an event page shows
@@ -178,13 +178,12 @@ Runtime behavior is controlled through `@shepherdjerred/feature-flags` (`managed
   - `GET /api/v1/self-tests`
   - `GET /api/v1/source-maps`, `POST /api/v1/source-maps`
 - `OPTIONS`/`POST /api/:projectId/envelope(/)` and `/api/:projectId/check-ins(/)` (same handlers as the ingest listener)
-- Legacy Bugsink redirects: `GET /issues/issue/:uuid(/*)` -> `301 /issues/:uuid`, `GET /issues/:projectId(/)` -> `301 /projects/:slug`
 
 ### REST callers left
 
 The browser and `toolkit errors` call tRPC only. The one first-party REST
 caller left is the Temporal ops collector (`@shepherdjerred/ops-clients`
-`BugsinkClient`), which reads `GET /api/v1/projects` and `GET /api/v1/issues`.
+`ErrorsClient`), which reads `GET /api/v1/projects` and `GET /api/v1/issues`.
 Every other `/api/v1/*` route above has no first-party caller once the
 toolkit builds in use (workstations and the Temporal infra worker's bundled
 toolkit) are on this version. Delete a REST route only when

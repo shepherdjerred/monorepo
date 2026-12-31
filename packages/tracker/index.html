@@ -29,10 +29,7 @@
             m = document.cookie.match(
               /(?:^|;\s*)ops-theme=(light|dark)(?:;|$)/,
             ),
-            t = m
-              ? m[1]
-              : (localStorage.getItem(k) ??
-                localStorage.getItem("tracker.theme"));
+            t = m ? m[1] : localStorage.getItem(k);
           if (t === "light" || t === "dark") {
             document.documentElement.dataset.theme = t;
             var c = document.querySelector('meta[name="color-scheme"]');

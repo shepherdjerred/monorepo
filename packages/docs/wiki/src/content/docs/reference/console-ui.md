@@ -89,9 +89,7 @@ closes when it starts matching. `ROW_HEIGHTS` gives scripts the `head-row`,
 stores `light` or `dark` under the shared `ops-theme` key, removes it for
 `system`, sets or removes `data-theme`, and keeps every
 `<meta name="theme-color">` equal to the `bg` token on screen. Without a DOM
-it keeps the preference in memory. Consoles still on their own key
-(`delivery-theme`, `golink-theme`, `flags-theme`, Tracker's `tracker.theme`)
-are listed in their conformance allowlists.
+it keeps the preference in memory.
 
 ## Severity vocabulary
 

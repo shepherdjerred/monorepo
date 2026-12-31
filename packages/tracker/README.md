@@ -178,8 +178,7 @@ the per-app conformance scan and its shrinking allowlist enforce.
 `src/client/styles/tokens.css` adds only non-colour tokens (shadows,
 backdrop, the accent selection tint and motion). The theme preference uses
 console-ui's theme store on the shared `ops-theme` key, applied before first
-paint by `index.html`. A preference saved under the old `tracker.theme` key is
-moved onto `ops-theme` once on load (`src/client/ui/theme.ts`).
+paint by `index.html`.
 
 ## Browser controls
 
