@@ -1,0 +1,2708 @@
+{
+  "items": {
+    "acacia_sapling": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 8,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "allium": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 20,
+          "sell": 4,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "amethyst_shard": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 4,
+          "buy": 84,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "ancient_debris": {
+      "offers": [
+        {
+          "shop": "Diamond Exchange",
+          "quantity": 1,
+          "buy": null,
+          "sell": 40,
+          "dailyLimit": 8
+        }
+      ],
+      "deliveries": []
+    },
+    "anvil": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 650,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 1,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "apple": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 10,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "arrow": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 32,
+          "buy": 48,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Insomnia",
+          "quantity": 32,
+          "pays": 210,
+          "alone": false
+        },
+        {
+          "quest": "A Cold Winter",
+          "quantity": 32,
+          "pays": 300,
+          "alone": false
+        },
+        {
+          "quest": "Ready for Battle",
+          "quantity": 32,
+          "pays": 90,
+          "alone": false
+        }
+      ]
+    },
+    "azure_bluet": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 12,
+          "sell": 2,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "baked_potato": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 16,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "beehive": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Hives for the Bloom",
+          "quantity": 2,
+          "pays": 70,
+          "alone": false
+        }
+      ]
+    },
+    "beetroot_seeds": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 16,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "bell": {
+      "offers": [
+        {
+          "shop": "Braxton's Exchange",
+          "quantity": 1,
+          "buy": null,
+          "sell": 30,
+          "dailyLimit": 1
+        }
+      ],
+      "deliveries": []
+    },
+    "birch_sapling": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 8,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "blaze_rod": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 6,
+          "pays": 340,
+          "alone": false
+        }
+      ]
+    },
+    "blue_orchid": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 20,
+          "sell": 4,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "bone": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 30,
+          "pays": 340,
+          "alone": false
+        },
+        {
+          "quest": "Ready for Battle",
+          "quantity": 32,
+          "pays": 90,
+          "alone": false
+        }
+      ]
+    },
+    "bone_meal": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 16,
+          "buy": 36,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "book": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 16,
+          "pays": 250,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 8,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "bookshelf": {
+      "offers": [
+        {
+          "shop": "Braxton's Exchange",
+          "quantity": 1,
+          "buy": null,
+          "sell": 5,
+          "dailyLimit": 1
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Wizard's Study",
+          "quantity": 16,
+          "pays": 290,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 16,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "bow": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        },
+        {
+          "quest": "Ready for Battle",
+          "quantity": 1,
+          "pays": 90,
+          "alone": false
+        }
+      ]
+    },
+    "bread": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 8,
+          "buy": 32,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Hearthfeast Bakery Order",
+          "quantity": 16,
+          "pays": 70,
+          "alone": false
+        },
+        {
+          "quest": "A Cold Winter",
+          "quantity": 20,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "brewing_stand": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 1,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "brush": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 200,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "bucket": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 1,
+          "buy": 60,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "bundle": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 260,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "cake": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 1,
+          "buy": 50,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Bobert's Request",
+          "quantity": 1,
+          "pays": 70,
+          "alone": false
+        }
+      ]
+    },
+    "campfire": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 50,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "carrot": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 16,
+          "buy": 36,
+          "sell": 5,
+          "dailyLimit": 32
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 16,
+          "pays": 300,
+          "alone": false
+        },
+        {
+          "quest": "Bobert's Request",
+          "quantity": 32,
+          "pays": 70,
+          "alone": false
+        }
+      ]
+    },
+    "cauldron": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 1,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "cherry_sapling": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 1,
+          "buy": 30,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "chest": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 1,
+          "buy": 20,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "clock": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 95,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        },
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 1,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "coal": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 16,
+          "buy": 80,
+          "sell": 12,
+          "dailyLimit": 16
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Fuel to the Fire",
+          "quantity": 16,
+          "pays": 35,
+          "alone": false
+        },
+        {
+          "quest": "Stoking the Vigil",
+          "quantity": 4,
+          "pays": 25,
+          "alone": false
+        },
+        {
+          "quest": "A Blacksmith's Task",
+          "quantity": 16,
+          "pays": 575,
+          "alone": false
+        },
+        {
+          "quest": "A Shady Request",
+          "quantity": 32,
+          "pays": 0,
+          "alone": false
+        },
+        {
+          "quest": "A Cold Winter",
+          "quantity": 32,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "coast_armor_trim_smithing_template": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 1050,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "cobblestone": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 64,
+          "buy": 48,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "cocoa_beans": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 8,
+          "buy": null,
+          "sell": 5,
+          "dailyLimit": 8
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "The Morning Bake",
+          "quantity": 8,
+          "pays": 40,
+          "alone": false
+        },
+        {
+          "quest": "Warmth for the Town",
+          "quantity": 16,
+          "pays": 50,
+          "alone": false
+        },
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 16,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "cod": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Teach a Man to Fish...",
+          "quantity": 12,
+          "pays": 25,
+          "alone": false
+        },
+        {
+          "quest": "Out Fishing",
+          "quantity": 15,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "comparator": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 8,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "compass": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 90,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "cookie": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 16,
+          "buy": 34,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Cookies for the Tavern",
+          "quantity": 16,
+          "pays": 32,
+          "alone": true
+        },
+        {
+          "quest": "Hearthfeast Bakery Order",
+          "quantity": 16,
+          "pays": 70,
+          "alone": false
+        },
+        {
+          "quest": "Bobert's Request",
+          "quantity": 32,
+          "pays": 70,
+          "alone": false
+        }
+      ]
+    },
+    "copper_ingot": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 16,
+          "buy": 96,
+          "sell": 8,
+          "dailyLimit": 16
+        }
+      ],
+      "deliveries": []
+    },
+    "cornflower": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 12,
+          "sell": 2,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "dandelion": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 12,
+          "sell": 2,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Thoughtful Gift",
+          "quantity": 6,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "dark_oak_sapling": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 8,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "daylight_detector": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 4,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "diamond": {
+      "offers": [
+        {
+          "shop": "Diamond Exchange",
+          "quantity": 1,
+          "buy": 75,
+          "sell": 25,
+          "dailyLimit": 16
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Blacksmith's Task",
+          "quantity": 4,
+          "pays": 575,
+          "alone": false
+        },
+        {
+          "quest": "A Shady Request",
+          "quantity": 4,
+          "pays": 0,
+          "alone": false
+        }
+      ]
+    },
+    "diamond_hoe": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 1,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "diamond_horse_armor": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 1250,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "dispenser": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Insomnia",
+          "quantity": 4,
+          "pays": 210,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 2,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "dropper": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 6,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "echo_shard": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 500,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "egg": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 16,
+          "buy": null,
+          "sell": 3,
+          "dailyLimit": 16
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "The Morning Bake",
+          "quantity": 12,
+          "pays": 40,
+          "alone": false
+        }
+      ]
+    },
+    "emerald": {
+      "offers": [
+        {
+          "shop": "Braxton's Exchange",
+          "quantity": 1,
+          "buy": null,
+          "sell": 2,
+          "dailyLimit": 8
+        }
+      ],
+      "deliveries": []
+    },
+    "enchanting_table": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Wizard's Study",
+          "quantity": 1,
+          "pays": 290,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 1,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "ender_chest": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Wizard's Study",
+          "quantity": 1,
+          "pays": 290,
+          "alone": false
+        }
+      ]
+    },
+    "ender_pearl": {
+      "offers": [
+        {
+          "shop": "Braxton's Exchange",
+          "quantity": 4,
+          "buy": null,
+          "sell": 8,
+          "dailyLimit": 4
+        },
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 4,
+          "buy": 160,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "experience_bottle": {
+      "offers": [
+        {
+          "shop": "Braxton's Exchange",
+          "quantity": 4,
+          "buy": null,
+          "sell": 5,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "feather": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Blacksmith's Task",
+          "quantity": 16,
+          "pays": 575,
+          "alone": false
+        }
+      ]
+    },
+    "fire_charge": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 8,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "firework_rocket": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 16,
+          "buy": 128,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "fishing_rod": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 1,
+          "buy": 32,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Teach a Man to Fish...",
+          "quantity": 1,
+          "pays": 25,
+          "alone": false
+        }
+      ]
+    },
+    "flint": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 16,
+          "buy": 24,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "flint_and_steel": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 1,
+          "pays": 250,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 2,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "flower_pot": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 1,
+          "buy": 10,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "furnace": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 8,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "ghast_tear": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 3,
+          "pays": 340,
+          "alone": false
+        },
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 3,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "glass": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 16,
+          "buy": 48,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "glow_ink_sac": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 4,
+          "buy": 75,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "glowstone": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Wizard's Study",
+          "quantity": 32,
+          "pays": 290,
+          "alone": false
+        },
+        {
+          "quest": "Cade's Cheese Fetish",
+          "quantity": 24,
+          "pays": 160,
+          "alone": false
+        }
+      ]
+    },
+    "glowstone_dust": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Keeper of the Long Night",
+          "quantity": 8,
+          "pays": 70,
+          "alone": false
+        },
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 32,
+          "pays": 250,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 16,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "goat_horn": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 350,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "gold_block": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Cade's Cheese Fetish",
+          "quantity": 2,
+          "pays": 160,
+          "alone": false
+        }
+      ]
+    },
+    "gold_ingot": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 8,
+          "buy": 224,
+          "sell": 18,
+          "dailyLimit": 8
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Blacksmith's Task",
+          "quantity": 12,
+          "pays": 575,
+          "alone": false
+        },
+        {
+          "quest": "Cade's Cheese Fetish",
+          "quantity": 3,
+          "pays": 160,
+          "alone": false
+        },
+        {
+          "quest": "A Shady Request",
+          "quantity": 32,
+          "pays": 0,
+          "alone": false
+        }
+      ]
+    },
+    "gold_nugget": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Cade's Cheese Fetish",
+          "quantity": 36,
+          "pays": 160,
+          "alone": false
+        }
+      ]
+    },
+    "golden_carrot": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 4,
+          "buy": 100,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "golden_horse_armor": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 650,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "hay_block": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 8,
+          "buy": 125,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Feed the Flock",
+          "quantity": 2,
+          "pays": 40,
+          "alone": false
+        },
+        {
+          "quest": "A Cold Winter",
+          "quantity": 16,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "heart_of_the_sea": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 1700,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "heavy_weighted_pressure_plate": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 4,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "hopper": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 6,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "iron_axe": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 90,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "iron_boots": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 95,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Ready for Battle",
+          "quantity": 1,
+          "pays": 90,
+          "alone": false
+        }
+      ]
+    },
+    "iron_chestplate": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 175,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Ready for Battle",
+          "quantity": 1,
+          "pays": 90,
+          "alone": false
+        },
+        {
+          "quest": "Gearing Up",
+          "quantity": 2,
+          "pays": 30,
+          "alone": false
+        }
+      ]
+    },
+    "iron_helmet": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 110,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "iron_horse_armor": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 450,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "iron_ingot": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 8,
+          "buy": 128,
+          "sell": 12,
+          "dailyLimit": 8
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Trial by Steel",
+          "quantity": 16,
+          "pays": 60,
+          "alone": false
+        },
+        {
+          "quest": "A Blacksmith's Task",
+          "quantity": 32,
+          "pays": 575,
+          "alone": false
+        },
+        {
+          "quest": "From Ingots to Rails",
+          "quantity": 64,
+          "pays": 160,
+          "alone": false
+        },
+        {
+          "quest": "A Shady Request",
+          "quantity": 32,
+          "pays": 0,
+          "alone": false
+        },
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 64,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "iron_leggings": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 150,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Ready for Battle",
+          "quantity": 1,
+          "pays": 90,
+          "alone": false
+        }
+      ]
+    },
+    "iron_pickaxe": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 90,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "iron_shovel": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 45,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "iron_sword": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 72,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        },
+        {
+          "quest": "Ready for Battle",
+          "quantity": 1,
+          "pays": 90,
+          "alone": false
+        },
+        {
+          "quest": "Gearing Up",
+          "quantity": 3,
+          "pays": 30,
+          "alone": false
+        }
+      ]
+    },
+    "jungle_sapling": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 8,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "ladder": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 8,
+          "buy": 24,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "lantern": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 1,
+          "buy": 28,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Tide and Timber",
+          "quantity": 8,
+          "pays": 55,
+          "alone": false
+        },
+        {
+          "quest": "The First Spark",
+          "quantity": 4,
+          "pays": 40,
+          "alone": false
+        }
+      ]
+    },
+    "lava_bucket": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Cade's Cheese Fetish",
+          "quantity": 1,
+          "pays": 160,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 2,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "lead": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 1,
+          "buy": 45,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "leather": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 4,
+          "buy": 48,
+          "sell": 5,
+          "dailyLimit": 8
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 8,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "leather_boots": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "leather_chestplate": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "leather_helmet": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "leather_horse_armor": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 220,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "leather_leggings": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "lever": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 2,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "light_weighted_pressure_plate": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 4,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "lilac": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 2,
+          "buy": 18,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "lily_of_the_valley": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 20,
+          "sell": 4,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "lily_pad": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 20,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "magenta_wool": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Wizard's Study",
+          "quantity": 24,
+          "pays": 290,
+          "alone": false
+        }
+      ]
+    },
+    "map": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 60,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "melon_seeds": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 4,
+          "buy": 24,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 16,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "melon_slice": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 16,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "milk_bucket": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Insomnia",
+          "quantity": 3,
+          "pays": 210,
+          "alone": false
+        }
+      ]
+    },
+    "minecart": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "The South Mines",
+          "quantity": 1,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "moss_block": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 8,
+          "buy": 36,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "mushroom_stew": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 6,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "music_disc_otherside": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 750,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "music_disc_pigstep": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 750,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "music_disc_relic": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 750,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "name_tag": {
+      "offers": [
+        {
+          "shop": "Braxton's Exchange",
+          "quantity": 1,
+          "buy": null,
+          "sell": 12,
+          "dailyLimit": 1
+        },
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 1,
+          "buy": 325,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "nautilus_shell": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 300,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "nether_wart": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 16,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "netherrack": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 16,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "note_block": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 2,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "oak_log": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 16,
+          "buy": 64,
+          "sell": 8,
+          "dailyLimit": 32
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Fuel to the Fire",
+          "quantity": 32,
+          "pays": 35,
+          "alone": false
+        },
+        {
+          "quest": "The South Mines",
+          "quantity": 16,
+          "pays": 45,
+          "alone": false
+        },
+        {
+          "quest": "From Ingots to Rails",
+          "quantity": 16,
+          "pays": 160,
+          "alone": false
+        },
+        {
+          "quest": "A Cold Winter",
+          "quantity": 32,
+          "pays": 300,
+          "alone": false
+        },
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 32,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "oak_sapling": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 4,
+          "buy": 20,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 8,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "orange_tulip": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Thoughtful Gift",
+          "quantity": 10,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "oxeye_daisy": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 12,
+          "sell": 2,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "pink_tulip": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Flowers for the Bakery",
+          "quantity": 4,
+          "pays": 32,
+          "alone": false
+        }
+      ]
+    },
+    "pink_wool": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Wizard's Study",
+          "quantity": 24,
+          "pays": 290,
+          "alone": false
+        }
+      ]
+    },
+    "piston": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 16,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "poppy": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 12,
+          "sell": 2,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Flowers for the Bakery",
+          "quantity": 4,
+          "pays": 32,
+          "alone": false
+        },
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 15,
+          "pays": 340,
+          "alone": false
+        }
+      ]
+    },
+    "potato": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 16,
+          "buy": 36,
+          "sell": 5,
+          "dailyLimit": 32
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Without a Home",
+          "quantity": 32,
+          "pays": 30,
+          "alone": false
+        }
+      ]
+    },
+    "pumpkin": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 4,
+          "buy": null,
+          "sell": 4,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": []
+    },
+    "pumpkin_pie": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 4,
+          "buy": 36,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Hearthfeast Bakery Order",
+          "quantity": 4,
+          "pays": 70,
+          "alone": false
+        }
+      ]
+    },
+    "pumpkin_seeds": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 4,
+          "buy": 24,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 16,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "purple_wool": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Wizard's Study",
+          "quantity": 24,
+          "pays": 290,
+          "alone": false
+        }
+      ]
+    },
+    "quartz": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 16,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "rabbit_foot": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Cade's Cheese Fetish",
+          "quantity": 1,
+          "pays": 160,
+          "alone": false
+        },
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 3,
+          "pays": 250,
+          "alone": false
+        }
+      ]
+    },
+    "rail": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "The South Mines",
+          "quantity": 32,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "raw_copper": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 16,
+          "buy": null,
+          "sell": 8,
+          "dailyLimit": 128
+        }
+      ],
+      "deliveries": []
+    },
+    "raw_gold": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 16,
+          "buy": null,
+          "sell": 36,
+          "dailyLimit": 64
+        }
+      ],
+      "deliveries": []
+    },
+    "raw_iron": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 16,
+          "buy": null,
+          "sell": 24,
+          "dailyLimit": 128
+        }
+      ],
+      "deliveries": []
+    },
+    "recovery_compass": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 1200,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "red_tulip": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 4,
+          "buy": 12,
+          "sell": 2,
+          "dailyLimit": 4
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Thoughtful Gift",
+          "quantity": 10,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "redstone": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Alchemy and Metallurgy",
+          "quantity": 32,
+          "pays": 250,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 32,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "redstone_block": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 4,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "redstone_lamp": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 4,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "redstone_torch": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 8,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "repeater": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 8,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "rose_bush": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Thoughtful Gift",
+          "quantity": 12,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "rotten_flesh": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 32,
+          "pays": 340,
+          "alone": false
+        }
+      ]
+    },
+    "saddle": {
+      "offers": [
+        {
+          "shop": "Braxton's Exchange",
+          "quantity": 1,
+          "buy": null,
+          "sell": 10,
+          "dailyLimit": 1
+        },
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 1,
+          "buy": 400,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "shears": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 1,
+          "buy": 45,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "shield": {
+      "offers": [
+        {
+          "shop": "The Town Blacksmith",
+          "quantity": 1,
+          "buy": 65,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Trial by Steel",
+          "quantity": 1,
+          "pays": 60,
+          "alone": false
+        }
+      ]
+    },
+    "slime_ball": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 8,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "sniffer_egg": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 1200,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "snowball": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Stoking the Vigil",
+          "quantity": 4,
+          "pays": 25,
+          "alone": false
+        }
+      ]
+    },
+    "soul_lantern": {
+      "offers": [
+        {
+          "shop": "Sable's Mounts & Travel",
+          "quantity": 1,
+          "buy": 70,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Keeper of the Long Night",
+          "quantity": 4,
+          "pays": 70,
+          "alone": false
+        }
+      ]
+    },
+    "spider_eye": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Insomnia",
+          "quantity": 16,
+          "pays": 210,
+          "alone": false
+        },
+        {
+          "quest": "Ready for Battle",
+          "quantity": 16,
+          "pays": 90,
+          "alone": false
+        }
+      ]
+    },
+    "spruce_log": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Tide and Timber",
+          "quantity": 32,
+          "pays": 55,
+          "alone": false
+        },
+        {
+          "quest": "Warmth for the Town",
+          "quantity": 8,
+          "pays": 50,
+          "alone": false
+        }
+      ]
+    },
+    "spruce_sapling": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 8,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "spyglass": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 180,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "stick": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Blacksmith's Task",
+          "quantity": 16,
+          "pays": 575,
+          "alone": false
+        }
+      ]
+    },
+    "stone_button": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "For Science!",
+          "quantity": 2,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "string": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 8,
+          "buy": 36,
+          "sell": 4,
+          "dailyLimit": 8
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "A Blacksmith's Task",
+          "quantity": 16,
+          "pays": 575,
+          "alone": false
+        },
+        {
+          "quest": "Insomnia",
+          "quantity": 32,
+          "pays": 210,
+          "alone": false
+        },
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 20,
+          "pays": 340,
+          "alone": false
+        }
+      ]
+    },
+    "sugar": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 16,
+          "buy": null,
+          "sell": 4,
+          "dailyLimit": 16
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "The Morning Bake",
+          "quantity": 16,
+          "pays": 40,
+          "alone": false
+        }
+      ]
+    },
+    "sugar_cane": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 8,
+          "buy": 24,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 16,
+          "pays": 195,
+          "alone": false
+        }
+      ]
+    },
+    "sunflower": {
+      "offers": [
+        {
+          "shop": "Winston's Flowers",
+          "quantity": 2,
+          "buy": 18,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Sunflowers for Solstice",
+          "quantity": 6,
+          "pays": 0,
+          "alone": true
+        },
+        {
+          "quest": "A Thoughtful Gift",
+          "quantity": 10,
+          "pays": 45,
+          "alone": false
+        }
+      ]
+    },
+    "tide_armor_trim_smithing_template": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 1050,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "tnt": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "The South Mines",
+          "quantity": 4,
+          "pays": 45,
+          "alone": false
+        },
+        {
+          "quest": "Insomnia",
+          "quantity": 8,
+          "pays": 210,
+          "alone": false
+        },
+        {
+          "quest": "For Science!",
+          "quantity": 4,
+          "pays": 465,
+          "alone": false
+        }
+      ]
+    },
+    "torch": {
+      "offers": [
+        {
+          "shop": "Reynold's Supplies",
+          "quantity": 16,
+          "buy": 32,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Stoking the Vigil",
+          "quantity": 2,
+          "pays": 25,
+          "alone": false
+        },
+        {
+          "quest": "A Cold Winter",
+          "quantity": 32,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "tripwire_hook": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Insomnia",
+          "quantity": 8,
+          "pays": 210,
+          "alone": false
+        }
+      ]
+    },
+    "water_bucket": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Bobert's Request",
+          "quantity": 3,
+          "pays": 70,
+          "alone": false
+        }
+      ]
+    },
+    "wayfinder_armor_trim_smithing_template": {
+      "offers": [
+        {
+          "shop": "Vesper's Storm Curiosities",
+          "quantity": 1,
+          "buy": 1050,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": []
+    },
+    "wheat": {
+      "offers": [
+        {
+          "shop": "Bobert's Bakery",
+          "quantity": 16,
+          "buy": null,
+          "sell": 6,
+          "dailyLimit": 32
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "The Morning Bake",
+          "quantity": 32,
+          "pays": 40,
+          "alone": false
+        },
+        {
+          "quest": "Without a Home",
+          "quantity": 64,
+          "pays": 30,
+          "alone": false
+        }
+      ]
+    },
+    "wheat_seeds": {
+      "offers": [
+        {
+          "shop": "Justy's Supplies",
+          "quantity": 16,
+          "buy": 12,
+          "sell": null,
+          "dailyLimit": null
+        }
+      ],
+      "deliveries": [
+        {
+          "quest": "Feed the Flock",
+          "quantity": 16,
+          "pays": 40,
+          "alone": false
+        },
+        {
+          "quest": "Nurturing Growth",
+          "quantity": 32,
+          "pays": 195,
+          "alone": false
+        },
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 40,
+          "pays": 340,
+          "alone": false
+        }
+      ]
+    },
+    "white_bed": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "A Cold Winter",
+          "quantity": 1,
+          "pays": 300,
+          "alone": false
+        }
+      ]
+    },
+    "white_wool": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Without a Home",
+          "quantity": 16,
+          "pays": 30,
+          "alone": false
+        }
+      ]
+    },
+    "wither_skeleton_skull": {
+      "offers": [],
+      "deliveries": [
+        {
+          "quest": "Trouble's Brewing",
+          "quantity": 1,
+          "pays": 340,
+          "alone": false
+        }
+      ]
+    }
+  }
+}
