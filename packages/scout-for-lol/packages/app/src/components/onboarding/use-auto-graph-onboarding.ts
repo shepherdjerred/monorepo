@@ -185,6 +185,7 @@ export function useAutoGraphOnboarding(params: {
   const [scanStatus, setScanStatus] = useState<string | null>(null);
   const [scanNotice, setScanNotice] = useState<string | null>(null);
   const [scanned, setScanned] = useState(false);
+  const [addedAny, setAddedAny] = useState(false);
 
   const addMutation = useMutation(trpc.subscription.add.mutationOptions());
   const expandMutation = useMutation(
@@ -324,6 +325,7 @@ export function useAutoGraphOnboarding(params: {
 
     const { newlyTracked, addedSet } = batchResult;
     if (addedSet.size > 0) {
+      setAddedAny(true);
       params.onAdded();
       setSuggestions((prev) =>
         prev.filter((item) => !addedSet.has(item.puuid)),
@@ -359,7 +361,9 @@ export function useAutoGraphOnboarding(params: {
     addingPuuids,
     scanStatus,
     scanNotice,
-    foundNobody: scanned && scanStatus === null && suggestions.length === 0,
+    // Running out because everyone was added is not finding nobody.
+    foundNobody:
+      scanned && scanStatus === null && suggestions.length === 0 && !addedAny,
     isBusy: addMutation.isPending || expandMutation.isPending,
     isTrackingInitial: addMutation.isPending && trackedSeeds.length === 0,
     handleSeedSubmit,
