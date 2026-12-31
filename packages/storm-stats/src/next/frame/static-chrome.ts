@@ -1,4 +1,5 @@
 import type { AnyRouter } from "@tanstack/react-router";
+import { reportCaughtBrowserError } from "@shepherdjerred/errors-config/browser";
 import {
   matchNextPage,
   nextPageTitle,
@@ -43,14 +44,13 @@ function followLink(router: AnyRouter, event: MouseEvent): void {
   const href = link?.getAttribute("href") ?? "";
   if (link === null || !isSitePage(href) || !isPlainPrimaryClick(event)) return;
   event.preventDefault();
-  void router.navigate({ href });
+  Promise.resolve(router.navigate({ href })).catch(reportCaughtBrowserError);
   if (link.closest("dialog") !== null) closeStormDrawer();
 }
 
 /**
- * Drives the parts of the page that are static HTML, so they exist before
- * React: the header's links and marks, and the document title. A new page also
- * takes the focus, as a page load would give it.
+ * Drives the static HTML parts, which exist before React: header links, marks
+ * and the document title. A new page takes the focus, as a page load would.
  */
 export function connectStaticChrome(router: AnyRouter): void {
   const header = requireElement(".stormSitePageHeader");
