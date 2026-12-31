@@ -159,7 +159,10 @@
   --games-team: light-dark(#8f6d00, #d4ae3c);
 }
 
+/* The swatch and its name are one box, so they can't wrap apart. */
 .gamesTeam {
+  display: inline-flex;
+  align-items: center;
   white-space: nowrap;
 }
 
@@ -253,5 +256,44 @@
 
   .gamesMatches summary > :first-child {
     grid-column: 1 / -1;
+  }
+}
+
+.gamesRecordNote {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
+}
+
+.gamesLatest {
+  container-type: inline-size;
+}
+
+.gamesLatestNarrow {
+  display: none;
+}
+
+.gamesMatchStack {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  justify-items: start;
+  padding-block: 9px;
+}
+
+.gamesMatchStack > :first-child,
+.gamesMatchKills {
+  grid-column: 1 / -1;
+}
+
+@container (max-width: 640px) {
+  .gamesLatestWide {
+    display: none;
+  }
+
+  ul.gamesLatestNarrow,
+  p.gamesLatestNarrow {
+    display: block;
   }
 }

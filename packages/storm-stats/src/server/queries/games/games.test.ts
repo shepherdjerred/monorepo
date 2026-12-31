@@ -19,6 +19,7 @@ const ada = "a0000000-0000-4000-8000-000000000001";
 const bex = "a0000000-0000-4000-8000-000000000002";
 const unnamed = "a0000000-0000-4000-8000-000000000003";
 const npc = "a0000000-0000-2000-8000-000000000004";
+const gone = "a0000000-0000-4000-8000-000000000005";
 const at = "2026-03-02T20:00:00.000Z";
 
 const PEOPLE = [
@@ -27,6 +28,8 @@ const PEOPLE = [
   // The plugin's stand-in for a name it doesn't know.
   { uuid: unnamed, name: "Player-a0000000", wins: 9, kills: 99 },
   { uuid: OWNER_PLAYER_UUID, name: "Owner", wins: 8, kills: 88 },
+  // Last played before records began, though the server still reports them.
+  { uuid: gone, name: "Cyd", wins: 7, kills: 77 },
 ];
 
 const store = StormStatsStore.open(":memory:");
@@ -92,11 +95,39 @@ beforeAll(() => {
            rwf_matches, rwf_wins, rwf_losses, rwf_kills, rwf_deaths)
          VALUES (?, ?, ?, 10, ?, 1, ?, 2)`,
       ).run(person.uuid, person.name, at, person.wins, person.kills);
+      const played = person.uuid === gone ? "2026-11-24" : "2026-11-26";
+      db.query(
+        `INSERT INTO sessions (session_id, player_uuid, player_name,
+           started_at, ended_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      ).run(
+        person.uuid,
+        person.uuid,
+        person.name,
+        `${played}T20:00:00.000Z`,
+        `${played}T21:00:00.000Z`,
+      );
       db.query(
         `INSERT INTO player_bot_bonds (player_uuid, personality_id, bot_name,
            matches_together)
          VALUES (?, 'p1', 'Sample_Bot', 2)`,
       ).run(person.uuid);
+    }
+  });
+  store.read((db) => {
+    for (const [id, mode, endedAt, waves] of [
+      ["r1", "classic", "2026-03-02T20:00:00.000Z", 3],
+      // Still 2 March in Pacific time.
+      ["r2", "classic", "2026-03-03T07:00:00.000Z", 8],
+      ["r3", "classic", "2026-03-04T20:00:00.000Z", 0],
+      ["r4", "survival", "2026-03-02T21:00:00.000Z", 40],
+      ["r5", "classic", "2025-12-30T20:00:00.000Z", 20],
+    ] as const) {
+      db.query(
+        `INSERT INTO arena_runs (run_id, event_id, occurred_at, arena_id,
+           mode, started_at, ended_at, waves_cleared, victory, ominous_tier)
+         VALUES (?, ?, ?, 'colosseum', ?, ?, ?, ?, 0, 0)`,
+      ).run(id, id, endedAt, mode, endedAt, endedAt, waves);
     }
   });
   match("new", at, "RED", [
@@ -141,7 +172,12 @@ describe("the games reads", () => {
     expect(data.kitKills.kits).toEqual(["trooper"]);
     expect(data.kitKills.rows.map((row) => row.kills)).toEqual([[4], [2]]);
     expect(data.lengths).toEqual([0, 0, 2, 0, 0, 0]);
-    expect(data.endings).toEqual({ lastTeam: 1, draw: 0, stopped: 1 });
+    expect(data.endings).toEqual({ winner: 1, draw: 0, stopped: 1 });
+    // 1 March is a Sunday, so the two matches fall in different weeks.
+    expect(data.weeks).toEqual([
+      { week: "2026-02-23", matches: 1 },
+      { week: "2026-03-02", matches: 1 },
+    ]);
     // Aim needs 20 shots, so two of two doesn't count.
     expect(data.records.find((record) => record.kind === "aim")).toMatchObject({
       value: 50,
@@ -220,13 +256,21 @@ describe("the games reads", () => {
 
   test("count the bots people play with, and sum up the overview", async () => {
     const { playedWith } = await read("/api/v1/games/bots", BotsSchema);
-    // Ada, Bex and the unnamed player; not the excluded account.
-    expect(playedWith).toEqual([{ id: "p1", name: "Sample_Bot", matches: 6 }]);
+    // Everyone but the excluded account: a total, not a list of players.
+    expect(playedWith).toEqual([{ id: "p1", name: "Sample_Bot", matches: 8 }]);
     const overview = await read("/api/v1/games", GamesOverviewSchema);
     expect(overview.matches).toBe(2);
     expect(overview.topKills.map((row) => row.player.name)).toEqual([
       "Bex",
       "Ada",
+    ]);
+  });
+
+  test("keep the furthest classic run of each Pacific day", async () => {
+    const overview = await read("/api/v1/games", GamesOverviewSchema);
+    expect(overview.waveDays).toEqual([
+      { day: "2026-03-02", wave: 8 },
+      { day: "2026-03-04", wave: 0 },
     ]);
   });
 });

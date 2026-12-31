@@ -1,4 +1,4 @@
-import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
+import { namedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { ratio, sum, type ScoreLine } from "./people.ts";
 
 /** How often each value appears, the most common first. */
@@ -13,10 +13,8 @@ function tally(
 
 /** A named person's saved scoreboards, or null when they have none. */
 export function queryPlayerLookup(lines: readonly ScoreLine[], uuid: string) {
-  const own = topPlayers(
-    lines.filter((line) => line.uuid === uuid),
-    lines.length,
-  );
+  // A player's own career, so they are shown even if they have since left.
+  const own = namedPlayers(lines.filter((line) => line.uuid === uuid));
   if (own.length === 0) return null;
   const perMatch = (value: (line: ScoreLine) => number) =>
     ratio(sum(own, value), own.length);

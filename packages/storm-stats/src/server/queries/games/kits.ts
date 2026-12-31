@@ -18,6 +18,7 @@ export function queryKits(
     .map(([kit, own]): KitRow => {
       const fired = sum(own, (line) => line.shots_fired);
       const [best] = topPlayers(
+        db,
         totalsByPlayer(own, (line) => line.kills),
         1,
       );

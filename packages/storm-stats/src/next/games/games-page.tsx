@@ -55,26 +55,28 @@ function Section({
 export function GamesPage() {
   const { section, query, match } = useGamesAddress();
   return (
-    <>
-      <PageHeader
-        title={gamesSections.find(({ id }) => id === section)?.label ?? "Games"}
-      />
-      <SideNavLayout
-        title="Games"
-        groups={[sectionGroup("/games", gamesSections)]}
-      >
-        {match === null ? null : (
-          <Panel
-            title="Shared match"
-            action={
-              <SiteLink href={gamesHref(section, query)}>Close match</SiteLink>
-            }
-          >
-            <Scoreboard key={match} matchId={match} />
-          </Panel>
-        )}
-        <Section id={section} query={query} />
-      </SideNavLayout>
-    </>
+    <SideNavLayout
+      title="Games"
+      header={
+        <PageHeader
+          title={
+            gamesSections.find(({ id }) => id === section)?.label ?? "Games"
+          }
+        />
+      }
+      groups={[sectionGroup("/games", gamesSections)]}
+    >
+      {match === null ? null : (
+        <Panel
+          title="Shared match"
+          action={
+            <SiteLink href={gamesHref(section, query)}>Close match</SiteLink>
+          }
+        >
+          <Scoreboard key={match} matchId={match} />
+        </Panel>
+      )}
+      <Section id={section} query={query} />
+    </SideNavLayout>
   );
 }

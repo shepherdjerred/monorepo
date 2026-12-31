@@ -50,6 +50,8 @@ export const GamesOverviewSchema = z.strictObject({
   latest: z.array(MatchSummarySchema),
   topKills: z.array(PlayerValueSchema),
   topWaves: z.array(PlayerValueSchema),
+  /** The furthest Colosseum run on each Pacific day that had one. */
+  waveDays: z.array(z.strictObject({ day: z.string(), wave: count })),
 });
 
 export const CareerRowSchema = z.strictObject({
@@ -113,7 +115,9 @@ export const SearchAndDestroySchema = z.strictObject({
   lengths: z.array(count).length(6),
   /** Matches with one, two, three, and four or more people. */
   playerCounts: z.array(count).length(4),
-  endings: z.strictObject({ lastTeam: count, draw: count, stopped: count }),
+  endings: z.strictObject({ winner: count, draw: count, stopped: count }),
+  /** Every Pacific week from the first match to the last, by its Monday. */
+  weeks: z.array(z.strictObject({ week: z.string(), matches: count })),
 });
 export type SearchAndDestroy = z.infer<typeof SearchAndDestroySchema>;
 

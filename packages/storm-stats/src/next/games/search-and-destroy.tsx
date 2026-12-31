@@ -14,6 +14,7 @@ import {
   type SearchAndDestroy,
 } from "@shepherdjerred/storm-stats/shared/next/games.ts";
 import { kitName } from "@shepherdjerred/storm-stats/shared/next/games/catalog.ts";
+import { ColumnChart } from "@shepherdjerred/storm-stats/next/ui/charts/column-chart.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
@@ -39,14 +40,12 @@ const RECORD_LABELS: Readonly<Record<BestRecord["kind"], string>> = {
   abilities: "Most ability uses",
 };
 
-function recordValue({ kind, value, kit }: BestRecord): string {
-  const shown =
-    kind === "alive"
-      ? formatClock(value)
-      : kind === "aim"
-        ? formatPercent(value, 0)
-        : formatInt(value);
-  return kit === null ? shown : `${shown} with ${kitName(kit)}`;
+function recordValue({ kind, value }: BestRecord): string {
+  return kind === "alive"
+    ? formatClock(value)
+    : kind === "aim"
+      ? formatPercent(value, 0)
+      : formatInt(value);
 }
 
 function recordTile(record: BestRecord): StatTile {
@@ -58,7 +57,12 @@ function recordTile(record: BestRecord): StatTile {
         {recordValue(record)}
       </SiteLink>
     ),
-    note: <PlayerLink {...record.player} />,
+    note: (
+      <span className="gamesRecordNote">
+        <PlayerLink {...record.player} />
+        {record.kit === null ? null : <span>with {kitName(record.kit)}</span>}
+      </span>
+    ),
   };
 }
 
@@ -133,8 +137,8 @@ function Shapes({ data }: { readonly data: SearchAndDestroy }): ReactNode {
       <Panel title="Who was playing" variant="minor">
         <BarList rows={barRows(PEOPLE, data.playerCounts)} />
         <p className="stormMuted gamesNote">
-          {formatCount(data.endings.lastTeam, "match", "matches")} ended with
-          one team left, {formatInt(data.endings.draw)} drawn and{" "}
+          {formatCount(data.endings.winner, "match", "matches")} had a winner,{" "}
+          {formatInt(data.endings.draw)} drawn and{" "}
           {formatInt(data.endings.stopped)} ended early.
         </p>
       </Panel>
@@ -192,6 +196,23 @@ export function SearchAndDestroySection({
           <PlayerLookup players={data.players} preferred={query.player} />
           <KitKills data={data.kitKills} />
           <Shapes data={data} />
+          {data.weeks.length === 0 ? null : (
+            <Panel title="Matches each week" variant="minor">
+              <ColumnChart
+                label="Matches each week"
+                every="week"
+                series={[
+                  {
+                    name: "Matches",
+                    points: data.weeks.map(({ week, matches }) => ({
+                      day: week,
+                      value: matches,
+                    })),
+                  },
+                ]}
+              />
+            </Panel>
+          )}
         </>
       )}
     </QueryRegion>

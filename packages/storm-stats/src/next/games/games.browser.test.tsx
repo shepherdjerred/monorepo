@@ -56,7 +56,8 @@ const searchAndDestroy = {
   kitKills: { kits: ["trooper"], rows: [{ player, kills: [31] }] },
   lengths: [0, 1, 4, 2, 1, 0],
   playerCounts: [6, 2, 0, 0],
-  endings: { lastTeam: 7, draw: 0, stopped: 1 },
+  endings: { winner: 7, draw: 0, stopped: 1 },
+  weeks: [{ week: "2026-03-02", matches: 8 }],
 };
 
 const answers = {
@@ -69,6 +70,7 @@ const answers = {
       latest: [summary],
       topKills: [{ player, value: 31 }],
       topWaves: [{ player, value: 12 }],
+      waveDays: [{ day: "2026-03-02", wave: 12 }],
     },
   },
   "/api/v1/games/search-and-destroy": { body: searchAndDestroy },

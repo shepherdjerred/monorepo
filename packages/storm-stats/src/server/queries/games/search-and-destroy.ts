@@ -2,8 +2,11 @@ import type { Database } from "bun:sqlite";
 import { pageLeaderboard } from "@shepherdjerred/storm-stats/server/queries/minigames-pages.ts";
 import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import {
+  addCalendarDays,
   computeKdr,
+  mondayOfCalendarDay,
   safePercent,
+  toPacificDay,
 } from "@shepherdjerred/storm-stats/server/time.ts";
 import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
 import type {
@@ -26,8 +29,9 @@ type Career = Omit<
 > & { readonly shotsFired: number; readonly shotsHit: number };
 
 /**
- * Official career records, one per named person. A person can have no detail
- * row yet; the zeroes are what the game has recorded for them.
+ * Official career records, one per named person who has played since records
+ * began. A person can have no detail row yet; the zeroes are what the game has
+ * recorded for them.
  */
 export function careerRows(db: Database): CareerRow[] {
   const toPlayer = playerView(db);
@@ -54,7 +58,7 @@ export function careerRows(db: Database): CareerRow[] {
                 g.player_uuid`,
     )
     .all();
-  return topPlayers(rows, rows.length).map(
+  return topPlayers(db, rows, rows.length).map(
     ({ shotsFired, shotsHit, ...row }) => ({
       ...row,
       ...toPlayer(row),
@@ -87,11 +91,13 @@ const RECORDS: readonly {
 
 /** The best single match of each kind. A tie goes to the earliest. */
 function records(
+  db: Database,
   lines: readonly ScoreLine[],
   toPlayer: ToPlayer,
 ): BestRecord[] {
   return RECORDS.flatMap(({ kind, value, showsKit }) => {
     const [best] = topPlayers(
+      db,
       lines.toSorted(
         (a, b) => value(b) - value(a) || a.ended_at.localeCompare(b.ended_at),
       ),
@@ -112,6 +118,7 @@ function records(
 }
 
 function kitKills(
+  db: Database,
   lines: readonly ScoreLine[],
   toPlayer: ToPlayer,
 ): SearchAndDestroy["kitKills"] {
@@ -120,6 +127,7 @@ function kitKills(
     .toSorted(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
     .map(([kit]) => kit);
   const players = topPlayers(
+    db,
     totalsByPlayer(withKit, (line) => line.kills),
     25,
   );
@@ -148,7 +156,7 @@ function matchShapes(
 ): Pick<SearchAndDestroy, "lengths" | "playerCounts" | "endings"> {
   const lengths = [0, 0, 0, 0, 0, 0];
   const playerCounts = [0, 0, 0, 0];
-  const endings = { lastTeam: 0, draw: 0, stopped: 0 };
+  const endings = { winner: 0, draw: 0, stopped: 0 };
   for (const match of matches) {
     const longer = LENGTH_MINUTES.findIndex(
       (minutes) => match.duration_ms < minutes * 60_000,
@@ -159,11 +167,30 @@ function matchShapes(
       const people = Math.min(match.humans_count, 4) - 1;
       playerCounts[people] = (playerCounts[people] ?? 0) + 1;
     }
-    if (match.winner_team !== null) endings.lastTeam += 1;
+    if (match.winner_team !== null) endings.winner += 1;
     else if (match.end_reason === "DRAW") endings.draw += 1;
     else endings.stopped += 1;
   }
   return { lengths, playerCounts, endings };
+}
+
+/** Matches in each Pacific week; a week between two without any is zero. */
+function matchWeeks(matches: readonly MatchRow[]): SearchAndDestroy["weeks"] {
+  const counts = new Map<string, number>();
+  for (const match of matches) {
+    const week = mondayOfCalendarDay(toPacificDay(match.ended_at));
+    counts.set(week, (counts.get(week) ?? 0) + 1);
+  }
+  const weeks = [...counts.keys()].toSorted();
+  const last = weeks.at(-1) ?? "";
+  const all: SearchAndDestroy["weeks"] = [];
+  for (
+    let week = weeks[0];
+    week !== undefined && week <= last;
+    week = addCalendarDays(week, 7)
+  )
+    all.push({ week, matches: counts.get(week) ?? 0 });
+  return all;
 }
 
 export function querySearchAndDestroy(
@@ -188,11 +215,13 @@ export function querySearchAndDestroy(
     ),
     board: { rows: board.rows, page: board.meta },
     players: topPlayers(
+      db,
       totalsByPlayer(lines, () => 1),
       lines.length,
     ).map((player) => toPlayer(player)),
-    records: records(lines, toPlayer),
-    kitKills: kitKills(lines, toPlayer),
+    records: records(db, lines, toPlayer),
+    kitKills: kitKills(db, lines, toPlayer),
     ...matchShapes(matches),
+    weeks: matchWeeks(matches),
   };
 }

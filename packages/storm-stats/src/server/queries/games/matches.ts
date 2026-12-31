@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { queryRwfMatchDetail } from "@shepherdjerred/storm-stats/server/queries/rwf-match.ts";
 import { isCitizensNpcUuid } from "@shepherdjerred/storm-stats/server/hygiene.ts";
-import { topPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
+import { namedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import { BOARD_SIZE } from "@shepherdjerred/storm-stats/shared/minigames.ts";
@@ -43,10 +43,7 @@ export function mostKills(
   lines: readonly ScoreLine[],
   toPlayer: ToPlayer,
 ): MatchSummary["mostKills"] {
-  const [best] = topPlayers(
-    totalsByPlayer(lines, (line) => line.kills),
-    1,
-  );
+  const [best] = namedPlayers(totalsByPlayer(lines, (line) => line.kills));
   return best === undefined || best.value === 0
     ? null
     : { player: toPlayer(best), kills: best.value };

@@ -210,7 +210,7 @@ describe("old links inside the site", () => {
     [
       "/minigames?tab=rwf&match=12",
       "/games?match=12#search-and-destroy",
-      "Games",
+      "Search and Destroy",
     ],
     ["/player/Sample?tab=combat", "/player/Sample#fighting", "Sample"],
     ["/server?window=7d", "/server?window=7d#health", "Server and trends"],

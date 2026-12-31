@@ -3,6 +3,7 @@ import {
   countedPlayers,
   topPlayers,
 } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
+import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import { loadMatches, matchSummaries } from "./matches.ts";
 import { careerRows } from "./search-and-destroy.ts";
@@ -48,6 +49,23 @@ function bestWaves(db: Database) {
     .all();
 }
 
+/** The furthest run of each Pacific day. */
+function waveDays(db: Database) {
+  const runs = db
+    .query<{ endedAt: string; wave: number }, []>(
+      `SELECT r.ended_at AS endedAt, r.waves_cleared AS wave
+       FROM arena_runs r WHERE ${ARENA_RUNS}
+       ORDER BY r.ended_at`,
+    )
+    .all();
+  const best = new Map<string, number>();
+  for (const { endedAt, wave } of runs) {
+    const day = toPacificDay(endedAt);
+    best.set(day, Math.max(best.get(day) ?? 0, wave));
+  }
+  return [...best].map(([day, wave]) => ({ day, wave }));
+}
+
 export function queryGamesOverview(db: Database, lines: readonly ScoreLine[]) {
   const toPlayer = playerView(db);
   const matches = loadMatches(db);
@@ -63,9 +81,10 @@ export function queryGamesOverview(db: Database, lines: readonly ScoreLine[]) {
       .toSorted((a, b) => b.kills - a.kills || a.name.localeCompare(b.name))
       .slice(0, 5)
       .map((row) => ({ player: toPlayer(row), value: row.kills })),
-    topWaves: topPlayers(bestWaves(db), 5).map((row) => ({
+    topWaves: topPlayers(db, bestWaves(db), 5).map((row) => ({
       player: toPlayer(row),
       value: row.value,
     })),
+    waveDays: waveDays(db),
   };
 }

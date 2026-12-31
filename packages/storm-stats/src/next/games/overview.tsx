@@ -8,63 +8,16 @@ import {
 import {
   GAMES_API,
   GamesOverviewSchema,
-  type MatchSummary,
   type PlayerValue,
 } from "@shepherdjerred/storm-stats/shared/next/games.ts";
-import { mapName } from "@shepherdjerred/storm-stats/shared/next/games/catalog.ts";
+import { ColumnChart } from "@shepherdjerred/storm-stats/next/ui/charts/column-chart.tsx";
 import { PlayerLink } from "@shepherdjerred/storm-stats/next/ui/entity-links.tsx";
 import { QueryRegion } from "@shepherdjerred/storm-stats/next/ui/query-region.tsx";
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { formatInt } from "@shepherdjerred/storm-stats/web/format.ts";
-import { gamesHref, matchHref } from "./address.ts";
-import { formatClock, formatWhen } from "./format.ts";
-import { MatchResult, People, PlayerCount } from "./match-parts.tsx";
-
-const MATCH_COLUMNS: readonly DataColumn<MatchSummary>[] = [
-  {
-    key: "map",
-    header: "Map",
-    rowHeader: true,
-    cell: (match) => (
-      <SiteLink href={matchHref(match.matchId)}>
-        {mapName(match.mapId)}
-      </SiteLink>
-    ),
-  },
-  {
-    key: "won",
-    header: "Won by",
-    cell: (match) => <MatchResult match={match} />,
-  },
-  {
-    key: "players",
-    header: "Players",
-    cell: (match) => <People match={match} />,
-  },
-  {
-    key: "length",
-    header: "Length",
-    align: "end",
-    cell: (match) => formatClock(match.durationMs),
-  },
-  {
-    key: "kills",
-    header: "Most kills",
-    cell: ({ mostKills }) =>
-      mostKills === null ? (
-        "–"
-      ) : (
-        <PlayerCount player={mostKills.player} count={mostKills.kills} />
-      ),
-  },
-  {
-    key: "when",
-    header: "When",
-    align: "end",
-    cell: (match) => formatWhen(match.endedAt),
-  },
-];
+import { gamesHref } from "./address.ts";
+import { LatestMatches } from "./latest-matches.tsx";
 
 type Ranked = PlayerValue & { readonly shown: string };
 
@@ -155,13 +108,7 @@ export function Overview(): ReactNode {
               <SiteLink href={gamesHref("matches")}>All matches</SiteLink>
             }
           >
-            <DataTable
-              caption="Latest matches"
-              columns={MATCH_COLUMNS}
-              rows={data.latest}
-              rowKey={(match) => match.matchId}
-              empty="No matches yet."
-            />
+            <LatestMatches matches={data.latest} />
           </Panel>
           <div className="gamesColumns">
             <TopList
@@ -194,6 +141,22 @@ export function Overview(): ReactNode {
               }
             />
           </div>
+          {data.waveDays.length === 0 ? null : (
+            <Panel title="Colosseum, best wave each day" variant="minor">
+              <ColumnChart
+                label="Colosseum, best wave each day"
+                series={[
+                  {
+                    name: "Best wave",
+                    points: data.waveDays.map(({ day, wave }) => ({
+                      day,
+                      value: wave,
+                    })),
+                  },
+                ]}
+              />
+            </Panel>
+          )}
         </>
       )}
     </QueryRegion>
