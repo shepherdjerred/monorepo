@@ -20,6 +20,7 @@ import {
 import type { SourceFailure } from "./ledger/connections.ts";
 import type { SourceId } from "./ledger/source-health.ts";
 import { DEMO_SOURCES } from "./demo-sync.ts";
+import type { DocumentArchive } from "./documents/archive.ts";
 import type { AccountAdmin } from "./ledger/accounts-admin.ts";
 import {
   createInitialRules,
@@ -143,6 +144,7 @@ export type FinanceStore = {
   /** Present when a database backs the store. */
   readonly accountAdmin?: AccountAdmin;
   readonly grooming?: GroomingStore;
+  readonly documents?: DocumentArchive;
   readonly importMonarchData?: (
     transactionsCsv: string,
     balancesCsv?: string,

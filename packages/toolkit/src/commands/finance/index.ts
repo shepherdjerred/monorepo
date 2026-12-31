@@ -2,6 +2,8 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { handleAccountCommand } from "./account.ts";
+import { handleImportDocsCommand } from "./import-docs.ts";
+import { printOrSaveHints, printSources } from "./sources.ts";
 
 export const FINANCES_AUTOMATION_VAULT = "Finances-Automation" as const;
 export const FINANCE_EXIT_CODES = { ok: 0, error: 2 } as const;
@@ -63,17 +65,12 @@ function p<Id extends string>(id: Id, m: Mode, spec: string) {
 const oa = <Id extends string>(id: Id, spec: string) => p(id, "o", spec);
 const ck = <Id extends string>(id: Id, spec: string) => p(id, "c", spec);
 const SF = "SimpleFIN Bridge|beta-bridge.simplefin.org/my-account";
-const FD = "Fidelity|digital.fidelity.com/prgw/digital/login/full-page";
 export const FINANCE_PROVIDERS = {
   simplefin: p("simplefin", "u", SF),
   snaptrade: p("snaptrade", "s", "SnapTrade|app.snaptrade.com/"),
-  teller: p("teller", "t", "Teller|teller.io/"),
-  fidelity: oa("fidelity", FD),
-  robinhood: oa("robinhood", "Robinhood|robinhood.com/login"),
   usaa: oa("usaa", "USAA|www.usaa.com/my/logon"),
   capone: oa("capone", "Capital One|verified.capitalone.com/auth/signin"),
   citi: oa("citi", "Citi|online.citi.com/US/login.do"),
-  costco: ck("costco", "Costco|www.costco.com/LogonForm"),
   nordstrom: ck("nordstrom", "Nordstrom|www.nordstromcard.com/login"),
   synchrony: ck("synchrony", "Synchrony|www.mysynchrony.com/mysyf/home.html"),
   audi: ck("audi", "Audi Financial Services|www.audifs.com/"),
@@ -219,42 +216,23 @@ export function financeAuthCommand(arg?: string, o: Opts = {}, d: Deps = {}) {
   );
 }
 const s = z.string();
-const n = z.number();
-const RowS = z.looseObject({
-  name: s,
-  count: n,
-  status: s,
-  lastSync: s,
-  cls: s,
-});
-const ImapS = z.looseObject({ name: s, folder: s, parsed30d: n });
-const TierS = z.object({ tier: s, rows: z.array(RowS) });
-const DataS = z.object({
-  tiers: z.array(TierS),
-  imapProviders: z.array(ImapS),
-  syncedCount: n,
-  totalAccounts: n,
-  rescuedCount: n,
-});
-const StatusS = z.object({ result: z.object({ data: DataS }) });
+function apiOf(o: Opts, d: Deps, out: Out) {
+  const fetchFn = d.fetchFn ?? globalThis.fetch;
+  return {
+    baseUrl: normUrl(o.url),
+    fetchFn: (url: string, init?: RequestInit) => fetchFn(url, init),
+    json: o.json === true,
+    out,
+  };
+}
 export function financeStatusCommand(opts: Opts, deps: Deps = {}) {
-  return runCmd(deps, async (out) => {
-    const baseUrl = normUrl(opts.url);
-    const fetchFn = deps.fetchFn ?? globalThis.fetch;
-    const res = await fetchFn(`${baseUrl}/trpc/sync.status`, {
-      headers: { Accept: "application/json" },
-    });
-    if (!res.ok) throw new Error(`HTTP ${String(res.status)}`);
-    const d = StatusS.parse(await res.json()).result.data;
-    const cs = d.tiers.flatMap((t) =>
-      t.rows.map((r) => ({ tier: t.tier, ...r, class: r.cls })),
-    );
-    const head = `Finance: ${baseUrl} | ${String(d.syncedCount)}/${String(d.totalAccounts)} synced | ${String(d.rescuedCount)} rescued`;
-    const rows = cs.map((r) => `${r.name} ${r.cls} ${r.status} ${r.lastSync}`);
-    const imaps = d.imapProviders.map((i) => `IMAP ${i.name} ${i.folder}`);
-    const ls = [head, ...rows, ...imaps];
-    out(fmtOut(opts.json, { ...d, url: baseUrl, connectors: cs }, ls));
-  });
+  return runCmd(deps, (out) => printSources(apiOf(opts, deps, out)));
+}
+export function financeHintsCommand(file?: string, o: Opts = {}, d: Deps = {}) {
+  const readFile = d.readFile ?? ((f: string) => Bun.file(f).text());
+  return runCmd(d, (out) =>
+    printOrSaveHints(file, { ...apiOf(o, d, out), readFile }),
+  );
 }
 const parseCsv = (raw: string): string[][] =>
   raw
@@ -360,10 +338,14 @@ export async function handleFinanceCommand(sub?: string, args: string[] = []) {
     process.exitCode = await handleAccountCommand(args, DEFAULT_FINANCE_URL);
     return;
   }
+  if (sub === "import-docs") {
+    process.exitCode = await handleImportDocsCommand(args, DEFAULT_FINANCE_URL);
+    return;
+  }
   const hasH = args.includes("-h") || args.includes("--help");
   if (sub === undefined || hasH || /^(?:-h|--help|help)?$/u.test(sub)) {
     console.log(
-      "toolkit finance <account|auth|status|import-monarch|providers>",
+      "toolkit finance <account|auth|status|hints|import-docs|import-monarch|providers>",
     );
     return;
   }
@@ -376,6 +358,7 @@ export async function handleFinanceCommand(sub?: string, args: string[] = []) {
   const cmds: Record<string, () => Promise<number> | number> = {
     auth: () => financeAuthCommand(r.positionals[0], o),
     status: () => financeStatusCommand(o),
+    hints: () => financeHintsCommand(r.positionals[0], o),
     "import-monarch": () => financeImportMonarchCommand(o),
     providers: () => {
       const ps = listFinanceProviders();

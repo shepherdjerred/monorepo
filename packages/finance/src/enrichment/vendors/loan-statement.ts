@@ -2,8 +2,9 @@
  * Loan Principal & Interest (P&I) split parser for active loan servicers:
  * - Audi Financial Services (Audi S4 auto loan)
  * - Edfinancial (student loan)
+ * - PenFed (vehicle loan), from statement files only
  *
- * Strictly excludes retired servicers. Validates exact cent conservation
+ * Validates exact cent conservation
  * (`principalCents + interestCents === paymentAmountCents`).
  */
 
@@ -46,7 +47,36 @@ import {
   isFromDomain,
 } from "./utils.ts";
 
-export type LoanServicer = "audi-financial" | "edfinancial";
+export type LoanServicer = "audi-financial" | "edfinancial" | "penfed";
+
+type ServicerDetails = {
+  readonly merchantPattern: RegExp;
+  readonly merchant: string;
+  readonly title: string;
+  readonly splitLabel: string;
+};
+
+const SERVICERS: Readonly<Record<LoanServicer, ServicerDetails>> = {
+  "audi-financial": {
+    merchantPattern: /\baudi\s*(?:financial|usa)\b/i,
+    merchant: "Audi Financial Services",
+    title: "Audi Financial (Audi S4)",
+    splitLabel: "Audi S4 Auto Loan",
+  },
+  edfinancial: {
+    // The bank names the lender, not the servicer.
+    merchantPattern: /\b(?:edfinancial|department\s+of\s+education)\b/i,
+    merchant: "Edfinancial",
+    title: "Edfinancial (Student Loan)",
+    splitLabel: "Edfinancial Student Loan",
+  },
+  penfed: {
+    merchantPattern: /\b(?:penfed|pentagon\s+federal)\b/i,
+    merchant: "PenFed",
+    title: "PenFed (Vehicle Loan)",
+    splitLabel: "PenFed Vehicle Loan",
+  },
+};
 
 export type LoanPaymentStatement = {
   readonly servicer: LoanServicer;
@@ -61,8 +91,6 @@ export type LoanPaymentStatement = {
 
 const AUDI_DOMAINS = ["audifinancialservices.com", "vwcredit.com"];
 const EDFINANCIAL_DOMAINS = ["edfinancial.com", "edfinancial.studentaid.gov"];
-const AUDI_MERCHANT_PATTERN = /\baudi\s*financial\b/i;
-const EDFINANCIAL_MERCHANT_PATTERN = /\bedfinancial\b/i;
 
 const MAX_DAYS_DIFF = 5;
 const AMOUNT_TOLERANCE_CENTS = 2n;
@@ -222,21 +250,16 @@ export function buildLoanSplits(
   transactionAmountCents: Cents,
   statement: LoanPaymentStatement,
 ): EnrichmentSplitProposal[] {
-  const labelPrefix =
-    statement.servicer === "audi-financial"
-      ? "Audi S4 Auto Loan"
-      : "Edfinancial Student Loan";
-  const principalCategory =
-    statement.servicer === "audi-financial" ? "Auto Loan" : "Student Loans";
+  const { splitLabel } = SERVICERS[statement.servicer];
 
   return allocateSignedSplits(transactionAmountCents, [
     {
-      label: `${labelPrefix} — Principal`,
+      label: `${splitLabel} — Principal`,
       weightCents: statement.principalCents,
-      category: principalCategory,
+      category: "Loan Repayment",
     },
     {
-      label: `${labelPrefix} — Interest`,
+      label: `${splitLabel} — Interest`,
       weightCents: statement.interestCents,
       category: "Loan Interest",
     },
@@ -248,9 +271,7 @@ function matchesServicer(
   servicer: LoanServicer,
 ): boolean {
   const text = `${tx.merchant} ${tx.originalStatement ?? ""}`;
-  return servicer === "audi-financial"
-    ? AUDI_MERCHANT_PATTERN.test(text)
-    : EDFINANCIAL_MERCHANT_PATTERN.test(text);
+  return SERVICERS[servicer].merchantPattern.test(text);
 }
 
 function findMatchingLoanStatement(
@@ -282,10 +303,7 @@ function buildLoanEvidence(
   statement: LoanPaymentStatement,
 ): VendorMatchEvidence {
   const splits = buildLoanSplits(tx.amountCents, statement);
-  const servicerLabel =
-    statement.servicer === "audi-financial"
-      ? "Audi Financial (Audi S4)"
-      : "Edfinancial (Student Loan)";
+  const { title: servicerLabel, merchant } = SERVICERS[statement.servicer];
   const balanceNote =
     statement.balanceAfterCents > 0n
       ? ` | Bal ${formatCents(statement.balanceAfterCents)}`
@@ -297,10 +315,7 @@ function buildLoanEvidence(
     sourceTruth: true,
     confidence: 0.99,
     note: `${NOTE_PREFIX}${servicerLabel}: Principal ${formatCents(statement.principalCents)}, Interest ${formatCents(statement.interestCents)}${balanceNote}`,
-    proposedMerchant:
-      statement.servicer === "audi-financial"
-        ? "Audi Financial Services"
-        : "Edfinancial",
+    proposedMerchant: merchant,
     splits,
     emailRefIds: statement.emailId === undefined ? [] : [statement.emailId],
     documentTitle: `${servicerLabel} Statement ${statement.date}`,

@@ -1,5 +1,6 @@
 /** One grooming batch: decide what can be decided, save it, report the rest. */
 
+import { collectDocumentEvidence } from "@shepherdjerred/finance/documents/collect.ts";
 import type {
   LlmCategorizerRun,
   LlmCategorizerRunSummary,
@@ -81,6 +82,10 @@ export async function runGroomingBatch(
   const { proposals } = await runEnrichmentPipeline({
     transactions: input.transactions,
     emails: input.emails,
+    documentEvidence: collectDocumentEvidence(
+      input.transactions,
+      input.documents,
+    ),
     rules: input.rules,
     hintsText: input.hintsText,
     categories: input.categories,

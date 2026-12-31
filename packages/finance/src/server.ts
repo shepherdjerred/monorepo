@@ -7,6 +7,7 @@ import { bodyLimit } from "hono/body-limit";
 import { Counter, Gauge, Registry } from "prom-client";
 import { reportError } from "./observability.ts";
 import { registerInternalRoutes } from "./server/internal-routes.ts";
+import { DOCUMENT_IMPORT_MAX_BYTES } from "./server/documents/router.ts";
 import { appRouter } from "./server/router.ts";
 import { createDemoFinanceStore, type FinanceStore } from "./server/store.ts";
 import type { SourceHealth } from "./server/types.ts";
@@ -119,17 +120,23 @@ export function createHandler(
     });
   });
 
-  app.use("/trpc/*", bodyLimit({ maxSize: 256 * 1024 }));
-  app.all("/trpc/*", async (c) => {
+  const serveTrpc = async (request: Request) => {
     const response = await fetchRequestHandler({
       endpoint: "/trpc",
-      req: c.req.raw,
+      req: request,
       router: appRouter,
       createContext: () => ({ store }),
     });
     requestsTotal.inc({ path: "/trpc", status: String(response.status) });
     return response;
-  });
+  };
+  app.post(
+    "/trpc/documents.import",
+    bodyLimit({ maxSize: DOCUMENT_IMPORT_MAX_BYTES }),
+    (c) => serveTrpc(c.req.raw),
+  );
+  app.use("/trpc/*", bodyLimit({ maxSize: 256 * 1024 }));
+  app.all("/trpc/*", (c) => serveTrpc(c.req.raw));
 
   app.post(
     "/api/ingest/walletfeed",

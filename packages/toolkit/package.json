@@ -77,6 +77,7 @@
     "@trpc/client": "^11.17.0",
     "asciinema-player": "^3.15.1",
     "discord.js": "^14",
+    "pdfjs-dist": "^6.5.438",
     "zod": "^4.4.3"
   }
 }

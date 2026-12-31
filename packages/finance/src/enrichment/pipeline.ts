@@ -280,6 +280,10 @@ export async function runEnrichmentPipeline(
     input.transactions,
     input.emails,
   );
+  // A document agreed with its own printed totals before it was stored.
+  for (const match of input.documentEvidence ?? []) {
+    vendorEvidenceByTx.set(match.transactionId, match);
+  }
 
   // The model adapter limits its own concurrency.
   const proposals = await Promise.all(

@@ -105,6 +105,36 @@ what it can, asks the model about at most 25 rows and saves.
 Hints are plain sentences for the model, or `pattern => Category` lines that act
 as rules. Emails are kept in `finance_email_refs`.
 
+## Importing documents
+
+```bash
+toolkit finance import-docs --dry-run
+toolkit finance import-docs
+```
+
+Payslips, statements and receipts saved on this Mac explain charges a bank line
+cannot: what a paycheck withheld, what a loan payment paid off, what a Costco
+run bought. The toolkit reads the text out of each file; `documents.import`
+parses it and keeps only the parsed records, in `archived_documents`. Names,
+addresses and full account numbers are not stored.
+
+| Folder                          | What it adds                                   |
+| ------------------------------- | ---------------------------------------------- |
+| `Payroll`                       | Gross to net for each paycheck, and `payslips` |
+| `Equity`                        | Shares released and withheld for tax           |
+| `Schwab`                        | The sale and cost basis behind a cash transfer |
+| `Venmo`                         | Who was paid and what for                      |
+| `USAA`                          | Auto and renters shares of one draft           |
+| `Costco`                        | Items on a receipt                             |
+| `Audi`, `PenFed`, `Edfinancial` | Principal and interest in a loan payment       |
+
+- A document must agree with its own printed totals. One that does not, or that
+  has a new layout, fails with a reason and stores nothing.
+- Importing a file again replaces its records, so rerun the command after a
+  parser changes.
+- `collectDocumentEvidence` (`src/documents/collect.ts`) matches the records to
+  transactions, with the same matchers that receipts from email use.
+
 ## How the model sorts transactions
 
 Rules and merchant history come first. `createLlmCategorizerRun`

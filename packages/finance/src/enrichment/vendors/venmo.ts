@@ -33,7 +33,7 @@ export type VenmoPaymentEmail = {
   readonly counterparty: string;
   readonly amountCents: Cents; // negative for sent, positive for received
   readonly memo: string;
-  readonly emailId: string;
+  readonly emailId?: string;
 };
 
 const VENMO_MERCHANT_PATTERN = /\bvenmo\b/i;
@@ -56,6 +56,11 @@ const BODY_TX_ID_PATTERN =
   /(?:Transaction ID|Payment ID):[ \t]*([A-Z0-9-]{6,})/i;
 const BODY_DATE_PATTERN =
   /(?:Date|Transfer Date):[ \t]*([a-z]{3,9}\.? \d{1,2},? \d{4})/i;
+
+/** Email and statement copies of a payment have different ids. */
+function paymentKey(payment: VenmoPaymentEmail): string {
+  return payment.emailId ?? payment.transactionId;
+}
 
 const MAX_DAYS_DIFF = 2;
 const AMOUNT_TOLERANCE_CENTS = 2n;
@@ -162,7 +167,7 @@ function findBestVenmoPayment(
     | undefined;
 
   for (const payment of payments) {
-    if (usedPaymentIds.has(payment.emailId)) {
+    if (usedPaymentIds.has(paymentKey(payment))) {
       continue;
     }
     const days = daysBetween(tx.date, payment.date);
@@ -197,7 +202,7 @@ function buildVenmoEvidence(
     confidence: 0.99,
     note: `${NOTE_PREFIX}Venmo: ${verb} ${payment.counterparty} ${formatCents(absCents(payment.amountCents))}${memoSuffix}`,
     proposedMerchant: `Venmo — ${payment.counterparty}`,
-    emailRefIds: [payment.emailId],
+    emailRefIds: payment.emailId === undefined ? [] : [payment.emailId],
     documentTitle: `Venmo ${docKind} (${payment.counterparty})`,
   };
 }
@@ -224,7 +229,7 @@ export function matchVenmoTransactions(
     if (payment === undefined) {
       continue;
     }
-    usedPaymentIds.add(payment.emailId);
+    usedPaymentIds.add(paymentKey(payment));
     evidence.push(buildVenmoEvidence(tx, payment));
   }
 

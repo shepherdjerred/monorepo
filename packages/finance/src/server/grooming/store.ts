@@ -1,5 +1,6 @@
 /** What grooming reads from the ledger, and the emails it keeps. */
 
+import type { StoredDocument } from "@shepherdjerred/finance/documents/records.ts";
 import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
 import type {
   CategorizationRuleDef,
@@ -127,6 +128,12 @@ function toRule(row: PrismaRuleWithCategory): CategorizationRuleDef {
   };
 }
 
+/** Read from where they are edited or imported. */
+type GroomingSources = {
+  readonly readHints: () => Promise<string>;
+  readonly readDocuments: () => Promise<readonly StoredDocument[]>;
+};
+
 async function readEmails(
   prisma: FinancePrismaClient,
   now: Date,
@@ -156,9 +163,9 @@ async function readEmails(
 async function readInput(
   prisma: FinancePrismaClient,
   now: Date,
-  readHints: () => Promise<string>,
+  sources: GroomingSources,
 ): Promise<GroomingInput> {
-  const [queue, reviewed, categories, rules, hintsText, emails] =
+  const [queue, reviewed, categories, rules, hintsText, emails, documents] =
     await Promise.all([
       prisma.transaction.findMany({
         where: {
@@ -180,8 +187,9 @@ async function readInput(
       }),
       prisma.category.findMany({ where: { isHidden: false } }),
       prisma.categorizationRule.findMany({ orderBy: { priority: "asc" } }),
-      readHints(),
+      sources.readHints(),
       readEmails(prisma, now),
+      sources.readDocuments(),
     ]);
 
   const answered = new Map<string, string>();
@@ -203,17 +211,17 @@ async function readInput(
     rules: rules.map((row) => toRule(row)),
     hintsText,
     emails,
+    documents,
   };
 }
 
-export function createGroomingStore(options: {
-  readonly prisma: FinancePrismaClient;
-  readonly clock: () => Date;
-  readonly readHints: () => Promise<string>;
-}): GroomingStore {
-  const { prisma, clock, readHints } = options;
+export function createGroomingStore(
+  prisma: FinancePrismaClient,
+  clock: () => Date,
+  sources: GroomingSources,
+): GroomingStore {
   return {
-    readInput: () => readInput(prisma, clock(), readHints),
+    readInput: () => readInput(prisma, clock(), sources),
     apply: (proposals) => applyProposals(prisma, clock(), proposals),
     async saveEmails(emails) {
       const saved = await prisma.financeEmailRef.createMany({

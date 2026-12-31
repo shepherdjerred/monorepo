@@ -49,6 +49,13 @@ export default defineArchitecture({
       ],
     },
     {
+      name: "documents-are-transport-agnostic",
+      comment:
+        "Parsing imported files and matching them to transactions stays below HTTP server, browser UI, and database wiring.",
+      from: "documents",
+      to: ["connectors", "server", "client", "config", "db", "observability"],
+    },
+    {
       name: "import-is-transport-agnostic",
       comment:
         "Monarch CSV import parsing and account inference stay pure and independent of HTTP server, UI, and database wiring.",
@@ -131,6 +138,7 @@ export default defineArchitecture({
       from: "client",
       to: [
         "connectors",
+        "documents",
         "enrichment",
         "import",
         "config",
