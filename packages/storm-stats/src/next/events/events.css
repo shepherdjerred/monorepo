@@ -1,1 +1,467 @@
 /* The events pages only. Shared styles are in next/styles/. */
+.eventLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--storm-sidebar-width);
+  gap: var(--storm-sidebar-gap);
+  align-items: start;
+}
+
+.eventMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.eventMain > .stormPanel + .stormPanel {
+  margin-block-start: 0;
+}
+
+@media (width <= 900px) {
+  .eventLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+:is(#calendar, #year, #how) {
+  scroll-margin-block-start: 8px;
+}
+
+.eventNext {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.eventNext div > * {
+  display: block;
+}
+
+.eventAside .stormSiteSidebarContent {
+  display: grid;
+  gap: 8px;
+}
+
+/* The event's picture with its name and countdown over it. */
+.eventHero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-block-size: 250px;
+  isolation: isolate;
+}
+
+.eventHeroImage {
+  position: absolute;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  inset: 0;
+}
+
+.eventHeroText {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 40px 20px 16px;
+  color: #fff;
+  text-shadow: 0 1px 3px #000;
+  background: linear-gradient(#0000, #000c 45%);
+}
+
+.eventHeroText > div {
+  flex: 1 1 200px;
+}
+
+.eventHeroText :is(h1, h2) {
+  font:
+    bold 26px / 1.2 Georgia,
+    "Times New Roman",
+    serif;
+}
+
+.eventCount {
+  padding: 8px 12px;
+  text-align: center;
+  background: #000a;
+  border: 1px solid #fff5;
+  border-radius: var(--storm-border-radius);
+}
+
+.eventCount b {
+  display: block;
+  font-size: 24px;
+}
+
+.eventStandings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 16px 24px;
+  padding: 14px 20px;
+}
+
+.eventStanding h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-block-end: 8px;
+  font:
+    15px/1.4 Georgia,
+    "Times New Roman",
+    serif;
+  border-block-end: 1px solid var(--storm-border-color);
+}
+
+.eventPlayers {
+  margin-inline-start: auto;
+  color: var(--storm-text-color-muted);
+  font:
+    12px "Trebuchet MS",
+    Helvetica,
+    Arial,
+    sans-serif;
+}
+
+.eventStanding > p {
+  margin-block-start: 8px;
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
+.eventStanding progress {
+  inline-size: 100%;
+  margin-block-start: 10px;
+  accent-color: var(--storm-accent);
+}
+
+.eventStanding ol {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eventStanding li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-block-size: 32px;
+  border-block-end: 1px solid var(--storm-border-color-light);
+}
+
+.eventScore {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.eventRank {
+  inline-size: 16px;
+  color: var(--storm-text-color-muted);
+}
+
+.eventAlso {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--storm-border-color);
+  border-block: 1px solid var(--storm-border-color);
+}
+
+.eventAlso li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 20px;
+  background: var(--storm-content-bg);
+}
+
+.eventAlso li > span > *,
+.eventCard li span > * {
+  display: block;
+}
+
+.eventAlso li > span > span,
+.eventCard li span span,
+.eventDates,
+.eventUpdated {
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
+.eventUpdated,
+.eventMore {
+  padding: 8px 20px;
+}
+
+.eventCalendarControls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+}
+
+.eventCalendarControls h2 {
+  flex: 1;
+  font:
+    18px/1.4 Georgia,
+    "Times New Roman",
+    serif;
+}
+
+.eventCalendarControls a.statsButton {
+  display: inline-grid;
+  place-content: center;
+  min-block-size: 34px;
+  min-inline-size: 34px;
+  color: var(--storm-text-color);
+}
+
+.statsRegion a.statsButton.eventArrow {
+  font-size: 20px;
+}
+
+.eventGrid {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.eventGrid :is(th, td) {
+  border: 1px solid var(--storm-border-color-light);
+}
+
+.eventGrid th {
+  padding: 5px 8px;
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+  text-align: start;
+}
+
+.eventGrid td {
+  block-size: 66px;
+  padding: 5px 0;
+  vertical-align: top;
+}
+
+.eventGrid td > time {
+  margin-inline-start: 8px;
+}
+
+.eventGrid [data-adjacent="true"] {
+  color: var(--storm-text-color-muted);
+  background: var(--storm-content-alt-bg);
+}
+
+.eventGrid td[aria-current="date"] {
+  font-weight: bold;
+  outline: 2px solid var(--storm-accent);
+  outline-offset: -2px;
+}
+
+.eventToday {
+  margin-inline-start: 6px;
+  color: var(--storm-text-color-muted);
+  font-size: 11px;
+}
+
+/* A bar runs across the days of an event; its name starts each week's. */
+.statsRegion a.eventBar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  block-size: 24px;
+  margin-block-start: 6px;
+  margin-inline: -1px;
+  color: var(--storm-content-bg);
+  font-size: 12px;
+  font-weight: bold;
+  white-space: nowrap;
+  background: var(--event-accent);
+}
+
+.eventBar[data-starts="true"] {
+  z-index: 2;
+  padding-inline-start: 8px;
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+  margin-inline-start: 3px;
+}
+
+.eventBar[data-ends="true"] {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+  margin-inline-end: 3px;
+}
+
+.eventNone {
+  padding: 16px 20px;
+}
+
+.eventCards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eventCard {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  border-block-start: 3px solid var(--event-accent);
+}
+
+.eventCard > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.eventCard > div {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.eventCard h3 {
+  font:
+    18px/1.3 Georgia,
+    "Times New Roman",
+    serif;
+}
+
+.eventCard ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.eventCard li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.eventYear {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsRegion .eventYear a {
+  display: block;
+  block-size: 100%;
+  overflow: hidden;
+  color: var(--storm-text-color);
+  border: 1px solid var(--storm-border-color);
+  border-radius: var(--storm-border-radius);
+}
+
+.statsRegion .eventYear a[data-shown="true"] {
+  border-color: var(--event-accent);
+  box-shadow: 0 0 0 1px var(--event-accent);
+}
+
+.eventYearImage {
+  display: block;
+  inline-size: 100%;
+  block-size: 60px;
+  object-fit: cover;
+  border-block-end: 3px solid var(--event-accent);
+}
+
+.eventYearText {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.eventYear b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (width <= 650px) {
+  .eventYear {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .eventCard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .eventCard > img {
+    block-size: 90px;
+  }
+
+  .eventGrid :is(th, td) {
+    padding-inline: 0;
+    text-align: start;
+  }
+
+  .eventGrid th {
+    padding-inline-start: 4px;
+  }
+
+  .eventGrid td > time {
+    margin-inline-start: 4px;
+  }
+
+  .eventToday,
+  .eventBar > span:last-child {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.eventList,
+.eventAbout ul {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding-inline-start: 20px;
+}
+
+.eventAbout {
+  display: grid;
+  gap: 10px;
+}
+
+.eventRules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 24px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.eventRules li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.eventRules h3 {
+  font-size: 13px;
+}
+
+.eventRules h3 + p {
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
