@@ -21,20 +21,55 @@ const TailscaleServeStatusSchema = z
   })
   .loose();
 
-export function parsePort443ServingIris(
+/** Whether Tailscale Serve forwards a public port to a local one. */
+function isPortPublished(
   statusJson: string,
   publicHost: string,
-  remotePort: string,
+  publicPort: string,
+  localPort: string,
 ): boolean {
   try {
     const parsed = TailscaleServeStatusSchema.safeParse(JSON.parse(statusJson));
     if (!parsed.success) return false;
     const proxy =
-      parsed.data.Web?.[`${publicHost}:443`]?.Handlers?.["/"]?.Proxy;
-    return proxy === `http://127.0.0.1:${remotePort}`;
+      parsed.data.Web?.[`${publicHost}:${publicPort}`]?.Handlers?.["/"]?.Proxy;
+    return proxy === `http://127.0.0.1:${localPort}`;
   } catch {
     return false;
   }
+}
+
+/** The address people use: without a port once :443 reaches Iris. */
+export function irisPublicUrl(
+  statusJson: string,
+  publicHost: string,
+  localPort: string,
+): string {
+  return isPortPublished(statusJson, publicHost, "443", localPort)
+    ? `https://${publicHost}`
+    : `https://${publicHost}:${localPort}`;
+}
+
+/**
+ * Name each port that is not published, with the command that publishes it.
+ * Tailscale refuses every Serve change without root while :8445 uses a unix
+ * socket, so a deploy cannot do it.
+ */
+export function describeUnpublishedPorts(options: {
+  readonly statusJson: string;
+  readonly publicHost: string;
+  readonly sshHost: string;
+  readonly ports: readonly (readonly [publicPort: string, localPort: string])[];
+}): string {
+  const { statusJson, publicHost, sshHost, ports } = options;
+  return ports
+    .filter(([from, to]) => !isPortPublished(statusJson, publicHost, from, to))
+    .map(
+      ([from, to]) =>
+        `\n[ACTION REQUIRED — Publish :${from} on ${sshHost} with Tailscale Serve (needs root)]\n` +
+        `  ssh -t ${sshHost} "sudo /opt/homebrew/bin/tailscale serve --bg --https=${from} http://127.0.0.1:${to}"\n`,
+    )
+    .join("");
 }
 
 function escapePlistString(value: string): string {

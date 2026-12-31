@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import {
   buildLaunchAgentPlist,
-  parsePort443ServingIris,
+  describeUnpublishedPorts,
+  irisPublicUrl,
 } from "./launch-agents.ts";
 import {
   buildAndSignAppleDataApp,
@@ -119,30 +120,28 @@ async function syncBrowserAndToolkit(remoteHome: string): Promise<void> {
   });
 }
 
-async function isPort443ServingIris(): Promise<boolean> {
-  const res = await spawnAndCapture(
+/** Each public tailnet port and the loopback port behind it. */
+const PUBLISHED_PORTS = [
+  ["443", REMOTE_PORT],
+  [REMOTE_PORT, REMOTE_PORT],
+  [REMOTE_KVM_PORT, REMOTE_KVM_PORT],
+  [REMOTE_BACKUP_PORT, REMOTE_BACKUP_PORT],
+] as const;
+
+async function readServeStatus(): Promise<string> {
+  return await runOrThrow(
     ["ssh", "-o", "BatchMode=yes", REMOTE_HOST, "bash", "-s"],
     {
-      cwd: REPO_ROOT,
       stdin:
         'export PATH="/opt/homebrew/bin:/usr/local/bin:/Applications/Tailscale.app/Contents/MacOS:$PATH"\ntailscale serve status --json\n',
     },
   );
-  if (res.exitCode !== 0) return false;
-  return parsePort443ServingIris(res.stdout, REMOTE_PUBLIC_HOST, REMOTE_PORT);
 }
 
 async function reportVaultUpgradeStatus(
   localVaultBin: string,
-  port443Ready: boolean,
   remoteHome: string,
 ): Promise<void> {
-  if (!port443Ready) {
-    process.stderr.write(
-      `\n[ACTION REQUIRED — Point Tailscale Serve :443 at Iris on ${REMOTE_HOST} (root required because :8445 uses a unix socket)]\n` +
-        `  ssh -t ${REMOTE_HOST} "sudo /opt/homebrew/bin/tailscale serve --bg --https=443 http://127.0.0.1:${REMOTE_PORT}"\n`,
-    );
-  }
   const localSha = await sha256File(localVaultBin);
   const remoteCheck = await runOrThrow(
     ["ssh", "-o", "BatchMode=yes", REMOTE_HOST, "bash", "-s"],
@@ -315,12 +314,10 @@ async function main(): Promise<void> {
     ]);
   }
 
-  const port443Ready = await isPort443ServingIris();
+  const serveStatus = await readServeStatus();
   const resolvedPublicUrl =
     Bun.env["IRIS_PUBLIC_URL"] ??
-    (port443Ready
-      ? `https://${REMOTE_PUBLIC_HOST}`
-      : `https://${REMOTE_PUBLIC_HOST}:${REMOTE_PORT}`);
+    irisPublicUrl(serveStatus, REMOTE_PUBLIC_HOST, REMOTE_PORT);
   const plistContent = buildLaunchAgentPlist({
     remoteHome,
     remotePort: REMOTE_PORT,
@@ -363,15 +360,9 @@ async function main(): Promise<void> {
     "fi",
     'launchctl bootstrap "gui/${UID_NUM}" ~/Library/LaunchAgents/com.jerred.iris.plist',
     'launchctl kickstart -k "gui/${UID_NUM}/com.jerred.iris"',
-    `tailscale serve --bg --https=443 http://127.0.0.1:${REMOTE_PORT}`,
-    `tailscale serve --bg --https=${REMOTE_PORT} http://127.0.0.1:${REMOTE_PORT}`,
-    `tailscale serve --bg --https=${REMOTE_KVM_PORT} http://127.0.0.1:${REMOTE_KVM_PORT}`,
-    `tailscale serve --bg --https=${REMOTE_BACKUP_PORT} http://127.0.0.1:${REMOTE_BACKUP_PORT}`,
   ].join("\n");
 
-  process.stderr.write(
-    `5/5 Reloading com.jerred.iris LaunchAgent & Tailscale Serve :443/:${REMOTE_PORT}/:${REMOTE_KVM_PORT}...\n`,
-  );
+  process.stderr.write(`5/5 Reloading com.jerred.iris LaunchAgent...\n`);
   await runOrThrow(["ssh", "-o", "BatchMode=yes", REMOTE_HOST, "bash", "-s"], {
     stdin: `${installScript}\n`,
   });
@@ -387,10 +378,16 @@ async function main(): Promise<void> {
     throw new Error(`Unexpected /healthz response: ${health}`);
   }
   process.stderr.write(`Deployed cleanly: ${health}\n`);
-  const port443After = await isPort443ServingIris();
+  process.stderr.write(
+    describeUnpublishedPorts({
+      statusJson: serveStatus,
+      publicHost: REMOTE_PUBLIC_HOST,
+      sshHost: REMOTE_HOST,
+      ports: PUBLISHED_PORTS,
+    }),
+  );
   await reportVaultUpgradeStatus(
     path.join(DAEMON_DIR, "dist", "bin", "iris-vault"),
-    port443After,
     remoteHome,
   );
 }

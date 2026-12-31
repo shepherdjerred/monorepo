@@ -122,15 +122,28 @@ export async function defaultSecretResolver(itemRef: string): Promise<string> {
 }
 
 const FACET_SECRET_KEYS = ["MCP_FACET_API_KEY", "FACET_URL"] as const;
-const HA_SECRET_KEYS = ["HA_URL", "HA_TOKEN"] as const;
-const FORUM_SECRET_KEYS = ["STORM_FORUM_API_KEY"] as const;
-const MONARCH_SECRET_KEYS = [
-  "MONARCH_EXPORT_S3_ACCESS_KEY_ID",
-  "MONARCH_EXPORT_S3_SECRET_ACCESS_KEY",
-  "MONARCH_EXPORT_S3_BUCKET",
-  "MONARCH_EXPORT_S3_ENDPOINT",
-  "MONARCH_EXPORT_S3_REGION",
-] as const;
+/** The tools `toolkit` runs, and the only secrets each one is given. */
+const TOOLKIT_SECRET_KEYS: ReadonlyMap<string, readonly string[]> = new Map<
+  string,
+  readonly string[]
+>([
+  ["browser", []],
+  ["tracker", []],
+  ["mc", MC_SECRET_KEYS],
+  ["discord", ["DISCORD_STORM_BOT_TOKEN"]],
+  ["ha", ["HA_URL", "HA_TOKEN"]],
+  ["storm-forum", ["STORM_FORUM_API_KEY"]],
+  [
+    "monarch",
+    [
+      "MONARCH_EXPORT_S3_ACCESS_KEY_ID",
+      "MONARCH_EXPORT_S3_SECRET_ACCESS_KEY",
+      "MONARCH_EXPORT_S3_BUCKET",
+      "MONARCH_EXPORT_S3_ENDPOINT",
+      "MONARCH_EXPORT_S3_REGION",
+    ],
+  ],
+]);
 
 export function irisAppleDataBinaryPath(irisHome: string): string {
   return path.join(
@@ -206,37 +219,12 @@ async function resolveHostCliInvocation(
   readonly argv: readonly string[];
   readonly allowedSecretKeys: readonly string[];
 }> {
-  if (
-    tool === "browser" ||
-    tool === "tracker" ||
-    tool === "mc" ||
-    tool === "discord"
-  ) {
+  const toolkitSecretKeys = TOOLKIT_SECRET_KEYS.get(tool);
+  if (toolkitSecretKeys !== undefined) {
     const toolkitBin = await resolveToolkitBinary(pinnedAppDir);
     return {
       argv: [toolkitBin, tool, ...args],
-      allowedSecretKeys: tool === "mc" ? MC_SECRET_KEYS : [],
-    };
-  }
-  if (tool === "monarch") {
-    const toolkitBin = await resolveToolkitBinary(pinnedAppDir);
-    return {
-      argv: [toolkitBin, "monarch", ...args],
-      allowedSecretKeys: MONARCH_SECRET_KEYS,
-    };
-  }
-  if (tool === "ha") {
-    const toolkitBin = await resolveToolkitBinary(pinnedAppDir);
-    return {
-      argv: [toolkitBin, "ha", ...args],
-      allowedSecretKeys: HA_SECRET_KEYS,
-    };
-  }
-  if (tool === "storm-forum") {
-    const toolkitBin = await resolveToolkitBinary(pinnedAppDir);
-    return {
-      argv: [toolkitBin, "storm-forum", ...args],
-      allowedSecretKeys: FORUM_SECRET_KEYS,
+      allowedSecretKeys: toolkitSecretKeys,
     };
   }
   return {
