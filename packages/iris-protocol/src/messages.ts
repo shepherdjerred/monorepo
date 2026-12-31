@@ -97,7 +97,6 @@ export const ToolPartSchema = ToolResultFieldsSchema.extend({
   rawInput: z.string().optional(),
   inputEncoding: z.enum(["json", "text"]).optional(),
   approvalId: z.string().optional(),
-  externalApprovalUrl: z.url().optional(),
 });
 export type ToolPart = z.infer<typeof ToolPartSchema>;
 

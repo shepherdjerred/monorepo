@@ -7,16 +7,16 @@ import type {
   TaskChoice,
   UsePermissionInput,
 } from "@shepherdjerred/iris-protocol/permissions";
-import {
-  ActionItemSchema,
-  FillItemSchema,
-  PermissionDurationSchema,
-  PermissionSchema,
-  TaskStatusSchema,
-} from "@shepherdjerred/iris-protocol/permissions";
-import { z } from "zod";
 import { generateOpaqueId } from "./crypto.ts";
 import { areEquivalentDomains } from "./domain.ts";
+import {
+  PermissionRowSchema,
+  toPermission,
+  toTask,
+  type PermissionRow,
+  type StoredItem,
+  type StoredTask,
+} from "./permission-rows.ts";
 import type { AuditFn } from "./store-auth.ts";
 import type { ThrowErrorFn } from "./store-requests.ts";
 import type { VaultItemKind } from "./types.ts";
@@ -26,78 +26,6 @@ const TASK_TTL_MS = 10 * 60 * 1000;
 const SINGLE_USE_TTL_MS = 2 * 60 * 60 * 1000;
 const LONG_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_PENDING_PER_CHAT = 3;
-
-const StoredItemSchema = z.discriminatedUnion("type", [
-  ActionItemSchema,
-  FillItemSchema.extend({ domain: z.string() }),
-]);
-export type StoredItem = z.infer<typeof StoredItemSchema>;
-
-const TaskRowSchema = z.object({
-  id: z.string(),
-  chat_id: z.string(),
-  title: z.string(),
-  items_json: z.string(),
-  status: TaskStatusSchema,
-  duration: PermissionDurationSchema.nullable(),
-  created_at: z.string(),
-  expires_at: z.string(),
-  resolved_at: z.string().nullable(),
-});
-
-export type StoredTask = {
-  readonly id: string;
-  readonly chatId: string;
-  readonly title: string;
-  readonly items: readonly StoredItem[];
-  readonly status: z.infer<typeof TaskStatusSchema>;
-  readonly duration: PermissionDuration | null;
-  readonly createdAt: string;
-  readonly expiresAt: string;
-  readonly resolvedAt: string | null;
-};
-
-function toTask(raw: unknown): StoredTask {
-  const row = TaskRowSchema.parse(raw);
-  return {
-    id: row.id,
-    chatId: row.chat_id,
-    title: row.title,
-    items: z.array(StoredItemSchema).parse(JSON.parse(row.items_json)),
-    status: row.status,
-    duration: row.duration,
-    createdAt: row.created_at,
-    expiresAt: row.expires_at,
-    resolvedAt: row.resolved_at,
-  };
-}
-
-const PermissionRowSchema = z.object({
-  id: z.string(),
-  kind: PermissionSchema.shape.kind,
-  label: z.string(),
-  scope_key: z.string(),
-  chat_id: z.string().nullable(),
-  item_id: z.string().nullable(),
-  identity_item_id: z.string().nullable(),
-  single_use: z.number(),
-  created_at: z.string(),
-  expires_at: z.string().nullable(),
-  last_used_at: z.string().nullable(),
-});
-type PermissionRow = z.infer<typeof PermissionRowSchema>;
-
-function toPermission(row: PermissionRow): Permission {
-  return {
-    id: row.id,
-    kind: row.kind,
-    label: row.label,
-    chatId: row.chat_id,
-    createdAt: row.created_at,
-    expiresAt: row.expires_at,
-    lastUsedAt: row.last_used_at,
-  };
-}
 
 /** Cards and addresses are always asked for; only a login can be remembered. */
 export function isOnceOnly(item: ActionItem | FillItem): boolean {
@@ -140,6 +68,12 @@ function describeTarget(
     identityItemId: item.includeIdentity ? fill.identityItemId : null,
   };
 }
+
+type FillTarget = {
+  readonly chatId: string | undefined;
+  readonly kind: VaultItemKind;
+  readonly domain: string;
+};
 
 /** Task requests, and the permissions that approving them creates. */
 export class VaultPermissionStore {
@@ -321,6 +255,24 @@ export class VaultPermissionStore {
 
   /** Finds a permission for one action and uses it up if it was for once. */
   useForAction(input: UsePermissionInput): Permission | null {
+    const row = this.findForAction(input);
+    if (row === null) return null;
+    this.spend(row);
+    this.audit({
+      action: "permission_used",
+      detail: `permission=${row.id} scope=${input.scopeKey}`,
+    });
+    return toPermission(row);
+  }
+
+  /** Whether one of the above would succeed, without using anything up. */
+  isCovered(chatId: string, item: StoredItem): boolean {
+    return item.type === "action"
+      ? this.findForAction({ ...item, chatId }) !== null
+      : this.findForFill({ ...item, chatId }) !== null;
+  }
+
+  private findForAction(input: UsePermissionInput): PermissionRow | null {
     this.expireStale();
     // A lasting permission first, so that one for once isn't wasted.
     const raw = this.db
@@ -336,38 +288,48 @@ export class VaultPermissionStore {
         input.onceOnly ? 1 : 0,
         input.fingerprint,
       );
-    if (raw === null) return null;
-    const row = PermissionRowSchema.parse(raw);
-    this.spend(row);
-    this.audit({
-      action: "permission_used",
-      detail: `permission=${row.id} scope=${input.scopeKey}`,
-    });
-    return toPermission(row);
+    return raw === null ? null : PermissionRowSchema.parse(raw);
   }
 
-  /** The same for a saved login, card or address on a site. */
-  useForFill(input: {
-    readonly chatId: string | undefined;
-    readonly kind: VaultItemKind;
-    readonly domain: string;
-  }): {
+  /**
+   * The login, card or address allowed on a site. Call `markFilled` once it has
+   * been handed over, so that a failure in between doesn't cost an approval.
+   */
+  findFill(input: FillTarget): {
+    readonly permissionId: string;
     readonly itemId: string;
     readonly identityItemId: string | null;
   } | null {
+    const row = this.findForFill(input);
+    if (row?.item_id === undefined || row.item_id === null) return null;
+    return {
+      permissionId: row.id,
+      itemId: row.item_id,
+      identityItemId: row.identity_item_id,
+    };
+  }
+
+  markFilled(permissionId: string): void {
+    const raw = this.db
+      .query("SELECT * FROM permissions WHERE id = ?")
+      .get(permissionId);
+    if (raw === null) this.fail(409, "That permission is no longer available");
+    this.spend(PermissionRowSchema.parse(raw));
+  }
+
+  private findForFill(input: FillTarget): PermissionRow | null {
     this.expireStale();
+    // The latest choice wins, so picking another login for a site uses it.
     const row = this.db
       .query(
         `SELECT * FROM permissions
          WHERE item_id IS NOT NULL AND kind = ? AND (chat_id IS NULL OR chat_id = ?)
-         ORDER BY single_use`,
+         ORDER BY created_at DESC, rowid DESC`,
       )
       .all(input.kind, input.chatId ?? null)
       .map((raw) => PermissionRowSchema.parse(raw))
       .find((entry) => areEquivalentDomains(entry.scope_key, input.domain));
-    if (row?.item_id === undefined || row.item_id === null) return null;
-    this.spend(row);
-    return { itemId: row.item_id, identityItemId: row.identity_item_id };
+    return row ?? null;
   }
 
   /** What lasts. A permission for once is not something to manage. */

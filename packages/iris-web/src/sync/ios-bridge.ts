@@ -200,16 +200,35 @@ export async function stopFollowing() {
   }
 }
 
+type AppNavigate = (
+  sessionId: string,
+  approval: boolean,
+  replace: boolean,
+  target?: { readonly approvalId?: string; readonly resolved?: boolean },
+) => void;
+
+/** Opens the approval named in the address, which the navigation then clears. */
+function followApprovalLink(navigate: AppNavigate, currentSession: string) {
+  const query = new URLSearchParams(globalThis.location.search);
+  const approval = query.get("irisApproval");
+  if (approval === "1") {
+    const id = ApprovalId.safeParse(query.get("irisApprovalId"));
+    if (id.success)
+      navigate(currentSession, true, true, { approvalId: id.data });
+    else navigate(currentSession, true, true);
+  } else if (approval === "resolved")
+    navigate(currentSession, false, true, { resolved: true });
+}
+
 export function observeAppNavigation(
-  navigate: (
-    sessionId: string,
-    approval: boolean,
-    replace: boolean,
-    target?: { readonly approvalId?: string; readonly resolved?: boolean },
-  ) => void,
+  navigate: AppNavigate,
   currentSession: string,
 ) {
-  if (!isIrisApp()) return;
+  if (!isIrisApp()) {
+    // Safari arrives here from "Approve in Safari" in the app.
+    followApprovalLink(navigate, currentSession);
+    return;
+  }
   function receive(event: Event) {
     if (!(event instanceof CustomEvent)) return;
     const target = NotificationTarget.safeParse(event.detail);
@@ -223,15 +242,7 @@ export function observeAppNavigation(
     }
   }
   globalThis.addEventListener("iris:navigate", receive);
-  const query = new URLSearchParams(globalThis.location.search);
-  const approval = query.get("irisApproval");
-  if (approval === "1") {
-    const id = ApprovalId.safeParse(query.get("irisApprovalId"));
-    if (id.success)
-      navigate(currentSession, true, true, { approvalId: id.data });
-    else navigate(currentSession, true, true);
-  } else if (approval === "resolved")
-    navigate(currentSession, false, true, { resolved: true });
+  followApprovalLink(navigate, currentSession);
   notify({ type: "ready" });
   return () => {
     globalThis.removeEventListener("iris:navigate", receive);

@@ -151,11 +151,5 @@ export function formatApprovalPingForImessage(
   event: Extract<StreamEvent, { type: "approval_requested" }>,
   irisPublicUrl: string,
 ): string {
-  const url =
-    event.externalApprovalUrl ?? sessionWebUrl(irisPublicUrl, event.sessionId);
-  const label =
-    event.externalApprovalUrl === undefined
-      ? "Approval needed"
-      : "Passkey approval needed";
-  return `${label}: ${event.summary}\n${url}`;
+  return `Approval needed: ${event.summary}\n${sessionWebUrl(irisPublicUrl, event.sessionId)}`;
 }

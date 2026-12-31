@@ -1,19 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, ShieldAlert, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShieldAlert } from "lucide-react";
 import { useState } from "react";
-import {
-  ApprovalGrantFooter,
-  ApprovalRiskBadge,
-} from "#src/features/approvals/approval-controls.tsx";
-import { ApprovalDetailsView } from "#src/features/approvals/approval-details-view.tsx";
-import { ApprovalKindIcon } from "#src/features/approvals/approval-field-utils.tsx";
-import {
-  getApprovalMeta,
-  getGrantButtons,
-  shouldShowApprovalSummary,
-} from "#src/features/approvals/approval-meta.ts";
-import { useResolveApprovalMutation } from "#src/features/approvals/use-resolve-approval.ts";
-import { safeHttpsUrl } from "#src/features/approvals/vault-links.ts";
+import { TaskCard } from "#src/features/approvals/task-card.tsx";
 import { useOpenApprovals } from "#src/features/shell/shell-actions-context.tsx";
 import { useTRPC } from "#src/sync/trpc.ts";
 
@@ -121,13 +109,10 @@ export function PendingApprovalBar({
     ...trpc.approvals.listPending.queryOptions(),
     staleTime: 4000,
   });
-  const resolveMutation = useResolveApprovalMutation();
 
   const allPending = pendingQuery.data ?? [];
-  const chatPending = allPending.filter((item) => item.sessionId === sessionId);
-  const otherPending = allPending.filter(
-    (item) => item.sessionId !== sessionId,
-  );
+  const chatPending = allPending.filter((item) => item.chatId === sessionId);
+  const otherPending = allPending.filter((item) => item.chatId !== sessionId);
   const foundIdx =
     selectedId === null
       ? 0
@@ -145,97 +130,34 @@ export function PendingApprovalBar({
     );
   }
 
-  const passkeyUrl = safeHttpsUrl(current.externalApprovalUrl);
-  const isVault = passkeyUrl !== null;
-  const meta = getApprovalMeta(current);
-  const grantButtons = getGrantButtons(current);
-  const showSummary = shouldShowApprovalSummary(current);
-  const pendingVars = resolveMutation.isPending
-    ? resolveMutation.variables
-    : undefined;
-  const activeDecision =
-    pendingVars?.approvalId === current.id ? pendingVars.decision : undefined;
-  const resolveError = resolveMutation.isError
-    ? resolveMutation.error instanceof Error
-      ? resolveMutation.error.message
-      : "Could not resolve approval."
-    : null;
-
   return (
     <div
       className="iris-approval-dock"
       role="region"
       aria-label="Pending approval"
-      aria-busy={activeDecision !== undefined}
     >
-      <div className="iris-approval-dock-inner is-rich" data-risk={meta.risk}>
-        <div className="iris-approval-dock-head">
-          <div className="iris-approval-dock-meta">
-            <span className="iris-approval-kind-icon" aria-hidden="true">
-              <ApprovalKindIcon
-                kind={current.kind}
-                isVault={isVault}
-                size={14}
-              />
-            </span>
-            <span className="iris-approval-title">{meta.title}</span>
-            <span className="iris-approval-scope" aria-hidden="true">
-              ·
-            </span>
-            <span className="iris-approval-scope">{meta.scopeLabel}</span>
-          </div>
-          <div className="iris-approval-head-right">
-            <ApprovalRiskBadge risk={meta.risk} label={meta.riskLabel} />
-            <ApprovalPager
-              activeIndex={activeIndex}
-              total={chatPending.length}
-              otherCount={otherPending.length}
-              onPrev={() => {
-                const prev = chatPending[activeIndex - 1];
-                if (prev !== undefined) setSelectedId(prev.id);
-              }}
-              onNext={() => {
-                const next = chatPending[activeIndex + 1];
-                if (next !== undefined) setSelectedId(next.id);
-              }}
-              onOpenAll={handleOpenApprovals}
-            />
-          </div>
-        </div>
-        {showSummary ? (
-          <p className="iris-approval-dock-summary">{current.summary}</p>
-        ) : null}
-        <ApprovalDetailsView item={current} compact />
-        <ApprovalGrantFooter
-          passkeyUrl={passkeyUrl}
-          grantButtons={grantButtons}
-          disabled={resolveMutation.isPending}
-          activeDecision={activeDecision}
-          small
-          onDecide={(decision) => {
-            resolveMutation.mutate({ approvalId: current.id, decision });
-          }}
-        />
-      </div>
-      {resolveError === null ? null : (
-        <div
-          className="iris-error-banner iris-error-banner-dismissible iris-approval-dock-error"
-          role="alert"
-        >
-          <span>{resolveError}</span>
-          <button
-            type="button"
-            className="iris-icon-btn"
-            aria-label="Dismiss approval error"
-            title="Dismiss"
-            onClick={() => {
-              resolveMutation.reset();
+      <TaskCard
+        key={current.id}
+        task={current}
+        className="iris-approval-dock-inner is-rich"
+        compact
+        headerEnd={
+          <ApprovalPager
+            activeIndex={activeIndex}
+            total={chatPending.length}
+            otherCount={otherPending.length}
+            onPrev={() => {
+              const prev = chatPending[activeIndex - 1];
+              if (prev !== undefined) setSelectedId(prev.id);
             }}
-          >
-            <X size={13} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+            onNext={() => {
+              const next = chatPending[activeIndex + 1];
+              if (next !== undefined) setSelectedId(next.id);
+            }}
+            onOpenAll={handleOpenApprovals}
+          />
+        }
+      />
     </div>
   );
 }

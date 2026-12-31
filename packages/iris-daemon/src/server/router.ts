@@ -1,4 +1,3 @@
-import { ResolveApprovalInputSchema } from "@shepherdjerred/iris-protocol/approvals";
 import {
   RegenerateInputSchema,
   SendMessageInputSchema,
@@ -23,6 +22,7 @@ import {
 } from "#src/node/sync-apps.ts";
 import { getVaultSummary } from "#src/node/vault-broker.ts";
 import { fetchFirstPartyPreviews } from "#src/server/first-party-previews.ts";
+import { createApprovalsRouter } from "#src/server/router-approvals.ts";
 import { createBrainRouter } from "#src/server/router-brain.ts";
 import { createContextRouter } from "#src/server/router-context.ts";
 import { irisTrpc, requireSession } from "#src/server/router-helpers.ts";
@@ -39,12 +39,12 @@ const t = irisTrpc;
 function createSessionReadRouter() {
   return {
     list: t.procedure.query(async ({ ctx }) => {
-      const pending = await ctx.broker.listPendingApprovals();
+      const pending = await ctx.broker.permissions.listPendingTasks();
       const pendingBySession = new Map<string, number>();
-      for (const req of pending) {
+      for (const task of pending) {
         pendingBySession.set(
-          req.sessionId,
-          (pendingBySession.get(req.sessionId) ?? 0) + 1,
+          task.chatId,
+          (pendingBySession.get(task.chatId) ?? 0) + 1,
         );
       }
       return ctx.store.listSessions().map((session) => ({
@@ -184,25 +184,7 @@ export function createIrisRouter() {
       ...createSessionTurnWriteRouter(),
     }),
     context: createContextRouter(),
-    approvals: t.router({
-      listPending: t.procedure.query(({ ctx }) =>
-        ctx.broker.listPendingApprovals(),
-      ),
-      listRules: t.procedure.query(({ ctx }) =>
-        ctx.store.approvals.listPolicyRules(),
-      ),
-      resolve: t.procedure
-        .input(ResolveApprovalInputSchema)
-        .mutation(({ ctx, input }) =>
-          ctx.broker.resolveApproval(input.approvalId, input.decision),
-        ),
-      revokeRule: t.procedure
-        .input(z.object({ ruleId: z.string().min(1) }))
-        .mutation(({ ctx, input }) => {
-          ctx.store.approvals.revokePolicyRule(input.ruleId);
-          return { ok: true };
-        }),
-    }),
+    approvals: createApprovalsRouter(),
     heartbeat: t.router({
       status: t.procedure.query(({ ctx }) => readHeartbeatStatus(ctx.config)),
       history: t.procedure

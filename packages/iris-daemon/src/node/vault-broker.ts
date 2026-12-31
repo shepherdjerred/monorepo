@@ -1,18 +1,20 @@
-import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createBrowserClient } from "@shepherdjerred/browser/client";
 import type {
-  ApprovalRequest,
+  ApprovalDecision,
   BrokerRequest,
   BrokerResponse,
 } from "@shepherdjerred/iris-protocol/approvals";
 import { z } from "zod";
 import type { IrisDaemonConfig } from "#src/config/paths.ts";
-import type { ApprovalSqliteStore } from "#src/store/approval-store.ts";
-import type { FileSqliteSessionStore } from "#src/store/session-store.ts";
+import type { PermissionGate } from "#src/node/permissions/permission-gate.ts";
+import {
+  readBrokerToken,
+  type VaultSend,
+} from "#src/node/permissions/vault-client.ts";
 
-const VAULT_WAIT_TIMEOUT_MS = 10 * 60 * 1000;
+const VAULT_REQUEST_TIMEOUT_MS = 5000;
 const VAULT_LIST_TIMEOUT_MS = 500;
 
 const VaultCreateRespSchema = z.object({
@@ -22,7 +24,6 @@ const VaultCreateRespSchema = z.object({
   leaseId: z.string().nullable().optional(),
   fields: z.array(z.string()).optional(),
   domain: z.string().optional(),
-  approvalUrl: z.url().optional(),
   error: z.string().optional(),
 });
 
@@ -47,44 +48,6 @@ const VaultSummarySchema = z.object({
 
 export type VaultSummary = Omit<z.infer<typeof VaultSummarySchema>, "ok">;
 
-const VaultPendingListSchema = z.object({
-  ok: z.literal(true),
-  requests: z.array(
-    z.object({
-      id: z.string(),
-      sessionId: z.string(),
-      chatSessionId: z.string().nullable().optional(),
-      tabId: z.string(),
-      kind: z.enum(["login", "card", "identity"]),
-      includeIdentity: z.boolean(),
-      topUrl: z.string(),
-      domain: z.string(),
-      reason: z.string(),
-      createdAt: z.string(),
-      expiresAt: z.string(),
-      approvalUrl: z.url(),
-    }),
-  ),
-});
-
-async function readBrokerToken(tokenPath: string): Promise<string | null> {
-  try {
-    const raw = await readFile(tokenPath, "utf8");
-    const trimmed = raw.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  } catch {
-    return null;
-  }
-}
-
-function vaultKindToApprovalKind(
-  kind: "login" | "card" | "identity",
-): ApprovalRequest["kind"] {
-  if (kind === "card") return "vault_card";
-  if (kind === "identity") return "vault_identity";
-  return "vault_login";
-}
-
 export async function getVaultSummary(
   config: IrisDaemonConfig,
 ): Promise<VaultSummary | null> {
@@ -103,70 +66,6 @@ export async function getVaultSummary(
     return summary;
   } catch {
     return null;
-  }
-}
-
-export async function listPendingVaultApprovals(
-  config: IrisDaemonConfig,
-  approvalStore?: ApprovalSqliteStore,
-): Promise<ApprovalRequest[]> {
-  const token = await readBrokerToken(config.vaultBrokerTokenPath);
-  if (token === null) return [];
-  try {
-    const res = await fetch("http://vault.local/v1/requests/pending", {
-      unix: config.vaultRequestSocketPath,
-      headers: { "x-iris-broker-token": token },
-      signal: AbortSignal.timeout(VAULT_LIST_TIMEOUT_MS),
-    });
-    if (!res.ok) return [];
-    const parsed = VaultPendingListSchema.safeParse(await res.json());
-    if (!parsed.success) return [];
-    return parsed.data.requests.map((r) => {
-      const chatSessionId =
-        r.chatSessionId ?? approvalStore?.getVaultRequestSession(r.id) ?? null;
-      return {
-        id: r.id,
-        sessionId: chatSessionId ?? r.sessionId,
-        idempotencyKey: r.id,
-        kind: vaultKindToApprovalKind(r.kind),
-        status: "pending",
-        summary: `${r.kind === "card" ? "Credit card" : r.kind === "login" ? "Login" : "Identity"} fill on ${r.domain} — ${r.reason}`,
-        scopeKey: `${r.kind}:${r.domain}`,
-        details: {
-          domain: r.domain,
-          topUrl: r.topUrl,
-          tabId: r.tabId,
-          includeIdentity: r.includeIdentity,
-          expiresAt: r.expiresAt,
-        },
-        externalApprovalUrl: r.approvalUrl,
-        createdAt: r.createdAt,
-      };
-    });
-  } catch {
-    return [];
-  }
-}
-
-export async function denyVaultApproval(
-  config: IrisDaemonConfig,
-  requestId: string,
-): Promise<boolean> {
-  const token = await readBrokerToken(config.vaultBrokerTokenPath);
-  if (token === null) return false;
-  try {
-    const res = await fetch(
-      `http://vault.local/v1/requests/${encodeURIComponent(requestId)}/deny`,
-      {
-        unix: config.vaultRequestSocketPath,
-        method: "POST",
-        headers: { "x-iris-broker-token": token },
-        signal: AbortSignal.timeout(3000),
-      },
-    );
-    return res.ok;
-  } catch {
-    return false;
   }
 }
 
@@ -209,192 +108,140 @@ async function inspectBrowserTabClean(tabId: string): Promise<
   }
 }
 
-async function emitVaultRequested(params: {
-  readonly store: FileSqliteSessionStore;
-  readonly req: Extract<BrokerRequest, { action: "vault_request" }>;
-  readonly messageId?: string | undefined;
-  readonly requestId: string;
-  readonly domain: string;
-  readonly topUrl: string;
-  readonly approvalUrl?: string | undefined;
-}): Promise<void> {
-  const { store, req, messageId, requestId, domain, topUrl, approvalUrl } =
-    params;
-  if (store.getSession(req.sessionId) === null) return;
-  await store.appendEvent({
-    seq: store.nextSeq(req.sessionId),
-    eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
-    sessionId: req.sessionId,
-    timestamp: new Date().toISOString(),
-    type: "approval_requested",
-    approvalId: requestId,
-    ...(messageId === undefined ? {} : { messageId }),
-    ...(req.toolCallId === undefined ? {} : { toolCallId: req.toolCallId }),
-    kind: vaultKindToApprovalKind(req.kind),
-    summary: `Passkey approval for ${req.kind} on ${domain}: ${req.reason}`,
-    scopeKey: `${req.kind}:${domain}`,
-    details: {
-      domain,
-      topUrl,
-      tabId: req.tabId,
-      includeIdentity: req.includeIdentity,
-    },
-    ...(approvalUrl === undefined ? {} : { externalApprovalUrl: approvalUrl }),
-  });
+type FillRequest = Extract<BrokerRequest, { action: "vault_request" }>;
+type CreatedRequest = z.infer<typeof VaultCreateRespSchema>;
+
+const FILL_NAMES: Readonly<Record<FillRequest["kind"], string>> = {
+  login: "a saved login",
+  card: "a saved card",
+  identity: "your saved address",
+};
+
+function refuse(error: string): BrokerResponse {
+  return { ok: false, exitCode: 1, error };
 }
 
-async function waitForVaultDecision(params: {
-  readonly config: IrisDaemonConfig;
-  readonly store: FileSqliteSessionStore;
-  readonly req: Extract<BrokerRequest, { action: "vault_request" }>;
-  readonly messageId?: string | undefined;
-  readonly token: string;
-  readonly requestId: string;
-  readonly domain: string;
-}): Promise<BrokerResponse> {
-  const { config, store, req, messageId, token, requestId, domain } = params;
-  const waitRes = await fetch(
-    `http://vault.local/v1/requests/${encodeURIComponent(requestId)}/wait?timeoutMs=${String(VAULT_WAIT_TIMEOUT_MS)}`,
-    {
-      unix: config.vaultRequestSocketPath,
-      headers: { "x-iris-broker-token": token },
-      signal: AbortSignal.timeout(VAULT_WAIT_TIMEOUT_MS + 15_000),
-    },
-  );
-  const waited = VaultCreateRespSchema.parse(await waitRes.json());
-  const approved =
-    waited.ok &&
-    waited.status === "approved" &&
-    waited.leaseId !== null &&
-    waited.leaseId !== undefined;
-  const decision = approved
-    ? "approve_once"
-    : waited.status === "denied"
-      ? "deny"
-      : "expired";
-
-  if (store.getSession(req.sessionId) !== null) {
-    await store.appendEvent({
-      seq: store.nextSeq(req.sessionId),
-      eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
-      sessionId: req.sessionId,
-      timestamp: new Date().toISOString(),
-      type: "approval_resolved",
-      approvalId: requestId,
-      ...(messageId === undefined ? {} : { messageId }),
-      ...(req.toolCallId === undefined ? {} : { toolCallId: req.toolCallId }),
-      decision,
-      scopeKey: `${req.kind}:${domain}`,
-    });
-  }
-
-  if (!approved) {
-    return {
-      ok: false,
-      approvalId: requestId,
-      decision,
-      exitCode: 1,
-      error: `Vault approval ${decision} by operator`,
-    };
+function toLeaseResponse(
+  created: CreatedRequest,
+  approval: {
+    readonly decision: ApprovalDecision;
+    readonly approvalId: string;
+  } | null,
+): BrokerResponse | null {
+  if (
+    created.status !== "approved" ||
+    created.leaseId === null ||
+    created.leaseId === undefined
+  ) {
+    return null;
   }
   return {
     ok: true,
-    approvalId: requestId,
-    decision,
+    ...(approval === null
+      ? {}
+      : { approvalId: approval.approvalId, decision: approval.decision }),
     exitCode: 0,
     stdout: `${JSON.stringify({
-      leaseId: waited.leaseId,
-      fields: waited.fields ?? [],
-      domain: waited.domain ?? domain,
+      leaseId: created.leaseId,
+      fields: created.fields ?? [],
+      domain: created.domain ?? "",
+      autoGranted: approval === null,
     })}\n`,
   };
 }
 
+/** Gets a lease to fill a saved login, card or address into the open page. */
 export async function executeVaultBrokerRequest(params: {
-  readonly config: IrisDaemonConfig;
-  readonly store: FileSqliteSessionStore;
-  readonly req: Extract<BrokerRequest, { action: "vault_request" }>;
-  readonly messageId?: string | undefined;
+  readonly config: Pick<
+    IrisDaemonConfig,
+    "vaultBrokerTokenPath" | "vaultRequestSocketPath"
+  >;
+  readonly gate: PermissionGate;
+  readonly req: FillRequest;
+  readonly isAutonomous: boolean;
+  readonly inspectTab?: typeof inspectBrowserTabClean;
+  readonly send?: VaultSend;
 }): Promise<BrokerResponse> {
-  const { config, store, req, messageId } = params;
+  const { config, gate, req } = params;
+  const inspectTab = params.inspectTab ?? inspectBrowserTabClean;
+  if (params.isAutonomous) {
+    return refuse(
+      "Denied: autonomous heartbeat runs cannot use saved logins, cards or addresses. Ask Jerred in an interactive chat.",
+    );
+  }
   const token = await readBrokerToken(config.vaultBrokerTokenPath);
   if (token === null) {
-    return {
-      ok: false,
-      exitCode: 1,
-      error:
-        "iris-vault is not configured on this host (missing broker vault token).",
-    };
+    return refuse(
+      "iris-vault is not configured on this host (missing broker vault token).",
+    );
   }
 
-  const tabCheck = await inspectBrowserTabClean(req.tabId);
-  if (!tabCheck.ok) {
-    return { ok: false, exitCode: 1, error: tabCheck.error };
-  }
+  const send = params.send ?? fetch;
+  const post = (route: string, body: unknown) =>
+    send(`http://vault.local/v1${route}`, {
+      unix: config.vaultRequestSocketPath,
+      method: "POST",
+      headers: {
+        "x-iris-broker-token": token,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(VAULT_REQUEST_TIMEOUT_MS),
+    });
 
-  const createRes = await fetch("http://vault.local/v1/requests", {
-    unix: config.vaultRequestSocketPath,
-    method: "POST",
-    headers: {
-      "x-iris-broker-token": token,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      sessionId: tabCheck.sessionId,
+  const requestForOpenPage = async () => {
+    const tab = await inspectTab(req.tabId);
+    if (!tab.ok) return tab;
+    const res = await post("/requests", {
+      sessionId: tab.sessionId,
       chatSessionId: req.sessionId,
       tabId: req.tabId,
       kind: req.kind,
       includeIdentity: req.includeIdentity,
-      topUrl: tabCheck.topUrl,
+      topUrl: tab.topUrl,
       reason: req.reason,
-    }),
-  });
-  const created = VaultCreateRespSchema.parse(await createRes.json());
-  if (!createRes.ok || !created.ok || created.requestId === undefined) {
-    return {
-      ok: false,
-      exitCode: 1,
-      error: created.error ?? "Vault refused credential request",
-    };
-  }
-  store.approvals.saveVaultRequestSession(created.requestId, req.sessionId);
+    });
+    const created = VaultCreateRespSchema.parse(await res.json());
+    if (!created.ok || created.requestId === undefined) {
+      return {
+        ok: false,
+        error: created.error ?? "The vault refused",
+      } as const;
+    }
+    // A request nothing covers yet is dropped, and asked for as a task.
+    if (created.status !== "approved") {
+      await post(`/requests/${encodeURIComponent(created.requestId)}/deny`, {});
+    }
+    return { ok: true, topUrl: tab.topUrl, created } as const;
+  };
 
-  if (
-    created.status === "approved" &&
-    created.leaseId !== null &&
-    created.leaseId !== undefined
-  ) {
-    return {
-      ok: true,
-      approvalId: created.requestId,
-      decision: "always_allow",
-      exitCode: 0,
-      stdout: `${JSON.stringify({
-        leaseId: created.leaseId,
-        fields: created.fields ?? [],
-        domain: created.domain ?? "",
-        autoGranted: true,
-      })}\n`,
-    };
-  }
+  const first = await requestForOpenPage();
+  if (!first.ok) return refuse(first.error);
+  const covered = toLeaseResponse(first.created, null);
+  if (covered !== null) return covered;
 
-  const domain = created.domain ?? new URL(tabCheck.topUrl).hostname;
-  await emitVaultRequested({
-    store,
+  const site = first.created.domain ?? new URL(first.topUrl).hostname;
+  const asked = await gate.askForTask(
     req,
-    messageId,
-    requestId: created.requestId,
-    domain,
-    topUrl: tabCheck.topUrl,
-    approvalUrl: created.approvalUrl,
-  });
-  return waitForVaultDecision({
-    config,
-    store,
-    req,
-    messageId,
-    token,
-    requestId: created.requestId,
-    domain,
-  });
+    `Use ${FILL_NAMES[req.kind]} on ${site}`,
+    [
+      {
+        type: "fill",
+        kind: req.kind,
+        site: first.topUrl,
+        includeIdentity: req.includeIdentity,
+        reason: req.reason,
+      },
+    ],
+  );
+  if (!asked.allowed) return { ...refuse(asked.error), ...asked, ok: false };
+  // Looks at the page again, in case it moved on while Jerred was deciding.
+  const second = await requestForOpenPage();
+  if (!second.ok) return refuse(second.error);
+  return (
+    toLeaseResponse(second.created, asked) ??
+    refuse(
+      `The page moved away from ${site}, so nothing was filled in. Go back to it and ask again.`,
+    )
+  );
 }

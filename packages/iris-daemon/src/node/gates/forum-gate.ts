@@ -1,16 +1,12 @@
 import { parseArgs, type ParseArgsConfig } from "node:util";
-import type {
-  ApprovalDecision,
-  BrokerRequest,
-  BrokerResponse,
-} from "@shepherdjerred/iris-protocol/approvals";
 import { z } from "zod";
-import type { ApprovalDescriptor } from "#src/node/broker-actions.ts";
 import type { HostCliExecutor } from "#src/node/broker-executors.ts";
-import {
-  runGatedHostCli,
-  type CliGateOutcome,
+import type {
+  CliGateOutcome,
+  HostCliGate,
+  HostCliRequest,
 } from "#src/node/gates/gate-helpers.ts";
+import type { ApprovalDescriptor } from "#src/node/permissions/action-item.ts";
 
 /**
  * Gate for `toolkit storm-forum`. It parses arguments with the same
@@ -141,15 +137,14 @@ export function classifyForumCliArgs(args: readonly string[]): CliGateOutcome {
     descriptor: {
       kind: "forum_write",
       scopeKey: "forum:write",
+      scopeLabel: "Posting to The Storm's forum",
+      onceOnly: false,
       risk: "high",
       summary,
       details: {
         action: write.data.action,
         ...target,
         message: write.data.message,
-        risk: "high",
-        preferredGrant: "approve_chat",
-        allowTimedGrant: true,
       },
     },
   };
@@ -202,30 +197,25 @@ function readTargetNames(
 /** IDs alone tell Jerred little, so name the target before asking him. */
 async function nameTarget(
   descriptor: ApprovalDescriptor,
-  req: Extract<BrokerRequest, { action: "host_cli" }>,
+  req: HostCliRequest,
   execute: HostCliExecutor,
-): Promise<
-  | { readonly ok: true; readonly descriptor: ApprovalDescriptor }
-  | { readonly ok: false; readonly response: BrokerResponse }
-> {
+): Promise<CliGateOutcome> {
   const lookup = await execute({ ...req, args: lookupArgs(descriptor) });
-  if (!lookup.ok) return { ok: false, response: lookup };
+  if (!lookup.ok) {
+    return {
+      decision: "deny",
+      reason: lookup.error ?? lookup.stderr ?? "The forum did not answer.",
+    };
+  }
   const names = readTargetNames(descriptor, lookup.stdout ?? "");
   if (names === null) {
-    const error = `No forum with ID ${detailString(descriptor, "forumId")} is visible to the forum account.`;
     return {
-      ok: false,
-      response: {
-        ok: false,
-        exitCode: 1,
-        stdout: "",
-        stderr: `${error}\n`,
-        error,
-      },
+      decision: "deny",
+      reason: `No forum with ID ${detailString(descriptor, "forumId")} is visible to the forum account.`,
     };
   }
   return {
-    ok: true,
+    decision: "require_approval",
     descriptor: {
       ...descriptor,
       details: { ...descriptor.details, ...names },
@@ -233,31 +223,14 @@ async function nameTarget(
   };
 }
 
-export async function runGatedForumHostCli(options: {
-  readonly req: Extract<BrokerRequest, { action: "host_cli" }>;
-  readonly isAutonomous: boolean;
-  readonly requestApproval: (
-    approvalId: string,
-    descriptor: ApprovalDescriptor,
-  ) => Promise<ApprovalDecision>;
-  readonly execute: HostCliExecutor;
-}): Promise<BrokerResponse> {
-  let outcome = classifyForumCliArgs(options.req.args);
-  if (outcome.decision === "require_approval" && !options.isAutonomous) {
-    const named = await nameTarget(
-      outcome.descriptor,
-      options.req,
-      options.execute,
-    );
-    if (!named.ok) return named.response;
-    outcome = { ...outcome, descriptor: named.descriptor };
-  }
-  const classified = outcome;
-  return runGatedHostCli({
-    ...options,
-    classify: () => classified,
-    autonomousError:
-      "Denied: autonomous heartbeat runs cannot post to The Storm's forum. Ask Jerred in an interactive chat.",
-    rejectionLabel: "Forum write",
-  });
-}
+export const FORUM_GATE: HostCliGate = {
+  label: "The forum write",
+  autonomousError:
+    "Denied: autonomous heartbeat runs cannot post to The Storm's forum. Ask Jerred in an interactive chat.",
+  classify: (req, { execute }) => {
+    const outcome = classifyForumCliArgs(req.args);
+    return outcome.decision === "require_approval"
+      ? nameTarget(outcome.descriptor, req, execute)
+      : outcome;
+  },
+};

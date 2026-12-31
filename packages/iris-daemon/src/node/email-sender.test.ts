@@ -2,17 +2,17 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
-import { ApprovalBroker } from "#src/node/approval-broker.ts";
 import {
   APPLE_MAIL_SEND_SCRIPT,
   prepareSendEmailDescriptor,
   validateEmailRequest,
 } from "#src/node/email-sender.ts";
-import { waitForPendingApprovals } from "#src/node/gates/gate.test-support.ts";
+import {
+  createTestBroker,
+  waitForTask,
+} from "#src/node/gates/gate.test-support.ts";
 import { spawnAndCapture } from "#src/node/spawn-capture.ts";
 import { obsidianConfigPath } from "#src/node/sync-apps.ts";
-import { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
 const emailTestRoots: string[] = [];
 
@@ -208,15 +208,8 @@ describe("email-sender validation & AppleScript compilation", () => {
 describe("ApprovalBroker send_email workflow", () => {
   it("requires operator approval before sending email and honors approve_chat per recipient", async () => {
     const { irisHome } = await createMailTestEnv();
-    const config = await loadDaemonConfig({ irisHome, fixtureMode: true });
-    await ensureIrisDirectories(config);
-    const store = new FileSqliteSessionStore(config);
-    await store.initialize();
-
     const sentPayloads: { to: readonly string[]; subject: string }[] = [];
-    const broker = new ApprovalBroker({
-      config,
-      store,
+    const { store, broker, vault } = await createTestBroker(irisHome, {
       executeEmail: (input) => {
         sentPayloads.push({ to: input.to, subject: input.subject });
         return Promise.resolve({ exitCode: 0, stdout: "sent\n", stderr: "" });
@@ -236,12 +229,7 @@ describe("ApprovalBroker send_email workflow", () => {
       attachments: [],
       dryRun: false,
     });
-    const pending = await waitForPendingApprovals(broker);
-    expect(pending).toHaveLength(1);
-    expect(pending[0]?.kind).toBe("send_email");
-    if (pending[0] === undefined) throw new Error("Expected pending email");
-
-    await broker.resolveApproval(pending[0].id, "approve_chat");
+    vault.approve(await waitForTask(broker), "chat");
     const res1 = await p1;
     expect(res1.ok).toBe(true);
     expect(sentPayloads).toHaveLength(1);
@@ -263,6 +251,22 @@ describe("ApprovalBroker send_email workflow", () => {
     expect(res2.ok).toBe(true);
     expect(res2.decision).toBe("approve_chat");
     expect(sentPayloads).toHaveLength(2);
+
+    // A copy to someone else is a different set of people.
+    const copied = broker.handleBrokerRequest({
+      action: "send_email",
+      sessionId: "home",
+      idempotencyKey: "mail-3",
+      to: ["alex@example.com"],
+      cc: [],
+      bcc: ["sam@example.com"],
+      subject: "Follow-up",
+      body: "Also forwarding the receipt.",
+      attachments: [],
+      dryRun: false,
+    });
+    vault.deny(await waitForTask(broker));
+    expect(await copied).toMatchObject({ ok: false, decision: "deny" });
 
     store.close();
   });

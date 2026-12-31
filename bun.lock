@@ -1985,6 +1985,7 @@
         "react": "catalog:",
         "react-dom": "catalog:",
         "uplot": "catalog:",
+        "webauthn-polyfills": "0.1.7",
         "zod": "catalog:",
       },
       "devDependencies": {

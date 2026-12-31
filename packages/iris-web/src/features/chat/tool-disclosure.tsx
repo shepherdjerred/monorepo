@@ -3,21 +3,9 @@ import type {
   ToolPart,
 } from "@shepherdjerred/iris-protocol/messages";
 import { SafeMarkdown } from "@shepherdjerred/iris-ui/markdown";
-import {
-  ChevronRight,
-  ExternalLink,
-  FileText,
-  KeyRound,
-  Loader2,
-  XCircle,
-} from "lucide-react";
+import { ChevronRight, FileText, Loader2, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { z } from "zod";
-import {
-  buildPopupApprovalUrl,
-  openVaultApprovalPopup,
-  safeHttpsUrl,
-} from "#src/features/approvals/vault-links.ts";
 import {
   formatActivityDuration,
   normalizeToolDisplayName,
@@ -120,13 +108,9 @@ export function ToolCallDisclosure({
   }, [running]);
 
   const outputText = sanitizeToolOutputPreview(part.preview ?? liveTail ?? "");
-  const safePasskeyUrl =
-    part.state === "approval_requested"
-      ? safeHttpsUrl(part.externalApprovalUrl)
-      : null;
 
   return (
-    <details className="iris-disclosure" open={safePasskeyUrl !== null}>
+    <details className="iris-disclosure">
       <summary>
         <span className="iris-disclosure-summary">
           {running ? (
@@ -147,35 +131,6 @@ export function ToolCallDisclosure({
         </span>
       </summary>
       <div className="iris-disclosure-body">
-        {safePasskeyUrl === null ? null : (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              flexWrap: "wrap",
-            }}
-          >
-            <a
-              href={buildPopupApprovalUrl(safePasskeyUrl)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="iris-btn iris-btn-primary iris-btn-sm"
-              onClick={(event) => {
-                if (openVaultApprovalPopup(safePasskeyUrl)) {
-                  event.preventDefault();
-                }
-              }}
-            >
-              <KeyRound size={13} aria-hidden="true" />
-              Approve with Passkey
-              <ExternalLink size={12} aria-hidden="true" />
-            </a>
-            <span className="iris-message-meta">
-              Waiting for Touch ID / Face ID confirmation in Iris Vault
-            </span>
-          </div>
-        )}
         {part.input === undefined ? null : (
           <pre className="iris-tool-pre">
             {formatToolInputPreview(part.input)}

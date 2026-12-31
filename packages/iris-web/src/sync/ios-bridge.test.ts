@@ -37,6 +37,20 @@ describe("Iris iPhone bridge", () => {
     expect(postMessage).not.toHaveBeenCalled();
   });
 
+  it("opens the approval the app sent to Safari, and only when there is one", () => {
+    const navigate = vi.fn();
+    vi.stubGlobal("location", { search: "" });
+    observeAppNavigation(navigate, "home");
+    expect(navigate).not.toHaveBeenCalled();
+    vi.stubGlobal("location", {
+      search: "?irisApproval=1&irisApprovalId=task-123",
+    });
+    observeAppNavigation(navigate, "home");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith("home", true, true, {
+      approvalId: "task-123",
+    });
+  });
+
   it("routes valid taps, consumes cold approvals, and detaches when unmounted", () => {
     const { postMessage, events } = installBridge();
     const navigate = vi.fn();

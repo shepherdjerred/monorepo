@@ -19,6 +19,8 @@ import {
   type WebAuthnConfig,
 } from "./webauthn.ts";
 
+const TaskIdSchema = z.string().regex(/^[\w-]{1,100}$/u);
+
 const GrantScopeSchema = z.enum(["once", "chat", "30d"]);
 
 const ApproveSelectionSchema = z.object({
@@ -219,6 +221,18 @@ function registerHtmlRoutes(params: {
       }),
     ),
   );
+  // Iris for iPhone can't ask for a passkey, and opens only the vault's links in
+  // Safari. This sends Safari on to the same request in Iris.
+  app.get("/task/:taskId", (c) => {
+    const task = TaskIdSchema.safeParse(c.req.param("taskId"));
+    if (irisUrl === undefined || !task.success) {
+      return c.text("Approval not found", 404);
+    }
+    const target = new URL("/", irisUrl);
+    target.searchParams.set("irisApproval", "1");
+    target.searchParams.set("irisApprovalId", task.data);
+    return c.redirect(target.href);
+  });
   app.get("/approve/:requestId", (c) => {
     const req = store.getRequest(c.req.param("requestId"));
     if (req === null) return c.text("Approval request not found", 404);

@@ -310,7 +310,7 @@ export function executeSandboxedBash(
 ): Promise<{ readonly exitCode: number; readonly output: string }> {
   // Give approval-gated CLIs a full window while waiting for operator approval.
   const effectiveTimeoutMs =
-    /\b(?:iris-vault|iris-send|iris-obsidian|iris-cred)\b|\btoolkit\s+tracker\b|\b(?:toolkit\s+)?(?:mc|discord|ha)\b/u.test(
+    /\b(?:iris-approve|iris-vault|iris-send|iris-obsidian|iris-cred)\b|\btoolkit\s+tracker\b|\b(?:toolkit\s+)?(?:mc|discord|ha|storm-forum)\b/u.test(
       args.command,
     )
       ? Math.max(args.timeoutMs ?? 0, 630_000)

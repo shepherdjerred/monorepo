@@ -1,11 +1,10 @@
 import { chmod, rm } from "node:fs/promises";
 import os from "node:os";
-import {
-  ApprovalRequestSchema,
-  type ApprovalDecision,
-  type ApprovalRequest,
-  type BrokerRequest,
-  type BrokerResponse,
+import path from "node:path";
+import type {
+  BrokerRequest,
+  BrokerResponse,
+  HostCliTool,
 } from "@shepherdjerred/iris-protocol/approvals";
 import { isAutonomousHeartbeatCall } from "#src/brain/delegate-runner.ts";
 import {
@@ -13,16 +12,14 @@ import {
   type IrisDaemonConfig,
 } from "#src/config/paths.ts";
 import {
-  buildPolicyRuleFromDecision,
-  buildVaultDeniedRecord,
   resolveApprovalDescriptor,
   runApprovedBrokerAction,
-  type ApprovalDescriptor,
 } from "#src/node/broker-actions.ts";
 import {
   defaultHostCliExecutor,
   defaultImessageExecutor,
   defaultSecretResolver,
+  type ApprovalBrokerRequest,
   type DelegateExecutor,
   type HostCliExecutor,
   type SecretResolver,
@@ -37,22 +34,38 @@ import {
   getObsidianVaultPaths,
   type ObsidianVaultRoots,
 } from "#src/node/obsidian-writer.ts";
-import { runGatedDiscordHostCli } from "#src/node/gates/discord-gate.ts";
-import { runGatedForumHostCli } from "#src/node/gates/forum-gate.ts";
-import { runGatedMcHostCli } from "#src/node/gates/mc-gate.ts";
-import { runGatedHaHostCli } from "#src/node/ha-gate.ts";
-import { runGatedTrackerHostCli } from "#src/node/tracker-gate.ts";
+import { DISCORD_GATE } from "#src/node/gates/discord-gate.ts";
+import { FORUM_GATE } from "#src/node/gates/forum-gate.ts";
 import {
-  denyVaultApproval,
-  executeVaultBrokerRequest,
-  listPendingVaultApprovals,
-} from "#src/node/vault-broker.ts";
+  runGatedHostCli,
+  type GateContext,
+  type HostCliGate,
+  type HostCliRequest,
+} from "#src/node/gates/gate-helpers.ts";
+import { MC_GATE } from "#src/node/gates/mc-gate.ts";
+import { HA_GATE } from "#src/node/ha-gate.ts";
+import { toActionItem } from "#src/node/permissions/action-item.ts";
+import { PermissionGate } from "#src/node/permissions/permission-gate.ts";
+import { requestTaskApproval } from "#src/node/permissions/task-request.ts";
+import {
+  createPermissionVault,
+  type PermissionVault,
+} from "#src/node/permissions/vault-client.ts";
+import { TRACKER_GATE } from "#src/node/tracker-gate.ts";
+import { executeVaultBrokerRequest } from "#src/node/vault-broker.ts";
 import { handleBrokerHttp } from "#src/node/broker-http.ts";
 import { ExecTokenRegistry } from "#src/node/sandbox/exec-tokens.ts";
 import { sandboxDirs } from "#src/node/sandbox/seatbelt-profile.ts";
 import type { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
-const APPROVAL_TIMEOUT_MS = 5 * 60 * 1000;
+/** Tools with commands that need approval. The others only read. */
+const GATES: Readonly<Partial<Record<HostCliTool, HostCliGate>>> = {
+  ha: HA_GATE,
+  mc: MC_GATE,
+  discord: DISCORD_GATE,
+  "storm-forum": FORUM_GATE,
+  tracker: TRACKER_GATE,
+};
 
 export class ApprovalBroker {
   private readonly config: IrisDaemonConfig;
@@ -63,15 +76,9 @@ export class ApprovalBroker {
   private readonly executeDelegate: DelegateExecutor | undefined;
   private readonly executeHostCli: HostCliExecutor;
   private readonly obsidianVaultRootsOverride: ObsidianVaultRoots | undefined;
-  private readonly getActiveMessageId:
-    | ((sessionId: string) => string | undefined)
-    | undefined;
+  readonly permissions: PermissionGate;
   private readonly isAutonomousCall: (toolCallId?: string) => boolean;
   private readonly execTokens: ExecTokenRegistry;
-  private readonly waiters = new Map<
-    string,
-    (decision: ApprovalDecision) => void
-  >();
   private server: ReturnType<typeof Bun.serve> | null = null;
 
   constructor(options: {
@@ -86,6 +93,7 @@ export class ApprovalBroker {
     readonly getActiveMessageId?: (sessionId: string) => string | undefined;
     readonly isAutonomousCall?: (toolCallId?: string) => boolean;
     readonly execTokens?: ExecTokenRegistry;
+    readonly permissionVault?: PermissionVault;
   }) {
     this.config = options.config;
     this.store = options.store;
@@ -97,7 +105,11 @@ export class ApprovalBroker {
     this.executeDelegate = options.executeDelegate;
     this.execTokens = options.execTokens ?? new ExecTokenRegistry();
     this.obsidianVaultRootsOverride = options.obsidianVaultRoots;
-    this.getActiveMessageId = options.getActiveMessageId;
+    this.permissions = new PermissionGate({
+      vault: options.permissionVault ?? createPermissionVault(options.config),
+      store: options.store,
+      getActiveMessageId: options.getActiveMessageId,
+    });
     this.isAutonomousCall =
       options.isAutonomousCall ?? isAutonomousHeartbeatCall;
     this.executeHostCli =
@@ -140,122 +152,6 @@ export class ApprovalBroker {
     await rm(this.config.brokerSocketPath, { force: true });
   }
 
-  async listPendingApprovals(): Promise<ApprovalRequest[]> {
-    const [local, vault] = await Promise.all([
-      Promise.resolve(this.store.approvals.listPendingApprovals()),
-      listPendingVaultApprovals(this.config, this.store.approvals),
-    ]);
-    return [...vault, ...local];
-  }
-
-  async resolveApproval(
-    approvalId: string,
-    decision: Exclude<ApprovalDecision, "expired">,
-  ): Promise<ApprovalRequest> {
-    if (decision === "deny" && approvalId.startsWith("req_")) {
-      const ok = await denyVaultApproval(this.config, approvalId);
-      if (!ok) throw new Error(`Failed to deny vault request ${approvalId}`);
-      return buildVaultDeniedRecord(approvalId);
-    }
-    const existing = this.store.approvals.getApproval(approvalId);
-    if (existing === null) throw new Error(`Unknown approval: ${approvalId}`);
-    const now = new Date().toISOString();
-    const updated: ApprovalRequest = {
-      ...existing,
-      status: decision === "deny" ? "denied" : "approved",
-      decision,
-      resolvedAt: now,
-    };
-    this.store.approvals.saveApproval(updated);
-    await this.store.approvals.appendAudit(updated, decision);
-
-    const newRule = buildPolicyRuleFromDecision(existing, decision, now);
-    if (newRule !== null) {
-      this.store.approvals.savePolicyRule(newRule);
-    }
-
-    if (this.store.getSession(existing.sessionId) !== null) {
-      await this.store.appendEvent({
-        seq: this.store.nextSeq(existing.sessionId),
-        eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
-        sessionId: existing.sessionId,
-        timestamp: now,
-        type: "approval_resolved",
-        approvalId,
-        ...(existing.toolCallId === undefined
-          ? {}
-          : { toolCallId: existing.toolCallId }),
-        decision,
-        scopeKey: existing.scopeKey,
-      });
-    }
-
-    const waiter = this.waiters.get(approvalId);
-    if (waiter !== undefined) {
-      this.waiters.delete(approvalId);
-      waiter(decision);
-    }
-    return updated;
-  }
-
-  private async requestOperatorApproval(
-    req: {
-      readonly sessionId: string;
-      readonly toolCallId?: string | undefined;
-      readonly idempotencyKey: string;
-    },
-    approvalId: string,
-    descriptor: ApprovalDescriptor,
-  ): Promise<ApprovalDecision> {
-    const allowRuleMatch = descriptor.details["allowTimedGrant"] !== false;
-    const matchedRule = allowRuleMatch
-      ? this.store.approvals.findPolicyRule(
-          descriptor.kind,
-          descriptor.scopeKey,
-          req.sessionId,
-        )
-      : null;
-    if (matchedRule !== null) {
-      if (matchedRule.expiresAt !== undefined) return "approve_10m";
-      return matchedRule.sessionId === undefined
-        ? "always_allow"
-        : "approve_chat";
-    }
-    const now = new Date().toISOString();
-    const record = ApprovalRequestSchema.parse({
-      id: approvalId,
-      sessionId: req.sessionId,
-      ...(req.toolCallId === undefined ? {} : { toolCallId: req.toolCallId }),
-      idempotencyKey: req.idempotencyKey,
-      kind: descriptor.kind,
-      status: "pending",
-      summary: descriptor.summary,
-      scopeKey: descriptor.scopeKey,
-      ...(descriptor.risk === undefined ? {} : { risk: descriptor.risk }),
-      details: descriptor.details,
-      createdAt: now,
-    });
-    this.store.approvals.saveApproval(record);
-
-    if (this.store.getSession(req.sessionId) !== null) {
-      await this.store.appendEvent({
-        seq: this.store.nextSeq(req.sessionId),
-        eventId: `evt-${crypto.randomUUID().slice(0, 8)}`,
-        sessionId: req.sessionId,
-        timestamp: now,
-        type: "approval_requested",
-        approvalId,
-        ...(req.toolCallId === undefined ? {} : { toolCallId: req.toolCallId }),
-        kind: descriptor.kind,
-        summary: descriptor.summary,
-        scopeKey: descriptor.scopeKey,
-        details: descriptor.details,
-      });
-    }
-
-    return this.waitForDecision(record);
-  }
-
   async handleBrokerRequest(req: BrokerRequest): Promise<BrokerResponse> {
     if (req.action === "delegate_ask") {
       if (this.executeDelegate === undefined) {
@@ -266,15 +162,33 @@ export class ApprovalBroker {
     if (req.action === "host_cli") {
       return this.handleHostCliRequest(req);
     }
+    const isAutonomous = this.isAutonomousCall(req.toolCallId);
+    if (req.action === "approve_task") {
+      return requestTaskApproval({
+        req,
+        isAutonomous,
+        permissions: this.permissions,
+        gates: GATES,
+        context: this.gateContext(req.sessionId),
+      });
+    }
     if (req.action === "vault_request") {
       return executeVaultBrokerRequest({
         config: this.config,
-        store: this.store,
+        gate: this.permissions,
         req,
-        messageId: this.getActiveMessageId?.(req.sessionId),
+        isAutonomous,
       });
     }
+    return this.handleOwnAction(req, isAutonomous);
+  }
 
+  /** Notes, messages, email and credentials, which the daemon does itself. */
+  private async handleOwnAction(
+    req: ApprovalBrokerRequest,
+    isAutonomous: boolean,
+  ): Promise<BrokerResponse> {
+    const { workspaceDir, irisHome } = this.config;
     const obsidianVaultRoots =
       req.action === "obsidian_write" || req.action === "send_email"
         ? await this.resolveObsidianVaultRoots()
@@ -286,38 +200,40 @@ export class ApprovalBroker {
     const described = await resolveApprovalDescriptor(
       req,
       obsidianVaultRoots,
-      this.config.workspaceDir,
+      workspaceDir,
       extraRoots,
     );
     if (!described.ok) return described.response;
 
-    const approvalId = `apr-${crypto.randomUUID().slice(0, 8)}`;
-    const decision = await this.requestOperatorApproval(
-      req,
-      approvalId,
-      described.descriptor,
-    );
-
-    if (decision === "deny" || decision === "expired") {
-      return {
-        ok: false,
-        approvalId,
-        decision,
-        error: `Request ${decision} by operator`,
-      };
-    }
-
-    return runApprovedBrokerAction({
-      req,
-      approvalId,
-      decision,
-      workspaceDir: this.config.workspaceDir,
+    const run = {
+      workspaceDir,
+      noteCopiesDir: path.join(irisHome, "note-copies"),
       extraAttachmentRoots: extraRoots,
       obsidianVaultRoots,
       resolveSecret: this.resolveSecret,
       executeImessage: this.executeImessage,
       executeEmail: this.executeEmail,
+    };
+    if (!isAutonomous && described.easilyUndone) {
+      return runApprovedBrokerAction({
+        ...run,
+        // A note that appears in the meantime must not be replaced unasked.
+        req:
+          req.action === "obsidian_write" && req.mode === "overwrite"
+            ? { ...req, mode: "create" }
+            : req,
+        approval: null,
+      });
+    }
+
+    const asked = await this.permissions.authorize(req, {
+      isAutonomous,
+      buildItem: () => toActionItem(described.descriptor, req, workspaceDir),
     });
+    if (!asked.allowed) {
+      return { ...asked, ok: false, exitCode: 1 };
+    }
+    return runApprovedBrokerAction({ ...run, req, approval: asked });
   }
 
   private async resolveObsidianVaultRoots(): Promise<ObsidianVaultRoots> {
@@ -331,47 +247,29 @@ export class ApprovalBroker {
     });
   }
 
-  private handleHostCliRequest(
-    req: Extract<BrokerRequest, { action: "host_cli" }>,
-  ): Promise<BrokerResponse> {
-    const shared = {
-      req,
-      isAutonomous: this.isAutonomousCall(req.toolCallId),
-      requestApproval: (approvalId: string, descriptor: ApprovalDescriptor) =>
-        this.requestOperatorApproval(req, approvalId, descriptor),
+  private gateContext(sessionId: string): GateContext {
+    return {
+      workspaceDir: this.config.workspaceDir,
+      extraAllowedRoots: this.sandboxRoots(sessionId),
       execute: this.executeHostCli,
     };
-    if (req.tool === "ha") return runGatedHaHostCli(shared);
-    if (req.tool === "mc") return runGatedMcHostCli(shared);
-    if (req.tool === "discord") return runGatedDiscordHostCli(shared);
-    if (req.tool === "storm-forum") return runGatedForumHostCli(shared);
-    if (req.tool !== "tracker") return this.executeHostCli(req);
-    return runGatedTrackerHostCli({
-      ...shared,
-      workspaceDir: this.config.workspaceDir,
-      extraAllowedRoots: this.sandboxRoots(req.sessionId),
-    });
   }
 
-  private waitForDecision(record: ApprovalRequest): Promise<ApprovalDecision> {
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.waiters.delete(record.id);
-        const expired: ApprovalRequest = {
-          ...record,
-          status: "expired",
-          decision: "expired",
-          resolvedAt: new Date().toISOString(),
-        };
-        this.store.approvals.saveApproval(expired);
-        void this.store.approvals.appendAudit(expired, "expired");
-        resolve("expired");
-      }, APPROVAL_TIMEOUT_MS);
-
-      this.waiters.set(record.id, (decision) => {
-        clearTimeout(timer);
-        resolve(decision);
-      });
+  private handleHostCliRequest(req: HostCliRequest): Promise<BrokerResponse> {
+    const gate = GATES[req.tool];
+    if (gate === undefined) return this.executeHostCli(req);
+    const isAutonomous = this.isAutonomousCall(req.toolCallId);
+    return runGatedHostCli({
+      req,
+      gate,
+      context: this.gateContext(req.sessionId),
+      isAutonomous,
+      authorize: (descriptor) =>
+        this.permissions.authorize(req, {
+          isAutonomous,
+          buildItem: () =>
+            toActionItem(descriptor, req, this.config.workspaceDir),
+        }),
     });
   }
 }

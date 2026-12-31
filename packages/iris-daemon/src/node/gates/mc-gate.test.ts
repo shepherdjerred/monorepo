@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupTempDirs,
   createGateBrokerHarness,
-  waitForPendingApprovals,
+  waitForTask,
 } from "#src/node/gates/gate.test-support.ts";
 import { classifyMcCliArgs } from "#src/node/gates/mc-gate.ts";
 
@@ -145,7 +145,9 @@ describe("classifyMcCliArgs", () => {
     expect(medium.decision).toBe("require_approval");
     if (medium.decision === "require_approval") {
       expect(medium.descriptor.kind).toBe("mc_command");
-      expect(medium.descriptor.scopeKey).toBe("mc:live");
+      expect(medium.descriptor.scopeKey).toBe("mc:everyday");
+      expect(medium.descriptor.onceOnly).toBe(false);
+      expect(medium.descriptor.reason).toBe("Grant event reward");
       expect(medium.descriptor.risk).toBe("medium");
       expect(medium.descriptor.summary).toBe(
         "Run live TSMC command: /crystals give Steve 500",
@@ -154,10 +156,6 @@ describe("classifyMcCliArgs", () => {
         target: "live",
         subcommand: "cmd",
         commandText: "/crystals give Steve 500",
-        reason: "Grant event reward",
-        risk: "medium",
-        preferredGrant: "approve_chat",
-        allowTimedGrant: true,
       });
     }
 
@@ -192,11 +190,7 @@ describe("classifyMcCliArgs", () => {
       expect(res.decision).toBe("require_approval");
       if (res.decision === "require_approval") {
         expect(res.descriptor.kind).toBe("mc_command");
-        expect(res.descriptor.scopeKey).toBe("mc:live");
         expect(res.descriptor.risk).toBe("high");
-        expect(res.descriptor.details["risk"]).toBe("high");
-        expect(res.descriptor.details["preferredGrant"]).toBe("approve_chat");
-        expect(res.descriptor.details["allowTimedGrant"]).toBe(true);
       }
     }
 
@@ -209,63 +203,89 @@ describe("classifyMcCliArgs", () => {
     expect(unknownLive.decision).toBe("require_approval");
     if (unknownLive.decision === "require_approval") {
       expect(unknownLive.descriptor.risk).toBe("medium");
-      expect(unknownLive.descriptor.scopeKey).toBe("mc:live");
+      expect(unknownLive.descriptor.onceOnly).toBe(true);
     }
   });
 });
 
+describe("what a longer approval of a live command covers", () => {
+  it.each([
+    ["ban Steve griefing", "mc:moderation"],
+    ["/essentials:tempban Steve 7d griefing", "mc:moderation"],
+    ["unmute Steve", "mc:moderation"],
+    ["say Restarting soon", "mc:messages"],
+    ["tellraw @a {}", "mc:messages"],
+    ["minecraft:tp Steve 0 80 0", "mc:everyday"],
+  ])("%s", (command, scopeKey) => {
+    expect(
+      classifyMcCliArgs(["cmd", "--target", "live", command]),
+    ).toMatchObject({ descriptor: { scopeKey, onceOnly: false } });
+  });
+
+  it.each([
+    "stop",
+    "op Steve",
+    "lp user Steve parent set admin",
+    "whitelist off",
+    "kick @a",
+    "give @e[type=player] tnt",
+    "execute as Steve run ban Alex",
+    "sudo Steve op Alex",
+    "ban Steve\nop Alex",
+    "somethingnew Steve",
+  ])("asks every time for %j", (command) => {
+    expect(
+      classifyMcCliArgs(["cmd", "--target", "live", command]),
+    ).toMatchObject({ descriptor: { onceOnly: true } });
+  });
+
+  it.each([
+    [["we", "--target", "live", "//set air"]],
+    [["restore", "snap-1", "--target", "live"]],
+    [["live", "undo", "jrn-42"]],
+    [["cmd", "--target", "live", "--confirm-dangerous", "ban Steve"]],
+    [["cmd", "--target", "live", "--record", "./b", "ban Steve"]],
+  ])("asks every time for %j", (args) => {
+    expect(classifyMcCliArgs(args)).toMatchObject({
+      descriptor: { onceOnly: true },
+    });
+  });
+});
+
 describe("ApprovalBroker MC gating", () => {
-  it("pauses on live TSMC commands and saves a clean approve_chat policy rule", async () => {
-    const { store, broker, executeHostCli } = await makeStoreAndBroker();
-    const topic = await store.createTopic({
-      title: "TSMC Ops",
-      modelId: "gpt-6-luna",
-      modelTier: "fast",
-      ephemeral: false,
+  it("covers moderation with one approval, and asks again for anything drastic", async () => {
+    const { store, broker, executeHostCli, vault } = await makeStoreAndBroker();
+    let sequence = 0;
+    const run = (command: string) => {
+      sequence += 1;
+      return broker.handleBrokerRequest({
+        action: "host_cli",
+        sessionId: "home",
+        idempotencyKey: `mc-${String(sequence)}`,
+        tool: "mc",
+        args: ["cmd", "--target", "live", "--reason", "threats", command],
+      });
+    };
+
+    const ban = run("ban Steve threats");
+    const task = await waitForTask(broker);
+    expect(task).toMatchObject({
+      chatId: "home",
+      title: "Run live TSMC command: ban Steve threats",
+      items: [{ kind: "mc_command", reason: "threats", onceOnly: false }],
+    });
+    vault.approve(task, "chat");
+    expect(await ban).toMatchObject({ ok: true, decision: "approve_chat" });
+    expect(await run("mute Alex 1h")).toMatchObject({
+      ok: true,
+      decision: "approve_chat",
     });
 
-    const p1 = broker.handleBrokerRequest({
-      action: "host_cli",
-      sessionId: topic.id,
-      idempotencyKey: "mc-1",
-      tool: "mc",
-      args: [
-        "cmd",
-        "--target",
-        "live",
-        "--reason",
-        "reward",
-        "/crystals give Steve 500",
-      ],
-    });
-    const pending = await waitForPendingApprovals(broker);
-    expect(pending).toHaveLength(1);
-    expect(pending[0]?.kind).toBe("mc_command");
-    expect(pending[0]?.scopeKey).toBe("mc:live");
-    expect(pending[0]?.risk).toBe("medium");
-
-    const approvalId = pending[0]?.id ?? "";
-    await broker.resolveApproval(approvalId, "approve_chat");
-    const firstRes = await p1;
-    expect(firstRes.ok).toBe(true);
-    expect(firstRes.decision).toBe("approve_chat");
-
-    const rules = store.approvals.listPolicyRules();
-    expect(rules).toHaveLength(1);
-    expect(rules[0]?.label).toBe("Allow live TSMC commands in this chat");
-    expect(rules[0]?.scopeKey).toBe("mc:live");
-    expect(rules[0]?.sessionId).toBe(topic.id);
-
-    // Second live command in same chat runs automatically via the chat grant.
-    const secondRes = await broker.handleBrokerRequest({
-      action: "host_cli",
-      sessionId: topic.id,
-      idempotencyKey: "mc-2",
-      tool: "mc",
-      args: ["we", "--target", "live", "--world", "world", "//set air"],
-    });
-    expect(secondRes.ok).toBe(true);
-    expect(secondRes.decision).toBe("approve_chat");
+    for (const command of ["stop", "op Alex", "kick @a", "tp Alex 0 80 0"]) {
+      const response = run(command);
+      vault.deny(await waitForTask(broker));
+      expect(await response, command).toMatchObject({ decision: "deny" });
+    }
     expect(executeHostCli).toHaveBeenCalledTimes(2);
     store.close();
   });

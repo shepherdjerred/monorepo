@@ -10,11 +10,8 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { extractRegistrableDomain } from "./domain.ts";
 import { VaultStoreError, type VaultStore } from "./store.ts";
-import {
-  isOnceOnly,
-  type StoredItem,
-  type StoredTask,
-} from "./store-permissions.ts";
+import type { StoredItem, StoredTask } from "./permission-rows.ts";
+import { isOnceOnly } from "./store-permissions.ts";
 import type { VaultItemKind } from "./types.ts";
 import {
   AuthenticationResponseJsonSchema,
@@ -224,6 +221,25 @@ export function createPermissionRoutes(options: {
   app.post("/permissions/use", async (c) => {
     const input = UsePermissionInputSchema.parse(await c.req.json());
     return c.json({ ok: true, permission: permissions.useForAction(input) });
+  });
+
+  app.post("/permissions/covered", async (c) => {
+    const input = CreateTaskInputSchema.pick({
+      chatId: true,
+      items: true,
+    }).parse(await c.req.json());
+    return c.json({
+      ok: true,
+      covered: input.items
+        .map((item) => toStoredItem(item))
+        .map(
+          (item) =>
+            permissions.isCovered(input.chatId, item) ||
+            (item.type === "fill" &&
+              item.kind === "login" &&
+              store.findActiveLoginGrant(item.domain, input.chatId) !== null),
+        ),
+    });
   });
 
   // Turning something off only ever takes access away, so it needs no passkey.

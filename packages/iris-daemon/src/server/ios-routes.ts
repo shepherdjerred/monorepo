@@ -7,7 +7,6 @@ import { createShareHandler, MAX_SHARE_BYTES } from "#src/server/ios-share.ts";
 import type { IrisRouterContext } from "#src/server/router-helpers.ts";
 import {
   approvalForMessage,
-  embeddedApprovalId,
   mobileRequestTurn,
   mobileRunAnswer,
   mobileRunStatus,
@@ -86,7 +85,7 @@ async function readIosRequest(ctx: IrisRouterContext, id: string) {
       updatedAt: user?.updatedAt ?? new Date().toISOString(),
     };
   }
-  const approvals = store.approvals.listPendingApprovals();
+  const approvals = store.approvals.listPending();
   const status = mobileRunStatus(
     answer,
     state,
@@ -95,20 +94,14 @@ async function readIosRequest(ctx: IrisRouterContext, id: string) {
   );
   const approval =
     status === "needsYou" ? approvalForMessage(answer, approvals) : undefined;
-  const approvalId =
-    status === "needsYou"
-      ? (approval?.id ?? embeddedApprovalId(answer))
-      : undefined;
   return {
     sessionId,
     status,
     answer: status === "done" ? mobileRunAnswer(answer) : null,
     updatedAt: mobileRunUpdatedAt(answer, state, status, approval),
-    ...(approvalId === undefined
+    ...(approval === undefined
       ? {}
-      : {
-          approvalRef: store.ios.approvalRef(sessionId, approvalId),
-        }),
+      : { approvalRef: store.ios.approvalRef(sessionId, approval.id) }),
   };
 }
 
@@ -148,7 +141,7 @@ async function registerActivity(
       : mobileRunStatus(
           message,
           after,
-          store.approvals.listPendingApprovals(),
+          store.approvals.listPending(),
           runner.getActiveRunInfo(sessionId)?.messageId !== activity.messageId,
         );
   await store.apns.updateActivity(activity, {
@@ -228,11 +221,10 @@ export function createIosRoutes(ctx: IrisRouterContext) {
     const route = store.ios.approvalRoute(ref.data);
     if (route === null)
       return c.json({ error: "Iris could not find that approval." }, 404);
-    const approvals = await ctx.broker.listPendingApprovals();
-    const pending = approvals.some(
-      (approval) =>
-        approval.id === route.approvalId &&
-        approval.sessionId === route.sessionId,
+    // Ask the vault itself, so an unreachable vault is not "already answered".
+    const tasks = await ctx.broker.permissions.vault.listPendingTasks();
+    const pending = tasks.some(
+      (task) => task.id === route.approvalId && task.chatId === route.sessionId,
     );
     return c.json({
       sessionId: route.sessionId,

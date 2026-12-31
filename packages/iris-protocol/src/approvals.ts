@@ -1,83 +1,20 @@
 import { z } from "zod";
-
-export const ApprovalKindSchema = z.enum([
-  "credential_exec",
-  "credential_browser_fill",
-  "send_imessage",
-  "send_email",
-  "obsidian_write",
-  "tracker_write",
-  "ha_call",
-  "mc_command",
-  "discord_write",
-  "forum_write",
-  "vault_login",
-  "vault_card",
-  "vault_identity",
-]);
-export type ApprovalKind = z.infer<typeof ApprovalKindSchema>;
+import { FillItemSchema } from "#src/permissions.ts";
 
 export const ApprovalRiskSchema = z.enum(["low", "medium", "high"]);
 export type ApprovalRisk = z.infer<typeof ApprovalRiskSchema>;
 
+/** `approve_10m` is no longer offered, but older chats still contain it. */
 export const ApprovalDecisionSchema = z.enum([
   "approve_once",
   "approve_10m",
   "approve_chat",
+  "approve_30d",
   "always_allow",
   "deny",
   "expired",
 ]);
 export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>;
-
-export const ApprovalStatusSchema = z.enum([
-  "pending",
-  "approved",
-  "denied",
-  "expired",
-]);
-export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
-
-export const ApprovalRequestSchema = z.object({
-  id: z.string().min(1),
-  sessionId: z.string().min(1),
-  toolCallId: z.string().optional(),
-  idempotencyKey: z.string().min(1),
-  kind: ApprovalKindSchema,
-  status: ApprovalStatusSchema,
-  summary: z.string().min(1),
-  scopeKey: z.string().min(1),
-  risk: ApprovalRiskSchema.optional(),
-  details: z.record(z.string(), z.unknown()),
-  externalApprovalUrl: z.url().optional(),
-  createdAt: z.iso.datetime(),
-  resolvedAt: z.iso.datetime().optional(),
-  decision: ApprovalDecisionSchema.optional(),
-});
-export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;
-
-export const ApprovalPolicyRuleSchema = z.object({
-  id: z.string().min(1),
-  kind: ApprovalKindSchema,
-  scopeKey: z.string().min(1),
-  sessionId: z.string().min(1).optional(),
-  expiresAt: z.iso.datetime().optional(),
-  label: z.string().min(1),
-  createdAt: z.iso.datetime(),
-});
-export type ApprovalPolicyRule = z.infer<typeof ApprovalPolicyRuleSchema>;
-
-export const ResolveApprovalInputSchema = z.object({
-  approvalId: z.string().min(1),
-  decision: z.enum([
-    "approve_once",
-    "approve_10m",
-    "approve_chat",
-    "always_allow",
-    "deny",
-  ]),
-});
-export type ResolveApprovalInput = z.infer<typeof ResolveApprovalInputSchema>;
 
 export const ObsidianVaultSchema = z
   .string()
@@ -108,6 +45,18 @@ export const HostCliToolSchema = z.enum([
   "contacts",
 ]);
 export type HostCliTool = z.infer<typeof HostCliToolSchema>;
+
+/** Something a task needs: a command to run later, or a form fill on a site. */
+export const TaskRequestItemSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("command"),
+    tool: HostCliToolSchema,
+    args: z.array(z.string()).max(128),
+    reason: z.string().min(1).max(500).optional(),
+  }),
+  FillItemSchema,
+]);
+export type TaskRequestItem = z.infer<typeof TaskRequestItemSchema>;
 
 export const BrokerRequestSchema = z.discriminatedUnion("action", [
   z.object({
@@ -185,6 +134,14 @@ export const BrokerRequestSchema = z.discriminatedUnion("action", [
     kind: z.enum(["login", "card", "identity"]),
     includeIdentity: z.boolean().default(false),
     reason: z.string().min(1).max(500),
+  }),
+  z.object({
+    action: z.literal("approve_task"),
+    sessionId: z.string().min(1),
+    toolCallId: z.string().optional(),
+    idempotencyKey: z.string().min(1),
+    title: z.string().min(1).max(200),
+    items: z.array(TaskRequestItemSchema).min(1).max(25),
   }),
 ]);
 export type BrokerRequest = z.infer<typeof BrokerRequestSchema>;

@@ -1,4 +1,3 @@
-import type { ApprovalRequest } from "@shepherdjerred/iris-protocol/approvals";
 import type { StreamEvent } from "@shepherdjerred/iris-protocol/events";
 import type { IrisMessage } from "@shepherdjerred/iris-protocol/messages";
 import type { ActivityContent, ApnsClient } from "#src/node/apns.ts";
@@ -6,13 +5,13 @@ import {
   extractMessageText,
   formatPushReplySnippet,
 } from "#src/node/declarative-push.ts";
-import type { ApprovalSqliteStore } from "#src/store/approval-store.ts";
+import type { ApprovalLog, WaitingApproval } from "#src/store/approval-log.ts";
 import type { AppleActivity, IosSqliteStore } from "#src/store/ios-store.ts";
 import type { SessionStreamState } from "#src/store/session-state-cache.ts";
 
 type MobileRunStore = {
   readonly ios: Pick<IosSqliteStore, "activities" | "advanceActivities">;
-  readonly approvals: Pick<ApprovalSqliteStore, "listPendingApprovals">;
+  readonly approvals: Pick<ApprovalLog, "listPending">;
   readonly apns: Pick<ApnsClient, "updateActivity">;
   readonly loadSessionState: (sessionId: string) => Promise<SessionStreamState>;
 };
@@ -25,7 +24,7 @@ type StatusContext = Pick<
 export function mobileRunStatus(
   message: IrisMessage,
   state: StatusContext,
-  approvals: readonly ApprovalRequest[],
+  approvals: readonly WaitingApproval[],
   interrupted: boolean,
 ): ActivityContent["status"] {
   if (message.status === "complete") return "done";
@@ -41,31 +40,17 @@ export function mobileRunStatus(
       (state.pendingQuestion !== null ||
         (state.plan?.status === "awaiting_approval" &&
           state.plan.updatedAt >= message.createdAt))) ||
-    approvalForMessage(message, approvals) !== undefined ||
-    embeddedApprovalId(message) !== undefined
+    approvalForMessage(message, approvals) !== undefined
   ) {
     return "needsYou";
   }
   return "running";
 }
 
-export function embeddedApprovalId(message: IrisMessage): string | undefined {
-  for (const part of message.parts) {
-    if (
-      part.type === "tool" &&
-      part.state === "approval_requested" &&
-      part.approvalId?.startsWith("req_") === true
-    ) {
-      return part.approvalId;
-    }
-  }
-  return undefined;
-}
-
 export function approvalForMessage(
   message: IrisMessage,
-  approvals: readonly ApprovalRequest[],
-): ApprovalRequest | undefined {
+  approvals: readonly WaitingApproval[],
+): WaitingApproval | undefined {
   return approvals.find(
     (approval) =>
       approval.sessionId === message.sessionId &&
@@ -104,7 +89,7 @@ export function mobileRunUpdatedAt(
   message: IrisMessage,
   state: StatusContext,
   status: ActivityContent["status"],
-  approval: ApprovalRequest | undefined,
+  approval: WaitingApproval | undefined,
 ): string {
   if (approval !== undefined) return approval.createdAt;
   if (status === "needsYou" && state.activeMessageId === message.id) {
@@ -186,7 +171,7 @@ async function publishMobileActivity(
       : mobileRunStatus(
           message,
           state,
-          store.approvals.listPendingApprovals(),
+          store.approvals.listPending(),
           interrupted,
         );
   await store.apns.updateActivity(activity, { status, updatedAt });

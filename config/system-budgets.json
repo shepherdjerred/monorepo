@@ -466,16 +466,16 @@
     "packages/iris-daemon": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 32104,
-        "modules": 146,
-        "transitivePairs": 2219,
-        "edgesPerModule": 2.45,
-        "exports": 666,
+        "sourceLines": 34163,
+        "modules": 164,
+        "transitivePairs": 3054,
+        "edgesPerModule": 2.48,
+        "exports": 715,
         "entryPoints": 2,
         "versionedIds": 0,
         "workspaceDeps": 10
       },
-      "reason": "1. Requirement: Iris asks several times for one task, and approvals live in a database that its own user can edit; the root vault must hold task requests and the permissions they create (AI-2883). The numbers also include the sandbox modules from the PR below this one. 2. Existing module: reuses the vault's passkey checks, audit log and request socket; saved permissions replace the login-only auto-grant with one for logins, cards and addresses. 3. Deleted in exchange: nothing yet. The old rule store and its approval types go in the next PR, when Iris switches to the vault. sourceLines 30458 -> 32104, modules 136 -> 146, exports 641 -> 666, transitivePairs 1993 -> 2219."
+      "reason": "1. Requirement: one passkey approval covers a whole Iris task, and nothing outside the root vault can grant one (AI-2883). 2. Existing module: the approval broker, its rule store and four gates each kept their own approval logic; they now share one permission gate and vault client, and the old rule tables and resolve routes are gone. 3. Smaller alternative: keeping approvals in Iris's own database would let a changed database approve itself. Measured on top of the iPhone features: source lines 33613 to 34163, modules 154 to 164, exports 693 to 715."
     },
     "packages/iris-ui": {
       "mode": "growing",
@@ -494,16 +494,16 @@
     "packages/iris-web": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 31322,
-        "modules": 122,
-        "transitivePairs": 1169,
-        "edgesPerModule": 2.94,
-        "exports": 525,
+        "sourceLines": 31346,
+        "modules": 133,
+        "transitivePairs": 1279,
+        "edgesPerModule": 2.89,
+        "exports": 528,
         "entryPoints": 0,
         "versionedIds": 0,
         "workspaceDeps": 7
       },
-      "reason": "1. Requirement: first-party desktop and iOS PWA personal-assistant UI served by iris-daemon on jobs (Home + topic chats, inline Workbench document/scratch/research/browser viewer, docked Plan Review & Question Stepper, structured Approvals UI, voice, library/brain, mobile gestures/offline SW, history importer). 2. Existing module: reuses @shepherdjerred/console-ui fonts, iris-ui, iris-protocol, @shepherdjerred/loaded, and TanStack Query; cannot reuse packages/alert-dashboard (Hub ops console) because Hub is a Kubernetes ops console rather than a tailnet-local consumer PWA with offline SW, iOS Declarative Web Push, and live local browser/KVM streaming. 3. Deleted in exchange: replaces Hermes dashboard/gateway wrappers (executable_set-dashboard-login.sh.tmpl, run_after_hermes-gateway-routing.sh.tmpl) and Temporal http/discord agent-chat ingress workflows."
+      "reason": "1. Requirement: approve a whole Iris task with one passkey tap in the page, and list and turn off what was allowed (AI-2883). 2. Existing module: the approval drawer and chat bar each built their own card; both now use one task card, which replaces the grant buttons, scope formatters and separate approval window. 3. Smaller alternative: one file for the card, passkey and choice logic would pass the module count but couldn't be tested in parts. Measured on top of the iPhone features: modules 131 to 133, while source lines fall 31686 to 31346 and exports 537 to 528."
     },
     "packages/llm-observability": {
       "mode": "growing",

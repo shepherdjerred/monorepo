@@ -1,15 +1,8 @@
 import { parseArgs } from "node:util";
-import type {
-  ApprovalDecision,
-  BrokerRequest,
-  BrokerResponse,
-} from "@shepherdjerred/iris-protocol/approvals";
-import type { ApprovalDescriptor } from "#src/node/broker-actions.ts";
-import type { HostCliExecutor } from "#src/node/broker-executors.ts";
 import {
   extractCliPositionals,
-  runGatedHostCli,
   type CliGateOutcome,
+  type HostCliGate,
 } from "#src/node/gates/gate-helpers.ts";
 
 const MESSAGE_PREVIEW_LIMIT = 1500;
@@ -113,6 +106,8 @@ function classifySendCommand(args: readonly string[]): CliGateOutcome {
       kind: "discord_write",
       // A chat grant covers this scope: one identity, any destination.
       scopeKey: grantable ? `discord:write:${as}` : `discord:send:${channelId}`,
+      scopeLabel: `Discord messages as ${identityLabel(as)}`,
+      onceOnly: !grantable,
       risk: "high",
       summary: `Send Discord message as ${identityLabel(as)} to channel ${channelId}: ${message.slice(0, SUMMARY_MESSAGE_LIMIT)}`,
       details: {
@@ -121,9 +116,6 @@ function classifySendCommand(args: readonly string[]): CliGateOutcome {
         identity: as ?? "default",
         messagePreview: message.slice(0, MESSAGE_PREVIEW_LIMIT),
         truncated: message.length > MESSAGE_PREVIEW_LIMIT,
-        ...(grantable ? { preferredGrant: "approve_chat" } : {}),
-        allowTimedGrant: grantable,
-        risk: "high",
         args: [...args],
       },
     },
@@ -155,6 +147,8 @@ function classifySlashCommand(
     descriptor: {
       kind: "discord_write",
       scopeKey: `discord:slash:${channelId}:${command}`,
+      scopeLabel: `Discord /${command} as ${identityLabel(as)}`,
+      onceOnly: true,
       risk: "high",
       summary: `Run Discord slash command /${command} as ${identityLabel(as)} in channel ${channelId}`,
       details: {
@@ -164,8 +158,6 @@ function classifySlashCommand(
         command,
         commandArgs,
         identity: as ?? "default",
-        allowTimedGrant: false,
-        risk: "high",
         args: [...args],
       },
     },
@@ -185,13 +177,13 @@ function classifyVoiceCommand(
       descriptor: {
         kind: "discord_write",
         scopeKey: "discord:voice",
+        scopeLabel: "Joining and leaving Discord voice",
+        onceOnly: false,
         risk: "medium",
         summary: `Join Discord voice channel ${channelId}`,
         details: {
           action: "voice_join",
           channelId,
-          allowTimedGrant: false,
-          risk: "medium",
           args: [...args],
         },
       },
@@ -203,12 +195,12 @@ function classifyVoiceCommand(
       descriptor: {
         kind: "discord_write",
         scopeKey: "discord:voice",
+        scopeLabel: "Joining and leaving Discord voice",
+        onceOnly: false,
         risk: "medium",
         summary: "Leave Discord voice channel",
         details: {
           action: "voice_leave",
-          allowTimedGrant: false,
-          risk: "medium",
           args: [...args],
         },
       },
@@ -218,13 +210,13 @@ function classifyVoiceCommand(
     decision: "require_approval",
     descriptor: {
       kind: "discord_write",
-      scopeKey: "discord:voice",
+      scopeKey: "discord:voice:other",
+      scopeLabel: "Discord voice",
+      onceOnly: true,
       risk: "high",
       summary: `Run Discord voice command: ${args.join(" ").slice(0, 120)}`,
       details: {
         action: `voice_${action || "unknown"}`,
-        allowTimedGrant: false,
-        risk: "high",
         args: [...args],
       },
     },
@@ -247,14 +239,14 @@ function classifyDaemonCommand(
       scopeKey: isStop
         ? "discord:daemon:stop"
         : `discord:daemon:${action || "unknown"}`,
+      scopeLabel: "The Discord session daemon",
+      onceOnly: true,
       risk: "high",
       summary: isStop
         ? "Stop Discord session daemon"
         : `Run Discord daemon command: ${args.join(" ").slice(0, 120)}`,
       details: {
         action: isStop ? "daemon_stop" : `daemon_${action || "unknown"}`,
-        allowTimedGrant: false,
-        risk: "high",
         args: [...args],
       },
     },
@@ -307,32 +299,21 @@ export function classifyDiscordCliArgs(
     descriptor: {
       kind: "discord_write",
       scopeKey: `discord:${subcommand}`,
+      scopeLabel: `Discord ${subcommand}`,
+      onceOnly: true,
       risk: "high",
       summary: `Run Discord command: ${args.join(" ").slice(0, 120)}`,
       details: {
         action: subcommand,
-        allowTimedGrant: false,
-        risk: "high",
         args: [...args],
       },
     },
   };
 }
 
-export function runGatedDiscordHostCli(options: {
-  readonly req: Extract<BrokerRequest, { action: "host_cli" }>;
-  readonly isAutonomous: boolean;
-  readonly requestApproval: (
-    approvalId: string,
-    descriptor: ApprovalDescriptor,
-  ) => Promise<ApprovalDecision>;
-  readonly execute: HostCliExecutor;
-}): Promise<BrokerResponse> {
-  return runGatedHostCli({
-    ...options,
-    classify: classifyDiscordCliArgs,
-    autonomousError:
-      "Denied: autonomous heartbeat runs cannot perform Discord write actions. Ask Jerred in an interactive chat.",
-    rejectionLabel: "Discord action",
-  });
-}
+export const DISCORD_GATE: HostCliGate = {
+  label: "The Discord action",
+  autonomousError:
+    "Denied: autonomous heartbeat runs cannot perform Discord write actions. Ask Jerred in an interactive chat.",
+  classify: (req) => classifyDiscordCliArgs(req.args),
+};

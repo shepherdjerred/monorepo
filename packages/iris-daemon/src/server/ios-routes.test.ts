@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { FreeHandGatewayRunner } from "#src/brain/agent-runner.ts";
 import { ApprovalBroker } from "#src/node/approval-broker.ts";
+import { createTestVault } from "#src/node/gates/gate.test-support.ts";
 import { LocalJobsSeatbeltTarget } from "#src/node/seatbelt-target.ts";
 import { createIrisApp } from "#src/server/app.ts";
 import { createIrisRouter } from "#src/server/router.ts";
@@ -19,7 +20,12 @@ async function server(irisHome: string) {
     store,
     target: new LocalJobsSeatbeltTarget(config),
   });
-  const broker = new ApprovalBroker({ config, store });
+  const vault = await createTestVault(irisHome);
+  const broker = new ApprovalBroker({
+    config,
+    store,
+    permissionVault: vault.client,
+  });
   const ctx = {
     runner,
     broker,
@@ -65,7 +71,7 @@ async function server(irisHome: string) {
     }
     store.close();
   }
-  return { ctx, app, share, push, close };
+  return { ctx, app, share, push, vault, close };
 }
 
 describe("Iris iOS share", () => {
@@ -391,20 +397,24 @@ describe("Iris iOS request status and approval routes", () => {
   });
 
   test("resolves a stable opaque reference and identifies an already reviewed approval", async () => {
-    const { ctx, app, close } = await server(await makeTempHome());
-    const approval = {
-      id: "approval-demo",
-      sessionId: "home",
-      idempotencyKey: "demo",
-      kind: "obsidian_write",
-      status: "pending",
-      summary: "Update the example document",
-      scopeKey: "demo",
-      details: {},
-      createdAt: new Date().toISOString(),
-    } as const;
+    const { ctx, app, vault, close } = await server(await makeTempHome());
     try {
-      ctx.store.approvals.saveApproval(approval);
+      const approval = await vault.client.createTask({
+        chatId: "home",
+        title: "Update the example document",
+        items: [
+          {
+            type: "action",
+            kind: "obsidian_write",
+            label: "Update the example document",
+            scopeKey: "demo",
+            scopeLabel: "the example document",
+            fingerprint: "a".repeat(64),
+            onceOnly: false,
+            details: {},
+          },
+        ],
+      });
       const ref = ctx.store.ios.approvalRef("home", approval.id);
       expect(ref).not.toBe(approval.id);
       expect(ctx.store.ios.approvalRef("home", approval.id)).toBe(ref);
@@ -418,7 +428,7 @@ describe("Iris iOS request status and approval routes", () => {
         sessionId: "home",
         approvalId: approval.id,
       });
-      ctx.store.approvals.saveApproval({ ...approval, status: "denied" });
+      vault.deny(approval);
       const reviewed = await app.request(url, { headers });
       expect(await reviewed.json()).toEqual({
         sessionId: "home",

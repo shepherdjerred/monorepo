@@ -149,10 +149,6 @@ function applyTerminalOrMetaEvent(
       parts: updateToolPart(msg.parts, targetCallId, (tool) => ({
         ...tool,
         approvalId: event.approvalId,
-        ...(event.type === "approval_requested" &&
-        event.externalApprovalUrl !== undefined
-          ? { externalApprovalUrl: event.externalApprovalUrl }
-          : {}),
         state:
           event.type === "approval_requested"
             ? "approval_requested"

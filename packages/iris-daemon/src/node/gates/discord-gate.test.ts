@@ -3,7 +3,7 @@ import { classifyDiscordCliArgs } from "#src/node/gates/discord-gate.ts";
 import {
   cleanupTempDirs,
   createGateBrokerHarness,
-  waitForPendingApprovals,
+  waitForTask,
 } from "#src/node/gates/gate.test-support.ts";
 
 const tempDirs: string[] = [];
@@ -55,7 +55,7 @@ describe("classifyDiscordCliArgs", () => {
     ).toMatchObject({ decision: "deny" });
   });
 
-  it("gates send, slash, voice join/leave, daemon stop, and unknown commands with allowTimedGrant=false", () => {
+  it("gates send, slash, voice join/leave, daemon stop, and unknown commands", () => {
     const longMsg = "x".repeat(1600);
     const sendRes = classifyDiscordCliArgs([
       "send",
@@ -77,8 +77,6 @@ describe("classifyDiscordCliArgs", () => {
         channelId: "123456789",
         identity: "bot",
         truncated: true,
-        allowTimedGrant: false,
-        risk: "high",
       });
       expect(String(sendRes.descriptor.details["messagePreview"]).length).toBe(
         1500,
@@ -107,8 +105,6 @@ describe("classifyDiscordCliArgs", () => {
         botId: "222",
         command: "status",
         commandArgs: ["server:tsmc"],
-        allowTimedGrant: false,
-        risk: "high",
       });
     }
 
@@ -120,8 +116,6 @@ describe("classifyDiscordCliArgs", () => {
       expect(joinRes.descriptor.details).toMatchObject({
         action: "voice_join",
         channelId: "777",
-        allowTimedGrant: false,
-        risk: "medium",
       });
     }
 
@@ -132,8 +126,6 @@ describe("classifyDiscordCliArgs", () => {
       expect(leaveRes.descriptor.risk).toBe("medium");
       expect(leaveRes.descriptor.details).toMatchObject({
         action: "voice_leave",
-        allowTimedGrant: false,
-        risk: "medium",
       });
     }
 
@@ -141,14 +133,14 @@ describe("classifyDiscordCliArgs", () => {
     expect(stopRes.decision).toBe("require_approval");
     if (stopRes.decision === "require_approval") {
       expect(stopRes.descriptor.risk).toBe("high");
-      expect(stopRes.descriptor.details["allowTimedGrant"]).toBe(false);
+      expect(stopRes.descriptor.onceOnly).toBe(true);
     }
 
     const unknownRes = classifyDiscordCliArgs(["ban", "user123"]);
     expect(unknownRes.decision).toBe("require_approval");
     if (unknownRes.decision === "require_approval") {
       expect(unknownRes.descriptor.risk).toBe("high");
-      expect(unknownRes.descriptor.details["allowTimedGrant"]).toBe(false);
+      expect(unknownRes.descriptor.onceOnly).toBe(true);
     }
   });
 });
@@ -173,12 +165,11 @@ describe("named Discord identities", () => {
     expect(me.summary).toBe(
       "Send Discord message as Jerred's own account (me) to channel 555: See you there",
     );
+    expect([storm.onceOnly, me.onceOnly]).toEqual([false, false]);
     expect(me.details).toMatchObject({
       identity: "me",
       channelId: "555",
       messagePreview: "See you there",
-      preferredGrant: "approve_chat",
-      allowTimedGrant: true,
     });
   });
 
@@ -189,10 +180,10 @@ describe("named Discord identities", () => {
     ).toBe("discord:write:me");
     // After `--` the flag is message text, so toolkit uses its default identity.
     const escaped = describeSend(["send", "555", "--", "hi", "--as", "storm"]);
+    expect(escaped.onceOnly).toBe(true);
     expect(escaped.details).toMatchObject({
       identity: "default",
       messagePreview: "hi --as storm",
-      allowTimedGrant: false,
     });
   });
 
@@ -214,20 +205,18 @@ describe("named Discord identities", () => {
     [["send", "555", "!ban example", "--as", "me"]],
     [["slash", "555", "777", "ban", "example", "--as", "me"]],
     [["delete", "555", "888", "--as", "storm"]],
-    [["voice", "leave"]],
   ])("keeps moderation and other actions outside the grant %#", (args) => {
     const descriptor = describeSend(args);
-    expect(descriptor.details["allowTimedGrant"]).toBe(false);
+    expect(descriptor.onceOnly).toBe(true);
     expect(descriptor.scopeKey).not.toContain("discord:write:");
   });
 
   it("asks once per chat and identity, and still blocks heartbeats", async () => {
     let isAutonomous = false;
-    const { store, broker, executeHostCli } = await createGateBrokerHarness(
-      "iris-discord-gate-",
-      tempDirs,
-      { isAutonomousCall: () => isAutonomous },
-    );
+    const { store, broker, executeHostCli, vault } =
+      await createGateBrokerHarness("iris-discord-gate-", tempDirs, {
+        isAutonomousCall: () => isAutonomous,
+      });
     let sequence = 0;
     const send = (as: string, channel: string, sessionId = "topic-a") => {
       sequence += 1;
@@ -241,14 +230,12 @@ describe("named Discord identities", () => {
     };
 
     const first = send("storm", "555");
-    const [approval] = await waitForPendingApprovals(broker);
-    await broker.resolveApproval(approval?.id ?? "", "approve_chat");
+    vault.approve(await waitForTask(broker), "chat");
     await expect(first).resolves.toMatchObject({ ok: true });
-    expect(store.approvals.listPolicyRules()).toMatchObject([
+    expect(await vault.client.listPermissions()).toMatchObject([
       {
-        scopeKey: "discord:write:storm",
-        sessionId: "topic-a",
-        label: "Allow Discord messages as storm in this chat",
+        chatId: "topic-a",
+        label: "Discord messages as The Storm's bot (storm)",
       },
     ]);
     await expect(send("storm", "556")).resolves.toMatchObject({
@@ -260,8 +247,7 @@ describe("named Discord identities", () => {
       () => send("storm", "555", "topic-b"),
     ]) {
       const response = pendingSend();
-      const [pending] = await waitForPendingApprovals(broker);
-      await broker.resolveApproval(pending?.id ?? "", "deny");
+      vault.deny(await waitForTask(broker));
       await expect(response).resolves.toMatchObject({ ok: false });
     }
 
@@ -274,58 +260,51 @@ describe("named Discord identities", () => {
     store.close();
   });
 
-  it("never turns a Discord approval into a grant for every chat", async () => {
-    const { store, broker } = await makeStoreAndBroker();
-    const response = broker.handleBrokerRequest({
-      action: "host_cli",
-      sessionId: "topic-a",
-      idempotencyKey: "named-always",
-      tool: "discord",
-      args: ["send", "555", "Hello", "--as", "me"],
+  it("keeps an approval for every chat to its own account", async () => {
+    const { store, broker, vault } = await makeStoreAndBroker();
+    const send = (as: string, sessionId: string) =>
+      broker.handleBrokerRequest({
+        action: "host_cli",
+        sessionId,
+        idempotencyKey: `${as}-${sessionId}`,
+        tool: "discord",
+        args: ["send", "555", "Hello", "--as", as],
+      });
+    const first = send("storm", "topic-a");
+    vault.approve(await waitForTask(broker), "always");
+    expect(await first).toMatchObject({ ok: true, decision: "always_allow" });
+    expect(await send("storm", "topic-b")).toMatchObject({
+      decision: "always_allow",
     });
-    const [approval] = await waitForPendingApprovals(broker);
-    await broker.resolveApproval(approval?.id ?? "", "always_allow");
-    await expect(response).resolves.toMatchObject({ ok: true });
-    expect(store.approvals.listPolicyRules()).toHaveLength(0);
+
+    const asJerred = send("me", "topic-a");
+    vault.deny(await waitForTask(broker));
+    expect(await asJerred).toMatchObject({ ok: false, decision: "deny" });
     store.close();
   });
 });
 
 describe("ApprovalBroker Discord gating", () => {
-  it("requires per-action approval for the default identity and never creates reusable rules", async () => {
-    const { store, broker, executeHostCli } = await makeStoreAndBroker();
+  it("asks every time for the default identity, whatever is chosen", async () => {
+    const { store, broker, executeHostCli, vault } = await makeStoreAndBroker();
+    const send = (text: string) =>
+      broker.handleBrokerRequest({
+        action: "host_cli",
+        sessionId: "home",
+        idempotencyKey: text,
+        tool: "discord",
+        args: ["send", "555", text],
+      });
+    const first = send("Server maintenance in 10m");
+    const task = await waitForTask(broker);
+    expect(task.durations).toEqual(["once"]);
+    vault.approve(task, "always");
+    expect(await first).toMatchObject({ ok: true });
+    expect(await vault.client.listPermissions()).toEqual([]);
 
-    const p1 = broker.handleBrokerRequest({
-      action: "host_cli",
-      sessionId: "home",
-      idempotencyKey: "disc-1",
-      tool: "discord",
-      args: ["send", "555", "Server maintenance in 10m"],
-    });
-    const pending1 = await waitForPendingApprovals(broker);
-    expect(pending1).toHaveLength(1);
-    expect(pending1[0]?.kind).toBe("discord_write");
-    expect(pending1[0]?.risk).toBe("high");
-
-    await broker.resolveApproval(pending1[0]?.id ?? "", "approve_chat");
-    const r1 = await p1;
-    expect(r1.ok).toBe(true);
-    expect(store.approvals.listPolicyRules()).toHaveLength(0);
-
-    // Second send to same channel must still pause for approval.
-    const p2 = broker.handleBrokerRequest({
-      action: "host_cli",
-      sessionId: "home",
-      idempotencyKey: "disc-2",
-      tool: "discord",
-      args: ["send", "555", "Maintenance complete"],
-    });
-    const pending2 = await waitForPendingApprovals(broker);
-    expect(pending2).toHaveLength(1);
-    await broker.resolveApproval(pending2[0]?.id ?? "", "deny");
-    const r2 = await p2;
-    expect(r2.ok).toBe(false);
-    expect(r2.decision).toBe("deny");
+    const second = send("Maintenance complete");
+    vault.deny(await waitForTask(broker));
+    expect(await second).toMatchObject({ ok: false, decision: "deny" });
     expect(executeHostCli).toHaveBeenCalledTimes(1);
     store.close();
   });

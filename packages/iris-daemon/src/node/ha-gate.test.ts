@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupTempDirs,
   createGateBrokerHarness,
-  waitForPendingApprovals,
+  waitForTask,
 } from "#src/node/gates/gate.test-support.ts";
 import { classifyHaCliArgs } from "#src/node/ha-gate.ts";
 
@@ -56,7 +56,7 @@ describe("classifyHaCliArgs", () => {
     ])[] = [
       [
         ["call", "lock.unlock", "--entity", "lock.front_door"],
-        "ha:lock",
+        "ha:lock:lock.front_door",
         "high",
         "lock.front_door",
       ],
@@ -67,32 +67,32 @@ describe("classifyHaCliArgs", () => {
           "--data",
           '{"entity_id":"alarm_control_panel.home"}',
         ],
-        "ha:alarm_control_panel",
+        "ha:alarm_control_panel:alarm_control_panel.home",
         "high",
         "alarm_control_panel.home",
       ],
       [
         ["call", "cover.open_cover", "--entity=cover.garage"],
-        "ha:cover",
+        "ha:cover:cover.garage",
         "high",
         "cover.garage",
       ],
       [
         ["call", "camera.turn_off", "--entity", "camera.porch"],
-        "ha:camera",
+        "ha:camera:camera.porch",
         "high",
         "camera.porch",
       ],
       [
         ["call", "homeassistant.restart"],
-        "ha:homeassistant",
+        "ha:homeassistant:restart",
         "high",
         undefined,
       ],
-      [["call", "light.reload"], "ha:light", "high", undefined],
+      [["call", "light.reload"], "ha:light:reload", "high", undefined],
       [
         ["call", "unknown_custom_domain.do_thing"],
-        "ha:unknown_custom_domain",
+        "ha:unknown_custom_domain:do_thing",
         "medium",
         undefined,
       ],
@@ -104,7 +104,7 @@ describe("classifyHaCliArgs", () => {
       ],
       [
         ["automations", "disable", "automation.security"],
-        "ha:automation",
+        "ha:automation:automation.security",
         "medium",
         undefined,
       ],
@@ -116,7 +116,6 @@ describe("classifyHaCliArgs", () => {
         expect(outcome.descriptor.kind).toBe("ha_call");
         expect(outcome.descriptor.scopeKey).toBe(expectedScope);
         expect(outcome.descriptor.risk).toBe(expectedRisk);
-        expect(outcome.descriptor.details["risk"]).toBe(expectedRisk);
         expect(outcome.descriptor.details["entityId"]).toBe(expectedEntityId);
       }
     }
@@ -124,36 +123,39 @@ describe("classifyHaCliArgs", () => {
 });
 
 describe("ApprovalBroker HA gating", () => {
-  it("pauses for sensitive HA domains and reuses a 10m grant within scope", async () => {
-    const { store, broker, executeHostCli } = await makeStoreAndBroker();
+  it("remembers a blind, and asks every time for the garage", async () => {
+    const { store, broker, executeHostCli, vault } = await makeStoreAndBroker();
+    const call = (service: string, ...rest: string[]) =>
+      broker.handleBrokerRequest({
+        action: "host_cli",
+        sessionId: "home",
+        idempotencyKey: crypto.randomUUID(),
+        tool: "ha",
+        args: ["call", service, ...rest],
+      });
 
-    const pendingPromise = broker.handleBrokerRequest({
-      action: "host_cli",
-      sessionId: "home",
-      idempotencyKey: "ha-1",
-      tool: "ha",
-      args: ["call", "cover.open_cover", "--entity", "cover.garage"],
+    const blind = ["--entity", "cover.office_blind"];
+    const open = call("cover.open_cover", ...blind);
+    vault.approve(await waitForTask(broker), "chat");
+    expect(await open).toMatchObject({ ok: true });
+    expect(await call("cover.close_cover", ...blind)).toMatchObject({
+      ok: true,
+      decision: "approve_chat",
     });
 
-    const pending = await waitForPendingApprovals(broker);
-    expect(pending).toHaveLength(1);
-    expect(pending[0]?.kind).toBe("ha_call");
-    expect(pending[0]?.scopeKey).toBe("ha:cover");
-
-    const approvalId = pending[0]?.id ?? "";
-    await broker.resolveApproval(approvalId, "approve_10m");
-    const firstRes = await pendingPromise;
-    expect(firstRes.ok).toBe(true);
-    expect(firstRes.decision).toBe("approve_10m");
-
-    const secondRes = await broker.handleBrokerRequest({
-      action: "host_cli",
-      sessionId: "home",
-      idempotencyKey: "ha-2",
-      tool: "ha",
-      args: ["call", "cover.close_cover", "--entity", "cover.garage"],
-    });
-    expect(secondRes.ok).toBe(true);
+    for (const args of [
+      ["cover.open_cover", "--entity", "cover.garage"],
+      ["cover.open_cover", ...blind, "--data", '{"area_id":"driveway"}'],
+      ["lock.unlock", "--entity", "lock.front"],
+      ["script.turn_on", "--entity", "script.unlock_everything"],
+    ] as const) {
+      const [service, ...rest] = args;
+      const response = call(service, ...rest);
+      const task = await waitForTask(broker);
+      expect(task.durations, service).toEqual(["once"]);
+      vault.deny(task);
+      expect(await response).toMatchObject({ ok: false });
+    }
     expect(executeHostCli).toHaveBeenCalledTimes(2);
     store.close();
   });

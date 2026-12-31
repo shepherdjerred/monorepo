@@ -124,6 +124,19 @@ async function verifySignedAppBundle(
   }
 }
 
+/** The commands Iris's shell can run that talk to the daemon. */
+export const SIGNED_CLI_NAMES = [
+  "iris-approve",
+  "iris-cred",
+  "iris-send",
+  "iris-ask",
+  "iris-proxy",
+  "iris-heartbeat",
+  "iris-obsidian",
+  "iris-sync-apps",
+  "iris-vault-req",
+] as const;
+
 export async function packageAndSignDaemonApp(options: {
   readonly daemonBinaryPath: string;
   readonly distDir: string;

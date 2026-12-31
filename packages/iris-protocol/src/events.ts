@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ApprovalDecisionSchema, ApprovalKindSchema } from "#src/approvals.ts";
+import { ApprovalKindSchema } from "#src/approval-kinds.ts";
+import { ApprovalDecisionSchema } from "#src/approvals.ts";
 import {
   PendingQuestionSchema,
   QuestionAnswerEntrySchema,
@@ -130,7 +131,6 @@ export const StreamEventSchema = z.discriminatedUnion("type", [
     summary: z.string().min(1),
     scopeKey: z.string().min(1),
     details: z.record(z.string(), z.unknown()),
-    externalApprovalUrl: z.url().optional(),
   }),
   EventBaseSchema.extend({
     type: z.literal("approval_resolved"),

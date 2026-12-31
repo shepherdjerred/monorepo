@@ -1,16 +1,10 @@
-import type {
-  ApprovalDecision,
-  ApprovalRisk,
-  BrokerRequest,
-  BrokerResponse,
-} from "@shepherdjerred/iris-protocol/approvals";
+import type { ApprovalRisk } from "@shepherdjerred/iris-protocol/approvals";
 import { z } from "zod";
-import type { ApprovalDescriptor } from "#src/node/broker-actions.ts";
-import type { HostCliExecutor } from "#src/node/broker-executors.ts";
+import type { ApprovalDescriptor } from "#src/node/permissions/action-item.ts";
 import {
   extractFlagValue,
-  runGatedHostCli,
   type CliGateOutcome,
+  type HostCliGate,
 } from "#src/node/gates/gate-helpers.ts";
 
 const HaDataEntitySchema = z.object({
@@ -149,6 +143,9 @@ function extractPositionals(args: readonly string[]): string[] {
   return positionals;
 }
 
+/** Anything about a way in or an alarm is approved one by one. */
+const ENTRANCE = /alarm|lock|security|garage|gate|door/iu;
+
 function classifyAutomationsCommand(
   positionals: readonly string[],
   args: readonly string[],
@@ -164,14 +161,15 @@ function classifyAutomationsCommand(
     decision: "require_approval",
     descriptor: {
       kind: "ha_call",
-      scopeKey: "ha:automation",
+      scopeKey: `ha:automation:${target}`,
+      scopeLabel: `The ${target} automation`,
+      onceOnly: DESTRUCTIVE_SERVICES.has(verb) || ENTRANCE.test(args.join(" ")),
       risk,
       summary: `Home Assistant automation ${verb}: ${target}`,
       details: {
         subcommand: "automations",
         action: verb,
         target,
-        risk,
         ...(entityId === undefined ? {} : { entityId }),
         args: [...args],
       },
@@ -202,6 +200,29 @@ function resolveHaCallRisk(domain: string, service: string): ApprovalRisk {
     : "medium";
 }
 
+function scopeForService(
+  domain: string,
+  service: string,
+  entityId: string | undefined,
+  args: readonly string[],
+): Pick<ApprovalDescriptor, "scopeKey" | "scopeLabel" | "onceOnly"> {
+  // What a script or cover does depends on which one it is.
+  const target = entityId ?? service;
+  return {
+    scopeKey: `ha:${domain || "unknown"}:${target}`,
+    scopeLabel: `Home Assistant ${domain} ${target}`,
+    onceOnly:
+      domain === "" ||
+      domain === "homeassistant" ||
+      DESTRUCTIVE_SERVICES.has(service) ||
+      ENTRANCE.test(args.join(" ")) ||
+      // `--data` can name more covers, areas or devices than `--entity` shows.
+      (domain === "cover" &&
+        (extractFlagValue(args, "--entity") === undefined ||
+          extractFlagValue(args, "--data") !== undefined)),
+  };
+}
+
 function classifyCallCommand(
   positionals: readonly string[],
   args: readonly string[],
@@ -217,7 +238,7 @@ function classifyCallCommand(
     decision: "require_approval",
     descriptor: {
       kind: "ha_call",
-      scopeKey: domain === "" ? "ha:unknown" : `ha:${domain}`,
+      ...scopeForService(domain, service, entityId, args),
       risk,
       summary: `Call Home Assistant service ${rawTarget || "(unspecified)"}`,
       details: {
@@ -225,7 +246,6 @@ function classifyCallCommand(
         domain: domain || "unknown",
         service: service || "unknown",
         target: rawTarget,
-        risk,
         ...(entityId === undefined ? {} : { entityId }),
         args: [...args],
       },
@@ -247,12 +267,13 @@ function classifyFireOrOtherHaCommand(
       descriptor: {
         kind: "ha_call",
         scopeKey: `ha:event:${eventType}`,
+        scopeLabel: `The Home Assistant event ${eventType}`,
+        onceOnly: ENTRANCE.test(args.join(" ")),
         risk: "medium",
         summary: `Fire Home Assistant event ${eventType}`,
         details: {
           subcommand: "fire",
           eventType,
-          risk: "medium",
           ...entityPatch,
           args: [...args],
         },
@@ -264,11 +285,12 @@ function classifyFireOrOtherHaCommand(
     descriptor: {
       kind: "ha_call",
       scopeKey: `ha:${subcommand}`,
+      scopeLabel: `Home Assistant ${subcommand}`,
+      onceOnly: true,
       risk: "medium",
       summary: `Run Home Assistant command: ${args.join(" ").slice(0, 120)}`,
       details: {
         subcommand,
-        risk: "medium",
         ...entityPatch,
         args: [...args],
       },
@@ -306,20 +328,9 @@ export function classifyHaCliArgs(args: readonly string[]): CliGateOutcome {
   return classifyFireOrOtherHaCommand(subcommand, positionals, args);
 }
 
-export function runGatedHaHostCli(options: {
-  readonly req: Extract<BrokerRequest, { action: "host_cli" }>;
-  readonly isAutonomous: boolean;
-  readonly requestApproval: (
-    approvalId: string,
-    descriptor: ApprovalDescriptor,
-  ) => Promise<ApprovalDecision>;
-  readonly execute: HostCliExecutor;
-}): Promise<BrokerResponse> {
-  return runGatedHostCli({
-    ...options,
-    classify: classifyHaCliArgs,
-    autonomousError:
-      "Denied: autonomous heartbeat runs cannot execute sensitive Home Assistant mutations. Ask Jerred in an interactive chat.",
-    rejectionLabel: "Home Assistant action",
-  });
-}
+export const HA_GATE: HostCliGate = {
+  label: "The Home Assistant action",
+  autonomousError:
+    "Denied: autonomous heartbeat runs cannot execute sensitive Home Assistant mutations. Ask Jerred in an interactive chat.",
+  classify: (req) => classifyHaCliArgs(req.args),
+};

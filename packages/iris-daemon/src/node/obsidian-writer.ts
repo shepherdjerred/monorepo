@@ -1,11 +1,4 @@
-import {
-  mkdir,
-  readFile,
-  realpath,
-  rename,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readFile, realpath, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -15,7 +8,9 @@ import {
   type ObsidianVault,
 } from "@shepherdjerred/iris-protocol/approvals";
 import { z } from "zod";
+import { keepNoteCopy, writeNote } from "#src/node/gates/note-files.ts";
 import { computeExistingObsidianDiff } from "#src/node/gates/obsidian-diff.ts";
+import type { ApprovalDescriptor } from "#src/node/permissions/action-item.ts";
 import { discoverObsidianVaults } from "#src/node/sync-apps.ts";
 
 export type ObsidianWriteRequest = Extract<
@@ -303,13 +298,12 @@ async function inspectTargetStat(
 export async function prepareObsidianWriteDescriptor(
   req: ObsidianWriteRequest,
   vaultRoots: ObsidianVaultRoots,
-): Promise<{
-  readonly kind: "obsidian_write";
-  readonly scopeKey: string;
-  readonly summary: string;
-  readonly risk: ApprovalRisk;
-  readonly details: Record<string, unknown>;
-}> {
+): Promise<
+  ApprovalDescriptor & {
+    /** Creating a note or adding to one is easy to undo, so neither asks. */
+    readonly replacesNote: boolean;
+  }
+> {
   const target = await resolveValidatedVaultTarget(req, vaultRoots);
   const { existed, previousBytes } = await inspectTargetStat(target, req.mode);
 
@@ -317,8 +311,8 @@ export async function prepareObsidianWriteDescriptor(
     req.mode === "append" ? "Append to" : existed ? "Overwrite" : "Create";
   const newBytes = Buffer.byteLength(req.content, "utf8");
   const contentPreview = req.content.slice(0, PREVIEW_CHAR_LIMIT);
-  const risk: ApprovalRisk =
-    existed && req.mode === "overwrite" ? "medium" : "low";
+  const replacesNote = existed && req.mode === "overwrite";
+  const risk: ApprovalRisk = replacesNote ? "medium" : "low";
 
   const diffDetails = existed
     ? await computeExistingObsidianDiff({
@@ -333,6 +327,10 @@ export async function prepareObsidianWriteDescriptor(
   return {
     kind: "obsidian_write",
     scopeKey: `obsidian:${req.vault}:${target.topFolder}`,
+    scopeLabel: `Replacing notes in ${target.vaultLabel}/${target.topFolder}`,
+    onceOnly: false,
+    replacesNote,
+    reason: req.reason,
     summary: `${verb} ${target.vaultLabel}/${target.normalizedRel}`,
     risk,
     details: {
@@ -355,6 +353,7 @@ export async function prepareObsidianWriteDescriptor(
 export async function executeObsidianWrite(
   req: ObsidianWriteRequest,
   vaultRoots: ObsidianVaultRoots,
+  noteCopiesDir: string,
 ): Promise<{
   readonly vault: ObsidianVault;
   readonly vaultLabel: string;
@@ -383,12 +382,13 @@ export async function executeObsidianWrite(
     throw new Error("Target directory resolved outside Obsidian vault.");
   }
 
-  const tmpPath = path.join(
-    resolvedParent,
-    `.iris-write-${crypto.randomUUID().slice(0, 8)}.tmp`,
-  );
-  await writeFile(tmpPath, finalContent, "utf8");
-  await rename(tmpPath, finalPath);
+  if (existed) {
+    await keepNoteCopy(
+      finalPath,
+      path.join(noteCopiesDir, req.vault, target.normalizedRel),
+    );
+  }
+  await writeNote(finalPath, finalContent);
 
   return {
     vault: req.vault,

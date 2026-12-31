@@ -25,8 +25,12 @@ function findPermittedItems(
   store: VaultStore,
   input: VaultRequestInput,
   domain: string,
-): { readonly itemId: string; readonly identityItemId: string | null } | null {
-  const permitted = store.permissions.useForFill({
+): {
+  readonly itemId: string;
+  readonly identityItemId: string | null;
+  readonly permissionId?: string;
+} | null {
+  const permitted = store.permissions.findFill({
     chatId: input.chatSessionId,
     kind: input.kind,
     domain,
@@ -78,6 +82,9 @@ function tryAutoGrant(
     identityItemId: identityPayload === null ? null : items.identityItemId,
     fields: slotsForApprovedItems(primary.payload, identityPayload),
   });
+  if (items.permissionId !== undefined) {
+    store.permissions.markFilled(items.permissionId);
+  }
   return {
     ok: true,
     status: "approved",

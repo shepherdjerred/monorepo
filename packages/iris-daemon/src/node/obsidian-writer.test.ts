@@ -1,6 +1,7 @@
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   rm,
   symlink,
@@ -9,9 +10,10 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ensureIrisDirectories, loadDaemonConfig } from "#src/config/paths.ts";
-import { ApprovalBroker } from "#src/node/approval-broker.ts";
-import { waitForPendingApprovals } from "#src/node/gates/gate.test-support.ts";
+import {
+  createTestBroker,
+  waitForTask,
+} from "#src/node/gates/gate.test-support.ts";
 import {
   discoverObsidianVaultRoots,
   executeObsidianWrite,
@@ -19,7 +21,6 @@ import {
   type ObsidianVaultRoots,
 } from "#src/node/obsidian-writer.ts";
 import { obsidianConfigPath } from "#src/node/sync-apps.ts";
-import { FileSqliteSessionStore } from "#src/store/session-store.ts";
 
 const createdRoots = new Set<string>();
 
@@ -91,7 +92,8 @@ describe("obsidian-writer path safety & modes", () => {
   });
 
   it("supports create, overwrite, and append atomically while refusing create on existing note", async () => {
-    const { primaryDir, vaultRoots } = await createVaultFixture();
+    const { irisHome, primaryDir, vaultRoots } = await createVaultFixture();
+    const copiesDir = path.join(irisHome, "note-copies");
 
     const created = await executeObsidianWrite(
       {
@@ -105,6 +107,7 @@ describe("obsidian-writer path safety & modes", () => {
         reason: "Save initial roadmap",
       },
       vaultRoots,
+      copiesDir,
     );
     expect(created.vaultLabel).toBe("Primary Vault");
 
@@ -136,6 +139,7 @@ describe("obsidian-writer path safety & modes", () => {
         reason: "Add release gate",
       },
       vaultRoots,
+      copiesDir,
     );
 
     const written = await readFile(
@@ -302,7 +306,6 @@ describe("obsidian-writer diffs and risk levels", () => {
       vaultRoots,
     );
     expect(appendDesc.risk).toBe("low");
-    expect(appendDesc.details["risk"]).toBe("low");
     expect(appendDesc.details["diffTruncated"]).toBe(false);
     expect(appendDesc.details["diffLines"]).toEqual([
       { type: "ctx", text: "# Title" },
@@ -339,112 +342,66 @@ describe("obsidian-writer diffs and risk levels", () => {
 });
 
 describe("ApprovalBroker obsidian_write workflow", () => {
-  it("requires operator approval, writes on approve_once, blocks on deny, and honors folder-scoped always_allow", async () => {
-    const { irisHome, primaryDir, workDir, vaultRoots } =
-      await createVaultFixture();
-    const config = await loadDaemonConfig({ irisHome, fixtureMode: true });
-    await ensureIrisDirectories(config);
-    const store = new FileSqliteSessionStore(config);
-    await store.initialize();
-    const broker = new ApprovalBroker({
-      config,
-      store,
+  it("creates and adds to notes freely, asks before replacing one, and keeps a copy", async () => {
+    const { irisHome, primaryDir, vaultRoots } = await createVaultFixture();
+    let isAutonomous = false;
+    const { store, broker, vault } = await createTestBroker(irisHome, {
       obsidianVaultRoots: vaultRoots,
+      isAutonomousCall: () => isAutonomous,
     });
+    const notePath = path.join(primaryDir, "Inbox", "Note 1.md");
+    const readNote = () => readFile(notePath, "utf8");
+    const write = (
+      mode: "create" | "append" | "overwrite",
+      content: string,
+      relativePath = "Inbox/Note 1.md",
+    ) =>
+      broker.handleBrokerRequest({
+        action: "obsidian_write",
+        sessionId: "home",
+        idempotencyKey: crypto.randomUUID(),
+        vault: "main",
+        relativePath,
+        mode,
+        content,
+        reason: "Save note",
+      });
 
-    // Invalid path fails immediately without creating a pending approval.
-    const badRes = await broker.handleBrokerRequest({
-      action: "obsidian_write",
-      sessionId: "home",
-      idempotencyKey: "k-bad",
-      vault: "main",
-      relativePath: ".obsidian/plugins.md",
-      mode: "overwrite",
-      content: "nope",
-      reason: "bad path",
+    expect(await write("create", "no", ".obsidian/plugins.md")).toMatchObject({
+      ok: false,
     });
-    expect(badRes.ok).toBe(false);
-    expect(store.approvals.listPendingApprovals()).toHaveLength(0);
+    expect(await write("create", "one\n")).toMatchObject({ ok: true });
+    expect(await write("append", "two\n")).toMatchObject({ ok: true });
+    expect(await readNote()).toBe("one\ntwo\n");
 
-    // Valid write waits for approval and executes after always_allow.
-    const firstPromise = broker.handleBrokerRequest({
-      action: "obsidian_write",
-      sessionId: "home",
-      idempotencyKey: "k-ok-1",
-      vault: "main",
-      relativePath: "Inbox/Note 1.md",
-      mode: "create",
-      content: "Hello Obsidian\n",
-      reason: "Save note",
+    const denied = write("overwrite", "gone\n");
+    vault.deny(await waitForTask(broker));
+    expect(await denied).toMatchObject({ ok: false, decision: "deny" });
+    expect(await readNote()).toBe("one\ntwo\n");
+
+    const replaced = write("overwrite", "new\n");
+    vault.approve(await waitForTask(broker), "chat");
+    expect(await replaced).toMatchObject({ ok: true });
+    expect(await write("overwrite", "newer\n")).toMatchObject({
+      ok: true,
+      decision: "approve_chat",
     });
-    const pending = await waitForPendingApprovals(broker);
-    expect(pending).toHaveLength(1);
-    const first = pending[0];
-    expect(first?.kind).toBe("obsidian_write");
-    expect(first?.scopeKey).toBe("obsidian:main:Inbox");
-    if (first === undefined) throw new Error("Expected pending approval");
+    expect(await readNote()).toBe("newer\n");
 
-    await broker.resolveApproval(first.id, "always_allow");
-    const res1 = await firstPromise;
-    expect(res1.ok).toBe(true);
-    expect(
-      await readFile(path.join(primaryDir, "Inbox", "Note 1.md"), "utf8"),
-    ).toBe("Hello Obsidian\n");
+    const copiesDir = path.join(irisHome, "note-copies", "main", "Inbox");
+    const names = await readdir(copiesDir);
+    const copies = await Promise.all(
+      names
+        .toSorted()
+        .map((name) => readFile(path.join(copiesDir, name), "utf8")),
+    );
+    expect(copies).toEqual(["one\n", "one\ntwo\n", "new\n"]);
 
-    // Second write in same folder succeeds automatically via folder always_allow rule.
-    const res2 = await broker.handleBrokerRequest({
-      action: "obsidian_write",
-      sessionId: "home",
-      idempotencyKey: "k-ok-2",
-      vault: "main",
-      relativePath: "Inbox/Note 2.md",
-      mode: "create",
-      content: "Second note\n",
-      reason: "Save second note",
-    });
-    expect(res2.ok).toBe(true);
-    expect(res2.decision).toBe("always_allow");
-
-    // Write to a different vault still requires approval; denying leaves file unwritten.
-    const deniedPromise = broker.handleBrokerRequest({
-      action: "obsidian_write",
-      sessionId: "home",
-      idempotencyKey: "k-deny",
-      vault: "work",
-      relativePath: "Work/Draft.md",
-      mode: "create",
-      content: "Should not land\n",
-      reason: "Try work vault",
-    });
-    const pending2 = await waitForPendingApprovals(broker);
-    expect(pending2).toHaveLength(1);
-    if (pending2[0] !== undefined) {
-      await broker.resolveApproval(pending2[0].id, "deny");
-    }
-    const deniedRes = await deniedPromise;
-    expect(deniedRes.ok).toBe(false);
-    expect(deniedRes.decision).toBe("deny");
-    expect(
-      await Bun.file(path.join(workDir, "Work", "Draft.md")).exists(),
-    ).toBe(false);
-
-    // Ensure overwrite also works after approval.
-    await writeFile(path.join(primaryDir, "Inbox", "Note 1.md"), "old", "utf8");
-    const res3 = await broker.handleBrokerRequest({
-      action: "obsidian_write",
-      sessionId: "home",
-      idempotencyKey: "k-overwrite",
-      vault: "main",
-      relativePath: "Inbox/Note 1.md",
-      mode: "overwrite",
-      content: "updated\n",
-      reason: "Update note",
-    });
-    expect(res3.ok).toBe(true);
-    expect(
-      await readFile(path.join(primaryDir, "Inbox", "Note 1.md"), "utf8"),
-    ).toBe("updated\n");
-
+    // A heartbeat asks even to add a line, and can't use the approval above.
+    isAutonomous = true;
+    const heartbeat = write("append", "beat\n");
+    vault.deny(await waitForTask(broker));
+    expect(await heartbeat).toMatchObject({ ok: false });
     store.close();
   });
 });

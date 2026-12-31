@@ -710,3 +710,30 @@ describe("iris-vault in-place dashboard updates", () => {
     );
   });
 });
+
+describe("links from Iris for iPhone", () => {
+  it("sends Safari to the same request in Iris, and nowhere else", async () => {
+    const store = await VaultStore.open(":memory:", randomBytes(32));
+    const app = createVaultWebApp({
+      store,
+      webauthn: {
+        rpID: "iris.example.com",
+        rpName: "Iris Vault",
+        expectedOrigin: "https://iris.example.com:8445",
+        operatorLogin: "operator@example.com",
+      },
+      irisUrl: "https://iris.example.com",
+      requireTailscaleHeader: false,
+    });
+    const found = await app.request("/task/task-123");
+    expect(found.status).toBe(302);
+    expect(found.headers.get("Location")).toBe(
+      "https://iris.example.com/?irisApproval=1&irisApprovalId=task-123",
+    );
+    const other = await app.request(
+      `/task/${encodeURIComponent("//evil.example.com")}`,
+    );
+    expect(other.status).toBe(404);
+    store.close();
+  });
+});
