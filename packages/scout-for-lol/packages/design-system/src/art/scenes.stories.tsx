@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { crowd, friends, lastTen, places, visitors } from "./art.fixtures.ts";
+import {
+  crowd,
+  friends,
+  lastTen,
+  places,
+  rarelyPlaying,
+  visitors,
+} from "./art.fixtures.ts";
 import { GamesRing } from "./rings.tsx";
 import { ContourMap } from "./land.tsx";
 import { QuietRings, SkyOverLand, StarTrails } from "./sky.tsx";
@@ -34,6 +41,15 @@ export const TrailsAroundARing: Story = {
   args: {
     people: [],
     centre: <GamesRing results={lastTen} you size="fill" />,
+  },
+};
+
+/** The ring is in the middle, and your one trail still shows outside it. */
+export const TrailsAroundACentredRing: Story = {
+  args: {
+    layout: "centre",
+    people: rarelyPlaying,
+    centre: <GamesRing results={lastTen} size="fill" />,
   },
 };
 

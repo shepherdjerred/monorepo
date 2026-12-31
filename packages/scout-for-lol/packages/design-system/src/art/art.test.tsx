@@ -2,10 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { scoutThemes } from "#src/generated/tokens.ts";
 import { artTone } from "./art-svg.tsx";
-import { crowd, friends, lastTen, places, server } from "./art.fixtures.ts";
+import {
+  crowd,
+  friends,
+  lastTen,
+  places,
+  rarelyPlaying,
+  server,
+} from "./art.fixtures.ts";
 import { CompassStar } from "./compass-star.tsx";
 import { contourPath, sampleLand } from "./contour-lines.ts";
-import { arcPath, seededRandom, share } from "./geometry.ts";
+import { arcPath, pointAt, seededRandom, share } from "./geometry.ts";
 import { keepWithYou } from "./people.ts";
 import {
   GamesRing,
@@ -14,6 +21,7 @@ import {
   ProgressRing,
   TimeRing,
   drawnPart,
+  type ArtPerson,
 } from "./rings.tsx";
 import { ContourMap, placePeaks } from "./land.tsx";
 import { QuietRings, SkyOverLand, StarTrails, peopleTrails } from "./sky.tsx";
@@ -147,6 +155,48 @@ describe("people", () => {
     );
     expect(peopleTrails(crowd(400), "side").length).toBeLessThanOrEqual(24 * 5);
   });
+
+  test.each(["side", "centre"] as const)(
+    "a ring in the middle never hides your trail, %s",
+    (layout) => {
+      const ring = <GamesRing results={lastTen} size="fill" />;
+      const sky = (value: number, others: readonly ArtPerson[]) =>
+        renderToStaticMarkup(
+          <StarTrails
+            layout={layout}
+            centre={ring}
+            people={[...others, { id: "reader", value, you: true }]}
+          />,
+        );
+      const rest = rarelyPlaying.filter((person) => person.you !== true);
+      const others = crowd(60).map(({ id, value }) => ({ id, value }));
+      for (const value of [0.01, 1, 40, 100]) {
+        expect(you(sky(value, rest))).toBe(Math.ceil(value / 20));
+        expect(you(sky(value, others))).toBeGreaterThan(0);
+      }
+    },
+  );
+
+  // Half a panel's height, and from the hub to the near edge of the narrowest
+  // one: 23% of 44rem beside words, half of 22rem around the centre.
+  test.each([
+    ["side", 161],
+    ["centre", 176],
+  ] as const)(
+    "your first trail by a ring fits a small panel, %s",
+    (layout, x) => {
+      const [first] = peopleTrails(rarelyPlaying, layout, true);
+      if (first === undefined) throw new Error("no trail");
+      expect(first.you).toBe(true);
+      const steps = Array.from({ length: 21 }, (_, index) => index / 20);
+      const inside = steps
+        .map((step) =>
+          pointAt(first.orbit, first.from + (first.to - first.from) * step),
+        )
+        .filter((point) => Math.abs(point.x) < x && Math.abs(point.y) < 170);
+      expect(inside.length).toBeGreaterThan(steps.length / 2);
+    },
+  );
 
   test("only a found place rises past the highlighted line", () => {
     const peaks = placePeaks(places, "side");

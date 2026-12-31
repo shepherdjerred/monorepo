@@ -134,11 +134,13 @@ type OwnedTrail = Trail & { readonly id: string; readonly you: boolean };
 
 /**
  * One to five trails for each person who has a value, more for more. You are
- * placed first, so your trails have the clearest spots.
+ * placed first, so your trails have the clearest spots. Around a ring those are
+ * the nearest ones outside it, which even a narrow panel shows.
  */
 export function peopleTrails(
   people: readonly ArtPerson[],
   layout: SceneLayout,
+  ring = false,
 ): readonly OwnedTrail[] {
   const shown = keepWithYou(people, MOST_IN_SKY).filter(
     (person) => person.value > 0,
@@ -152,7 +154,11 @@ export function peopleTrails(
         (_, index) => ({ person, index }),
       ),
     );
-  const places = PLACES[layout];
+  const places = ring
+    ? PLACES[layout]
+        .filter(([radius]) => radius >= roomAtHub(layout, ring))
+        .toSorted(([a], [b]) => a - b)
+    : PLACES[layout];
   return owners.map(({ person, index }, slot) => {
     const random = seededRandom(`${person.id}:${String(index)}`);
     const place = places[slot % places.length] ?? [120, 0];
@@ -181,6 +187,15 @@ function Trails({ trails }: { trails: readonly OwnedTrail[] }) {
   ));
 }
 
+/**
+ * How far from the hub trails begin. A ring is 144 across its radius. Around
+ * the centre, trails start as close to it as they can: a phone shows no more.
+ */
+function roomAtHub(layout: SceneLayout, ring: boolean): number {
+  if (layout === "centre") return 150;
+  return ring ? 168 : 52;
+}
+
 export type StarTrailsProps = SceneProps & {
   /** Who is in the sky. Nobody leaves it faint. */
   people?: readonly ArtPerson[];
@@ -204,19 +219,12 @@ export function StarTrails({
   seed = "scout",
   ...props
 }: StarTrailsProps) {
-  // A ring at the hub needs room, so only trails outside it are drawn.
-  const inner = centre === undefined ? 52 : 168;
-  const trails = peopleTrails(people, layout).filter(
-    (trail) => trail.orbit.r >= inner,
-  );
+  const ring = centre !== undefined;
+  const trails = peopleTrails(people, layout, ring);
   const starred = trails.slice(0, Math.max(0, Math.floor(wins)));
   return (
     <Sky {...props} layout={layout}>
-      <Scenery
-        inner={layout === "centre" ? 150 : inner}
-        seed={seed}
-        people={trails}
-      />
+      <Scenery inner={roomAtHub(layout, ring)} seed={seed} people={trails} />
       <Trails trails={trails} />
       {starred.map((trail) => (
         <StarMark

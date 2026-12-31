@@ -18,6 +18,13 @@ export const friends: readonly ArtPerson[] = [
   { id: "vesper", value: 4 },
 ];
 
+/** You have played far less than your friends, so you leave one trail. */
+export const rarelyPlaying: readonly ArtPerson[] = [
+  { id: "northstar", value: 1, you: true },
+  { id: "riverquartz", value: 100 },
+  { id: "tidalwren", value: 60 },
+];
+
 export const visitors: readonly ArtPerson[] = [
   { id: "northstar", value: 30, you: true },
   { id: "riverquartz", value: 31 },
