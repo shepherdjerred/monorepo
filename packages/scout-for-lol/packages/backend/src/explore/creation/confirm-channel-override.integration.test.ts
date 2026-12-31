@@ -22,6 +22,7 @@ import {
   addFlagOverride,
   resetFlagOverrides,
 } from "#src/configuration/flags.ts";
+import { CLASSIC_UNSCORABLE_MESSAGE } from "#src/lib/competitions/scorable.ts";
 import * as databaseModule from "#src/database/index.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
@@ -106,6 +107,9 @@ beforeEach(async () => {
   await prisma.auditLog.deleteMany();
   resetFlagOverrides("explore_creation_enabled");
   addFlagOverride("explore_creation_enabled", true, { server: GUILD });
+  // Off, as in production; outside it the client is on for everyone.
+  resetFlagOverrides("scout_client_ingestion");
+  addFlagOverride("scout_client_ingestion", false, { server: GUILD });
   restoreRest = installGuildChannels(GUILD, [ALLOWED_CHANNEL]);
 });
 
@@ -116,6 +120,7 @@ afterEach(() => {
 
 afterAll(async () => {
   resetFlagOverrides("explore_creation_enabled");
+  resetFlagOverrides("scout_client_ingestion");
   await shutdownFeatureFlags();
   await prisma.$disconnect();
 });
@@ -166,5 +171,53 @@ describe("confirmCreation channel override security", () => {
       where: { id: intent.id },
     });
     expect(stored.consumedAt).toBeNull();
+  });
+});
+
+describe("confirmCreation of a League Classic card", () => {
+  test("refuses a card prepared before results were known to be missing", async () => {
+    const payload = ConfirmationIntentPayloadSchema.parse({
+      kind: "competition",
+      guildId: GUILD,
+      channelId: ALLOWED_CHANNEL,
+      title: "Classic ladder",
+      description: "Most games this month.",
+      gameVariant: "CLASSIC",
+      visibility: "INVITE_ONLY",
+      dates: {
+        type: "FIXED_DATES",
+        startDate: new Date(Date.now() - 60_000),
+        endDate: new Date(Date.now() + 86_400_000),
+      },
+      criteria: { type: "MOST_GAMES_PLAYED", queues: ["classic"] },
+    });
+    const intent = await prisma.confirmationIntent.create({
+      data: {
+        kind: "competition",
+        serverId: GUILD,
+        actorDiscordId: ACTOR,
+        payload: JSON.stringify(payload),
+        idempotencyKey: "stale-classic-card-test",
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+
+    await expect(
+      confirmCreation({
+        intentId: intent.id,
+        confirmer: {
+          actorId: ACTOR,
+          guildIds: [GUILD],
+          resolvePermissions: () => Promise.resolve(rootPermissions()),
+          ipAddress: null,
+          userAgent: null,
+          surface: "web",
+        },
+      }),
+    ).resolves.toMatchObject({
+      kind: "invalid_configuration",
+      message: CLASSIC_UNSCORABLE_MESSAGE,
+    });
+    await expect(prisma.competition.count()).resolves.toBe(0);
   });
 });

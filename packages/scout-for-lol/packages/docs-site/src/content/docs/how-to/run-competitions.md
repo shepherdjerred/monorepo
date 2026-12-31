@@ -36,6 +36,11 @@ use rank criteria because Scout has no Classic ladder. Choose **All queues** by
 itself, or select any number of compatible queues. Limited-time queues remain
 available and are labeled when they are not live.
 
+You cannot start a new League Classic competition today: Riot doesn't publish
+League Classic results, so Scout can't score it. This changes for your server if
+Scout Client uploads are enabled there. A Classic competition you already have
+stays as it is, and you can still edit it.
+
 ## Control who takes part
 
 Set **Visibility** when you create it:

@@ -1,4 +1,11 @@
-import { afterAll, beforeEach, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "vitest";
 import {
   DiscordAccountIdSchema,
   DiscordChannelIdSchema,
@@ -11,6 +18,11 @@ import {
   type CompetitionVisibility,
 } from "@scout-for-lol/data";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
+import {
+  addFlagOverride,
+  resetFlagOverrides,
+} from "#src/configuration/flags.ts";
+import { CLASSIC_UNSCORABLE_MESSAGE } from "#src/lib/competitions/scorable.ts";
 import { clearAllRateLimits } from "#src/database/competition/rate-limit.ts";
 
 // Offline tRPC harness: real router + audit writes, no Discord OAuth, no real
@@ -509,5 +521,46 @@ describe("competition.updateSchedule", () => {
         },
       }),
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+});
+
+function classicInput(guildId: ReturnType<typeof nextGuildId>) {
+  return {
+    ...createInput(guildId, "INVITE_ONLY"),
+    gameVariant: "CLASSIC" as const,
+    criteria: {
+      type: "MOST_GAMES_PLAYED" as const,
+      queues: [...(["classic"] as const)],
+    },
+  };
+}
+
+describe("competition.create for League Classic", () => {
+  afterEach(() => {
+    resetFlagOverrides("scout_client_ingestion");
+  });
+
+  test("refuses it while Scout cannot get its results", async () => {
+    const guildId = nextGuildId();
+    addFlagOverride("scout_client_ingestion", false, { server: guildId });
+
+    await expect(
+      trpc.authedCaller().competition.create(classicInput(guildId)),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: CLASSIC_UNSCORABLE_MESSAGE,
+    });
+    await expect(
+      testPrisma.competition.count({ where: { serverId: guildId } }),
+    ).resolves.toBe(0);
+  });
+
+  test("creates it where the Scout Client can send results in", async () => {
+    const guildId = nextGuildId();
+    addFlagOverride("scout_client_ingestion", true, { server: guildId });
+
+    await expect(
+      trpc.authedCaller().competition.create(classicInput(guildId)),
+    ).resolves.toMatchObject({ gameVariant: "CLASSIC" });
   });
 });
