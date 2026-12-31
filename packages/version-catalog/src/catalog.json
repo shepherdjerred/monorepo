@@ -1787,7 +1787,7 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v2.13.0@sha256:d7138bcc3aa5f267403d45ad4292c95397e421ea17a0035888850f424c7de25d",
+      "value": "v2.18.1@sha256:f847fb218cdf1d0f0fa79772ca6f46e11d25635eb49c06efb5dccd00b5245ef5",
       "component": true
     },
     {
@@ -1800,7 +1800,7 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v5.2.0@sha256:d5e46da8aff7d73d6f00c761dae94472bcda6e78f4f17b3802dc89d44de0111b",
+      "value": "v6.4.1@sha256:9e76a2c599ffd7a66f08feeb62ddec61e3545eaa442f8f8f6a495569c0b06829",
       "component": true
     },
     {
@@ -1813,7 +1813,7 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v1.13.2@sha256:8ddd178ba5d08973f1607f9b84619b58320948de494b31c9d7cd5375b316d6d4",
+      "value": "v2.3.1@sha256:d5b040c2f6ffb25127169feeb845aaf1fa3279e510d71fbebe386b5becc625cc",
       "component": true
     },
     {
@@ -1826,7 +1826,7 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v8.2.0@sha256:dd788d79cf4c1b8edee6d9b80b8a1ebfc51a38a365c5be656986b129be9ac784",
+      "value": "v8.7.1@sha256:b534b99edb61a5f95e297da8e2a133d36e27ad098e2f643393986e86f093d425",
       "component": true
     },
     {
@@ -1839,7 +1839,7 @@
         "registryUrl": "https://registry.k8s.io",
         "versioning": "semver"
       },
-      "value": "v8.2.0@sha256:9dade8f2f3ab29e3919c41b343f8d77b12178ac51f25574d7ed2d45a3e3ef69d",
+      "value": "v8.7.1@sha256:d3c3893704c86f0fe428a6429c705b7103a653bea151db0fc5ab0fdb25bb2290",
       "component": true
     },
     {
