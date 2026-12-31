@@ -40,6 +40,7 @@ model SupportCase {
   receipts     SupportWriteReceipt[]
   deliveries   SupportDelivery[]
   scoutHistory ScoutLegacyHistory?
+  tsmcHistory  SupportTsmcHistory?
 
   @@unique([product, environment, channel, conversationId])
   @@index([product, state, number])
@@ -163,4 +164,31 @@ model SupportDelivery {
   @@index([product, environment, channel, state, createdAt, id])
   @@index([caseNumber, createdAt])
   @@map("support_deliveries")
+}
+
+model SupportTsmcImportReceipt {
+  environment String
+  server      String
+  digest      String
+  ticketCount BigInt   @map("ticket_count")
+  importedAt  DateTime @default(now()) @map("imported_at") @db.Timestamptz(6)
+
+  @@id([environment, server])
+  @@map("support_tsmc_import_receipts")
+}
+
+model SupportTsmcHistory {
+  product         String
+  environment     String
+  channel         String
+  conversationId  String      @map("conversation_id")
+  server          String
+  legacyNumber    BigInt      @map("legacy_number")
+  legacyCreatedAt DateTime    @map("legacy_created_at") @db.Timestamptz(6)
+  privateEvidence Json        @map("private_evidence")
+  supportCase     SupportCase @relation(fields: [product, environment, channel, conversationId], references: [product, environment, channel, conversationId], onDelete: Cascade, map: "support_tsmc_history_case_fkey")
+
+  @@id([product, environment, channel, conversationId])
+  @@unique([environment, server, legacyNumber, legacyCreatedAt], map: "support_tsmc_history_alias_key")
+  @@map("support_tsmc_history")
 }

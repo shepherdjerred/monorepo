@@ -9,6 +9,10 @@ import {
   type GitHubAdapterPurpose,
 } from "./access.ts";
 import {
+  TsmcCredentialGrantSchema,
+  tsmcHistoryScope,
+} from "@shepherdjerred/ops-model/support/tsmc.ts";
+import {
   AdapterScopeSchema,
   ProductSchema,
 } from "@shepherdjerred/ops-model/support/contract.ts";
@@ -61,11 +65,25 @@ const adapterGrant = AdapterScopeSchema.refine(
 );
 
 const adapterCredentials = z.array(
-  z.object({
-    id: z.string().min(1),
-    token: z.string().min(32),
-    grants: z.array(adapterGrant).min(1),
-  }),
+  z
+    .object({
+      id: z.string().min(1),
+      token: z.string().min(32),
+      grants: z
+        .array(
+          z.union([
+            TsmcCredentialGrantSchema,
+            adapterGrant.refine(({ product }) => product !== "tsmc"),
+          ]),
+        )
+        .min(1),
+    })
+    .refine(
+      ({ grants }) =>
+        grants.length === 1 ||
+        !grants.some((grant) => grant.product === "tsmc"),
+      "A TSMC credential grants exactly one operation, environment and server",
+    ),
 );
 
 function gitHubCredential(
@@ -151,7 +169,11 @@ export function machineCredentials(config: Bootstrap) {
     ...adapters.map(({ id, token, grants }) => ({
       id,
       token,
-      scopes: grants.map((grant) => adapterScope(grant)),
+      scopes: grants.map((grant) =>
+        "operation" in grant
+          ? tsmcHistoryScope(grant, grant.operation)
+          : adapterScope(grant),
+      ),
     })),
   ];
 }

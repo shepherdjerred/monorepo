@@ -1,4 +1,5 @@
 import type { Prisma } from "#prisma/client.ts";
+import type { ConsoleIdentity } from "@shepherdjerred/console-server";
 import {
   CaseEventTypeSchema,
   caseId,
@@ -37,6 +38,7 @@ import { claimDelivery, updateDelivery } from "./delivery.ts";
 import { ingest, requesterGet, requesterList } from "./inbound.ts";
 import { SupportStoreError } from "./primitives.ts";
 import { scoutConversation, scoutMarkRead } from "./scout-history.ts";
+import { eraseTsmcHistory, importTsmcHistory } from "./tsmc-history.ts";
 
 function searchScope(
   actor: Principal,
@@ -221,6 +223,21 @@ export class SupportStore extends CaseWrites {
     }
     const { body, details } = scoutInbound(input);
     return ingest(this.db, body, details);
+  }
+  importTsmcHistory(
+    identity: ConsoleIdentity,
+    snapshot: unknown,
+    expectedDigest: string,
+  ) {
+    return importTsmcHistory({
+      db: this.db,
+      identity,
+      snapshot,
+      expectedDigest,
+    });
+  }
+  eraseTsmcHistory(identity: ConsoleIdentity, request: unknown) {
+    return eraseTsmcHistory({ db: this.db, identity, request });
   }
   claimDelivery(input: z.output<typeof DeliveryClaimSchema>) {
     return claimDelivery(this.db, input);

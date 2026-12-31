@@ -634,16 +634,16 @@
     "packages/ops-model": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 14264,
-        "modules": 90,
-        "transitivePairs": 166,
-        "edgesPerModule": 0.97,
-        "exports": 928,
-        "entryPoints": 22,
+        "sourceLines": 15528,
+        "modules": 97,
+        "transitivePairs": 187,
+        "edgesPerModule": 0.98,
+        "exports": 976,
+        "entryPoints": 23,
         "versionedIds": 14,
         "workspaceDeps": 3
       },
-      "reason": "Support, its product adapters, and Toolkit need one case API contract without Toolkit depending on the hosted implementation. The existing service catalog identifies Support but cannot define its request and response shapes. The Support workspace's former standalone schema implementation is replaced by a re-export of this shared contract."
+      "reason": "TSMC requires one shared definition of its machine grant for requester routes, import and erasure. This reuses the existing Support environment schema and case contract. The generic adapter scope has no server or operation and Scout's scope ties one Discord requester to a stage and channel, so neither can authorize a Minecraft server's legacy data. No contract is removed because the generic and Scout scopes still authorize their current workloads."
     },
     "packages/orange": {
       "mode": "growing",
@@ -886,16 +886,16 @@
     "packages/support": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5583,
-        "modules": 34,
-        "transitivePairs": 248,
-        "edgesPerModule": 2.09,
-        "exports": 87,
+        "sourceLines": 6979,
+        "modules": 40,
+        "transitivePairs": 339,
+        "edgesPerModule": 2.1,
+        "exports": 100,
         "entryPoints": 1,
-        "versionedIds": 0,
+        "versionedIds": 1,
         "workspaceDeps": 14
       },
-      "reason": "Record the measured growth from the Scout history importer and operator reply drafting. Support owns both the private history import and the scoped source lookup that feeds its existing draft review flow."
+      "reason": "TSMC requires transactional import of its legacy ticket identities, public and staff history, and agent records, plus server-scoped account erasure. This reuses the Support case and message store and transaction primitives. The Scout importer identifies Discord conversation messages and classifies their attachments. It has no SQLite ticket incarnation, staff triage or moderation decision ownership to reconcile or erase. No writer is removed in this change because SQLite must remain authoritative through import rehearsal and link reconciliation."
     },
     "packages/tasknotes-server": {
       "mode": "growing",

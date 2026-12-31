@@ -18,6 +18,7 @@
     "dev:client": "vite",
     "migrate:deploy": "prisma migrate deploy",
     "migrate:scout": "bun src/store/migration/run-scout-import.ts",
+    "migrate:tsmc": "bun src/tsmc-history-tool.ts",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --exclude '**/*.integration.test.ts'",
     "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
