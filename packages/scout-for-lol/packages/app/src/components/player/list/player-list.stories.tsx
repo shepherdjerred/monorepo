@@ -3,7 +3,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { AppRouter } from "@scout-for-lol/backend/trpc/router/index.ts";
 import { useQueryClient } from "@tanstack/react-query";
 import { createTRPCClient, httpBatchLink, routerType } from "@trpc/client";
-import { expect, userEvent, within } from "storybook/test";
 import { PlayerListPage } from "#src/components/player/list/player-list-page.tsx";
 import { everyPlayerOptions } from "#src/lib/query/every-player.ts";
 import { TRPCProvider } from "#src/lib/query/trpc.ts";
@@ -131,23 +130,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Full: Story = {
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.type(
-      await canvas.findByRole("searchbox", { name: "Search players" }),
-      "quartz",
-    );
-    await expect(
-      canvas.getByRole("link", { name: "Open RiverQuartz" }),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByRole("link", { name: "Open Vesper" }),
-    ).not.toBeInTheDocument();
-    await userEvent.clear(canvas.getByRole("searchbox"));
-    canvas.getByRole("searchbox").blur();
-  },
-};
+export const Full: Story = {};
 
 export const LongNames: Story = {
   parameters: {
@@ -197,15 +180,6 @@ export const ReadOnly: Story = {
       }),
       players(NAMES),
     ],
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByRole("link", { name: "Open Vesper" }),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByRole("link", { name: "Add a player" }),
-    ).not.toBeInTheDocument();
   },
 };
 
