@@ -760,16 +760,16 @@
     "packages/scout-for-lol/packages/frontend": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 5725,
-        "modules": 51,
-        "transitivePairs": 67,
-        "edgesPerModule": 0.96,
-        "exports": 216,
+        "sourceLines": 6039,
+        "modules": 56,
+        "transitivePairs": 74,
+        "edgesPerModule": 1,
+        "exports": 230,
         "entryPoints": 0,
         "versionedIds": 7,
         "workspaceDeps": 8
       },
-      "reason": null
+      "reason": "Scout redesign: the public pages are now React views on the shared design system, one module per page."
     },
     "packages/scout-for-lol/packages/report": {
       "mode": "growing",
