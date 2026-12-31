@@ -61,87 +61,6 @@ type PortalAuthKey struct {
 	PrivateKeyPEM string
 }
 
-type portalAuthKeyRaw struct {
-	ID                  string   `json:"id"`
-	KeyID               string   `json:"keyId"`
-	KeyIDSnake          string   `json:"key_id"`
-	Name                string   `json:"name"`
-	BundleID            string   `json:"bundleId"`
-	BundleIDSnake       string   `json:"bundle_id"`
-	BundleIDs           []string `json:"bundleIds"`
-	ConfiguredBundleIDs []string `json:"configuredBundleIds"`
-	CanDownload         *bool    `json:"canDownload"`
-	CanDownloadSnake    *bool    `json:"can_download"`
-	Services            []struct {
-		BundleID    string   `json:"bundleId"`
-		BundleIDs   []string `json:"bundleIds"`
-		Identifiers []string `json:"identifiers"`
-	} `json:"services"`
-}
-
-func (r *portalAuthKeyRaw) toPortalAuthKey() PortalAuthKey {
-	bundleID := firstNonEmpty(r.BundleID, r.BundleIDSnake)
-	if bundleID == "" {
-		bundleID = firstBundleIDFromRaw(r)
-	}
-	canDownload := false
-	if r.CanDownload != nil {
-		canDownload = *r.CanDownload
-	} else if r.CanDownloadSnake != nil {
-		canDownload = *r.CanDownloadSnake
-	}
-	return PortalAuthKey{
-		ID:          firstNonEmpty(r.ID, r.KeyID, r.KeyIDSnake),
-		Name:        r.Name,
-		BundleID:    bundleID,
-		CanDownload: canDownload,
-	}
-}
-
-func firstBundleIDFromRaw(r *portalAuthKeyRaw) string {
-	if len(r.BundleIDs) > 0 {
-		return r.BundleIDs[0]
-	}
-	if len(r.ConfiguredBundleIDs) > 0 {
-		return r.ConfiguredBundleIDs[0]
-	}
-	for _, svc := range r.Services {
-		if svc.BundleID != "" {
-			return svc.BundleID
-		}
-		if len(svc.BundleIDs) > 0 {
-			return svc.BundleIDs[0]
-		}
-		if len(svc.Identifiers) > 0 {
-			return svc.Identifiers[0]
-		}
-	}
-	return ""
-}
-
-type portalAuthKeyEnvelope struct {
-	portalAuthKeyRaw
-	Key  *portalAuthKeyRaw `json:"key"`
-	Data *struct {
-		ID         string           `json:"id"`
-		Attributes portalAuthKeyRaw `json:"attributes"`
-	} `json:"data"`
-}
-
-func (e *portalAuthKeyEnvelope) toPortalAuthKey() PortalAuthKey {
-	if e.Key != nil {
-		return e.Key.toPortalAuthKey()
-	}
-	if e.Data != nil {
-		out := e.Data.Attributes.toPortalAuthKey()
-		if out.ID == "" {
-			out.ID = e.Data.ID
-		}
-		return out
-	}
-	return e.portalAuthKeyRaw.toPortalAuthKey()
-}
-
 // CreatePushKey creates an APNs authentication key via Developer Portal and captures its one-time .p8 private key.
 func (c *Client) CreatePushKey(ctx context.Context, name string) (*PortalAuthKey, error) {
 	if err := c.RequireAuthMode(AuthModeWebSession); err != nil {
@@ -237,7 +156,7 @@ func (c *Client) GetPortalAuthKey(ctx context.Context, keyID string) (*PortalAut
 	if err := c.RunJSON(ctx, args, &env); err != nil {
 		return nil, err
 	}
-	key := env.toPortalAuthKey()
+	key := env.findPortalAuthKey(keyID)
 	if key.ID == "" {
 		return nil, fmt.Errorf("%w: portal auth key %q", ErrNotFound, keyID)
 	}

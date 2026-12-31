@@ -74,6 +74,15 @@
     {
       "id": "E1C14A17-84D6-4212-B52F-A68B7888DD3E",
       "to": "apple_xcode_cloud_workflow.facet_ios_xc_workflow_archive_ios"
+    },
+    { "id": "6854858729/en-US", "to": "apple_app_metadata.iris_ios_metadata" },
+    {
+      "id": "6854858729/9df1f699-c6bd-46e0-b1c1-480ed5e36af1",
+      "to": "apple_beta_group.iris_ios_development"
+    },
+    {
+      "id": "6854858729/4b738375-6fb6-4c65-afe7-4c65e362f966",
+      "to": "apple_beta_tester.iris_ios_tester_jerred_internal"
     }
   ],
   "output": {
@@ -106,6 +115,10 @@
     {
       "from": "apple_bundle_id.brim_quotabar",
       "lifecycle": { "destroy": false }
+    },
+    {
+      "from": "apple_beta_tester.iris_ios_tester_jerred",
+      "lifecycle": { "destroy": false }
     }
   ],
   "resource": {
@@ -115,6 +128,12 @@
     "apple_app_metadata": {
       "facet_ios_metadata": {
         "app_id": "6761585663",
+        "lifecycle": { "prevent_destroy": true },
+        "locale": "en-US",
+        "primary_locale": "en-US"
+      },
+      "iris_ios_metadata": {
+        "app_id": "6854858729",
         "lifecycle": { "prevent_destroy": true },
         "locale": "en-US",
         "primary_locale": "en-US"
@@ -131,6 +150,17 @@
         "public_link_enabled": false,
         "public_link_limit": 0,
         "public_link_limit_enabled": false
+      },
+      "iris_ios_development": {
+        "app_id": "6854858729",
+        "feedback_enabled": true,
+        "has_access_to_all_builds": false,
+        "is_internal_group": true,
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Development",
+        "public_link_enabled": false,
+        "public_link_limit": 0,
+        "public_link_limit_enabled": false
       }
     },
     "apple_beta_tester": {
@@ -141,6 +171,12 @@
         "global_delete": false,
         "group_ids": ["${apple_beta_group.facet_ios_development.id}"],
         "last_name": "Shepherd"
+      },
+      "iris_ios_tester_jerred_internal": {
+        "app_id": "6854858729",
+        "email": "${apple_beta_tester.facet_ios_tester_jerred.email}",
+        "global_delete": false,
+        "group_ids": ["${apple_beta_group.iris_ios_development.id}"]
       }
     },
     "apple_bundle_id": {

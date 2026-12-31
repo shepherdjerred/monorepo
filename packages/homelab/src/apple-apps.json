@@ -50,7 +50,9 @@
     {
       "key": "iris",
       "name": "Iris APNs",
-      "onepasswordItemTitle": "iris-apns"
+      "importId": "M2AKKG234W",
+      "onepasswordItemTitle": "iris-apns",
+      "vaultItemImportId": "vaults/v64ocnykdqju4ui6j6pua56xw4/items/ucttrgl36y7eorzl37damfyjw4"
     }
   ],
   "signInKeys": [],
@@ -362,9 +364,11 @@
     {
       "key": "iris_ios",
       "bundleIdKey": "iris_ios",
+      "appId": "6854858729",
       "primaryLocale": "en-US",
       "portalApp": {
-        "name": "Iris",
+        "name": "Iris Mobile Companion",
+        "importId": "6854858729",
         "sku": "red.sjer.iris",
         "platform": "IOS",
         "primaryLocale": "en-US",
@@ -376,13 +380,16 @@
           "name": "Development",
           "isInternalGroup": true,
           "hasAccessToAllBuilds": false,
+          "importId": "6854858729/9df1f699-c6bd-46e0-b1c1-480ed5e36af1",
           "publicLinkEnabled": false
         }
       ],
       "betaTesters": [
         {
-          "key": "jerred",
+          "key": "jerred_internal",
           "reuseFromApp": "facet_ios",
+          "sourceTesterKey": "jerred",
+          "importId": "6854858729/4b738375-6fb6-4c65-afe7-4c65e362f966",
           "groupKeys": ["development"]
         }
       ],

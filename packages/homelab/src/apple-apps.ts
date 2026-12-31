@@ -57,7 +57,20 @@ function checkDeclared(
 const SharedTesterSchema = BetaTesterEntrySchema.pick({
   key: true,
   groupKeys: true,
-}).extend({ reuseFromApp: TerraformKeySchema });
+  importId: true,
+}).extend({
+  reuseFromApp: TerraformKeySchema,
+  sourceTesterKey: TerraformKeySchema.optional(),
+});
+
+const AdoptablePushKeySchema = PushKeyEntrySchema.extend({
+  vaultItemImportId: z.string().min(1).optional(),
+}).refine(
+  (entry) =>
+    entry.vaultItemImportId === undefined ||
+    (entry.importId !== undefined && entry.onepasswordItemTitle !== undefined),
+  "Adopting a 1Password item requires the existing Apple key and item title.",
+);
 
 const WorkflowSchema = XcodeCloudWorkflowEntrySchema.extend({
   internalTesting: z
@@ -111,7 +124,7 @@ const BaseAppleAppsRegistrySchema = z.strictObject({
   cloudkitKeys: z.array(CloudKitKeyEntrySchema).default([]),
   cloudkitTokens: z.array(CloudKitTokenEntrySchema).default([]),
   cloudkitSubscriptions: z.array(CloudKitSubscriptionEntrySchema).default([]),
-  pushKeys: z.array(PushKeyEntrySchema).default([]),
+  pushKeys: z.array(AdoptablePushKeySchema).default([]),
   signInKeys: z.array(SignInKeyEntrySchema).default([]),
   serviceIds: z.array(ServiceIdEntrySchema).default([]),
   websitePushIds: z.array(IdentifierNameEntrySchema).default([]),
@@ -242,7 +255,8 @@ function validateAppReferences(
   for (const tester of app.betaTesters) {
     if ("reuseFromApp" in tester) {
       const source = apps.find((other) => other.key === tester.reuseFromApp);
-      const shared = source?.betaTesters.find((t) => t.key === tester.key);
+      const sourceKey = tester.sourceTesterKey ?? tester.key;
+      const shared = source?.betaTesters.find((t) => t.key === sourceKey);
       if (
         shared === undefined ||
         !("email" in shared) ||

@@ -140,13 +140,17 @@ For a new app, start with the `iris_ios` entry in the
 Omit `appId` and leave `xcodeCloud.productId` null until Apple assigns them.
 After each edit, repeat step 1 and inspect the indicated stack's plan before applying it.
 
-1. Apply `apple` for both bundle IDs and the main app's push capability.
+1. Apply `apple` for the app and embedded targets' bundle IDs and the main
+   app's push capability.
    Apply `apple-portal` for the iOS app record and APNs key. Confirm the
    `iris-apns` item exists in 1Password. The key can send to any topic on
    the team, so grant access only to the Iris sender.
 2. Find the app with `asc apps list --bundle-id red.sjer.iris`.
    Set `appId` to its numeric ID as a string. Apply `apple` to create
-   the internal Development group and attach the existing team tester.
+   the internal Development group. Add the existing team member with
+   `asc testflight testers add` using the Iris app and group IDs. Record the
+   returned Iris tester ID for import. Apple can assign a different tester ID
+   to the same person on another app.
    Verify the group has one member and no public link.
 3. Find the group with `asc testflight groups list --app "$APP_ID"`.
    Set its `importId` to `<app ID>/<group ID>`. In Xcode, connect
