@@ -33,8 +33,8 @@ import {
   snapshotRanksAt,
 } from "#src/league/competition/snapshot-store.ts";
 import {
-  accountsOnLadder,
   highestRecordedRank,
+  ranksOnLadder,
   type HighestRankPlayer,
 } from "#src/league/competition/highest-rank.ts";
 import type { RanksAt } from "#src/league/competition/processors/types.ts";
@@ -164,14 +164,15 @@ async function highestRankData(
   const { player, window } = input;
   const now = new Date();
   // Riot's answer for an account a reset has reached since is another ladder's.
-  const accounts = accountsOnLadder(
-    window.startDate,
-    player.accounts,
-    now,
-  ).filter(
+  const accounts = player.accounts.filter(
     ({ region }) => !rankResetBetween(window.endDate, now, true, region),
   );
-  const { byAccount } = await lookUp({ id: player.id, accounts });
+  const { byAccount } = await ranksOnLadder(
+    prisma,
+    { criteria: input.criteria, startDate: window.startDate },
+    { id: player.id, accounts },
+    lookUp,
+  );
   const answer = byAccount[0]?.ranks;
   if (answer !== undefined) return answer;
   return snapshotType === "END"

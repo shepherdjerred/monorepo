@@ -10,7 +10,14 @@ import {
   type Region,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
-import type { ClimbPlayer } from "#src/league/competition/climb/climb-ranks.ts";
+import {
+  mayBeOldLadder,
+  type ClimbPlayer,
+} from "#src/league/competition/climb/climb-ranks.ts";
+import type {
+  CurrentRanks,
+  RankLookup,
+} from "#src/league/competition/current-ranks.ts";
 import {
   getStoredSnapshot,
   snapshotRanks,
@@ -34,12 +41,53 @@ function countsFrom(startDate: Date, region: Region): Date {
 }
 
 /** The accounts whose rank with Riot now is on the competition's ladder. */
-export function accountsOnLadder<T extends { region: Region }>(
+function accountsOnLadder<T extends { region: Region }>(
   startDate: Date,
   accounts: readonly T[],
   now: Date,
 ): T[] {
   return accounts.filter(({ region }) => countsFrom(startDate, region) <= now);
+}
+
+/** Whether an account counts only ranks from after the last yearly reset. */
+function isOnNewLadder(startDate: Date, region: Region, now: Date): boolean {
+  return (
+    climbCountsFrom(startDate, region) !== null ||
+    !rankResetBetween(startDate, now, true, region)
+  );
+}
+
+/**
+ * Riot's answer now for the accounts a competition already counts. In a
+ * competition on the new ladder, a rank that may still be from before the reset
+ * is given as none: Riot can be late to reset them.
+ */
+export async function ranksOnLadder(
+  prisma: ExtendedPrismaClient,
+  competition: { criteria: HighestRankCriteria; startDate: Date },
+  player: ClimbPlayer,
+  lookUp: RankLookup,
+): Promise<CurrentRanks> {
+  const { startDate, criteria } = competition;
+  const now = new Date();
+  const accounts = accountsOnLadder(startDate, player.accounts, now);
+  const { byAccount, complete } = await lookUp({ id: player.id, accounts });
+  const query = {
+    prisma,
+    player,
+    queues: criteria.queues,
+    stored: undefined,
+    now,
+  };
+  const onLadder = byAccount.map(async (answer) => {
+    const account = accounts.find(({ puuid }) => puuid === answer.puuid);
+    const isOld =
+      account !== undefined &&
+      isOnNewLadder(startDate, account.region, now) &&
+      (await mayBeOldLadder(query, answer));
+    return isOld ? { ...answer, ranks: {} } : answer;
+  });
+  return { byAccount: await Promise.all(onLadder), complete };
 }
 
 /** One player in a highest-rank competition. */
