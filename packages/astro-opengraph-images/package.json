@@ -65,7 +65,7 @@
     "@resvg/resvg-js": "^2.6.2",
     "jsdom": "^31.0.1",
     "react": "19.3.1",
-    "satori": "^0.63.2"
+    "satori": "^0.64.2"
   },
   "peerDependencies": {
     "tw-to-css": "^0.0.12"

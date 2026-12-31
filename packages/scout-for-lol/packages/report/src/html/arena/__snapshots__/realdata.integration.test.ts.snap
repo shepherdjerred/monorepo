@@ -1,5 +1,5 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`arena real data renders image for 1.json 1`] = `"caa3ec0c1f4190cdb1b9c0412214b25dbb9b0280be5dfd6815631e85ac93666c"`;
+exports[`arena real data renders image for 1.json 1`] = `"327ae44f86cd14113367e78eb412c4f05c97a362e151c0c7e9808f4fa1cd3339"`;
 
-exports[`arena real data renders image for 2.json 1`] = `"ea79301e0badc3ef114c151787e30461c74c2a447ab63ed542a48682d0c5c905"`;
+exports[`arena real data renders image for 2.json 1`] = `"e0f443c6a56a5792000d0ecd7d8c38a989d25c7e155a68eb98b248be00804652"`;

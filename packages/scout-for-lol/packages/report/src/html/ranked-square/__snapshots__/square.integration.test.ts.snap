@@ -1,13 +1,13 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`square — 3-player squad 1`] = `"e974a8def27e0c758094662ef0d2b2a44c6c927b76f70db183fca85a5c61bddb"`;
+exports[`square — 3-player squad 1`] = `"f4850ffc9de2377227c619d7acab4c415235384e1dc744c7b63353357ae9b1c1"`;
 
-exports[`square — 5-player squad with commentary 1`] = `"1c60741e1e577a6bddf1560b23640085994fcc3e841417e656e1d384e9f33ebf"`;
+exports[`square — 5-player squad with commentary 1`] = `"19cc4933a1ab7e1bc502cba15cd0ce84ffe1aa05f9052026c202e673b13a5295"`;
 
-exports[`square — 6-player squad with commentary 1`] = `"63691b68d7bb8823725b225601c72f9bdc6614154a2191d2da2370cfadb06755"`;
+exports[`square — 6-player squad with commentary 1`] = `"fc2cba3fb490ff00779da4813e599fa2f40810d2366b308894dc8dcbac04081a"`;
 
-exports[`square — 10-player squad 1`] = `"0ce2465b1817a8d18a9eb3dc63ee69ec94b19e88abea678e2297a08d8b72bb78"`;
+exports[`square — 10-player squad 1`] = `"a5a2a4e141d9efd50ac8524713670b96803344eb17a70b38b578bcce045b461e"`;
 
-exports[`square — solo defeat without commentary 1`] = `"3c725d825bc109ebbb4b8261ee90723e366ec34f9dc1e32f5cffb6e6da29bbde"`;
+exports[`square — solo defeat without commentary 1`] = `"e64de75698bb0928ace47e3a02200f47a41ecdaf4c12d8ae4de39a86ec4fb6f5"`;
 
-exports[`square — solo victory with public champion name 1`] = `"14d78dd156b616a36c517e5f4d47ad321202e1eafce86fe72463853c57bed08c"`;
+exports[`square — solo victory with public champion name 1`] = `"05d418c0fd3313441b6588cb65ea0a9ca265b7d098be01f3c8a07ea0472b03ed"`;

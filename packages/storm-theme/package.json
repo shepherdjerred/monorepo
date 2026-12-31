@@ -30,7 +30,7 @@
   "dependencies": {
     "@fontsource/roboto": "^5.2.10",
     "@resvg/resvg-js": "^2.6.2",
-    "satori": "^0.63.2",
+    "satori": "^0.64.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {
