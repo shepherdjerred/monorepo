@@ -118,6 +118,11 @@ export const SearchAndDestroySchema = z.strictObject({
   /** Matches with one, two, three, and four or more people. */
   playerCounts: z.array(count).length(4),
   endings: z.strictObject({ winner: count, draw: count, stopped: count }),
+  /**
+   * Of the won matches whose first kill is known, how many the side that drew
+   * it went on to win. Null below twenty matches.
+   */
+  firstKill: z.strictObject({ matches: count, won: count }).nullable(),
   /** Every Pacific week from the first match to the last, by its Monday. */
   weeks: z.array(z.strictObject({ week: z.string(), matches: count })),
 });

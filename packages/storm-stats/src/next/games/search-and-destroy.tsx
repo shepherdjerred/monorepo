@@ -26,6 +26,7 @@ import {
 } from "@shepherdjerred/storm-stats/shared/format/format.ts";
 import { apiAddress, matchHref } from "./address.ts";
 import { formatClock } from "./format.ts";
+import { FirstKill } from "./first-kill.tsx";
 import { PlayerBoard } from "./player-board.tsx";
 import { PlayerLookup } from "./player-lookup.tsx";
 
@@ -196,6 +197,7 @@ export function SearchAndDestroySection({
           <PlayerLookup players={data.players} preferred={query.player} />
           <KitKills data={data.kitKills} />
           <Shapes data={data} />
+          <FirstKill record={data.firstKill} />
           {data.weeks.length === 0 ? null : (
             <Panel title="Matches each week" variant="minor">
               <ColumnChart

@@ -13,6 +13,7 @@ import type {
   CareerRow,
   SearchAndDestroy,
 } from "@shepherdjerred/storm-stats/shared/next/games.ts";
+import { firstKillRecord } from "./first-kill.ts";
 import { loadMatches, type MatchRow } from "./matches.ts";
 import {
   playerView,
@@ -222,6 +223,7 @@ export function querySearchAndDestroy(
     records: records(db, lines, toPlayer),
     kitKills: kitKills(db, lines, toPlayer),
     ...matchShapes(matches),
+    firstKill: firstKillRecord(db),
     weeks: matchWeeks(matches),
   };
 }

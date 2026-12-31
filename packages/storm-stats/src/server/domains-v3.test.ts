@@ -378,7 +378,7 @@ test("all v3 domain endpoints, enriched overview/pvp/player endpoints, and publi
     expect(mini.arenaKpis.totalRuns).toBeGreaterThan(0);
     expect(mini.arenaKpis.activeRuns).toBe(1);
     expect(mini.arenaLeaders.length).toBeGreaterThan(0);
-    expect(mini.arenaRecentRuns).toHaveLength(6);
+    expect(mini.arenaRecentRuns).toHaveLength(12);
     expect(mini.survivalArenaLeaders.length).toBeGreaterThan(0);
 
     const firstMatchId = mini.rwfRecentMatches[0]?.matchId ?? "";
