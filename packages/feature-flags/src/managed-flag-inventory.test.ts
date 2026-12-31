@@ -677,6 +677,7 @@ describe("The Storm production gameplay rollout", () => {
     ["the-storm-snd-candidate-visits-enabled", "the-storm"],
     ["the-storm-snd-host-settings-enabled", "the-storm"],
     ["the-storm-rwf-recording-archive-enabled", "temporal"],
+    ["storm-map-pictures-enabled", "temporal"],
     ["the-storm-grave-labels-enabled", "the-storm"],
     ["the-storm-game-announcements-enabled", "the-storm"],
     ["the-storm-seasonal-events-enabled", "the-storm"],

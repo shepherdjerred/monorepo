@@ -222,7 +222,7 @@ The pod reaches `textures.minecraft.net` through the `storm-stats-app-netpol` eg
 
 ## Map Pictures
 
-The daily Temporal schedule `storm-map-pictures` draws an overhead picture of each world and a close-up of each town from the public LiveMap's tiles, and stores them in the `map_pictures` table. Pages use them from this address because the Content Security Policy allows only same-origin images.
+The daily Temporal schedule `storm-map-pictures` draws an overhead picture of each world and a close-up of each town from the public LiveMap's tiles, and stores them in the `map_pictures` table. The `storm-map-pictures-enabled` flag turns the job off; stored pictures stay available. Pages use them from this address because the Content Security Policy allows only same-origin images.
 
 `GET /api/v1/map-pictures` answers `{ "pictures": [...] }`. A world has the id `world-<map>`. For a town, match `kind: "town"` and `name`, since the other endpoints identify towns by name; its id `town-<UUID>` survives a rename. Each entry has a `url`, `width`, `height`, `capturedAt`, and `bounds` in blocks. A pin at `x`, `z` goes `(x - minX) / (maxX - minX)` across and `(z - minZ) / (maxZ - minZ)` down. A town that holds no land has no entry.
 

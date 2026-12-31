@@ -3337,6 +3337,18 @@
       "thresholdRollouts": []
     },
     {
+      "key": "storm-map-pictures-enabled",
+      "owner": "the-storm",
+      "namespace": "temporal",
+      "source": "storm-map-pictures",
+      "purpose": "Lets the daily Temporal job read LiveMap tiles from the Minecraft server and store overhead pictures of each world and town in Storm Stats.",
+      "type": "boolean",
+      "default": true,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": []
+    },
+    {
       "key": "the-storm-rwf-recording-archive-enabled",
       "owner": "the-storm",
       "namespace": "temporal",

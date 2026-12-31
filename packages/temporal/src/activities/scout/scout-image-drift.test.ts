@@ -7,7 +7,7 @@ import {
   comparePngImages,
   discardShowcaseImageNoise,
 } from "./scout-image-drift.ts";
-import { parsePngPixels } from "./scout-png-decode.ts";
+import { parsePngPixels } from "#lib/png-decode.ts";
 import { runCommand as shellRunCommand } from "#activities/data-dragon/data-dragon-shell.ts";
 
 function chunk(type: string, data: Buffer): Buffer {

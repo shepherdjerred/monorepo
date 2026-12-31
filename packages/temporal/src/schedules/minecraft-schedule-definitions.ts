@@ -144,6 +144,18 @@ export const MINECRAFT_SCHEDULES = schedulesInNamespace("prod", [
     ],
   },
   {
+    id: "storm-map-pictures",
+    workflowType: "runStormMapPictures",
+    args: [],
+    // Few players are online, and the 10:20 staff record job has finished.
+    timing: { kind: "cron", expression: "50 10 * * *", timezone: "UTC" },
+    taskQueue: TASK_QUEUES.WORKFLOWS,
+    overlap: ScheduleOverlapPolicy.SKIP,
+    catchupWindow: "1 hour",
+    workflowExecutionTimeout: "6 hours",
+    memo: "Draw overhead pictures of each world and town from the public LiveMap's tiles and store them in Storm Stats; the storm-map-pictures-enabled flag turns it off",
+  },
+  {
     id: "the-storm-rwf-recording-archive",
     workflowType: "runRwfRecordingArchiveWorkflow",
     args: [],

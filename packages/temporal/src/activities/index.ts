@@ -66,6 +66,7 @@ import { stormFountainActivities } from "./homelab/storm-seasonal-fountain.ts";
 import { stormSeasonalWorldActivities } from "./homelab/storm-seasonal-world.ts";
 import { stormSeasonalBroadcastActivities } from "./homelab/storm-seasonal-broadcast.ts";
 import { stormSeasonalAnnouncementActivities } from "./infra/storm-seasonal-announcements.ts";
+import { stormMapPicturesActivities } from "./homelab/storm-maps/map-pictures.ts";
 import { rwfRecordingArchiveActivities } from "./homelab/rwf/recording-archive.ts";
 import { woodpeckerRetentionActivities } from "./maintenance/woodpecker-retention.ts";
 import { seaweedfsLifecycleActivities } from "./maintenance/seaweedfs-lifecycle/activities.ts";
@@ -111,6 +112,7 @@ export const infraActivities = {
   ...analyticsActivities,
   ...antispamActivities,
   ...stormSeasonalAnnouncementActivities,
+  ...stormMapPicturesActivities,
   ...ddnsActivities,
   ...trackerAttachmentActivities,
   ...ciExtendedVerifyReportActivities,

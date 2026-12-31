@@ -24,6 +24,7 @@ export {
   publishStormWeeklyNews,
   scanStormWeeklyNews,
 } from "./promotion/news.ts";
+export { runStormMapPictures } from "./homelab/storm-map-pictures.ts";
 export { runRwfRecordingArchiveWorkflow } from "./homelab/rwf-recording-archive.ts";
 export { runStormPlotReconciliationWorkflow } from "./homelab/storm-plots.ts";
 export { stormSeasonalCalendar } from "./homelab/storm-seasonal-calendar.ts";
