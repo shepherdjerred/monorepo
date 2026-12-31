@@ -1101,6 +1101,7 @@
         "packages/tasknotes-windows/.config/dotnet-tools.json",
         "packages/the-storm/plugin/gradle/libs.versions.toml",
         "packages/storm-forum/Dockerfile",
+        "ci/ci-image/Dockerfile",
         "packages/version-catalog/src/catalog.json",
         "config/tool-pin-ages.json",
         "scripts/checks/tool-pin-age/**",

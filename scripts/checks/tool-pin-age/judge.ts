@@ -16,6 +16,7 @@
  */
 
 import { z } from "zod";
+import { parseDockerfilePins } from "./dockerfile-pins.ts";
 
 export const PINS_FILE = ".mise.toml";
 export const RECORDS_FILE = "config/tool-pin-ages.json";
@@ -26,7 +27,6 @@ const DAY_MS = 86_400_000;
 const FLOATING_MISE_REFS = new Set(["latest", "lts", "nightly"]);
 const REBUILT_TAG_RE = /\/releases\/download\/(\d{8})\//u;
 const SHA256_DIGEST_RE = /@sha256:[a-f0-9]{64}$/u;
-const STORM_FORUM_PHP_RE = /^FROM\s+php:(\S+)\s+AS\s+runtime\b/mu;
 
 const GRADLE_LINTER_VERSION_KEYS = [
   "errorprone",
@@ -293,8 +293,8 @@ function parseGradleLinterPins(gradleCatalog: unknown): Pins {
 /**
  * Extracts pins outside root `.mise.toml` judged from `config/tool-pin-ages.json`:
  * root `package.json` `devDependencies`, dotfiles mise configs, `dotnet-tools.json`,
- * Storm Gradle Java linters, Storm Forum PHP image, dated `mise.lock` rebuilds,
- * and unmanaged `packages/version-catalog/src/catalog.json` entries.
+ * Storm Gradle Java linters, Storm Forum PHP image, CI image PowerShell tools,
+ * dated `mise.lock` rebuilds, and unmanaged `packages/version-catalog/src/catalog.json` entries.
  */
 export function parseExtraPins(sources: {
   packageJson: string;
@@ -303,6 +303,7 @@ export function parseExtraPins(sources: {
   dotnetToolsJson: string;
   gradleCatalog: unknown;
   stormForumDockerfile: string;
+  ciImageDockerfile: string;
   miseLock: unknown;
   versionCatalogJson: string;
 }): Pins {
@@ -314,6 +315,7 @@ export function parseExtraPins(sources: {
     ),
     ...parseMiseLockRebuilds(sources.miseLock),
     ...parseGradleLinterPins(sources.gradleCatalog),
+    ...parseDockerfilePins(sources),
   };
 
   for (const [name, spec] of Object.entries(
@@ -326,13 +328,6 @@ export function parseExtraPins(sources: {
   )) {
     result[`dotnet-tool:${name}`] = version;
   }
-  const phpMatch = STORM_FORUM_PHP_RE.exec(sources.stormForumDockerfile);
-  if (phpMatch?.[1] === undefined) {
-    throw new Error(
-      "missing `FROM php:<tag>@<digest> AS runtime` in storm-forum/Dockerfile",
-    );
-  }
-  result["docker:storm-forum/php"] = phpMatch[1];
   for (const entry of VersionCatalogSchema.parse(
     JSON.parse(sources.versionCatalogJson),
   ).entries) {

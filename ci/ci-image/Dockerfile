@@ -132,6 +132,39 @@ RUN --mount=type=secret,id=github-download-token,env=GITHUB_TOKEN,required=true 
 # uv/uvx for the python checks (ruff via uvx, pyright bootstraps a venv)
 COPY --from=ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af /uv /uvx /usr/local/bin/
 
+# PowerShell and PSScriptAnalyzer for PowerShell lint, format, strict-mode, and
+# chezmoi template checks. Assets are SHA-256 verified and installed into shared
+# system paths so non-root CI users can run them without network access.
+ARG PWSH_VERSION=7.7.0
+ARG PWSH_AMD64_SHA256=c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb
+ARG PWSH_ARM64_SHA256=e59c89776eaa59790d44b3edd14277435225ab08b6e7603763101b89de83d935
+ARG PSSCRIPTANALYZER_VERSION=1.25.0
+ARG PSSCRIPTANALYZER_SHA256=14e634c828eb98efb9f40b2918ba90f139ed5eccdf663a2a747736d996995d60
+RUN case "${TARGETARCH}" in \
+        amd64) pwsh_arch=x64; pwsh_sha256="${PWSH_AMD64_SHA256}" ;; \
+        arm64) pwsh_arch=arm64; pwsh_sha256="${PWSH_ARM64_SHA256}" ;; \
+        *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac \
+    && pwsh_asset="powershell-${PWSH_VERSION}-linux-${pwsh_arch}.tar.gz" \
+    && curl -fsSL "https://github.com/PowerShell/PowerShell/releases/download/v${PWSH_VERSION}/${pwsh_asset}" -o "/tmp/${pwsh_asset}" \
+    && printf '%s  %s\n' "${pwsh_sha256}" "/tmp/${pwsh_asset}" | sha256sum -c - \
+    && mkdir -p /opt/microsoft/powershell/7 \
+    && tar -xzf "/tmp/${pwsh_asset}" -C /opt/microsoft/powershell/7 \
+    && chmod 0755 /opt/microsoft/powershell/7/pwsh \
+    && chmod -R a+rX /opt/microsoft/powershell/7 \
+    && ln -sf /opt/microsoft/powershell/7/pwsh /usr/local/bin/pwsh \
+    && rm "/tmp/${pwsh_asset}" \
+    && psa_asset="PSScriptAnalyzer.${PSSCRIPTANALYZER_VERSION}.nupkg" \
+    && curl -fsSL "https://github.com/PowerShell/PSScriptAnalyzer/releases/download/${PSSCRIPTANALYZER_VERSION}/${psa_asset}" -o "/tmp/${psa_asset}" \
+    && printf '%s  %s\n' "${PSSCRIPTANALYZER_SHA256}" "/tmp/${psa_asset}" | sha256sum -c - \
+    && psa_dir="/usr/local/share/powershell/Modules/PSScriptAnalyzer/${PSSCRIPTANALYZER_VERSION}" \
+    && mkdir -p "${psa_dir}" \
+    && unzip -q "/tmp/${psa_asset}" -d "${psa_dir}" \
+    && rm -rf "${psa_dir}/_rels" "${psa_dir}/package" "${psa_dir}/[Content_Types].xml" "${psa_dir}/PSScriptAnalyzer.nuspec" "/tmp/${psa_asset}" \
+    && chmod -R a+rX /usr/local/share/powershell \
+    && pwsh --version \
+    && pwsh -NoProfile -NonInteractive -Command "Import-Module PSScriptAnalyzer -RequiredVersion ${PSSCRIPTANALYZER_VERSION} -ErrorAction Stop; (Get-Module PSScriptAnalyzer).Version.ToString()"
+
 # The bun download cache is NOT baked into this image anymore. The old
 # bun-cache-warm stage added ~1 GiB compressed that re-pushed/re-pulled on
 # every lockfile change; CI pods now share a persistent node-local cache

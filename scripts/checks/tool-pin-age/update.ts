@@ -293,6 +293,12 @@ export async function lookupPinRelease(
   if (tool === "docker:storm-forum/php") {
     return lookupStormForumPhpRelease(version);
   }
+  if (tool === "ci-image:pwsh") {
+    return lookupGitHubRelease("PowerShell/PowerShell", `v${version}`);
+  }
+  if (tool === "ci-image:psscriptanalyzer") {
+    return lookupGitHubRelease("PowerShell/PSScriptAnalyzer", version);
+  }
   if (tool === "catalog:woodpecker-ci/plugin-git") {
     const tag = version.split("@")[0];
     return tag === undefined

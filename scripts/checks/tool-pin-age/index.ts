@@ -71,6 +71,7 @@ const [
   dotnetToolsJson,
   gradleCatalogText,
   stormForumDockerfile,
+  ciImageDockerfile,
   versionCatalogJson,
   renovateJson,
 ] = await Promise.all([
@@ -82,6 +83,7 @@ const [
   read("packages/tasknotes-windows/.config/dotnet-tools.json"),
   read("packages/the-storm/plugin/gradle/libs.versions.toml"),
   read("packages/storm-forum/Dockerfile"),
+  read("ci/ci-image/Dockerfile"),
   read("packages/version-catalog/src/catalog.json"),
   read("renovate.json"),
 ]);
@@ -95,6 +97,7 @@ const pins = {
     dotnetToolsJson,
     gradleCatalog: Bun.TOML.parse(gradleCatalogText),
     stormForumDockerfile,
+    ciImageDockerfile,
     miseLock: Bun.TOML.parse(miseLockText),
     versionCatalogJson,
   }),
