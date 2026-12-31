@@ -298,6 +298,26 @@ export async function lastRankCapturedBetween(
   return parseStoredRank(record?.rankAfter ?? null);
 }
 
+/** The last rank Riot gave for an account before a moment, and when. */
+export async function lastRankCapturedBefore(
+  query: { puuid: LeaguePuuid; queueType: RankedQueueType; before: Date },
+  prismaClient: ExtendedPrismaClient = prisma,
+): Promise<RecordedRank | undefined> {
+  const { puuid, queueType, before } = query;
+  return heldRank(
+    await prismaClient.matchRankHistory.findFirst({
+      where: {
+        puuid,
+        queueType,
+        rankAfter: { not: null },
+        NOT: { rankAfter: "" },
+        capturedAt: { lt: before },
+      },
+      orderBy: [{ capturedAt: "desc" }, { matchGameEndAt: "desc" }],
+    }),
+  );
+}
+
 export async function getLatestRankAtOrBefore(
   puuid: LeaguePuuid,
   queueType: RankedQueueType,
@@ -347,6 +367,8 @@ export async function getHighestRankForPuuidsInWindow(params: {
   queueType: RankedQueueType;
   startDate: Date;
   endDate: Date;
+  /** Leave out the rank from before each game, when a reset came between. */
+  ignoreRankBefore?: boolean;
 }): Promise<Rank | undefined> {
   const { prismaClient, puuids, queueType, startDate, endDate } = params;
   if (puuids.length === 0) {
@@ -366,7 +388,9 @@ export async function getHighestRankForPuuidsInWindow(params: {
 
   let highestRank: Rank | undefined;
   for (const record of records) {
-    highestRank = maxRank(highestRank, parseStoredRank(record.rankBefore));
+    if (params.ignoreRankBefore !== true) {
+      highestRank = maxRank(highestRank, parseStoredRank(record.rankBefore));
+    }
     highestRank = maxRank(highestRank, parseStoredRank(record.rankAfter));
   }
 

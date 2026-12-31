@@ -1,11 +1,11 @@
 import { rankedClosedUntil } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
+import { rankResetBetween } from "@scout-for-lol/data/seasons.ts";
 import type { RankSnapshotData } from "@scout-for-lol/data/model/competitions/rank-snapshot.ts";
 import {
   type CompetitionCriteria,
   type CompetitionId,
   type DiscordGuildId,
   getSnapshotSchemaForCriteria,
-  type HighestRankCriteria,
   type MostRankClimbCriteria,
   type PlayerId,
   type SnapshotType,
@@ -33,7 +33,11 @@ import {
   getStoredSnapshot,
   snapshotRanksAt,
 } from "#src/league/competition/snapshot-store.ts";
-import { getHighestRankForPuuidsInWindow } from "#src/league/model/rank-history.ts";
+import {
+  accountsOnLadder,
+  highestRecordedRank,
+  type HighestRankPlayer,
+} from "#src/league/competition/highest-rank.ts";
 import type { RanksAt } from "#src/league/competition/processors/types.ts";
 import { createLogger } from "#src/logger.ts";
 
@@ -151,22 +155,12 @@ async function climbEndData(
  */
 async function unansweredHighestRank(
   prisma: ExtendedPrismaClient,
-  input: HighestRankSnapshotInput,
+  input: HighestRankPlayer,
 ): Promise<RankSnapshotData> {
-  const { competitionId, criteria, player, serverId } = input;
-  const { startDate, endDate } = await rankCompetitionOf(
-    prisma,
-    competitionId,
-    serverId,
-  );
+  const { competitionId, criteria, player, window } = input;
+  const { endDate } = window;
   for (const queueType of criteria.queues) {
-    const recorded = await getHighestRankForPuuidsInWindow({
-      prismaClient: prisma,
-      puuids: player.accounts.map(({ puuid }) => puuid),
-      queueType,
-      startDate,
-      endDate,
-    });
+    const recorded = await highestRecordedRank(prisma, input, queueType);
     if (recorded !== undefined) return {};
   }
   if (closedTooLongAgo(endDate, new Date())) return { unrecorded: true };
@@ -175,20 +169,23 @@ async function unansweredHighestRank(
   );
 }
 
-type HighestRankSnapshotInput = {
-  competitionId: CompetitionId;
-  criteria: HighestRankCriteria;
-  player: ClimbPlayer;
-  serverId: DiscordGuildId;
-};
-
 /** Where Riot says a player stands, for a highest-rank competition. */
 async function highestRankData(
   prisma: ExtendedPrismaClient,
-  input: HighestRankSnapshotInput,
+  input: HighestRankPlayer,
   { snapshotType, lookUp }: { snapshotType: SnapshotType; lookUp: RankLookup },
 ): Promise<RankSnapshotData> {
-  const { byAccount } = await lookUp(input.player);
+  const { player, window } = input;
+  const now = new Date();
+  // Riot's answer for an account a reset has reached since is another ladder's.
+  const accounts = accountsOnLadder(
+    window.startDate,
+    player.accounts,
+    now,
+  ).filter(
+    ({ region }) => !rankResetBetween(window.endDate, now, true, region),
+  );
+  const { byAccount } = await lookUp({ id: player.id, accounts });
   const answer = byAccount[0]?.ranks;
   if (answer !== undefined) return answer;
   return snapshotType === "END"
@@ -263,7 +260,12 @@ export async function createSnapshot(
   if (criteria.type === "HIGHEST_RANK") {
     snapshotToStore = await highestRankData(
       prisma,
-      { competitionId, criteria, player: playerData, serverId },
+      {
+        competitionId,
+        criteria,
+        player: playerData,
+        window: await rankCompetitionOf(prisma, competitionId, serverId),
+      },
       { snapshotType, lookUp },
     );
   } else {

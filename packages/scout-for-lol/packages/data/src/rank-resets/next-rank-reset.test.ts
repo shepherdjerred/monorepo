@@ -4,6 +4,7 @@ import {
   climbResetNotice,
   nextRankReset,
   rankResetDuringClimb,
+  rankResetNotice,
   rankedClosedUntil,
   serverRankResets,
 } from "#src/rank-resets/next-rank-reset.ts";
@@ -67,6 +68,20 @@ describe("a climb and the yearly reset", () => {
     ["starts after it", "2027-01-10T00:00Z", "2027-02-01T00:00Z"],
   ])("says nothing when the climb %s", (_name, start, end) => {
     expect(climbResetNotice(climb(start, end))).toBeNull();
+  });
+
+  test.each([
+    [
+      "runs past the reset",
+      "2026-12-20T00:00Z",
+      "Riot resets ranks on January 6. Ranks from before then still count.",
+    ],
+    ["starts just before it", "2027-01-06T12:58Z", expect.any(String)],
+    ["starts while servers change over", "2027-01-07T05:00Z", null],
+  ])("a highest-rank competition that %s", (_name, start, notice) => {
+    const dates = climb(start, "2027-02-01T00:00Z");
+    expect(rankResetNotice("HIGHEST_RANK", dates)).toEqual(notice);
+    expect(rankResetNotice("MOST_GAMES_PLAYED", dates)).toBeNull();
   });
 
   test("one server's climb can end on January 6 before that server closes", () => {

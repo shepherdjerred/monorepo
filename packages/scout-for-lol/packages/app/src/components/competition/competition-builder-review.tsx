@@ -1,4 +1,4 @@
-import { climbResetNotice } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
+import { rankResetNotice } from "@scout-for-lol/data/rank-resets/next-rank-reset.ts";
 import {
   competitionGameVariantToString,
   competitionQueuesToString,
@@ -41,17 +41,16 @@ function windowLabel(state: CompetitionBuilderState): string {
     : `${state.dates.startDate || "not set"} through ${state.dates.endDate || "not set"} (${state.analysisTimezone})`;
 }
 
-/** A climb that a yearly rank reset will end before its last day. */
+/** What a yearly rank reset during the competition means for it. */
 export function competitionResetNotice(
   state: Pick<
     CompetitionBuilderState,
     "criteria" | "dates" | "analysisTimezone"
   >,
 ): string | null {
-  if (state.criteria.criteriaType !== "MOST_RANK_CLIMB") return null;
   const dates = buildDates(state.dates, state.analysisTimezone);
   return dates.ok && dates.value.type === "FIXED_DATES"
-    ? climbResetNotice(dates.value)
+    ? rankResetNotice(state.criteria.criteriaType, dates.value)
     : null;
 }
 

@@ -308,5 +308,11 @@ test("the review says when a rank reset will end a climb early", () => {
       ...climb,
       criteria: { ...climb.criteria, criteriaType: "HIGHEST_RANK" },
     }),
+  ).toBe("Riot resets ranks on January 6. Ranks from before then still count.");
+  expect(
+    competitionResetNotice({
+      ...climb,
+      criteria: { ...climb.criteria, criteriaType: "MOST_GAMES_PLAYED" },
+    }),
   ).toBeNull();
 });
