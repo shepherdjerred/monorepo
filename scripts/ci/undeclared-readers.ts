@@ -242,6 +242,12 @@ export const UNDECLARED_READERS: readonly {
     input: "{Directory.Build.props,.globalconfig,CodeMetricsConfig.txt}",
     readers: ["tasknotes-windows"],
   },
+  {
+    // errors-swift's .swiftlint.yml inherits the shared SwiftLint base rules via
+    // parent_config; it has no TypeScript source so a JS devDependency fails knip.
+    input: "packages/swift-config/.swiftlint.base.yml",
+    readers: ["@shepherdjerred/errors-swift"],
+  },
 ];
 
 function matches(input: string, file: string): boolean {

@@ -205,7 +205,7 @@ pre-commit:
                     - run: test -n "$CODEX_CLOUD_TASKS_BASE_URL"
                     # Swift, swiftlint, xcrun, and the XCFramework builder are
                     # macOS-only. CI remains the cross-platform backstop.
-                    - run: 'bun -e ''process.exit(process.platform === "win32" ? 0 : 1)'''
+                    - run: 'bun -e ''process.exit(process.platform !== "darwin" ? 0 : 1)'''
                   run: |
                     set -e
                     cd packages/tasknotes-macos
@@ -213,6 +213,67 @@ pre-commit:
                     bun run mac:test
                     swiftlint lint --strict
                     ./ci/no-suppressions.sh
+
+                - name: swift-verify-errors-swift
+                  glob: "packages/errors-swift/**/*.swift"
+                  skip:
+                    - run: test -n "$CLAUDE_CODE_REMOTE"
+                    - run: test -n "$CODEX_CI"
+                    - run: test -n "$CODEX_CLOUD_TASKS_BASE_URL"
+                    - run: 'bun -e ''process.exit(process.platform !== "darwin" ? 0 : 1)'''
+                  run: |
+                    set -e
+                    if [ -d /Applications/Xcode.app/Contents/Developer ]; then
+                      export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+                    fi
+                    cd packages/errors-swift
+                    bun run mac:build
+                    bun run mac:test
+                    bun run lint
+
+                - name: swift-verify-hkctl
+                  glob: "packages/hkctl/**/*.swift"
+                  skip:
+                    - run: test -n "$CLAUDE_CODE_REMOTE"
+                    - run: test -n "$CODEX_CI"
+                    - run: test -n "$CODEX_CLOUD_TASKS_BASE_URL"
+                    - run: 'bun -e ''process.exit(process.platform !== "darwin" ? 0 : 1)'''
+                  run: |
+                    set -e
+                    if [ -d /Applications/Xcode.app/Contents/Developer ]; then
+                      export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+                    fi
+                    cd packages/hkctl
+                    bun run mac:build
+                    bun run mac:test
+                    bun run lint
+
+                - name: swift-verify-machine-vitals
+                  glob: "packages/macos-machine-vitals/**/*.swift"
+                  skip:
+                    - run: test -n "$CLAUDE_CODE_REMOTE"
+                    - run: test -n "$CODEX_CI"
+                    - run: test -n "$CODEX_CLOUD_TASKS_BASE_URL"
+                    - run: 'bun -e ''process.exit(process.platform !== "darwin" ? 0 : 1)'''
+                  run: |
+                    set -e
+                    if [ -d /Applications/Xcode.app/Contents/Developer ]; then
+                      export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+                    fi
+                    cd packages/macos-machine-vitals
+                    bun run test:macos
+
+                - name: swift-verify-ios
+                  glob: "packages/tasks-for-obsidian/ios/**/*.swift"
+                  skip:
+                    - run: test -n "$CLAUDE_CODE_REMOTE"
+                    - run: test -n "$CODEX_CI"
+                    - run: test -n "$CODEX_CLOUD_TASKS_BASE_URL"
+                    - run: 'bun -e ''process.exit(process.platform !== "darwin" ? 0 : 1)'''
+                  run: |
+                    set -e
+                    cd packages/tasks-for-obsidian
+                    bun run lint:swift
 
                 # The bundle, as opposed to the code in it.
                 #

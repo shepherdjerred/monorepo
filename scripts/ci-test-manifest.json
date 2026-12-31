@@ -74,17 +74,17 @@
     {
       "package": "@shepherdjerred/macos-machine-vitals",
       "directory": "packages/macos-machine-vitals",
-      "reason": "The machine-vitals-native lane runs verify:macos for Swift formatting, compilation with warnings as errors, tests, and signed AppKit bundling on the macOS agent."
+      "reason": "The machine-vitals-native macOS lane in packages/woodpecker-config-extension/src/pipeline/lanes/macos.ts is paused in steps.ts (AI-86), so verify:macos does not run in Woodpecker CI. Formatting, warnings-as-errors tests, and signed AppKit bundling run locally on macOS (enforced on staged Swift edits by lefthook)."
     },
     {
       "package": "@shepherdjerred/errors-swift",
       "directory": "packages/errors-swift",
-      "reason": "Swift package; mac:format:check, mac:lint, and mac:test run in the affected-only errors-swift-native macOS lane."
+      "reason": "The errors-swift-native macOS lane in packages/woodpecker-config-extension/src/pipeline/lanes/macos.ts is paused in steps.ts (AI-86), so mac:test does not run in Woodpecker CI. Linux CI runs lint (SwiftLint) and root swift-format; mac:build and mac:test run locally on macOS (enforced on staged Swift edits by lefthook)."
     },
     {
       "package": "@shepherdjerred/hkctl",
       "directory": "packages/hkctl",
-      "reason": "The Foundation-only Swift suite runs in the affected-only hkctl native macOS lane; signed Catalyst build and HomeKit launch smoke verification remain local because they require a development team and HomeKit entitlement."
+      "reason": "The hkctl-native macOS lane in packages/woodpecker-config-extension/src/pipeline/lanes/macos.ts is paused in steps.ts (AI-86), so mac:test does not run in Woodpecker CI. Linux CI runs lint (SwiftLint) and root swift-format; mac:build, mac:test, signed Catalyst build, and HomeKit launch smoke remain local-only on macOS (mac:build, mac:test, and lint enforced on staged Swift edits by lefthook)."
     }
   ]
 }

@@ -46,7 +46,8 @@ struct ErrorsEnvelopeClientTests {
         let request = try client.makeRequest(operation: "sync.pull", errorType: "TimeoutError")
         #expect(request.url?.absoluteString == "http://127.0.0.1:8443/api/10/envelope/")
 
-        let bodyText = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        let body = try #require(request.httpBody)
+        let bodyText = try #require(String(bytes: body, encoding: .utf8))
         let headerLine = try #require(bodyText.split(separator: "\n", maxSplits: 1).first)
         #expect(String(headerLine) == "{\"dsn\":\"\(rawDsn)\"}")
     }

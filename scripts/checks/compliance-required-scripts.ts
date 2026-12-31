@@ -85,7 +85,6 @@ packages/scout-for-lol/packages/data:build
 packages/scout-for-lol/packages/report:build
 packages/errors-swift:build
 packages/errors-swift:test
-packages/errors-swift:lint
 packages/errors-swift:typecheck
 packages/hkctl:build
 packages/hkctl:test

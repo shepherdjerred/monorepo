@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      "env": ["$TURBO_EXTENDS$", "DEVELOPER_DIR"],
+      "inputs": [
+        "Package.swift",
+        ".swiftlint.yml",
+        "$TURBO_ROOT$/packages/swift-config/.swiftlint.base.yml",
+        "Sources/**/*.swift",
+        "Tests/**/*.swift"
+      ],
+      "outputs": []
+    }
+  }
+}
