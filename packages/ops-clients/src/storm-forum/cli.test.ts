@@ -43,8 +43,10 @@ function fakeForum(...responses: readonly (Response | Error)[]) {
     if (next === undefined) throw new Error("unexpected request");
     return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
   };
-  const resolveApiKey = vi.fn(() => Promise.resolve(API_KEY));
-  return { calls, deps: { resolveApiKey, fetchFn } };
+  const resolveCredentials = vi.fn(() =>
+    Promise.resolve({ STORM_FORUM_API_KEY: API_KEY }),
+  );
+  return { calls, deps: { resolveCredentials, fetchFn } };
 }
 
 function printed(spy: { readonly mock: { readonly calls: unknown[][] } }) {
@@ -99,7 +101,7 @@ describe("toolkit storm-forum", () => {
     expect(process.exitCode).toBe(0);
     await handleStormForumCommand("delete", ["41"], deps);
     expect(process.exitCode).toBe(2);
-    expect(deps.resolveApiKey).not.toHaveBeenCalled();
+    expect(deps.resolveCredentials).not.toHaveBeenCalled();
   });
 
   it("lists nodes with the key in the XF-Api-Key header only", async () => {

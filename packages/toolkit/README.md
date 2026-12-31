@@ -2043,6 +2043,21 @@ endpoint with `--bucket` / `MONARCH_EXPORT_S3_BUCKET` and `--endpoint` /
 `MONARCH_EXPORT_S3_ENDPOINT`. Error text is scrubbed of keys and signatures.
 Exit codes: `0` ok, `2` usage, auth, S3, or checksum error.
 
+### Finance
+
+```bash
+toolkit finance summary [--json]
+toolkit finance accounts [--json]
+toolkit finance transactions [--search <text>] [--account <id>] [--category <name>] [--month <YYYY-MM>] [--limit <1-200>] [--json]
+toolkit finance cashflow [--month <YYYY-MM>] [--json]
+```
+
+These read the [Finance](../finance/README.md) app over the tailnet and change
+nothing. `summary` gives the date its figures are from, and names old balances and new
+accounts that do not count yet. `transactions` gives the number of matches, so a
+sum over a shortened list is not mistaken for the whole. Exit codes: `0` ok,
+`2` usage or Finance error.
+
 ### The Storm forum
 
 ```bash

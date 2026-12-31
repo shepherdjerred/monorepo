@@ -97,11 +97,7 @@ export const SUBCOMMAND_HANDLERS = new Map(
       ]);
       return (subcommand, args) =>
         cli.handleStormForumCommand(subcommand, args, {
-          resolveApiKey: async () => {
-            const name = "STORM_FORUM_API_KEY";
-            const values = await credentials.resolveCredentialValues([name]);
-            return values[name] ?? "";
-          },
+          resolveCredentials: credentials.resolveCredentialValues,
         });
     },
     share: () =>
