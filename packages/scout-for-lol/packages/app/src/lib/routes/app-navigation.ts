@@ -194,7 +194,7 @@ export const GUILD_NAVIGATION_ITEMS: readonly GuildNavigationItem[] = [
   },
   {
     to: "audit",
-    label: "Audit",
+    label: "History",
     permission: { resource: "audit", action: "read" },
   },
   {
