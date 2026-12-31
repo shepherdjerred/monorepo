@@ -25,3 +25,5 @@ exported with Sharp (JPEG quality 95, background `#052c2b`). `windmill.jpg` and
 homepage delivery. Originals remain available above. Preserve image proportions,
 watermarks and archival captions; these are historical photographs, not evidence
 of the current world's features or player population.
+
+Pixel art (our icons and Minecraft item pictures) is described in [`../README.md`](../README.md).

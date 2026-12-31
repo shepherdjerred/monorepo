@@ -12,6 +12,7 @@
     "./catalog.json": "./catalog.json",
     "./navigation": "./src/navigation.ts",
     "./navigation.json": "./navigation.json",
+    "./art": "./src/art.ts",
     "./browser": "./src/browser.ts",
     "./brand.svg": "./assets/brand/mark.svg",
     "./render": "./src/render.ts",
@@ -20,8 +21,8 @@
     "./site.css": "./src/site.css"
   },
   "scripts": {
-    "generate": "bun scripts/generate.ts && bun scripts/render-brand.ts",
-    "build": "bun scripts/generate.ts --check && bun scripts/render-brand.ts --check && bun --no-install build src/browser.ts --target browser --minify --outdir dist",
+    "generate": "bun scripts/generate.ts && bun scripts/render-brand.ts && bun scripts/generate-icons.ts",
+    "build": "bun scripts/generate.ts --check && bun scripts/render-brand.ts --check && bun scripts/generate-icons.ts --check && bun --no-install build src/browser.ts --target browser --minify --outdir dist",
     "typecheck": "bun --no-install run tsrs --noEmit",
     "lint": "oxlint-run . --max-warnings=0 && check-architecture",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run test",
@@ -31,7 +32,8 @@
     "@fontsource/roboto": "^5.2.10",
     "@resvg/resvg-js": "^2.6.2",
     "satori": "^0.64.2",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "sharp": "catalog:"
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",

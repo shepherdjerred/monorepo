@@ -858,16 +858,16 @@
     "packages/storm-theme": {
       "mode": "growing",
       "baseline": {
-        "sourceLines": 3403,
-        "modules": 16,
+        "sourceLines": 3479,
+        "modules": 17,
         "transitivePairs": 33,
-        "edgesPerModule": 1.44,
-        "exports": 78,
-        "entryPoints": 10,
+        "edgesPerModule": 1.35,
+        "exports": 85,
+        "entryPoints": 11,
         "versionedIds": 0,
         "workspaceDeps": 2
       },
-      "reason": null
+      "reason": "Adds the ./art entry point, typed lookups over the pixel art in assets/. It is one leaf module with no code edges, so edges per module fall."
     },
     "packages/streambot": {
       "mode": "growing",
