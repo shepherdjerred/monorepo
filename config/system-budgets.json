@@ -867,7 +867,7 @@
         "versionedIds": 0,
         "workspaceDeps": 2
       },
-      "reason": "Adds the ./art entry point, typed lookups over the pixel art in assets/. It is one leaf module with no code edges, so edges per module fall."
+      "reason": "1. Requirement: the approved Stats, Settings and LiveMap mockups use these drawings and item pictures, so storm sites need one typed lookup for them: the ./art entry point (1 leaf module with no code edges, so edges per module fall; the added lines and exports are that lookup). 2. Existing module: no storm-theme module looks up pixel art, and effects-sprites.ts only draws canvas particles. packages/mc-build/src/render renders builds offline from a textures folder; it ships no item pictures and no lookup a website can import. 3. Deleted in exchange: nothing, because the drawings and pictures were not in the repository before, so no older lookup exists to remove."
     },
     "packages/streambot": {
       "mode": "growing",
