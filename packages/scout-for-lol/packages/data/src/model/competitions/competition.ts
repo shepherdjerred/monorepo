@@ -534,12 +534,7 @@ export const WinsSnapshotDataSchema = z.object({
  * Returns the appropriate snapshot schema based on criteria type.
  * Uses exhaustive pattern matching to ensure all criteria types are handled.
  */
-export function getSnapshotSchemaForCriteria(
-  criteria: CompetitionCriteria,
-):
-  | typeof RankSnapshotDataSchema
-  | typeof GamesPlayedSnapshotDataSchema
-  | typeof WinsSnapshotDataSchema {
+export function getSnapshotSchemaForCriteria(criteria: CompetitionCriteria) {
   return match(criteria)
     .with({ type: "HIGHEST_RANK" }, () => RankSnapshotDataSchema)
     .with({ type: "MOST_RANK_CLIMB" }, () => RankSnapshotDataSchema)
@@ -602,6 +597,13 @@ export const CachedLeaderboardSchema = z.object({
     error: "Invalid ISO 8601 datetime",
   }), // ISO 8601 timestamp
   entries: z.array(CachedLeaderboardEntrySchema),
+  /**
+   * Players with no score because nobody knows where they stood at the end.
+   * Kept apart from `entries`, so nothing ranks, plots or averages them.
+   */
+  unrecorded: z
+    .array(z.object({ playerId: PlayerIdSchema, playerName: z.string() }))
+    .optional(),
 });
 
 export type CachedLeaderboard = z.infer<typeof CachedLeaderboardSchema>;

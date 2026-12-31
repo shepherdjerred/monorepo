@@ -36,7 +36,7 @@ export function rankForQueue(
 export function setRankForQueue(
   ranks: Ranks,
   queue: RankedQueueType,
-  rank: Rank,
+  rank: Rank | undefined,
 ): void {
   if (queue === "solo") {
     ranks.solo = rank;

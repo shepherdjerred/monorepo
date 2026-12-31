@@ -13,6 +13,7 @@ import {
   type Ranks,
   type Region,
 } from "@scout-for-lol/data";
+import type { RankSnapshotData } from "@scout-for-lol/data/model/competitions/rank-snapshot.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { climbAccount } from "#src/league/competition/processors/most-rank-climb.ts";
 import type { RankLookup } from "#src/league/competition/current-ranks.ts";
@@ -69,6 +70,63 @@ export function climbIsOver(
 }
 
 /**
+ * Whether a starting rank was taken on the ladder after the climb's: once a
+ * reset had closed the server of the account it is from. Scout takes none then,
+ * but versions from before 2027 did, for anyone still without one.
+ */
+export function startIsFromNextLadder(
+  climb: { startDate: Date; regions: readonly Region[] },
+  player: ClimbPlayer,
+  start: RanksAt,
+): boolean {
+  const account = climbAccount(player, start);
+  return (
+    account !== undefined &&
+    climbIsOver(climb, { id: player.id, accounts: [account] }, start.at)
+  );
+}
+
+/**
+ * How long after a server was due to open a retaken start may still be waiting
+ * for Riot to reset it. The announced time is only a day until Riot says more.
+ */
+const LATE_OPENING_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether Riot is still showing the old ladder when a start is taken again: a
+ * new ladder starts its game count over, so it cannot have as many games.
+ */
+export function stillOnOldLadder(input: {
+  climb: { startDate: Date; regions: readonly Region[] };
+  player: ClimbPlayer;
+  queues: readonly RankedQueueType[];
+  stored: RanksAt;
+  fresh: RankSnapshotData;
+  now: Date;
+}): boolean {
+  const { climb, player, queues, stored, fresh, now } = input;
+  const account = climbAccount(player, stored);
+  if (account === undefined || fresh.puuid !== stored.puuid) return false;
+  const opens = climbCountsFrom(climb.startDate, climb.regions, account.region);
+  if (
+    opens === null ||
+    stored.at >= opens ||
+    now.getTime() >= opens.getTime() + LATE_OPENING_MS
+  ) {
+    return false;
+  }
+  return queues.some((queue) => {
+    const before = rankForQueue(stored.ranks, queue);
+    const after = rankForQueue(fresh, queue);
+    return (
+      before !== undefined &&
+      after !== undefined &&
+      after.wins + after.losses >= before.wins + before.losses
+    );
+  });
+}
+
+/**
  * The rank a reset stopped a climb at, or `undefined` when none did.
  *
  * Once a server has closed, Riot's answer may already be from after the reset,
@@ -108,7 +166,60 @@ async function rankAtReset(input: {
   return undefined;
 }
 
-/** Where a climb stands now, or where a reset or its end left it. */
+/**
+ * How long after a climb's end Riot's answer still counts as the rank at the
+ * end, and so how long Scout waits for one. Lifecycle checks run every fifteen
+ * minutes, so a first answer that fails is asked for again a few times.
+ */
+export const CLOSING_ANSWER_MS = 60 * 60 * 1000;
+
+/** Whether an ending is too late for Riot's answer to be the rank at the end. */
+export function closedTooLongAgo(endDate: Date, now: Date): boolean {
+  return now.getTime() >= endDate.getTime() + CLOSING_ANSWER_MS;
+}
+
+/**
+ * Where Scout last recorded a player inside a climb, for a closing rank Riot
+ * did not give in time. With none recorded either it throws, so that the next
+ * check asks again, until the wait is over.
+ */
+async function recordedClosingRank(input: {
+  prisma: ExtendedPrismaClient;
+  playerId: ClimbPlayer["id"];
+  puuid: LeaguePuuid;
+  queue: RankedQueueType;
+  startedAt: Date;
+  endDate: Date;
+  now: Date;
+}): Promise<Rank | undefined> {
+  const { prisma, puuid, queue, startedAt, endDate, now } = input;
+  const recorded = await lastRankCapturedBetween(
+    { puuid, queueType: queue, after: startedAt, until: endDate },
+    prisma,
+  );
+  if (recorded === undefined && !closedTooLongAgo(endDate, now)) {
+    throw new Error(
+      `Riot did not answer for player ${input.playerId.toString()} at the end of a climb, and Scout recorded no rank for them in it. Trying again on the next check.`,
+    );
+  }
+  return recorded;
+}
+
+/** Riot's answer for one account now, or `undefined` when it gave none. */
+async function answerNow(
+  lookUp: RankLookup,
+  player: ClimbPlayer,
+  account: ClimbPlayer["accounts"][number],
+): Promise<Ranks | undefined> {
+  const current = await lookUp({ id: player.id, accounts: [account] });
+  return current.byAccount[0]?.ranks;
+}
+
+/**
+ * Where a climb stands now, or where a reset or its end left it. `closing` is
+ * set for the rank a finished climb is scored on, which is one from its end and
+ * is never left out just because Riot did not answer.
+ */
 export async function climbEndRanks(input: {
   prisma: ExtendedPrismaClient;
   criteria: MostRankClimbCriteria;
@@ -117,8 +228,10 @@ export async function climbEndRanks(input: {
   endDate: Date;
   now: Date;
   lookUp: RankLookup;
-}): Promise<RanksAt | undefined> {
+  closing?: boolean;
+}): Promise<(RanksAt & { unrecorded: boolean }) | undefined> {
   const { prisma, criteria, player, start, endDate, now, lookUp } = input;
+  const closing = input.closing === true;
   const account = climbAccount(player, start);
   if (account === undefined) return undefined;
   const ranks: Ranks = {};
@@ -143,13 +256,28 @@ export async function climbEndRanks(input: {
     setRankForQueue(ranks, queue, stopped.rank);
     held[queue] = stopped.held;
   }
-  if (live.length > 0) {
-    const current = await lookUp({ id: player.id, accounts: [account] });
-    const answer = current.byAccount[0]?.ranks;
-    for (const queue of live) {
-      const rank = answer && rankForQueue(answer, queue);
-      if (rank !== undefined) setRankForQueue(ranks, queue, rank);
+  let unrecorded = false;
+  const answer =
+    live.length === 0 || (closing && closedTooLongAgo(endDate, now))
+      ? undefined
+      : await answerNow(lookUp, player, account);
+  for (const queue of live) {
+    if (answer !== undefined || !closing) {
+      setRankForQueue(ranks, queue, answer && rankForQueue(answer, queue));
+      continue;
     }
+    const rank = await recordedClosingRank({
+      prisma,
+      playerId: player.id,
+      puuid: account.puuid,
+      queue,
+      startedAt: start.at,
+      endDate,
+      now,
+    });
+    setRankForQueue(ranks, queue, rank);
+    if (rank === undefined) unrecorded = true;
+    else held[queue] = { at: endDate };
   }
-  return { ranks, at: now, puuid: account.puuid, held };
+  return { ranks, at: now, puuid: account.puuid, held, unrecorded };
 }

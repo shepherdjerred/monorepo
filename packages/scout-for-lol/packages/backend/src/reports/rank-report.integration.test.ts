@@ -38,9 +38,9 @@ async function endedClimb() {
     discordId: DISCORD_ID,
   });
   await addCompetitionParticipantFixture(db, competition.id, player.id);
-  for (const [snapshotType, division] of [
-    ["START", 4],
-    ["END", 3],
+  for (const [snapshotType, division, takenAt] of [
+    ["START", 4, new Date("2026-12-20T00:05Z")],
+    ["END", 3, END],
   ] as const) {
     await db.competitionSnapshot.create({
       data: {
@@ -50,7 +50,7 @@ async function endedClimb() {
         snapshotData: JSON.stringify({
           solo: { tier: "gold", division, lp: 0, wins: 60, losses: 40 },
         }),
-        snapshotTime: snapshotType === "START" ? competition.createdTime : END,
+        snapshotTime: takenAt,
       },
     });
   }

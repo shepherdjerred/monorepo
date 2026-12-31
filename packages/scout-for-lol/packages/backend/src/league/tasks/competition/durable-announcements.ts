@@ -160,8 +160,11 @@ export async function queueCompetitionLifecycle(
         occurredAt: IsoInstantSchema.parse(occurredAt.toISOString()),
       },
       occurredAt,
+      // A climb a reset ended is news from when Scout ended it. The servers
+      // close through the night, and it may first be checked a day later.
       freshnessDeadline: new Date(
-        occurredAt.getTime() + ANNOUNCEMENT_FRESHNESS_MS,
+        (endedEarlyAt === undefined ? occurredAt : now).getTime() +
+          ANNOUNCEMENT_FRESHNESS_MS,
       ),
     });
   });

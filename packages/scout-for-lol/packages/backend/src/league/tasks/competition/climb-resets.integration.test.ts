@@ -116,6 +116,22 @@ async function seedStartedClimb(end: string) {
   return { id: climb.id, north, oceania };
 }
 
+/** A climb that starts after Oceania's close and before North America's. */
+async function seedClimbDuringChangeover() {
+  const { puuids } = await seedClimb(
+    { start: "2027-01-06T18:00Z", end: "2027-02-01T00:00Z" },
+    [
+      { alias: "North", region: "AMERICA_NORTH" },
+      { alias: "Oceania", region: "OCEANIA" },
+    ],
+  );
+  const [north, oceania] = puuids;
+  riot.set(north, rank("gold", 1, 90));
+  riot.set(oceania, "unranked");
+  await check("2027-01-06T18:05Z");
+  return { north, oceania };
+}
+
 /** One lifecycle check at a moment. */
 async function check(at: string) {
   const now = new Date(at);
@@ -235,17 +251,7 @@ describe("a climb that runs into the yearly rank reset", () => {
 
 describe("a climb that starts while servers change over", () => {
   test("takes each starting rank again once that player's server is open", async () => {
-    const { puuids } = await seedClimb(
-      { start: "2027-01-06T18:00Z", end: "2027-02-01T00:00Z" },
-      [
-        { alias: "North", region: "AMERICA_NORTH" },
-        { alias: "Oceania", region: "OCEANIA" },
-      ],
-    );
-    const [north, oceania] = puuids;
-    riot.set(north, rank("gold", 1, 90));
-    riot.set(oceania, "unranked");
-    await check("2027-01-06T18:05Z");
+    const { north, oceania } = await seedClimbDuringChangeover();
     expect(
       await climbsStoppedByReset(db, new Date("2027-01-08T00:00Z")),
     ).toEqual([]);
@@ -265,6 +271,172 @@ describe("a climb that starts while servers change over", () => {
     expect(post).not.toContain("Riot reset");
     expect(post).toMatch(/Oceania\*\* - 200.*North\*\* - 100/su);
   });
+});
+
+/** Stores a starting rank as an older version would have, at a moment. */
+async function storeStart(puuid: LeaguePuuid, at: string, start: Rank) {
+  const participant = await db.competitionParticipant.findFirstOrThrow({
+    where: { player: { accounts: { some: { puuid } } } },
+  });
+  await db.competitionSnapshot.create({
+    data: {
+      competitionId: participant.competitionId,
+      playerId: participant.playerId,
+      snapshotType: "START",
+      snapshotData: JSON.stringify({ solo: start }),
+      snapshotTime: new Date(at),
+    },
+  });
+}
+
+async function endedAt(): Promise<(Date | null)[]> {
+  const rows = await db.competition.findMany();
+  return rows.map(({ endProcessedAt }) => endProcessedAt);
+}
+
+describe("ranks Scout must not score a climb on", () => {
+  test("a starting rank from the next ladder, whichever version took it", async () => {
+    const { puuids } = await seedClimb(
+      { start: "2026-12-20T00:00Z", end: "2027-01-31T00:00Z" },
+      [
+        { alias: "North", region: "AMERICA_NORTH" },
+        { alias: "Oceania", region: "OCEANIA" },
+      ],
+    );
+    const [north, oceania] = puuids;
+    riot.set(north, rank("gold", 4, 10));
+    riot.set(oceania, "unranked");
+    await check("2026-12-20T00:05Z");
+    await played(north, "2027-01-06T20:00Z", rank("gold", 4, 40, 62));
+    await storeStart(oceania, "2027-01-07T05:00Z", rank("iron", 4, 0, 5));
+    riot.set(oceania, rank("iron", 2, 0, 12));
+
+    await check("2027-01-07T08:00Z");
+    expect(saved).toMatchObject([{ entries: [{ score: 30 }] }]);
+    expect(saved[0]?.entries).toHaveLength(1);
+    const [post] = await finalPosts();
+    expect(post).not.toContain("Oceania");
+  });
+
+  test.each([
+    // Ended by the reset, checked a minute after its last server closed.
+    ["2027-01-31T00:00Z", "2027-01-07T08:00Z"],
+    // Ended as planned, but both servers had closed when it was checked.
+    ["2027-01-07T07:30Z", "2027-01-07T08:00Z"],
+  ])(
+    "Riot's answer once a server has closed, for a climb to %s",
+    async (end, checkedAt) => {
+      const { north, oceania } = await seedStartedClimb(end);
+      await played(north, "2027-01-07T07:00Z", rank("gold", 3, 10, 70));
+      // More games than before, so only the time can show it is the new ladder.
+      riot.set(north, rank("diamond", 4, 0, 300));
+      riot.set(oceania, rank("diamond", 4, 0, 300));
+      await check(checkedAt);
+      expect(saved).toMatchObject([
+        { entries: [{ score: 150 }, { score: 100 }] },
+      ]);
+    },
+  );
+
+  test("today's rank, when a climb is ended long after its end", async () => {
+    const { north, oceania } = await seedStartedClimb("2027-01-05T00:00Z");
+    await played(north, "2027-01-04T20:00Z", rank("gold", 3, 10, 70));
+    await played(oceania, "2027-01-04T21:00Z", rank("gold", 4, 20, 63));
+    // A day later, with every server still open.
+    riot.set(north, rank("diamond", 4, 0, 90));
+    riot.set(oceania, rank("diamond", 4, 0, 90));
+    await check("2027-01-06T00:00Z");
+    expect(saved).toMatchObject([{ entries: [{ score: 100 }, { score: 20 }] }]);
+  });
+});
+
+describe("a player Riot does not answer for at the end", () => {
+  test("is scored on their last recorded rank inside the climb", async () => {
+    const { north, oceania } = await seedStartedClimb("2027-01-05T00:00Z");
+    await played(north, "2027-01-04T20:00Z", rank("platinum", 4, 10, 90));
+    await played(north, "2027-01-05T00:02Z", rank("platinum", 3, 10, 91));
+    riot.set(oceania, rank("gold", 4, 10, 62));
+    await check("2027-01-05T00:05Z");
+    expect(saved).toMatchObject([{ entries: [{ score: 400 }, { score: 10 }] }]);
+  });
+
+  test("holds the ending back until Riot answers, when none is recorded", async () => {
+    const { north, oceania } = await seedStartedClimb("2027-01-05T00:00Z");
+    riot.set(oceania, rank("gold", 4, 10, 62));
+    await check("2027-01-05T00:05Z");
+    expect(await endedAt()).toEqual([null]);
+    expect(await finalPosts()).toEqual([]);
+
+    riot.set(north, rank("gold", 4, 50, 65));
+    await check("2027-01-05T00:20Z");
+    expect(await endedAt()).toEqual([new Date("2027-01-05T00:20Z")]);
+    expect(saved).toMatchObject([{ entries: [{ score: 40 }, { score: 10 }] }]);
+    expect(saved[0]?.unrecorded).toBeUndefined();
+  });
+
+  test("is listed without a score once the wait is over", async () => {
+    const { oceania } = await seedStartedClimb("2027-01-05T00:00Z");
+    await played(oceania, "2027-01-04T21:00Z", rank("gold", 4, 20, 63));
+    await check("2027-01-05T00:45Z");
+    expect(await endedAt()).toEqual([null]);
+
+    await check("2027-01-05T01:00Z");
+    expect(saved).toMatchObject([
+      {
+        entries: [{ playerName: "Oceania", score: 20 }],
+        unrecorded: [{ playerName: "North" }],
+      },
+    ]);
+    const [post] = await finalPosts();
+    expect(post).toMatch(/Oceania\*\* - 20.*North\*\* - No rank recorded/su);
+  });
+
+  test("keeps its place in a highest-rank competition by the same rule", async () => {
+    const competition = await createCompetitionFixture(db, {
+      criteria: { type: "HIGHEST_RANK", queues: ["solo"], aggregation: "MAX" },
+      startDate: new Date("2026-12-20T00:00Z"),
+      endDate: new Date("2027-01-05T00:00Z"),
+    });
+    const puuid = testPuuid("climb-reset-silent");
+    const player = await createCompetitionPlayerFixture(db, {
+      alias: "Silent",
+      puuid,
+      region: "AMERICA_NORTH",
+    });
+    await addCompetitionParticipantFixture(db, competition.id, player.id);
+    await check("2026-12-20T00:05Z");
+    await check("2027-01-05T00:05Z");
+    expect(await endedAt()).toEqual([null]);
+    await check("2027-01-05T01:05Z");
+    expect(saved).toMatchObject([
+      { entries: [], unrecorded: [{ playerName: "Silent" }] },
+    ]);
+  });
+});
+
+test("a reset still ends a climb that is first checked after its planned end", async () => {
+  const { north } = await seedStartedClimb("2027-01-09T00:00Z");
+  await played(north, "2027-01-07T07:00Z", rank("gold", 3, 10, 70));
+  await check("2027-01-09T09:00Z");
+  const [post, ...more] = await finalPosts();
+  expect(more).toEqual([]);
+  expect(post).toContain(EARLY_END);
+  // Two days after the last server closed, and still worth posting.
+  expect(await db.matchNotificationIntent.findMany()).toContainEqual(
+    expect.objectContaining({
+      freshnessDeadline: new Date("2027-01-10T09:00Z"),
+    }),
+  );
+});
+
+test("a start is taken again until Riot stops showing the old ladder", async () => {
+  const { north } = await seedClimbDuringChangeover();
+  // Noon has passed in North America, and Riot is late.
+  await check("2027-01-07T20:05Z");
+  expect(await startOf(north)).toMatchObject({ solo: { tier: "gold" } });
+  riot.set(north, rank("iron", 1, 0, 5));
+  await check("2027-01-07T22:05Z");
+  expect(await startOf(north)).toMatchObject({ solo: { tier: "iron" } });
 });
 
 test("a reset of only Master and above stops those players and nobody else", async () => {

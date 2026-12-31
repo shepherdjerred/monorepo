@@ -3,6 +3,7 @@ import {
   RankSnapshotDataSchema,
 } from "@scout-for-lol/data/model/competitions/rank-snapshot.ts";
 import {
+  type CachedLeaderboard,
   type CompetitionCriteria,
   type CompetitionId,
   type GamesPlayedSnapshotData,
@@ -116,8 +117,11 @@ export function snapshotRanksAt(snapshot: StoredSnapshot): RanksAt | undefined {
 }
 
 /** A climb's closing ranks as they are stored, for {@link snapshotRanksAt}. */
-export function climbSnapshotData(end: RanksAt): RankSnapshotData {
+export function climbSnapshotData(
+  end: RanksAt & { unrecorded: boolean },
+): RankSnapshotData {
   const { ranks, puuid, held = {} } = end;
+  if (end.unrecorded && !hasAnyRank(ranks)) return { puuid, unrecorded: true };
   return {
     ...ranks,
     puuid,
@@ -128,4 +132,22 @@ export function climbSnapshotData(end: RanksAt): RankSnapshotData {
       ]),
     ),
   };
+}
+
+/** The players a finished competition has no closing rank for at all. */
+export async function playersWithoutRecordedRank(
+  prisma: ExtendedPrismaClient,
+  competitionId: CompetitionId,
+): Promise<NonNullable<CachedLeaderboard["unrecorded"]>> {
+  const snapshots = await prisma.competitionSnapshot.findMany({
+    where: { competitionId, snapshotType: "END" },
+    include: { player: { select: { alias: true } } },
+    orderBy: { playerId: "asc" },
+  });
+  return snapshots.flatMap(({ playerId, player, snapshotData }) => {
+    const stored = RankSnapshotDataSchema.safeParse(JSON.parse(snapshotData));
+    return stored.success && stored.data.unrecorded === true
+      ? [{ playerId, playerName: player.alias }]
+      : [];
+  });
 }

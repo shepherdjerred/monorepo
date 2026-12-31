@@ -56,7 +56,11 @@ function seedPermissions(permissions: Permission[]): StorySeed {
   };
 }
 
-function seedLeaderboard(entries: number, thirdNote?: string): StorySeed {
+function seedLeaderboard(
+  entries: number,
+  thirdNote?: string,
+  unrecorded?: string,
+): StorySeed {
   return (trpc, queryClient) => {
     queryClient.setQueryData(
       trpc.competition.leaderboard.queryOptions({
@@ -94,6 +98,16 @@ function seedLeaderboard(entries: number, thirdNote?: string): StorySeed {
                 rank: 3,
               },
             ],
+            ...(unrecorded === undefined
+              ? {}
+              : {
+                  unrecorded: [
+                    {
+                      playerId: PlayerIdSchema.parse(14),
+                      playerName: unrecorded,
+                    },
+                  ],
+                }),
           },
     );
   };
@@ -197,6 +211,20 @@ export const StandingsAfterMasterReset: Story = {
     seedQueries: [
       seedPermissions(READ_ONLY_PERMISSIONS),
       seedLeaderboard(3, "Riot reset this player's rank on April 29."),
+    ],
+  },
+};
+
+export const StandingsWithoutRank: Story = {
+  args: {
+    ...LEADERBOARD_ARGS,
+    status: "ENDED",
+    criteria: { type: "MOST_RANK_CLIMB", queues: ["solo"], aggregation: "MAX" },
+  },
+  parameters: {
+    seedQueries: [
+      seedPermissions(READ_ONLY_PERMISSIONS),
+      seedLeaderboard(3, undefined, "quillon"),
     ],
   },
 };

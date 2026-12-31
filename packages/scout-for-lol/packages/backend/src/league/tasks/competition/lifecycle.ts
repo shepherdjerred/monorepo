@@ -1,4 +1,7 @@
-import type { CompetitionWithCriteria } from "@scout-for-lol/data/index.ts";
+import type {
+  CachedLeaderboard,
+  CompetitionWithCriteria,
+} from "@scout-for-lol/data/index.ts";
 import { parseCompetition } from "@scout-for-lol/data/index.ts";
 import {
   unscopedPrisma,
@@ -6,6 +9,7 @@ import {
 } from "#src/database/tenancy/unscoped.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { createSnapshotsForAllParticipants } from "#src/league/competition/snapshots.ts";
+import { playersWithoutRecordedRank } from "#src/league/competition/snapshot-store.ts";
 import { calculateLeaderboard } from "#src/league/competition/leaderboard.ts";
 import type { RankedLeaderboardEntry } from "#src/league/competition/leaderboard-types.ts";
 import { z } from "zod";
@@ -21,6 +25,8 @@ import {
 import { queueCompetitionLifecycle } from "#src/league/tasks/competition/durable-announcements.ts";
 
 const logger = createLogger("competition-lifecycle");
+
+type UnrecordedPlayer = NonNullable<CachedLeaderboard["unrecorded"]>[number];
 
 type LifecycleDependencies = {
   lookUp?: RankLookup;
@@ -112,7 +118,10 @@ function formatLeaderboardEntry(entry: RankedLeaderboardEntry): string {
 function finalLeaderboardMessage(
   competition: CompetitionWithCriteria,
   leaderboard: RankedLeaderboardEntry[],
-  resetDay: string | undefined,
+  {
+    resetDay,
+    unrecorded,
+  }: { resetDay: string | undefined; unrecorded: readonly UnrecordedPlayer[] },
 ): string {
   // Take top 10 entries
   const topEntries = leaderboard.slice(0, 10);
@@ -130,7 +139,7 @@ Riot reset ranks on ${resetDay}, so this climb ended early. These are the standi
 **Final Leaderboard:**
 `;
 
-  if (topEntries.length === 0) {
+  if (topEntries.length === 0 && unrecorded.length === 0) {
     message += "\nNo participants completed the competition.";
   } else {
     message +=
@@ -140,6 +149,13 @@ Riot reset ranks on ${resetDay}, so this climb ended early. These are the standi
     if (leaderboard.length > 10) {
       message += `\n\n_...and ${(leaderboard.length - 10).toString()} more participants_`;
     }
+  }
+
+  if (unrecorded.length > 0) {
+    const names = unrecorded
+      .slice(0, 10)
+      .map(({ playerName }) => `• **${playerName}** - No rank recorded`);
+    message += `\n${names.join("\n")}`;
   }
 
   message += `\n\nThank you for participating! 🎉`;
@@ -262,9 +278,14 @@ export async function handleCompetitionEnds(
     include: competitionWithSeasonInclude,
   });
 
+  // A climb that is past its planned end too was still ended by the reset.
+  const stopped = await climbsStoppedByReset(prismaClient, now);
+  const stoppedIds = new Set(stopped.map(({ competition }) => competition.id));
   const competitionsToEnd: EndingCompetition[] = [
-    ...rows.map((item) => ({ competition: parseCompetition(item) })),
-    ...(await climbsStoppedByReset(prismaClient, now)),
+    ...stopped,
+    ...rows
+      .map((item) => ({ competition: parseCompetition(item) }))
+      .filter(({ competition }) => !stoppedIds.has(competition.id)),
   ];
 
   if (competitionsToEnd.length === 0) {
@@ -303,21 +324,25 @@ export async function handleCompetitionEnds(
           : { ...competition, endDate: reset.closesBy },
         dependencies.lookUp,
       );
+      const unrecorded = await playersWithoutRecordedRank(
+        prismaClient,
+        competition.id,
+      );
       // What anything asking about the finished competition reads from now on.
       await (dependencies.saveStandings ?? saveCachedLeaderboard)({
         version: "v1",
         competitionId: competition.id,
         calculatedAt: now.toISOString(),
         entries: leaderboard,
+        ...(unrecorded.length === 0 ? {} : { unrecorded }),
       });
       await queueCompetitionLifecycle(prismaClient, {
         competition,
         phase: "end",
-        message: finalLeaderboardMessage(
-          competition,
-          leaderboard,
-          reset?.resetDay,
-        ),
+        message: finalLeaderboardMessage(competition, leaderboard, {
+          resetDay: reset?.resetDay,
+          unrecorded,
+        }),
         now,
         endedEarlyAt: reset?.closesBy,
       });

@@ -40,7 +40,7 @@ export type LeaderboardEntry = {
   discordId?: DiscordAccountId | null;
 };
 
-/** When a rank reset stopped a climb, and its day if it was not for everyone. */
+/** When a rank last stood, and the day of a reset that was not for everyone. */
 export type HeldRank = { at: Date; resetDay?: string };
 
 /** A player's ranks and when they were read. */
@@ -49,6 +49,7 @@ export type RanksAt = {
   at: Date;
   /** The account they are from; snapshots from before 2027 may not say. */
   puuid?: LeaguePuuid;
-  /** The ladders a rank reset stopped, whose rank is from before `at`. */
+  /** The ladders whose rank is from before `at`: stopped by a rank reset, or
+   * taken from Scout's records because Riot gave none at the end. */
   held?: Partial<Record<RankedQueueType, HeldRank>>;
 };

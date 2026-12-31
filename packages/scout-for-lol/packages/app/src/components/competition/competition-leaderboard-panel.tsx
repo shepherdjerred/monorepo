@@ -5,15 +5,15 @@ import {
   type CompetitionAnalysisPreset,
   type CompetitionCriteria,
   type VisualizationSnapshot,
-  RankSchema,
-  rankToString,
   QueueTypeSchema,
   queueTypeToDisplayString,
 } from "@scout-for-lol/data";
 import {
+  formatScore,
   type StandingsEntry,
-  StandingsPlayer,
-} from "#src/components/competition/standings-player.tsx";
+  StandingsTable,
+  type UnrecordedPlayer,
+} from "#src/components/competition/standings-table.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "#src/lib/query/trpc.ts";
@@ -32,14 +32,6 @@ import {
 } from "@scout-for-lol/design-system/components/forms/field";
 import { InteractiveVisualization } from "#src/components/scoutql/interactive-visualization.tsx";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@scout-for-lol/design-system/components/table";
-import {
   focusFirstInvalid,
   FormPendingStatus,
   handleFormSubmit,
@@ -48,17 +40,6 @@ import {
   useScoutForm,
 } from "#src/components/semantic-form.tsx";
 import { CompetitionAnalysisTimezoneFormSchema } from "#src/lib/form-schemas.ts";
-
-function formatScore(score: unknown): string {
-  const rankResult = RankSchema.safeParse(score);
-  if (rankResult.success) {
-    return rankToString(rankResult.data);
-  }
-  if (typeof score === "number") {
-    return Number.isInteger(score) ? score.toString() : score.toFixed(2);
-  }
-  return String(score);
-}
 
 function formatOfficialScore(
   score: unknown,
@@ -399,53 +380,32 @@ function StandingsStatus(props: {
   );
 }
 
-function StandingsTable(props: {
-  entries: StandingsEntry[];
-  scoreFormatter?: (entry: StandingsEntry) => string;
-}) {
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-12">#</TableHead>
-          <TableHead>Player</TableHead>
-          <TableHead>Score</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {props.entries.map((entry) => (
-          <TableRow key={entry.playerId}>
-            <TableCell>{entry.rank}</TableCell>
-            <StandingsPlayer entry={entry} />
-            <TableCell>
-              {props.scoreFormatter?.(entry) ?? formatScore(entry.score)}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
-
 function OfficialStandings(props: {
   visible: boolean;
   leaderboard:
-    | { calculatedAt: Date | string; entries: StandingsEntry[] }
+    | {
+        calculatedAt: Date | string;
+        entries: StandingsEntry[];
+        unrecorded?: UnrecordedPlayer[] | undefined;
+      }
     | null
     | undefined;
   chartSrc: string;
   criteria: CompetitionCriteria;
 }) {
-  if (!props.visible || props.leaderboard?.entries.length === 0) return null;
-  if (props.leaderboard === null || props.leaderboard === undefined)
+  const { visible, leaderboard } = props;
+  if (!visible || leaderboard === null || leaderboard === undefined)
     return null;
+  const { entries, unrecorded = [] } = leaderboard;
+  if (entries.length + unrecorded.length === 0) return null;
   return (
     <>
       <p className="text-xs text-scout-subtle">
-        Updated {formatDate(props.leaderboard.calculatedAt)}
+        Updated {formatDate(leaderboard.calculatedAt)}
       </p>
       <StandingsTable
-        entries={props.leaderboard.entries}
+        entries={entries}
+        unrecorded={unrecorded}
         scoreFormatter={(entry) =>
           formatOfficialScore(entry.score, props.criteria, entry.metadata)
         }

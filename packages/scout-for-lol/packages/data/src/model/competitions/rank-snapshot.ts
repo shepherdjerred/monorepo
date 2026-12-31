@@ -32,4 +32,9 @@ export const RankSnapshotDataSchema = z.object({
       z.object({ at: z.iso.datetime(), resetDay: z.string().optional() }),
     )
     .optional(),
+  /**
+   * Riot never said where the player stood at the end, and no recorded game
+   * does either. An empty snapshot without this is a player who was unranked.
+   */
+  unrecorded: z.literal(true).optional(),
 });

@@ -32,6 +32,7 @@ import {
 import {
   climbEndRanks,
   climbRegions,
+  startIsFromNextLadder,
   startMustBeRetaken,
 } from "#src/league/competition/climb/climb-ranks.ts";
 import {
@@ -114,7 +115,12 @@ async function climbSnapshots(
         return;
       }
       const start = snapshotRanksAt(started);
-      if (start === undefined) return;
+      if (
+        start === undefined ||
+        startIsFromNextLadder({ startDate, regions }, player, start)
+      ) {
+        return;
+      }
       startSnapshots[player.id] = start;
       if (status !== "ENDED") {
         const end = await climbEndRanks({

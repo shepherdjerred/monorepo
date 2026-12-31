@@ -41,13 +41,29 @@ async function runningClimbs(prismaClient: UnscopedPrismaClient) {
       snapshots: { where: { snapshotType: "START" } },
     },
   });
-  return rows.map(({ participants, snapshots, ...row }) => ({
-    competition: parseCompetition(row),
-    players: participants.map(({ player }) => player),
-    startTakenAt: new Map(
-      snapshots.map(({ playerId, snapshotTime }) => [playerId, snapshotTime]),
-    ),
-  }));
+  return rows.flatMap(({ participants, snapshots, ...row }) => {
+    try {
+      return [
+        {
+          competition: parseCompetition(row),
+          players: participants.map(({ player }) => player),
+          startTakenAt: new Map(
+            snapshots.map(({ playerId, snapshotTime }) => [
+              playerId,
+              snapshotTime,
+            ]),
+          ),
+        },
+      ];
+    } catch (error) {
+      // One that cannot be read must not keep the others from ending.
+      logger.error(`Could not read competition ${row.id.toString()}:`, error);
+      Sentry.captureException(error, {
+        tags: { source: "climb-resets", competitionId: row.id.toString() },
+      });
+      return [];
+    }
+  });
 }
 
 export type ClimbStoppedByReset = {
@@ -109,7 +125,7 @@ async function hasRankSince(
 async function startIsDue(
   prismaClient: UnscopedPrismaClient,
   input: {
-    climb: { startDate: Date; regions: readonly Region[] };
+    climb: { startDate: Date; endDate: Date; regions: readonly Region[] };
     queues: readonly RankedQueueType[];
     player: ClimbPlayer;
     takenAt: Date | undefined;
@@ -117,7 +133,7 @@ async function startIsDue(
   },
 ): Promise<boolean> {
   const { climb, queues, player, takenAt, now } = input;
-  if (climbIsOver(climb, player, now)) return false;
+  if (now >= climb.endDate || climbIsOver(climb, player, now)) return false;
   const opens = player.accounts.flatMap(
     ({ region }) =>
       climbCountsFrom(climb.startDate, climb.regions, region) ?? [],
@@ -150,12 +166,18 @@ export async function settleClimbStarts(
 ): Promise<void> {
   for (const climb of await runningClimbs(prismaClient)) {
     const { competition, players, startTakenAt } = climb;
-    const { startDate, criteria, id } = competition;
-    if (startDate === null || criteria.type !== "MOST_RANK_CLIMB") continue;
+    const { startDate, endDate, criteria, id } = competition;
+    if (
+      startDate === null ||
+      endDate === null ||
+      criteria.type !== "MOST_RANK_CLIMB"
+    ) {
+      continue;
+    }
     const regions = climbRegions(players);
     for (const player of players) {
       const due = await startIsDue(prismaClient, {
-        climb: { startDate, regions },
+        climb: { startDate, endDate, regions },
         queues: criteria.queues,
         player,
         takenAt: startTakenAt.get(player.id),

@@ -205,6 +205,9 @@ export function createCompetitionReadTools(
                   player: entry.playerName,
                   score: entry.score,
                 })) ?? [],
+              // Players with no score because no rank was recorded at the end.
+              noRankRecorded:
+                board?.unrecorded?.map((player) => player.playerName) ?? [],
             },
           };
         }),
