@@ -62,6 +62,7 @@ function passSummary(
     matchTeamBanRows: 0,
     prematchRows: 0,
     accountRows: 0,
+    rankChangeRows: 0,
     competitionRankHistoryRows: 0,
     timelineEventRows: 0,
     timelineEventParticipantRows: 0,

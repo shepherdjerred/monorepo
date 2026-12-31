@@ -38,6 +38,23 @@ export const SeasonIdSchema = z.enum([
 export type SeasonId = z.infer<typeof SeasonIdSchema>;
 
 /**
+ * The rank reset a season starts with: whose rank, and the window in which
+ * Riot's servers changed over, from the first to the last. Each server changes
+ * at its own local time, so inside the window a rank may be from either side.
+ *
+ * Riot resets everyone once a year and says the climb "continues uninterrupted
+ * between seasons, but resets when a new year begins", so an act or a mid-year
+ * season has no reset unless Riot announced one:
+ * https://support.riotgames.com/en-us/league-of-legends/rewards/ranked-years-seasons-and-end-of-season-rewards
+ * https://www.leagueoflegends.com/en-us/news/dev/dev-ranked-update-season-one-2025/
+ */
+export type RankReset = {
+  whose: "everyone" | "master_and_above";
+  from: Date;
+  until: Date;
+};
+
+/**
  * Season data type
  */
 export type SeasonData = {
@@ -45,6 +62,7 @@ export type SeasonData = {
   displayName: string;
   startDate: Date;
   endDate: Date;
+  rankReset: RankReset | null;
 };
 
 export const SEASONS: Record<SeasonId, SeasonData> = {
@@ -53,36 +71,61 @@ export const SEASONS: Record<SeasonId, SeasonData> = {
     displayName: "Trials of Twilight",
     startDate: new Date("2025-08-27T00:00:00-07:00"),
     endDate: new Date("2025-10-21T23:59:59-07:00"),
+    rankReset: null,
   },
   "2025_SEASON_3_ACT_2": {
     id: "2025_SEASON_3_ACT_2",
     displayName: "Worlds 2025",
     startDate: new Date("2025-10-22T00:00:00-07:00"),
     endDate: new Date("2026-01-07T23:59:59-08:00"),
+    rankReset: null,
   },
   "2026_SEASON_1_ACT_1": {
     id: "2026_SEASON_1_ACT_1",
     displayName: "For Demacia (Act 1)",
     startDate: new Date("2026-01-08T00:00:00-08:00"),
     endDate: new Date("2026-03-03T23:59:59-08:00"),
+    // "Player ranks will reset" at noon local server time on January 8:
+    // https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/
+    // Noon in Oceania (UTC+11) to noon in North America (UTC-8).
+    rankReset: {
+      whose: "everyone",
+      from: new Date("2026-01-08T12:00:00+11:00"),
+      until: new Date("2026-01-08T12:00:00-08:00"),
+    },
   },
   "2026_SEASON_1_ACT_2": {
     id: "2026_SEASON_1_ACT_2",
     displayName: "For Demacia (Act 2)",
     startDate: new Date("2026-03-04T00:00:00-08:00"),
     endDate: new Date("2026-04-28T23:59:59-07:00"),
+    rankReset: null,
   },
   "2026_SEASON_2_ACT_1": {
     id: "2026_SEASON_2_ACT_1",
     displayName: "Pandemonium (Act 1)",
     startDate: new Date("2026-04-29T00:00:00-07:00"),
     endDate: new Date("2026-06-09T23:59:59-07:00"),
+    // Master and above went to Master, 0 LP in NA, EUW, EUNE, BR, LAN and TR;
+    // "for all other players, nothing will change":
+    // https://www.leagueoflegends.com/en-us/news/game-updates/league-of-legends-patch-26-9-notes/
+    // Noon in Turkey (UTC+3) to noon in North America (UTC-7).
+    //
+    // Known gap: Scout applies this to every region, so someone who was Master
+    // or above in a region Riot did not reset, such as Korea, loses the one
+    // change that crosses the window. It never states a wrong number.
+    rankReset: {
+      whose: "master_and_above",
+      from: new Date("2026-04-29T12:00:00+03:00"),
+      until: new Date("2026-04-29T12:00:00-07:00"),
+    },
   },
   "2026_SEASON_2_ACT_2": {
     id: "2026_SEASON_2_ACT_2",
     displayName: "Pandemonium (Act 2)",
     startDate: new Date("2026-06-10T00:00:00-07:00"),
     endDate: new Date("2026-07-28T23:59:59-07:00"),
+    rankReset: null,
   },
   "2026_SEASON_3_ACT_1": {
     id: "2026_SEASON_3_ACT_1",
@@ -91,6 +134,7 @@ export const SEASONS: Record<SeasonId, SeasonData> = {
     // Riot's Act I pass deactivation date, retaining the existing season ID:
     // https://support.riotgames.com/en-us/league-of-legends/events/league-of-legends-season-3-act-i/
     endDate: new Date("2026-10-06T23:59:59-07:00"),
+    rankReset: null,
   },
   "2026_SEASON_3_ACT_2": {
     id: "2026_SEASON_3_ACT_2",
@@ -100,6 +144,7 @@ export const SEASONS: Record<SeasonId, SeasonData> = {
     // https://wiki.leagueoflegends.com/en-us/Season_3_(Season_2026)
     startDate: new Date("2026-10-07T11:00:00-07:00"),
     endDate: new Date("2027-01-05T23:59:59-08:00"),
+    rankReset: null,
   },
   "2027_SEASON_1_ACT_1": {
     id: "2027_SEASON_1_ACT_1",
@@ -111,6 +156,22 @@ export const SEASONS: Record<SeasonId, SeasonData> = {
     // https://support.riotgames.com/en-us/league-of-legends/gameplay/patch-schedule-league-of-legends
     startDate: new Date("2027-01-07T00:00:00-08:00"),
     endDate: new Date("2027-02-22T23:59:59-08:00"),
+    // "A full Ranked reset of all players to Iron". The 2026 ladder closes on
+    // January 6 at 23:59 local server time and queues stay off until this
+    // season opens (patch 26.24 notes, above):
+    // https://www.leagueoflegends.com/en-us/news/dev/dev-ranked-rush/
+    //
+    // PROVISIONAL: the window runs from the first server's close, in Oceania
+    // (UTC+11), to noon in North America on the day above. No ranked game is
+    // played between the close and the opening, so a later opening is still
+    // covered, except for an old game whose rank is captured after `until`.
+    // Once Riot publishes the opening, move `until` to the moment the last
+    // server opens. If Riot moves the close, move `from` with it.
+    rankReset: {
+      whose: "everyone",
+      from: new Date("2027-01-06T23:59:00+11:00"),
+      until: new Date("2027-01-07T12:00:00-08:00"),
+    },
   },
 };
 
@@ -192,6 +253,27 @@ export function hasSeasonEnded(
 ): boolean | undefined {
   const season = getSeasonById(seasonId);
   return season ? isAfter(now, season.endDate) : undefined;
+}
+
+/**
+ * Whether Riot may have reset the rank of someone who was `wasMasterOrAbove`
+ * between two moments: whether they overlap a reset's window. The account's
+ * server is not known here, so two ranks captured inside one window count as
+ * apart even when both are from the same side. That loses a few real changes on
+ * a reset day and never invents one.
+ */
+export function rankResetBetween(
+  from: Date,
+  to: Date,
+  wasMasterOrAbove: boolean,
+): boolean {
+  return Object.values(SEASONS).some(
+    ({ rankReset }) =>
+      rankReset !== null &&
+      (rankReset.whose === "everyone" || wasMasterOrAbove) &&
+      from < rankReset.until &&
+      rankReset.from < to,
+  );
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   type Division,
 } from "#src/model/riot/division.ts";
 import { TierSchema, type Tier } from "#src/model/riot/tier.ts";
+import { rankResetBetween } from "#src/seasons.ts";
 import { startCase } from "#src/util.ts";
 
 /**
@@ -44,6 +45,54 @@ export function rankToLeaguePoints(rank: RankLike | undefined): LeaguePoints {
     (numberOfDivisions - rank.division) * leaguePointsPerDivision;
   const tierLp = tierToLeaguePoints(rank.tier);
   return LeaguePointsSchema.parse(divisionLp + tierLp + rank.lp);
+}
+
+/** A rank with the season's game totals, and when Riot was asked for it. */
+export type RankAt = {
+  rank: RankLike & { wins: number; losses: number };
+  at: Date;
+};
+
+/**
+ * Where a rank sits on one continuous ladder, for measuring a climb.
+ *
+ * Iron through Diamond are the ordinary 100 LP divisions. Master, Grandmaster
+ * and Challenger have no divisions and share one LP count, which carries on
+ * from the top of Diamond, so all three are Master's floor plus their LP. A
+ * player who is promoted to Grandmaster by the daily cutoff has not moved.
+ *
+ * Use {@link rankToLeaguePoints} to put ranks in order; it keeps the three
+ * tiers apart, so a difference between two of its values is not a climb.
+ */
+export function ladderPoints(rank: RankLike): LeaguePoints {
+  return MASTER_PLUS.has(rank.tier)
+    ? LeaguePointsSchema.parse(tierToLeaguePoints("master") + rank.lp)
+    : rankToLeaguePoints(rank);
+}
+
+/**
+ * LP gained (or lost, when negative) from one rank to a later one in the same
+ * queue. Promotions, demotions, rank decay and any games in between are all in
+ * it: it is where the player stands now minus where they stood.
+ *
+ * `null` when the two ranks state no climb: either side is unranked, or Riot
+ * may have reset the rank between them. A reset is known by its window in
+ * `SEASONS`. A lower game total backs that up, since a season never loses
+ * games: it catches a reset whose window is wrong or missing, but only for
+ * someone who had played more games before it than since.
+ */
+export function ladderPointsChange(
+  previous: RankAt | undefined,
+  next: RankAt | undefined,
+): number | null {
+  if (previous === undefined || next === undefined) return null;
+  const from = previous.rank;
+  const to = next.rank;
+  if (to.wins + to.losses < from.wins + from.losses) return null;
+  if (rankResetBetween(previous.at, next.at, MASTER_PLUS.has(from.tier))) {
+    return null;
+  }
+  return ladderPoints(to) - ladderPoints(from);
 }
 
 export function tierToOrdinal(tier: Tier): number {

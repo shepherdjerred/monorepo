@@ -44,7 +44,7 @@ import {
   snapshotStagingGenerations,
 } from "#src/report-lake/staging/generations.ts";
 import { withMaintenanceDuckDBConnection } from "#src/reports/duckdb/instance.ts";
-import { writeAccountsParquet } from "#src/report-lake/compact-accounts.ts";
+import { writeDatabaseTables } from "#src/report-lake/parquet/database-tables.ts";
 import { rebuildTimelineParquet } from "#src/report-lake/timeline-compaction.ts";
 import {
   CRAWL_CATCH_UP_LIMITS,
@@ -240,8 +240,8 @@ export async function rebuildReportLake(
 
     deadline.throwIfAborted();
     onProgress({ phase: "writing-accounts" });
-    const accountRows = await writeAccountsParquet(prisma, buildDir, deadline);
-    onProgress({ phase: "writing-accounts", rows: accountRows });
+    const databaseRows = await writeDatabaseTables(prisma, buildDir, deadline);
+    onProgress({ phase: "writing-accounts", rows: databaseRows.accountRows });
     onProgress({ phase: "writing-rank-history" });
     deadline.throwIfAborted();
     const rankHistory = await writeCompetitionRankHistoryParquet({
@@ -281,7 +281,7 @@ export async function rebuildReportLake(
       matchTeamRows: matchTeamWriter.rows,
       matchTeamBanRows: matchTeamBanWriter.rows,
       prematchRows: prematchWriter.rows,
-      accountRows,
+      ...databaseRows,
       competitionRankHistoryRows: rankHistory.rows,
       timelineEventRows: timelines.eventRows,
       timelineEventParticipantRows: timelines.eventParticipantRows,

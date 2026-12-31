@@ -552,6 +552,45 @@ tracked lane games) reads as "lane data not available yet" on a page, never as
 no lane games
 ([reports/duckdb/lake](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/reports/duckdb/lake)).
 
+### Derived tables: rank changes
+
+`rank_changes` states how much LP each ranked game gained or lost an account.
+It comes from the rank Scout records after each game, in PostgreSQL, not from a
+raw document (`rank-changes/` in
+[report-lake](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/report-lake)).
+
+A change runs from the account's last known rank in game order. The record also
+stores a rank before the game, but that is fixed when the record is inserted. If
+games are recorded out of order, those stored pairs overlap, and adding them up
+counts the same LP twice. Taking the last known rank instead means the changes
+over a period within a season add up to the rank at its end minus the rank at its
+start.
+It also means a change can include games Scout never saw, and rank decay.
+
+A record can also be captured too late: after a crash or a retry, Scout may ask
+Riot for the rank once a later game has ended. That rank belongs to the later
+game, so the record is passed over, like one with no rank at all, and its LP
+lands on the next game. If the later game has no known rank, the late record is
+kept and its change covers both games.
+
+LP is measured on one continuous ladder. Master, Grandmaster and Challenger
+share a single LP scale, so moving between them is only the LP difference. The
+first game after Riot resets ranks has no change. Riot resets everyone once a
+year, and
+[seasons.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/data/src/seasons.ts)
+marks which season starts do, with Riot's announcement for each. Servers change
+over at their own local time, so a reset is a window from the first server to
+the last, and a change whose two ranks were captured on either side of it, or
+inside it, is left out. That loses a few real changes on a reset day but never
+invents a loss. The account's season game total going down backs the window up. It cannot replace it: someone
+who played six games last year and six this year shows no drop. A game with no
+known change has no row, so "unknown" is never read as zero.
+
+The table is small enough to derive whole on every fold, the way `accounts` is.
+A late or corrected record then needs no special handling. Because no fold
+appends to it, two layouts can never meet in one build, so it stays out of the
+schema fingerprint and carries its version in the file name instead.
+
 Both tiers publish the same way: builds are immutable, and a `CURRENT` file
 is atomically renamed to point at the new build
 ([paths.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/report-lake/paths.ts)).
