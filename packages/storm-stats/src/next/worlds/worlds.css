@@ -1,1 +1,161 @@
 /* The worlds pages only. Shared styles are in next/styles/. */
+.statsWorldCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsWorldCards li {
+  margin: 0;
+}
+
+.statsWorldCards a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  color: var(--storm-text-color);
+  background: var(--storm-content-bg);
+  border: 1px solid var(--storm-border-color);
+  border-radius: 6px;
+}
+
+.statsWorldCards img {
+  width: 100%;
+  height: 88px;
+  object-fit: cover;
+}
+
+.statsWorldCardText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 10px;
+  font-size: 12px;
+}
+
+.statsWorldCardText b {
+  color: var(--storm-text-color-emphasized);
+  font-size: 15px;
+}
+
+.statsWorldBanner {
+  overflow: hidden;
+}
+
+.statsWorldBanner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+  object-fit: cover;
+}
+
+.statsWorldBanner p {
+  margin: 0;
+  padding: 12px 20px;
+}
+
+p.stormPanel.statsWorldsNote {
+  padding: 14px 20px;
+}
+
+.statsWorldsNote {
+  margin: 10px 0 0;
+  color: var(--storm-text-color-muted);
+  font-size: 12px;
+}
+
+.statsWorldFacts {
+  margin: 0;
+}
+
+.statsWorldFacts div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 4px 0;
+}
+
+.statsWorldFacts dd {
+  margin: 0;
+}
+
+.statsWorldLevels {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.statsWorldLevels caption {
+  text-align: left;
+  color: var(--storm-text-color-muted);
+}
+
+.statsWorldLevels :is(th, td) {
+  padding: 3px 0;
+  text-align: left;
+  font-weight: normal;
+}
+
+.statsWorldLevels thead th {
+  font-weight: bold;
+}
+
+.statsWorldLevels tr > :last-child {
+  text-align: right;
+}
+
+.statsWorldList,
+.statsWorldPlots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.statsWorldList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.statsWorldPlots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 4px 16px;
+  overflow-wrap: anywhere;
+}
+
+.statsTowerMap {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.statsTowerMap circle {
+  fill: var(--storm-content-alt-bg);
+  stroke: var(--storm-accent);
+  stroke-width: 24;
+}
+
+.statsTowerMap .statsTowerBorder {
+  fill: none;
+  stroke: var(--storm-border-color);
+  stroke-dasharray: 80 80;
+}
+
+.statsTowerMap text {
+  fill: var(--storm-text-color);
+  font-size: 190px;
+  text-anchor: middle;
+}
+
+.statsWorldTiles {
+  padding: 14px 20px;
+}
