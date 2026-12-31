@@ -1036,6 +1036,7 @@
       "allowlist regex ^7uhnbkvtk7kexnzmci4da4uke4$": "public 1Password item reference for Hub Merge worker auth (merge-auth)",
       "allowlist regex ^DISCORD_ARCHIVE_S3_ACCESS_KEY_ID$": "env var name string whose 32-char length after DISCORD_ trips discord-client-secret",
       "allowlist regex ^pub67468e871465eb66e36052a4f5c9fc7c$": "Riot Games public browser Datadog RUM clientToken embedded in archived patch-notes HTML",
+      "allowlist regex ^shepherdjerred/antispam$": "the antispam image's Docker Hub repository; its entropy trips generic-api-key",
       "allowlist regex ^shepherdjerred/artifacts$": "the artifacts image's Docker Hub repository; its entropy trips generic-api-key",
       "allowlist regex ^sjw_[A-Za-z0-9]+$": "public first-party browser write tokens embedded in static HTML",
       "allowlist regex ^xdstbl5gobpao35rjprlp3hzgi$": "public 1Password item reference for the Storm production release"

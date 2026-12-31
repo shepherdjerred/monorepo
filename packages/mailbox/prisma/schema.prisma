@@ -71,6 +71,7 @@ model MailboxFolder {
   uidValidity   BigInt?         @map("uid_validity")
   highestModSeq BigInt?         @map("highest_mod_seq")
   lastSeenUid   Int             @default(0) @map("last_seen_uid")
+  deltaLink     String?         @map("delta_link")
   createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -87,6 +88,7 @@ model MailboxMessage {
   stableKey             String   @map("stable_key")
   folderId              String   @map("folder_id")
   currentUid            Int      @map("current_uid")
+  providerMessageId     String?  @map("provider_message_id")
   s3RawKey              String   @map("s3_raw_key")
   subject               String
   fromAddress           String   @map("from_address")

@@ -88,6 +88,7 @@ const CONSUMER_NAMESPACES = [
   "tasknotes",
   "test-engine",
   "orange",
+  "antispam",
   "browser",
   "charts",
   "finance",

@@ -16,8 +16,6 @@ export const ANTISPAM_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "10 minutes",
     memo: "Reconcile inbox messages and shadow/active antispam classifications every 15 minutes",
-    initialPauseNote:
-      "Awaiting antispam activation and 100% candidate traffic for runAntispamReconcileWorkflow; stable workers do not register this Workflow",
   },
   {
     id: "antispam-daily-maintenance",
@@ -32,7 +30,5 @@ export const ANTISPAM_SCHEDULES = schedulesInNamespace("prod", [
     overlap: ScheduleOverlapPolicy.SKIP,
     workflowExecutionTimeout: "30 minutes",
     memo: "Daily antispam database retention cleanup and classifier calibration maintenance (03:00–04:00 PT)",
-    initialPauseNote:
-      "Awaiting antispam activation and 100% candidate traffic for runAntispamDailyMaintenanceWorkflow; stable workers do not register this Workflow",
   },
 ]);

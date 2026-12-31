@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MS_GRAPH_REQUIRED_SCOPES } from "./ms-graph-auth.ts";
 import { sleepAbortable } from "./poll-loop.ts";
 import type {
   AccountConnectionConfig,
@@ -13,89 +14,6 @@ import type {
   RawTransportMessage,
 } from "./types.ts";
 
-/**
- * Microsoft Graph OAuth scopes requested upfront so Outlook/Live/M365 accounts
- * can both read mail and move messages without re-consent if consumer IMAP tightens.
- */
-export const MS_GRAPH_REQUIRED_SCOPES = [
-  "https://graph.microsoft.com/Mail.ReadWrite",
-  "offline_access",
-] as const;
-
-const MS_GRAPH_TOKEN_URL =
-  "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
-const MS_GRAPH_TOKEN_SCOPE =
-  "https://graph.microsoft.com/Mail.ReadWrite offline_access User.Read";
-const MS_GRAPH_EXPIRY_BUFFER_MS = 60_000;
-
-const MsGraphTokenResponseSchema = z.object({
-  access_token: z.string().min(1),
-  expires_in: z.number().positive(),
-  refresh_token: z.string().min(1).optional(),
-});
-
-export type MsGraphTokenRefresherOptions = {
-  readonly clientId: string;
-  readonly refreshToken: string;
-  readonly fetchImpl?: typeof fetch | undefined;
-  readonly tokenUrl?: string | undefined;
-  readonly now?: (() => number) | undefined;
-};
-
-export type MsGraphTokenRefresher = {
-  readonly getAccessToken: () => Promise<string>;
-};
-
-export function createMsGraphTokenRefresher(
-  options: MsGraphTokenRefresherOptions,
-): MsGraphTokenRefresher {
-  const fetchImpl = options.fetchImpl ?? fetch;
-  const tokenUrl = options.tokenUrl ?? MS_GRAPH_TOKEN_URL;
-  const now = options.now ?? (() => Date.now());
-
-  let currentRefreshToken = options.refreshToken;
-  let cachedAccessToken: string | undefined;
-  let expiresAtMs = 0;
-
-  return {
-    getAccessToken: async () => {
-      if (
-        cachedAccessToken !== undefined &&
-        now() < expiresAtMs - MS_GRAPH_EXPIRY_BUFFER_MS
-      ) {
-        return cachedAccessToken;
-      }
-
-      const body = new URLSearchParams({
-        grant_type: "refresh_token",
-        client_id: options.clientId,
-        refresh_token: currentRefreshToken,
-        scope: MS_GRAPH_TOKEN_SCOPE,
-      });
-
-      const response = await fetchImpl(tokenUrl, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded" },
-        body: body.toString(),
-      });
-
-      if (!response.ok) {
-        throw new Error(
-          `Microsoft Graph OAuth token refresh failed with status ${String(response.status)}`,
-        );
-      }
-
-      const parsed = MsGraphTokenResponseSchema.parse(await response.json());
-      cachedAccessToken = parsed.access_token;
-      expiresAtMs = now() + parsed.expires_in * 1000;
-      if (parsed.refresh_token !== undefined) {
-        currentRefreshToken = parsed.refresh_token;
-      }
-      return cachedAccessToken;
-    },
-  };
-}
-
 const GraphFolderSchema = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -109,11 +27,27 @@ const GraphFolderListSchema = z.object({
 const GraphDeltaMessageSchema = z.object({
   id: z.string(),
   receivedDateTime: z.string().optional(),
+  "@removed": z.unknown().optional(),
 });
 
 const GraphDeltaResponseSchema = z.object({
   value: z.array(GraphDeltaMessageSchema),
+  "@odata.nextLink": z.string().optional(),
+  "@odata.deltaLink": z.string().optional(),
 });
+
+const MAX_GRAPH_DELTA_PAGES = 20;
+
+/** Stable positive 31-bit integer UID derived from a Microsoft Graph message ID. */
+function stableGraphUid(providerMessageId: string): number {
+  let hash = 2_166_136_261;
+  for (let i = 0; i < providerMessageId.length; i += 1) {
+    hash ^= providerMessageId.codePointAt(i) ?? 0;
+    hash = Math.imul(hash, 16_777_619);
+  }
+  const positive = hash & 0x7f_ff_ff_ff;
+  return positive === 0 ? 1 : positive;
+}
 
 const GraphMoveResponseSchema = z.object({
   id: z.string(),
@@ -157,9 +91,9 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     this.sleep = options.sleep ?? sleepAbortable;
   }
 
-  private async requestJson(
+  private async requestJsonUrl(
     account: AccountConnectionConfig,
-    path: string,
+    url: string,
     init?: RequestInit,
   ): Promise<unknown> {
     const token = requireOAuthToken(account);
@@ -168,16 +102,24 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     if (!headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
-    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+    const response = await this.fetchImpl(url, {
       ...init,
       headers,
     });
     if (!response.ok) {
       throw new Error(
-        `Microsoft Graph ${init?.method ?? "GET"} ${path} failed with ${String(response.status)}`,
+        `Microsoft Graph ${init?.method ?? "GET"} ${url} failed with ${String(response.status)}`,
       );
     }
     return response.json();
+  }
+
+  private async requestJson(
+    account: AccountConnectionConfig,
+    path: string,
+    init?: RequestInit,
+  ): Promise<unknown> {
+    return this.requestJsonUrl(account, `${this.baseUrl}${path}`, init);
   }
 
   private async resolveFolderId(
@@ -207,48 +149,101 @@ export class MicrosoftGraphTransport implements MailboxTransport {
     }));
   }
 
+  private async collectDeltaItems(
+    account: AccountConnectionConfig,
+    startUrl: string,
+    initialDeltaLink: string | null,
+  ): Promise<{
+    readonly items: z.infer<typeof GraphDeltaMessageSchema>[];
+    readonly deltaLink: string | null;
+  }> {
+    const items: z.infer<typeof GraphDeltaMessageSchema>[] = [];
+    let latestDeltaLink: string | null = initialDeltaLink;
+    let nextUrl: string | undefined = startUrl;
+    let pages = 0;
+
+    while (nextUrl !== undefined && pages < MAX_GRAPH_DELTA_PAGES) {
+      const rawDelta = await this.requestJsonUrl(account, nextUrl);
+      const parsed = GraphDeltaResponseSchema.parse(rawDelta);
+      for (const item of parsed.value) {
+        if (item["@removed"] === undefined) {
+          items.push(item);
+        }
+      }
+      if (parsed["@odata.deltaLink"] !== undefined) {
+        latestDeltaLink = parsed["@odata.deltaLink"];
+      }
+      nextUrl = parsed["@odata.nextLink"];
+      pages += 1;
+    }
+
+    return { items, deltaLink: latestDeltaLink };
+  }
+
+  private async fetchMimeMessage(
+    token: string,
+    folderPath: string,
+    item: z.infer<typeof GraphDeltaMessageSchema>,
+  ): Promise<RawTransportMessage | null> {
+    const mimeResponse = await this.fetchImpl(
+      `${this.baseUrl}/me/messages/${encodeURIComponent(item.id)}/$value`,
+      { headers: { authorization: `Bearer ${token}` } },
+    );
+    if (mimeResponse.status === 404) {
+      return null;
+    }
+    if (!mimeResponse.ok) {
+      throw new Error(
+        `Microsoft Graph MIME fetch for ${item.id} failed with ${String(mimeResponse.status)}`,
+      );
+    }
+    const rawBytes = new Uint8Array(await mimeResponse.arrayBuffer());
+    return {
+      uid: stableGraphUid(item.id),
+      providerMessageId: item.id,
+      folderPath,
+      rawBytes,
+      receivedAt:
+        item.receivedDateTime === undefined
+          ? undefined
+          : new Date(item.receivedDateTime),
+    };
+  }
+
   async fetchDelta(
     account: AccountConnectionConfig,
     cursor: FolderSyncCursor,
   ): Promise<FetchDeltaResult> {
     const token = requireOAuthToken(account);
-    const folderId =
-      (await this.resolveFolderId(account, cursor.folderPath)) ??
-      encodeURIComponent(cursor.folderPath);
+    const trimmedDeltaLink = cursor.deltaLink?.trim();
+    const existingDeltaLink =
+      trimmedDeltaLink !== undefined && trimmedDeltaLink.length > 0
+        ? trimmedDeltaLink
+        : undefined;
 
-    const rawDelta = await this.requestJson(
+    const startUrl =
+      existingDeltaLink ??
+      `${this.baseUrl}/me/mailFolders/${encodeURIComponent(
+        (await this.resolveFolderId(account, cursor.folderPath)) ??
+          encodeURIComponent(cursor.folderPath),
+      )}/messages/delta?$select=id,receivedDateTime`;
+
+    const { items, deltaLink } = await this.collectDeltaItems(
       account,
-      `/me/mailFolders/${encodeURIComponent(folderId)}/messages/delta?$select=id,receivedDateTime`,
+      startUrl,
+      existingDeltaLink ?? null,
     );
-    const parsed = GraphDeltaResponseSchema.parse(rawDelta);
 
     const messages: RawTransportMessage[] = [];
-    let nextUid = cursor.lastSeenUid;
+    let highestUid = cursor.lastSeenUid;
 
-    for (const item of parsed.value) {
-      const mimeResponse = await this.fetchImpl(
-        `${this.baseUrl}/me/messages/${encodeURIComponent(item.id)}/$value`,
-        {
-          headers: { authorization: `Bearer ${token}` },
-        },
-      );
-      if (!mimeResponse.ok) {
-        throw new Error(
-          `Microsoft Graph MIME fetch for ${item.id} failed with ${String(mimeResponse.status)}`,
-        );
+    for (const item of items) {
+      const msg = await this.fetchMimeMessage(token, cursor.folderPath, item);
+      if (msg === null) {
+        continue;
       }
-      const rawBytes = new Uint8Array(await mimeResponse.arrayBuffer());
-      nextUid += 1;
-      messages.push({
-        uid: nextUid,
-        providerMessageId: item.id,
-        folderPath: cursor.folderPath,
-        rawBytes,
-        receivedAt:
-          item.receivedDateTime === undefined
-            ? undefined
-            : new Date(item.receivedDateTime),
-      });
+      highestUid = Math.max(highestUid, msg.uid);
+      messages.push(msg);
     }
 
     return {
@@ -258,7 +253,8 @@ export class MicrosoftGraphTransport implements MailboxTransport {
         folderPath: cursor.folderPath,
         uidValidity: cursor.uidValidity,
         highestModSeq: cursor.highestModSeq,
-        lastSeenUid: nextUid,
+        lastSeenUid: highestUid,
+        deltaLink,
       },
     };
   }

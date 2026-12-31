@@ -78,6 +78,7 @@ function createMessageDelegate(
         stableKey: data.stableKey,
         folderId: data.folderId,
         currentUid: data.currentUid,
+        providerMessageId: data.providerMessageId ?? null,
         s3RawKey: data.s3RawKey,
         subject: data.subject,
         fromAddress: data.fromAddress,
@@ -110,7 +111,11 @@ function createMessageDelegate(
         ...existing,
         folderId: data.folderId ?? existing.folderId,
         currentUid: data.currentUid ?? existing.currentUid,
-        eventSeq: data.eventSeq,
+        providerMessageId:
+          data.providerMessageId === undefined
+            ? existing.providerMessageId
+            : data.providerMessageId,
+        eventSeq: data.eventSeq ?? existing.eventSeq,
         updatedAt: new Date(),
       };
       state.messages.set(updated.id, updated);
@@ -176,6 +181,7 @@ function createFakeMailboxPrisma(): {
           uidValidity: null,
           highestModSeq: null,
           lastSeenUid: 0,
+          deltaLink: null,
           createdAt: now,
           updatedAt: now,
         };
@@ -192,6 +198,8 @@ function createFakeMailboxPrisma(): {
           uidValidity: data.uidValidity,
           highestModSeq: data.highestModSeq,
           lastSeenUid: data.lastSeenUid,
+          deltaLink:
+            data.deltaLink === undefined ? existing.deltaLink : data.deltaLink,
           updatedAt: new Date(),
         };
         state.folders.set(updated.id, updated);

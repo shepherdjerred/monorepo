@@ -37,7 +37,7 @@ describe("antispam schedules", () => {
       expression: "0 11 * * *",
     },
   ])(
-    "configures $id $label and paused initially",
+    "configures $id $label and active by default",
     ({ id, workflowType, expression }) => {
       const schedule = ANTISPAM_SCHEDULES.find(
         (candidate) => candidate.id === id,
@@ -51,11 +51,10 @@ describe("antispam schedules", () => {
       });
       expect(schedule?.taskQueue).toBe(TASK_QUEUES.WORKFLOWS);
       expect(schedule?.overlap).toBe(ScheduleOverlapPolicy.SKIP);
-      expect(schedule?.initialPauseNote).toContain("antispam activation");
+      expect(schedule?.initialPauseNote).toBeUndefined();
       if (schedule !== undefined) {
         expect(buildScheduleState(schedule, {})).toEqual({
-          paused: true,
-          note: schedule.initialPauseNote,
+          paused: false,
         });
       }
     },

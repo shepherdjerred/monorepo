@@ -15,13 +15,11 @@ export type ConsumerTokenBootstrapPrismaClient = {
   };
 };
 
-/**
- * Ensures the `finance` read-only consumer token from `MAILBOX_FINANCE_TOKEN`
- * exists in PostgreSQL. Idempotent and safe on every boot; never logs the token.
- */
-export async function bootstrapFinanceConsumerToken(
+async function bootstrapConsumerToken(
   prisma: ConsumerTokenBootstrapPrismaClient,
-  rawToken: string | undefined = Bun.env["MAILBOX_FINANCE_TOKEN"],
+  consumerId: string,
+  scope: PrismaConsumerScope,
+  rawToken: string | undefined,
 ): Promise<boolean> {
   const trimmed = rawToken?.trim();
   if (trimmed === undefined || trimmed.length === 0) {
@@ -32,10 +30,32 @@ export async function bootstrapFinanceConsumerToken(
     where: { tokenHash },
     update: { revokedAt: null },
     create: {
-      consumerId: "finance",
+      consumerId,
       tokenHash,
-      scope: "read_only",
+      scope,
     },
   });
   return true;
+}
+
+/**
+ * Ensures the `finance` read-only consumer token from `MAILBOX_FINANCE_TOKEN`
+ * exists in PostgreSQL. Idempotent and safe on every boot; never logs the token.
+ */
+export async function bootstrapFinanceConsumerToken(
+  prisma: ConsumerTokenBootstrapPrismaClient,
+  rawToken: string | undefined = Bun.env["MAILBOX_FINANCE_TOKEN"],
+): Promise<boolean> {
+  return bootstrapConsumerToken(prisma, "finance", "read_only", rawToken);
+}
+
+/**
+ * Ensures the `antispam` read+move consumer token from `MAILBOX_ANTISPAM_TOKEN`
+ * exists in PostgreSQL. Idempotent and safe on every boot; never logs the token.
+ */
+export async function bootstrapAntispamConsumerToken(
+  prisma: ConsumerTokenBootstrapPrismaClient,
+  rawToken: string | undefined = Bun.env["MAILBOX_ANTISPAM_TOKEN"],
+): Promise<boolean> {
+  return bootstrapConsumerToken(prisma, "antispam", "read_move_only", rawToken);
 }

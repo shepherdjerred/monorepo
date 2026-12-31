@@ -1,0 +1,16 @@
+{
+  "kind": "argocd",
+  "application": "antispam",
+  "chartRepository": "https://charts.tailnet-1a49.ts.net",
+  "chartName": "antispam",
+  "chartComponent": "chart:antispam",
+  "namespace": "antispam",
+  "parameters": {},
+  "artifactParameters": {
+    "delivery.images.antispam": "image:antispam"
+  },
+  "verification": {
+    "url": "https://antispam.tailnet-1a49.ts.net/readyz",
+    "expectedStatus": 200
+  }
+}

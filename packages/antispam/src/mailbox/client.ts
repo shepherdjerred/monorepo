@@ -20,18 +20,42 @@ export const MailboxAccountSchema = z.object({
 });
 export type MailboxAccount = z.infer<typeof MailboxAccountSchema>;
 
-export const MailboxEventSchema = z.object({
-  eventSeq: BigIntLikeSchema,
-  type: z.string().min(1),
-  accountId: z.string().min(1),
-  messageId: z.string().nullable().optional(),
-  folderPath: z.string().nullable().optional(),
-  fromFolderPath: z.string().nullable().optional(),
-  toFolderPath: z.string().nullable().optional(),
-  occurredAt: z.string().optional(),
-  payload: z.record(z.string(), z.unknown()).optional(),
-});
+export const MailboxEventSchema = z
+  .object({
+    eventSeq: BigIntLikeSchema,
+    type: z.string().min(1).optional(),
+    kind: z.string().min(1).optional(),
+    accountId: z.string().min(1),
+    messageId: z.string().nullable().optional(),
+    folderPath: z.string().nullable().optional(),
+    fromFolderPath: z.string().nullable().optional(),
+    toFolderPath: z.string().nullable().optional(),
+    occurredAt: z.string().optional(),
+    createdAt: z.string().optional(),
+    payload: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine(
+    (value) => value.type !== undefined || value.kind !== undefined,
+    "MailboxEvent requires type or kind",
+  )
+  .transform(({ kind, createdAt, ...rest }) => ({
+    ...rest,
+    type: rest.type ?? kind ?? "",
+    ...(createdAt !== undefined && rest.occurredAt === undefined
+      ? { occurredAt: createdAt }
+      : {}),
+  }));
 export type MailboxEvent = z.infer<typeof MailboxEventSchema>;
+
+const SpamHeadersFieldSchema = z
+  .union([
+    z.string(),
+    z
+      .record(z.string(), z.unknown())
+      .transform((value) => JSON.stringify(value)),
+  ])
+  .nullable()
+  .optional();
 
 export const MailboxMessageSchema = z.object({
   id: z.string().min(1),
@@ -51,7 +75,7 @@ export const MailboxMessageSchema = z.object({
   authenticationResults: z.string().nullable().optional(),
   listUnsubscribe: z.string().nullable().optional(),
   listId: z.string().nullable().optional(),
-  xSpamHeadersJson: z.string().nullable().optional(),
+  xSpamHeadersJson: SpamHeadersFieldSchema,
   contentSha256: z.string().nullable().optional(),
   eventSeq: BigIntLikeSchema.default(0n),
 });
@@ -128,6 +152,9 @@ const MoveMessageResponseSchema = z.union([
   z
     .object({ id: z.string().min(1) })
     .transform((value) => ({ actionId: value.id })),
+  z
+    .object({ actionLog: z.object({ id: z.string().min(1) }) })
+    .transform((value) => ({ actionId: value.actionLog.id })),
 ]);
 
 const AccountsListSchema = z.union([
@@ -333,7 +360,7 @@ export class MailboxClient implements MailboxClientPort {
     onEvent: (event: MailboxEvent) => Promise<void> | void,
     signal?: AbortSignal,
   ): Promise<void> {
-    const url = `${this.baseUrl}/v1/events?sinceEventSeq=${encodeURIComponent(sinceEventSeq.toString())}`;
+    const url = `${this.baseUrl}/v1/events?since=${encodeURIComponent(sinceEventSeq.toString())}`;
     const response = await this.fetchImpl(url, {
       method: "GET",
       headers: { ...this.buildHeaders(), Accept: "text/event-stream" },

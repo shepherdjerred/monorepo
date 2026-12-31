@@ -103,6 +103,6 @@ export async function stackNames(): Promise<string[]> {
   for await (const file of new Bun.Glob("*/main.tf.json").scan({
     cwd: TOFU_ROOT,
   }))
-    names.push(file.split("/")[0] ?? "");
+    names.push(file.split(/[/\\]/u)[0] ?? "");
   return names.toSorted();
 }

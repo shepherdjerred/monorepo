@@ -159,6 +159,7 @@ test("rendered manifests read declared per-workload and shared gateway keys", as
     });
   expect([...new Set(sources)].toSorted()).toMatchInlineSnapshot(`
     [
+      "antispam-llm-gateway/LLM_GATEWAY_API_KEY",
       "media-api-llm-gateway/LLM_GATEWAY_API_KEY",
       "media-network-llm-gateway/LLM_GATEWAY_API_KEY",
       "media-streambot-openai/LLM_GATEWAY_API_KEY",

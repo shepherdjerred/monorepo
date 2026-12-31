@@ -9,10 +9,8 @@ import {
   type ImapSessionDriver,
   type SelectedMailboxState,
 } from "./imap-idle.ts";
-import {
-  MicrosoftGraphTransport,
-  MS_GRAPH_REQUIRED_SCOPES,
-} from "./ms-graph.ts";
+import { MS_GRAPH_REQUIRED_SCOPES } from "./ms-graph-auth.ts";
+import { MicrosoftGraphTransport } from "./ms-graph.ts";
 import {
   getProviderPresetByEmail,
   MAILBOX_ACCOUNT_PRESETS,

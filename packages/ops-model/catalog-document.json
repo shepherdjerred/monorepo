@@ -3663,16 +3663,19 @@
         "kind": "product",
         "aliases": [],
         "namespaces": ["antispam"],
-        "argoApps": [],
+        "argoApps": ["antispam"],
         "bugsinkProjects": ["antispam"],
         "analyticsSites": [],
         "grafanaDashboards": []
       },
       "legacy": {
-        "rootReleaseExclusions": {
-          "antispam": "inactive"
-        },
-        "charts": ["antispam"]
+        "deploy": [
+          {
+            "name": "prod",
+            "versionKey": "shepherdjerred/antispam",
+            "argoApp": "antispam"
+          }
+        ]
       }
     },
     {
@@ -4317,7 +4320,7 @@
       "approvalPolicy": "none",
       "automatic": true,
       "recipeRevisionId": "argocd/prod/5",
-      "configurationRevisionId": "argocd/prod/50"
+      "configurationRevisionId": "argocd/prod/51"
     },
     {
       "id": "tofu-anthropic/prod",
@@ -4804,6 +4807,15 @@
       "automatic": true,
       "recipeRevisionId": "mailbox/prod/2",
       "configurationRevisionId": "mailbox/prod/1"
+    },
+    {
+      "id": "antispam/prod",
+      "role": "durable",
+      "lifecycle": "active",
+      "approvalPolicy": "none",
+      "automatic": true,
+      "recipeRevisionId": "antispam/prod/2",
+      "configurationRevisionId": "antispam/prod/1"
     }
   ],
   "edges": [
@@ -4919,6 +4931,41 @@
     },
     {
       "dependent": "analytics/prod",
+      "prerequisite": "prometheus/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "antispam/prod",
+      "prerequisite": "1password/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "antispam/prod",
+      "prerequisite": "argocd/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "antispam/prod",
+      "prerequisite": "cluster-admission/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "antispam/prod",
+      "prerequisite": "cluster-platform/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "antispam/prod",
+      "prerequisite": "openebs/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "antispam/prod",
+      "prerequisite": "postgres-operator/prod",
+      "rule": "any-accepted"
+    },
+    {
+      "dependent": "antispam/prod",
       "prerequisite": "prometheus/prod",
       "rule": "any-accepted"
     },
@@ -7108,6 +7155,7 @@
       "agents": "agents/prod",
       "alert-dashboard": "ops-dashboard/prod",
       "analytics": "analytics/prod",
+      "antispam": "antispam/prod",
       "arcade": "arcade/prod",
       "artifacts": "artifacts/prod",
       "browser": "browser/prod",

@@ -28,6 +28,7 @@ export type MailboxFolderRecord = {
   readonly uidValidity: bigint | null;
   readonly highestModSeq: bigint | null;
   readonly lastSeenUid: number;
+  readonly deltaLink?: string | null | undefined;
 };
 
 export type MailboxMessageRecord = EmailEnvelopeFields & {
@@ -37,6 +38,7 @@ export type MailboxMessageRecord = EmailEnvelopeFields & {
   readonly folderId: string;
   readonly folderPath: string;
   readonly currentUid: number;
+  readonly providerMessageId?: string | null | undefined;
   readonly s3RawKey: string;
   readonly toAddresses: readonly string[];
   readonly xSpamHeadersJson: Readonly<Record<string, readonly string[]>>;
@@ -74,6 +76,18 @@ export type MailboxActionLogRecord = {
   readonly actorConsumerId: string;
   readonly appliedAt: Date;
 };
+
+export type MoveExecutor = (params: {
+  readonly idempotencyKey: string;
+  readonly accountId: string;
+  readonly messageId: string;
+  readonly targetFolder: string;
+  readonly reason: string;
+  readonly actorConsumerId: string;
+}) => Promise<{
+  readonly deduplicated: boolean;
+  readonly actionLog: MailboxActionLogRecord;
+}>;
 
 export type RawEmailObjectStore = {
   readonly putRawEmail: (key: string, bytes: Uint8Array) => Promise<void>;
@@ -129,6 +143,7 @@ export type MailboxStore = {
     readonly folderId: string;
     readonly folderPath: string;
     readonly currentUid: number;
+    readonly providerMessageId?: string | null | undefined;
     readonly s3RawKey: string;
     readonly parsed: NormalizedEmailMessage;
   }) => Promise<{
@@ -140,10 +155,15 @@ export type MailboxStore = {
     readonly targetFolderId: string;
     readonly targetFolderPath: string;
     readonly newUid: number;
+    readonly newProviderMessageId?: string | null | undefined;
   }) => Promise<{
     readonly message: MailboxMessageRecord;
     readonly event: MailboxEventRecord;
   }>;
+  readonly updateMessageProviderId?: (
+    messageId: string,
+    providerMessageId: string,
+  ) => Promise<void>;
   readonly listEventsSince: (
     sinceEventSeq: bigint,
     limit?: number,

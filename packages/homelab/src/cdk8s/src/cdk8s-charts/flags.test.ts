@@ -392,7 +392,7 @@ test("an activated service scopes network policy ingress and egress", () => {
               "storm-forum storm-forum-beta storm-stats minecraft-tsmc " +
               "woodpecker-ci woodpecker tracker golink mail feeds errors " +
               "artifacts analytics experiments tasknotes test-engine orange " +
-              "browser charts finance mailbox support"
+              "antispam browser charts finance mailbox support"
             )
               .split(" ")
               .map((namespace) => ({

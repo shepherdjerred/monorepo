@@ -1,6 +1,6 @@
 import type { Chart } from "cdk8s";
 import { Size } from "cdk8s";
-import { Cpu, EnvValue } from "cdk8s-plus-31";
+import { Cpu, EnvValue, Secret } from "cdk8s-plus-31";
 import { restrictedContainer } from "@shepherdjerred/homelab/cdk8s/src/misc/common.ts";
 import {
   defineEndpoint,
@@ -19,13 +19,17 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/runtime-env.ts";
 import { FirstPartyWebService } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/web-service.ts";
 import {
+  blackboxProbeIngressRule,
   dnsEgressRule,
   flagsEgress,
   llmGatewayEgress,
   nsPeer,
   otlpEgress,
+  prometheusIngressRule,
   tcp,
 } from "@shepherdjerred/homelab/cdk8s/src/misc/network-policies.ts";
+import { onePasswordSecret } from "@shepherdjerred/homelab/cdk8s/src/misc/onepassword-vault.ts";
+import { tailnetService } from "homelab/src/platform-model.ts";
 import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/versions.ts";
 
 /**
@@ -33,7 +37,7 @@ import { firstPartyImageRecipe } from "@shepherdjerred/homelab/cdk8s/src/version
  * and the root renders no Argo Application, so nothing deploys. Activating the
  * service is a reviewed change of its own: run `toolkit service activate antispam`.
  */
-export const ANTISPAM_ACTIVE = false;
+export const ANTISPAM_ACTIVE = true;
 
 export const ANTISPAM_ENDPOINT = defineEndpoint({
   namespace: "antispam",
@@ -43,6 +47,29 @@ export const ANTISPAM_ENDPOINT = defineEndpoint({
 });
 
 export function createAntispamDeployment(chart: Chart) {
+  const mailboxCredentialsItem = onePasswordSecret(
+    chart,
+    "antispam-mailbox-credentials",
+    "Mailbox-Automation",
+    { name: "antispam-mailbox-credentials" },
+  );
+  const mailboxCredentialsSecret = Secret.fromSecretName(
+    chart,
+    "antispam-mailbox-credentials-secret",
+    mailboxCredentialsItem.name,
+  );
+  const llmGatewayItem = onePasswordSecret(
+    chart,
+    "antispam-llm-gateway",
+    "antispam-llm-gateway",
+    { name: "antispam-llm-gateway" },
+  );
+  const llmGatewaySecret = Secret.fromSecretName(
+    chart,
+    "antispam-llm-gateway-secret",
+    llmGatewayItem.name,
+  );
+
   const database = singleAppDatabase(chart, {
     app: "antispam",
     provision: true,
@@ -82,9 +109,17 @@ export function createAntispamDeployment(chart: Chart) {
             ...flagsEnv({ deployment: "antispam/prod" }),
             ...telemetryEnv({ serviceName: "antispam" }),
             LLM_GATEWAY_URL: EnvValue.fromValue(LLM_GATEWAY_ENDPOINT.url),
+            LLM_GATEWAY_API_KEY: EnvValue.fromSecretValue({
+              secret: llmGatewaySecret,
+              key: "LLM_GATEWAY_API_KEY",
+            }),
             MAILBOX_URL: EnvValue.fromValue(
               "http://mailbox.mailbox.svc.cluster.local:7496",
             ),
+            MAILBOX_TOKEN: EnvValue.fromSecretValue({
+              secret: mailboxCredentialsSecret,
+              key: "MAILBOX_ANTISPAM_TOKEN",
+            }),
             ...errorsEnv({
               projectId: 51,
               publicKey: "419f5a52618ac2c094993ec589d6d101",
@@ -106,13 +141,7 @@ export function createAntispamDeployment(chart: Chart) {
       hosts: [
         {
           id: "antispam-ingress",
-          // Prepared service: activation declares "antispam" in
-          // platform-model.json and replaces this with tailnetService("antispam").
-          host: {
-            host: "antispam",
-            namespace: "antispam",
-            exposure: "ingress",
-          },
+          host: tailnetService("antispam"),
         },
       ],
     },
@@ -121,11 +150,15 @@ export function createAntispamDeployment(chart: Chart) {
         name: "antispam-app-netpol",
         selects: "app",
         ingress: [
+          prometheusIngressRule([ANTISPAM_ENDPOINT.port]),
+          blackboxProbeIngressRule(ANTISPAM_ENDPOINT.port),
           {
             from: [
               nsPeer("tailscale"),
-              nsPeer("prometheus"),
-              nsPeer("temporal"),
+              {
+                ...nsPeer("temporal"),
+                podSelector: { matchLabels: { component: "infra-worker" } },
+              },
             ],
             ports: [tcp(ANTISPAM_ENDPOINT.port)],
           },

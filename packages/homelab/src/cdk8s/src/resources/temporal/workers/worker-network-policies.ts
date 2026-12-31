@@ -41,6 +41,7 @@ import {
 } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 import { postgresClusterPodLabels } from "@shepherdjerred/homelab/cdk8s/src/resources/postgres/cluster-label.ts";
 import { AGENTS_ACTIVE } from "@shepherdjerred/homelab/cdk8s/src/resources/agents/index.ts";
+import { ANTISPAM_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/resources/antispam/index.ts";
 import { experimentsHubConfig } from "@shepherdjerred/homelab/cdk8s/src/resources/experiments/index.ts";
 import {
   REPORTING_WORKER_COMPONENTS,
@@ -82,6 +83,13 @@ function temporalServerEgress() {
     to: [{ podSelector: { matchLabels: { app: "temporal-server" } } }],
     ports: [tcp(7233)],
   };
+}
+
+function endpointEgress(endpoint: {
+  readonly peer: () => ReturnType<typeof ANTISPAM_ENDPOINT.peer>;
+  readonly tcp: () => ReturnType<typeof ANTISPAM_ENDPOINT.tcp>;
+}) {
+  return { to: [endpoint.peer()], ports: [endpoint.tcp()] };
 }
 
 // Most domain workers boot with temporalFeatureFlagEnvironment() (port 7361).
@@ -250,15 +258,9 @@ export function createTemporalWorkerNetworkPolicies(
       podSelector: { matchLabels: { component: "reports-worker" } },
       policyTypes: ["Egress"],
       egress: [
-        {
-          to: [MAIL_API_ENDPOINT.peer()],
-          ports: [MAIL_API_ENDPOINT.tcp()],
-        },
+        endpointEgress(MAIL_API_ENDPOINT),
         monitoringEgress(ALERTMANAGER_GATEWAY_PORT),
-        {
-          to: [nsPeer("alert-dashboard")],
-          ports: [tcp(7341)],
-        },
+        { to: [nsPeer("alert-dashboard")], ports: [tcp(7341)] },
       ],
     },
   });
@@ -278,6 +280,7 @@ export function createTemporalWorkerNetworkPolicies(
         { ports: [tcp(6443)] },
         talosApiEgressRule(),
         monitoringEgress(PROMETHEUS_GATEWAY_PORT),
+        endpointEgress(ANTISPAM_ENDPOINT),
         { ports: [tcp(7341)] },
         { to: [TRACKER_ENDPOINT.peer()], ports: [TRACKER_ENDPOINT.tcp()] },
         {

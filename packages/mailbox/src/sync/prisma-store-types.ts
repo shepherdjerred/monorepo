@@ -73,6 +73,7 @@ export type MailboxPrismaTx = {
         readonly uidValidity: bigint | null;
         readonly highestModSeq: bigint | null;
         readonly lastSeenUid: number;
+        readonly deltaLink?: string | null;
       };
     }) => Promise<PrismaMailboxFolder>;
   };
@@ -107,6 +108,7 @@ export type MailboxPrismaTx = {
         readonly stableKey: string;
         readonly folderId: string;
         readonly currentUid: number;
+        readonly providerMessageId?: string | null;
         readonly s3RawKey: string;
         readonly toAddresses: Prisma.InputJsonValue;
         readonly xSpamHeadersJson: Prisma.InputJsonValue;
@@ -121,7 +123,8 @@ export type MailboxPrismaTx = {
       readonly data: {
         readonly folderId?: string;
         readonly currentUid?: number;
-        readonly eventSeq: bigint;
+        readonly providerMessageId?: string | null;
+        readonly eventSeq?: bigint;
       };
       readonly include: {
         readonly folder: { readonly select: { readonly folderPath: true } };
@@ -180,6 +183,7 @@ export type UpsertMailboxMessageParams = {
   readonly folderId: string;
   readonly folderPath: string;
   readonly currentUid: number;
+  readonly providerMessageId?: string | null | undefined;
   readonly s3RawKey: string;
   readonly parsed: NormalizedEmailMessage;
 };
@@ -225,6 +229,7 @@ export function mapFolder(row: PrismaMailboxFolder): MailboxFolderRecord {
     uidValidity: row.uidValidity,
     highestModSeq: row.highestModSeq,
     lastSeenUid: row.lastSeenUid,
+    deltaLink: row.deltaLink,
   };
 }
 
@@ -240,6 +245,7 @@ export function mapMessage(
     folderId: row.folderId,
     folderPath: row.folder.folderPath,
     currentUid: row.currentUid,
+    providerMessageId: row.providerMessageId,
     s3RawKey: row.s3RawKey,
     subject: row.subject,
     fromAddress: row.fromAddress,

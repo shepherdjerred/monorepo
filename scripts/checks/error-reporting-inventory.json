@@ -802,5 +802,15 @@
         "source": "packages/support/src/index.ts"
       }
     }
+  },
+  "antispam": {
+    "kind": "components",
+    "components": {
+      "server": {
+        "kind": "project",
+        "project": "antispam",
+        "source": "packages/antispam/src/observability.ts"
+      }
+    }
   }
 }

@@ -249,12 +249,85 @@ test("streamEvents parses chunked SSE id/data frames and ignores comments", asyn
     received.push(event);
   });
 
-  expect(capturedUrl).toBe(
-    "http://mailbox.local:7496/v1/events?sinceEventSeq=9",
-  );
+  expect(capturedUrl).toBe("http://mailbox.local:7496/v1/events?since=9");
   expect(received).toHaveLength(2);
   expect(received[0]?.eventSeq).toBe(10n);
   expect(received[0]?.type).toBe("message.arrived");
   expect(received[1]?.eventSeq).toBe(11n);
   expect(received[1]?.toFolderPath).toBe("INBOX");
+});
+
+test("parses mailbox wire shapes (kind, object xSpamHeadersJson, actionLog.id)", async () => {
+  const client = new MailboxClient({
+    baseUrl: "http://mailbox.local:7496",
+    fetch: (input) => {
+      const url = requestUrl(input);
+      if (url.includes("events.since")) {
+        return Promise.resolve(
+          jsonResponse({
+            result: {
+              data: [
+                {
+                  eventSeq: "55",
+                  kind: "message.arrived",
+                  accountId: "acct-1",
+                  messageId: "msg-55",
+                  fromFolderPath: null,
+                  toFolderPath: "INBOX",
+                  createdAt: "2026-12-31T00:00:00.000Z",
+                },
+              ],
+            },
+          }),
+        );
+      }
+      if (url.includes("messages.get")) {
+        return Promise.resolve(
+          jsonResponse({
+            result: {
+              data: {
+                id: "msg-55",
+                accountId: "acct-1",
+                folderPath: "INBOX",
+                subject: "Wire test",
+                fromAddress: "sender@example.com",
+                toAddresses: ["me@example.com"],
+                receivedAt: "2026-12-31T00:00:00.000Z",
+                xSpamHeadersJson: { "X-Spam-Score": ["5.0"] },
+                eventSeq: "55",
+              },
+            },
+          }),
+        );
+      }
+      return Promise.resolve(
+        jsonResponse({
+          result: {
+            data: {
+              deduplicated: false,
+              actionLog: { id: "log-99" },
+            },
+          },
+        }),
+      );
+    },
+  });
+
+  const events = await client.listEventsSince(54n);
+  expect(events[0]?.type).toBe("message.arrived");
+  expect(events[0]?.occurredAt).toBe("2026-12-31T00:00:00.000Z");
+
+  const msg = await client.getMessage("msg-55");
+  expect(msg?.xSpamHeadersJson).toBe(
+    JSON.stringify({ "X-Spam-Score": ["5.0"] }),
+  );
+
+  const moved = await client.moveMessage({
+    idempotencyKey: "k1",
+    accountId: "acct-1",
+    messageId: "msg-55",
+    targetFolder: "Suspected Spam",
+    reason: "spam",
+  });
+  expect(moved).toEqual({ actionId: "log-99" });
 });

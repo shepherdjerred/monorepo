@@ -68,8 +68,8 @@ const NetworkPolicySpecSchema = z.object({
 
 beforeEach(resetProbeRegistry);
 
-test("ANTISPAM_ACTIVE is false in prepared state", () => {
-  expect(ANTISPAM_ACTIVE).toBe(false);
+test("ANTISPAM_ACTIVE is true once activated", () => {
+  expect(ANTISPAM_ACTIVE).toBe(true);
 });
 
 test("a prepared service renders only its activation marker", () => {

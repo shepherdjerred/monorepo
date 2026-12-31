@@ -930,6 +930,7 @@ export const MailboxFolderScalarFieldEnum = {
   uidValidity: 'uidValidity',
   highestModSeq: 'highestModSeq',
   lastSeenUid: 'lastSeenUid',
+  deltaLink: 'deltaLink',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -943,6 +944,7 @@ export const MailboxMessageScalarFieldEnum = {
   stableKey: 'stableKey',
   folderId: 'folderId',
   currentUid: 'currentUid',
+  providerMessageId: 'providerMessageId',
   s3RawKey: 's3RawKey',
   subject: 'subject',
   fromAddress: 'fromAddress',
