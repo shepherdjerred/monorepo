@@ -2,13 +2,13 @@ import path from "node:path";
 import type { Hono, MiddlewareHandler } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import type { ViewerRole } from "@shepherdjerred/storm-stats/shared/contract.ts";
+import { formatDocumentTitle } from "@shepherdjerred/storm-stats/shared/routes.ts";
 import {
-  formatDocumentTitle,
-  isValidSpaRoute,
-  matchSpaPath,
-  spaPageTitle,
-  staticPageTitle,
-} from "@shepherdjerred/storm-stats/shared/routes.ts";
+  CURRENT_SHELL,
+  NEXT_SHELL,
+  markStandIn,
+  resolvePage,
+} from "./next/shell.ts";
 
 export function createStormStatsSecurityHeaders(): MiddlewareHandler {
   return secureHeaders({
@@ -39,6 +39,10 @@ export const DEFAULT_CLIENT_ROOT = path.resolve(
   "../../dist/client",
 );
 
+function nextShellPath(clientRoot: string): string {
+  return path.resolve(clientRoot, NEXT_SHELL);
+}
+
 async function resolveSafeClientFile(
   clientRoot: string,
   relativePath: string,
@@ -50,6 +54,11 @@ async function resolveSafeClientFile(
   }
   const candidate = path.resolve(resolvedRoot, stripped);
   if (!candidate.startsWith(`${resolvedRoot}${path.sep}`)) {
+    return null;
+  }
+  // The redesigned page is only ever sent by resolvePage, never as a file, so
+  // no spelling of its path reaches it while it is off.
+  if (candidate.toLowerCase() === nextShellPath(clientRoot).toLowerCase()) {
     return null;
   }
   const file = Bun.file(candidate);
@@ -73,14 +82,21 @@ function escapeHtml(text: string): string {
  */
 export function withPageTitle(html: string, pageTitle: string): string {
   if (!TITLE_ELEMENT.test(html)) {
-    throw new Error("storm-stats index.html has no <title> element");
+    throw new Error("The storm-stats page has no <title> element");
   }
   const title = formatDocumentTitle(pageTitle);
-  return html.replace(TITLE_ELEMENT, `<title>${escapeHtml(title)}</title>`);
+  // A function, because a `$` in a name is special in a replacement string.
+  return html.replace(
+    TITLE_ELEMENT,
+    () => `<title>${escapeHtml(title)}</title>`,
+  );
 }
 
 /**
  * Mounts SPA static asset and HTML fallback routes on a Hono app.
+ *
+ * `redesignEnabled` picks the client a page address gets. It is asked for each
+ * page load, so a flag change needs no restart.
  *
  * Must be registered AFTER `/api/*` routes and `/api/*` 404 catch-alls so
  * unmatched API endpoints never fall back to `index.html`.
@@ -89,6 +105,7 @@ export function attachSpaStaticRoutes(
   app: Hono,
   clientRoot: string,
   viewer: ViewerRole,
+  redesignEnabled: () => Promise<boolean>,
 ): void {
   app.get("/assets/*", async (c) => {
     const file = await resolveSafeClientFile(clientRoot, c.req.path);
@@ -122,18 +139,28 @@ export function attachSpaStaticRoutes(
       return c.text("not found", 404);
     }
 
-    const indexFile = await resolveSafeClientFile(clientRoot, "index.html");
-    if (indexFile === null) {
+    const { pathname, search } = new URL(c.req.url);
+    const page = resolvePage({
+      pathname,
+      search,
+      viewer,
+      redesign: await redesignEnabled(),
+    });
+    if (page.kind === "redirect") {
+      // Temporary: the old address works again if the redesign is turned off.
+      c.header("Cache-Control", "no-cache");
+      return c.redirect(page.location, 302);
+    }
+    const shell =
+      page.file === CURRENT_SHELL
+        ? await resolveSafeClientFile(clientRoot, CURRENT_SHELL)
+        : Bun.file(nextShellPath(clientRoot));
+    if (shell === null || !(await shell.exists())) {
       return c.text("not found", 404);
     }
-    // A 404 is titled as one, so a staff page's name never reaches the
-    // public listener.
-    const valid = isValidSpaRoute(reqPath, viewer);
-    const pageTitle = valid
-      ? spaPageTitle(matchSpaPath(reqPath))
-      : staticPageTitle("not-found");
-    return new Response(withPageTitle(await indexFile.text(), pageTitle), {
-      status: valid ? 200 : 404,
+    const html = withPageTitle(await shell.text(), page.title);
+    return new Response(page.standsIn ? markStandIn(html) : html, {
+      status: page.found ? 200 : 404,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-cache",

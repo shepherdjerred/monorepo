@@ -3720,6 +3720,36 @@
       "thresholdRollouts": []
     },
     {
+      "key": "storm-stats-redesign-enabled",
+      "owner": "storm",
+      "namespace": "storm",
+      "source": "storm-stats",
+      "purpose": "Serve the redesigned Stats site to public visitors. The staff listener always serves it.",
+      "type": "boolean",
+      "default": false,
+      "rollouts": [],
+      "rules": [],
+      "thresholdRollouts": [],
+      "defaultOffExceptions": [
+        {
+          "environment": "beta",
+          "status": "no_deployed_consumer",
+          "reason": "No deployed workload reads the storm/beta flag document: the forum beta chart publishes no release.",
+          "issue": "AI-2807",
+          "enableWhen": "A deployed Storm Stats workload reads the storm/beta document."
+        },
+        {
+          "environment": "prod",
+          "status": "implementing",
+          "reason": "The redesigned pages are being built. Public visitors keep the current site until every page is finished.",
+          "issue": "AI-2807",
+          "enableWhen": "Every page of the redesign is built, every old address redirects, and Jerred has approved the site on the staff listener.",
+          "reviewBy": "2027-02-15",
+          "whereToTest": "https://storm-stats.tailnet-1a49.ts.net"
+        }
+      ]
+    },
+    {
       "key": "storm-stats-staff-retention-mode",
       "owner": "storm",
       "namespace": "storm",

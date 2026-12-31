@@ -81,6 +81,11 @@ export type SiteNavigationOptions = {
    * id. Without them the surface's row is a plain link.
    */
   sections?: readonly SiteSection[];
+  /**
+   * Pages of the surface with a tab of their own, directly after its tab.
+   * For a tab only this surface shows; shared tabs belong in navigation.json.
+   */
+  tabs?: readonly SiteSection[];
 };
 
 export type SiteNavigationMarkup = {
@@ -117,8 +122,6 @@ const SECTION_ID = /^[a-z][a-z0-9-]*$/i;
 const SECTION_HREF = /^\/(?!\/)/;
 
 function sectionLinks(sections: readonly SiteSection[]): string {
-  if (sections.length === 0)
-    throw new Error("Storm navigation sections must not be empty");
   if (new Set(sections.map((section) => section.id)).size !== sections.length)
     throw new Error("Storm navigation section ids must be unique");
   return sections
@@ -146,6 +149,8 @@ export function renderSiteNavigation(
   const tabs = stormNavigation.tabs.filter(
     (tab) => options.forumMenus || tab.items === undefined,
   );
+  if (options.sections?.length === 0)
+    throw new Error("Storm navigation sections must not be empty");
   if (!tabs.some((tab) => tab.surface === options.surface))
     throw new Error(`Storm navigation has no ${options.surface} tab`);
   const link = (tab: StormNavigationTab) =>
@@ -160,8 +165,13 @@ export function renderSiteNavigation(
       )
       .join("");
 
+  const withOwnTabs = (tab: StormNavigationTab, markup: string) =>
+    tab.surface === options.surface && options.tabs !== undefined
+      ? markup + sectionLinks(options.tabs)
+      : markup;
+
   const desktop = tabs.map((tab) => {
-    if (tab.items === undefined) return link(tab);
+    if (tab.items === undefined) return withOwnTabs(tab, link(tab));
     const id = `storm-nav-${tab.id}`;
     return `<div class="stormSiteNavEl${tab.secondary ? " stormSiteSecondary" : ""}">${link(tab)}${toggle(id, `${tab.title} menu`, caret, { className: "stormSiteNavToggle" })}<div class="stormNavMenu" id="${id}" hidden>${entries(tab)}</div></div>`;
   });
@@ -179,9 +189,12 @@ export function renderSiteNavigation(
   const drawer = tabs.map((tab) => {
     if (tab.surface === options.surface && options.sections !== undefined) {
       const id = `storm-drawer-${tab.id}`;
-      return `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${link(tab)}${toggle(id, `${tab.title} menu`, chevron, { className: "stormSiteDrawerToggle", expanded: true })}</div><div class="stormSiteDrawerSub" id="${id}">${sectionLinks(options.sections)}</div></div>`;
+      return withOwnTabs(
+        tab,
+        `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${link(tab)}${toggle(id, `${tab.title} menu`, chevron, { className: "stormSiteDrawerToggle", expanded: true })}</div><div class="stormSiteDrawerSub" id="${id}">${sectionLinks(options.sections)}</div></div>`,
+      );
     }
-    if (tab.items === undefined) return link(tab);
+    if (tab.items === undefined) return withOwnTabs(tab, link(tab));
     const id = `storm-drawer-${tab.id}`;
     return `<div class="stormSiteDrawerEl"><div class="stormSiteDrawerRow">${link(tab)}${toggle(id, `${tab.title} menu`, chevron, { className: "stormSiteDrawerToggle" })}</div><div class="stormSiteDrawerSub" id="${id}" hidden>${entries(tab)}</div></div>`;
   });

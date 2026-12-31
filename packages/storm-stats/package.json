@@ -4,7 +4,8 @@
   "type": "module",
   "private": true,
   "imports": {
-    "#contracts/*": "./contracts/*"
+    "#contracts/*": "./contracts/*",
+    "#page/*": "./*"
   },
   "exports": {
     "./*": "./src/*"
@@ -12,11 +13,18 @@
   "scripts": {
     "build": "vite build --configLoader runner",
     "dev": "vite --configLoader runner",
+    "dev:current": "vite --configLoader runner --mode current",
     "start": "bun src/index.ts",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src",
+    "test:browser": "bun --no-install --bun vitest --config vitest.browser.config.ts run",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 index.html \"src/rendering/chrome/*.html\""
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && html-validate --max-warnings 0 index.html next.html \"src/rendering/chrome/*.html\" && stylelint --max-warnings 0 \"src/next/**/*.css\""
+  },
+  "stylelint": {
+    "extends": [
+      "stylelint-config-recommended"
+    ]
   },
   "dependencies": {
     "@sentry/bun": "^11.18.0",
@@ -26,6 +34,7 @@
     "@shepherdjerred/feature-flags": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
     "hono": "^4.12.18",
     "lucide-react": "^1.14.0",
     "prom-client": "^15.1.3",
@@ -41,11 +50,14 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "html-validate": "catalog:",
+    "stylelint": "catalog:",
+    "stylelint-config-recommended": "catalog:",
     "tsrs": "catalog:",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-istanbul": "5.1.2",
     "typescript": "^6.0.3",
     "vite": "^8.0.11",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "vitest-browser-react": "^2.3.0"
   }
 }

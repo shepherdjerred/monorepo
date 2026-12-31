@@ -3,7 +3,7 @@ import {
   navigate,
   type AppRoute,
 } from "@shepherdjerred/storm-stats/client/router.ts";
-import { isPlainPrimaryClick } from "@shepherdjerred/storm-stats/client/components/spa-link.tsx";
+import { isPlainPrimaryClick } from "@shepherdjerred/storm-stats/web/plain-click.ts";
 import {
   PUBLIC_SECTIONS,
   STAFF_SECTIONS,

@@ -474,6 +474,7 @@ export const STORM_BOOLEAN_FLAG_KEYS = [
   "storm-account-connected-accounts-enabled",
   "storm-stats-ingest-enabled",
   "storm-stats-public-enabled",
+  "storm-stats-redesign-enabled",
 ] as const;
 
 export type StormBooleanFlagKey = (typeof STORM_BOOLEAN_FLAG_KEYS)[number];

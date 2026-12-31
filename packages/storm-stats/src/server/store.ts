@@ -155,6 +155,11 @@ export class StormStatsStore {
     this.#db.close(false);
   }
 
+  /** Runs one read. The redesigned pages' queries take the database from here. */
+  read<T>(query: (db: Database) => T): T {
+    return query(this.#db);
+  }
+
   playerCount(): number {
     return (
       this.#db

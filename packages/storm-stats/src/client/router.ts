@@ -19,6 +19,7 @@ import {
   parseStaffQueryFilters,
   type StaffQueryFilters,
 } from "./router-staff-query.ts";
+import { keepsCurrentClient } from "@shepherdjerred/storm-stats/shared/next/pages.ts";
 import { knownPlayerName } from "@shepherdjerred/storm-stats/shared/player-name.ts";
 import {
   formatDocumentTitle,
@@ -352,6 +353,16 @@ export function navigate(
   options?: { readonly replace?: boolean; readonly preserveScroll?: boolean },
 ): void {
   if (!HAS_BROWSER_LOCATION || !("history" in globalThis)) {
+    return;
+  }
+  // On an address the redesign has not replaced, the server marks this client's
+  // page; every other page is then the new site's, so load it.
+  if (
+    "document" in globalThis &&
+    "statsRedesign" in document.documentElement.dataset &&
+    !keepsCurrentClient(new URL(href, globalThis.location.href).pathname)
+  ) {
+    globalThis.location.assign(href);
     return;
   }
   ensureRouterInitialized();

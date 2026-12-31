@@ -40,6 +40,15 @@ export const STORM_STATS_BEHAVIOR_DEFINITION = {
       env: "STORM_STATS_PUBLIC_ENABLED",
     },
   },
+  redesignEnabled: {
+    schema: BooleanSettingSchema,
+    sources: ["flag", "env", "default"],
+    default: managedBooleanDefault("storm-stats-redesign-enabled", "prod"),
+    names: {
+      flag: "storm-stats-redesign-enabled",
+      env: "STORM_STATS_REDESIGN_ENABLED",
+    },
+  },
 } as const;
 
 export type StormStatsBootstrap = {
@@ -231,6 +240,7 @@ export function createStormStatsBehaviorResolver(
           kinds: {
             ingestEnabled: "boolean",
             publicEnabled: "boolean",
+            redesignEnabled: "boolean",
           },
         }));
 

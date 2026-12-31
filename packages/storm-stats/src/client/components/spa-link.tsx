@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import { isPlainPrimaryClick } from "@shepherdjerred/storm-stats/web/plain-click.ts";
 import { navigate } from "@shepherdjerred/storm-stats/client/router.ts";
 
 export type SpaLinkProps = {
@@ -8,25 +9,6 @@ export type SpaLinkProps = {
   readonly children: ReactNode;
   readonly onNavigate?: (() => void) | undefined;
 };
-
-/** A click that should navigate in-app: unhandled, primary, no modifiers. */
-export function isPlainPrimaryClick(event: {
-  readonly defaultPrevented: boolean;
-  readonly button: number;
-  readonly metaKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly shiftKey: boolean;
-  readonly altKey: boolean;
-}): boolean {
-  return (
-    !event.defaultPrevented &&
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
-}
 
 export function SpaLink({
   href,

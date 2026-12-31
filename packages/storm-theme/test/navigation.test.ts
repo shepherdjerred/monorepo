@@ -184,4 +184,27 @@ describe("shared Storm navigation", () => {
       ]),
     ).toThrow("unique");
   });
+
+  test("puts a surface's own tabs after its tab", () => {
+    const events = { id: "events", title: "Events", href: "/events" };
+    const { tabs, drawer } = renderSiteNavigation({
+      surface: "stats",
+      forum: "https://ts-mc.net",
+      forumMenus: true,
+      sections: [{ id: "overview", title: "Overview", href: "/" }],
+      tabs: [events],
+    });
+    const link = '<a href="/events" data-storm-section="events">Events</a>';
+    expect(tabs).toContain(`<a href="/" aria-current="page">Stats</a>${link}`);
+    // After the Stats row, outside its list of sections.
+    expect(drawer).toContain(`</div></div>${link}`);
+    expect(() =>
+      renderSiteNavigation({
+        surface: "stats",
+        forum: "https://ts-mc.net",
+        forumMenus: true,
+        tabs: [events, events],
+      }),
+    ).toThrow("unique");
+  });
 });

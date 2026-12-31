@@ -30,25 +30,34 @@ export function createTestSkinTextures(
   });
 }
 
-export function openSeededTestApps(now: Date): {
+export function openSeededTestApps(
+  now: Date,
+  clientRoot?: string,
+): {
   readonly store: StormStatsStore;
   readonly publicApp: Hono;
   readonly staffApp: Hono;
   readonly setPublicEnabled: (enabled: boolean) => void;
+  readonly setRedesignEnabled: (enabled: boolean) => void;
 } {
   const store = StormStatsStore.open(":memory:");
   seedDemoData(store, now);
   let publicEnabled = true;
+  let redesignEnabled = false;
   const publicApp = createPublicApp({
     store,
     skinTextures: createTestSkinTextures(store),
     publicEnabled: () => Promise.resolve(publicEnabled),
+    redesignEnabled: () => Promise.resolve(redesignEnabled),
+    ...(clientRoot === undefined ? {} : { clientRoot }),
     now: () => now,
   });
   const staffApp = createStaffApp({
     store,
     skinTextures: createTestSkinTextures(store),
     publicEnabled: () => Promise.resolve(publicEnabled),
+    redesignEnabled: () => Promise.resolve(redesignEnabled),
+    ...(clientRoot === undefined ? {} : { clientRoot }),
     now: () => now,
   });
   return {
@@ -57,6 +66,9 @@ export function openSeededTestApps(now: Date): {
     staffApp,
     setPublicEnabled: (enabled: boolean) => {
       publicEnabled = enabled;
+    },
+    setRedesignEnabled: (enabled: boolean) => {
+      redesignEnabled = enabled;
     },
   };
 }
