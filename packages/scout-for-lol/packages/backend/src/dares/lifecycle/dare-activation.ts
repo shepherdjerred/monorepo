@@ -2,6 +2,10 @@ import { rankedClosedUntil } from "@scout-for-lol/data/rank-resets/next-rank-res
 import type { Prisma } from "#generated/prisma/client/index.js";
 import { parseDareTargets } from "#src/dares/dare-common.ts";
 import { buildDareContract } from "#src/dares/evaluation/dare-contract-build.ts";
+import {
+  activationDeadline,
+  targetAccountsOf,
+} from "#src/dares/lifecycle/activation-deadline.ts";
 import { improvementBaselineSnapshot } from "#src/dares/lifecycle/dare-activation-evaluation.ts";
 import { pendingDareCalloutRefresh } from "#src/dares/presentation/dare-callout-refresh-state.ts";
 import { mintDareStatusIntents } from "#src/dares/presentation/notify/dare-status-intent.ts";
@@ -25,7 +29,6 @@ import {
 } from "@scout-for-lol/data";
 import type { LeaguePuuid } from "@scout-for-lol/domain/identity/league-account.ts";
 
-const ACTIVATION_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 const ACTIVATION_RETRY_MS = 5 * 60 * 1000;
 
 type ActivatingRow = Prisma.DareGetPayload<{
@@ -113,17 +116,10 @@ async function rankSnapshot(
   if (compilation.activation.kind !== "rank") {
     throw new Error("Rank snapshot requested for a non-rank activation.");
   }
-  const frozenPuuids = targets.flatMap((target) =>
-    target.accounts.map((account) => account.puuid),
+  const accounts = await targetAccountsOf(
+    { serverId: row.serverId, targets },
+    dependencies.prismaClient,
   );
-  const accounts = await dependencies.prismaClient.account.findMany({
-    where: {
-      serverId: row.serverId,
-      playerId: { in: targets.map((target) => target.playerId) },
-      puuid: { in: frozenPuuids },
-    },
-    select: { playerId: true, puuid: true, region: true },
-  });
   const snapshots: DareActivationSnapshot["targets"] = [];
   for (const target of targets) {
     const targetPuuids = new Set(
@@ -248,13 +244,22 @@ async function activateOne(
   const job = row.activation;
   if (job === null)
     throw new Error(`Dare ${row.id.toString()} has no activation job.`);
-  if (now.getTime() - job.requestedAt.getTime() >= ACTIVATION_TIMEOUT_MS) {
+  const { revision, compilation, targets } = compilationFor(row);
+  const deadline = await activationDeadline(
+    {
+      requestedAt: job.requestedAt,
+      activation: compilation.activation,
+      serverId: row.serverId,
+      targets,
+    },
+    dependencies.prismaClient,
+  );
+  if (now >= deadline) {
     await voidDare(row, "activation_timeout", dependencies.prismaClient, {
       now,
     });
     return "voided";
   }
-  const { revision, compilation, targets } = compilationFor(row);
   await dependencies.prismaClient.dareActivation.update({
     where: { dareId: row.id },
     data: {
