@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
 import { SERVER_ANSWERS } from "./fixtures.ts";
@@ -13,6 +13,7 @@ const SECTIONS = [
   ["/server#new-players", "New players", "How far new players get"],
   ["/server#coming-back", "Coming back", "How active everyone is"],
   ["/server#community", "Community", "Playing together"],
+  ["/server#health", "Health", "Connections"],
 ] as const;
 
 const heading = (level: number, name: string) =>
@@ -97,6 +98,18 @@ describe("server and trends", () => {
     await expect.element(heading(2, "New players")).not.toBeInTheDocument();
   });
 
+  test("the keyboard pins a moment of the server's health", async () => {
+    const router = await openSite("/server#health", {
+      answers: { ...SERVER_ANSWERS },
+    });
+    const slowest = page.getByRole("button", { name: "Slowest moment" });
+    await expect.element(slowest).toBeVisible();
+    await slowest.click();
+    await userEvent.keyboard("{Tab}");
+    expect(router.state.location.searchStr).toContain("at=");
+    expect(router.state.location.hash).toBe("health");
+  });
+
   test("hours by world and mode hide when none are sent", async () => {
     const explore = SERVER_ANSWERS["/api/v1/server-page/explore"];
     await openSite("/server", {
@@ -113,6 +126,33 @@ describe("server and trends", () => {
       .toBeVisible();
     for (const name of ["Hours played by world", "Hours played by game mode"])
       await expect.element(heading(2, name)).not.toBeInTheDocument();
+  });
+
+  test("health without who is where leaves those figures out", async () => {
+    const health = SERVER_ANSWERS["/api/v1/server-health?window=24h"];
+    if (health.body.latest === null) throw new Error("fixture has no reading");
+    const {
+      activeRwfMatches: _rwf,
+      activeArenaRuns: _arena,
+      ...latest
+    } = health.body.latest;
+    await openSite("/server#health", {
+      answers: {
+        ...SERVER_ANSWERS,
+        "/api/v1/server-health?window=24h": {
+          ...health,
+          body: {
+            ...health.body,
+            latest: { ...latest, worlds: [] },
+          },
+        },
+      },
+    });
+    await expect.element(heading(2, "Connections")).toBeVisible();
+    await expect.element(heading(2, "Worlds")).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("Colosseum run");
+    expect(document.body.textContent).not.toContain("Search and Destroy match");
+    await expectAccessible();
   });
 
   test("the list button counts the people in the list", async () => {

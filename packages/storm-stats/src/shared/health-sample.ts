@@ -9,6 +9,9 @@ import { ServerHealthSnapshotSchema } from "./ingest-domain-schemas.ts";
 export const ServerHealthDetailSchema = z.strictObject({
   ...ServerHealthSnapshotSchema.shape,
   capturedAt: IsoTimestampSchema,
+  // Left out of public answers while too few players are online.
+  activeRwfMatches: NonNegIntSchema.optional(),
+  activeArenaRuns: NonNegIntSchema.optional(),
 });
 export type ServerHealthDetail = z.infer<typeof ServerHealthDetailSchema>;
 

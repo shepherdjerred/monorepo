@@ -184,20 +184,23 @@ function ServerHealthContent({
               }
               icon={<Cpu size={16} aria-hidden="true" />}
             />
-            <KpiCard
-              label="Loaded Chunks & Entities"
-              value={formatInt(totalChunks)}
-              detail={
-                <>
-                  <strong>
-                    {formatCount(totalEntities, "entity", "entities")}
-                  </strong>{" "}
-                  · {formatCount(totalWorldPlayers, "player")} across{" "}
-                  {formatCount(worlds.length, "world")}
-                </>
-              }
-              icon={<Layers size={16} aria-hidden="true" />}
-            />
+            {/* A public answer has no worlds while few players are online. */}
+            {worlds.length === 0 ? null : (
+              <KpiCard
+                label="Loaded Chunks & Entities"
+                value={formatInt(totalChunks)}
+                detail={
+                  <>
+                    <strong>
+                      {formatCount(totalEntities, "entity", "entities")}
+                    </strong>{" "}
+                    · {formatCount(totalWorldPlayers, "player")} across{" "}
+                    {formatCount(worlds.length, "world")}
+                  </>
+                }
+                icon={<Layers size={16} aria-hidden="true" />}
+              />
+            )}
             <KpiCard
               label="Simulation"
               value={
@@ -225,14 +228,17 @@ function ServerHealthContent({
               label="Active Bots"
               value={formatInt(latest.activeBots)}
               detail={
-                <>
-                  {formatCount(
-                    latest.activeRwfMatches,
-                    "RWF match",
-                    "RWF matches",
-                  )}{" "}
-                  · {formatCount(latest.activeArenaRuns, "arena run")}
-                </>
+                latest.activeRwfMatches === undefined ||
+                latest.activeArenaRuns === undefined ? null : (
+                  <>
+                    {formatCount(
+                      latest.activeRwfMatches,
+                      "RWF match",
+                      "RWF matches",
+                    )}{" "}
+                    · {formatCount(latest.activeArenaRuns, "arena run")}
+                  </>
+                )
               }
               icon={<Bot size={16} aria-hidden="true" />}
             />

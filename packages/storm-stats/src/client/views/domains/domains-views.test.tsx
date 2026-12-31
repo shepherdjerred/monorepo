@@ -687,4 +687,32 @@ describe("domain views", () => {
     expect(clearHtml).toContain("altar-badge-clear");
     expect(clearHtml).toContain("Last Quarter");
   });
+
+  test("ServerHealthView renders an answer that leaves out who is where", () => {
+    const full = buildHealthFixture({
+      windmillRaining: false,
+      windmillThundering: false,
+      moonPhase: 2,
+    });
+    if (full.latest === null) throw new Error("fixture has no reading");
+    const {
+      activeRwfMatches: _rwf,
+      activeArenaRuns: _arena,
+      ...latest
+    } = full.latest;
+    const html = renderWithQueryCache(
+      "/api/v1/server-health?window=24h",
+      {
+        ...full,
+        latest: { ...latest, worlds: [] },
+      },
+      <ServerHealthView window="24h" onWindowChange={vi.fn()} />,
+    );
+    expect(html).toContain("Active Bots");
+    expect(html).not.toContain("RWF match");
+    expect(html).not.toContain("arena run");
+    expect(html).not.toContain("Loaded Chunks &amp; Entities");
+    expect(html).not.toContain("Live Per-World Telemetry");
+    expect(html).not.toContain("NaN");
+  });
 });

@@ -1,10 +1,10 @@
-import { NotBuiltYet } from "@shepherdjerred/storm-stats/next/ui/not-built.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import { SideNavLayout } from "@shepherdjerred/storm-stats/next/ui/page-sections.tsx";
 import { useServerAddress } from "./address.ts";
 import { ComingBack } from "./coming-back.tsx";
 import { Community } from "./community.tsx";
 import { Compare } from "./compare.tsx";
+import { Health } from "./health.tsx";
 import { History } from "./history.tsx";
 import { NewPlayers } from "./new-players.tsx";
 import { serverSections, type ServerSectionId } from "./sections.ts";
@@ -24,7 +24,7 @@ const SECTIONS: Readonly<Record<ServerSectionId, () => React.ReactNode>> = {
   "new-players": NewPlayers,
   "coming-back": ComingBack,
   community: Community,
-  health: () => <NotBuiltYet title="Health" />,
+  health: Health,
 };
 
 export function ServerPage() {
