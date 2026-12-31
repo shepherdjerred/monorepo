@@ -32,8 +32,14 @@ async function safeCloseSql(sql: SQL | null): Promise<void> {
   if (sql === null) return;
   try {
     await sql.close();
-  } catch {
-    // Ignore close errors during shutdown or failed reconnect.
+  } catch (error: unknown) {
+    // Ignore close errors during shutdown or failed reconnect, but log for visibility.
+    console.warn(
+      JSON.stringify({
+        message: "merge_broker_sql_close_failed",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
   }
 }
 
@@ -44,8 +50,14 @@ async function safeUnlisten(
   try {
     const handle = await pending;
     await handle.unlisten();
-  } catch {
-    // Ignore unlisten errors during shutdown.
+  } catch (error: unknown) {
+    // Ignore unlisten errors during shutdown, but log for visibility.
+    console.warn(
+      JSON.stringify({
+        message: "merge_broker_unlisten_failed",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
   }
 }
 

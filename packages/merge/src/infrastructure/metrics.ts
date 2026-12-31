@@ -154,7 +154,15 @@ export async function readMergeMetricsSnapshot(
           WHERE state IN ('coalescing', 'assembling', 'verifying', 'ready', 'landing', 'reconciling', 'unknown')
             AND snapshot->>'reason' LIKE 'Main is red%'
         ) AS train_holding_red_main`,
-    readMainCiRed().catch(() => false),
+    readMainCiRed().catch((error: unknown) => {
+      console.warn(
+        JSON.stringify({
+          message: "merge_metrics_main_ci_red_failed",
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+      return false;
+    }),
   ]);
 
   const batchesByState: Record<MergeState, number> = {
