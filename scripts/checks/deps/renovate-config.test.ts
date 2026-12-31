@@ -20,6 +20,20 @@ const catalogImage = {
   packageName: "aquasec/trivy",
 };
 
+test("MSTest uses the exact global.json SDK pin without changing NuGet ranges elsewhere", async () => {
+  const { packageRules } = await loadRenovateConfig();
+  expect(packageRules).toContainEqual(
+    expect.objectContaining({
+      matchManagers: ["nuget"],
+      matchDepTypes: ["msbuild-sdk"],
+      matchFileNames: ["global.json"],
+      matchPackageNames: ["MSTest.Sdk"],
+      versioning: "semver",
+      rangeStrategy: "bump",
+    }),
+  );
+});
+
 test("Renovate groups the Temporal worker's Trivy with the catalog image", async () => {
   const { packageRules } = await loadRenovateConfig();
   for (const subject of [workerBinary, catalogImage])

@@ -143,6 +143,22 @@ describe("version evidence at the scanned revision", () => {
     ).toBeNull();
   });
 
+  test("MSBuild SDK evidence comes from an exact global.json pin only", () => {
+    const resolve = installedVersionEvidence(["global.json"], new Map());
+    const pin = {
+      ...nugetDependency,
+      filePath: "global.json",
+      depType: "msbuild-sdk",
+      packageName: "MSTest.Sdk",
+      lookupName: "MSTest.Sdk",
+      currentValue: "4.4.1",
+    };
+    expect(resolve(pin)).toBe("4.4.1");
+    expect(resolve({ ...pin, currentValue: "[4.4.1,)" })).toBeNull();
+    expect(resolve({ ...pin, depType: "PackageReference" })).toBeNull();
+    expect(resolve({ ...pin, filePath: "test.csproj" })).toBeNull();
+  });
+
   test("named advisory warnings distinguish missing installed and target versions", async () => {
     const filePath = "windows/Directory.Packages.props";
     const { targets } = parseRenovateLookupInventory(
