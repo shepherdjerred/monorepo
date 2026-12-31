@@ -235,7 +235,7 @@ async function handleOperationalRoutes(
     return handleHealthz({ cors: corsHeadersFor(request) });
   }
   if (url.pathname === "/api/version") {
-    return handleVersion(request, corsHeadersFor(request));
+    return handleVersion(request, corsHeadersFor(request), prisma);
   }
   if (url.pathname !== "/metrics") return null;
 

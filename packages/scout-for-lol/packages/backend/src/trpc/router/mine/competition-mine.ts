@@ -11,7 +11,6 @@
 
 import { z } from "zod";
 import {
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   getCompetitionStatus,
   parseCompetition,
@@ -20,7 +19,7 @@ import { prisma } from "#src/database/index.ts";
 import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import { readableGuildsWithItems } from "#src/trpc/readable-guilds.ts";
 import { PAGE_INPUT } from "#src/trpc/router/mine/page-input.ts";
-import { webProcedure } from "#src/trpc/trpc.ts";
+import { discordProcedure } from "#src/trpc/trpc.ts";
 
 const CompetitionStateSchema = z.enum(["active", "upcoming", "finished"]);
 
@@ -35,10 +34,10 @@ function stateWhere(state: z.infer<typeof CompetitionStateSchema>, now: Date) {
   return { isCancelled: false, OR: [dates, { season: { is: dates } }] };
 }
 
-export const competitionMine = webProcedure
+export const competitionMine = discordProcedure
   .input(z.object({ state: CompetitionStateSchema, ...PAGE_INPUT }))
   .query(async ({ ctx, input }) => {
-    const viewerId = DiscordAccountIdSchema.parse(ctx.user.discordId);
+    const viewerId = ctx.user.discordId;
     const where = stateWhere(input.state, new Date());
     const { guilds, partial } = await readableGuildsWithItems({
       user: ctx.user,

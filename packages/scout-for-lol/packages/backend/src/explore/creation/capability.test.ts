@@ -7,7 +7,7 @@ import {
   type DiscordGuildId,
   type PermissionSet,
 } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import { createTestUser } from "#src/testing/test-user.ts";
 import {
   addFlagOverride,
   clearFlagOverrides,
@@ -36,21 +36,6 @@ afterEach(() => {
   resetFlagOverrides("explore_creation_enabled");
 });
 
-function testUser(): User {
-  return {
-    discordId: REQUESTER,
-    discordUsername: "creation-test",
-    discordAvatar: null,
-    discordAccessToken: null,
-    discordRefreshToken: null,
-    tokenExpiresAt: null,
-    analyticsUserId: `analytics-${REQUESTER}`,
-    lastSeenAt: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-}
-
 type AccessCounters = { oauth: number; permission: number };
 
 /**
@@ -67,7 +52,7 @@ function countedAccess(
     requesterId: typeof REQUESTER;
   }): Promise<CreationAccess> =>
     resolveCreationAccess(input, {
-      loadUser: () => Promise.resolve(testUser()),
+      loadUser: () => Promise.resolve(createTestUser(REQUESTER)),
       fetchUserGuilds: async () => {
         counters.oauth += 1;
         await onFetch();

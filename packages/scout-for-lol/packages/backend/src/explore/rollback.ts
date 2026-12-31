@@ -1,10 +1,10 @@
-import type { DiscordAccountId, ExploreMessage } from "@scout-for-lol/data";
+import type { ScoutUserId, ExploreMessage } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 
 type RollbackInput = {
   conversationId: string;
   messageId: ExploreMessage["id"];
-  userId: DiscordAccountId;
+  userId: ScoutUserId;
   previousCurrentLeafId: string | null;
   createdConversation: boolean;
   createdQuestion: boolean;

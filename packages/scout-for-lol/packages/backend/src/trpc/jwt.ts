@@ -1,4 +1,7 @@
-import type { DiscordAccountId } from "@scout-for-lol/domain/identity/discord.ts";
+import {
+  type ScoutUserId,
+  ScoutUserIdSchema,
+} from "@scout-for-lol/domain/identity/brands.ts";
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { z } from "zod";
 import configuration from "#src/configuration.ts";
@@ -12,7 +15,11 @@ const AUDIENCE = "scout-for-lol-web";
 const SCHEMA_VERSION = 1;
 
 export const SessionClaimsSchema = z.object({
-  sub: z.string(),
+  /**
+   * The account key (`User.id`). Sessions signed when this was described as a
+   * Discord ID carry the same value, so they stay valid.
+   */
+  sub: ScoutUserIdSchema,
   iss: z.literal(ISSUER),
   aud: z.literal(AUDIENCE),
   iat: z.number().int(),
@@ -33,7 +40,7 @@ function getKey(): Uint8Array {
 }
 
 export async function signSession(params: {
-  discordId: DiscordAccountId;
+  userId: ScoutUserId;
   ttlSeconds?: number;
 }): Promise<{ jwt: string; expiresAt: Date }> {
   const ttl = params.ttlSeconds ?? SESSION_TTL_SECONDS;
@@ -43,7 +50,7 @@ export async function signSession(params: {
 
   const jwt = await new SignJWT({ ver: SCHEMA_VERSION } satisfies JWTPayload)
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setSubject(params.discordId)
+    .setSubject(params.userId)
     .setIssuer(ISSUER)
     .setAudience(AUDIENCE)
     .setIssuedAt(now)

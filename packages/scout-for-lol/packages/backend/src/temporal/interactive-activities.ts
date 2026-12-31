@@ -2,7 +2,6 @@ import { Context } from "@temporalio/activity";
 import { ApplicationFailure } from "@temporalio/common";
 import { z } from "zod";
 import {
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
   ExploreActiveRunSchema,
   ExploreTraceEntrySchema,
@@ -13,6 +12,7 @@ import type {
   InteractiveOutcome,
   ScoutInteractiveRunInput,
 } from "@scout-for-lol/temporal";
+import { requireDiscordIdOfAccount } from "#src/database/identity/account.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   ExploreRunManager,
@@ -150,7 +150,7 @@ export async function executeRecoveredReportAi(
   suppliedProgress?: ReportAiProgressBuffer,
 ): Promise<InteractiveOutcome> {
   const payload = ReportAiPayloadSchema.parse(JSON.parse(run.payload));
-  const ownerId = DiscordAccountIdSchema.parse(run.ownerId);
+  const ownerId = run.ownerId;
   const guildId = DiscordGuildIdSchema.parse(run.guildId);
   const progress =
     suppliedProgress ?? createReportAiProgressBuffer(run.id, database);
@@ -159,7 +159,7 @@ export async function executeRecoveredReportAi(
       runId: run.id,
       subject: {
         kind: "discord_user",
-        id: ownerId,
+        id: await requireDiscordIdOfAccount(database, ownerId),
       },
       input: payload.edit,
       abortSignal,
@@ -260,7 +260,7 @@ export async function executeRecoveredExplore(
   try {
     await manager.rehydrateTemporalRun({
       summary: ExploreActiveRunSchema.parse(payload.summary),
-      identity: { userId: DiscordAccountIdSchema.parse(run.ownerId) },
+      identity: { userId: run.ownerId },
       guildIds: payload.guildIds,
       started: payload.started,
       surface: payload.surface,

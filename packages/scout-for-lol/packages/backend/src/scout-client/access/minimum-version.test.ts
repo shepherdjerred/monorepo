@@ -1,5 +1,7 @@
+import { linkedAccountRow } from "#src/testing/accounts/linked-account.ts";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
+  DiscordAccountIdSchema,
   SCOUT_CLIENT_UPGRADE_REQUIRED_STATUS,
   ScoutClientUpgradeRequiredSchema,
 } from "@scout-for-lol/data";
@@ -9,6 +11,10 @@ import {
   shutdownDynamicConfig,
 } from "#src/config/dynamic.ts";
 import { DEFAULT_EXPLORE_QUOTA_LIMITS } from "#src/configuration/explore-quota.ts";
+
+const OWNER = linkedAccountRow(
+  DiscordAccountIdSchema.parse("160509172704739328"),
+);
 
 const mocks = vi.hoisted(() => ({
   device: { appVersion: "0.1.0" },
@@ -68,7 +74,8 @@ beforeEach(() => {
   mocks.findDevice.mockImplementation(() =>
     Promise.resolve({
       id: "00000000-0000-4000-8000-000000000001",
-      ownerId: "160509172704739328",
+      ownerId: OWNER.id,
+      owner: OWNER,
       appVersion: mocks.device.appVersion,
       deviceState: "ACTIVE",
       scopes: ["ingest"],

@@ -6,6 +6,7 @@ import {
   type ExploreMessage,
   type ExploreScenarioCase,
 } from "@scout-for-lol/data";
+import { ensureDiscordUser } from "#src/database/identity/account.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { createConfirmationIntent } from "#src/lib/confirmation-intent/create.ts";
 import { CreationPrepareResultSchema } from "#src/explore/creation/schemas.ts";
@@ -44,9 +45,10 @@ export async function seedScenarioWorld(input: {
   const { db, world, entry, now } = input;
 
   for (const member of world.members) {
-    await db.user.upsert({
-      where: { discordId: member.id },
-      create: { discordId: member.id, discordUsername: member.username },
+    await ensureDiscordUser(db, {
+      discordId: member.id,
+      newAccountId: member.accountId,
+      create: { discordUsername: member.username },
       update: { discordUsername: member.username },
     });
   }

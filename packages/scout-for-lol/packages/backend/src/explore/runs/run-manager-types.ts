@@ -1,7 +1,7 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import type {
   CoachGameContext,
-  DiscordAccountId,
+  ScoutUserId,
   DiscordChannelId,
   ExploreActiveRun,
   ExploreMessage,
@@ -90,7 +90,7 @@ export type ActiveRun = {
 };
 
 export type TerminalRun = {
-  userId: DiscordAccountId;
+  userId: ScoutUserId;
   outcome: "succeeded" | "stopped" | "interrupted" | "failed";
   completedAt: number;
 };

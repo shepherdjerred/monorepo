@@ -4,8 +4,9 @@ import { z } from "zod";
 import {
   ChallengeRunStatusSchema,
   type ChallengeProgress,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
+import { accountIdsByDiscordId } from "#src/database/identity/account.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { searchChallengeCatalog } from "#src/progression/challenges/catalog.ts";
 import {
@@ -61,25 +62,37 @@ export const ChallengeReadResultSchema = z.strictObject({
   data: z.unknown(),
 });
 
-/** Discord ids of everyone registered in the servers in scope. */
+/**
+ * The Scout accounts of everyone registered in the servers in scope, with a
+ * name for each. A registered player who has no account owns no runs.
+ */
 async function ownersInScope(
   db: ExtendedPrismaClient,
   guildIds: readonly DiscordGuildId[],
-): Promise<Set<string>> {
+): Promise<ReadonlyMap<ScoutUserId, string>> {
   const players = await db.player.findMany({
     where: { serverId: { in: [...guildIds] }, discordId: { not: null } },
-    select: { discordId: true },
+    select: { discordId: true, alias: true },
   });
-  return new Set(
+  const aliases = new Map(
     players.flatMap((player) =>
-      player.discordId === null ? [] : [player.discordId],
+      player.discordId === null
+        ? []
+        : [[player.discordId, player.alias] as const],
     ),
+  );
+  const accounts = await accountIdsByDiscordId(db, [...aliases.keys()]);
+  return new Map(
+    [...accounts].flatMap(([discordId, userId]) => {
+      const alias = aliases.get(discordId);
+      return alias === undefined ? [] : [[userId, alias] as const];
+    }),
   );
 }
 
 export function createChallengeReadTools(options: {
   readonly db: ExtendedPrismaClient;
-  readonly requesterId: DiscordAccountId;
+  readonly ownerId: ScoutUserId;
   readonly guildIds: readonly DiscordGuildId[];
   readonly track: ToolTracker;
 }) {
@@ -93,7 +106,7 @@ export function createChallengeReadTools(options: {
         options.track("list_my_challenge_runs", async () => {
           const runs = await getChallengeRunHistory(
             options.db,
-            options.requesterId,
+            options.ownerId,
           );
           const withProgress = await Promise.all(
             runs.map(async (run) => {
@@ -133,7 +146,7 @@ export function createChallengeReadTools(options: {
             by: ["templateId", "runState"],
             where: {
               templateId: { in: catalog.map((entry) => entry.templateId) },
-              ownerDiscordId: { in: [...owners] },
+              ownerId: { in: [...owners.keys()] },
             },
             _count: { _all: true },
           });
@@ -173,29 +186,15 @@ export function createChallengeReadTools(options: {
         options.track("challenge_leaderboard", async () => {
           const owners = await ownersInScope(options.db, options.guildIds);
           const counts = await options.db.challengeRun.groupBy({
-            by: ["ownerDiscordId"],
+            by: ["ownerId"],
             where: {
-              ownerDiscordId: { in: [...owners] },
+              ownerId: { in: [...owners.keys()] },
               runState: "completed",
             },
             _count: { _all: true },
-            orderBy: { _count: { ownerDiscordId: "desc" } },
+            orderBy: { _count: { ownerId: "desc" } },
             take: input.limit ?? 10,
           });
-          const players = await options.db.player.findMany({
-            where: {
-              serverId: { in: [...options.guildIds] },
-              discordId: { in: counts.map((row) => row.ownerDiscordId) },
-            },
-            select: { discordId: true, alias: true },
-          });
-          const alias = new Map<string, string>(
-            players.flatMap((player) =>
-              player.discordId === null
-                ? []
-                : [[player.discordId, player.alias] as const],
-            ),
-          );
           return {
             kind: "challenge_leaderboard",
             message:
@@ -203,7 +202,7 @@ export function createChallengeReadTools(options: {
                 ? "No one in the servers in scope has completed a challenge yet."
                 : "Completed challenges per player, most first.",
             data: counts.map((row) => ({
-              player: alias.get(row.ownerDiscordId) ?? "unknown player",
+              player: owners.get(row.ownerId) ?? "unknown player",
               completed: row._count._all,
             })),
           };

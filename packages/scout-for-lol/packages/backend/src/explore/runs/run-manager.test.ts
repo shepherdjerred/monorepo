@@ -5,6 +5,7 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
 import {
   DiscordAccountIdSchema,
@@ -13,6 +14,8 @@ import {
   type ExploreActiveRun,
   type ExploreStreamEvent,
 } from "@scout-for-lol/data";
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import {
   ExploreRunManager,
@@ -30,9 +33,15 @@ import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import type { ExploreAgentResult } from "#src/explore/agent.ts";
 
 const trpc = await createOfflineTrpcHarness("explore-run-manager");
-const owner = DiscordAccountIdSchema.parse("900000000000009501");
-const stranger = DiscordAccountIdSchema.parse("900000000000009502");
+const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000009501");
+const owner = testScoutUserId(ownerDiscordId);
+const strangerDiscordId = DiscordAccountIdSchema.parse("900000000000009502");
+const stranger = testScoutUserId(strangerDiscordId);
 const managers: ExploreRunManager[] = [];
+const agents = new WeakMap<
+  ExploreRunManager,
+  ReturnType<typeof controlledAgent>
+>();
 
 type ControlledRun = {
   params: ExploreAgentParams;
@@ -78,6 +87,7 @@ function createManager(
     inlineExecutionForTests: true,
   });
   managers.push(manager);
+  agents.set(manager, agent);
   return manager;
 }
 
@@ -161,27 +171,36 @@ async function startNew(
   question: string,
   userId = owner,
 ) {
-  return await manager.start(
+  return await startAndAsk(
+    manager,
     { userId },
     { conversationId: null, question, attach: { kind: "leaf" } },
     [],
   );
 }
 
+/** Start a run and wait until its agent was asked, or the run already ended. */
+async function startAndAsk(
+  manager: ExploreRunManager,
+  ...start: Parameters<ExploreRunManager["start"]>
+): Promise<ExploreActiveRun> {
+  const agent = agents.get(manager);
+  const asked = agent?.runs.length ?? 0;
+  const summary = await manager.start(...start);
+  if (agent === undefined) return summary;
+  await vi.waitFor(() => {
+    const ended = manager.outcome(summary.runId, start[0].userId) !== null;
+    expect(ended || agent.runs.length > asked).toBe(true);
+  });
+  return summary;
+}
+
 beforeEach(async () => {
   resetExploreRateLimitStateForTests();
   await trpc.prisma.exploreMessage.deleteMany();
   await trpc.prisma.exploreConversation.deleteMany();
-  await trpc.prisma.user.upsert({
-    where: { discordId: owner },
-    create: { discordId: owner, discordUsername: "owner" },
-    update: {},
-  });
-  await trpc.prisma.user.upsert({
-    where: { discordId: stranger },
-    create: { discordId: stranger, discordUsername: "stranger" },
-    update: {},
-  });
+  await storeTestUser(trpc.prisma, ownerDiscordId, "owner");
+  await storeTestUser(trpc.prisma, strangerDiscordId, "stranger");
 });
 
 afterEach(async () => {
@@ -411,7 +430,8 @@ describe("Explore regeneration", () => {
       ],
     });
 
-    const summary = await manager.start(
+    const summary = await startAndAsk(
+      manager,
       { userId: owner },
       {
         conversationId: conversation.id,
@@ -499,7 +519,8 @@ describe("ExploreRunManager lifecycle", () => {
       conversation.id,
       stranger,
     );
-    const started = await manager.start(
+    const started = await startAndAsk(
+      manager,
       { userId: owner },
       {
         conversationId: conversation.id,
@@ -568,7 +589,16 @@ describe("ExploreRunManager lifecycle", () => {
   test("a timeout interrupts its run and releases capacity", async () => {
     const agent = controlledAgent();
     const manager = createManager(agent, 5);
-    const summary = await startNew(manager, "Slow question");
+    // Not `startNew`: the run may end before its agent is ever asked.
+    const summary = await manager.start(
+      { userId: owner },
+      {
+        conversationId: null,
+        question: "Slow question",
+        attach: { kind: "leaf" },
+      },
+      [],
+    );
     const finished = observeUntilDone(manager, summary);
 
     expect(await finished).toBe("interrupted");
@@ -577,14 +607,18 @@ describe("ExploreRunManager lifecycle", () => {
   });
 
   test("a provider resolving after abort cannot turn a stop into success", async () => {
+    const runAgent = vi.fn(resolveAfterAbortAgent);
     const manager = new ExploreRunManager({
       client: trpc.prisma,
-      runAgent: resolveAfterAbortAgent,
+      runAgent,
       timeoutMs: 10_000,
       inlineExecutionForTests: true,
     });
     managers.push(manager);
     const summary = await startNew(manager, "Stop this question");
+    await vi.waitFor(() => {
+      expect(runAgent).toHaveBeenCalled();
+    });
     const events: ExploreStreamEvent[] = [];
     const finished = observeUntilDone(manager, summary, events);
 

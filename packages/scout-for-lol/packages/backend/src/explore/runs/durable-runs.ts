@@ -6,7 +6,7 @@ import {
   ExploreRunSnapshotEventSchema,
   ExploreTraceEntrySchema,
   ReportAiPreviewSummarySchema,
-  type DiscordAccountId,
+  type ScoutUserId,
   type ExploreActiveRun,
   type ExploreRunOutcome,
   type ExploreStreamEvent,
@@ -42,7 +42,7 @@ export class DurableExploreUnavailableError extends Error {}
 export async function startReservedDurableExploreRun(input: {
   database: ExtendedPrismaClient;
   summary: ExploreActiveRun;
-  ownerId: DiscordAccountId;
+  ownerId: ScoutUserId;
   started: StartedTurn;
 }): Promise<void> {
   try {
@@ -91,7 +91,7 @@ export async function startReservedDurableExploreRun(input: {
 
 export async function listDurableExploreRuns(
   database: ExtendedPrismaClient,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   local: ExploreActiveRun[],
 ): Promise<ExploreActiveRun[]> {
   const localIds = new Set(local.map((run) => run.runId));
@@ -175,7 +175,7 @@ export function exploreAttachEventsFromRow(row: {
 export async function subscribeDurableExploreRun(
   database: ExtendedPrismaClient,
   runId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
   subscriber: Subscriber,
 ): Promise<(() => void) | null> {
   const initial = await database.scoutInteractiveRun.findFirst({
@@ -250,7 +250,7 @@ export async function subscribeDurableExploreRun(
 export async function requestDurableExploreStop(
   database: ExtendedPrismaClient,
   runId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
 ): Promise<boolean> {
   const durableRun = await database.scoutInteractiveRun.findFirst({
     where: {
@@ -287,7 +287,7 @@ export async function requestDurableExploreStop(
 export async function durableExploreOutcome(
   database: ExtendedPrismaClient,
   runId: string,
-  userId: DiscordAccountId,
+  userId: ScoutUserId,
 ): Promise<ExploreRunOutcome | null> {
   const run = await database.scoutInteractiveRun.findFirst({
     where: { id: runId, kind: "explore", ownerId: userId },

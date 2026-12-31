@@ -8,6 +8,7 @@ import { seedDesignAuditServerWeek } from "#src/database/design-audit-server-fix
  */
 export async function seedDesignAuditPageWeeks(
   input: Parameters<typeof seedDesignAuditCompare>[0] & {
+    accountId: Parameters<typeof seedDesignAuditHome>[0]["accountId"];
     discordId: Parameters<typeof seedDesignAuditHome>[0]["discordId"];
   },
 ) {
@@ -17,11 +18,12 @@ export async function seedDesignAuditPageWeeks(
     guildId: input.guildId,
     now,
   });
-  const { discordId, ...compare } = input;
+  const { accountId, discordId, ...compare } = input;
   const playerCompare = await seedDesignAuditCompare(compare);
   const homeFacts = await seedDesignAuditHome({
     prisma: input.prisma,
     guildId: input.guildId,
+    accountId,
     discordId,
     now,
   });

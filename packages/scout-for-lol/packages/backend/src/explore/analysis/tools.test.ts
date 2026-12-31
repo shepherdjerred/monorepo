@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
 import {
@@ -44,6 +45,9 @@ test("oversized calculations remain selectively readable without spending anothe
       question: "Review a match",
       history: [],
       guildIds: [],
+      ownerId: testScoutUserId(
+        DiscordAccountIdSchema.parse("100000000000000001"),
+      ),
       requesterId: DiscordAccountIdSchema.parse("100000000000000001"),
       originChannelId: null,
       surface: "web",

@@ -8,6 +8,7 @@ import {
   RankSchema,
   RiotMatchIdSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import { createCompetitionFixture } from "#src/testing/competition-fixtures.ts";
 import { resetChallengeTestTables } from "#src/testing/progression/challenge-fixtures.ts";
@@ -134,7 +135,7 @@ async function seedOwnedAccounts() {
 async function seedPublishedTemplate() {
   const draft = await prisma.challengeDraft.create({
     data: {
-      ownerDiscordId: OWNER,
+      ownerId: testScoutUserId(OWNER),
       contractJson: JSON.stringify(SAMPLE_CONTRACT),
       previewJson: JSON.stringify({ previewed: true }),
       previewedAt: NOW,
@@ -142,7 +143,7 @@ async function seedPublishedTemplate() {
     },
   });
   return await publishChallengeDraft(prisma, {
-    ownerDiscordId: OWNER,
+    ownerId: testScoutUserId(OWNER),
     draftId: draft.id,
   });
 }
@@ -150,7 +151,10 @@ async function seedPublishedTemplate() {
 describe("Challenges cross-server isolation", () => {
   test("list_challenge_accounts, previewDraft, startRun, and changeAccounts refuse foreign-guild accounts", async () => {
     const { accountA, accountB } = await seedOwnedAccounts();
-    const scopeA = createAuthorizedGuildScope(OWNER, [GUILD_A]);
+    const scopeA = createAuthorizedGuildScope(
+      { id: testScoutUserId(OWNER), discordId: OWNER },
+      [GUILD_A],
+    );
     const tools = createChallengeExploreTools({
       scope: scopeA,
       track: async (_name, fn) => await fn(),
@@ -174,7 +178,7 @@ describe("Challenges cross-server isolation", () => {
     expect(JSON.stringify(listed)).not.toContain("SecretServerB");
 
     const draft = await validateChallengeDraft(prisma, {
-      ownerDiscordId: OWNER,
+      ownerId: testScoutUserId(OWNER),
       contract: SAMPLE_CONTRACT,
     });
     await expect(
@@ -221,11 +225,14 @@ describe("Challenges cross-server isolation", () => {
 
   test("getChallengeRun redacts non-shared guild aliases to canonical Riot IDs for non-owner viewers", async () => {
     const { accountA, accountB } = await seedOwnedAccounts();
-    const ownerBothGuilds = createAuthorizedGuildScope(OWNER, [
-      GUILD_A,
-      GUILD_B,
-    ]);
-    const viewerGuildAOnly = createAuthorizedGuildScope(VIEWER, [GUILD_A]);
+    const ownerBothGuilds = createAuthorizedGuildScope(
+      { id: testScoutUserId(OWNER), discordId: OWNER },
+      [GUILD_A, GUILD_B],
+    );
+    const viewerGuildAOnly = createAuthorizedGuildScope(
+      { id: testScoutUserId(VIEWER), discordId: VIEWER },
+      [GUILD_A],
+    );
     const published = await seedPublishedTemplate();
     const started = await startChallengeRun(prisma, {
       scope: ownerBothGuilds,

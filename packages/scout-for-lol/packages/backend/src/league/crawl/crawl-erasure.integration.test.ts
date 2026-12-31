@@ -4,6 +4,7 @@ import {
   LeaguePuuidSchema,
   RiotMatchIdSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { ERASURE_REDACTION_NOTICE } from "#src/explore/inspection/erasure-redaction.ts";
 import { runRawErasureSweep } from "#src/report-lake/crawl/crawl-raw-erasure.ts";
 import { createPrismaRawErasureStore } from "#src/report-lake/crawl/crawl-raw-erasure-store.ts";
@@ -34,7 +35,8 @@ const NOW = new Date("2026-11-14T12:00:00Z");
 const DAY = "2026-11-14";
 const ERASED = LeaguePuuidSchema.parse(distinctCrawlPuuid("erased"));
 const RIOT_ID = "Erased Player#EUW";
-const OWNER = DiscordAccountIdSchema.parse("700000000000000001");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("700000000000000001");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
 
 beforeEach(async () => {
   await prisma.crawlMatch.deleteMany();
@@ -49,9 +51,13 @@ beforeEach(async () => {
 
 async function conversationNaming(text: string, shared: boolean) {
   await prisma.user.upsert({
-    where: { discordId: OWNER },
+    where: { id: OWNER },
     update: {},
-    create: { discordId: OWNER, discordUsername: "asker" },
+    create: {
+      id: OWNER,
+      discordIdentity: { create: { discordUserId: OWNER_DISCORD_ID } },
+      discordUsername: "asker",
+    },
   });
   const conversation = await prisma.exploreConversation.create({
     data: {

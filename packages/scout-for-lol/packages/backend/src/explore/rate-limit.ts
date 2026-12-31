@@ -1,5 +1,5 @@
 import type {
-  DiscordAccountId,
+  ScoutUserId,
   ExploreQuotaScope,
   ExploreQuotaSnapshot,
 } from "@scout-for-lol/data";
@@ -28,7 +28,7 @@ import {
  */
 
 export type ExploreRateLimitIdentity = {
-  userId: DiscordAccountId;
+  userId: ScoutUserId;
 };
 
 export type ExploreQuotaStatus = {

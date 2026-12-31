@@ -1,5 +1,5 @@
 import { DiscordGuildIdSchema, type DiscordGuildId } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { isDevGuildOverrideGuild } from "#src/lib/discord-rest.ts";
 import { installedGuildIdsAmong } from "#src/lib/discord/installed-guilds.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
@@ -20,7 +20,7 @@ export type GuildFeatureStatus =
  * agree.
  */
 export async function guildFeatureStatus(
-  user: User,
+  user: DiscordLinkedUser,
   isEnabledForGuild: (guildId: DiscordGuildId) => Promise<boolean>,
 ): Promise<GuildFeatureStatus> {
   const userGuilds = await fetchUserGuildsForRequest(user);

@@ -102,7 +102,7 @@ async function runOne(input: {
   const { run, world } = input;
   const conversation = await prisma.exploreConversation.create({
     data: {
-      userId: world.asker.id,
+      userId: world.asker.accountId,
       title: `Scenario ${run.entry.id}`,
       origin: run.surface,
     },
@@ -136,14 +136,13 @@ async function runOne(input: {
           conversationId: conversation.id,
           question,
           history,
+          ownerId: world.asker.accountId,
           requesterId: world.asker.id,
           guildIds: [world.guildId],
           surface: run.surface,
           // A coach turn has no Discord channel, spoken or not.
           originChannelId:
-            coachTurn !== null ||
-            run.surface === "web" ||
-            run.surface === "desktop"
+            coachTurn !== null || ["web", "desktop"].includes(run.surface)
               ? null
               : (world.channels[0]?.id ?? null),
           images,

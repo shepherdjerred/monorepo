@@ -7,7 +7,7 @@ import {
   getLiveGame,
   listLiveGames,
 } from "#src/live-roster/live-roster-view.ts";
-import { protectedProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router } from "#src/trpc/trpc.ts";
 
 const ListInput = z
   .object({ guildId: DiscordGuildIdSchema.optional() })
@@ -30,7 +30,7 @@ const GameInput = z.object({ riotMatchId: RiotMatchIdSchema });
  * that does not exist and a game the viewer may not see answer alike.
  */
 export const consumerLiveRouter = router({
-  list: protectedProcedure.input(ListInput).query(async ({ ctx, input }) => {
+  list: discordProcedure.input(ListInput).query(async ({ ctx, input }) => {
     const guilds = await assertConsumerPlayerScope(ctx.user);
     const scoped =
       input.guildId === undefined
@@ -48,7 +48,7 @@ export const consumerLiveRouter = router({
     );
   }),
 
-  game: protectedProcedure.input(GameInput).query(async ({ ctx, input }) => {
+  game: discordProcedure.input(GameInput).query(async ({ ctx, input }) => {
     const guilds = await assertConsumerPlayerScope(ctx.user);
     const game = await getLiveGame({
       guildIds: guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id)),

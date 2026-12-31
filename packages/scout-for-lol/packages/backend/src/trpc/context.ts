@@ -4,11 +4,13 @@
  * Creates the context for each tRPC request, including authentication state.
  */
 
-import {
-  type DiscordAccountId,
-  DiscordAccountIdSchema,
-} from "@scout-for-lol/domain/identity/discord.ts";
+import type { ScoutUserId } from "@scout-for-lol/domain/identity/brands.ts";
 import { prisma } from "#src/database/index.ts";
+import {
+  toAccountUser,
+  withDiscordIdentity,
+} from "#src/database/identity/account.ts";
+import type { AccountUser } from "#src/lib/account-user.ts";
 import { createLogger } from "#src/logger.ts";
 import { webSessionRejectedTotal } from "#src/metrics/platform/web.ts";
 import type { User } from "#generated/prisma/client/index.js";
@@ -26,8 +28,8 @@ export type WebSession = {
   sessionId?: string | undefined;
   /** Encrypted, short-lived Riot linking cookie; never returned by a procedure. */
   riotLinkCookie?: string | undefined;
-  /** Discord snowflake ID from the verified JWT `sub` */
-  discordId: DiscordAccountId;
+  /** The signed-in account, from the verified JWT `sub`. Not a Discord ID. */
+  userId: ScoutUserId;
   /** Raw CSRF token value as carried by the scout_csrf cookie (used to validate header on mutations) */
   csrfToken: string | null;
   /** The Origin header from the request, if any */
@@ -41,8 +43,12 @@ export type WebSession = {
 };
 
 export type Context = {
-  /** The authenticated user, from the web session cookie */
-  user: User | null;
+  /**
+   * The authenticated account, from the web session cookie. `user.id` owns what
+   * the person has in Scout; `user.discordId` is who they are on Discord and is
+   * null until they link it.
+   */
+  user: AccountUser | null;
   /** The web session, if the request carried a valid scout_session cookie */
   webSession: WebSession | null;
   /**
@@ -64,7 +70,7 @@ export type Context = {
 const LAST_SEEN_WRITE_INTERVAL_MS = 60 * 60 * 1000;
 
 export async function recordUserSeen(
-  user: Pick<User, "discordId" | "lastSeenAt">,
+  user: Pick<User, "id" | "lastSeenAt">,
   db = prisma,
   now = new Date(),
 ): Promise<void> {
@@ -77,7 +83,7 @@ export async function recordUserSeen(
   try {
     await db.user.updateMany({
       where: {
-        discordId: user.discordId,
+        id: user.id,
         OR: [
           { lastSeenAt: null },
           {
@@ -101,7 +107,7 @@ export async function recordUserSeen(
 export async function createContext(request: Request): Promise<Context> {
   const requestId = globalThis.crypto.randomUUID();
 
-  let user: User | null = null;
+  let user: AccountUser | null = null;
   let webSession: WebSession | null = null;
 
   // Web session via signed cookie.
@@ -121,7 +127,8 @@ export async function createContext(request: Request): Promise<Context> {
       webSessionRejectedTotal.inc({ reason: "invalid" });
     } else {
       const dbUser = await prisma.user.findUnique({
-        where: { discordId: claims.sub },
+        where: { id: claims.sub },
+        include: withDiscordIdentity,
       });
       if (dbUser === null) {
         webSessionRejectedTotal.inc({ reason: "unknown_user" });
@@ -129,7 +136,7 @@ export async function createContext(request: Request): Promise<Context> {
         webSession = {
           sessionId: claims.jti,
           riotLinkCookie: cookies.get("scout_riot_link"),
-          discordId: DiscordAccountIdSchema.parse(claims.sub),
+          userId: claims.sub,
           csrfToken: cookies.get(CSRF_COOKIE) ?? null,
           origin: request.headers.get("Origin"),
           csrfHeader: request.headers.get(CSRF_HEADER),
@@ -138,7 +145,7 @@ export async function createContext(request: Request): Promise<Context> {
             request.headers.get("X-Forwarded-For"),
           userAgent: request.headers.get("User-Agent"),
         };
-        user ??= dbUser;
+        user ??= toAccountUser(dbUser);
         logger.debug(
           `Web session auth successful for ${dbUser.discordUsername}`,
           {

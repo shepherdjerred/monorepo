@@ -16,12 +16,14 @@ import {
   testAccountId,
   testGuildId,
   testPuuid,
+  testScoutUserId,
 } from "#src/testing/test-ids.ts";
 
 const lakeDir = await mkdtemp(
   path.join(tmpdir(), "scout-challenge-recompute-"),
 );
-const OWNER_ID = testAccountId("799");
+const OWNER_DISCORD_ID = testAccountId("799");
+const OWNER_ID = testScoutUserId(OWNER_DISCORD_ID);
 const GUILD_ID = testGuildId("799");
 const { prisma: db, dbPath } = createTestDatabase("challenge-recompute-duckdb");
 vi.mock("#src/database/index.ts", async () => await testDatabaseModule(db));
@@ -39,9 +41,9 @@ async function setupRun(targetWins: number) {
   const player = await db.player.create({
     data: {
       alias: "Recompute Player",
-      discordId: OWNER_ID,
+      discordId: OWNER_DISCORD_ID,
       serverId: GUILD_ID,
-      creatorDiscordId: OWNER_ID,
+      creatorDiscordId: OWNER_DISCORD_ID,
       createdTime: new Date(),
       updatedTime: new Date(),
       accounts: {
@@ -51,7 +53,7 @@ async function setupRun(targetWins: number) {
             puuid: testPuuid("recompute-main"),
             region: "AMERICA_NORTH",
             serverId: GUILD_ID,
-            creatorDiscordId: OWNER_ID,
+            creatorDiscordId: OWNER_DISCORD_ID,
             createdTime: new Date(),
             updatedTime: new Date(),
           },
@@ -74,7 +76,7 @@ async function setupRun(targetWins: number) {
   });
   const draft = await db.challengeDraft.create({
     data: {
-      ownerDiscordId: OWNER_ID,
+      ownerId: OWNER_ID,
       contractJson: JSON.stringify(contract),
       previewJson: JSON.stringify({ previewed: true }),
       previewedAt: new Date(),
@@ -82,11 +84,14 @@ async function setupRun(targetWins: number) {
     },
   });
   const template = await publishChallengeDraft(db, {
-    ownerDiscordId: OWNER_ID,
+    ownerId: OWNER_ID,
     draftId: draft.id,
   });
   const started = await startChallengeRun(db, {
-    scope: createAuthorizedGuildScope(OWNER_ID, [GUILD_ID]),
+    scope: createAuthorizedGuildScope(
+      { id: OWNER_ID, discordId: OWNER_DISCORD_ID },
+      [GUILD_ID],
+    ),
     templateId: template.templateId,
     templateVersionId: template.id,
     accountIds: [account.id],
@@ -100,7 +105,7 @@ beforeEach(async () => {
   await resetTestLake(lakeDir);
   await db.matchEvidenceAdmission.deleteMany();
   await resetChallengeTestTables(db, {
-    discordId: OWNER_ID,
+    discordId: OWNER_DISCORD_ID,
     discordUsername: "recompute-owner",
   });
 });

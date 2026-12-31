@@ -24,7 +24,7 @@ import {
 import { expectOneLakeSlot } from "#src/testing/consumer-profile-feature-test.ts";
 import { writeTestLake } from "#src/testing/report-lake/test-report-lake.ts";
 import type { TestLakeMatchFact } from "#src/testing/report-lake/rows.ts";
-import { testPuuid } from "#src/testing/test-ids.ts";
+import { testPuuid, testScoutUserId } from "#src/testing/test-ids.ts";
 
 // A Discord lookup that cannot answer is not a denial.
 const discord = vi.hoisted(() => ({ unavailable: false }));
@@ -55,6 +55,7 @@ const HALCYON = testPuuid("home-halcyon");
 const DAY = 24 * HOURS;
 const LIVE_MATCH = RiotMatchIdSchema.parse("NA1_5500000001");
 const VIEWER_DISCORD_ID = DiscordAccountIdSchema.parse("300000000000000051");
+const VIEWER_ID = testScoutUserId(VIEWER_DISCORD_ID);
 
 let seats = 0;
 function fact(options: {
@@ -240,13 +241,14 @@ async function seedChallenge(current: number) {
   await seedGroup();
   await prisma.user.create({
     data: {
-      discordId: VIEWER_DISCORD_ID,
+      id: VIEWER_ID,
+      discordIdentity: { create: { discordUserId: VIEWER_DISCORD_ID } },
       discordUsername: "trpc-harness",
       analyticsUserId: "analytics-home-viewer",
     },
   });
   const template = await prisma.challengeTemplate.create({
-    data: { authorDiscordId: VIEWER_DISCORD_ID },
+    data: { authorDiscordId: VIEWER_ID },
   });
   const version = await prisma.challengeTemplateVersion.create({
     data: {
@@ -255,12 +257,12 @@ async function seedChallenge(current: number) {
       title: "New champions",
       summary: "Win 3 games on a champion you haven't played this act.",
       contractJson: "{}",
-      authorDiscordId: VIEWER_DISCORD_ID,
+      authorDiscordId: VIEWER_ID,
     },
   });
   const run = await prisma.challengeRun.create({
     data: {
-      ownerDiscordId: VIEWER_DISCORD_ID,
+      ownerId: VIEWER_ID,
       templateId: template.id,
       templateVersionId: version.id,
       originalStartAt: new Date(NOW - DAY),

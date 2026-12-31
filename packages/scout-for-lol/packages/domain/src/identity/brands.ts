@@ -90,3 +90,18 @@ export const DurationSecondsSchema = z
   .int()
   .nonnegative()
   .brand<"DurationSeconds">();
+
+/**
+ * The key of a person's Scout account (`User.id`).
+ *
+ * It is NOT a Discord ID, even though it often looks like one. Everyone who
+ * first signed in with Discord keeps their Discord ID as their account key;
+ * someone without Discord has an opaque `u_` key. Code that needs to talk about
+ * a Discord person takes a `DiscordAccountId`, and the two brands are never
+ * interchangeable.
+ */
+export type ScoutUserId = z.infer<typeof ScoutUserIdSchema>;
+export const ScoutUserIdSchema = z
+  .string()
+  .regex(/^(?:\d{17,20}|u_[0-9a-f]{32})$/u)
+  .brand<"ScoutUserId">();

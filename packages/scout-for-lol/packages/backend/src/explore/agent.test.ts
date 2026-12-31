@@ -5,6 +5,7 @@ import {
   DiscordAccountIdSchema,
 } from "@scout-for-lol/data";
 import coachFixtures from "@scout-for-lol/data/scout-client/coach-context.fixtures.json" with { type: "json" };
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import { testExploreLoadoutCard } from "#src/explore/loadout-card-test-fixture.ts";
 import {
@@ -72,6 +73,7 @@ describe("buildMessages with a game context", () => {
       question: "What should I build next?",
       history: [],
       guildIds: [],
+      ownerId: testScoutUserId(asker),
       requesterId: asker,
       originChannelId: null,
       surface: "desktop",

@@ -1,18 +1,18 @@
 /**
- * Per-user onboarding completion, keyed by Discord id in localStorage (the SPA
+ * Per-user onboarding completion, keyed by Scout account in localStorage (the SPA
  * is always a browser context). The setup wizard records completion, but normal
  * sign-in always reaches the dashboard instead of redirecting into setup.
  */
-function completeKey(discordId: string): string {
-  return `scout_onboarding_complete_${discordId}`;
+function completeKey(userId: string): string {
+  return `scout_onboarding_complete_${userId}`;
 }
 
 function write(key: string): void {
   globalThis.window.localStorage.setItem(key, "true");
 }
 
-export function markOnboardingComplete(discordId: string): void {
-  write(completeKey(discordId));
+export function markOnboardingComplete(userId: string): void {
+  write(completeKey(userId));
 }
 
 /**

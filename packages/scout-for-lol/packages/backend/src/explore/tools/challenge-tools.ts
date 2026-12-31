@@ -52,7 +52,7 @@ export function createChallengeExploreTools(options: {
         options.track("list_challenge_accounts", async () => {
           const players = await prisma.player.findMany({
             where: authorizedGuildsWhere(options.scope, {
-              discordId: options.scope.userId,
+              discordId: options.scope.discordId,
             }),
             orderBy: [{ alias: "asc" }, ...MULTI_GUILD_SERVER_ORDER],
             include: { accounts: { orderBy: { alias: "asc" } } },
@@ -91,7 +91,7 @@ export function createChallengeExploreTools(options: {
       execute: (input) =>
         options.track("draft_challenge_contract", async () => {
           const draft = await validateChallengeDraft(prisma, {
-            ownerDiscordId: options.scope.userId,
+            ownerId: options.scope.userId,
             contract: input.contract,
             ...(input.sourceTemplateId === undefined
               ? {}

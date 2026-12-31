@@ -6,6 +6,7 @@ import {
   ScoutClientObservationSchema,
   RiotMatchIdSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { createTestScoutClientDevice } from "#src/testing/scout-client/scout-client-device.ts";
 import { z } from "zod";
@@ -43,8 +44,10 @@ const { readClientPrematch } = await import("./prematch-evidence.ts");
 const { resolvePrematch: getActiveGameWithClientEvidence } =
   await import("#src/evidence/prematch.ts");
 
-const OWNER = DiscordAccountIdSchema.parse("160509172704739328");
-const OTHER = DiscordAccountIdSchema.parse("160509172704739329");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
+const OTHER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739329");
+const OTHER = testScoutUserId(OTHER_DISCORD_ID);
 const GUILD = DiscordGuildIdSchema.parse("1337623164146155593");
 const PLAYER = LeaguePuuidSchema.parse("p".repeat(78));
 let deviceId: string;
@@ -66,9 +69,9 @@ beforeEach(async () => {
   await prisma.player.create({
     data: {
       alias: "owner",
-      discordId: OWNER,
+      discordId: OWNER_DISCORD_ID,
       serverId: GUILD,
-      creatorDiscordId: OWNER,
+      creatorDiscordId: OWNER_DISCORD_ID,
       createdTime: now,
       updatedTime: now,
       accounts: {
@@ -77,14 +80,14 @@ beforeEach(async () => {
           puuid: PLAYER,
           region: "AMERICA_NORTH",
           serverId: GUILD,
-          creatorDiscordId: OWNER,
+          creatorDiscordId: OWNER_DISCORD_ID,
           createdTime: now,
           updatedTime: now,
         },
       },
     },
   });
-  deviceId = await createTestScoutClientDevice(prisma, OWNER, {
+  deviceId = await createTestScoutClientDevice(prisma, OWNER_DISCORD_ID, {
     appVersion: "0.1.0",
   });
   dispatch.mockClear();

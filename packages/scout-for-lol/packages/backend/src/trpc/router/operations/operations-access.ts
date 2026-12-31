@@ -54,7 +54,9 @@ const isScoutOperatorSession = middleware(async ({ ctx, next }) => {
       message: "Web session required — sign in at /app/login",
     });
   }
-  const operator = scoutOperatorId(user.discordId);
+  // The allowlist names Discord accounts, so an account without one is not on it.
+  const operator =
+    user.discordId === null ? null : scoutOperatorId(user.discordId);
   if (operator === null) {
     throw new TRPCError({
       code: "FORBIDDEN",

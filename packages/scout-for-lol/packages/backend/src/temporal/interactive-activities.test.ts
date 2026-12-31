@@ -4,12 +4,14 @@ import {
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
 import type { ScoutInteractiveRun } from "#generated/prisma/client/index.js";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type { ReportQueryAgentParams } from "#src/reports/ai/report-query-agent.ts";
 
 const mocks = vi.hoisted(() => ({
   handler: vi.fn<(params: ReportQueryAgentParams) => Promise<unknown>>(),
   update: vi.fn(),
   count: vi.fn(),
+  findUser: vi.fn(),
 }));
 
 vi.mock("#src/database/index.ts", () => ({
@@ -21,6 +23,7 @@ vi.mock("#src/database/index.ts", () => ({
     scoutCoachTurn: {
       count: vi.fn(async () => 0),
     },
+    user: { findUnique: mocks.findUser },
   },
 }));
 
@@ -33,7 +36,8 @@ const { prisma } = await import("#src/database/index.ts");
 const { executeRecoveredReportAi } =
   await import("#src/temporal/interactive-activities.ts");
 
-const OWNER = DiscordAccountIdSchema.parse("900000000000000501");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("900000000000000501");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
 const GUILD = DiscordGuildIdSchema.parse("900000000000000502");
 const RUN_ID = "00000000-0000-4000-8000-000000000501";
 
@@ -79,6 +83,10 @@ describe("executeRecoveredReportAi batched persistence", () => {
     vi.clearAllMocks();
     mocks.update.mockResolvedValue({});
     mocks.count.mockResolvedValue(1);
+    mocks.findUser.mockResolvedValue({
+      id: OWNER,
+      discordIdentity: { discordUserId: OWNER_DISCORD_ID },
+    });
   });
 
   test("batches many draft_delta tokens into a single DB update on completion", async () => {

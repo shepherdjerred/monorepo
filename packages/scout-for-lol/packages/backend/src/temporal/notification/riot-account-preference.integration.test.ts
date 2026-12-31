@@ -5,6 +5,8 @@ import {
   DiscordChannelIdSchema,
   LeaguePuuidSchema,
 } from "@scout-for-lol/data";
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
   createRiotLinkAttempt,
@@ -17,8 +19,10 @@ import { matchNotificationPreferenceSuppression } from "#src/temporal/notificati
 import { MatchNotificationIntentRecordSchema } from "#src/database/durable/intent-row.ts";
 
 const { prisma: db } = createTestDatabase("riot-account-notifications");
-const owner = DiscordAccountIdSchema.parse("300000000000000091");
-const other = DiscordAccountIdSchema.parse("300000000000000092");
+const ownerDiscordId = DiscordAccountIdSchema.parse("300000000000000091");
+const owner = testScoutUserId(ownerDiscordId);
+const otherDiscordId = DiscordAccountIdSchema.parse("300000000000000092");
+const other = testScoutUserId(otherDiscordId);
 const puuid = LeaguePuuidSchema.parse("Q".repeat(78));
 const alt = LeaguePuuidSchema.parse("R".repeat(78));
 const now = new Date();
@@ -30,19 +34,19 @@ beforeEach(async () => {
   await db.account.deleteMany();
   await db.player.deleteMany();
   await db.user.deleteMany();
-  for (const discordId of [owner, other])
-    await db.user.create({ data: { discordId, discordUsername: "test-user" } });
+  for (const discordId of [ownerDiscordId, otherDiscordId])
+    await storeTestUser(db, discordId);
 });
 afterAll(async () => {
   await db.$disconnect();
 });
 
 async function verifiedAttempt(
-  discordId = owner,
+  userId = owner,
   state = "test-state",
   sessionId = "session-one",
 ) {
-  expect(await createRiotLinkAttempt({ state, discordId, sessionId }, db)).toBe(
+  expect(await createRiotLinkAttempt({ state, userId, sessionId }, db)).toBe(
     "created",
   );
   await db.riotOAuthLinkAttempt.update({
@@ -55,7 +59,7 @@ async function verifiedAttempt(
       verifiedAt: now,
     },
   });
-  return { state, discordId, sessionId };
+  return { state, userId, sessionId };
 }
 
 async function follow(suffix: string, accounts = [puuid]) {
@@ -65,7 +69,7 @@ async function follow(suffix: string, accounts = [puuid]) {
     data: {
       alias: `player-${suffix}`,
       serverId: guildId,
-      creatorDiscordId: owner,
+      creatorDiscordId: ownerDiscordId,
       createdTime: now,
       updatedTime: now,
     },
@@ -78,7 +82,7 @@ async function follow(suffix: string, accounts = [puuid]) {
         region: "AMERICA_NORTH",
         playerId: player.id,
         serverId: guildId,
-        creatorDiscordId: owner,
+        creatorDiscordId: ownerDiscordId,
         createdTime: now,
         updatedTime: now,
       },
@@ -88,7 +92,7 @@ async function follow(suffix: string, accounts = [puuid]) {
       playerId: player.id,
       channelId,
       serverId: guildId,
-      creatorDiscordId: owner,
+      creatorDiscordId: ownerDiscordId,
       createdTime: now,
       updatedTime: now,
     },
@@ -101,14 +105,14 @@ describe("verified Riot ownership", () => {
     expect(await completeRiotLink(await verifiedAttempt(), db)).toBe("linked");
     expect(
       await db.riotAccountPreference.findUnique({ where: { puuid } }),
-    ).toMatchObject({ ownerDiscordId: owner, matchNotificationsEnabled: true });
+    ).toMatchObject({ ownerId: owner, matchNotificationsEnabled: true });
   });
   test("requires the initiating session and consumes a proof only once", async () => {
     const input = await verifiedAttempt();
     expect(
       await completeRiotLink({ ...input, sessionId: "switched-session" }, db),
     ).toBe("expired");
-    expect(await completeRiotLink({ ...input, discordId: other }, db)).toBe(
+    expect(await completeRiotLink({ ...input, userId: other }, db)).toBe(
       "expired",
     );
     expect(await completeRiotLink(input, db)).toBe("linked");
@@ -123,7 +127,7 @@ describe("verified Riot ownership", () => {
     expect(await completeRiotLink(input, db)).toBe("expired");
     const unverified = {
       state: "unverified",
-      discordId: owner,
+      userId: owner,
       sessionId: "session-one",
     };
     await createRiotLinkAttempt(unverified, db);
@@ -147,7 +151,7 @@ describe("verified Riot ownership", () => {
     expect(
       await db.riotAccountPreference.findUnique({ where: { puuid } }),
     ).toMatchObject({
-      ownerDiscordId: owner,
+      ownerId: owner,
       matchNotificationsEnabled: false,
     });
   });
@@ -166,7 +170,7 @@ describe("verified Riot ownership", () => {
         await createRiotLinkAttempt(
           {
             state: `attempt-${i.toString()}`,
-            discordId: owner,
+            userId: owner,
             sessionId: "session",
           },
           db,
@@ -174,7 +178,7 @@ describe("verified Riot ownership", () => {
       ).toBe("created");
     expect(
       await createRiotLinkAttempt(
-        { state: "excess", discordId: owner, sessionId: "session" },
+        { state: "excess", userId: owner, sessionId: "session" },
         db,
       ),
     ).toBe("rate-limited");

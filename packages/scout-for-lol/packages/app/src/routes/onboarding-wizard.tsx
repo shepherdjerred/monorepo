@@ -306,7 +306,7 @@ export function OnboardingWizard() {
   function complete(outcome: OnboardingOutcome): void {
     const user = meQuery.data?.user ?? null;
     if (user !== null) {
-      markOnboardingComplete(user.discordId);
+      markOnboardingComplete(user.id);
     }
     reportOnboardingOutcome(outcome);
   }

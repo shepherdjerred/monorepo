@@ -4,7 +4,7 @@ import {
   type ScoutClientObservationQuarantineReason,
   type ScoutClientPostGameOutcome,
   classifyGame,
-  DiscordAccountIdSchema,
+  ScoutUserIdSchema,
   type QueueType,
 } from "@scout-for-lol/data";
 import { isLcuUuid } from "#src/scout-client/identity-alias.ts";
@@ -103,7 +103,7 @@ export async function readCaptureBacklog(
   );
   const eligible = [];
   for (const row of z.array(BacklogRowSchema).parse(reconciliation)) {
-    if (await recoveryEnabled(DiscordAccountIdSchema.parse(row.owner)))
+    if (await recoveryEnabled(ScoutUserIdSchema.parse(row.owner)))
       eligible.push(row);
   }
   const backlogCount = eligible.reduce((sum, row) => sum + row.backlog, 0);

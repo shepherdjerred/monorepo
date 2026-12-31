@@ -1,4 +1,5 @@
-import { DiscordAccountIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
+import type { ScoutUserId } from "@scout-for-lol/domain/identity/brands.ts";
 import {
   afterAll,
   beforeAll,
@@ -20,7 +21,7 @@ import {
 import configuration from "#src/configuration.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import { dropTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import { signSession } from "#src/trpc/jwt.ts";
 
 // Only the object store is faked; ownership, limits and cleanup run real SQL.
@@ -73,8 +74,10 @@ const { handleExploreAttachment } =
 const { deleteExploreConversation } = await import("#src/explore/store.ts");
 const { runSupportJob } = await import("#src/support/jobs.ts");
 
-const OWNER = testAccountId("999301");
-const STRANGER = testAccountId("999302");
+const OWNER_DISCORD_ID = testAccountId("999301");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
+const STRANGER_DISCORD_ID = testAccountId("999302");
+const STRANGER = testScoutUserId(STRANGER_DISCORD_ID);
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6QAAAABJRU5ErkJggg==",
   "base64",
@@ -101,13 +104,11 @@ async function question(owner = OWNER) {
   return { conversationId: conversation.id, questionId: message.id };
 }
 
-async function fetchImage(id: string, userId?: string) {
+async function fetchImage(id: string, userId?: ScoutUserId) {
   const url = new URL(`http://localhost/api/explore/attachments/${id}`);
   const headers: Record<string, string> = {};
   if (userId !== undefined) {
-    const session = await signSession({
-      discordId: DiscordAccountIdSchema.parse(userId),
-    });
+    const session = await signSession({ userId });
     headers["Cookie"] = `scout_session=${session.jwt}`;
   }
   const response = await handleExploreAttachment(
@@ -123,12 +124,8 @@ beforeAll(async () => {
   vi.spyOn(configuration, "supportBucketName", "get").mockReturnValue(
     "support-test",
   );
-  for (const discordId of [OWNER, STRANGER])
-    await db.user.upsert({
-      where: { discordId },
-      create: { discordId, discordUsername: "fixture" },
-      update: {},
-    });
+  for (const discordId of [OWNER_DISCORD_ID, STRANGER_DISCORD_ID])
+    await storeTestUser(db, discordId, "fixture");
 });
 
 beforeEach(async () => {

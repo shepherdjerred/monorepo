@@ -8,10 +8,9 @@ import {
 import { tryEnsureDareCallout } from "#src/dares/presentation/dare-callout.ts";
 import { listDareEvidence } from "#src/dares/presentation/dare-evidence-view.ts";
 import { prisma } from "#src/database/index.ts";
-import { webMutationProcedure, webProcedure } from "#src/trpc/trpc.ts";
+import { discordMutationProcedure, discordProcedure } from "#src/trpc/trpc.ts";
 import {
   DareIntentPayloadSchema,
-  DiscordAccountIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
 import { TRPCError } from "@trpc/server";
@@ -34,7 +33,7 @@ const DareDeleteDraftInput = DareInput.extend({
 });
 
 export const dareActionProcedures = {
-  dareEvidence: webProcedure
+  dareEvidence: discordProcedure
     .input(DareEvidenceInput)
     .query(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
@@ -42,7 +41,7 @@ export const dareActionProcedures = {
         {
           dareId: input.dareId,
           serverId: input.guildId,
-          viewerDiscordId: DiscordAccountIdSchema.parse(ctx.user.discordId),
+          viewerDiscordId: ctx.user.discordId,
           ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
           ...(input.limit === undefined ? {} : { limit: input.limit }),
         },
@@ -54,14 +53,14 @@ export const dareActionProcedures = {
       return page;
     }),
 
-  darePrepareAction: webMutationProcedure
+  darePrepareAction: discordMutationProcedure
     .input(DarePrepareActionInput)
     .mutation(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
       const outcome = await createDareConfirmationIntent({
         dareId: input.dareId,
         serverId: input.guildId,
-        actorDiscordId: DiscordAccountIdSchema.parse(ctx.user.discordId),
+        actorDiscordId: ctx.user.discordId,
         expectedRevision: input.expectedRevision,
         payload: input.payload,
         idempotencyKey: input.idempotencyKey,
@@ -84,7 +83,7 @@ export const dareActionProcedures = {
       };
     }),
 
-  dareConfirmAction: webMutationProcedure
+  dareConfirmAction: discordMutationProcedure
     .input(DareConfirmActionInput)
     .mutation(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
@@ -95,7 +94,7 @@ export const dareActionProcedures = {
       const outcome = await consumeDareConfirmationIntent({
         intentId: input.intentId,
         serverId: input.guildId,
-        actorDiscordId: DiscordAccountIdSchema.parse(ctx.user.discordId),
+        actorDiscordId: ctx.user.discordId,
       });
       const failed = [
         "not_found",
@@ -109,14 +108,14 @@ export const dareActionProcedures = {
       return { ...outcome, callout };
     }),
 
-  dareDeleteDraft: webMutationProcedure
+  dareDeleteDraft: discordMutationProcedure
     .input(DareDeleteDraftInput)
     .mutation(async ({ ctx, input }) => {
       await assertDaresScope(ctx.user, input.guildId);
       return await deleteDareDraft({
         dareId: input.dareId,
         serverId: input.guildId,
-        challengerDiscordId: DiscordAccountIdSchema.parse(ctx.user.discordId),
+        challengerDiscordId: ctx.user.discordId,
         expectedRevision: input.expectedRevision,
       });
     }),

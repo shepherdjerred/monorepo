@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 
@@ -42,7 +43,8 @@ const {
   transcribeHeld,
 } = await import("#src/lib/voice-audio-spend.ts");
 
-const OWNER = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
 const RUN_ID = "11111111-1111-4111-8111-111111111111";
 
 beforeEach(() => {

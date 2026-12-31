@@ -12,7 +12,9 @@ import {
   type LeaguePuuid,
   type ExploreScenarioSurface,
   type Region,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
+import { devAccountId } from "#src/database/identity/dev-account.ts";
 
 /**
  * The seeded world one scenario case runs in, on one surface.
@@ -37,6 +39,8 @@ export type ScenarioAccount = {
 
 export type ScenarioMember = {
   readonly id: DiscordAccountId;
+  /** Their Scout account: never the Discord ID, so a mix-up fails the case. */
+  readonly accountId: ScoutUserId;
   readonly username: string;
   readonly displayName: string;
 };
@@ -133,15 +137,19 @@ export function buildScenarioWorld(input: {
   const id = (kind: "guild" | "member" | "channel", n: number) =>
     snowflake({ caseIndex, surface, kind, n });
 
+  const identity = (n: number) => {
+    const discordId = DiscordAccountIdSchema.parse(id("member", n));
+    return { id: discordId, accountId: devAccountId(discordId) };
+  };
   const asker: ScenarioMember = {
-    id: DiscordAccountIdSchema.parse(id("member", 0)),
+    ...identity(0),
     username: entry.asker.username,
     displayName: entry.asker.displayName,
   };
   const members: ScenarioMember[] = [
     asker,
     ...entry.guild.members.map((member, index) => ({
-      id: DiscordAccountIdSchema.parse(id("member", index + 1)),
+      ...identity(index + 1),
       username: member.username,
       displayName: member.displayName,
     })),

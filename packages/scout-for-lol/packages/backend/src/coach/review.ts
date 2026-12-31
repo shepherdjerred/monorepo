@@ -1,7 +1,7 @@
 import {
-  DiscordAccountIdSchema,
+  ScoutUserIdSchema,
   ExploreTurnRequestSchema,
-  type DiscordAccountId,
+  type ScoutUserId,
   type ExploreActiveRun,
   type ExploreRunOutcome,
 } from "@scout-for-lol/data";
@@ -58,7 +58,7 @@ export type CoachArtifactRow = {
 
 type ArtifactKey = {
   readonly ownerId_matchId_kind: {
-    readonly ownerId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly matchId: RiotMatchId;
     readonly kind: string;
   };
@@ -76,7 +76,7 @@ export type CoachReviewClient = {
     upsert: (args: {
       where: ArtifactKey;
       create: {
-        ownerId: DiscordAccountId;
+        ownerId: ScoutUserId;
         matchId: RiotMatchId;
         kind: string;
         status: string;
@@ -93,7 +93,7 @@ export type CoachReviewClient = {
     }) => Promise<unknown>;
     updateMany: (args: {
       where: {
-        ownerId: DiscordAccountId;
+        ownerId: ScoutUserId;
         matchId: RiotMatchId;
         kind: string;
         status: string;
@@ -103,7 +103,7 @@ export type CoachReviewClient = {
   };
   readonly scoutCoachTurn: {
     findFirst: (args: {
-      where: { ownerId: DiscordAccountId; initiation: string; gameKey: string };
+      where: { ownerId: ScoutUserId; initiation: string; gameKey: string };
       select: { runId: true; conversationId: true };
     }) => Promise<{ runId: string; conversationId: string } | null>;
   };
@@ -115,7 +115,7 @@ export type CoachReviewClient = {
         gameId: string;
         platformId: string;
         localPuuid: { not: null };
-        device: { ownerId: DiscordAccountId };
+        device: { ownerId: ScoutUserId };
       };
       select: { deviceId: true; localPuuid: true };
       orderBy: { capturedAt: "asc" };
@@ -123,7 +123,7 @@ export type CoachReviewClient = {
   };
   readonly riotAccountPreference: {
     findMany: (args: {
-      where: { ownerDiscordId: DiscordAccountId; puuid: { in: LeaguePuuid[] } };
+      where: { ownerId: ScoutUserId; puuid: { in: LeaguePuuid[] } };
       select: { puuid: true };
     }) => Promise<{ puuid: LeaguePuuid }[]>;
   };
@@ -134,11 +134,11 @@ export type CoachReviewDependencies = {
   readonly client: CoachReviewClient;
   /** The owner's Explore-eligible guilds, or null when Explore is closed to them. */
   readonly guildIds: (
-    ownerId: DiscordAccountId,
+    ownerId: ScoutUserId,
   ) => Promise<readonly DiscordGuildId[] | null>;
   /** `scout_desktop_coach` for this owner. */
   readonly coachEnabled: (
-    ownerId: DiscordAccountId,
+    ownerId: ScoutUserId,
     guildIds: readonly DiscordGuildId[],
   ) => Promise<boolean>;
   /**
@@ -150,14 +150,14 @@ export type CoachReviewDependencies = {
   ) => Promise<readonly string[] | null>;
   /** `exploreRunManager.start`; throws what it throws. */
   readonly startRun: (
-    ownerId: DiscordAccountId,
+    ownerId: ScoutUserId,
     request: ReturnType<typeof ExploreTurnRequestSchema.parse>,
     guildIds: readonly DiscordGuildId[],
     coach: CoachTurnRecord,
   ) => Promise<ExploreActiveRun>;
   readonly durableOutcome: (
     runId: string,
-    ownerId: DiscordAccountId,
+    ownerId: ScoutUserId,
   ) => Promise<ExploreRunOutcome | null>;
   /** True when a start error is Explore refusing on quota or spend. */
   readonly isQuotaRefusal: (error: unknown) => boolean;
@@ -185,7 +185,7 @@ type Evidence =
  */
 export async function readReviewEvidence(
   deps: CoachReviewDependencies,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   matchId: string,
 ): Promise<Evidence> {
   const parts = splitMatchId(matchId);
@@ -204,7 +204,7 @@ export async function readReviewEvidence(
   });
   const owned = await deps.client.riotAccountPreference.findMany({
     where: {
-      ownerDiscordId: ownerId,
+      ownerId,
       puuid: {
         in: recordings.flatMap((row) =>
           row.localPuuid === null
@@ -250,7 +250,7 @@ type Gate =
 /** Explore access and `scout_desktop_coach`, as every coach turn is held to. */
 async function coachGate(
   deps: CoachReviewDependencies,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
 ): Promise<Gate> {
   const guildIds = await deps.guildIds(ownerId);
   if (guildIds === null) return { ok: false, reason: "no_explore_access" };
@@ -266,7 +266,7 @@ async function coachGate(
  */
 export async function reviewReady(
   deps: CoachReviewDependencies,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   matchId: string,
 ): Promise<boolean> {
   const gate = await coachGate(deps, ownerId);
@@ -285,7 +285,7 @@ export async function startCoachReview(
   deps: CoachReviewDependencies,
   input: ScoutCoachReviewInput,
 ): Promise<ScoutCoachReviewStartResult> {
-  const ownerId = DiscordAccountIdSchema.parse(input.ownerId);
+  const ownerId = ScoutUserIdSchema.parse(input.ownerId);
   const matchId = RiotMatchIdSchema.parse(input.matchId);
   const key = {
     ownerId_matchId_kind: { ownerId, matchId, kind: REVIEW_KIND },
@@ -397,7 +397,7 @@ export async function settleCoachReview(
   deps: CoachReviewDependencies,
   input: ScoutCoachReviewSettleInput,
 ): Promise<"pending" | "ready" | "declined" | "failed"> {
-  const ownerId = DiscordAccountIdSchema.parse(input.ownerId);
+  const ownerId = ScoutUserIdSchema.parse(input.ownerId);
   const matchId = RiotMatchIdSchema.parse(input.matchId);
   const outcome = await deps.durableOutcome(input.runId, ownerId);
   const status =
@@ -426,7 +426,7 @@ export async function settleCoachReview(
 /** The artifact a desktop reads: its status and the conversation holding it. */
 export async function readCoachReview(
   client: Pick<CoachReviewClient, "scoutCoachArtifact">,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   matchId: RiotMatchId,
 ): Promise<{
   readonly matchId: RiotMatchId;
@@ -464,7 +464,7 @@ export type CoachReviewGameClient = {
         gameId: string;
         disposition: "ACCEPTED";
         platformId: { not: null };
-        device: { ownerId: DiscordAccountId };
+        device: { ownerId: ScoutUserId };
       };
       select: { platformId: true };
       orderBy: { capturedAt: "asc" };
@@ -481,7 +481,7 @@ export type CoachReviewGameClient = {
  */
 export async function readCoachReviewByGame(
   client: Pick<CoachReviewClient, "scoutCoachArtifact"> & CoachReviewGameClient,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   gameId: string,
 ): Promise<Awaited<ReturnType<typeof readCoachReview>>> {
   const observation = await client.scoutClientObservation.findFirst({

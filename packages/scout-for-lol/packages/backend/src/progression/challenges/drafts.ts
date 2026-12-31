@@ -6,7 +6,7 @@ import {
   ChallengeProgressSchema,
   freezeChallengeCatalogs,
   type ChallengeContractV1,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import { authorizedGuildsWhere } from "#src/database/tenancy/prisma.ts";
@@ -24,14 +24,14 @@ export const ChallengeDraftPreviewSchema = z.strictObject({
 export async function getChallengeDraft(
   db: ExtendedPrismaClient,
   options: {
-    readonly ownerDiscordId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly draftId: string;
   },
 ) {
   const draft = await db.challengeDraft.findFirstOrThrow({
     where: {
       id: options.draftId,
-      ownerDiscordId: options.ownerDiscordId,
+      ownerId: options.ownerId,
       expiresAt: { gt: new Date() },
     },
   });
@@ -60,7 +60,7 @@ async function ownedAccounts(
   const accounts = await db.account.findMany({
     where: authorizedGuildsWhere(scope, {
       id: { in: [...requestedAccountIds] },
-      player: { discordId: scope.userId },
+      player: { discordId: scope.discordId },
     }),
   });
   if (accounts.length !== requestedAccountIds.length) {
@@ -74,7 +74,7 @@ async function ownedAccounts(
 export async function validateChallengeDraft(
   db: ExtendedPrismaClient,
   options: {
-    readonly ownerDiscordId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly contract: ChallengeContractV1;
     readonly sourceTemplateId?: string;
   },
@@ -84,13 +84,13 @@ export async function validateChallengeDraft(
     await db.challengeTemplate.findFirstOrThrow({
       where: {
         id: options.sourceTemplateId,
-        authorDiscordId: options.ownerDiscordId,
+        authorDiscordId: options.ownerId,
       },
     });
   }
   const draft = await db.challengeDraft.create({
     data: {
-      ownerDiscordId: options.ownerDiscordId,
+      ownerId: options.ownerId,
       ...(options.sourceTemplateId === undefined
         ? {}
         : { sourceTemplateId: options.sourceTemplateId }),
@@ -124,7 +124,7 @@ export async function previewChallengeDraft(
     db.challengeDraft.findFirstOrThrow({
       where: {
         id: options.draftId,
-        ownerDiscordId: options.scope.userId,
+        ownerId: options.scope.userId,
         expiresAt: { gt: new Date() },
       },
     }),

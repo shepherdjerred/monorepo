@@ -27,10 +27,7 @@ import {
 } from "#src/report-store/live-ingest.ts";
 import { requestFullHallBaseline } from "#src/progression/hall/settings.ts";
 import { revokeDevice } from "#src/scout-client/pairing.ts";
-import {
-  DiscordAccountIdSchema,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
+import { ScoutUserIdSchema, DiscordGuildIdSchema } from "@scout-for-lol/data";
 import {
   SCOUT_WORKFLOW_NAMES,
   scoutHallBaselineWorkflowId,
@@ -143,7 +140,7 @@ const deps: RemediationDeps = {
     });
   },
   revokeDevice: (deviceId, ownerId) =>
-    revokeDevice(deviceId, DiscordAccountIdSchema.parse(ownerId)),
+    revokeDevice(deviceId, ScoutUserIdSchema.parse(ownerId)),
   refresh: {
     // The workflows the schedules run, executed to completion in order so the
     // Hall baselines read the rebuilt lake.

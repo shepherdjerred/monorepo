@@ -1,3 +1,5 @@
+import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { findUserByDiscordId } from "#src/database/identity/account.ts";
 import { afterAll, describe, expect, test } from "vitest";
 import configuration, {
   resetConfigurationForTests,
@@ -52,9 +54,10 @@ describe("handleDevLogin", () => {
     const csrfCookie = cookieValue(setCookies, CSRF_COOKIE);
     expect(csrfCookie).not.toContain("HttpOnly");
 
-    const user = await prisma.user.findUnique({
-      where: { discordId: DEV_LOGIN_DEFAULT_DISCORD_ID },
-    });
+    const user = await findUserByDiscordId(
+      prisma,
+      DiscordAccountIdSchema.parse(DEV_LOGIN_DEFAULT_DISCORD_ID),
+    );
     expect(user).not.toBeNull();
     expect(user?.discordUsername).toBe("Dev Test User");
   });
@@ -74,11 +77,14 @@ describe("handleDevLogin", () => {
     );
 
     expect(response.status).toBe(302);
-    const user = await prisma.user.findUnique({
-      where: { discordId: customId },
-    });
+    const user = await findUserByDiscordId(
+      prisma,
+      DiscordAccountIdSchema.parse(customId),
+    );
     expect(user).not.toBeNull();
     expect(user?.discordUsername).toBe("Custom User");
+    // Never the Discord ID, so local work fails when it mixes the two up.
+    expect(user?.id).toMatch(/^u_[0-9a-f]{32}$/);
   });
 
   test("rejects a malformed discordId with 400, not a throw", async () => {

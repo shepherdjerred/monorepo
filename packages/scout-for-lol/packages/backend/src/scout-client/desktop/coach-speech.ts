@@ -1,4 +1,4 @@
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import type {
   VOICE_SPEECH_MODEL,
   VOICE_TRANSCRIPTION_MODEL,
@@ -23,7 +23,7 @@ import {
  */
 
 export async function holdAudio(
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   model: typeof VOICE_TRANSCRIPTION_MODEL | typeof VOICE_SPEECH_MODEL,
   audioMs: number,
 ): Promise<ExploreAudioReservation | null> {

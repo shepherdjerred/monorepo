@@ -1,7 +1,7 @@
 import { getPricing } from "@shepherdjerred/llm-models";
 import { prisma, type Db } from "#src/database/index.ts";
 import { z } from "zod";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import { supportsOpenAiUltrafast } from "#src/lib/openai-service-tier.ts";
 import { EXPLORE_MAX_PROVIDER_INPUT_BOUND } from "./input-bound.ts";
 
@@ -59,15 +59,13 @@ export function pricingForExplore(model: string) {
 
 async function used(
   database: Pick<Db, "exploreSpend">,
-  where: { month?: string; ownerId?: string; runId?: string },
+  where: { month?: string; ownerId?: ScoutUserId; runId?: string },
 ) {
   const result = await database.exploreSpend.aggregate({
     where: {
       ...(where.month === undefined ? {} : { month: where.month }),
       ...(where.runId === undefined ? {} : { runId: where.runId }),
-      ...(where.ownerId === undefined
-        ? {}
-        : { ownerId: DiscordAccountIdSchema.parse(where.ownerId) }),
+      ...(where.ownerId === undefined ? {} : { ownerId: where.ownerId }),
     },
     _sum: { budgetMicros: true },
   });
@@ -75,7 +73,7 @@ async function used(
 }
 
 export async function exploreSpendingStatus(
-  ownerId: string,
+  ownerId: ScoutUserId,
   policy = DEFAULT_EXPLORE_SPEND_POLICY,
   now = new Date(),
 ) {
@@ -98,7 +96,7 @@ export async function exploreSpendingStatus(
 
 export async function reserveExploreCall(
   input: {
-    ownerId: string;
+    ownerId: ScoutUserId;
     runId: string;
     model: string;
     inputBound: number;
@@ -149,7 +147,7 @@ export async function reserveExploreCall(
     const row = await tx.exploreSpend.create({
       data: {
         runId: input.runId,
-        ownerId: DiscordAccountIdSchema.parse(input.ownerId),
+        ownerId: input.ownerId,
         model: input.model,
         month,
         reservedMicros: amount,
@@ -203,7 +201,7 @@ export type ExploreAudioReservation = {
  */
 export async function reserveExploreAudio(
   input: {
-    ownerId: string;
+    ownerId: ScoutUserId;
     runId: string;
     model: ExploreAudioModel;
     audioMs: number;
@@ -231,7 +229,7 @@ export async function reserveExploreAudio(
     const row = await tx.exploreSpend.create({
       data: {
         runId: input.runId,
-        ownerId: DiscordAccountIdSchema.parse(input.ownerId),
+        ownerId: input.ownerId,
         model: input.model,
         month,
         reservedMicros: amount,

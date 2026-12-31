@@ -6,6 +6,7 @@ import {
   DiscordGuildIdSchema,
   memberPermissions,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { readableGuildsWithItems } from "#src/trpc/readable-guilds.ts";
 
 const readable = DiscordGuildIdSchema.parse("100000000000000041");
@@ -24,8 +25,10 @@ const memberships = () =>
 const everyServer = (memberOf: readonly string[]) =>
   Promise.resolve(memberOf.map((serverId) => ({ serverId })));
 
+const discordId = DiscordAccountIdSchema.parse("300000000000000041");
 const user = {
-  discordId: DiscordAccountIdSchema.parse("300000000000000041"),
+  id: testScoutUserId(discordId),
+  discordId,
   discordUsername: "readable",
   discordAvatar: null,
   discordAccessToken: null,

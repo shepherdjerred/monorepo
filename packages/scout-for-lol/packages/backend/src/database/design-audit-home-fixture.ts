@@ -5,6 +5,7 @@ import {
   CHALLENGE_EVALUATOR_VERSION,
   ChallengeContractV1Schema,
   type DiscordAccountId,
+  type ScoutUserId,
   type DiscordGuildId,
   type LeaguePuuid,
 } from "@scout-for-lol/data";
@@ -45,6 +46,8 @@ function rank(tier: string, division: number, lp: number) {
 type HomeSeedInput = {
   prisma: PrismaClient;
   guildId: DiscordGuildId;
+  /** The viewer's account, which owns their challenge run. */
+  accountId: ScoutUserId;
   discordId: DiscordAccountId;
   now: Date;
 };
@@ -205,13 +208,13 @@ function challengeContractJson(): string {
 
 async function seedChallenge(input: HomeSeedInput) {
   await input.prisma.challengeRun.deleteMany({
-    where: { ownerDiscordId: input.discordId },
+    where: { ownerId: input.accountId },
   });
   await input.prisma.challengeTemplate.deleteMany({
     where: { id: CHALLENGE_TEMPLATE_ID },
   });
   await input.prisma.challengeTemplate.create({
-    data: { id: CHALLENGE_TEMPLATE_ID, authorDiscordId: input.discordId },
+    data: { id: CHALLENGE_TEMPLATE_ID, authorDiscordId: input.accountId },
   });
   const version = await input.prisma.challengeTemplateVersion.create({
     data: {
@@ -220,13 +223,13 @@ async function seedChallenge(input: HomeSeedInput) {
       title: CHALLENGE_TITLE,
       summary: CHALLENGE_SUMMARY,
       contractJson: challengeContractJson(),
-      authorDiscordId: input.discordId,
+      authorDiscordId: input.accountId,
     },
   });
   await input.prisma.challengeRun.create({
     data: {
       id: CHALLENGE_RUN_ID,
-      ownerDiscordId: input.discordId,
+      ownerId: input.accountId,
       templateId: CHALLENGE_TEMPLATE_ID,
       templateVersionId: version.id,
       originalStartAt: new Date(input.now.getTime() - 3 * 24 * HOUR_MS),

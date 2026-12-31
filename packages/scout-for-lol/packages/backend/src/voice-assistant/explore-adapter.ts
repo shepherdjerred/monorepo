@@ -4,7 +4,9 @@ import {
   ExploreTurnRequestSchema,
   type DiscordAccountId,
   type ExploreMessage,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
+import { ensureDiscordUser } from "#src/database/identity/account.ts";
 import { prisma } from "#src/database/index.ts";
 import { awaitExploreRunResult } from "#src/explore/runs/await-outcome.ts";
 import { exploreRunManager } from "#src/explore/runs/run-manager.ts";
@@ -27,7 +29,8 @@ export type StartedVoiceExplore = {
 async function completedVoiceExplore(input: {
   runId: string;
   conversationId: string;
-  userId: DiscordAccountId;
+  userId: ScoutUserId;
+  speakerDiscordId: DiscordAccountId;
   guildId: DiscordGuildId;
   deliverConfirmations: DeliverVoiceConfirmations | undefined;
 }): Promise<VoiceExploreCompletion> {
@@ -52,7 +55,7 @@ async function completedVoiceExplore(input: {
   // gets its Confirm button by DM.
   const delivery = await offerVoiceConfirmations({
     deliver: input.deliverConfirmations,
-    userId: input.userId,
+    userId: input.speakerDiscordId,
     answer: awaited.result.answer,
     guildId: input.guildId,
   });
@@ -67,6 +70,7 @@ async function completedVoiceExplore(input: {
 }
 
 export async function startVoiceExplore(input: {
+  /** The speaker's Discord ID, as the voice receiver reports it. */
   userId: string;
   guildId: DiscordGuildId;
   question: string;
@@ -76,18 +80,15 @@ export async function startVoiceExplore(input: {
   /** Sends the speaker any Confirm buttons the answer prepared. */
   deliverConfirmations?: DeliverVoiceConfirmations | undefined;
 }): Promise<StartedVoiceExplore> {
-  const userId = DiscordAccountIdSchema.parse(input.userId);
-  await prisma.user.upsert({
-    where: { discordId: userId },
-    create: {
-      discordId: userId,
-      discordUsername: input.username,
-      discordAvatar: input.avatar,
-    },
-    update: {
-      discordUsername: input.username,
-      discordAvatar: input.avatar,
-    },
+  const speakerDiscordId = DiscordAccountIdSchema.parse(input.userId);
+  const profile = {
+    discordUsername: input.username,
+    discordAvatar: input.avatar,
+  };
+  const { id: userId } = await ensureDiscordUser(prisma, {
+    discordId: speakerDiscordId,
+    create: profile,
+    update: profile,
   });
   const run = await exploreRunManager.start(
     { userId },
@@ -106,6 +107,7 @@ export async function startVoiceExplore(input: {
       runId: run.runId,
       conversationId: run.conversationId,
       userId,
+      speakerDiscordId,
       guildId: input.guildId,
       deliverConfirmations: input.deliverConfirmations,
     }),

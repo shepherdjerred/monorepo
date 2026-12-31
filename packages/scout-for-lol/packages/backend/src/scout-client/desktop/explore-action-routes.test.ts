@@ -1,14 +1,15 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
-  DiscordAccountIdSchema,
   EXPLORE_ATTACHMENT_MAX_BYTES,
   EXPLORE_MODEL_OPTIONS,
   SCOUT_DESKTOP_API_ROUTES,
   SCOUT_DESKTOP_CONTRACT_HEADER,
   ScoutDesktopApiErrorSchema,
   ScoutDesktopModelsResponseSchema,
+  DiscordAccountIdSchema,
 } from "@scout-for-lol/data";
 import { TRPCError } from "@trpc/server";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import modelsFixture from "@scout-for-lol/data/scout-client/desktop-fixtures/explore-models.json" with { type: "json" };
 import setLeafFixture from "@scout-for-lol/data/scout-client/desktop-fixtures/explore-conversations-set-leaf.json" with { type: "json" };
@@ -93,7 +94,10 @@ const { resetExploreRateLimitStateForTests, tryStartExploreTurn } =
 const { ExploreRunManager } = await import("#src/explore/runs/run-manager.ts");
 
 const TOKEN = `sct_${"a".repeat(43)}`;
-const OWNER_ID = "160509172704739328";
+const OWNER_DISCORD_ID = "160509172704739328";
+const OWNER_ID = testScoutUserId(
+  DiscordAccountIdSchema.parse(OWNER_DISCORD_ID),
+);
 const DEVICE_ID = "4fa2a856-53af-42a4-85af-5cc085a942a3";
 const SHARED_GUILD = "111111111111111111";
 const ORIGIN = "https://scout.invalid";
@@ -123,6 +127,10 @@ function device(overrides: Record<string, unknown> = {}) {
   return {
     id: DEVICE_ID,
     ownerId: OWNER_ID,
+    owner: {
+      id: OWNER_ID,
+      discordIdentity: { discordUserId: OWNER_DISCORD_ID },
+    },
     appVersion: "0.4.0",
     deviceState: "ACTIVE",
     scopes: ["ingest", "explore"],
@@ -179,7 +187,8 @@ beforeEach(() => {
   mocks.isPolicyEnabled.mockResolvedValue(true);
   mocks.findDevice.mockResolvedValue(device());
   mocks.findUser.mockResolvedValue({
-    discordId: OWNER_ID,
+    id: OWNER_ID,
+    discordIdentity: { discordUserId: OWNER_DISCORD_ID },
     discordUsername: "owner",
   });
   mocks.fetchUserGuilds.mockResolvedValue([
@@ -515,7 +524,7 @@ describe("desktop chat action routes: models", () => {
 });
 
 describe("edit and regenerate run through runs/start", () => {
-  const OWNER_IDENTITY = { userId: DiscordAccountIdSchema.parse(OWNER_ID) };
+  const OWNER_IDENTITY = { userId: OWNER_ID };
   const edit = actionsFixture.requests[0]?.request;
   const regenerate = actionsFixture.requests[2]?.request;
 

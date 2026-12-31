@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import {
-  DiscordAccountIdSchema,
+  type DiscordAccountId,
   ReportAiEditRequestSchema,
   ReportAiHttpErrorSchema,
   REPORT_AI_REQUEST_MAX_BYTES,
@@ -14,6 +14,7 @@ import {
   statusForTrpcError,
 } from "#src/http/web-auth.ts";
 import { createContext } from "#src/trpc/context.ts";
+import { requireDiscordUser } from "#src/trpc/discord-link.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import {
   durableReportAiQuotaStatus,
@@ -67,7 +68,10 @@ export async function handleReportAiRoute(
     return jsonError(authResult.message, authResult.status, corsHeaders);
   }
 
-  const status = await getReportAiEditStatus(authResult.identity);
+  const status = await getReportAiEditStatus({
+    ...authResult.identity,
+    flagUser: authResult.discordId,
+  });
   if (!status.enabled) {
     scoutReportAiRunsTotal.inc({ status: "disabled" });
     return jsonError(
@@ -103,6 +107,7 @@ export async function handleReportAiRoute(
     runId,
     edit: parsedBody.input,
     identity: authResult.identity,
+    discordId: authResult.discordId,
     exempt: status.exempt,
     corsHeaders,
   });
@@ -128,6 +133,7 @@ type AuthResult =
   | {
       ok: true;
       identity: ReportAiRateLimitIdentity;
+      discordId: DiscordAccountId;
     }
   | { ok: false; status: number; message: string };
 
@@ -139,11 +145,12 @@ async function authenticateReportAiRequest(
     const ctx = await createContext(request);
     const web = readWebCsrfContext(ctx);
     assertWebCsrf(web.webSession);
+    const user = requireDiscordUser(web.user);
     // The AI editor drafts/edits a report query and may preview existing
     // report-lake rows, so require both the draft and read capabilities. Using
     // assertGuildAdmin here would 403 every delegated Manager the query claims
     // can use the editor.
-    const permissions = await resolveGuildPermissions(web.user, input.guildId);
+    const permissions = await resolveGuildPermissions(user, input.guildId);
     if (permissions.cannot("reports", "create")) {
       throw new TRPCError({
         code: "FORBIDDEN",
@@ -160,8 +167,9 @@ async function authenticateReportAiRequest(
       ok: true,
       identity: {
         guildId: input.guildId,
-        userId: DiscordAccountIdSchema.parse(web.user.discordId),
+        userId: user.id,
       },
+      discordId: user.discordId,
     };
   } catch (error) {
     if (error instanceof TRPCError) {

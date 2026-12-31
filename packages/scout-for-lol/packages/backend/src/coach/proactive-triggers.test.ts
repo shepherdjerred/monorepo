@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { describe, expect, test } from "vitest";
 import {
   COACH_PROACTIVE_LIMITS,
@@ -6,7 +7,7 @@ import {
   CoachTriggerSchema,
   DiscordAccountIdSchema,
   type CoachTrigger,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import fixture from "@scout-for-lol/data/scout-client/desktop-fixtures/coach-triggers.json" with { type: "json" };
 import {
@@ -22,8 +23,11 @@ import {
   type ProactiveTriggerRefusal,
 } from "./proactive-triggers.ts";
 
-const OWNER = DiscordAccountIdSchema.parse("160509172704739328");
-const OTHER_OWNER = DiscordAccountIdSchema.parse("160509172704739399");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
+const OTHER_OWNER_DISCORD_ID =
+  DiscordAccountIdSchema.parse("160509172704739399");
+const OTHER_OWNER = testScoutUserId(OTHER_OWNER_DISCORD_ID);
 const DEVICE = "4fa2a856-53af-42a4-85af-5cc085a942a3";
 const snapshot = CoachLiveSchema.parse(fixture.request.snapshot);
 const triggers: readonly CoachTrigger[] = fixture.triggers.map((trigger) =>
@@ -59,7 +63,7 @@ const withItems = (team: "enemy" | "self", itemIds: number[]) => ({
 });
 
 type Receipt = {
-  readonly ownerId: DiscordAccountId;
+  readonly ownerId: ScoutUserId;
   readonly gameKey: string;
   readonly trigger: ProactiveTriggerRecord;
   readonly createdAt: Date;
@@ -68,10 +72,10 @@ type Receipt = {
 /** An in-memory receipt table with the unique key the database has. */
 function fakeStore(): ProactiveReceiptStore & {
   readonly receipts: Receipt[];
-  readonly locks: DiscordAccountId[];
+  readonly locks: ScoutUserId[];
 } {
   const receipts: Receipt[] = [];
-  const locks: DiscordAccountId[] = [];
+  const locks: ScoutUserId[] = [];
   return {
     receipts,
     locks,
@@ -119,7 +123,7 @@ function at(seconds: number): Date {
 async function admit(
   store: ProactiveReceiptStore,
   input: {
-    readonly ownerId?: DiscordAccountId;
+    readonly ownerId?: ScoutUserId;
     readonly gameKey?: string;
     readonly windowKey: string;
     readonly kind?: CoachTrigger["kind"];

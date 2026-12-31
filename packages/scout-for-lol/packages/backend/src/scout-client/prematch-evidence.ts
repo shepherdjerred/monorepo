@@ -1,5 +1,4 @@
 import {
-  DiscordAccountIdSchema,
   regionToPlatformRoute,
   RawCurrentGameInfoSchema,
   type LeaguePuuid,
@@ -65,10 +64,7 @@ export async function readClientPrematchEvidence(
     "scout_client_result_recovery",
   );
   for (const row of rows) {
-    if (
-      !(await recoveryEnabled(DiscordAccountIdSchema.parse(row.device.ownerId)))
-    )
-      continue;
+    if (!(await recoveryEnabled(row.device.ownerId))) continue;
     if (clientSessionEnded(row.payload)) return null;
     if (SessionResourceSchema.safeParse(row.payload).success) {
       if (row.gameId === null) return null;

@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import type { ScopedScoutClient } from "./access/authentication.ts";
@@ -42,14 +43,22 @@ vi.mock("#src/trpc/auth-web-helpers.ts", () => ({
 const { approvePairing, createScopeUpgrade, exchangePairing } =
   await import("./pairing.ts");
 
-const OWNER = DiscordAccountIdSchema.parse("160509172704739328");
-const STRANGER = DiscordAccountIdSchema.parse("260509172704739329");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
+const STRANGER_DISCORD_ID = DiscordAccountIdSchema.parse("260509172704739329");
+const STRANGER = testScoutUserId(STRANGER_DISCORD_ID);
 const DEVICE_ID = "4fa2a856-53af-42a4-85af-5cc085a942a3";
 const REQUEST_ID = "9c1d5b0e-6f0a-4c43-8d57-2a7b1e3f4a90";
 const NOW = new Date("2026-11-14T12:00:00.000Z");
 
 function pairedDevice(scopes: ScopedScoutClient["scopes"]): ScopedScoutClient {
-  return { deviceId: DEVICE_ID, ownerId: OWNER, appVersion: "0.4.0", scopes };
+  return {
+    deviceId: DEVICE_ID,
+    ownerId: OWNER,
+    ownerDiscordId: OWNER_DISCORD_ID,
+    appVersion: "0.4.0",
+    scopes,
+  };
 }
 
 function upgradeRow(overrides: Record<string, unknown> = {}) {

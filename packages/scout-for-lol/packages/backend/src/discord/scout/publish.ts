@@ -5,10 +5,9 @@ import {
   type InteractionReplyOptions,
   MessageFlags,
 } from "discord.js";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { loadClickerTranscript } from "#src/discord/scout/own-transcript.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { isExploreGuildAllowed } from "#src/explore/access.ts";
-import { loadExploreTranscript } from "#src/explore/store.ts";
 import { parseScoutPublishCustomId } from "#src/discord/scout/custom-id.ts";
 import {
   exploreActionRow,
@@ -66,13 +65,7 @@ export async function handleScoutPublishButton(
   publishingMessages.add(parsed.assistantMessageId);
 
   try {
-    const userId = DiscordAccountIdSchema.parse(interaction.user.id);
-    const transcript = await loadExploreTranscript(
-      client,
-      parsed.conversationId,
-      userId,
-      parsed.assistantMessageId,
-    );
+    const transcript = await loadClickerTranscript(client, interaction, parsed);
     const answer = transcript?.messages.at(-1);
     const question = transcript?.messages.at(-2);
     if (

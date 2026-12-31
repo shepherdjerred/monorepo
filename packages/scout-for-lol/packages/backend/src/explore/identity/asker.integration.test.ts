@@ -5,7 +5,11 @@ import {
   loadExploreAsker,
 } from "#src/explore/identity/asker.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId, testPuuid } from "#src/testing/test-ids.ts";
+import {
+  testAccountId,
+  testPuuid,
+  testScoutUserId,
+} from "#src/testing/test-ids.ts";
 
 const { prisma } = createTestDatabase("explore-asker-test");
 const ASKER = testAccountId("71");
@@ -50,7 +54,11 @@ beforeEach(async () => {
   await prisma.guildInstall.deleteMany();
   await prisma.user.deleteMany();
   await prisma.user.create({
-    data: { discordId: ASKER, discordUsername: "ava" },
+    data: {
+      id: testScoutUserId(ASKER),
+      discordIdentity: { create: { discordUserId: ASKER } },
+      discordUsername: "ava",
+    },
   });
   await prisma.guildInstall.create({
     data: {
@@ -90,7 +98,11 @@ describe("loadExploreAsker", () => {
     });
 
     const asker = await loadExploreAsker(
-      { requesterId: ASKER, guildIds: [SERVER] },
+      {
+        ownerId: testScoutUserId(ASKER),
+        requesterId: ASKER,
+        guildIds: [SERVER],
+      },
       prisma,
     );
 
@@ -104,7 +116,11 @@ describe("loadExploreAsker", () => {
 
   test("an unlinked asker has no players", async () => {
     const asker = await loadExploreAsker(
-      { requesterId: ASKER, guildIds: [SERVER] },
+      {
+        ownerId: testScoutUserId(ASKER),
+        requesterId: ASKER,
+        guildIds: [SERVER],
+      },
       prisma,
     );
     expect(asker.players).toEqual([]);

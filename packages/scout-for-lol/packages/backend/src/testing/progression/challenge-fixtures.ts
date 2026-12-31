@@ -1,5 +1,6 @@
 import type { DiscordAccountId } from "@scout-for-lol/data";
 import type { UnscopedPrismaClient } from "#src/database/tenancy/unscoped.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 
 /**
  * Clear challenge persistence tables and seed a test owner user so
@@ -22,7 +23,8 @@ export async function resetChallengeTestTables(
   await db.user.deleteMany();
   await db.user.create({
     data: {
-      discordId: owner.discordId,
+      id: testScoutUserId(owner.discordId),
+      discordIdentity: { create: { discordUserId: owner.discordId } },
       discordUsername: owner.discordUsername,
     },
   });

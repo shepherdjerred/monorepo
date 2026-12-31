@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { DiscordGuildIdSchema, type DiscordGuildId } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import {
   assertClashSurfaceEnabled,
   assertClashSurfaceEnabledForGuild,
@@ -14,12 +14,12 @@ import {
   readClashSchedule,
 } from "#src/league/clash/store.ts";
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
-import { router, webProcedure } from "#src/trpc/trpc.ts";
+import { router, discordProcedure } from "#src/trpc/trpc.ts";
 
 const GuildInputSchema = z.strictObject({ guildId: DiscordGuildIdSchema });
 
 async function assertClashGuildReadable(
-  user: User,
+  user: DiscordLinkedUser,
   guildId: DiscordGuildId,
   surface: "roster" | "history",
 ): Promise<void> {
@@ -34,8 +34,10 @@ async function assertClashGuildReadable(
 }
 
 export const clashRouter = router({
-  status: webProcedure.query(async ({ ctx }) => clashSurfaceStatus(ctx.user)),
-  schedule: webProcedure.query(async ({ ctx }) => {
+  status: discordProcedure.query(async ({ ctx }) =>
+    clashSurfaceStatus(ctx.user),
+  ),
+  schedule: discordProcedure.query(async ({ ctx }) => {
     await assertClashSurfaceEnabled(ctx.user);
     return {
       tournaments: await readClashSchedule(),
@@ -43,16 +45,18 @@ export const clashRouter = router({
         "Riot supplies the schedule. Scout Client can add brackets and results when a tracked player observes them.",
     };
   }),
-  roster: webProcedure.input(GuildInputSchema).query(async ({ ctx, input }) => {
-    await assertClashGuildReadable(ctx.user, input.guildId, "roster");
-    return {
-      teams: await readClashRosterForGuild(input.guildId),
-      brackets: await readClientClashBracketsForGuild(input.guildId),
-      resultsNote:
-        "Roster is who Riot lists as registered this weekend among tracked players. A bracket and its results appear only when a tracked player's Scout Client saw them.",
-    };
-  }),
-  history: webProcedure
+  roster: discordProcedure
+    .input(GuildInputSchema)
+    .query(async ({ ctx, input }) => {
+      await assertClashGuildReadable(ctx.user, input.guildId, "roster");
+      return {
+        teams: await readClashRosterForGuild(input.guildId),
+        brackets: await readClientClashBracketsForGuild(input.guildId),
+        resultsNote:
+          "Roster is who Riot lists as registered this weekend among tracked players. A bracket and its results appear only when a tracked player's Scout Client saw them.",
+      };
+    }),
+  history: discordProcedure
     .input(GuildInputSchema)
     .query(async ({ ctx, input }) => {
       await assertClashGuildReadable(ctx.user, input.guildId, "history");

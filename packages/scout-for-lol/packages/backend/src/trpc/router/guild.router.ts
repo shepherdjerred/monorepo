@@ -21,7 +21,7 @@ import {
   memberPermissions,
   parseStoredPermissionKey,
 } from "@scout-for-lol/data";
-import { router, webProcedure } from "#src/trpc/trpc.ts";
+import { router, discordProcedure } from "#src/trpc/trpc.ts";
 import {
   guildProcedure,
   resolveGuildPermissions,
@@ -47,7 +47,7 @@ export const guildRouter = router({
    * to Player are omitted: the picker, onboarding and chip counts all mean
    * "servers you can manage", which every member of every server is not.
    */
-  listManageable: webProcedure.query(async ({ ctx }) => {
+  listManageable: discordProcedure.query(async ({ ctx }) => {
     const userGuilds = await fetchUserGuildsForRequest(ctx.user);
     // One `GuildInstall` query for the whole picker; see
     // `installed-guilds.ts` for why the bulk path does not confirm negatives
@@ -139,7 +139,7 @@ export const guildRouter = router({
    * permission-gated) so a viewer can bootstrap their own UI and deep-links
    * resolve even when the guild isn't in the cached `listManageable`.
    */
-  myPermissions: webProcedure
+  myPermissions: discordProcedure
     .input(z.object({ guildId: DiscordGuildIdSchema }))
     .query(async ({ ctx, input }) => {
       const permissions = await resolveGuildPermissions(

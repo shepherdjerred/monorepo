@@ -13,7 +13,11 @@ import {
 } from "#src/explore/tools/hall-tools.ts";
 import { createServerSetupTools } from "#src/explore/tools/server-setup-tools.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
-import type { DiscordAccountId, DiscordChannelId } from "@scout-for-lol/data";
+import type {
+  DiscordAccountId,
+  DiscordChannelId,
+  ScoutUserId,
+} from "@scout-for-lol/data";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 
 /**
@@ -27,6 +31,7 @@ export function createGatedExploreTools(input: {
   challengesEnabled: boolean;
   creationCapability: CreationCapability | null;
   hallCapability: HallExploreCapability | null;
+  ownerId: ScoutUserId;
   requesterId: DiscordAccountId;
   guildIds: readonly DiscordGuildId[];
   conversationId: string;
@@ -47,14 +52,14 @@ export function createGatedExploreTools(input: {
       ? {
           ...createChallengeExploreTools({
             scope: createAuthorizedGuildScope(
-              input.requesterId,
+              { id: input.ownerId, discordId: input.requesterId },
               input.guildIds,
             ),
             track: input.track,
           }),
           ...createChallengeReadTools({
             db: prisma,
-            requesterId: input.requesterId,
+            ownerId: input.ownerId,
             guildIds: input.guildIds,
             track: input.track,
           }),

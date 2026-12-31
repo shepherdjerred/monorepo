@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import {
   LeaguePuuidSchema,
   type LeaguePuuid,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import {
   prisma,
@@ -26,18 +26,18 @@ export async function notificationOptOuts(
 }
 
 export async function createRiotLinkAttempt(
-  input: { state: string; discordId: DiscordAccountId; sessionId: string },
+  input: { state: string; userId: ScoutUserId; sessionId: string },
   db: ExtendedPrismaClient = prisma,
   now = new Date(),
 ): Promise<"created" | "rate-limited"> {
   return db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`riot-link:${input.discordId}`}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`riot-link:${input.userId}`}, 0))`;
     await tx.riotOAuthLinkAttempt.deleteMany({
       where: { expiresAt: { lte: now } },
     });
     if (
       (await tx.riotOAuthLinkAttempt.count({
-        where: { discordId: input.discordId },
+        where: { userId: input.userId },
       })) >= 5
     ) {
       return "rate-limited";
@@ -45,7 +45,7 @@ export async function createRiotLinkAttempt(
     await tx.riotOAuthLinkAttempt.create({
       data: {
         stateDigest: riotLinkDigest(input.state),
-        discordId: input.discordId,
+        userId: input.userId,
         sessionDigest: riotLinkDigest(input.sessionId),
         expiresAt: new Date(now.getTime() + 5 * 60_000),
       },
@@ -55,14 +55,14 @@ export async function createRiotLinkAttempt(
 }
 
 export async function completeRiotLink(
-  input: { state: string; discordId: DiscordAccountId; sessionId: string },
+  input: { state: string; userId: ScoutUserId; sessionId: string },
   db: ExtendedPrismaClient = prisma,
   now = new Date(),
 ): Promise<"linked" | "account-conflict" | "expired"> {
   return db.$transaction(async (tx) => {
     const where = {
       stateDigest: riotLinkDigest(input.state),
-      discordId: input.discordId,
+      userId: input.userId,
       sessionDigest: riotLinkDigest(input.sessionId),
       expiresAt: { gt: now },
       consumedAt: null,
@@ -91,9 +91,9 @@ export async function completeRiotLink(
       where: { puuid },
     });
     if (
-      existing?.ownerDiscordId !== null &&
-      existing?.ownerDiscordId !== undefined &&
-      existing.ownerDiscordId !== input.discordId
+      existing?.ownerId !== null &&
+      existing?.ownerId !== undefined &&
+      existing.ownerId !== input.userId
     ) {
       return "account-conflict";
     }
@@ -101,13 +101,13 @@ export async function completeRiotLink(
       where: { puuid },
       create: {
         puuid,
-        ownerDiscordId: input.discordId,
+        ownerId: input.userId,
         gameName,
         tagLine,
         verifiedAt,
       },
       update: {
-        ownerDiscordId: input.discordId,
+        ownerId: input.userId,
         gameName,
         tagLine,
         verifiedAt,

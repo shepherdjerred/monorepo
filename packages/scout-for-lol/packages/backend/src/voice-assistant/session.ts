@@ -8,7 +8,10 @@ import {
   type SpokenFeedbackClips,
   type VoiceAudioInput,
 } from "@shepherdjerred/voice-assistant";
-import { DiscordAccountIdSchema, type AbilitySlot } from "@scout-for-lol/data";
+import {
+  speakerAccountKey,
+  type ResolveAccountKey,
+} from "#src/voice-assistant/speaker-account.ts";
 import type { DeliverVoiceConfirmations } from "#src/voice-assistant/confirmations.ts";
 import {
   VOICE_FRAGMENT_TAIL_MS,
@@ -61,6 +64,7 @@ import { SerializedAssistantOutput } from "#src/voice-assistant/serialized-outpu
 import type {
   BackgroundCompletionInput,
   TurnAudioClock,
+  VoiceQuestionObservation,
   VoiceTurn,
 } from "#src/voice-assistant/session-types.ts";
 
@@ -78,12 +82,6 @@ function recordCloudAudio(stage: "transcription" | "synthesis", ok: boolean) {
   if (!ok) scoutVoiceOpenAiFailuresTotal.inc({ stage });
 }
 
-export type VoiceQuestionObservation = {
-  readonly outcome: VoiceQuestionOutcome;
-  readonly wakeToReplySeconds: number | undefined;
-  readonly champion: string | undefined;
-  readonly abilitySlot: AbilitySlot | undefined;
-};
 type VoiceUserProfile = { username: string; avatar: string | null };
 export type ScoutVoiceSessionOptions = {
   readonly guildId: DiscordGuildId;
@@ -91,6 +89,8 @@ export type ScoutVoiceSessionOptions = {
   readonly credential: Parameters<typeof transcribeHeld>[0]["credential"];
   readonly createAssistantAudio: () => AssistantAudioSink;
   readonly resolveUserProfile: (userId: string) => Promise<VoiceUserProfile>;
+  /** The Scout account a speaker's audio is billed to. */
+  readonly resolveAccountKey?: ResolveAccountKey;
   readonly feedbackClips?: SpokenFeedbackClips;
   readonly onWakeAccepted?: () => void;
   readonly onQuestionObserved?: (observation: VoiceQuestionObservation) => void;
@@ -230,7 +230,7 @@ export class ScoutVoiceSession {
     runId?: string,
   ): Promise<boolean> {
     const spoken = await speakHeld({
-      ownerId: DiscordAccountIdSchema.parse(speaker.userId),
+      ownerId: await speakerAccountKey(speaker.userId, this.options),
       credential: this.options.credential,
       runId,
       text,
@@ -307,9 +307,8 @@ export class ScoutVoiceSession {
     transaction: AbortController,
     audio: TurnAudioClock,
   ): Promise<ResolvedVoiceCommand | null> {
-    const ownerId = DiscordAccountIdSchema.parse(turn.userId);
     const transcribed = await transcribeHeld({
-      ownerId,
+      ownerId: await speakerAccountKey(turn.userId, this.options),
       credential: this.options.credential,
       pcm16k: turn.pcm16k,
       signal: transaction.signal,
@@ -318,7 +317,7 @@ export class ScoutVoiceSession {
     });
     if (!transcribed.ok) {
       await this.handleAudioFailure("transcription", transcribed, {
-        userId: ownerId,
+        userId: turn.userId,
         markFirstAudio: audio.markFirstAudio,
       });
       this.observe("error", turn.activatedAtMs, audio.firstAudioAtMs());

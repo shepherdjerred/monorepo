@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   DiscordAccountIdSchema,
@@ -34,7 +35,8 @@ vi.mock("#src/explore/store.ts", async (importOriginal) => ({
 const { awaitExploreRunOutcome, awaitExploreRunResult } =
   await import("#src/explore/runs/await-outcome.ts");
 
-const USER_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const USER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const USER_ID = testScoutUserId(USER_DISCORD_ID);
 const RUN_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const CONVERSATION_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 

@@ -29,7 +29,7 @@ const getCoachReview: DesktopRouteHandler = async ({ caller, body }) => {
   if (
     !(await isOwnerFlagEnabled(
       "scout_desktop_coach",
-      caller.userId,
+      caller.flagUser,
       caller.guildIds,
     ))
   ) {

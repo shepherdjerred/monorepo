@@ -2,6 +2,7 @@ import {
   checkLiveGameRecording,
   type DiscordAccountId,
   type LiveGameRecordingPayload,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
@@ -16,6 +17,7 @@ export type EndOfGameReviewReads = {
    * already reads "me" from).
    */
   readonly askerPuuids: (input: {
+    readonly ownerId: ScoutUserId;
     readonly requesterId: DiscordAccountId;
     readonly guildIds: readonly DiscordGuildId[];
   }) => Promise<ReadonlySet<string>>;
@@ -24,17 +26,17 @@ export type EndOfGameReviewReads = {
    * uploaded for this game from this Riot account, or null when there is none.
    */
   readonly ownRecording: (input: {
-    readonly requesterId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly matchId: RiotMatchId;
     readonly puuid: LeaguePuuid;
   }) => Promise<LiveGameRecordingPayload | null>;
 };
 
 export const endOfGameReviewReads: EndOfGameReviewReads = {
-  askerPuuids: async ({ requesterId, guildIds }) => {
+  askerPuuids: async ({ ownerId, requesterId, guildIds }) => {
     const [verified, tracked] = await Promise.all([
       prisma.riotAccountPreference.findMany({
-        where: { ownerDiscordId: requesterId },
+        where: { ownerId },
         select: { puuid: true },
       }),
       prisma.account.findMany({
@@ -47,7 +49,7 @@ export const endOfGameReviewReads: EndOfGameReviewReads = {
     ]);
     return new Set([...verified, ...tracked].map((account) => account.puuid));
   },
-  ownRecording: async ({ requesterId, matchId, puuid }) => {
+  ownRecording: async ({ ownerId, matchId, puuid }) => {
     const [platform, gameId, ...rest] = matchId.split("_");
     if (platform === undefined || gameId === undefined || rest.length > 0)
       throw new Error(`Match ID ${matchId} does not name a platform and game.`);
@@ -58,7 +60,7 @@ export const endOfGameReviewReads: EndOfGameReviewReads = {
         platformId: platform,
         gameId,
         localPuuid: puuid,
-        device: { ownerId: requesterId },
+        device: { ownerId },
       },
       select: { observationId: true, payload: true },
       orderBy: { capturedAt: "desc" },

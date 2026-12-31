@@ -1,6 +1,7 @@
 import { scoutSupportAdapter } from "@shepherdjerred/ops-clients/support/scout.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { retireFeedbackPrompt } from "#src/support/feedback-prompt-state.ts";
 import configuration, { resolveEnvironment } from "#src/configuration.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import {
@@ -82,11 +83,7 @@ async function recordCentralFeedbackSignals(
 ) {
   if (input.source === "WEB") {
     // Retire the feedback prompt without modifying the frozen inbox.
-    await tx.feedbackPromptState.upsert({
-      where: { discordId: input.discordId },
-      create: { discordId: input.discordId, submitted: true },
-      update: { submitted: true },
-    });
+    await retireFeedbackPrompt(tx, input.discordId);
   }
   if (input.source === "DISCORD_MODAL" && !isScoutOperator(input.discordId)) {
     await tx.supportTouchpoint.createMany({

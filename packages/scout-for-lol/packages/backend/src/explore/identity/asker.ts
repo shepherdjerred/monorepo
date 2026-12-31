@@ -1,4 +1,8 @@
-import type { DiscordAccountId, DiscordGuildId } from "@scout-for-lol/data";
+import type {
+  DiscordAccountId,
+  DiscordGuildId,
+  ScoutUserId,
+} from "@scout-for-lol/data";
 import { ReportScheduleTimezoneSchema } from "@scout-for-lol/data/model/competitions/competition-cron.ts";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 
@@ -23,6 +27,7 @@ export type ExploreAsker = {
 
 export async function loadExploreAsker(
   input: {
+    readonly ownerId: ScoutUserId;
     readonly requesterId: DiscordAccountId;
     readonly guildIds: readonly DiscordGuildId[];
   },
@@ -30,7 +35,7 @@ export async function loadExploreAsker(
 ): Promise<ExploreAsker> {
   const [user, players] = await Promise.all([
     db.user.findUnique({
-      where: { discordId: input.requesterId },
+      where: { id: input.ownerId },
       select: { discordUsername: true },
     }),
     db.player.findMany({

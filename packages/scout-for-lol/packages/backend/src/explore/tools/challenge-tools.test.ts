@@ -3,6 +3,7 @@ import {
   DiscordAccountIdSchema,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createAuthorizedGuildScope } from "#src/database/tenancy/scope.ts";
 import type { ToolTracker } from "#src/reports/ai/scoutql-tools.ts";
 import { createChallengeExploreTools } from "./challenge-tools.ts";
@@ -14,7 +15,10 @@ const passthroughTracker: ToolTracker = async (_name, work) => await work();
 describe("createChallengeExploreTools", () => {
   test("defines draft_challenge_contract with clear guidance for new challenges", () => {
     const tools = createChallengeExploreTools({
-      scope: createAuthorizedGuildScope(REQUESTER, [GUILD]),
+      scope: createAuthorizedGuildScope(
+        { id: testScoutUserId(REQUESTER), discordId: REQUESTER },
+        [GUILD],
+      ),
       track: passthroughTracker,
     });
 

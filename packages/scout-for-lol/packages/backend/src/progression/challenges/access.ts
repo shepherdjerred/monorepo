@@ -1,9 +1,6 @@
 import { TRPCError } from "@trpc/server";
-import {
-  DiscordAccountIdSchema,
-  DiscordGuildIdSchema,
-} from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import { DiscordGuildIdSchema } from "@scout-for-lol/data";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import {
   createAuthorizedGuildScope,
@@ -12,7 +9,7 @@ import {
 import { fetchUserGuildsForRequest } from "#src/trpc/discord-upstream.ts";
 
 async function resolveAuthorizedChallengeGuildScope(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<AuthorizedGuildScope | null> {
   const guilds = await fetchUserGuildsForRequest(user);
   const guildIds = guilds.map((guild) => DiscordGuildIdSchema.parse(guild.id));
@@ -24,10 +21,7 @@ async function resolveAuthorizedChallengeGuildScope(
   if (!decisions.some(Boolean)) {
     return null;
   }
-  return createAuthorizedGuildScope(
-    DiscordAccountIdSchema.parse(user.discordId),
-    guildIds,
-  );
+  return createAuthorizedGuildScope(user, guildIds);
 }
 
 /**
@@ -40,7 +34,7 @@ async function resolveAuthorizedChallengeGuildScope(
  * every server in the database.
  */
 export async function assertChallengeRunsEnabled(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<AuthorizedGuildScope> {
   const scope = await resolveAuthorizedChallengeGuildScope(user);
   if (scope !== null) {
@@ -52,6 +46,8 @@ export async function assertChallengeRunsEnabled(
   });
 }
 
-export async function challengeRunsEnabled(user: User): Promise<boolean> {
+export async function challengeRunsEnabled(
+  user: DiscordLinkedUser,
+): Promise<boolean> {
   return (await resolveAuthorizedChallengeGuildScope(user)) !== null;
 }

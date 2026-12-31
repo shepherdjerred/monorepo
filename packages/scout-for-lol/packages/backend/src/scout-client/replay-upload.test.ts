@@ -4,6 +4,7 @@ import {
 } from "@scout-for-lol/domain/identity/league-account.ts";
 import { beforeEach, expect, test, vi } from "vitest";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type * as LoggerModule from "#src/logger.ts";
 import type { AuthenticatedScoutClient } from "./access/authentication.ts";
 import { REPLAY_UPLOAD_LEASE_MS } from "./replay-lease.ts";
@@ -123,7 +124,8 @@ const MATCH_HISTORY = {
 
 const DEVICE: AuthenticatedScoutClient = {
   deviceId: "9d1e9752-b938-4293-8466-21cb523410a5",
-  ownerId: DiscordAccountIdSchema.parse("160509172704739328"),
+  ownerId: testScoutUserId(DiscordAccountIdSchema.parse("160509172704739328")),
+  ownerDiscordId: DiscordAccountIdSchema.parse("160509172704739328"),
   appVersion: "0.1.0",
 };
 

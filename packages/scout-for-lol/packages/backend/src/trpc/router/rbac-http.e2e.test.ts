@@ -17,6 +17,7 @@ import {
   PermissionSchema,
   permissionKey,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createOfflineTrpcHarness } from "#src/testing/test-trpc-caller.ts";
 import configuration from "#src/configuration.ts";
 
@@ -90,7 +91,8 @@ describe("RBAC over HTTP", () => {
   test("seeds a member with subscriptions:read and mints a session", async () => {
     await trpc.prisma.user.create({
       data: {
-        discordId: member,
+        id: testScoutUserId(member),
+        discordIdentity: { create: { discordUserId: member } },
         discordUsername: "e2e",
         discordAvatar: null,
         discordAccessToken: null,
@@ -111,7 +113,7 @@ describe("RBAC over HTTP", () => {
       },
     });
     trpc.setMembership([{ guildId, asAdmin: false }]);
-    const { jwt } = await signSession({ discordId: member });
+    const { jwt } = await signSession({ userId: testScoutUserId(member) });
     cookie = `scout_session=${jwt}; scout_csrf=csrf`;
     expect(jwt.length).toBeGreaterThan(20);
   });

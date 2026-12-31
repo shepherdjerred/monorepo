@@ -11,6 +11,8 @@
  */
 
 import { z } from "zod";
+import { ensureDiscordUser } from "#src/database/identity/account.ts";
+import { devAccountId } from "#src/database/identity/dev-account.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   buildCookie,
@@ -35,7 +37,7 @@ const DEV_LOGIN_TTL_SECONDS = 24 * 60 * 60;
 
 export async function handleDevLogin(
   request: Request,
-  prisma: Pick<ExtendedPrismaClient, "user">,
+  prisma: Pick<ExtendedPrismaClient, "$transaction">,
 ): Promise<Response> {
   if (configuration.environment !== "dev") {
     throw new Error(
@@ -62,15 +64,16 @@ export async function handleDevLogin(
   const requestedUsername = url.searchParams.get("username");
   const username = requestedUsername ?? DEV_LOGIN_DEFAULT_USERNAME;
 
-  await prisma.user.upsert({
-    where: { discordId },
+  const account = await ensureDiscordUser(prisma, {
+    discordId,
+    newAccountId: devAccountId(discordId),
     update:
       requestedUsername === null ? {} : { discordUsername: requestedUsername },
-    create: { discordId, discordUsername: username, discordAvatar: null },
+    create: { discordUsername: username, discordAvatar: null },
   });
 
   const { jwt } = await signSession({
-    discordId,
+    userId: account.id,
     ttlSeconds: DEV_LOGIN_TTL_SECONDS,
   });
   const csrfToken = generateCsrfToken();

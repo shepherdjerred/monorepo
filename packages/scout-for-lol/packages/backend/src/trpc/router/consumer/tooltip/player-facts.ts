@@ -1,4 +1,4 @@
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { notFound } from "#src/lib/player-admin/shared.ts";
 import { latestRanksByPuuid } from "#src/lib/player-profile/profile-resolution.ts";
 import { freshest } from "#src/lib/player-profile/roster.ts";
@@ -47,7 +47,7 @@ function togetherOf(games: readonly SharedGameRow[]) {
  * statements on one lake slot.
  */
 export async function getPlayerTooltipFacts(input: {
-  user: User;
+  user: DiscordLinkedUser;
   playerId: number;
   nowMs: number;
 }) {

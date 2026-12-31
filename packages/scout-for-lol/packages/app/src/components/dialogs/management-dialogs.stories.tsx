@@ -4,6 +4,7 @@ import {
   ExploreConversationSchema,
   type ExploreConversation,
   DiscordGuildIdSchema,
+  ScoutUserIdSchema,
 } from "@scout-for-lol/data";
 import type { StorySeed } from "#src/lib/storybook/trpc-stub.ts";
 import { ConfirmDeleteDialog } from "./confirm-delete-dialog.tsx";
@@ -57,6 +58,7 @@ const seedEligibleForFeedback: StorySeed = (trpc, queryClient) => {
     trpc.auth.sessionState.queryOptions(undefined).queryKey,
     {
       user: {
+        id: ScoutUserIdSchema.parse("u_0000000000000000000000000000004a"),
         discordId: DiscordAccountIdSchema.parse("203094543069446145"),
         username: "faker",
         avatar: null,

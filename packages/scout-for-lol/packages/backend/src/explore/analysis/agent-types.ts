@@ -5,6 +5,7 @@ import type {
   DiscordChannelId,
   ExploreMessage,
   ExploreStreamEvent,
+  ScoutUserId,
 } from "@scout-for-lol/data";
 import type { LlmSubject } from "@shepherdjerred/llm-observability/subject";
 import type { ExploreSurface } from "#src/explore/surface.ts";
@@ -41,7 +42,13 @@ export type ExploreAgentParams = {
    */
   guildIds: DiscordGuildId[];
   /**
-   * The asker, used for requester-scoped tools, spending and authorization.
+   * The asker's account: owns this conversation, its spending, and the
+   * recordings, verified Riot accounts and challenge runs the tools read.
+   */
+  ownerId: ScoutUserId;
+  /**
+   * The asker on Discord: which server player they are, what they may do in
+   * those servers, and who dares, reports and subscriptions are made as.
    */
   requesterId: DiscordAccountId;
   /** Discord-originated dare drafts keep the invoking channel as metadata. */

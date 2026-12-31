@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type { AuthenticatedScoutClient } from "#src/scout-client/access/authentication.ts";
 
 const mocks = vi.hoisted(() => ({
@@ -21,7 +22,8 @@ const { decideReplayOffer } = await import("./offer.ts");
 
 const DEVICE: AuthenticatedScoutClient = {
   deviceId: "9d1e9752-b938-4293-8466-21cb523410a5",
-  ownerId: DiscordAccountIdSchema.parse("160509172704739328"),
+  ownerId: testScoutUserId(DiscordAccountIdSchema.parse("160509172704739328")),
+  ownerDiscordId: DiscordAccountIdSchema.parse("160509172704739328"),
   appVersion: "0.1.0",
 };
 const OFFER = { digest: "a".repeat(64), bytes: 20_000_000 } as const;

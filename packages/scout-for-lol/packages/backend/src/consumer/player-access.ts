@@ -1,6 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { DiscordGuildIdSchema } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import configuration from "#src/configuration.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import { resolveConsumerGuildAccess } from "#src/consumer/access.ts";
@@ -19,7 +19,7 @@ export type ConsumerPlayerScopeResult =
  * consumer-profile request. No caller may retain this scope between requests.
  */
 export async function resolveConsumerPlayerScope(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<ConsumerPlayerScopeResult> {
   const access = await resolveConsumerGuildAccess(user, exploreAllowlist());
   if (access.kind !== "allowed") {
@@ -46,7 +46,7 @@ export async function resolveConsumerPlayerScope(
 }
 
 export async function assertConsumerPlayerScope(
-  user: User,
+  user: DiscordLinkedUser,
 ): Promise<PartialGuild[]> {
   const scope = await resolveConsumerPlayerScope(user);
   if (scope.kind === "unavailable") {

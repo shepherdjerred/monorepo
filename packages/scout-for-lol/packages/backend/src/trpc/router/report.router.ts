@@ -13,10 +13,10 @@
  * `delete` are thin callers of `#src/lib/reports/update.ts` the same way.
  */
 
+import { flagUserOf } from "#src/configuration/flag-user.ts";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import {
-  DiscordAccountIdSchema,
   DiscordChannelIdSchema,
   DiscordGuildIdSchema,
   ReportCreateInputSchema,
@@ -113,7 +113,8 @@ export const reportRouter = router({
       ReportAiEditStatusSchema.parse(
         await getReportAiEditStatus({
           guildId: input.guildId,
-          userId: DiscordAccountIdSchema.parse(ctx.user.discordId),
+          userId: ctx.user.id,
+          flagUser: flagUserOf(ctx.user),
         }),
       ),
     ),
@@ -209,7 +210,7 @@ export const reportRouter = router({
         guildId: input.guildId,
         channelId: input.channelId,
       });
-      const ownerId = DiscordAccountIdSchema.parse(ctx.user.discordId);
+      const ownerId = ctx.user.discordId;
       const result = await runAuditedMutation(
         ctx,
         input.guildId,

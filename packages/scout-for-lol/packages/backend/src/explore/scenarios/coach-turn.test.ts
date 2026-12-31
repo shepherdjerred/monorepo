@@ -8,6 +8,7 @@ import {
 } from "@scout-for-lol/data";
 import { DiscordGuildIdSchema } from "@scout-for-lol/domain/identity/discord.ts";
 import { describe, expect, test } from "vitest";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   APP_TURN_QUESTIONS,
   REVIEW_TURN_QUESTION,
@@ -178,6 +179,9 @@ describe("a coach turn through the replay runner", () => {
         conversationId: "11111111-1111-4111-8111-111111111111",
         question: APP_TURN_QUESTIONS.app_champ_select,
         history: [],
+        ownerId: testScoutUserId(
+          DiscordAccountIdSchema.parse("100000000000000001"),
+        ),
         requesterId: DiscordAccountIdSchema.parse("100000000000000001"),
         guildIds: [DiscordGuildIdSchema.parse("222222222222222222")],
         surface: "desktop",

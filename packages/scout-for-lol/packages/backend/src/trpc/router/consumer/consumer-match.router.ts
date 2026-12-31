@@ -7,7 +7,7 @@ import {
   TimelineEventFilterSchema,
   isArenaQueueOrMode,
 } from "@scout-for-lol/data";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { assertConsumerPlayerScope } from "#src/consumer/player-access.ts";
 import { prisma } from "#src/database/index.ts";
@@ -53,7 +53,7 @@ import {
   fetchMatchTimelineFrames,
   MATCH_KEY_EVENT_TYPES,
 } from "#src/trpc/router/match-timeline.ts";
-import { protectedProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router } from "#src/trpc/trpc.ts";
 
 const MatchInput = z.object({
   playerId: PlayerIdSchema,
@@ -98,7 +98,7 @@ type ScopedPlayer = {
  * their row ids, and a row or account outside that scope is never reached.
  */
 async function findScopedPlayer(
-  user: User,
+  user: DiscordLinkedUser,
   input: z.infer<typeof MatchInput>,
 ): Promise<ScopedPlayer> {
   const guilds = await assertConsumerPlayerScope(user);
@@ -151,7 +151,7 @@ async function completeAuthorization(
 }
 
 async function authorizeMatch(
-  user: User,
+  user: DiscordLinkedUser,
   input: z.infer<typeof MatchInput>,
 ): Promise<AuthorizedMatch> {
   const scoped = await findScopedPlayer(user, input);
@@ -292,7 +292,7 @@ function matchView(
 }
 
 export const consumerMatchRouter = router({
-  detail: protectedProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+  detail: discordProcedure.input(MatchInput).query(async ({ ctx, input }) => {
     const scoped = await findScopedPlayer(ctx.user, input);
     // One lake slot for the roster and the timeline reads. Nothing read here
     // reaches the caller until the roster confirms the viewer's player played.
@@ -324,28 +324,28 @@ export const consumerMatchRouter = router({
     };
   }),
 
-  events: protectedProcedure
+  events: discordProcedure
     .input(TimelineEventPageInput)
     .query(async ({ ctx, input }) => {
       await authorizeMatch(ctx.user, input);
       return await fetchMatchTimelineEvents(input);
     }),
 
-  frames: protectedProcedure
+  frames: discordProcedure
     .input(TimelinePageInput)
     .query(async ({ ctx, input }) => {
       await authorizeMatch(ctx.user, input);
       return await fetchMatchTimelineFrames(input);
     }),
 
-  reviewTimeline: protectedProcedure
+  reviewTimeline: discordProcedure
     .input(MatchInput)
     .query(async ({ ctx, input }) => {
       await authorizeMatch(ctx.user, input);
       return await fetchMatchReviewTimeline({ matchId: input.matchId });
     }),
 
-  chartSeries: protectedProcedure
+  chartSeries: discordProcedure
     .input(MatchInput)
     .query(async ({ ctx, input }) => {
       const authorized = await authorizeMatch(ctx.user, input);
@@ -419,7 +419,7 @@ export const consumerMatchRouter = router({
       };
     }),
 
-  story: protectedProcedure.input(MatchInput).query(async ({ ctx, input }) => {
+  story: discordProcedure.input(MatchInput).query(async ({ ctx, input }) => {
     const scoped = await findScopedPlayer(ctx.user, input);
     // One lake slot for the roster and the whole timeline. Nothing read here
     // reaches the caller until the roster confirms the viewer's player played.

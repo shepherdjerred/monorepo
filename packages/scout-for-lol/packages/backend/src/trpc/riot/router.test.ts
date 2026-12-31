@@ -1,5 +1,11 @@
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { DiscordAccountIdSchema, LeaguePuuidSchema } from "@scout-for-lol/data";
+import {
+  toAccountUser,
+  withDiscordIdentity,
+} from "#src/database/identity/account.ts";
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import configuration, {
   resetConfigurationForTests,
 } from "#src/configuration.ts";
@@ -42,8 +48,10 @@ const harness = await createOfflineTrpcHarness("riot-account-web");
 const { prisma: db } = harness;
 const { handleRiotAuthRoutes, RiotLinkStartResponseSchema } =
   await import("./http.ts");
-const owner = DiscordAccountIdSchema.parse("300000000000000081");
-const other = DiscordAccountIdSchema.parse("300000000000000082");
+const ownerDiscordId = DiscordAccountIdSchema.parse("300000000000000081");
+const owner = testScoutUserId(ownerDiscordId);
+const otherDiscordId = DiscordAccountIdSchema.parse("300000000000000082");
+const other = testScoutUserId(otherDiscordId);
 const puuid = LeaguePuuidSchema.parse("Q".repeat(78));
 const identity = { puuid, gameName: "Northstar", tagLine: "NA1" };
 function testAppOrigin(): string {
@@ -61,15 +69,15 @@ beforeEach(async () => {
   await db.riotOAuthLinkAttempt.deleteMany();
   await db.riotAccountPreference.deleteMany();
   await db.user.deleteMany();
-  for (const discordId of [owner, other])
-    await db.user.create({ data: { discordId, discordUsername: "test-user" } });
+  for (const discordId of [ownerDiscordId, otherDiscordId])
+    await storeTestUser(db, discordId);
 });
 afterAll(async () => {
   await db.$disconnect();
 });
 
 async function caller(
-  discordId = owner,
+  userId = owner,
   options: {
     sessionId?: string;
     cookie?: string;
@@ -77,11 +85,14 @@ async function caller(
     origin?: string;
   } = {},
 ) {
-  const user = await db.user.findUniqueOrThrow({ where: { discordId } });
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: userId },
+    include: withDiscordIdentity,
+  });
   return harness.appRouter.createCaller({
-    user,
+    user: toAccountUser(user),
     webSession: {
-      discordId,
+      userId,
       sessionId: options.sessionId ?? "session",
       riotLinkCookie: options.cookie,
       csrfToken: "csrf",
@@ -97,7 +108,7 @@ async function caller(
 
 async function ownedAccount() {
   return db.riotAccountPreference.create({
-    data: { ...identity, ownerDiscordId: owner, verifiedAt: new Date() },
+    data: { ...identity, ownerId: owner, verifiedAt: new Date() },
   });
 }
 
@@ -155,7 +166,7 @@ describe("personal Riot notification settings", () => {
     if (secret === undefined) throw new Error("Missing test secret");
     const cookie = await encryptRiotLinkFlow(flow, secret);
     await createRiotLinkAttempt(
-      { state: flow.state, discordId: owner, sessionId: "original-session" },
+      { state: flow.state, userId: owner, sessionId: "original-session" },
       db,
     );
     await db.riotOAuthLinkAttempt.update({
@@ -195,7 +206,7 @@ async function route(request: Request) {
 }
 
 async function requestStart() {
-  const { jwt } = await signSession({ discordId: owner });
+  const { jwt } = await signSession({ userId: owner });
   const claims = await verifySession(jwt);
   if (claims === null) throw new Error("Invalid test session");
   const response = await route(

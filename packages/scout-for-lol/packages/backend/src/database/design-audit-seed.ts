@@ -12,6 +12,7 @@ import {
   ReportIdSchema,
 } from "@scout-for-lol/data";
 import { compileScoutQl } from "@scout-for-lol/data/model/scoutql/parse/compile.ts";
+import { seedDesignAuditAccount } from "#src/database/design-audit/account.ts";
 import {
   designAuditChampionGames,
   seedDesignAuditChampionFriends,
@@ -140,17 +141,13 @@ export async function seedDesignAuditDatabase(
   });
 
   try {
-    await prisma.user.upsert({
-      where: { discordId },
-      update: { discordUsername: "Design Audit User" },
-      create: { discordId, discordUsername: "Design Audit User" },
-    });
+    const accountId = await seedDesignAuditAccount(prisma, discordId);
 
     await prisma.exploreConversation.deleteMany();
     await prisma.exploreConversation.upsert({
       where: { id: exploreConversationId },
       update: {
-        userId: discordId,
+        userId: accountId,
         title: "Champion win rates",
         shareToken: exploreShareToken,
         sharedAt: now,
@@ -159,7 +156,7 @@ export async function seedDesignAuditDatabase(
       },
       create: {
         id: exploreConversationId,
-        userId: discordId,
+        userId: accountId,
         title: "Champion win rates",
         shareToken: exploreShareToken,
         sharedAt: now,
@@ -272,6 +269,7 @@ export async function seedDesignAuditDatabase(
       await seedDesignAuditPageWeeks({
         prisma,
         guildId,
+        accountId,
         discordId,
         main: { playerId: player.id, playerAlias, puuid },
         now: seedNow,

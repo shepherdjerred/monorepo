@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { ScoutUserIdSchema } from "@scout-for-lol/data";
 import type { RemediationScope } from "./remediation.ts";
 
 const ArgsSchema = z
@@ -51,7 +51,7 @@ export function parseRemediationArgs(argv: readonly string[]): RemediationArgs {
       apply,
       scope: {
         kind: "owner",
-        ownerId: DiscordAccountIdSchema.parse(parsed.owner),
+        ownerId: ScoutUserIdSchema.parse(parsed.owner),
       },
     };
   }

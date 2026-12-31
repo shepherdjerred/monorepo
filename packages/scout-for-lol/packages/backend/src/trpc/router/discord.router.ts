@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { type Permission, P } from "@scout-for-lol/data";
-import { router, webProcedure } from "#src/trpc/trpc.ts";
+import { router, discordProcedure } from "#src/trpc/trpc.ts";
 import { callDiscordForRequest } from "#src/trpc/discord-upstream.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import {
@@ -33,7 +33,7 @@ export const discordRouter = router({
    * can only resolve IDs it already holds (all of which came from
    * permission-gated reads). No `guildId`, so this stays session-only.
    */
-  resolveUsers: webProcedure
+  resolveUsers: discordProcedure
     .input(z.object({ ids: z.array(z.string()).max(MAX_IDS_PER_RESOLVE) }))
     .query(async ({ input }) => resolveDiscordUsers(input.ids)),
 
@@ -47,7 +47,7 @@ export const discordRouter = router({
    * could not ask. `callDiscordForRequest` also counts the failure, so a broken
    * install is visible in metrics instead of looking like an unpopular server.
    */
-  searchMembers: webProcedure
+  searchMembers: discordProcedure
     .input(SearchMembersInputSchema)
     .query(async ({ ctx, input }) => {
       const permissions = await resolveGuildPermissions(

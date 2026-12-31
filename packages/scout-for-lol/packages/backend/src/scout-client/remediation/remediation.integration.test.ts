@@ -4,6 +4,7 @@ import {
   RawMatchSchema,
   type RawMatch,
   type RawTimeline,
+  ScoutUserIdSchema,
 } from "@scout-for-lol/data";
 import {
   RiotMatchIdSchema,
@@ -13,6 +14,7 @@ import {
   ArtifactDescriptorSchema,
   type ArtifactDescriptor,
 } from "@scout-for-lol/domain/artifacts/descriptors.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { createTestScoutClientDevice } from "#src/testing/scout-client/scout-client-device.ts";
 
@@ -33,8 +35,11 @@ const { recordReceipt } =
   await import("#src/database/durable/receipt-repository.ts");
 const { revokeDevice } = await import("../pairing.ts");
 
-const OWNER = DiscordAccountIdSchema.parse("160509172704739328");
-const OTHER_OWNER = DiscordAccountIdSchema.parse("160509172704739329");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
+const OTHER_OWNER_DISCORD_ID =
+  DiscordAccountIdSchema.parse("160509172704739329");
+const OTHER_OWNER = testScoutUserId(OTHER_OWNER_DISCORD_ID);
 const RIOT_MATCH = RiotMatchIdSchema.parse("NA1_7101");
 const LOST_MATCH = RiotMatchIdSchema.parse("NA1_7102");
 const DIGEST = "a".repeat(64);
@@ -118,8 +123,11 @@ beforeEach(async () => {
   await prisma.scoutClientDevice.deleteMany();
   await prisma.scoutClientPairing.deleteMany();
   await prisma.user.deleteMany();
-  deviceId = await createTestScoutClientDevice(prisma, OWNER);
-  otherDeviceId = await createTestScoutClientDevice(prisma, OTHER_OWNER);
+  deviceId = await createTestScoutClientDevice(prisma, OWNER_DISCORD_ID);
+  otherDeviceId = await createTestScoutClientDevice(
+    prisma,
+    OTHER_OWNER_DISCORD_ID,
+  );
   sequence = 0;
 });
 afterAll(async () => {
@@ -201,7 +209,7 @@ function fakes(riotHas: ReadonlySet<string>) {
       },
       ingestTimeline: () => Promise.resolve(),
       revokeDevice: (id: string, ownerId: string) =>
-        revokeDevice(id, DiscordAccountIdSchema.parse(ownerId)),
+        revokeDevice(id, ScoutUserIdSchema.parse(ownerId)),
       refresh: {
         rebuildLake: () => {
           refreshed.push("lake");

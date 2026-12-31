@@ -5,7 +5,7 @@ import {
   EXPLORE_ATTACHMENT_HOLD_MS,
   EXPLORE_MAX_ATTACHMENTS,
   ExploreAttachmentMediaTypeSchema,
-  type DiscordAccountId,
+  type ScoutUserId,
   type ExploreAttachment,
 } from "@scout-for-lol/data";
 import configuration from "#src/configuration.ts";
@@ -56,7 +56,7 @@ function bucket(): string {
 }
 
 export function exploreAttachmentObjectKey(
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   id: string,
 ): string {
   return `explore/${ownerId}/${id}`;
@@ -72,7 +72,7 @@ export function exploreAttachmentObjectKey(
  */
 export async function storeExploreAttachment(
   db: ExtendedPrismaClient,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   input: {
     mediaType: ExploreAttachment["mediaType"];
     bytes: Uint8Array;
@@ -152,7 +152,7 @@ export async function storeExploreAttachment(
 
 async function reclaimAbandonedUploads(
   tx: Db,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
 ): Promise<void> {
   const abandoned = await tx.$queryRaw<{ id: string }[]>`
     SELECT id FROM "ExploreAttachment"
@@ -173,7 +173,7 @@ async function reclaimAbandonedUploads(
  */
 export async function holdExploreAttachments(
   db: ExtendedPrismaClient,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   ids: readonly string[],
 ): Promise<void> {
   await db.exploreAttachment.updateMany({
@@ -185,7 +185,7 @@ export async function holdExploreAttachments(
 /** Upload from the web composer: base64 in a tRPC mutation. */
 export async function uploadExploreAttachment(
   db: ExtendedPrismaClient,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   input: z.infer<typeof ExploreAttachmentUploadSchema>,
 ): Promise<ExploreAttachment> {
   return await storeExploreAttachment(db, ownerId, {
@@ -206,7 +206,7 @@ export async function claimExploreAttachments(
   db: Pick<ExtendedPrismaClient, "exploreAttachment">,
   input: {
     ids: readonly string[];
-    ownerId: DiscordAccountId;
+    ownerId: ScoutUserId;
     questionId: string;
   },
 ): Promise<boolean> {
@@ -272,7 +272,7 @@ export async function loadQuestionImages(
  */
 export async function discardExploreAttachment(
   db: ExtendedPrismaClient,
-  ownerId: DiscordAccountId,
+  ownerId: ScoutUserId,
   id: string,
 ): Promise<boolean> {
   return await db.$transaction(async (tx) => {

@@ -53,7 +53,7 @@ export async function repairTurnCardSelection(input: {
       });
       const correction = await generateText({
         model: withExploreSpend(runtime.languageModel(model), {
-          ownerId: params.requesterId,
+          ownerId: params.ownerId,
           runId: params.runId,
           model,
           reasoningEffort: settings.reasoningEffort,

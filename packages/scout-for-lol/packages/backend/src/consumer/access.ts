@@ -1,5 +1,5 @@
 import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
-import type { User } from "#generated/prisma/client/index.js";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import type { Environment } from "#src/configuration.ts";
 import configuration from "#src/configuration.ts";
 import type { PartialGuild } from "#src/lib/discord-rest.ts";
@@ -171,7 +171,7 @@ export async function installedGuildIdsOrUnavailable(
 
 /** Re-fetch membership for each request and retain Discord display context. */
 export async function resolveConsumerGuildAccess(
-  user: User,
+  user: DiscordLinkedUser,
   betaGuildIds: string[],
   installedGuilds: InstalledGuildLookup = confirmedInstalledAmong,
 ): Promise<ConsumerGuildAccessResult> {

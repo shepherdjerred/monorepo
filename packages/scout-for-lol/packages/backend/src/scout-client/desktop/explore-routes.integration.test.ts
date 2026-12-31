@@ -8,6 +8,7 @@ import {
   ScoutDesktopConversationListResponseSchema,
   ScoutDesktopShareResponseSchema,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { scoutTestVisualization } from "#src/discord/scout/test-fixtures.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
@@ -39,8 +40,11 @@ const {
   resetDesktopWriteRateLimitsForTests,
 } = await import("./rate-limit.ts");
 
-const OWNER_ID = DiscordAccountIdSchema.parse("160509172704739328");
-const OTHER_USER_ID = DiscordAccountIdSchema.parse("160509172704739329");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER_ID = testScoutUserId(OWNER_DISCORD_ID);
+const OTHER_USER_DISCORD_ID =
+  DiscordAccountIdSchema.parse("160509172704739329");
+const OTHER_USER_ID = testScoutUserId(OTHER_USER_DISCORD_ID);
 const SHARED_GUILD = "111111111111111111";
 const OTHER_GUILD = "222222222222222222";
 const ORIGIN = "https://scout.invalid";
@@ -163,9 +167,13 @@ beforeEach(async () => {
   await prisma.scoutClientDevice.deleteMany();
   await prisma.scoutClientPairing.deleteMany();
   await prisma.user.deleteMany();
-  for (const discordId of [OWNER_ID, OTHER_USER_ID]) {
+  for (const discordId of [OWNER_DISCORD_ID, OTHER_USER_DISCORD_ID]) {
     await prisma.user.create({
-      data: { discordId, discordUsername: `user-${discordId}` },
+      data: {
+        id: testScoutUserId(discordId),
+        discordIdentity: { create: { discordUserId: discordId } },
+        discordUsername: `user-${discordId}`,
+      },
     });
   }
 });
@@ -227,6 +235,19 @@ describe("desktop Explore against a real database", () => {
     });
     expect(other.status).toBe(404);
     expect(await errorCode(other)).toBe("not_found");
+  });
+
+  test("a device whose owner has no Discord is refused Explore", async () => {
+    const { token } = await pairedDevice(["ingest", "explore"]);
+    await prisma.discordIdentity.delete({
+      where: { discordUserId: OWNER_DISCORD_ID },
+    });
+
+    const list = await post(LIST_PATH, token);
+
+    expect(list.status).toBe(403);
+    expect(await errorCode(list)).toBe("explore_forbidden");
+    expect(mocks.fetchUserGuilds).not.toHaveBeenCalled();
   });
 
   test("a device paired through the original route keeps ingest only", async () => {

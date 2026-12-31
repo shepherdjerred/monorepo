@@ -1,5 +1,6 @@
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type { AuthenticatedScoutClient } from "#src/scout-client/access/authentication.ts";
 import { createAnalyticsFixture } from "#src/testing/analytics-fixture.ts";
 
@@ -28,7 +29,8 @@ const {
 
 const device: AuthenticatedScoutClient = {
   deviceId: "3f2b6f6e-7a54-4f55-9a2c-3f2d6a1d9a10",
-  ownerId: DiscordAccountIdSchema.parse("1310000000000000042"),
+  ownerId: testScoutUserId(DiscordAccountIdSchema.parse("1310000000000000042")),
+  ownerDiscordId: DiscordAccountIdSchema.parse("1310000000000000042"),
   appVersion: "0.1.0",
 };
 const validEvent = {

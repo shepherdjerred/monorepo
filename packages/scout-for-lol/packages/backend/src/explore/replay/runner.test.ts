@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import type { ExploreAgentResult } from "#src/explore/agent.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import {
@@ -88,6 +89,7 @@ function caseInput(overrides: Partial<ReplayCaseInput> = {}): ReplayCaseInput {
       overrides.conversationId ?? "11111111-1111-4111-8111-111111111111",
     question: overrides.question ?? "Which champion wins most?",
     history: overrides.history ?? [],
+    ownerId: overrides.ownerId ?? testScoutUserId(REQUESTER),
     requesterId: overrides.requesterId ?? REQUESTER,
     guildIds: overrides.guildIds ?? [
       DiscordGuildIdSchema.parse("222222222222222222"),

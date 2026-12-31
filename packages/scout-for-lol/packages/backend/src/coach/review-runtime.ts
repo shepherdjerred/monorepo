@@ -1,9 +1,16 @@
 import { TRPCError } from "@trpc/server";
-import { DiscordAccountIdSchema } from "@scout-for-lol/data";
+import { ScoutUserIdSchema } from "@scout-for-lol/data";
 import type { ScoutCoachReviewInput } from "@scout-for-lol/temporal";
+import { flagUserOf } from "#src/configuration/flag-user.ts";
 import { isPolicyEnabled } from "#src/configuration/flags.ts";
 import configuration from "#src/configuration.ts";
 import { prisma } from "#src/database/index.ts";
+import {
+  accountIds,
+  asDiscordLinked,
+  toAccountUser,
+  withDiscordIdentity,
+} from "#src/database/identity/account.ts";
 import { assertExploreAccess } from "#src/explore/access.ts";
 import { resolveResultEvidence } from "#src/evidence/results.ts";
 import {
@@ -32,11 +39,13 @@ export function coachReviewDependencies(): CoachReviewDependencies {
     client: prisma,
     guildIds: async (ownerId) => {
       const user = await prisma.user.findUnique({
-        where: { discordId: ownerId },
+        where: { id: ownerId },
+        include: withDiscordIdentity,
       });
-      if (user === null) return null;
+      const owner = user === null ? null : asDiscordLinked(toAccountUser(user));
+      if (owner === null) return null;
       try {
-        return await assertExploreAccess(user);
+        return await assertExploreAccess(owner);
       } catch (error) {
         // Explore closed to this owner is a skip; an upstream outage is not.
         if (error instanceof TRPCError && error.code === "FORBIDDEN") {
@@ -46,7 +55,8 @@ export function coachReviewDependencies(): CoachReviewDependencies {
       }
     },
     coachEnabled: async (ownerId, guildIds) => {
-      if (await isPolicyEnabled("scout_desktop_coach", { user: ownerId })) {
+      const user = flagUserOf(await accountIds(prisma, ownerId));
+      if (await isPolicyEnabled("scout_desktop_coach", { user })) {
         return true;
       }
       for (const server of guildIds) {
@@ -105,7 +115,7 @@ export async function triggerCoachReview(
   input: Omit<ScoutCoachReviewInput, "stage">,
   deps: CoachReviewDependencies = coachReviewDependencies(),
 ): Promise<"started" | "not_ready"> {
-  const ownerId = DiscordAccountIdSchema.parse(input.ownerId);
+  const ownerId = ScoutUserIdSchema.parse(input.ownerId);
   if (!(await reviewReady(deps, ownerId, input.matchId))) {
     return "not_ready";
   }

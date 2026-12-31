@@ -1,8 +1,9 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { describe, expect, test } from "vitest";
 import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
 import type { RiotMatchId } from "@scout-for-lol/domain/identity/brands.ts";
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import type { ScoutCoachReviewInput } from "@scout-for-lol/temporal";
 import {
   COACH_REVIEW_RECONCILE_BATCH,
@@ -13,19 +14,21 @@ import {
 
 type Pair = Omit<ScoutCoachReviewInput, "stage">;
 const NOW = new Date("2026-11-19T12:00:00.000Z");
-const OWNER = DiscordAccountIdSchema.parse("123456789012345678");
-const OTHER = DiscordAccountIdSchema.parse("223456789012345678");
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("123456789012345678");
+const OWNER = testScoutUserId(OWNER_DISCORD_ID);
+const OTHER_DISCORD_ID = DiscordAccountIdSchema.parse("223456789012345678");
+const OTHER = testScoutUserId(OTHER_DISCORD_ID);
 const match = (id: string): RiotMatchId => RiotMatchIdSchema.parse(id);
 
 type Row = {
   platformId: string | null;
   gameId: string | null;
-  owner: DiscordAccountId;
+  owner: ScoutUserId;
 };
 
 function world(options: {
   recordings: Row[];
-  artifacts?: { ownerId: DiscordAccountId; matchId: RiotMatchId }[];
+  artifacts?: { ownerId: ScoutUserId; matchId: RiotMatchId }[];
   outcomes?: Record<string, "started" | "not_ready" | Error>;
 }) {
   const triggered: Pair[] = [];

@@ -1,5 +1,5 @@
 import type {
-  DiscordAccountId,
+  ScoutUserId,
   ExploreActiveRun,
   ScoutDesktopVoiceTrigger,
   ScoutDesktopVoiceWakeVerification,
@@ -101,7 +101,7 @@ export async function recordCoachTurn(
     "scoutCoachTurn" | "scoutCoachTriggerReceipt" | "$executeRaw"
   >,
   input: {
-    readonly ownerId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly run: ExploreActiveRun;
     readonly record: CoachTurnRecord;
     readonly now?: Date;

@@ -1,3 +1,4 @@
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
 import { z } from "zod";
 import {
   DiscordGuildIdSchema,
@@ -26,7 +27,7 @@ import { formatScoutPublishCustomId } from "#src/discord/scout/custom-id.ts";
 import { scoutTestVisualization } from "#src/discord/scout/test-fixtures.ts";
 import { appendExploreAnswer, startExploreTurn } from "#src/explore/store.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 
 const { prisma } = createTestDatabase("discord-scout-publish-test");
 const ownerId = testAccountId("91");
@@ -41,12 +42,8 @@ beforeEach(async () => {
   await prisma.exploreMessage.deleteMany();
   await prisma.exploreConversation.deleteMany();
   await prisma.user.deleteMany();
-  await prisma.user.createMany({
-    data: [
-      { discordId: ownerId, discordUsername: "owner" },
-      { discordId: strangerId, discordUsername: "stranger" },
-    ],
-  });
+  await storeTestUser(prisma, ownerId, "owner");
+  await storeTestUser(prisma, strangerId, "stranger");
 });
 
 afterEach(() => {
@@ -65,7 +62,7 @@ afterAll(async () => {
 async function savedAnswer(answerText = "Ahri wins most often.") {
   const started = await startExploreTurn(prisma, {
     conversationId: null,
-    userId: ownerId,
+    userId: testScoutUserId(ownerId),
     question: "Who wins most often?",
     attach: { kind: "leaf" },
   });

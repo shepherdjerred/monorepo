@@ -181,10 +181,7 @@ async function streamExploreAgentInternal(
     surface: params.surface,
   };
 
-  const asker = await loadExploreAsker({
-    requesterId: params.requesterId,
-    guildIds: params.guildIds,
-  });
+  const asker = await loadExploreAsker(params);
 
   if ((params.images ?? []).length > 0) assertAcceptsImages(model);
 
@@ -192,7 +189,7 @@ async function streamExploreAgentInternal(
     id: "scout-explore-agent",
     instructions: `${exploreAgentInstructions(skillOptions)}\n\n${exploreAskerSection(asker, { canCreate: creationCapability !== null, browserTimezone: params.browserTimezone ?? null })}`,
     model: withExploreSpend(runtime.languageModel(model, ["tools"]), {
-      ownerId: params.requesterId,
+      ownerId: params.ownerId,
       runId: params.runId,
       model,
       reasoningEffort: settings.reasoningEffort,

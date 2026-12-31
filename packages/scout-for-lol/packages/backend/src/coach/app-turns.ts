@@ -1,7 +1,7 @@
 import {
   COACH_APP_TURN_LIMITS,
   type CoachAppInitiation,
-  type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import type { Db } from "#src/database/index.ts";
 
@@ -39,7 +39,7 @@ export function appTurnLimit(initiation: CoachAppInitiation): number {
 export async function appTurnsStarted(
   client: Pick<Db, "scoutCoachTurn">,
   input: {
-    readonly ownerId: DiscordAccountId;
+    readonly ownerId: ScoutUserId;
     readonly initiation: CoachAppInitiation;
     readonly gameKey: string;
   },

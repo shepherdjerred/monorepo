@@ -9,6 +9,7 @@ import {
   type RiotMatchId,
 } from "@scout-for-lol/domain/identity/brands.ts";
 import { prisma } from "#src/database/index.ts";
+import { playersLinkedTo } from "#src/database/identity/account.ts";
 import { unscopedPrisma } from "#src/database/tenancy/unscoped.ts";
 import { storedRawArchiveDescriptor } from "#src/report-lake/durable-receipts.ts";
 import { readArchivedCanonicalMatch } from "#src/report-lake/receipted-archive.ts";
@@ -61,7 +62,7 @@ async function ownerAccounts(
   device: AuthenticatedScoutClient,
 ): Promise<readonly OwnerAccount[]> {
   return unscopedPrisma.account.findMany({
-    where: { player: { discordId: device.ownerId } },
+    where: { player: playersLinkedTo(device.ownerDiscordId) },
     select: { puuid: true, region: true },
   });
 }

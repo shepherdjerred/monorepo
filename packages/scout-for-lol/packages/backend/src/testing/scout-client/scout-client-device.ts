@@ -1,11 +1,14 @@
 import type { DiscordAccountId, ScoutDesktopScope } from "@scout-for-lol/data";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 
 /**
- * A paired Scout Client desktop device owned by `ownerId`, for integration
+ * A paired Scout Client desktop device owned by the person with
+ * `ownerDiscordId`, for integration
  * tests that store observations against a real device row.
  *
- * The owner's `User` row is created if the test hasn't already made it. Pass
+ * The owner's `User` row, keyed by `testScoutUserId(ownerDiscordId)`, is
+ * created if the test hasn't already made it. Pass
  * `appVersion` to also record that version as one the device authenticated
  * with, which ingress requires before it accepts the device's observations.
  * Pass `tokenDigest` to authenticate as the device with a known bearer token,
@@ -13,7 +16,7 @@ import type { ExtendedPrismaClient } from "#src/database/index.ts";
  */
 export async function createTestScoutClientDevice(
   prisma: ExtendedPrismaClient,
-  ownerId: DiscordAccountId,
+  ownerDiscordId: DiscordAccountId,
   options: {
     readonly appVersion?: string;
     readonly tokenDigest?: string;
@@ -24,8 +27,12 @@ export async function createTestScoutClientDevice(
     data: {
       owner: {
         connectOrCreate: {
-          where: { discordId: ownerId },
-          create: { discordId: ownerId, discordUsername: "owner" },
+          where: { id: testScoutUserId(ownerDiscordId) },
+          create: {
+            id: testScoutUserId(ownerDiscordId),
+            discordIdentity: { create: { discordUserId: ownerDiscordId } },
+            discordUsername: "owner",
+          },
         },
       },
       pairing: {

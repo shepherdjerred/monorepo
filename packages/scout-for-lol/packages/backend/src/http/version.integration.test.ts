@@ -1,9 +1,18 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { storeTestUser } from "#src/testing/accounts/stored-user.ts";
+import { createTestDatabase } from "#src/testing/test-database.ts";
 import { DEV_PLACEHOLDER } from "@scout-for-lol/data/build-identity.ts";
+import { ScoutUserIdSchema } from "@scout-for-lol/data";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { ME } from "#src/configuration/flags.ts";
 import { handleVersion, versionBody } from "#src/http/version.ts";
 import { signSession } from "#src/trpc/jwt.ts";
+
+const { prisma } = createTestDatabase("http-version");
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
 
 function setBuildEnv(values: {
   VERSION: string;
@@ -68,6 +77,7 @@ describe("handleVersion", () => {
       {
         "Access-Control-Allow-Origin": "https://scout-for-lol.com",
       },
+      prisma,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -84,27 +94,40 @@ describe("handleVersion", () => {
     });
   });
 
-  test("authorizes the contract diagnostic and returns the real hash for the signed owner session", async () => {
-    setBuildEnv({
-      VERSION: "2.0.0-1234",
-      GIT_SHA: "abcdef1234567890",
-      CONTRACT_HASH: "cafebabe",
-    });
-    const { jwt } = await signSession({ discordId: ME });
-    const response = await handleVersion(
-      new Request("https://scout-for-lol.com/api/version", {
-        headers: { Cookie: `scout_session=${jwt}` },
-      }),
-      {},
-    );
+  test.each([
+    ["by their Discord ID", () => Promise.resolve(ScoutUserIdSchema.parse(ME))],
+    [
+      "by another key linked to it",
+      async () => {
+        const user = await storeTestUser(prisma, ME);
+        return user.id;
+      },
+    ],
+  ])(
+    "returns the real hash to an owner session keyed %s",
+    async (_key, account) => {
+      setBuildEnv({
+        VERSION: "2.0.0-1234",
+        GIT_SHA: "abcdef1234567890",
+        CONTRACT_HASH: "cafebabe",
+      });
+      const { jwt } = await signSession({ userId: await account() });
+      const response = await handleVersion(
+        new Request("https://scout-for-lol.com/api/version", {
+          headers: { Cookie: `scout_session=${jwt}` },
+        }),
+        {},
+        prisma,
+      );
 
-    expect(await response.json()).toEqual({
-      version: "2.0.0-1234",
-      gitSha: "abcdef1234567890",
-      contractHash: "cafebabe",
-      canViewContractMismatch: true,
-    });
-  });
+      expect(await response.json()).toEqual({
+        version: "2.0.0-1234",
+        gitSha: "abcdef1234567890",
+        contractHash: "cafebabe",
+        canViewContractMismatch: true,
+      });
+    },
+  );
 
   test("treats a malformed session cookie as unauthenticated and withholds the hash", async () => {
     setBuildEnv({
@@ -117,6 +140,7 @@ describe("handleVersion", () => {
         headers: { Cookie: "scout_session=%E0%A4%A" },
       }),
       {},
+      prisma,
     );
 
     expect(response.status).toBe(200);

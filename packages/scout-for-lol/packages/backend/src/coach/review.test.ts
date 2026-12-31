@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { expect, test } from "vitest";
 import {
   LeaguePuuidSchema,
@@ -7,6 +8,7 @@ import { DiscordAccountIdSchema } from "@scout-for-lol/data";
 import {
   RiotMatchIdSchema,
   type RiotMatchId,
+  ScoutUserIdSchema,
 } from "@scout-for-lol/domain/identity/brands.ts";
 import type { ExploreActiveRun } from "@scout-for-lol/data";
 import {
@@ -21,7 +23,9 @@ import {
   type CoachReviewDependencies,
 } from "./review.ts";
 
-const OWNER = "123456789012345678";
+const OWNER: string = testScoutUserId(
+  DiscordAccountIdSchema.parse("123456789012345678"),
+);
 const MATCH = "NA1_5123456789";
 const PUUID = LeaguePuuidSchema.parse("a".repeat(78));
 const RUN: ExploreActiveRun = {
@@ -152,7 +156,7 @@ function dependencies(state: World): CoachReviewDependencies {
 }
 
 const input = { stage: "dev", ownerId: OWNER, matchId: MATCH } as const;
-const owner = DiscordAccountIdSchema.parse(OWNER);
+const owner = ScoutUserIdSchema.parse(OWNER);
 const matchId = RiotMatchIdSchema.parse(MATCH);
 
 test("splits a Riot match ID into platform and game", () => {
@@ -355,7 +359,7 @@ test("the desktop reads the review by owner and match, nothing else's", async ()
   expect(
     await readCoachReview(
       deps.client,
-      DiscordAccountIdSchema.parse("999999999999999999"),
+      testScoutUserId(DiscordAccountIdSchema.parse("999999999999999999")),
       matchId,
     ),
   ).toBeNull();
@@ -365,7 +369,8 @@ test("a review read by game id is named only from the caller's own capture", asy
   const state = world();
   const deps = dependencies(state);
   await startCoachReview(deps, input);
-  const other = DiscordAccountIdSchema.parse("999999999999999999");
+  const otherDiscordId = DiscordAccountIdSchema.parse("999999999999999999");
+  const other = testScoutUserId(otherDiscordId);
   // Accepted observations of game 5123456789: the owner's, and another
   // owner's, who played the same game.
   const observations = [
@@ -414,7 +419,7 @@ test("a review read by game id is named only from the caller's own capture", asy
   expect(
     await readCoachReviewByGame(
       client,
-      DiscordAccountIdSchema.parse("888888888888888888"),
+      testScoutUserId(DiscordAccountIdSchema.parse("888888888888888888")),
       "5123456789",
     ),
   ).toBeNull();

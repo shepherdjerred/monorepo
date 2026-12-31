@@ -1,6 +1,7 @@
 import {
   DiscordGuildIdSchema,
   type DiscordAccountId,
+  type ScoutUserId,
 } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
 import { listLiveGames } from "#src/live-roster/live-roster-view.ts";
@@ -95,7 +96,11 @@ async function youPanel(person: HomePerson | undefined) {
 }
 
 export type HomeOverviewInput = {
-  viewer: { discordId: DiscordAccountId; discordUsername: string };
+  viewer: {
+    id: ScoutUserId;
+    discordId: DiscordAccountId;
+    discordUsername: string;
+  };
   guilds: { id: string; name: string }[];
 };
 
@@ -149,7 +154,7 @@ export async function getConsumerHome(input: HomeOverviewInput) {
     ),
     readRankMoves({ puuids, sinceMs }),
     readHomeChallenge({
-      viewerDiscordId: input.viewer.discordId,
+      viewerId: input.viewer.id,
       guildIds,
     }),
   ]);

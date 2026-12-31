@@ -1,3 +1,4 @@
+import type { ScoutUserId } from "@scout-for-lol/domain/identity/brands.ts";
 import { wrapLanguageModel, type LanguageModelMiddleware } from "ai";
 import {
   reserveExploreCall,
@@ -33,7 +34,7 @@ export function exploreOpenAiProviderOptions(
 
 /** Wrap the lowest provider boundary: every step and repair passes here. */
 export function exploreSpendMiddleware(input: {
-  ownerId: string;
+  ownerId: ScoutUserId;
   runId: string;
   model: string;
   /** Provider reasoning effort; every Explore turn but an in-game one runs high. */

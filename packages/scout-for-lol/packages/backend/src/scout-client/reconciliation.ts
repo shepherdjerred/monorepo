@@ -3,10 +3,7 @@ import {
   type RecoveryObservationRow,
 } from "./revalidation.ts";
 import { isScoutClientLive, scoutClientOwnerPolicy } from "./access/policy.ts";
-import {
-  DiscordAccountIdSchema,
-  type DiscordAccountId,
-} from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import { prisma } from "#src/database/index.ts";
 import { projectClientGameResult } from "./game-results.ts";
 import { projectClashEntity } from "./clash-entities.ts";
@@ -83,12 +80,9 @@ export async function reconcileAcceptedClientEvidence(
 async function recoverRow(
   row: RecoveryObservationRow,
   now: Date,
-  recoveryEnabled: (owner: DiscordAccountId) => Promise<boolean>,
+  recoveryEnabled: (owner: ScoutUserId) => Promise<boolean>,
 ): Promise<void> {
-  if (
-    !(await recoveryEnabled(DiscordAccountIdSchema.parse(row.device.ownerId)))
-  )
-    return;
+  if (!(await recoveryEnabled(row.device.ownerId))) return;
   const observation = await revalidateClientObservation(row, now);
   if (observation === null) return;
   if (row.platformId === null && observation.platformId !== undefined) {

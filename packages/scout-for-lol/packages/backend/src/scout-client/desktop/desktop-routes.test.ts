@@ -14,6 +14,7 @@ import {
   latestVersion,
 } from "@scout-for-lol/data";
 import { z } from "zod";
+import { linkedAccountRow } from "#src/testing/accounts/linked-account.ts";
 import { resetConfigurationForTests } from "#src/configuration.ts";
 import { DiscordUpstreamError } from "#src/lib/discord-rest.ts";
 import { secretDigest } from "#src/scout-client/secrets.ts";
@@ -134,7 +135,9 @@ const { ExploreInvalidTurnError, ExploreNotFoundError } =
   await import("#src/explore/store.ts");
 
 const TOKEN = `sct_${"a".repeat(43)}`;
-const OWNER_ID = "160509172704739328";
+const OWNER_DISCORD_ID = DiscordAccountIdSchema.parse("160509172704739328");
+const OWNER = linkedAccountRow(OWNER_DISCORD_ID);
+const OWNER_ID = OWNER.id;
 const DEVICE_ID = "4fa2a856-53af-42a4-85af-5cc085a942a3";
 const SHARED_GUILD = "111111111111111111";
 const OTHER_GUILD = "222222222222222222";
@@ -151,6 +154,7 @@ function device(overrides: Record<string, unknown> = {}) {
   return {
     id: DEVICE_ID,
     ownerId: OWNER_ID,
+    owner: OWNER,
     appVersion: "0.4.0",
     deviceState: "ACTIVE",
     scopes: ["ingest", "explore"],
@@ -208,10 +212,7 @@ beforeEach(() => {
   mocks.isPolicyEnabled.mockResolvedValue(true);
   mocks.countCoachTurns.mockResolvedValue(0);
   mocks.findDevice.mockResolvedValue(device());
-  mocks.findUser.mockResolvedValue({
-    discordId: OWNER_ID,
-    discordUsername: "owner",
-  });
+  mocks.findUser.mockResolvedValue({ ...OWNER, discordUsername: "owner" });
   mocks.fetchUserGuilds.mockResolvedValue([guild(SHARED_GUILD)]);
   mocks.exploreStatusFor.mockResolvedValue(statusFixture.response);
   mocks.createContext.mockRejectedValue(
@@ -383,7 +384,7 @@ describe("desktop Explore flag", () => {
     await send(desktopRequest(STATUS_PATH));
 
     expect(mocks.isPolicyEnabled.mock.calls).toEqual([
-      ["scout_desktop_explore_enabled", { user: OWNER_ID }],
+      ["scout_desktop_explore_enabled", { user: OWNER_DISCORD_ID }],
       ["scout_desktop_explore_enabled", { server: SHARED_GUILD }],
     ]);
   });
@@ -391,7 +392,7 @@ describe("desktop Explore flag", () => {
   test("a user-targeted answer is enough", async () => {
     mocks.isPolicyEnabled.mockImplementation(
       (_name: string, attributes: { user?: string }) =>
-        Promise.resolve(attributes.user === OWNER_ID),
+        Promise.resolve(attributes.user === OWNER_DISCORD_ID),
     );
 
     const response = await send(desktopRequest(STATUS_PATH));
@@ -916,9 +917,9 @@ describe("a game context on runs/start", () => {
       ([name]) => name !== "scout_desktop_explore_enabled",
     );
     expect(coachCalls).toEqual([
-      ["scout_desktop_coach", { user: OWNER_ID }],
+      ["scout_desktop_coach", { user: OWNER_DISCORD_ID }],
       ["scout_desktop_coach", { server: SHARED_GUILD }],
-      ["scout_coach_live_answers", { user: OWNER_ID }],
+      ["scout_coach_live_answers", { user: OWNER_DISCORD_ID }],
       ["scout_coach_live_answers", { server: SHARED_GUILD }],
     ]);
   });
@@ -1002,9 +1003,6 @@ describe("a game context on runs/start", () => {
 });
 
 describe("desktop turns share the owner's Explore quota with the web", () => {
-  /** The identity the web's `explore.start` uses for this owner. */
-  const OWNER_IDENTITY = { userId: DiscordAccountIdSchema.parse(OWNER_ID) };
-
   // The web's `explore.start` and the desktop route call the same manager
   // with the same `{ userId }` identity. A real manager (inline, so a refusal
   // never reaches Postgres) proves the desktop is held to what the web spent.
@@ -1016,7 +1014,7 @@ describe("desktop turns share the owner's Explore quota with the web", () => {
   });
 
   test("a web answer in flight holds a desktop turn back", async () => {
-    const web = tryStartExploreTurn(OWNER_IDENTITY);
+    const web = tryStartExploreTurn({ userId: OWNER_ID });
     if (!web.allowed) throw new Error("the web turn should start");
 
     const response = await send(
@@ -1031,7 +1029,7 @@ describe("desktop turns share the owner's Explore quota with the web", () => {
 
   test("questions asked on the web count against the desktop", async () => {
     for (let turn = 0; turn < exploreQuotaLimits().userMinute; turn += 1) {
-      const web = tryStartExploreTurn(OWNER_IDENTITY);
+      const web = tryStartExploreTurn({ userId: OWNER_ID });
       if (!web.allowed) throw new Error("the web turn should start");
       web.commit();
       web.finish();

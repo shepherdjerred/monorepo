@@ -5,28 +5,32 @@
  */
 
 import { initTRPC, TRPCError } from "@trpc/server";
-import {
-  type Permission,
-  PermissionDeniedCauseSchema,
-} from "@scout-for-lol/data";
+import { PermissionDeniedCauseSchema } from "@scout-for-lol/data";
+import type { z } from "zod";
 import type { Context } from "#src/trpc/context.ts";
+import {
+  DiscordLinkRequiredCauseSchema,
+  requireDiscordUser,
+} from "#src/trpc/discord-link.ts";
 import configuration from "#src/configuration.ts";
 import { findReportLakeRebuildingError } from "#src/report-lake/recovery/lake-recovery.ts";
 import { trpcCallDuration, trpcCallsTotal } from "#src/metrics/platform/web.ts";
 
 /**
- * Find the missing `{ resource, action }` a FORBIDDEN carries. The
- * guild-permission gate throws it as the error `cause`, but tRPC re-wraps
- * middleware errors, so the payload can sit a few links down the cause chain —
- * walk it rather than reading `error.cause` directly.
+ * Find the machine-readable reason a FORBIDDEN carries. The gates throw it as
+ * the error `cause`, but tRPC re-wraps middleware errors, so the payload can
+ * sit a few links down the cause chain — walk it rather than reading
+ * `error.cause` directly.
  */
-function findMissingPermission(error: unknown, depth = 0): Permission | null {
+function findCause<T>(
+  schema: z.ZodType<T>,
+  error: unknown,
+  depth = 0,
+): T | null {
   if (error === null || typeof error !== "object" || depth > 6) return null;
-  const parsed = PermissionDeniedCauseSchema.safeParse(error);
-  if (parsed.success) return parsed.data.missingPermission;
-  return "cause" in error
-    ? findMissingPermission(error.cause, depth + 1)
-    : null;
+  const parsed = schema.safeParse(error);
+  if (parsed.success) return parsed.data;
+  return "cause" in error ? findCause(schema, error.cause, depth + 1) : null;
 }
 
 const t = initTRPC.context<Context>().create({
@@ -39,7 +43,13 @@ const t = initTRPC.context<Context>().create({
         zodError: error.cause instanceof Error ? error.cause.message : null,
         // A FORBIDDEN from the guild-permission gate carries the missing
         // `{ resource, action }` so the SPA can name the exact scope.
-        missingPermission: findMissingPermission(error),
+        missingPermission:
+          findCause(PermissionDeniedCauseSchema, error)?.missingPermission ??
+          null,
+        // True when the account has no Discord and the procedure needs one, so
+        // the SPA can offer to link it.
+        discordLinkRequired:
+          findCause(DiscordLinkRequiredCauseSchema, error) !== null,
       },
     };
   },
@@ -214,3 +224,24 @@ export const webProcedure = instrumentedProcedure.use(hasWebSession);
 export const webMutationProcedure = instrumentedProcedure.use(
   hasWebSessionWithCsrf,
 );
+
+/**
+ * Procedures about Discord itself: guild lists, permissions, and anything a
+ * server records against a Discord person. `ctx.user.discordId` is guaranteed;
+ * an account without Discord gets `error.data.discordLinkRequired`.
+ *
+ * Procedures about what a person owns in Scout use {@link webProcedure} and
+ * `ctx.user.id`.
+ */
+const hasDiscord = middleware(async ({ ctx, next }) => {
+  if (ctx.user === null) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Web session required — sign in at /app/login",
+    });
+  }
+  return next({ ctx: { user: requireDiscordUser(ctx.user) } });
+});
+
+export const discordProcedure = webProcedure.use(hasDiscord);
+export const discordMutationProcedure = webMutationProcedure.use(hasDiscord);

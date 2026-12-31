@@ -9,6 +9,11 @@
 
 import { mkdir } from "node:fs/promises";
 import { createLogger } from "#src/logger.ts";
+import {
+  FIELD_TYPE_MAP,
+  MODEL_FIELD_TYPE_MAP,
+  MODEL_ID_MAP,
+} from "./prisma-brand-maps.ts";
 
 const logger = createLogger("brand-prisma-types");
 
@@ -316,7 +321,6 @@ function instantiatePayloadReferences(text: string): string {
   const modelNames = [
     ...Object.keys(MODEL_ID_MAP),
     "MatchRankHistory",
-    "User",
     "GuildInstall",
     "BotState",
   ].toSorted((left, right) => right.length - left.length);
@@ -366,68 +370,6 @@ function insertBrandImports(
 
   return `${importLine}${text.trimStart()}`;
 }
-
-const MODEL_ID_MAP: Record<string, string> = {
-  Player: "PlayerId",
-  Account: "AccountId",
-  Competition: "CompetitionId",
-  CompetitionParticipant: "ParticipantId",
-  CompetitionSnapshot: "SnapshotId",
-  Report: "ReportId",
-  ReportRun: "ReportRunId",
-  Subscription: "SubscriptionId",
-  ServerPermission: "PermissionId",
-  GuildPermissionError: "PermissionErrorId",
-};
-
-const FIELD_TYPE_MAP: Record<string, string> = {
-  playerId: "PlayerId",
-  competitionId: "CompetitionId",
-  accountId: "AccountId",
-  serverId: "DiscordGuildId",
-  guildId: "DiscordGuildId",
-  messageId: "DiscordMessageId",
-  channelId: "DiscordChannelId",
-  discordId: "DiscordAccountId",
-  ownerId: "DiscordAccountId",
-  creatorDiscordId: "DiscordAccountId",
-  invitedBy: "DiscordAccountId",
-  discordUserId: "DiscordAccountId",
-  grantedBy: "DiscordAccountId",
-  puuid: "LeaguePuuid",
-  region: "Region",
-  lastProcessedMatchId: "RiotMatchId",
-  matchId: "RiotMatchId",
-  riotMatchId: "RiotMatchId",
-  visibility: "CompetitionVisibility",
-  status: "ParticipantStatus",
-  snapshotType: "SnapshotType",
-  // ServerPermission.permission stores canonical RBAC "resource:action" keys
-  // (@scout-for-lol/data), validated at the boundary — kept as a plain string.
-  seasonId: "SeasonId",
-  userId: "DiscordAccountId",
-};
-
-const MODEL_FIELD_TYPE_MAP: Record<string, Record<string, string | null>> = {
-  Report: {
-    lastRunStatus: "ReportRunStatus",
-    sourceCompetitionId: "CompetitionId",
-    systemSource: "ReportSystemSource",
-  },
-  ReportRun: {
-    reportId: "ReportId",
-    trigger: "ReportRunTrigger",
-    status: "ReportRunStatus",
-  },
-  // Archived migration records are not participant lifecycles.
-  PuuidKeyMap: {
-    status: null,
-  },
-  // The coach artifact's status is its own closed vocabulary.
-  ScoutCoachArtifact: {
-    status: null,
-  },
-};
 
 function getBrandedType(
   propName: string,

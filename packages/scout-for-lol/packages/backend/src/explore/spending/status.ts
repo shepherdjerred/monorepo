@@ -1,4 +1,4 @@
-import type { DiscordAccountId } from "@scout-for-lol/data";
+import type { ScoutUserId } from "@scout-for-lol/data";
 import {
   exploreModelPickerEnabled,
   exploreSpendPolicy,
@@ -11,7 +11,7 @@ import { durableExploreQuotaStatus } from "#src/temporal/durable-quota.ts";
  * `assertExploreAccess`. The web procedure and the desktop route both answer
  * from this, so the two surfaces never disagree about a remaining quota.
  */
-export async function exploreStatusFor(userId: DiscordAccountId) {
+export async function exploreStatusFor(userId: ScoutUserId) {
   const status = await durableExploreQuotaStatus(userId);
   return {
     modelPickerEnabled: exploreModelPickerEnabled(),

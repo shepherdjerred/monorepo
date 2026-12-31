@@ -3,6 +3,7 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import { z } from "zod";
 import type {
   DiscordAccountId,
+  ScoutUserId,
   DiscordChannelId,
   ExploreAnswer,
   ExploreMatchCard,
@@ -57,6 +58,8 @@ export type ReplayCaseInput = {
    * rather than to a divergence three turns earlier.
    */
   readonly history: readonly ExploreMessage[];
+  /** The asker's account, and who they are on Discord. */
+  readonly ownerId: ScoutUserId;
   readonly requesterId: DiscordAccountId;
   readonly guildIds: readonly DiscordGuildId[];
   readonly surface: ExploreSurface;
@@ -123,6 +126,7 @@ function agentParams(
     ...(input.coach === undefined ? {} : { coach: input.coach }),
     history: [...input.history],
     guildIds: [...input.guildIds],
+    ownerId: input.ownerId,
     requesterId: input.requesterId,
     originChannelId: input.originChannelId,
     surface: input.surface,

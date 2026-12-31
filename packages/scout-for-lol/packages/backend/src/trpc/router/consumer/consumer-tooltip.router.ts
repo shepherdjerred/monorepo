@@ -6,7 +6,7 @@ import {
 } from "@scout-for-lol/data";
 import { getChampionTooltipFacts } from "#src/trpc/router/consumer/tooltip/champion-facts.ts";
 import { getPlayerTooltipFacts } from "#src/trpc/router/consumer/tooltip/player-facts.ts";
-import { protectedProcedure, router } from "#src/trpc/trpc.ts";
+import { discordProcedure, router } from "#src/trpc/trpc.ts";
 
 const FactsInput = z.discriminatedUnion("kind", [
   z.object({
@@ -27,7 +27,7 @@ const FactsInput = z.discriminatedUnion("kind", [
  * the viewer is stored.
  */
 export const consumerTooltipRouter = router({
-  facts: protectedProcedure.input(FactsInput).query(async ({ ctx, input }) => {
+  facts: discordProcedure.input(FactsInput).query(async ({ ctx, input }) => {
     const nowMs = Date.now();
     return input.kind === "champion"
       ? await getChampionTooltipFacts({

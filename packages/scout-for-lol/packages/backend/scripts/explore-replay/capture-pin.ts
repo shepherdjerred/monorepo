@@ -2,6 +2,8 @@ import type { DiscordGuildId } from "@scout-for-lol/domain/identity/discord.ts";
 import path from "node:path";
 import { z } from "zod";
 import { refreshFlagSnapshot } from "@shepherdjerred/feature-flags";
+import { ScoutUserIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import { requireDiscordIdOfAccount } from "#src/database/identity/account.ts";
 import {
   initializeDynamicConfig,
   shutdownDynamicConfig,
@@ -191,7 +193,11 @@ async function busiestRequester(guildId: DiscordGuildId): Promise<string> {
   // No Explore history in this guild yet. `ME` is a real account and is the
   // only id guaranteed to exist, so it is the honest fallback — recorded in
   // the pin either way, so a reader can see which it was.
-  return busiest?.[0] ?? ME;
+  if (busiest === undefined) return ME;
+  return await requireDiscordIdOfAccount(
+    prisma,
+    ScoutUserIdSchema.parse(busiest[0]),
+  );
 }
 
 export async function capturePinForStage(input: {

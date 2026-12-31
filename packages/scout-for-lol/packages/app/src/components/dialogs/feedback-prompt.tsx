@@ -60,7 +60,7 @@ export function FeedbackPrompt() {
         // in localStorage regardless meant a failed write left the account
         // eligible forever while THIS browser never asked again — so another
         // device kept showing the supposedly one-time prompt.
-        if (user !== null) markFeedbackDismissed(user.discordId);
+        if (user !== null) markFeedbackDismissed(user.id);
       },
       onError: () => {
         // Surface it again rather than silently losing the dismissal; the next
@@ -95,7 +95,7 @@ export function FeedbackPrompt() {
   const eligible =
     user !== null &&
     !hidden &&
-    !isFeedbackDismissed(user.discordId) &&
+    !isFeedbackDismissed(user.id) &&
     eligibility.data?.shouldAsk === true &&
     accountAgeDays >= MIN_ACCOUNT_AGE_DAYS;
   useEffect(() => {
@@ -125,7 +125,7 @@ export function FeedbackPrompt() {
   }, [eligible]);
 
   if (user === null || hidden) return null;
-  if (isFeedbackDismissed(user.discordId)) return null;
+  if (isFeedbackDismissed(user.id)) return null;
   if (eligibility.data?.shouldAsk !== true) return null;
 
   if (accountAgeDays < MIN_ACCOUNT_AGE_DAYS) return null;
@@ -181,7 +181,7 @@ export function FeedbackPrompt() {
               setOpen(false);
             }}
             onSubmitted={() => {
-              markFeedbackSubmitted(user.discordId);
+              markFeedbackSubmitted(user.id);
               setOpen(false);
               setHidden(true);
             }}

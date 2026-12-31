@@ -1,3 +1,4 @@
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import { createExploreTools, type RunState } from "#src/explore/agent-tools.ts";
 import type { ExploreAgentParams } from "#src/explore/analysis/agent-types.ts";
 import { createAnalysisTools } from "#src/explore/analysis/tools.ts";
@@ -28,7 +29,8 @@ afterAll(async () => {
 });
 
 async function fullPromptBound() {
-  const ownerId = DiscordAccountIdSchema.parse("900000000000009002");
+  const ownerDiscordId = DiscordAccountIdSchema.parse("900000000000009002");
+  const ownerId = testScoutUserId(ownerDiscordId);
   const serverId = DiscordGuildIdSchema.parse("900000000000009003");
   const skillOptions: ExploreSkillOptions = {
     analysis: true,
@@ -43,12 +45,13 @@ async function fullPromptBound() {
   const params: ExploreAgentParams = {
     runId: "prompt-budget",
     conversationId: "prompt-budget",
-    requesterId: ownerId,
+    ownerId,
+    requesterId: ownerDiscordId,
     question: "What was my build path?",
     history: [],
     guildIds: [serverId],
     originChannelId: null,
-    subject: { kind: "discord_user", id: ownerId },
+    subject: { kind: "discord_user", id: ownerDiscordId },
     surface: "web",
     abortSignal: new AbortController().signal,
     emit: vi.fn<ExploreAgentParams["emit"]>(),

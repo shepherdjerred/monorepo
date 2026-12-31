@@ -21,7 +21,7 @@ import {
   resolveGuildPermissions,
 } from "#src/trpc/guild-permission.ts";
 import { assertChannelInGuild } from "#src/trpc/guild-guard.ts";
-import { router, webProcedure } from "#src/trpc/trpc.ts";
+import { router, discordProcedure } from "#src/trpc/trpc.ts";
 import { isDevGuildOverrideGuild } from "#src/lib/discord-rest.ts";
 import { guildFeatureStatus } from "#src/trpc/guild-feature-status.ts";
 
@@ -40,7 +40,7 @@ async function assertHallEnabled(guildId: DiscordGuildId): Promise<void> {
 }
 
 export const hallRouter = router({
-  status: webProcedure.query(
+  status: discordProcedure.query(
     async ({ ctx }) =>
       await guildFeatureStatus(
         ctx.user,
@@ -48,11 +48,13 @@ export const hallRouter = router({
           await isPolicyEnabled("hall_of_fame_enabled", { server: guildId }),
       ),
   ),
-  get: webProcedure.input(GuildInputSchema).query(async ({ ctx, input }) => {
-    await assertHallEnabled(input.guildId);
-    await resolveGuildPermissions(ctx.user, input.guildId);
-    return await getHall(prisma, input.guildId);
-  }),
+  get: discordProcedure
+    .input(GuildInputSchema)
+    .query(async ({ ctx, input }) => {
+      await assertHallEnabled(input.guildId);
+      await resolveGuildPermissions(ctx.user, input.guildId);
+      return await getHall(prisma, input.guildId);
+    }),
   getSettings: guildProcedure("reports", "read")
     .input(GuildInputSchema)
     .query(async ({ input }) => {

@@ -12,7 +12,7 @@ import {
 import { ExploreBudgetError } from "#src/explore/spending/ledger.ts";
 import { loadExploreTranscript, startExploreTurn } from "#src/explore/store.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
-import { testAccountId } from "#src/testing/test-ids.ts";
+import { testAccountId, testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   ReportAiPreviewSummarySchema,
   type ExploreStreamEvent,
@@ -31,7 +31,8 @@ vi.mock("@sentry/bun", async (importOriginal) => ({
 }));
 
 const { prisma } = createTestDatabase("explore-run-turn-test");
-const userId = testAccountId("73");
+const userDiscordId = testAccountId("73");
+const userId = testScoutUserId(userDiscordId);
 
 const QUERY_PREVIEW: ReportAiPreviewSummary =
   ReportAiPreviewSummarySchema.parse({
@@ -147,7 +148,11 @@ beforeEach(async () => {
   await prisma.exploreConversation.deleteMany();
   await prisma.user.deleteMany();
   await prisma.user.create({
-    data: { discordId: userId, discordUsername: "runner" },
+    data: {
+      id: userId,
+      discordIdentity: { create: { discordUserId: userDiscordId } },
+      discordUsername: "runner",
+    },
   });
 });
 

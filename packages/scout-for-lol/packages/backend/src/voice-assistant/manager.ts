@@ -1,3 +1,4 @@
+import type { VoiceQuestionObservation } from "#src/voice-assistant/session-types.ts";
 import {
   DiscordGuildIdSchema,
   type DiscordGuildId,
@@ -10,10 +11,7 @@ import {
   getVoiceAssistantRuntime,
   type VoiceAssistantRuntime,
 } from "#src/voice-assistant/runtime.ts";
-import {
-  ScoutVoiceSession,
-  type VoiceQuestionObservation,
-} from "#src/voice-assistant/session.ts";
+import { ScoutVoiceSession } from "#src/voice-assistant/session.ts";
 import {
   VoiceReceiverBridge,
   type VoiceReceiverLike,

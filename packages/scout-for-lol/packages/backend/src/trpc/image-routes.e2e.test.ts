@@ -18,6 +18,7 @@ import {
   DiscordGuildIdSchema,
   permissionKey,
 } from "@scout-for-lol/data";
+import { testScoutUserId } from "#src/testing/test-ids.ts";
 import {
   createOfflineTrpcHarness,
   seedOfflineUser,
@@ -107,7 +108,7 @@ beforeAll(async () => {
     },
   });
   runId = run.id;
-  const { jwt } = await signSession({ discordId: member });
+  const { jwt } = await signSession({ userId: testScoutUserId(member) });
   cookie = `scout_session=${jwt}`;
 });
 
@@ -125,6 +126,23 @@ async function chartStatuses(): Promise<(number | undefined)[]> {
   );
   return [leaderboard?.status, reportRun?.status];
 }
+
+test("an account without Discord is refused both charts", async () => {
+  const signedIn = cookie;
+  const { id } = await trpc.prisma.user.create({
+    data: {
+      id: testScoutUserId(DiscordAccountIdSchema.parse("900000000000009299")),
+      discordUsername: "no-discord",
+    },
+  });
+  const { jwt } = await signSession({ userId: id });
+  cookie = `scout_session=${jwt}`;
+  try {
+    expect(await chartStatuses()).toEqual([403, 403]);
+  } finally {
+    cookie = signedIn;
+  }
+});
 
 describe("image-route RBAC authorization", () => {
   test("a member without a grant passes as a Player (404, image absent)", async () => {

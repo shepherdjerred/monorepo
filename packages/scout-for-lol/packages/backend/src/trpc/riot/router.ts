@@ -1,3 +1,4 @@
+import { flagUserOf } from "#src/configuration/flag-user.ts";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { LeaguePuuidSchema } from "@scout-for-lol/data";
@@ -11,7 +12,7 @@ import { decryptRiotLinkFlow } from "./link-cookie.ts";
 export const riotAccountRouter = router({
   list: webProcedure.query(async ({ ctx }) => {
     const accounts = await prisma.riotAccountPreference.findMany({
-      where: { ownerDiscordId: ctx.user.discordId },
+      where: { ownerId: ctx.user.id },
       orderBy: [{ createdAt: "asc" }, { puuid: "asc" }],
       select: {
         puuid: true,
@@ -28,7 +29,7 @@ export const riotAccountRouter = router({
         verifiedAt: account.verifiedAt.toISOString(),
       })),
       linkingEnabled: await isPolicyEnabled("riot_account_linking_enabled", {
-        user: ctx.webSession.discordId,
+        user: flagUserOf(ctx.user),
         stage: configuration.environment,
       }),
       linkingConfigured:
@@ -49,7 +50,7 @@ export const riotAccountRouter = router({
     const kind = await completeRiotLink(
       {
         state: flow.state,
-        discordId: ctx.user.discordId,
+        userId: ctx.user.id,
         sessionId: ctx.webSession.sessionId,
       },
       prisma,
@@ -60,7 +61,7 @@ export const riotAccountRouter = router({
     .input(z.object({ puuid: LeaguePuuidSchema, enabled: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const updated = await prisma.riotAccountPreference.updateMany({
-        where: { puuid: input.puuid, ownerDiscordId: ctx.user.discordId },
+        where: { puuid: input.puuid, ownerId: ctx.user.id },
         data: { matchNotificationsEnabled: input.enabled },
       });
       if (updated.count !== 1)

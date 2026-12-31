@@ -11,6 +11,8 @@
  *   GET /api/report/{reportId}/runs/{runId}.png
  */
 
+import { asDiscordLinked } from "#src/database/identity/account.ts";
+import type { DiscordLinkedUser } from "#src/lib/account-user.ts";
 import { createContext } from "#src/trpc/context.ts";
 import { resolveGuildPermissions } from "#src/trpc/guild-permission.ts";
 import { prisma } from "#src/database/index.ts";
@@ -42,12 +44,8 @@ function notFound(cors: Cors): Response {
   return new Response("Not Found", { status: 404, headers: cors });
 }
 
-type SessionUser = NonNullable<
-  Awaited<ReturnType<typeof createContext>>["user"]
->;
-
 async function serveCompetitionLeaderboardImage(
-  user: SessionUser,
+  user: DiscordLinkedUser,
   competitionId: number,
   cors: Cors,
 ): Promise<Response> {
@@ -67,7 +65,7 @@ async function serveCompetitionLeaderboardImage(
 }
 
 async function serveReportRunImage(
-  user: SessionUser,
+  user: DiscordLinkedUser,
   reportId: number,
   runId: number,
   cors: Cors,
@@ -114,17 +112,23 @@ export async function handleImageRoute(
     return new Response("Unauthorized", { status: 401, headers: cors });
   }
 
+  // Both images are server data, read as a Discord member of that server.
+  const viewer = asDiscordLinked(ctx.user);
+  if (viewer === null) {
+    return new Response("Forbidden", { status: 403, headers: cors });
+  }
+
   try {
     if (competitionMatch !== null) {
       return await serveCompetitionLeaderboardImage(
-        ctx.user,
+        viewer,
         Number(competitionMatch[1]),
         cors,
       );
     }
     if (reportRunMatch !== null) {
       return await serveReportRunImage(
-        ctx.user,
+        viewer,
         Number(reportRunMatch[1]),
         Number(reportRunMatch[2]),
         cors,

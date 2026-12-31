@@ -1,10 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import {
-  DiscordAccountIdSchema,
-  DiscordGuildIdSchema,
-  PlayerIdSchema,
-} from "@scout-for-lol/data";
+import { DiscordGuildIdSchema, PlayerIdSchema } from "@scout-for-lol/data";
 import configuration from "#src/configuration.ts";
 import { prisma } from "#src/database/index.ts";
 import {
@@ -50,7 +46,11 @@ import {
   resolveGuildPermissions,
 } from "#src/trpc/guild-permission.ts";
 import { assertChannelInGuild } from "#src/trpc/guild-guard.ts";
-import { router, webMutationProcedure, webProcedure } from "#src/trpc/trpc.ts";
+import {
+  router,
+  discordMutationProcedure,
+  discordProcedure,
+} from "#src/trpc/trpc.ts";
 import {
   DirectDuelChallengeInputSchema,
   DuelCompetitorSelectionInputSchema,
@@ -59,9 +59,10 @@ import {
   duelCompetitorSelection,
 } from "#src/trpc/router/competitions/duel-router-contracts.ts";
 
-function viewerId(value: string) {
-  return DiscordAccountIdSchema.parse(value);
-}
+const DuelSeriesInputSchema = z.strictObject({
+  guildId: DiscordGuildIdSchema,
+  seriesId: z.uuid(),
+});
 
 function domainError(error: unknown): never {
   if (error instanceof TRPCError) throw error;
@@ -86,36 +87,32 @@ export const duelRouter = router({
    * Non-throwing availability probe for navigation, mirroring hall.status:
    * every other duel procedure throws NOT_FOUND where the flag is off.
    */
-  status: webProcedure.query(
+  status: discordProcedure.query(
     async ({ ctx }) => await guildFeatureStatus(ctx.user, duelRolloutAllowed),
   ),
-  list: webProcedure
+  list: discordProcedure
     .input(DuelGuildInputSchema)
     .query(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
-      return await listGuildDuels(
-        prisma,
-        input.guildId,
-        viewerId(ctx.user.discordId),
-      );
+      return await listGuildDuels(prisma, input.guildId, ctx.user.discordId);
     }),
-  linkedAccounts: webProcedure
+  linkedAccounts: discordProcedure
     .input(DuelGuildInputSchema)
     .query(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
       return await linkedDuelAccounts(
         prisma,
         input.guildId,
-        viewerId(ctx.user.discordId),
+        ctx.user.discordId,
       );
     }),
-  eligibleAccounts: webProcedure
+  eligibleAccounts: discordProcedure
     .input(DuelGuildInputSchema)
     .query(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
       return await eligibleDuelAccounts(prisma, input.guildId);
     }),
-  challenge: webMutationProcedure
+  challenge: discordMutationProcedure
     .input(DirectDuelChallengeInputSchema)
     .mutation(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
@@ -128,7 +125,7 @@ export const duelRouter = router({
           ...input,
           first: duelCompetitorSelection(input.first),
           second: duelCompetitorSelection(input.second),
-          organizerDiscordId: viewerId(ctx.user.discordId),
+          organizerDiscordId: ctx.user.discordId,
           stage: configuration.environment,
         });
         await launchDuelSeries({
@@ -140,7 +137,7 @@ export const duelRouter = router({
         return domainError(error);
       }
     }),
-  acceptDisclosure: webMutationProcedure
+  acceptDisclosure: discordMutationProcedure
     .input(
       z.strictObject({
         guildId: DiscordGuildIdSchema,
@@ -152,23 +149,21 @@ export const duelRouter = router({
       try {
         return await acceptDuelDisclosure(prisma, {
           ...input,
-          discordId: viewerId(ctx.user.discordId),
+          discordId: ctx.user.discordId,
         });
       } catch (error) {
         return domainError(error);
       }
     }),
-  acceptChallenge: webMutationProcedure
-    .input(
-      z.strictObject({ guildId: DiscordGuildIdSchema, seriesId: z.uuid() }),
-    )
+  acceptChallenge: discordMutationProcedure
+    .input(DuelSeriesInputSchema)
     .mutation(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
       try {
         const result = await acceptDuelChallenge(
           prisma,
           input.seriesId,
-          viewerId(ctx.user.discordId),
+          ctx.user.discordId,
           input.guildId,
         );
         await signalDuelSeries({
@@ -182,17 +177,15 @@ export const duelRouter = router({
         return domainError(error);
       }
     }),
-  ready: webMutationProcedure
-    .input(
-      z.strictObject({ guildId: DiscordGuildIdSchema, seriesId: z.uuid() }),
-    )
+  ready: discordMutationProcedure
+    .input(DuelSeriesInputSchema)
     .mutation(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
       try {
         const result = await markDuelReady(
           prisma,
           input.seriesId,
-          viewerId(ctx.user.discordId),
+          ctx.user.discordId,
           input.guildId,
         );
         await signalDuelSeries({
@@ -206,17 +199,15 @@ export const duelRouter = router({
         return domainError(error);
       }
     }),
-  series: webProcedure
-    .input(
-      z.strictObject({ guildId: DiscordGuildIdSchema, seriesId: z.uuid() }),
-    )
+  series: discordProcedure
+    .input(DuelSeriesInputSchema)
     .query(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
       try {
         return await getDuelSeries(
           prisma,
           input.seriesId,
-          viewerId(ctx.user.discordId),
+          ctx.user.discordId,
           input.guildId,
         );
       } catch (error) {
@@ -244,7 +235,7 @@ export const duelRouter = router({
           seedMethod: input.seedMethod,
           matchWindowHours: input.matchWindowHours,
           roundOverrides: input.roundOverrides,
-          organizerDiscordId: viewerId(ctx.user.discordId),
+          organizerDiscordId: ctx.user.discordId,
           ...(input.registrationClosesAt === undefined
             ? {}
             : { registrationClosesAt: input.registrationClosesAt }),
@@ -253,7 +244,7 @@ export const duelRouter = router({
         return domainError(error);
       }
     }),
-  register: webMutationProcedure
+  register: discordMutationProcedure
     .input(
       z.strictObject({
         guildId: DiscordGuildIdSchema,
@@ -267,7 +258,7 @@ export const duelRouter = router({
         return await registerDuelEventEntrant(prisma, {
           guildId: input.guildId,
           eventId: input.eventId,
-          actorDiscordId: viewerId(ctx.user.discordId),
+          actorDiscordId: ctx.user.discordId,
           selection: duelCompetitorSelection(input.selection),
           source: "open",
         });
@@ -289,7 +280,7 @@ export const duelRouter = router({
         return await registerDuelEventEntrant(prisma, {
           guildId: input.guildId,
           eventId: input.eventId,
-          actorDiscordId: viewerId(ctx.user.discordId),
+          actorDiscordId: ctx.user.discordId,
           selection: duelCompetitorSelection(input.selection),
           source: "invitation",
         });
@@ -297,7 +288,7 @@ export const duelRouter = router({
         return domainError(error);
       }
     }),
-  acceptRegistration: webMutationProcedure
+  acceptRegistration: discordMutationProcedure
     .input(
       z.strictObject({
         guildId: DiscordGuildIdSchema,
@@ -312,7 +303,7 @@ export const duelRouter = router({
           guildId: input.guildId,
           eventId: input.eventId,
           competitorId: input.competitorId,
-          actorDiscordId: viewerId(ctx.user.discordId),
+          actorDiscordId: ctx.user.discordId,
         });
         return { accepted: true };
       } catch (error) {
@@ -333,7 +324,7 @@ export const duelRouter = router({
         return await startDuelEvent(prisma, {
           guildId: input.guildId,
           eventId: input.eventId,
-          actorDiscordId: viewerId(ctx.user.discordId),
+          actorDiscordId: ctx.user.discordId,
           stage: configuration.environment,
           ...(input.manualOrder === undefined
             ? {}
@@ -343,7 +334,7 @@ export const duelRouter = router({
         return domainError(error);
       }
     }),
-  event: webProcedure
+  event: discordProcedure
     .input(z.strictObject({ guildId: DiscordGuildIdSchema, eventId: z.uuid() }))
     .query(async ({ ctx, input }) => {
       await assertMemberAndFeature(ctx.user, input.guildId);
@@ -351,7 +342,7 @@ export const duelRouter = router({
         prisma,
         input.guildId,
         input.eventId,
-        viewerId(ctx.user.discordId),
+        ctx.user.discordId,
       );
     }),
   standings: guildProcedure("competitions", "read")
@@ -384,7 +375,7 @@ export const duelRouter = router({
       await assertDuelsEnabled(input.guildId);
       return await getDuelHeadToHead(prisma, input);
     }),
-  reviewResult: webMutationProcedure
+  reviewResult: discordMutationProcedure
     .input(
       z.strictObject({
         guildId: DiscordGuildIdSchema,
@@ -407,7 +398,7 @@ export const duelRouter = router({
         const result = await decideDuelSeries(prisma, {
           guildId: input.guildId,
           seriesId: input.seriesId,
-          actorDiscordId: viewerId(ctx.user.discordId),
+          actorDiscordId: ctx.user.discordId,
           allowPrivilegedReviewer: permissions.can("competitions", "update"),
           idempotencyKey: input.idempotencyKey,
           reason: input.reason,

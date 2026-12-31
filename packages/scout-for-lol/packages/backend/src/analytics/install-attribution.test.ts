@@ -1,5 +1,9 @@
 import { afterAll, beforeEach, describe, expect, test } from "vitest";
-import { testAccountId, testGuildId } from "#src/testing/test-ids.ts";
+import {
+  testAccountId,
+  testGuildId,
+  testScoutUserId,
+} from "#src/testing/test-ids.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import {
   completeInstallAttribution,
@@ -12,8 +16,10 @@ import { createAnalyticsFixture } from "#src/testing/analytics-fixture.ts";
 
 const { prisma } = createTestDatabase("install-attribution-test");
 const SERVER_ID = testGuildId("770");
-const INSTALLER = testAccountId("771");
-const OTHER_USER = testAccountId("772");
+const INSTALLER_DISCORD_ID = testAccountId("771");
+const INSTALLER = testScoutUserId(INSTALLER_DISCORD_ID);
+const OTHER_USER_DISCORD_ID = testAccountId("772");
+const OTHER_USER = testScoutUserId(OTHER_USER_DISCORD_ID);
 
 const T0 = new Date("2026-08-22T12:00:00Z");
 const T_PLUS_30S = new Date("2026-08-22T12:00:30Z");
@@ -42,7 +48,7 @@ async function seedInstall(options?: {
 
 async function mint(now: Date = T0) {
   return mintInstallAttributionToken(
-    { discordId: INSTALLER, surface: "guild_picker" },
+    { userId: INSTALLER, surface: "guild_picker" },
     { db: prisma, now },
   );
 }
@@ -62,7 +68,7 @@ describe("mintInstallAttributionToken", () => {
     const row = await prisma.installAttributionToken.findUniqueOrThrow({
       where: { token },
     });
-    expect(row.discordId).toBe(INSTALLER);
+    expect(row.userId).toBe(INSTALLER);
     expect(row.surface).toBe("guild_picker");
     expect(row.consumedAt).toBeNull();
     expect(row.expiresAt).toEqual(new Date(T0.getTime() + 15 * 60 * 1000));
@@ -87,7 +93,7 @@ describe("completeInstallAttribution", () => {
       {
         state: token,
         guildId: SERVER_ID,
-        discordId: INSTALLER,
+        userId: INSTALLER,
         touch: {
           source: "pinterest",
           observedAt: T0.getTime(),
@@ -113,7 +119,7 @@ describe("completeInstallAttribution", () => {
       {
         state: token,
         guildId: SERVER_ID,
-        discordId: INSTALLER,
+        userId: INSTALLER,
         touch: {
           source: "pinterest",
           observedAt: T0.getTime(),
@@ -142,7 +148,7 @@ describe("completeInstallAttribution", () => {
     const { analytics, capture } = createAnalyticsFixture();
 
     const result = await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: token, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
 
@@ -181,7 +187,7 @@ describe("completeInstallAttribution", () => {
     const { analytics, capture } = createAnalyticsFixture();
 
     const result = await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: token, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
 
@@ -200,7 +206,7 @@ describe("completeInstallAttribution", () => {
     const { analytics, capture } = createAnalyticsFixture();
 
     const result = await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: token, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_20M },
     );
 
@@ -214,11 +220,11 @@ describe("completeInstallAttribution", () => {
     const { analytics } = createAnalyticsFixture();
 
     await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: token, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
     const replay = await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: token, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
 
@@ -230,7 +236,7 @@ describe("completeInstallAttribution", () => {
     const { analytics } = createAnalyticsFixture();
 
     const result = await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: OTHER_USER },
+      { state: token, guildId: SERVER_ID, userId: OTHER_USER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
 
@@ -242,14 +248,14 @@ describe("completeInstallAttribution", () => {
     const { analytics, capture } = createAnalyticsFixture();
 
     const result = await completeInstallAttribution(
-      { state: token, guildId: undefined, discordId: INSTALLER },
+      { state: token, guildId: undefined, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
 
     expect(result).toEqual({ outcome: "cancelled" });
     expect(capture).not.toHaveBeenCalled();
     const replay = await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: token, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
     expect(replay).toEqual({ outcome: "invalid" });
@@ -267,7 +273,7 @@ describe("completeInstallAttribution", () => {
     const { analytics, capture } = createAnalyticsFixture();
 
     const result = await completeInstallAttribution(
-      { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: token, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_5M },
     );
 
@@ -289,7 +295,7 @@ describe("completeInstallAttribution entry attribution", () => {
       {
         state: token,
         guildId: SERVER_ID,
-        discordId: INSTALLER,
+        userId: INSTALLER,
         touch: {
           observedAt: T0.getTime(),
           entryReferrerDomain: "https://chatgpt.com/c/private-thread",
@@ -321,7 +327,7 @@ describe("completeInstallAttribution entry attribution", () => {
       {
         state: token,
         guildId: SERVER_ID,
-        discordId: INSTALLER,
+        userId: INSTALLER,
         touch: {
           observedAt: T0.getTime(),
           entryReferrerDomain: "https://discord.com/oauth2/authorize",
@@ -346,7 +352,7 @@ describe("completeInstallAttribution entry attribution", () => {
 async function consumePending(token: string) {
   const { analytics } = createAnalyticsFixture();
   await completeInstallAttribution(
-    { state: token, guildId: SERVER_ID, discordId: INSTALLER },
+    { state: token, guildId: SERVER_ID, userId: INSTALLER },
     { db: prisma, analytics, now: T_PLUS_1M },
   );
 }
@@ -494,14 +500,14 @@ describe("historical attribution retirement", () => {
     const newerToken = await mint(T_PLUS_5M);
     const { analytics } = createAnalyticsFixture();
     await completeInstallAttribution(
-      { state: newerToken, guildId: SERVER_ID, discordId: INSTALLER },
+      { state: newerToken, guildId: SERVER_ID, userId: INSTALLER },
       { db: prisma, analytics, now: T_PLUS_6M },
     );
     await completeInstallAttribution(
       {
         state: laterReinstallToken,
         guildId: SERVER_ID,
-        discordId: INSTALLER,
+        userId: INSTALLER,
       },
       { db: prisma, analytics, now: T_PLUS_7M },
     );
