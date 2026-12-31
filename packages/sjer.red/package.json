@@ -44,7 +44,7 @@
     "rehype-mermaid": "^3.0.0",
     "remark-toc": "^9.0.0",
     "remeda": "^2.33.7",
-    "sanitize-html": "^2.18.0",
+    "sanitize-html": "^2.19.0",
     "sass": "^1.99.0",
     "sharp": "catalog:",
     "tailwindcss": "^4.2.4",

@@ -204,6 +204,10 @@
       "clones": 2,
       "tokens": 235
     },
+    "packages/discord-plays-pokemon/packages/backend/src/emulator/renderer.ts|packages/discord-plays-pokemon/packages/backend/src/emulator/renderer.ts": {
+      "clones": 1,
+      "tokens": 71
+    },
     "packages/discord-plays-pokemon/packages/backend/src/goal/benchmark/benchmark-codex-telemetry.ts|packages/llm-observability/src/codex-trace.ts": {
       "clones": 1,
       "tokens": 111
@@ -324,6 +328,10 @@
       "clones": 1,
       "tokens": 68
     },
+    "packages/homelab-cdktn/src/backblaze.test.ts|packages/homelab-cdktn/src/google.test.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
     "packages/homelab-cdktn/src/encryption.test.ts|packages/homelab/scripts/network-policy/command.ts": {
       "clones": 1,
       "tokens": 66
@@ -342,7 +350,7 @@
     },
     "packages/homelab/scripts/network-policy/command.ts|packages/toolkit/src/lib/spawn-capture.ts": {
       "clones": 1,
-      "tokens": 70
+      "tokens": 72
     },
     "packages/homelab/scripts/tofu/asuswrt-provider.test.ts|packages/homelab/scripts/tofu/local-providers.test.ts": {
       "clones": 1,
@@ -412,6 +420,10 @@
       "clones": 1,
       "tokens": 72
     },
+    "packages/homelab/src/cdk8s/src/catalog/catalog-inventory.test.ts|packages/homelab/src/cdk8s/src/fleet-policy/argocd-sync-policy.test.ts": {
+      "clones": 1,
+      "tokens": 66
+    },
     "packages/homelab/src/cdk8s/src/cdk8s-charts/flags.test.ts|packages/homelab/src/cdk8s/src/cdk8s-charts/mail.test.ts": {
       "clones": 1,
       "tokens": 65
@@ -439,6 +451,10 @@
     "packages/homelab/src/cdk8s/src/misc/tailscale-ingress-observer.ts|packages/homelab/src/cdk8s/src/resources/media/application/operator-auth.ts": {
       "clones": 1,
       "tokens": 67
+    },
+    "packages/homelab/src/cdk8s/src/ops-service-catalog.test.ts|packages/homelab/src/cdk8s/src/resources/delivery/registration-inventory.test.ts": {
+      "clones": 1,
+      "tokens": 65
     },
     "packages/homelab/src/cdk8s/src/resources/agents/index.ts|packages/homelab/src/cdk8s/src/resources/golink/index.ts": {
       "clones": 1,
@@ -508,6 +524,10 @@
       "clones": 1,
       "tokens": 65
     },
+    "packages/incidents/src/shared/mentions-contract.ts|packages/tracker/src/shared/mentions.ts": {
+      "clones": 1,
+      "tokens": 65
+    },
     "packages/leetcode/src/build-db.ts|packages/leetcode/src/build-search-index.ts": {
       "clones": 1,
       "tokens": 65
@@ -539,6 +559,10 @@
     "packages/mc-build/test/dsl.test.ts|packages/mc-build/test/dsl.test.ts": {
       "clones": 1,
       "tokens": 66
+    },
+    "packages/mc-harness/src/build/frozen-expected.ts|packages/mc-harness/src/build/frozen-expected.ts": {
+      "clones": 1,
+      "tokens": 68
     },
     "packages/mc-harness/src/capture/cli.ts|packages/mc-harness/src/capture/suite/define.ts": {
       "clones": 1,
@@ -629,8 +653,8 @@
       "tokens": 66
     },
     "packages/media/src/automation/files/acquisition-identity/coverage.integration.test.ts|packages/media/src/infrastructure/acquisition-identity/sponsor.integration.test.ts": {
-      "clones": 2,
-      "tokens": 169
+      "clones": 1,
+      "tokens": 86
     },
     "packages/media/src/automation/files/acquisition-identity/coverage.integration.test.ts|packages/media/src/infrastructure/editions/acquisition.integration.test.ts": {
       "clones": 1,
@@ -912,6 +936,10 @@
       "clones": 1,
       "tokens": 65
     },
+    "packages/scout-for-lol/packages/backend/src/league/competition/leaderboard.test.ts|packages/scout-for-lol/packages/backend/src/league/competition/leaderboard.test.ts": {
+      "clones": 1,
+      "tokens": 66
+    },
     "packages/scout-for-lol/packages/backend/src/league/competition/processors/processors.test.ts|packages/scout-for-lol/packages/backend/src/league/competition/processors/processors.test.ts": {
       "clones": 2,
       "tokens": 130
@@ -1104,6 +1132,10 @@
       "clones": 1,
       "tokens": 68
     },
+    "packages/scout-for-lol/packages/data/src/model/reports/report-ai.ts|packages/scout-for-lol/packages/data/src/model/reports/report-ai.ts": {
+      "clones": 1,
+      "tokens": 70
+    },
     "packages/scout-for-lol/packages/data/src/model/reports/temporal-analysis.test.ts|packages/scout-for-lol/packages/report/src/html/snapshot/visualization-snapshot-option.test.ts": {
       "clones": 1,
       "tokens": 68
@@ -1208,6 +1240,10 @@
       "clones": 1,
       "tokens": 66
     },
+    "packages/streambot/test/voice/realtime-transport.test.ts|packages/streambot/test/voice/realtime-transport.test.ts": {
+      "clones": 1,
+      "tokens": 106
+    },
     "packages/streambot/test/web/client/dom/use-load.browser.test.tsx|packages/streambot/test/web/client/dom/use-playlist.browser.test.tsx": {
       "clones": 2,
       "tokens": 134
@@ -1226,7 +1262,7 @@
     },
     "packages/tasknotes-server/scripts/smoke.ts|packages/temporal/scripts/smoke.ts": {
       "clones": 1,
-      "tokens": 66
+      "tokens": 132
     },
     "packages/tasknotes-server/src/__tests__/v1-tokens-audit.integration.test.ts|packages/tasknotes-server/src/__tests__/v1-voice-notes.integration.test.ts": {
       "clones": 1,
@@ -1239,6 +1275,10 @@
     "packages/tasknotes-server/src/v1/mcp/mcp-tools.ts|packages/tasknotes-server/src/v1/mcp/mcp-voice-note-tools.ts": {
       "clones": 1,
       "tokens": 67
+    },
+    "packages/tasknotes-server/src/v1/rest-schemas.ts|packages/tasknotes-server/src/v1/schemas.ts": {
+      "clones": 1,
+      "tokens": 65
     },
     "packages/tasknotes-web/src/sync/voice-notes-api.ts|packages/tasknotes-web/src/sync/voice-notes-api.ts": {
       "clones": 1,
@@ -1436,9 +1476,17 @@
       "clones": 2,
       "tokens": 136
     },
+    "packages/the-storm/tools/learning/inference.ts|packages/the-storm/tools/learning/load-client.ts": {
+      "clones": 1,
+      "tokens": 65
+    },
     "packages/the-storm/tools/learning/maps/plan.test.ts|packages/the-storm/tools/learning/maps/plan.ts": {
       "clones": 1,
       "tokens": 65
+    },
+    "packages/the-storm/tools/learning/native/duel-state.ts|packages/the-storm/tools/learning/native/duel-state.ts": {
+      "clones": 1,
+      "tokens": 73
     },
     "packages/the-storm/tools/learning/native/evidence/test-support/watcher-fixture.ts|packages/the-storm/tools/learning/native/regression/melee-fixture.ts": {
       "clones": 1,
@@ -1447,6 +1495,10 @@
     "packages/the-storm/tools/learning/native/live-window.ts|packages/the-storm/tools/learning/native/regression/capture.ts": {
       "clones": 1,
       "tokens": 69
+    },
+    "packages/the-storm/tools/learning/native/regression/healing-gate.ts|packages/the-storm/tools/learning/native/regression/melee-gate.ts": {
+      "clones": 1,
+      "tokens": 79
     },
     "packages/the-storm/tools/learning/preference/eligibility.test.ts|packages/the-storm/tools/learning/promotion/test-support/collection-fixture.ts": {
       "clones": 1,
@@ -1554,11 +1606,11 @@
     },
     "packages/toolkit/test/lib/tend/liveness.test.ts|packages/toolkit/test/lib/tend/tailscale-and-expose.test.ts": {
       "clones": 1,
-      "tokens": 65
+      "tokens": 68
     },
     "packages/toolkit/test/lib/tend/liveness.test.ts|packages/toolkit/test/lib/tend/worktrees.test.ts": {
       "clones": 1,
-      "tokens": 65
+      "tokens": 68
     },
     "packages/tracker/e2e/delight.spec.ts|packages/tracker/e2e/views.spec.ts": {
       "clones": 1,
@@ -1592,9 +1644,17 @@
       "clones": 1,
       "tokens": 67
     },
+    "scripts/checks/check-console-stack.ts|scripts/checks/compliance-check.ts": {
+      "clones": 1,
+      "tokens": 72
+    },
     "scripts/ci/merge-guard/impact-model.ts|scripts/ci/merge-guard/impact-model.ts": {
       "clones": 1,
       "tokens": 68
+    },
+    "scripts/lib/ci/task-diagnostics.test.ts|scripts/lib/ci/task-diagnostics.test.ts": {
+      "clones": 1,
+      "tokens": 71
     },
     "scripts/lib/ci/task-diagnostics.test.ts|scripts/lib/ci/timings/test-timings.test.ts": {
       "clones": 1,
