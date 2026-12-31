@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Panel } from "@shepherdjerred/storm-theme/react";
 import type { MinigamesQuery } from "@shepherdjerred/storm-stats/shared/minigames.ts";
-import { NotBuiltYet } from "@shepherdjerred/storm-stats/next/ui/not-built.tsx";
 import { PageHeader } from "@shepherdjerred/storm-stats/next/ui/page-header.tsx";
 import {
   SideNavLayout,
@@ -10,6 +9,7 @@ import {
 import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { gamesHref, useGamesAddress, type GamesSectionId } from "./address.ts";
 import { BotsSection } from "./bots.tsx";
+import { ColosseumSection } from "./colosseum.tsx";
 import { KitsSection } from "./kits.tsx";
 import { MapsSection } from "./maps.tsx";
 import { Scoreboard } from "./match-parts.tsx";
@@ -17,6 +17,7 @@ import { MatchesSection } from "./matches.tsx";
 import { Overview } from "./overview.tsx";
 import { SearchAndDestroySection } from "./search-and-destroy.tsx";
 import { gamesSections } from "./sections.ts";
+import { SurvivalSection } from "./survival.tsx";
 import "./games.css";
 
 function Section({
@@ -40,14 +41,19 @@ function Section({
     case "bots":
       return <BotsSection />;
     case "colosseum":
+      return <ColosseumSection query={query} />;
     case "settlement":
+      return (
+        <SurvivalSection
+          key={id}
+          id={id}
+          title="The Settlement"
+          query={query}
+        />
+      );
     case "rustworks":
       return (
-        <NotBuiltYet
-          title={
-            gamesSections.find((section) => section.id === id)?.label ?? id
-          }
-        />
+        <SurvivalSection key={id} id={id} title="Rustworks" query={query} />
       );
   }
 }

@@ -297,3 +297,165 @@
     display: block;
   }
 }
+
+.gamesTeamList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gamesPlan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+  gap: 16px;
+  align-items: start;
+}
+
+/* The plan keeps a readable size and scrolls where it doesn't fit. */
+.gamesPlanScroll {
+  overflow-x: auto;
+}
+
+.gamesPlan svg {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 540px;
+  block-size: auto;
+}
+
+/* District colours are the plan's own: dearer districts are redder. */
+.gamesZone,
+.gamesPrice {
+  --games-zone: color-mix(in oklab, #7a221c var(--games-price), #8a6c12);
+}
+
+.gamesZone[data-open="true"],
+.gamesPrice[data-open="true"] {
+  --games-zone: #2f6f4f;
+}
+
+.gamesZone rect {
+  fill: var(--games-zone);
+}
+
+.gamesZone .gamesZoneEdge {
+  stroke: #161616;
+  stroke-width: 1.2;
+}
+
+.gamesZoneBelow {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.6;
+  stroke-dasharray: 2 1.5;
+}
+
+.gamesPlanName {
+  font-size: 3.2px;
+  font-weight: bold;
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 0.7;
+  paint-order: stroke;
+}
+
+.gamesPlanName[data-below="true"] {
+  font-style: italic;
+}
+
+.gamesMarker circle {
+  fill: #161616;
+  stroke: #fff;
+  stroke-width: 0.4;
+}
+
+.gamesMarker text {
+  font-size: 3.2px;
+  font-weight: bold;
+  fill: #fff;
+}
+
+.gamesLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.gamesLegendMark {
+  display: inline-block;
+  inline-size: 1.5em;
+  margin-inline-end: 4px;
+  text-align: center;
+  font-weight: bold;
+  color: #fff;
+  background: #161616;
+  border-radius: 50%;
+}
+
+.gamesPlan h3 {
+  margin-block: 0 8px;
+  font-size: 13px;
+}
+
+.gamesPrices {
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.gamesPrice {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding-block: 3px;
+  border-block-end: 1px solid var(--storm-border-color-light);
+}
+
+.gamesPrice::before {
+  content: "";
+  flex: none;
+  inline-size: 10px;
+  block-size: 10px;
+  background: var(--games-zone);
+  border-radius: 2px;
+}
+
+.gamesPrice span {
+  flex: 1;
+}
+
+.gamesPrices small {
+  display: block;
+}
+
+@media (max-width: 800px) {
+  .gamesPlan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (forced-colors: active) {
+  .gamesZone rect {
+    fill: Canvas;
+  }
+
+  .gamesZone .gamesZoneEdge {
+    stroke: CanvasText;
+  }
+}
+
+.gamesPlanIntro {
+  margin-block: 0 8px;
+}
+
+.gamesTight {
+  white-space: nowrap;
+}

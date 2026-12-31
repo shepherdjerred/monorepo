@@ -1,0 +1,1877 @@
+{
+  "colosseum": {
+    "name": "The Colosseum",
+    "maxPlayers": 4,
+    "bosses": [
+      {
+        "wave": 10,
+        "name": "The Parched King"
+      },
+      {
+        "wave": 20,
+        "name": "The Gale Sovereign"
+      },
+      {
+        "wave": 30,
+        "name": "The Hexmaster"
+      },
+      {
+        "wave": 40,
+        "name": "Heartwood"
+      },
+      {
+        "wave": 50,
+        "name": "Warlord Gorrak"
+      },
+      {
+        "wave": 60,
+        "name": "The Ravager"
+      },
+      {
+        "wave": 70,
+        "name": "The Colossus"
+      },
+      {
+        "wave": 72,
+        "name": "The Warden"
+      }
+    ],
+    "vaults": [
+      {
+        "wave": 10,
+        "crystals": 5
+      },
+      {
+        "wave": 20,
+        "crystals": 5
+      },
+      {
+        "wave": 50,
+        "crystals": 10
+      },
+      {
+        "wave": 72,
+        "crystals": 10
+      }
+    ],
+    "classes": [
+      {
+        "id": "knight",
+        "name": "Knight"
+      },
+      {
+        "id": "archer",
+        "name": "Archer"
+      },
+      {
+        "id": "madman",
+        "name": "Madman"
+      },
+      {
+        "id": "guardian",
+        "name": "Guardian"
+      },
+      {
+        "id": "healer",
+        "name": "Healer"
+      },
+      {
+        "id": "wolfmaster",
+        "name": "Wolfmaster"
+      },
+      {
+        "id": "tank",
+        "name": "Tank"
+      },
+      {
+        "id": "oddjob",
+        "name": "Oddjob"
+      },
+      {
+        "id": "chemist",
+        "name": "Chemist"
+      },
+      {
+        "id": "vanguard",
+        "name": "Vanguard"
+      },
+      {
+        "id": "lancer",
+        "name": "Lancer"
+      }
+    ]
+  },
+  "survivalClasses": [
+    {
+      "id": "fighter",
+      "name": "Fighter",
+      "ability": "Sweep nearby enemies for damage and knockback.",
+      "unlocksAt": 0
+    },
+    {
+      "id": "ranger",
+      "name": "Ranger",
+      "ability": "Receive 8 arrows and a five-second speed burst.",
+      "unlocksAt": 0
+    },
+    {
+      "id": "medic",
+      "name": "Medic",
+      "ability": "Heal nearby standing teammates for 6 HP.",
+      "unlocksAt": 0
+    },
+    {
+      "id": "engineer",
+      "name": "Engineer",
+      "ability": "Restore a nearby barricade.",
+      "unlocksAt": 500
+    },
+    {
+      "id": "alchemist",
+      "name": "Alchemist",
+      "ability": "Weaken and slow the nearby horde.",
+      "unlocksAt": 1500
+    },
+    {
+      "id": "beastmaster",
+      "name": "Beastmaster",
+      "ability": "Summon or recall one companion wolf.",
+      "unlocksAt": 3000
+    }
+  ],
+  "survival": [
+    {
+      "id": "settlement",
+      "name": "The Storm Settlement",
+      "maxPlayers": 4,
+      "zones": [
+        {
+          "id": "gatehouse",
+          "name": "Harbor Gatehouse",
+          "emeralds": 0,
+          "areas": [
+            {
+              "x": -48,
+              "z": 32,
+              "width": 32,
+              "depth": 16,
+              "below": false
+            },
+            {
+              "x": -48,
+              "z": 48,
+              "width": 32,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": -48,
+              "z": 52,
+              "width": 28,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": -48,
+              "z": 60,
+              "width": 35,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": -48,
+              "z": 68,
+              "width": 30,
+              "depth": 1,
+              "below": false
+            },
+            {
+              "x": -48,
+              "z": 69,
+              "width": 30,
+              "depth": 7,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "market",
+          "name": "Fishing Market",
+          "emeralds": 0,
+          "areas": [
+            {
+              "x": -16,
+              "z": 32,
+              "width": 40,
+              "depth": 16,
+              "below": false
+            },
+            {
+              "x": -16,
+              "z": 48,
+              "width": 43,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": 52,
+              "width": 47,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": -13,
+              "z": 60,
+              "width": 37,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": -18,
+              "z": 68,
+              "width": 42,
+              "depth": 1,
+              "below": false
+            },
+            {
+              "x": -18,
+              "z": 69,
+              "width": 39,
+              "depth": 7,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "wharf",
+          "name": "Smugglers' Wharf",
+          "emeralds": 8,
+          "areas": [
+            {
+              "x": 27,
+              "z": 48,
+              "width": 45,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": 27,
+              "z": 52,
+              "width": 45,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": 24,
+              "z": 60,
+              "width": 48,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": 24,
+              "z": 68,
+              "width": 48,
+              "depth": 1,
+              "below": false
+            },
+            {
+              "x": 21,
+              "z": 69,
+              "width": 51,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 24,
+              "z": 32,
+              "width": 8,
+              "depth": 16,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "quarry",
+          "name": "Tidecut Quarry",
+          "emeralds": 10,
+          "areas": [
+            {
+              "x": 32,
+              "z": 8,
+              "width": 40,
+              "depth": 40,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "church",
+          "name": "Grand Church",
+          "emeralds": 8,
+          "areas": [
+            {
+              "x": -8,
+              "z": -24,
+              "width": 40,
+              "depth": 48,
+              "below": false
+            },
+            {
+              "x": -16,
+              "z": 24,
+              "width": 48,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": -16,
+              "z": -24,
+              "width": 8,
+              "depth": 8,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "cloister",
+          "name": "Seaward Cloister",
+          "emeralds": 8,
+          "areas": [
+            {
+              "x": -48,
+              "z": -16,
+              "width": 32,
+              "depth": 48,
+              "below": false
+            },
+            {
+              "x": -16,
+              "z": -16,
+              "width": 8,
+              "depth": 8,
+              "below": false
+            },
+            {
+              "x": -16,
+              "z": 20,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "infirmary",
+          "name": "Mariner's Infirmary",
+          "emeralds": 10,
+          "areas": [
+            {
+              "x": -48,
+              "z": -44,
+              "width": 8,
+              "depth": 28,
+              "below": false
+            },
+            {
+              "x": -40,
+              "z": -40,
+              "width": 16,
+              "depth": 24,
+              "below": false
+            },
+            {
+              "x": -24,
+              "z": -36,
+              "width": 8,
+              "depth": 20,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "foundry",
+          "name": "Copperworks",
+          "emeralds": 14,
+          "areas": [
+            {
+              "x": 32,
+              "z": -24,
+              "width": 24,
+              "depth": 32,
+              "below": false
+            },
+            {
+              "x": 56,
+              "z": -16,
+              "width": 16,
+              "depth": 24,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "gardens",
+          "name": "Terrace Gardens",
+          "emeralds": 10,
+          "areas": [
+            {
+              "x": -48,
+              "z": -64,
+              "width": 8,
+              "depth": 20,
+              "below": false
+            },
+            {
+              "x": -40,
+              "z": -64,
+              "width": 16,
+              "depth": 24,
+              "below": false
+            },
+            {
+              "x": -24,
+              "z": -64,
+              "width": 8,
+              "depth": 28,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "barracks",
+          "name": "Watch Barracks",
+          "emeralds": 12,
+          "areas": [
+            {
+              "x": -16,
+              "z": -64,
+              "width": 32,
+              "depth": 40,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "ramparts",
+          "name": "Skyward Ramparts",
+          "emeralds": 16,
+          "areas": [
+            {
+              "x": 16,
+              "z": -64,
+              "width": 40,
+              "depth": 20,
+              "below": false
+            },
+            {
+              "x": 16,
+              "z": -44,
+              "width": 16,
+              "depth": 20,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "bluff",
+          "name": "Signal Bluff",
+          "emeralds": 12,
+          "areas": [
+            {
+              "x": 32,
+              "z": -44,
+              "width": 24,
+              "depth": 20,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "crypt",
+          "name": "Church Crypt",
+          "emeralds": 14,
+          "areas": [
+            {
+              "x": -8,
+              "z": -16,
+              "width": 32,
+              "depth": 36,
+              "below": true
+            },
+            {
+              "x": -16,
+              "z": -8,
+              "width": 8,
+              "depth": 28,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "airstrip",
+          "name": "Fortress Airstrip",
+          "emeralds": 16,
+          "areas": [
+            {
+              "x": 56,
+              "z": -64,
+              "width": 16,
+              "depth": 48,
+              "below": false
+            }
+          ]
+        }
+      ],
+      "markers": [
+        {
+          "kind": "box",
+          "zone": "market",
+          "x": -2,
+          "z": 62
+        },
+        {
+          "kind": "box",
+          "zone": "wharf",
+          "x": 44,
+          "z": 67
+        },
+        {
+          "kind": "box",
+          "zone": "church",
+          "x": 22,
+          "z": 30
+        },
+        {
+          "kind": "box",
+          "zone": "foundry",
+          "x": 38,
+          "z": -3
+        },
+        {
+          "kind": "box",
+          "zone": "barracks",
+          "x": -6,
+          "z": -36
+        },
+        {
+          "kind": "box",
+          "zone": "bluff",
+          "x": 36,
+          "z": -31
+        },
+        {
+          "kind": "food",
+          "zone": "market",
+          "x": -4,
+          "z": 52
+        },
+        {
+          "kind": "power",
+          "zone": "foundry",
+          "x": 58,
+          "z": 2
+        },
+        {
+          "kind": "perk",
+          "zone": "infirmary",
+          "x": -28,
+          "z": -19
+        },
+        {
+          "kind": "perk",
+          "zone": "church",
+          "x": 21,
+          "z": 23
+        },
+        {
+          "kind": "perk",
+          "zone": "barracks",
+          "x": 6,
+          "z": -45
+        },
+        {
+          "kind": "perk",
+          "zone": "gatehouse",
+          "x": -27,
+          "z": 50
+        },
+        {
+          "kind": "part",
+          "zone": "quarry",
+          "x": 65,
+          "z": 39
+        },
+        {
+          "kind": "part",
+          "zone": "foundry",
+          "x": 57,
+          "z": 5
+        },
+        {
+          "kind": "part",
+          "zone": "ramparts",
+          "x": 27,
+          "z": -38
+        }
+      ]
+    },
+    {
+      "id": "rustworks",
+      "name": "The Rustworks",
+      "maxPlayers": 4,
+      "zones": [
+        {
+          "id": "railhead",
+          "name": "Railhead",
+          "emeralds": 0,
+          "areas": [
+            {
+              "x": -56,
+              "z": -68,
+              "width": 34,
+              "depth": 23,
+              "below": false
+            },
+            {
+              "x": -22,
+              "z": -61,
+              "width": 8,
+              "depth": 13,
+              "below": false
+            },
+            {
+              "x": -32,
+              "z": -45,
+              "width": 10,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "canteen",
+          "name": "Workers’ Canteen",
+          "emeralds": 0,
+          "areas": [
+            {
+              "x": -14,
+              "z": -68,
+              "width": 26,
+              "depth": 26,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -61,
+              "width": 8,
+              "depth": 13,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": -42,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -22,
+              "z": -68,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": -22,
+              "z": -48,
+              "width": 8,
+              "depth": 6,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "freight",
+          "name": "Freight Sidings",
+          "emeralds": 6,
+          "areas": [
+            {
+              "x": 20,
+              "z": -68,
+              "width": 28,
+              "depth": 23,
+              "below": false
+            },
+            {
+              "x": 48,
+              "z": -61,
+              "width": 8,
+              "depth": 13,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -68,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -48,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 40,
+              "z": -45,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -45,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "signal",
+          "name": "Signal House",
+          "emeralds": 6,
+          "areas": [
+            {
+              "x": 56,
+              "z": -68,
+              "width": 32,
+              "depth": 26,
+              "below": false
+            },
+            {
+              "x": 52,
+              "z": -42,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 48,
+              "z": -68,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 48,
+              "z": -48,
+              "width": 8,
+              "depth": 6,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "warehouse",
+          "name": "Bonded Warehouse",
+          "emeralds": 7,
+          "areas": [
+            {
+              "x": -56,
+              "z": -42,
+              "width": 30,
+              "depth": 28,
+              "below": false
+            },
+            {
+              "x": -26,
+              "z": -35,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": -56,
+              "z": -45,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -44,
+              "z": -14,
+              "width": 18,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "presshall",
+          "name": "Stamping Mill",
+          "emeralds": 7,
+          "areas": [
+            {
+              "x": -18,
+              "z": -39,
+              "width": 30,
+              "depth": 22,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -35,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": -26,
+              "z": -21,
+              "width": 6,
+              "depth": 10,
+              "below": false
+            },
+            {
+              "x": -26,
+              "z": -42,
+              "width": 6,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": -17,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 4,
+              "z": -42,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": -39,
+              "width": 2,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": -21,
+              "width": 2,
+              "depth": 4,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "foundry",
+          "name": "Copper Foundry",
+          "emeralds": 7,
+          "areas": [
+            {
+              "x": 20,
+              "z": -42,
+              "width": 26,
+              "depth": 28,
+              "below": false
+            },
+            {
+              "x": 46,
+              "z": -35,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": 16,
+              "z": -45,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -42,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 28,
+              "z": -14,
+              "width": 18,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -21,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": 16,
+              "z": -17,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "generator",
+          "name": "Generator House",
+          "emeralds": 7,
+          "areas": [
+            {
+              "x": 54,
+              "z": -39,
+              "width": 34,
+              "depth": 22,
+              "below": false
+            },
+            {
+              "x": 46,
+              "z": -21,
+              "width": 6,
+              "depth": 10,
+              "below": false
+            },
+            {
+              "x": 46,
+              "z": -42,
+              "width": 6,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 76,
+              "z": -42,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 52,
+              "z": -17,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 52,
+              "z": -39,
+              "width": 2,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": 52,
+              "z": -21,
+              "width": 2,
+              "depth": 4,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "clinic",
+          "name": "Company Clinic",
+          "emeralds": 8,
+          "areas": [
+            {
+              "x": -56,
+              "z": -11,
+              "width": 33,
+              "depth": 19,
+              "below": false
+            },
+            {
+              "x": -23,
+              "z": -7,
+              "width": 8,
+              "depth": 12,
+              "below": false
+            },
+            {
+              "x": -56,
+              "z": 8,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -56,
+              "z": -14,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -56,
+              "z": 11,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "boilers",
+          "name": "Boiler Court",
+          "emeralds": 8,
+          "areas": [
+            {
+              "x": -15,
+              "z": -14,
+              "width": 27,
+              "depth": 22,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -7,
+              "width": 8,
+              "depth": 12,
+              "below": false
+            },
+            {
+              "x": -8,
+              "z": -17,
+              "width": 20,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -8,
+              "z": 8,
+              "width": 20,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": -14,
+              "width": 5,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": -23,
+              "z": 5,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 4,
+              "z": 11,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -23,
+              "z": -11,
+              "width": 3,
+              "depth": 4,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "pumpstation",
+          "name": "Pumping Station",
+          "emeralds": 8,
+          "areas": [
+            {
+              "x": 20,
+              "z": -11,
+              "width": 31,
+              "depth": 19,
+              "below": false
+            },
+            {
+              "x": 51,
+              "z": -7,
+              "width": 8,
+              "depth": 12,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 8,
+              "width": 16,
+              "depth": 6,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -14,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 28,
+              "z": 8,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 20,
+              "z": -14,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 5,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": -17,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "glassworks",
+          "name": "Glassworks",
+          "emeralds": 8,
+          "areas": [
+            {
+              "x": 64,
+              "z": -17,
+              "width": 24,
+              "depth": 28,
+              "below": false
+            },
+            {
+              "x": 59,
+              "z": -14,
+              "width": 5,
+              "depth": 22,
+              "below": false
+            },
+            {
+              "x": 52,
+              "z": -14,
+              "width": 7,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 76,
+              "z": 11,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 51,
+              "z": 5,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 51,
+              "z": -11,
+              "width": 1,
+              "depth": 4,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "coalyard",
+          "name": "Coal Yard",
+          "emeralds": 9,
+          "areas": [
+            {
+              "x": -56,
+              "z": 14,
+              "width": 33,
+              "depth": 21,
+              "below": false
+            },
+            {
+              "x": -23,
+              "z": 18,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": -44,
+              "z": 11,
+              "width": 21,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -32,
+              "z": 8,
+              "width": 9,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -32,
+              "z": 35,
+              "width": 9,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "canal",
+          "name": "Cooling Canal",
+          "emeralds": 9,
+          "areas": [
+            {
+              "x": -15,
+              "z": 14,
+              "width": 27,
+              "depth": 24,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 18,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": -23,
+              "z": 8,
+              "width": 15,
+              "depth": 6,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": 38,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -23,
+              "z": 32,
+              "width": 8,
+              "depth": 6,
+              "below": false
+            },
+            {
+              "x": -8,
+              "z": 11,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -23,
+              "z": 14,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "loom",
+          "name": "Textile Mill",
+          "emeralds": 9,
+          "areas": [
+            {
+              "x": 20,
+              "z": 14,
+              "width": 27,
+              "depth": 21,
+              "below": false
+            },
+            {
+              "x": 47,
+              "z": 18,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": 28,
+              "z": 11,
+              "width": 19,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 14,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 32,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 40,
+              "z": 8,
+              "width": 7,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 40,
+              "z": 35,
+              "width": 7,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 35,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "barracks",
+          "name": "Security Depot",
+          "emeralds": 9,
+          "areas": [
+            {
+              "x": 55,
+              "z": 14,
+              "width": 33,
+              "depth": 24,
+              "below": false
+            },
+            {
+              "x": 47,
+              "z": 8,
+              "width": 17,
+              "depth": 6,
+              "below": false
+            },
+            {
+              "x": 52,
+              "z": 38,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 47,
+              "z": 32,
+              "width": 8,
+              "depth": 6,
+              "below": false
+            },
+            {
+              "x": 64,
+              "z": 11,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 47,
+              "z": 14,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "washhouse",
+          "name": "Wash House",
+          "emeralds": 10,
+          "areas": [
+            {
+              "x": -56,
+              "z": 38,
+              "width": 32,
+              "depth": 26,
+              "below": false
+            },
+            {
+              "x": -24,
+              "z": 45,
+              "width": 8,
+              "depth": 13,
+              "below": false
+            },
+            {
+              "x": -56,
+              "z": 35,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -44,
+              "z": 64,
+              "width": 20,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "crane",
+          "name": "Gantry Yard",
+          "emeralds": 10,
+          "areas": [
+            {
+              "x": -16,
+              "z": 41,
+              "width": 28,
+              "depth": 20,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 45,
+              "width": 8,
+              "depth": 13,
+              "below": false
+            },
+            {
+              "x": -24,
+              "z": 58,
+              "width": 8,
+              "depth": 6,
+              "below": false
+            },
+            {
+              "x": -24,
+              "z": 41,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": 4,
+              "z": 38,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -16,
+              "z": 61,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -24,
+              "z": 38,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -24,
+              "z": 64,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "blastpit",
+          "name": "Blast Furnace",
+          "emeralds": 10,
+          "areas": [
+            {
+              "x": 20,
+              "z": 38,
+              "width": 29,
+              "depth": 26,
+              "below": false
+            },
+            {
+              "x": 49,
+              "z": 45,
+              "width": 8,
+              "depth": 13,
+              "below": false
+            },
+            {
+              "x": 16,
+              "z": 35,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 28,
+              "z": 64,
+              "width": 21,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 38,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 58,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 16,
+              "z": 61,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "crypt",
+          "name": "Slag Vault",
+          "emeralds": 10,
+          "areas": [
+            {
+              "x": 57,
+              "z": 41,
+              "width": 31,
+              "depth": 20,
+              "below": false
+            },
+            {
+              "x": 49,
+              "z": 58,
+              "width": 8,
+              "depth": 6,
+              "below": false
+            },
+            {
+              "x": 76,
+              "z": 38,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 49,
+              "z": 41,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": 57,
+              "z": 61,
+              "width": 7,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 49,
+              "z": 38,
+              "width": 3,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 49,
+              "z": 64,
+              "width": 3,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "ramparts",
+          "name": "Clock Tower",
+          "emeralds": 11,
+          "areas": [
+            {
+              "x": -56,
+              "z": 67,
+              "width": 31,
+              "depth": 25,
+              "below": false
+            },
+            {
+              "x": -25,
+              "z": 71,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": -56,
+              "z": 64,
+              "width": 12,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "roofgarden",
+          "name": "Roof Gardens",
+          "emeralds": 11,
+          "areas": [
+            {
+              "x": -17,
+              "z": 64,
+              "width": 29,
+              "depth": 28,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 71,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": -8,
+              "z": 61,
+              "width": 20,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": -25,
+              "z": 85,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": -25,
+              "z": 67,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": -20,
+              "z": 64,
+              "width": 3,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "hangar",
+          "name": "Airship Hangar",
+          "emeralds": 11,
+          "areas": [
+            {
+              "x": 20,
+              "z": 67,
+              "width": 27,
+              "depth": 25,
+              "below": false
+            },
+            {
+              "x": 47,
+              "z": 71,
+              "width": 8,
+              "depth": 14,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 64,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 85,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 20,
+              "z": 64,
+              "width": 8,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 12,
+              "z": 61,
+              "width": 4,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        },
+        {
+          "id": "control",
+          "name": "Control Room",
+          "emeralds": 11,
+          "areas": [
+            {
+              "x": 55,
+              "z": 64,
+              "width": 33,
+              "depth": 28,
+              "below": false
+            },
+            {
+              "x": 64,
+              "z": 61,
+              "width": 24,
+              "depth": 3,
+              "below": false
+            },
+            {
+              "x": 47,
+              "z": 85,
+              "width": 8,
+              "depth": 7,
+              "below": false
+            },
+            {
+              "x": 47,
+              "z": 67,
+              "width": 8,
+              "depth": 4,
+              "below": false
+            },
+            {
+              "x": 52,
+              "z": 64,
+              "width": 3,
+              "depth": 3,
+              "below": false
+            }
+          ]
+        }
+      ],
+      "markers": [
+        {
+          "kind": "box",
+          "zone": "freight",
+          "x": 46,
+          "z": -56
+        },
+        {
+          "kind": "box",
+          "zone": "glassworks",
+          "x": 82,
+          "z": -2
+        },
+        {
+          "kind": "box",
+          "zone": "hangar",
+          "x": 44,
+          "z": 77
+        },
+        {
+          "kind": "food",
+          "zone": "canteen",
+          "x": 9,
+          "z": -60
+        },
+        {
+          "kind": "power",
+          "zone": "generator",
+          "x": 82,
+          "z": -34
+        },
+        {
+          "kind": "perk",
+          "zone": "presshall",
+          "x": 9,
+          "z": -34
+        },
+        {
+          "kind": "perk",
+          "zone": "pumpstation",
+          "x": 48,
+          "z": -6
+        },
+        {
+          "kind": "perk",
+          "zone": "barracks",
+          "x": 82,
+          "z": 19
+        },
+        {
+          "kind": "perk",
+          "zone": "clinic",
+          "x": -25,
+          "z": -5
+        },
+        {
+          "kind": "runeforge",
+          "zone": "blastpit",
+          "x": 46,
+          "z": 46
+        },
+        {
+          "kind": "part",
+          "zone": "boilers",
+          "x": 9,
+          "z": 3
+        },
+        {
+          "kind": "part",
+          "zone": "loom",
+          "x": 44,
+          "z": 30
+        },
+        {
+          "kind": "part",
+          "zone": "control",
+          "x": 82,
+          "z": 84
+        }
+      ]
+    }
+  ]
+}

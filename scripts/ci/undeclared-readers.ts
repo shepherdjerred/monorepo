@@ -56,6 +56,12 @@ export const UNDECLARED_READERS: readonly {
     readers: ["@shepherdjerred/storm-stats"],
   },
   {
+    // The same for the arenas' floor plans, bosses, vaults and classes.
+    input:
+      "packages/the-storm/{server/owned/plugins/TheStorm/{arena.yml,arena/*.yml,arena/arenas/colosseum.yml},plugin/modules/arena/src/main/java/com/shepherdjerred/thestorm/arena/domain/survival/SurvivalClass.java}",
+    readers: ["@shepherdjerred/storm-stats"],
+  },
+  {
     // Cargo path dependency. A workspace edge would make the services' browser
     // suites build Rust, which the Playwright image cannot.
     input: "packages/otel-rust/",
