@@ -25,6 +25,7 @@ export const GATEWAY_WORKLOADS = [
   "media-api",
   "media-network",
   "support-drafting",
+  "support-moderation",
   "orange-categorizer",
   "antispam",
   "storm-brain-v2",

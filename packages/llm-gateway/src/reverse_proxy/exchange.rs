@@ -27,6 +27,7 @@ use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::Response;
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::pin::pin;
 use std::sync::{Arc, Mutex};
@@ -71,6 +72,13 @@ struct Answer {
 }
 
 impl Exchange {
+    fn is_private_support_moderation(&self) -> bool {
+        self.key.workload == "support-moderation"
+            && self
+                .turn
+                .operation
+                .is_zero_cost_moderation(&self.method, &self.rest)
+    }
     /// The response for the caller. If the caller leaves, the request goes on without them.
     pub(super) async fn run(self) -> Response {
         let (_present, caller) = Caller::arrive();
@@ -191,6 +199,7 @@ impl Exchange {
         model: Option<String>,
         client_status: u16,
     ) -> FinalizeContext {
+        let private = self.is_private_support_moderation();
         FinalizeContext {
             store: self.state.store.clone(),
             catalog: self.state.catalog.clone(),
@@ -208,9 +217,17 @@ impl Exchange {
             status_code: None,
             started_at: self.turn.started_at,
             timer: self.turn.timer,
-            request_headers: sanitize_headers_for_capture(&self.headers),
+            request_headers: if private {
+                HashMap::new()
+            } else {
+                sanitize_headers_for_capture(&self.headers)
+            },
             response_headers: HashMap::new(),
-            request: self.inbound.into_archive(),
+            request: if private {
+                (Value::Null, None)
+            } else {
+                self.inbound.into_archive()
+            },
             submitted_usage: self.turn.submitted_usage,
             admission: self.decision.admission,
             content_type: None,
@@ -220,6 +237,10 @@ impl Exchange {
 
     /// Start to record the provider's answer, and turn it into the response for the caller.
     async fn answer(self, mut served: Served, archived: &ArchiveLimit) -> Answer {
+        let private = self.is_private_support_moderation();
+        if private {
+            archived.lower_to(0);
+        }
         let upstream = served.response;
         let model = served.model.or_else(|| self.turn.requested_model.clone());
         let status =
@@ -257,10 +278,13 @@ impl Exchange {
         let mut recorded = self.into_record(served.provider, model, status.as_u16());
         recorded.status_code = Some(status.as_u16());
         recorded.fallback_count = served.fallback_count;
-        recorded.response_headers = sanitize_headers_for_capture(&headers);
+        if !private {
+            recorded.response_headers = sanitize_headers_for_capture(&headers);
+        }
         recorded.content_type.clone_from(&content_type);
         recorded.content_encoding = content_encoding;
         if let Some(request) = &mut served.translated
+            && !private
             && !request.body.is_null()
         {
             recorded.request.0 = std::mem::take(&mut request.body);

@@ -12,6 +12,27 @@ const ResponseSchema = z.object({
 });
 
 type ModerationFetch = (url: string, init: RequestInit) => Promise<Response>;
+type ModerationOptions = {
+  credentials: ProviderCredentials;
+  fetcher?: ModerationFetch;
+};
+type ImageContentType = "image/png" | "image/jpeg" | "image/webp";
+type ModerationContent =
+  | { kind: "text"; text: string }
+  | { kind: "image"; bytes: Uint8Array; contentType: ImageContentType };
+type ModerationInput =
+  | string
+  | [{ type: "image_url"; image_url: { url: string } }];
+
+const ContentResponseSchema = z.object({
+  model: z.string().min(1),
+  results: z.tuple([
+    z.object({
+      flagged: z.boolean(),
+      categories: z.record(z.string(), z.boolean()),
+    }),
+  ]),
+});
 
 /** Safe diagnostics only: callers may report the message without private provider bodies. */
 export class TextModerationError extends Error {
@@ -68,10 +89,20 @@ async function throwModerationHttpError(
 }
 
 /** Dedicated free classifier transport. Never log input or provider response bodies. */
-export function createTextModeration(options: {
-  credentials: ProviderCredentials;
-  fetcher?: ModerationFetch;
-}) {
+function createModerationRequest<Output>(
+  options: ModerationOptions,
+  {
+    timeoutMs,
+    schema,
+    invalidResponse,
+    privateContent = false,
+  }: {
+    timeoutMs: number;
+    schema: z.ZodType<Output>;
+    invalidResponse: string;
+    privateContent?: boolean;
+  },
+) {
   const gateway = resolveGatewayOrThrow(
     options.credentials.gateway,
     (message) => new TextModerationError(message),
@@ -85,12 +116,7 @@ export function createTextModeration(options: {
   const endpointUrl = `${gateway.url}/openai/v1/moderations`;
   const attribution = gatewayAttributionHeaders(gateway);
   const fetcher = options.fetcher ?? fetch;
-  return async (
-    text: string,
-  ): Promise<{
-    model: string;
-    scores: Record<string, number>;
-  }> => {
+  return async (input: ModerationInput): Promise<Output> => {
     let response: Response;
     try {
       response = await fetcher(endpointUrl, {
@@ -98,10 +124,13 @@ export function createTextModeration(options: {
         headers: {
           authorization: `Bearer ${apiKey}`,
           "content-type": "application/json",
+          ...(privateContent
+            ? { "x-llm-private-content": "support-moderation" }
+            : {}),
           ...attribution,
         },
-        body: JSON.stringify({ model: MODERATION_MODEL, input: text }),
-        signal: AbortSignal.timeout(2500),
+        body: JSON.stringify({ model: MODERATION_MODEL, input }),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {
       throw new TextModerationError("Moderation transport failed");
@@ -115,10 +144,21 @@ export function createTextModeration(options: {
     } catch {
       throw new TextModerationError("Moderation returned invalid JSON");
     }
-    const result = ResponseSchema.safeParse(raw);
-    if (!result.success)
-      throw new TextModerationError("Moderation returned invalid scores");
-    const scores = result.data.results[0]?.category_scores;
+    const result = schema.safeParse(raw);
+    if (!result.success) throw new TextModerationError(invalidResponse);
+    return result.data;
+  };
+}
+
+export function createTextModeration(options: ModerationOptions) {
+  const moderate = createModerationRequest(options, {
+    timeoutMs: 2500,
+    schema: ResponseSchema,
+    invalidResponse: "Moderation returned invalid scores",
+  });
+  return async (text: string) => {
+    const result = await moderate(text);
+    const scores = result.results[0]?.category_scores;
     if (scores === undefined)
       throw new TextModerationError("Moderation result missing");
     for (const category of [
@@ -129,6 +169,38 @@ export function createTextModeration(options: {
     ])
       if (scores[category] === undefined)
         throw new TextModerationError("Moderation category missing");
-    return { model: result.data.model, scores };
+    return { model: result.model, scores };
+  };
+}
+
+/** Classify a single item without publishing an image URL or logging its bytes. */
+export function createContentModeration(options: ModerationOptions) {
+  const moderate = createModerationRequest(options, {
+    timeoutMs: 20_000,
+    schema: ContentResponseSchema,
+    invalidResponse: "Moderation returned an invalid verdict",
+    privateContent: true,
+  });
+  return async (content: ModerationContent) => {
+    const input: ModerationInput =
+      content.kind === "text"
+        ? content.text
+        : [
+            {
+              type: "image_url",
+              image_url: {
+                url: `data:${content.contentType};base64,${Buffer.from(content.bytes).toString("base64")}`,
+              },
+            },
+          ];
+    const result = await moderate(input);
+    const [{ flagged, categories }] = result.results;
+    return {
+      model: result.model,
+      flagged,
+      categories: Object.keys(categories).filter(
+        (category) => categories[category] === true,
+      ),
+    };
   };
 }
