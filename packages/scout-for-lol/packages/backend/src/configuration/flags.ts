@@ -21,7 +21,6 @@ import {
 } from "@scout-for-lol/data";
 import { isEnabled } from "@shepherdjerred/feature-flags";
 import { isAbsent } from "@shepherdjerred/feature-flags/flag-result.ts";
-import { managedBooleanDefault } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import type { ScoutBooleanFlagKey } from "@shepherdjerred/feature-flags/managed-flag-keys.generated.ts";
 
 // ============================================================================
@@ -311,7 +310,9 @@ const FLAG_REGISTRY: Record<FlagName, FlagConfig> = {
   scout_operations_console_enabled: { default: true, overrides: [] },
   scout_support_conversations_enabled: { default: false, overrides: [] },
   scout_support_central_intake_enabled: {
-    default: managedBooleanDefault("scout_support_central_intake_enabled"),
+    // The live flag switches intake after the frozen import. A declaration
+    // can ship before the receipt commits, so it cannot switch the writer.
+    default: false,
     overrides: [],
   },
   initial_match_history_import_enabled: { default: true, overrides: [] },

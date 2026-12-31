@@ -1256,17 +1256,7 @@
       "default": false,
       "rollouts": [],
       "rules": [],
-      "thresholdRollouts": [],
-      "defaultOffExceptions": [
-        {
-          "environment": "prod",
-          "status": "rollout_gated",
-          "reason": "Production uses its legacy inbox until the central Support cutover is verified.",
-          "issue": "AI-2638",
-          "enableWhen": "Beta acceptance is complete and production intake is drained, legacy writes are frozen, and the final private history import is reconciled.",
-          "reviewBy": "2027-01-07"
-        }
-      ]
+      "thresholdRollouts": []
     },
     {
       "key": "ai_reports_enabled",
@@ -4417,6 +4407,14 @@
     {
       "key": "prod",
       "overrides": [
+        {
+          "key": "scout_support_central_intake_enabled",
+          "type": "boolean",
+          "default": true,
+          "rollouts": [],
+          "rules": [],
+          "thresholdRollouts": []
+        },
         {
           "key": "the-storm-promotion-settings",
           "type": "variant",
