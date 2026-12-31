@@ -40,7 +40,7 @@ import type {
 } from "./pending.ts";
 import type { EndReason } from "./sessions.ts";
 import type { AccountStore } from "./store.ts";
-import { NetworkThrottle, Throttle, networksOf } from "./throttle.ts";
+import { TripThrottle, networksOf } from "./throttle.ts";
 
 export const CHANGE_COOKIE = "__Host-storm-change";
 
@@ -85,14 +85,7 @@ export class Connections {
   readonly #now: () => number;
   readonly #attempts = new Attempts();
   #reportedMissingSecret = false;
-  /** Trips one network may make to Discord. */
-  readonly #perNetwork = new NetworkThrottle();
-  /** Trips everyone together may make, or Discord would block us for a while. */
-  readonly #inTotal = new Throttle({
-    burst: 30,
-    seconds: 1,
-    maxCallers: 1,
-  });
+  readonly #trips = new TripThrottle();
 
   constructor(
     { enabled, discord, report = reportServerError }: ConnectionOptions,
@@ -275,7 +268,7 @@ export class Connections {
       return "cancelled";
     }
     // Before the state is used up, so a flood writes nothing either.
-    if (!this.#mayCallDiscord(c, now)) return "busy";
+    if (!this.#trips.take(networksOf(c), now)) return "busy";
     deleteCookie(c, ATTEMPT_COOKIE, SESSION_OPTIONS);
     // Before anything slow, so a repeat cannot run alongside this one.
     if (!this.#store.useOnce(usedNonceOf(attempt), attempt.expiresAt, now))
@@ -304,14 +297,6 @@ export class Connections {
     return attempt.intent === "sign-in"
       ? this.#signIn(c, proof)
       : this.#proveDiscord(c, attempt, proof);
-  }
-
-  /** One network's limit comes first, so it cannot use up everyone's. */
-  #mayCallDiscord(c: Context, now: number): boolean {
-    return (
-      this.#perNetwork.take(networksOf(c), now) &&
-      this.#inTotal.take("everyone", now)
-    );
   }
 
   #signIn(c: Context, proof: Proof): Destination {

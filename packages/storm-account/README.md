@@ -166,7 +166,8 @@ If it does not, everyone gets `login=failed`.
 - Two limits decide who is sent on to Discord. The rest get `login=busy`, and can
   reload to continue. Each network has its own, from the table. Everyone together
   may try 30 times at once, then once a second, so a flood from several IPv6 /48s
-  or many IPv4 addresses can still make others wait.
+  or many IPv4 addresses can still make others wait. A refused try counts against
+  nobody.
 
   | Network                | At once | Then one every |
   | ---------------------- | ------- | -------------- |
