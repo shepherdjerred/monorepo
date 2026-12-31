@@ -13,6 +13,7 @@ import {
 import { useApiQuery } from "@shepherdjerred/storm-stats/web/api.ts";
 import { BANNERS } from "./banners.ts";
 import { WorldsLayout } from "./layout.tsx";
+import { FromAbovePanel } from "./map-panel.tsx";
 import { worldName } from "./names.ts";
 import { AboutPanel, GetAPlotPanel, PlacePanels } from "./place-panels.tsx";
 import {
@@ -61,6 +62,8 @@ export function WorldPage() {
         <p>{WORLD_FACTS[id].blurb}</p>
       </div>
       <WorldFigures key={id} id={id} />
+      {/* The Skylands picture is drawn with its towers, below. */}
+      {id === "skylands" ? null : <FromAbovePanel id={id} />}
       <AboutPanel id={id} />
       {id === "skylands" ? <TowersPanel /> : null}
       {id === "creative" ? <GetAPlotPanel /> : null}

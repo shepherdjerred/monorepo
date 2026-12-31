@@ -42,6 +42,7 @@ async function webpOf(shade: number, width = 8, height = 4) {
 }
 
 let publicApp: Hono;
+let store: StormStatsStore;
 let ingestApp: Hono;
 
 function send(method: string, id = "", body?: unknown, token = TOKEN) {
@@ -56,6 +57,19 @@ async function put(picture: StoredMapPicture, webp: Uint8Array) {
   return await send("PUT", picture.id, { ...picture, webp: webp.toBase64() });
 }
 
+/** Puts a town with land in the directory the site lists towns from. */
+function addToDirectory(name: string, kind: "town" | "heritage") {
+  store.read((db) =>
+    db.run(
+      `INSERT INTO towns_directory (name, members, claims, kind, governor_level,
+         treasury, created_at, owner_name, home_world, home_x, home_z,
+         active_leases, stargates)
+       VALUES (?, 1, 4, ?, 1, 0, NULL, NULL, 'frontier', 0, 0, 0, 0)`,
+      [name, kind],
+    ),
+  );
+}
+
 async function listed() {
   return MapPicturesResponseSchema.parse(
     await requestJson(publicApp, MAP_PICTURES_API_PATH),
@@ -63,7 +77,8 @@ async function listed() {
 }
 
 beforeEach(() => {
-  const store = StormStatsStore.open(":memory:");
+  store = StormStatsStore.open(":memory:");
+  addToDirectory("Testville", "town");
   publicApp = createPublicApp({
     store,
     skinTextures: createTestSkinTextures(store),
@@ -97,6 +112,35 @@ describe("map pictures", () => {
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(
       new Uint8Array(webp),
     );
+  });
+
+  test("only towns the site lists have a public picture", async () => {
+    addToDirectory("Oldkeep", "heritage");
+    const unlisted = {
+      ...TOWN,
+      id: `${TOWN.id.slice(0, -1)}2`,
+      name: "Oldkeep",
+    };
+    const gone = { ...TOWN, id: `${TOWN.id.slice(0, -1)}3`, name: "Gonetown" };
+    const world: StoredMapPicture = {
+      ...TOWN,
+      id: "world-frontier",
+      kind: "world",
+      name: "frontier",
+    };
+    const webp = await webpOf(200);
+    for (const picture of [TOWN, unlisted, gone, world])
+      await put(picture, webp);
+    const pictures = await listed();
+    expect(pictures.map(({ id }) => id).toSorted()).toEqual([
+      TOWN.id,
+      world.id,
+    ]);
+    // The job still reads all of them back.
+    const stored = await send("GET");
+    expect(
+      StoredMapPicturesSchema.parse(await stored.json()).pictures,
+    ).toHaveLength(4);
   });
 
   test("a new picture replaces the old one under a new address", async () => {

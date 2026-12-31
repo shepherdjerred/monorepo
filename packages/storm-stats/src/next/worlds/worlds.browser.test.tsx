@@ -2,6 +2,13 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 import { openSite } from "@shepherdjerred/storm-stats/next/testing/open-site.tsx";
+import {
+  MAP_PICTURES_API_PATH,
+  type MapPicture,
+} from "@shepherdjerred/storm-stats/shared/map-pictures.ts";
+import { TOWNS_API_PATH } from "@shepherdjerred/storm-stats/shared/next/towns.ts";
+import { pictureOf } from "@shepherdjerred/storm-stats/next/maps/fixtures.ts";
+import { towns } from "@shepherdjerred/storm-stats/next/towns/fixtures.ts";
 import { COVERAGE, CREATIVE, FRONTIER, SKYLANDS, WORLDS } from "./fixtures.ts";
 
 const answers = {
@@ -106,4 +113,48 @@ test("the front page's heading and worlds show when no read answers", async () =
       page.getByRole("main").getByRole("link", { name: "Frontier" }).first(),
     )
     .toBeVisible();
+});
+
+const pictures: readonly MapPicture[] = [
+  pictureOf("world-frontier", "frontier"),
+  pictureOf("world-skylands", "skylands"),
+];
+const withPictures = {
+  ...answers,
+  [MAP_PICTURES_API_PATH]: { body: { pictures } },
+  [TOWNS_API_PATH]: { body: towns },
+};
+
+test.each([
+  ["light", 1440],
+  ["dark", 390],
+] as const)(
+  "a world with a picture shows its towns on it, in %s at %s",
+  async (mode, width) => {
+    await page.viewport(width, 900);
+    await openSite("/worlds/frontier", { mode, answers: withPictures });
+    const above = panel("Frontier from above");
+    await expect
+      .element(above.getByRole("img", { name: "Frontier from above" }))
+      .toHaveAttribute("loading", "lazy");
+    await expect
+      .element(above.getByRole("link", { name: "Exampleton" }))
+      .toHaveAttribute("href", "/towns/Exampleton");
+    await expectAccessible();
+    expect(document.documentElement.scrollWidth).toBe(window.innerWidth);
+  },
+);
+
+test("Skylands draws its towers on the picture", async () => {
+  await openSite("/worlds/skylands", { answers: withPictures });
+  await expect
+    .element(page.getByRole("img", { name: /^Skylands from above with/u }))
+    .toBeVisible();
+  await expectAccessible();
+});
+
+test("a world without a picture has no panel for one", async () => {
+  await openSite("/worlds/frontier", { answers });
+  await expect.element(heading("Frontier")).toBeVisible();
+  await expect.element(panel("Frontier from above")).not.toBeInTheDocument();
 });

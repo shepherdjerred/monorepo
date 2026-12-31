@@ -488,6 +488,32 @@ test("Carousel moves only when asked, wraps, and announces the slide", async () 
     .toHaveTextContent("2 of 3: MossyLantern forged a tier IV sword");
 });
 
+test("Carousel loads the first picture at once and the rest when needed", async () => {
+  const picture = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+  await render(
+    <Carousel
+      label="Highlights"
+      slides={[
+        {
+          id: "a",
+          title: "First",
+          image: picture,
+          imageSize: { width: 800, height: 300 },
+        },
+        { id: "b", title: "Second", image: picture },
+      ]}
+    />,
+  );
+  const [first, second] = document.querySelectorAll(".stormSlide > img");
+  expect(first?.getAttribute("loading")).toBe("eager");
+  expect(first?.getAttribute("fetchpriority")).toBe("high");
+  expect(first?.getAttribute("width")).toBe("800");
+  expect(first?.getAttribute("height")).toBe("300");
+  expect(second?.getAttribute("loading")).toBe("lazy");
+  expect(second?.getAttribute("fetchpriority")).toBe("auto");
+  expect(second?.hasAttribute("width")).toBe(false);
+});
+
 test("Carousel drops its controls for one slide and shows late slides", async () => {
   const view = await render(<Carousel label="Highlights" slides={[]} />);
   expect(document.querySelector(".stormCarousel")).toBeNull();
