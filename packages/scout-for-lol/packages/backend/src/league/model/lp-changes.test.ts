@@ -5,7 +5,7 @@ import {
 } from "@scout-for-lol/data";
 import { afterAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { loadLpChanges } from "#src/league/model/lp-changes.ts";
-import { rankChangeRows } from "#src/report-lake/rank-changes/rank-change-rows.ts";
+import { rankChanges } from "#src/report-lake/rank-changes/rank-change-rows.ts";
 import { createTestDatabase } from "#src/testing/test-database.ts";
 import { testPuuid } from "#src/testing/test-ids.ts";
 
@@ -120,7 +120,7 @@ describe("loadLpChanges", () => {
     expect(await changes(7, 7)).toEqual([[7, "solo", 70]]);
   });
 
-  test("gives the changes the report lake gives, in one query", async () => {
+  test("gives the changes the whole history gives, in one query", async () => {
     // Late captures, unranked games and records with no end, on a fixed
     // pattern, over two accounts and two queues.
     const records = Array.from({ length: 400 }, (_, hour) =>
@@ -133,8 +133,8 @@ describe("loadLpChanges", () => {
     );
     await prisma.matchRankHistory.createMany({ data: records });
     const stored = await prisma.matchRankHistory.findMany();
-    const lake = [FIRST, SECOND].flatMap((puuid) =>
-      rankChangeRows(stored.filter((record) => record.puuid === puuid)),
+    const whole = [FIRST, SECOND].flatMap((puuid) =>
+      rankChanges(stored.filter((record) => record.puuid === puuid)),
     );
 
     const query = vi.spyOn(prisma, "$queryRaw");
@@ -161,9 +161,9 @@ describe("loadLpChanges", () => {
         Object.fromEntries(known.map((row) => [row.matchId, row.lpChange])),
       ).toEqual(
         Object.fromEntries(
-          lake
-            .filter((row) => inPeriod.has(row.match_id))
-            .map((row) => [row.match_id, row.lp_change]),
+          whole
+            .filter(({ record }) => inPeriod.has(record.matchId))
+            .map(({ record, lpChange }) => [record.matchId, lpChange]),
         ),
       );
     }

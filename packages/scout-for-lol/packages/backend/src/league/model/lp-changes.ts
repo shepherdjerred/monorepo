@@ -29,8 +29,8 @@ export type RecordedLpChange = RankHistoryRecord & {
  * The ranked games these accounts have recorded from `from` until `to`, each
  * with its LP change.
  *
- * It gives the same changes as `rank_changes` in the report lake, but as they
- * stand now. A change depends on the games either side, so each ladder is read
+ * They are the changes `rankChanges` derives from an account's whole
+ * history. A change depends on the games either side, so each ladder is read
  * with the game after the period, which can show that a rank was captured too
  * late, and twenty before it: one would do, but after an outage several in a row
  * can hold ranks that came too late.

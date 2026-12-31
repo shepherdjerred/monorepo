@@ -1,5 +1,4 @@
-import { mkdir, unlink } from "node:fs/promises";
-import path from "node:path";
+import { mkdir } from "node:fs/promises";
 import { unscopedPrisma as defaultPrisma } from "#src/database/tenancy/unscoped.ts";
 import { readBuildFingerprint } from "#src/report-lake/build-manifest.ts";
 import { createLogger } from "#src/logger.ts";
@@ -30,8 +29,8 @@ import {
   projectionKey,
   snapshotStagingGenerations,
 } from "#src/report-lake/staging/generations.ts";
-import { writeDatabaseTables } from "#src/report-lake/parquet/database-tables.ts";
-import { linkTreeContents } from "#src/report-lake/link-tree.ts";
+import { writeAccountsParquet } from "#src/report-lake/compact-accounts.ts";
+import { carryForwardBuild } from "#src/report-lake/link-tree.ts";
 import {
   CRAWL_CATCH_UP_LIMITS,
   type CompactionOptions,
@@ -105,12 +104,7 @@ export async function runReportLakeFold(
     return await withUnpublishedBuildCleanup(
       buildDir,
       async (markPublished) => {
-        await linkTreeContents(currentDir, buildDir);
-        try {
-          await unlink(path.join(buildDir, "manifest.json"));
-        } catch {
-          // A build without a manifest is unusual but not worth failing over.
-        }
+        await carryForwardBuild(currentDir, buildDir);
 
         await reclaimAbandonedPendingGenerations(lakeDir);
         const validated = await validateStagingSnapshot(
@@ -241,12 +235,12 @@ export async function runReportLakeFold(
           objects: () => createConfiguredRawErasureObjects(options.abortSignal),
           abortSignal: options.abortSignal,
         });
-        const tables = await writeDatabaseTables(
+        const accountRows = await writeAccountsParquet(
           prisma,
           buildDir,
           options.abortSignal,
         );
-        options.onProgress?.({ phase: "publishing", rows: tables.accountRows });
+        options.onProgress?.({ phase: "publishing", rows: accountRows });
 
         const summary = {
           buildId,
@@ -256,7 +250,7 @@ export async function runReportLakeFold(
           matchTeamRows: stagedMatchTeams.rows,
           matchTeamBanRows: stagedMatchTeamBans.rows,
           prematchRows: stagedPrematches.rows,
-          ...tables,
+          accountRows,
           competitionRankHistoryRows: stagedRankHistory.rows,
           timelineEventRows: stagedTimelineEvents.rows,
           timelineEventParticipantRows: stagedTimelineEventParticipants.rows,

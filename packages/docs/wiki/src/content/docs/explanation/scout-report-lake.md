@@ -552,12 +552,13 @@ tracked lane games) reads as "lane data not available yet" on a page, never as
 no lane games
 ([reports/duckdb/lake](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/reports/duckdb/lake)).
 
-### Derived tables: rank changes
+### Not in the lake: LP changes
 
-`rank_changes` states how much LP each ranked game gained or lost an account.
-It comes from the rank Scout records after each game, in PostgreSQL, not from a
-raw document (`rank-changes/` in
-[report-lake](https://github.com/shepherdjerred/monorepo/tree/main/packages/scout-for-lol/packages/backend/src/report-lake)).
+How much LP each ranked game gained or lost an account is derived when it is
+asked for, from the rank Scout records after each game in PostgreSQL
+([lp-changes.ts](https://github.com/shepherdjerred/monorepo/blob/main/packages/scout-for-lol/packages/backend/src/league/model/lp-changes.ts)).
+The lake once held a copy. It was a fold behind the games beside it and nothing
+read it, so it was removed.
 
 A change runs from the account's last known rank in game order. The record also
 stores a rank before the game, but that is fixed when the record is inserted. If
@@ -584,12 +585,9 @@ the last, and a change whose two ranks were captured on either side of it, or
 inside it, is left out. That loses a few real changes on a reset day but never
 invents a loss. The account's season game total going down backs the window up. It cannot replace it: someone
 who played six games last year and six this year shows no drop. A game with no
-known change has no row, so "unknown" is never read as zero.
+known change has none, so "unknown" is never read as zero.
 
-The table is small enough to derive whole on every fold, the way `accounts` is.
-A late or corrected record then needs no special handling. Because no fold
-appends to it, two layouts can never meet in one build, so it stays out of the
-schema fingerprint and carries its version in the file name instead.
+### Publishing
 
 Both tiers publish the same way: builds are immutable, and a `CURRENT` file
 is atomically renamed to point at the new build

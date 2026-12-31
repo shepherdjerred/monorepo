@@ -14,7 +14,6 @@ import { crawlInboxDir } from "#src/report-lake/crawl/crawl-inbox.ts";
  *     matches/month=YYYY-MM/*.parquet
  *     prematch/month=YYYY-MM/*.parquet
  *     accounts/accounts.parquet
- *     rank_changes/v<version>.parquet
  *     matches_crawl/ingest_day=YYYY-MM-DD/*.parquet   (and the four other
  *                                   participant-crawl tables; see crawl/)
  *     manifest.json

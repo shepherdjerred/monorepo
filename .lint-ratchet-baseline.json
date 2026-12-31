@@ -1263,7 +1263,6 @@
     "packages/scout-for-lol/packages/backend/src/index.ts": 2,
     "packages/scout-for-lol/packages/backend/src/logger.ts": 2,
     "packages/scout-for-lol/packages/backend/src/report-lake/compact-accounts.ts": 1,
-    "packages/scout-for-lol/packages/backend/src/report-lake/compactor.ts": 1,
     "packages/scout-for-lol/packages/backend/src/report-lake/rank-history-compaction.ts": 1,
     "packages/scout-for-lol/packages/backend/src/reports/ai/temporal-runtime.ts": 1,
     "packages/scout-for-lol/packages/backend/src/scout-client/replay/drain.ts": 2,
