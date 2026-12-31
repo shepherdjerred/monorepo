@@ -4,6 +4,7 @@
  * `ready`, `close`); Hub's adapter checks it with `satisfies`, so this
  * package never imports alert-dashboard.
  */
+import { DEFAULT_SSE_HEARTBEAT_MS } from "@shepherdjerred/console-server";
 import type { Hono } from "hono";
 import { INCIDENTS_MODULE_ID } from "#shared/contract.ts";
 import { BacklinksResultSchema } from "#shared/mentions-contract.ts";
@@ -35,10 +36,7 @@ import {
   type IncidentsContext,
   type IncidentsRouter,
 } from "#server/router.ts";
-import {
-  DEFAULT_HEARTBEAT_MS,
-  registerIncidentRoutes,
-} from "#server/routes.ts";
+import { registerIncidentRoutes } from "#server/routes.ts";
 import {
   createIncidentsService,
   type IncidentsService,
@@ -158,7 +156,7 @@ export function createIncidentsHubServer(
         bus,
         webhookToken: options.webhookToken,
         opsIngestToken: options.opsIngestToken,
-        heartbeatMs: options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS,
+        heartbeatMs: options.heartbeatMs ?? DEFAULT_SSE_HEARTBEAT_MS,
       });
     },
     trpc: {

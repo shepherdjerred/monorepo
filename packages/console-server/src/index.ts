@@ -69,6 +69,16 @@ export {
   type ConsoleTracingHandle,
   type ConsoleTracingOptions,
 } from "./otel.ts";
+export {
+  createEventBus,
+  DEFAULT_SSE_HEARTBEAT_MS,
+  DEFAULT_SSE_MAX_QUEUED,
+  streamEventBusSSE,
+  type EventBus,
+  type EventBusListener,
+  type EventBusOptions,
+  type EventBusSSEOptions,
+} from "./event-bus.ts";
 export { traceRequest } from "./request-span.ts";
 export {
   CliUsageError,

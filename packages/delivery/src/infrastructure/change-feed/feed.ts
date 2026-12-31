@@ -1,3 +1,4 @@
+import { createEventBus } from "@shepherdjerred/console-server";
 import { z } from "zod";
 import { changeDomain } from "#shared/hub/change-contract.ts";
 import type { ChangeEvent } from "#shared/hub/change-contract.ts";
@@ -27,17 +28,12 @@ export function parseNotification(payload: string): ChangeEvent {
 
 /** In-process fan-out of feed messages to connected browsers. */
 export function createFanout() {
-  const listeners = new Set<FeedListener>();
+  const bus = createEventBus<FeedMessage>({
+    errorEventName: "delivery_change_feed_listener_failed",
+  });
   return {
-    subscribe(listener: FeedListener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    publish(message: FeedMessage) {
-      for (const listener of listeners) listener(message);
-    },
-    size: () => listeners.size,
+    subscribe: bus.subscribe,
+    publish: bus.publish,
+    size: bus.subscriberCount,
   };
 }

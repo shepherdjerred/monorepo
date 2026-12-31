@@ -508,10 +508,6 @@
       "clones": 1,
       "tokens": 65
     },
-    "packages/incidents/src/server/event-bus.ts|packages/security/src/server/event-bus.ts": {
-      "clones": 1,
-      "tokens": 67
-    },
     "packages/leetcode/src/build-db.ts|packages/leetcode/src/build-search-index.ts": {
       "clones": 1,
       "tokens": 65
