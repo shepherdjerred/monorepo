@@ -4,7 +4,7 @@ import {
   DayStringSchema,
   NonNegIntSchema,
   PlayerUuidSchema,
-} from "./contract.ts";
+} from "@shepherdjerred/storm-stats/shared/contract.ts";
 
 export const SeasonalStandingSnapshotSchema = z.strictObject({
   uuid: PlayerUuidSchema,

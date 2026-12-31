@@ -64,7 +64,7 @@ import {
   SeasonalSnapshotSchema,
   SeasonalStandingSnapshotSchema,
   SeasonalUpcomingEventSnapshotSchema,
-} from "@shepherdjerred/storm-stats/shared/ingest-seasonal-schemas.ts";
+} from "@shepherdjerred/storm-stats/shared/ingest/seasonal-schemas.ts";
 import {
   GameCounterRowSchema,
   GameCounterTrackedSchema,

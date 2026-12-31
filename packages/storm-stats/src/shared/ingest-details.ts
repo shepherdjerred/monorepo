@@ -11,7 +11,7 @@ import {
 import {
   SeasonalActivitySnapshotSchema,
   SeasonalActiveEventSnapshotSchema,
-} from "./ingest-seasonal-schemas.ts";
+} from "./ingest/seasonal-schemas.ts";
 
 /**
  * Detail events: town rosters and land, skill choices, track promotions, mining

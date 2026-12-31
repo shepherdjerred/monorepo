@@ -8,7 +8,7 @@ import {
   NonNegativeMsSchema,
   PlayerUuidSchema,
 } from "./contract.ts";
-import { SeasonalSnapshotSchema } from "./ingest-seasonal-schemas.ts";
+import { SeasonalSnapshotSchema } from "./ingest/seasonal-schemas.ts";
 import {
   simulationCapFields,
   simulationSampleFields,
