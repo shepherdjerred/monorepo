@@ -112,6 +112,7 @@ export const infraActivities = {
   ...analyticsActivities,
   ...antispamActivities,
   ...stormSeasonalAnnouncementActivities,
+  ...stormMapPicturesActivities,
   ...ddnsActivities,
   ...trackerAttachmentActivities,
   ...ciExtendedVerifyReportActivities,
@@ -152,7 +153,6 @@ export const stormWorkerActivities = {
   ...stormSeasonalWorldActivities,
   ...stormSeasonalBroadcastActivities,
   ...rwfRecordingArchiveActivities,
-  ...stormMapPicturesActivities,
 };
 
 export const opsWorkerActivities = {

@@ -2,6 +2,7 @@ import { deflateSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import { parsePngPixels } from "#lib/png-decode.ts";
 import {
+  LiveMap,
   LiveMapUnavailable,
   parseMarkers,
   snapToPixels,
@@ -325,6 +326,40 @@ describe("a run", () => {
     ).toBeLessThanOrEqual(2);
     expect(seen.paths.some((path) => path.includes("/creative/"))).toBe(false);
     expect(stored).toEqual(before);
+  });
+
+  test("a failed tile stops the other lane before the canvas fails", async () => {
+    const held = Promise.withResolvers<Response>();
+    let requests = 0;
+    let settled = false;
+    const liveMap = new LiveMap({
+      fetchFn: Object.assign(
+        async () =>
+          ++requests === 1
+            ? new Response("", { status: 503 })
+            : await held.promise,
+        { preconnect: fetch.preconnect },
+      ),
+      signal: new AbortController().signal,
+      pause: () => Promise.resolve(),
+    });
+    // Four tiles, so two are still waiting when the first one fails.
+    const draw = async () => {
+      try {
+        return await liveMap.canvas("frontier", border(300), 1);
+      } finally {
+        settled = true;
+      }
+    };
+    const drawing = draw();
+    const failure = expect(drawing).rejects.toThrow(LiveMapUnavailable);
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
+    expect(settled).toBe(false);
+    held.resolve(new Response(GROUND));
+    await failure;
+    expect(requests).toBe(2);
   });
 
   test("a broken tile fails the run without storing that picture", async () => {

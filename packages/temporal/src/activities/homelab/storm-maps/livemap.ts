@@ -248,13 +248,25 @@ export class LiveMap {
         tiles.push({ x: col, z: row });
     // The lanes share one iterator, so each takes the next tile when it is free.
     const queue = tiles.values();
+    let failed = false;
     const lane = async () => {
-      for (const tile of queue) {
-        const png = await this.#tile(tilePath(map, lod, tile));
-        if (png !== null) copyTile(png, tile, area, canvas);
+      try {
+        for (const tile of queue) {
+          if (failed) return;
+          const png = await this.#tile(tilePath(map, lod, tile));
+          if (png !== null) copyTile(png, tile, area, canvas);
+        }
+      } catch (error) {
+        failed = true;
+        throw error;
       }
     };
-    await Promise.all(Array.from({ length: CONCURRENT_REQUESTS }, lane));
+    // Waits for the other lane too, so no request outlives a stopped run.
+    const lanes = await Promise.allSettled(
+      Array.from({ length: CONCURRENT_REQUESTS }, lane),
+    );
+    const failure = lanes.find((result) => result.status === "rejected");
+    if (failure !== undefined) throw failure.reason;
     return canvas;
   }
 
