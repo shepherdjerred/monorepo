@@ -24,37 +24,40 @@ function keys(permissions: readonly Permission[]): string[] {
   return permissions.map((one) => permissionKey(one)).toSorted();
 }
 
+const oakheart = {
+  discordUserId: MEMBER,
+  username: "Oakheart",
+  role: "custom" as const,
+  permissions: held,
+};
+
+type FormProps = Parameters<typeof GiveAccessForm>[0];
+
+function form(queryClient: QueryClient, props: Partial<FormProps>) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider trpcClient={storyTrpcClient} queryClient={queryClient}>
+        <GiveAccessForm
+          guildId={DiscordGuildIdSchema.parse("1337623164146155593")}
+          perms={createPermissionSet(permissionsForRole("admin"))}
+          members={[oakheart]}
+          canRevoke
+          pending={false}
+          savePending={false}
+          onGive={vi.fn()}
+          onSave={vi.fn()}
+          {...props}
+        />
+      </TRPCProvider>
+    </QueryClientProvider>
+  );
+}
+
 describe("Give access to someone who already has it", () => {
   test("adds an area and keeps the rest", async () => {
-    const onSave =
-      vi.fn<
-        (id: string, permissions: Permission[], done: () => void) => void
-      >();
+    const onSave = vi.fn<FormProps["onSave"]>();
     const onGive = vi.fn();
-    const queryClient = new QueryClient();
-    const screen = await render(
-      <QueryClientProvider client={queryClient}>
-        <TRPCProvider trpcClient={storyTrpcClient} queryClient={queryClient}>
-          <GiveAccessForm
-            guildId={DiscordGuildIdSchema.parse("1337623164146155593")}
-            perms={createPermissionSet(permissionsForRole("admin"))}
-            members={[
-              {
-                discordUserId: MEMBER,
-                username: "Oakheart",
-                role: "custom",
-                permissions: held,
-              },
-            ]}
-            canRevoke
-            pending={false}
-            savePending={false}
-            onGive={onGive}
-            onSave={onSave}
-          />
-        </TRPCProvider>
-      </QueryClientProvider>,
-    );
+    const screen = await render(form(new QueryClient(), { onGive, onSave }));
 
     await screen.getByLabelText("Person").fill(MEMBER);
     await expect
@@ -70,5 +73,38 @@ describe("Give access to someone who already has it", () => {
       expect.arrayContaining(keys([...held, ...areaPermissions("reports")])),
     );
     expect(onGive).not.toHaveBeenCalled();
+  });
+
+  test("loads their access when the list arrives after the pick", async () => {
+    const onSave = vi.fn<FormProps["onSave"]>();
+    const onGive = vi.fn();
+    const queryClient = new QueryClient();
+    const screen = await render(
+      form(queryClient, { members: [], onGive, onSave }),
+    );
+
+    await screen.getByLabelText("Person").fill(MEMBER);
+    await screen.getByRole("button", { name: "Reports" }).click();
+    await screen.rerender(form(queryClient, { onGive, onSave }));
+    await screen.getByRole("button", { name: "Save" }).click();
+
+    await expect.poll(() => onSave.mock.calls.length).toBe(1);
+    const [, permissions] = onSave.mock.calls[0] ?? [];
+    expect(keys(permissions ?? [])).toEqual(
+      expect.arrayContaining(keys([...held, ...areaPermissions("reports")])),
+    );
+    expect(onGive).not.toHaveBeenCalled();
+  });
+
+  test("takes nothing away for a viewer who can't revoke", async () => {
+    const screen = await render(form(new QueryClient(), { canRevoke: false }));
+
+    await screen.getByLabelText("Person").fill(MEMBER);
+    await expect
+      .element(screen.getByRole("button", { name: "Competitions" }))
+      .toBeDisabled();
+    await expect
+      .element(screen.getByRole("button", { name: "Everything" }))
+      .toBeEnabled();
   });
 });

@@ -40,6 +40,8 @@ function PermissionBoxes(props: AccessChoicesProps) {
           <label key={key} htmlFor={id} className="flex items-start gap-2">
             <input
               id={id}
+              name={`${props.idPrefix}-permission`}
+              value={key}
               type="checkbox"
               className="mt-1 size-4"
               checked={checked}
