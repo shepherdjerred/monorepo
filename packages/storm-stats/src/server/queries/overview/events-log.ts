@@ -4,6 +4,9 @@ import type { OverviewPlayer } from "@shepherdjerred/storm-stats/shared/next/ove
 import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 
+/** The highest tier a Storm Shard forge reaches. */
+export const TOP_TIER = 5;
+
 export type Forge = {
   id: string;
   at: string;

@@ -1,12 +1,11 @@
 import type { Database } from "bun:sqlite";
 import type { OverviewFirstsResponse } from "@shepherdjerred/storm-stats/shared/next/overview.ts";
 import { toPacificDay } from "@shepherdjerred/storm-stats/server/time.ts";
-import { firstColosseumClear, firstForges } from "./events-log.ts";
+import { firstColosseumClear, firstForges, TOP_TIER } from "./events-log.ts";
 import { playerLookup } from "./people.ts";
 
 /** Lower tiers are too common for a first to mean much. */
 const LOWEST_TIER_LISTED = 3;
-const TOP_TIER = 5;
 const TIERS_LISTED = 2;
 
 type First = OverviewFirstsResponse["firsts"][number];
