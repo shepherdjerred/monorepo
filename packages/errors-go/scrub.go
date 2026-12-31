@@ -133,7 +133,7 @@ func (a assignment) isSecret() bool {
 	if strings.HasSuffix(name, "authorization") {
 		return false
 	}
-	return IsSecretKey(name) || (a.isParameter && (name == "sig" || name == "key" || name == "code"))
+	return IsSecretKey(name) || (a.isParameter && (name == "sig" || name == "key" || name == "code" || name == "t"))
 }
 
 // quotedLength is where a quoted value ends, or the end of its line when it was

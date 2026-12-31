@@ -154,7 +154,7 @@ fn is_secret_name(rules: &Rules, name: &str, is_parameter: bool) -> bool {
     // The header rule has done authorization.
     !name.ends_with("authorization")
         && (rules.secret_key.is_match(&name)
-            || (is_parameter && matches!(name.as_str(), "sig" | "key" | "code")))
+            || (is_parameter && matches!(name.as_str(), "sig" | "key" | "code" | "t")))
 }
 
 /// `name=value`, `name: "value"`, `"name":"value"` and `?name=value`. A plain

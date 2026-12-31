@@ -21,7 +21,7 @@ final class ErrorScrubber
     private const SECRET_KEY = '/(?:^|[_-])(?:authorization|cookies?|dsn)\z|(?:(?:api|access|private|secret)[_-]?key|secret|password|passwd|token|credentials?|signature)\z/i';
 
     /** Query parameters that are only secret inside a URL. */
-    private const SECRET_PARAMETER = '/^(?:sig|key|code)\z/i';
+    private const SECRET_PARAMETER = '/^(?:sig|key|code|t)\z/i';
 
     private const RULES = [
         '/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|\z)/' => self::REDACTED,

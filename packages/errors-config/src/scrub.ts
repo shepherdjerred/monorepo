@@ -18,7 +18,7 @@ const MAX_DEPTH = 8;
 const SECRET_KEY =
   /(?:^|[_-])(?:authorization|cookies?|dsn)$|(?:(?:api|access|private|secret)[_-]?key|secret|password|passwd|token|credentials?|signature)$/iu;
 /** Query parameters that are only secret inside a URL. */
-const SECRET_PARAMETER = /^(?:sig|key|code)$/iu;
+const SECRET_PARAMETER = /^(?:sig|key|code|t)$/iu;
 
 export function isSecretKey(key: string): boolean {
   return SECRET_KEY.test(key);
