@@ -77,6 +77,16 @@ export const CompetitionList = lazyRoute("competition-list", () =>
     default: m.CompetitionList,
   })),
 );
+export const MyCompetitions = lazyRoute("my-competitions", () =>
+  import("#src/routes/competitions/my-competitions.tsx").then((m) => ({
+    default: m.MyCompetitions,
+  })),
+);
+export const MyReports = lazyRoute("my-reports", () =>
+  import("#src/routes/reports/my-reports.tsx").then((m) => ({
+    default: m.MyReports,
+  })),
+);
 export const CompetitionDetail = lazyRoute("competition-detail", () =>
   import("#src/routes/competitions/competition-detail.tsx").then((m) => ({
     default: m.CompetitionDetail,

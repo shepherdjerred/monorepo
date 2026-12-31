@@ -38,7 +38,7 @@ import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
  * staleTime where it affects caching).
  */
 
-async function preloadQuery(query: Promise<unknown>): Promise<void> {
+export async function preloadQuery(query: Promise<unknown>): Promise<void> {
   try {
     await query;
   } catch {

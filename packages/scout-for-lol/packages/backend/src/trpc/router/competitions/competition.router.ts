@@ -56,6 +56,7 @@ import {
   type CreateCompetitionResult,
 } from "#src/lib/competitions/create.ts";
 import { competitionAnalysisProcedures } from "#src/trpc/router/competitions/competition-analysis-procedures.ts";
+import { competitionMine } from "#src/trpc/router/mine/competition-mine.ts";
 import { competitionDeliveryProcedures } from "#src/trpc/router/competitions/competition-delivery-procedures.ts";
 import {
   asCompetitionBadRequest,
@@ -68,6 +69,8 @@ const CompetitionIdInput = GuildInput.extend({
 });
 
 export const competitionRouter = router({
+  mine: competitionMine,
+
   list: guildProcedure("competitions", "read")
     .input(
       GuildInput.extend({

@@ -12,6 +12,17 @@ function envValue(name: string, fallback: string): string {
   return Bun.env[name] ?? fallback;
 }
 
+export const YOUR_LIST_ROUTES: readonly AuditRoute[] = [
+  "competitions",
+  "reports",
+].map((list) => ({
+  name: `my-${list}`,
+  surface: "app",
+  path: `/app/${list}`,
+  authenticated: true,
+  golden: false,
+}));
+
 export function appRoutes(): AuditRoute[] {
   const guildId = envValue(
     "SCOUT_DESIGN_AUDIT_GUILD_ID",
