@@ -1664,8 +1664,11 @@ account's Support cases and replies alongside earlier Media reports.
 
 Owners manage new cases in the Media Support queue. The case's diagnostic
 reference opens the report-time snapshot for the signed-in Media owner while
-the case exists. The snapshot stays in the Media database. Earlier Media reports and their snapshots
-are read-only after cutover. The Media API's Support client uses the
+the case exists. The snapshot stays in the Media database. If Support committed
+the case but the response was lost, the owner can still open the snapshot.
+Media checks for the original request's receipt in the requester's Support
+scope. Earlier Media reports and their snapshots are read-only after cutover.
+The Media API's Support client uses the
 `MEDIA_SUPPORT_URL` and `MEDIA_SUPPORT_TOKEN` deployment settings together.
 
 ## Media detail and diagnostics

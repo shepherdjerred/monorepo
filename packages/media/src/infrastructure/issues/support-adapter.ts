@@ -5,6 +5,7 @@ import {
 import {
   AdapterCaseSchema,
   CaseIdSchema,
+  CaseRefSchema,
   InboundSchema,
   RequesterCaseSchema,
   RequesterHistorySchema,
@@ -14,6 +15,10 @@ import {
   type RequesterCase,
   type WriteReceipt,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import {
+  MediaReceiptLookupSchema,
+  mediaSourceEventId,
+} from "@shepherdjerred/ops-model/support/media.ts";
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
@@ -126,7 +131,7 @@ function reportPayload(
   environment: Environment,
   { actor, target, request, requestId, diagnosticRef }: ReportInput,
 ): Inbound {
-  const event = JSON.stringify([actor.id, requestId]);
+  const event = mediaSourceEventId(actor.id, requestId);
   const category = ISSUE_CATEGORY_INFO[request.category].label;
   return InboundSchema.parse({
     ...scope(environment, actor),
@@ -179,6 +184,16 @@ export function createMediaSupportAdapter({
       const input = RequesterHistorySchema.parse(scope(environment, actor));
       return supportCall(RequesterCasesSchema, () =>
         client.history.query(input),
+      );
+    },
+    async findReceipt(requesterId: string, requestId: string) {
+      const input = MediaReceiptLookupSchema.parse({
+        environment,
+        requesterId,
+        requestId,
+      });
+      return supportCall(CaseRefSchema.nullable(), () =>
+        client.mediaReceipt.query(input),
       );
     },
     async get(

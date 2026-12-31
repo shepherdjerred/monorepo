@@ -3,6 +3,7 @@ import {
   InboundSchema,
   type Inbound,
 } from "@shepherdjerred/ops-model/support/contract.ts";
+import { MediaReceiptLookupSchema } from "@shepherdjerred/ops-model/support/media.ts";
 import { z } from "zod";
 import type { MediaActor } from "#application/auth.ts";
 import { MediaError } from "#application/errors.ts";
@@ -28,6 +29,8 @@ let movieId: string;
 test("captures private Support diagnostics and replays an unchanged payload after an ambiguous response", async () => {
   const legacyCount = await db.mediaIssue.count();
   const sent: Inbound[] = [];
+  const lookups: z.output<typeof MediaReceiptLookupSchema>[] = [];
+  let receiptAvailable = false;
   let caseDeleted = false;
   const adapter = createMediaSupportAdapter({
     url: "http://support.example",
@@ -36,6 +39,21 @@ test("captures private Support diagnostics and replays an unchanged payload afte
     async fetch(input, init) {
       const request = new Request(input, init);
       if (request.method === "GET") {
+        const url = new URL(request.url);
+        if (url.pathname.endsWith("/adapters.mediaReceipt")) {
+          const batch = z
+            .record(z.string(), MediaReceiptLookupSchema)
+            .parse(JSON.parse(url.searchParams.get("input") ?? "{}"));
+          lookups.push(...Object.values(batch));
+          return Response.json([
+            {
+              result: {
+                data:
+                  receiptAvailable && !caseDeleted ? { id: "SUP-41" } : null,
+              },
+            },
+          ]);
+        }
         return caseDeleted
           ? Response.json(
               [
@@ -106,10 +124,23 @@ test("captures private Support diagnostics and replays an unchanged payload afte
   await expect(reporter.diagnostics(memberA, record.id)).rejects.toMatchObject({
     status: 403,
   });
+  expect(lookups).toEqual([]);
   expect(record.payload).not.toHaveProperty("body");
   await expect(reporter.diagnostics(owner, record.id)).rejects.toMatchObject({
     status: 404,
   });
+  receiptAvailable = true;
+  await expect(reporter.diagnostics(owner, record.id)).resolves.toMatchObject({
+    target: { mediaId: movieId, title: "Dune: Part Two" },
+  });
+  expect(lookups).toEqual(
+    Array.from({ length: 2 }, () => ({
+      environment: "beta",
+      requesterId: memberA.id,
+      requestId: report.requestId,
+    })),
+  );
+  expect(sent).toHaveLength(1);
   await Promise.all([
     expect(
       reporter.report({
