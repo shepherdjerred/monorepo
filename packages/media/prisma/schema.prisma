@@ -252,9 +252,7 @@ model MediaUser {
   discordLinks           DiscordLink[]
   plexIdentity           PlexIdentityMapping?
   subtitlePolicyVersions MediaSubtitlePolicyVersion[]
-  reportedIssues         MediaIssue[]
   supportReports         MediaSupportReport[]
-  issueEvents            MediaIssueEvent[]
 }
 
 model PlexIdentityMapping {
@@ -386,7 +384,6 @@ model MediaItem {
   retention               RetentionDecision[]
   acquisitionReservations AcquisitionReservation[]
   plexBindings            PlexBinding[]
-  issues                  MediaIssue[]
 
   @@unique([kind, tmdbId])
   @@index([parentId, seasonNumber, episodeNumber])
@@ -995,30 +992,6 @@ model VariantDecisionCache {
   @@unique([kind, tmdbId, normalizedVariant, candidateKey])
 }
 
-model MediaIssue {
-  id                String            @id @default(cuid())
-  mediaId           String
-  media             MediaItem         @relation(fields: [mediaId], references: [id], onDelete: Cascade)
-  reporterUserId    String
-  reporter          MediaUser         @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
-  category          String
-  state             String            @default("open")
-  seasonNumber      Int?
-  episodeNumber     Int?
-  description       String
-  ownerNote         String?
-  resolutionSummary String?
-  snapshot          Json
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
-  resolvedAt        DateTime?
-  events            MediaIssueEvent[]
-
-  @@index([mediaId, state])
-  @@index([reporterUserId, createdAt])
-  @@index([state, createdAt])
-}
-
 model MediaSupportReport {
   id          String    @id
   requesterId String
@@ -1030,20 +1003,4 @@ model MediaSupportReport {
   snapshot    Json
 
   @@unique([requesterId, requestId])
-}
-
-model MediaIssueEvent {
-  id          String     @id @default(cuid())
-  issueId     String
-  issue       MediaIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
-  actorUserId String?
-  actor       MediaUser? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
-  kind        String
-  fromState   String?
-  toState     String?
-  note        String?
-  metadata    Json?
-  createdAt   DateTime   @default(now())
-
-  @@index([issueId, createdAt])
 }

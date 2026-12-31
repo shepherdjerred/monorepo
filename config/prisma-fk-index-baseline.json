@@ -51,7 +51,6 @@
     "packages/media/prisma/schema.prisma::DiscordLink.user(userId)",
     "packages/media/prisma/schema.prisma::LibraryAsset.torrent(torrentId)",
     "packages/media/prisma/schema.prisma::MediaIntent.profile(profileId)",
-    "packages/media/prisma/schema.prisma::MediaIssueEvent.actor(actorUserId)",
     "packages/media/prisma/schema.prisma::MediaRequest.target(mediaId,edition)",
     "packages/media/prisma/schema.prisma::MediaSession.user(userId)",
     "packages/media/prisma/schema.prisma::MediaSubtitlePolicyVersion.actor(actorId)",

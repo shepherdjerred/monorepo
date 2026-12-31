@@ -37,7 +37,7 @@
     "dev:fixture": "bun scripts/dev-fixture.ts",
     "migrate:deploy": "prisma migrate deploy",
     "typecheck": "bun --no-install run tsrs --noEmit",
-    "lint": "oxlint-run . --max-warnings=0 && check-architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/20261230000100_support_report_snapshot",
+    "lint": "oxlint-run . --max-warnings=0 && check-architecture && uv tool run --from sqlfluff==4.5.0 sqlfluff lint --dialect postgres --templater raw --rules core prisma/migrations/20261230000100_support_report_snapshot prisma/migrations/20261231000100_drop_empty_legacy_media_issues",
     "test": "bun --no-install --bun vitest --config ../../vitest.config.ts run src --testTimeout 60000 --hookTimeout 60000",
     "test:ci": "bun ../../scripts/ci/run-ci-test.ts",
     "test:extended": "bun ../../scripts/ci/run-ci-test.ts --tier extended",
