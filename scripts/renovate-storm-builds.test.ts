@@ -22,6 +22,49 @@ test("Paper release age uses the exact stable build's publication time", async (
   });
 });
 
+test.each([
+  ["geyser", "Geyser-Spigot"],
+  ["floodgate", "floodgate"],
+])(
+  "%s tracks the production line with an upload time for each build",
+  async (project, pluginName) => {
+    const manifest = z
+      .object({
+        plugins: z.array(z.object({ name: z.string(), version: z.string() })),
+      })
+      .parse(
+        await Bun.file(`${root}/packages/the-storm/server/plugins.json`).json(),
+      );
+    const plugin = manifest.plugins.find(({ name }) => name === pluginName);
+    if (!plugin) throw new Error(`Missing plugin: ${pluginName}`);
+    const [version, build] = z
+      .tuple([z.string(), z.coerce.number()])
+      .parse(plugin.version.split(" build "));
+    const { customDatasources } = z
+      .object({
+        customDatasources: z.record(z.string(), z.unknown()),
+      })
+      .parse(await Bun.file(`${root}/renovate.json`).json());
+    const { defaultRegistryUrlTemplate, transformTemplates } = z
+      .object({
+        defaultRegistryUrlTemplate: z.string(),
+        transformTemplates: z.tuple([z.string()]),
+      })
+      .parse(customDatasources[`storm-${project}`]);
+    expect(defaultRegistryUrlTemplate).toBe(
+      `https://download.geysermc.org/v2/projects/${project}/versions/${version}/builds`,
+    );
+    const time = "2026-12-16T15:09:22.369Z";
+    const result: unknown = await jsonata(transformTemplates[0]).evaluate({
+      version,
+      builds: [{ build, time }],
+    });
+    expect(result).toEqual({
+      releases: [{ version: plugin.version, releaseTimestamp: time }],
+    });
+  },
+);
+
 test("Renovate extracts the production Paper, Geyser and Floodgate build pins", async () => {
   const config = await loadRenovateConfig();
   const manifest = await Bun.file(

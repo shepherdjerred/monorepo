@@ -491,17 +491,17 @@
       "transformTemplates": ["{\"releases\": [versions.{\"version\": $}]}"]
     },
     "storm-floodgate": {
-      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5",
+      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/floodgate/versions/2.2.5/builds",
       "format": "json",
       "transformTemplates": [
-        "{\"releases\": [builds.{\"version\": \"2.2.5 build \" & $string($)}]}"
+        "{\"releases\": [builds.{\"version\": $$.version & \" build \" & $string(build), \"releaseTimestamp\": time}]}"
       ]
     },
     "storm-geyser": {
-      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.1",
+      "defaultRegistryUrlTemplate": "https://download.geysermc.org/v2/projects/geyser/versions/2.12.2/builds",
       "format": "json",
       "transformTemplates": [
-        "{\"releases\": [builds.{\"version\": \"2.12.1 build \" & $string($)}]}"
+        "{\"releases\": [builds.{\"version\": $$.version & \" build \" & $string(build), \"releaseTimestamp\": time}]}"
       ]
     },
     "storm-paper": {
