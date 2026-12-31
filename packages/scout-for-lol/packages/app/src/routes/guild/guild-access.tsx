@@ -19,17 +19,14 @@ import {
 import { AccessView } from "#src/components/manage-server/access/access-view.tsx";
 import { usePermissions } from "#src/hooks/use-permissions.ts";
 import { useViewerDiscordId } from "#src/hooks/use-viewer-discord-id.ts";
-import { useDiscordNames } from "#src/hooks/use-discord-names.ts";
 import { analyticsMeta, track } from "#src/lib/analytics.ts";
+import { SESSION_QUERY_OPTIONS } from "#src/lib/query/session-query.ts";
 import { STALE_TIME_SLOW_LIST } from "#src/lib/query/stale-times.ts";
 import { useTRPC } from "#src/lib/query/trpc.ts";
 import { useGuildParams } from "#src/lib/routes/route-params.ts";
 
 /** The name to list the viewer under when Discord already gives them all. */
-function useAdminName(
-  guildId: DiscordGuildId,
-  viewerId: string | undefined,
-): string | undefined {
+function useAdminName(guildId: DiscordGuildId): string | undefined {
   const trpc = useTRPC();
   const guilds = useQuery(
     trpc.guild.listManageable.queryOptions(undefined, {
@@ -38,9 +35,10 @@ function useAdminName(
   );
   const isAdmin =
     guilds.data?.find((guild) => guild.id === guildId)?.isDiscordAdmin === true;
-  const names = useDiscordNames(isAdmin ? [viewerId ?? null] : []);
-  if (!isAdmin || viewerId === undefined) return undefined;
-  return names.resolve(viewerId)?.displayName;
+  const session = useQuery(
+    trpc.auth.sessionState.queryOptions(undefined, SESSION_QUERY_OPTIONS),
+  );
+  return isAdmin ? session.data?.user?.username : undefined;
 }
 
 /**
@@ -76,7 +74,7 @@ export function GuildAccess() {
   const queryClient = useQueryClient();
   const { perms } = usePermissions(guildId);
   const viewerId = useViewerDiscordId();
-  const adminName = useAdminName(guildId, viewerId);
+  const adminName = useAdminName(guildId);
 
   const invalidate = async () => {
     await Promise.all([
