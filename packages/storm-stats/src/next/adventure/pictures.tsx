@@ -5,6 +5,7 @@ import {
   itemPictureFile,
   itemPictureNames,
 } from "@shepherdjerred/storm-theme/art";
+import { Picture } from "@shepherdjerred/storm-stats/next/ui/picture.tsx";
 
 // Names that come from the server may have no drawing; the row then has none.
 
@@ -31,12 +32,6 @@ export function art(file: string | undefined, size = 20): ReactNode {
   return file === undefined ? (
     <span style={{ display: "inline-block", width: size, height: size }} />
   ) : (
-    <img
-      src={`/storm/${file}`}
-      alt=""
-      width={size}
-      height={size}
-      loading="lazy"
-    />
+    <Picture file={file} size={size} />
   );
 }

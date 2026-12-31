@@ -1,8 +1,6 @@
-import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { registerNextReads } from "@shepherdjerred/storm-stats/server/next/reads.ts";
 import { OWNER_PLAYER_UUID } from "@shepherdjerred/storm-stats/server/hygiene.ts";
-import { StormStatsStore } from "@shepherdjerred/storm-stats/server/store.ts";
+import { openTestReads } from "@shepherdjerred/storm-stats/server/queries/leaderboards/test-reads.ts";
 import {
   ADVENTURE_API,
   FirstsResponseSchema,
@@ -31,24 +29,7 @@ const PEOPLE = [
 ];
 const nameOf = new Map(PEOPLE.map(({ uuid, name }) => [uuid, name]));
 
-const store = StormStatsStore.open(":memory:");
-const app = new Hono();
-registerNextReads(app, {
-  store,
-  now: () => new Date("2026-12-09T12:00:00Z"),
-  viewer: "public",
-  enabled: () => Promise.resolve(true),
-});
-
-function insert(table: string, row: Record<string, string | number | null>) {
-  const columns = Object.keys(row);
-  store.read((db) => {
-    db.query(
-      `INSERT INTO ${table} (${columns.join(", ")})
-       VALUES (${columns.map(() => "?").join(", ")})`,
-    ).run(...Object.values(row));
-  });
-}
+const { store, app, insert } = openTestReads();
 
 let events = 0;
 const nextId = () => `event-${String((events += 1))}`;
