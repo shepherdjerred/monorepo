@@ -97,6 +97,8 @@ export function categoryPurpose(
   name: string,
   type: CategoryType,
 ): CategoryPurpose {
+  // Money in a transfer category is a transfer whatever its name says.
+  if (type === "transfer") return type;
   const key = name.trim().toLowerCase();
   if (DEBT_CATEGORIES.has(key)) return "debt payment";
   if (INVESTMENT_CATEGORIES.has(key)) return "investment";

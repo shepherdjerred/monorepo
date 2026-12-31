@@ -1,11 +1,11 @@
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
-import type { CategoryType } from "./flows.ts";
+import type { CategoryPurpose } from "./flows.ts";
 import type { CategorizationRuleDef } from "./hints-parser.ts";
 import { applyTransferGuard, evaluateRules, parseHintsTxt } from "./rules.ts";
 
 describe("rules engine & Transfer Guard", () => {
-  const categoryTypes = new Map<string, CategoryType>([
+  const purposes = new Map<string, CategoryPurpose>([
     ["cat-groceries", "expense"],
     ["cat-dining", "expense"],
     ["cat-salary", "income"],
@@ -44,10 +44,10 @@ describe("rules engine & Transfer Guard", () => {
         accountName: "Chase Sapphire",
         amountCents: -14_250n,
         currentCategoryId: "cat-dining",
-        currentCategoryType: "expense",
+        currentPurpose: "expense",
       },
       rules,
-      categoryTypes,
+      purposes,
     );
 
     // rule-1 (expense -> transfer) MUST be blocked by Transfer Guard
@@ -100,10 +100,12 @@ describe("rules engine & Transfer Guard", () => {
   });
 
   test("property: Transfer Guard ALWAYS blocks automatic cross-group flips and allows same-group or manual", () => {
-    const typeArb = fc.constantFrom<CategoryType>(
+    const typeArb = fc.constantFrom<CategoryPurpose>(
       "income",
       "expense",
       "transfer",
+      "debt payment",
+      "investment",
     );
 
     fc.assert(

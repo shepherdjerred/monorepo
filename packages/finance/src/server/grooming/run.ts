@@ -86,6 +86,7 @@ export async function runGroomingBatch(
       input.transactions,
       input.documents,
     ),
+    claimedEvidence: input.claimedEvidence,
     rules: input.rules,
     hintsText: input.hintsText,
     categories: input.categories,

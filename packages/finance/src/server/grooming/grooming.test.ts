@@ -112,6 +112,15 @@ const LOAN_STATEMENT = [
   "Applied to Interest: $20.00",
 ].join("\n");
 
+const RECEIPT = {
+  id: "receipt",
+  subject: "Your receipt",
+  fromAddress: "receipts@costco.com",
+  receivedAt: "2030-04-10T12:00:00.000Z",
+  excerptText:
+    "04/10/2030\n123456 EXAMPLE APPLES $20.00\n654321 EXAMPLE TOWELS $80.00\nTotal: $100.00",
+};
+
 describe("what grooming may change", () => {
   it("counts a guess for nothing until a person files it", async () => {
     const { store, add, read, fake } = await setup();
@@ -167,16 +176,7 @@ describe("what grooming may change", () => {
   it("keeps a receipt's items out until the purchase is filed", async () => {
     const { store, add, fake } = await setup();
     const id = await add("Costco", { category: "Shopping", cents: -10_000n });
-    await store.grooming.saveEmails([
-      {
-        id: "receipt",
-        subject: "Your receipt",
-        fromAddress: "receipts@costco.com",
-        receivedAt: "2030-04-10T12:00:00.000Z",
-        excerptText:
-          "04/10/2030\n123456 EXAMPLE APPLES $20.00\n654321 EXAMPLE TOWELS $80.00\nTotal: $100.00",
-      },
-    ]);
+    await store.grooming.saveEmails([RECEIPT]);
     const month = await store.months.get("2030-04");
     const model = fakeModel(({ receiptItems }) => ({
       category: "Groceries",
@@ -195,6 +195,50 @@ describe("what grooming may change", () => {
       category: "Shopping",
     });
     expect(fake.state.transactions.size).toBe(1);
+  });
+
+  it("uses a receipt for one purchase only", async () => {
+    const { store, add } = await setup();
+    const first = await add("Costco", {
+      category: "Groceries",
+      cents: -10_000n,
+    });
+    await store.grooming.saveEmails([RECEIPT]);
+    const model = fakeModel(says("Groceries", 0.95));
+    await runGroomingBatch(store.grooming, model.run);
+    expect(await store.transactions.get(first)).toMatchObject({
+      filedBy: "finance",
+      splits: [{ amount: 20 }, { amount: 80 }],
+    });
+
+    const second = await add("Costco", {
+      category: "Groceries",
+      cents: -10_050n,
+    });
+    await runGroomingBatch(store.grooming, model.run);
+    expect(model.asked.at(-1)?.receiptItems).toBeUndefined();
+    const row = await store.transactions.get(second);
+    expect(row).toMatchObject({ filedBy: "finance", category: "Groceries" });
+    expect(row?.note ?? "").toBe("");
+    expect(row?.splits ?? []).toEqual([]);
+  });
+
+  it.each([
+    "receipts@costco.com.evil.test",
+    "receipts@notcostco.com",
+    '"receipts@costco.com" <someone@evil.test>',
+  ])("files nothing on the word of %s", async (fromAddress) => {
+    const { store, add } = await setup();
+    const id = await add("Costco", {
+      category: "Groceries",
+      cents: -10_000n,
+    });
+    await store.grooming.saveEmails([{ ...RECEIPT, fromAddress }]);
+    await runGroomingBatch(store.grooming, undefined);
+    const row = await store.transactions.get(id);
+    expect(row).toMatchObject({ status: "review" });
+    expect(row?.splits ?? []).toEqual([]);
+    expect(row?.note ?? "").toBe("");
   });
 
   it("splits a loan payment into debt and interest", async () => {

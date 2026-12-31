@@ -124,7 +124,6 @@ function needsSecondPass(
 ): boolean {
   const { input, lookup, currentType } = decision;
   const guard = checkProposedCategoryGuard({
-    currentType,
     currentPurpose: resolveCurrentPurpose(input.transaction, lookup),
     proposedCategory: first.category,
     lookup,

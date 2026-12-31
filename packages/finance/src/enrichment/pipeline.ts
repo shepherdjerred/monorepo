@@ -48,9 +48,15 @@ import {
   parseWorkdayPayslipEmail,
 } from "./vendors/workday-payslip.ts";
 
+/** The same for every copy of one receipt, and different for any other. */
+function evidenceKey({ documentTitle, note }: VendorMatchEvidence): string {
+  return `${documentTitle ?? ""}|${note}`;
+}
+
 function collectVendorEvidence(
   transactions: readonly EnrichmentTransactionInput[],
   emails: readonly EnrichmentEmailInput[],
+  claimed: ReadonlySet<string>,
 ): Map<string, VendorMatchEvidence> {
   const costcoReceipts = emails
     .map((email) => parseCostcoEmail(email))
@@ -96,6 +102,7 @@ function collectVendorEvidence(
 
   const byTx = new Map<string, VendorMatchEvidence>();
   for (const match of allMatches) {
+    if (claimed.has(evidenceKey(match))) continue;
     const existing = byTx.get(match.transactionId);
     if (
       existing === undefined ||
@@ -170,6 +177,7 @@ function optionalProposalFields(
       : { proposedCategoryId: decision.categoryId }),
     ...(decision.tags.length > 0 ? { tags: decision.tags } : {}),
     ...(splits !== undefined && splits.length > 0 ? { splits } : {}),
+    ...(evidence === undefined ? {} : { evidenceKey: evidenceKey(evidence) }),
     ...(evidence?.documentTitle === undefined
       ? {}
       : { documentTitle: evidence.documentTitle }),
@@ -306,13 +314,17 @@ export async function runEnrichmentPipeline(
     autoApproveThreshold: threshold,
   };
 
+  const claimed = input.claimedEvidence ?? new Set<string>();
   const vendorEvidenceByTx = collectVendorEvidence(
     input.transactions,
     input.emails,
+    claimed,
   );
   // A document agreed with its own printed totals before it was stored.
   for (const match of input.documentEvidence ?? []) {
-    vendorEvidenceByTx.set(match.transactionId, match);
+    if (!claimed.has(evidenceKey(match))) {
+      vendorEvidenceByTx.set(match.transactionId, match);
+    }
   }
 
   // The model adapter limits its own concurrency.

@@ -21,6 +21,8 @@ import type {
 } from "./types.ts";
 
 export const AUTO_REVIEWER = "enrichment:auto";
+/** In `externalRefs`: the receipt or statement a row was explained with. */
+export const EVIDENCE_KEY = "evidence";
 
 const GroomingRecordSchema: z.ZodType<GroomingRecord> = z.object({
   tier: z.union([z.literal(1), z.literal(2), z.literal(3)]).nullable(),
@@ -149,6 +151,7 @@ function reviewChanges(
       sourceTruth: wasSourceTruth || proposal.sourceTruth,
       confidence: proposal.confidence,
       grooming: toRecord(proposal),
+      [EVIDENCE_KEY]: proposal.evidenceKey ?? null,
       ...(proposal.vendor === null ? {} : { enrichedBy: proposal.vendor }),
     }),
   };

@@ -4,7 +4,7 @@
  * Pure TypeScript — zero DB, DOM, or React dependencies.
  */
 
-import type { CategoryPurpose, CategoryType } from "./flows.ts";
+import type { CategoryPurpose } from "./flows.ts";
 import {
   type CategorizationRuleDef,
   type HintsParseError,
@@ -19,8 +19,8 @@ export type TransferGuardResult =
   | {
       readonly allowed: false;
       readonly reason: "transfer_guard_cross_group_flip";
-      readonly fromType: CategoryType;
-      readonly toType: CategoryType;
+      readonly fromType: CategoryPurpose;
+      readonly toType: CategoryPurpose;
     };
 
 export type BlockedRuleRecord = {
@@ -45,29 +45,29 @@ export type HintsParseResult = {
 };
 
 /**
- * Non-negotiable cross-group Transfer Guard.
+ * Non-negotiable cross-group Transfer Guard. It compares purposes, because
+ * loan interest and loan principal are both expenses but only one is spending.
  */
 export function applyTransferGuard(
-  currentCategoryType: CategoryType | null | undefined,
-  proposedCategoryType: CategoryType,
+  current: CategoryPurpose | null | undefined,
+  proposed: CategoryPurpose,
   options?: { readonly allowManualOverride?: boolean },
 ): TransferGuardResult {
   if (options?.allowManualOverride === true) return { allowed: true };
-  if (currentCategoryType === null || currentCategoryType === undefined) {
+  if (current === null || current === undefined || current === proposed) {
     return { allowed: true };
   }
-  if (currentCategoryType === proposedCategoryType) return { allowed: true };
   return {
     allowed: false,
     reason: "transfer_guard_cross_group_flip",
-    fromType: currentCategoryType,
-    toType: proposedCategoryType,
+    fromType: current,
+    toType: proposed,
   };
 }
 
 type EvalState = {
   categoryId: string | null;
-  currentCategoryType: CategoryType | null;
+  currentPurpose: CategoryPurpose | null;
   merchantName: string;
   needsReview: boolean | null;
   readonly tagSet: Set<string>;
@@ -78,17 +78,17 @@ type EvalState = {
 function applyRuleCategory(
   state: EvalState,
   rule: CategorizationRuleDef,
-  categoryTypeById: ReadonlyMap<string, CategoryType>,
+  purposeById: ReadonlyMap<string, CategoryPurpose>,
 ): void {
   if (rule.targetCategoryId === undefined || rule.targetCategoryId === null) {
     return;
   }
-  const proposedType = categoryTypeById.get(rule.targetCategoryId);
-  if (proposedType === undefined) return;
-  const guard = applyTransferGuard(state.currentCategoryType, proposedType);
+  const proposed = purposeById.get(rule.targetCategoryId);
+  if (proposed === undefined) return;
+  const guard = applyTransferGuard(state.currentPurpose, proposed);
   if (guard.allowed) {
     state.categoryId = rule.targetCategoryId;
-    state.currentCategoryType = proposedType;
+    state.currentPurpose = proposed;
   } else {
     state.blockedByTransferGuard.push({
       ruleId: rule.id,
@@ -102,10 +102,10 @@ function applyRuleCategory(
 function applyMatchedRule(
   state: EvalState,
   rule: CategorizationRuleDef,
-  categoryTypeById: ReadonlyMap<string, CategoryType>,
+  purposeById: ReadonlyMap<string, CategoryPurpose>,
 ): void {
   state.matchedRuleIds.push(rule.id);
-  applyRuleCategory(state, rule, categoryTypeById);
+  applyRuleCategory(state, rule, purposeById);
 
   if (
     rule.targetMerchantName !== undefined &&
@@ -125,7 +125,7 @@ function applyMatchedRule(
 export function evaluateRules(
   tx: RuleEvaluationTransaction,
   rules: readonly CategorizationRuleDef[],
-  categoryTypeById: ReadonlyMap<string, CategoryType>,
+  purposeById: ReadonlyMap<string, CategoryPurpose>,
 ): RuleEvaluationResult {
   const orderedRules = rules
     .filter((rule) => rule.isEnabled)
@@ -137,7 +137,7 @@ export function evaluateRules(
 
   const state: EvalState = {
     categoryId: tx.currentCategoryId ?? null,
-    currentCategoryType: tx.currentCategoryType ?? null,
+    currentPurpose: tx.currentPurpose ?? null,
     merchantName: tx.merchantName,
     needsReview: null,
     tagSet: new Set<string>(tx.existingTags),
@@ -147,7 +147,7 @@ export function evaluateRules(
 
   for (const rule of orderedRules) {
     if (matchesRule(tx, rule)) {
-      applyMatchedRule(state, rule, categoryTypeById);
+      applyMatchedRule(state, rule, purposeById);
     }
   }
 

@@ -349,7 +349,7 @@ describe("Workday Payslip extractor (WA-only)", () => {
     const email: EnrichmentEmailInput = {
       id: "email-wd-1",
       subject: "Workday Payslip Available",
-      fromAddress: "payroll@example-corp.test",
+      fromAddress: "example@myworkday.com",
       receivedAt: "2026-06-15T07:00:00Z",
       excerptText: "",
       rawBody: [

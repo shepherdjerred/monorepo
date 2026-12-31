@@ -99,6 +99,8 @@ export type EnrichmentProposal = {
   readonly splits?: readonly EnrichmentSplitProposal[];
   readonly emailRefIds: readonly string[];
   readonly documentTitle?: string;
+  /** Names the receipt or statement, so that no other row may use it. */
+  readonly evidenceKey?: string;
   readonly blockedByTransferGuard?: readonly BlockedRuleRecord[];
 };
 
@@ -168,6 +170,8 @@ export type EnrichmentPipelineInput = {
   readonly emails: readonly EnrichmentEmailInput[];
   /** Matches from imported documents, which outrank an email's. */
   readonly documentEvidence?: readonly VendorMatchEvidence[];
+  /** Receipts and statements that already explain another transaction. */
+  readonly claimedEvidence?: ReadonlySet<string>;
   readonly rules?: readonly CategorizationRuleDef[];
   readonly hintsText?: string;
   readonly categories?: readonly CategoryOption[];

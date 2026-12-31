@@ -226,17 +226,29 @@ export function parseCsvRows(text: string): string[][] {
     .map((line) => parseCsvLine(line));
 }
 
-const ANGLE_ADDRESS = /<([^<>]*)>\s*$/u;
-
-/**
- * Whether a From header's address is at this domain or below it. The display
- * name and any (comment) are free text, so they never count.
- */
-export function isFromDomain(fromAddress: string, domain: string): boolean {
+/** The host of a From header that holds exactly one plain address. */
+function senderHost(fromAddress: string): string | undefined {
   const unquoted = fromAddress
     .replaceAll(/"(?:[^"\\]|\\.)*"/gu, "")
-    .replaceAll(/\([^()]*\)/gu, "");
-  const address = ANGLE_ADDRESS.exec(unquoted)?.[1] ?? unquoted;
-  const host = address.trim().toLowerCase().split("@").at(-1) ?? "";
-  return host === domain || host.endsWith(`.${domain}`);
+    .replaceAll(/\([^()]*\)/gu, "")
+    .trim();
+  const address = /^[^<>@,;]*<([^<>]*)>$/u.exec(unquoted)?.[1] ?? unquoted;
+  return /^[^\s<>@,;:]+@([a-z\d-]+(?:\.[a-z\d-]+)+)$/iu
+    .exec(address.trim())?.[1]
+    ?.toLowerCase();
+}
+
+/**
+ * Whether an email was sent from one of these domains or below it. Anybody can
+ * write a subject, a display name or a (comment), so those never count.
+ */
+export function isFromDomain(
+  fromAddress: string,
+  ...domains: readonly string[]
+): boolean {
+  const host = senderHost(fromAddress);
+  return (
+    host !== undefined &&
+    domains.some((domain) => host === domain || host.endsWith(`.${domain}`))
+  );
 }

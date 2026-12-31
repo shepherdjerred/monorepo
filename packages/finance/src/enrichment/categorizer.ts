@@ -101,6 +101,14 @@ function buildCombinedRules(
   return [...explicitRules, ...hintRules];
 }
 
+function describeBlocked(
+  blocked: BlockedRuleRecord,
+  category: string,
+  because: string,
+): string {
+  return `Looks like ${category}, which would change this from ${blocked.fromType} to ${blocked.toType}. ${because}`;
+}
+
 /** A category of another type is a suggestion: only a person may accept it. */
 function blockedDecision(
   env: TierEvalEnv,
@@ -117,7 +125,7 @@ function blockedDecision(
     confidence: 0,
     status: "review",
     suggestedCategory: proposal.category,
-    reasoning: `Looks like ${proposal.category}, which would change this from ${blocked.fromType} to ${blocked.toType}. ${proposal.because}`,
+    reasoning: describeBlocked(blocked, proposal.category, proposal.because),
     blockedByTransferGuard: [blocked],
   };
 }
@@ -126,8 +134,24 @@ function describePastMatches(count: number, source: "merchant" | "item") {
   return `You filed this ${source} the same way ${String(count)} times.`;
 }
 
+/** A rule covers many rows, and may not have meant one that did something else. */
+function explainRule(
+  lookup: CategoryLookup,
+  refused: BlockedRuleRecord | undefined,
+): Pick<CategorizationDecision, "reasoning" | "suggestedCategory"> {
+  const because = "One of your rules covers it.";
+  if (refused === undefined) return { reasoning: because };
+  const wanted = lookup.byId.get(refused.targetCategoryId)?.name;
+  return wanted === undefined
+    ? { reasoning: because }
+    : {
+        suggestedCategory: wanted,
+        reasoning: describeBlocked(refused, wanted, because),
+      };
+}
+
 function tryTier1Rules(env: TierEvalEnv): CategorizationDecision | null {
-  const { tx, context, lookup, currentType, vendorContext } = env;
+  const { tx, context, lookup, currentPurpose, vendorContext } = env;
   const ruleResult = evaluateRules(
     {
       merchantName: vendorContext?.vendorMerchant ?? tx.merchant,
@@ -136,13 +160,13 @@ function tryTier1Rules(env: TierEvalEnv): CategorizationDecision | null {
       accountName: tx.accountName,
       amountCents: tx.amountCents,
       currentCategoryId: tx.categoryId ?? null,
-      currentCategoryType: currentType,
+      currentPurpose,
       ...(tx.existingTags === undefined
         ? {}
         : { existingTags: tx.existingTags }),
     },
     buildCombinedRules(context, lookup),
-    lookup.typeById,
+    lookup.purposeById,
   );
 
   if (ruleResult.matchedRuleIds.length === 0) {
@@ -167,7 +191,7 @@ function tryTier1Rules(env: TierEvalEnv): CategorizationDecision | null {
     tags: ruleResult.tags,
     confidence: blocked.length > 0 ? 0.5 : 1,
     status: needsReview ? "review" : "auto_approved",
-    reasoning: "One of your rules covers it.",
+    ...explainRule(lookup, blocked[0]),
     blockedByTransferGuard: blocked,
   };
 }
@@ -186,7 +210,6 @@ function tryTier2Memory(env: TierEvalEnv): CategorizationDecision | null {
   }
 
   const guardCheck = checkProposedCategoryGuard({
-    currentType,
     currentPurpose: env.currentPurpose,
     proposedCategory: match.category,
     ...(match.categoryId === undefined
@@ -226,7 +249,7 @@ function tryTier2Memory(env: TierEvalEnv): CategorizationDecision | null {
 }
 
 function tryVendorDefault(env: TierEvalEnv): CategorizationDecision | null {
-  const { tx, lookup, currentType, threshold, vendorContext } = env;
+  const { tx, lookup, threshold, vendorContext } = env;
   if (vendorContext?.vendorCategory === undefined) {
     return null;
   }
@@ -239,7 +262,6 @@ function tryVendorDefault(env: TierEvalEnv): CategorizationDecision | null {
     return null;
   }
   const guardCheck = checkProposedCategoryGuard({
-    currentType,
     currentPurpose: env.currentPurpose,
     proposedCategory: vendorContext.vendorCategory,
     lookup,
@@ -287,7 +309,7 @@ function buildLlmCategorizationInput(env: TierEvalEnv): LlmCategorizerInput {
 async function tryTier3Llm(
   env: TierEvalEnv,
 ): Promise<CategorizationDecision | null> {
-  const { tx, context, lookup, currentType, threshold } = env;
+  const { tx, context, lookup, threshold } = env;
   if (context.llmCategorizer === undefined) {
     return null;
   }
@@ -299,7 +321,6 @@ async function tryTier3Llm(
   }
 
   const guardCheck = checkProposedCategoryGuard({
-    currentType,
     currentPurpose: env.currentPurpose,
     proposedCategory: llmOutput.category,
     lookup,

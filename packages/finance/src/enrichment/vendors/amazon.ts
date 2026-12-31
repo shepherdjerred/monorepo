@@ -34,8 +34,6 @@ import {
   isFromDomain,
 } from "./utils.ts";
 
-const AMAZON_SUBJECT_PATTERN =
-  /your amazon\.com order|has shipped|ordered:|order confirmation|shipment/i;
 const AMAZON_MERCHANT_PATTERN = /\b(?:amazon|amzn)\b/i;
 
 const ORDER_ID_PATTERN = /\b(\d{3}-\d{7}-\d{7})\b/;
@@ -66,10 +64,7 @@ const SKIP_TITLES = new Set([
 const MAX_TAX_RATIO_THOUSANDTHS = 1115n;
 
 export function isAmazonEmail(email: EnrichmentEmailInput): boolean {
-  return (
-    isFromDomain(email.fromAddress, "amazon.com") ||
-    AMAZON_SUBJECT_PATTERN.test(email.subject)
-  );
+  return isFromDomain(email.fromAddress, "amazon.com");
 }
 
 export function isAmazonTransaction(tx: EnrichmentTransactionInput): boolean {

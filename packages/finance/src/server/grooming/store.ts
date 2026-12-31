@@ -26,7 +26,12 @@ import {
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import { isForAPerson } from "@shepherdjerred/finance/server/split-items.ts";
 import { z } from "zod";
-import { AUTO_REVIEWER, applyProposals, readGroomingRecord } from "./apply.ts";
+import {
+  AUTO_REVIEWER,
+  applyProposals,
+  EVIDENCE_KEY,
+  readGroomingRecord,
+} from "./apply.ts";
 import type { GroomingInput, GroomingStore } from "./types.ts";
 
 /** Names that sort nothing, so nothing should be filed under them. */
@@ -206,6 +211,15 @@ async function readInput(
     const asked = readGroomingRecord(row.externalRefs)?.fingerprint;
     if (asked !== undefined && asked !== null) answered.set(row.id, asked);
   }
+  const openIds = new Set(open.map((row) => row.id));
+  const claimedEvidence = new Set(
+    [...queue, ...reviewed]
+      .filter((row) => !openIds.has(row.id))
+      .map((row) =>
+        readStringField(asJsonRecord(row.externalRefs), EVIDENCE_KEY, ""),
+      )
+      .filter((key) => key !== ""),
+  );
   return {
     transactions: open
       .map((row) => toQueueRow(row))
@@ -222,6 +236,7 @@ async function readInput(
     hintsText,
     emails,
     documents,
+    claimedEvidence,
   };
 }
 

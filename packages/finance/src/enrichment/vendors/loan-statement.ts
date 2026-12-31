@@ -95,15 +95,12 @@ const EDFINANCIAL_DOMAINS = ["edfinancial.com", "edfinancial.studentaid.gov"];
 const MAX_DAYS_DIFF = 5;
 const AMOUNT_TOLERANCE_CENTS = 2n;
 
-function isFromAny(
-  email: EnrichmentEmailInput,
-  domains: readonly string[],
-): boolean {
-  return domains.some((domain) => isFromDomain(email.fromAddress, domain));
-}
-
 export function isLoanStatementEmail(email: EnrichmentEmailInput): boolean {
-  return isFromAny(email, [...AUDI_DOMAINS, ...EDFINANCIAL_DOMAINS]);
+  return isFromDomain(
+    email.fromAddress,
+    ...AUDI_DOMAINS,
+    ...EDFINANCIAL_DOMAINS,
+  );
 }
 
 export function parseAudiFinancialStatementText(
@@ -237,10 +234,10 @@ export function parseLoanStatementEmail(
   email: EnrichmentEmailInput,
 ): LoanPaymentStatement | null {
   const body = extractEmailBody(email);
-  if (isFromAny(email, AUDI_DOMAINS)) {
+  if (isFromDomain(email.fromAddress, ...AUDI_DOMAINS)) {
     return parseAudiFinancialStatementText(body, { emailId: email.id });
   }
-  if (isFromAny(email, EDFINANCIAL_DOMAINS)) {
+  if (isFromDomain(email.fromAddress, ...EDFINANCIAL_DOMAINS)) {
     return parseEdfinancialStatementText(body, { emailId: email.id });
   }
   return null;

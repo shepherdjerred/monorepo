@@ -3,7 +3,7 @@
  * Pure TypeScript — zero DB, DOM, or React dependencies.
  */
 
-import type { CategoryType } from "./flows.ts";
+import type { CategoryPurpose } from "./flows.ts";
 import type { Cents } from "./money.ts";
 
 export type RuleMatchField =
@@ -43,7 +43,7 @@ export type RuleEvaluationTransaction = {
   readonly accountName: string;
   readonly amountCents: Cents;
   readonly currentCategoryId?: string | null;
-  readonly currentCategoryType?: CategoryType | null;
+  readonly currentPurpose?: CategoryPurpose | null;
   readonly existingTags?: readonly string[];
 };
 

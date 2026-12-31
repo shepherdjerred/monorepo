@@ -24,6 +24,8 @@ export type GroomingInput = {
   readonly hintsText: string;
   readonly emails: readonly EnrichmentEmailInput[];
   readonly documents: readonly StoredDocument[];
+  /** Receipts and statements that explain a row no longer in the queue. */
+  readonly claimedEvidence: ReadonlySet<string>;
 };
 
 export type GroomedProposal = EnrichmentProposal & {
