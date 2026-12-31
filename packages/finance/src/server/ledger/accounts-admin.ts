@@ -144,6 +144,11 @@ export function createAccountAdmin(
         }
         const from = await requireAccount(tx, fromId);
         const into = await requireAccount(tx, intoId);
+        if (into.status === "excluded") {
+          throw new Error(
+            `${into.name} is excluded, so nothing can merge into it`,
+          );
+        }
         const moved = await tx.transaction.updateMany({
           where: { accountId: fromId },
           data: { accountId: intoId },

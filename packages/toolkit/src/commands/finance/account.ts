@@ -90,7 +90,7 @@ function required(value: string | undefined, name: string): string {
 
 export async function runAccountCommand(
   args: readonly string[],
-  deps: AccountCommandDeps,
+  defaults: AccountCommandDeps,
 ): Promise<void> {
   const { values, positionals } = parseArgs({
     args: [...args],
@@ -103,6 +103,8 @@ export async function runAccountCommand(
     },
     allowPositionals: true,
   });
+  const baseUrl = (values.url ?? defaults.baseUrl).replace(/\/+$/u, "");
+  const deps = { ...defaults, baseUrl };
   const [command, first, second] = positionals;
   if (command === undefined || values.help) {
     deps.out(USAGE);
@@ -162,11 +164,9 @@ export async function handleAccountCommand(
   args: readonly string[],
   defaultUrl: string,
 ): Promise<number> {
-  const urlAt = args.indexOf("--url");
-  const baseUrl = (urlAt === -1 ? undefined : args[urlAt + 1]) ?? defaultUrl;
   try {
     await runAccountCommand(args, {
-      baseUrl: baseUrl.replace(/\/+$/u, ""),
+      baseUrl: defaultUrl,
       fetchFn: (url, init) => globalThis.fetch(url, init),
       out: (line) => {
         console.log(line);

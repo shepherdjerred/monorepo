@@ -55,6 +55,19 @@ describe("toolkit finance account", () => {
     ]);
   });
 
+  test("writes to the server named by --url, in either form", async () => {
+    for (const url of [
+      ["--url", "https://other.example.test/"],
+      ["--url=https://other.example.test/"],
+    ]) {
+      const { deps, posts } = harness();
+      await runAccountCommand(["balance", "a1", "5", ...url], deps);
+      expect(posts.map((post) => post.url)).toEqual([
+        "https://other.example.test/trpc/accounts.setBalance",
+      ]);
+    }
+  });
+
   test("accepts a negative balance after --", async () => {
     const { deps, posts } = harness();
     await runAccountCommand(

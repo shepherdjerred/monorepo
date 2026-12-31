@@ -263,4 +263,15 @@ describe("account corrections", () => {
     const accounts = await store.listAccounts();
     expect(accounts.accounts.map((a) => a.name)).toEqual(["Real card"]);
   });
+
+  it("refuses to merge into an account that is not counted", async () => {
+    const { store, account, sync, rows } = setup();
+    const from = await account("Card", "credit_card");
+    const into = await account("Old", "checking", "excluded");
+    await sync("simplefin", [item({ externalId: "s1" })]);
+    await expect(
+      store.accountAdmin.merge({ fromId: from.id, intoId: into.id }),
+    ).rejects.toThrow("Old is excluded");
+    expect([...rows.values()].map((row) => row.accountId)).toEqual([from.id]);
+  });
 });
