@@ -1,4 +1,7 @@
-import type { Account as PrismaAccount } from "#generated/prisma/client.ts";
+import type {
+  Account as PrismaAccount,
+  BalanceSnapshot,
+} from "#generated/prisma/client.ts";
 import type {
   ConnectorSyncResult,
   NormalizedAccount,
@@ -12,8 +15,10 @@ import { syncedLimit } from "./ledger/card-limits.ts";
 import { markCardPayments } from "./ledger/card-payments.ts";
 import { recordSync } from "./ledger/connections.ts";
 import { ledgerDay } from "./ledger/date.ts";
+import { ESTIMATED_SOURCE } from "./ledger/estimates.ts";
 import { ingestTransaction } from "./ledger/ingest.ts";
 import { NEW_ACCOUNT_REASON, type SourceId } from "./ledger/source-health.ts";
+import { lockAccount } from "./row-lock.ts";
 import { asJsonRecord } from "./prisma-store-mappers.ts";
 import {
   BATCH_TRANSACTION,
@@ -74,26 +79,61 @@ async function holdNewAccount(
   });
 }
 
+type Known = Pick<BalanceSnapshot, "asOfDate" | "source" | "createdAt">;
+
+/** Whether a balance is from after what the source read. */
+function isNewer(known: Known, readAt: Date): boolean {
+  const day = ledgerDay(readAt).getTime();
+  return (
+    known.asOfDate.getTime() > day ||
+    // On one day, only when a person typed theirs says which came last.
+    (known.asOfDate.getTime() === day &&
+      known.source === "manual" &&
+      known.createdAt.getTime() >= readAt.getTime())
+  );
+}
+
+/**
+ * A disconnected bank keeps returning its last balance. That must not replace
+ * what somebody typed in since.
+ */
+async function newerBalance(
+  tx: FinancePrismaTx,
+  accountId: string,
+  readAt: Date,
+): Promise<Known | undefined> {
+  const snapshots = await tx.balanceSnapshot.findMany({
+    where: { accountId },
+    orderBy: { asOfDate: "desc" },
+  });
+  const known = snapshots.filter((row) => row.source !== ESTIMATED_SOURCE);
+  return known.find((row) => isNewer(row, readAt));
+}
+
 async function syncAccount(
   tx: FinancePrismaTx,
   acc: NormalizedAccount,
   sync: AccountSync,
 ): Promise<string | null> {
-  const existing = await findSyncedAccount(tx, acc);
-  if (existing === null) {
+  const found = await findSyncedAccount(tx, acc);
+  if (found === null) {
     await holdNewAccount(tx, acc, sync);
     return null;
   }
+  const existing = await lockAccount(tx, found.id);
+  if (existing === null) throw new Error(`Account is missing: ${found.id}`);
   if (existing.status === "excluded") return null;
 
   const prismaType = mapNormalizedAccountType(acc.type);
   const keepExistingType = existing.type !== "other" && prismaType === "other";
   const balanceCents = BigInt(acc.balance.currentCents);
-  // The source's own reading time, not ours: a disconnected bank keeps
-  // returning its last balance.
+  // The source's own reading time, not ours.
   const readAt = new Date(acc.balance.asOf);
   const asOfDate = ledgerDay(readAt);
-  const limit = syncedLimit(acc.balance, asOfDate);
+  const newer = await newerBalance(tx, existing.id, readAt);
+  const { availableCents, ...limit } = syncedLimit(acc.balance, asOfDate);
+  const isLimitOld =
+    existing.creditLimitAsOf !== null && existing.creditLimitAsOf > asOfDate;
   await tx.account.update({
     where: { id: existing.id },
     data: {
@@ -101,8 +141,8 @@ async function syncAccount(
       isAsset: keepExistingType
         ? existing.isAsset
         : isAssetAccountType(acc.type),
-      balanceCents,
-      ...limit,
+      ...(newer === undefined ? { balanceCents, availableCents } : {}),
+      ...(isLimitOld ? {} : limit),
       ...(existing.externalId === null ? { externalId: acc.externalId } : {}),
       connectionId: sync.connectionId,
       institutionName: acc.institutionName,
@@ -110,7 +150,8 @@ async function syncAccount(
       lastSyncedAt: readAt,
     },
   });
-  const { availableCents } = limit;
+  // The day itself is history worth keeping, unless a person typed that day's.
+  if (newer?.asOfDate.getTime() === asOfDate.getTime()) return existing.id;
   await tx.balanceSnapshot.upsert({
     where: { accountId_asOfDate: { accountId: existing.id, asOfDate } },
     update: {

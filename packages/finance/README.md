@@ -120,18 +120,22 @@ Moves between accounts are only checked for repeats.
 
 - Review lists surprises first. The rest say "Nothing unusual", and the ones with
   a suggested category can be accepted together. The server judges each one again
-  when the button is pressed. That never turns spending into a transfer or income.
+  when the button is pressed. That never moves money between spending, income,
+  debt payments, investments and transfers, and never drops what a person said it
+  counts as. Long lists are sent in parts, and one undo takes them all back.
 - Accepting a guess in bulk does not teach later suggestions; choosing or
   accepting it by itself does.
 - "This looks wrong" sets `flagged_at`. The transaction stays in Review, out of
   bulk accepting and grooming, until a person settles it.
-- "I have seen these" stores the moment in `audit_events` as `review_seen`.
+- "I have seen these" stores the moment in `audit_events` as `review_seen`, with
+  the rows from the last few minutes before it. A sync that was still being saved
+  then can add rows dated earlier, and those still show.
 
 ## Card limits
 
 A limit a source sends is stored as `reported`. No source sends one today, so a
 limit is typed in on the card's sheet and stored as `manual` with its date. A
-reported limit replaces a typed one.
+reported limit replaces a typed one unless it is from an earlier day.
 
 SimpleFIN sends an available balance but does not say whether it means credit
 left, so it never becomes a limit by itself. The card's sheet shows it and offers
@@ -186,7 +190,9 @@ same amount reaching a card within five days and marks both as transfers.
   or not configured. The page calls these Connected, Late, Signed out, Not
   working and Not set up.
 - A balance is dated by when the source read it, not when Finance asked, because
-  a disconnected brokerage keeps returning its last balance.
+  a disconnected brokerage keeps returning its last balance. A sync never puts an
+  older balance over a newer one, typed or not; a newer one replaces it. Between a
+  typed and a synced balance for one day, the later moment wins.
 - When a login breaks, use the reconnect option at SimpleFIN or SnapTrade. A new
   connection gets new account IDs.
 - Apple sends no balance. Finance adds later transactions to the last known one;
@@ -226,12 +232,17 @@ what it can, asks the model about at most 25 rows and saves.
 - A change between income, expense and transfer is only ever a suggestion.
 - The model is not asked again about a row until its receipt, notes, the hints
   or the category list change.
-- A person's note, and a row reviewed while the model was answering, are kept.
+- A person's note is kept. So is a row they settled, flagged, hid or split while
+  the model was answering.
 
 Hints are plain sentences for the model, or `pattern => Category` lines that act
 as rules. Emails are kept in `finance_email_refs`.
 
-The page offers an undo for up to a minute. The server keeps the last 100 changes
+Every writer that decides from a row's state locks the row first and reads it
+again (`src/server/row-lock.ts`), so two of them cannot overwrite each other.
+
+The page offers an undo for up to a minute. It restores only rows that are still
+as the edit left them; anything a person or a sync changed since stays. The server keeps the last 100 changes
 in memory, so a restart forgets them. Unhiding, and choosing a category again,
 do not depend on that and always work.
 

@@ -77,6 +77,11 @@ export const reviewRouter = t.router({
   recent: t.procedure.query(({ ctx }) => ctx.store.recent.get()),
 
   markSeen: t.procedure
-    .input(z.object({ until: z.iso.datetime() }))
-    .mutation(({ ctx, input }) => ctx.store.recent.markSeen(input.until)),
+    .input(
+      z.object({
+        until: z.iso.datetime(),
+        latestIds: z.array(z.string().min(1)),
+      }),
+    )
+    .mutation(({ ctx, input }) => ctx.store.recent.markSeen(input)),
 });

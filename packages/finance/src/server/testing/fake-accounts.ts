@@ -166,7 +166,7 @@ export function createAccountDelegates(
           balanceCents: create.balanceCents,
           availableCents: create.availableCents ?? null,
           source: create.source,
-          createdAt: new Date(),
+          createdAt: create.createdAt ?? new Date(),
         };
         state.snapshots.set(key, created);
         return Promise.resolve(created);

@@ -97,6 +97,11 @@ export type PrismaTransactionWhereInput = {
 };
 
 export type FinancePrismaTx = DocumentDelegates & {
+  /** Missing from the in-memory database. */
+  readonly $queryRaw?: (
+    query: TemplateStringsArray,
+    ...values: readonly unknown[]
+  ) => Promise<unknown>;
   readonly account: {
     readonly findMany: (args?: {
       readonly where?: { readonly status?: PrismaAccountStatus };
@@ -152,6 +157,7 @@ export type FinancePrismaTx = DocumentDelegates & {
         readonly balanceCents: bigint;
         readonly availableCents?: bigint | null;
         readonly source: string;
+        readonly createdAt?: Date;
       };
     }) => Promise<PrismaBalanceSnapshot>;
   };
@@ -319,10 +325,6 @@ export type FinancePrismaClient = FinancePrismaTx & {
     fn: (tx: FinancePrismaTx) => Promise<T>,
     options?: { readonly timeout?: number },
   ) => Promise<T>;
-  readonly $queryRaw?: (
-    query: TemplateStringsArray,
-    ...values: readonly unknown[]
-  ) => Promise<unknown>;
   readonly $disconnect: () => Promise<void>;
 };
 

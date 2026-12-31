@@ -9,10 +9,12 @@ import {
   centsToDollars,
   formatFullDate,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
-import type {
-  FinancePrismaClient,
-  FinancePrismaTx,
+import {
+  BATCH_TRANSACTION,
+  type FinancePrismaClient,
+  type FinancePrismaTx,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { lockAccount } from "@shepherdjerred/finance/server/row-lock.ts";
 import { mergedIntoId } from "./account-links.ts";
 import { ledgerDay } from "./date.ts";
 import { ESTIMATED_SOURCE, refreshEstimatedBalance } from "./estimates.ts";
@@ -71,7 +73,7 @@ async function requireAccount(
   tx: FinancePrismaTx,
   id: string,
 ): Promise<PrismaAccount> {
-  const row = await tx.account.findFirst({ where: { id } });
+  const row = await lockAccount(tx, id);
   if (row === null) throw new Error(`Account not found: ${id}`);
   return row;
 }
@@ -123,7 +125,7 @@ export function createAccountAdmin(
           },
         });
         return toRecord(after);
-      }),
+      }, BATCH_TRANSACTION),
 
     setBalance: ({ id, balanceCents, date }) =>
       prisma.$transaction(async (tx) => {
@@ -137,7 +139,13 @@ export function createAccountAdmin(
         await tx.balanceSnapshot.upsert({
           where: { accountId_asOfDate: { accountId: id, asOfDate } },
           update: { balanceCents, source: "manual", createdAt: clock() },
-          create: { accountId: id, asOfDate, balanceCents, source: "manual" },
+          create: {
+            accountId: id,
+            asOfDate,
+            balanceCents,
+            source: "manual",
+            createdAt: clock(),
+          },
         });
         // An older value fills in history without changing today's.
         const isNewest =
@@ -161,7 +169,7 @@ export function createAccountAdmin(
           },
         });
         return toRecord(after);
-      }),
+      }, BATCH_TRANSACTION),
 
     setLimit: ({ id, limitCents, date }) =>
       prisma.$transaction(async (tx) => {
@@ -192,7 +200,7 @@ export function createAccountAdmin(
           },
         });
         return toRecord(after);
-      }),
+      }, BATCH_TRANSACTION),
 
     merge: ({ fromId, intoId }) =>
       prisma.$transaction(async (tx) => {
@@ -236,6 +244,6 @@ export function createAccountAdmin(
           },
         });
         return { into: toRecord(into), movedTransactions: moved.count };
-      }),
+      }, BATCH_TRANSACTION),
   };
 }

@@ -313,3 +313,56 @@ describe("estimated balances", () => {
     expect(fake.state.accounts.get(card.id)?.balanceCents).toBe(-300n);
   });
 });
+
+async function typedOver(typedOn: string) {
+  const kit = setup();
+  const { fake, store, account, sync } = kit;
+  const { id } = await account("Retirement Plan", "investment");
+  await sync([brokerage({ cents: 100_000, asOf: "2030-04-01T20:00:00Z" })]);
+  await store.accountAdmin.setBalance({
+    id,
+    balanceCents: 500_000n,
+    date: typedOn,
+  });
+  const read = async (cents: number, asOf: string) => {
+    await sync([brokerage({ cents, asOf })]);
+    const { netWorth } = await store.accounts.overview();
+    const { months } = await store.months.list();
+    return {
+      account: fake.state.accounts.get(id)?.balanceCents,
+      netWorth,
+      chart: months.at(-1)?.netWorth,
+    };
+  };
+  return { ...kit, id, read };
+}
+
+describe("a balance typed in", () => {
+  const typed = { account: 500_000n, netWorth: 5000, chart: 5000 };
+
+  it("stays when the source repeats an older one", async () => {
+    const { store, id, read } = await typedOver("2030-04-20");
+    expect(await read(100_000, "2030-04-01T20:00:00Z")).toEqual(typed);
+    // One it had not sent before is history, not today's balance.
+    expect(await read(120_000, "2030-04-10T20:00:00Z")).toEqual(typed);
+    expect(await store.accounts.get(id)).toMatchObject({
+      balance: 5000,
+      origin: "entered",
+      asOf: "2030-04-20",
+    });
+  });
+
+  it("stays when the source read its own earlier that day", async () => {
+    const { read } = await typedOver("2030-04-20");
+    expect(await read(100_000, "2030-04-20T15:00:00Z")).toEqual(typed);
+  });
+
+  it("gives way to a newer one", async () => {
+    const newer = { account: 700_000n, netWorth: 7000, chart: 7000 };
+    const sameDay = await typedOver("2030-04-20");
+    sameDay.clock.now = new Date("2030-04-20T23:00:00Z");
+    expect(await sameDay.read(700_000, "2030-04-20T22:00:00Z")).toEqual(newer);
+    const nextDay = await typedOver("2030-04-19");
+    expect(await nextDay.read(700_000, "2030-04-20T19:00:00Z")).toEqual(newer);
+  });
+});

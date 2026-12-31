@@ -1,6 +1,9 @@
 /** The category Finance would pick for a waiting transaction, and why. */
 
-import { categoryTypeForName } from "@shepherdjerred/finance/engine/flows.ts";
+import {
+  categoryPurpose,
+  categoryTypeForName,
+} from "@shepherdjerred/finance/engine/flows.ts";
 import { severityOf } from "@shepherdjerred/finance/engine/surprise.ts";
 import {
   type HistoricalMemoryMatch,
@@ -11,7 +14,7 @@ import { toHistory } from "@shepherdjerred/finance/server/grooming/store.ts";
 import { UNCATEGORIZED } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
 import {
   AWAITING_REVIEW,
-  type FinancePrismaClient,
+  type FinancePrismaTx,
   type PrismaTransactionWithRelations,
   TX_INCLUDE,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
@@ -23,7 +26,10 @@ export type Suggestion = {
   readonly reason: string | null;
   /** Every earlier choice for this merchant was this category. */
   readonly isMatch: boolean;
-  /** It would not turn a purchase into a transfer or income, or back. */
+  /**
+   * It would not turn a purchase into income, a transfer, a debt payment or an
+   * investment, or back. Grooming asks a person about the same changes.
+   */
   readonly keepsKind: boolean;
 };
 
@@ -64,11 +70,14 @@ function keepsKind(
   const current = row.category;
   // A move between accounts is not a purchase, whatever it was called.
   if (row.isTransfer !== (type === "transfer")) return false;
+  // Another category would drop what a person said this counts as.
+  if (row.flowOverride !== null && current?.name !== category) return false;
   return current === null ||
     current === undefined ||
     current.name === UNCATEGORIZED
     ? type !== "income" || row.amountCents > 0n
-    : current.type === type;
+    : categoryPurpose(current.name, current.type) ===
+        categoryPurpose(category, type);
 }
 
 export function suggest(
@@ -131,7 +140,7 @@ export function isUsual({ row, suggestion, judged }: QueueEntry): boolean {
 
 /** Everything waiting for a person, the most surprising first. */
 export async function loadQueue(
-  prisma: FinancePrismaClient,
+  prisma: FinancePrismaTx,
 ): Promise<readonly QueueEntry[]> {
   const [waiting, ledger] = await Promise.all([
     prisma.transaction.findMany({

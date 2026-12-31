@@ -229,6 +229,7 @@ export function createFakeApi(): FakeApi {
     "review.recent": () => ({
       since: seenUntil,
       until: `${TODAY}T18:00:00.000Z`,
+      latestIds: [],
       items: seenUntil === null ? [FILED] : [],
     }),
     "review.markSeen": ({ until }: Inputs["review"]["markSeen"]) => {
@@ -307,9 +308,14 @@ export function createFakeApi(): FakeApi {
       return { ids: [id], undoId };
     },
     "transactions.undo": ({ undoId }: Inputs["transactions"]["undo"]) => {
-      queue = undo.get(undoId) ?? queue;
+      const before = undo.get(undoId) ?? queue;
+      const kept = new Map(queue.map((item) => [item.transaction.id, item]));
+      const ids = before
+        .filter((item) => kept.get(item.transaction.id) !== item)
+        .map((item) => item.transaction.id);
+      queue = before;
       hidden.clear();
-      return { ids: [], undoId: null };
+      return { ids, undoId: null };
     },
   };
 

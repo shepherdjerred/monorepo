@@ -66,7 +66,7 @@ export function RecentList({
         }),
     }),
   );
-  const { items, since, until } = recent;
+  const { items, since, until, latestIds } = recent;
   const odd = items.filter((item) => item.surprises.length > 0).length;
   const period =
     since === null
@@ -98,7 +98,7 @@ export function RecentList({
               className="button primary"
               disabled={markSeen.isPending}
               onClick={() => {
-                markSeen.mutate({ until });
+                markSeen.mutate({ until, latestIds: [...latestIds] });
               }}
             >
               I have seen these

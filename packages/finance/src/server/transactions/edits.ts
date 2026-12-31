@@ -14,12 +14,12 @@ import {
   type FinancePrismaClient,
   type FinancePrismaTx,
   type PrismaTransactionWithRelations,
-  TX_INCLUDE,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
 import type { TransactionSplit } from "@shepherdjerred/finance/server/types.ts";
 import { TRPCError } from "@trpc/server";
 import { isUsual, loadQueue } from "./suggestions.ts";
-import { UndoLog } from "./undo-log.ts";
+import { isSameState, UndoLog } from "./undo-log.ts";
 
 export type EditResult = {
   readonly ids: readonly string[];
@@ -50,6 +50,7 @@ export type TransactionEdits = {
     readonly id: string;
     readonly splits: readonly TransactionSplit[];
   }) => Promise<void>;
+  /** Leaves alone, and out of `ids`, whatever has changed again since. */
   readonly undo: (undoId: string) => Promise<EditResult>;
 };
 
@@ -57,15 +58,14 @@ const ACTOR = "workbench";
 const BULK_REVIEWER = "workbench:bulk";
 const NOTHING_CHANGED: EditResult = { ids: [], undoId: null };
 
+/** Locked, so the row stays as it was read until the edit is saved. */
 async function requireRow(
   tx: FinancePrismaTx,
   id: string,
 ): Promise<PrismaTransactionWithRelations> {
-  const row = await tx.transaction.findUnique({
-    where: { id },
-    include: TX_INCLUDE,
-  });
-  if (row === null) {
+  const rows = await lockTransactions(tx, [id]);
+  const row = rows.get(id);
+  if (row === undefined) {
     throw new TRPCError({
       code: "NOT_FOUND",
       message: "Transaction not found",
@@ -148,6 +148,18 @@ async function fileRow(
   });
 }
 
+/** The items of a split purchase are what counts, so they follow it. */
+async function hideItems(
+  tx: FinancePrismaTx,
+  parentTransactionId: string,
+  isHidden: boolean,
+): Promise<void> {
+  await tx.transaction.updateMany({
+    where: { parentTransactionId },
+    data: { isHidden },
+  });
+}
+
 async function hideRow(
   tx: FinancePrismaTx,
   row: { readonly id: string; readonly accountId: string },
@@ -158,11 +170,7 @@ async function hideRow(
     where: { id: row.id },
     data: { isHidden: hidden },
   });
-  // The items of a split purchase are what counts, so they follow it.
-  await tx.transaction.updateMany({
-    where: { parentTransactionId: row.id },
-    data: { isHidden: hidden },
-  });
+  await hideItems(tx, row.id, hidden);
   await refreshEstimatedBalance(tx, row.accountId, now);
 }
 
@@ -200,6 +208,8 @@ async function replaceSplits(
     where: { id: row.id },
     data: { isSplitParent: true },
   });
+  // New items start out visible, whatever the purchase is.
+  if (row.isHidden) await hideItems(tx, row.id, true);
   await audit(tx, "save_splits", row.id, {
     after: { splitCount: splits.length },
   });
@@ -231,45 +241,66 @@ export function createTransactionEdits(
 ): TransactionEdits {
   const undoLog = new UndoLog();
 
-  /** Runs an edit, then remembers how to take it back. */
+  /** Runs an edit of locked rows, then remembers how to take it back. */
   async function edit(
+    change: (
+      tx: FinancePrismaTx,
+    ) => Promise<readonly PrismaTransactionWithRelations[]>,
+  ): Promise<EditResult> {
+    const changes = await prisma.$transaction(async (tx) => {
+      const before = await change(tx);
+      const after = await lockTransactions(
+        tx,
+        before.map((row) => row.id),
+      );
+      return before.flatMap((row) => {
+        const left = after.get(row.id);
+        return left === undefined ? [] : [{ before: row, after: left }];
+      });
+    }, BATCH_TRANSACTION);
+    if (changes.length === 0) return NOTHING_CHANGED;
+    return {
+      ids: changes.map(({ before }) => before.id),
+      undoId: undoLog.record(changes),
+    };
+  }
+
+  function editRow(
     id: string,
     change: (
       tx: FinancePrismaTx,
       row: PrismaTransactionWithRelations,
     ) => Promise<void>,
   ): Promise<EditResult> {
-    const before = await prisma.$transaction(async (tx) => {
+    return edit(async (tx) => {
       const row = await requireRow(tx, id);
       await change(tx, row);
-      return row;
+      return [row];
     });
-    return { ids: [id], undoId: undoLog.record([before]) };
   }
 
   return {
-    async approve(id) {
-      const row = await requireRow(prisma, id);
-      if (!row.needsReview) return NOTHING_CHANGED;
-      return edit(id, (tx) =>
-        approveRow(tx, id, { now: clock(), reviewer: ACTOR }),
-      );
-    },
+    approve: (id) =>
+      edit(async (tx) => {
+        const row = await requireRow(tx, id);
+        if (!row.needsReview) return [];
+        await approveRow(tx, id, { now: clock(), reviewer: ACTOR });
+        return [row];
+      }),
 
     setCategory: ({ id, category }) =>
-      edit(id, (tx, row) =>
+      editRow(id, (tx, row) =>
         fileRow(tx, row, { category, now: clock(), reviewer: ACTOR }),
       ),
 
-    async acceptUsual(ids) {
-      const wanted = new Set(ids);
-      const queue = await loadQueue(prisma);
-      // Judged again here: something since the page loaded may stand out.
-      const usual = queue.filter(
-        (entry) => wanted.has(entry.row.id) && isUsual(entry),
-      );
-      if (usual.length === 0) return NOTHING_CHANGED;
-      await prisma.$transaction(async (tx) => {
+    acceptUsual: (ids) =>
+      edit(async (tx) => {
+        const held = await lockTransactions(tx, ids);
+        // Judged again, and only now that nobody else can change them.
+        const queue = await loadQueue(tx);
+        const usual = queue.filter(
+          (entry) => held.has(entry.row.id) && isUsual(entry),
+        );
         for (const { row, suggestion } of usual) {
           const now = clock();
           await (suggestion === null || row.isSplitParent
@@ -280,15 +311,11 @@ export function createTransactionEdits(
                 reviewer: suggestion.isMatch ? BULK_REVIEWER : GUESS_REVIEWER,
               }));
         }
-      }, BATCH_TRANSACTION);
-      return {
-        ids: usual.map(({ row }) => row.id),
-        undoId: undoLog.record(usual.map(({ row }) => row)),
-      };
-    },
+        return usual.map(({ row }) => row);
+      }),
 
     setHidden: ({ id, hidden }) =>
-      edit(id, async (tx, row) => {
+      editRow(id, async (tx, row) => {
         await hideRow(tx, row, hidden, clock());
         await audit(tx, hidden ? "hide" : "unhide", id, {
           before: { isHidden: row.isHidden },
@@ -297,7 +324,7 @@ export function createTransactionEdits(
       }),
 
     setFlagged: ({ id, flagged }) =>
-      edit(id, async (tx, row) => {
+      editRow(id, async (tx, row) => {
         await tx.transaction.update({
           where: { id },
           data: flagged
@@ -326,9 +353,16 @@ export function createTransactionEdits(
 
     async undo(undoId) {
       const entry = undoLog.lookup(undoId);
-      await prisma.$transaction(async (tx) => {
-        for (const { id, isHidden, ...state } of entry.rows) {
-          const row = await requireRow(tx, id);
+      const ids = await prisma.$transaction(async (tx) => {
+        const rows = await lockTransactions(
+          tx,
+          entry.rows.map(({ before }) => before.id),
+        );
+        const undone: string[] = [];
+        for (const { before, after } of entry.rows) {
+          const { id, isHidden, ...state } = before;
+          const row = rows.get(id);
+          if (row === undefined || !isSameState(row, after)) continue;
           await tx.transaction.update({ where: { id }, data: state });
           if (row.isHidden !== isHidden) {
             await hideRow(tx, row, isHidden, clock());
@@ -340,10 +374,19 @@ export function createTransactionEdits(
               isHidden,
             },
           });
+          undone.push(id);
         }
+        return undone;
       }, BATCH_TRANSACTION);
+      if (ids.length === 0) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message:
+            "There is a newer change to this transaction. Open it to change it",
+        });
+      }
       undoLog.forget(undoId);
-      return { ids: entry.rows.map((row) => row.id), undoId: null };
+      return { ids, undoId: null };
     },
   };
 }

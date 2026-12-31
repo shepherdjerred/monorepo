@@ -79,6 +79,20 @@ describe("setting a category", () => {
     );
   });
 
+  it("dates the decision by the Pacific day", async () => {
+    const l = createTestLedger(new Date("2030-04-21T02:00:00.000Z"));
+    const id = await l.tx({
+      accountId: await l.account("Card", "credit_card", 0n),
+      date: "2030-04-05",
+      amountCents: -5000n,
+      needsReview: true,
+    });
+    await l.store.edits.approve(id);
+    expect(await l.store.transactions.get(id)).toMatchObject({
+      filedOn: "2030-04-20",
+    });
+  });
+
   it("changes what the money counts as, over an older decision", async () => {
     const l = createTestLedger();
     const bank = await l.account("Bank", "checking", 0n);
@@ -191,6 +205,35 @@ describe("accepting what is usual", () => {
       ({ transaction }) => transaction.id === later,
     );
     expect(item?.suggestion).toBeNull();
+  });
+
+  it("asks about a guess that would change what the money counts as", async () => {
+    const { l, waiting } = await withPast("Example Lender", ["Shopping"]);
+    await l.category("Auto Payment");
+    const guess = (suggestedCategory: string, flowOverride?: "debt_payment") =>
+      waiting({
+        category: "Shopping",
+        merchant: "Example Lender",
+        ...(flowOverride === undefined ? {} : { flowOverride }),
+        externalRefs: {
+          grooming: {
+            tier: 3,
+            confidence: 0.6,
+            reason: "The name suggests a lender.",
+            suggestedCategory,
+            fingerprint: null,
+          },
+        },
+      });
+    const loan = await guess("Auto Payment");
+    const decided = await guess("Groceries", "debt_payment");
+    const queue = await l.store.transactions.queue();
+    expect(queue.map((item) => item.suggestion?.keepsKind)).toEqual([
+      false,
+      false,
+    ]);
+    const accepted = await l.store.edits.acceptUsual([loan, decided]);
+    expect(accepted.ids).toEqual([]);
   });
 
   it("accepts a group together and undoes it together", async () => {

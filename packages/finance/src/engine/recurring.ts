@@ -37,6 +37,8 @@ export type DetectedRecurringSeries = {
 };
 
 export type RecurringCharge = {
+  /** The transaction it came from, when that had one. */
+  readonly id?: string;
   readonly date: string; // YYYY-MM-DD
   readonly amountCents: Cents;
 };
@@ -248,7 +250,11 @@ function detectSeriesForGroup(
     nextDueDate: addCadenceToDate(last.date, classified.cadence),
     occurrenceCount: sorted.length,
     confidenceBps: classified.confidenceBps,
-    charges: sorted.map(({ date, amountCents }) => ({ date, amountCents })),
+    charges: sorted.map(({ id, date, amountCents }) => ({
+      ...(id === undefined ? {} : { id }),
+      date,
+      amountCents,
+    })),
   };
 }
 

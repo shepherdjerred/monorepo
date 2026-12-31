@@ -9,6 +9,7 @@ import {
   AUTO_REVIEWER,
   readGroomingRecord,
 } from "@shepherdjerred/finance/server/grooming/apply.ts";
+import { ledgerDay } from "@shepherdjerred/finance/server/ledger/date.ts";
 import { accountKind } from "@shepherdjerred/finance/server/ledger/flows.ts";
 import {
   formatFullDate,
@@ -162,7 +163,10 @@ function toDetail(
         : row.reviewedBy === AUTO_REVIEWER
           ? "finance"
           : "person",
-    filedOn: row.reviewedAt === null ? null : formatFullDate(row.reviewedAt),
+    filedOn:
+      row.reviewedAt === null
+        ? null
+        : formatFullDate(ledgerDay(row.reviewedAt)),
     reason: reason === "" ? null : reason,
     surprises,
   };

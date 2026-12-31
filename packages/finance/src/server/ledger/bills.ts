@@ -13,6 +13,7 @@ import {
   findPriceChange,
   hasSteadyPrice,
   type RecurringCadence,
+  type RecurringCharge,
 } from "@shepherdjerred/finance/engine/recurring.ts";
 import {
   centsToDollars,
@@ -93,11 +94,11 @@ function expectedDates(
 
 function toBills(
   series: DetectedRecurringSeries,
-  rowOf: (merchant: string, date: string) => LedgerFlow,
+  rowOf: (charge: RecurringCharge | undefined) => LedgerFlow,
   today: string,
 ): readonly Bill[] {
   const month = today.slice(0, 7);
-  const last = rowOf(series.merchantName, series.lastSeenDate);
+  const last = rowOf(series.charges.at(-1));
   const change = findPriceChange(series.charges);
   const shared = {
     merchant: series.merchantName,
@@ -116,7 +117,7 @@ function toBills(
   const paid = series.charges
     .filter((charge) => charge.date.startsWith(month))
     .map((charge, index): Bill => {
-      const row = rowOf(series.merchantName, charge.date);
+      const row = rowOf(charge);
       return {
         ...shared,
         id: `${series.normalizedMerchant}:paid:${charge.date}:${String(index)}`,
@@ -146,10 +147,6 @@ function toBills(
     : [...paid, ...dates.map((date) => expected(date))];
 }
 
-function chargeKey(merchant: string, date: string): string {
-  return `${merchant.trim().toLowerCase()}:${date}`;
-}
-
 function total(rows: readonly Bill[]): number {
   return centsToDollars(
     sumCents(rows.map((bill) => dollarsToCents(bill.amount))),
@@ -173,13 +170,11 @@ export function createBillReports(
       const payments = flows.filter(
         (flow) => flow.flow === "spending" || flow.flow === "debt_payment",
       );
-      const byCharge = new Map(
-        payments.map((row) => [chargeKey(row.merchantName, row.date), row]),
-      );
-      const rowOf = (merchant: string, date: string): LedgerFlow => {
-        const row = byCharge.get(chargeKey(merchant, date));
+      const byId = new Map(payments.map((row) => [row.id, row]));
+      const rowOf = (charge: RecurringCharge | undefined): LedgerFlow => {
+        const row = byId.get(charge?.id ?? "");
         if (row === undefined) {
-          throw new Error(`No charge from ${merchant} on ${date}`);
+          throw new Error("A charge must come from a transaction");
         }
         return row;
       };

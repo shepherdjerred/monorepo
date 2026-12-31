@@ -62,16 +62,42 @@ describe("what is new", () => {
       [usual, []],
     ]);
 
-    await l.store.recent.markSeen("2030-04-17T20:00:00.000Z");
+    await l.store.recent.markSeen({
+      until: "2030-04-17T20:00:00.000Z",
+      latestIds: [],
+    });
     const after = await l.store.recent.get();
     expect(after.items.map((item) => item.transaction.id)).toEqual([usual]);
     expect(after.since).toBe("2030-04-17T20:00:00.000Z");
   });
 
+  it("still shows a row whose sync was saved after the page was read", async () => {
+    const { l, tx } = await withHistory();
+    const arrive = async (id: string, createdAt: string) => {
+      const row = l.state.transactions.get(id);
+      if (row === undefined) throw new Error("Expected the row");
+      l.state.transactions.set(id, { ...row, createdAt: new Date(createdAt) });
+      const { items } = await l.store.recent.get();
+      return items.map((item) => item.transaction.id);
+    };
+    const seen = await tx("2030-04-18", -3100n, "Example Mart", AUTO_REVIEWER);
+    expect(await arrive(seen, "2030-04-20T19:59:30.000Z")).toEqual([seen]);
+    await l.store.recent.markSeen(await l.store.recent.get());
+
+    const late = await tx("2030-04-18", -3200n, "Example Mart", AUTO_REVIEWER);
+    expect(await arrive(late, "2030-04-20T19:59:00.000Z")).toEqual([late]);
+  });
+
   it("never goes back, and never past now", async () => {
     const { l } = await withHistory();
-    await l.store.recent.markSeen("2031-01-01T00:00:00.000Z");
-    await l.store.recent.markSeen("2030-01-01T00:00:00.000Z");
+    await l.store.recent.markSeen({
+      until: "2031-01-01T00:00:00.000Z",
+      latestIds: [],
+    });
+    await l.store.recent.markSeen({
+      until: "2030-01-01T00:00:00.000Z",
+      latestIds: [],
+    });
     const { since } = await l.store.recent.get();
     expect(since).toBe(LEDGER_NOW.toISOString());
   });

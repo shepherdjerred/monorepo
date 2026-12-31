@@ -325,6 +325,30 @@ describe("bills", () => {
     expect(bills.paidTotal).toBe(15);
   });
 
+  it("keeps one payee together, and opens the charge, not its refund", async () => {
+    const l = createTestLedger();
+    const card = await l.account("Card", "credit_card", 0n);
+    const gym = (date: string, amountCents: bigint, merchant = "Example Gym") =>
+      l.tx({
+        accountId: card,
+        date,
+        amountCents,
+        category: "Fitness",
+        merchant,
+      });
+    await gym("2030-03-22", -1000n);
+    await gym("2030-03-29", -1000n);
+    const spaced = await gym("2030-04-05", -1000n, "Example  Gym");
+    const charge = await gym("2030-04-12", -1000n);
+    await gym("2030-04-12", 500n);
+
+    const { paid } = await l.store.bills.get();
+    expect(paid.map((bill) => [bill.transactionId, bill.amount])).toEqual([
+      [charge, 10],
+      [spaced, 10],
+    ]);
+  });
+
   it("leaves out a shop visited every week", async () => {
     const l = createTestLedger();
     const card = await l.account("Card", "credit_card", 0n);

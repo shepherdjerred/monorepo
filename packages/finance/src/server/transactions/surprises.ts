@@ -9,7 +9,7 @@ import {
   formatFullDate,
 } from "@shepherdjerred/finance/server/prisma-store-mappers.ts";
 import type {
-  FinancePrismaClient,
+  FinancePrismaTx,
   PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 
@@ -56,7 +56,7 @@ export type Ledger = {
   readonly judge: (ids: Iterable<string>) => (id: string) => Judged;
 };
 
-export async function loadLedger(prisma: FinancePrismaClient): Promise<Ledger> {
+export async function loadLedger(prisma: FinancePrismaTx): Promise<Ledger> {
   const found = await prisma.transaction.findMany({
     where: {
       isHidden: false,

@@ -9,6 +9,7 @@ import {
 } from "@shepherdjerred/finance/client/trpc.ts";
 import type { EditResult } from "@shepherdjerred/finance/server/transactions/edits.ts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { acceptInParts, type PartsResult, undoParts } from "./edit-parts.ts";
 
 const EDIT_KEY = ["edit"];
 
@@ -19,14 +20,35 @@ const EDIT_KEY = ["edit"];
 const UNDO_OFFER_MS = 60_000;
 
 type Edit = {
-  readonly run: () => Promise<EditResult>;
+  readonly run: () => Promise<PartsResult>;
   /** What to say once it worked. */
-  readonly done: (result: EditResult) => string;
+  readonly done: (result: PartsResult) => string;
   /** Leave the review list at once, without waiting for the server. */
   readonly sorted?: readonly string[];
   /** Move to the flagged ones, or back, just as quickly. */
   readonly flagged?: { readonly id: string; readonly to: boolean };
 };
+
+/** One edit, in the shape of several. */
+async function whole(edit: Promise<EditResult>): Promise<PartsResult> {
+  const { ids, undoId } = await edit;
+  return { ids, undoIds: undoId === null ? [] : [undoId], problem: null };
+}
+
+function acceptedText({ ids, problem }: PartsResult): string {
+  const text = `${plural(ids.length, "transaction")} sorted.`;
+  return problem === null
+    ? text
+    : `${text} The rest did not work. ${problemOf(problem)}`;
+}
+
+function undoneText(expected: number, { ids, problem }: PartsResult): string {
+  const left = expected - ids.length;
+  if (left === 0) return "Undone.";
+  return problem === null
+    ? `Undone, except ${plural(left, "transaction")} that changed since.`
+    : `Undone, except ${plural(left, "transaction")}. ${problemOf(problem)}`;
+}
 
 type Named = { readonly id: string; readonly merchant: string };
 
@@ -66,22 +88,22 @@ export function useEdits() {
       queryClient.setQueryData(count, after.length);
     },
     onSuccess: (result, { done }) => {
-      const { undoId } = result;
+      const { ids, undoIds } = result;
       toasts.close();
       const toastId = toasts.add({
         title: done(result),
-        ...(undoId === null
+        ...(undoIds.length === 0
           ? {}
           : {
               actionProps: {
                 children: "Undo",
                 onClick: () => {
-                  undo(undoId);
+                  undo(undoIds, ids.length);
                 },
               },
             }),
       });
-      if (undoId !== null) {
+      if (undoIds.length > 0) {
         setTimeout(() => {
           toasts.close(toastId);
         }, UNDO_OFFER_MS);
@@ -101,38 +123,45 @@ export function useEdits() {
     },
   });
 
-  function undo(undoId: string): void {
+  function undo(undoIds: readonly string[], count: number): void {
     mutate({
-      run: () => client.transactions.undo.mutate({ undoId }),
-      done: () => "Undone.",
+      run: () =>
+        undoParts(undoIds, (undoId) =>
+          client.transactions.undo.mutate({ undoId }),
+        ),
+      done: (result) => undoneText(count, result),
     });
   }
 
   return {
     setCategory: ({ id, merchant }: Named, category: string) => {
       mutate({
-        run: () => client.transactions.setCategory.mutate({ id, category }),
+        run: () =>
+          whole(client.transactions.setCategory.mutate({ id, category })),
         done: () => `${merchant} is in ${category}.`,
         sorted: [id],
       });
     },
     approve: ({ id, merchant }: Named) => {
       mutate({
-        run: () => client.transactions.approve.mutate({ id }),
+        run: () => whole(client.transactions.approve.mutate({ id })),
         done: () => `${merchant} is sorted.`,
         sorted: [id],
       });
     },
     acceptUsual: (ids: readonly string[]) => {
       mutate({
-        run: () => client.review.acceptUsual.mutate({ ids: [...ids] }),
-        done: (result) => `${plural(result.ids.length, "transaction")} sorted.`,
+        run: () =>
+          acceptInParts(ids, (part) =>
+            client.review.acceptUsual.mutate({ ids: part }),
+          ),
+        done: acceptedText,
         sorted: ids,
       });
     },
     setHidden: ({ id, merchant }: Named, hidden: boolean) => {
       mutate({
-        run: () => client.transactions.setHidden.mutate({ id, hidden }),
+        run: () => whole(client.transactions.setHidden.mutate({ id, hidden })),
         done: () =>
           hidden
             ? `${merchant} is hidden and no longer counts.`
@@ -142,7 +171,8 @@ export function useEdits() {
     },
     setFlagged: ({ id, merchant }: Named, flagged: boolean) => {
       mutate({
-        run: () => client.transactions.setFlagged.mutate({ id, flagged }),
+        run: () =>
+          whole(client.transactions.setFlagged.mutate({ id, flagged })),
         done: () =>
           flagged
             ? `${merchant} stays in Review until you settle it.`

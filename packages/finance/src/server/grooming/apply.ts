@@ -13,6 +13,7 @@ import {
   type FinancePrismaTx,
   type PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
 import { z } from "zod";
 import type { GroomedProposal, GroomingRecord } from "./types.ts";
 
@@ -139,8 +140,14 @@ async function applyProposal(
     where: { id: proposal.transactionId },
     include: TX_INCLUDE,
   });
-  // Somebody may have reviewed or flagged the row while the model was answering.
-  if (existing?.needsReview !== true || existing.flaggedAt !== null) {
+  // While the model was answering, a person may have settled it, flagged it,
+  // hidden it or split it into items. Their decision stands.
+  if (
+    existing?.needsReview !== true ||
+    existing.flaggedAt !== null ||
+    existing.isHidden ||
+    (existing.isSplitParent && (proposal.splits ?? []).length > 0)
+  ) {
     return false;
   }
   if (
@@ -187,6 +194,10 @@ export async function applyProposals(
 ): Promise<{ readonly appliedCount: number }> {
   if (proposals.length === 0) return { appliedCount: 0 };
   return prisma.$transaction(async (tx) => {
+    await lockTransactions(
+      tx,
+      proposals.map((proposal) => proposal.transactionId),
+    );
     let appliedCount = 0;
     for (const proposal of proposals) {
       if (await applyProposal(tx, proposal, now)) appliedCount += 1;

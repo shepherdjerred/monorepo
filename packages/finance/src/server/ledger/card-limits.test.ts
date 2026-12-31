@@ -106,6 +106,24 @@ describe("a card's limit", () => {
     });
   });
 
+  it("keeps one typed in over an older one from a source", async () => {
+    const l = createTestLedger();
+    const id = await l.account("Card", "credit_card", 0n);
+    await l.store.accountAdmin.setLimit({
+      id,
+      limitCents: 400_000n,
+      date: "2030-04-20",
+    });
+    await sync(l, "Card", {
+      limitCents: 500_000,
+      asOf: "2030-04-01T20:00:00.000Z",
+    });
+    expect(await cardOf(l, id)).toMatchObject({
+      limitSource: "manual",
+      limitAsOf: "2030-04-20",
+    });
+  });
+
   it("is not worked out from what a source calls available", async () => {
     const l = createTestLedger();
     const id = await l.account("Card", "credit_card", 0n);

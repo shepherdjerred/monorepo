@@ -10,6 +10,8 @@ import type {
   FinancePrismaTx,
   PrismaTransactionWithRelations,
 } from "@shepherdjerred/finance/server/prisma-store-types.ts";
+import { lockTransactions } from "@shepherdjerred/finance/server/row-lock.ts";
+import { isSameState } from "@shepherdjerred/finance/server/transactions/undo-log.ts";
 import { resolveCategoryId } from "./categories.ts";
 import { accountKind } from "./flows.ts";
 
@@ -60,10 +62,17 @@ export async function markCardPayments(
       .map((row) => toCandidate(row)),
   );
 
+  const held = await lockTransactions(
+    tx,
+    pairs
+      .flatMap((pair) => [pair.bankId, pair.cardId])
+      .filter((id) => byId.get(id)?.isTransfer === false),
+  );
   let changed = 0;
-  for (const id of pairs.flatMap((pair) => [pair.bankId, pair.cardId])) {
-    const row = byId.get(id);
-    if (row === undefined || row.isTransfer) continue;
+  for (const [id, row] of held) {
+    const seen = byId.get(id);
+    // Somebody decided something about it since it was read.
+    if (seen === undefined || !isSameState(row, seen)) continue;
     await tx.transaction.update({
       where: { id },
       data: {

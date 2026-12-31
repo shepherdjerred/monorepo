@@ -5,6 +5,7 @@
 
 import type { FinancePrismaTx } from "@shepherdjerred/finance/server/prisma-store-types.ts";
 import { signedBalanceCents } from "@shepherdjerred/finance/engine/net-worth.ts";
+import { lockAccount } from "@shepherdjerred/finance/server/row-lock.ts";
 import { ledgerDay } from "./date.ts";
 
 export const ESTIMATED_SOURCE = "estimated";
@@ -20,6 +21,8 @@ export async function refreshEstimatedBalance(
     where: { id: account.connectionId },
   });
   if (connection?.provider !== "walletfeed") return;
+  // A balance typed in while this one is worked out must not be lost.
+  await lockAccount(tx, accountId);
 
   const snapshots = await tx.balanceSnapshot.findMany({
     where: { accountId },
