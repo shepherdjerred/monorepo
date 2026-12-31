@@ -291,6 +291,36 @@ function applySeasonalResult(
   }
 }
 
+function applyTownVisits(db: Database, event: EventOf<"town_visits">): void {
+  observe(db, "town_visits", event.trackedSince, event.occurredAt);
+  const upsert = db.query(
+    `INSERT INTO town_visits (town_id, week_start, visits) VALUES (?, ?, ?)
+     ON CONFLICT(town_id, week_start) DO UPDATE SET
+       visits = MAX(visits, excluded.visits)`,
+  );
+  for (const { townId, visits } of event.towns) {
+    upsert.run(townId, event.weekStart, visits);
+  }
+}
+
+function applySharedPlayOptIns(
+  db: Database,
+  event: EventOf<"shared_play_optins">,
+): void {
+  if (!replaces(db, "shared_play", event.occurredAt)) {
+    return;
+  }
+  db.run("DELETE FROM shared_play_optins");
+  const add = db.query(
+    "INSERT OR IGNORE INTO shared_play_optins (player_uuid) VALUES (?)",
+  );
+  for (const playerUuid of event.playerUuids) {
+    if (!excluded(playerUuid) && !wasReset(db, playerUuid, event.occurredAt)) {
+      add.run(playerUuid);
+    }
+  }
+}
+
 export function applyDetailEvent(db: Database, event: DetailEvent): void {
   switch (event.type) {
     case "player_reset":
@@ -325,6 +355,12 @@ export function applyDetailEvent(db: Database, event: DetailEvent): void {
       break;
     case "seasonal_result":
       applySeasonalResult(db, event);
+      break;
+    case "town_visits":
+      applyTownVisits(db, event);
+      break;
+    case "shared_play_optins":
+      applySharedPlayOptIns(db, event);
       break;
   }
 }

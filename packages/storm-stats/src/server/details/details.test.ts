@@ -10,8 +10,14 @@ import {
   IngestBatchSchema,
   type IngestEvent,
 } from "@shepherdjerred/storm-stats/shared/ingest-events.ts";
+import {
+  SurvivalRunPlayerSchema,
+  SurvivalRunSchema,
+  SurvivalUpgradesSchema,
+} from "@shepherdjerred/storm-stats/shared/ingest/arena-runs.ts";
 import { initializeDetailSchema } from "@shepherdjerred/storm-stats/server/details/schema.ts";
 import { ingestBatchInTransaction } from "@shepherdjerred/storm-stats/server/ingest/batch.ts";
+import { OWNER_PLAYER_UUID } from "@shepherdjerred/storm-stats/server/hygiene.ts";
 import { initializeSchema } from "@shepherdjerred/storm-stats/server/schema.ts";
 
 // Alice and Bob are the players in contracts/ingest-samples.json.
@@ -97,6 +103,18 @@ function minedAt(capturedAt: string, stone: number): IngestEvent {
   });
 }
 
+function visits(occurredAt: string, weekStart: string, count: number) {
+  return sample("town_visits", {
+    occurredAt,
+    weekStart,
+    towns: [{ townId: TOWN, visits: count }],
+  });
+}
+
+function optIns(occurredAt: string, playerUuids: string[]) {
+  return sample("shared_play_optins", { occurredAt, playerUuids });
+}
+
 /** Every detail table that can name a player, read from the schema itself. */
 function playerTables(): { name: string; column: string }[] {
   const fresh = new Database(":memory:");
@@ -146,9 +164,19 @@ test("detail schemas match contracts/ingest-v1.json", () => {
       details.SeasonalCalendarEventSchema.shape.activities.element,
       INGEST_CONTRACT.seasonalCalendarActivityFields,
     ],
+    [details.TownVisitSchema, INGEST_CONTRACT.townVisitFields],
+    [SurvivalRunSchema, INGEST_CONTRACT.survivalRunFields],
+    [SurvivalRunPlayerSchema, INGEST_CONTRACT.survivalRunPlayerFields],
+    [SurvivalUpgradesSchema, INGEST_CONTRACT.survivalUpgradeFields],
   ] as const) {
     expect(Object.keys(schema.shape)).toEqual(fields);
   }
+  expect(SurvivalRunSchema.shape.ending.options).toEqual(
+    INGEST_CONTRACT.survivalEndings,
+  );
+  expect(SurvivalRunPlayerSchema.shape.emeraldsSpent.keyType.options).toEqual(
+    INGEST_CONTRACT.survivalEmeraldUses,
+  );
   expect(details.TownMemberSchema.shape.role.options).toEqual(
     INGEST_CONTRACT.townRoles,
   );
@@ -195,6 +223,93 @@ describe("towns", () => {
     expect(rows("SELECT claims, joins FROM town_days")).toEqual([
       { claims: 6, joins: 2 },
     ]);
+  });
+});
+
+describe("town visits", () => {
+  test("a week keeps its highest count", () => {
+    send([visits("2026-12-07T08:00:00.000Z", "2026-11-30", 9)]);
+    send([visits("2026-12-08T08:00:00.000Z", "2026-11-30", 7)]);
+    expect(rows("SELECT week_start, visits FROM town_visits")).toEqual([
+      { week_start: "2026-11-30", visits: 9 },
+    ]);
+  });
+
+  test("a week that is still running in Pacific time is refused", () => {
+    // 23:59 on Sunday, then midnight.
+    expect(() => visits("2026-12-07T07:59:00.000Z", "2026-11-30", 1)).toThrow(
+      "over",
+    );
+    expect(() => visits("2026-12-20T00:00:00.000Z", "2026-12-01", 1)).toThrow(
+      "Monday",
+    );
+  });
+});
+
+test("the newest list of who shares play partners is the only one", () => {
+  send([optIns("2026-12-09T12:00:00.000Z", [ALICE, BOB, OWNER_PLAYER_UUID])]);
+  expect(rows("SELECT * FROM shared_play_optins")).toHaveLength(2);
+  send([optIns("2026-12-09T13:00:00.000Z", [BOB])]);
+  send([optIns("2026-12-09T12:30:00.000Z", [ALICE])]);
+  expect(rows("SELECT * FROM shared_play_optins")).toEqual([
+    { player_uuid: BOB },
+  ]);
+});
+
+describe("survival runs", () => {
+  const run = POPULATED.events.find(
+    (event) =>
+      event.type === "arena_run_completed" && event.mode === "survival",
+  );
+  if (run?.type !== "arena_run_completed") throw new Error("No sample run");
+
+  test("a run sent again under a new event id counts once", () => {
+    send([run]);
+    send([{ ...run, eventId: crypto.randomUUID() }]);
+    expect(
+      rows("SELECT ending, districts_json, waves_cleared FROM arena_runs"),
+    ).toEqual([
+      { ending: "fallen", districts_json: '["market"]', waves_cleared: 11 },
+    ]);
+    const [alice, ...others] = rows(
+      `SELECT emeralds_earned, round_reached, districts_opened, box_pulls,
+              emeralds_spent_json ->> 'districts' AS on_districts,
+              death_causes_json ->> 'unknown' AS unexplained,
+              upgrades_json ->> 'talents' AS talents
+       FROM arena_run_players ORDER BY kills DESC`,
+    );
+    expect(others).toHaveLength(1);
+    expect(alice).toEqual({
+      emeralds_earned: 48,
+      round_reached: 11,
+      districts_opened: 1,
+      box_pulls: 1,
+      on_districts: 40,
+      unexplained: 1,
+      talents: 2,
+    });
+  });
+
+  test("a run from a game that sends no details stores them as unknown", () => {
+    send([sample("arena_run_completed")]);
+    expect(rows("SELECT ending, districts_json FROM arena_runs")).toEqual([
+      { ending: null, districts_json: null },
+    ]);
+    expect(
+      rows(
+        "SELECT 1 FROM stats_collection_coverage WHERE stream = 'survival_runs'",
+      ),
+    ).toEqual([]);
+  });
+
+  test("a won run, or causes that don't add up to the deaths, are refused", () => {
+    expect(() =>
+      sample("arena_run_completed", { ...run, victory: true }),
+    ).toThrow("wasn't won");
+    const players = run.players.map((player) => ({ ...player, deaths: 5 }));
+    expect(() => sample("arena_run_completed", { ...run, players })).toThrow(
+      "add up",
+    );
   });
 });
 
@@ -287,6 +402,9 @@ test("every stream says when tracking began", () => {
     shop_listings: now,
     seasonal_calendar: now,
     seasonal_results: now,
+    survival_runs: now,
+    town_visits: "2026-12-02T18:00:00.000Z",
+    shared_play: now,
   });
 });
 
@@ -319,6 +437,7 @@ describe("player reset", () => {
         sample("player_mining", { occurredAt: at }),
         sample("shop_listings", { occurredAt: at }),
         sample("seasonal_result", { occurredAt: at }),
+        sample("shared_play_optins", { occurredAt: at }),
       ],
       POPULATED.playerSnapshots,
     );

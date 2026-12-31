@@ -12,6 +12,7 @@ const PLAYER_TABLES = [
   { table: "daily_mining", player: "player_uuid", at: "captured_at" },
   { table: "shop_listings", player: "owner_uuid", at: null },
   { table: "seasonal_standings", player: "player_uuid", at: null },
+  { table: "shared_play_optins", player: "player_uuid", at: null },
 ] as const;
 
 export function applyPlayerReset(

@@ -215,15 +215,19 @@ The game sends these only after `GET /api/v1/ingest/capabilities` answers `gameC
 
 ## Game Details
 
-Nine event types carry details the snapshots don't: `town_details` (roster, roles, land and nations), `town_days` (claims and joins per day), `player_specializations`, `track_promotions`, `player_mining` (blocks mined by type), `shop_listings`, `seasonal_calendar`, `seasonal_result` and `player_reset`. Their schemas are in `src/shared/ingest-details.ts`; tables and ingest are in `src/server/details/`. Contract and tables came first: the game sends only `player_reset` until each collector is added.
+Eleven event types carry details the snapshots don't: `town_details` (roster, roles, land and nations), `town_days` (claims and joins per day), `player_specializations`, `track_promotions`, `player_mining` (blocks mined by type), `shop_listings`, `seasonal_calendar`, `seasonal_result`, `town_visits`, `shared_play_optins` and `player_reset`. Their schemas are in `src/shared/ingest-details.ts`; tables and ingest are in `src/server/details/`. Contract and tables came first: the game sends only `player_reset` until each collector is added.
 
-- **Complete sets:** `town_details`, `shop_listings` and `seasonal_calendar` hold everything and replace what was stored. One older than the stored set is ignored. The other types hold only new or changed rows.
+- **Complete sets:** `town_details`, `shop_listings`, `seasonal_calendar` and `shared_play_optins` hold everything and replace what was stored. One older than the stored set is ignored. The other types hold only new or changed rows.
 - **Daily rows store changes:** `daily_skill_levels` and `daily_mining` have a row only on Pacific days when a value changed. A missing day means the same as the row before it, not zero. `daily_skill_levels` comes from the `skills` of player snapshots, so it needs no event.
 - **Tracked since:** each stream has a row in `stats_collection_coverage`. No row means it is not collected.
 - **Player reset:** `/reset` sends `player_reset`. It deletes the player from every table in `PLAYER_TABLES` (`src/server/details/player-reset.ts`), and rows observed at or before the reset are refused if they arrive later. A promotion is judged by its own time, not the event's. After a reset the game sends every detail again, so complete sets regain a player who is still in them. Add each new per-player table there; a test reads the schema and fails if one is missing. Tables older than this section are not cleared by it.
+- **Town visits:** visits by non-members per town and Pacific week. Camps aren't counted, since most are one person's home. A week that isn't over is refused, so nobody can watch a count rise, and the first numbers appear after the first Sunday.
+- **Rivals and plays most with:** `shared_play_optins` lists who turned it on. It is off for anyone not listed. Show two players together only when both are.
 - **Not included:** positions of players, homes and deaths, who visited where, and towns in historical custody.
 
-The game sends these only after `GET /api/v1/ingest/capabilities` answers `details: true`. A game server without them leaves the tables empty, so either side can deploy first.
+`arena_run_completed` can also carry details of a Settlement or Rustworks run: how it ended, the districts opened, and per player the round reached, emeralds earned and spent, box pulls, upgrades and causes of death. `runId` is the run's own id, so a run sent again replaces itself. Columns are null for runs without them.
+
+The game sends detail events only after `GET /api/v1/ingest/capabilities` answers `details: true`. It must wait for `arenaRunDetails`, `townVisits` and `sharedPlay` before it sends run details, `town_visits` and `shared_play_optins`: a build without them refuses those events. A game server without them leaves the tables empty, so either side can deploy first.
 
 ## Player Heads
 

@@ -21,7 +21,10 @@ export type DetailStream =
   | "mining"
   | "shop_listings"
   | "seasonal_calendar"
-  | "seasonal_results";
+  | "seasonal_results"
+  | "survival_runs"
+  | "town_visits"
+  | "shared_play";
 
 type Snapshot = Extract<IngestEvent, { type: "insights_snapshot" }>;
 

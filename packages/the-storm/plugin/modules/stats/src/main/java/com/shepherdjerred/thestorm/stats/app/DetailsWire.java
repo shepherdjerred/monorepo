@@ -20,6 +20,8 @@ public final class DetailsWire {
   public static final String SHOP_LISTINGS = "shop_listings";
   public static final String SEASONAL_CALENDAR = "seasonal_calendar";
   public static final String SEASONAL_RESULT = "seasonal_result";
+  public static final String TOWN_VISITS = "town_visits";
+  public static final String SHARED_PLAY_OPTINS = "shared_play_optins";
 
   /** Every detail event type, in contract order. */
   public static final List<String> TYPES =
@@ -32,7 +34,9 @@ public final class DetailsWire {
           PLAYER_MINING,
           SHOP_LISTINGS,
           SEASONAL_CALENDAR,
-          SEASONAL_RESULT);
+          SEASONAL_RESULT,
+          TOWN_VISITS,
+          SHARED_PLAY_OPTINS);
 
   public static final int MAX_TOWN_DAYS = 500;
   public static final int MAX_PLAYERS = 100;
@@ -116,6 +120,40 @@ public final class DetailsWire {
     @Override
     public String type() {
       return TOWN_DAYS;
+    }
+  }
+
+  /** Never a camp, since most are one person's home. A town with no visits is left out. */
+  public record TownVisit(String townId, long visits) {}
+
+  /**
+   * Visits by non-members in one finished Pacific week, named by its Monday. {@code trackedSince}
+   * is when counting began.
+   */
+  public record TownVisits(String weekStart, String trackedSince, List<TownVisit> towns)
+      implements Body {
+    public TownVisits {
+      towns = List.copyOf(towns);
+    }
+
+    @Override
+    public String type() {
+      return TOWN_VISITS;
+    }
+  }
+
+  /**
+   * Everyone who turned on "Rivals and plays most with". Replaces the last one sent, so a player
+   * who isn't listed has it off.
+   */
+  public record SharedPlayOptIns(List<String> playerUuids) implements Body {
+    public SharedPlayOptIns {
+      playerUuids = List.copyOf(playerUuids);
+    }
+
+    @Override
+    public String type() {
+      return SHARED_PLAY_OPTINS;
     }
   }
 

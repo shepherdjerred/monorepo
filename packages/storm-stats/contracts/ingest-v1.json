@@ -48,6 +48,19 @@
   "townKinds": ["town", "camp", "heritage"],
   "shardOutcomes": ["upgraded", "failed", "shattered"],
   "arenaRunModes": ["classic", "survival"],
+  "survivalEndings": ["fallen", "left"],
+  "survivalEmeraldUses": [
+    "districts",
+    "nodes",
+    "boons",
+    "totems",
+    "food",
+    "boxes",
+    "repairs",
+    "enchants",
+    "augments",
+    "crafting"
+  ],
   "advancementNamespaces": ["thestorm", "minecraft"],
   "advancementTabs": [
     "a_survival",
@@ -130,6 +143,7 @@
   "townRoles": ["owner", "assistant", "member"],
   "maxDetailTowns": 512,
   "maxTownDays": 500,
+  "maxSharedPlayOptIns": 5000,
   "maxDetailPlayers": 100,
   "maxMinedTypes": 128,
   "maxTrackPromotions": 250,
@@ -204,7 +218,9 @@
     "player_mining",
     "shop_listings",
     "seasonal_calendar",
-    "seasonal_result"
+    "seasonal_result",
+    "town_visits",
+    "shared_play_optins"
   ],
   "batchFields": [
     "schemaVersion",
@@ -325,7 +341,8 @@
       "wavesCleared",
       "victory",
       "ominousTier",
-      "players"
+      "players",
+      "survival"
     ],
     "shard_upgrade": [
       "type",
@@ -529,7 +546,16 @@
       "complete",
       "participants",
       "activities"
-    ]
+    ],
+    "town_visits": [
+      "type",
+      "eventId",
+      "occurredAt",
+      "weekStart",
+      "trackedSince",
+      "towns"
+    ],
+    "shared_play_optins": ["type", "eventId", "occurredAt", "playerUuids"]
   },
   "friendPairFields": ["playerLow", "playerHigh", "since"],
   "shopTradeFields": [
@@ -585,8 +611,20 @@
     "deaths",
     "crystalsEarned",
     "vaultsClaimed",
-    "survivalXp"
+    "survivalXp",
+    "emeraldsEarned",
+    "survival"
   ],
+  "survivalRunFields": ["ending", "districtsOpened"],
+  "survivalRunPlayerFields": [
+    "roundReached",
+    "emeraldsSpent",
+    "districtsOpened",
+    "boxPulls",
+    "upgrades",
+    "deathCauses"
+  ],
+  "survivalUpgradeFields": ["augments", "nodes", "boons", "talents"],
   "protectionDenialFields": ["action", "reason", "land", "count"],
   "gameCounterFields": ["key", "subkey", "world", "count"],
   "gameCounterTrackedFields": ["key", "since"],
@@ -596,6 +634,7 @@
   "townChunkFields": ["x", "z"],
   "nationFields": ["nationId", "name", "leadTownId", "townIds"],
   "townDayFields": ["townId", "day", "claims", "joins"],
+  "townVisitFields": ["townId", "visits"],
   "playerSpecializationsFields": ["playerUuid", "skills"],
   "skillSpecializationFields": ["skill", "tier1", "tier2"],
   "trackPromotionFields": [

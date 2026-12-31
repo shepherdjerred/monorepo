@@ -24,7 +24,8 @@ public final class ArenaRunMapper {
         run.furthest(),
         run.victory(),
         0,
-        run.fighters().stream().map(ArenaRunMapper::player).toList());
+        run.fighters().stream().map(ArenaRunMapper::player).toList(),
+        null);
   }
 
   private static ArenaRunMode mode(ArenaRun.Mode mode) {
@@ -43,6 +44,8 @@ public final class ArenaRunMapper {
         fighter.combat().deaths(),
         fighter.earned().crystals(),
         fighter.earned().vaults(),
-        fighter.earned().survivalXp());
+        fighter.earned().survivalXp(),
+        null,
+        null);
   }
 }

@@ -69,57 +69,6 @@ export function applyRwfMatchCompleted(
   }
 }
 
-export function applyArenaRunCompleted(
-  db: Database,
-  event: Extract<IngestEvent, { type: "arena_run_completed" }>,
-  touched: Set<string>,
-): void {
-  db.query(
-    `INSERT OR REPLACE INTO arena_runs (
-      run_id, event_id, occurred_at, arena_id, mode, started_at, ended_at,
-      waves_cleared, victory, ominous_tier
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    event.runId,
-    event.eventId,
-    event.occurredAt,
-    event.arenaId,
-    event.mode,
-    event.startedAt,
-    event.endedAt,
-    event.wavesCleared,
-    event.victory ? 1 : 0,
-    event.ominousTier,
-  );
-
-  db.query("DELETE FROM arena_run_players WHERE run_id = ?").run(event.runId);
-  const insertPlayer = db.query(
-    `INSERT INTO arena_run_players (
-      run_id, player_uuid, player_name, arena_class,
-      kills, deaths, crystals_earned, vaults_claimed, survival_xp
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  for (const p of event.players) {
-    touched.add(p.uuid);
-    ensurePlayerRow(db, {
-      uuid: p.uuid,
-      name: p.name,
-      seenAt: event.occurredAt,
-    });
-    insertPlayer.run(
-      event.runId,
-      p.uuid,
-      p.name,
-      p.arenaClass,
-      p.kills,
-      p.deaths,
-      p.crystalsEarned,
-      p.vaultsClaimed,
-      p.survivalXp,
-    );
-  }
-}
-
 export function applyShardUpgrade(
   db: Database,
   event: Extract<IngestEvent, { type: "shard_upgrade" }>,
