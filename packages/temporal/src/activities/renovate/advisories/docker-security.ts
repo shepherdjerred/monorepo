@@ -80,7 +80,12 @@ function imageRepository(target: RenovateTarget): string | undefined {
           .replace(/^https?:\/\//u, "")
           .replace(/\/+$/u, "")}/${name}`;
   // Skip OCI Helm charts and Talos bootable OS installer schematics.
-  if (repo.includes("/charts/") || repo.startsWith("factory.talos.dev/")) {
+  if (
+    /\/(?:charts|helm-charts|argo-helm|minecraft-server-charts)\//u.test(
+      repo,
+    ) ||
+    repo.startsWith("factory.talos.dev/")
+  ) {
     return undefined;
   }
   return repo;
@@ -176,6 +181,10 @@ export function buildRenovateTrivyImageCommand(input: {
     "--format",
     "json",
     "--quiet",
+    // Keep the vulnerability database on disk. Parallel scans cannot share
+    // Trivy's default BoltDB layer cache, which takes an exclusive lock.
+    "--cache-backend",
+    "memory",
     ...(input.skipDbUpdate ? ["--skip-db-update"] : []),
     "--cache-dir",
     input.cacheDir,
@@ -242,7 +251,10 @@ async function scanSingleImageRef(input: {
       readonly vulns: ReadonlyMap<string, TrivyImageVulnerability>;
     }
   | { readonly status: "missing-binary" }
-  | { readonly status: "failed" }
+  | {
+      readonly status: "failed";
+      readonly reason: "timeout" | "command" | "report";
+    }
 > {
   input.signal?.throwIfAborted();
   const timeout = AbortSignal.timeout(input.perImageTimeoutMs);
@@ -255,18 +267,25 @@ async function scanSingleImageRef(input: {
     cacheDir: input.cacheDir,
     skipDbUpdate: input.skipDbUpdate,
   });
+  let result: Awaited<ReturnType<TrivyCommandRunner>>;
   try {
-    const result = await input.runTrivy(args, signal);
-    if (result.exitCode !== 0) return { status: "failed" };
-    return {
-      status: "ok",
-      vulns: parseTrivyImageVulnerabilities(result.stdout),
-    };
+    result = await input.runTrivy(args, signal);
   } catch (error) {
     input.signal?.throwIfAborted();
     return isBinaryMissingError(error)
       ? { status: "missing-binary" }
-      : { status: "failed" };
+      : { status: "failed", reason: timeout.aborted ? "timeout" : "command" };
+  }
+  input.signal?.throwIfAborted();
+  if (timeout.aborted) return { status: "failed", reason: "timeout" };
+  if (result.exitCode !== 0) return { status: "failed", reason: "command" };
+  try {
+    return {
+      status: "ok",
+      vulns: parseTrivyImageVulnerabilities(result.stdout),
+    };
+  } catch {
+    return { status: "failed", reason: "report" };
   }
 }
 
@@ -324,7 +343,7 @@ export async function scanDockerImageAdvisories(
   ];
 
   const scanState = { scannerUnavailable: false };
-  const failedRefs: string[] = [];
+  const failures = { timeout: 0, command: 0, report: 0 };
   const scanned = new Map<
     string,
     ReadonlyMap<string, TrivyImageVulnerability>
@@ -347,7 +366,7 @@ export async function scanDockerImageAdvisories(
       if (outcome.status === "missing-binary") {
         scanState.scannerUnavailable = true;
       } else if (outcome.status === "failed") {
-        failedRefs.push(imageRef);
+        failures[outcome.reason] += 1;
       } else {
         scanned.set(imageRef, outcome.vulns);
       }
@@ -364,9 +383,10 @@ export async function scanDockerImageAdvisories(
     };
   }
 
-  if (failedRefs.length > 0) {
+  const failed = failures.timeout + failures.command + failures.report;
+  if (failed > 0) {
     warnings.push(
-      `Trivy image CVE scan failed for ${String(failedRefs.length)} ${failedRefs.length === 1 ? "image" : "images"}.`,
+      `Trivy image CVE scan failed for ${String(failed)} of ${String(uniqueRefs.length)} image references (${String(failures.timeout)} timed out, ${String(failures.command)} command failures, ${String(failures.report)} invalid reports).`,
     );
   }
   return {
