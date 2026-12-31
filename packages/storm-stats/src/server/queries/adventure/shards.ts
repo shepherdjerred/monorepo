@@ -2,9 +2,9 @@ import type { Database } from "bun:sqlite";
 import { countedPlayers } from "@shepherdjerred/storm-stats/server/next/rules/rankings.ts";
 import { sinceStatsStart } from "@shepherdjerred/storm-stats/server/next/rules/since-2026.ts";
 import type { ShardsResponse } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
+import { TOP_TIER } from "@shepherdjerred/storm-stats/server/queries/overview/events-log.ts";
 import { people } from "./people.ts";
 
-export const TOP_TIER = 5;
 const LATELY_LISTED = 14;
 
 export type Attempt = {

@@ -9,12 +9,12 @@ import type {
   First,
 } from "@shepherdjerred/storm-stats/shared/next/adventure.ts";
 import {
+  TOP_TIER,
   firstColosseumClear,
   firstForges,
 } from "@shepherdjerred/storm-stats/server/queries/overview/events-log.ts";
 import { playerLookup } from "@shepherdjerred/storm-stats/server/queries/overview/people.ts";
 import { people } from "./people.ts";
-import { TOP_TIER } from "./shards.ts";
 
 /** The last level a skill has a mark for. */
 const MASTERY_LEVEL = 1000;
