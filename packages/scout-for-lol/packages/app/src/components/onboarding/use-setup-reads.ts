@@ -7,10 +7,10 @@ function setupRead(query: {
   isError: boolean;
   isPending: boolean;
   data: unknown;
-  refetch: () => unknown;
+  refetch: () => Promise<unknown>;
 }): SetupRead {
-  const retry = () => {
-    void query.refetch();
+  const retry = async () => {
+    await query.refetch();
   };
   // A failed refresh keeps showing what was already read.
   if (query.data === undefined) {
@@ -44,13 +44,13 @@ export function useSetupReads(guildId: DiscordGuildId | null) {
     channelsRead: setupRead(channels),
     subs: subs.data?.items ?? [],
     subsRead: setupRead(subs),
-    onRefreshGuilds: () => {
-      void queryClient.invalidateQueries({
+    onRefreshGuilds: async () => {
+      await queryClient.invalidateQueries({
         queryKey: trpc.guild.listManageable.pathKey(),
       });
     },
-    onInvalidateSubs: () => {
-      void queryClient.invalidateQueries({
+    onInvalidateSubs: async () => {
+      await queryClient.invalidateQueries({
         queryKey: trpc.subscription.list.pathKey(),
       });
     },

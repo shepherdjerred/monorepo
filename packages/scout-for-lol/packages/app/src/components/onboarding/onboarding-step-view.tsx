@@ -33,7 +33,7 @@ export type GuildSubscription =
 /** A read the current step depends on. A failed one must not look empty. */
 export type SetupRead = {
   status: "pending" | "error" | "ready";
-  retry: () => void;
+  retry: () => Promise<void>;
 };
 
 type StepViewProps = {
@@ -50,8 +50,8 @@ type StepViewProps = {
   linkedRiotId: string | undefined;
   self: OnboardingSelfSubscription | null;
   onSelfAdded: (self: OnboardingSelfSubscription) => void;
-  onRefreshGuilds: () => void;
-  onInvalidateSubs: () => void;
+  onRefreshGuilds: () => Promise<void>;
+  onInvalidateSubs: () => Promise<void>;
   onSkip: () => void;
   onFinishCompleted: () => void;
   onFinishTo: (path: string) => void;
@@ -68,7 +68,7 @@ function awaiting(
     return (
       <OnboardingUnavailable
         title={title}
-        onRetry={read.retry}
+        onRetry={() => void read.retry()}
         onSkip={onSkip}
       />
     );
@@ -119,7 +119,7 @@ function findPeopleStep(props: StepViewProps, guildId: DiscordGuildId) {
           region: a.region,
         })),
       }))}
-      onAdded={props.onInvalidateSubs}
+      onAdded={() => void props.onInvalidateSubs()}
       onFind={() => {
         if (state.step === "choose-mode") {
           dispatch({ type: "choose-mode", mode: "auto" });
@@ -161,7 +161,7 @@ function playerStep(
       }
       self={isSelf ? null : props.self}
       {...(isSelf ? { onSelfAdded: props.onSelfAdded } : {})}
-      onAdded={props.onInvalidateSubs}
+      onAdded={() => void props.onInvalidateSubs()}
       onContinue={() => {
         props.dispatch({ type: "next" });
       }}
@@ -221,7 +221,7 @@ export function OnboardingWizardStepView(props: StepViewProps): ReactElement {
           <OnboardingInstallStep
             guildCount={guilds.length}
             isLoading={props.guildsRead.status === "pending"}
-            onRefresh={props.onRefreshGuilds}
+            onRefresh={() => void props.onRefreshGuilds()}
             onContinue={() => {
               const first = guilds[0];
               if (first === undefined) return;
