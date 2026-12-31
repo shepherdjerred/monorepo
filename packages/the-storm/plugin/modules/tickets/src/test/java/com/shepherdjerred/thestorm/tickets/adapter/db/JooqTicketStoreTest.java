@@ -96,6 +96,28 @@ final class JooqTicketStoreTest {
   }
 
   @Test
+  void keepsStaffCommentsAndTriageWithinTheTicketServer() throws Exception {
+    var other = new JooqTicketStore(database, "other");
+    var ticket =
+        other
+            .insert(new TicketDraft(ALICE, TicketCategory.GRIEF, "grief", Optional.empty()), NOW)
+            .get(5, TimeUnit.SECONDS);
+    var draft = new CommentDraft(BOB, true, "staff note");
+    var comment = other.addComment(ticket.id(), draft, NOW).get(5, TimeUnit.SECONDS);
+    var triage = new Triage(TicketPriority.NORMAL, List.of(), "staff evidence", "draft", NOW);
+
+    assertThat(store.comments(ticket.id()).get(5, TimeUnit.SECONDS)).isEmpty();
+    assertThatThrownBy(() -> store.addComment(ticket.id(), draft, NOW).get(5, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .hasRootCauseMessage("Ticket does not belong to this server");
+    assertThatThrownBy(() -> store.saveTriage(ticket.id(), triage).get(5, TimeUnit.SECONDS))
+        .isInstanceOf(ExecutionException.class)
+        .hasRootCauseMessage("Ticket does not belong to this server");
+    assertThat(other.comments(ticket.id()).get(5, TimeUnit.SECONDS)).containsExactly(comment);
+    assertThat(other.find(ticket.id()).get(5, TimeUnit.SECONDS).orElseThrow().triage()).isEmpty();
+  }
+
+  @Test
   void erasureDoesNotReleaseTicketOrCommentNumbers() throws Exception {
     var first =
         store
