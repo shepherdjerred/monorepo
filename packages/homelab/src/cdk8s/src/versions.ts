@@ -112,7 +112,7 @@ export const EMPORIA_VUE_TARBALL_SHA256 =
  *   curl -fSL "https://codeload.github.com/dlarrick/hass-kumo/tar.gz/refs/tags/$VERSION" | sha256sum
  */
 export const KUMO_TARBALL_SHA256 =
-  "e47bc5899f582c5edb9b3aed32ee698994145e016833a8c7866c2d42ee5d0ae1";
+  "3176f637c41c8f8bee4c1ab6831c1d1a560c772c8711856cf61fcc3957021c1a";
 
 /**
  * SHA-256 of the GitHub release tarball for `kgelinas/Mysa_HA` (true

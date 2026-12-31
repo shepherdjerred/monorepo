@@ -38,8 +38,8 @@
   },
   {
     "repo": "dlarrick/hass-kumo",
-    "version": "v0.4.8",
-    "sha256": "e47bc5899f582c5edb9b3aed32ee698994145e016833a8c7866c2d42ee5d0ae1",
+    "version": "v1.0.1",
+    "sha256": "3176f637c41c8f8bee4c1ab6831c1d1a560c772c8711856cf61fcc3957021c1a",
     "install": {
       "kind": "custom_components",
       "slug": "kumo"
