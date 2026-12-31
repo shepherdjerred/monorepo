@@ -19,16 +19,15 @@ const createRule = ESLintUtils.RuleCreator(
 const EXEMPT_PATH_RE =
   /\.(?:test|spec|test-fixtures)\.[cm]?[jt]sx?$|\.config\.[cm]?[jt]sx?$|(?:^|\/)(?:test|tests|testing|__tests__|fixtures|__fixtures__|e2e|test-fixtures|config|scripts|ci)\/|(?:^|\/)(?:config|env|bootstrap|observability|instrumentation)\.[cm]?[jt]sx?$|(?:^|\/)packages\/(?:config|toolkit|dotfiles)\//u;
 
-function propName(member: TSESTree.MemberExpression): string | null {
-  if (!member.computed && member.property.type === AST_NODE_TYPES.Identifier) {
-    return member.property.name;
+function staticKeyName(
+  key: TSESTree.Expression | TSESTree.PrivateIdentifier,
+  computed: boolean,
+): string | null {
+  if (!computed && key.type === AST_NODE_TYPES.Identifier) {
+    return key.name;
   }
-  if (
-    member.computed &&
-    member.property.type === AST_NODE_TYPES.Literal &&
-    typeof member.property.value === "string"
-  ) {
-    return member.property.value;
+  if (key.type === AST_NODE_TYPES.Literal && typeof key.value === "string") {
+    return key.value;
   }
   return null;
 }
@@ -45,7 +44,7 @@ function globalIdentName(node: TSESTree.Node): "process" | "Bun" | null {
     node.object.type === AST_NODE_TYPES.Identifier &&
     node.object.name === "globalThis"
   ) {
-    const name = propName(node);
+    const name = staticKeyName(node.property, node.computed);
     if (name === "process" || name === "Bun") {
       return name;
     }
@@ -59,7 +58,7 @@ function envSourceName(node: TSESTree.Node): "process.env" | "Bun.env" | null {
   if (target.type !== AST_NODE_TYPES.MemberExpression) {
     return null;
   }
-  if (propName(target) !== "env") {
+  if (staticKeyName(target.property, target.computed) !== "env") {
     return null;
   }
   const root = globalIdentName(target.object);
@@ -67,24 +66,14 @@ function envSourceName(node: TSESTree.Node): "process.env" | "Bun.env" | null {
 }
 
 function isOnlyNodeEnvPattern(pattern: TSESTree.ObjectPattern): boolean {
-  if (pattern.properties.length === 0) {
-    return false;
-  }
-  return pattern.properties.every((prop) => {
-    if (prop.type !== AST_NODE_TYPES.Property) {
-      return false;
-    }
-    if (
-      !prop.computed &&
-      prop.key.type === AST_NODE_TYPES.Identifier &&
-      prop.key.name === "NODE_ENV"
-    ) {
-      return true;
-    }
-    return (
-      prop.key.type === AST_NODE_TYPES.Literal && prop.key.value === "NODE_ENV"
-    );
-  });
+  return (
+    pattern.properties.length > 0 &&
+    pattern.properties.every(
+      (prop) =>
+        prop.type === AST_NODE_TYPES.Property &&
+        staticKeyName(prop.key, prop.computed) === "NODE_ENV",
+    )
+  );
 }
 
 export const noDirectEnvAccess = createRule({
@@ -110,41 +99,67 @@ export const noDirectEnvAccess = createRule({
 
     return {
       MemberExpression(node: TSESTree.MemberExpression) {
-        const source = envSourceName(node.object);
-        if (source === null || propName(node) === "NODE_ENV") {
+        const source = envSourceName(node);
+        if (source === null) {
           return;
         }
-        context.report({
-          node,
-          messageId: "noDirectEnvAccess",
-          data: { source },
-        });
-      },
-      VariableDeclarator(node: TSESTree.VariableDeclarator) {
+
+        const usageNode: TSESTree.Node =
+          node.parent.type === AST_NODE_TYPES.ChainExpression
+            ? node.parent
+            : node;
+        const usageParent = usageNode.parent;
+
         if (
-          node.id.type !== AST_NODE_TYPES.ObjectPattern ||
-          node.init === null
+          usageParent.type === AST_NODE_TYPES.MemberExpression &&
+          usageParent.object === usageNode
         ) {
+          if (
+            staticKeyName(usageParent.property, usageParent.computed) ===
+            "NODE_ENV"
+          ) {
+            return;
+          }
+          context.report({
+            node: usageParent,
+            messageId: "noDirectEnvAccess",
+            data: { source },
+          });
           return;
         }
-        const source = envSourceName(node.init);
-        if (source === null || isOnlyNodeEnvPattern(node.id)) {
+
+        if (
+          usageParent.type === AST_NODE_TYPES.VariableDeclarator &&
+          usageParent.init === usageNode &&
+          usageParent.id.type === AST_NODE_TYPES.ObjectPattern
+        ) {
+          if (isOnlyNodeEnvPattern(usageParent.id)) {
+            return;
+          }
+          context.report({
+            node: usageParent,
+            messageId: "noDirectEnvAccess",
+            data: { source },
+          });
           return;
         }
-        context.report({
-          node,
-          messageId: "noDirectEnvAccess",
-          data: { source },
-        });
-      },
-      AssignmentExpression(node: TSESTree.AssignmentExpression) {
-        if (node.left.type !== AST_NODE_TYPES.ObjectPattern) {
+
+        if (
+          usageParent.type === AST_NODE_TYPES.AssignmentExpression &&
+          usageParent.right === usageNode &&
+          usageParent.left.type === AST_NODE_TYPES.ObjectPattern
+        ) {
+          if (isOnlyNodeEnvPattern(usageParent.left)) {
+            return;
+          }
+          context.report({
+            node: usageParent,
+            messageId: "noDirectEnvAccess",
+            data: { source },
+          });
           return;
         }
-        const source = envSourceName(node.right);
-        if (source === null || isOnlyNodeEnvPattern(node.left)) {
-          return;
-        }
+
         context.report({
           node,
           messageId: "noDirectEnvAccess",

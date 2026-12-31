@@ -365,7 +365,7 @@ describe("count pass", { timeout: 60_000 }, () => {
         config,
         lintTargets: ["src"],
       }),
-    ).rejects.toThrow(/lint-ratchet: oxlint loaded 5 rules, expected 11/u);
+    ).rejects.toThrow(/lint-ratchet: oxlint loaded 6 rules, expected 12/u);
   });
 
   test("a plugin without a probation rule fails the probe", async () => {

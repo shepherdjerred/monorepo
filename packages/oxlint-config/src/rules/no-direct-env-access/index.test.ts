@@ -77,6 +77,13 @@ new RuleTester().run("no-direct-env-access", noDirectEnvAccess, {
     bad("const { ...rest } = process.env;", "process.env"),
     bad("const { API_KEY } = Bun.env;", "Bun.env"),
     bad(
+      "const env = process.env; const enabled = env.FEATURE_ENABLED;",
+      "process.env",
+    ),
+    bad("const { FEATURE_ENABLED } = { ...Bun.env };", "Bun.env"),
+    bad("let env; env = process.env;", "process.env"),
+    bad("consumeEnv(process.env);", "process.env"),
+    bad(
       "let API_KEY; ({ API_KEY } = process.env);",
       "process.env",
       "packages/app/src/domain/service.ts",
