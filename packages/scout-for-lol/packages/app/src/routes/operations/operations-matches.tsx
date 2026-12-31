@@ -7,10 +7,10 @@ import {
   AlertTitle,
 } from "@scout-for-lol/design-system/components/alert";
 import { Button } from "@scout-for-lol/design-system/components/button";
+import { PageTitle } from "@scout-for-lol/design-system/domain/page/page-title";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@scout-for-lol/design-system/components/card";
@@ -134,11 +134,6 @@ function MatchLookup(props: {
     <Card>
       <CardHeader>
         <CardTitle>Inspect a match</CardTitle>
-        <CardDescription>
-          Owner, policy, receipts, notification intents and tracked accounts for
-          one match. The notification arms live here, where the attempt nonce is
-          on screen.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <Field>
@@ -251,22 +246,29 @@ export function OperationsMatches() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <h1 className="text-xl font-semibold">Match operations</h1>
-        <p className="text-sm text-scout-subtle">
-          The durable pipeline. Every operation is prepared, reviewed and then
-          confirmed; nothing here acts on a single click.
-        </p>
-      </header>
+      <PageTitle
+        title="Match operations"
+        actions={
+          <Button
+            type="button"
+            size="sm"
+            disabled={!canStart("ops_reconcile_pipeline")}
+            onClick={() => {
+              start({ kind: "ops_reconcile_pipeline" });
+            }}
+          >
+            Reconcile the pipeline
+          </Button>
+        }
+      />
 
       {temporal === "unavailable" && (
         <Alert tone="warning">
           <AlertTitle>Temporal is unreachable</AlertTitle>
           <AlertDescription>
             Reconciliation, notification re-drives and projection repairs are
-            closed, because a start Temporal never accepts is a durable request
-            nothing will pick up. Suppressions, delivery answers and policy
-            widening are unaffected — those commit in the database.
+            closed. Suppressions, delivery answers and policy widening still
+            work.
           </AlertDescription>
         </Alert>
       )}
@@ -280,28 +282,6 @@ export function OperationsMatches() {
           }}
         />
       )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Reconcile the pipeline</CardTitle>
-          <CardDescription>
-            Sweep the durable pipeline for work its owners dropped. This is the
-            only operation that is not aimed at a single row.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            type="button"
-            size="sm"
-            disabled={!canStart("ops_reconcile_pipeline")}
-            onClick={() => {
-              start({ kind: "ops_reconcile_pipeline" });
-            }}
-          >
-            Reconcile
-          </Button>
-        </CardContent>
-      </Card>
 
       <FilterBar
         filter={filter}

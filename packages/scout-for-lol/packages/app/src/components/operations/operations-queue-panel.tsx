@@ -4,7 +4,6 @@ import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@scout-for-lol/design-system/components/card";
@@ -73,7 +72,6 @@ export function OperationsQueuePanel(props: {
           {queue.title} — showing {queue.rows.length}
           {queue.hasMore ? ", more available" : ""}
         </CardTitle>
-        <CardDescription>{queue.description}</CardDescription>
       </CardHeader>
       <CardContent>
         {queue.rows.length === 0 ? (
@@ -85,7 +83,7 @@ export function OperationsQueuePanel(props: {
                  * looked at is what keeps a partial search from reading as a
                  * finished one.
                  */
-                `No loaded rows match. ${queue.loadedCount.toString()} loaded so far, more available — load more to search further.`
+                `No match in ${queue.loadedCount.toString()} loaded rows. More available.`
               : "Nothing in this queue."}
           </p>
         ) : (

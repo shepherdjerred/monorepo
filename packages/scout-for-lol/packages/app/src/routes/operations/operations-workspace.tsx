@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet, useOutletContext } from "react-router";
-import { Button } from "@scout-for-lol/design-system/components/button";
+import { Link, NavLink, Outlet, useOutletContext } from "react-router";
+import { chipVariants } from "@scout-for-lol/design-system/components/surfaces/chip";
 import { LoadingState } from "@scout-for-lol/design-system/domain/states";
-import { EmptyState } from "@scout-for-lol/design-system/layout";
+import { FailureState } from "#src/components/page-notices.tsx";
 import {
   operationsAccessNotice,
   resolveOperationsAccess,
@@ -40,6 +40,19 @@ function OperationsPage(props: { children: ReactNode }) {
   );
 }
 
+function OperationsTab(props: { to: string; label: string }) {
+  return (
+    <NavLink
+      to={props.to}
+      className={({ isActive }) =>
+        chipVariants({ variant: isActive ? "default" : "ghost" })
+      }
+    >
+      {props.label}
+    </NavLink>
+  );
+}
+
 export function OperationsWorkspace() {
   const trpc = useTRPC();
   // One failure is the answer, so the probe does not retry into a refusal that
@@ -63,13 +76,15 @@ export function OperationsWorkspace() {
     return (
       <OperationsPage>
         <div data-operations-access={access.kind}>
-          <EmptyState>
-            <h2>{notice.title}</h2>
-            <p>{notice.message}</p>
-            <Button asChild>
-              <Link to="/">Back to Scout</Link>
-            </Button>
-          </EmptyState>
+          <FailureState
+            title={notice.title}
+            detail={notice.message}
+            also={
+              <Link to="/" className={chipVariants({ variant: "default" })}>
+                Back to Scout
+              </Link>
+            }
+          />
         </div>
       </OperationsPage>
     );
@@ -85,14 +100,10 @@ export function OperationsWorkspace() {
 
   return (
     <OperationsPage>
-      <nav aria-label="Operations" className="flex gap-4 text-sm">
-        <Link to="/operations/matches" className="underline">
-          Match operations
-        </Link>
+      <nav aria-label="Operations" className="flex flex-wrap gap-2">
+        <OperationsTab to="/operations/matches" label="Match operations" />
         {inbox.data?.available === true && (
-          <Link to="/operations/inbox" className="underline">
-            Support inbox
-          </Link>
+          <OperationsTab to="/operations/inbox" label="Support inbox" />
         )}
       </nav>
       <Outlet context={availability.data} />

@@ -5,7 +5,6 @@ import { OperationsBlockedReason } from "#src/components/operations/operations-b
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@scout-for-lol/design-system/components/card";
@@ -63,11 +62,7 @@ function PipelineFacts(props: { data: MatchPipelineData }) {
 function ReceiptTable(props: { data: MatchPipelineData }) {
   const { receipts } = props.data.processing;
   if (receipts.length === 0) {
-    return (
-      <p className="text-sm text-scout-subtle">
-        No receipts. Nothing downstream has attested to this match yet.
-      </p>
-    );
+    return <p className="text-sm text-scout-subtle">No receipts.</p>;
   }
   return (
     <Table>
@@ -109,9 +104,7 @@ function IntentTable(props: {
   const rows = matchIntentRows(props.data, props.readAt);
   if (rows.length === 0) {
     return (
-      <p className="text-sm text-scout-subtle">
-        No notification intents were minted for this match.
-      </p>
+      <p className="text-sm text-scout-subtle">No notification intents.</p>
     );
   }
   return (
@@ -217,10 +210,6 @@ export function OperationsMatchPanel(props: {
     <Card data-operations-match={props.matchId}>
       <CardHeader>
         <CardTitle>{props.matchId}</CardTitle>
-        <CardDescription>
-          Owner, policy, receipts and notification intents, as the durable
-          pipeline holds them.
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         {pipeline.isPending && <LoadingState label="Reading the pipeline…" />}
@@ -235,8 +224,7 @@ export function OperationsMatchPanel(props: {
         )}
         {pipeline.data?.kind === "not-found" && (
           <p className="text-sm text-scout-subtle">
-            This pipeline has never observed that match, so there is no state to
-            operate on.
+            Scout has never observed this match.
           </p>
         )}
         {pipeline.data?.kind === "found" && (

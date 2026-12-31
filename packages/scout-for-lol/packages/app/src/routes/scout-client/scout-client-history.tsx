@@ -6,10 +6,12 @@ import {
   CardDescription,
   CardContent,
 } from "@scout-for-lol/design-system/components/card";
-import {
-  LoadingState,
-  ErrorState,
-} from "@scout-for-lol/design-system/domain/states";
+import { PageState } from "@scout-for-lol/design-system/domain/profile/page-states";
+import { PageTitle } from "@scout-for-lol/design-system/domain/page/page-title";
+import { LoadingState } from "@scout-for-lol/design-system/domain/states";
+import { QuietRings } from "@scout-for-lol/design-system/art";
+import { FriendlyPage } from "#src/components/friendly-page.tsx";
+import { FailureState } from "#src/components/page-notices.tsx";
 import {
   getChampionDisplayName,
   gameResultTimestamp,
@@ -30,30 +32,26 @@ function resultTitle(game: Results["results"][number]): string {
 /** A scoreboard can show known facts even when the full report lacks inputs. */
 export function ScoutClientHistoryView(props: { readonly data: Results }) {
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Recovered games</h1>
-        <p className="text-sm text-scout-subtle">
-          Recent games from your paired Scout Client, enriched with available
-          Riot results. A dash means the statistic was unavailable.
-        </p>
-      </header>
+    <main className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-7 px-4 py-5 sm:px-8 sm:pt-8 sm:pb-14">
+      <PageTitle title="Recovered games" />
       {props.data.conflicts.map((conflict) => (
         <Card key={conflict.matchId}>
           <CardHeader>
             <CardTitle>{conflict.matchId}</CardTitle>
             <CardDescription>
-              Result unresolved. The available observations disagree; the
-              scoreboard will appear when the result can be verified.
+              Result unresolved. Observations disagree.
             </CardDescription>
           </CardHeader>
         </Card>
       ))}
       {props.data.results.length === 0 && props.data.conflicts.length === 0 ? (
-        <p className="text-sm text-scout-subtle">
-          No recovered games yet. Keep Scout Client running while League is open
-          to collect available match history.
-        </p>
+        <PageState
+          kind="empty"
+          id="recovered-empty"
+          title="No recovered games yet"
+          detail="Keep Scout Client running while League is open."
+          art={<QuietRings />}
+        />
       ) : null}
       {props.data.results.map((game) => (
         <Card key={game.matchId}>
@@ -147,7 +145,13 @@ export function ScoutClientHistory() {
   if (results.isPending)
     return <LoadingState label="Loading recovered games…" />;
   return results.isError ? (
-    <ErrorState message={results.error.message} />
+    <FriendlyPage>
+      <FailureState
+        title="Recovered games could not be loaded"
+        detail={results.error.message}
+        onRetry={() => void results.refetch()}
+      />
+    </FriendlyPage>
   ) : (
     <ScoutClientHistoryView data={results.data} />
   );
