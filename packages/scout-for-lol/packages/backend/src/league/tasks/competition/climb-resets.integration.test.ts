@@ -391,25 +391,53 @@ describe("a player Riot does not answer for at the end", () => {
     expect(post).toMatch(/Oceania\*\* - 20.*North\*\* - No rank recorded/su);
   });
 
+  test("does not cost the others the rank Riot gave for them", async () => {
+    const { oceania } = await seedStartedClimb("2027-01-05T00:00Z");
+    await db.matchRankHistory.deleteMany();
+    riot.set(oceania, rank("gold", 4, 30, 62));
+    await check("2027-01-05T00:05Z");
+    // Games after the end do not count, even while the others are waited for.
+    riot.set(oceania, rank("gold", 4, 80, 65));
+    for (const minute of ["20", "35", "50"]) {
+      await check(`2027-01-05T00:${minute}Z`);
+    }
+    expect(await endedAt()).toEqual([null]);
+
+    await check("2027-01-05T01:05Z");
+    expect(saved).toMatchObject([
+      {
+        entries: [{ playerName: "Oceania", score: 30 }],
+        unrecorded: [{ playerName: "North" }],
+      },
+    ]);
+    expect(saved[0]?.unrecorded).toHaveLength(1);
+  });
+
   test("keeps its place in a highest-rank competition by the same rule", async () => {
     const competition = await createCompetitionFixture(db, {
       criteria: { type: "HIGHEST_RANK", queues: ["solo"], aggregation: "MAX" },
       startDate: new Date("2026-12-20T00:00Z"),
       endDate: new Date("2027-01-05T00:00Z"),
     });
-    const puuid = testPuuid("climb-reset-silent");
-    const player = await createCompetitionPlayerFixture(db, {
-      alias: "Silent",
-      puuid,
-      region: "AMERICA_NORTH",
-    });
-    await addCompetitionParticipantFixture(db, competition.id, player.id);
+    for (const alias of ["Silent", "Heard"]) {
+      const player = await createCompetitionPlayerFixture(db, {
+        alias,
+        puuid: testPuuid(`climb-reset-${alias}`),
+        region: "AMERICA_NORTH",
+      });
+      await addCompetitionParticipantFixture(db, competition.id, player.id);
+    }
     await check("2026-12-20T00:05Z");
+    riot.set(testPuuid("climb-reset-Heard"), rank("gold", 2, 0));
     await check("2027-01-05T00:05Z");
     expect(await endedAt()).toEqual([null]);
+    riot.clear();
     await check("2027-01-05T01:05Z");
     expect(saved).toMatchObject([
-      { entries: [], unrecorded: [{ playerName: "Silent" }] },
+      {
+        entries: [{ playerName: "Heard", score: { tier: "gold" } }],
+        unrecorded: [{ playerName: "Silent" }],
+      },
     ]);
   });
 });

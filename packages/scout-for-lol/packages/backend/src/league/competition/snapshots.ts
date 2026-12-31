@@ -7,18 +7,15 @@ import {
   getSnapshotSchemaForCriteria,
   type HighestRankCriteria,
   type MostRankClimbCriteria,
-  parseCompetition,
   type PlayerId,
   type Region,
   type SnapshotType,
   rankForQueue,
 } from "@scout-for-lol/data/index.ts";
-import { competitionWithSeasonInclude } from "#src/database/competition/include.ts";
 import type { ExtendedPrismaClient } from "#src/database/index.ts";
 import {
   climbEndRanks,
   climbIsOver,
-  climbRegions,
   closedTooLongAgo,
   startIsFromNextLadder,
   stillOnOldLadder,
@@ -28,6 +25,10 @@ import {
   lookUpCurrentRanks,
   type RankLookup,
 } from "#src/league/competition/current-ranks.ts";
+import {
+  hasClosingAnswer,
+  rankCompetitionOf,
+} from "#src/league/competition/rank-competition-end.ts";
 import {
   climbSnapshotData,
   getStoredSnapshot,
@@ -118,33 +119,6 @@ type ClimbSnapshotInput = {
   lookUp: RankLookup;
 };
 
-/** A rank competition's dates, and every server it has someone on. */
-async function rankCompetitionOf(
-  prisma: ExtendedPrismaClient,
-  id: CompetitionId,
-  serverId: DiscordGuildId,
-) {
-  const { participants, ...row } = await prisma.competition.findUniqueOrThrow({
-    where: { id, serverId },
-    include: {
-      ...competitionWithSeasonInclude,
-      participants: {
-        where: { joinedAt: { not: null } },
-        include: { player: { include: { accounts: true } } },
-      },
-    },
-  });
-  const { startDate, endDate } = parseCompetition(row);
-  if (startDate === null || endDate === null) {
-    throw new Error(`Competition ${id.toString()} has no resolved dates`);
-  }
-  return {
-    startDate,
-    endDate,
-    regions: climbRegions(participants.map(({ player }) => player)),
-  };
-}
-
 /** A climb's closing ranks, or nothing for a player who never had a start. */
 async function climbEndData(
   prisma: ExtendedPrismaClient,
@@ -179,12 +153,7 @@ async function climbEndData(
  */
 async function unansweredHighestRank(
   prisma: ExtendedPrismaClient,
-  input: {
-    competitionId: CompetitionId;
-    criteria: HighestRankCriteria;
-    player: ClimbPlayer;
-    serverId: DiscordGuildId;
-  },
+  input: HighestRankSnapshotInput,
 ): Promise<RankSnapshotData> {
   const { competitionId, criteria, player, serverId } = input;
   const { startDate, endDate } = await rankCompetitionOf(
@@ -206,6 +175,27 @@ async function unansweredHighestRank(
   throw new Error(
     `Riot did not answer for player ${player.id.toString()} at the end of competition ${competitionId.toString()}, and Scout recorded no rank for them in it. Trying again on the next check.`,
   );
+}
+
+type HighestRankSnapshotInput = {
+  competitionId: CompetitionId;
+  criteria: HighestRankCriteria;
+  player: ClimbPlayer;
+  serverId: DiscordGuildId;
+};
+
+/** Where Riot says a player stands, for a highest-rank competition. */
+async function highestRankData(
+  prisma: ExtendedPrismaClient,
+  input: HighestRankSnapshotInput,
+  { snapshotType, lookUp }: { snapshotType: SnapshotType; lookUp: RankLookup },
+): Promise<RankSnapshotData> {
+  const { byAccount } = await lookUp(input.player);
+  const answer = byAccount[0]?.ranks;
+  if (answer !== undefined) return answer;
+  return snapshotType === "END"
+    ? await unansweredHighestRank(prisma, input)
+    : {};
 }
 
 /**
@@ -259,20 +249,25 @@ export async function createSnapshot(
     return;
   }
 
+  if (
+    snapshotType === "END" &&
+    (await hasClosingAnswer(
+      prisma,
+      { competitionId, playerId, criteria },
+      serverId,
+    ))
+  ) {
+    return;
+  }
+
   // An unranked player is stored as an empty object
   let snapshotToStore: RankSnapshotData;
   if (criteria.type === "HIGHEST_RANK") {
-    const { byAccount } = await lookUp(playerData);
-    snapshotToStore =
-      byAccount[0]?.ranks ??
-      (snapshotType === "END"
-        ? await unansweredHighestRank(prisma, {
-            competitionId,
-            criteria,
-            player: playerData,
-            serverId,
-          })
-        : {});
+    snapshotToStore = await highestRankData(
+      prisma,
+      { competitionId, criteria, player: playerData, serverId },
+      { snapshotType, lookUp },
+    );
   } else {
     const input = {
       competitionId,

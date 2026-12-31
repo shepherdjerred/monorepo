@@ -9,6 +9,8 @@ import {
   type GamesPlayedSnapshotData,
   getSnapshotSchemaForCriteria,
   type PlayerId,
+  rankForQueue,
+  type RankedQueueType,
   type Ranks,
   type SnapshotType,
   type WinsSnapshotData,
@@ -114,6 +116,26 @@ export function snapshotRanksAt(snapshot: StoredSnapshot): RanksAt | undefined {
       ]),
     ),
   };
+}
+
+/**
+ * Whether closing ranks are Riot's answer. The ones Scout had to take from its
+ * own records say when they were `held`, or that there were none.
+ */
+export function isRiotsAnswer(
+  snapshot: StoredSnapshot,
+  queues: readonly RankedQueueType[],
+): boolean {
+  const data = RankSnapshotDataSchema.parse(snapshot.data);
+  const { held = {}, unrecorded } = data;
+  return (
+    unrecorded !== true &&
+    (Object.keys(held).length === 0 ||
+      queues.some(
+        (queue) =>
+          rankForQueue(data, queue) !== undefined && held[queue] === undefined,
+      ))
+  );
 }
 
 /** A climb's closing ranks as they are stored, for {@link snapshotRanksAt}. */
