@@ -24,7 +24,10 @@ import { SCOUT_GATEWAY_APP_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resou
 import { SCOUT_ACTIVITY_WORKER_APP_LABEL } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/activity-worker.ts";
 import type { Stage } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/topology.ts";
 import { SCOUT_TEMPORAL_METRICS_PORT } from "@shepherdjerred/homelab/cdk8s/src/resources/scout/temporal-metrics.ts";
-import { ANALYTICS_INGEST_ENDPOINT } from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
+import {
+  ANALYTICS_INGEST_ENDPOINT,
+  SUPPORT_ENDPOINT,
+} from "@shepherdjerred/homelab/cdk8s/src/misc/first-party/endpoint.ts";
 
 /**
  * Egress every Scout runtime role needs, whichever pod it runs in.
@@ -80,6 +83,10 @@ function scoutRuntimeEgressRules(stage: Stage) {
  */
 function prometheusTemporalMetricsIngressRule() {
   return prometheusIngressRule([SCOUT_TEMPORAL_METRICS_PORT]);
+}
+
+function scoutSupportEgress() {
+  return { to: [SUPPORT_ENDPOINT.peer()], ports: [SUPPORT_ENDPOINT.tcp()] };
 }
 
 export function createScoutChart(app: App, stage: Stage) {
@@ -143,7 +150,7 @@ export function createScoutChart(app: App, stage: Stage) {
       // Keep the operator-managed PostgreSQL pods outside this policy.
       podSelector: { matchLabels: { app: "scout-backend" } },
       policyTypes: ["Egress"],
-      egress: [...scoutRuntimeEgressRules(stage)],
+      egress: [...scoutRuntimeEgressRules(stage), scoutSupportEgress()],
     },
   });
 
@@ -168,6 +175,7 @@ export function createScoutChart(app: App, stage: Stage) {
         ],
         egress: [
           ...scoutRuntimeEgressRules(stage),
+          scoutSupportEgress(),
           // This is the pod that runs `/scout join`, so the voice media stream
           // egresses from here.
           ...(stage === "beta" ? [discordVoiceRtpEgressRule()] : []),
@@ -188,7 +196,7 @@ export function createScoutChart(app: App, stage: Stage) {
           prometheusIngressRule([3000]),
           prometheusTemporalMetricsIngressRule(),
         ],
-        egress: scoutRuntimeEgressRules(stage),
+        egress: [...scoutRuntimeEgressRules(stage), scoutSupportEgress()],
       },
     });
   }
