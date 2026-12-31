@@ -303,6 +303,25 @@ The same flag controls this. All of it is under `connections` in
 - **Signed out by a change.** `list` answers `ended: "linked"`, `"unlinked"` or
   `"merged"` to a browser whose session a change ended, so the page can say why.
   Only the holder of that old cookie can ask.
+- **`recent`** gives the last ten changes to the account and to those merged into
+  it, from `identity_events`: what was done, to which kind of method, and when. It
+  never says which Discord user.
+- **`signOutEverywhere`** ends every session on the account and refuses links and
+  sign-ins begun before it. It needs no new proof: the owner can sign in again,
+  and nothing is disconnected.
+- **Minecraft is how a player gets an account back**, so only a session that began
+  there signs out everything. One that began with Discord ends the sessions that
+  did not begin with Minecraft and refuses their older sign-ins. It leaves
+  Minecraft's sessions, links and changes under way alone. Otherwise someone
+  whose Discord a player was tricked into connecting could sign the player out
+  again and again, before they finish removing it. An account without a player has
+  nothing to protect, so there it ends everything.
+- Those refused sign-ins are rows in `identity_cutoffs` with the kind
+  `discord:sign-in`. A row with the plain kind also refuses proofs for changes.
+- **The page is `/accounts`.** It exists only while this flag and
+  `storm-account-redesign-enabled` are both on. The results above then go there
+  instead of `/settings`. The server writes the ways to sign in that work into
+  the page as `data-connections`, so Discord is not offered without its secret.
 
 ## Production image
 

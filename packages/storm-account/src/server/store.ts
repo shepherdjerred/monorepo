@@ -62,7 +62,7 @@ export class AccountStore {
       .transaction(() => {
         prune(this.#db, now);
         const checked = { ...proof, identity };
-        if (!this.#sessions.acceptsProof(checked, now)) return false;
+        if (!this.#sessions.acceptsSignIn(checked, now)) return false;
         this.#sessions.spend(checked);
         const accountId = this.accounts.findOrCreate(identity, now);
         this.accounts.rememberUsername(checked);
@@ -89,7 +89,7 @@ export class AccountStore {
   ): { from: string | null; to: string } | null {
     const { identity } = proof;
     const session = this.session(token, now);
-    if (session === null || !this.#sessions.acceptsProof(proof, now))
+    if (session === null || !this.#sessions.acceptsSignIn(proof, now))
       return null;
     const held = this.accounts.identities(session.accountId);
     if (

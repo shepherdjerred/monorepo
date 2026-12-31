@@ -34,6 +34,31 @@ export type PublicOptions = {
   metrics?: StormAccountMetrics;
 };
 
+const CONNECT_RESULTS = new Set([
+  "confirm",
+  "start",
+  "expired",
+  "wrong",
+  "different",
+]);
+const LOGIN_RESULTS = new Set(["expired", "cancelled", "failed", "busy"]);
+
+/**
+ * The connected accounts page, for a result that belongs there: of a change,
+ * or of a trip to Discord while one is under way.
+ */
+function accountsAddress(c: Context, connections: Connections): string | null {
+  const connect = c.req.query("connect");
+  if (connect !== undefined && CONNECT_RESULTS.has(connect))
+    return `/accounts?connect=${connect}`;
+  const login = c.req.query("login");
+  return login !== undefined &&
+    LOGIN_RESULTS.has(login) &&
+    connections.isChanging(c)
+    ? `/accounts?login=${login}`
+    : null;
+}
+
 export function publicApp(options: PublicOptions) {
   const app = new Hono();
   const {
@@ -151,16 +176,36 @@ export function publicApp(options: PublicOptions) {
     });
   });
 
+  /** The page learns from its HTML which ways to sign in it may offer. */
+  const redesignedPage = async (c: Context, connected: boolean) => {
+    const page = await clientPage(clientRoot, "next.html");
+    if (page === null) return c.text("Settings build unavailable", 503);
+    const offers = connections.hasDiscord ? "minecraft discord" : "minecraft";
+    return c.html(
+      connected
+        ? page.replace("<html ", `<html data-connections="${offers}" `)
+        : page,
+    );
+  };
   app.get("/", (c) => c.redirect("/settings"));
   app.get("/settings", async (c) => {
-    const page = await clientPage(
-      clientRoot,
-      (await redesigned()) ? "next.html" : "index.html",
-    );
-    return page === null
-      ? c.text("Settings build unavailable", 503)
-      : c.html(page);
+    if (!(await redesigned())) {
+      const page = await clientPage(clientRoot, "index.html");
+      return page === null
+        ? c.text("Settings build unavailable", 503)
+        : c.html(page);
+    }
+    const connected = await connections.enabled();
+    const accounts = connected ? accountsAddress(c, connections) : null;
+    return accounts === null
+      ? redesignedPage(c, connected)
+      : c.redirect(accounts, 303);
   });
+  app.get("/accounts", async (c) =>
+    (await redesigned()) && (await connections.enabled())
+      ? redesignedPage(c, true)
+      : c.notFound(),
+  );
   addClientFiles(app, clientRoot);
   return app;
 }

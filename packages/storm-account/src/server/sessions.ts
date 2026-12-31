@@ -92,6 +92,17 @@ export class Sessions {
     ]);
   }
 
+  /**
+   * Signs out every browser on the account, or all but those that began with
+   * the kind to keep. None of them is told why.
+   */
+  endAccount(accountId: string, keep: IdentityKind | null): void {
+    this.#db.run(
+      "DELETE FROM account_sessions WHERE account_id = ? AND source_kind IS NOT ?",
+      [accountId, keep],
+    );
+  }
+
   /** Ends every session that began with this kind, and returns how many. */
   endKind(kind: IdentityKind): number {
     return this.#db.run("DELETE FROM account_sessions WHERE source_kind = ?", [
@@ -125,11 +136,42 @@ export class Sessions {
    * issuer's clock. A cutoff never moves back.
    */
   cutOff({ kind, subject }: Identity, issuedThrough: number): void {
+    this.#cutOff(kind, subject, issuedThrough);
+  }
+
+  /**
+   * Refuses sign-ins with an identity begun up to now. Its proofs still count
+   * for changes under way, which stay with whoever began them.
+   */
+  cutOffSignIns({ kind, subject }: Identity, now: number): void {
+    this.#cutOff(`${kind}:sign-in`, subject, now);
+  }
+
+  /** Whether a proof may start a session. */
+  acceptsSignIn(proof: Proof, now: number): boolean {
+    const { kind, subject } = proof.identity;
+    return (
+      this.acceptsProof(proof, now) &&
+      !this.#isCutOff(`${kind}:sign-in`, subject, proof.issuedAt)
+    );
+  }
+
+  #cutOff(scope: string, subject: string, issuedThrough: number): void {
     this.#db.run(
       `INSERT INTO identity_cutoffs (kind, subject, issued_through) VALUES (?, ?, ?)
        ON CONFLICT (kind, subject) DO UPDATE
        SET issued_through = max(issued_through, excluded.issued_through)`,
-      [kind, subject, issuedThrough],
+      [scope, subject, issuedThrough],
+    );
+  }
+
+  #isCutOff(scope: string, subject: string, issuedAt: number): boolean {
+    return (
+      this.#db
+        .query(
+          "SELECT 1 FROM identity_cutoffs WHERE kind = ? AND subject = ? AND issued_through >= ?",
+        )
+        .get(scope, subject, issuedAt) !== null
     );
   }
 
@@ -147,11 +189,7 @@ export class Sessions {
       this.#db
         .query("SELECT 1 FROM login_nonces WHERE nonce = ?")
         .get(proof.nonce) === null &&
-      this.#db
-        .query(
-          "SELECT 1 FROM identity_cutoffs WHERE kind = ? AND subject = ? AND issued_through >= ?",
-        )
-        .get(kind, subject, proof.issuedAt) === null
+      !this.#isCutOff(kind, subject, proof.issuedAt)
     );
   }
 

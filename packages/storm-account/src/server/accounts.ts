@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { z } from "zod";
 import { Identity, type IdentityKind, type Proof } from "./identity.ts";
+import { IdentityEvents } from "./identity-events.ts";
 import { prune } from "./retention.ts";
 import type { EndReason, FreshSession, Session, Sessions } from "./sessions.ts";
 
@@ -16,6 +17,8 @@ export type AccountOverview = {
    * their old account may be signed in to a different Discord.
    */
   startedWithDiscord: boolean;
+  /** What this session signed in with. Removing it ends this session too. */
+  signedInWith: IdentityKind;
 };
 
 const Owner = z.object({ account_id: z.uuid() });
@@ -61,6 +64,12 @@ export type MergeResult =
   | Unconfirmed
   | { status: "proof-refused" | "same-account" | "unknown-identity" };
 
+/** Which browsers were signed out. */
+export type SignOutResult =
+  | "everywhere"
+  | "all-but-minecraft"
+  | "not-signed-in";
+
 /**
  * Accounts and the identities linked to them.
  *
@@ -77,8 +86,11 @@ export class Accounts {
 
   readonly #sessions: Sessions;
 
+  readonly events: IdentityEvents;
+
   constructor(db: Database, sessions: Sessions) {
     this.#db = db;
+    this.events = new IdentityEvents(db);
     this.#sessions = sessions;
   }
 
@@ -157,7 +169,43 @@ export class Accounts {
         source.kind === "discord" &&
         linked.length === 1 &&
         createdAt === startedAt,
+      signedInWith: source.kind,
     };
+  }
+
+  /**
+   * Ends the account's sessions, this one too, and refuses links and sign-ins
+   * begun before now. It needs no new proof, because the owner can always sign
+   * in again and it takes nothing away from the account.
+   *
+   * Minecraft is how a player gets an account back. So a session that began
+   * another way leaves Minecraft's sessions, links and changes under way alone.
+   * Otherwise someone whose Discord a player was tricked into connecting could
+   * keep signing the player out before they finish removing it.
+   */
+  signOutEverywhere(token: string | undefined, now: number): SignOutResult {
+    return this.#db
+      .transaction((): SignOutResult => {
+        prune(this.#db, now);
+        const session = this.#sessions.live(token, now);
+        if (session === null) return "not-signed-in";
+        const { accountId, source } = session;
+        const held = this.identities(accountId);
+        if (
+          source.kind === "minecraft" ||
+          held.every(({ kind }) => kind !== "minecraft")
+        ) {
+          this.#cutOffAll(accountId, now);
+          this.#sessions.endAccount(accountId, null);
+          return "everywhere";
+        }
+        for (const identity of held)
+          if (identity.kind !== "minecraft")
+            this.#sessions.cutOffSignIns(identity, now);
+        this.#sessions.endAccount(accountId, "minecraft");
+        return "all-but-minecraft";
+      })
+      .immediate();
   }
 
   findOrCreate(input: Identity, now: number): string {
@@ -257,7 +305,7 @@ export class Accounts {
         identity.kind,
         identity.subject,
       ]);
-      this.#record({ action: "unlink", accountId }, identity, now);
+      this.events.record({ action: "unlink", accountId }, identity, now);
       const player = linked.find((entry) => entry.kind === "minecraft");
       if (player !== undefined) this.#notify(player, "removed", kind, now);
       return { status: "unlinked", session: renewed };
@@ -301,7 +349,7 @@ export class Accounts {
       );
       this.#db.run("DELETE FROM accounts WHERE id = ?", [absorbedId]);
       for (const moved of moving)
-        this.#record(
+        this.events.record(
           { action: "merge", accountId, fromAccountId: absorbedId },
           moved,
           now,
@@ -440,28 +488,6 @@ export class Accounts {
       "INSERT INTO identities (kind, subject, account_id, linked_at) VALUES (?, ?, ?, ?)",
       [identity.kind, identity.subject, accountId, now],
     );
-    this.#record({ action: "link", accountId }, identity, now);
-  }
-
-  #record(
-    event: {
-      action: "link" | "unlink" | "merge";
-      accountId: string;
-      fromAccountId?: string;
-    },
-    identity: Identity,
-    now: number,
-  ): void {
-    this.#db.run(
-      "INSERT INTO identity_events (at, action, account_id, from_account_id, kind, subject) VALUES (?, ?, ?, ?, ?, ?)",
-      [
-        now,
-        event.action,
-        event.accountId,
-        event.fromAccountId ?? null,
-        identity.kind,
-        identity.subject,
-      ],
-    );
+    this.events.record({ action: "link", accountId }, identity, now);
   }
 }

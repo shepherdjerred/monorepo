@@ -21,6 +21,7 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/code/cancel",
   "/logout",
   "/settings",
+  "/accounts",
   "/site.webmanifest",
   "/internal/v1/changes",
   "/internal/v1/codes",
@@ -37,6 +38,8 @@ const KNOWN_EXACT_ROUTES = new Set([
   "/api/trpc/connections.pending",
   "/api/trpc/connections.confirm",
   "/api/trpc/connections.cancel",
+  "/api/trpc/connections.recent",
+  "/api/trpc/connections.signOutEverywhere",
 ]);
 
 export function classifyMetricRoute(pathname: string): string {
