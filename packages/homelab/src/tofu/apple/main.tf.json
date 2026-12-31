@@ -192,10 +192,22 @@
         "name": "Iris",
         "platform": "UNIVERSAL"
       },
+      "iris_ios_activity_widget": {
+        "identifier": "red.sjer.iris.ActivityWidget",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Iris Activity Widget",
+        "platform": "UNIVERSAL"
+      },
       "iris_ios_share_extension": {
         "identifier": "red.sjer.iris.ShareExtension",
         "lifecycle": { "prevent_destroy": true },
         "name": "Iris Share Extension",
+        "platform": "UNIVERSAL"
+      },
+      "iris_watch": {
+        "identifier": "red.sjer.iris.watchkitapp",
+        "lifecycle": { "prevent_destroy": true },
+        "name": "Iris Watch",
         "platform": "UNIVERSAL"
       },
       "machine_vitals": {

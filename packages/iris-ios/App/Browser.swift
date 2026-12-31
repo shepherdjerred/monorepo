@@ -8,8 +8,11 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {
     let server = IrisServer.current
     let notifications: Notifications
     let downloads = Downloads()
+    @ObservationIgnored lazy var activities = LiveActivities(
+        installationID: notifications.installationID)
     var offline = false
     var loading = true
+    var routeError: String?
     private var started = false
     private var ready = false
     private var pending: NotificationRoute?
@@ -81,10 +84,18 @@ final class Browser: NSObject, WKNavigationDelegate, WKUIDelegate {
     private func deliver() {
         guard let route = pending, let page = webView.url, server.isPage(page) else { return }
         pending = nil
-        let script =
-            "window.dispatchEvent(new CustomEvent('iris:navigate', {detail: {sessionId, kind}}));"
+        let script = """
+            window.dispatchEvent(new CustomEvent('iris:navigate', {
+                detail: {sessionId, kind, approvalId, approvalResolved}
+            }));
+            """
+        let arguments: [String: Any] = [
+            "sessionId": route.sessionID, "kind": route.kind.rawValue,
+            "approvalId": route.approvalID as Any? ?? NSNull(),
+            "approvalResolved": route.approvalResolved,
+        ]
         webView.callAsyncJavaScript(
-            script, arguments: ["sessionId": route.sessionID, "kind": route.kind.rawValue], in: nil,
+            script, arguments: arguments, in: nil,
             in: .page
         ) { [weak self] result in
             if case .failure = result {

@@ -6,7 +6,7 @@ import UserNotifications
 final class Notifications {
     private let center = UNUserNotificationCenter.current()
     private let client = IrisClient()
-    private let installationID: String
+    let installationID: String
     private var waiting: CheckedContinuation<Data, Error>?
     private var timeout: Task<Void, Never>?
     private var changing = false
@@ -119,7 +119,16 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     override init() {
         super.init()
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        let review = UNNotificationAction(
+            identifier: "IRIS_REVIEW", title: "Review",
+            options: [.foreground, .authenticationRequired])
+        center.setNotificationCategories([
+            UNNotificationCategory(
+                identifier: "IRIS_APPROVAL", actions: [review], intentIdentifiers: [])
+        ])
+        IrisWatchRelay.shared.activate { [weak self] in self?.browser.activities.followedStatus() }
     }
 
     func application(
@@ -140,7 +149,24 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     ) async {
         let payload = response.notification.request.content.userInfo
         if let route = NotificationRoute(payload) {
-            await browser.navigate(route)
+            await open(route)
+        }
+    }
+
+    func open(_ route: NotificationRoute) async {
+        guard let reference = route.approvalRef else {
+            browser.navigate(route)
+            return
+        }
+        do {
+            let approval = try await IrisClient().approval(reference)
+            browser.navigate(
+                NotificationRoute(
+                    sessionID: approval.sessionId, kind: .approval, approvalID: approval.approvalId,
+                    approvalResolved: approval.approvalId == nil))
+        } catch {
+            browser.routeError =
+                "Iris could not open the approval. Check Tailscale and try the notification again."
         }
     }
 

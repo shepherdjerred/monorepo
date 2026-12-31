@@ -204,6 +204,30 @@
       "portalCapabilities": []
     },
     {
+      "key": "iris_ios_activity_widget",
+      "package": "packages/iris-ios",
+      "target": "IrisActivityWidget",
+      "identifier": "red.sjer.iris.ActivityWidget",
+      "name": "Iris Activity Widget",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
+      "key": "iris_watch",
+      "package": "packages/iris-ios",
+      "target": "IrisWatch",
+      "identifier": "red.sjer.iris.watchkitapp",
+      "name": "Iris Watch",
+      "platform": "UNIVERSAL",
+      "capabilities": [],
+      "appGroups": [],
+      "icloudContainers": [],
+      "portalCapabilities": []
+    },
+    {
       "key": "machine_vitals",
       "package": "packages/macos-machine-vitals",
       "target": "MachineVitals",

@@ -3,6 +3,7 @@ options:
   minimumXcodeGenVersion: "2.49.0"
   deploymentTarget:
     iOS: "18.0"
+    watchOS: "11.0"
 configFiles:
   Debug: Version.xcconfig
   Release: Version.xcconfig
@@ -27,8 +28,13 @@ targets:
         excludes:
           - "*.entitlements"
       - path: Shared
+      - path: Watch/WatchRequest.swift
     dependencies:
       - target: IrisShareExtension
+        embed: true
+      - target: IrisWatch
+        embed: true
+      - target: IrisActivityWidget
         embed: true
     settings:
       base:
@@ -48,6 +54,11 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
+        NSUserActivityTypes: [red.sjer.iris.continue]
+        CFBundleURLTypes:
+          - CFBundleURLName: red.sjer.iris
+            CFBundleURLSchemes: [red.sjer.iris]
         UILaunchScreen:
           UIColorName: Canvas
           UIImageName: IrisMark
@@ -87,6 +98,47 @@ targets:
               NSExtensionActivationSupportsImageWithMaxCount: 20
               NSExtensionActivationSupportsMovieWithMaxCount: 20
               NSExtensionActivationSupportsFileWithMaxCount: 20
+  IrisWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Watch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: red.sjer.iris.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: Iris
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: red.sjer.iris
+  IrisActivityWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ActivityWidget
+      - path: App/LiveActivities/ActivityAttributes.swift
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        PRODUCT_BUNDLE_IDENTIFIER: red.sjer.iris.ActivityWidget
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: ActivityWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Iris Run
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   IrisTests:
     type: bundle.unit-test
     platform: iOS
@@ -94,6 +146,8 @@ targets:
       - path: Tests
       - path: Shared
       - path: ShareExtension/SharedItems.swift
+      - path: Watch/WatchRequest.swift
+      - path: App/LiveActivities/ActivityAttributes.swift
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"

@@ -33,10 +33,29 @@ UUID. The signing key stays on the server. Debug builds use the APNs sandbox.
 Release and TestFlight builds use production APNs. Verify a test notification,
 approval tap and share from Photos on a signed phone connected to the tailnet.
 
+## Voice, Live Activities, and Apple Watch
+
+**Send to Iris** exposes a voice draft to Siri AI and Shortcuts. Dictation opens
+an editable draft and only sends on explicit confirmation. In Shortcuts, pass
+the result of **Dictate Text** to **Review Iris Draft**. Assign that
+shortcut to Vocal Shortcuts or the Action Button. For Siri AI custom commands,
+use iOS 27.3 or later with a development-signed or internal TestFlight build.
+
+In a chat, choose **Follow on Lock Screen** while a run is active. The daemon
+sends ActivityKit updates when the app is in the background. The Lock Screen,
+Dynamic Island, and paired Watch Smart Stack receive status without chat text.
+The attachment menu offers document scanning on devices that support it.
+
+The companion Watch app uses the paired iPhone’s Tailscale connection for
+**Ask Iris**, **Check Status**, and **Continue on iPhone**. It shows the result
+for the submitted request. A disconnected Watch keeps the draft for manual
+retry. Approval review opens on the phone.
+
 ## Xcode Cloud
 
 Use the project at `packages/iris-ios/Iris.xcodeproj` with the shared `Iris`
-scheme and automatic signing for the app and Share extension. The post-clone
+scheme and automatic signing for the app, Share extension, Live Activity
+extension, and Watch companion. Use Xcode 27.3 or later for the Siri tool. The post-clone
 script regenerates the project using the repository's pinned XcodeGen version.
 The pre-build script writes the workflow build number for both targets through
 `Version.xcconfig`. The workflow tests on iPhone Simulator, archives Release

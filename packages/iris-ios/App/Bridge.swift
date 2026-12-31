@@ -3,6 +3,8 @@ import WebKit
 @MainActor
 final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     private weak var browser: Browser?
+    private let scanner = DocumentScanner()
+    private var scanning = false
 
     init(_ browser: Browser) {
         self.browser = browser
@@ -26,14 +28,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
                     browser.pageReady()
                     replyHandler(true, nil)
                 case .haptic:
-                    guard let body = message.body as? [String: Any],
-                        let kind = body["kind"] as? String, ["light", "medium"].contains(kind)
-                    else {
-                        replyHandler(nil, "Unsupported haptic.")
-                        return
-                    }
-                    UIImpactFeedbackGenerator(style: kind == "light" ? .light : .medium)
-                        .impactOccurred()
+                    try playHaptic(message.body)
                     replyHandler(true, nil)
                 case .pushStatus:
                     replyHandler(await browser.notifications.status(), nil)
@@ -50,17 +45,87 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
                         return
                     }
                     replyHandler(await UIApplication.shared.open(url), nil)
+                case .canScanDocument, .scanDocument, .canFollowRun, .followRun, .stopFollowing:
+                    replyHandler(try await nativeFeature(action, message, in: browser), nil)
                 }
             } catch {
                 replyHandler(nil, error.localizedDescription)
             }
         }
     }
+
+    private func nativeFeature(
+        _ action: BridgeAction, _ message: WKScriptMessage, in browser: Browser
+    ) async throws -> Any? {
+        switch action {
+        case .canScanDocument:
+            return DocumentScanner.isSupported
+        case .scanDocument:
+            if let attachment = try await scan(message, in: browser) {
+                return attachment.bridgeValue
+            }
+            return NSNull()
+        case .canFollowRun:
+            return browser.activities.isSupported
+        case .followRun:
+            try await follow(message, in: browser)
+            return true
+        case .stopFollowing:
+            try await browser.activities.stop()
+            return true
+        case .ready, .haptic, .pushStatus, .disablePush, .enablePush, .testPush, .openSettings:
+            preconditionFailure("Native feature dispatch received a shell command.")
+        }
+    }
+
+    private enum Haptic: String {
+        case light, medium, error
+    }
+
+    private func playHaptic(_ raw: Any) throws {
+        guard let body = raw as? [String: Any], let kind = body["kind"] as? String,
+            let haptic = Haptic(rawValue: kind)
+        else {
+            throw IrisError.share("Unsupported haptic.")
+        }
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        switch haptic {
+        case .light: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case .medium: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .error: UINotificationFeedbackGenerator().notificationOccurred(.error)
+        }
+    }
+
+    private func scan(_ message: WKScriptMessage, in browser: Browser) async throws
+        -> ScannedAttachment?
+    {
+        guard !scanning else { throw IrisError.share("Iris is already scanning a document.") }
+        guard let body = message.body as? [String: Any],
+            let sessionID = body["sessionId"] as? String,
+            NotificationRoute.validSession(sessionID)
+        else { throw IrisError.share("Choose a valid chat to scan into.") }
+        guard let presenter = browser.webView.window?.rootViewController else {
+            throw IrisError.share("Open Iris before scanning a document.")
+        }
+        scanning = true
+        defer { scanning = false }
+        return try await scanner.stage(in: sessionID, from: presenter)
+    }
+
+    private func follow(_ message: WKScriptMessage, in browser: Browser) async throws {
+        guard let body = message.body as? [String: Any],
+            let sessionID = body["sessionId"] as? String,
+            let messageID = body["messageId"] as? String,
+            NotificationRoute.validSession(sessionID), NotificationRoute.validSession(messageID)
+        else { throw IrisError.share("Choose an active Iris run to follow.") }
+        try await browser.activities.follow(sessionID: sessionID, messageID: messageID)
+    }
 }
 
 @MainActor
 final class Downloads: NSObject, WKDownloadDelegate {
     private var files: [ObjectIdentifier: URL] = [:]
+    private let presentation = DownloadPresentation()
 
     func download(
         _ download: WKDownload, decideDestinationUsing response: URLResponse,
@@ -90,12 +155,7 @@ final class Downloads: NSObject, WKDownloadDelegate {
             ShareDraft.cleanUp(destination.deletingLastPathComponent())
             return
         }
-        let picker = UIActivityViewController(
-            activityItems: [destination], applicationActivities: nil)
-        picker.completionWithItemsHandler = { _, _, _, _ in
-            ShareDraft.cleanUp(destination.deletingLastPathComponent())
-        }
-        presenter.present(picker, animated: true)
+        presentation.show(destination, from: presenter)
     }
 
     func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
