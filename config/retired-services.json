@@ -293,6 +293,7 @@
       "reason": "G41 live contract: Live Kubernetes Secret names, 1Password fields, ArgoCD/Helm publication scripts, and Woodpecker CI artifact credentials referencing ChartMuseum compatibility keys.",
       "removalCondition": "Remove once live Secret/1Password credentials and Helm publication scripts drop ChartMuseum compatibility.",
       "paths": [
+        ".lint-ratchet-baseline.json",
         "ci/scripts/migration-core.ts",
         "ci/scripts/selectors/ci-changed.test.ts",
         "packages/homelab/scripts/argocd/argocd-delivery.test.ts",

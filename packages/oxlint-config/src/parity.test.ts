@@ -377,6 +377,54 @@ describe("Zero-baseline security lint gates", () => {
       rule,
     );
     expect(exempt.exitCode).toBe(0);
+    const userinfo = await runRecommendedOxlint(
+      "packages/delivery/src/server/dsn.ts",
+      'export const DSN = "https://public@logging.sjer.red/2";\n',
+      rule,
+    );
+    expect(userinfo.exitCode).not.toBe(0);
+    expect(userinfo.output).toContain("custom-rules(no-hardcoded-infra-hosts)");
+  });
+
+  it("rejects unvalidated JSON.parse() and .json() under custom-rules/require-zod-at-json-boundary", async () => {
+    const rule = {
+      "custom-rules/require-zod-at-json-boundary": "error" as const,
+    };
+    const badParse = await runRecommendedOxlint(
+      "src/server/unvalidated-parse.ts",
+      "export function parse(raw: string): unknown {\n  return JSON.parse(raw);\n}\n",
+      rule,
+    );
+    expect(badParse.exitCode).not.toBe(0);
+    expect(badParse.output).toContain(
+      "custom-rules(require-zod-at-json-boundary)",
+    );
+    const badResponse = await runRecommendedOxlint(
+      "src/server/unvalidated-res.ts",
+      "export async function load(res: Response): Promise<unknown> {\n  return await res.json();\n}\n",
+      rule,
+    );
+    expect(badResponse.exitCode).not.toBe(0);
+    expect(badResponse.output).toContain(
+      "custom-rules(require-zod-at-json-boundary)",
+    );
+    const good = await runRecommendedOxlint(
+      "src/server/validated.ts",
+      [
+        "export async function load(",
+        "  raw: string,",
+        "  res: Response,",
+        "  schema: { parse: (v: unknown) => string },",
+        "): Promise<[string, string]> {",
+        "  const a = schema.parse(JSON.parse(raw));",
+        "  const b: unknown = await res.json();",
+        "  return [a, schema.parse(b)];",
+        "}",
+        "",
+      ].join("\n"),
+      rule,
+    );
+    expect(good.exitCode).toBe(0);
   });
 
   it("registers custom-rules/no-direct-env-access for probation enforcement and rejects seeded env reads", async () => {

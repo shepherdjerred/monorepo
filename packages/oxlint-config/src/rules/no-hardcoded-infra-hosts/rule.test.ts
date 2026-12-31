@@ -23,6 +23,14 @@ ruleTester.run("no-hardcoded-infra-hosts", noHardcodedInfraHosts, {
       code: 'const from = "jerred@sjer.red";',
     },
     {
+      filename: "packages/mail/src/sender.ts",
+      code: 'const from = "alerts@mail.sjer.red";',
+    },
+    {
+      filename: "packages/mail/src/sender.ts",
+      code: "const from = `${user}@sjer.red`;",
+    },
+    {
       filename: "packages/toolkit/src/paths.ts",
       code: 'const dir = "packages/sjer.red/src/pages";',
     },
@@ -118,6 +126,41 @@ ruleTester.run("no-hardcoded-infra-hosts", noHardcodedInfraHosts, {
     {
       filename: "packages/delivery/src/server/client.ts",
       code: "const url = `https://${sub}.sjer.red/status`;",
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: 'const dsn = "https://public@logging.sjer.red/2";',
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: 'const dsn = "https://public@sjer.red/2";',
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: 'const dsn = "https://user:pass@errors.sjer.red/1";',
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "const dsn = `https://${key}@logging.sjer.red/${id}`;",
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "const url = `https://scout.sjer.red${path}`;",
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "const url = `https://hub.tailnet-1a49.ts.net${path}`;",
+      errors: [{ messageId: "hardcodedHost" }],
+    },
+    {
+      filename: "packages/delivery/src/server/client.ts",
+      code: "const dsn = `https://${key}@logging.sjer.red${path}`;",
       errors: [{ messageId: "hardcodedHost" }],
     },
   ],
