@@ -186,11 +186,13 @@ if (process.argv.includes("--smoke")) {
   process.stdout.write("Storm Account smoke passed\n");
 } else if (process.argv.includes("--end-discord-sessions")) {
   // Runs beside the live server, on the same database. The README says when.
-  const store = new AccountStore(
-    Bootstrap.shape.STORM_ACCOUNT_DATABASE_PATH.parse(
-      Bun.env["STORM_ACCOUNT_DATABASE_PATH"],
-    ),
+  const file = Bootstrap.shape.STORM_ACCOUNT_DATABASE_PATH.parse(
+    Bun.env["STORM_ACCOUNT_DATABASE_PATH"],
   );
+  // Opening it would create it, and then say that no sessions had to end.
+  if (!(await Bun.file(file).exists()))
+    throw new Error(`There is no Storm Account database at ${file}`);
+  const store = new AccountStore(file);
   const ended = store.endSessionsFrom("discord");
   store.close();
   process.stdout.write(`Ended ${String(ended)} Discord sessions\n`);

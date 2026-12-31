@@ -9,7 +9,9 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
+import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import {
   ChangeBatch,
@@ -23,6 +25,8 @@ import { internalApp } from "./internal.ts";
 import { publicApp } from "./public.ts";
 import type { AccountRouter } from "./rpc.ts";
 import { AccountStore } from "./store.ts";
+
+const reported = vi.fn<(error: unknown) => void>();
 
 const ORIGIN = "http://localhost:7424";
 const INTERNAL = "fake-test-token-used-only-in-account-tests";
@@ -50,6 +54,7 @@ afterAll(async () => builtPage.delete());
 
 let clock: number;
 let enabled: boolean;
+let connected: () => Promise<boolean>;
 let store: AccountStore;
 let publicServer: ReturnType<typeof publicApp>;
 let internalServer: ReturnType<typeof internalApp>;
@@ -57,6 +62,8 @@ let internalServer: ReturnType<typeof internalApp>;
 beforeEach(() => {
   clock = TIME;
   enabled = true;
+  connected = async () => false;
+  reported.mockClear();
   store = new AccountStore(":memory:");
   const queue = new ChangeQueue(store);
   internalServer = internalApp(queue, INTERNAL);
@@ -67,7 +74,11 @@ beforeEach(() => {
     clientRoot,
     now: () => clock,
     enabled: async () => enabled,
-    connections: { enabled: async () => false, discord: null },
+    connections: {
+      enabled: () => connected(),
+      discord: null,
+      report: reported,
+    },
   });
 });
 afterEach(() => store.close());
@@ -191,6 +202,30 @@ describe("Storm Account snapshots", () => {
       error: "invalid_snapshot",
       reason,
     });
+  });
+});
+
+describe("requests that fail", () => {
+  test.each(["/login", "/api/trpc/change"])(
+    "a body that is too large for %s is refused, not reported",
+    async (route) => {
+      const body = "x".repeat(16 * 1024 + 1);
+      const response = await publicServer.request(route, {
+        method: "POST",
+        headers: { origin: ORIGIN, "content-length": String(body.length) },
+        body,
+      });
+      expect(response.status).toBe(413);
+      expect(reported).not.toHaveBeenCalled();
+    },
+  );
+
+  test("a failure of ours is still reported", async () => {
+    const failure = new HTTPException(503);
+    connected = () => Promise.reject(failure);
+    const response = await publicServer.request("/api/trpc/session");
+    expect(response.status).toBe(503);
+    expect(reported).toHaveBeenCalledExactlyOnceWith(failure);
   });
 });
 

@@ -129,7 +129,8 @@ off to stop everyone. Register
 **After an incident with Discord sign-in**, end its sessions before turning the
 flag back on, or they all work again:
 
-1. Turn `storm-account-connected-accounts-enabled` off, so no new ones start.
+1. Turn `storm-account-connected-accounts-enabled` off, and wait a minute for the
+   server to see it.
 2. Run this. It prints how many sessions it ended, and leaves the ones that began
    in Minecraft alone:
 
@@ -137,6 +138,12 @@ flag back on, or they all work again:
    kubectl exec -n storm-account deploy/storm-account -- \
      storm-account --end-discord-sessions
    ```
+
+3. Run it again just before turning the flag back on. A sign-in that was already
+   in progress can finish after the first run.
+
+Run it only inside the running pod, as above. Another image could be a different
+version, and opening the database would change it to match.
 
 It does not disconnect anyone's Discord. Someone who connected theirs to another
 player's account can sign in to it again once the flag is on.

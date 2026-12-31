@@ -146,6 +146,35 @@ test("ending everyone's Discord sessions leaves the others", () => {
   expect(store.session(minecraft, TIME)).not.toBeNull();
 });
 
+/** Runs the real entry point, as someone would in the pod. */
+async function endDiscordSessions(database: string) {
+  const command = Bun.spawn(
+    [
+      process.execPath,
+      path.join(import.meta.dirname, "index.ts"),
+      "--end-discord-sessions",
+    ],
+    {
+      env: { STORM_ACCOUNT_DATABASE_PATH: database },
+      stderr: "pipe",
+      windowsHide: true,
+    },
+  );
+  const output = await new Response(command.stdout).text();
+  return { code: await command.exited, output };
+}
+
+test("the command that ends Discord sessions needs an existing database", async () => {
+  signIn(DISCORD);
+  expect(await endDiscordSessions(file)).toEqual({
+    code: 0,
+    output: "Ended 1 Discord sessions\n",
+  });
+  const missing = path.join(dir, "missing.sqlite");
+  expect(await endDiscordSessions(missing)).toEqual({ code: 1, output: "" });
+  expect(await Bun.file(missing).exists()).toBe(false);
+});
+
 describe("sign-in", () => {
   test("keeps the latest username, and only for Discord", () => {
     for (const username of ["made_up", "made_up_2"])

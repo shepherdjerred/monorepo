@@ -4,6 +4,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie } from "hono/cookie";
+import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { SESSION_COOKIE, SESSION_OPTIONS, nowSeconds } from "./auth.ts";
 import type { ChangeQueue } from "./change-queue.ts";
@@ -34,6 +35,7 @@ export function publicApp(options: PublicOptions) {
     now = nowSeconds,
     metrics,
   } = options;
+  const { report = reportServerError } = options.connections;
   const connections = new Connections(options.connections, queue.store, now);
   if (metrics !== undefined) {
     attachRequestMetrics(app, metrics, "public");
@@ -72,7 +74,12 @@ export function publicApp(options: PublicOptions) {
     return next();
   });
   app.onError((error, c) => {
-    reportServerError(error);
+    if (error instanceof HTTPException) {
+      // Below 500 the request was at fault, for example for being too large.
+      if (error.status >= 500) report(error);
+      return error.getResponse();
+    }
+    report(error);
     console.error("Storm Account public request failed");
     return c.text("Storm Account could not complete this request.", 500);
   });
