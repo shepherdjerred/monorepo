@@ -86,9 +86,6 @@ function EventContentView({ data }: { readonly data: EventResponse }) {
           ))}
         </div>
       </Panel>
-      <p className="eventMore">
-        <SiteLink href="/events#year">All events</SiteLink>
-      </p>
     </>
   );
 }
