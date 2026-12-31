@@ -1073,13 +1073,13 @@ test("rejects stale approvals and only sends the operator's reviewed text", asyn
   });
   if (delivery === null) throw new Error("Expected a queued Discord delivery");
   const attempt = { ...scout, id: delivery.id, attemptId: delivery.attemptId };
-  await expect(store.checkDelivery(attempt)).resolves.toBe(true);
+  await expect(store.checkDelivery(attempt)).resolves.toBe("ready");
   await expect(
     store.checkDelivery({ ...attempt, environment: "beta" }),
-  ).resolves.toBe(false);
+  ).resolves.toBe("stale");
   await expect(
     store.checkDelivery({ ...attempt, attemptId: crypto.randomUUID() }),
-  ).resolves.toBe(false);
+  ).resolves.toBe("stale");
   expect(await store.claimDelivery(claim)).toEqual(delivery);
   expect(
     await store.claimDelivery({ ...claim, requestId: crypto.randomUUID() }),
@@ -1098,7 +1098,7 @@ test("rejects stale approvals and only sends the operator's reviewed text", asyn
     attemptId: delivery.attemptId,
     state: "failed",
   });
-  await expect(store.checkDelivery(attempt)).resolves.toBe(false);
+  await expect(store.checkDelivery(attempt)).resolves.toBe("stale");
   expect(await store.get(operator, ticket)).toMatchObject({
     state: "needs-reply",
     deliveryProblem: true,
@@ -1114,6 +1114,59 @@ test("rejects stale approvals and only sends the operator's reviewed text", asyn
     "I meant ARAM",
     input.body,
   ]);
+});
+
+test("an exact Scout reply lease observes committed sender mute changes before Discord delivery", async () => {
+  if (db === undefined) throw new Error("Expected Support database");
+  const requesterId = scoutRequesterId("100000000000000812");
+  const scope = { environment: scout.environment, requesterId };
+  const ticket = created(
+    await store.ingest(
+      reception({
+        requesterId,
+        conversationId: requesterId,
+      }),
+    ),
+  );
+  await store.approve(operator, { ...write(ticket), body: "Synthetic reply" });
+  const delivery = await db.supportDelivery.findFirstOrThrow({
+    where: { caseNumber: caseNumber(ticket.id) },
+  });
+  const attempt = { ...scout, id: delivery.id, attemptId: crypto.randomUUID() };
+  await db.supportDelivery.update({
+    where: { id: attempt.id },
+    data: {
+      state: "sending",
+      attemptId: attempt.attemptId,
+      claimedAt: new Date(),
+    },
+  });
+
+  await db.$transaction(async (tx) => {
+    await tx.scoutSenderPolicy.upsert({
+      where: { environment_requesterId: scope },
+      create: { ...scope, muted: true },
+      update: { muted: true },
+    });
+    await expect(store.checkDelivery(attempt)).resolves.toBe("ready");
+  });
+  await expect(store.checkDelivery(attempt)).resolves.toBe("muted");
+  await expect(
+    store.checkDelivery({ ...attempt, environment: "beta" }),
+  ).resolves.toBe("stale");
+  await expect(
+    store.checkDelivery({
+      ...attempt,
+      attemptId: crypto.randomUUID(),
+    }),
+  ).resolves.toBe("stale");
+
+  await store.updateDelivery({ ...attempt, state: "failed" });
+  await expect(store.checkDelivery(attempt)).resolves.toBe("stale");
+  await expect(store.get(operator, ticket)).resolves.toMatchObject({
+    state: "needs-reply",
+    deliveryProblem: true,
+  });
 });
 
 test("erases case content, edits and pending outbox work and honors source tombstones", async () => {
