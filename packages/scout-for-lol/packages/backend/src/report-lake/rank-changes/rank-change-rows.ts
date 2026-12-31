@@ -51,7 +51,12 @@ const StoredRankSchema = z
 
 type RankedGame = { record: RankHistoryRecord; rank: Rank; playedAt: Date };
 
-/** A rank nobody can read is a broken writer, so it stops the build. */
+/** A stored rank nobody can read: a broken writer, so nothing works around it. */
+export class UnreadableRankError extends Error {
+  override readonly name = "UnreadableRankError";
+}
+
+/** A rank nobody can read stops the build. */
 function rankedGame(record: RankHistoryRecord): RankedGame[] {
   const { id, rankAfter, matchGameEndAt, capturedAt } = record;
   if (rankAfter === null || rankAfter.length === 0) return [];
@@ -65,7 +70,7 @@ function rankedGame(record: RankHistoryRecord): RankedGame[] {
       },
     ];
   } catch (error) {
-    throw new Error(
+    throw new UnreadableRankError(
       `MatchRankHistory record ${id.toString()} has an unreadable rankAfter`,
       { cause: error },
     );

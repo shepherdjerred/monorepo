@@ -176,17 +176,11 @@ describe("a report whose LP cannot be looked up", () => {
   const after = rank("gold", 4, 20, 61);
   const newRankOnly = new Map([[PUUID, { before: undefined, after }]]);
 
-  test("an unreadable earlier rank costs it the LP and is reported", async () => {
+  test("an unreadable earlier rank stops it, naming the record", async () => {
     await earlierGame("unreadable", new Date(PLAYED.getTime() - HOUR));
     const input = await recordedReport(after);
-    expect(await matchReportRanks(input, prisma)).toEqual(newRankOnly);
-    expect(capture).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        message: expect.stringContaining("unreadable rankAfter"),
-      }),
-      expect.objectContaining({
-        tags: expect.objectContaining({ source: "match-report-lp-change" }),
-      }),
+    await expect(matchReportRanks(input, prisma)).rejects.toThrow(
+      "unreadable rankAfter",
     );
   });
 

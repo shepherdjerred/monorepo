@@ -10,6 +10,7 @@ import type { PostmatchRankChanges } from "#src/dares/lifecycle/dare-rank-captur
 import * as Sentry from "@sentry/bun";
 import { prisma, type ExtendedPrismaClient } from "#src/database/index.ts";
 import { loadLpChanges } from "#src/league/model/lp-changes.ts";
+import { UnreadableRankError } from "#src/report-lake/rank-changes/rank-change-rows.ts";
 import { captureOrReuseMatchRankHistory } from "#src/league/model/rank-history.ts";
 import { createLogger } from "#src/logger.ts";
 
@@ -49,8 +50,10 @@ async function captureRanks(
 const LP_LOOKUP_LIMIT_MS = 3000;
 
 /**
- * The rank each player's LP change in this game runs from. When it cannot be
- * looked up the report goes out without it: the error is reported, not thrown.
+ * The rank each player's LP change in this game runs from. When the database
+ * does not answer the report goes out without it: the error is reported, not
+ * thrown. A stored rank nobody can read is thrown, because it is Scout's own
+ * data that has to be repaired.
  */
 async function previousRanks(
   input: {
@@ -87,6 +90,7 @@ async function previousRanks(
         .map((game) => [game.puuid, game.previousRank]),
     );
   } catch (error) {
+    if (error instanceof UnreadableRankError) throw error;
     logger.error(`No LP change for the report on ${matchId}:`, error);
     Sentry.captureException(error, {
       tags: { source: "match-report-lp-change", matchId },
