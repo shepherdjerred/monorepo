@@ -44,7 +44,7 @@ function managePage(item: GuildNavigationItem): string {
 }
 
 describe("Manage server leads to every section of the menu", () => {
-  // Subscriptions is this page: its panel is the channels.
+  // This section is the page itself: its panel is the channels.
   const elsewhere = GUILD_NAVIGATION_ITEMS.filter(
     (item) => item.to !== "subscriptions",
   );
@@ -55,7 +55,7 @@ describe("Manage server leads to every section of the menu", () => {
     );
   });
 
-  test("Subscriptions, as the channels on the page itself", () => {
+  test("Manage server, as the channels on the page itself", () => {
     const subscriptions = GUILD_NAVIGATION_ITEMS.find(
       (item) => item.to === "subscriptions",
     );

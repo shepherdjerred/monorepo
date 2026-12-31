@@ -11,8 +11,8 @@ Arena mode uses a different team structure, placement rules, and progression sys
 
 To route Arena recaps to a dedicated channel (like `#arena-recap`) so they don't mix with ranked 5v5 games:
 
-1. Open **Subscriptions** in the [Scout dashboard](/app/).
-2. On the row for the player and channel you want to configure, choose **Edit filters** (or use **Set filters for a channel** to update all players at once).
+1. Open **Manage server** in the [Scout dashboard](/app/), then the channel.
+2. Choose **Change** on the player, then **Edit filters** (or use **Games posted here** to update all players at once).
 3. Untick **All queues** and tick **Arena**.
 4. Save your changes.
 

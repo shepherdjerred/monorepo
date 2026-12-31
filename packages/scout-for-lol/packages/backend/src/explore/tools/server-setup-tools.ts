@@ -225,7 +225,7 @@ export function setupFindings(input: {
     );
   } else if (input.mutedFeeds === input.feeds) {
     findings.push(
-      "Every feed on this server is muted, so Scout posts nothing after games. Unmuting a feed on the Subscriptions page fixes that.",
+      "Every feed on this server is muted, so Scout posts nothing after games. Unmuting a feed on the Manage server page fixes that.",
     );
   } else if (input.mutedFeeds > 0) {
     findings.push(
