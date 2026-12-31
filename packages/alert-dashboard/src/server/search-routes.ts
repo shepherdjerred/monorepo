@@ -14,7 +14,7 @@ import type {
   GolinkFacet,
 } from "@shepherdjerred/ops-model/facets.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import type { Hono } from "hono";
+import type { Env, Hono } from "hono";
 import { z } from "zod";
 
 import type { AlertService } from "#application/alert-service";
@@ -210,8 +210,8 @@ function enqueueUpstreamSearches(params: {
   }
 }
 
-export function createSearchHandlers(
-  app: Hono,
+export function createSearchHandlers<E extends Env>(
+  app: Hono<E>,
   options: SearchRoutesOptions,
 ): SearchHandlers {
   const services = options.services ?? new ServiceIndex();
@@ -368,8 +368,8 @@ export function createSearchHandlers(
  * - `GET /api/v1/search?q=<query>&scope=<scope>`
  * - `GET /api/v1/rail-status`
  */
-export function registerSearchRoutes(
-  app: Hono,
+export function registerSearchRoutes<E extends Env>(
+  app: Hono<E>,
   options: SearchRoutesOptions,
   handlers: SearchHandlers = createSearchHandlers(app, options),
 ): void {

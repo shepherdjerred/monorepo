@@ -30,7 +30,7 @@ import {
 import { activityPage } from "#infrastructure/hub/activity.ts";
 import type { Enrichment } from "#infrastructure/enrichment/enrichment.ts";
 
-type App = Hono<{ Variables: { principal: Principal; requestId: string } }>;
+type AppEnv = { Variables: { principal: Principal; requestId: string } };
 
 /** Coalesces concurrent identical reads triggered by SSE invalidation bursts. */
 function coalesceInFlight<T>(load: () => Promise<T>): () => Promise<T> {
@@ -65,8 +65,8 @@ export function createHubReaders(database: Database) {
 export type HubReaders = ReturnType<typeof createHubReaders>;
 
 /** Browser hub reads. Registered before the parameterized legacy routes. */
-export function registerHubRoutes(
-  app: App,
+export function registerHubRoutes<E extends AppEnv>(
+  app: Hono<E>,
   database: Database,
   readers: HubReaders,
 ) {
@@ -133,7 +133,10 @@ export function registerHubRoutes(
   });
 }
 
-export function registerIntegrationRoutes(app: App, enrichment: Enrichment) {
+export function registerIntegrationRoutes<E extends AppEnv>(
+  app: Hono<E>,
+  enrichment: Enrichment,
+) {
   app.get("/api/v1/builds/:id/ci", async (c) =>
     c.json(await enrichment.ci(c.req.param("id"))),
   );

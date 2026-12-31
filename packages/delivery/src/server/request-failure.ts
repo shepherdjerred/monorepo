@@ -1,7 +1,6 @@
 import type { Context } from "hono";
 import { routePath } from "hono/route";
 import { z } from "zod";
-import type { Principal } from "#shared/contract.ts";
 
 /**
  * Prisma error codes whose cause is the database connection or a transaction
@@ -292,8 +291,8 @@ export function describeFailure(error: Error) {
  * the same request can be sent again) and logged as a structured warning with
  * its bounded reason; anything else is an internal failure.
  */
-export function failedRequest(
-  c: Context<{ Variables: { principal: Principal; requestId: string } }>,
+export function failedRequest<E extends { Variables: { requestId: string } }>(
+  c: Context<E>,
   error: Error,
   options?: {
     readonly recordTransientDatabaseFailure?: (

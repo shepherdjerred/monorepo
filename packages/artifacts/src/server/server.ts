@@ -1,5 +1,6 @@
 import type { Server } from "bun";
 import type { ConsoleServer } from "@shepherdjerred/console-server";
+import type { Caller } from "#application/types.ts";
 import { createArtifactsAgentsReporter } from "#infrastructure/agents-registry.ts";
 import type { ChangeHub } from "#infrastructure/change-hub.ts";
 import type { Bootstrap } from "#infrastructure/bootstrap.ts";
@@ -19,7 +20,10 @@ export async function startServer(options: {
   store: ObjectStore;
   settings: Settings;
   hub: ChangeHub;
-}): Promise<{ server: ConsoleServer; listening: Server<undefined> }> {
+}): Promise<{
+  server: ConsoleServer<{ caller: Caller }>;
+  listening: Server<undefined>;
+}> {
   const { config } = options;
   const runtime = await createRuntime({
     db: options.db,

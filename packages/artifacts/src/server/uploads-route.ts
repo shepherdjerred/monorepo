@@ -17,8 +17,8 @@ const JSON_LIMIT = 1024 * 1024;
 
 /** The app host's routes: the console's variables plus who is calling. */
 export type AppHostEnv = {
-  Bindings: ConsoleEnv["Bindings"];
-  Variables: ConsoleEnv["Variables"] & { caller: Caller };
+  Bindings: ConsoleEnv<{ caller: Caller }>["Bindings"];
+  Variables: ConsoleEnv<{ caller: Caller }>["Variables"];
 };
 
 type UploadsOptions = { services: Services; store: ObjectStore };

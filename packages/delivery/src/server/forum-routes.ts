@@ -135,10 +135,9 @@ export function createForumHandlers(
 }
 export type ForumHandlers = ReturnType<typeof createForumHandlers>;
 
-export function registerForumRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: ForumHandlers,
-) {
+export function registerForumRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: ForumHandlers) {
   app.get("/api/v1/forum/bundles/qualified", async (c) =>
     c.json(await handlers.qualifiedBundle(c.get("principal"), c.req.query())),
   );

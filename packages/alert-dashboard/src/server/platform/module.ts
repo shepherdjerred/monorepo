@@ -2,7 +2,7 @@ import type { AnyRouter } from "@trpc/server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import { reportableTRPCError } from "@shepherdjerred/console-server";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type Env } from "hono";
 
 import { reportRequestFailure } from "#server/platform/error-reports";
 
@@ -85,8 +85,8 @@ function trpcHandler(
  * Call it before the app's `/api/*` catch-all so an unmatched module path
  * still falls through to the shared JSON 404.
  */
-export function mountModules(
-  app: Hono,
+export function mountModules<E extends Env>(
+  app: Hono<E>,
   modules: readonly ServerModule[],
 ): void {
   validate(modules);

@@ -27,7 +27,6 @@
   "dependencies": {
     "@dnd-kit/core": "catalog:",
     "@dnd-kit/sortable": "catalog:",
-    "@hono/bun": "catalog:",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",
     "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",

@@ -10,7 +10,12 @@ import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { identityOf, requestIdOf, type ConsoleEnv } from "./context.ts";
+import {
+  identityOf,
+  requestIdOf,
+  type ConsoleEnv,
+  type ConsoleVariables,
+} from "./context.ts";
 import type { ReportError } from "./error-reporting.ts";
 import {
   IdentityRejectedError,
@@ -27,9 +32,11 @@ export type ConsoleTRPCContext = {
 };
 
 /** What the server hands an app's `createContext`. */
-export type ConsoleContextInput = ConsoleTRPCContext & {
+export type ConsoleContextInput<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+> = ConsoleTRPCContext & {
   readonly request: Request;
-  readonly c: Context<ConsoleEnv>;
+  readonly c: Context<ConsoleEnv<TExtraVariables>>;
 };
 
 const REJECTION_CODES = {
@@ -150,11 +157,14 @@ export function createConsoleTRPC<
   };
 }
 
-export type ConsoleTRPCOptions<TRouter extends AnyTRPCRouter> = {
+export type ConsoleTRPCOptions<
+  TRouter extends AnyTRPCRouter,
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+> = {
   readonly router: TRouter;
   /** Adds the app's dependencies to the identity and request id. */
   readonly createContext: (
-    input: ConsoleContextInput,
+    input: ConsoleContextInput<TExtraVariables>,
   ) => inferRouterContext<TRouter> | Promise<inferRouterContext<TRouter>>;
   /** @default "/trpc" */
   readonly endpoint?: string;
@@ -166,13 +176,15 @@ export type ConsoleTRPCOptions<TRouter extends AnyTRPCRouter> = {
   readonly maxBodyBytes?: number;
 };
 
-export type MountTRPCOptions<TRouter extends AnyTRPCRouter> =
-  ConsoleTRPCOptions<TRouter> & {
-    readonly service: string;
-    /** Ends live subscriptions when the server stops. */
-    readonly shutdown: AbortSignal;
-    readonly onError: ReportError;
-  };
+export type MountTRPCOptions<
+  TRouter extends AnyTRPCRouter,
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+> = ConsoleTRPCOptions<TRouter, TExtraVariables> & {
+  readonly service: string;
+  /** Ends live subscriptions when the server stops. */
+  readonly shutdown: AbortSignal;
+  readonly onError: ReportError;
+};
 
 /**
  * tRPC wraps a thrown error as `INTERNAL_SERVER_ERROR`; the error itself is
@@ -184,9 +196,9 @@ export function reportableTRPCError(error: TRPCError): Error {
     : error;
 }
 
-async function contextIdentity(
-  c: Context<ConsoleEnv>,
-): Promise<ConsoleIdentity> {
+async function contextIdentity<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(c: Context<ConsoleEnv<TExtraVariables>>): Promise<ConsoleIdentity> {
   try {
     return await identityOf(c);
   } catch (error) {
@@ -202,12 +214,15 @@ async function contextIdentity(
 }
 
 /** Mounts tRPC's fetch adapter at `endpoint` and `endpoint/*`. */
-export function mountTRPC<TRouter extends AnyTRPCRouter>(
-  app: Hono<ConsoleEnv>,
-  options: MountTRPCOptions<TRouter>,
+export function mountTRPC<
+  TRouter extends AnyTRPCRouter,
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(
+  app: Hono<ConsoleEnv<TExtraVariables>>,
+  options: MountTRPCOptions<TRouter, TExtraVariables>,
 ): void {
   const endpoint = options.endpoint ?? "/trpc";
-  const handle = async (c: Context<ConsoleEnv>) => {
+  const handle = async (c: Context<ConsoleEnv<TExtraVariables>>) => {
     // A subscription is a long-lived request; tie it to shutdown so the
     // server can drain.
     const request = new Request(c.req.raw, {

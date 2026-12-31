@@ -98,10 +98,9 @@ export type RegistrationHandlers = ReturnType<
   typeof createRegistrationHandlers
 >;
 
-export function registerDefinitionRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: RegistrationHandlers,
-) {
+export function registerDefinitionRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: RegistrationHandlers) {
   app.post("/api/v1/pipelines", async (c) =>
     c.json(
       await handlers.registerPipeline(c.get("principal"), () => c.req.json()),

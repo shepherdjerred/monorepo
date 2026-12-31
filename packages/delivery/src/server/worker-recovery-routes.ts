@@ -75,10 +75,9 @@ export type WorkerRecoveryHandlers = ReturnType<
   typeof createWorkerRecoveryHandlers
 >;
 
-export function registerWorkerRecoveryRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: WorkerRecoveryHandlers,
-) {
+export function registerWorkerRecoveryRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: WorkerRecoveryHandlers) {
   app.post("/api/v1/deployments/:id/worker-recovery", async (c) =>
     c.json(
       await handlers.request(c.get("principal"), c.req.param("id"), () =>

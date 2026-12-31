@@ -32,10 +32,9 @@ export function createOwnershipHandler(options: {
 }
 export type OwnershipHandler = ReturnType<typeof createOwnershipHandler>;
 
-export function registerOwnershipRoute(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  readHandoverContext: OwnershipHandler,
-) {
+export function registerOwnershipRoute<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, readHandoverContext: OwnershipHandler) {
   app.get("/api/v1/ownership-handover-context", async (c) =>
     c.json(await readHandoverContext(c.get("principal"))),
   );

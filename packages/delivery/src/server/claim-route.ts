@@ -105,10 +105,9 @@ export function createClaimHandlers(
 }
 export type ClaimHandlers = ReturnType<typeof createClaimHandlers>;
 
-export function registerClaimRoute(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: ClaimHandlers,
-) {
+export function registerClaimRoute<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: ClaimHandlers) {
   app.post("/api/v1/deployments/:id/claim", async (c) =>
     c.json(
       await handlers.claim(

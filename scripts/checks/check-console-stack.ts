@@ -196,23 +196,59 @@ export function renderTable(
   ].join("\n");
 }
 
-const CLIENT_SOURCE_PATTERNS = [
-  "src/client/**/*.{ts,tsx}",
-  "src/browser/**/*.{ts,tsx}",
-  "client/**/*.{ts,tsx}",
-] as const;
-
-const IGNORED_CLIENT_FILE =
-  /\.(?:test|spec|test-support)\.|\/(?:test-router|test-mount|browser-harness)\.tsx$/;
+import {
+  IGNORED_CLIENT_FILE,
+  IGNORED_SERVER_FILE,
+  readClientSources,
+  readServerSources,
+  type ClientSource,
+  type ServerSource,
+} from "./console-stack/sources.ts";
 
 const SHARED_BOUNDARY_RE = /\b(?:ConsoleErrorBoundary|ConsoleRouteError)\b/;
 const CREATE_ROUTER_RE = /\bcreateRouter\s*\(/;
 const DEFAULT_ERROR_COMPONENT_RE = /\bdefaultErrorComponent\s*:/;
 
-export type ClientSource = {
-  readonly path: string;
-  readonly content: string;
-};
+const CONSOLE_SERVER_KIT = "@shepherdjerred/console-server";
+const CREATE_CONSOLE_SERVER_RE = /\bcreateConsoleServer(?:\s*<[^;]*>)?\s*\(/;
+
+/**
+ * Every TypeScript operator console must adopt `@shepherdjerred/console-server`
+ * and construct its server through `createConsoleServer(...)` so health,
+ * metrics, structured request logs, tracing, identity, tRPC and static assets
+ * stay unified across consoles.
+ */
+export function consoleServerDeviationsFor(
+  definition: ConsoleDefinition,
+  pkg: PackageJson,
+  sources: readonly ServerSource[],
+): Deviation[] {
+  if (definition.kind !== "typescript") return [];
+  const deviations: Deviation[] = [];
+  if (!declared(pkg).has(CONSOLE_SERVER_KIT)) {
+    deviations.push({
+      app: definition.id,
+      kind: "missing",
+      library: CONSOLE_SERVER_KIT,
+      rule: `the standard requires ${CONSOLE_SERVER_KIT}`,
+    });
+  }
+  const productionSources = sources.filter(
+    (source) => !IGNORED_SERVER_FILE.test(source.path),
+  );
+  const callsFactory = productionSources.some((source) =>
+    CREATE_CONSOLE_SERVER_RE.test(source.content),
+  );
+  if (!callsFactory) {
+    deviations.push({
+      app: definition.id,
+      kind: "missing",
+      library: "createConsoleServer",
+      rule: `the standard requires calling createConsoleServer() from ${CONSOLE_SERVER_KIT} in production server code`,
+    });
+  }
+  return deviations;
+}
 
 /**
  * Every operator console must wire the shared `ConsoleErrorBoundary` or
@@ -259,33 +295,6 @@ export function errorBoundaryDeviationsFor(
   ];
 }
 
-async function readClientSources(
-  root: string,
-  directory: string,
-): Promise<ClientSource[]> {
-  const baseDir = `${root}/${directory}`;
-  const seen = new Set<string>();
-  const sources: ClientSource[] = [];
-  for (const pattern of CLIENT_SOURCE_PATTERNS) {
-    const glob = new Bun.Glob(pattern);
-    for await (const relativePath of glob.scan({
-      cwd: baseDir,
-      onlyFiles: true,
-    })) {
-      const normalized = relativePath.replaceAll("\\", "/");
-      if (seen.has(normalized) || IGNORED_CLIENT_FILE.test(normalized)) {
-        continue;
-      }
-      seen.add(normalized);
-      sources.push({
-        path: `${directory}/${normalized}`,
-        content: await Bun.file(`${baseDir}/${normalized}`).text(),
-      });
-    }
-  }
-  return sources;
-}
-
 async function readPackage(path: string): Promise<PackageJson> {
   return PackageJsonSchema.parse(await Bun.file(path).json());
 }
@@ -300,13 +309,19 @@ export async function collect(root: string): Promise<{
   const problems: string[] = [];
   const deviations: Deviation[] = [];
   for (const definition of CONSOLES) {
-    deviations.push(
-      ...deviationsFor(
-        definition,
-        await readPackage(`${root}/${definition.directory}/package.json`),
-        catalog,
-      ),
+    const pkg = await readPackage(
+      `${root}/${definition.directory}/package.json`,
     );
+    deviations.push(...deviationsFor(definition, pkg, catalog));
+    if (definition.kind === "typescript") {
+      deviations.push(
+        ...consoleServerDeviationsFor(
+          definition,
+          pkg,
+          await readServerSources(root, definition.directory),
+        ),
+      );
+    }
     if (definition.kind !== "shared-ui") {
       deviations.push(
         ...errorBoundaryDeviationsFor(

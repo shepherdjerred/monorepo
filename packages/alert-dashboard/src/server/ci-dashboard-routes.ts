@@ -7,7 +7,7 @@ import {
   type CiDashboardSample,
   type CiTimingHistory,
 } from "@shepherdjerred/ops-model/ci-dashboard.ts";
-import type { Hono, MiddlewareHandler } from "hono";
+import type { Env, Hono, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
 import type { PrismaCiDashboardRepository } from "#infrastructure/prisma-ci-dashboard-repository";
@@ -98,8 +98,8 @@ export function createCiDashboardHandlers({
   };
 }
 
-export function registerCiDashboardRoutes(
-  app: Hono,
+export function registerCiDashboardRoutes<E extends Env>(
+  app: Hono<E>,
   options: CiDashboardOptions,
   token: string,
   handlers: CiDashboardHandlers = createCiDashboardHandlers(options),

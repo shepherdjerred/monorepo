@@ -191,10 +191,9 @@ export type QualificationHandlers = ReturnType<
   typeof createQualificationHandlers
 >;
 
-export function registerQualificationRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: QualificationHandlers,
-) {
+export function registerQualificationRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: QualificationHandlers) {
   app.post("/api/v1/qualification/reconcile-references", async (c) =>
     c.json(await handlers.reconcileReferences(c.get("principal"))),
   );

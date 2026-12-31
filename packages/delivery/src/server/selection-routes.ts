@@ -14,7 +14,7 @@ import { TargetRemovedSchema } from "#infrastructure/execution/removal.ts";
 import { environmentSelection } from "#infrastructure/selection/views.ts";
 import type { ReleaseActions } from "./browser/release-actions.ts";
 
-type App = Hono<{ Variables: { principal: Principal; requestId: string } }>;
+type AppEnv = { Variables: { principal: Principal; requestId: string } };
 
 export type SelectionHandlerOptions = {
   delivery: Delivery;
@@ -109,7 +109,10 @@ export function createSelectionHandlers(options: SelectionHandlerOptions) {
 export type SelectionHandlers = ReturnType<typeof createSelectionHandlers>;
 
 /** Selections (4.9), rollback candidates (D9), removals (4.10) and recovery intents (4.15). */
-export function registerSelectionRoutes(app: App, handlers: SelectionHandlers) {
+export function registerSelectionRoutes<E extends AppEnv>(
+  app: Hono<E>,
+  handlers: SelectionHandlers,
+) {
   const { delivery, actions } = handlers;
   app.get("/api/v1/monitors/watching", async (c) =>
     c.json(await handlers.watchingMonitors(c.get("principal"))),

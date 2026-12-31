@@ -4,13 +4,6 @@ import {
   resolveErrorsDsn,
   type ErrorContext,
 } from "@shepherdjerred/bugsink-config/server";
-import {
-  context,
-  propagation,
-  SpanKind,
-  SpanStatusCode,
-  trace,
-} from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
@@ -83,33 +76,6 @@ export function initializeObservability(
 }
 export function reportError(error: unknown, tags: ErrorContext = {}) {
   if (reportingDsn !== undefined) Sentry.captureException(error, { tags });
-}
-export async function traceRequest<T>(
-  request: Request,
-  route: string,
-  operation: () => Promise<T>,
-): Promise<T> {
-  if (!enabled) return operation();
-  const parent = propagation.extract(
-    context.active(),
-    Object.fromEntries(request.headers),
-  );
-  return context.with(parent, () =>
-    trace
-      .getTracer("tracker")
-      .startActiveSpan(route, { kind: SpanKind.SERVER }, async (span) => {
-        span.setAttribute("http.request.method", request.method);
-        span.setAttribute("http.route", route);
-        try {
-          return await operation();
-        } catch (error) {
-          span.setStatus({ code: SpanStatusCode.ERROR });
-          throw error;
-        } finally {
-          span.end();
-        }
-      }),
-  );
 }
 export async function shutdownObservability() {
   await Promise.all([

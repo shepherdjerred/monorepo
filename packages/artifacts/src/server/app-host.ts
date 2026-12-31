@@ -1,15 +1,13 @@
 import {
   identityOf,
-  type ConsoleEnv,
   type ConsoleServerOptions,
   type IdentityScheme,
 } from "@shepherdjerred/console-server";
-import { Hono } from "hono";
+import type { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createMiddleware } from "hono/factory";
-import { HTTPException } from "hono/http-exception";
-import { z } from "zod";
-import { ArtifactsError, STATUS } from "#application/errors.ts";
+import { ArtifactsError } from "#application/errors.ts";
+import type { Caller } from "#application/types.ts";
 import {
   humanActor,
   parseActorHeader,
@@ -18,7 +16,6 @@ import {
 import type { Services } from "#application/services.ts";
 import { MAX_WORKBOOK_SNAPSHOT_BYTES } from "#application/workbook/storage.ts";
 import type { ChangeHub } from "#infrastructure/change-hub.ts";
-import { reportError } from "#infrastructure/log.ts";
 import type { Metrics } from "#infrastructure/metrics.ts";
 import type { ObjectStore } from "#infrastructure/object-store.ts";
 import { appHeaders } from "#domain/csp.ts";
@@ -102,7 +99,7 @@ async function callerOf(services: Services, headers: Headers) {
 export function appHostOptions(
   options: AppHostOptions,
 ): Pick<
-  ConsoleServerOptions<AppRouter>,
+  ConsoleServerOptions<AppRouter, { caller: Caller }>,
   "identity" | "middleware" | "trpc" | "staticDir" | "routes" | "health"
 > {
   const { services } = options;
@@ -117,7 +114,7 @@ export function appHostOptions(
       : { heartbeatMs: options.heartbeatMs }),
   };
 
-  function middleware(app: Hono<ConsoleEnv>): void {
+  function middleware(app: Hono<AppHostEnv>): void {
     app.use(async (c, next) => {
       await next();
       for (const [name, value] of Object.entries(
@@ -161,7 +158,7 @@ export function appHostOptions(
     // Workbooks accept a bounded typed snapshot. Other file bytes use upload routes.
     app.use(
       "/trpc/*",
-      createMiddleware<ConsoleEnv>((c, next) => {
+      createMiddleware<AppHostEnv>((c, next) => {
         const path = c.req.path;
         return path === "/trpc/workbooks.create" ||
           path === "/trpc/workbooks.applyOps"
@@ -200,24 +197,22 @@ export function appHostOptions(
     };
   }
 
-  function routes(app: Hono<ConsoleEnv>): void {
-    const host = new Hono<AppHostEnv>();
-
+  function routes(app: Hono<AppHostEnv>): void {
     // Content never comes from the app origin.
-    host.all("/_t", (c) => c.json({ error: "Not found" }, 404));
-    host.all("/_t/*", (c) => c.json({ error: "Not found" }, 404));
-    host.all("/_p", (c) => c.json({ error: "Not found" }, 404));
-    host.all("/_p/*", (c) => c.json({ error: "Not found" }, 404));
+    app.all("/_t", (c) => c.json({ error: "Not found" }, 404));
+    app.all("/_t/*", (c) => c.json({ error: "Not found" }, 404));
+    app.all("/_p", (c) => c.json({ error: "Not found" }, 404));
+    app.all("/_p/*", (c) => c.json({ error: "Not found" }, 404));
 
-    host.get("/agent/index.json", async (c) =>
+    app.get("/agent/index.json", async (c) =>
       c.json(guideIndex(await limits())),
     );
-    host.get("/agent/SKILL.md", async (c) =>
+    app.get("/agent/SKILL.md", async (c) =>
       c.text(renderGuide(await limits()).SKILL, 200, {
         "Content-Type": "text/markdown; charset=utf-8",
       }),
     );
-    host.get("/agent/reference/:file", async (c) => {
+    app.get("/agent/reference/:file", async (c) => {
       const file = c.req.param("file");
       const reference = GuideReferenceSchema.safeParse(
         file.replace(/\.md$/u, ""),
@@ -228,36 +223,19 @@ export function appHostOptions(
         "Content-Type": "text/markdown; charset=utf-8",
       });
     });
-    host.all("/agent/*", (c) => c.json({ error: "Not found" }, 404));
+    app.all("/agent/*", (c) => c.json({ error: "Not found" }, 404));
 
     // Everything below acts as someone.
-    host.use(
+    app.use(
       "/api/*",
       createMiddleware<AppHostEnv>(async (c, next) => {
         c.set("caller", await callerOf(services, c.req.raw.headers));
         await next();
       }),
     );
-    registerUploadRoutes(host, { services, store: options.store });
-    registerStreamRoutes(host, live);
-    host.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
-
-    host.onError((error, c) => {
-      if (error instanceof HTTPException) return error.getResponse();
-      if (error instanceof z.ZodError)
-        return c.json(
-          { error: "Invalid request", details: z.treeifyError(error) },
-          400,
-        );
-      if (error instanceof ArtifactsError)
-        return c.json(
-          { error: error.message, ...error.data },
-          STATUS[error.code],
-        );
-      reportError(error);
-      return c.json({ error: "Internal server error" }, 500);
-    });
-    app.route("/", host);
+    registerUploadRoutes(app, { services, store: options.store });
+    registerStreamRoutes(app, live);
+    app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
   }
 
   return {

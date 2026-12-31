@@ -1,6 +1,6 @@
 import { reportRepeatingFailure } from "@shepherdjerred/bugsink-config/server";
 import { buildServerThemeCookie } from "@shepherdjerred/console-server";
-import type { Hono } from "hono";
+import type { Env, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 
@@ -51,8 +51,8 @@ function parseLabels(
   );
 }
 
-export function registerCoreRoutes(
-  app: Hono,
+export function registerCoreRoutes<E extends Env>(
+  app: Hono<E>,
   options: CoreRoutesOptions,
 ): void {
   app.get("/healthz", (context) => context.json({ status: "ok" }));

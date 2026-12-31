@@ -242,8 +242,8 @@ export type PromotionRoutesExtra =
       readonly fetchImpl?: PromotionFetch | undefined;
     };
 
-export function registerPromotionRoutes(
-  app: Hono,
+export function registerPromotionRoutes<E extends Env>(
+  app: Hono<E>,
   baseUrl: string | undefined,
   token: string,
   extra?: PromotionRoutesExtra,

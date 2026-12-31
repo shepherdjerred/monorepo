@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { ServiceIndex } from "@shepherdjerred/ops-model/catalog.ts";
-import type { Context, Hono } from "hono";
+import type { Context, Env, Hono } from "hono";
 
 import type { SeriesPort } from "#application/ports";
 import {
@@ -316,8 +316,8 @@ export function createInvestigateHandlers(
  * routes under `/api/v1/investigate/*` for PromQL, LogQL (via Grafana proxy),
  * and general TraceQL (via Tempo).
  */
-export function registerInvestigateRoutes(
-  app: Hono,
+export function registerInvestigateRoutes<E extends Env>(
+  app: Hono<E>,
   options: InvestigateRoutesOptions,
   handlers: InvestigateHandlers = createInvestigateHandlers(options),
 ): void {

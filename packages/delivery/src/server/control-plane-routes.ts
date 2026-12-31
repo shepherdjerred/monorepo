@@ -24,10 +24,9 @@ export function createControlPlaneHandler(
 }
 export type ControlPlaneHandler = ReturnType<typeof createControlPlaneHandler>;
 
-export function registerControlPlaneRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  requestUpgrade: ControlPlaneHandler,
-) {
+export function registerControlPlaneRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, requestUpgrade: ControlPlaneHandler) {
   app.post("/api/v1/environments/:id/control-plane", async (c) =>
     c.json(
       await requestUpgrade(c.get("principal"), c.req.param("id"), () =>

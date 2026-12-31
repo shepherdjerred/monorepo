@@ -69,10 +69,9 @@ export function createWorkerHandlers(options: {
 }
 export type WorkerHandlers = ReturnType<typeof createWorkerHandlers>;
 
-export function registerWorkerRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: WorkerHandlers,
-) {
+export function registerWorkerRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: WorkerHandlers) {
   app.get("/api/v1/environments/:id/workers", async (c) =>
     c.json(await handlers.list(c.get("principal"), c.req.param("id"))),
   );

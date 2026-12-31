@@ -24,10 +24,9 @@ export function createPlatformHandlers(
 }
 export type PlatformHandlers = ReturnType<typeof createPlatformHandlers>;
 
-export function registerPlatformRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: PlatformHandlers,
-) {
+export function registerPlatformRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: PlatformHandlers) {
   const { actions } = handlers;
   app.post("/api/v1/platform/deployments", async (c) =>
     c.json(
@@ -37,7 +36,7 @@ export function registerPlatformRoutes(
       201,
     ),
   );
-  app.post(
+  app.use(
     "/api/v1/platform/plans",
     bodyLimit({
       maxSize: 16 * 1024 * 1024,
@@ -48,11 +47,12 @@ export function registerPlatformRoutes(
         );
       },
     }),
-    async (c) =>
-      c.json(
-        await handlers.recordPlan(c.get("principal"), () => c.req.json()),
-        201,
-      ),
+  );
+  app.post("/api/v1/platform/plans", async (c) =>
+    c.json(
+      await handlers.recordPlan(c.get("principal"), () => c.req.json()),
+      201,
+    ),
   );
   app.post("/api/v1/deployments/:id/plan-approval", async (c) =>
     c.json(
