@@ -48,6 +48,18 @@ standing policy in root `AGENTS.md` and
      upgrades (`toolkit tracker issue list --team AI --limit all --json`).
    - Current intentional holds in
      `packages/ops-model/src/renovate/dependency-holds.json`.
+3. Before editing, save the raw ranking snapshot outside Git. From the repo
+   root run `bun run dependency-sweep --baseline "$download" --capture "$baseline"`.
+   Capture validates the ranking schema and refuses to overwrite a previous
+   baseline. Record the scan timestamp, base SHA, coverage and lookup warnings.
+   Review changes between that SHA and the checkout, including newly added
+   consumers. Investigate incomplete coverage with fresh lookups.
+4. Run `bun run dependency-sweep --baseline "$baseline" --json > "$report"`.
+   A nonzero result is expected while candidates remain unresolved. Plan from
+   all `rows`, including manual updates, unchanged ranges with newer resolutions,
+   and advisories of any age. Routine waiting and unknown-date alternatives are
+   listed separately in `policyHolds`. Independently verify release age,
+   transitive dependencies, advisory applicability and existing holds.
 
 ## Batching & PR hygiene
 
@@ -98,9 +110,44 @@ Load `monorepo-delivery` before creating branches or PRs.
 
 ## Close out
 
-1. Verify live rollouts for critical hosted workloads (Grafana, Home Assistant,
+1. Keep a decisions JSON file outside Git keyed by the full candidate IDs in
+   `rows`. For each hold, give specific evidence and the condition to revisit it.
+   For targets requiring native verification (e.g. Cargo, Gradle, mise), record
+   `applied` or `superseded` with the exact source, resolved version and check.
+   Include release dates and applicability evidence for early security fixes.
+   If a newer npm version passed 30 days after capture, give a `superseded`
+   decision with `replacementVersion` and its release evidence. Every workspace
+   must actually resolve that version. A decision cannot override a failed
+   machine check as applied. If a single catalog image advisory lacks a digest,
+   look up the exact tag in the upstream registry. An `applied` decision can
+   include `verifiedImage` with the full SHA-256 `digest` and UTC `publishedAt`
+   from that lookup. The digest must match the catalog and the publication
+   must predate the scan. Never fill in missing evidence from the local pin.
+
+   ```json
+   {
+     "baseSha": "<snapshot baseSha>",
+     "decisions": {
+       "<candidate id>": {
+         "status": "held",
+         "evidence": "Example adapter is disabled in the deployed configuration",
+         "reevaluateWhen": "The adapter is enabled or the upstream fix ages in"
+       }
+     }
+   }
+   ```
+
+2. After conflict resolution, each batch, and finally on merged main, replay
+   `bun run dependency-sweep --baseline "$baseline" --decisions "$decisions"`.
+   Check the affected rows after each batch. Require zero unresolved on main,
+   save the final `--json` report, and report advisory holds separately. The
+   check compares each ranked target to workspace-local Bun resolutions, catalog
+   and override consumers, exact Python pins, version catalog tags and image
+   digests, provider versions and .NET tool pins. Run native lockfile checks
+   and fresh lookups for new or omitted targets before declaring coverage.
+3. Verify live rollouts for critical hosted workloads (Grafana, Home Assistant,
    Syncthing, Maintainerr, ArgoCD, Talos/K8s) and report acceptance layers
    separately.
-2. Close completed `AI` / `SEC-*` Tracker issues with PR + live pod evidence,
+4. Close completed `AI` / `SEC-*` Tracker issues with PR + live pod evidence,
    update `dependency-holds.json` `lastReviewedAt` if holds were reviewed, and
    resolve the Forum discussion thread.

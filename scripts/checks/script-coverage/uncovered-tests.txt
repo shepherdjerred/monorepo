@@ -99,7 +99,6 @@ scripts/release/scout-delivery.integration.test.ts: loads packages/delivery/src/
 scripts/release/scout-site-release.test.ts: loads scripts/release/scout-site-release.ts, which is 30% covered
 scripts/release/windows-cross-compiler.test.ts: loads scripts/release/docker-cli-plugins.ts, which is 83% covered
 scripts/renovate-base-images.test.ts: loads ci/scripts/images/bake/config.ts, which is 84% covered
-scripts/renovate-config.test.ts: loads packages/version-catalog/src/index.ts, which is 39% covered
 scripts/renovate-mirrored-pins.test.ts: loads packages/version-catalog/src/index.ts, which is 39% covered
 scripts/tools/hadolint.test.ts: loads scripts/tools/hadolint.ts, which is 42% covered
 scripts/tools/knip.test.ts: loads scripts/tools/knip.ts, which is 57% covered

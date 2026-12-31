@@ -75,6 +75,7 @@
     "check-tool-pin-age": "bun scripts/checks/tool-pin-age/index.ts",
     "renovate-hints": "bun scripts/checks/deps/check-renovate-hints.ts",
     "renovate-dry-run": "bun scripts/tools/renovate-dry-run.ts",
+    "dependency-sweep": "bun scripts/tools/dependency-sweep/index.ts",
     "large-files": "bun scripts/checks/check-large-files.ts",
     "large-files-scout": "bun scripts/ci/run-shard-check.ts large-files scout",
     "large-files-homelab": "bun scripts/ci/run-shard-check.ts large-files homelab",
