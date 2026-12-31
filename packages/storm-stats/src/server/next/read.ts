@@ -19,4 +19,6 @@ export type NextRead = {
   /** Hono's form: `/api/v1/towns/:name`. */
   readonly path: `/api/v1/${string}`;
   readonly read: (request: NextReadRequest) => NextReadResult;
+  /** Set for an answer that must never be reused from the cache. */
+  readonly live?: true;
 };
