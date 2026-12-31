@@ -43,13 +43,14 @@ time.
 League Classic is supported as its own mode, not as a normal League match with
 different artwork. Riot's `JADE` queue uses queue ID `4310`; Scout maps its
 modern champion IDs to the versioned Classic catalog for prematch loading
-screens and postmatch reports. The Classic catalog and renderer are separate
+screens. The Classic catalog and renderer are separate
 from normal `CLASSIC` matches, so ordinary Summoner's Rift games continue to
 use normal champion IDs and assets. Classic ARAM Mayhem uses `KIWI_JADE` when
 that limited-time queue is active.
 
-:::note[Scout Desktop Client requirement]
-Pre-match notifications work automatically via Riot's Spectator API for all modes. However, because Riot's Match-V5 API does not publish post-game data for League Classic (`JADE`), ARAM Mayhem, or Custom games, post-match scoreboard recaps for these modes require at least one player in the game to run the paired **Scout Desktop Client** (`scout-client-app`).
+:::note[Modes with no post-match report]
+Riot publishes no post-match results for League Classic (`JADE`), ARAM Mayhem,
+Clash, or ARAM Clash, so Scout posts no post-match report for them.
 :::
 
 :::caution
