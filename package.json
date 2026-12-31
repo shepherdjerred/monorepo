@@ -40,6 +40,8 @@
     "shellcheck": "bun scripts/tools/shellcheck.ts",
     "shfmt": "bun scripts/tools/shfmt.ts",
     "check-shell-strict-mode": "bun scripts/checks/shell/check-shell-strict-mode.ts",
+    "psscriptanalyzer": "bun scripts/tools/psscriptanalyzer.ts",
+    "check-powershell-strict-mode": "bun scripts/checks/powershell/check-powershell-strict-mode.ts",
     "check-chezmoi-templates": "bun scripts/checks/chezmoi-templates/index.ts",
     "hadolint": "bun scripts/tools/hadolint.ts",
     "check-rust-lints": "bun scripts/checks/rust/check-rust-lints.ts",

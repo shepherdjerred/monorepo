@@ -40,7 +40,19 @@ param(
     [scriptblock]$InvokeHc
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Bind script-level parameters referenced inside nested helper functions or kept for launcher compatibility.
+$null = $Scheduled
+$script:CurrentSessionId = $CurrentSessionId
+$script:NoToast = $NoToast
+$script:CurrentProcessElevated = $CurrentProcessElevated
+$script:GetProcessInfo = $GetProcessInfo
+$script:GetChildPids = $GetChildPids
+$script:StopProcessById = $StopProcessById
+$script:TestPipeExists = $TestPipeExists
+$script:GetElevatedCoreMarker = $GetElevatedCoreMarker
+$script:SendToast = $SendToast
 
 # Resolve hc.exe (skip silently if herdr-core is not installed).
 if (-not $InvokeHc) {
@@ -115,7 +127,7 @@ function Send-EnsureToast([string]$Title, [string]$Body) {
         $proc = [System.Diagnostics.Process]::Start($psi)
         if ($proc) {
             if (-not $proc.WaitForExit(10000)) {
-                try { $proc.Kill() } catch {}
+                try { $proc.Kill() } catch { Write-Verbose $_.Exception.Message }
                 Write-EnsureLog "could not post Windows toast ($Title): timed out"
             } elseif ($proc.ExitCode -ne 0) {
                 $err = $proc.StandardError.ReadToEnd().Trim()
@@ -127,7 +139,7 @@ function Send-EnsureToast([string]$Title, [string]$Body) {
     }
 }
 
-function Ensure-NativeElevationHelper {
+function Initialize-NativeElevationHelper {
     if (-not ('HerdrCoreEnsureNative' -as [type])) {
         Add-Type -TypeDefinition @'
 using System;
@@ -191,23 +203,23 @@ function Get-EffectiveSessionId {
     return (Get-Process -Id $PID).SessionId
 }
 
-function Inspect-TargetProcess([int]$TargetPid) {
+function Get-TargetProcessInfo([int]$TargetPid) {
     if ($GetProcessInfo) {
         return & $GetProcessInfo $TargetPid
     }
     $proc = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue
     if (-not $proc) { return $null }
-    Ensure-NativeElevationHelper
+    Initialize-NativeElevationHelper
     $elevCode = [HerdrCoreEnsureNative]::TestElevated($TargetPid)
     return [PSCustomObject]@{
-        Pid       = $TargetPid
-        SessionId = [int]$proc.SessionId
-        Elevated  = ($elevCode -eq 1 -or $elevCode -eq 2)
+        Pid          = $TargetPid
+        SessionId    = [int]$proc.SessionId
+        Elevated     = ($elevCode -eq 1 -or $elevCode -eq 2)
         AccessDenied = ($elevCode -eq 2)
     }
 }
 
-function Get-DirectChildPids([int]$ParentPid) {
+function Get-DirectChildPid([int]$ParentPid) {
     if ($GetChildPids) {
         return @(& $GetChildPids $ParentPid)
     }
@@ -217,7 +229,10 @@ function Get-DirectChildPids([int]$ParentPid) {
     )
 }
 
-function Stop-TargetProcess([int]$TargetPid) {
+function Stop-TargetProcess {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([int]$TargetPid)
+    if (-not $PSCmdlet.ShouldProcess("PID $TargetPid", 'Stop process')) { return }
     if ($StopProcessById) {
         & $StopProcessById $TargetPid
         return
@@ -225,7 +240,7 @@ function Stop-TargetProcess([int]$TargetPid) {
     Stop-Process -Id $TargetPid -Force -ErrorAction Stop
 }
 
-function Test-CorePipeExists {
+function Test-CorePipe {
     if ($TestPipeExists) {
         return [bool](& $TestPipeExists)
     }
@@ -251,7 +266,7 @@ function Get-ElevatedCoreReportKey {
                     return 'holders-' + ($instances -join '_')
                 }
             }
-        } catch {}
+        } catch { Write-Verbose $_.Exception.Message }
     }
     $procs = @(
         Get-CimInstance Win32_Process -Filter "Name = 'herdr-core.exe' OR Name = 'hc.exe'" -ErrorAction SilentlyContinue |
@@ -299,7 +314,7 @@ function Get-SafeMarkerName([string]$Prefix, [string]$Key) {
     return "$Prefix-$sanitized"
 }
 
-function Report-Once([string]$Prefix, [string]$Key, [string]$LogMessage, [string]$ToastTitle, [string]$ToastBody) {
+function Write-OnceReport([string]$Prefix, [string]$Key, [string]$LogMessage, [string]$ToastTitle, [string]$ToastBody) {
     New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
     $markerName = Get-SafeMarkerName $Prefix $Key
     $markerPath = Join-Path $StateDir $markerName
@@ -340,14 +355,14 @@ try {
 
     if ($statusRes.ExitCode -ne 0) {
         $combined = ($statusRes.Stderr + ' ' + $statusRes.Stdout).Trim()
-        $pipeExists = Test-CorePipeExists
+        $pipeExists = Test-CorePipe
         $isAccessDenied = ($combined -match 'Access is denied|os error 5|access_denied|elevated')
 
         if ($isAccessDenied -or $pipeExists) {
             $key = Get-ElevatedCoreReportKey
             $msg = "WARNING: herdr-core ($SessionName) is running elevated or inaccessible from unelevated desktop session $mySessionId ($combined). OSC 7577 auto-resume is disabled. When safe, run 'hc server stop; Start-ScheduledTask HerdrCoreEnsure' from an Admin terminal."
             $body = "Core is running elevated (OSC 7577 resume disabled). From an Admin shell when safe: hc server stop; Start-ScheduledTask HerdrCoreEnsure"
-            Report-Once -Prefix 'reported-core' -Key $key -LogMessage $msg -ToastTitle 'Herdr core is elevated' -ToastBody $body
+            Write-OnceReport -Prefix 'reported-core' -Key $key -LogMessage $msg -ToastTitle 'Herdr core is elevated' -ToastBody $body
             return
         }
 
@@ -378,13 +393,13 @@ try {
 
     # Check the core process itself (e.g., unelevated core somehow started in Session 0).
     $corePid = [int]$status.pid
-    $coreInfo = Inspect-TargetProcess $corePid
+    $coreInfo = Get-TargetProcessInfo $corePid
     if ($coreInfo -and ($coreInfo.Elevated -or $coreInfo.SessionId -ne $mySessionId)) {
         if ($coreInfo.Elevated) {
             $key = "pid-$corePid-sess-$($coreInfo.SessionId)"
             $msg = "WARNING: herdr-core pid $corePid is elevated (session $($coreInfo.SessionId)); OSC 7577 auto-resume is disabled. When safe, run 'hc server stop; Start-ScheduledTask HerdrCoreEnsure' from an Admin terminal."
             $body = "Core pid $corePid is elevated (OSC 7577 disabled). From an Admin shell: hc server stop; Start-ScheduledTask HerdrCoreEnsure"
-            Report-Once -Prefix 'reported-core' -Key $key -LogMessage $msg -ToastTitle 'Herdr core is elevated' -ToastBody $body
+            Write-OnceReport -Prefix 'reported-core' -Key $key -LogMessage $msg -ToastTitle 'Herdr core is elevated' -ToastBody $body
             return
         }
         Write-EnsureLog "core $corePid is in session $($coreInfo.SessionId) (expected $mySessionId); restarting it into the desktop session"
@@ -405,7 +420,7 @@ try {
     foreach ($holder in $holders) {
         if (-not $holder -or -not $holder.pid) { continue }
         $holderPid = [int]$holder.pid
-        $holderInfo = Inspect-TargetProcess $holderPid
+        $holderInfo = Get-TargetProcessInfo $holderPid
         if (-not $holderInfo) { continue }
         if (-not $holderInfo.Elevated -and $holderInfo.SessionId -eq $mySessionId) {
             continue
@@ -416,7 +431,7 @@ try {
 
         if ($terminals -eq 0 -and -not $holderInfo.Elevated) {
             # Re-verify zero child processes right before stopping to avoid a stale-count race.
-            $children = @(Get-DirectChildPids $holderPid)
+            $children = @(Get-DirectChildPid $holderPid)
             if ($children.Count -gt 0) {
                 continue
             }
@@ -432,11 +447,11 @@ try {
         $reason = if ($holderInfo.Elevated) { "elevated, session $($holderInfo.SessionId)" } else { "session $($holderInfo.SessionId) != $mySessionId" }
         $msg = "WARNING: holder $holderPid ($reason) still runs $terminals terminal(s). Replacing it ends those terminals; when safe, run 'hc server stop; Start-ScheduledTask HerdrCoreEnsure' from an Admin terminal (or close those terminals)."
         $body = "Holder $holderPid runs $terminals terminal(s) ($reason). See ~/.local/state/herdr-core-ensure/ensure.log."
-        Report-Once -Prefix 'reported-holder' -Key $instance -LogMessage $msg -ToastTitle 'Herdr holder needs replacing' -ToastBody $body
+        Write-OnceReport -Prefix 'reported-holder' -Key $instance -LogMessage $msg -ToastTitle 'Herdr holder needs replacing' -ToastBody $body
     }
 } finally {
     if ($locked) {
-        try { $mutex.ReleaseMutex() } catch {}
+        try { $mutex.ReleaseMutex() } catch { Write-Verbose $_.Exception.Message }
     }
     $mutex.Dispose()
 }

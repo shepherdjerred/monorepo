@@ -13,6 +13,7 @@ param(
     [switch]$Once
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $taskHostProcess = $null
@@ -109,7 +110,7 @@ try {
         }
         if ($taskHostProcess -and $taskHostProcess.HasExited) {
             if (-not $proc.HasExited) {
-                try { $proc.Kill($true) } catch {}
+                try { $proc.Kill($true) } catch { Write-Verbose $_.Exception.Message }
             }
             break
         }
@@ -122,12 +123,12 @@ try {
 } finally {
     if ($proc) {
         if (-not $proc.HasExited) {
-            try { $proc.Kill($true) } catch {}
+            try { $proc.Kill($true) } catch { Write-Verbose $_.Exception.Message }
         }
         $proc.Dispose()
     }
     if ($locked) {
-        try { $mutex.ReleaseMutex() } catch {}
+        try { $mutex.ReleaseMutex() } catch { Write-Verbose $_.Exception.Message }
     }
     $mutex.Dispose()
 }

@@ -21,7 +21,7 @@ test.skipIf(process.platform !== "win32")(
   async () => {
     const text = await Bun.file(profile).text();
     const start = text.indexOf("$script:AgentScrubbed =");
-    const end = text.indexOf("function Get-AgentSafeFlags", start);
+    const end = text.indexOf("function Get-AgentSafeFlag", start);
     expect(start).toBeGreaterThanOrEqual(0);
     expect(end).toBeGreaterThan(start);
     const result = Bun.spawnSync(
@@ -73,13 +73,13 @@ const SafeFlagResultSchema = z.object({
 
 async function runSafeFlagBatch(cases: readonly SafeFlagCase[]) {
   const text = await Bun.file(profile).text();
-  const start = text.indexOf("function Get-AgentSafeFlags {");
+  const start = text.indexOf("function Get-AgentSafeFlag {");
   const end = text.indexOf("function Invoke-AgentCli {", start);
   if (start === -1 || end === -1)
     throw new Error("Missing agent safety functions");
   const invocations = cases.map(
     ({ name, args }) =>
-      `try { $null = Get-AgentSafeFlags -Name ${quote(name)} -Arguments @(${args.map((arg) => quote(arg)).join(",")}); [PSCustomObject]@{ code = 0; error = '' } } catch { [PSCustomObject]@{ code = 2; error = $_.Exception.Message } }`,
+      `try { $null = Get-AgentSafeFlag -Name ${quote(name)} -Arguments @(${args.map((arg) => quote(arg)).join(",")}); [PSCustomObject]@{ code = 0; error = '' } } catch { [PSCustomObject]@{ code = 2; error = $_.Exception.Message } }`,
   );
   const script = `${text.slice(start, end)}\n@(\n${invocations.join("\n")}\n) | ConvertTo-Json -Compress`;
   const result = Bun.spawnSync(["pwsh", "-NoProfile", "-Command", script], {

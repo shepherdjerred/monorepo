@@ -16,9 +16,11 @@ param(
     [string]$StateDir = (Join-Path $env:LOCALAPPDATA 'steam-stream-hdr'),
     [switch]$Scheduled
 )
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $taskHostProcess = $null
+$watcherLock = $null
 if ($Scheduled) {
     # Task Scheduler can stop wscript without stopping its PowerShell child.
     $taskHostProcess = (Get-Process -Id $PID).Parent
@@ -27,7 +29,10 @@ if ($Scheduled) {
     # A replacement task may start before the old watcher sees its launcher exit.
     $firstWatcher = $false
     $watcherLock = [Threading.Mutex]::new($false, 'Local\SteamStreamHdr', [ref]$firstWatcher)
-    if (-not $firstWatcher) { return }
+    if (-not $firstWatcher) {
+        $watcherLock.Dispose()
+        return
+    }
 }
 
 . (Join-Path $PSScriptRoot 'hdr.ps1')
@@ -56,7 +61,7 @@ function Get-MarkerState([string]$line) {
     return $null
 }
 
-function Read-NewLines {
+function Read-NewLine {
     if (-not (Test-Path $logPath)) { $script:position = 0; return @() }
     $stream = [IO.File]::Open($logPath, 'Open', 'Read', 'ReadWrite, Delete')
     try {
@@ -111,30 +116,34 @@ function Sync-Hdr([bool]$streaming) {
 # and one started after a session ended restores HDR.
 $position = 0
 $streaming = $false
-foreach ($line in Read-NewLines) {
+foreach ($line in Read-NewLine) {
     $state = Get-MarkerState $line
     if ($null -ne $state) { $streaming = $state }
 }
 Write-Trace "watcher started; streaming=$streaming"
 
 $lastError = $null
-while (-not $taskHostProcess -or -not $taskHostProcess.HasExited) {
-    foreach ($line in Read-NewLines) {
-        $state = Get-MarkerState $line
-        if ($null -ne $state) { $streaming = $state }
-    }
-    # A session cannot outlive Steam; a reboot mid-session leaves no end marker.
-    $active = $streaming -and [bool](Get-Process steam -ErrorAction SilentlyContinue)
-    try {
-        Sync-Hdr $active
-        $lastError = $null
-    } catch {
-        # Display changes fail while the session is locked or the display is
-        # switching modes; the next pass retries.
-        if ($_.Exception.Message -ne $lastError) {
-            $lastError = $_.Exception.Message
-            Write-Trace "retrying: $lastError"
+try {
+    while (-not $taskHostProcess -or -not $taskHostProcess.HasExited) {
+        foreach ($line in Read-NewLine) {
+            $state = Get-MarkerState $line
+            if ($null -ne $state) { $streaming = $state }
         }
+        # A session cannot outlive Steam; a reboot mid-session leaves no end marker.
+        $active = $streaming -and [bool](Get-Process steam -ErrorAction SilentlyContinue)
+        try {
+            Sync-Hdr $active
+            $lastError = $null
+        } catch {
+            # Display changes fail while the session is locked or the display is
+            # switching modes; the next pass retries.
+            if ($_.Exception.Message -ne $lastError) {
+                $lastError = $_.Exception.Message
+                Write-Trace "retrying: $lastError"
+            }
+        }
+        Start-Sleep -Seconds 1
     }
-    Start-Sleep -Seconds 1
+} finally {
+    if ($watcherLock) { $watcherLock.Dispose() }
 }

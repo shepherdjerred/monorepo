@@ -23,6 +23,7 @@
 {{- range ($hashLines | sortAlpha) }}
 {{ . }}
 {{- end }}
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $copies = @(

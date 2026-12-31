@@ -2,6 +2,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Path,
     [Parameter(Mandatory = $true)][string]$Publisher
 )
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (!$Publisher) { throw 'A signed release profile is required' }
 $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10/bin'

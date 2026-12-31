@@ -21,7 +21,7 @@ $script:AgentScrubbed = @(
     'CF_API_TOKEN', 'CLOUDFLARE_API_TOKEN'
 )
 
-function Get-AgentSafeFlags {
+function Get-AgentSafeFlag {
     param([string]$Name, [object[]]$Arguments)
     $expectMode = $false
     $hasMode = $false
@@ -61,21 +61,26 @@ function Get-AgentSafeFlags {
 }
 
 function Stop-AgentResumeReporter {
+    [CmdletBinding(SupportsShouldProcess)]
     param([Diagnostics.Process]$Reporter)
     if (-not $Reporter) { return }
     try {
-        if (-not $Reporter.HasExited) { $Reporter.Kill() }
+        if (-not $Reporter.HasExited -and $PSCmdlet.ShouldProcess("PID $($Reporter.Id)", 'Stop resume reporter')) { $Reporter.Kill() }
     } catch [InvalidOperationException] {
         # The reporter can exit between the liveness check and Kill().
+        Write-Verbose $_.Exception.Message
     } finally {
         $Reporter.Dispose()
     }
 }
 
 function Start-AgentResumeReporter {
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([Diagnostics.Process])]
     param([string]$Name, [object[]]$Arguments)
     $toolkit = Get-Command toolkit.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $toolkit) { return }
+    if (-not $PSCmdlet.ShouldProcess($Name, 'Start resume reporter')) { return }
     $start = [Diagnostics.ProcessStartInfo]::new($toolkit.Source)
     $start.WorkingDirectory = $PWD.ProviderPath
     $start.UseShellExecute = $false
@@ -121,7 +126,7 @@ function Invoke-AgentCli {
         [string[]]$Extra = @(),
         [object[]]$Arguments = @()
     )
-    $safeFlags = @(if ($env:AGENT_SAFE -eq '1') { Get-AgentSafeFlags -Name $Name -Arguments (@($Extra) + @($Arguments)) })
+    $safeFlags = @(if ($env:AGENT_SAFE -eq '1') { Get-AgentSafeFlag -Name $Name -Arguments (@($Extra) + @($Arguments)) })
     $exe = Resolve-RealAgentCommand -Name $Name
     if (-not $exe) { throw "$Name is not installed or not on PATH (outside ~/.local/share/agent-bin)" }
     if ($Name -eq 'muse' -and (Split-Path -Leaf $exe) -eq 'muse.cmd') {
@@ -188,7 +193,7 @@ function Invoke-AgentCli {
         if ($proxyJson -ne '{}') {
             # ConvertFrom-Json's default object is case-insensitive and throws
             # when the gateway map contains both HTTPS_PROXY and https_proxy.
-            $proxyVars = $proxyJson | ConvertFrom-Json -AsHashTable
+            $proxyVars = $proxyJson | ConvertFrom-Json -AsHashtable
             foreach ($key in @($proxyVars.Keys)) {
                 $set[$key] = [string]$proxyVars[$key]
             }
@@ -205,7 +210,7 @@ function Invoke-AgentCli {
     $reporter = $null
     try {
         if ($hc) {
-            try { & $hc.Source label $terminal "sj.usage.launch=$env:AGENT_LAUNCH_ID" 'sj.usage.pid=' "sj.usage.provider=$env:HERDR_AGENT_USAGE_PROVIDER" *> $null } catch { }
+            try { & $hc.Source label $terminal "sj.usage.launch=$env:AGENT_LAUNCH_ID" 'sj.usage.pid=' "sj.usage.provider=$env:HERDR_AGENT_USAGE_PROVIDER" *> $null } catch { Write-Verbose $_.Exception.Message }
             if ($env:OSC7577_TOKEN) { $reporter = Start-AgentResumeReporter -Name $Name -Arguments $Arguments }
         }
         & $exe @flags @safeFlags @Extra @Arguments
@@ -213,7 +218,7 @@ function Invoke-AgentCli {
         $agentExitCode = $LASTEXITCODE
         Stop-AgentResumeReporter $reporter
         if ($hc) {
-            try { & $hc.Source label $terminal 'sj.usage.launch=' 'sj.usage.pid=' 'sj.usage.provider=' *> $null } catch { }
+            try { & $hc.Source label $terminal 'sj.usage.launch=' 'sj.usage.pid=' 'sj.usage.provider=' *> $null } catch { Write-Verbose $_.Exception.Message }
             $global:LASTEXITCODE = $agentExitCode
         }
         foreach ($key in $saved.Keys) {
@@ -287,7 +292,7 @@ Remove-Variable agentBypass, agent, bypass, body -ErrorAction SilentlyContinue
 # `agent-safe <agent> [args...]`: the counterpart of `env AGENT_SAFE=1 <agent>`,
 # which Herdr's argv cannot express here. The new-worktree dialog starts
 # plan-style modes this way.
-function agent-safe {
+function Invoke-AgentSafe {
     $command = $args[0]
     $rest = @($args | Select-Object -Skip 1)
     $saved = $env:AGENT_SAFE
@@ -298,9 +303,10 @@ function agent-safe {
         $env:AGENT_SAFE = $saved
     }
 }
+Set-Alias -Name agent-safe -Value Invoke-AgentSafe
 
 # Scope the outage override to the launch made by this command.
-function agent-direct {
+function Invoke-AgentDirect {
     $command = $args[0]
     $rest = @($args | Select-Object -Skip 1)
     $saved = $env:NO_GATEWAY
@@ -311,12 +317,14 @@ function agent-direct {
         $env:NO_GATEWAY = $saved
     }
 }
+Set-Alias -Name agent-direct -Value Invoke-AgentDirect
 
 # `cd` changes $PWD but not the Windows process folder, which is the only one
 # Herdr can see. Without this, a space whose terminal left its starting folder
 # keeps showing the old checkout.
 $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = {
     param($Source, $Change)
+    $null = $Source
     if ($Change.NewPath.Provider.Name -ne 'FileSystem') { return }
     try {
         [Environment]::CurrentDirectory = $Change.NewPath.ProviderPath

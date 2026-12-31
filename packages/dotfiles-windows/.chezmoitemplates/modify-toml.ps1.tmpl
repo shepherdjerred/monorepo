@@ -5,6 +5,7 @@
         {{- $_ := set $literals $literal (index (fromToml (printf "value = %s" $literal)) "value") -}}
     {{- end -}}
 {{- end -}}
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -33,7 +34,7 @@ $literals = [System.Text.Json.Nodes.JsonNode]::Parse('{{ $literals | toJson | re
 
 $anyHeaderPattern = '^\s*\[.+\]\s*(#.*)?$'
 
-function Get-ActiveLines {
+function Get-ActiveLine {
     param([AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines)
     $active = [System.Collections.Generic.List[bool]]::new()
     $delimiter = $null
@@ -71,31 +72,6 @@ function Get-ActiveLines {
     return ,$active
 }
 
-function Strip-TomlInlineComment {
-    param([Parameter(Mandatory)][AllowEmptyString()][string]$ValueStr)
-    $inSingle = $false
-    $inDouble = $false
-    $escaped = $false
-    for ($i = 0; $i -lt $ValueStr.Length; $i++) {
-        $ch = $ValueStr[$i]
-        if ($escaped) {
-            $escaped = $false
-            continue
-        }
-        if ($inDouble) {
-            if ($ch -eq '\') { $escaped = $true }
-            elseif ($ch -eq '"') { $inDouble = $false }
-        } elseif ($inSingle) {
-            if ($ch -eq "'") { $inSingle = $false }
-        } else {
-            if ($ch -eq '"') { $inDouble = $true }
-            elseif ($ch -eq "'") { $inSingle = $true }
-            elseif ($ch -eq '#') { return $ValueStr.Substring(0, $i).Trim() }
-        }
-    }
-    return $ValueStr.Trim()
-}
-
 function Get-TomlSectionPattern {
     param([string]$Section)
     $parts = foreach ($component in $Section.Split('.')) {
@@ -121,12 +97,12 @@ function Get-TomlSectionNode {
     return ,$Root
 }
 
-function Find-TomlSectionBounds {
+function Find-TomlSectionBound {
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Section
     )
-    $active = Get-ActiveLines -Lines $Lines
+    $active = Get-ActiveLine -Lines $Lines
     if ($Section -eq '') {
         $end = $Lines.Count
         for ($i = 0; $i -lt $Lines.Count; $i++) {
@@ -170,8 +146,8 @@ function Edit-TomlInlineTable {
     $sectionPattern = '^(\s*' + (Get-TomlSectionPattern -Section $Section) + '\s*=\s*)\{(.*)\}(\s*(?:#.*)?)$'
     $name = [regex]::Escape($Key)
     $keyPattern = '^\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*='
-    $active = Get-ActiveLines -Lines $Lines
-    $bounds = Find-TomlSectionBounds -Lines $Lines -Section ''
+    $active = Get-ActiveLine -Lines $Lines
+    $bounds = Find-TomlSectionBound -Lines $Lines -Section ''
     for ($i = 0; $i -lt $bounds.End; $i++) {
         if (-not $active[$i] -or $Lines[$i] -cnotmatch $sectionPattern) { continue }
         $prefix = $Matches[1]; $inner = $Matches[2]; $suffix = $Matches[3]
@@ -217,15 +193,17 @@ function Edit-TomlInlineTable {
     return $null
 }
 function Set-TomlKey {
+    [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Section,
         [Parameter(Mandatory)][string]$Key,
         [Parameter(Mandatory)][string]$Value
     )
+    if (-not $PSCmdlet.ShouldProcess("$Section.$Key", 'Set TOML key')) { return $false }
     $inline = Edit-TomlInlineTable -Lines $Lines -Section $Section -Key $Key -Value $Value
     if ($null -ne $inline) { return $inline }
-    $bounds = Find-TomlSectionBounds -Lines $Lines -Section $Section
+    $bounds = Find-TomlSectionBound -Lines $Lines -Section $Section
     $assignment = "$Key = $Value"
 
     if (-not $bounds.Exists) {
@@ -239,7 +217,7 @@ function Set-TomlKey {
 
     $name = [regex]::Escape($Key)
     $keyPattern = '^(\s*)(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*=(.*)$'
-    $active = Get-ActiveLines -Lines $Lines
+    $active = Get-ActiveLine -Lines $Lines
     for ($i = $bounds.Start; $i -lt $bounds.End; $i++) {
         if ($active[$i] -and $Lines[$i] -match $keyPattern) {
             $indent = $Matches[1]
@@ -277,19 +255,21 @@ function Set-TomlKey {
 }
 
 function Remove-TomlKey {
+    [CmdletBinding(SupportsShouldProcess)]
     param(
         [Parameter(Mandatory)][AllowEmptyCollection()][AllowEmptyString()][System.Collections.Generic.List[string]]$Lines,
         [Parameter(Mandatory)][AllowEmptyString()][string]$Section,
         [Parameter(Mandatory)][string]$Key
     )
+    if (-not $PSCmdlet.ShouldProcess("$Section.$Key", 'Remove TOML key')) { return $false }
     $inline = Edit-TomlInlineTable -Lines $Lines -Section $Section -Key $Key -Remove
     if ($null -ne $inline) { return $inline }
-    $bounds = Find-TomlSectionBounds -Lines $Lines -Section $Section
+    $bounds = Find-TomlSectionBound -Lines $Lines -Section $Section
     if (-not $bounds.Exists) { return $false }
     $name = [regex]::Escape($Key)
     $keyPattern = '^\s*(?:' + $name + '|"' + $name + '"|''' + $name + ''')\s*='
     $changed = $false
-    $active = Get-ActiveLines -Lines $Lines
+    $active = Get-ActiveLine -Lines $Lines
     for ($i = $bounds.End - 1; $i -ge $bounds.Start; $i--) {
         if ($active[$i] -and $Lines[$i] -match $keyPattern) {
             $Lines.RemoveAt($i)

@@ -11,6 +11,7 @@
 {{- else }}
 # state: ca-missing {{ now | date "2006-01-02T15:04:05Z07:00" }}
 {{- end }}
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 # Failures are reported below; they must not stop `chezmoi apply`.
 $PSNativeCommandUseErrorActionPreference = $false

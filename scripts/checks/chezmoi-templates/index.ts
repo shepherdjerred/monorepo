@@ -5,19 +5,16 @@
  * `with-service-account.sh` shims, then lint rendered shell and Python scripts.
  */
 
-import {
-  chmod,
-  copyFile,
-  lstat,
-  mkdir,
-  mkdtemp,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { runAllowExit } from "../../lib/run.ts";
+import { runPowerShellAnalyzer } from "../../tools/psscriptanalyzer.ts";
+import { strictModeProblem } from "../powershell/check-powershell-strict-mode.ts";
+import {
+  prepareRenderEnv,
+  type RenderEnv,
+  runWithConcurrency,
+} from "./render-env.ts";
 
 const DEFAULT_REPO_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
 const UNIX_PREFIX = "packages/dotfiles/";
@@ -43,19 +40,10 @@ const WINDOWS_TARGETS: readonly Target[] = [
   { os: "windows", profile: "workstation" },
 ];
 
-type RenderEnv = {
-  readonly workDir: string;
-  readonly repoRoot: string;
-  readonly env: Record<string, string>;
-  readonly unsetEnv: string[];
-};
-
+type TemplateLang = "shell" | "python" | "powershell";
 type Collected = {
-  readonly files: { readonly shell: string[]; readonly python: string[] };
-  readonly templates: {
-    readonly shell: Set<string>;
-    readonly python: Set<string>;
-  };
+  readonly files: Record<TemplateLang, string[]>;
+  readonly templates: Record<TemplateLang, Set<string>>;
   readonly errors: string[];
 };
 
@@ -69,10 +57,17 @@ export function isRenderableTemplate(filePath: string): boolean {
   );
 }
 
-/** Classify rendered template output by its shebang line. */
+/** Classify rendered template output by template name or shebang line. */
 export function classifyRenderedOutput(
   content: string,
-): "shell" | "python" | "other" {
+  templatePath?: string,
+): "shell" | "python" | "powershell" | "other" {
+  if (
+    templatePath !== undefined &&
+    /\.(?:ps1|psm1|psd1)\.tmpl$/u.test(templatePath)
+  ) {
+    return "powershell";
+  }
   const firstLine = content.split("\n", 1)[0] ?? "";
   if (SHELL_SHEBANG.test(firstLine)) return "shell";
   if (PYTHON_SHEBANG.test(firstLine)) return "python";
@@ -116,91 +111,11 @@ function stubData(target: Target, isWindows: boolean, sourceDir: string) {
   });
 }
 
-async function prepareRenderEnv(repoRoot: string): Promise<RenderEnv> {
-  const workDir = await mkdtemp(path.join(tmpdir(), "chezmoi-templates-"));
-  const p = (...parts: string[]) => path.join(workDir, ...parts);
-  try {
-    const dirs = [
-      p("bin"),
-      p("stub-repo/packages"),
-      p("stub-repo/scripts/onepassword"),
-      p("rendered"),
-    ];
-    await Promise.all(dirs.map((d) => mkdir(d, { recursive: true })));
-    const fakeOp = p("bin/op");
-    const fakeWrapper = p(
-      "stub-repo/scripts/onepassword/with-service-account.sh",
-    );
-    await Promise.all([
-      writeFile(fakeOp, "#!/bin/sh\nprintf '%s\\n' 'stub-secret-value'\n"),
-      writeFile(fakeWrapper, '#!/bin/sh\nexec "$@"\n'),
-      writeFile(p("chezmoi.toml"), ""),
-    ]);
-    await Promise.all([chmod(fakeOp, 0o755), chmod(fakeWrapper, 0o755)]);
-
-    for (const pkg of ["dotfiles", "dotfiles-windows"]) {
-      const targetDir = path.join(repoRoot, "packages", pkg);
-      if (
-        await lstat(targetDir).then(
-          () => true,
-          () => false,
-        )
-      ) {
-        await symlink(targetDir, p("stub-repo/packages", pkg));
-      }
-    }
-    const shellcheckRc = path.join(repoRoot, ".shellcheckrc");
-    if (await Bun.file(shellcheckRc).exists()) {
-      await copyFile(shellcheckRc, p("rendered/.shellcheckrc"));
-    }
-    const opSessions = Object.keys(Bun.env).filter((key) =>
-      key.startsWith("OP_SESSION_"),
-    );
-    return {
-      workDir,
-      repoRoot,
-      env: { PATH: `${p("bin")}:${Bun.env["PATH"] ?? ""}` },
-      unsetEnv: [
-        "OP_SERVICE_ACCOUNT_TOKEN",
-        "OP_CONNECT_TOKEN",
-        "OP_CONNECT_HOST",
-        ...opSessions,
-      ],
-    };
-  } catch (error) {
-    await rm(workDir, { recursive: true, force: true });
-    throw error;
-  }
-}
-
-async function runWithConcurrency<T>(
-  items: readonly T[],
-  limit: number,
-  worker: (item: T) => Promise<void>,
-): Promise<void> {
-  let index = 0;
-  const state: { failed: boolean } = { failed: false };
-  const runners = Array.from(
-    { length: Math.min(limit, items.length) },
-    async () => {
-      while (!state.failed && index < items.length) {
-        const current = items[index];
-        index += 1;
-        if (current !== undefined) {
-          try {
-            await worker(current);
-          } catch (error) {
-            state.failed = true;
-            throw error;
-          }
-        }
-      }
-    },
-  );
-  const results = await Promise.allSettled(runners);
-  for (const result of results) {
-    if (result.status === "rejected") throw result.reason;
-  }
+function variantExtension(kind: TemplateLang, tmpl: string): string {
+  if (kind === "shell") return ".sh";
+  if (kind === "python") return ".py";
+  if (tmpl.endsWith(".psm1.tmpl")) return ".psm1";
+  return tmpl.endsWith(".psd1.tmpl") ? ".psd1" : ".ps1";
 }
 
 async function saveVariant(
@@ -209,25 +124,30 @@ async function saveVariant(
     readonly tmpl: string;
     readonly target: Target;
     readonly stdout: string;
-    readonly seen: {
-      readonly shell: Set<string>;
-      readonly python: Set<string>;
-    };
+    readonly seen: Record<TemplateLang, Set<string>>;
     readonly collected: Collected;
   },
 ): Promise<void> {
   if (entry.stdout.trim() === "") return;
-  const kind = classifyRenderedOutput(entry.stdout);
+  const kind = classifyRenderedOutput(entry.stdout, entry.tmpl);
   if (kind === "other") return;
   entry.collected.templates[kind].add(entry.tmpl);
   if (entry.seen[kind].has(entry.stdout)) return;
   entry.seen[kind].add(entry.stdout);
+  if (kind === "powershell" && !entry.tmpl.endsWith(".psd1.tmpl")) {
+    const problem = strictModeProblem(entry.stdout);
+    if (problem !== undefined) {
+      entry.collected.errors.push(
+        `strict-mode failed for ${entry.tmpl} [${entry.target.os}/${entry.target.profile}]: ${problem}`,
+      );
+    }
+  }
   const outPath = path.join(
     ctx.workDir,
     "rendered",
     entry.target.os,
     entry.target.profile,
-    `${entry.tmpl}${kind === "shell" ? ".sh" : ".py"}`,
+    `${entry.tmpl}${variantExtension(kind, entry.tmpl)}`,
   );
   await mkdir(path.dirname(outPath), { recursive: true });
   await writeFile(outPath, entry.stdout);
@@ -244,7 +164,11 @@ async function renderTemplateVariants(
   const sourceDir = path.join(ctx.repoRoot, pkg);
   const stubSourceDir = path.join(ctx.workDir, "stub-repo", pkg);
   const absTmpl = path.join(ctx.repoRoot, tmpl);
-  const seen = { shell: new Set<string>(), python: new Set<string>() };
+  const seen = {
+    shell: new Set<string>(),
+    python: new Set<string>(),
+    powershell: new Set<string>(),
+  };
 
   for (const target of isWindows ? WINDOWS_TARGETS : UNIX_TARGETS) {
     const cmd = [
@@ -306,12 +230,80 @@ async function runLinter(
   }
 }
 
-/** Render and lint all chezmoi shell and Python templates. */
+async function lintRenderedTemplates(
+  collected: Collected,
+  ctx: RenderEnv,
+  options: {
+    readonly requireBoth: boolean;
+    readonly requirePowerShell: boolean;
+    readonly pwshBin?: string;
+  },
+): Promise<void> {
+  const { shell, python, powershell } = collected.files;
+  shell.sort();
+  python.sort();
+  powershell.sort();
+  if (options.requireBoth && shell.length === 0)
+    collected.errors.push(
+      "check-chezmoi-templates: no rendered shell templates found",
+    );
+  if (options.requireBoth && python.length === 0)
+    collected.errors.push(
+      "check-chezmoi-templates: no rendered Python templates found",
+    );
+  if (options.requirePowerShell && powershell.length === 0)
+    collected.errors.push(
+      "check-chezmoi-templates: no rendered PowerShell templates found",
+    );
+  if (shell.length > 0)
+    await runLinter(
+      "shellcheck",
+      ["shellcheck", ...shell],
+      ctx.repoRoot,
+      collected.errors,
+    );
+  if (python.length > 0) {
+    await runLinter(
+      "ruff check",
+      [
+        "ruff",
+        "check",
+        "--config",
+        path.join(ctx.repoRoot, "ruff.toml"),
+        ...python,
+      ],
+      ctx.repoRoot,
+      collected.errors,
+    );
+    await runLinter(
+      "pyright",
+      ["bunx", "--no-install", "pyright", ...python],
+      ctx.repoRoot,
+      collected.errors,
+    );
+  }
+  if (powershell.length > 0) {
+    const renderedRoot = path.join(ctx.workDir, "rendered");
+    const psFailures = await runPowerShellAnalyzer(powershell, {
+      checkFormat: false,
+      cwd: ctx.repoRoot,
+      ...(options.pwshBin === undefined ? {} : { pwshBin: options.pwshBin }),
+      displayPath: (file) => path.relative(renderedRoot, file),
+    });
+    if (psFailures.length > 0)
+      collected.errors.push(
+        `psscriptanalyzer failed on rendered templates:\n${psFailures.join("\n")}`,
+      );
+  }
+}
+
+/** Render and lint all chezmoi shell, Python, and PowerShell templates. */
 export async function checkChezmoiTemplates(
   options: {
     readonly repoRoot?: string;
     readonly templates?: readonly string[];
     readonly requireBothLanguages?: boolean;
+    readonly pwshBin?: string;
   } = {},
 ) {
   const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
@@ -327,58 +319,26 @@ export async function checkChezmoiTemplates(
   const ctx = await prepareRenderEnv(repoRoot);
   try {
     const collected: Collected = {
-      files: { shell: [], python: [] },
-      templates: { shell: new Set<string>(), python: new Set<string>() },
+      files: { shell: [], python: [], powershell: [] },
+      templates: { shell: new Set(), python: new Set(), powershell: new Set() },
       errors: [],
     };
     await runWithConcurrency(templates, RENDER_CONCURRENCY, async (tmpl) => {
       await renderTemplateVariants(tmpl, ctx, collected);
     });
-    const { shell, python } = collected.files;
-    shell.sort();
-    python.sort();
-
-    if (requireBoth && shell.length === 0)
-      collected.errors.push(
-        "check-chezmoi-templates: no rendered shell templates found",
-      );
-    if (requireBoth && python.length === 0)
-      collected.errors.push(
-        "check-chezmoi-templates: no rendered Python templates found",
-      );
-    if (shell.length > 0)
-      await runLinter(
-        "shellcheck",
-        ["shellcheck", ...shell],
-        repoRoot,
-        collected.errors,
-      );
-    if (python.length > 0) {
-      await runLinter(
-        "ruff check",
-        [
-          "ruff",
-          "check",
-          "--config",
-          path.join(repoRoot, "ruff.toml"),
-          ...python,
-        ],
-        repoRoot,
-        collected.errors,
-      );
-      await runLinter(
-        "pyright",
-        ["bunx", "--no-install", "pyright", ...python],
-        repoRoot,
-        collected.errors,
-      );
-    }
+    await lintRenderedTemplates(collected, ctx, {
+      requireBoth,
+      requirePowerShell: requireBoth && options.templates === undefined,
+      ...(options.pwshBin === undefined ? {} : { pwshBin: options.pwshBin }),
+    });
     return {
       renderedTemplates: templates.length,
       shellTemplates: collected.templates.shell.size,
-      shellVariants: shell.length,
+      shellVariants: collected.files.shell.length,
       pythonTemplates: collected.templates.python.size,
-      pythonVariants: python.length,
+      pythonVariants: collected.files.python.length,
+      powershellTemplates: collected.templates.powershell.size,
+      powershellVariants: collected.files.powershell.length,
       errors: collected.errors,
     };
   } finally {
@@ -395,7 +355,8 @@ if (import.meta.main) {
     console.log(
       `check-chezmoi-templates: OK (${result.renderedTemplates.toString()} templates rendered; ` +
         `${result.shellTemplates.toString()} shell templates / ${result.shellVariants.toString()} variants, ` +
-        `${result.pythonTemplates.toString()} python templates / ${result.pythonVariants.toString()} variants)`,
+        `${result.pythonTemplates.toString()} python templates / ${result.pythonVariants.toString()} variants, ` +
+        `${result.powershellTemplates.toString()} powershell templates / ${result.powershellVariants.toString()} variants)`,
     );
   }
 }

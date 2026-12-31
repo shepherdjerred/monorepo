@@ -19,6 +19,7 @@ import {
   isShfmtTarget,
 } from "../../tools/shell-files.ts";
 import { isGoFormatCandidate } from "../../tools/golangci-fmt.ts";
+import { isPowerShellFile } from "../../tools/psscriptanalyzer.ts";
 import { isSwiftFormatCandidate } from "../../lib/tracked-files.ts";
 import { isPythonScript } from "../../tools/python-scripts.ts";
 import { selectSchemas } from "../prisma/check-prisma-schemas.ts";
@@ -71,28 +72,20 @@ export type Tool = {
   ) => boolean;
 };
 
-const OXFMT_EXTENSIONS = new Set([
-  "astro",
-  "cjs",
-  "css",
-  "cts",
-  "html",
-  "js",
-  "json",
-  "jsonc",
-  "jsx",
-  "less",
-  "md",
-  "mdx",
-  "mjs",
-  "mts",
-  "scss",
-  "toml",
-  "ts",
-  "tsx",
-  "yaml",
-  "yml",
-]);
+const OXFMT_EXTENSIONS = new Set(
+  "astro cjs css cts html js json jsonc jsx less md mdx mjs mts scss toml ts tsx yaml yml".split(
+    " ",
+  ),
+);
+
+/** A repository-wide root tool driven by one `VERIFY_TASKS` script. */
+function rootTool(
+  spec: readonly [string, Aspect, readonly FileType[], string],
+  reaches: Tool["reaches"],
+): Tool {
+  const [name, aspect, types, rootScript] = spec;
+  return { name, aspect, types, rootScript, reaches };
+}
 
 /** A tool a workspace runs when one of its CI commands matches `command`. */
 function workspaceTool(
@@ -193,105 +186,80 @@ export const TOOLS: readonly Tool[] = [
       OXFMT_EXTENSIONS.has(extensionOf(path) ?? "") &&
       !context.oxfmtIgnored(path),
   },
-  {
-    name: "markdownlint",
-    aspect: "lint",
-    types: ["markdown"],
-    rootScript: "markdownlint",
-    reaches: (path, context) =>
+  rootTool(
+    ["markdownlint", "lint", ["markdown"], "markdownlint"],
+    (path, context) =>
       extensionOf(path) === "md" && !context.markdownlintIgnored(path),
-  },
-  {
-    name: "shellcheck",
-    aspect: "lint",
-    types: ["shell"],
-    rootScript: "shellcheck",
-    reaches: (path, _context, firstLine) =>
+  ),
+  rootTool(
+    ["shellcheck", "lint", ["shell"], "shellcheck"],
+    (path, _context, firstLine) =>
       isShellcheckNamed(path) ||
       (isShellcheckShebangCandidate(path) &&
         firstLine !== undefined &&
         isShellcheckShebang(firstLine)),
-  },
-  {
-    name: "shfmt",
-    aspect: "format",
-    types: ["shell"],
-    rootScript: "shfmt",
-    reaches: (path, _context, firstLine) => isShfmtTarget(path, firstLine),
-  },
-  {
-    // `scripts/tools/shfmt.ts` runs `fish_indent --check` beside shfmt.
-    name: "fish_indent",
-    aspect: "format",
-    types: ["fish"],
-    rootScript: "shfmt",
-    reaches: (path, _context, firstLine) => isFishIndentTarget(path, firstLine),
-  },
-  {
-    name: "hadolint",
-    aspect: "lint",
-    types: ["dockerfile"],
-    rootScript: "hadolint",
-    reaches: (path) => isHadolintCandidate(path),
-  },
-  {
-    name: "ruff",
-    aspect: "lint",
-    types: ["python"],
-    rootScript: "ruff",
-    reaches: (path, context, firstLine) =>
+  ),
+  rootTool(["shfmt", "format", ["shell"], "shfmt"], (path, _ctx, firstLine) =>
+    isShfmtTarget(path, firstLine),
+  ),
+  rootTool(
+    ["fish_indent", "format", ["fish"], "shfmt"],
+    (path, _ctx, firstLine) => isFishIndentTarget(path, firstLine),
+  ),
+  rootTool(
+    ["PSScriptAnalyzer", "lint", ["powershell"], "psscriptanalyzer"],
+    (path) => isPowerShellFile(path),
+  ),
+  rootTool(
+    ["Invoke-Formatter", "format", ["powershell"], "psscriptanalyzer"],
+    (path) => isPowerShellFile(path),
+  ),
+  rootTool(["hadolint", "lint", ["dockerfile"], "hadolint"], (path) =>
+    isHadolintCandidate(path),
+  ),
+  rootTool(
+    ["ruff", "lint", ["python"], "ruff"],
+    (path, context, firstLine) =>
       isPythonScript(path, firstLine) ||
       (["py", "pyi"].includes(extensionOf(path) ?? "") &&
         !context.ruffExcluded(path)),
-  },
-  {
-    name: "pyright",
-    aspect: "lint",
-    types: ["python"],
-    rootScript: "pyright",
-    reaches: (path, context, firstLine) =>
+  ),
+  rootTool(
+    ["pyright", "lint", ["python"], "pyright"],
+    (path, context, firstLine) =>
       isPythonScript(path, firstLine) ||
       (["py", "pyi"].includes(extensionOf(path) ?? "") &&
         !context.pyrightExcluded(path)),
-  },
+  ),
   {
     name: "oxlint",
     aspect: "lint",
     types: ["astro", "javascript", "typescript"],
     reaches: (path, context) => context.oxlint(path, extensionOf(path)),
   },
-  {
-    name: "ruff format",
-    aspect: "format",
-    types: ["python"],
-    // `ruff format --check .` runs beside `ruff check .` in the ruff script.
-    rootScript: "ruff",
-    reaches: (path, context, firstLine) =>
+  rootTool(
+    ["ruff format", "format", ["python"], "ruff"],
+    (path, context, firstLine) =>
       isPythonScript(path, firstLine) ||
       (["py", "pyi"].includes(extensionOf(path) ?? "") &&
         !context.ruffExcluded(path)),
-  },
-  {
-    // `golangci-lint fmt --diff` over every tracked Go file, from the root
-    // `.golangci.yml` formatters (gofumpt, goimports).
-    name: "gofumpt, goimports (golangci-lint fmt)",
-    aspect: "format",
-    types: ["go"],
-    rootScript: "golangci-fmt",
-    reaches: (path) => isGoFormatCandidate(path),
-  },
+  ),
+  rootTool(
+    [
+      "gofumpt, goimports (golangci-lint fmt)",
+      "format",
+      ["go"],
+      "golangci-fmt",
+    ],
+    (path) => isGoFormatCandidate(path),
+  ),
   workspaceTool("golangci-lint", "lint", ["go"], /\bgolangci-lint run\b/u),
   workspaceTool("go vet", "lint", ["go"], /\bgo vet\b/u),
   workspaceTool("rustfmt", "format", ["rust"], /\bcargo fmt\b.*--check\b/u),
   workspaceTool("clippy", "lint", ["rust"], /\bcargo clippy\b/u),
-  {
-    // Every tracked Swift file against the root `.swift-format`.
-    name: "swift-format",
-    aspect: "format",
-    types: ["swift"],
-    rootScript: "swift-format",
-    reaches: (path) => isSwiftFormatCandidate(path),
-  },
+  rootTool(["swift-format", "format", ["swift"], "swift-format"], (path) =>
+    isSwiftFormatCandidate(path),
+  ),
   workspaceTool("SwiftLint", "lint", ["swift"], /\bswiftlint lint\b/u),
   workspaceTool("CSharpier", "format", ["csharp"], /\bcsharpier check\b/u),
   workspaceTool(
@@ -375,20 +343,14 @@ export const TOOLS: readonly Tool[] = [
       );
     },
   },
-  {
-    name: "prisma format",
-    aspect: "format",
-    types: ["prisma"],
-    rootScript: "check-prisma-schemas",
-    reaches: (path) => selectSchemas([path]).length > 0,
-  },
-  {
-    name: "prisma validate",
-    aspect: "lint",
-    types: ["prisma"],
-    rootScript: "check-prisma-schemas",
-    reaches: (path) => selectSchemas([path]).length > 0,
-  },
+  rootTool(
+    ["prisma format", "format", ["prisma"], "check-prisma-schemas"],
+    (path) => selectSchemas([path]).length > 0,
+  ),
+  rootTool(
+    ["prisma validate", "lint", ["prisma"], "check-prisma-schemas"],
+    (path) => selectSchemas([path]).length > 0,
+  ),
 ];
 
 /** The tools of one aspect that reach `path`. */

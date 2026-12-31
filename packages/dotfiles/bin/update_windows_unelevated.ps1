@@ -9,6 +9,7 @@ param(
     [switch] $CompileOnly
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 function Test-Elevated {

@@ -9,6 +9,7 @@
 # Dot-source it to use Get-HdrDisplay and Set-HdrDisplay from another script.
 param([ValidateSet('status', 'on', 'off')][string]$Action = 'status')
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 if (-not ('HdrNative' -as [type])) {
@@ -114,11 +115,12 @@ public static class HdrNative {
 function Get-HdrDisplay { [HdrNative]::Query() }
 
 function Set-HdrDisplay {
+    [CmdletBinding(SupportsShouldProcess)]
     param([Parameter(Mandatory)][string]$DevicePath, [Parameter(Mandatory)][bool]$Enabled)
     $display = Get-HdrDisplay | Where-Object DevicePath -EQ $DevicePath
     if (-not $display) { throw "No active display has device path $DevicePath" }
     if (-not $display.HdrSupported) { throw "$($display.Name) does not support HDR" }
-    if ($display.HdrEnabled -ne $Enabled) { [HdrNative]::SetHdr($display, $Enabled) }
+    if ($display.HdrEnabled -ne $Enabled -and $PSCmdlet.ShouldProcess($display.Name, "Set HDR to $Enabled")) { [HdrNative]::SetHdr($display, $Enabled) }
 }
 
 if ($MyInvocation.InvocationName -ne '.') {

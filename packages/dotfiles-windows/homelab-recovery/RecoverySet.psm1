@@ -82,6 +82,10 @@ function Assert-EncryptedRecoveryFile {
     }
 }
 
+<#
+.SYNOPSIS
+Downloads, verifies, and atomically publishes a pinned encrypted homelab recovery set.
+#>
 function Receive-HomelabRecoverySet {
     [CmdletBinding()]
     param(
@@ -107,10 +111,10 @@ function Receive-HomelabRecoverySet {
     $final = [IO.Path]::Combine($Destination, $ManifestSha256)
     if ([IO.Directory]::Exists($final)) {
         Assert-RecoveryDirectory $final
-        $manifest = Read-RecoveryManifest ([IO.Path]::Combine($final, 'manifest.json')) $ManifestSha256 $prefix
+        $manifest = Read-RecoveryManifest -LiteralPath ([IO.Path]::Combine($final, 'manifest.json')) -Sha256 $ManifestSha256 -Prefix $prefix
         foreach ($entry in $manifest.objects) {
             $itemPath = [IO.Path]::Combine($final, $entry.key.Substring($prefix.Length))
-            Assert-EncryptedRecoveryFile $itemPath $entry.bytes $entry.sha256
+            Assert-EncryptedRecoveryFile -LiteralPath $itemPath -Bytes $entry.bytes -Sha256 $entry.sha256
         }
         return [pscustomobject]@{ State = 'AlreadyVerified'; Path = $final; Count = $manifest.objects.Count }
     }
@@ -124,7 +128,7 @@ function Receive-HomelabRecoverySet {
     $manifestLimit = 1MB
     if ((& $FreeBytes) -lt $manifestLimit) { throw 'Insufficient space for the recovery manifest.' }
     & $Download $ManifestKey $ManifestVersion $manifestPath $manifestLimit
-    $manifest = Read-RecoveryManifest $manifestPath $ManifestSha256 $prefix
+    $manifest = Read-RecoveryManifest -LiteralPath $manifestPath -Sha256 $ManifestSha256 -Prefix $prefix
     $required = [decimal] 0
     foreach ($entry in $manifest.objects) { $required += $entry.bytes }
     if ($required -gt (& $FreeBytes)) { throw 'Insufficient space for the recovery set.' }
@@ -132,7 +136,7 @@ function Receive-HomelabRecoverySet {
     foreach ($entry in $manifest.objects) {
         $itemPath = [IO.Path]::Combine($stage, $entry.key.Substring($prefix.Length))
         & $Download $entry.key $entry.versionId $itemPath $entry.bytes
-        Assert-EncryptedRecoveryFile $itemPath $entry.bytes $entry.sha256
+        Assert-EncryptedRecoveryFile -LiteralPath $itemPath -Bytes $entry.bytes -Sha256 $entry.sha256
     }
 
     [IO.Directory]::Move($stage, $final)

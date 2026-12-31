@@ -23,6 +23,7 @@
 {{- range ($manifest | sortAlpha) }}
 {{ . }}
 {{- end }}
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $sourceRoot = '{{ $srcRoot | replace "'" "''" }}'

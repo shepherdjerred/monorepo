@@ -1,10 +1,11 @@
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # `winget list` misses some installed packages, so let `winget install
 # --no-upgrade` decide; it exits with this code when the package is present.
 $alreadyInstalled = -1978335135 # 0x8A150061
 
-function Install-Package([string]$Id, [string]$Source) {
+function Install-WingetPackage([string]$Id, [string]$Source) {
     winget install --id $Id --exact --source $Source --no-upgrade --accept-package-agreements --accept-source-agreements
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne $alreadyInstalled) {
         throw "winget install $Id failed with exit code $LASTEXITCODE"
@@ -12,8 +13,8 @@ function Install-Package([string]$Id, [string]$Source) {
 }
 
 {{ range .packages.winget -}}
-Install-Package '{{ . | replace "'" "''" }}' 'winget'
+Install-WingetPackage '{{ . | replace "'" "''" }}' 'winget'
 {{ end -}}
 {{ range .packages.msstore -}}
-Install-Package '{{ .id | replace "'" "''" }}' 'msstore'
+Install-WingetPackage '{{ .id | replace "'" "''" }}' 'msstore'
 {{ end -}}

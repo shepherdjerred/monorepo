@@ -485,6 +485,7 @@
         "scripts/tools/python-scripts.ts",
         "scripts/lib/tracked-files.ts",
         "scripts/tools/hadolint.ts",
+        "scripts/tools/psscriptanalyzer.ts",
         "scripts/tools/shfmt.ts",
         "scripts/misc/migration-core.ts",
         "scripts/lib/run.ts",
@@ -638,14 +639,46 @@
         "scripts/lib/tracked-files.ts"
       ]
     },
+    "//#psscriptanalyzer": {
+      "inputs": [
+        "PSScriptAnalyzerSettings.psd1",
+        "scripts/tools/psscriptanalyzer.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{ps1,psm1,psd1}",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
+    "//#check-powershell-strict-mode": {
+      "inputs": [
+        "scripts/checks/powershell/**",
+        "scripts/checks/shell/check-shell-strict-mode.ts",
+        "scripts/tools/psscriptanalyzer.ts",
+        "scripts/tools/shellcheck.ts",
+        "scripts/tools/shell-files.ts",
+        "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
+        "**/*.{ps1,psm1}",
+        "!sandbox/**",
+        "!**/node_modules/**"
+      ]
+    },
     "//#check-chezmoi-templates": {
       "env": ["VERIFY_CHEZMOI_SHA256"],
       "inputs": [
         ".shellcheckrc",
+        "PSScriptAnalyzerSettings.psd1",
         "ruff.toml",
         "pyrightconfig.json",
         "scripts/checks/chezmoi-templates/**",
+        "scripts/checks/powershell/check-powershell-strict-mode.ts",
+        "scripts/checks/shell/check-shell-strict-mode.ts",
+        "scripts/tools/psscriptanalyzer.ts",
+        "scripts/tools/shellcheck.ts",
+        "scripts/tools/shell-files.ts",
         "scripts/lib/run.ts",
+        "scripts/lib/tracked-files.ts",
         "packages/dotfiles/**",
         "packages/dotfiles-windows/**",
         "!**/node_modules/**",

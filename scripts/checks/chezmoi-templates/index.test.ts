@@ -1,4 +1,11 @@
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
@@ -184,6 +191,44 @@ describe("checkChezmoiTemplates", () => {
       });
       expect(result.errors).toEqual([]);
       expect(result.renderedTemplates).toBe(1);
+    } finally {
+      await rm(fixture, { recursive: true, force: true });
+    }
+  });
+
+  test("classifies .ps1.tmpl as powershell and fails when Set-StrictMode is missing", async () => {
+    expect(
+      classifyRenderedOutput(
+        "Set-StrictMode -Version Latest\n",
+        "packages/dotfiles-windows/run_after_demo.ps1.tmpl",
+      ),
+    ).toBe("powershell");
+
+    const fixture = await createFixtureRepo({
+      "packages/dotfiles-windows/run_after_bad.ps1.tmpl": [
+        "# Missing Set-StrictMode",
+        "$ErrorActionPreference = 'Stop'",
+        "Write-Output '{{ .profile }}'",
+        "",
+      ].join("\n"),
+    });
+    const fakePwsh = path.join(fixture, "fake-pwsh");
+    await writeFile(
+      fakePwsh,
+      '#!/bin/sh\nprintf \'{"diagnostics":[],"suppressed":[],"unformatted":[]}\\n\'\n',
+    );
+    await chmod(fakePwsh, 0o755);
+
+    try {
+      const result = await checkChezmoiTemplates({
+        repoRoot: fixture,
+        templates: ["packages/dotfiles-windows/run_after_bad.ps1.tmpl"],
+        requireBothLanguages: false,
+        pwshBin: fakePwsh,
+      });
+      expect(result.powershellTemplates).toBe(1);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors[0]).toContain("strict-mode failed");
     } finally {
       await rm(fixture, { recursive: true, force: true });
     }

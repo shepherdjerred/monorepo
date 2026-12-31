@@ -1,0 +1,3 @@
+{
+  "packages/dotfiles-windows/Documents/PowerShell/Microsoft.PowerShell_profile.ps1": "Interactive PowerShell profile loaded into every user shell; enabling Set-StrictMode -Version Latest globally breaks interactive commands and third-party prompt/completion modules."
+}

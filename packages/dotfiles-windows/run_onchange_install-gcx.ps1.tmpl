@@ -1,5 +1,6 @@
 # Installs pinned Grafana gcx CLI directly as a real executable into ~/.local/bin/gcx.exe
 # (real PE binary rather than a .cmd wrapper shim, which fails under non-interactive invocations).
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $GcxVersion = '1.11.0'

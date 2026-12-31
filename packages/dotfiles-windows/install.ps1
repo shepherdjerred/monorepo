@@ -1,6 +1,7 @@
 # Bootstrap a Windows PC from packages/dotfiles-windows. Safe to re-run.
 # Run from PowerShell after cloning the monorepo to ~/Git/monorepo, or set
 # DOTFILES_LOCAL_PATH to another checkout of this directory.
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 function Invoke-Native([scriptblock]$Command) {
@@ -86,8 +87,8 @@ if ($toolkitCmd) {
 }
 
 # fish_plugins pins the same commit, so `fisher update` keeps what this installs.
-$FISHER_COMMIT="8531fd88e71c97d1019307d2cfe808f6410ca179"
-$FISHER_SHA256="3400180d25fe069ccb792efff76f7560a1e2faac5fcae943ce54a0d62ce33c36"
+$FISHER_COMMIT = "8531fd88e71c97d1019307d2cfe808f6410ca179"
+$FISHER_SHA256 = "3400180d25fe069ccb792efff76f7560a1e2faac5fcae943ce54a0d62ce33c36"
 & "$msys\usr\bin\fish.exe" -lc 'type -q fisher'
 if ($LASTEXITCODE -ne 0) {
     $fisherTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("fisher-" + [System.Guid]::NewGuid().ToString('N') + ".fish")
