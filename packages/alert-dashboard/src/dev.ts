@@ -1,7 +1,7 @@
 import path from "node:path";
 import { OPS_POLICY } from "@shepherdjerred/ops-model/policy.ts";
 import type { OpsIngest } from "@shepherdjerred/ops-model/snapshot.ts";
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import { z } from "zod";
 
 import { systemClock } from "#shared/time";
@@ -57,7 +57,8 @@ function buildSeededIngest(): OpsIngest {
 
 async function pushFixtureFacets(): Promise<boolean> {
   try {
-    const client = createTRPCClient<AppRouter>({
+    const client = createTRPCClient({
+      router: routerType<AppRouter>(),
       links: [
         httpLink({
           url: `${apiBaseUrl}/trpc`,

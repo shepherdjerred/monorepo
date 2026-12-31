@@ -1,4 +1,4 @@
-import { createTRPCClient, httpLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpLink } from "@trpc/client";
 import type { inferRouterOutputs } from "@trpc/server";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import type { AccountRouter } from "#account/server/rpc.ts";
@@ -7,7 +7,8 @@ type Outputs = inferRouterOutputs<AccountRouter>;
 export type Session = NonNullable<Outputs["session"]>;
 export type Settings = Outputs["settings"];
 
-export const trpcClient = createTRPCClient<AccountRouter>({
+export const trpcClient = createTRPCClient({
+  router: routerType<AccountRouter>(),
   links: [httpLink({ url: "/api/trpc" })],
 });
 

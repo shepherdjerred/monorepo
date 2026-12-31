@@ -22,7 +22,7 @@ import {
   type MergeList,
 } from "@shepherdjerred/ops-model/merge.ts";
 import { queryOptions } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { z } from "zod";
 
 import {
@@ -35,7 +35,8 @@ const HUB_READ_REQUEST = { cache: "no-store", redirect: "error" } as const;
 
 export const AGENTS_TRPC_URL = "/api/agents/trpc";
 
-export const agentsTrpcClient = createTRPCClient<AppRouter>({
+export const agentsTrpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [httpBatchLink({ url: AGENTS_TRPC_URL })],
 });
 

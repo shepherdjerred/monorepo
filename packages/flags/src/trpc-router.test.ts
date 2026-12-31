@@ -1,4 +1,9 @@
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { describe, expect, test } from "vitest";
 import { managedFlagInventory } from "@shepherdjerred/feature-flags/managed-flag-inventory.ts";
 import { createFlagsApp } from "./app.test-support.ts";
@@ -28,7 +33,8 @@ function harness(peer: string | null = null) {
     peerAddress: () => peer,
   });
   const client = (headers: Record<string, string>) =>
-    createTRPCClient<AppRouter>({
+    createTRPCClient({
+      router: routerType<AppRouter>(),
       links: [
         httpLink({
           url: "http://flags.test/trpc",

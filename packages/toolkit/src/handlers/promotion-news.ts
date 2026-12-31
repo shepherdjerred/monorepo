@@ -1,7 +1,12 @@
 import { parseArgs } from "node:util";
 import type { HubToolkitRouter } from "#lib/hub/trpc-contract.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 
 import { timedFetch } from "#lib/trpc-link.ts";
@@ -100,7 +105,8 @@ export async function requestPromotionNews(
   request: Awaited<ReturnType<typeof promotionNewsRequest>>,
 ) {
   const origin = new URL(request.url).origin;
-  const client = createTRPCClient<HubToolkitRouter>({
+  const client = createTRPCClient({
+    router: routerType<HubToolkitRouter>(),
     links: [
       httpLink({
         url: `${origin}/trpc`,

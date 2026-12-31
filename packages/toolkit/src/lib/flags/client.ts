@@ -3,7 +3,13 @@
  * Results are typed by the server's router, so no response schema is
  * repeated here; only the reviewed apply file is parsed.
  */
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import { trpcHttpResponse } from "@shepherdjerred/ops-clients/http.ts";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 import { FlagsValueSchema } from "@shepherdjerred/feature-flags/flags-wire.ts";
 import type { AppRouter } from "@shepherdjerred/flags/trpc-contract.ts";
@@ -62,7 +68,8 @@ export function flagsBaseUrl(value: string): string {
  */
 function flagsApi(io: FlagsIo) {
   const origin = new URL(io.baseUrl).origin;
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpLink({
         url: `${origin}/trpc`,
@@ -86,14 +93,7 @@ function flagsApi(io: FlagsIo) {
               signal: AbortSignal.timeout(TIMEOUT_MS),
             },
           );
-          return {
-            status: response.status,
-            ok: response.ok,
-            headers: response.headers,
-            json: (): Promise<unknown> => response.json(),
-            text: () => response.text(),
-            body: null,
-          };
+          return trpcHttpResponse(response);
         },
       }),
     ],

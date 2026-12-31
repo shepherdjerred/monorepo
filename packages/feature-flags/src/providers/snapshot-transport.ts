@@ -1,4 +1,9 @@
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 import type {
   FlagsTransport,
@@ -192,7 +197,8 @@ export function createTrpcSnapshotTransport(input: {
       // The status tRPC's link saw, so a non-200 is availability whatever
       // its body, as on REST.
       let status: number | undefined;
-      const client = createTRPCClient<FlagsEvaluationRouter>({
+      const client = createTRPCClient({
+        router: routerType<FlagsEvaluationRouter>(),
         links: [
           httpLink({
             url: endpoint,

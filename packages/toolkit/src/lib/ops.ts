@@ -1,7 +1,12 @@
 import type { HubToolkitRouter } from "#lib/hub/trpc-contract.ts";
 import type { FreshSnapshot } from "@shepherdjerred/ops-model/assemble.ts";
 import { SnapshotResponseSchema } from "@shepherdjerred/ops-model/snapshot.ts";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 
 /**
@@ -38,7 +43,8 @@ function createOpsSnapshotClient(
   url: string,
   capture: OpsHttpCapture,
 ) {
-  return createTRPCClient<HubToolkitRouter>({
+  return createTRPCClient({
+    router: routerType<HubToolkitRouter>(),
     links: [
       httpLink({
         url: opsTrpcEndpoint(baseUrl),

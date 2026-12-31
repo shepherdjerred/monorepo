@@ -1,5 +1,5 @@
 /** A typed tRPC client for specs and the seed, optionally speaking as an agent. */
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { ACTOR_HEADER, type Actor } from "#shared/contract.ts";
 import type { AppRouter } from "#shared/trpc-contract.ts";
 
@@ -18,7 +18,8 @@ export function agentActor(name: string, worktree = "/e2e/worktree"): Actor {
 }
 
 export function createApiClient(appUrl: string, actor?: Actor) {
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpBatchLink({
         url: `${appUrl}/trpc`,

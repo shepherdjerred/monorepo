@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import type { BrowserTrpcClient } from "@shepherdjerred/browser/client";
 import type { FailureReport } from "@shepherdjerred/browser/report-contract";
 import type { AppRouter } from "@shepherdjerred/browser/trpc-contract";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { getBrowserClient } from "#lib/browser/spawn.ts";
 import { hubBaseUrl } from "#lib/incidents/client.ts";
 import { loadToolkitConfig } from "#lib/toolkit-config.ts";
@@ -18,7 +18,8 @@ async function clusterClient(): Promise<BrowserTrpcClient> {
   const hub = hubBaseUrl(
     Bun.env["HUB_URL"] ?? (await config.value("opsDashboardUrl")),
   );
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpBatchLink({
         url: `${hub}/api/browsers/trpc`,

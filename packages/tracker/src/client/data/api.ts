@@ -1,5 +1,6 @@
 import {
   createTRPCClient,
+  routerType,
   httpBatchLink,
   httpLink,
   httpSubscriptionLink,
@@ -28,8 +29,8 @@ function requestHeaders(calls: Call[]) {
 }
 
 const url = "/trpc";
-export const api = createTRPCClient<AppRouter>({
-  // Queries and mutations batch over HTTP and name themselves so the live
+export const api = createTRPCClient({
+  router: routerType<AppRouter>(), // Queries and mutations batch over HTTP and name themselves so the live
   // stream can tell this tab's own changes apart; subscriptions stream over
   // SSE (`httpSubscriptionLink`).
   links: [
@@ -48,7 +49,8 @@ export const api = createTRPCClient<AppRouter>({
  * still reach the server while the tab closes. Browsers cap such bodies at
  * 64 KiB, so this is for small mutations only.
  */
-export const keepaliveApi = createTRPCClient<AppRouter>({
+export const keepaliveApi = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [
     httpLink({
       url,

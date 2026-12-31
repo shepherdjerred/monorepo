@@ -3,7 +3,12 @@ import type {
   CiDashboardSample,
   CiTimingHistory,
 } from "@shepherdjerred/ops-model/ci-dashboard.ts";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -196,7 +201,8 @@ function createHubFixture(
   });
 
   function makeClient(headers: Record<string, string> = {}) {
-    return createTRPCClient<AppRouter>({
+    return createTRPCClient({
+      router: routerType<AppRouter>(),
       links: [
         httpLink({
           url: "http://hub.test/trpc",

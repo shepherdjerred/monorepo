@@ -4,7 +4,7 @@ import "#client/styles/workbook.css";
 
 import { mountBrowserNode } from "@shepherdjerred/console-ui/testing/browser.ts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { act, useCallback, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkDirective from "remark-directive";
@@ -60,7 +60,8 @@ function EmbeddingDocument(): React.JSX.Element {
 
 test("keeps one embedded grid when the document rerenders with cell comments enabled", async () => {
   const queryClient = new QueryClient();
-  const trpcClient = createTRPCClient<AppRouter>({
+  const trpcClient = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [httpBatchLink({ url: "https://fixture.example/trpc" })],
   });
   const unmount = await mountBrowserNode(

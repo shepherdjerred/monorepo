@@ -1,5 +1,6 @@
 import {
   createTRPCClient,
+  routerType,
   httpLink,
   TRPCClientError,
   type TRPCClient,
@@ -240,7 +241,8 @@ export function createArtifactsClient(
     }
   }
 
-  const trpc = createTRPCClient<AppRouter>({
+  const trpc = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpLink({
         url: `${baseUrl}/trpc`,

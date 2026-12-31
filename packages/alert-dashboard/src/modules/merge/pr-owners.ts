@@ -13,7 +13,7 @@ import type {
 } from "@shepherdjerred/agents/contract";
 import type { AppRouter } from "@shepherdjerred/agents/router";
 import type { MergeStatus } from "@shepherdjerred/ops-model/merge.ts";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 
 import {
   mergeOwnershipAgentSummaries,
@@ -35,7 +35,8 @@ export type MergeBatchOwnerInfo = {
   readonly detail?: string | undefined;
 };
 
-const mergeAgentsTrpcClient = createTRPCClient<AppRouter>({
+const mergeAgentsTrpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [httpBatchLink({ url: "/api/agents/trpc" })],
 });
 

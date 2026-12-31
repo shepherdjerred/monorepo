@@ -1,6 +1,11 @@
 import { parseArgs } from "node:util";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import type {
   TRPCBuiltRouter,
   TRPCDefaultErrorShape,
@@ -120,7 +125,8 @@ function mailClient(urlOverride?: string) {
     .url()
     .parse(urlOverride ?? Bun.env["MAIL_URL"] ?? APP_HOSTS.mail)
     .replace(/\/$/u, "");
-  return createTRPCClient<MailAdminClientRouter>({
+  return createTRPCClient({
+    router: routerType<MailAdminClientRouter>(),
     links: [
       httpLink({
         url: `${origin}/trpc`,

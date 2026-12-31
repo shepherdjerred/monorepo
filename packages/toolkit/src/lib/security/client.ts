@@ -3,7 +3,12 @@
  * is parsed with `@shepherdjerred/security/contract` so a drifted server
  * fails loudly at the boundary.
  */
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 import {
   ActorInputSchema,
@@ -53,7 +58,8 @@ import { hubBaseUrl } from "#lib/incidents/client.ts";
 import { timedFetch } from "#lib/trpc-link.ts";
 
 function trpcClient(baseUrl: string, timeoutMs: number) {
-  return createTRPCClient<SecurityRouter>({
+  return createTRPCClient({
+    router: routerType<SecurityRouter>(),
     links: [
       httpLink({
         url: `${hubBaseUrl(baseUrl)}${SECURITY_API_PREFIX}/trpc`,

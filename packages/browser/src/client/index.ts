@@ -1,4 +1,9 @@
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  type TRPCClient,
+  httpBatchLink,
+} from "@trpc/client";
 import type { AppRouter } from "#contract/trpc-contract.ts";
 
 export type BrowserClientTarget =
@@ -14,7 +19,7 @@ export type BrowserClientTarget =
       readonly timeoutMs?: number | undefined;
     };
 
-export type BrowserTrpcClient = ReturnType<typeof createTRPCClient<AppRouter>>;
+export type BrowserTrpcClient = ReturnType<typeof createBrowserClient>;
 
 type TrpcFetchFn = NonNullable<Parameters<typeof httpBatchLink>[0]["fetch"]>;
 
@@ -55,10 +60,11 @@ function buildTrpcFetch(options: {
  */
 export function createBrowserClient(
   target: BrowserClientTarget,
-): BrowserTrpcClient {
+): TRPCClient<AppRouter> {
   const timeoutMs = target.timeoutMs ?? 60_000;
   if (target.kind === "unix") {
-    return createTRPCClient<AppRouter>({
+    return createTRPCClient({
+      router: routerType<AppRouter>(),
       links: [
         httpBatchLink({
           url: "http://daemon/trpc",
@@ -72,7 +78,8 @@ export function createBrowserClient(
   }
 
   const normalizedBase = target.baseUrl.replace(/\/$/u, "");
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpBatchLink({
         url: `${normalizedBase}/trpc`,

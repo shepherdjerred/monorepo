@@ -1,4 +1,4 @@
-import { createTRPCClient, TRPCClientError } from "@trpc/client";
+import { createTRPCClient, routerType, TRPCClientError } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { afterEach, expect, test, vi } from "vitest";
@@ -70,7 +70,8 @@ test("connectFlagsLiveUpdates invalidates affected queries on change events and 
       ) => void)
     | undefined;
   const unsubscribe = vi.fn();
-  const fakeClient = createTRPCClient<AppRouter>({
+  const fakeClient = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       () => () =>
         observable((observer) => {

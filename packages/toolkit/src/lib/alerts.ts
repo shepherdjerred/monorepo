@@ -1,6 +1,11 @@
 import type { HubToolkitRouter } from "#lib/hub/trpc-contract.ts";
 import { APP_HOSTS } from "@shepherdjerred/ops-model/tool-links.ts";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 
 import { timedFetch } from "#lib/trpc-link.ts";
@@ -61,7 +66,8 @@ function baseUrl(): string {
 }
 
 function createAlertsClient() {
-  return createTRPCClient<HubToolkitRouter>({
+  return createTRPCClient({
+    router: routerType<HubToolkitRouter>(),
     links: [
       httpLink({
         url: `${baseUrl()}/trpc`,

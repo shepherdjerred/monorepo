@@ -1,4 +1,9 @@
-import { createTRPCClient, httpBatchLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpBatchLink,
+  TRPCClientError,
+} from "@trpc/client";
 import type { AppRouter } from "@shepherdjerred/analytics/trpc-contract";
 import { z } from "zod";
 
@@ -66,7 +71,8 @@ const timedTrpcFetch: TrpcFetchFn = async (target, init) => {
 /** Creates a typed credentialless tRPC client for the Analytics admin server. */
 export function createAnalyticsClient(explicitUrl?: string) {
   const baseUrl = resolveAnalyticsBaseUrl(explicitUrl);
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpBatchLink({
         url: `${baseUrl}/trpc`,

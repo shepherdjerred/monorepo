@@ -1,4 +1,4 @@
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import type { AnyTRPCRouter } from "@trpc/server";
 
 export type ConsoleClientOptions = {
@@ -30,7 +30,8 @@ export function createConsoleClient<TRouter extends AnyTRPCRouter>(
   const endpoint = options.endpoint ?? "/trpc";
   const timeoutMs = options.timeoutMs ?? 30_000;
   const send = options.fetch ?? fetch;
-  return createTRPCClient<TRouter>({
+  return createTRPCClient({
+    router: routerType<TRouter>(),
     links: [
       httpBatchLink<AnyTRPCRouter>({
         url: `${base}${endpoint}`,

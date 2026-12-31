@@ -1,5 +1,11 @@
+import { trpcHttpResponse } from "@shepherdjerred/ops-clients/http.ts";
 import type { AppRouter } from "@shepherdjerred/alert-dashboard/trpc-contract";
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { z } from "zod";
 
 export type HubTrpcFetch = (
@@ -43,7 +49,8 @@ export function createHubTrpcClient(options: CreateHubTrpcClientOptions) {
   const send: HubTrpcFetch =
     options.fetchImpl ?? ((input, init) => fetch(input, init));
 
-  return createTRPCClient<AppRouter>({
+  return createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       httpLink({
         url: `${base}/trpc`,
@@ -60,14 +67,7 @@ export function createHubTrpcClient(options: CreateHubTrpcClientOptions) {
             ...init,
             signal,
           });
-          return {
-            status: response.status,
-            ok: response.ok,
-            headers: response.headers,
-            json: (): Promise<unknown> => response.json(),
-            text: () => response.text(),
-            body: null,
-          };
+          return trpcHttpResponse(response);
         },
       }),
     ],

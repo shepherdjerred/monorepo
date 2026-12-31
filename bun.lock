@@ -6195,11 +6195,11 @@
 
     "@total-typescript/ts-reset": ["@total-typescript/ts-reset@0.6.1", "", {}, "sha512-cka47fVSo6lfQDIATYqb/vO1nvFfbPw7uWLayIXIhGETj0wcOOlrlkobOMDNQOFr9QOafegUPq13V2+6vtD7yg=="],
 
-    "@trpc/client": ["@trpc/client@11.32.0", "", { "peerDependencies": { "@trpc/server": "11.32.0", "typescript": ">=5.7.2" } }, "sha512-B3MdlvKclhVPDMxrFmuHA7IBT7cpUx2IqElUyvy6SRkRtdJDnRlpthRNH1y/bwH1IxO13p3mQC/Ig/a5twlejg=="],
+    "@trpc/client": ["@trpc/client@11.35.1", "", { "peerDependencies": { "@trpc/server": "11.35.1", "typescript": ">=5.7.2" } }, "sha512-acjxYgsPTkUwpaP0mIsoIKREUmJxz6gRQncTOVd54xFXzF1vdGZ5DwzFhCSSZirz+XEw0UqNsg1vkBo3FJWz3Q=="],
 
-    "@trpc/server": ["@trpc/server@11.32.0", "", { "peerDependencies": { "@types/aws-lambda": "*", "@types/express": "*", "@types/ws": "*", "fastify": "*", "next": "*", "typescript": ">=5.7.2" }, "optionalPeers": ["@types/aws-lambda", "@types/express", "@types/ws", "fastify", "next"] }, "sha512-BJ9CcvUpi6SNRJRVv8VC2Rnei4iln81XG+nGVyg3OfGLi3egq0n1+m5h3Dr71mJdeicvOnfAxouqBIOx5FAk+Q=="],
+    "@trpc/server": ["@trpc/server@11.35.1", "", { "peerDependencies": { "@types/aws-lambda": "*", "@types/express": "*", "@types/ws": "*", "fastify": "*", "next": "*", "typescript": ">=5.7.2" }, "optionalPeers": ["@types/aws-lambda", "@types/express", "@types/ws", "fastify", "next"] }, "sha512-WCxNeb1PNkBV4Gg6ylK9jCVric2m34ov04V0c5Hh1z3UOAVQ0GM2/LmRT35eRXvVXl61wjBycuUO24crUEg6IA=="],
 
-    "@trpc/tanstack-react-query": ["@trpc/tanstack-react-query@11.32.0", "", { "peerDependencies": { "@tanstack/react-query": "^5.106.0", "@trpc/client": "11.32.0", "@trpc/server": "11.32.0", "react": ">=18.2.0", "typescript": ">=5.7.2" } }, "sha512-P4Bd37pa+cC3awO8BjHhnht9/lpyCmaN2DqMkxtnueCZ468uoux93QgHzaLCy+uBKz4uciTfgINeXVwiOVGXUg=="],
+    "@trpc/tanstack-react-query": ["@trpc/tanstack-react-query@11.35.1", "", { "peerDependencies": { "@tanstack/react-query": "^5.106.0", "@trpc/client": "11.35.1", "@trpc/server": "11.35.1", "react": ">=18.2.0", "typescript": ">=5.7.2" } }, "sha512-FlxeMUGDip67cndmDXkogcZ0k/f6WSAyUO3HsczKboxuoU9IJ3/6hG5nr7o5DSO7LbX9Gtu7h2RaOC4fJpWzOA=="],
 
     "@ts-morph/common": ["@ts-morph/common@0.29.1", "", { "dependencies": { "minimatch": "^11.0.1", "path-browserify": "^1.0.1", "tinyglobby": "^0.2.14" } }, "sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q=="],
 

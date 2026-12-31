@@ -1,13 +1,14 @@
 import type { IrisAppRouter } from "@shepherdjerred/iris-daemon/router";
 import { QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 
 export const { TRPCProvider, useTRPC, useTRPCClient } =
   createTRPCContext<IrisAppRouter>();
 
 export function createIrisTRPCClient() {
-  return createTRPCClient<IrisAppRouter>({
+  return createTRPCClient({
+    router: routerType<IrisAppRouter>(),
     links: [httpBatchLink({ url: "/trpc" })],
   });
 }

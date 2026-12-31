@@ -6,7 +6,7 @@ import {
   Outlet,
   type AnyRouter,
 } from "@tanstack/react-router";
-import { createTRPCClient, TRPCClientError } from "@trpc/client";
+import { createTRPCClient, routerType, TRPCClientError } from "@trpc/client";
 import { initTRPC } from "@trpc/server";
 import { observable } from "@trpc/server/observable";
 import { afterEach, expect, test, vi } from "vitest";
@@ -258,7 +258,8 @@ test("records slow tRPC calls (>= 500 ms) with batch size and ignores fast calls
     }),
   });
   type FakeRouter = typeof fakeRouter;
-  const client = createTRPCClient<FakeRouter>({
+  const client = createTRPCClient({
+    router: routerType<FakeRouter>(),
     links: [
       createConsoleTelemetryLink<FakeRouter>({ batched: true }),
       () =>

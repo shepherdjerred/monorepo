@@ -1,6 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
-import { createTRPCClient } from "@trpc/client";
+import { createTRPCClient, routerType } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { createRoot } from "react-dom/client";
 import { page } from "vitest/browser";
@@ -88,7 +88,8 @@ async function mount(route = "/?case=SUP-23", initial = publicCase) {
   const approvals: unknown[] = [];
   const created: unknown[] = [];
   const codeDrafts: unknown[] = [];
-  const client = createTRPCClient<AppRouter>({
+  const client = createTRPCClient({
+    router: routerType<AppRouter>(),
     links: [
       () =>
         ({ op }) =>

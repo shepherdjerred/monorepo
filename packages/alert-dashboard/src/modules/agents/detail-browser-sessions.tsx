@@ -5,9 +5,10 @@ import type { AppRouter } from "@shepherdjerred/browser/trpc-contract";
 import { Button, Chip, Section, State } from "@shepherdjerred/console-ui";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 
-const agentBrowsersClient = createTRPCClient<AppRouter>({
+const agentBrowsersClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [httpBatchLink({ url: "/api/browsers/trpc" })],
 });
 

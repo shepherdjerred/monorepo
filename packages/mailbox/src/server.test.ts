@@ -1,11 +1,12 @@
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import { createTRPCClient, routerType, httpBatchLink } from "@trpc/client";
 import { describe, expect, test } from "vitest";
 import type { MailboxRouter } from "./server/router.ts";
 import { createMailboxTestFixture } from "./server-test-helpers.ts";
 import { createHandler } from "./server.ts";
 
 function makeClient(baseUrl: string, token?: string) {
-  return createTRPCClient<MailboxRouter>({
+  return createTRPCClient({
+    router: routerType<MailboxRouter>(),
     links: [
       httpBatchLink({
         url: `${baseUrl}/trpc`,

@@ -3,7 +3,12 @@
  * is parsed with the incidents wire contract, so a drifted server fails
  * loudly here instead of deep inside a command.
  */
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import { timedFetch } from "#lib/trpc-link.ts";
 import { z } from "zod";
 import {
@@ -49,7 +54,8 @@ export function hubBaseUrl(value: string): string {
 }
 
 function trpcClient(baseUrl: string, timeoutMs: number) {
-  return createTRPCClient<IncidentsRouter>({
+  return createTRPCClient({
+    router: routerType<IncidentsRouter>(),
     links: [
       httpLink({
         url: `${hubBaseUrl(baseUrl)}${INCIDENTS_API_PATH}/trpc`,

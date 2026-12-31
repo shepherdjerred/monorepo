@@ -164,13 +164,18 @@ export function createTrpcFetch(
         response.status,
       );
     }
-    return {
-      status: response.status,
-      ok: response.ok,
-      headers: response.headers,
-      json: (): Promise<unknown> => response.json(),
-      text: () => response.text(),
-      body: null,
-    };
+    return trpcHttpResponse(response);
+  };
+}
+
+/** Expose only the response surface used by non-streaming tRPC links. */
+export function trpcHttpResponse(response: Response) {
+  return {
+    status: response.status,
+    ok: response.ok,
+    headers: response.headers,
+    json: (): Promise<unknown> => response.json(),
+    text: () => response.text(),
+    body: null,
   };
 }

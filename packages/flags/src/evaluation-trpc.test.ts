@@ -1,4 +1,9 @@
-import { createTRPCClient, httpLink, TRPCClientError } from "@trpc/client";
+import {
+  createTRPCClient,
+  routerType,
+  httpLink,
+  TRPCClientError,
+} from "@trpc/client";
 import type {
   FlagsEvaluateInput,
   FlagsEvaluationRouter,
@@ -39,7 +44,7 @@ function clientOf<TRouter extends AnyTRPCRouter>(
           : { headers: new Headers(init.headers) }),
       }),
   });
-  return createTRPCClient<TRouter>({ links: [link] });
+  return createTRPCClient({ router: routerType<TRouter>(), links: [link] });
 }
 
 function evaluationHarness() {
