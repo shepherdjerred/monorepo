@@ -36,6 +36,7 @@
     "@shepherdjerred/config": "workspace:*",
     "@shepherdjerred/console-server": "workspace:*",
     "@shepherdjerred/feature-flags": "workspace:*",
+    "@shepherdjerred/llm-runtime": "workspace:*",
     "@shepherdjerred/loaded": "workspace:*",
     "@shepherdjerred/prisma-migrator": "workspace:*",
     "@tanstack/react-query": "catalog:",
@@ -43,6 +44,7 @@
     "@trpc/client": "catalog:",
     "@trpc/server": "catalog:",
     "@trpc/tanstack-react-query": "catalog:",
+    "ai": "7.0.186",
     "hono": "catalog:",
     "lucide-react": "catalog:",
     "prisma": "catalog:",
@@ -53,6 +55,7 @@
   },
   "devDependencies": {
     "@shepherdjerred/architecture": "workspace:*",
+    "@shepherdjerred/llm-policy": "workspace:*",
     "@shepherdjerred/oxlint-config": "workspace:*",
     "@types/bun": "1.5.0",
     "@types/react": "catalog:",

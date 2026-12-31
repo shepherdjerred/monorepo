@@ -28,7 +28,7 @@ COPY --from=manifests /closure/ ./
 RUN bun install --frozen-lockfile --filter '@shepherdjerred/finance'
 
 FROM deps AS build
-COPY --parents tsconfig.base.json packages/finance packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/loaded packages/console-server packages/prisma-migrator ./
+COPY --parents tsconfig.base.json packages/finance packages/config packages/oxlint-config packages/feature-flags packages/bugsink-config packages/llm-models packages/llm-observability packages/llm-policy packages/llm-runtime packages/loaded packages/console-server packages/prisma-migrator ./
 RUN cd packages/finance && CHECKPOINT_DISABLE=1 bun run generate && bun run build
 RUN bun build --compile --aot --outfile=/out/finance packages/finance/src/index.ts
 

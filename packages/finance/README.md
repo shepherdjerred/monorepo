@@ -83,3 +83,18 @@ toolkit finance account merge "<stray account>" "<real account>"
 ```
 
 Every correction is recorded in `audit_events`.
+
+## How the model sorts transactions
+
+Rules and merchant history come first. `createLlmCategorizerRun`
+(`src/enrichment/llm`) handles what is left, through the LLM gateway:
+
+- One cheap call sorts each transaction. An unsure or large result, or an
+  untyped transaction that would become a transfer or income, gets a second
+  call on a stronger model. An unsure one also gets a web search first, which
+  sees only the merchant and its bank description.
+- A failed call gives no category. `summary()` lists each failure and its kind.
+- The run stops at the limits in `llmCategorizerLimits` (`src/config.ts`), when
+  a gateway budget is spent, or after three failures in a row.
+- The pipeline, not the model, blocks changes between income, expense and
+  transfer, and decides what to approve.
