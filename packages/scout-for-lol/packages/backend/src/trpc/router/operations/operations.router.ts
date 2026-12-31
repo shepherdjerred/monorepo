@@ -10,11 +10,12 @@ import {
   readOperationsQueues,
 } from "#src/operations/operations-reads.ts";
 import { scoutTemporalStartsAvailable } from "#src/temporal/availability.ts";
-import { inboxRouter } from "#src/trpc/router/operations/inbox.router.ts";
 import {
+  operatorProcedure,
   operationsMutationProcedure,
   operationsProcedure,
   requireOperationsIntent,
+  unavailableLegacyInbox,
 } from "#src/trpc/router/operations/operations-access.ts";
 import { router } from "#src/trpc/trpc.ts";
 import {
@@ -23,6 +24,7 @@ import {
   type OperationsIntentPayload,
 } from "@scout-for-lol/data";
 import { RiotMatchIdSchema } from "@scout-for-lol/domain/identity/brands.ts";
+import { lazy } from "@trpc/server";
 import { z } from "zod";
 
 const intentInput = z.strictObject({ intentId: z.uuid() });
@@ -134,12 +136,28 @@ const availability = operationsProcedure.query(() => ({
     : ("unavailable" as const),
 }));
 
-export const operationsRouter = router({
-  inbox: inboxRouter,
+const operationProcedures = {
   availability,
   queues,
   matchPipeline,
   prepare,
   confirm,
   intentStatus,
+};
+
+export const operationsRouter = router({
+  ...operationProcedures,
+  inbox: lazy(async () => {
+    const { inboxRouter } =
+      await import("#src/trpc/router/operations/inbox.router.ts");
+    return inboxRouter;
+  }),
+});
+
+export const hostedOperationsRouter = router({
+  ...operationProcedures,
+  // The shared Scout app still probes this capability when it renders menus.
+  inbox: router({
+    availability: operatorProcedure.query(unavailableLegacyInbox),
+  }),
 });

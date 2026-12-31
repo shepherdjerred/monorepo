@@ -176,9 +176,9 @@ community Discord is optional and is not mirrored into private support.
 During the transfer to first-party Support, the database write fence keeps the
 legacy inbox closed. The existing feedback page reads private history and
 screenshots through Support while the fence is held, including when intake is
-paused. The legacy operations inbox is unavailable during that period. Restore
-legacy access only after reconciling any central history and requester erasure
-checkpoints and then reopening the database fence.
+paused. Hosted Scout does not register the old inbox procedures. Its old
+bookmark directs operators to Support, while standalone development keeps the
+local inbox.
 
 ### Freeze legacy support writes for an export
 
@@ -199,8 +199,8 @@ COMMIT;
 
 The freeze reports counts and aborts if it finds pending jobs, replies, or
 screenshots. Resolve those items before retrying. Export the legacy data only
-after the freeze commits. To resume legacy writes, first restore legacy routing
-and reconcile any cases accepted by the new writer, then run
+after the freeze commits. Before hosted retirement, resume legacy writes only
+after restoring legacy routing and reconciling cases accepted by the central writer. Then run
 `SELECT scout_set_legacy_support_write_freeze(FALSE);`.
 
 ## Operations console

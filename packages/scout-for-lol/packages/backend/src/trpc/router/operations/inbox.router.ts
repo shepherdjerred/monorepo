@@ -5,6 +5,7 @@ import { middleware, router } from "#src/trpc/trpc.ts";
 import {
   operatorMutationProcedure,
   operatorProcedure,
+  unavailableLegacyInbox,
 } from "#src/trpc/router/operations/operations-access.ts";
 import {
   ConversationCursorSchema,
@@ -57,10 +58,9 @@ export const inboxRouter = router({
       }),
   ),
   availability: operatorProcedure.query(async () => {
-    if (!(await legacyInboxAvailable()))
-      return { available: false, unreadCount: 0 };
+    if (!(await legacyInboxAvailable())) return unavailableLegacyInbox();
     return {
-      available: true,
+      available: true as const,
       unreadCount: await prisma.supportConversation.count({
         where: { messages: { some: { direction: "INBOUND", readAt: null } } },
       }),
