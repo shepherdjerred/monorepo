@@ -82,6 +82,7 @@ export type TestRuntimeOptions = {
   clientRoot?: string;
   heartbeatMs?: number;
   logins?: string;
+  assistantToken?: string;
 };
 
 /** A client build of one `index.html`, so a test never needs the Vite build. */
@@ -117,6 +118,7 @@ export async function createTestRuntime(
     hub,
     appOrigin: APP_ORIGIN,
     contentOrigin: CONTENT_ORIGIN,
+    assistantToken: options.assistantToken,
     ...(options.databaseUrl === undefined ? { catalog: memory } : {}),
     clientRoot: options.clientRoot ?? (await stubClient()),
     ...(options.heartbeatMs === undefined

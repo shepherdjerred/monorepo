@@ -32,6 +32,7 @@ export async function startServer(options: {
     hub: options.hub,
     appOrigin: config.ARTIFACTS_APP_ORIGIN,
     contentOrigin: config.ARTIFACTS_CONTENT_ORIGIN,
+    assistantToken: config.ARTIFACTS_ASSISTANT_TOKEN,
     ...(config.ARTIFACTS_CLIENT_ROOT === undefined
       ? {}
       : { clientRoot: config.ARTIFACTS_CLIENT_ROOT }),

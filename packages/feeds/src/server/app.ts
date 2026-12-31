@@ -2,6 +2,7 @@ import {
   createConsoleRegistry,
   createConsoleServer,
   IdentityRejectedError,
+  machineToken,
   peerAddressOf,
   reportRejectedMachine,
   type ConsoleServer,
@@ -162,22 +163,19 @@ export function createFeedsReaderApp(
 }
 
 function feedsMachineIdentity(auth: FeedsAuthConfig): IdentityScheme {
-  return ({ request }) => {
-    if (request.headers.get("authorization") === null) {
-      return Promise.resolve(undefined);
-    }
-    const result = authenticateMachine(request, auth);
-    if ("status" in result) {
-      return Promise.reject(
-        new IdentityRejectedError(result.status, result.error),
-      );
-    }
-    return Promise.resolve({
-      kind: "machine",
-      id: "machine",
-      scopes: ["refresh", "retention"],
-    });
-  };
+  const { machineToken: machine, assistantToken: assistant } = auth;
+  return machineToken({
+    credentials: [
+      ...(machine === undefined || machine.length === 0
+        ? []
+        : [
+            { id: "machine", token: machine, scopes: ["refresh", "retention"] },
+          ]),
+      ...(assistant === undefined || assistant.length === 0
+        ? []
+        : [{ id: "iris", token: assistant, scopes: ["reader"] }]),
+    ],
+  });
 }
 
 function feedsTailscaleIdentity(auth: FeedsAuthConfig): IdentityScheme {

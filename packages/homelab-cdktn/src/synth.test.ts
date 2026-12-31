@@ -192,6 +192,7 @@ describe("tailscale", () => {
     // edit that changes who may assign a tag shows here.
     expect(TAILNET_POLICY.tagOwners).toEqual({
       "tag:agents-dispatcher": ["autogroup:admin", "tag:k8s-operator"],
+      "tag:assistant": ["autogroup:admin"],
       "tag:ci": ["autogroup:admin"],
       "tag:delivery": ["autogroup:admin", "tag:k8s-operator"],
       "tag:iot": ["autogroup:admin"],

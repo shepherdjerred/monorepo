@@ -9,6 +9,7 @@
     "defaultProxyTags": ["tag:k8s"],
     "tags": [
       "tag:agents-dispatcher",
+      "tag:assistant",
       "tag:ci",
       "tag:delivery",
       "tag:iot",

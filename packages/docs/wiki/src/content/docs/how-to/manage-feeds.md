@@ -126,6 +126,9 @@ Update the secret fields in the `feeds-auth` item in the `Homelab (Kubernetes)`
 - `FEEDS_WRITE_TOKEN_SECRET` signs short-lived `/reader/api/0/token` CSRF tokens.
 - `FEEDS_MACHINE_TOKEN` authenticates Temporal `POST /internal/refresh`.
 
+Iris's token is `FEEDS_ASSISTANT_TOKEN` in the separate `feeds-assistant-auth`
+item. After changing it, update `~/.iris/secrets/env` on `jobs` as well.
+
 Restart the consumers after the 1Password operator updates both Kubernetes
 Secrets:
 

@@ -25,6 +25,11 @@ export const BootstrapSchema = z.object({
   ARTIFACTS_APP_ORIGIN: OriginSchema,
   /** `https://artifacts-content.tailnet-1a49.ts.net`: sandboxed content. */
   ARTIFACTS_CONTENT_ORIGIN: OriginSchema,
+  /** Iris's limited token; without it only a Tailscale login is accepted. */
+  ARTIFACTS_ASSISTANT_TOKEN: z.preprocess(
+    emptyToUndefined,
+    z.string().min(32).optional(),
+  ),
   ARTIFACTS_CLIENT_ROOT: z.preprocess(
     emptyToUndefined,
     z.string().min(1).optional(),

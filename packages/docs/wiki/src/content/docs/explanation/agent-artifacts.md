@@ -73,9 +73,13 @@ can reach the port. The pod's
 names the two proxy pods by the Ingress each one serves, not the whole
 `tailscale` namespace. A neighbouring pod therefore cannot forge the header.
 
-There is no bearer token. Agents and Jerred present the same login, so a token
-would authenticate nothing new and add a secret to rotate. This differs from
-Flags, Feeds and Delivery, which verify a separate machine identity.
+Agents and Jerred present the same login, so they need no token: it would
+authenticate nothing new and add a secret to rotate.
+
+Iris is the exception. It reads untrusted text all day, so its Mac is tagged
+`tag:assistant` and can't act as Jerred on the tailnet. A tagged node has no
+login, so Iris sends a limited token instead. That token can read, publish and
+answer comments as Iris. It can't delete, archive or administer anything.
 
 ## How feedback reaches the waiting agent
 

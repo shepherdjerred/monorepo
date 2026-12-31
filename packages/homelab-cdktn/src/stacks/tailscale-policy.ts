@@ -128,10 +128,26 @@ export const TAILNET_POLICY = {
     },
 
     // The repo worker's daily `iris-backup-daily` Schedule fetches an encrypted
-    // backup from the Iris host (`jobs`), an untagged admin device. That port
+    // backup from the Iris host (`jobs`). It matches as an admin device until it
+    // is tagged and as tag:assistant after, so tagging can't stop backups. That port
     // serves the backup alone, behind its own token, and the worker cannot
     // decrypt it. Iris itself answers on 443, which stays closed to tag:k8s.
-    { action: "accept", src: ["tag:k8s"], dst: ["autogroup:admin:8446"] },
+    {
+      action: "accept",
+      src: ["tag:k8s"],
+      dst: ["autogroup:admin:8446", "tag:assistant:8446"],
+    },
+
+    // Iris's Mac (`jobs`, tag:assistant). It runs an agent that reads untrusted
+    // text, so it must not act as its owner on the tailnet: it reaches the
+    // published web services and the Kubernetes API (for `toolkit mc`), with no
+    // SSH and no path to workstations. A tagged node sends no
+    // `Tailscale-User-Login`; Feeds and Artifacts take its limited tokens.
+    {
+      action: "accept",
+      src: ["tag:assistant"],
+      dst: ["tag:k8s:443", "tag:k8s:6443"],
+    },
 
     // tag:iot intentionally gets NO inbound or outbound access, and tag:ci gets
     // no *inbound* access (deny-by-default): appliances are sources only,
@@ -153,6 +169,9 @@ export const TAILNET_POLICY = {
   //      every reconnect between them. Root stays off this path.
   //      (Windows has no Tailscale SSH server, so it uses regular sshd, already
   //      covered by the autogroup:admin -> *:* acl above.)
+  //   3. Admins -> Iris's Mac (tag:assistant) as a non-root user. A tagged node
+  //      is nobody's own device, so rule 2 stops covering it; without this rule
+  //      tagging the Mac would lock its owner out. No rule has it as a source.
   ssh: [
     {
       action: "accept",
@@ -164,6 +183,12 @@ export const TAILNET_POLICY = {
       action: "accept",
       src: ["autogroup:members"],
       dst: ["autogroup:self"],
+      users: ["autogroup:nonroot"],
+    },
+    {
+      action: "accept",
+      src: ["autogroup:admin"],
+      dst: ["tag:assistant"],
       users: ["autogroup:nonroot"],
     },
   ],
@@ -220,6 +245,17 @@ export const TAILNET_POLICY = {
       src: "tag:ci",
       accept: ["tag:k8s:443"],
       deny: ["tag:server:22", "tag:k8s:22"],
+    },
+    // Iris reaches web services and the Kubernetes API, and no shell anywhere.
+    {
+      src: "tag:assistant",
+      accept: ["tag:k8s:443", "tag:k8s:6443"],
+      deny: [
+        "tag:k8s:22",
+        "tag:k8s:50000",
+        "tag:server:22",
+        "tag:delivery:443",
+      ],
     },
     // The agents dispatcher sidecar may reach only admin workstations on SSH
     // ports (22, 2222), never cluster nodes, ingresses, or servers.

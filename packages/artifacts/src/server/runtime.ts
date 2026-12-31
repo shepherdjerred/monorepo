@@ -1,6 +1,7 @@
 import {
   createConsoleRegistry,
   createConsoleServer,
+  IdentityRejectedError,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
 import { HTTPException } from "hono/http-exception";
@@ -44,6 +45,8 @@ export type RuntimeInput = {
   hub: ChangeHub;
   appOrigin: string;
   contentOrigin: string;
+  /** Iris's limited token (`assistant-access.ts`). */
+  assistantToken?: string | undefined;
   /** Where `start()` listens; tests never listen. */
   listen?: { hostname: string; port: number };
   /** The largest request body read; uploads stream up to the file ceiling. */
@@ -133,6 +136,7 @@ export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
       metrics,
       origins: { app: input.appOrigin, content: input.contentOrigin },
       operatorLogins,
+      assistantToken: input.assistantToken,
       ...(input.clientRoot === undefined
         ? {}
         : { clientRoot: input.clientRoot }),
@@ -151,6 +155,8 @@ export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
         STATUS[error.code],
       );
     }
+    if (error instanceof IdentityRejectedError)
+      return c.json({ error: error.message }, error.status);
     if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof z.ZodError) {
       return c.json(

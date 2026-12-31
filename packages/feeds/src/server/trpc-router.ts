@@ -26,8 +26,23 @@ export type FeedsTRPCContext = ConsoleTRPCContext & {
   readonly service: FeedsService;
 };
 
-const { router, viewerProcedure, machineProcedure } =
+const { router, publicProcedure, viewerProcedure, machineProcedure } =
   createConsoleTRPC<FeedsTRPCContext>();
+
+/** Reading and marking entries: the operator, or Iris's `reader` token. */
+const readerProcedure = publicProcedure.use(async ({ ctx, next }) => {
+  const { identity } = ctx;
+  if (
+    identity.kind !== "viewer" &&
+    !(identity.kind === "machine" && identity.scopes.includes("reader"))
+  ) {
+    throw new TRPCError({
+      code: "UNAUTHORIZED",
+      message: "Tailscale identity required",
+    });
+  }
+  return next();
+});
 
 const UpdateFeedInputSchema = z.strictObject({
   id: z.number().int().positive(),
@@ -54,26 +69,26 @@ function unwrapResult<T>(result: FeedsServiceResult<T>): T {
 
 export const feedsRouter = router({
   summary: router({
-    get: viewerProcedure
+    get: readerProcedure
       .output(SummaryResponseSchema)
       .query(({ ctx }) => ctx.service.summary()),
   }),
   entries: router({
-    list: viewerProcedure
+    list: readerProcedure
       .input(EntriesListInputSchema)
       .output(EntriesResponseSchema)
       .query(({ ctx, input }) => ctx.service.entries(input)),
-    updateState: viewerProcedure
+    updateState: readerProcedure
       .input(UpdateEntriesStateBodySchema)
       .output(UpdatedCountResponseSchema)
       .mutation(({ ctx, input }) => ctx.service.updateEntriesState(input)),
-    markAllRead: viewerProcedure
+    markAllRead: readerProcedure
       .input(MarkAllReadBodySchema)
       .output(UpdatedCountResponseSchema)
       .mutation(({ ctx, input }) => ctx.service.markAllRead(input)),
   }),
   feeds: router({
-    list: viewerProcedure
+    list: readerProcedure
       .output(FeedsListResponseSchema)
       .query(({ ctx }) => ctx.service.listFeeds()),
     create: viewerProcedure
@@ -96,7 +111,7 @@ export const feedsRouter = router({
       ),
   }),
   refresh: router({
-    run: viewerProcedure
+    run: readerProcedure
       .output(PollRunSummarySchema)
       .mutation(({ ctx }) => ctx.service.refreshConsole()),
   }),
