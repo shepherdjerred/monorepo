@@ -301,6 +301,36 @@ describe("V2 prematch discovery", () => {
     ).toHaveLength(1);
   }, 90_000);
 
+  test("announces a game once when later scans find it again", async () => {
+    const store = createScoutPrematchStore();
+    const found = [GAME_REF];
+    await startPrematchWorkers(store, found);
+
+    const first = await discover("prematch-discovery-first-scan");
+    // The second scan races the first one's child, the third comes after it
+    // finished. Both find the game through another tracked account.
+    found.splice(0, 1, SAME_GAME_OTHER_ACCOUNT);
+    const second = await discover("prematch-discovery-second-scan");
+    await awaitGameChild(GAME_REF);
+    const third = await discover("prematch-discovery-third-scan");
+
+    expect(first).toMatchObject({ data: { childrenStarted: 1 } });
+    for (const later of [second, third]) {
+      expect(later).toMatchObject({
+        data: { discovered: 1, childrenStarted: 0, complete: true },
+      });
+    }
+    const keys = CHANNEL_IDS.map((channelId) =>
+      prematchIntentKeyOf(GAME_REF, channelId),
+    );
+    for (const key of keys) await notificationChildOf(key);
+    expect(store.applied).toEqual(FIRST_CAPTURE_EFFECTS);
+    expect(store.delivered.toSorted()).toEqual(keys.toSorted());
+    expect(
+      store.calls.filter((call) => call === "archivePrematchSnapshot"),
+    ).toHaveLength(1);
+  }, 90_000);
+
   test("keeps going past a game another execution already owns", async () => {
     const store = createScoutPrematchStore();
     await startPrematchWorkers(store, [GAME_REF, OTHER_GAME_REF]);

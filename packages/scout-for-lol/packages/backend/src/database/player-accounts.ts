@@ -175,6 +175,15 @@ export async function getGuildAccountConfigs(
   );
 }
 
+/** The earlier of two check times; a row that was never checked wins. */
+function earliestCheck(
+  left: Date | undefined,
+  right: Date | undefined,
+): Date | undefined {
+  if (left === undefined || right === undefined) return undefined;
+  return right.getTime() < left.getTime() ? right : left;
+}
+
 /**
  * Return every tracked Riot account deduplicated by PUUID for global polling,
  * prematch discovery, and S3 backfill.
@@ -182,7 +191,8 @@ export async function getGuildAccountConfigs(
  * Intentionally carries NO guild-private `alias` or `playerId`: each entry
  * contains only the global Riot identity (`puuid`, `region`), the sorted
  * `serverIds` tracking it, and merged polling cursor timestamps (earliest
- * `lastCheckedAt` so polling never starves, latest `lastMatchTime`).
+ * `lastCheckedAt` and `lastLiveCheckedAt` so polling never starves, latest
+ * `lastMatchTime`).
  */
 export async function getPollableRiotAccounts(
   prismaClient: Pick<UnscopedPrismaClient, "account"> = unscopedPrisma,
@@ -198,6 +208,7 @@ export async function getPollableRiotAccounts(
       serverId: true,
       lastMatchTime: true,
       lastCheckedAt: true,
+      lastLiveCheckedAt: true,
     },
     orderBy: [{ puuid: "asc" }, { serverId: "asc" }, { id: "asc" }],
   });
@@ -210,6 +221,7 @@ export async function getPollableRiotAccounts(
       serverIds: Set<DiscordGuildId>;
       lastMatchTime: Date | undefined;
       lastCheckedAt: Date | undefined;
+      lastLiveCheckedAt: Date | undefined;
     }
   >();
 
@@ -221,6 +233,7 @@ export async function getPollableRiotAccounts(
     const existing = byPuuid.get(leagueAccount.puuid);
     const rowLastMatch = row.lastMatchTime ?? undefined;
     const rowLastChecked = row.lastCheckedAt ?? undefined;
+    const rowLastLiveChecked = row.lastLiveCheckedAt ?? undefined;
     if (existing === undefined) {
       byPuuid.set(leagueAccount.puuid, {
         puuid: leagueAccount.puuid,
@@ -228,6 +241,7 @@ export async function getPollableRiotAccounts(
         serverIds: new Set([row.serverId]),
         lastMatchTime: rowLastMatch,
         lastCheckedAt: rowLastChecked,
+        lastLiveCheckedAt: rowLastLiveChecked,
       });
       continue;
     }
@@ -239,13 +253,14 @@ export async function getPollableRiotAccounts(
     ) {
       existing.lastMatchTime = rowLastMatch;
     }
-    if (
-      rowLastChecked === undefined ||
-      (existing.lastCheckedAt !== undefined &&
-        rowLastChecked.getTime() < existing.lastCheckedAt.getTime())
-    ) {
-      existing.lastCheckedAt = rowLastChecked;
-    }
+    existing.lastCheckedAt = earliestCheck(
+      existing.lastCheckedAt,
+      rowLastChecked,
+    );
+    existing.lastLiveCheckedAt = earliestCheck(
+      existing.lastLiveCheckedAt,
+      rowLastLiveChecked,
+    );
   }
 
   return [...byPuuid.values()].map((entry) => ({
@@ -256,6 +271,7 @@ export async function getPollableRiotAccounts(
     ),
     lastMatchTime: entry.lastMatchTime,
     lastCheckedAt: entry.lastCheckedAt,
+    lastLiveCheckedAt: entry.lastLiveCheckedAt,
   }));
 }
 

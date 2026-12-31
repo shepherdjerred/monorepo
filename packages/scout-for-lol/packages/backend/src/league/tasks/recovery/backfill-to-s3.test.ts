@@ -83,6 +83,7 @@ describe("fetchMatchIdsForTimeRange", () => {
         serverIds: [DiscordGuildIdSchema.parse("111111111111111111")],
         lastMatchTime: undefined,
         lastCheckedAt: undefined,
+        lastLiveCheckedAt: undefined,
       },
       {
         puuid: euwPuuid,
@@ -90,6 +91,7 @@ describe("fetchMatchIdsForTimeRange", () => {
         serverIds: [DiscordGuildIdSchema.parse("222222222222222222")],
         lastMatchTime: undefined,
         lastCheckedAt: undefined,
+        lastLiveCheckedAt: undefined,
       },
     ]);
     mocks.callRiotOrUndefined

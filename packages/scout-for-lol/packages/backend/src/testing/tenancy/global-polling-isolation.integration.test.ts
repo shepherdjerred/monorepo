@@ -10,6 +10,7 @@ import {
   type PlayerConfigEntry,
 } from "@scout-for-lol/data";
 import { dareSqlContractCore } from "#src/dares/dare-test-fixtures.ts";
+import { markLiveChecked } from "#src/database/account-cursors.ts";
 import { getPollableRiotAccounts } from "#src/database/player-accounts.ts";
 import { capturePostmatchRanksForDares } from "#src/dares/lifecycle/dare-rank-capture.ts";
 import {
@@ -135,6 +136,7 @@ describe("global polling & cross-guild deduplication", () => {
           updatedTime: NOW,
           lastMatchTime: earlierMatch,
           lastCheckedAt: laterCheck,
+          lastLiveCheckedAt: earlierCheck,
         },
         {
           alias: "SecretGuildAAlias",
@@ -147,6 +149,7 @@ describe("global polling & cross-guild deduplication", () => {
           updatedTime: NOW,
           lastMatchTime: laterMatch,
           lastCheckedAt: earlierCheck,
+          lastLiveCheckedAt: laterCheck,
         },
         {
           alias: "OnlyInB",
@@ -174,8 +177,23 @@ describe("global polling & cross-guild deduplication", () => {
       serverIds: [GUILD_A, GUILD_B],
       lastMatchTime: laterMatch,
       lastCheckedAt: earlierCheck,
+      lastLiveCheckedAt: earlierCheck,
     });
     expect("alias" in (shared ?? {})).toBe(false);
+
+    // A live check marks the account in every server, and only its own time.
+    await markLiveChecked([PUUID_SHARED], laterCheck, prisma);
+    const marked = await getPollableRiotAccounts(
+      prisma,
+      new Set([GUILD_A, GUILD_B]),
+    );
+    expect(marked.find((entry) => entry.puuid === PUUID_SHARED)).toEqual({
+      ...shared,
+      lastLiveCheckedAt: laterCheck,
+    });
+    expect(
+      marked.find((entry) => entry.puuid === PUUID_ONLY_B)?.lastLiveCheckedAt,
+    ).toBeUndefined();
   });
 
   test("capturePostmatchRanksForDares deduplicates multi-guild entries and reports PUUID rather than alias on failure", async () => {

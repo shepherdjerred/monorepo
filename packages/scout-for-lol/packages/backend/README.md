@@ -1786,7 +1786,11 @@ then runs `runPrematchMaintenance`
 (`src/temporal/prematch/prematch-maintenance.ts`): Dare accept-window expiry
 and callout refresh, and live roster retention. Discovery records one
 `prematch_detections_total{status}` sample per probed account (`game`,
-`idle`, `unreadable`). The maintenance tail's retired
+`idle`, `filling` while a new game may still gain players, `unreadable`). A scan asks
+about at most 50 accounts, longest unchecked first, and marks them in
+`Account.lastLiveCheckedAt`. That time is the live scan's own:
+`lastCheckedAt` belongs to the finished-games pass, and sharing it let a pass
+that kept up mark quiet players as checked before the scan reached them. The maintenance tail's retired
 `scout-v2-prematch-maintenance` gate is deprecated.
 
 Notification intents are keyed `prematch-discord:<matchId>:<channelId>`, a
