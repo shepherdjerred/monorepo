@@ -1,7 +1,7 @@
 import {
   condition,
   continueAsNew,
-  patched,
+  deprecatePatch,
   getExternalWorkflowHandle,
   isCancellation,
   setHandler,
@@ -200,11 +200,8 @@ export async function scoutIngestionReconciliationWorkflow(
     reconciliation.initialHistoryPuuids,
   );
   await startInteractiveChildren(input.stage, reconciliation.interactiveRuns);
-  // A command added after the existing ones: an execution that began before
-  // this deploy replays without it.
-  if (patched("scout-coach-review-reconcile-v1")) {
-    await backgroundActivities(input.stage).reconcileCoachReviews(input);
-  }
+  deprecatePatch("scout-coach-review-reconcile-v1");
+  await backgroundActivities(input.stage).reconcileCoachReviews(input);
   setWorkflowPhase("**Phase:** ingestion reconciliation complete");
   return "completed";
 }

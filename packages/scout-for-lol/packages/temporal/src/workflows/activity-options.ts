@@ -155,11 +155,9 @@ export const SCHEDULED_REPORT_ACTIVITY_OPTIONS = {
   retry: BACKGROUND_ACTIVITY_RETRY_POLICY,
 } satisfies QueueActivityOptions;
 
-export function scheduledReportActivities(stage: ScoutStage, isolated = false) {
+export function scheduledReportActivities(stage: ScoutStage) {
   return proxyActivities<Pick<ScoutTemporalActivities, "runReport">>({
-    taskQueue: isolated
-      ? scoutReportTaskQueue(stage)
-      : scoutTaskQueues(stage).background,
+    taskQueue: scoutReportTaskQueue(stage),
     ...SCHEDULED_REPORT_ACTIVITY_OPTIONS,
   });
 }

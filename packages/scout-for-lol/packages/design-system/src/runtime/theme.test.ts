@@ -6,8 +6,6 @@ import {
   resolveScoutMode,
   resolveScoutTheme,
   scoutThemeCanvas,
-  SCOUT_LEGACY_APP_THEME_KEY,
-  SCOUT_LEGACY_MARKETING_THEME_KEY,
   SCOUT_THEME_STORAGE_KEY,
 } from "./theme.ts";
 
@@ -40,14 +38,12 @@ describe("Scout theme preference", () => {
     );
   });
 
-  test("canonical state wins over both legacy keys", () => {
+  test("reads a persisted canonical preference", () => {
     const storage = new MemoryStorage();
     storage.setItem(
       SCOUT_THEME_STORAGE_KEY,
       JSON.stringify({ version: 1, skin: "classic", mode: "dark" }),
     );
-    storage.setItem(SCOUT_LEGACY_APP_THEME_KEY, "light");
-    storage.setItem(SCOUT_LEGACY_MARKETING_THEME_KEY, "system");
     expect(readScoutThemePreference(storage)).toEqual({
       version: 1,
       skin: "classic",
@@ -55,17 +51,12 @@ describe("Scout theme preference", () => {
     });
   });
 
-  test("migrates the app key before the marketing key and removes both", () => {
+  test("falls back to default when stored preference JSON is malformed", () => {
     const storage = new MemoryStorage();
-    storage.setItem(SCOUT_LEGACY_APP_THEME_KEY, "dark");
-    storage.setItem(SCOUT_LEGACY_MARKETING_THEME_KEY, "light");
-    expect(readScoutThemePreference(storage)).toEqual({
-      version: 1,
-      skin: "modern",
-      mode: "dark",
-    });
-    expect(storage.getItem(SCOUT_LEGACY_APP_THEME_KEY)).toBeNull();
-    expect(storage.getItem(SCOUT_LEGACY_MARKETING_THEME_KEY)).toBeNull();
+    storage.setItem(SCOUT_THEME_STORAGE_KEY, "{not-json");
+    expect(readScoutThemePreference(storage)).toEqual(
+      DEFAULT_SCOUT_THEME_PREFERENCE,
+    );
   });
 
   test("resolves system changes without changing the stored preference", () => {

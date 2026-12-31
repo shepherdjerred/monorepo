@@ -185,7 +185,6 @@ type LakeActivities = Pick<
   | "runReportLakeJob"
   | "runHallBaseline"
   | "recomputeChallengeRun"
-  | "recomputeChallengeRunPage"
   | "markChallengeRunRecomputeFailure"
   | "probeQueue"
 > &

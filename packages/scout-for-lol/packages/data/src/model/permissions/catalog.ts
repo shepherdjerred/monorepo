@@ -109,9 +109,10 @@ export function permissionKey(permission: Permission): string {
 }
 
 /**
- * Parse a `"resource:action"` key back into a {@link Permission}. Returns
- * `undefined` for unknown or legacy strings so stale grant rows drop silently
- * instead of throwing.
+ * Strictly parse a canonical `"resource:action"` key back into a
+ * {@link Permission}. Returns `undefined` when the string is not a canonical
+ * catalog key; persisted-data readers must use {@link parseStoredPermissionKey}
+ * so unknown values fail loudly instead of being dropped.
  */
 export function parsePermissionKey(key: string): Permission | undefined {
   // Require exactly two segments. `split(":", 2)` would silently accept a
