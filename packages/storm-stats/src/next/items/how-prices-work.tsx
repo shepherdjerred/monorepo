@@ -31,11 +31,13 @@ const SOURCES: readonly {
   },
 ];
 
+function items(found: number): string {
+  return `${found.toLocaleString("en-US")} ${found === 1 ? "item" : "items"}`;
+}
+
 export function HowPricesWork({ rows }: { readonly rows: readonly ItemRow[] }) {
   const count = (basis: Price["basis"] | null) =>
-    rows
-      .filter((row) => (row.price?.basis ?? null) === basis)
-      .length.toLocaleString("en-US");
+    rows.filter((row) => (row.price?.basis ?? null) === basis).length;
   return (
     <Panel title="How prices work">
       <div className="itemsColumn">
@@ -50,7 +52,7 @@ export function HowPricesWork({ rows }: { readonly rows: readonly ItemRow[] }) {
               <div>
                 <b>{title}</b>
                 <p className="itemsMuted">
-                  {text} {count(basis)} items.
+                  {text} {items(count(basis))}.
                 </p>
               </div>
             </li>
@@ -63,7 +65,8 @@ export function HowPricesWork({ rows }: { readonly rows: readonly ItemRow[] }) {
           they like.
         </p>
         <p className="itemsMuted">
-          {count(null)} items have no price yet. They are listed last.
+          {items(count(null))} {count(null) === 1 ? "has" : "have"} no price
+          yet, listed last.
         </p>
       </div>
     </Panel>
