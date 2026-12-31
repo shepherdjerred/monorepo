@@ -40,7 +40,7 @@ export function AddPlayerPage(props: {
   if (guildsQuery.isPending || (canReadSubs && data.query.isPending)) {
     return <FriendlyPageLoading />;
   }
-  const subscriptions = data.query.data?.pages.flatMap((p) => p.items) ?? [];
+  const subscriptions = data.query.data ?? [];
   const name =
     guildsQuery.data?.find((guild) => guild.id === guildId)?.name ?? "Server";
 
