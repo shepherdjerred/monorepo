@@ -5,6 +5,7 @@ import {
   ITEMS_TRADES_API,
   type ItemTradesResponse,
 } from "@shepherdjerred/storm-stats/shared/next/items.ts";
+import { ITEM_RECIPES_API_PATH } from "@shepherdjerred/storm-stats/shared/next/items-recipes.ts";
 import { expectAccessible } from "@shepherdjerred/storm-theme/testing/accessibility";
 
 const trades: ItemTradesResponse = {
@@ -14,7 +15,10 @@ const trades: ItemTradesResponse = {
   ],
 };
 
-const answers = () => ({ [ITEMS_TRADES_API]: { body: trades } });
+const answers = () => ({
+  [ITEMS_TRADES_API]: { body: trades },
+  [`${ITEM_RECIPES_API_PATH}/bread`]: { body: { recipes: [] } },
+});
 
 const heading = (name: string) =>
   page.getByRole("heading", { level: 1, name, exact: true });

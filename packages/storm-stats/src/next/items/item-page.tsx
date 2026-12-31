@@ -16,6 +16,7 @@ import { SiteLink } from "@shepherdjerred/storm-stats/next/ui/site-link.tsx";
 import { EmptyState } from "@shepherdjerred/storm-stats/next/ui/states.tsx";
 import { ItemDetails } from "./item-details.tsx";
 import { ItemIcon } from "./item-icon.tsx";
+import { ItemRecipes } from "./recipes.tsx";
 import { BOUND_WORDS, useItemRows } from "./shared.tsx";
 import { economyGroups } from "@shepherdjerred/storm-stats/next/economy/side-nav.tsx";
 import "./items.css";
@@ -85,6 +86,7 @@ export function ItemPage() {
             }
           </QueryRegion>
         )}
+        {item === undefined ? null : <ItemRecipes id={item.id} />}
       </div>
     </SideNavLayout>
   );
