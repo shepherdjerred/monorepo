@@ -26,8 +26,6 @@ export const DOCS_ORIGIN = localSurfaceOrigin(
  */
 export const GET_STARTED_CLICK_EVENT = "get_started_click";
 
-export type GetStartedClickEvent = typeof GET_STARTED_CLICK_EVENT;
-
 /**
  * The web dashboard. Production and beta use the same-origin path; local
  * multi-surface development supplies `PUBLIC_APP_ORIGIN` so this crosses to
