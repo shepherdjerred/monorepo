@@ -52,6 +52,34 @@ public final class JooqEconomyStatsRead implements EconomyStatsRead {
   }
 
   @Override
+  public CompletableFuture<List<ServerPayment>> serverPayments(
+      String reasonPrefix, Instant since, long afterId, int limit) {
+    return database.read(dsl ->
+        dsl.select(
+                ECONOMY_LEDGER.ID,
+                ECONOMY_LEDGER.FROM_ID,
+                ECONOMY_LEDGER.REASON,
+                ECONOMY_LEDGER.AMOUNT,
+                ECONOMY_LEDGER.AT)
+            .from(ECONOMY_LEDGER)
+            .where(
+                ECONOMY_LEDGER.ID.gt(Math.toIntExact(afterId)),
+                ECONOMY_LEDGER.FROM_KIND.eq(AccountKey.PLAYER),
+                ECONOMY_LEDGER.TO_KIND.eq(AccountKey.SERVER),
+                ECONOMY_LEDGER.CURRENCY.eq(CurrencyId.CRYSTALS.key()),
+                ECONOMY_LEDGER.AT.ge(since.toEpochMilli()),
+                ECONOMY_LEDGER.REASON.startsWith(reasonPrefix))
+            .orderBy(ECONOMY_LEDGER.ID)
+            .limit(limit)
+            .fetch(row ->
+                new ServerPayment(
+                    row.value1(),
+                    UUID.fromString(row.value2()),
+                    row.value3(),
+                    new Paid(row.value4(), Instant.ofEpochMilli(row.value5())))));
+  }
+
+  @Override
   public CompletableFuture<SupplySummary> supplySummary() {
     return database.read(JooqEconomyStatsRead::readSupplySummary);
   }

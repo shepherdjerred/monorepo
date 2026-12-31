@@ -17,6 +17,19 @@ public interface EconomyStatsRead extends RecordedNames {
   /** Server-side inflows and outflows for one UTC day and transfer reason. */
   record DailyLedgerFlow(String day, String reason, long inflows, long outflows, long net) {}
 
+  /** One crystal payment from a player to the server. */
+  record ServerPayment(long ledgerId, UUID player, String reason, Paid paid) {}
+
+  /** What a payment moved, and when. */
+  record Paid(long amount, Instant at) {}
+
+  /**
+   * Up to {@code limit} crystal payments from players to the server made at or after {@code since},
+   * whose reason starts with {@code reasonPrefix}, in ledger id order after {@code afterId}.
+   */
+  CompletableFuture<List<ServerPayment>> serverPayments(
+      String reasonPrefix, Instant since, long afterId, int limit);
+
   /** Sums all stored account balances by account kind and currency. */
   CompletableFuture<SupplySummary> supplySummary();
 
