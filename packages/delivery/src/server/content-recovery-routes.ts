@@ -117,10 +117,9 @@ export type ContentRecoveryHandlers = ReturnType<
   typeof createContentRecoveryHandlers
 >;
 
-export function registerContentRecoveryRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: ContentRecoveryHandlers,
-) {
+export function registerContentRecoveryRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: ContentRecoveryHandlers) {
   app.post("/api/v1/deployments/:id/content-recovery", async (c) =>
     c.json(
       await handlers.request(c.get("principal"), c.req.param("id"), () =>

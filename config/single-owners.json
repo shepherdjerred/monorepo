@@ -57,75 +57,45 @@
     },
     {
       "rule": "console-raw-hono",
-      "path": "packages/alert-dashboard/src/server/app.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
-    },
-    {
-      "rule": "console-raw-hono",
       "path": "packages/alert-dashboard/src/server/platform/module.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+      "reason": "Mounted per-module Hono sub-router under /api/<id> inside Hub's createConsoleServer app."
     },
     {
       "rule": "console-raw-hono",
       "path": "packages/analytics/src/server/ingest-app.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
-    },
-    {
-      "rule": "console-raw-hono",
-      "path": "packages/artifacts/src/server/app-host.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+      "reason": "Isolated public internet-facing ingest listener (analytics.sjer.red); intentionally omits /metrics, /readyz, /api/theme, and UI. Admin console uses createConsoleServer in admin-app.ts."
     },
     {
       "rule": "console-raw-hono",
       "path": "packages/artifacts/src/server/internal-host.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
-    },
-    {
-      "rule": "console-raw-hono",
-      "path": "packages/delivery/src/server/app.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+      "reason": "In-cluster service-DNS handler dispatched via createConsoleServer's otherHosts in runtime.ts; refuses Tailscale-proxied requests and serves probes, /metrics, and /trpc/maintenance.* only."
     },
     {
       "rule": "console-raw-hono",
       "path": "packages/errors/src/server/ingest-app.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
-    },
-    {
-      "rule": "console-raw-hono",
-      "path": "packages/experiments/src/app.ts",
-      "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+      "reason": "Isolated public internet-facing Sentry-compatible ingest listener; intentionally omits /metrics, /readyz, /api/theme, and UI. Admin console uses createConsoleServer in admin-app.ts."
     },
     {
       "rule": "console-raw-hono",
       "path": "packages/feeds/src/server/app.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+      "reason": "createFeedsReaderApp is the isolated public Reader API listener (feeds.sjer.red:7431) that must 404 on /metrics, /trpc/*, /api/v1/*, and UI; the console server uses createConsoleServer in the same file."
     },
     {
       "rule": "console-raw-hono",
       "path": "packages/feeds/src/server/greader.ts",
       "count": 2,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+      "reason": "Reusable Google Reader protocol sub-router mounted inside createFeedsConsoleServer (createConsoleServer) and the isolated public Reader listener."
     },
     {
       "rule": "console-raw-hono",
       "path": "packages/flags/src/app.ts",
-      "count": 2,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
-    },
-    {
-      "rule": "console-raw-hono",
-      "path": "packages/tracker/src/server/app.ts",
       "count": 1,
-      "reason": "Starting list: predates the check. Move it to createConsoleServer or a shared factory."
+      "reason": "createFlagsEvaluationApp is the isolated credentialless in-cluster evaluation listener; the management console uses createConsoleServer in createFlagsServer."
     },
     {
       "rule": "constant-time-compare",

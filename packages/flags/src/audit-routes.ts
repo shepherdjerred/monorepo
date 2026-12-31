@@ -14,8 +14,8 @@ import { HISTORY_PAGE_LIMIT } from "./store-shared.ts";
 
 /** The `/v1` management context: the authenticate middleware sets `principal`. */
 export type FlagsManagementEnv = {
-  Bindings: ConsoleEnv["Bindings"];
-  Variables: ConsoleEnv["Variables"] & { principal: FlagsPrincipal };
+  Bindings: ConsoleEnv<{ principal: FlagsPrincipal }>["Bindings"];
+  Variables: ConsoleEnv<{ principal: FlagsPrincipal }>["Variables"];
 };
 
 export const FLAGS_ACTOR_HEADER = "x-flags-actor";

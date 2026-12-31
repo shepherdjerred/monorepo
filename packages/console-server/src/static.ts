@@ -1,7 +1,11 @@
 import path from "node:path";
 import { serveStatic } from "@hono/bun";
 import type { Context, Hono } from "hono";
-import type { ConsoleEnv } from "./context.ts";
+import {
+  setConsoleVariable,
+  type ConsoleEnv,
+  type ConsoleVariables,
+} from "./context.ts";
 
 export const IMMUTABLE = "public, max-age=31536000, immutable";
 export const NO_CACHE = "no-cache";
@@ -38,14 +42,16 @@ export async function readConsoleIndex(
   return html.replace(RELEASE_MARKER, release);
 }
 
-async function serveIndex(
-  c: Context<ConsoleEnv>,
+async function serveIndex<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(
+  c: Context<ConsoleEnv<TExtraVariables>>,
   root: string,
   label: "static" | "spa",
 ): Promise<Response | undefined> {
   const html = await readConsoleIndex(root);
   if (html === undefined) return undefined;
-  c.set("routeLabel", label);
+  setConsoleVariable(c, "routeLabel", label);
   return c.html(html, 200, { "Cache-Control": NO_CACHE });
 }
 
@@ -53,12 +59,14 @@ async function serveIndex(
  * Serves the client build. A missing hashed asset is a 404, never the SPA
  * shell; any other missing file falls through to the app's own routes.
  */
-export function mountStaticFiles(app: Hono<ConsoleEnv>, root: string): void {
+export function mountStaticFiles<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(app: Hono<ConsoleEnv<TExtraVariables>>, root: string): void {
   const resolvedRoot = path.resolve(root);
-  const files = serveStatic<ConsoleEnv>({
+  const files = serveStatic<ConsoleEnv<TExtraVariables>>({
     root,
-    onFound: (filePath: string, c: Context<ConsoleEnv>) => {
-      c.set("routeLabel", "static");
+    onFound: (filePath: string, c: Context<ConsoleEnv<TExtraVariables>>) => {
+      setConsoleVariable(c, "routeLabel", "static");
       c.header(
         "Cache-Control",
         cacheControlFor(path.relative(resolvedRoot, path.resolve(filePath))),
@@ -76,6 +84,8 @@ export function mountStaticFiles(app: Hono<ConsoleEnv>, root: string): void {
 }
 
 /** Any other GET renders `index.html`, so client routes survive a reload. */
-export function mountSpaFallback(app: Hono<ConsoleEnv>, root: string): void {
+export function mountSpaFallback<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(app: Hono<ConsoleEnv<TExtraVariables>>, root: string): void {
   app.get("*", async (c) => (await serveIndex(c, root, "spa")) ?? c.notFound());
 }

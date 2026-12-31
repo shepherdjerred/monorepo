@@ -3,6 +3,10 @@ import {
   createConsoleServer,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { ArtifactsError, STATUS } from "#application/errors.ts";
+import type { Caller } from "#application/types.ts";
 import {
   createContentCatalog,
   type ContentCatalog,
@@ -57,7 +61,7 @@ export type RuntimeInput = {
 
 export type Runtime = {
   /** The one listener: the app host on the console kit, the others beside it. */
-  server: ConsoleServer;
+  server: ConsoleServer<{ caller: Caller }>;
   fetch: (request: Request) => Promise<Response>;
   services: Services;
   stats: StreamStats;
@@ -139,6 +143,23 @@ export async function createRuntime(input: RuntimeInput): Promise<Runtime> {
     onError: (error) => {
       reportError(error);
     },
+  });
+  server.app.onError((error, c) => {
+    if (error instanceof ArtifactsError) {
+      return c.json(
+        { error: error.message, ...error.data },
+        STATUS[error.code],
+      );
+    }
+    if (error instanceof HTTPException) return error.getResponse();
+    if (error instanceof z.ZodError) {
+      return c.json(
+        { error: "Invalid request", details: z.treeifyError(error) },
+        400,
+      );
+    }
+    reportError(error);
+    return c.json({ error: "Internal server error" }, 500);
   });
   return {
     server,

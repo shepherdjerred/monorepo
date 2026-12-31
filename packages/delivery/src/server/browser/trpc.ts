@@ -162,15 +162,15 @@ function consoleIdentity(principal: Principal): ConsoleIdentity {
     : { kind: "machine", id: principal.id, scopes: principal.scopes };
 }
 
-type App = Hono<{ Variables: { principal: Principal; requestId: string } }>;
+type AppEnv = { Variables: { principal: Principal; requestId: string } };
 
 /**
  * Serves `router` at `/trpc` beside the REST API: the same authentication,
  * the same pause rule for writes, and a log line for an internal failure that
  * names the procedure, never the input.
  */
-export function mountDeliveryTRPC(
-  app: App,
+export function mountDeliveryTRPC<E extends AppEnv>(
+  app: Hono<E>,
   options: {
     router: AnyTRPCRouter;
     config: RuntimeConfig;

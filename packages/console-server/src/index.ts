@@ -12,6 +12,7 @@ export {
   setRequestIdleTimeout,
   type ConsoleBindings,
   type ConsoleEnv,
+  type ConsoleVariables,
 } from "./context.ts";
 export {
   ANONYMOUS,

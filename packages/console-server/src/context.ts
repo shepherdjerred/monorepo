@@ -17,9 +17,11 @@ export type ConsoleVariables = {
   readonly routeLabel: string | undefined;
 };
 
-export type ConsoleEnv = {
+export type ConsoleEnv<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+> = {
   Bindings: ConsoleBindings;
-  Variables: ConsoleVariables;
+  Variables: ConsoleVariables & Omit<TExtraVariables, keyof ConsoleVariables>;
 };
 
 const PeerBindingsSchema = z.object({ peerAddress: z.string().nullable() });
@@ -33,28 +35,44 @@ const TimeoutBindingsSchema = z.object({
  * The TCP peer `start()` recorded. `app.request()` in tests passes no
  * bindings unless it sets `{ peerAddress }` as the third argument.
  */
-export function peerAddressOf(c: Context<ConsoleEnv>): string | null {
+export function peerAddressOf<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(c: Context<ConsoleEnv<TExtraVariables>>): string | null {
   const env: unknown = c.env;
   return PeerBindingsSchema.safeParse(env).data?.peerAddress ?? null;
 }
 
 /** Override the native listener's idle timer when a request has a socket. */
-export function setRequestIdleTimeout(
-  c: Context<ConsoleEnv>,
-  seconds: number,
-): void {
+export function setRequestIdleTimeout<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(c: Context<ConsoleEnv<TExtraVariables>>, seconds: number): void {
   const env: unknown = c.env;
   TimeoutBindingsSchema.safeParse(env).data?.setIdleTimeout(seconds);
 }
 
 /** The request's identity, resolved once and shared by REST and tRPC. */
-export async function identityOf(
-  c: Context<ConsoleEnv>,
-): Promise<ConsoleIdentity> {
-  return c.var.identity();
+export async function identityOf(c: {
+  readonly var: { readonly identity: () => Promise<ConsoleIdentity> };
+}): Promise<ConsoleIdentity> {
+  return await c.var.identity();
 }
 
 /** `x-request-id` from the caller, or a new UUID. */
-export function requestIdOf(c: Context<ConsoleEnv>): string {
+export function requestIdOf(c: {
+  readonly var: { readonly requestId: string };
+}): string {
   return c.var.requestId;
+}
+
+/** Internal helper for setting a core console variable on a wider ConsoleEnv. */
+export function setConsoleVariable<
+  TExtraVariables extends Record<string, unknown>,
+  K extends keyof ConsoleVariables,
+>(
+  c: Context<ConsoleEnv<TExtraVariables>>,
+  key: K,
+  value: ConsoleVariables[K],
+): void {
+  const setter: (k: K, v: ConsoleVariables[K]) => void = c.set.bind(c);
+  setter(key, value);
 }

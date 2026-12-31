@@ -25,11 +25,9 @@ function toEvent(message: FeedMessage) {
  * refetches everything it shows. `end` closes every stream, and the browser
  * reconnects by itself.
  */
-export function registerEventsRoute(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  feed: ChangeFeed | undefined,
-  end: AbortSignal,
-) {
+export function registerEventsRoute<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, feed: ChangeFeed | undefined, end: AbortSignal) {
   app.get("/api/v1/events", (c) =>
     streamSSE(c, async (stream) => {
       const queue: FeedMessage[] = [];

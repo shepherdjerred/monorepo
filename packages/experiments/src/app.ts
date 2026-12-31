@@ -9,8 +9,9 @@ import {
   type ConsoleServer,
   type IdentityScheme,
 } from "@shepherdjerred/console-server";
-import { Hono, type Context } from "hono";
+import type { Context, Hono, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
 import { routePath } from "hono/route";
 import { Gauge } from "prom-client";
 import type { z } from "zod";
@@ -45,11 +46,7 @@ import {
 /** The tRPC API sits beside the REST routes, under the same API path. */
 export const EXPERIMENTS_TRPC_PATH = `${EXPERIMENTS_API_PATH}/trpc`;
 
-type RestEnv = {
-  Bindings: ConsoleEnv["Bindings"];
-  Variables: ConsoleEnv["Variables"] & { actor: string };
-};
-type ApiContext = Context<RestEnv>;
+type ApiContext = Context<ConsoleEnv>;
 type AppOptions = {
   store: ExperimentStore;
   now?: () => Date;
@@ -113,37 +110,28 @@ async function json<T extends z.ZodType>(
   return parse(schema, body);
 }
 
+const restNoStoreHeader: MiddlewareHandler<ConsoleEnv> = async (c, next) => {
+  c.header("Cache-Control", "no-store");
+  await next();
+};
+
+const restBodyLimit = bodyLimit({
+  maxSize: EXPERIMENTS_MAX_BODY_BYTES,
+  onError: (c) =>
+    c.json({ error: "Request is too large", code: "body_too_large" }, 413),
+});
+
 /**
  * The REST API under `/api/v1/experiments`, unchanged by the move to tRPC: it
  * stays until its callers have moved (README, REST callers). Identity is the
  * one the kit resolves for tRPC.
  */
-function createRestApi({ store, now = () => new Date() }: AppOptions) {
-  const api = new Hono<RestEnv>();
-  api.onError((error, c) => {
-    if (error instanceof BadInput)
-      return errorResponse(c, error.status, "invalid_input", error.message);
-    if (error instanceof ExperimentFailure)
-      return c.json({ error: error.message, code: error.code }, error.status);
-    reportConsoleError(error, {
-      service: "experiments",
-      method: c.req.method,
-      route: routePath(c),
-      requestId: c.var.requestId,
-    });
-    console.error(
-      JSON.stringify({
-        message: "experiments_request_failed",
-        errorType: error.name,
-      }),
-    );
-    return errorResponse(c, 500, "internal_error", "Experiment request failed");
-  });
-  api.use("*", async (c, next) => {
-    c.header("Cache-Control", "no-store");
-    await next();
-  });
-  api.use("*", async (c, next) => {
+function registerRestApi(
+  app: Hono<ConsoleEnv>,
+  { store, now = () => new Date() }: AppOptions,
+): void {
+  const actors = new WeakMap<ApiContext, string>();
+  const restAuth: MiddlewareHandler<ConsoleEnv> = async (c, next) => {
     let actor: string;
     try {
       const identity = await c.var.identity();
@@ -175,28 +163,22 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       }
       throw error;
     }
-    c.set("actor", actor);
+    actors.set(c, actor);
     return next();
-  });
-  api.use(
-    "*",
-    bodyLimit({
-      maxSize: EXPERIMENTS_MAX_BODY_BYTES,
-      onError: (c) =>
-        c.json({ error: "Request is too large", code: "body_too_large" }, 413),
-    }),
-  );
+  };
+  for (const path of [EXPERIMENTS_API_PATH, `${EXPERIMENTS_API_PATH}/*`])
+    app.use(path, restNoStoreHeader, restAuth, restBodyLimit);
 
   function write(c: ApiContext, command: ExperimentWrite) {
     const at = now();
     return store.write(command, {
-      actor: c.get("actor"),
+      actor: actors.get(c) ?? "",
       at: at.toISOString(),
       today: pacificDate(at),
     });
   }
 
-  api.get("/", async (c) =>
+  app.get(EXPERIMENTS_API_PATH, async (c) =>
     c.json({
       items: await store.list(
         parse(ExperimentListQuerySchema, c.req.query()),
@@ -204,13 +186,13 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       ),
     }),
   );
-  api.get("/:id", async (c) => {
+  app.get(`${EXPERIMENTS_API_PATH}/:id`, async (c) => {
     const experiment = await store.find(idOf(c), pacificDate(now()));
     return experiment === null
       ? errorResponse(c, 404, "not_found", "Experiment not found")
       : c.json(experiment);
   });
-  api.post("/", async (c) =>
+  app.post(EXPERIMENTS_API_PATH, async (c) =>
     c.json(
       await write(c, {
         kind: "create",
@@ -219,10 +201,10 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       201,
     ),
   );
-  api.post("/retention", async (c) =>
+  app.post(`${EXPERIMENTS_API_PATH}/retention`, async (c) =>
     c.json(await store.prune(await json(c, ExperimentRetention.input), now())),
   );
-  api.patch("/:id", async (c) =>
+  app.patch(`${EXPERIMENTS_API_PATH}/:id`, async (c) =>
     c.json(
       await write(c, {
         id: idOf(c),
@@ -230,49 +212,38 @@ function createRestApi({ store, now = () => new Date() }: AppOptions) {
       }),
     ),
   );
-  function postCommand<Schema extends z.ZodType>(
+  function cmd<Schema extends z.ZodType>(
     kind: string,
     schema: Schema,
     make: (
       input: z.output<Schema>,
     ) => Extract<ExperimentWrite, { id: string }>["command"],
   ) {
-    api.post(`/:id/${kind}`, async (c) =>
+    app.post(`${EXPERIMENTS_API_PATH}/:id/${kind}`, async (c) =>
       c.json(
         await write(c, { id: idOf(c), command: make(await json(c, schema)) }),
       ),
     );
   }
-  postCommand("start", StartExperimentSchema, (i) => ({
-    kind: "start",
-    input: i,
-  }));
-  postCommand("discard", DiscardExperimentSchema, (i) => ({
+  cmd("start", StartExperimentSchema, (i) => ({ kind: "start", input: i }));
+  cmd("discard", DiscardExperimentSchema, (i) => ({
     kind: "discard",
     input: i,
   }));
-  postCommand("amend", AmendExperimentSchema, (i) => ({
-    kind: "amend",
-    input: i,
-  }));
-  postCommand("link", LinkExperimentSchema, (i) => ({
-    kind: "link",
-    input: i,
-  }));
-  postCommand("evidence", EvidenceExperimentSchema, (i) => ({
+  cmd("amend", AmendExperimentSchema, (i) => ({ kind: "amend", input: i }));
+  cmd("link", LinkExperimentSchema, (i) => ({ kind: "link", input: i }));
+  cmd("evidence", EvidenceExperimentSchema, (i) => ({
     kind: "evidence",
     input: i,
   }));
-  postCommand("handoff", HandoffExperimentSchema, (i) => ({
+  cmd("handoff", HandoffExperimentSchema, (i) => ({
     kind: "handoff",
     input: i,
   }));
-  postCommand("review", ReviewExperimentSchema, (i) => ({
-    kind: "review",
-    input: i,
-  }));
-  api.all("*", (c) => errorResponse(c, 404, "not_found", "Route not found"));
-  return api;
+  cmd("review", ReviewExperimentSchema, (i) => ({ kind: "review", input: i }));
+  app.all(`${EXPERIMENTS_API_PATH}/*`, (c) =>
+    errorResponse(c, 404, "not_found", "Route not found"),
+  );
 }
 
 function createServer(
@@ -301,7 +272,7 @@ function createServer(
       this.set(await store.countDue(pacificDate(dayAgo)));
     },
   });
-  return createConsoleServer({
+  const server = createConsoleServer({
     name,
     errorReporting: consoleErrorReportingFromEnv(),
     port: options.port ?? defaultPort,
@@ -320,12 +291,35 @@ function createServer(
       : { staticDir: extras.browserRoot }),
     routes: (app) => {
       extras.routes?.(app);
-      app.route(EXPERIMENTS_API_PATH, createRestApi(options));
+      registerRestApi(app, options);
     },
     ...(options.onShutdown === undefined
       ? {}
       : { onShutdown: options.onShutdown }),
   });
+  server.app.onError((error, c) => {
+    if (error instanceof BadInput)
+      return errorResponse(c, error.status, "invalid_input", error.message);
+    if (error instanceof ExperimentFailure)
+      return c.json({ error: error.message, code: error.code }, error.status);
+    if (error instanceof IdentityRejectedError)
+      return c.json({ error: error.message }, error.status);
+    if (error instanceof HTTPException) return error.getResponse();
+    reportConsoleError(error, {
+      service: name,
+      method: c.req.method,
+      route: routePath(c),
+      requestId: c.var.requestId,
+    });
+    console.error(
+      JSON.stringify({
+        message: "experiments_request_failed",
+        errorType: error.name,
+      }),
+    );
+    return errorResponse(c, 500, "internal_error", "Experiment request failed");
+  });
+  return server;
 }
 
 /**

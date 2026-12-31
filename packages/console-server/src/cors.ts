@@ -1,4 +1,5 @@
-import type { MiddlewareHandler } from "hono";
+import type { Context, Env, MiddlewareHandler } from "hono";
+import { z } from "zod";
 import type { ConsoleEnv } from "./context.ts";
 
 const TAILNET_DOMAIN_PATTERN = /\.([^.]+\.ts\.net)$/i;
@@ -95,4 +96,42 @@ export function buildServerThemeCookie(options: {
     ...(domain !== null || options.secure ? ["Secure"] : []),
   ];
   return parts.join("; ");
+}
+
+const ThemeSyncBodySchema = z.object({
+  theme: z.enum(["system", "light", "dark"]),
+});
+
+/** Handles `POST /api/theme` by syncing the shared tailnet `ops-theme` cookie. */
+export async function handleThemeSync<E extends Env>(
+  c: Context<E>,
+): Promise<Response> {
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
+  const parsed = ThemeSyncBodySchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: "Invalid theme preference" }, 400);
+  }
+  const forwardedHost = c.req.header("x-forwarded-host");
+  const hostHeader = c.req.header("host");
+  const reqUrl = new URL(c.req.url);
+  const hostname =
+    forwardedHost?.split(",")[0]?.trim() ??
+    hostHeader?.trim() ??
+    reqUrl.hostname;
+  const forwardedProto = c.req
+    .header("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const secure = forwardedProto === "https" || reqUrl.protocol === "https:";
+  c.header(
+    "Set-Cookie",
+    buildServerThemeCookie({ theme: parsed.data.theme, hostname, secure }),
+  );
+  return c.json({ ok: true, theme: parsed.data.theme }, 200);
 }

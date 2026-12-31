@@ -101,10 +101,9 @@ export function createArtifactHandlers(
 }
 export type ArtifactHandlers = ReturnType<typeof createArtifactHandlers>;
 
-export function registerArtifactRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: ArtifactHandlers,
-) {
+export function registerArtifactRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: ArtifactHandlers) {
   app.get("/api/v1/artifacts/latest-qualified", async (c) =>
     c.json(await handlers.latestQualified(c.req.query())),
   );

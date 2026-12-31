@@ -69,10 +69,9 @@ export type RecoveryHandlers = ReturnType<typeof createRecoveryHandlers>;
  * Application reader settles a pending `argo` intent. Every other kind is
  * settled by its own specialized reader; no route releases a lock directly.
  */
-export function registerRecoveryRoute(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: RecoveryHandlers,
-) {
+export function registerRecoveryRoute<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: RecoveryHandlers) {
   app.post("/api/v1/recovery-intents/:id/settle", async (c) =>
     c.json(
       await handlers.settle(c.get("principal"), c.req.param("id"), () =>

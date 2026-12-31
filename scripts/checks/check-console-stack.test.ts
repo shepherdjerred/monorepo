@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   collect,
   compare,
+  consoleServerDeviationsFor,
   deviationsFor,
   errorBoundaryDeviationsFor,
   renderTable,
@@ -298,6 +299,135 @@ describe("errorBoundaryDeviationsFor", () => {
         [],
       ),
     ).toEqual([]);
+  });
+});
+
+describe("consoleServerDeviationsFor", () => {
+  const withKit = packageWith({
+    ...standardPackage("typescript"),
+    "@shepherdjerred/console-server": "workspace:*",
+  });
+
+  test("passes when a TypeScript console declares @shepherdjerred/console-server and calls createConsoleServer()", () => {
+    expect(
+      consoleServerDeviationsFor(typescriptConsole, withKit, [
+        {
+          path: "packages/demo/src/server/app.ts",
+          content: `
+            import { createConsoleServer } from "@shepherdjerred/console-server";
+            export const server = createConsoleServer<AppRouter, { principal: Principal }>({
+              name: "demo",
+              port: 7000,
+            });
+          `,
+        },
+      ]),
+    ).toEqual([]);
+  });
+
+  test("fails when a TypeScript console omits @shepherdjerred/console-server and hand-rolls Hono", () => {
+    const deviations = consoleServerDeviationsFor(
+      typescriptConsole,
+      packageWith(standardPackage("typescript")),
+      [
+        {
+          path: "packages/demo/src/server/app.ts",
+          content: `
+            import { Hono } from "hono";
+            export const app = new Hono();
+          `,
+        },
+      ],
+    );
+    expect(deviations).toEqual([
+      expect.objectContaining({
+        app: "demo",
+        kind: "missing",
+        library: "@shepherdjerred/console-server",
+      }),
+      expect.objectContaining({
+        app: "demo",
+        kind: "missing",
+        library: "createConsoleServer",
+      }),
+    ]);
+  });
+
+  test("fails when a TypeScript console depends on console-server only in tests or without calling createConsoleServer()", () => {
+    const deviations = consoleServerDeviationsFor(typescriptConsole, withKit, [
+      {
+        path: "packages/demo/src/server/app.ts",
+        content: `
+          import { Hono } from "hono";
+          export const app = new Hono();
+        `,
+      },
+      {
+        path: "packages/demo/src/server/app.test.ts",
+        content: `
+          import { createConsoleServer } from "@shepherdjerred/console-server";
+          createConsoleServer({ name: "demo", port: 0 });
+        `,
+      },
+    ]);
+    expect(deviations).toEqual([
+      expect.objectContaining({
+        app: "demo",
+        kind: "missing",
+        library: "createConsoleServer",
+      }),
+    ]);
+  });
+
+  test("skips rust-client and shared-ui consoles and bans console-server on rust-client", () => {
+    const rust: ConsoleDefinition = {
+      ...typescriptConsole,
+      kind: "rust-client",
+    };
+    const sharedUi: ConsoleDefinition = {
+      ...typescriptConsole,
+      kind: "shared-ui",
+    };
+    expect(
+      consoleServerDeviationsFor(
+        rust,
+        packageWith(standardPackage("rust-client")),
+        [],
+      ),
+    ).toEqual([]);
+    expect(
+      consoleServerDeviationsFor(
+        sharedUi,
+        packageWith(standardPackage("shared-ui")),
+        [],
+      ),
+    ).toEqual([]);
+    expect(
+      deviationsFor(
+        rust,
+        packageWith({
+          ...standardPackage("rust-client"),
+          "@shepherdjerred/console-server": "workspace:*",
+        }),
+        catalog,
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        kind: "banned",
+        library: "@shepherdjerred/console-server",
+      }),
+    ]);
+  });
+
+  test("enforces shrink-only allowlist by rejecting stale createConsoleServer entries", () => {
+    const staleEntry: AllowlistEntry = {
+      app: "demo",
+      kind: "missing",
+      library: "createConsoleServer",
+      reason: "until demo adopts createConsoleServer",
+    };
+    const report = compare([], [staleEntry], ["demo"]);
+    expect(report.stale).toEqual([staleEntry]);
   });
 });
 

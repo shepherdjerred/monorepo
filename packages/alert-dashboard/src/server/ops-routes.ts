@@ -1,4 +1,4 @@
-import type { Context, Hono } from "hono";
+import type { Context, Env, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { DigestKindSchema } from "@shepherdjerred/ops-model/digest.ts";
@@ -77,7 +77,10 @@ export function opsErrorResponse(
   return context.json(body, match.status);
 }
 
-export function registerOpsRoutes(app: Hono, options: OpsRouteOptions): void {
+export function registerOpsRoutes<E extends Env>(
+  app: Hono<E>,
+  options: OpsRouteOptions,
+): void {
   app.post(
     "/internal/v1/ops/snapshots",
     bodyLimit({

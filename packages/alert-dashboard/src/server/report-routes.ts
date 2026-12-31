@@ -1,5 +1,5 @@
 import { DigestKindSchema } from "@shepherdjerred/ops-model/digest.ts";
-import type { Context, Hono } from "hono";
+import type { Context, Env, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 
@@ -26,8 +26,8 @@ function notFound(context: Context): Response {
   return context.json({ error: "Not found" }, 404);
 }
 
-export function registerReportRoutes(
-  app: Hono,
+export function registerReportRoutes<E extends Env>(
+  app: Hono<E>,
   options: ReportRouteOptions,
 ): void {
   app.post(

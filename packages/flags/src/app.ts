@@ -5,7 +5,6 @@ import {
   reportableTRPCError,
   reportConsoleError,
   traceRequest,
-  type ConsoleEnv,
   type ConsoleServer,
 } from "@shepherdjerred/console-server";
 import {
@@ -26,6 +25,7 @@ import {
   parseTrustedProxyBlockList,
   principalOf,
   type FlagsAuthConfig,
+  type FlagsPrincipal,
 } from "./auth.ts";
 import { FlagsChangeBus } from "./live/change-bus.ts";
 import {
@@ -172,14 +172,20 @@ export function createFlagsEvaluationApp({
  * it stays until its callers have moved (README, REST callers). Its own error
  * handler keeps the `{ error }` bodies and 400s callers parse.
  */
-function createRestApi(
-  store: FlagsRepository,
-  usage: FlagsUsageTracker,
-  metrics: FlagsMetrics,
-  changes: FlagsChangeBus,
-): Hono<FlagsManagementEnv> {
-  const app = new Hono<FlagsManagementEnv>();
-  attachErrorHandler(app);
+function registerRestApi(
+  app: Hono<FlagsManagementEnv>,
+  {
+    store,
+    usage,
+    metrics,
+    changes,
+  }: {
+    store: FlagsRepository;
+    usage: FlagsUsageTracker;
+    metrics: FlagsMetrics;
+    changes: FlagsChangeBus;
+  },
+): void {
   attachRequestMetrics(app, "/v1/*", metrics, "management");
 
   app.use("/v1/*", async (c, next) => {
@@ -304,8 +310,6 @@ function createRestApi(
   });
 
   registerAuditRoutes(app, store);
-
-  return app;
 }
 
 /**
@@ -316,7 +320,7 @@ function createRestApi(
  */
 export function createFlagsServer(
   dependencies: FlagsAppDependencies,
-): ConsoleServer {
+): ConsoleServer<{ principal: FlagsPrincipal }> {
   if (typeof dependencies.auth.trustedProxyAddresses !== "function") {
     parseTrustedProxyBlockList(dependencies.auth.trustedProxyAddresses);
   }
@@ -324,9 +328,11 @@ export function createFlagsServer(
   const metrics = dependencies.metrics ?? createFlagsMetrics(store);
   const usage = dependencies.usage ?? createFlagsUsageTracker();
   const changes = dependencies.changes ?? new FlagsChangeBus();
-  const rest = createRestApi(store, usage, metrics, changes);
 
-  return createConsoleServer({
+  const server = createConsoleServer<
+    typeof flagsRouter,
+    { principal: FlagsPrincipal }
+  >({
     name: "flags",
     errorReporting: consoleErrorReportingFromEnv(),
     port: dependencies.port ?? 7360,
@@ -403,11 +409,13 @@ export function createFlagsServer(
     ...(dependencies.clientRoot === undefined
       ? {}
       : { staticDir: dependencies.clientRoot }),
-    routes: (app: Hono<ConsoleEnv>) => {
-      app.route("/", rest);
+    routes: (app) => {
+      registerRestApi(app, { store, usage, metrics, changes });
     },
     ...(dependencies.onShutdown === undefined
       ? {}
       : { onShutdown: dependencies.onShutdown }),
   });
+  attachErrorHandler(server.app);
+  return server;
 }

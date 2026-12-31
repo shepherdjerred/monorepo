@@ -213,18 +213,18 @@ export function createServerHandlers(
 export type ServerHandlers = ReturnType<typeof createServerHandlers>;
 
 type AppEnv = { Variables: { principal: Principal; requestId: string } };
-type App = Hono<AppEnv>;
 
 /** Registers the full `/api/v1/*` REST surface beside `/trpc` (serve-both). */
-export function registerRestRoutes(app: App, handlers: ServerHandlers) {
+export function registerRestRoutes<E extends AppEnv>(
+  app: Hono<E>,
+  handlers: ServerHandlers,
+) {
   const { delivery, actions, execution } = handlers;
-  const get = <P extends string>(
-    path: P,
-    fn: (c: Context<AppEnv, P>) => unknown,
-  ) => app.get(path, async (c) => c.json(await fn(c)));
+  const get = <P extends string>(path: P, fn: (c: Context<E, P>) => unknown) =>
+    app.get(path, async (c) => c.json(await fn(c)));
   const post = <P extends string>(
     path: P,
-    fn: (c: Context<AppEnv, P>, body: () => Promise<unknown>) => unknown,
+    fn: (c: Context<E, P>, body: () => Promise<unknown>) => unknown,
     status: 200 | 201 = 200,
   ) =>
     app.post(path, async (c) =>

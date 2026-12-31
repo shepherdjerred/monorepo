@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Env, Hono } from "hono";
 import { z } from "zod";
 import { SupportCounts } from "#shared/support-counts";
 import type { VerifyPromotionOperator } from "./promotion-routes.ts";
@@ -6,8 +6,8 @@ import type { VerifyPromotionOperator } from "./promotion-routes.ts";
 const upstream = "http://support.support.svc.cluster.local:7486/trpc/hubCounts";
 const ResponseSchema = z.object({ result: z.object({ data: SupportCounts }) });
 
-export function registerSupportRoutes(
-  app: Hono,
+export function registerSupportRoutes<E extends Env>(
+  app: Hono<E>,
   token: string | undefined,
   verify: VerifyPromotionOperator | undefined,
   request: (url: string, init: RequestInit) => Promise<Response> = fetch,

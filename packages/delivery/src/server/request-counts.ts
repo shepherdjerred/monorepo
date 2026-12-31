@@ -55,7 +55,8 @@ export function requestRoutes(
   // request is the first one bound to its method. A refusal in middleware
   // (authentication, the write pause) still names it.
   const served = routes.find(
-    (route) => route.method !== "ALL" && route.path !== "*",
+    (route) =>
+      route.method !== "ALL" && route.path !== "*" && route.path !== "/*",
   );
   if (served !== undefined) return [served.path];
   const answered = routes[c.req.routeIndex]?.path;

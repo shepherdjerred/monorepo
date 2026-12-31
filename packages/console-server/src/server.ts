@@ -3,9 +3,13 @@ import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import type { Registry } from "prom-client";
-import { z } from "zod";
-import type { ConsoleBindings, ConsoleEnv } from "./context.ts";
-import { buildServerThemeCookie } from "./cors.ts";
+import {
+  setConsoleVariable,
+  type ConsoleBindings,
+  type ConsoleEnv,
+  type ConsoleVariables,
+} from "./context.ts";
+import { handleThemeSync } from "./cors.ts";
 import {
   sendErrorCheckIn,
   type ErrorContext,
@@ -37,7 +41,10 @@ export type RequestLogLine = {
   readonly durationMs: number;
 };
 
-export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
+export type ConsoleServerOptions<
+  TRouter extends AnyTRPCRouter,
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+> = {
   /** Service name: the log `service`, the metric prefix and the tracer name. */
   readonly name: string;
   readonly port: number;
@@ -49,8 +56,8 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
    * The app's own routes. They run after health, metrics, tRPC and the client
    * build's files, and before the SPA fallback.
    */
-  readonly routes?: (app: Hono<ConsoleEnv>) => void;
-  readonly trpc?: ConsoleTRPCOptions<TRouter>;
+  readonly routes?: (app: Hono<ConsoleEnv<TExtraVariables>>) => void;
+  readonly trpc?: ConsoleTRPCOptions<TRouter, TExtraVariables>;
   /** The Vite build (`dist/client`). Omit for an API-only server. */
   readonly staticDir?: string;
   /** Serve `index.html` for any unmatched GET. @default true */
@@ -78,7 +85,7 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
    * and identity, and before health, metrics, tRPC, client files and routes:
    * a login gate, response headers, a body limit.
    */
-  readonly middleware?: (app: Hono<ConsoleEnv>) => void;
+  readonly middleware?: (app: Hono<ConsoleEnv<TExtraVariables>>) => void;
   /**
    * Other origins served on the same listener (Artifacts' sandboxed content
    * host and its in-cluster service name). Given a request, it returns the
@@ -111,8 +118,10 @@ export type ConsoleServerOptions<TRouter extends AnyTRPCRouter> = {
 /** A whole request handler, for a host `otherHosts` claims. */
 export type FetchHandler = (request: Request) => Response | Promise<Response>;
 
-export type ConsoleServer = {
-  readonly app: Hono<ConsoleEnv>;
+export type ConsoleServer<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+> = {
+  readonly app: Hono<ConsoleEnv<TExtraVariables>>;
   /**
    * Answers a request as the listener does: `otherHosts` first, then the
    * console app. A test calls it to reach every host.
@@ -132,19 +141,19 @@ export type ConsoleServer = {
 
 const PROBE_PATHS = new Set(["/healthz", "/readyz", "/metrics"]);
 
-const ThemeSyncBodySchema = z.object({
-  theme: z.enum(["system", "light", "dark"]),
-});
-
 function defaultLog(line: RequestLogLine): void {
   console.warn(JSON.stringify(line));
 }
 
-function routeLabel(c: Context<ConsoleEnv>): string {
+function routeLabel<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(c: Context<ConsoleEnv<TExtraVariables>>): string {
   return c.var.routeLabel ?? matchedRoute(c);
 }
 
-function requestContext(c: Context<ConsoleEnv>): ErrorContext {
+function requestContext<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(c: Context<ConsoleEnv<TExtraVariables>>): ErrorContext {
   return {
     requestId: c.var.requestId,
     method: c.req.method,
@@ -211,10 +220,13 @@ function onServerStarted(
  * metrics, structured request logs, tracing, identity, tRPC and the client
  * build wired the same way in every app.
  */
-export function createConsoleServer<TRouter extends AnyTRPCRouter>(
-  options: ConsoleServerOptions<TRouter>,
-): ConsoleServer {
-  const app = new Hono<ConsoleEnv>();
+export function createConsoleServer<
+  TRouter extends AnyTRPCRouter = AnyTRPCRouter,
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(
+  options: ConsoleServerOptions<TRouter, TExtraVariables>,
+): ConsoleServer<TExtraVariables> {
+  const app = new Hono<ConsoleEnv<TExtraVariables>>();
   const registry =
     options.metrics?.registry ?? createConsoleRegistry(options.name);
   const http = httpMetrics(registry, options.name);
@@ -244,7 +256,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
   app.use(async (c, next) => {
     const started = performance.now();
     const requestId = c.req.header("x-request-id") ?? crypto.randomUUID();
-    c.set("requestId", requestId);
+    setConsoleVariable(c, "requestId", requestId);
     c.header("x-request-id", requestId);
     const traceId = await traceRequest(
       c,
@@ -307,36 +319,7 @@ export function createConsoleServer<TRouter extends AnyTRPCRouter>(
     });
   });
 
-  app.post("/api/theme", async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid JSON body" }, 400);
-    }
-    const parsed = ThemeSyncBodySchema.safeParse(body);
-    if (!parsed.success) {
-      return c.json({ error: "Invalid theme preference" }, 400);
-    }
-    const forwardedHost = c.req.header("x-forwarded-host");
-    const hostHeader = c.req.header("host");
-    const reqUrl = new URL(c.req.url);
-    const hostname =
-      forwardedHost?.split(",")[0]?.trim() ??
-      hostHeader?.trim() ??
-      reqUrl.hostname;
-    const forwardedProto = c.req
-      .header("x-forwarded-proto")
-      ?.split(",")[0]
-      ?.trim()
-      .toLowerCase();
-    const secure = forwardedProto === "https" || reqUrl.protocol === "https:";
-    c.header(
-      "Set-Cookie",
-      buildServerThemeCookie({ theme: parsed.data.theme, hostname, secure }),
-    );
-    return c.json({ ok: true, theme: parsed.data.theme }, 200);
-  });
+  app.post("/api/theme", handleThemeSync);
 
   if (options.trpc !== undefined) {
     mountTRPC(app, {

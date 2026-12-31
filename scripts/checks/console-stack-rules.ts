@@ -199,7 +199,13 @@ export const CATALOG_PENDING: readonly string[] = [];
  * Libraries a Rust console's client must not carry: the server stack cannot
  * run against a Rust server.
  */
-export const RUST_BANNED = ["hono", "@hono/bun", "@trpc/server", "prisma"];
+export const RUST_BANNED = [
+  "hono",
+  "@hono/bun",
+  "@trpc/server",
+  "prisma",
+  "@shepherdjerred/console-server",
+];
 
 /**
  * Alternatives the standard replaces. An entry ending in `/` bans the whole

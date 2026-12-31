@@ -4,7 +4,12 @@ import {
   type ErrorContext,
 } from "@shepherdjerred/bugsink-config/server";
 import type { Context, Hono } from "hono";
-import { peerAddressOf, type ConsoleEnv } from "./context.ts";
+import {
+  peerAddressOf,
+  setConsoleVariable,
+  type ConsoleEnv,
+  type ConsoleVariables,
+} from "./context.ts";
 import type { ReportError } from "./error-reporting.ts";
 import {
   IdentityRejectedError,
@@ -14,20 +19,27 @@ import {
 } from "./identity.ts";
 
 /** Install lazy per-request identity resolution and once-per-failure reporting. */
-export function installIdentityMiddleware(options: {
-  readonly app: Hono<ConsoleEnv>;
+export function installIdentityMiddleware<
+  TExtraVariables extends Record<string, unknown> = ConsoleVariables,
+>(options: {
+  readonly app: Hono<ConsoleEnv<TExtraVariables>>;
   readonly service: string;
   readonly schemes: readonly IdentityScheme[];
   readonly reportError: ReportError;
-  readonly requestContext: (c: Context<ConsoleEnv>) => ErrorContext;
-}): (error: IdentityRejectedError, c: Context<ConsoleEnv>) => void {
+  readonly requestContext: (
+    c: Context<ConsoleEnv<TExtraVariables>>,
+  ) => ErrorContext;
+}): (
+  error: IdentityRejectedError,
+  c: Context<ConsoleEnv<TExtraVariables>>,
+) => void {
   const { app, service, schemes, reportError, requestContext } = options;
   const reportRepeating = createRepeatingFailureReporter({
     report: reportError,
   });
   const reportIdentityFailure = (
     error: IdentityRejectedError,
-    c: Context<ConsoleEnv>,
+    c: Context<ConsoleEnv<TExtraVariables>>,
   ): void => {
     if (error.reported) return;
     if (error.status === 503) {
@@ -45,7 +57,7 @@ export function installIdentityMiddleware(options: {
 
   app.use(async (c, next) => {
     let pending: Promise<ConsoleIdentity> | undefined;
-    c.set("identity", async () => {
+    setConsoleVariable(c, "identity", async () => {
       pending ??= (async () => {
         try {
           return await resolveIdentity(schemes, {

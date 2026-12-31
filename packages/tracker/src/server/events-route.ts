@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import type { Hono } from "hono";
+import type { Env, Hono } from "hono";
 import { streamSSE, type SSEStreamingApi } from "hono/streaming";
 import { z } from "zod";
 import type { ChangeHub } from "#infrastructure/change-hub.ts";
@@ -150,7 +150,7 @@ export function createEventsStream(options: EventsRouteOptions) {
   }
 
   /** Legacy SSE route kept alongside `events.live` until callers migrate. */
-  function registerRoute(app: Hono) {
+  function registerRoute<E extends Env>(app: Hono<E>) {
     app.get("/api/events/stream", async (c) => {
       if (!(await options.liveUpdatesEnabled()))
         return c.json({ error: "Not found" }, 404);

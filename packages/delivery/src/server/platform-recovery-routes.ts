@@ -115,10 +115,9 @@ export type PlatformRecoveryHandlers = ReturnType<
   typeof createPlatformRecoveryHandlers
 >;
 
-export function registerPlatformRecoveryRoutes(
-  app: Hono<{ Variables: { principal: Principal; requestId: string } }>,
-  handlers: PlatformRecoveryHandlers,
-) {
+export function registerPlatformRecoveryRoutes<
+  E extends { Variables: { principal: Principal; requestId: string } },
+>(app: Hono<E>, handlers: PlatformRecoveryHandlers) {
   app.post("/api/v1/deployments/:id/platform-recovery", async (c) =>
     c.json(
       await handlers.request(c.get("principal"), c.req.param("id"), () =>
