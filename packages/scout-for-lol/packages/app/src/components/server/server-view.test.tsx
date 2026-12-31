@@ -25,7 +25,7 @@ function text(html: string): string {
 }
 
 function view(overrides?: Partial<ServerPageData>): string {
-  return render(<ServerView page={serverFixture(overrides)} />);
+  return render(<ServerView page={serverFixture(overrides)} links={[]} />);
 }
 
 describe("ServerView", () => {
@@ -34,6 +34,17 @@ describe("ServerView", () => {
     expect(words).toContain("Rift Study Group");
     expect(words).toContain("RiverQuartz leads the server at Emerald I.");
     expect(words).toContain("9 players. You're 2nd, one division behind.");
+  });
+
+  test("links to what this person can open for the server, and nothing else", () => {
+    const html = render(
+      <ServerView
+        page={serverFixture()}
+        links={[{ label: "Manage server", to: "/g/1337623164146155593" }]}
+      />,
+    );
+    expect(html).toContain('href="/g/1337623164146155593"');
+    expect(view()).not.toContain("Manage server");
   });
 
   test("names every player in the hero, and links each to their page", () => {
@@ -128,7 +139,7 @@ describe("ServerView", () => {
 
 describe("server states", () => {
   test("a server that could not be loaded offers a retry", () => {
-    const words = text(render(<ServerUnavailable onRetry={noop} />));
+    const words = text(render(<ServerUnavailable onRetry={noop} links={[]} />));
     expect(words).toContain("This server could not be loaded");
     expect(words).toContain("Retry");
   });

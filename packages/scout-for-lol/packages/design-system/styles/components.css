@@ -824,8 +824,9 @@ button.scout-control > span:first-child {
 .scout-docs-header__search > * {
   width: 100%;
 }
+/* Edge to edge, so the mark lines up with the menu under it. */
 .scout-app-header .scout-container {
-  max-width: none;
+  width: calc(100% - 3rem);
 }
 .scout-app-header .scout-navbar__utility {
   min-width: 0;
@@ -852,7 +853,7 @@ button.scout-control > span:first-child {
 }
 .scout-app-layout {
   display: grid;
-  grid-template-columns: var(--scout-sidebar-width, 16rem) minmax(0, 1fr);
+  grid-template-columns: var(--scout-sidebar-width, 15rem) minmax(0, 1fr);
   min-width: 0;
 }
 .scout-app-layout--focused {
@@ -863,7 +864,6 @@ button.scout-control > span:first-child {
   top: 4rem;
   align-self: start;
   height: calc(100vh - 4rem);
-  padding: 1.25rem 0.875rem 0.5rem;
   display: flex;
   flex-direction: column;
   overflow: visible;
@@ -905,86 +905,65 @@ button.scout-control > span:first-child {
 }
 .scout-app-sidebar-nav {
   display: flex;
-  flex-direction: column;
   flex: 1;
-  min-height: 0;
+  flex-direction: column;
   gap: 1.25rem;
-}
-.scout-app-sidebar-section {
-  display: grid;
-  gap: 0.35rem;
+  min-height: 0;
+  padding: 1.5rem 1rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 .scout-app-sidebar-heading {
-  margin: 0 0 0.2rem;
+  margin: 0 0 0.375rem;
   padding-inline: 0.625rem;
   color: var(--scout-color-text-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font: 700 0.75rem/1.5 var(--scout-font-body);
+  letter-spacing: 0.08em;
+}
+.scout-app-sidebar-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .scout-app-sidebar-link {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem 0.625rem;
-  color: var(--scout-color-text-muted);
-  border-radius: var(--scout-radius-medium, 0.375rem);
+  padding: 0.5625rem 0.625rem;
+  color: var(--scout-color-text);
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--scout-radius-small);
   font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.4;
   text-decoration: none;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
 }
 .scout-app-sidebar-link:hover {
-  background: var(--scout-color-interactive-hover, rgba(0, 0, 0, 0.04));
-  color: var(--scout-color-text);
+  background: var(--scout-color-interactive-hover);
 }
 .scout-app-sidebar-link[aria-current="page"] {
-  background: var(--scout-color-interactive-hover, rgba(0, 0, 0, 0.06));
-  color: var(--scout-color-text);
-  font-weight: 600;
-  box-shadow: none;
+  color: var(--scout-color-primary);
+  background: var(--scout-color-interactive-hover);
+  border-inline-start-color: var(--scout-color-primary);
 }
-.scout-app-sidebar-field {
-  display: grid;
-  gap: 0.35rem;
-  margin-bottom: 0.35rem;
-  padding-inline: 0.65rem;
+.scout-app-sidebar-note {
+  padding-inline-start: 0.8125rem;
   color: var(--scout-color-text-muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: 0.875rem;
 }
-.scout-app-sidebar-select {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  height: 2.5rem;
-  min-height: 2.5rem;
-  padding: 0.55rem 2rem 0.55rem 0.65rem;
-  color: var(--scout-color-text);
-  background: var(--scout-color-canvas);
-  border: var(--scout-border-width) solid var(--scout-color-border);
+.scout-app-sidebar-action {
+  min-height: 2.25rem;
+  padding: 0.5rem 0.8125rem;
+  color: var(--scout-color-text-muted);
+  background: transparent;
+  border: 0;
   border-radius: var(--scout-radius-small);
-  font: inherit;
+  font: 600 0.875rem/1.4 var(--scout-font-body);
+  cursor: pointer;
 }
-.scout-app-sidebar-server {
-  display: grid;
-  gap: 0.35rem;
-  margin-top: 0.65rem;
-  padding-top: 1rem;
-  border-top: var(--scout-border-width) solid var(--scout-color-border);
-}
-.scout-app-sidebar-server-name {
-  margin: 0 0 0.25rem;
-  padding-inline: 0.65rem;
-  overflow: hidden;
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.scout-app-sidebar-action:hover {
+  color: var(--scout-color-text);
+  background: var(--scout-color-interactive-hover);
 }
 .scout-footer {
   padding-block: 2rem;
@@ -1263,7 +1242,13 @@ button.scout-control > span:first-child {
   .scout-app-sidebar {
     display: none;
   }
+  .scout-app-header .scout-container {
+    width: calc(100% - 2rem);
+  }
+  /* The sheet scrolls as a whole, so the menu inside it does not. */
   .scout-navigation-sheet .scout-app-sidebar-nav {
-    margin-top: 1.5rem;
+    flex: none;
+    padding: 1.5rem 0 0;
+    overflow: visible;
   }
 }

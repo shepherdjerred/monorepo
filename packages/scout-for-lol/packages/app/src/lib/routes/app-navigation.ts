@@ -3,17 +3,113 @@ import {
   type Permission,
   DiscordGuildIdSchema,
 } from "@scout-for-lol/data";
+import { serverPath } from "#src/lib/server/server-path.ts";
 
-export type ConsumerNavigationAvailability = {
+export type NavigationItem = { label: string; to: string };
+
+/** A server as the menu lists it. */
+export type ServerMenuEntry = { id: DiscordGuildId; name: string };
+
+export type NavigationGroup = {
+  label: "You" | "League" | "Servers";
+  items: readonly NavigationItem[];
+};
+
+export type NavigationAvailability = {
   exploreAvailable: boolean;
   profilesAvailable: boolean;
   challengesAvailable: boolean;
-  clashAvailable?: boolean;
-  daresAvailable: boolean;
-  hallAvailable?: boolean;
-  hallTo?: string;
-  duelsAvailable?: boolean;
-  duelsTo?: string;
+  clashAvailable: boolean;
+};
+
+/** Where "Add a server" goes: Discord's install flow, and every server you manage. */
+const ADD_SERVER_PATH = "/manage";
+
+/**
+ * The app menu. Hall of Fame, Duels and Dares belong to one server, so they
+ * are linked from that server's page and not here.
+ */
+export function navigationGroups(
+  input: NavigationAvailability & { servers: readonly ServerMenuEntry[] },
+): NavigationGroup[] {
+  const groups: NavigationGroup[] = [
+    {
+      label: "You",
+      items: [
+        // One Home for everyone: it answers with or without a shared server.
+        { label: "Home", to: "/" },
+        ...(input.exploreAvailable
+          ? [{ label: "Explore", to: "/explore" }]
+          : []),
+        ...(input.profilesAvailable
+          ? [{ label: "Friends", to: "/players" }]
+          : []),
+        { label: "Competitions", to: "/competitions" },
+        { label: "Reports", to: "/reports" },
+        ...(input.challengesAvailable
+          ? [{ label: "Challenges", to: "/challenges" }]
+          : []),
+      ],
+    },
+    {
+      label: "League",
+      items: [
+        ...(input.profilesAvailable
+          ? [{ label: "Champions", to: "/champions" }]
+          : []),
+        ...(input.clashAvailable ? [{ label: "Clash", to: "/clash" }] : []),
+      ],
+    },
+    {
+      label: "Servers",
+      items: [
+        ...input.servers.map((server) => ({
+          label: server.name,
+          to: serverPath(server.id),
+        })),
+        { label: "Add a server", to: ADD_SERVER_PATH },
+      ],
+    },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}
+
+/** Pages that sit under a menu entry without sharing its path. */
+const MENU_PATHS: readonly { prefix: string; to: string }[] = [
+  { prefix: "/explore", to: "/explore" },
+  { prefix: "/players", to: "/players" },
+  { prefix: "/competitions", to: "/competitions" },
+  { prefix: "/reports", to: "/reports" },
+  { prefix: "/challenges", to: "/challenges" },
+  { prefix: "/challenge-runs", to: "/challenges" },
+  { prefix: "/champions", to: "/champions" },
+  { prefix: "/clash", to: "/clash" },
+  { prefix: ADD_SERVER_PATH, to: ADD_SERVER_PATH },
+];
+
+/**
+ * The menu entry the open page belongs to. Every page of one server, its
+ * management and its features included, belongs to that server's entry.
+ */
+export function currentNavigationTarget(location: {
+  pathname: string;
+  search: string;
+}): string | undefined {
+  const { pathname } = location;
+  if (pathname === "/") return "/";
+  const guildId =
+    /^\/(?:servers|g|halls|duels)\/([^/]+)/.exec(pathname)?.[1] ??
+    (pathname === "/dares"
+      ? new URLSearchParams(location.search).get("server")
+      : undefined);
+  const guild = DiscordGuildIdSchema.safeParse(guildId);
+  if (guild.success) return serverPath(guild.data);
+  return MENU_PATHS.find(
+    ({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  )?.to;
+}
+
+export type AccountMenuAvailability = {
   /**
    * Whether the server would serve the operations console to this session.
    *
@@ -26,67 +122,23 @@ export type ConsumerNavigationAvailability = {
   inboxAvailable?: boolean;
 };
 
-export function consumerNavigationItems(
-  input: ConsumerNavigationAvailability,
-): { label: string; to: string }[] {
+export function accountMenuItems(
+  input: AccountMenuAvailability,
+): NavigationItem[] {
   return [
-    // Home is the consumer landing page, so it comes with the same access.
-    ...(input.profilesAvailable ? [{ label: "Home", to: "/" }] : []),
-    ...(input.exploreAvailable ? [{ label: "Explore", to: "/explore" }] : []),
-    ...(input.profilesAvailable ? [{ label: "Players", to: "/players" }] : []),
-    ...(input.profilesAvailable
-      ? [{ label: "Champions", to: "/champions" }]
-      : []),
-    ...(input.hallAvailable === true
-      ? [{ label: "Hall of Fame", to: input.hallTo ?? "/halls" }]
-      : []),
-    ...(input.challengesAvailable
-      ? [{ label: "Challenges", to: "/challenges" }]
-      : []),
-    ...(input.clashAvailable === true
-      ? [{ label: "Clash", to: "/clash" }]
-      : []),
-    ...(input.duelsAvailable === true && input.duelsTo !== undefined
-      ? [{ label: "Duels", to: input.duelsTo }]
-      : []),
-    ...(input.daresAvailable ? [{ label: "Dares", to: "/dares" }] : []),
-    // Last, and only for an operator the server has already agreed to serve.
-    // Hiding it is not the access control — the operations router refuses a
-    // non-operator whatever this list says — it only keeps the sidebar from
-    // advertising a surface that would refuse the reader.
+    { label: "Settings", to: "/settings" },
+    { label: "Help", to: "/feedback" },
+    // Only for an operator the server has already agreed to serve. Hiding it
+    // is not the access control: the operations router refuses a non-operator
+    // whatever this list says. It only keeps the menu from advertising a
+    // surface that would refuse the reader.
     ...(input.operationsAvailable === true
       ? [{ label: "Operations", to: "/operations/matches" }]
       : []),
     ...(input.inboxAvailable === true
       ? [{ label: "Support inbox", to: "/operations/inbox" }]
       : []),
-    { label: "Help and feedback", to: "/feedback" },
   ];
-}
-
-/**
- * Duels routes are guild-scoped with no bare index route, so the nav entry
- * needs a concrete guild: the active one when it has duels enabled, else the
- * first enabled guild, else no entry at all.
- */
-export function resolveDuelsTo(
-  activeDuelGuild: { id: string } | undefined,
-  duelGuilds: readonly { id: string }[],
-): string | undefined {
-  const target = activeDuelGuild ?? duelGuilds[0];
-  return target === undefined ? undefined : `/duels/${target.id}`;
-}
-
-export function resolveHallTo(
-  activeHallGuild: { id: string } | undefined,
-  hallGuilds: readonly { id: string }[],
-): string {
-  if (activeHallGuild !== undefined) {
-    return `/halls/${activeHallGuild.id}`;
-  }
-  return hallGuilds.length === 1 && hallGuilds[0] !== undefined
-    ? `/halls/${hallGuilds[0].id}`
-    : "/halls";
 }
 
 export type GuildNavigationItem = {
@@ -173,19 +225,6 @@ export function resolveGuildWorkspaceLanding(
 
 export function guildWorkspacePath(guildId: string): string {
   return `/g/${guildId}`;
-}
-
-/** The Manage Scout control selects directly only when there is one server. */
-export function resolveManageScoutTarget(
-  manageableGuilds: readonly { id: string }[],
-): string | undefined {
-  if (manageableGuilds.length === 0) return "/manage";
-  if (manageableGuilds.length === 1) {
-    const guild = manageableGuilds[0];
-    if (guild === undefined) throw new Error("manageable guild is missing");
-    return guildWorkspacePath(guild.id);
-  }
-  return undefined;
 }
 
 export type AppShellMode = "focused" | "workspace";

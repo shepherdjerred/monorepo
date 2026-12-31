@@ -816,10 +816,6 @@
       "clones": 1,
       "tokens": 66
     },
-    "packages/scout-for-lol/packages/app/src/components/chrome/app-shell.stories.tsx|packages/scout-for-lol/packages/app/src/components/chrome/app-shell.stories.tsx": {
-      "clones": 1,
-      "tokens": 65
-    },
     "packages/scout-for-lol/packages/app/src/components/competition/competition-builder.tsx|packages/scout-for-lol/packages/app/src/components/competition/competition-builder.tsx": {
       "clones": 1,
       "tokens": 67

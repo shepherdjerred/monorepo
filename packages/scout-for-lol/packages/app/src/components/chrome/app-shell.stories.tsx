@@ -66,8 +66,15 @@ const seedEverythingEnabled: StorySeed = (trpc, queryClient) => {
     trpc.consumerPlayer.status.queryOptions(undefined).queryKey,
     { state: "available", guildCount: 1 },
   );
+  queryClient.setQueryData(trpc.consumerGuild.list.queryOptions().queryKey, [
+    { id: GUILD_ID, name: "Summoner's Lounge", icon: null },
+  ]);
   queryClient.setQueryData(trpc.challenge.status.queryOptions().queryKey, {
     enabled: true,
+  });
+  queryClient.setQueryData(trpc.clash.status.queryOptions().queryKey, {
+    state: "available",
+    guilds: [{ id: GUILD_ID, name: "Summoner's Lounge", icon: null }],
   });
   queryClient.setQueryData(trpc.dares.status.queryOptions().queryKey, {
     state: "available",
@@ -87,14 +94,21 @@ const seedEverythingEnabled: StorySeed = (trpc, queryClient) => {
     state: "available",
     guilds: [{ id: GUILD_ID, name: "Summoner's Lounge", icon: null }],
   });
+};
+
+const seedOperator: StorySeed = (trpc, queryClient) => {
   queryClient.setQueryData(
     trpc.operations.availability.queryOptions(undefined).queryKey,
     { temporal: "available" },
   );
 };
 
-/** A second manageable server, which is what reveals the workspace switcher. */
+/** A second server, shared and manageable. */
 const seedTwoGuilds: StorySeed = (trpc, queryClient) => {
+  queryClient.setQueryData(trpc.consumerGuild.list.queryOptions().queryKey, [
+    { id: GUILD_ID, name: "Summoner's Lounge", icon: null },
+    { id: SECOND_GUILD_ID, name: "Baron Steal Society", icon: null },
+  ]);
   queryClient.setQueryData(trpc.guild.listManageable.queryOptions().queryKey, [
     {
       id: GUILD_ID,
@@ -125,7 +139,36 @@ const seedConversations: StorySeed = (trpc, queryClient) => {
   ]);
 };
 
-/** Every feature gate answered "off", so only the server sections remain. */
+/** Thirty servers, the first with a name far wider than the menu. */
+const seedManyServers: StorySeed = (trpc, queryClient) => {
+  queryClient.setQueryData(
+    trpc.consumerGuild.list.queryOptions().queryKey,
+    Array.from({ length: 30 }, (_, index) => ({
+      id: DiscordGuildIdSchema.parse(
+        `11022222222222222${(index + 10).toString()}`,
+      ),
+      name:
+        index === 0
+          ? "A Very Long Server Name That Goes On Well Past The Menu's Edge"
+          : `Community ${(index + 1).toString().padStart(2, "0")}`,
+      icon: null,
+    })),
+  );
+};
+
+/** Someone who shares no server with Scout and manages none. */
+const seedNoServers: StorySeed = (trpc, queryClient) => {
+  queryClient.setQueryData(
+    trpc.guild.listManageable.queryOptions().queryKey,
+    [],
+  );
+  queryClient.setQueryData(
+    trpc.consumerPlayer.status.queryOptions(undefined).queryKey,
+    { state: "no_shared_guild" },
+  );
+};
+
+/** Every feature gate answered "off", as it is for the switched-off pages. */
 const seedToolsDisabled: StorySeed = (trpc, queryClient) => {
   queryClient.setQueryData(trpc.explore.status.queryOptions().queryKey, {
     enabled: false,
@@ -138,6 +181,10 @@ const seedToolsDisabled: StorySeed = (trpc, queryClient) => {
   queryClient.setQueryData(trpc.challenge.status.queryOptions().queryKey, {
     enabled: false,
   });
+  queryClient.setQueryData(trpc.clash.status.queryOptions().queryKey, {
+    state: "feature_disabled",
+    guilds: [],
+  });
   queryClient.setQueryData(trpc.dares.status.queryOptions().queryKey, {
     state: "feature_disabled",
   });
@@ -148,14 +195,6 @@ const seedToolsDisabled: StorySeed = (trpc, queryClient) => {
   queryClient.setQueryData(trpc.duel.status.queryOptions(undefined).queryKey, {
     state: "feature_disabled",
     guilds: [],
-  });
-  // `operations.availability` has no "disabled" success shape — the real
-  // backend throws NOT_FOUND instead (see the router). Removing the query
-  // `seedEverythingEnabled` wrote restores the pending state the transport
-  // never settles out of, which `AppNavigation` treats identically to that
-  // error: no data, so the console link stays hidden.
-  queryClient.removeQueries({
-    queryKey: trpc.operations.availability.queryOptions(undefined).queryKey,
   });
 };
 
@@ -180,6 +219,20 @@ export const NavigationToolsDisabled: Story = {
   },
 };
 
+export const NavigationNoServers: Story = {
+  parameters: {
+    routerEntries: ["/competitions"],
+    seedQueries: [seedNoServers],
+  },
+};
+
+export const NavigationManyServers: Story = {
+  parameters: {
+    routerEntries: ["/"],
+    seedQueries: [seedEverythingEnabled, seedManyServers],
+  },
+};
+
 /**
  * No seeds: the story transport never settles, so every availability query
  * stays pending and the sidebar renders the nothing-known-yet state.
@@ -194,4 +247,9 @@ export const AccountMenu: Story = {
       <UserMenu username="faker" />
     </div>
   ),
+};
+
+export const OperatorAccountMenu: Story = {
+  ...AccountMenu,
+  parameters: { seedQueries: [seedOperator] },
 };

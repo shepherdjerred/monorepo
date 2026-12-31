@@ -1,6 +1,14 @@
-import { Bug, ChevronDown, LogOut, Shield } from "lucide-react";
+import {
+  ChevronDown,
+  CircleHelp,
+  Inbox,
+  LogOut,
+  type LucideIcon,
+  Settings,
+  Wrench,
+} from "lucide-react";
 import { Link } from "react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@scout-for-lol/design-system/components/button";
 import {
   DropdownMenu,
@@ -11,6 +19,12 @@ import {
   DropdownMenuTrigger,
 } from "@scout-for-lol/design-system/components/overlays/dropdown-menu";
 import { resetIdentity, trackAndFlush } from "#src/lib/analytics.ts";
+import {
+  operationsNavVisible,
+  resolveOperationsAccess,
+} from "#src/lib/operations/operations-access.ts";
+import { useTRPC } from "#src/lib/query/trpc.ts";
+import { accountMenuItems } from "#src/lib/routes/app-navigation.ts";
 
 async function logout() {
   // Flush the sign-out event before we navigate away — the `location.assign`
@@ -33,12 +47,56 @@ async function logout() {
   }
 }
 
+const ICONS: Readonly<Record<string, LucideIcon>> = {
+  "/settings": Settings,
+  "/feedback": CircleHelp,
+  "/operations/matches": Wrench,
+  "/operations/inbox": Inbox,
+};
+
+function useAccountMenu() {
+  const trpc = useTRPC();
+  // This one answers by refusing: the operations procedures throw FORBIDDEN
+  // for a non-operator and NOT_FOUND for a disabled console, so a successful
+  // answer is the whole signal and a retry would only repeat the refusal.
+  const operations = useQuery(
+    trpc.operations.availability.queryOptions(undefined, { retry: false }),
+  );
+  const inbox = useQuery(
+    trpc.operations.inbox.availability.queryOptions(undefined, {
+      retry: false,
+    }),
+  );
+  const replies = useQuery(
+    trpc.feedback.unread.queryOptions(undefined, { refetchInterval: 30_000 }),
+  );
+  const inboxAvailable = inbox.data?.available === true;
+  const unread: Readonly<Record<string, number>> = {
+    "/feedback": replies.data?.count ?? 0,
+    "/operations/inbox": inboxAvailable ? (inbox.data?.unreadCount ?? 0) : 0,
+  };
+  const items = accountMenuItems({
+    operationsAvailable: operationsNavVisible(
+      resolveOperationsAccess({
+        hasData: operations.data !== undefined,
+        error: operations.error,
+      }),
+    ),
+    inboxAvailable,
+  }).map((item) => ({ ...item, unread: unread[item.to] ?? 0 }));
+  return {
+    items,
+    unread: items.reduce((total, item) => total + item.unread, 0),
+  };
+}
+
 /**
  * Account dropdown anchored to the navbar's `@username`. Theme selection lives
  * in the global navbar so it is available consistently on every surface.
  */
 export function UserMenu(props: { username: string }) {
   const signOut = useMutation({ mutationFn: logout, networkMode: "always" });
+  const menu = useAccountMenu();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -46,9 +104,19 @@ export function UserMenu(props: { username: string }) {
           variant="ghost"
           size="sm"
           className="min-w-0 max-w-28 gap-1.5 text-sm font-medium sm:max-w-52"
-          aria-label={`Account: ${props.username}`}
+          aria-label={
+            menu.unread === 0
+              ? `Account: ${props.username}`
+              : `Account: ${props.username}, ${menu.unread.toString()} unread`
+          }
         >
           <span className="truncate">@{props.username}</span>
+          {menu.unread === 0 ? null : (
+            <span
+              className="size-2 shrink-0 rounded-full bg-scout-primary"
+              aria-hidden="true"
+            />
+          )}
           <ChevronDown
             className="h-4 w-4 shrink-0 opacity-60"
             aria-hidden="true"
@@ -65,18 +133,28 @@ export function UserMenu(props: { username: string }) {
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="gap-2 text-xs">
-          <Link to="/settings">
-            <Shield className="size-3.5 text-scout-subtle" aria-hidden="true" />
-            <span>Privacy settings</span>
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="gap-2 text-xs">
-          <Link to="/feedback">
-            <Bug className="size-3.5 text-scout-subtle" aria-hidden="true" />
-            <span>Help and feedback</span>
-          </Link>
-        </DropdownMenuItem>
+        {menu.items.map((item) => {
+          const Icon = ICONS[item.to];
+          return (
+            <DropdownMenuItem key={item.to} asChild className="gap-2 text-xs">
+              <Link to={item.to}>
+                {Icon === undefined ? null : (
+                  <Icon
+                    className="size-3.5 text-scout-subtle"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{item.label}</span>
+                {item.unread === 0 ? null : (
+                  <span className="ml-auto font-semibold tabular-nums">
+                    {item.unread}
+                    <span className="sr-only"> unread</span>
+                  </span>
+                )}
+              </Link>
+            </DropdownMenuItem>
+          );
+        })}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           className="gap-2 text-xs text-scout-danger focus:bg-scout-danger-fill/10 focus:text-scout-danger"

@@ -1,6 +1,8 @@
 import { HeroPanel } from "@scout-for-lol/design-system/domain/profile/hero-panel";
 import { PersonInitial } from "@scout-for-lol/design-system/domain/profile/person-initial";
 import { Link } from "react-router";
+import { ServerLinks } from "#src/components/server/server-links.tsx";
+import type { ServerLink } from "#src/lib/server/my-servers.ts";
 import {
   crowdOf,
   heroLines,
@@ -34,6 +36,7 @@ function Crowd(props: { ladder: readonly ServerRung[] }) {
 export function ServerHero(props: {
   name: string;
   ladder: readonly ServerRung[];
+  links: readonly ServerLink[];
 }) {
   const lines = heroLines(props.ladder);
   return (
@@ -54,9 +57,28 @@ export function ServerHero(props: {
           <p className="mt-3 mb-0 max-w-[46ch] text-lg text-pretty text-scout-subtle">
             {lines.sub}
           </p>
+          <ServerLinks links={props.links} />
         </div>
         {props.ladder.length === 0 ? null : <Crowd ladder={props.ladder} />}
       </div>
+    </HeroPanel>
+  );
+}
+
+/** A server with no community page of its own: its name and where it leads. */
+export function ServerDoor(props: {
+  name: string;
+  links: readonly ServerLink[];
+}) {
+  return (
+    <HeroPanel aria-labelledby="server-h">
+      <h1
+        id="server-h"
+        className="m-0 font-display text-5xl leading-none font-bold [overflow-wrap:anywhere] sm:text-6xl"
+      >
+        {props.name}
+      </h1>
+      <ServerLinks links={props.links} />
     </HeroPanel>
   );
 }

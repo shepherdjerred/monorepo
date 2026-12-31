@@ -6,7 +6,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "#src/lib/cn.ts";
 
-export const DEFAULT_SIDEBAR_WIDTH_PX = 256;
+export const DEFAULT_SIDEBAR_WIDTH_PX = 240;
 export const MIN_SIDEBAR_WIDTH_PX = 200;
 export const MAX_SIDEBAR_WIDTH_PX = 480;
 const SIDEBAR_STORAGE_KEY = "scout:sidebar-width";

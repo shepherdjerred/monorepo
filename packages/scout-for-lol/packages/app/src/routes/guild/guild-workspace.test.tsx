@@ -72,6 +72,13 @@ test("mounts the child route when the required section permission is present", (
   expect(render()).toContain("Protected players");
 });
 
+test("links to every section the member can read, and no other", () => {
+  const html = setup([P("players", "read"), P("audit", "read")]).render();
+  expect(
+    [...html.matchAll(/href="\/g\/\d+\/([^"]+)"/g)].map((match) => match[1]),
+  ).toEqual(["players", "audit"]);
+});
+
 test("withholds the child route when another guild section is readable", () => {
   const { child, render } = setup([P("reports", "read")]);
   expect(render()).toContain("No access to Players");
